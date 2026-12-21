@@ -76,6 +76,15 @@ fn compare(width: usize, total: u128, n: u64, a: usize, m: usize, pairs: u128) -
     }
     extra.sort_unstable();
     extra.dedup();
+    // A prefix is affordable when any path supporting at least that
+    // prefix fits. Compute all minimum prices from right to left.
+    let mut quotes = vec![u128::MAX; a + 1];
+    for &(through, Reverse(cost), _) in &feasible {
+        quotes[through as usize] = quotes[through as usize].min(cost);
+    }
+    for i in (m..a).rev() {
+        quotes[i] = quotes[i].min(quotes[i + 1]);
+    }
     let mut improved = 0;
     for &allow in &extra {
         let cap = price(original) + allow as u128;
@@ -84,7 +93,11 @@ fn compare(width: usize, total: u128, n: u64, a: usize, m: usize, pairs: u128) -
             .filter(|(_, v, _)| v.0 <= cap)
             .max()
             .unwrap();
-        let keep = pair.priced_retention(total, m, a, goal, original, allow, true);
+        let prices = pair.prices(total, m, a, goal, original, allow, true);
+        let keep = prices.maximum();
+        for (covered, &quote) in quotes[m..=keep].iter().enumerate() {
+            assert_eq!(prices.bill(covered), quote as i128);
+        }
         let actual = pair.path(policy, keep as u128, start, available, goal - keep as u128);
         assert_eq!(
             (keep as u128, price(actual), actual),
@@ -164,14 +177,15 @@ fn reprice_respects_large_allowances_without_borrowing_a_byte_of_live_quota() {
         (u16::MAX, 522),
     ] {
         assert_eq!(
-            pair.priced_retention(total, 258, 528, 258 + 412 * 412, initial, extra, true),
+            pair.prices(total, 258, 528, 258 + 412 * 412, initial, extra, true)
+                .maximum(),
             expected
         );
     }
     let pair = LastPair::new(total, 3, (185, None)).unwrap();
     for (protect, expected) in [(true, 399), (false, 423)] {
         assert_eq!(
-            pair.priced_retention(
+            pair.prices(
                 total,
                 399,
                 514,
@@ -179,7 +193,8 @@ fn reprice_respects_large_allowances_without_borrowing_a_byte_of_live_quota() {
                 [Some(399), Some(699)],
                 u16::MAX,
                 protect
-            ),
+            )
+            .maximum(),
             expected
         );
     }

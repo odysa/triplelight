@@ -201,6 +201,9 @@ fn both_length_encodings_preserve_owned_and_raw_answers_for_real_partitioned_que
             "pay0",
             "pay65535",
             "gate65535",
+            "value0",
+            "value1",
+            "value128",
         ] {
             let dense = policy == "dense";
             for raw_ids in [false, true] {
@@ -219,6 +222,9 @@ fn both_length_encodings_preserve_owned_and_raw_answers_for_real_partitioned_que
                     "seek" => budget.with_checkpoint_spill_growth(0, false),
                     "hold" => budget.with_checkpoint_spill_growth(0, true),
                     "hold_priced" => budget.with_checkpoint_spill_growth(1, true),
+                    "value0" => budget.with_observed_checkpoint_spill_growth(0, u16::MAX, 0),
+                    "value1" => budget.with_observed_checkpoint_spill_growth(0, u16::MAX, 1),
+                    "value128" => budget.with_observed_checkpoint_spill_growth(0, u16::MAX, 128),
                     "pay0" => budget.with_priced_checkpoint_spill_growth(0, 0),
                     "pay65535" => budget.with_priced_checkpoint_spill_growth(0, u16::MAX),
                     "gate65535" => budget.with_priced_checkpoint_spill_growth(1, u16::MAX),
@@ -261,6 +267,10 @@ fn both_length_encodings_preserve_owned_and_raw_answers_for_real_partitioned_que
                     ),
                     "tentative" | "price1" | "price4" => format!(
                         "trial-sparql {codec} {policy} {raw_ids} {} {valid}",
+                        expected.len()
+                    ),
+                    "value0" | "value1" | "value128" => format!(
+                        "observed-sparql {codec} {policy} {raw_ids} {} {valid}",
                         expected.len()
                     ),
                     "pay0" | "pay65535" | "gate65535" => format!(

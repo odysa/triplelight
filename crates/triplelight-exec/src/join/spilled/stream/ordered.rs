@@ -2,6 +2,7 @@
 //! restore order by sorting tags and permuting row headers in place.
 mod staged;
 use super::charge;
+use crate::limits::spill::Trial;
 use crate::{MemoryBudget, Reservation, Row, limits::over_budget, model::TermId};
 
 type Tag = (u64, u64, usize);
@@ -44,7 +45,7 @@ impl<'a> Ordered<'a> {
         current: (u64, u64, Option<u64>),
         remaining: impl Iterator<Item = (u64, Option<u64>)>,
         check: &impl Fn(),
-    ) -> Option<(usize, usize, u8, u128)> {
+    ) -> Option<(usize, Trial)> {
         if !matches!(self.order, Order::Tagged(_)) {
             return None;
         }
@@ -53,7 +54,7 @@ impl<'a> Ordered<'a> {
             && matches!(self.future, staged::Future::Last)
             && self.slots > 0
         {
-            if let Some((weight, price, keep)) = staged::contract::trial(
+            if let Some(trial) = staged::contract::trial(
                 self.budget,
                 self.held.bytes(),
                 self.rows.len(),
@@ -61,7 +62,7 @@ impl<'a> Ordered<'a> {
                 width,
                 current,
             ) {
-                return Some((self.rows.len(), keep, weight, price));
+                return Some((self.rows.len(), trial));
             }
             self.replace(width, current, 0, check);
         }

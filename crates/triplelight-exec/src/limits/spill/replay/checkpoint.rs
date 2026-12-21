@@ -1,7 +1,7 @@
 //! One checkpoint for a private ordered prefix. Record offsets are
 //! measured before decoding. Count only compatible partners, since a
 //! fresh ring may have different hash collisions on the next pass.
-use super::changed;
+use super::{changed, price::Observer};
 use crate::MemoryBudget;
 use std::{cell::Cell, io};
 
@@ -27,12 +27,14 @@ enum Phase {
 }
 
 pub(super) struct Checkpoint {
-    kept: usize,
+    kept: Cell<usize>,
     phase: Cell<Phase>,
+    observer: Option<Observer>,
+    best: Cell<Option<Phase>>,
 }
 
 impl Checkpoint {
-    pub(super) fn new(keep: Option<usize>) -> Self {
+    pub(super) fn new(keep: Option<usize>, observer: Option<Observer>) -> Self {
         let initial = match keep {
             None => Phase::Off,
             Some(left) => Phase::Search {
@@ -43,12 +45,26 @@ impl Checkpoint {
             },
         };
         Self {
-            kept: keep.unwrap_or(0),
+            kept: Cell::new(keep.unwrap_or(0)),
+            observer,
+            best: Cell::new(None),
             phase: Cell::new(initial),
         }
     }
 
+    pub(super) fn report(&self, budget: &MemoryBudget) {
+        if let Some(observer) = &self.observer {
+            observer.report(budget);
+        }
+    }
+
+    pub(super) fn covered(&self) -> io::Result<usize> {
+        self.position()?;
+        Ok(self.kept.get())
+    }
+
     pub(super) fn reset(&mut self) {
+        self.kept.set(0);
         self.phase.set(Phase::Off);
     }
 
@@ -77,12 +93,33 @@ impl Checkpoint {
                 record,
                 offset,
                 prior,
-            } => Phase::Found {
-                record,
-                offset,
-                prior,
-                pair,
-            },
+            } => {
+                let point = Phase::Found {
+                    record,
+                    offset,
+                    prior,
+                    pair,
+                };
+                if let Some(observer) = &self.observer {
+                    let (accepted, done) = observer.consider(offset, prior);
+                    if let Some(covered) = accepted {
+                        self.kept.set(covered);
+                        self.best.set(Some(point));
+                    }
+                    if done {
+                        self.best.get().ok_or_else(changed)?
+                    } else {
+                        Phase::Search {
+                            left: 0,
+                            record,
+                            offset,
+                            prior: prior + 1,
+                        }
+                    }
+                } else {
+                    point
+                }
+            }
             Phase::Search {
                 left,
                 record,
@@ -133,7 +170,7 @@ impl Checkpoint {
             pair,
         } = self.phase.get()
         {
-            budget.use_checkpoint(self.kept, record, offset, prior);
+            budget.use_checkpoint(self.kept.get(), record, offset, prior);
             self.phase.set(Phase::Resume { left: prior, pair });
         }
     }
@@ -151,7 +188,7 @@ mod tests {
     use super::*;
 
     fn pending() -> Checkpoint {
-        let start = Checkpoint::new(Some(2));
+        let start = Checkpoint::new(Some(2), None);
         start.record(3, 81).unwrap();
         assert!(start.deliver((41, 9)).unwrap());
         start.record(4, 96).unwrap();
@@ -176,6 +213,6 @@ mod tests {
         }
         assert!(pending().record(1, 128).is_err());
         assert!(pending().complete().is_err());
-        assert!(Checkpoint::new(Some(2)).position().is_err());
+        assert!(Checkpoint::new(Some(2), None).position().is_err());
     }
 }

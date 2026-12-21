@@ -8,7 +8,7 @@
 //! `sweep_stale` (run by the server at startup) removes the directories whose lock nobody holds.
 pub(crate) mod packed;
 mod replay;
-pub(crate) use replay::{Replay, scan_rows};
+pub(crate) use replay::{Prices, Replay, Trial, scan_rows};
 use packed::words::{Format, Plain, Rank, Residual, Tally, Word};
 use super::{MemoryBudget, SpillGrowth, accounting::Run, record::Encoding};
 use crate::model::TermId;
