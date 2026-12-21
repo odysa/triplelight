@@ -1,0 +1,175 @@
+{
+  "format": "layout-ablation-v1",
+  "boot": "9384d36d-f88a-4864-9529-5b2fd12be749",
+  "kernel": "7.0.0-1021-gcp",
+  "timestamp": "2026-12-21T11:09:25Z",
+  "source_sha256": "f3459878d3f887ceb86927ad48e75ab3cdffd3525f9196cc1c9ff91872a822f9",
+  "triples": 9207080,
+  "releases": {
+    "main": {
+      "triplelight": "2ed6857b0b11eab47ca47fa46745c3d3b9eb0914fc9d60c0487b62bf6ebdee5d",
+      "wdbench-ids": "ac90a35ee1968a0a092c3714ca7e2bc8088951b2ea8350a27a9613d1cad1bc5d"
+    },
+    "adaptive": {
+      "triplelight": "bc000c9564115e7e2d53093f877e6f70c8a5f09a897983cad4c70744e5e70d49",
+      "wdbench-ids": "bcb741fa537f6b5969fb1cf8f913e92a2e45f348de5bce3196d9d0a016d5b0aa"
+    },
+    "direct": {
+      "triplelight": "3f7ae1ee653ed06affe2a92dd12d90ac56db9d2f704f60c3f2c236cd9bf52283",
+      "wdbench-ids": "1a3956c016ec46a12bda69c082f605a01951482449af4b783fe2c8cff0b95cb2"
+    },
+    "direct_coalesced": {
+      "triplelight": "3f7ae1ee653ed06affe2a92dd12d90ac56db9d2f704f60c3f2c236cd9bf52283",
+      "wdbench-ids": "1a3956c016ec46a12bda69c082f605a01951482449af4b783fe2c8cff0b95cb2"
+    },
+    "cap500": {
+      "triplelight": "937d852ad4fbc6a471a86d88cc74623b9001655cb527c06ede7769af6e73cf27",
+      "wdbench-ids": "3b821f550f601f6036e4690c9ce6db4c75c4f7a708a86bc01d0b1148267d99d9"
+    },
+    "cap1000": {
+      "triplelight": "937d852ad4fbc6a471a86d88cc74623b9001655cb527c06ede7769af6e73cf27",
+      "wdbench-ids": "3b821f550f601f6036e4690c9ce6db4c75c4f7a708a86bc01d0b1148267d99d9"
+    }
+  },
+  "policies": {
+    "main": [
+      "main",
+      "off",
+      "off"
+    ],
+    "adaptive": [
+      "adaptive",
+      "off",
+      "all"
+    ],
+    "direct": [
+      "direct",
+      "slice",
+      "all"
+    ],
+    "direct_coalesced": [
+      "direct",
+      "slice",
+      "all"
+    ],
+    "cap500": [
+      "cap",
+      "cap",
+      "all"
+    ],
+    "cap1000": [
+      "cap",
+      "cap",
+      "all"
+    ]
+  },
+  "settings": {
+    "main": {
+      "build": {},
+      "query": {}
+    },
+    "adaptive": {
+      "build": {},
+      "query": {}
+    },
+    "direct": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000"
+      },
+      "query": {
+        "TL_POS_COALESCE_BYTES": "0"
+      }
+    },
+    "direct_coalesced": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000"
+      },
+      "query": {
+        "TL_POS_COALESCE_BYTES": "128"
+      }
+    },
+    "cap500": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000",
+        "TL_POS_CALLS_PER_K": "500"
+      },
+      "query": {}
+    },
+    "cap1000": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000",
+        "TL_POS_CALLS_PER_K": "1000"
+      },
+      "query": {}
+    }
+  },
+  "frame_windows": 512,
+  "builds": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "adaptive"
+    ],
+    [
+      0,
+      "direct"
+    ],
+    [
+      0,
+      "direct_coalesced"
+    ],
+    [
+      0,
+      "cap500"
+    ],
+    [
+      0,
+      "cap1000"
+    ],
+    [
+      0,
+      "cap1000"
+    ],
+    [
+      0,
+      "cap500"
+    ],
+    [
+      0,
+      "direct_coalesced"
+    ],
+    [
+      0,
+      "direct"
+    ],
+    [
+      0,
+      "adaptive"
+    ],
+    [
+      0,
+      "main"
+    ]
+  ],
+  "query_blocks": 1,
+  "runs": 5,
+  "threads": 4,
+  "builders": 4,
+  "cache_mib": 6144,
+  "memory_mib": 2048,
+  "build_mib": 256,
+  "stats": false,
+  "max_bytes": 536870912,
+  "max_rows": 2000000,
+  "timeout_s": 120,
+  "grace_s": 2,
+  "suite": "synthetic:bsbm",
+  "query_sha256": {
+    "bi_q1_factorized_tree": "4e35ddc2f9cd49bd04bd02a75de44d489f924945bbd200e6d45a9c4f1f8ea6b3",
+    "bi_q3_shared_ranges": "51c162d781688affc4d778ab18d3fb2efa0906f368f9bed150d4fd4df2464c45",
+    "bi_q4_expr_not_exists": "acc1178ca74002ba5f0eba8e28eea94238a70339589d2ea4d384be3feabc8c43"
+  }
+}

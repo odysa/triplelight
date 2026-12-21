@@ -21,6 +21,7 @@ TIMERS = ("ids_cold", "ids_warm", "http_cold", "http_warm")
 # captures can use that schema. Fresh trials require the current one.
 CAPTURES = {
     "shared-layout-v2": ("2d92be657740998c306d45bde188a536a72d84de42481f81f026746ef9c1d4f1", True),
+    "shared-layout-v3": ("ad9c2bfe44aa4e89820724c5907093e1abafc3f6dbb21ab3642ae6ac39a248ef", True),
 }
 
 
@@ -30,13 +31,6 @@ CONTRASTS = {
     "shared-layout-v3": (
         ("adaptive", "direct"), ("direct", "direct_coalesced"),
         ("direct_coalesced", "cap500"), ("direct_coalesced", "cap1000"), ("cap1000", "cap500"),
-    ),
-    "shared-layout-v4": (
-        ("cap1000", "cap500"), ("cap500", "profile500"), ("cap1000", "profile1000"),
-    ),
-    "shared-layout-v5": (
-        ("main", "packing_control"), ("packing_control", "packing"), ("packing_control", "gap"),
-        ("packing_control", "dictionary"), ("packing_control", "adaptive"), ("adaptive", "combined"),
     ),
 }
 

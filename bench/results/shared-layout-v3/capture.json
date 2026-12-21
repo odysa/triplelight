@@ -1,0 +1,30 @@
+{
+  "archive_sha256": "c920b49ff4dc44e0d9a220406aada51dda03bcffea2dc1268e9d91c9a5105924",
+  "driver": {
+    "revision": "9a6bf04cb5aec1afdf1f551260e451eb5fc28b93",
+    "driver_tar_sha256": "340e1a548bcf3ea1c587120e77c54bc1a791f8ac689e0018954817fc6feef8b9"
+  },
+  "programs": {
+    "main": {
+      "revision": "198e542090339656f5ed3cd02a8e35851b1cff90",
+      "worker_tar_sha256": "bbe5ca65ed4431ddb3366fe8bbff5f001422695cdf5c2bb8f01f1face7fc8452",
+      "tag": "crj6"
+    },
+    "adaptive": {
+      "revision": "a3355c414d33707af89d88dd52d65820e8cde149",
+      "worker_tar_sha256": "ebe67907c01a861dc1c0052d37299aab08468c758a205fe03c1e16fcd102f0d5",
+      "tag": "mix6"
+    },
+    "direct": {
+      "revision": "78912e40c8aecef429feadb2ed55f821af66c201",
+      "worker_tar_sha256": "71606a2d40ffd6afb695e67fa6d26d7cfe4e31916116551086bc280645c1015f",
+      "tag": "mix13"
+    },
+    "cap": {
+      "revision": "633d974744833baeaf91da8f4669f1836167cc4b",
+      "worker_tar_sha256": "1421d948c544ee3857327fa98b7e6757c3d85d4e2b219ef2bb553980b1a1a693",
+      "tag": "mix16"
+    }
+  },
+  "checksums_sha256": "6703232596e6aec282d6ea8549cf2be783832c31d92a2b14408e15edb6e850a4"
+}
