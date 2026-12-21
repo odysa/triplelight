@@ -4,11 +4,13 @@
 mod budget;
 mod labels;
 mod merge;
+mod output;
 mod words;
 pub use budget::WirePlan;
 
 use super::{catalog, mismatch, serial, Bounds, Label, MigrationWork, Relation, Triple};
 use crate::radical::{packed::Body, write_header, Column, Spans};
+use output::{Bounded, Output};
 use std::fs::File;
 use std::io::{self, BufWriter, Seek, SeekFrom, Write};
 
@@ -52,16 +54,11 @@ impl Relation {
             ));
         }
         file.rewind()?;
-        let mut work = WireWork::default();
-        let (cap, predicates) = plan.degrees();
-        let (mut outline, bounds) =
-            serial::outline(plan.guard(spo), cap, &mut work.build, &mut serial::Counts)?;
-        let keys = labels::Stream::new(file, bounds, predicates);
-        let mut catalog = catalog::Catalog::with_keys(bounds, work.build.counts.tokens, keys);
-        catalog::fill(pos, &mut outline, &mut work.build, &mut catalog)?;
-        let columns = outline.finish();
-        let encoded = catalog.finish(&mut work.build.counts, &mut work.build.label_mask_bytes)?;
-        publish(file, columns, encoded, &mut work)?;
+        let work = if plan.measured() {
+            construct(spo, pos, &mut Bounded::new(file, disk), plan)?
+        } else {
+            construct(spo, pos, file, plan)?
+        };
         if work.bytes > disk {
             return Err(mismatch());
         }
@@ -69,8 +66,30 @@ impl Relation {
     }
 }
 
+fn construct(
+    spo: impl IntoIterator<Item = io::Result<Triple>>,
+    pos: impl IntoIterator<Item = io::Result<Triple>>,
+    file: &mut impl Output,
+    plan: WirePlan,
+) -> io::Result<WireWork> {
+    let mut work = WireWork::default();
+    let (cap, predicates) = plan.degrees();
+    let (mut outline, bounds) =
+        serial::outline(plan.guard(spo), cap, &mut work.build, &mut serial::Counts)?;
+    let expected = plan.check_outline(&work.build, bounds)?;
+    let keys = labels::Stream::new(file, bounds, predicates);
+    let mut catalog = catalog::Catalog::with_keys(bounds, work.build.counts.tokens, keys, expected);
+    catalog::fill(pos, &mut outline, &mut work.build, &mut catalog)?;
+    let columns = outline.finish();
+    let encoded = catalog.finish(&mut work.build.counts, &mut work.build.label_mask_bytes)?;
+    work.build.counts.predicates = encoded.keys.predicates();
+    plan.check_postings(&work.build)?;
+    publish(file, columns, encoded, &mut work)?;
+    Ok(work)
+}
+
 fn publish(
-    file: &mut File,
+    file: &mut impl Output,
     (subjects, ranges, by_subject): (Column, Spans, Column),
     encoded: catalog::Encoded<labels::Labels>,
     work: &mut WireWork,
@@ -118,7 +137,7 @@ fn publish(
     let mut out = BufWriter::with_capacity(SECTION, &mut *file);
     tail.write(&mut out)?;
     out.flush()?;
-    work.bytes = out.get_ref().metadata()?.len();
+    work.bytes = out.get_ref().length()?;
     Ok(())
 }
 

@@ -318,19 +318,42 @@ fn checked(mode: &str, path: &str) -> io::Result<Relation> {
 }
 
 fn wire(args: &[String]) -> io::Result<()> {
-    let (block, limits, streams) = match args {
-        [mode,block,n,s,p] if mode=="wire-plan" => (block,[n,s,p],None),
-        [mode,kind,source,block,pos,image,n,s,p,memory,disk] if kind=="file" && mode!="wire-plan" => {
-            (block,[n,s,p],Some((mode,source,pos,image,memory,disk)))
-        }
-        _=>return Err(io::Error::other("wire-plan CAP N S P or pair-wire|native-wire file SPO CAP POS IMAGE N S P VECTOR_BYTES DISK_BYTES")),
-    };
+    use radical::stream::WirePlan;
     let count = |text: &String| text.parse::<usize>().map_err(io::Error::other);
-    let [n, s, p] = limits;
-    let plan = radical::stream::WirePlan::new(count(n)?, count(s)?, count(p)?, count(block)?)?;
+    let usage = || {
+        io::Error::other(concat!(
+        "wire-plan CAP N S P | census-plan CAP SPO_TXT POS_TXT | ",
+        "pair-wire|native-wire file SPO CAP POS IMAGE N S P VECTOR_BYTES DISK_BYTES | ",
+        "pair-bounded|native-bounded file SPO CAP POS IMAGE SPO_TXT POS_TXT VECTOR_BYTES DISK_BYTES"
+    ))
+    };
+    let [mode, rest @ ..] = args else {
+        return Err(usage());
+    };
+    let (block, dimensions, streams) = if mode.ends_with("-plan") {
+        let [cap, dims @ ..] = rest else {
+            return Err(usage());
+        };
+        (cap, dims, None)
+    } else {
+        let [kind, source, cap, pos, image, dims @ .., memory, disk] = rest else {
+            return Err(usage());
+        };
+        if kind != "file" {
+            return Err(usage());
+        }
+        (cap, dims, Some((source, pos, image, memory, disk)))
+    };
+    let cap = count(block)?;
+    let measured = mode == "census-plan" || mode.ends_with("-bounded");
+    let plan = match (measured, dimensions) {
+        (true, [a, b]) => WirePlan::from_census(cap, File::open(a)?, File::open(b)?)?,
+        (false, [n, s, p]) => WirePlan::new(count(n)?, count(s)?, count(p)?, cap)?,
+        _ => return Err(usage()),
+    };
     let [vectors, bytes] = plan.required();
     println!("vector_ceiling={vectors} image_ceiling={bytes}");
-    let Some((mode, source, pos, image, memory, disk)) = streams else {
+    let Some((source, pos, image, memory, disk)) = streams else {
         return Ok(());
     };
     let available = [count(memory)? as u64, count(disk)? as u64];
@@ -341,9 +364,10 @@ fn wire(args: &[String]) -> io::Result<()> {
         return Err(io::Error::other("two streams need separate inputs"));
     }
     let spo = input("file", source)?;
+    let native = mode.starts_with("native-");
     let labels = input("file", pos)?.map(|item| {
         item.map(|mut row| {
-            if mode == "native-wire" {
+            if native {
                 row.rotate_right(1);
             }
             row
@@ -358,6 +382,12 @@ fn wire(args: &[String]) -> io::Result<()> {
     file.sync_data()?;
     let w = result.build;
     let c = &w.counts;
+    if measured {
+        println!(
+            "receipt_match=1 span={} s_range={} enforced_bytes={bytes}",
+            w.longest_span, w.subject_range
+        );
+    }
     println!("source={} pos_source={} rows={} subjects={} heads={} labels={} predicates={} tokens={} giants={}",c.source,w.pos_source,c.distinct,c.subjects,c.heads,c.labels,c.predicates,c.tokens,c.giant_stars);
     println!(
         "bytes={} moved={} object_reads={} refills={} lookup_bytes={} label_mask_bytes={}",
@@ -373,10 +403,17 @@ fn wire(args: &[String]) -> io::Result<()> {
 
 fn main() -> io::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
-    if args
-        .first()
-        .is_some_and(|m| matches!(m.as_str(), "wire-plan" | "pair-wire" | "native-wire"))
-    {
+    if args.first().is_some_and(|m| {
+        matches!(
+            m.as_str(),
+            "wire-plan"
+                | "pair-wire"
+                | "native-wire"
+                | "census-plan"
+                | "pair-bounded"
+                | "native-bounded"
+        )
+    }) {
         return wire(&args);
     }
     if let [mode, path] = args.as_slice() {

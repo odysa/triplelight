@@ -100,6 +100,10 @@ pub struct MigrationWork {
     pub lookup_bytes: u64,
     pub label_mask_bytes: usize,
     pub largest_star: u32,
+    /// Maximum number of consecutive subject ranks sharing a token.
+    pub longest_span: u32,
+    /// Largest subject ID minus smallest, zero for an empty input.
+    pub subject_range: u64,
     pub largest_bucket: usize,
 }
 

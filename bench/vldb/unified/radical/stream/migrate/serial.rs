@@ -112,6 +112,7 @@ impl Starts {
         record.allocate(h);
         report.counts.heads = h;
         report.counts.tokens = tokens;
+        report.longest_span = longest;
         report.rank_bytes = domain.bytes();
         let explicit = longest > 1;
         let mut starts = Writer::new(0, final_start as u64);
@@ -243,6 +244,10 @@ impl Owners {
         report.counts.subjects = self.ids.len();
         report.counts.giant_stars = self.giants.len();
         report.largest_star = self.largest;
+        report.subject_range = match self.ids.as_slice() {
+            [first, .., last] => last - first,
+            _ => 0,
+        };
         Ok(self.table.seal(
             Domain::build(self.ids, self.giants, !R::REPLAY),
             report,
