@@ -795,3 +795,21 @@ For `N` residual edges, store `b` low bits per lifted value and set bit `i+(z_i 
 | [8](../bench/vldb/unified/succinct/results/a24-8/) | 62,208 | 205,760 | 105,888 | 12.71 / 460.46 |
 
 For citations at `r=1`, 346,977 surviving occurrences form 23,177 PO rows and 20,418 drops. The best split used nine low bits. The image fell from 1,272,872 to 1,175,088 B and median latency worsened from 1.75 to 2.25 µs. On repeated 1M, replica bytes fell 81% while p99 increased from 7.38 to 11.33 µs. Skew saved only 25,096 B. Uniform, tagged and sparse fell back to packed storage at all four widths. The [disabled control](../bench/vldb/unified/succinct/results/a24-off/) and enabled diagnostic runs still use distinct processes without balanced order.
+
+## A25 comparing projected reverse helpers against ordinary indexes
+
+`5e555902` measures each reverse microkernel against the same keys and expected answers. Both [training graphs](../bench/vldb/unified/succinct/results/frontier/a25-quotient-pos/) include a 32-call smoke round and a 512-call main panel. The latter records a primer and two full rotations per group. Each arm therefore appears 18 times for COUNT, 16 times for seek. Values below are medians of within-round quantiles. All COUNT probes on this native adapter used its fallback path. Reproduce the table using `python3 "$U/reverse_panel.py" --study frontier-a25-quotient-pos`.
+
+| Citations | COUNT sampled edges p50 / p99 µs | COUNT heavy p50 / p99 µs | Seek hit p50 / p99 µs |
+|---|---:|---:|---:|
+| A20 minimum | 34.33 / 554.10 | 579.90 / 9611.96 | 1.21 / 2.27 |
+| Greedy extraction | 28.62 / 211.48 | 1.00 / 2.02 | 1.25 / 3.15 |
+| Packed r=1 | 3.10 / 198.21 | 63.15 / 1930.40 | 1.21 / 2.33 |
+| Lifted r=1 | 3.33 / 196.88 | 64.04 / 1721.67 | 1.21 / 2.33 |
+| Lifted r=3 | 4.25 / 230.92 | 179.10 / 2269.40 | 1.25 / 2.60 |
+| Production | 7.85 / 38.62 | 16.10 / 44.69 | 0.71 / 4.58 |
+| Sorted POS | 0.83 / 4.77 | 4.12 / 13.81 | 0.27 / 0.90 |
+| Galloping POS | 0.54 / 4.35 | 4.25 / 14.23 | — |
+| Dense POS | 0.71 / 1.52 | 0.25 / 1.50 | 0.25 / 0.88 |
+
+The memory measures have different scopes. Sorted and dense controls used 3,378,824 and 73,263,912 allocated bytes for the single POS direction. A20 uses a 665,640-byte six-order serialized graph. Greedy spends only 44,192 more bytes here, including 70,647 occurrences across 256 selected descriptors. For the heavy cohort this choice was substantially faster than either partial replica. The lifted one-bit image was 1,175,088 bytes, improved the sampled median over production and had five times its p99. The data support distribution-specific selection, with no universal dominance. Neither the specialized in-memory controls nor their cost accounting represent end-to-end RDF systems.
