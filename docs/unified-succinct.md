@@ -3358,3 +3358,42 @@ of eligible codes and 31 nonempty row subsets of five irregularly
 spaced codes. Another 475 settings compare the bounds, relaxed sets,
 proved prices and final decisions with the grant graph and direct
 cuts. Both acceptance and fallback are exercised.
+
+### When the graph-free proof is cheaper
+
+The [A57 build panel](../bench/vldb/unified/succinct/results/stack-a57/)
+at `6a39997ae` compares A47's ternary hierarchy with the same A56
+policy under A50 `both` and A57 `stack`. Real pilots force movement at
+64 bytes. Regular and collision use the size guard at 64. The other
+five synthetic cases use the guard at zero. One instrumented primer
+per arm records grants, depth, price, selected columns and image hash.
+Three cyclic permutations followed individually by their reverses
+give six uninstrumented builds per arm. The replay checks arm identity
+and every hash, including prior A56 hashes on real and regular or
+collision graphs. The panel checks image equivalence only. It issues
+no SPARQL and uses no held-out data.
+
+| Graph | Stack result | Grants in A50 | A47 ms | A50 ms | A57 ms | RSS A50 / A57 MB |
+|---|---|---:|---:|---:|---:|---:|
+| Ontology | proved | 362 | 7.13 | 9.07 | 9.02 | 8.35 / 8.35 |
+| Citations | fallback | 79,735 | 34.94 | 47.48 | 50.62 | 31.24 / 31.24 |
+| Regular | proved | 234,111 | 114.65 | 124.14 | 113.72 | 80.40 / 79.59 |
+| Collision | proved | 234,111 | 115.62 | 124.35 | 113.73 | 81.36 / 81.18 |
+| Uniform | proved | 658,054 | 85.98 | 130.82 | 108.61 | 90.98 / 61.36 |
+| Skew | fallback | 501,008 | 114.22 | 166.75 | 181.10 | 92.08 / 91.28 |
+| Sparse | no candidate | 0 | 340.60 | 370.21 | 367.48 | 96.56 / 95.85 |
+| Repeated | fallback | 1,025 | 71.65 | 100.28 | 110.76 | 50.62 / 49.87 |
+| Tagged | proved | 0 | 247.62 | 268.04 | 267.41 | 70.36 / 69.95 |
+
+Values are medians of internal build time and process peak RSS in
+decimal MB on a shared machine. A57 saved planning time on regular
+and uniform. The differences from A47 on the regular graph are too
+small for a throughput claim. On skew A50 directly certifies a
+non-prefix set but A57 pays for a failed attempt first. Repeated
+already compresses nearly a million events into 1,025 vertices, so
+even a small linear pass costs extra. No control changes defaults.
+
+Audit with `python3 -B stack_panel.py --graph regular` and substitute
+the graph name. Replay with `--builder <main> --data <pilot-root>
+--output <new-dir>`. Supply `--reference <vertical-a56>` for a separate
+set of earlier receipts.
