@@ -736,3 +736,43 @@ The [294-process panel](../bench/vldb/unified/succinct/results/build-a22.csv) us
 | Sparse 1M | 255.08 | 254.47 | 361.91 | 217.48 | 407.30 | 229.47 |
 
 Citations with both enabled reached 8.34 million resident sorted edges/s and 26.8 MiB process RSS. It was 28% faster in elapsed build time and 6.2% smaller than greedy, while still slower than core. Skew showed a gain against both comparators. Repeated took longer than greedy at identical bytes. Plan alone dominated the three cases with no admitted extraction. Wall times include local contention, system CPU counters have coarse resolution and these numbers exclude RDF parsing, dictionary construction, sorting into SPO and writing the output.
+
+## A23 a controlled relaxation of single-copy storage
+
+A19’s generic reverse join still pays many inverse selects when lists hardly overlap. A23 asks how much *partial duplication* buys better filtering. The control keeps the same A20 minimum image, occupancy enabled and both construction accelerators. `b690b04b` adds an optional array of subject quotient codes, one per **residual** edge in the matrix’s terminal order. Reading any one quotient cannot in general identify the subject. The array nevertheless copies endpoint information, so the experiment charges every array word to `replicas` plus 16 framing bytes. These are hybrid results. A one-bit omission in particular approaches a duplicate subject stream.
+
+Let `S` be the residual subject cardinality and choose `0 < r < w(S)`. The stored code of an occurrence with dense subject ordinal `s` is `q=s>>r`. A packed array costs `8 ceil(n_res (w(S)−r)/64)` bytes. The first implementation operates on a 64-bit host with at most `2³²−1` residual edges. Other hosts, larger inputs, invalid shifts or tiny alphabets retain the exact unassisted relation. The joint price applies before adding this array. There is no claim that the same extraction minimizes the combined cost.
+
+**Schedule invariance.** For any feasible cuts in A18 the final edge order equals stable sort of the PSO source by bit reversal of the full fixed-width O code. Each wavelet matrix consumes its digit most significant bit first, making reversed digit bits the terminal sort key. Expanding a packet preserves the local suffix order. Induct on levels, since a subsequent stable digit sort places reversed bits of the next digit before all preceding bits and retains PS order on ties. Thus the terminal addresses for quotients can be computed without constructing the final matrices or running an inverse per occurrence. The builder assigns subject ordinals to PSO group starts, propagates them within groups and scatters by a single bit-reversed histogram. This takes `O(n_res + 2^D)` time and temporary `4(n_res + 2^D)` bytes in addition to the packed output, where `D` is residual O width. The histogram can be impractical on a large alphabet.
+
+```mermaid
+flowchart LR
+  subgraph exact["A20 residual"]
+    P["PSO stream"] --> B["Stable weighted bands"]
+    B --> X["Terminal intervals by PO"]
+    X --> V["Exact rank/select"]
+  end
+  subgraph assist["A23 optional copied information"]
+    P --> H["Stable bit-reversed histogram"]
+    H --> Q["Subject high bits in terminal order"]
+    X -->|"same positions"| Q
+    Q --> R["Merge equal quotient runs"]
+    R -->|"ambiguous only"| V
+  end
+```
+
+A reverse PO interval has increasing distinct subjects and hence nondecreasing quotients. Merge runs directly in the packed array. Disjoint quotient ranges cannot share a subject. An equal quotient restricts the residual subject interval to one aligned bucket of up to `2^r` ordinals and yields exact occurrence spans for both bindings in that bucket. Invoke the weighted subject join on those spans. When a bucket contains exactly two possible subjects and both spans are singletons, two direct tests of the lower subject distinguish all four assignments. Equal test bits give a singleton intersection and unequal bits prove disjointness. These buckets partition the true intersection in subject order. Both enumeration with early stop and COUNT remain exact. This resembles established [segment-wise intersection filtering](https://users.ece.cmu.edu/~franzf/papers/icde2020_zhang.pdf). Here terminal ranks simultaneously locate the coarse evidence and the exact subqueries, so the filter has no independent list or occurrence directory.
+
+Work is linear in examined quotients plus the sum of weighted subquery costs for shared buckets. These spans can still include every occurrence, and a highly unbalanced pair can pay for scanning most of the longer list. The implementation avoids extra query-time vectors. It bypasses the quotient walk for equal spans or a side covering the whole subject domain. The charge includes every packed word load including repeats. As with all existing prototype images, validation checks framing and numeric ranges on trusted inputs and does not reconstruct each claim before serving it.
+
+The [off](../bench/vldb/unified/succinct/results/a23-off/), [one](../bench/vldb/unified/succinct/results/a23-1/), [three](../bench/vldb/unified/succinct/results/a23-3/), [five](../bench/vldb/unified/succinct/results/a23-5/) and [eight](../bench/vldb/unified/succinct/results/a23-8/) arms set `TL_SUCCINCT_QUOTIENT` to the omitted bit count. All 35 graph/arm runs use one diagnostic process each. The enabled runs changed only PO intersection and PO COUNT work counters. [Tests](../bench/vldb/unified/succinct/quotient/tests.rs) also compare every quotient to full inverse navigation across every cut schedule on a five-bit O alphabet.
+
+| Citations, 512 PO counts | Image B | Copied B | p50 µs | p95 µs | p99 µs | Total ms | Inspected B |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Off | 665,640 | 0 | 26.75 | 212.79 | 591.92 | 30.62 | 30,772,000 |
+| r=1 | 1,272,872 | 607,216 | 1.75 | 28.00 | 165.88 | 6.22 | 6,100,432 |
+| r=3 | 1,186,128 | 520,472 | 2.13 | 58.13 | 311.63 | 8.11 | 8,809,032 |
+| r=5 | 1,099,384 | 433,728 | 5.17 | 96.88 | 437.67 | 15.07 | 13,885,480 |
+| r=8 | 969,264 | 303,608 | 14.88 | 151.88 | 603.17 | 33.57 | 23,195,888 |
+
+The one-bit omission reduced total time 4.9× while increasing bytes by 91%. The eight-bit omission was slower overall even with a better median. GO’s sampled pairs had no common subjects and mostly benefited from early rejection. The repeated 1M case nearly tripled its image at one-bit omission, from 430,416 to 1,274,056 B. Its nominal PO work increased from 292,400 to 378,024 B. This sensitivity motivates measuring substantially cheaper quotient representations and exact no-copy alternatives.

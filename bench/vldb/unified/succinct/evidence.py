@@ -41,6 +41,8 @@ A20 = "5cbb8bcd18a96d5a01a8aef81246e2b7d7e93e2e"
 JOINT = {f"a20-{extra}": A20 for extra in ("off", "0", "1", "5")}
 A21 = "c3b9c5b2d71a44e0e46bafad23ea796db2a97085"
 LIVE = {f"a21-{on}": A21 for on in ("0", "1")}
+A23 = "b690b04b3921079624a1dfcb654b885ac200f40e"
+QUOTIENT = {f"a23-{r}": A23 for r in ("off", "1", "3", "5", "8")}
 ASSEMBLY_DRIVER = "225603d4479db89bb8301117eabf9fb7af957d8d"
 PRICE_DRIVER = "67489e2e0e6105bb9d662ea5e718a291c2caff70"
 REVISIONS = {
@@ -59,6 +61,7 @@ REVISIONS = {
     **BANDS,
     **JOINT,
     **LIVE,
+    **QUOTIENT,
 }
 SCALE = {
     "a5-10m": REVISIONS["a5"],
@@ -106,12 +109,13 @@ def audit(path, fixture, version):
         n = 10_000_000
     require((int(meta["n"]), int(meta["probes"])) == (n, q), path)
     size = sum(int(meta[k]) for k in ("payload", "navigation", "framing", "replicas"))
-    require(size == int(meta["image"]) and int(meta["replicas"]) == 0, path)
+    partial = version in QUOTIENT and not version.endswith("-off")
+    require(size == int(meta["image"]) and (int(meta["replicas"]) > 0) == partial, path)
     require(meta["metered"] == "true" and len(rows) == 24, path)
     for op, r in rows.items():
         require(0 <= r["p50_ns"] <= r["p95_ns"] <= r["p99_ns"] <= r["ns"], (path, op))
         require(all(value >= 0 for value in r.values()), (path, op))
-    families = (SLICES, DIRECTORIES, ENVELOPES, BANDS, JOINT, LIVE)
+    families = (SLICES, DIRECTORIES, ENVELOPES, BANDS, JOINT, LIVE, QUOTIENT)
     leaves = version.endswith("-64") or any(version in family for family in families)
     for order in ("spo", "sop", "pso", "pos", "osp", "ops"):
         r = rows[f"scan_{order}"]
@@ -188,6 +192,24 @@ def audit_joint(path, policy):
     require([r | {"selected": 0} for r in original] == [r | {"selected": 0} for r in options], path)
 
 
+def audit_quotient(path, fixture, policy, counters):
+    meta, _ = read(path)
+    baseline = RESULTS / "a21-1" / path.name
+    reference = audit(baseline, fixture, "a21-1")
+    core, _ = read(baseline)
+    require(all(meta[k] == core[k] for k in ("payload", "navigation", "band_mask")), path)
+    require(int(meta["framing"]) == int(core["framing"]) + (0 if policy == "off" else 16), path)
+    changed = {op for op in counters if counters[op] != reference[op]}
+    require(changed == (set() if policy == "off" else {"intersect_po", "common_po"}), (path, changed))
+    if policy != "off":
+        n = next(item["residual"] for item in choices(baseline) if item["selected"])
+        leading = next(line for line in baseline.read_text().splitlines() if line.startswith("# order=spo "))
+        upper = int(leading.split()[2].split("=")[1])
+        # All seven selected residuals stay in their original width class.
+        bits = (upper - 1).bit_length() - int(policy)
+        require(int(meta["replicas"]) == ((n * bits + 63) // 64) * 8, path)
+
+
 def audit_all():
     for fixture in (*SYNTHETIC, *DUMPS):
         expected = None
@@ -200,6 +222,8 @@ def audit_all():
             if expected is None:
                 expected = outputs
             require(outputs == expected, (fixture, version, "result divergence"))
+            if version in QUOTIENT:
+                audit_quotient(path, fixture, version.split("-")[1], counters)
             if version in LIVE:
                 audit_joint(path, "0")
                 original = RESULTS / "a20-0" / path.name
@@ -335,6 +359,12 @@ def joint_env(goal, trace=True):
     return env
 
 
+def quotient_env(policy):
+    env = joint_env("0", trace=False)
+    env.update(TL_SUCCINCT_ASSEMBLY="both", TL_SUCCINCT_LIVE="1", TL_SUCCINCT_QUOTIENT=policy)
+    return env
+
+
 def replay(version, fixture, source, output):
     expected = RESULTS / version / f"{stem(fixture)}.csv"
     if version in SCALE:
@@ -354,7 +384,9 @@ def replay(version, fixture, source, output):
         timing = "-l" if platform.system() == "Darwin" else "-v"
         with path.open("xb") as out, path.with_suffix(".time").open("xb") as err:
             env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
-            if version in LIVE:
+            if version in QUOTIENT:
+                env.update(quotient_env(version.split("-")[1]))
+            elif version in LIVE:
                 env.update(joint_env("0"), TL_SUCCINCT_LIVE=version.split("-")[1])
             elif version in JOINT:
                 env.update(joint_env(version.split("-")[1]))
