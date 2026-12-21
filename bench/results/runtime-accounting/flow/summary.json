@@ -1,0 +1,994 @@
+{
+  "families": {
+    "alternating": {
+      "empty": 310,
+      "groups": 310,
+      "instances": 310,
+      "operations": {
+        "first_miss": {
+          "centers": 13920,
+          "fixed": 33234,
+          "primary": 19934
+        },
+        "matched_aligned": {
+          "centers": 13920,
+          "fixed": 27840,
+          "primary": 19934
+        },
+        "matched_scalar": {
+          "centers": 19004,
+          "fixed": 54080,
+          "primary": 19934
+        },
+        "reset_scalar": {
+          "centers": 19004,
+          "fixed": 38318,
+          "primary": 19934
+        }
+      },
+      "prices": {
+        "always_vs_clipped": {
+          "best": "7/6",
+          "better": 0,
+          "equal": 0,
+          "worse": 310,
+          "worst": "45/13"
+        },
+        "base_vs_clipped": {
+          "best": "7/6",
+          "better": 0,
+          "equal": 0,
+          "worse": 310,
+          "worst": "283443135642852/80708545669031"
+        },
+        "cyclic_vs_clipped": {
+          "best": "7/6",
+          "better": 0,
+          "equal": 0,
+          "worse": 310,
+          "worst": "769/130"
+        },
+        "cyclic_vs_first_miss": {
+          "best": "769/1345",
+          "better": 150,
+          "equal": 50,
+          "worse": 110,
+          "worst": "513/193"
+        },
+        "cyclic_vs_matched": {
+          "best": "19/33",
+          "better": 248,
+          "equal": 62,
+          "worse": 0,
+          "worst": "1"
+        },
+        "first_miss_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 10,
+          "worse": 300,
+          "worst": "269/26"
+        },
+        "first_miss_vs_reset_counts": {
+          "best": "193/256",
+          "better": 248,
+          "equal": 62,
+          "worse": 0,
+          "worst": "1"
+        },
+        "full_vs_clipped": {
+          "best": "7/6",
+          "better": 0,
+          "equal": 0,
+          "worse": 310,
+          "worst": "513/130"
+        },
+        "safe_vs_always": {
+          "best": "1",
+          "better": 0,
+          "equal": 62,
+          "worse": 248,
+          "worst": "208/189"
+        },
+        "safe_vs_base": {
+          "best": "5578002991233454495838537/5766665357317138671875000",
+          "better": 244,
+          "equal": 66,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_bound": {
+          "best": "55/114",
+          "better": 310,
+          "equal": 0,
+          "worse": 0,
+          "worst": "48951728087720523478594583813021625941949478797/53559587320783919039968168362975120544433593750"
+        },
+        "safe_vs_clipped": {
+          "best": "7/6",
+          "better": 0,
+          "equal": 0,
+          "worse": 310,
+          "worst": "48951728087720523478594583813021625941949478797/14094628242311557642096886411309242248535156250"
+        },
+        "safe_vs_first_miss": {
+          "best": "48951728087720523478594583813021625941949478797/145825192199300346374002401717007160186767578125",
+          "better": 224,
+          "equal": 6,
+          "worse": 80,
+          "worst": "3897/1625"
+        },
+        "safe_vs_full": {
+          "best": "3058998986655530122115040381560729495962090721/4011548038196366405827575363218784332275390625",
+          "better": 248,
+          "equal": 62,
+          "worse": 0,
+          "worst": "1"
+        },
+        "whole_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 310,
+          "worse": 0,
+          "worst": "1"
+        }
+      }
+    },
+    "dense": {
+      "empty": 96,
+      "groups": 264,
+      "instances": 96,
+      "operations": {
+        "first_miss": {
+          "centers": 3372,
+          "fixed": 8362,
+          "primary": 8646
+        },
+        "matched_aligned": {
+          "centers": 8759,
+          "fixed": 24868,
+          "primary": 22628
+        },
+        "matched_scalar": {
+          "centers": 23902,
+          "fixed": 81311,
+          "primary": 64642
+        },
+        "reset_scalar": {
+          "centers": 8683,
+          "fixed": 19630,
+          "primary": 23486
+        }
+      },
+      "prices": {
+        "always_vs_clipped": {
+          "best": "73/72",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "9/2"
+        },
+        "base_vs_clipped": {
+          "best": "233/216",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "9/2"
+        },
+        "cyclic_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 49,
+          "worse": 215,
+          "worst": "9/2"
+        },
+        "cyclic_vs_first_miss": {
+          "best": "8/35",
+          "better": 136,
+          "equal": 3,
+          "worse": 125,
+          "worst": "68/33"
+        },
+        "cyclic_vs_matched": {
+          "best": "16/641",
+          "better": 249,
+          "equal": 15,
+          "worse": 0,
+          "worst": "1"
+        },
+        "first_miss_vs_clipped": {
+          "best": "19/18",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "35/8"
+        },
+        "first_miss_vs_reset_counts": {
+          "best": "14/211",
+          "better": 90,
+          "equal": 6,
+          "worse": 0,
+          "worst": "1"
+        },
+        "full_vs_clipped": {
+          "best": "10/9",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "9/2"
+        },
+        "safe_vs_always": {
+          "best": "1",
+          "better": 0,
+          "equal": 27,
+          "worse": 69,
+          "worst": "91/81"
+        },
+        "safe_vs_base": {
+          "best": "2208/2261",
+          "better": 64,
+          "equal": 32,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_bound": {
+          "best": "33/91",
+          "better": 79,
+          "equal": 17,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_clipped": {
+          "best": "173/162",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "9/2"
+        },
+        "safe_vs_first_miss": {
+          "best": "1816/2793",
+          "better": 6,
+          "equal": 0,
+          "worse": 90,
+          "worst": "68/33"
+        },
+        "safe_vs_full": {
+          "best": "1421/1521",
+          "better": 69,
+          "equal": 27,
+          "worse": 0,
+          "worst": "1"
+        },
+        "whole_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 89,
+          "worse": 7,
+          "worst": "43/42"
+        }
+      }
+    },
+    "exhaustive": {
+      "empty": 34411,
+      "groups": 175936,
+      "instances": 47424,
+      "operations": {
+        "first_miss": {
+          "centers": 69657,
+          "fixed": 128797,
+          "primary": 135412
+        },
+        "matched_aligned": {
+          "centers": 250891,
+          "fixed": 550991,
+          "primary": 489828
+        },
+        "matched_scalar": {
+          "centers": 339238,
+          "fixed": 749420,
+          "primary": 747911
+        },
+        "reset_scalar": {
+          "centers": 90642,
+          "fixed": 155258,
+          "primary": 199975
+        }
+      },
+      "prices": {
+        "always_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 1465,
+          "worse": 32946,
+          "worst": "2"
+        },
+        "base_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 1465,
+          "worse": 32946,
+          "worst": "2"
+        },
+        "cyclic_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 26134,
+          "worse": 104481,
+          "worst": "3"
+        },
+        "cyclic_vs_first_miss": {
+          "best": "5/12",
+          "better": 24517,
+          "equal": 93836,
+          "worse": 57583,
+          "worst": "2"
+        },
+        "cyclic_vs_matched": {
+          "best": "2/11",
+          "better": 117860,
+          "equal": 58076,
+          "worse": 0,
+          "worst": "1"
+        },
+        "first_miss_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 11989,
+          "worse": 22422,
+          "worst": "9/2"
+        },
+        "first_miss_vs_reset_counts": {
+          "best": "3/11",
+          "better": 30494,
+          "equal": 16930,
+          "worse": 0,
+          "worst": "1"
+        },
+        "full_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 1465,
+          "worse": 32946,
+          "worst": "2"
+        },
+        "safe_vs_always": {
+          "best": "1",
+          "better": 0,
+          "equal": 33259,
+          "worse": 1152,
+          "worst": "23/21"
+        },
+        "safe_vs_base": {
+          "best": "116/117",
+          "better": 1080,
+          "equal": 33331,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_bound": {
+          "best": "3/7",
+          "better": 31706,
+          "equal": 2705,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 1465,
+          "worse": 32946,
+          "worst": "2"
+        },
+        "safe_vs_first_miss": {
+          "best": "5/12",
+          "better": 4616,
+          "equal": 5151,
+          "worse": 24644,
+          "worst": "2"
+        },
+        "safe_vs_full": {
+          "best": "23/24",
+          "better": 1152,
+          "equal": 33259,
+          "worse": 0,
+          "worst": "1"
+        },
+        "whole_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 34099,
+          "worse": 312,
+          "worst": "6/5"
+        }
+      }
+    },
+    "mixed": {
+      "empty": 96,
+      "groups": 264,
+      "instances": 96,
+      "operations": {
+        "first_miss": {
+          "centers": 2744,
+          "fixed": 5184,
+          "primary": 7929
+        },
+        "matched_aligned": {
+          "centers": 6079,
+          "fixed": 15187,
+          "primary": 18125
+        },
+        "matched_scalar": {
+          "centers": 23902,
+          "fixed": 65973,
+          "primary": 64642
+        },
+        "reset_scalar": {
+          "centers": 8683,
+          "fixed": 12965,
+          "primary": 23486
+        }
+      },
+      "prices": {
+        "always_vs_clipped": {
+          "best": "73/72",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "9/2"
+        },
+        "base_vs_clipped": {
+          "best": "233/216",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "9/2"
+        },
+        "cyclic_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 34,
+          "worse": 230,
+          "worst": "9/2"
+        },
+        "cyclic_vs_first_miss": {
+          "best": "16/117",
+          "better": 151,
+          "equal": 6,
+          "worse": 107,
+          "worst": "27/8"
+        },
+        "cyclic_vs_matched": {
+          "best": "8/163",
+          "better": 260,
+          "equal": 4,
+          "worse": 0,
+          "worst": "1"
+        },
+        "first_miss_vs_clipped": {
+          "best": "19/18",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "117/16"
+        },
+        "first_miss_vs_reset_counts": {
+          "best": "38/537",
+          "better": 95,
+          "equal": 1,
+          "worse": 0,
+          "worst": "1"
+        },
+        "full_vs_clipped": {
+          "best": "10/9",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "9/2"
+        },
+        "safe_vs_always": {
+          "best": "25019/26195",
+          "better": 1,
+          "equal": 25,
+          "worse": 70,
+          "worst": "91/81"
+        },
+        "safe_vs_base": {
+          "best": "2208/2261",
+          "better": 64,
+          "equal": 31,
+          "worse": 1,
+          "worst": "75057/74360"
+        },
+        "safe_vs_bound": {
+          "best": "33/91",
+          "better": 76,
+          "equal": 20,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_clipped": {
+          "best": "173/162",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "9/2"
+        },
+        "safe_vs_first_miss": {
+          "best": "1196/3173",
+          "better": 25,
+          "equal": 1,
+          "worse": 70,
+          "worst": "27/8"
+        },
+        "safe_vs_full": {
+          "best": "501/535",
+          "better": 70,
+          "equal": 25,
+          "worse": 1,
+          "worst": "25019/24674"
+        },
+        "whole_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 66,
+          "worse": 30,
+          "worst": "82/77"
+        }
+      }
+    },
+    "serial": {
+      "empty": 189,
+      "groups": 189,
+      "instances": 189,
+      "operations": {
+        "first_miss": {
+          "centers": 576,
+          "fixed": 1629,
+          "primary": 1344
+        },
+        "matched_aligned": {
+          "centers": 576,
+          "fixed": 963,
+          "primary": 1344
+        },
+        "matched_scalar": {
+          "centers": 576,
+          "fixed": 963,
+          "primary": 1785
+        },
+        "reset_scalar": {
+          "centers": 576,
+          "fixed": 1629,
+          "primary": 1785
+        }
+      },
+      "prices": {
+        "always_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 3,
+          "worse": 186,
+          "worst": "7/2"
+        },
+        "base_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 3,
+          "worse": 186,
+          "worst": "7/2"
+        },
+        "cyclic_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 3,
+          "worse": 186,
+          "worst": "6"
+        },
+        "cyclic_vs_first_miss": {
+          "best": "4/9",
+          "better": 138,
+          "equal": 18,
+          "worse": 33,
+          "worst": "7/2"
+        },
+        "cyclic_vs_matched": {
+          "best": "5/9",
+          "better": 189,
+          "equal": 0,
+          "worse": 0,
+          "worst": "12/13"
+        },
+        "first_miss_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 18,
+          "worse": 171,
+          "worst": "27/2"
+        },
+        "first_miss_vs_reset_counts": {
+          "best": "5/9",
+          "better": 189,
+          "equal": 0,
+          "worse": 0,
+          "worst": "27/28"
+        },
+        "full_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 3,
+          "worse": 186,
+          "worst": "7/2"
+        },
+        "safe_vs_always": {
+          "best": "1",
+          "better": 0,
+          "equal": 189,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_base": {
+          "best": "1",
+          "better": 0,
+          "equal": 189,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_bound": {
+          "best": "10/19",
+          "better": 124,
+          "equal": 65,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 3,
+          "worse": 186,
+          "worst": "7/2"
+        },
+        "safe_vs_first_miss": {
+          "best": "2/9",
+          "better": 162,
+          "equal": 8,
+          "worse": 19,
+          "worst": "7/2"
+        },
+        "safe_vs_full": {
+          "best": "1",
+          "better": 0,
+          "equal": 189,
+          "worse": 0,
+          "worst": "1"
+        },
+        "whole_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 189,
+          "worse": 0,
+          "worst": "1"
+        }
+      }
+    },
+    "sparse": {
+      "empty": 96,
+      "groups": 264,
+      "instances": 96,
+      "operations": {
+        "first_miss": {
+          "centers": 1044,
+          "fixed": 1531,
+          "primary": 3553
+        },
+        "matched_aligned": {
+          "centers": 2227,
+          "fixed": 4835,
+          "primary": 8133
+        },
+        "matched_scalar": {
+          "centers": 23902,
+          "fixed": 60173,
+          "primary": 64642
+        },
+        "reset_scalar": {
+          "centers": 8683,
+          "fixed": 9504,
+          "primary": 23486
+        }
+      },
+      "prices": {
+        "always_vs_clipped": {
+          "best": "41/40",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "9/2"
+        },
+        "base_vs_clipped": {
+          "best": "412/363",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "9/2"
+        },
+        "cyclic_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 8,
+          "worse": 256,
+          "worst": "9/2"
+        },
+        "cyclic_vs_first_miss": {
+          "best": "8/25",
+          "better": 153,
+          "equal": 10,
+          "worse": 101,
+          "worst": "45/17"
+        },
+        "cyclic_vs_matched": {
+          "best": "12/371",
+          "better": 264,
+          "equal": 0,
+          "worse": 0,
+          "worst": "26/31"
+        },
+        "first_miss_vs_clipped": {
+          "best": "49/45",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "50/9"
+        },
+        "first_miss_vs_reset_counts": {
+          "best": "14/367",
+          "better": 96,
+          "equal": 0,
+          "worse": 0,
+          "worst": "25/33"
+        },
+        "full_vs_clipped": {
+          "best": "140/121",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "9/2"
+        },
+        "safe_vs_always": {
+          "best": "22299/23465",
+          "better": 2,
+          "equal": 29,
+          "worse": 65,
+          "worst": "17/15"
+        },
+        "safe_vs_base": {
+          "best": "1305/1339",
+          "better": 59,
+          "equal": 35,
+          "worse": 2,
+          "worst": "1806219/1747601"
+        },
+        "safe_vs_bound": {
+          "best": "892/2457",
+          "better": 75,
+          "equal": 21,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_clipped": {
+          "best": "1228/1089",
+          "better": 0,
+          "equal": 0,
+          "worse": 96,
+          "worst": "9/2"
+        },
+        "safe_vs_first_miss": {
+          "best": "1153/2249",
+          "better": 42,
+          "equal": 2,
+          "worse": 52,
+          "worst": "45/17"
+        },
+        "safe_vs_full": {
+          "best": "113/120",
+          "better": 65,
+          "equal": 29,
+          "worse": 2,
+          "worst": "22299/21299"
+        },
+        "whole_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 71,
+          "worse": 25,
+          "worst": "57/47"
+        }
+      }
+    },
+    "static": {
+      "empty": 5,
+      "groups": 5,
+      "instances": 5,
+      "operations": {
+        "first_miss": {
+          "centers": 1109,
+          "fixed": 1109,
+          "primary": 1114
+        },
+        "matched_aligned": {
+          "centers": 9,
+          "fixed": 9,
+          "primary": 10
+        },
+        "matched_scalar": {
+          "centers": 1109,
+          "fixed": 1109,
+          "primary": 1114
+        },
+        "reset_scalar": {
+          "centers": 1109,
+          "fixed": 1109,
+          "primary": 1114
+        }
+      },
+      "prices": {
+        "always_vs_clipped": {
+          "best": "3/2",
+          "better": 0,
+          "equal": 0,
+          "worse": 5,
+          "worst": "3/2"
+        },
+        "base_vs_clipped": {
+          "best": "3/2",
+          "better": 0,
+          "equal": 0,
+          "worse": 5,
+          "worst": "3/2"
+        },
+        "cyclic_vs_clipped": {
+          "best": "3/2",
+          "better": 0,
+          "equal": 0,
+          "worse": 5,
+          "worst": "2"
+        },
+        "cyclic_vs_first_miss": {
+          "best": "4/2049",
+          "better": 4,
+          "equal": 1,
+          "worse": 0,
+          "worst": "1"
+        },
+        "cyclic_vs_matched": {
+          "best": "4/2049",
+          "better": 4,
+          "equal": 1,
+          "worse": 0,
+          "worst": "1"
+        },
+        "first_miss_vs_clipped": {
+          "best": "3/2",
+          "better": 0,
+          "equal": 0,
+          "worse": 5,
+          "worst": "2049/2"
+        },
+        "first_miss_vs_reset_counts": {
+          "best": "1",
+          "better": 0,
+          "equal": 5,
+          "worse": 0,
+          "worst": "1"
+        },
+        "full_vs_clipped": {
+          "best": "3/2",
+          "better": 0,
+          "equal": 0,
+          "worse": 5,
+          "worst": "3/2"
+        },
+        "safe_vs_always": {
+          "best": "1",
+          "better": 0,
+          "equal": 5,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_base": {
+          "best": "1",
+          "better": 0,
+          "equal": 5,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_bound": {
+          "best": "1",
+          "better": 0,
+          "equal": 5,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_clipped": {
+          "best": "3/2",
+          "better": 0,
+          "equal": 0,
+          "worse": 5,
+          "worst": "3/2"
+        },
+        "safe_vs_first_miss": {
+          "best": "1/683",
+          "better": 4,
+          "equal": 1,
+          "worse": 0,
+          "worst": "1"
+        },
+        "safe_vs_full": {
+          "best": "1",
+          "better": 0,
+          "equal": 5,
+          "worse": 0,
+          "worst": "1"
+        },
+        "whole_vs_clipped": {
+          "best": "1",
+          "better": 0,
+          "equal": 5,
+          "worse": 0,
+          "worst": "1"
+        }
+      }
+    },
+    "support": {
+      "empty": 0,
+      "groups": 264,
+      "instances": 96,
+      "operations": {
+        "first_miss": {
+          "centers": 96,
+          "fixed": 432,
+          "primary": 360
+        },
+        "matched_aligned": {
+          "centers": 264,
+          "fixed": 1248,
+          "primary": 990
+        },
+        "matched_scalar": {
+          "centers": 264,
+          "fixed": 1248,
+          "primary": 990
+        },
+        "reset_scalar": {
+          "centers": 96,
+          "fixed": 432,
+          "primary": 360
+        }
+      },
+      "prices": {
+        "cyclic_vs_first_miss": {
+          "best": "1",
+          "better": 0,
+          "equal": 264,
+          "worse": 0,
+          "worst": "1"
+        },
+        "cyclic_vs_matched": {
+          "best": "1",
+          "better": 0,
+          "equal": 264,
+          "worse": 0,
+          "worst": "1"
+        },
+        "first_miss_vs_reset_counts": {
+          "best": "1",
+          "better": 0,
+          "equal": 96,
+          "worse": 0,
+          "worst": "1"
+        }
+      }
+    }
+  },
+  "schema": 1,
+  "uncompressed_sha256": "db0d44047f1468c002a3da91aa6d8170d795b9148952bb39a1ed1ce4d01a67b4"
+}
