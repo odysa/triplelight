@@ -50,15 +50,71 @@ def scalar(value):
     return p
 
 
+def focused(path, draws, seed, limit, lanes=None):
+    """Collect whole postings of sampled terms, then the exact triangle closure."""
+    n, partial = divmod(path.stat().st_size, SPO.size)
+    if partial or not n or draws < 1 or limit < 1:
+        raise ValueError("invalid focus dimensions")
+    sample = []
+    with path.open("rb") as stream:
+        for pos in Random(seed).choices(range(n), k=draws):
+            stream.seek(SPO.size * pos)
+            sample.append(SPO.unpack(stream.read(SPO.size)))
+
+    sp = {(s, p) for s, p, _ in sample}
+    so = {(s, o) for s, _, o in sample}
+    po = {(p, o) for _, p, o in sample}
+    rows = set()
+    second = set()
+
+    def retain(row):
+        rows.add(row)
+        if len(rows) > limit:
+            raise ValueError("focus row budget exceeded")
+
+    seen = 0
+    for row in rows_from(path):
+        s, p, o = row
+        seen += 1
+        if lanes is not None:
+            suffix = o >> 60
+            edge = lanes[suffix]
+            if edge is None:
+                lanes[suffix] = [o, o]
+            elif edge[1] < o:
+                edge[1] = o
+            elif edge[0] > o:
+                edge[0] = o
+        if (s, p) in sp:
+            second.add((o, p))
+            retain(row)
+        elif (s, o) in so or (p, o) in po:
+            retain(row)
+    if seen != n:
+        raise ValueError("focus requires strictly ordered unique rows")
+    # For every join anchor s,p we have all x,y in N_p(s). Retain every
+    # outgoing p-edge of each such x, including x with a single witness.
+    second.difference_update(sp)
+    if second:
+        for row in rows_from(path):
+            if (row[0], row[1]) in second:
+                retain(row)
+    return sorted(rows), sample
+
+
 class Reference:
     """Only for manageable graphs. Release a full order before sorting the next."""
 
-    def __init__(self, path, draws, seed):
-        self.rows = list(rows_from(path))
-        if not self.rows or draws < 1:
-            raise ValueError("empty workload")
-        rng = Random(seed)
-        self.sample = rng.choices(self.rows, k=draws)
+    def __init__(self, path, draws, seed, focus_limit=None):
+        self.complete = focus_limit is None
+        if self.complete:
+            self.rows = list(rows_from(path))
+            if not self.rows or draws < 1:
+                raise ValueError("empty workload")
+            self.sample = Random(seed).choices(self.rows, k=draws)
+        else:
+            self.lanes = [None] * 16
+            self.rows, self.sample = focused(path, draws, seed, focus_limit, self.lanes)
         self.questions = []
         self.answers = []
         self.posts = {}
@@ -73,7 +129,8 @@ class Reference:
         for idx, order in enumerate(ORDERS):
             key = itemgetter(*order)
             records = sorted(self.rows, key=key)
-            self.add("range", [idx, [], 0, None], proof(records), f"full-{idx}")
+            if self.complete:
+                self.add("range", [idx, [], 0, None], proof(records), f"full-{idx}")
             for t in self.sample:
                 a, b, c = key(t)
                 lo = bisect_left(records, (a, b, 0), key=key)
@@ -105,7 +162,7 @@ class Reference:
                     j = bisect_left(records, candidate)
                     hit = int(j < len(records) and records[j] == candidate)
                     self.add("contains", candidate, scalar(hit), "high-bit")
-                for mask in range(8):
+                for mask in range(8) if self.complete else (3, 5, 6, 7):
                     # Scan chooses the last order with every fixed slot leading.
                     n = mask.bit_count()
                     choice = max(
@@ -170,5 +227,10 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--draws", type=int, required=True)
     parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument(
+        "--focus-limit",
+        type=int,
+        help="Complete sampled postings and joins only, capped retained rows",
+    )
     args = parser.parse_args()
-    Reference(args.input, args.draws, args.seed).generate(args.output)
+    Reference(args.input, args.draws, args.seed, args.focus_limit).generate(args.output)
