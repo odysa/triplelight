@@ -1,0 +1,1349 @@
+{
+  "archive": "d5dc0bf5b5c34e650591f920eaa93866e8c7a4344048d52477149c9667f96d26",
+  "frozen": {
+    "cohorts": {
+      "blank": {
+        "assigned": 11,
+        "mirrors": "7017f1c1b10b81884ffdb0e7362ae3d9ed2c6b3a4045eea0fe453a8deb3c79c0",
+        "rows": 284565,
+        "shapes": {
+          "joined": 5,
+          "multiple": 3,
+          "single": 3
+        }
+      },
+      "typed": {
+        "assigned": 77,
+        "mirrors": "8b368ea3890724516634323878a3d748b1d49b0acac45c8dd875a60e24a653ec",
+        "rows": 159010,
+        "shapes": {
+          "joined": 36,
+          "multiple": 19,
+          "single": 22
+        }
+      }
+    },
+    "controls": [
+      "direct",
+      "joined",
+      "follow"
+    ],
+    "limits": {
+      "cache_mb": 64,
+      "grace": 2,
+      "max_bytes": 67108864,
+      "max_rows": 500000,
+      "memory_mb": 128,
+      "minimum_free": 16106127360,
+      "scratch": 67108864,
+      "startup_timeout": 60,
+      "timeout": 3
+    },
+    "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+    "references": {
+      "derived-counts.json": "fbb698a6b6eaa30792e25b517d708a6743b99af1b128a0693acad65a9fe047e9",
+      "derived.json": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+      "sweep7-ids-counts.json": "0fc0540154e0636361a5cd5caf0dcc1e6588ce0175181df8d6f809094c4f4245",
+      "sweep7-ids.json": "e94e18de5e54574ff9538835a9b4904e7aa6aef91023b6009576c5caa356967c"
+    },
+    "schedule": "93b5662cb46dd2dce7a401de96b8deb66d6b6f29a6cd7e406bdc8fc86d17a32b",
+    "scheduled": 264,
+    "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+    "triples": 1253567798,
+    "worker": "b5abbe41f6eb871dcf5391640e591e7d81d79e49"
+  },
+  "groups": {
+    "blank": {
+      "all": {
+        "assigned": 11,
+        "checked": {
+          "joined": 5,
+          "multiple": 3,
+          "single": 3
+        },
+        "complete_work": {
+          "direct": 1675869,
+          "follow": 1714984,
+          "joined": 2043061,
+          "with_attempts": 11
+        },
+        "mirrors": "7017f1c1b10b81884ffdb0e7362ae3d9ed2c6b3a4045eea0fe453a8deb3c79c0",
+        "modes": {
+          "direct": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 33,
+              "peak_reserved_bytes": 1344,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 11
+            },
+            "peak": 288,
+            "recorded": 11,
+            "traced": 11,
+            "transitions_to_follow": {
+              "ok to ok": 11
+            },
+            "work": {
+              "components": 11,
+              "corrections": 0,
+              "counts": 1161288,
+              "descriptor_bytes": 1344,
+              "exceptions": 0,
+              "repeated": 0,
+              "seeks": 514581
+            }
+          },
+          "follow": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 33,
+              "peak_reserved_bytes": 1712,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 11
+            },
+            "peak": 400,
+            "recorded": 11,
+            "traced": 11,
+            "transitions_to_follow": {
+              "ok to ok": 11
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 783802,
+              "components": 11,
+              "corrections": 13787,
+              "counts": 1050044,
+              "credits": 182300,
+              "descriptor_bytes": 1344,
+              "exceptions": 11,
+              "heads_bytes": 368,
+              "heads_refused": 0,
+              "intersections": 11,
+              "joined": 5,
+              "last_candidates": 0,
+              "live": 99479,
+              "meetings": 217038,
+              "point_hits": 443856,
+              "point_reads": 559635,
+              "races": 0,
+              "repeated": 14208,
+              "seeks": 664940,
+              "sources": 23,
+              "unions": 8
+            }
+          },
+          "joined": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 33,
+              "peak_reserved_bytes": 1712,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 11
+            },
+            "peak": 400,
+            "recorded": 11,
+            "traced": 11,
+            "transitions_to_follow": {
+              "ok to ok": 11
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 783802,
+              "components": 11,
+              "corrections": 13787,
+              "counts": 934265,
+              "descriptor_bytes": 1344,
+              "exceptions": 11,
+              "heads_bytes": 368,
+              "heads_refused": 0,
+              "intersections": 11,
+              "joined": 5,
+              "last_candidates": 0,
+              "live": 99479,
+              "meetings": 217038,
+              "races": 0,
+              "repeated": 14208,
+              "seeks": 1108796,
+              "sources": 23,
+              "unions": 8
+            }
+          }
+        },
+        "pairwise": {
+          "follow_vs_direct": {
+            "fewer": 4,
+            "follow_probes": 1714984,
+            "more": 7,
+            "other_probes": 1675869
+          },
+          "follow_vs_joined": {
+            "fewer": 10,
+            "follow_probes": 1714984,
+            "more": 1,
+            "other_probes": 2043061
+          },
+          "joined_vs_direct": {
+            "fewer": 1,
+            "joined_probes": 2043061,
+            "more": 10,
+            "other_probes": 1675869
+          }
+        },
+        "rows": 284565,
+        "shapes": {
+          "joined": 5,
+          "multiple": 3,
+          "single": 3
+        },
+        "versus_direct": {
+          "fewer_to_fewer": 1,
+          "more_to_fewer": 3,
+          "more_to_more": 7
+        }
+      },
+      "joined": {
+        "assigned": 5,
+        "checked": {
+          "joined": 5
+        },
+        "complete_work": {
+          "direct": 1118906,
+          "follow": 1158818,
+          "joined": 1364978,
+          "with_attempts": 5
+        },
+        "mirrors": "dcb6549cf0517d3dc838903ca41aaebe988d9355ff51460173a8bfffe3c2cfa1",
+        "modes": {
+          "direct": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 15,
+              "peak_reserved_bytes": 704,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 5
+            },
+            "peak": 288,
+            "recorded": 5,
+            "traced": 5,
+            "transitions_to_follow": {
+              "ok to ok": 5
+            },
+            "work": {
+              "components": 5,
+              "corrections": 0,
+              "counts": 761685,
+              "descriptor_bytes": 704,
+              "exceptions": 0,
+              "repeated": 0,
+              "seeks": 357221
+            }
+          },
+          "follow": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 15,
+              "peak_reserved_bytes": 896,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 5
+            },
+            "peak": 400,
+            "recorded": 5,
+            "traced": 5,
+            "transitions_to_follow": {
+              "ok to ok": 5
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 783802,
+              "components": 5,
+              "corrections": 7074,
+              "counts": 726432,
+              "credits": 0,
+              "descriptor_bytes": 704,
+              "exceptions": 5,
+              "heads_bytes": 192,
+              "heads_refused": 0,
+              "intersections": 5,
+              "joined": 5,
+              "last_candidates": 0,
+              "live": 99479,
+              "meetings": 95801,
+              "point_hits": 237388,
+              "point_reads": 268616,
+              "races": 0,
+              "repeated": 7227,
+              "seeks": 432386,
+              "sources": 12,
+              "unions": 5
+            }
+          },
+          "joined": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 15,
+              "peak_reserved_bytes": 896,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 5
+            },
+            "peak": 400,
+            "recorded": 5,
+            "traced": 5,
+            "transitions_to_follow": {
+              "ok to ok": 5
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 783802,
+              "components": 5,
+              "corrections": 7074,
+              "counts": 695204,
+              "descriptor_bytes": 704,
+              "exceptions": 5,
+              "heads_bytes": 192,
+              "heads_refused": 0,
+              "intersections": 5,
+              "joined": 5,
+              "last_candidates": 0,
+              "live": 99479,
+              "meetings": 95801,
+              "races": 0,
+              "repeated": 7227,
+              "seeks": 669774,
+              "sources": 12,
+              "unions": 5
+            }
+          }
+        },
+        "pairwise": {
+          "follow_vs_direct": {
+            "follow_probes": 1158818,
+            "more": 5,
+            "other_probes": 1118906
+          },
+          "follow_vs_joined": {
+            "fewer": 5,
+            "follow_probes": 1158818,
+            "other_probes": 1364978
+          },
+          "joined_vs_direct": {
+            "joined_probes": 1364978,
+            "more": 5,
+            "other_probes": 1118906
+          }
+        },
+        "rows": 115076,
+        "shapes": {
+          "joined": 5
+        },
+        "versus_direct": {
+          "more_to_more": 5
+        }
+      },
+      "multiple": {
+        "assigned": 3,
+        "checked": {
+          "multiple": 3
+        },
+        "complete_work": {
+          "direct": 367691,
+          "follow": 375249,
+          "joined": 448117,
+          "with_attempts": 3
+        },
+        "mirrors": "20a0fb9d3b3703769618cc9a9f9915ac574281c9a18e02a149d3f4e53205cf67",
+        "modes": {
+          "direct": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 9,
+              "peak_reserved_bytes": 448,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 3
+            },
+            "peak": 192,
+            "recorded": 3,
+            "traced": 3,
+            "transitions_to_follow": {
+              "ok to ok": 3
+            },
+            "work": {
+              "components": 3,
+              "corrections": 0,
+              "counts": 304967,
+              "descriptor_bytes": 448,
+              "exceptions": 0,
+              "repeated": 0,
+              "seeks": 62724
+            }
+          },
+          "follow": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 9,
+              "peak_reserved_bytes": 624,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 3
+            },
+            "peak": 272,
+            "recorded": 3,
+            "traced": 3,
+            "transitions_to_follow": {
+              "ok to ok": 3
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 0,
+              "components": 3,
+              "corrections": 3143,
+              "counts": 242093,
+              "credits": 164135,
+              "descriptor_bytes": 448,
+              "exceptions": 3,
+              "heads_bytes": 176,
+              "heads_refused": 0,
+              "intersections": 3,
+              "joined": 0,
+              "last_candidates": 0,
+              "live": 0,
+              "meetings": 54314,
+              "point_hits": 142826,
+              "point_reads": 212784,
+              "races": 0,
+              "repeated": 3411,
+              "seeks": 133156,
+              "sources": 11,
+              "unions": 3
+            }
+          },
+          "joined": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 9,
+              "peak_reserved_bytes": 624,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 3
+            },
+            "peak": 272,
+            "recorded": 3,
+            "traced": 3,
+            "transitions_to_follow": {
+              "ok to ok": 3
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 0,
+              "components": 3,
+              "corrections": 3143,
+              "counts": 172135,
+              "descriptor_bytes": 448,
+              "exceptions": 3,
+              "heads_bytes": 176,
+              "heads_refused": 0,
+              "intersections": 3,
+              "joined": 0,
+              "last_candidates": 0,
+              "live": 0,
+              "meetings": 54314,
+              "races": 0,
+              "repeated": 3411,
+              "seeks": 275982,
+              "sources": 11,
+              "unions": 3
+            }
+          }
+        },
+        "pairwise": {
+          "follow_vs_direct": {
+            "fewer": 2,
+            "follow_probes": 375249,
+            "more": 1,
+            "other_probes": 367691
+          },
+          "follow_vs_joined": {
+            "fewer": 2,
+            "follow_probes": 375249,
+            "more": 1,
+            "other_probes": 448117
+          },
+          "joined_vs_direct": {
+            "fewer": 1,
+            "joined_probes": 448117,
+            "more": 2,
+            "other_probes": 367691
+          }
+        },
+        "rows": 69008,
+        "shapes": {
+          "multiple": 3
+        },
+        "versus_direct": {
+          "fewer_to_fewer": 1,
+          "more_to_fewer": 1,
+          "more_to_more": 1
+        }
+      },
+      "single": {
+        "assigned": 3,
+        "checked": {
+          "single": 3
+        },
+        "complete_work": {
+          "direct": 189272,
+          "follow": 180917,
+          "joined": 229966,
+          "with_attempts": 3
+        },
+        "mirrors": "6681aad6654afe34d1550d39fa261c3cc2298494672410c91c223591db0a1df1",
+        "modes": {
+          "direct": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 9,
+              "peak_reserved_bytes": 192,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 3
+            },
+            "peak": 64,
+            "recorded": 3,
+            "traced": 3,
+            "transitions_to_follow": {
+              "ok to ok": 3
+            },
+            "work": {
+              "components": 3,
+              "corrections": 0,
+              "counts": 94636,
+              "descriptor_bytes": 192,
+              "exceptions": 0,
+              "repeated": 0,
+              "seeks": 94636
+            }
+          },
+          "follow": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 9,
+              "peak_reserved_bytes": 192,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 3
+            },
+            "peak": 64,
+            "recorded": 3,
+            "traced": 3,
+            "transitions_to_follow": {
+              "ok to ok": 3
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 0,
+              "components": 3,
+              "corrections": 3570,
+              "counts": 81519,
+              "credits": 18165,
+              "descriptor_bytes": 192,
+              "exceptions": 3,
+              "heads_bytes": 0,
+              "heads_refused": 0,
+              "intersections": 3,
+              "joined": 0,
+              "last_candidates": 0,
+              "live": 0,
+              "meetings": 66923,
+              "point_hits": 63642,
+              "point_reads": 78235,
+              "races": 0,
+              "repeated": 3570,
+              "seeks": 99398,
+              "sources": 0,
+              "unions": 0
+            }
+          },
+          "joined": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 9,
+              "peak_reserved_bytes": 192,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 3
+            },
+            "peak": 64,
+            "recorded": 3,
+            "traced": 3,
+            "transitions_to_follow": {
+              "ok to ok": 3
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 0,
+              "components": 3,
+              "corrections": 3570,
+              "counts": 66926,
+              "descriptor_bytes": 192,
+              "exceptions": 3,
+              "heads_bytes": 0,
+              "heads_refused": 0,
+              "intersections": 3,
+              "joined": 0,
+              "last_candidates": 0,
+              "live": 0,
+              "meetings": 66923,
+              "races": 0,
+              "repeated": 3570,
+              "seeks": 163040,
+              "sources": 0,
+              "unions": 0
+            }
+          }
+        },
+        "pairwise": {
+          "follow_vs_direct": {
+            "fewer": 2,
+            "follow_probes": 180917,
+            "more": 1,
+            "other_probes": 189272
+          },
+          "follow_vs_joined": {
+            "fewer": 3,
+            "follow_probes": 180917,
+            "other_probes": 229966
+          },
+          "joined_vs_direct": {
+            "joined_probes": 229966,
+            "more": 3,
+            "other_probes": 189272
+          }
+        },
+        "rows": 100481,
+        "shapes": {
+          "single": 3
+        },
+        "versus_direct": {
+          "more_to_fewer": 2,
+          "more_to_more": 1
+        }
+      }
+    },
+    "typed": {
+      "all": {
+        "assigned": 77,
+        "checked": {
+          "joined": 32,
+          "multiple": 16,
+          "no_intersection": 9,
+          "single": 20
+        },
+        "complete_work": {
+          "direct": 2843939,
+          "follow": 2650148,
+          "joined": 2687614,
+          "with_attempts": 56
+        },
+        "mirrors": "8b368ea3890724516634323878a3d748b1d49b0acac45c8dd875a60e24a653ec",
+        "modes": {
+          "direct": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 231,
+              "peak_reserved_bytes": 9408,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 77
+            },
+            "peak": 448,
+            "recorded": 77,
+            "traced": 77,
+            "transitions_to_follow": {
+              "ok to ok": 77
+            },
+            "work": {
+              "components": 79,
+              "corrections": 0,
+              "counts": 1579004,
+              "descriptor_bytes": 9408,
+              "exceptions": 0,
+              "repeated": 0,
+              "seeks": 1264935
+            }
+          },
+          "follow": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 231,
+              "peak_reserved_bytes": 11840,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 77
+            },
+            "peak": 640,
+            "recorded": 77,
+            "traced": 77,
+            "transitions_to_follow": {
+              "ok to ok": 77
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 2415953,
+              "components": 79,
+              "corrections": 5632,
+              "counts": 1332216,
+              "credits": 33058,
+              "descriptor_bytes": 9408,
+              "exceptions": 69,
+              "heads_bytes": 2432,
+              "heads_refused": 0,
+              "intersections": 68,
+              "joined": 32,
+              "last_candidates": 0,
+              "live": 86910,
+              "meetings": 73564,
+              "point_hits": 71562,
+              "point_reads": 105658,
+              "races": 0,
+              "repeated": 5809,
+              "seeks": 1317932,
+              "sources": 116,
+              "unions": 48
+            }
+          },
+          "joined": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 231,
+              "peak_reserved_bytes": 11840,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 77
+            },
+            "peak": 640,
+            "recorded": 77,
+            "traced": 77,
+            "transitions_to_follow": {
+              "ok to ok": 77
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 2415953,
+              "components": 79,
+              "corrections": 5632,
+              "counts": 1298120,
+              "descriptor_bytes": 9408,
+              "exceptions": 69,
+              "heads_bytes": 2432,
+              "heads_refused": 0,
+              "intersections": 68,
+              "joined": 32,
+              "last_candidates": 0,
+              "live": 86910,
+              "meetings": 73564,
+              "races": 0,
+              "repeated": 5809,
+              "seeks": 1389494,
+              "sources": 116,
+              "unions": 48
+            }
+          }
+        },
+        "pairwise": {
+          "follow_vs_direct": {
+            "equal": 19,
+            "fewer": 16,
+            "follow_probes": 2650148,
+            "more": 42,
+            "other_probes": 2843939
+          },
+          "follow_vs_joined": {
+            "equal": 21,
+            "fewer": 40,
+            "follow_probes": 2650148,
+            "more": 16,
+            "other_probes": 2687614
+          },
+          "joined_vs_direct": {
+            "equal": 21,
+            "fewer": 13,
+            "joined_probes": 2687614,
+            "more": 43,
+            "other_probes": 2843939
+          }
+        },
+        "rows": 159010,
+        "shapes": {
+          "joined": 36,
+          "multiple": 19,
+          "single": 22
+        },
+        "versus_direct": {
+          "equal_to_equal": 18,
+          "equal_to_more": 3,
+          "fewer_to_fewer": 10,
+          "fewer_to_more": 3,
+          "more_to_equal": 1,
+          "more_to_fewer": 6,
+          "more_to_more": 36
+        }
+      },
+      "joined": {
+        "assigned": 36,
+        "checked": {
+          "joined": 32,
+          "no_intersection": 4
+        },
+        "complete_work": {
+          "direct": 2629498,
+          "follow": 2529270,
+          "joined": 2574296,
+          "with_attempts": 22
+        },
+        "mirrors": "3f263156d440d0110126e85364daa8faecac84d3f9231ed1012ee70a6b55b554",
+        "modes": {
+          "direct": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 108,
+              "peak_reserved_bytes": 5280,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 36
+            },
+            "peak": 448,
+            "recorded": 36,
+            "traced": 36,
+            "transitions_to_follow": {
+              "ok to ok": 36
+            },
+            "work": {
+              "components": 38,
+              "corrections": 0,
+              "counts": 1421451,
+              "descriptor_bytes": 5280,
+              "exceptions": 0,
+              "repeated": 0,
+              "seeks": 1208047
+            }
+          },
+          "follow": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 108,
+              "peak_reserved_bytes": 6656,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 36
+            },
+            "peak": 640,
+            "recorded": 36,
+            "traced": 36,
+            "transitions_to_follow": {
+              "ok to ok": 36
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 2415953,
+              "components": 38,
+              "corrections": 1141,
+              "counts": 1274945,
+              "credits": 0,
+              "descriptor_bytes": 5280,
+              "exceptions": 33,
+              "heads_bytes": 1376,
+              "heads_refused": 0,
+              "intersections": 32,
+              "joined": 32,
+              "last_candidates": 0,
+              "live": 86910,
+              "meetings": 53629,
+              "point_hits": 52056,
+              "point_reads": 59086,
+              "races": 0,
+              "repeated": 1227,
+              "seeks": 1254325,
+              "sources": 69,
+              "unions": 32
+            }
+          },
+          "joined": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 108,
+              "peak_reserved_bytes": 6656,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 36
+            },
+            "peak": 640,
+            "recorded": 36,
+            "traced": 36,
+            "transitions_to_follow": {
+              "ok to ok": 36
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 2415953,
+              "components": 38,
+              "corrections": 1141,
+              "counts": 1267915,
+              "descriptor_bytes": 5280,
+              "exceptions": 33,
+              "heads_bytes": 1376,
+              "heads_refused": 0,
+              "intersections": 32,
+              "joined": 32,
+              "last_candidates": 0,
+              "live": 86910,
+              "meetings": 53629,
+              "races": 0,
+              "repeated": 1227,
+              "seeks": 1306381,
+              "sources": 69,
+              "unions": 32
+            }
+          }
+        },
+        "pairwise": {
+          "follow_vs_direct": {
+            "equal": 12,
+            "fewer": 7,
+            "follow_probes": 2529270,
+            "more": 17,
+            "other_probes": 2629498
+          },
+          "follow_vs_joined": {
+            "equal": 14,
+            "fewer": 20,
+            "follow_probes": 2529270,
+            "more": 2,
+            "other_probes": 2574296
+          },
+          "joined_vs_direct": {
+            "equal": 12,
+            "fewer": 5,
+            "joined_probes": 2574296,
+            "more": 19,
+            "other_probes": 2629498
+          }
+        },
+        "rows": 92199,
+        "shapes": {
+          "joined": 36
+        },
+        "versus_direct": {
+          "equal_to_equal": 12,
+          "fewer_to_fewer": 5,
+          "more_to_fewer": 2,
+          "more_to_more": 17
+        }
+      },
+      "multiple": {
+        "assigned": 19,
+        "checked": {
+          "multiple": 16,
+          "no_intersection": 3
+        },
+        "complete_work": {
+          "direct": 186937,
+          "follow": 93455,
+          "joined": 85908,
+          "with_attempts": 16
+        },
+        "mirrors": "c4f4b0ea61bd0ece36638cad073d2ec86434a2570d848e154d1c3489a4b64a08",
+        "modes": {
+          "direct": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 57,
+              "peak_reserved_bytes": 2720,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 19
+            },
+            "peak": 416,
+            "recorded": 19,
+            "traced": 19,
+            "transitions_to_follow": {
+              "ok to ok": 19
+            },
+            "work": {
+              "components": 19,
+              "corrections": 0,
+              "counts": 143800,
+              "descriptor_bytes": 2720,
+              "exceptions": 0,
+              "repeated": 0,
+              "seeks": 43137
+            }
+          },
+          "follow": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 57,
+              "peak_reserved_bytes": 3776,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 19
+            },
+            "peak": 608,
+            "recorded": 19,
+            "traced": 19,
+            "transitions_to_follow": {
+              "ok to ok": 19
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 0,
+              "components": 19,
+              "corrections": 4402,
+              "counts": 47501,
+              "credits": 31056,
+              "descriptor_bytes": 2720,
+              "exceptions": 16,
+              "heads_bytes": 1056,
+              "heads_refused": 0,
+              "intersections": 16,
+              "joined": 0,
+              "last_candidates": 0,
+              "live": 0,
+              "meetings": 12096,
+              "point_hits": 17610,
+              "point_reads": 42767,
+              "races": 0,
+              "repeated": 4493,
+              "seeks": 45954,
+              "sources": 47,
+              "unions": 16
+            }
+          },
+          "joined": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 57,
+              "peak_reserved_bytes": 3776,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 19
+            },
+            "peak": 608,
+            "recorded": 19,
+            "traced": 19,
+            "transitions_to_follow": {
+              "ok to ok": 19
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 0,
+              "components": 19,
+              "corrections": 4402,
+              "counts": 22344,
+              "descriptor_bytes": 2720,
+              "exceptions": 16,
+              "heads_bytes": 1056,
+              "heads_refused": 0,
+              "intersections": 16,
+              "joined": 0,
+              "last_candidates": 0,
+              "live": 0,
+              "meetings": 12096,
+              "races": 0,
+              "repeated": 4493,
+              "seeks": 63564,
+              "sources": 47,
+              "unions": 16
+            }
+          }
+        },
+        "pairwise": {
+          "follow_vs_direct": {
+            "equal": 4,
+            "fewer": 6,
+            "follow_probes": 93455,
+            "more": 9,
+            "other_probes": 186937
+          },
+          "follow_vs_joined": {
+            "equal": 3,
+            "fewer": 11,
+            "follow_probes": 93455,
+            "more": 5,
+            "other_probes": 85908
+          },
+          "joined_vs_direct": {
+            "equal": 4,
+            "fewer": 3,
+            "joined_probes": 85908,
+            "more": 12,
+            "other_probes": 186937
+          }
+        },
+        "rows": 52967,
+        "shapes": {
+          "multiple": 19
+        },
+        "versus_direct": {
+          "equal_to_equal": 3,
+          "equal_to_more": 1,
+          "fewer_to_fewer": 2,
+          "fewer_to_more": 1,
+          "more_to_equal": 1,
+          "more_to_fewer": 4,
+          "more_to_more": 7
+        }
+      },
+      "single": {
+        "assigned": 22,
+        "checked": {
+          "no_intersection": 2,
+          "single": 20
+        },
+        "complete_work": {
+          "direct": 27504,
+          "follow": 27423,
+          "joined": 27410,
+          "with_attempts": 18
+        },
+        "mirrors": "1dd22fe502d1511eef479e65b3ca1702a7872274b0e572ee6c9545e710330998",
+        "modes": {
+          "direct": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 66,
+              "peak_reserved_bytes": 1408,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 22
+            },
+            "peak": 64,
+            "recorded": 22,
+            "traced": 22,
+            "transitions_to_follow": {
+              "ok to ok": 22
+            },
+            "work": {
+              "components": 22,
+              "corrections": 0,
+              "counts": 13753,
+              "descriptor_bytes": 1408,
+              "exceptions": 0,
+              "repeated": 0,
+              "seeks": 13751
+            }
+          },
+          "follow": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 66,
+              "peak_reserved_bytes": 1408,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 22
+            },
+            "peak": 64,
+            "recorded": 22,
+            "traced": 22,
+            "transitions_to_follow": {
+              "ok to ok": 22
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 0,
+              "components": 22,
+              "corrections": 89,
+              "counts": 9770,
+              "credits": 2002,
+              "descriptor_bytes": 1408,
+              "exceptions": 20,
+              "heads_bytes": 0,
+              "heads_refused": 0,
+              "intersections": 20,
+              "joined": 0,
+              "last_candidates": 0,
+              "live": 0,
+              "meetings": 7839,
+              "point_hits": 1896,
+              "point_reads": 3805,
+              "races": 0,
+              "repeated": 89,
+              "seeks": 17653,
+              "sources": 0,
+              "unions": 0
+            }
+          },
+          "joined": {
+            "invalid_trace": 0,
+            "memory": {
+              "flat_rows": 0,
+              "materialized_rows": 66,
+              "peak_reserved_bytes": 1408,
+              "refusals": 0,
+              "spill_bytes": 0
+            },
+            "outcomes": {
+              "ok": 22
+            },
+            "peak": 64,
+            "recorded": 22,
+            "traced": 22,
+            "transitions_to_follow": {
+              "ok to ok": 22
+            },
+            "work": {
+              "abandoned": 0,
+              "aliases": 0,
+              "base_probes": 0,
+              "components": 22,
+              "corrections": 89,
+              "counts": 7861,
+              "descriptor_bytes": 1408,
+              "exceptions": 20,
+              "heads_bytes": 0,
+              "heads_refused": 0,
+              "intersections": 20,
+              "joined": 0,
+              "last_candidates": 0,
+              "live": 0,
+              "meetings": 7839,
+              "races": 0,
+              "repeated": 89,
+              "seeks": 19549,
+              "sources": 0,
+              "unions": 0
+            }
+          }
+        },
+        "pairwise": {
+          "follow_vs_direct": {
+            "equal": 3,
+            "fewer": 3,
+            "follow_probes": 27423,
+            "more": 16,
+            "other_probes": 27504
+          },
+          "follow_vs_joined": {
+            "equal": 4,
+            "fewer": 9,
+            "follow_probes": 27423,
+            "more": 9,
+            "other_probes": 27410
+          },
+          "joined_vs_direct": {
+            "equal": 5,
+            "fewer": 5,
+            "joined_probes": 27410,
+            "more": 12,
+            "other_probes": 27504
+          }
+        },
+        "rows": 13844,
+        "shapes": {
+          "single": 22
+        },
+        "versus_direct": {
+          "equal_to_equal": 3,
+          "equal_to_more": 2,
+          "fewer_to_fewer": 3,
+          "fewer_to_more": 2,
+          "more_to_more": 12
+        }
+      }
+    }
+  },
+  "receipts": "5620d596cbe9db12252b3894a40f931f5502a3d4bd60e8a39f4814697b05dee5",
+  "worker": {
+    "revision": "b5abbe41f6eb871dcf5391640e591e7d81d79e49",
+    "sha256": "2f0f60571a0f863edc49564816d68f044deea5212e96c33ab22b5976c9382f9c"
+  }
+}

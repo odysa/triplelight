@@ -1,0 +1,57 @@
+{
+  "controls": {
+    "direct": "6bef49e1490675729d481c9baad3027b0fb80ecbcaab0b161f0ecd27b75d9703",
+    "joined": "25a4721365c39c6d1e0af31ade5d2f67b55e22145ea68a6725fcbf7295911501"
+  },
+  "groups": {
+    "blank": {
+      "ratios": {
+        "direct": {
+          "maximum": 1.1394324853228963,
+          "minimum": 0.7870886531199425,
+          "positive_denominators": 11
+        },
+        "joined": {
+          "maximum": 1.3332318001827597,
+          "minimum": 0.6985317037158559,
+          "positive_denominators": 11
+        }
+      },
+      "total": {
+        "direct": 1675869,
+        "follow": 1714984,
+        "joined": 2043061
+      },
+      "without_largest_direct": {
+        "direct": 928755,
+        "follow": 942933,
+        "joined": 1137456
+      }
+    },
+    "typed": {
+      "ratios": {
+        "direct": {
+          "maximum": 1.4998780190290315,
+          "minimum": 0.10321100917431193,
+          "positive_denominators": 76
+        },
+        "joined": {
+          "maximum": 1.7283011869436202,
+          "minimum": 0.637855579868709,
+          "positive_denominators": 76
+        }
+      },
+      "total": {
+        "direct": 2843939,
+        "follow": 2650148,
+        "joined": 2687614
+      },
+      "without_largest_direct": {
+        "direct": 1281159,
+        "follow": 1093649,
+        "joined": 1105618
+      }
+    }
+  },
+  "matched": 88
+}

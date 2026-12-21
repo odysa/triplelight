@@ -89,3 +89,77 @@ python3 -B -m unittest discover -s "$B" -p test_factor_follow_verified.py
 The same private files reproduce the aggregate report byte for
 byte. New captures can have different outcomes and archive hashes.
 The original SELECT completion rates are unchanged.
+
+## Outcomes
+
+All [264 requests](../../results/optional-follow-verified/report.json)
+returned the expected typed integer. The original 77 matched bags
+and the 11 independently known lengths remain separate. Every
+request produced a trace and a valid reservation report.
+Point reads activated on 56 primary and all 11 supplemental
+inputs. Nine primary inputs had no active intersection.
+
+| Group | Direct probes | Ordered probes | Point-read probes | Point hits | Point misses |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Primary 77 | 2,843,939 | 2,687,614 | 2,650,148 | 71,562 | 34,096 |
+| Supplemental 11 | 1,675,869 | 2,043,061 | 1,714,984 | 443,856 | 115,779 |
+
+The point reads saved exactly one seek per hit and paid one
+extra count per miss. Against ordered execution the resulting
+totals fell by 1.39 percent and 16.06 percent. Against direct
+execution, primary probes fell by 6.81 percent in aggregate
+while supplemental probes rose by 2.33 percent.
+
+| Candidate and control | Primary fewer / tied / more | Supplemental fewer / tied / more |
+| --- | ---: | ---: |
+| Ordered vs direct | 13 / 21 / 43 | 1 / 0 / 10 |
+| Point reads vs ordered | 40 / 21 / 16 | 10 / 0 / 1 |
+| Point reads vs direct | 16 / 19 / 42 | 4 / 0 / 7 |
+
+The original ordered schedule regressed on most primary cases
+and ten of eleven supplemental cases. Point reads left 42 of
+77 and seven of eleven worse than direct. Among the primary
+cases, six ordered losses became wins, one loss became a tie,
+three wins became losses and three ties became losses.
+For supplemental cases three ordered losses became wins.
+
+The primary reductions relative to ordered came from the 36
+joined cases. They saved 45,026 probes. Multiple-posting and
+single-posting cases paid 7,547 and 13 extra probes. All three
+supplemental strata used fewer total probes than ordered.
+No arm reported a memory refusal, flat rows or spills. Every
+arm reported three materialized rows per request in aggregate.
+The largest query reservation was 448 bytes direct and 640
+bytes for either ordered schedule on the primary set. For the
+supplemental set these figures were 288 and 400 bytes.
+
+## Additional control audit
+
+The [retrospective audit](../../results/optional-follow-verified/audit.json)
+pairs all 88 inputs with the earlier four-mode experiment.
+The direct and ordered controls reproduced every status,
+abort indicator, response and typed digest, plan counter and
+summarized memory field, despite different worker partitions.
+The digests cover those fields keyed by request hash.
+
+As a sensitivity check after seeing the data, remove the case
+with the largest direct probe count from each group. Resolve
+ties by the earlier rank. The omitted cases accounted for 54.95
+and 44.58 percent of their respective direct totals. Primary
+point reads still used 14.64 percent fewer probes than direct.
+Supplemental point reads still used 1.53 percent more.
+The largest per-input point-to-direct ratios were 1.500 and
+1.139. The primary ratios omit one zero denominator, which
+remains in the totals and tie counts. These are logical work
+measurements. They neither establish a speedup nor alter
+explicit answer completion.
+
+With both private captures retained, reproduce the additional
+audit using the same paths as above. `PREVIOUS` names the
+private directory of the earlier four-mode capture.
+
+```sh
+python3 -B "$B/factor_follow_audit.py" "$QUERIES" "$R" \
+  "$PREVIOUS" "$OUT/private" "$OUT/audit.json"
+cmp "$P/audit.json" "$OUT/audit.json"
+```
