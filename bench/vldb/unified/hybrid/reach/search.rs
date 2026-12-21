@@ -63,6 +63,7 @@ impl<D: Evidence> Cursor<D> {
 
     fn release(&self, budget: &mut Budget, stats: &mut Stats) {
         self.reached.release(stats);
+        self.discovered.release(stats);
         budget.used -= self.records();
         stats
             .tables

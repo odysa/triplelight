@@ -69,6 +69,8 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
     };
     let reuse = match request.reuse.as_deref() {
         None => Reuse::Separate,
+        Some("oldest") => Reuse::Oldest,
+        Some("newest") => Reuse::Newest,
         Some(_) if request.support.is_none() => {
             return Err(invalid("reuse requires pending support"))
         }
@@ -202,6 +204,16 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     "transient":t.transient[0],"transient_discovery":t.transient[1],
                     "grows":t.grows,"copied_words":t.copied_words,"shifted_words":t.shifted_words,
                     "lifts":t.lifts,"lifted_keys":t.lifted_keys,
+                });
+            }
+            if matches!(reuse, Reuse::Oldest | Reuse::Newest) {
+                let h = &counters.history;
+                out["history"] = json!({
+                    "pushes":h.pushes, "grows":h.grows, "copy_bound_words":h.copy_bound_words,
+                    "peak_bytes":h.peak_bytes,"peak_capacity_bytes":h.peak_capacity_bytes,
+                    "transient_bytes":h.transient_bytes, "peak_header_bytes":h.peak_header_bytes,
+                    "restarts":h.restarts, "probes":h.probes, "hits":h.hits,
+                    "table_transient_bytes":counters.tables.transient[0]
                 });
             }
             if request.support.is_some() {
