@@ -1,0 +1,165 @@
+{
+  "cases": {
+    "cursor": {
+      "TL_CRJ": "meeting",
+      "TL_CRJ_FACTOR": "contact-recover",
+      "TL_CRJ_FRAME": "carry",
+      "TL_CRJ_FRONTIER": "ordered",
+      "TL_CRJ_SWEEP": "row",
+      "TL_FACTOR_COUNT": "factor",
+      "TL_REPR_INTERSECT": "cursor"
+    },
+    "floor32": {
+      "TL_CRJ": "meeting",
+      "TL_CRJ_FACTOR": "contact-recover",
+      "TL_CRJ_FRAME": "carry",
+      "TL_CRJ_FRONTIER": "ordered",
+      "TL_CRJ_SWEEP": "row",
+      "TL_FACTOR_COUNT": "factor",
+      "TL_PACKED_BORROW": "1",
+      "TL_PACKED_GAPS": "words",
+      "TL_PACKED_LAYOUT": "adaptive",
+      "TL_PACKED_MIN_ROWS": "32",
+      "TL_PACKED_SOURCE": "all",
+      "TL_PACKED_TAIL": "full",
+      "TL_REPR_INTERSECT": "packed"
+    },
+    "packed": {
+      "TL_CRJ": "meeting",
+      "TL_CRJ_FACTOR": "contact-recover",
+      "TL_CRJ_FRAME": "carry",
+      "TL_CRJ_FRONTIER": "ordered",
+      "TL_CRJ_SWEEP": "row",
+      "TL_FACTOR_COUNT": "factor",
+      "TL_PACKED_BORROW": "1",
+      "TL_PACKED_GAPS": "words",
+      "TL_PACKED_LAYOUT": "adaptive",
+      "TL_PACKED_SOURCE": "all",
+      "TL_PACKED_TAIL": "full",
+      "TL_REPR_INTERSECT": "packed"
+    }
+  },
+  "graphs": {
+    "aliases-31": {
+      "count": 23,
+      "input": "4b2543da771402b7287b97dbf870bb43e5dcb85750f425876fb556d0ac2b8273",
+      "lengths": [
+        32,
+        31,
+        32
+      ],
+      "size": 123
+    },
+    "aliases-32": {
+      "count": 23,
+      "input": "d1a650d6daa4553b7a096f5c924564636d663bb96cc7684e383a3bd12ed42bbb",
+      "lengths": [
+        33,
+        32,
+        33
+      ],
+      "size": 126
+    },
+    "aliases-511": {
+      "count": 23,
+      "input": "aec66c4f930d7ebd27edcbb8ab7e92c44385cc0fd1dcac801e2007c2561ee1c3",
+      "lengths": [
+        512,
+        511,
+        512
+      ],
+      "size": 1563
+    },
+    "aliases-512": {
+      "count": 23,
+      "input": "427044ea4d26c208260cf1ffe599e0855d801e3b7ceed244064836ac7d86b347",
+      "lengths": [
+        513,
+        512,
+        513
+      ],
+      "size": 1566
+    },
+    "aliases-513": {
+      "count": 23,
+      "input": "7fd2129569fcfb59a11a0492b919fd223ecac7a81a1fba1752e9142f1341c31d",
+      "lengths": [
+        514,
+        513,
+        514
+      ],
+      "size": 1569
+    },
+    "original-31": {
+      "count": 11,
+      "input": "6affc173a7cf094ca8b19e08ce494de29bcc37ede2a0c463b6c4366034697398",
+      "lengths": [
+        32,
+        31,
+        32
+      ],
+      "size": 112
+    },
+    "original-32": {
+      "count": 11,
+      "input": "0118cd9de9576bb0ecff01ce0b68b5f9615da8dd0cadba073265250b1485ad8e",
+      "lengths": [
+        33,
+        32,
+        33
+      ],
+      "size": 115
+    },
+    "original-511": {
+      "count": 11,
+      "input": "1c50263c5c3e021f9e052baf4d395bf871e4d6db190a3be60485773d31ca6c22",
+      "lengths": [
+        512,
+        511,
+        512
+      ],
+      "size": 1552
+    },
+    "original-512": {
+      "count": 11,
+      "input": "9ab6dbcb209bb5ca57799c1e9470bc75c0e5d24a219a55a660e6bf886e5bc2d3",
+      "lengths": [
+        513,
+        512,
+        513
+      ],
+      "size": 1555
+    },
+    "original-513": {
+      "count": 11,
+      "input": "e082448793187918a846ddeaba819dee2dc2766c3189eb0aba369b4e2373ad0c",
+      "lengths": [
+        514,
+        513,
+        514
+      ],
+      "size": 1558
+    }
+  },
+  "layouts": {
+    "ordinary": {},
+    "shared": {
+      "TL_ADAPTIVE": "all",
+      "TL_BUILD_RUNS": "packed",
+      "TL_POS_CALL_BYTES": "64",
+      "TL_SHARED_POS": "share",
+      "TL_TERM_PACK": "iri"
+    }
+  },
+  "order": [
+    "--build-external",
+    "--orders=4",
+    "--parallel-load=1",
+    "--build-memory-mb=128"
+  ],
+  "original": "158dae0af3aa3d6c8e48c47cfe1bd55edaa09b5db0e6aefe18b3395cccdb7816",
+  "predicted_admission": {
+    "floor32": 32,
+    "packed": 512
+  }
+}
