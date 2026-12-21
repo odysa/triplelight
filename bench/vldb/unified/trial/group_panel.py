@@ -23,7 +23,8 @@ def execute(args):
     args.output.mkdir()
     pins = {k: identity(getattr(args, k)) for k in ("binary", "source", "expected")}
     settings = {"TL_SUCCINCT_CUTS": "span"}
-    schedule = [*MODES, *reversed(MODES)]
+    modes = ("subjects", "sparse", "refine") if args.refinement else MODES
+    schedule = [*modes, *reversed(modes)]
     save(
         args.output / "plan.json",
         dict(
@@ -96,6 +97,7 @@ if __name__ == "__main__":
         p.add_argument(k, type=Path)
     p.add_argument("--timeout", type=int, default=300)
     p.add_argument("--cache", choices=["cold", "warm", "unknown"], default="unknown")
+    p.add_argument("--refinement", action="store_true")
     opts = p.parse_args()
     if opts.timeout <= 0:
         p.error("timeout must be positive")

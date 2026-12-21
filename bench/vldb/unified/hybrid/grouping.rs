@@ -4,12 +4,15 @@
 //! supplies every p and o. The reverse construction is symmetric.
 use super::{Directory, Fibers, Gap, Relation, Triple, Walk};
 use std::ops::Range;
+mod refine;
 
 #[derive(Clone, Copy)]
 enum Build {
     Independent,
     Subjects,
     Objects,
+    Refine,
+    Sparse,
 }
 
 pub(super) fn build<const J: bool>(sorted: &[Triple]) -> Option<Fibers<J>> {
@@ -23,6 +26,8 @@ pub(super) fn build<const J: bool>(sorted: &[Triple]) -> Option<Fibers<J>> {
         Ok("independent") => Build::Independent,
         Ok("subjects") => Build::Subjects,
         Ok("objects") => Build::Objects,
+        Ok("refine") => Build::Refine,
+        Ok("sparse") => Build::Sparse,
         _ => return None,
     };
     Some(assemble(sorted, mode))
@@ -43,7 +48,12 @@ fn assemble<const J: bool>(input: &[Triple], mode: Build) -> Fibers<J> {
     } else {
         rows
     };
-    let second_map = partition(input, 2 - first, &mut removed, filter, count);
+    let second_map = match mode {
+        Build::Refine | Build::Sparse => {
+            refine::objects(input, &mut removed, matches!(mode, Build::Sparse))
+        }
+        _ => partition(input, 2 - first, &mut removed, filter, count),
+    };
     let (subjects, objects) = if first == 0 {
         (first_map, second_map)
     } else {
@@ -127,7 +137,13 @@ mod tests {
         rows.sort_unstable();
         let mut reference = Vec::new();
         Fibers::<false>::build(rows).write(&mut reference).unwrap();
-        for policy in [Build::Independent, Build::Subjects, Build::Objects] {
+        for policy in [
+            Build::Independent,
+            Build::Subjects,
+            Build::Objects,
+            Build::Refine,
+            Build::Sparse,
+        ] {
             let mut test = Vec::new();
             assemble::<false>(rows, policy).write(&mut test).unwrap();
             assert_eq!(test, reference);
