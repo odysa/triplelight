@@ -1,0 +1,105 @@
+{
+  "all": {
+    "local": {
+      "declined": 40,
+      "ineligible": 3,
+      "posting": 4
+    },
+    "local_probes": 52000965,
+    "n": 47,
+    "pooled": {
+      "declined": 11,
+      "fence": 28,
+      "ineligible": 3,
+      "posting": 4,
+      "window": 1
+    },
+    "pooled_probes": 50882562,
+    "savings": 1118403,
+    "shapes": {
+      "balanced": 13,
+      "eligible": 29,
+      "inactive": 3,
+      "small": 2
+    }
+  },
+  "groups": {
+    "blank": {
+      "local": {
+        "declined": 3
+      },
+      "local_probes": 1024918,
+      "n": 3,
+      "pooled": {
+        "declined": 1,
+        "fence": 2
+      },
+      "pooled_probes": 964178,
+      "savings": 60740,
+      "shapes": {
+        "balanced": 1,
+        "eligible": 2
+      }
+    },
+    "native": {
+      "local": {
+        "declined": 11
+      },
+      "local_probes": 41560787,
+      "n": 11,
+      "pooled": {
+        "declined": 4,
+        "fence": 6,
+        "window": 1
+      },
+      "pooled_probes": 40731738,
+      "savings": 829049,
+      "shapes": {
+        "balanced": 4,
+        "eligible": 7
+      }
+    },
+    "open": {
+      "local": {
+        "declined": 7
+      },
+      "local_probes": 8572368,
+      "n": 7,
+      "pooled": {
+        "declined": 1,
+        "fence": 6
+      },
+      "pooled_probes": 8514176,
+      "savings": 58192,
+      "shapes": {
+        "balanced": 1,
+        "eligible": 6
+      }
+    },
+    "typed": {
+      "local": {
+        "declined": 19,
+        "ineligible": 3,
+        "posting": 4
+      },
+      "local_probes": 842892,
+      "n": 26,
+      "pooled": {
+        "declined": 5,
+        "fence": 14,
+        "ineligible": 3,
+        "posting": 4
+      },
+      "pooled_probes": 672470,
+      "savings": 170422,
+      "shapes": {
+        "balanced": 7,
+        "eligible": 14,
+        "inactive": 3,
+        "small": 2
+      }
+    }
+  },
+  "plan": "4e7c67ce6887c9c853de9bafa78a439e788a9bb4189c68e057cf14af38e46a77",
+  "prior": "81d0c1796269a9ec904744cb4ce268bac527e706e5d846a68df85d6e1c944369"
+}
