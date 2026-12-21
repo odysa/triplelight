@@ -20,14 +20,18 @@ pub(super) struct Replay {
 
 impl Replay {
     pub(super) fn new(rows: usize, layout: Layout, space: &mut Space<'_>) -> Option<Self> {
-        let encoding = if layout == Layout::Suffix {
-            let mut planes: [Vec<u8>; 4] = Default::default();
-            space.grow(&mut planes[0], rows)?;
-            Encoding::Suffix(planes)
-        } else {
-            let mut plain = Vec::new();
-            space.grow(&mut plain, rows)?;
-            Encoding::Plain(plain)
+        let encoding = match layout {
+            Layout::Suffix => {
+                let mut planes: [Vec<u8>; 4] = Default::default();
+                space.grow(&mut planes[0], rows)?;
+                Encoding::Suffix(planes)
+            }
+            Layout::Plain => {
+                let mut plain = Vec::new();
+                space.grow(&mut plain, rows)?;
+                Encoding::Plain(plain)
+            }
+            Layout::Slot { .. } => return None,
         };
         Some(Self { rows, encoding })
     }
