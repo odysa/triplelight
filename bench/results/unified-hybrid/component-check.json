@@ -1,0 +1,490 @@
+{
+  "binaries": {
+    "g2": {
+      "bytes": 16572880,
+      "sha256": "166cb12a9d0f7b1542e1d895b1403ec7c964071607ae50600a8319eef8b9c5cc"
+    },
+    "g4": {
+      "bytes": 16562784,
+      "sha256": "a15fa0d1f08c82b2bcd5bdae74c4e88a65bf1e827941769579282d4b17ab55a0"
+    },
+    "g7": {
+      "bytes": 16672880,
+      "sha256": "91e8ce21b978948f1b782372ceb68efb03b49b6cb32e316cba4c797363acbdc8"
+    }
+  },
+  "builds": {
+    "citations": {
+      "image": {
+        "bytes": 805160,
+        "sha256": "34c037ac1784478e07b4fd32b8a081b6df89fce4e1e4cdc7f1d1e3a51e5cf531"
+      },
+      "max_rss_bytes": {
+        "independent": [
+          19382272,
+          19382272
+        ],
+        "objects": [
+          19382272,
+          19415040
+        ],
+        "reference": [
+          43433984,
+          43384832
+        ],
+        "subjects": [
+          19398656,
+          19415040
+        ]
+      },
+      "rows": {
+        "bytes": 8467368,
+        "sha256": "b6f7c27db363f9d190d9a806a1bc421b60b206ca18c9f036b4ee601786014e4a"
+      }
+    },
+    "compact": {
+      "image": {
+        "bytes": 954032,
+        "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+      },
+      "max_rss_bytes": {
+        "independent": [
+          27033600,
+          27000832
+        ],
+        "objects": [
+          20381696,
+          20905984
+        ],
+        "reference": [
+          39174144,
+          37175296
+        ],
+        "subjects": [
+          27082752,
+          23298048
+        ]
+      },
+      "rows": {
+        "bytes": 7192656,
+        "sha256": "16715ad538bc4eb29eeffb3373fc9146d1801c5f441c1ddf280464f176a89380"
+      }
+    },
+    "expanded": {
+      "image": {
+        "bytes": 2599320,
+        "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+      },
+      "max_rss_bytes": {
+        "independent": [
+          82313216,
+          76955648
+        ],
+        "objects": [
+          76152832,
+          75972608
+        ],
+        "reference": [
+          118734848,
+          120160256
+        ],
+        "subjects": [
+          79462400,
+          73220096
+        ]
+      },
+      "rows": {
+        "bytes": 24042960,
+        "sha256": "4282041365cd7aa9dab378f66ec1f6e9712346ae47cb741abfdacb648ec091ac"
+      }
+    },
+    "ontology": {
+      "image": {
+        "bytes": 188616,
+        "sha256": "b747302501ab715c3f21ed75713c4827d2c4534f268e7ebd6e1ca9dca8a0ad7c"
+      },
+      "max_rss_bytes": {
+        "independent": [
+          7946240,
+          7929856
+        ],
+        "objects": [
+          7946240,
+          7946240
+        ],
+        "reference": [
+          11747328,
+          11681792
+        ],
+        "subjects": [
+          7979008,
+          8224768
+        ]
+      },
+      "rows": {
+        "bytes": 1715904,
+        "sha256": "14de55904eca82e8a19ae33e36ebccad2ed065ad2cd2486c8a8ee0a61699b5b2"
+      }
+    },
+    "skew": {
+      "image": {
+        "bytes": 28682776,
+        "sha256": "a2c6cf690f04e13307fd2f94d899276633e4f8c18e262fd96ac5ca5f3a370377"
+      },
+      "max_rss_bytes": {
+        "independent": [
+          488341504,
+          487063552
+        ],
+        "objects": [
+          488046592,
+          487047168
+        ],
+        "reference": [
+          1089601536,
+          1087881216
+        ],
+        "subjects": [
+          488210432,
+          486998016
+        ]
+      },
+      "rows": {
+        "bytes": 240000000,
+        "sha256": "6b78433760f3a1c8aa79f958fe34fc5f1925a1bfa1629299a4f57c17e5c56a8d"
+      }
+    }
+  },
+  "revisions": {
+    "g2": "ac81ab53914aacd22d39aa6880e83b34873c1c5e",
+    "g4": "1b206ccacd55f7fdf990bb429d0199021730d2b3",
+    "g7": "bab36863a4482187d0d8ce021fca2ccb2f918cd8"
+  },
+  "yago": {
+    "compact": {
+      "baseline_bytes": 9270738,
+      "bytes_over_12": 90523,
+      "campaigns": {
+        "extended": {
+          "arms": {
+            "D-span": {
+              "memory_limit": 4,
+              "ok": 764
+            },
+            "G-joint-span-bounded": {
+              "memory_limit": 4,
+              "ok": 764
+            },
+            "G-role-span-bounded": {
+              "memory_limit": 4,
+              "ok": 764
+            }
+          },
+          "cases": 192,
+          "reference": "2e59b7f6e727b338aab294c8d6ae3124d4b5de49b4c85f8bd468b9eba2fd1090"
+        },
+        "primary": {
+          "arms": {
+            "D-span": {
+              "memory_limit": 4,
+              "ok": 148
+            },
+            "G-joint-span-bounded": {
+              "memory_limit": 4,
+              "ok": 148
+            },
+            "G-role-span-bounded": {
+              "memory_limit": 4,
+              "ok": 148
+            }
+          },
+          "cases": 38,
+          "reference": "27003ae1ffa11f1581fa69caaf4f03a38300539caa96dd701229795347675e58"
+        }
+      },
+      "graph": {
+        "bytes": 48295893,
+        "sha256": "bfdf618c237b6cee359d1b9e321ba0a0a1f054d356fc298ea1c8339f24115ec2"
+      },
+      "images": {
+        "D": {
+          "bytes": 1866384,
+          "parts": {
+            "framing": 120,
+            "navigation": 946256,
+            "payload": 920008,
+            "replicas": 0,
+            "total": 1866384
+          },
+          "sha256": "26d1a2bc1c3b0cc470f68d9eea2ddc0b41a4ea09cb13067379d18a1f16f9d1d5"
+        },
+        "D-span": {
+          "bytes": 1090744,
+          "parts": {
+            "framing": 176,
+            "navigation": 170560,
+            "payload": 920008,
+            "replicas": 0,
+            "total": 1090744
+          },
+          "sha256": "08520dda90f746f34eb616eb05282d2fc460525c64e3def1e7a1c8b9fcb10c9a"
+        },
+        "G-joint": {
+          "bytes": 2192080,
+          "parts": {
+            "framing": 232,
+            "navigation": 1403512,
+            "payload": 788336,
+            "replicas": 0,
+            "total": 2192080
+          },
+          "sha256": "6a730ed417cf41403abac6f3e973386e20edbee84592ef99759649a440bab3bd"
+        },
+        "G-joint-span": {
+          "bytes": 991544,
+          "parts": {
+            "framing": 328,
+            "navigation": 202880,
+            "payload": 788336,
+            "replicas": 0,
+            "total": 991544
+          },
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "G-role": {
+          "bytes": 1806344,
+          "parts": {
+            "framing": 296,
+            "navigation": 1070848,
+            "payload": 735200,
+            "replicas": 0,
+            "total": 1806344
+          },
+          "sha256": "8b16f8920c4cb95a7622b2834f641deeb019f94b779f3cdd5dd44e7cc55c1870"
+        },
+        "G-role-span": {
+          "bytes": 954032,
+          "parts": {
+            "framing": 400,
+            "navigation": 218432,
+            "payload": 735200,
+            "replicas": 0,
+            "total": 954032
+          },
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        }
+      },
+      "native": {
+        "MANIFEST": {
+          "bytes": 170,
+          "sha256": "7203a2df6acc7fd05aae39b9f5d2cb6ac13fa6280adfbe5d259e41b6e5a693e9"
+        },
+        "dictionary.unified": {
+          "bytes": 4080953,
+          "sha256": "167fcbdd6c06014d5742fba0afed350d6959ea5b8510a9ec4511b1b7ad6d05b2"
+        },
+        "osp": {
+          "bytes": 1385692,
+          "sha256": "0d51f71f742f8676f8ab4e7e983947d945a1d35f2fa3f7f41beacc8e54c3b5c2"
+        },
+        "pos": {
+          "bytes": 1094199,
+          "sha256": "7540703b7a5fba44ea2348852d44f6d9619dc16184beea007c1f5526b2e2cdb9"
+        },
+        "pso": {
+          "bytes": 1119172,
+          "sha256": "fe700b76d60ea0b0ab441db71c0619cfdca075b4d06ad87c93b31e19bee3f340"
+        },
+        "spo": {
+          "bytes": 1590552,
+          "sha256": "f52bbca06fa550260227b2131af7651534686ba23ddf3f067d7f623d89ba62d3"
+        }
+      },
+      "packed_role_total": 3686851,
+      "packed_terms": {
+        "MANIFEST": {
+          "bytes": 170,
+          "sha256": "6d26d0b4aae1dcd22e68615d40e8b456ba46abc75c78e0036b4abacc64f8fe90"
+        },
+        "dictionary.unified": {
+          "bytes": 2732649,
+          "sha256": "d5021de2a88d693ae98099bcc3966df5362344346371d1e0c69b1e8b8e3537fa"
+        }
+      },
+      "rows": {
+        "bytes": 7192656,
+        "sha256": "16715ad538bc4eb29eeffb3373fc9146d1801c5f441c1ddf280464f176a89380"
+      },
+      "triples": 299694,
+      "with_native_terms": {
+        "D": 5947507,
+        "D-span": 5171867,
+        "G-joint": 6273203,
+        "G-joint-span": 5072667,
+        "G-role": 5887467,
+        "G-role-span": 5035155
+      }
+    },
+    "expanded": {
+      "baseline_bytes": 26520489,
+      "bytes_over_12": -339432,
+      "campaigns": {
+        "extended": {
+          "arms": {
+            "D-span": {
+              "ok": 472
+            },
+            "G-joint-span-bounded": {
+              "ok": 472
+            },
+            "G-role-span-bounded": {
+              "ok": 472
+            }
+          },
+          "cases": 118,
+          "reference": "8f8b467e1fb148455df99658d54fea1dc4c7889820b2f5b71333bdd411fa8677"
+        },
+        "primary": {
+          "arms": {
+            "D-span": {
+              "memory_limit": 4,
+              "ok": 148
+            },
+            "G-joint-span-bounded": {
+              "memory_limit": 4,
+              "ok": 148
+            },
+            "G-role-span-bounded": {
+              "memory_limit": 4,
+              "ok": 148
+            }
+          },
+          "cases": 38,
+          "reference": "6f2d4fae40908a7ad01cbb26ddd7a6f6068c69aab1defeb908afc3e3923caaef"
+        }
+      },
+      "graph": {
+        "bytes": 154664225,
+        "sha256": "d89dd7a676bd6633c1788822d3a0401e3e60e3090eb065ae1d4da669f1f8a45a"
+      },
+      "images": {
+        "D": {
+          "bytes": 7833832,
+          "parts": {
+            "framing": 120,
+            "navigation": 4987816,
+            "payload": 2845896,
+            "replicas": 0,
+            "total": 7833832
+          },
+          "sha256": "409707f9c4cd0c85897d21a098c378d5f512c1635bf492acf5fe22c579aded2e"
+        },
+        "D-span": {
+          "bytes": 3355976,
+          "parts": {
+            "framing": 176,
+            "navigation": 509904,
+            "payload": 2845896,
+            "replicas": 0,
+            "total": 3355976
+          },
+          "sha256": "862c7c60a42fbb268fecf63ecee795733634d2132145c74ec1da297a9f6dc8f5"
+        },
+        "G-joint": {
+          "bytes": 7660008,
+          "parts": {
+            "framing": 232,
+            "navigation": 5446352,
+            "payload": 2213424,
+            "replicas": 0,
+            "total": 7660008
+          },
+          "sha256": "b9f56eee83a45e02e7217171c1dcc0df116630ba407d9d07a9ad840869446c8c"
+        },
+        "G-joint-span": {
+          "bytes": 2740264,
+          "parts": {
+            "framing": 336,
+            "navigation": 526504,
+            "payload": 2213424,
+            "replicas": 0,
+            "total": 2740264
+          },
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "G-role": {
+          "bytes": 7188984,
+          "parts": {
+            "framing": 296,
+            "navigation": 5121616,
+            "payload": 2067072,
+            "replicas": 0,
+            "total": 7188984
+          },
+          "sha256": "a53cdaa7f43ff7ac93c48b25249b2096f11cd8cb4e9a20a983b280cff8b74a4d"
+        },
+        "G-role-span": {
+          "bytes": 2599320,
+          "parts": {
+            "framing": 400,
+            "navigation": 531848,
+            "payload": 2067072,
+            "replicas": 0,
+            "total": 2599320
+          },
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        }
+      },
+      "native": {
+        "MANIFEST": {
+          "bytes": 170,
+          "sha256": "e11f8dfd4a7d0ccfdfcaf39a9a8e40333d511cc4c221254c8754ee227f34c63f"
+        },
+        "dictionary.unified": {
+          "bytes": 10430797,
+          "sha256": "febcfe98df8204a62dd54762a2f61ba206823fbbb552b813a2907abd40786458"
+        },
+        "osp": {
+          "bytes": 3665794,
+          "sha256": "bc44cfa0a97c9ccd51059dbe85089689297ddce02ed1a05100301c9be9d3988a"
+        },
+        "pos": {
+          "bytes": 3597507,
+          "sha256": "ddef81918ad1f1fd3dabe6d04633ade024293f0ed21633e2c4e1b451cdd8bbfa"
+        },
+        "pso": {
+          "bytes": 3624337,
+          "sha256": "6968187cf7575ed0dabb4d870593f400a1ad5d300d5b75ae423f104329b609f1"
+        },
+        "spo": {
+          "bytes": 5201884,
+          "sha256": "d8742d61d00f3ec3b837fafa2a172e3b4fe2daec695b65d443f612b55f1e657b"
+        }
+      },
+      "packed_role_total": 11682048,
+      "packed_terms": {
+        "MANIFEST": {
+          "bytes": 170,
+          "sha256": "0de736395a49843f19594bc2d9b7845eb74cb2ae7aee3e20fefca39c8c6a71b7"
+        },
+        "dictionary.unified": {
+          "bytes": 9082558,
+          "sha256": "f7dee018cd8389a8bf0185ba766e35de8cfd090f21c2b2b3fe7f1226e77dc6f4"
+        }
+      },
+      "rows": {
+        "bytes": 24042960,
+        "sha256": "4282041365cd7aa9dab378f66ec1f6e9712346ae47cb741abfdacb648ec091ac"
+      },
+      "triples": 1001790,
+      "with_native_terms": {
+        "D": 18264799,
+        "D-span": 13786943,
+        "G-joint": 18090975,
+        "G-joint-span": 13171231,
+        "G-role": 17619951,
+        "G-role-span": 13030287
+      }
+    }
+  }
+}
