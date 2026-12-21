@@ -4,6 +4,7 @@ use super::image::{malformed, Decoder, Encoder};
 mod build;
 pub(super) use build::Code;
 mod lift;
+mod transport;
 mod windows;
 use crate::contract::Work;
 use std::{io, ops::Range};
@@ -327,7 +328,7 @@ impl Bits {
     }
 }
 
-fn width(sigma: usize) -> usize {
+pub(super) fn width(sigma: usize) -> usize {
     (usize::BITS - sigma.saturating_sub(1).leading_zeros()) as usize
 }
 

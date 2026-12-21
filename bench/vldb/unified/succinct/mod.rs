@@ -13,6 +13,7 @@ mod scan;
 mod terminals;
 #[cfg(test)]
 mod tests;
+mod transport;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use alphabet::Alphabet;
@@ -386,6 +387,9 @@ impl Relation {
         work: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
     ) {
+        if lo == 0 && hi.is_none() && self.try_transport(order, prefix, work, emit) {
+            return;
+        }
         if prefix.is_empty() && lo == 0 && hi.is_none() && self.use_columns() {
             self.columns(order, work, emit);
         } else {
