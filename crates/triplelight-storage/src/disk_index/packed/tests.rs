@@ -1,4 +1,5 @@
 mod split;
+mod target_charge;
 
 use super::*;
 use crate::{
@@ -1034,6 +1035,9 @@ fn one_verified_target_serves_different_sparse_inputs_even_across_a_clear() {
         let held = pool.available.load(Ordering::Relaxed);
         assert!(held < pool.limit);
         let other = [(&idx, key(2)), (&idx, key(3))];
+        let (_, source) = idx
+            .posting_span(idx.range(&key(2)).unwrap(), usize::MAX)
+            .unwrap();
         let mut seen = Vec::new();
         let n = filter::pair(
             &[],
@@ -1043,7 +1047,7 @@ fn one_verified_target_serves_different_sparse_inputs_even_across_a_clear() {
             &mut Some(&mut |x| {
                 if seen.is_empty() {
                     pool.clear().unwrap();
-                    assert_eq!(pool.available.load(Ordering::Relaxed), held);
+                    assert_eq!(pool.available.load(Ordering::Relaxed), held - source);
                 }
                 seen.push(x);
             }),

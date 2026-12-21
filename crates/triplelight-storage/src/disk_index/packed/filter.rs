@@ -757,11 +757,12 @@ pub(super) fn pair(
             };
             if let Some(posting) = target.project(plan, check)?
                 && let Tail::Dense(words) = &posting.tail
+                && let Some((span, _source)) = source.prepaid_source(small)?
             {
                 let mut count = 0;
                 let frames = source.fold_tail(
                     left,
-                    small,
+                    span,
                     ps.mode != Retention::Decoded,
                     check,
                     |frame| {
