@@ -9,8 +9,10 @@ import re
 import sys
 
 from check_donor import require, work
-from donor_prefixes import BOUNDARIES, CACHE, FIELDS, POLICIES, VERSION, add_boundaries, config, sessions
+from donor_prefixes import (BOUNDARIES, CACHE, CERTIFICATES, FIELDS, POLICIES, VERSION,
+                            add_boundaries, config, ranked, sessions)
 from donor_oracle import compare
+import rank_checks
 
 EMPTY = sha256(b"").hexdigest()
 ACCESS = ("references", "shared_frames", "donor_retries", "donor_bytes", "donor_rows",
@@ -65,13 +67,28 @@ def validate(row, case, mode, arm):
     if mode == "cursor":
         require(not row["events"], "cursor used a packed kernel")
         return stats
+    replay = arm.endswith("-rank")
+    arm = arm.removesuffix("-rank")
     label = ARMS[arm.removesuffix("-edge")] + ("-edge" if arm.endswith("-edge") else "")
+    if replay:
+        label += "-rank"
     measured = work(row["events"], label, False)
+    prediction = case["predicted"]
+    hits = measured["certificate.reused"]
+    if replay:
+        proof = case["certificate"]
+        residual = proof["edge" if arm.endswith("-edge") else "plain"]
+        warm = bool(row["cycle"])
+        require(measured["certificate.published"] == (0 if warm else proof["published"])
+                and hits == (residual["reused"] if warm else 0), "rank model mismatch")
+        if warm:
+            prediction = residual["predicted"]
     require(measured["unary.calls"] == 1 and measured["unary.rows"] == case["rows"]
-            and measured["access.matched_rows"] + measured["boundary.matched_rows"] == case["rows"]
+            and (measured["access.matched_rows"] + measured["boundary.matched_rows"]
+                 + 256*hits == case["rows"])
             and row["polls"] > 0,
             "no completed unary projection")
-    expected = oracle(case["predicted"], arm, case.get("boundary"))
+    expected = oracle(prediction, arm, case.get("boundary"))
     keys = set(expected) | {"access."+key for key in ACCESS}
     keys.update(k for k in measured if k.startswith(("run.", "reuse.", "boundary.")))
     for key in keys:
@@ -89,11 +106,14 @@ def validate(row, case, mode, arm):
 def verify(source):
     rows = iter(source)
     setup = next(rows)
-    require(setup["kind"] == "setup" and setup["version"] in (VERSION, BOUNDARIES)
+    require(setup["kind"] == "setup" and setup["version"] in (VERSION, BOUNDARIES, CERTIFICATES)
             and setup["cache_mb"] == CACHE,
             "wrong prefix campaign")
-    boundaries = setup["version"] == BOUNDARIES
+    replay = setup["version"] == CERTIFICATES
+    boundaries = setup["version"] in (BOUNDARIES, CERTIFICATES)
     policies = add_boundaries(POLICIES) if boundaries else POLICIES
+    if replay:
+        policies = ranked(POLICIES)
     compare(setup["files"]["A"], setup["files"]["AS"])
     require(setup["controls"] == {f"{m}/{n}": config(m, n) for m, n in sessions(policies)},
             "wrong policy")
@@ -106,6 +126,12 @@ def verify(source):
     predicted = Counter()
     for case in cases:
         require(("boundary" in case) == boundaries, "wrong endpoint reference")
+        require(("certificate" in case) == replay, "wrong rank protocol")
+        if replay:
+            proof = case["certificate"]
+            require(0 <= proof["plain"]["reused"] <= proof["edge"]["reused"]
+                    <= proof["published"] <= case["predicted"]["references"],
+                    "bad replay population")
         predicted.update(case["predicted"])
     for mode, arm in sessions(policies):
         for cycle in (0, 1):
@@ -127,17 +153,28 @@ def verify(source):
                 # packed reads and verify every key independently.
                 if mode != "cursor":
                     ident = (mode, cycle, i, policies[arm][0])
+                    hits = stats["certificate.reused"]
                     basis = (stats["edge_calls"], stats["edge_bytes"],
                              stats["pos_bytes"] - stats["access.payload_bytes"], stats["polls"],
-                             stats["access.frame_rows"] + stats["boundary.frame_rows"],
-                             stats["access.payload_bytes"] + stats["boundary.payload_bytes"])
+                             stats["access.frame_rows"] + stats["boundary.frame_rows"] + 256*hits,
+                             stats["access.payload_bytes"] + stats["boundary.payload_bytes"] + 22*hits)
                     require(paired.setdefault(ident, basis) == basis,
                             f"physical non-donor work changed at {tag}")
                     calls = stats["pos_calls"]
-                    mark = (*ident, arm.endswith("-edge"))
+                    control = arm.removesuffix("-rank")
+                    mark = (*ident, control.endswith("-edge"), arm != control)
                     require(paired.setdefault(mark, calls) == calls and
-                            0 <= paired[(*ident, False)] - calls <= stats["boundary.frames"],
+                            0 <= paired[(*ident, False, False)] - calls <= stats["boundary.frames"] + hits,
                             f"unexpected POS reads at {tag}")
+                    if arm != control:
+                        require(0 <= paired[(*mark[:-1], False)] - calls <= hits,
+                                f"unexpected rank read change at {tag}")
+        if arm.endswith("-rank"):
+            cold = totals[f"{mode}/{arm}/0/all"]
+            repeat = totals[f"{mode}/{arm}/1/all"]
+            rank_checks.budget(cold, setup["triples"])
+            require(cold["certificate.published"] and repeat["certificate.allocations"] == 0,
+                    "missing cold coverage or repeated reservation")
     require(next(rows) == {"kind": "complete", "failures": 0} and next(rows, None) is None,
             "missing completion")
     return dict(queries=len(cases)*2*len(list(sessions(policies))), revision=setup["revision"],

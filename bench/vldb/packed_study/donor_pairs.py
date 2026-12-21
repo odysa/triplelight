@@ -12,7 +12,7 @@ import time
 from urllib.parse import urlsplit
 
 from donor_oracle import ID, describe, digest, inventory, require
-from donor_prefixes import CACHE, POLICIES, add_boundaries, boot_id, config, reader
+from donor_prefixes import CACHE, POLICIES, add_boundaries, boot_id, config, ranked, reader
 from fixture import fingerprint, literal
 import layout_trials as layout
 from plan import LIMITS
@@ -22,6 +22,7 @@ from worker import deadline, post, session
 
 VERSION = "packed-donor-pairs-v3"
 BOUNDARIES = "packed-donor-pairs-v4"
+CERTIFICATES = "packed-donor-pairs-v5"
 STREAM = {"A-cursor": ("A", {}), "AS-cursor": ("AS", {}),
           **{name: (store, config("stream", name)) for name, (store, _) in POLICIES.items()}}
 ARMS = {**STREAM, **{
@@ -101,14 +102,17 @@ def diagnose(args, release, queries, cases, emit):
                       events=[s for s in raw if s.startswith(("packed_", "block_cache osp "))]))
 
 
-def run(root, stores, scratch, emit, boundaries=False):
+def run(root, stores, scratch, emit, boundaries=False, certificates=False):
     def binaries():
         return {exe: digest(root / exe) for exe in ("packed-donors", "wdbench-ids", "triplelight")}
 
     boot, files = boot_id(), binaries()
     arms = add_boundaries(ARMS) if boundaries else ARMS
+    if certificates:
+        arms = ranked(ARMS)
     queries, ref = tasks(root, stores)
-    emit(dict(kind="setup", version=BOUNDARIES if boundaries else VERSION,
+    version = CERTIFICATES if certificates else BOUNDARIES if boundaries else VERSION
+    emit(dict(kind="setup", version=version,
               revision=(root / "revision").read_text().strip(), boot=boot, binaries=files,
               rayon_threads=1, arms=arms, limits=LIMITS, **ref))
     args = argparse.Namespace(**LIMITS, expected_triples=ref["triples"])
@@ -143,8 +147,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for field in ("release", "A", "AS", "output"):
         parser.add_argument(field, type=Path)
-    parser.add_argument("--boundaries", action="store_true")
+    variants = parser.add_mutually_exclusive_group()
+    variants.add_argument("--boundaries", action="store_true")
+    variants.add_argument("--certificates", action="store_true")
     args = parser.parse_args()
     with gzip.open(args.output, "xt", compresslevel=3) as output, tempfile.TemporaryDirectory() as scratch:
         run(args.release, {"A": args.A, "AS": args.AS}, Path(scratch),
-            lambda row: print(json.dumps(row, separators=(",", ":")), file=output), args.boundaries)
+            lambda row: print(json.dumps(row, separators=(",", ":")), file=output),
+            args.boundaries, args.certificates)

@@ -175,6 +175,9 @@ impl Lane {
                 Self::repack(data, offset, n, |i| ids[i])?
             }
             TailFrame::Column(ids) => Self::repack(data, offset, ids.len(), |i| ids[i].0)?,
+            TailFrame::Consecutive(first) => {
+                Self::repack(data, offset, BLOCK_ROWS as usize, |i| first.0 + i as u64)?
+            }
             TailFrame::Rows(rows) => Self::repack(data, offset, rows.len(), |i| rows[i][2].0)?,
         };
         let relative = |id: u64| {

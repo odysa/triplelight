@@ -6,7 +6,7 @@ mod donor;
 mod fetch;
 
 use super::{
-    BLOCK_ROWS, DiskIndex, READ_INDEX, SupportedWidth, Width, decode_row, invalid,
+    BLOCK_ROWS, DiskIndex, READ_INDEX, SupportedWidth, Width, certified, decode_row, invalid,
     read_exact_at_traced, row_bytes, timed_read,
 };
 use crate::{block_codec, model::TermId};
@@ -300,6 +300,7 @@ pub(super) enum TailFrame<'a> {
     Packed { bytes: &'a [u8], prev: Option<[TermId;3]>, last: [TermId;3] },
     Gaps(block_codec::GapMask<'a>),
     Column(&'a [TermId]),
+    Consecutive(TermId),
     Rows(&'a [[TermId;3]]),
 }
 
@@ -310,6 +311,7 @@ impl TailFrame<'_> {
                 block_codec::tail_words(bytes, prev, last, &mut add)?;
             }
             Self::Gaps(gaps) => gaps.words(&mut add)?,
+            Self::Consecutive(first) => certified::words(first, add)?,
             Self::Column(ids) => {
                 let (mut word, mut bits) = (0, 0);
                 for &TermId(x) in ids {
@@ -343,6 +345,7 @@ pub(super) enum TailRange<'a> {
 enum Input<'a> {
     Encoded(&'a [u8], &'a [u8]),
     Boundary(Arc<Vec<[TermId; 3]>>),
+    Consecutive(TermId),
 }
 
 impl From<Range<u64>> for TailRange<'_> {
@@ -361,6 +364,7 @@ impl DiskIndex<3> {
         rows: &Range<u64>,
         read_limit: usize,
         boundaries: bool,
+        proof: Option<&certified::Span<'_>>,
         visit: &mut impl FnMut(usize, usize, Input<'_>) -> io::Result<()>,
     ) -> io::Result<()> {
         if span.start > span.end || span.end > self.block_count() {
@@ -385,10 +389,20 @@ impl DiskIndex<3> {
             span.end -= 1;
         }
         let end = span.end;
-        if !span.is_empty() {
-            self.visit_frames(span, read_limit, |i, n, bytes, raw| {
+        let residual = proof.map_or_else(|| span.clone(), |p| p.trim(span.clone()));
+        let consecutive = |rank: usize| {
+            Input::Consecutive(TermId(self.last_keys[rank][2].0 - (BLOCK_ROWS - 1)))
+        };
+        for rank in span.start..residual.start {
+            visit(rank, BLOCK_ROWS as usize, consecutive(rank))?;
+        }
+        if !residual.is_empty() {
+            self.visit_frames(residual.clone(), read_limit, |i, n, bytes, raw| {
                 visit(i, n, Input::Encoded(bytes, raw))
             })?;
+        }
+        for rank in residual.end..span.end {
+            visit(rank, BLOCK_ROWS as usize, consecutive(rank))?;
         }
         if trailing {
             if let Some(saved) = memo(end) {
@@ -466,9 +480,10 @@ impl DiskIndex<3> {
     /// Project a two-column prefix one checked frame at a time.
     /// Boundary frames use either the ordinary validator or its previously
     /// checked output in this thread's block memo.
-    pub(super) fn fold_tail<'a>(
+    pub(super) fn fold_frames<'a>(
         &self, prefix: [TermId; 2], span: impl Into<TailRange<'a>>, direct: bool,
-        check: &dyn Fn(), mut accept: impl FnMut(TailFrame<'_>) -> io::Result<()>,
+        marks: Option<&certified::Marks>, check: &dyn Fn(),
+        mut accept: impl FnMut(TailFrame<'_>) -> io::Result<()>,
     ) -> io::Result<usize> {
         let (range, windows, read_limit) = match span.into() {
             TailRange::All(rows, cap) => (rows, None, cap),
@@ -499,6 +514,7 @@ impl DiskIndex<3> {
         static BOUNDARY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         let boundaries = direct && !range.is_empty() && *BOUNDARY.get_or_init(||
             std::env::var("TL_PACKED_BOUNDARY").as_deref() == Ok("partial"));
+        let proof = marks.and_then(|m| m.span(self.instance, &self.last_keys, &range, prefix, check));
         let mut visit = |i: usize, n: usize, input: Input<'_>| {
             if expected != Some(i) || i.is_multiple_of(16) { check() }
             expected = Some(i + 1);
@@ -508,6 +524,13 @@ impl DiskIndex<3> {
             timed_read(READ_INDEX, || {
                 let (bytes, raw) = match input {
                     Input::Encoded(bytes, raw) => (bytes, raw),
+                    Input::Consecutive(first) => {
+                        accept(TailFrame::Consecutive(first))?;
+                        if let Some(work) = &mut work {
+                            work.certified(true);
+                        }
+                        return Ok(());
+                    }
                     Input::Boundary(rows) => {
                         if n != (self.rows - base).min(BLOCK_ROWS) as usize || lo >= hi {
                             return Err(invalid("wrong memoized endpoint"));
@@ -568,6 +591,13 @@ impl DiskIndex<3> {
                     accept(TailFrame::Rows(slice))?;
                     access::Delivery::Rows
                 };
+                if bytes.len() == super::shared::REFERENCE
+                    && matches!(&delivered, access::Delivery::Rows | access::Delivery::Lane(TailSource::Shared))
+                    && proof.as_ref().is_some_and(|p| p.publish(i))
+                    && let Some(work) = work.as_mut()
+                {
+                    work.certified(false);
+                }
                 if let Some(work) = work.as_mut() {
                     work.add(bytes, n, hi - lo, attempted, delivered, credit);
                 }
@@ -597,11 +627,11 @@ impl DiskIndex<3> {
                 )?;
             if !grouped {
                 for window in selected.iter().filter(|r| !r.is_empty()) {
-                    self.visit_window(window.clone(), &range, read_limit, boundaries, &mut visit)?;
+                    self.visit_window(window.clone(), &range, read_limit, boundaries, proof.as_ref(), &mut visit)?;
                 }
             }
         } else {
-            self.visit_window(blocks, &range, read_limit, boundaries, &mut visit)?;
+            self.visit_window(blocks, &range, read_limit, boundaries, proof.as_ref(), &mut visit)?;
         }
         if let Some(work) = work { work.report() }
         Ok(direct_frames)

@@ -39,6 +39,8 @@ pub(super) struct Work {
     boundary_matches: u64,
     boundary_rows: u64,
     boundary_references: u64,
+    published: u64,
+    reused_ranks: u64,
 }
 
 impl Work {
@@ -128,7 +130,21 @@ impl Work {
         self.boundary_references += u64::from(bytes == shared::REFERENCE);
     }
 
+    pub(super) fn certified(&mut self, reused: bool) {
+        if reused {
+            self.reused_ranks += 1;
+        } else {
+            self.published += 1;
+        }
+    }
+
     pub(super) fn report(self) {
+        if self.published != 0 || self.reused_ranks != 0 {
+            eprintln!(
+                "packed_certificate published={} reused={}",
+                self.published, self.reused_ranks,
+            );
+        }
         if self.boundary_frames != 0 {
             eprintln!(
                 "packed_boundary frames={} payload_bytes={} matched_rows={} frame_rows={} references={}",

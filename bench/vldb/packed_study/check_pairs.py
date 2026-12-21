@@ -12,16 +12,20 @@ from check_comparison import digest, require, timings
 from check_donor import clipped, paired, traffic, work
 from check_prefixes import ARMS as KERNELS
 from donor_oracle import compare
-from donor_pairs import ARMS, BOUNDARIES, LIMITS, STREAM, VERSION, add_boundaries, schedule
+from donor_pairs import (ARMS, BOUNDARIES, CERTIFICATES, LIMITS, STREAM, VERSION,
+                         add_boundaries, ranked, schedule)
 from fixture import fingerprint, literal
+import rank_checks
 
 
 def contract(setup):
     arms = ARMS if setup["version"] == VERSION else STREAM
     if setup["version"] == BOUNDARIES:
         arms = add_boundaries(ARMS)
+    if setup["version"] == CERTIFICATES:
+        arms = ranked(ARMS)
     require(setup["kind"] == "setup" and setup["version"] in (
-            "packed-donor-pairs-v1", "packed-donor-pairs-v2", VERSION, BOUNDARIES) and
+            "packed-donor-pairs-v1", "packed-donor-pairs-v2", VERSION, BOUNDARIES, CERTIFICATES) and
             setup["rayon_threads"] == 1 and setup["limits"] == LIMITS and
             setup["arms"] == {k: list(v) for k, v in arms.items()}, "wrong campaign")
     compare(setup["files"]["A"], setup["files"]["AS"])
@@ -45,10 +49,15 @@ def contrasts(arms):
         for a in ("AS", "AS-reuse"):
             if a + suffix in arms:
                 for left, right in ((a, a+"-carry"), (a, a+"-run"), (a+"-carry", a+"-run")):
-                    yield left + suffix, right + suffix
+                    if left + suffix in arms and right + suffix in arms:
+                        yield left + suffix, right + suffix
     for right in arms:
         if right.endswith("-edge"):
             yield right.removesuffix("-edge"), right
+        if right.endswith("-rank"):
+            yield right.removesuffix("-rank"), right
+            if "-run-" in right:
+                yield right.replace("-run-", "-"), right
 
 
 def saved_other(before, after, clipped_frames):
@@ -66,9 +75,9 @@ def pointwise(physical, arms, cases):
     """Keep paired per-question increases as well as aggregate savings."""
     result = {}
     for right, (store, _) in arms.items():
-        if not right.endswith("-edge"):
+        if not right.endswith(("-edge", "-rank")):
             continue
-        controls = (right.removesuffix("-edge"), store+"-cursor", "A-cursor")
+        controls = (right.rsplit("-", 1)[0], store+"-cursor", "A-cursor")
         for left in dict.fromkeys(controls):
             for unit in ("calls", "bytes"):
                 key = "all." + unit
@@ -105,12 +114,15 @@ def verify(source):
                     buckets[mode, arm, cycle].append(row)
                     clocks[mode, arm, cycle, i].append(row["wall_ns"] if mode == "http" else value)
                 else:
-                    plain = arm.removesuffix("-edge")
+                    variant = arm.removesuffix("-rank")
+                    plain = variant.removesuffix("-edge")
                     name = KERNELS[plain.removesuffix("-cursor").replace("-reuse", "")]
                     if "-reuse" in plain:
                         name = name.replace("-words", "-reuse")
-                    if plain != arm:
+                    if plain != variant:
                         name += "-edge"
+                    if variant != arm:
+                        name += "-rank"
                     stats = work(row["events"], name, True)
                     if setup["version"] != "packed-donor-pairs-v1":
                         physical[arm, i] = traffic(row["cache"], stats)
@@ -127,6 +139,11 @@ def verify(source):
     if "AS-run-edge" in arms:
         require(activation["AS-run-edge"] > 0 and totals["AS-run-edge"]["boundary.frames"] > 0,
                 "missing endpoint or grouped-read activations")
+    if setup["version"] == CERTIFICATES:
+        for arm in arms:
+            if arm.endswith("-rank"):
+                rank_checks.budget(totals[arm], setup["triples"])
+        require(totals["AS-run-edge-rank"]["certificate.reused"], "missing replay")
     checks = {}
     other_reads = []
     for left, right in contrasts(arms):
@@ -134,10 +151,18 @@ def verify(source):
             tag = f"{left}/{right}/{i}"
             before, after = diagnostics[left, i], diagnostics[right, i]
             endpoints = right == left + "-edge"
-            checks[tag] = (clipped(before, after, True) if endpoints else
-                           paired(before, after, True, right.removesuffix("-edge").endswith("-run")))
-            if physical and saved_other(physical[left, i], physical[right, i],
-                                        after if endpoints else Counter()):
+            reduction = Counter()
+            if right == left + "-rank":
+                checks[tag] = rank_checks.compare(before, after)
+                hits = after["certificate.reused"]
+                reduction.update({"boundary.frames": hits, "boundary.payload_bytes": 22*hits})
+            elif endpoints:
+                checks[tag] = clipped(before, after, True)
+                reduction = after
+            else:
+                grouped = right.removesuffix("-rank").removesuffix("-edge").endswith("-run")
+                checks[tag] = paired(before, after, True, grouped)
+            if physical and saved_other(physical[left, i], physical[right, i], reduction):
                 other_reads.append(tag)
     observed, ratios = {}, {}
     for (mode, arm, cycle), samples in buckets.items():
@@ -145,7 +170,7 @@ def verify(source):
         observed[name] = timings(mode, samples)
         if mode == "ids":
             observed[name]["outside_ns"] = sum(r["wall_ns"] - r["ids_ns"] for r in samples)
-        if arm.endswith(("-run", "-edge")):
+        if arm.endswith(("-run", "-edge", "-rank")):
             for base in arms:
                 if arm != base:
                     ratios[f"{name}/{base}"] = [

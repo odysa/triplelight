@@ -7,6 +7,7 @@ import re
 import sys
 
 import donor_plan as plan
+import rank_checks
 from check_comparison import (artifacts, check_builds, check_calls, check_frames,
                               check_inputs, require)
 from check_gap import counters
@@ -38,12 +39,16 @@ def traffic(lines, osp):
 
 
 def work(lines, arm, physical):
+    ranked = arm.endswith("-rank")
+    arm = arm.removesuffix("-rank")
     variant = arm.removesuffix("-edge")
     base = variant.removesuffix("-carry").removesuffix("-run")
     has_donors = plan.KERNELS[base][0] in ("shared", "combined")
     stats = counters(lines, base)
     records = 0
     for line in lines:
+        if line.startswith("packed_certificate"):
+            rank_checks.parse(line, stats, ranked and has_donors)
         if line.startswith("packed_boundary"):
             match = BOUNDARY.fullmatch(line)
             require(match and arm != variant, "unexpected boundary reuse")
@@ -78,6 +83,8 @@ def work(lines, arm, physical):
                                 match.groups(), strict=True):
                 stats["osp." + field] = int(n)
     require(records == int(physical), "missing or duplicate OSP counters")
+    require(stats["certificate.published"] <= stats["access.references"],
+            "more ranks published than checked references")
     require(stats["reuse.donors"] <= stats["access.shared_frames"] and
             stats["reuse.rows"] <= stats["access.donor_rows"], "reuse exceeds verified inputs")
     require(16*stats["run.calls"] <= 15*stats["access.references"], "excess coalesced reads")
