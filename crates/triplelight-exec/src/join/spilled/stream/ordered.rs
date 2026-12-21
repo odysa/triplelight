@@ -1,5 +1,6 @@
 //! A single run probed in left-input order needs no tags. Otherwise
 //! restore order by sorting tags and permuting row headers in place.
+mod staged;
 use super::charge;
 use crate::{MemoryBudget, Reservation, Row, limits::over_budget, model::TermId};
 
@@ -33,7 +34,20 @@ impl<'a> Ordered<'a> {
         }
     }
 
-    fn grow(&mut self, width: usize, margin: u64) {
+    fn grow(&mut self, width: usize, margin: Option<u64>) {
+        if self.budget.stages_join_growth()
+            && let Order::Tagged(tags) = &mut self.order
+        {
+            self.slots = staged::grow(
+                self.budget,
+                &mut self.held,
+                &mut self.rows,
+                tags,
+                width,
+                margin,
+            );
+            return;
+        }
         let old = self.slots as u128;
         let (maximum, tag) = match self.order {
             Order::Direct { maximum } => (maximum, 0),
@@ -49,7 +63,7 @@ impl<'a> Ordered<'a> {
         // budget. When another pair follows, copy the flat plan's exact
         // growth step if it could still append. Only spend the savings
         // once that plan would have refused this required output.
-        let baseline = free.saturating_sub(margin as u128) / per;
+        let baseline = free.saturating_sub(margin.unwrap_or(0) as u128) / per;
         let room = if baseline == 0 { free / per } else { baseline };
         let remaining = maximum
             .checked_sub(old)
@@ -78,11 +92,7 @@ impl<'a> Ordered<'a> {
     }
 
     /// The caller holds the charge for one transient merged row.
-    pub(super) fn push(&mut self, left: u64, right: u64, row: Row) {
-        self.push_preserving(left, right, row, 0);
-    }
-
-    pub(super) fn push_preserving(&mut self, left: u64, right: u64, row: Row, margin: u64) {
+    pub(super) fn push(&mut self, left: u64, right: u64, row: Row, margin: Option<u64>) {
         if self.rows.len() == self.slots {
             self.grow(row.len(), margin);
         }

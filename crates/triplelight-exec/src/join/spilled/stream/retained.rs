@@ -31,14 +31,12 @@ pub(super) fn join(
     let count = usize::try_from(count).unwrap_or_else(|_| budget.oversized_workspace());
     let bytes = plan.bytes();
     let mut ring = Ring::new(budget, key, count, bytes as u128);
-    let margin = if protect_prefix {
+    let margin = protect_prefix.then(|| {
         credit(
             budget.available(),
             count as u128 * width as u128 * 8 - bytes as u128,
         )
-    } else {
-        0
-    };
+    });
     let (read, _reader) = reader(budget, width);
     let index = plan
         .load(read, check, |offset, row| {
@@ -65,7 +63,7 @@ pub(super) fn join(
                 } else {
                     (a.seq(), b.seq())
                 };
-                output.push_preserving(left, right, row, margin);
+                output.push(left, right, row, margin);
             }
         }
     })
