@@ -172,6 +172,10 @@ after the row check. An isolated worker's cgroup covers that allocation.
 A cap failure emits the count with no partial body. It provides no typed
 answer. Do not pool these measurements with `ids_ns` or `http_ns`.
 
+The [three-interface campaign](result-interfaces.md) runs separately
+pinned owned, ID and HTTP workers on a shared frozen schedule. Use it for
+mirrored policy comparisons, cache pairs and single-pass coverage.
+
 ### Optional Linux worker isolation
 
 Use the [delegated cgroup v2 protocol](cgroup.md) to limit each HTTP
