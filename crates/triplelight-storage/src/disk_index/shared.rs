@@ -1,6 +1,9 @@
 //! Physical format of a POS block projected from one or two OSP frames.
 //! The encoder and decoder depend only on the immutable directory and
 //! the block codec. They never re-enter the index's cached read path.
+mod seam;
+pub(super) use seam::Seam;
+
 use super::{BLOCK_ROWS, DiskIndex, HEADER, invalid, read_exact_at_traced};
 use crate::{block_codec, model::TermId};
 use std::{fs::File, io, path::Path};

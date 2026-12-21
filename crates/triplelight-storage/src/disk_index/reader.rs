@@ -2,6 +2,7 @@
 //! uncached verification runs share all decoding and integrity checks.
 
 mod access;
+mod donor;
 mod fetch;
 
 use super::{
@@ -234,8 +235,19 @@ impl DiskIndex<3> {
         key: [TermId; 2],
         out: &mut [TermId; BLOCK_ROWS as usize],
     ) -> io::Result<Option<TailSource>> {
+        self.project_with(block, bytes, key, out, None).map(|(source, _)| source)
+    }
+
+    fn project_with(
+        &self,
+        block: usize,
+        bytes: &[u8],
+        key: [TermId; 2],
+        out: &mut [TermId; BLOCK_ROWS as usize],
+        mut series: Option<&mut donor::Series<'_>>,
+    ) -> io::Result<(Option<TailSource>, usize)> {
         if !self.supports_projected_tail() {
-            return Ok(None);
+            return Ok((None, 0));
         }
         let Some(meta) = self.blocks.get(block) else {
             return Err(invalid("logical frame out of bounds"));
@@ -245,42 +257,28 @@ impl DiskIndex<3> {
         }
         self.verify_bytes(block, bytes)?;
         if self.last_keys[block][..2] != key {
-            return Ok(None);
+            return Ok((None, 0));
         }
         let codec = self.codec.ok_or_else(|| invalid("missing lane codec"))?;
         let n = (self.rows - block as u64 * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
         let ids = &mut out[..n];
-        let source = if let Some(file) = &self.osp
+        let (source, saved) = if let Some(file) = &self.osp
             && bytes.len() == super::shared::REFERENCE
         {
-            let mut scratch = [TermId(0); BLOCK_ROWS as usize];
-            let mut filled = 0;
-            let mut mixed = false;
-            super::shared::visit_projection(file, bytes, n, |frame, count, selected| {
-                if mixed || codec.ordered_lane::<1>(frame, key, &mut scratch[..count])?.is_none() {
-                    mixed = true;
-                    return Ok(());
-                }
-                let part = &scratch[selected];
-                if filled != 0 && ids[filled - 1] >= part[0] {
-                    return Err(invalid("unordered OSP donor boundary"));
-                }
-                ids[filled..filled + part.len()].copy_from_slice(part);
-                filled += part.len();
-                Ok(())
-            })?;
-            if mixed {
-                return Ok(None);
+            let (complete, reused) = match series.as_deref_mut() {
+                Some(s) if s.matches(file, codec, key) => s.read(block, bytes, ids)?,
+                Some(_) => return Err(invalid("mismatched shared projection")),
+                None => donor::Series::single(file, codec, key, bytes, ids)?,
+            };
+            if !complete {
+                return Ok((None, reused));
             }
-            if filled != n {
-                return Err(invalid("incomplete shared lane"));
-            }
-            TailSource::Shared
+            (TailSource::Shared, reused)
         } else {
             match codec.ordered_lane::<2>(bytes, key, ids)? {
-                None => return Ok(None),
-                Some(true) => TailSource::Gap,
-                Some(false) => TailSource::Plain,
+                None => return Ok((None, 0)),
+                Some(true) => (TailSource::Gap, 0),
+                Some(false) => (TailSource::Plain, 0),
             }
         };
         if ids[n - 1] != self.last_keys[block][2]
@@ -288,7 +286,10 @@ impl DiskIndex<3> {
         {
             return Err(invalid("wrong projected index fence"));
         }
-        Ok(Some(source))
+        if source == TailSource::Shared && let Some(s) = series {
+            s.commit(block, bytes, n);
+        }
+        Ok((Some(source), saved))
     }
 }
 
@@ -396,6 +397,12 @@ impl DiskIndex<3> {
         let gap_mask = projection != Projection::Off
             && self.codec == Some(block_codec::Format::Adaptive)
             && *GAP_MASK.get_or_init(|| std::env::var("TL_PACKED_GAPS").as_deref() == Ok("words"));
+        let mut series = match (&self.osp, self.codec, projection) {
+            (Some(file), Some(codec), Projection::Shared | Projection::All) => {
+                donor::Series::configured(file, codec, prefix)
+            }
+            _ => None,
+        };
         let mut lane = [TermId(0); BLOCK_ROWS as usize];
         let blocks = (range.start / BLOCK_ROWS) as usize..range.end.div_ceil(BLOCK_ROWS) as usize;
         let mut expected = None;
@@ -407,6 +414,7 @@ impl DiskIndex<3> {
             let hi = (range.end - base).min(n as u64) as usize;
             timed_read(READ_INDEX, || {
                 let attempted = lo == 0 && hi == n && projection.accepts(bytes);
+                let mut reused = 0;
                 let delivered = if direct && lo == 0 && hi == BLOCK_ROWS as usize
                     && self.supports_lanes()
                     && block_codec::plain_tail(bytes, self.last_keys[i][2])
@@ -426,7 +434,14 @@ impl DiskIndex<3> {
                     accept(TailFrame::Gaps(gaps))?;
                     access::Delivery::Gaps(width, anchors)
                 } else if attempted
-                    && let Some(source) = self.project_tail(i, bytes, prefix, &mut lane)?
+                    && let Some(source) = (match series.as_deref_mut() {
+                        Some(s) => {
+                            let (kind, saved) = self.project_with(i, bytes, prefix, &mut lane, Some(s))?;
+                            reused = saved;
+                            kind
+                        }
+                        None => self.project_tail(i, bytes, prefix, &mut lane)?,
+                    })
                 {
                     accept(TailFrame::Column(&lane[..n]))?;
                     access::Delivery::Lane(source)
@@ -439,6 +454,7 @@ impl DiskIndex<3> {
                 };
                 if let Some(work) = work.as_mut() {
                     work.add(bytes, n, hi - lo, attempted, delivered);
+                    work.reused(reused);
                 }
                 Ok(())
             })
