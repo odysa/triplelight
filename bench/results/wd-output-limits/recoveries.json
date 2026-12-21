@@ -1,0 +1,473 @@
+{
+  "disjoint": {
+    "attempts": 8,
+    "case": "multiple_bgps/171",
+    "sha256": "a7e3684626595afec0c2f5db8d94ec6f427f51a75b9dee0f439c1c45f5a3c62b",
+    "trials": {
+      "expanded": {
+        "http_disabled": "memory_limit",
+        "http_enabled": "ok",
+        "ids_disabled": "memory_limit",
+        "ids_enabled": "ok"
+      },
+      "standard": {
+        "http_disabled": "memory_limit",
+        "http_enabled": "ok",
+        "ids_disabled": "memory_limit",
+        "ids_enabled": "ok"
+      }
+    }
+  },
+  "eligible": 7,
+  "format": "wd-recovery-witnesses-v1",
+  "schedules": {
+    "bridgeTime-crj467-domain3-http": {
+      "arms": {
+        "bridge-bits": {
+          "selected": {
+            "c2rpqs/217": {
+              "ok": 4
+            }
+          },
+          "statuses": {
+            "ok": 4
+          }
+        },
+        "bridge-scalar": {
+          "selected": {
+            "c2rpqs/217": {
+              "ok": 4
+            }
+          },
+          "statuses": {
+            "ok": 4
+          }
+        },
+        "disabled": {
+          "selected": {
+            "c2rpqs/217": {
+              "memory_limit": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 4
+          }
+        },
+        "extended": {
+          "selected": {
+            "c2rpqs/217": {
+              "ok": 4
+            }
+          },
+          "statuses": {
+            "ok": 4
+          }
+        },
+        "integrated": {
+          "selected": {
+            "c2rpqs/217": {
+              "memory_limit": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 4
+          }
+        },
+        "main": {
+          "selected": {
+            "c2rpqs/217": {
+              "memory_limit": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 4
+          }
+        }
+      },
+      "assigned": 24,
+      "limits": [
+        1000000,
+        536870912,
+        180
+      ],
+      "sha256": "81e8305befd5c700dc3c7107bbe6a88d0167fdba5581a58e0bde4f0673c2dea6",
+      "workers": {
+        "main": "b7dd1d625d03ed4739dc852d722d6360f96c5f5a015506c83dea9377fec57495",
+        "release": "162c0314fd95c446fb51134ea8ea4268364bcca8e1ff2ac18a30adcd4eeb8b29"
+      }
+    },
+    "bridgeTime-crj467-domain3-ids": {
+      "arms": {
+        "bridge-bits": {
+          "selected": {
+            "c2rpqs/217": {
+              "ok": 4
+            }
+          },
+          "statuses": {
+            "ok": 4
+          }
+        },
+        "bridge-scalar": {
+          "selected": {
+            "c2rpqs/217": {
+              "ok": 4
+            }
+          },
+          "statuses": {
+            "ok": 4
+          }
+        },
+        "disabled": {
+          "selected": {
+            "c2rpqs/217": {
+              "memory_limit": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 4
+          }
+        },
+        "extended": {
+          "selected": {
+            "c2rpqs/217": {
+              "ok": 4
+            }
+          },
+          "statuses": {
+            "ok": 4
+          }
+        },
+        "integrated": {
+          "selected": {
+            "c2rpqs/217": {
+              "memory_limit": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 4
+          }
+        },
+        "main": {
+          "selected": {
+            "c2rpqs/217": {
+              "memory_limit": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 4
+          }
+        }
+      },
+      "assigned": 24,
+      "limits": [
+        1000000,
+        536870912,
+        180
+      ],
+      "sha256": "566c6b9cd893d93c3c31fb1fb9b26913117c95b8648695e5d53600b38d98d156",
+      "workers": {
+        "main": "5922bad51ce2f84a1ff7d1267717a54ca6e6a314a1e59f658149fc0027c0c72d",
+        "release": "309678f11d8393d56aa442827081026351df2343c2bf6a19a2398624a9e3613b"
+      }
+    },
+    "timing-crj6-crj9-http": {
+      "arms": {
+        "auto": {
+          "selected": {
+            "c2rpqs/152": {
+              "memory_limit": 4
+            },
+            "c2rpqs/217": {
+              "memory_limit": 4
+            },
+            "c2rpqs/273": {
+              "memory_limit": 4
+            },
+            "c2rpqs/6": {
+              "memory_limit": 4
+            },
+            "paths/201": {
+              "memory_limit": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 20,
+            "ok": 36,
+            "oversized_bytes": 4
+          }
+        },
+        "disabled": {
+          "selected": {
+            "c2rpqs/152": {
+              "memory_limit": 4
+            },
+            "c2rpqs/217": {
+              "memory_limit": 4
+            },
+            "c2rpqs/273": {
+              "memory_limit": 4
+            },
+            "c2rpqs/6": {
+              "memory_limit": 4
+            },
+            "paths/201": {
+              "memory_limit": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 20,
+            "ok": 36,
+            "timeout": 4
+          }
+        },
+        "integrated": {
+          "selected": {
+            "c2rpqs/152": {
+              "ok": 4
+            },
+            "c2rpqs/217": {
+              "memory_limit": 4
+            },
+            "c2rpqs/273": {
+              "ok": 4
+            },
+            "c2rpqs/6": {
+              "ok": 4
+            },
+            "paths/201": {
+              "ok": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 4,
+            "ok": 52,
+            "oversized_bytes": 4
+          }
+        },
+        "main": {
+          "selected": {
+            "c2rpqs/152": {
+              "memory_limit": 4
+            },
+            "c2rpqs/217": {
+              "memory_limit": 4
+            },
+            "c2rpqs/273": {
+              "memory_limit": 4
+            },
+            "c2rpqs/6": {
+              "memory_limit": 4
+            },
+            "paths/201": {
+              "memory_limit": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 20,
+            "ok": 36,
+            "timeout": 4
+          }
+        }
+      },
+      "assigned": 240,
+      "limits": [
+        100000,
+        33554432,
+        60
+      ],
+      "sha256": "67cc1da8f25717fe1554ac616b868c8a1aa27460b24e8402d724eefbacce36f0",
+      "workers": {
+        "main": "2ed6857b0b11eab47ca47fa46745c3d3b9eb0914fc9d60c0487b62bf6ebdee5d",
+        "release": "ce5545120986ac6582c8e2c4a59f8b6ca5566659edad6ffba1857c272dd2a177"
+      }
+    },
+    "timing-crj6-crj9-ids": {
+      "arms": {
+        "auto": {
+          "selected": {
+            "c2rpqs/152": {
+              "memory_limit": 4
+            },
+            "c2rpqs/217": {
+              "memory_limit": 4
+            },
+            "c2rpqs/273": {
+              "memory_limit": 4
+            },
+            "c2rpqs/6": {
+              "memory_limit": 4
+            },
+            "paths/201": {
+              "memory_limit": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 20,
+            "ok": 36,
+            "oversized_rows": 4
+          }
+        },
+        "disabled": {
+          "selected": {
+            "c2rpqs/152": {
+              "memory_limit": 4
+            },
+            "c2rpqs/217": {
+              "memory_limit": 4
+            },
+            "c2rpqs/273": {
+              "memory_limit": 4
+            },
+            "c2rpqs/6": {
+              "memory_limit": 4
+            },
+            "paths/201": {
+              "memory_limit": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 20,
+            "ok": 36,
+            "timeout": 4
+          }
+        },
+        "integrated": {
+          "selected": {
+            "c2rpqs/152": {
+              "ok": 4
+            },
+            "c2rpqs/217": {
+              "memory_limit": 4
+            },
+            "c2rpqs/273": {
+              "ok": 4
+            },
+            "c2rpqs/6": {
+              "ok": 4
+            },
+            "paths/201": {
+              "ok": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 4,
+            "ok": 52,
+            "oversized_rows": 4
+          }
+        },
+        "main": {
+          "selected": {
+            "c2rpqs/152": {
+              "memory_limit": 4
+            },
+            "c2rpqs/217": {
+              "memory_limit": 4
+            },
+            "c2rpqs/273": {
+              "memory_limit": 4
+            },
+            "c2rpqs/6": {
+              "memory_limit": 4
+            },
+            "paths/201": {
+              "memory_limit": 4
+            }
+          },
+          "statuses": {
+            "memory_limit": 20,
+            "ok": 36,
+            "timeout": 4
+          }
+        }
+      },
+      "assigned": 240,
+      "limits": [
+        100000,
+        33554432,
+        60
+      ],
+      "sha256": "d21b95bb9c05ae9a509266245a3da5dbf305bb7e1e5e62b86377ed41f3290fe1",
+      "workers": {
+        "main": "ac90a35ee1968a0a092c3714ca7e2bc8088951b2ea8350a27a9613d1cad1bc5d",
+        "release": "b3328067f859eed5147d276cdba99d1005e5580ebad330400c32fe9f48d2fa8e"
+      }
+    }
+  },
+  "standard": 6,
+  "standard_rows": 17490,
+  "unary": {
+    "contrasts": {
+      "c2rpqs/464/standard/both": {
+        "peak_reserved_bytes": [
+          1158992,
+          1158992
+        ],
+        "status": {
+          "ok": 2
+        }
+      },
+      "c2rpqs/464/standard/point": {
+        "peak_reserved_bytes": [
+          2750800,
+          458776
+        ],
+        "status": {
+          "ok": 1,
+          "timeout": 1
+        }
+      },
+      "c2rpqs/464/standard/unset": {
+        "peak_reserved_bytes": [
+          0,
+          0
+        ],
+        "status": {
+          "memory_limit": 2
+        }
+      },
+      "c2rpqs/526/standard/both": {
+        "peak_reserved_bytes": [
+          176159704,
+          176159704
+        ],
+        "status": {
+          "oversized_rows": 2
+        }
+      },
+      "c2rpqs/526/standard/unset": {
+        "peak_reserved_bytes": [
+          156119600,
+          156119600
+        ],
+        "status": {
+          "oversized_rows": 2
+        }
+      },
+      "c2rpqs/526/wide/both": {
+        "peak_reserved_bytes": [
+          176159704,
+          176159704
+        ],
+        "status": {
+          "ok": 2
+        }
+      },
+      "c2rpqs/526/wide/unset": {
+        "peak_reserved_bytes": [
+          156119600,
+          156119600
+        ],
+        "status": {
+          "ok": 2
+        }
+      }
+    },
+    "panel": 38,
+    "revision": "407d531f657b768fb696d8e4075e2d76d00027ec",
+    "sha256": "61c5267b07b09cc1e50efbd19a08ad528229933e0e84f5996b8acb5b58625b9d"
+  },
+  "unresolved": 0,
+  "wider_only": 1,
+  "wider_only_rows": 183
+}

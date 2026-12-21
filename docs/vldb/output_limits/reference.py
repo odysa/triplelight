@@ -54,7 +54,7 @@ def optional(cases, root, archive):
     return {keys[q]: row["count"] for q, row in ledger.items() if row["status"] == "ok"}
 
 
-def reconcile(keys, batches, lower):
+def reconcile(keys, batches, lower, *, threshold_name="jena_threshold"):
     require(len(set(keys)) == len(keys) and lower <= set(keys), "duplicate case or threshold outside corpus")
     known = {key: {} for key in keys}
     for label, batch in batches.items():
@@ -76,7 +76,7 @@ def reconcile(keys, batches, lower):
             if threshold:
                 overlaps["also_above_threshold"] += 1
         else:
-            source, count = ("jena_threshold" if threshold else "unknown"), None
+            source, count = (threshold_name if threshold else "unknown"), None
         proofs[key] = Proof(source, count, threshold)
     signature = [(key, list(row.items()), key in lower) for key, row in known.items()]
     return proofs, dict(cases=len(keys), exact_inputs={k: len(v) for k, v in batches.items()},

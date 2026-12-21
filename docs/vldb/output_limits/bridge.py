@@ -32,9 +32,8 @@ def merge(groups, prior, lower, bounds):
                                     new=len(additional - lower))
 
 
-def verify(checkout):
-    cases, bags, batches, lower, _ = report.inputs(checkout)
-    prior, _ = reference.reconcile([c.key for c in cases], batches, lower)
+def transfer(checkout, cases, prior, lower):
+    """Certify the two oversized groups without importing any per-case HDT lengths."""
     selection = list(choose(checkout, reference.WAVE))
     plan = register(selection)
     release = parse(columns.SYNTAX.with_name("optional.json").read_bytes())
@@ -45,7 +44,14 @@ def verify(checkout):
     lookup = {c.query: c.key for c in cases if c.category == "opts"}
     groups = {role: [lookup[j.query] for j in selection if j.tier == role] for role in plan["tiers"]}
     require({k: len(v) for k, v in groups.items()} == plan["tiers"], "registration changed")
-    merged, overlap = merge(groups, prior, lower, summary["bounds"])
+    return merge(groups, prior, lower, summary["bounds"])
+
+
+def verify(checkout):
+    cases, bags, batches, lower, _ = report.inputs(checkout)
+    prior, _ = reference.reconcile([c.key for c in cases], batches, lower)
+    merged, overlap = transfer(checkout, cases, prior, lower)
+    release = parse(columns.SYNTAX.with_name("optional.json").read_bytes())
     widths = {k: costs.width(v) for k, v in columns.frozen(cases).items()}
     current, agreement = reference.reconcile(list(widths), batches, merged)
     require(not agreement["conflicts"], "public evidence conflicts")

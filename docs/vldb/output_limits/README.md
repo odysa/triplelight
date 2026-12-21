@@ -25,6 +25,10 @@ flowchart LR
     end
 ```
 
+The [archived probe overlay](archived.md) adds four independent path counts,
+keeps same-snapshot arithmetic separate and verifies later recoveries for all seven
+small ordinary memory failures.
+
 ## Sources and scope
 
 All comparisons use the derived 55-replacement graph and the frozen full query schedule.
