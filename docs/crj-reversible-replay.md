@@ -41,7 +41,7 @@ flowchart TD
     end
 ```
 
-[Loan](../crates/triplelight-exec/src/path/crj/slot.rs) exclusively borrows
+[Loan](../crates/triplelight-exec/src/path/crj/rows/slot.rs) exclusively borrows
 the rows and the insertion-ordered table. A successful registration returns
 a stable 32-bit ordinal for an immutable endpoint pair. Only then does the
 loan replace the source cell and extend the pending range. All 64-bit term

@@ -42,6 +42,27 @@ cover control and marks positive occurrence chains. The row layout does
 not apply to producer-specific factorized inputs. An absent `TL_CRJ`
 and the default benchmark comparison are unchanged.
 
+The first integration put three materialized-row filters directly under
+`crj`. The structural check on `0c8a3e5a` identified 17 entries in that
+directory against the limit of 15. The
+[row module](../crates/triplelight-exec/src/path/crj/rows/mod.rs)
+now owns eligibility, reservation, selection and the commit boundary.
+The first refactor exposed the observer's private field shape across
+that boundary. Telemetry now owns the independent forecast. It receives
+a sorted index view while the replay code knows nothing about the
+resulting counters. The original allowlist is unchanged.
+
+```text
+Before                                 After
+crj                                    crj
+  paired and staged search               paired and staged search
+  fan, rectangle producers               fan, rectangle producers
+  row policy, mutable filter             rows
+  returns, replay, slot                    policy, commit or restore
+  telemetry -> replay forecast             returns, replay, slot
+                                          telemetry <- sorted indices
+```
+
 ## Checks
 
 Two integration revisions failed to compile before a diagnostic worker

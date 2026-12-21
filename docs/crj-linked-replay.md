@@ -113,7 +113,7 @@ length seven, including empty input. For 17,223 assignments of verdicts it
 compares stable output and exact chain lengths with direct filtering at
 chunk widths 2, 3 and 32, on both sides. Reduced widths force head and mask
 overlap even in very short inputs. The
-[Rust tests](../crates/triplelight-exec/src/path/crj/slot.rs) also cover
+[Rust tests](../crates/triplelight-exec/src/path/crj/rows/slot.rs) also cover
 coincident heads, partial chunks, high endpoint bits, failures during
 directory growth, unfinished proofs, cancellation and release of budget.
 
