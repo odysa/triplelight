@@ -1,0 +1,8 @@
+{"elapsed":0.0,"stage":"prepare","state":"start"}
+{"elapsed":3.395,"stage":"prepare","state":"ok"}
+{"elapsed":3.395,"stage":"files","state":"start"}
+{"elapsed":69.287,"stage":"files","state":"ok"}
+{"elapsed":69.294,"stage":"scan","state":"start"}
+{"counts":1148,"elapsed":287.569,"records":1459,"sha256":"2eb9226453493cad1f00df23d3c5ba27b3b7e4da2a069550426ebe4908ddd9e5","stage":"scan","state":"ok"}
+{"elapsed":287.569,"stage":"join","state":"start"}
+{"counts":50,"elapsed":517.079,"records":55,"sha256":"e542a130e93f80e2f0935a1d5135767f58ea4d2fc5197873ba8b14f7a46d00a1","stage":"join","state":"ok"}
