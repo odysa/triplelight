@@ -1023,3 +1023,256 @@ fn the_one_exception_directory_cost_is_bounded() {
         assert_eq!(visit(&db, ORDERS[0], &[], 0, None), rows);
     }
 }
+
+#[test]
+fn strided_bags_intersections_clipped_windows_and_missing_keys() {
+    let ids = [
+        0,
+        1,
+        2,
+        3,
+        5,
+        11,
+        15,
+        19,
+        27,
+        100,
+        101,
+        256,
+        1 << 60,
+        u64::MAX,
+    ];
+    let mut rows = Vec::new();
+    for (i, &s) in ids.iter().enumerate() {
+        let receiver = ids[i % 3];
+        rows.extend([
+            [s, 0, receiver],
+            [s, 0, receiver],
+            [s, 1, s],
+            [s, u64::MAX, 3],
+            [s, u64::MAX, receiver],
+        ]);
+        if [0, 3, 9, 12].contains(&i) {
+            rows.push([s, 5, 0]);
+        }
+        if [1, 2, 4, 5, 10, 11].contains(&i) {
+            rows.push([s, 5, 5]);
+        }
+    }
+    rows.sort_unstable();
+    for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
+        for forced in [None, Some(2), Some(3), Some(100)] {
+            let db = roundtrip(Relation::strided(&rows, route, forced));
+            assert_eq!(
+                db.stride(),
+                if forced == Some(3) || forced.is_none() {
+                    Some(3)
+                } else {
+                    None
+                }
+            );
+            let mut w = Work::default();
+            if db.stride().is_some() {
+                for a in 0..ids.len() {
+                    for b in a..=ids.len() {
+                        let q = Probe {
+                            key: [0, 0],
+                            low: ids[a],
+                            high: ids.get(b).copied(),
+                            weight: 7,
+                        };
+                        let want = u128::from((a..b).any(|k| k % 3 == 0)) * 7;
+                        assert_eq!(
+                            db.weighted_touches(Workload::Labels(&[q]), &mut w),
+                            Some(want)
+                        );
+                    }
+                }
+            }
+            check_index(&rows, true, db);
+        }
+    }
+}
+
+#[test]
+fn duplicate_sources_crossing_both_subject_orders_count_each_target_once() {
+    let ids = [0, 7, u64::MAX];
+    let left = [(0, 1), (0, 2), (7, 4), (99, 16), (u64::MAX, 8)];
+    let right = [(0, 1), (7, 16), (7, 16), (99, 100), (u64::MAX, 1024)];
+    for mask in 0..512 {
+        let mut rows = Vec::new();
+        for (i, s) in [0, 1, 7, 8, u64::MAX].into_iter().enumerate() {
+            for p in 0..3 {
+                rows.push([s, p, (i % 2) as u64]);
+            }
+        }
+        rows.extend([
+            [0, 9, 1],
+            [1, 9, 7],
+            [0, 9, 8],
+            [7, 9, 8],
+            [u64::MAX, 9, 8],
+            [8, 9, 7],
+        ]);
+        for k in 0..9 {
+            if mask >> k & 1 != 0 {
+                rows.extend([[ids[k / 3], 9, ids[k % 3]]; 2]);
+            }
+        }
+        rows.sort_unstable();
+        let expected = positive_bfs(&rows, 9, &left, &right);
+        let db = roundtrip(Relation::strided(&rows, Routing::Reverse, None));
+        assert_eq!(db.stride(), Some(2));
+        let mut w = Work::default();
+        let result = db.reach_count(9, &left, &right, &mut w).unwrap();
+        assert_eq!(result.count, expected, "{mask}");
+        assert_eq!(w.decoded, 0);
+        if mask == 0 {
+            let cap = result.flow.scratch_bound;
+            assert!(matches!(
+                db.reach_bounded(9, &left, &right, cap - 1, &mut w),
+                Err(reach::Failure::Budget { .. })
+            ));
+            assert_eq!(
+                db.reach_bounded(9, &left, &right, cap, &mut w)
+                    .unwrap()
+                    .count,
+                expected
+            );
+        }
+    }
+}
+
+#[test]
+fn spliced_owners_keep_physical_order_and_exact_mixed_intersections() {
+    let ranks = [0, 1, 3, 5, 7, 9, 11, 12];
+    let mut rows = Vec::new();
+    for s in 0..14 {
+        rows.extend([[s, 0, s % 2], [s, 1, s], [s, u64::MAX, 3]]);
+        if ranks.contains(&s) {
+            rows.extend([[s, 5, 7]; 2]);
+        }
+        if s % 3 == 0 {
+            rows.push([s, 5, 9]);
+        }
+    }
+    rows.sort_unstable();
+    for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
+        let db = roundtrip(Relation::spliced(&rows, route, None));
+        assert_eq!(db.stride(), Some(2));
+        let mut w = Work::default();
+        for (p, o, expected) in [
+            (0, 0, vec![0, 12]),
+            (0, 1, vec![1, 3, 5, 7, 9, 11]),
+            (5, 9, vec![0, 3, 9, 12]),
+        ] {
+            let mut out = Vec::new();
+            db.intersect(
+                ([1, 2, 0], [5, 7]),
+                ([2, 1, 0], [o, p]),
+                &mut w,
+                &mut |id| {
+                    out.push(id);
+                    true
+                },
+            );
+            assert_eq!(out, expected);
+        }
+        for low in 0..14 {
+            for high in low..=14 {
+                let q = Probe {
+                    key: [5, 7],
+                    low,
+                    high: Some(high),
+                    weight: 1,
+                };
+                let window = low..high;
+                let expected = u128::from(window.contains(&0))
+                    + u128::from((1..12).step_by(2).any(|s| window.contains(&s)))
+                    + u128::from(window.contains(&12));
+                assert_eq!(
+                    db.weighted_touches(Workload::Labels(&[q]), &mut w),
+                    Some(expected)
+                );
+            }
+        }
+        assert_eq!(w.decoded, 0);
+        check_index(&rows, true, db);
+    }
+}
+
+#[test]
+fn all_three_virtual_addresses_preserve_positive_pair_weights() {
+    let left = [(0, 1), (0, 2), (1, 4), (7, 8), (12, 16), (2, 99)];
+    let right = [(0, 1), (7, 16), (7, 16), (99, 100), (12, 1024)];
+    for mask in 0..512 {
+        let mut rows = (0..13).map(|s| [s, 4, 0]).collect::<Vec<_>>();
+        for s in [0, 1, 3, 5, 7, 9, 11, 12] {
+            rows.push([s, 9, 12]);
+        }
+        let ids = [0, 7, 11];
+        for i in 0..9 {
+            if mask >> i & 1 != 0 {
+                rows.extend([[ids[i / 3], 9, ids[i % 3]]; 2]);
+            }
+        }
+        rows.extend([[12, 9, 7], [1, 9, 0], [0, 9, 1]]);
+        rows.sort_unstable();
+        let expected = positive_bfs(&rows, 9, &left, &right);
+        let db = roundtrip(Relation::spliced(&rows, Routing::Forward, Some(2)));
+        let mut w = Work::default();
+        let result = db.reach_count(9, &left, &right, &mut w).unwrap();
+        assert_eq!(result.count, expected, "mask {mask}");
+        assert_eq!(w.decoded, 0);
+    }
+}
+
+#[test]
+fn reject_unordered_physical_hulls_bad_buckets_and_missing_subjects() {
+    let subjects = [0, 1, 2, 3, 4, 5];
+    let bad = |intervals: &[(Range<usize>, u64)], split| {
+        let rules = intervals.iter().map(|(r, p)| (r.clone(), vec![[*p, 0]]));
+        let mut db = Relation::encode(&subjects, rules, Routing::Mirrored);
+        db.layout = SubjectOrder::from_stride(6, 2, split).unwrap();
+        let mut image = vec![];
+        db.write(&mut image).unwrap();
+        assert!(Relation::open(&image).is_err());
+    };
+    bad(&[(0..6, 0), (7..10, 1)], false);
+    bad(&[(0..6, 0), (6..8, 1), (10..12, 1)], true);
+    bad(&[(0..6, 0), (6..9, 1), (15..16, 1)], true);
+    bad(&[(6..9, 0)], false);
+    bad(&[(0..6, 0), (6..7, 1)], true);
+    bad(&[(0..6, 0), (5..7, 1)], false);
+}
+
+#[test]
+fn periodic_layouts_charge_the_stride_only_when_it_earns_a_token() {
+    let image = |db: Relation| {
+        let mut bytes = Vec::new();
+        db.write(&mut bytes).unwrap();
+        bytes
+    };
+    let mut rows = (0..18)
+        .flat_map(|s| [[s, 2, 0], [s, 2, 0], [s, 3, s]])
+        .collect::<Vec<_>>();
+    for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
+        for subset in [&rows[..0], &rows[..3], &rows[..]] {
+            let raw = image(Relation::routed(subset, Shape::Runs, route));
+            assert_eq!(raw, image(Relation::strided(subset, route, None)));
+            assert_eq!(raw, image(Relation::spliced(subset, route, None)));
+        }
+    }
+    rows.extend((0..18).map(|s| [s, 4, s % 3]));
+    rows.sort_unstable();
+    for build in [Relation::strided, Relation::spliced] {
+        let db = build(&rows, Routing::Reverse, None);
+        assert_eq!(db.stride(), Some(3));
+        let mut bytes = image(db);
+        assert_eq!(&bytes[16..24], &3u64.to_le_bytes());
+        for d in [0, 1, 18, u64::MAX] {
+            bytes[16..24].copy_from_slice(&d.to_le_bytes());
+            assert!(Relation::open(&bytes).is_err());
+        }
+    }
+}

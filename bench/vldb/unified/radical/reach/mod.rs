@@ -82,8 +82,19 @@ impl Relation {
         let tokens = (self.by_label.at(end, w) - self.by_label.at(start, w)) as usize;
         // Covers posting IDs, a sorted owner copy, spans, boundaries,
         // object offsets and weights, bridges and the sorted target copy.
+        let dual = self.stride().is_some();
+        let extra = if dual {
+            16 * (self.layout.lanes() - 1) as u128 * (end - start) as u128
+                + 24 * sources.len() as u128
+        } else {
+            0
+        };
         let capture = admit(
-            48 * tokens as u128 + 64 * (end - start) as u128 + 16 * targets.len() as u128 + 256,
+            48 * tokens as u128
+                + 64 * (end - start) as u128
+                + 16 * targets.len() as u128
+                + 256
+                + extra,
             limit,
         )?;
 
@@ -92,7 +103,7 @@ impl Relation {
         let mut wanted = wanted.into_iter().peekable();
         w.sorted += targets.len() as u64;
         w.buffered += (targets.len() + tokens) as u64;
-        let mut streams = Receivers::new(end - start, tokens);
+        let mut streams = Receivers::new(end - start, tokens, self.layout.lanes());
         for t in start..end {
             let object = self.o.get(t, w);
             let mut weight = 0u128;
@@ -105,12 +116,22 @@ impl Relation {
             let rank = self.subject(object, w);
             let heads =
                 run(&self.by_label, t, w).map(|slot| self.mapping.owner(slot, &self.by_subject, w));
-            streams.push(weight, rank, heads);
+            let views = rank.into_iter().flat_map(|r| {
+                self.layout
+                    .views(self.subjects.len(), r)
+                    .into_iter()
+                    .flatten()
+            });
+            streams.push(weight, views, heads);
         }
         let plane = Predicate::capture(streams, |h, w| self.ranges.span(h, w), w);
         plane.count(
             sources,
-            |id, w| self.subject(id, w),
+            |id, w| {
+                self.subject(id, w)
+                    .map_or([None; 3], |r| self.layout.views(self.subjects.len(), r))
+            },
+            dual,
             tokens,
             capture,
             limit,

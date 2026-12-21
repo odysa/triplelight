@@ -259,6 +259,7 @@ impl Relation {
         report.predicates = predicates;
         Ok((
             Self {
+                layout: Default::default(),
                 total: report.distinct,
                 subjects: encoded,
                 ranges,

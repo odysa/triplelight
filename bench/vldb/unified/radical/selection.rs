@@ -4,6 +4,8 @@ use crate::radical::{Cover, Relation, Routing, Shape, SpanIndex};
 
 enum Layout {
     Rules(Shape),
+    Stride(Option<usize>),
+    Splice(Option<usize>),
     Tiles(Cover),
 }
 
@@ -21,6 +23,14 @@ pub fn parse(name: &str) -> Option<impl FnOnce(&[Triple]) -> Relation> {
         "local" => Layout::Rules(Shape::Local),
         "flat" => Layout::Rules(Shape::Flat),
         "runs" => Layout::Rules(Shape::Runs),
+        "stride" => Layout::Stride(None),
+        "splice" => Layout::Splice(None),
+        s if s.starts_with("splice:") => {
+            Layout::Splice(Some(s.strip_prefix("splice:")?.parse().ok()?))
+        }
+        s if s.starts_with("stride:") => {
+            Layout::Stride(Some(s.strip_prefix("stride:")?.parse().ok()?))
+        }
         "classes" => Layout::Tiles(Cover::Classes),
         "vertical" => Layout::Tiles(Cover::Vertical),
         "horizontal" => Layout::Tiles(Cover::Horizontal),
@@ -37,6 +47,8 @@ pub fn parse(name: &str) -> Option<impl FnOnce(&[Triple]) -> Relation> {
     Some(move |rows: &[Triple]| {
         let db = match layout {
             Layout::Rules(shape) => Relation::routed(rows, shape, mode),
+            Layout::Stride(force) => Relation::strided(rows, mode, force),
+            Layout::Splice(force) => Relation::spliced(rows, mode, force),
             Layout::Tiles(cover) => Relation::rectangles(rows, cover, mode),
         };
         if let Some(method) = fold {

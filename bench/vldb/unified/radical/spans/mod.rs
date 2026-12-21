@@ -122,6 +122,15 @@ impl Spans {
     }
 
     pub fn validate(&self, subjects: usize, heads: usize) -> io::Result<()> {
+        self.check_catalog(subjects, heads, true)
+    }
+    pub fn sparse(&self, subjects: usize, heads: usize) -> io::Result<()> {
+        if self.implicit() {
+            return Err(invalid());
+        }
+        self.check_catalog(subjects, heads, false)
+    }
+    fn check_catalog(&self, subjects: usize, heads: usize, full: bool) -> io::Result<()> {
         if self.starts.len() != self.lengths.len() || self.links.len() != self.starts.len() {
             return Err(invalid());
         }
@@ -145,7 +154,8 @@ impl Spans {
         for i in 0..self.starts.len() {
             let start = self.starts.get(i, &mut w) as usize;
             let len = self.lengths.get(i, &mut w) as usize;
-            if start > covered || start >= subjects || len == 0 || len > subjects - start {
+            if (full && start > covered) || start >= subjects || len == 0 || len > subjects - start
+            {
                 return Err(invalid());
             }
             let end = start + len;
@@ -167,7 +177,10 @@ impl Spans {
             covered = covered.max(end);
         }
         let (crossing, links) = navigation(self.starts.len(), |i| self.raw(i, &mut w));
-        if covered != subjects || self.crossing != crossing || self.links != Column::new(&links) {
+        if (full && covered != subjects)
+            || self.crossing != crossing
+            || self.links != Column::new(&links)
+        {
             return Err(invalid());
         }
         Ok(())
@@ -207,7 +220,7 @@ impl Spans {
         let mut first = true;
         loop {
             let delta = self.links.get(low, w) as usize;
-            if self.raw(low, w).end > rank {
+            if self.raw(low, w).contains(&rank) {
                 if !emit(low, first && delta == 0, w) {
                     return false;
                 }
