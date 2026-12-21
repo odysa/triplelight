@@ -1,6 +1,7 @@
 //! Raw block reads below the index cache and cursors. Individual misses and
 //! uncached verification runs share all decoding and integrity checks.
 
+mod access;
 mod fetch;
 
 use super::{
@@ -350,6 +351,7 @@ impl DiskIndex<3> {
         };
         let mut decoded = Vec::new();
         let mut direct_frames = 0;
+        let mut work = access::Work::start();
         let projection = if direct && self.supports_projected_tail() {
             Projection::configured()
         } else {
@@ -365,7 +367,8 @@ impl DiskIndex<3> {
             let lo = range.start.saturating_sub(base) as usize;
             let hi = (range.end - base).min(n as u64) as usize;
             timed_read(READ_INDEX, || {
-                if direct && lo == 0 && hi == BLOCK_ROWS as usize
+                let attempted = lo == 0 && hi == n && projection.accepts(bytes);
+                let delivered = if direct && lo == 0 && hi == BLOCK_ROWS as usize
                     && self.supports_lanes()
                     && block_codec::plain_tail(bytes, self.last_keys[i][2])
                 {
@@ -375,15 +378,21 @@ impl DiskIndex<3> {
                     let prev = i.checked_sub(1).map(|j| self.last_keys[j]);
                     accept(TailFrame::Packed { bytes, prev, last })?;
                     direct_frames += 1;
-                } else if lo == 0 && hi == n && projection.accepts(bytes)
-                    && self.project_tail(i, bytes, prefix, &mut lane)?.is_some()
+                    access::Delivery::Mask
+                } else if attempted
+                    && let Some(source) = self.project_tail(i, bytes, prefix, &mut lane)?
                 {
                     accept(TailFrame::Column(&lane[..n]))?;
+                    access::Delivery::Lane(source)
                 } else {
                     self.decode_checked(i, n, bytes, &mut decoded)?;
                     let slice = &decoded[lo..hi];
                     if slice.iter().any(|row| row[..2] != prefix) { return Err(invalid("unexpected tail prefix")) }
                     accept(TailFrame::Rows(slice))?;
+                    access::Delivery::Rows
+                };
+                if let Some(work) = work.as_mut() {
+                    work.add(bytes, n, hi - lo, attempted, delivered);
                 }
                 Ok(())
             })
@@ -417,6 +426,7 @@ impl DiskIndex<3> {
         } else {
             self.visit_frames(blocks, visit)?;
         }
+        if let Some(work) = work { work.report() }
         Ok(direct_frames)
     }
 }

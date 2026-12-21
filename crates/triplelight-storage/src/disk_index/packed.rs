@@ -341,7 +341,7 @@ fn trace(action: &str, tail: &Tail, bytes: usize, direct: usize) {
         };
         let count = tail.len();
         eprintln!(
-            "packed_tail action={action} shape={shape} rows={count} bytes={bytes} direct_frames={direct} osp_frames=0 gap_frames=0"
+            "packed_tail action={action} shape={shape} rows={count} bytes={bytes} direct_frames={direct}"
         );
     }
 }
