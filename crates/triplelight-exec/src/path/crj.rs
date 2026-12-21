@@ -206,17 +206,7 @@ impl<'g> Crj<'g> {
                     }
                 }, &mut emit)
             } else {
-                square.defer(|x, y| {
-                    let pair = orient(x, y);
-                    if self.mode.staged() {
-                        if self.calls.is_multiple_of(4096) { self.check() }
-                        self.calls += 1;
-                        self.verdicts.intern(Verdict { pair, yes: None }, &mut self.space)?;
-                    } else {
-                        self.test(pair.0, pair.1)?;
-                    }
-                    Some(())
-                })
+                square.defer(|x, y| self.register(orient(x, y)))
             }
         })?;
         self.meter.grouped(started);
@@ -231,6 +221,81 @@ impl<'g> Crj<'g> {
         self.meter.fan(started, replay, stats);
         Some(rows)
     }
+
+    /// A pair is registered exactly once before the staged scheduler.
+    /// A streaming policy can decide it at the same point in the scan.
+    fn register(&mut self, pair: Pair) -> Option<()> {
+        if self.mode.staged() {
+            if pair.0 == UNBOUND || pair.1 == UNBOUND { return None }
+            if self.calls.is_multiple_of(4096) { self.check() }
+            self.calls = self.calls.checked_add(1)?;
+            self.verdicts.intern(Verdict { pair, yes: None }, &mut self.space)?;
+        } else {
+            self.test(pair.0, pair.1)?;
+        }
+        Some(())
+    }
+
+    /// Solve, retain only exceptions to the majority sign, then evaluate
+    /// the same fixed input from the beginning. The second pass owns no
+    /// cursors, frontiers, DFS scratch, demand directory or prefix nodes.
+    pub(super) fn rescan_fan(
+        mut self, share: bool, normal: bool,
+        mut scan: impl FnMut(&mut dyn FnMut(TermId, &[TermId]) -> Option<()>) -> Option<()>,
+        mut emit: impl FnMut(TermId, TermId, TermId),
+    ) -> Option<usize> {
+        let orient = |x, y| if normal { (x, y) } else { (y, x) };
+        let started = self.meter.begin();
+        let mut rows = 0usize;
+        let mut stats = [0;4];
+        let mut solve = || {
+            if share {
+                let mut bag = fan::Fan::new(FanPlan::Online);
+                scan(&mut |center, group| {
+                    bag.insert(center, group, &mut self.space)?
+                        .defer(|x, y| self.register(orient(x, y)))
+                })?;
+                (rows, stats) = bag.retire(&mut self.space);
+            } else {
+                scan(&mut |_, group| {
+                    stats[0] += 1;
+                    rows = rows.checked_add(group.len().checked_mul(group.len())?)?;
+                    for &x in group {
+                        for &y in group { self.register(orient(x, y))? }
+                    }
+                    Some(())
+                })?;
+            }
+            self.meter.grouped(started);
+            if self.mode.staged() { self.schedule()? }
+            let replay = self.meter.begin();
+            let selection = fan::Selection::compile(self.verdicts.len(), |i| {
+                let (a,b) = self.verdicts.demand(i);
+                Some((orient(a,b), self.verdicts.answer(i)?))
+            }, &mut self.space)?;
+            Some((selection, replay))
+        };
+        let Some((selection, replay)) = solve() else {
+            self.finish_producer(rows, false);
+            return None
+        };
+        let (sources, targets) = self.searches.counts();
+        let counts = Counts { sources, targets, pairs: self.verdicts.len() };
+        drop((self.searches, self.verdicts));
+        let keep = selection.admit(&mut self.space, self.cfg.trace.is_some());
+        let mut visited = 0usize;
+        let result = scan(&mut |center, group| {
+            visited = visited.checked_add(group.len().checked_mul(group.len())?)?;
+            selection.visit(group, &self.space, |x, y| emit(center, x, y));
+            Some(())
+        }).filter(|_| visited == rows);
+        self.space.check();
+        self.meter.rescanned(started, replay, stats, keep);
+        let reason = if result.is_some() { "eligible" } else { "producer" };
+        self.meter.report((self.cfg,self.mode), Some(&self.walk), rows, counts, reason, self.space.peak());
+        result.map(|_| rows)
+    }
+
 
     fn record_product(&self, keys: [&[TermId]; 2], mass: [&[u64]; 2], stats: [u64; 3]) {
         self.meter.factor(self.cfg, keys, mass, stats)

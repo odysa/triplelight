@@ -46,8 +46,8 @@ def controls(arm):
     domain = arm.removeprefix("domain-") if arm.startswith("domain-") else None
     closed = arm.removeprefix("closed-") if arm.startswith("closed-") else None
     open_plan = arm.removeprefix("open-") if arm.startswith("open-") else None
-    fan = re.fullmatch(r"(relay-)?fan-(plain|single|exact|restrict|bag|prefix|online)", arm)
-    queued = re.fullmatch(r"(bag|prefix)-((?:solo|sink)[14]|bid[14]-(?:items|events|1|4|16)|cycle-(?:transfer|descent|both|priced|anchor|reserve)[14])", arm)
+    fan = re.fullmatch(r"(relay-)?fan-(plain|single|exact|restrict|bag|prefix|online|rescan|rescan-all)", arm)
+    queued = re.fullmatch(r"(bag|prefix|rescan|rescan-all)-((?:solo|sink)[14]|bid[14]-(?:items|events|1|4|16)|cycle-(?:transfer|descent|both|priced|anchor|reserve)[14])", arm)
     if queued:
         return dict(controls(queued[2]), factor="fan-" + queued[1])
     factor = FACTORS.get(arm)
@@ -250,7 +250,7 @@ def main(argv=None):
     p.add_argument("--policies", nargs="+", default=list(DEFAULT_POLICIES),
                    help="Standard policies, guard-star, guard-shared, auto, integrated, extended, domain-{scalar,bits}, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
                         "retire, hub or two followed by @K for K slots, +@K for row retirement. "
-                        "Ordered fan inputs fan-{bag,prefix,online} or {bag,prefix}-STAGED. Open-star ablations open-{witness,overlap,count,pivot,lazy,compact,chain,cover,recover,reciprocal,orbit}.")
+                        "Ordered fan inputs fan-{bag,prefix,online,rescan,rescan-all} or {bag,prefix,rescan,rescan-all}-STAGED. Open-star ablations open-{witness,overlap,count,pivot,lazy,compact,chain,cover,recover,reciprocal,orbit}.")
     for field, default in (("blocks", 2), ("warmups", 2), ("runs", 7), ("cache-mb", 6144), ("memory-mb", 1024),
                            ("timeout", 60), ("grace", 2), ("max-rows", 100000), ("max-bytes", 32 << 20)):
         p.add_argument("--" + field, type=int, default=default)
