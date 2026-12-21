@@ -13,7 +13,7 @@ fn reopened(input: &[Triple], shape: Shape, route: Routing) -> Relation {
 }
 
 fn roundtrip(grammar: Relation) -> Relation {
-    assert!(Relation::METERED);
+    const { assert!(Relation::METERED) };
     let mut bytes = Vec::new();
     grammar.write(&mut bytes).unwrap();
     let Size {

@@ -1,0 +1,144 @@
+# Comparing six logical orders on one set of IDs
+
+A request always carries the same global term IDs, including rare literal tags.
+The relation controls choose their own physical encodings. Every arm must
+restore from its own serialized image, answer the same ordered requests and
+submit to the same result consumer. Experimental images are disposable.
+The production store never opens an experimental format.
+
+```mermaid
+flowchart TB
+  subgraph Before
+    D[Succinct checker]
+    E[Tile checker]
+    F[Grammar checker]
+    N[Production adapter]
+  end
+  subgraph After
+    X[Native store] --> I[Sorted distinct SPO]
+    X --> A[Attached native reader]
+    I --> B[Isolated builder]
+    B --> S[One persisted image]
+    S --> V[Independent process for proof]
+    S --> T[Independent process for timing]
+    A --> V
+    A --> T
+    I --> O[Independent tuple oracle]
+    O --> C[Check every slot]
+    T --> C
+    V --> C
+    S --> H[SPARQL bridge]
+    X -->|Manifest and dictionary only| H
+    H --> R[Typed answers over IDs, owned values and HTTP]
+  end
+```
+
+## Reproduce the experiment
+
+Run these commands from this directory. Use fresh output names. The example
+requires Python 3.11 or newer and the pinned Rust toolchain. The isolated
+Cargo workspace links the same engine code and the same contract to every
+reader. `RAYON_NUM_THREADS=1` limits Rayon. The Linux trial uses mimalloc.
+
+```sh
+export RAYON_NUM_THREADS=1
+export CARGO_TARGET_DIR="$PWD/target"
+cargo build --locked --release
+cargo build --locked --release --manifest-path ../production/Cargo.toml --bin production-dump
+cargo build --locked --release --manifest-path ../../../../Cargo.toml --features server --bin triplelight
+bin="$CARGO_TARGET_DIR/release"
+RELATION_TRIAL="$bin/relation-trial" python3 -B -m unittest test_matrix
+
+# Place a fresh copy of the chosen N-Triples graph in input/graph.nt.
+"$bin/triplelight" build-disk input/graph.nt input/db --build-external --parallel-load=1 --build-memory-mb=256
+"$bin/production-dump" A input/db input/rows.bin > input/native.json
+python3 -B questions.py input/rows.bin mixed --draws 17 --seed 21764
+python3 -B matrix.py "$bin/relation-trial" input mixed mixed-run --starts 2
+```
+
+The mixed oracle is for manageable data. It holds Python triples and
+sorts one full order at a time. It checks all six full sequences, fixed
+prefixes, lower bounds, bounded ranges, all binding masks, contains,
+three directions of adjacency, intersection, its count, a three-edge
+join and a multiplicity-preserving sum. Uniform draws can yield empty
+joins. Use the separately generated [positive packets](../panels)
+to test nonempty postings and repeated projected values.
+
+```sh
+# Requires the exact compact rows.bin specified by the panel manifest.
+arms=$(python3 -B -c 'from matrix import PRIMARY,ABLATIONS;print(*PRIMARY,*ABLATIONS)')
+python3 -B matrix.py "$bin/relation-trial" input ../panels/yago/compact positive-run \
+    --starts 2 --arms $arms --timeout 150
+```
+
+The [physical controls](../production) are `native` (attach the actual
+four orders), `A` (rewritten four orders), `B` (six independent orders)
+and `C` (eligible POS references into OSP). The latter three include
+their image envelope. The native arm has no new build. Count its actual
+native index once, excluding the adapter's 96-byte virtual envelope.
+For candidates, report image size separately from image plus the frozen
+native dictionary and manifest. This last number is the input footprint
+of the bridge. It does not assert format compatibility.
+
+The other primary arms are the [succinct relation](../succinct) D,
+[adaptive relation](../adaptive) E, [grammar](../radical) F and
+plain one, three cyclic and six-copy controls. [Recipes](recipes.rs)
+select physical layouts. [The driver](matrix.py) records each process
+option. D varies construction, slice pricing, pair seeks, intersection
+and certificates. E varies anchors, their aggregate and pruning. F
+varies the shape, direction and rectangular cover. Compare image hashes
+before attributing any difference solely to an execution kernel.
+
+## Measurement boundaries
+
+* A start launches a build, proof and fresh timed process, except for
+  the previously built native store. The next start reverses arm order.
+  Each subsequent pair rotates once. Failed arms do not remove other
+  planned starts. A cache failure remains a failed phase.
+* Builds read already coded SPO into memory. Load, construction and
+  flush including file sync have separate clocks. Only the original
+  N-Triples ingest includes parsing, the term dictionary and external
+  sort. Keep these costs distinct.
+* A proof consumes the entire ordered sequence as little-endian u64
+  fields. A scalar is an unsigned 128-bit value in low then high order.
+  Timed execution keeps row count, a rotate-add fold and exact scalars.
+  A fold is only a consistency check. The proof requires SHA-256 as well.
+  A child emits one header and one record per request. Process startup,
+  open and JSON formatting are outside operation time. The driver also
+  retains whole-process wall time, CPU time, faults and peak RSS.
+* The files in each child scratch directory are sampled every 10 ms in
+  allocated 512-byte blocks during construction. This lower bound can
+  miss brief, unlinked or external files. An empty sample does not prove
+  a spill-free ingest. The persisted image is charged separately.
+* Use `--input-cache cold --cache cold warm` on Linux to advise and
+  check file pages with `mincore`. A single verified cold process begins
+  a packet cold. Its later operations can reuse earlier reads. Readers
+  may load or reconstruct indexes on open. No device, CPU or per-query
+  cold state follows from this procedure. The default cache label is
+  unknown. A zero block-I/O counter can be an OS limitation.
+* Logical read bytes include repeated reads by metered implementations.
+  Unmetered readers report null. Keep sort, buffering and decoding work
+  separate from hardware I/O and from peak live allocation.
+
+## Typed SPARQL checks
+
+Use a frozen paired `queries.json` and `manifest.json` containing the
+N-Triples digest, row count, per-query digest, order flag and a typed
+reference. The native release directory contains `revision`, `triplelight`,
+`wdbench-ids` and `wdbench-owned`. Add `wdbench-probe` for native traces.
+The [bridge](../bridge) rechecks the complete SPO identity on startup.
+
+```sh
+export PYTHONPATH="$PWD:$PWD/../..:$PWD/../../wdbench:$PWD/../../system"
+python3 -B answers.py input "$SUITE" positive-run "$bin/relation-trial" "$NATIVE" sparql-run \
+  --image-start 0 --arms native A D E F --modes ids owned http --diagnostics
+```
+
+Each request consumes its complete result subject to fixed caps.
+An unavailable worker produces explicit missing slots for the rest
+of its process. Failed starts, partial bodies, typed mismatches, rows
+without independent references and timeouts require separate reporting.
+Diagnostic IDs use their own process. No trace timing is pooled with
+uninstrumented execution. Use `--strategy paired --factor retire
+--frames carry --window adaptive` for an explicit joined execution
+control and keep a default run. No recipe changes production defaults.
