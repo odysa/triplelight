@@ -278,6 +278,37 @@ def summarize(jobs, rows):
     return result
 
 
+def replay(folder, arm, batch, rows):
+    """Independently read the original request, plan and reservation records."""
+    for i, (job, row) in enumerate(zip(batch, rows, strict=True)):
+        path = folder / f"{i}.json"
+        if row["status"] in ("window", "space"):
+            require(not path.exists())
+            continue
+        raw = json.loads(path.read_bytes(), object_pairs_hook=unique_object)
+        reply = raw["reply"]
+        require(reply.get("aborted", False) == row["aborted"])
+        if raw["body"] is None:
+            require(reply["status"] == row["status"] != "ok")
+        else:
+            body = bytes.fromhex(raw["body"])
+            require(reply["status"] == "ok" and row["body"] == digest(body))
+            correct = reply["id_rows"] == 1 and typed(body, job.count)
+            require(row["status"] == ("ok" if correct else "mismatch"))
+        try:
+            parsed = trace(bytes.fromhex(raw["trace"]), arm)
+        except ValueError:
+            require(row.get("invalid_trace") is True)
+        else:
+            require(not row.get("invalid_trace") and parsed == row["plan"])
+        if "memory" in row:
+            log = folder / ("budget-" + str(row["start"]))
+            line = log.read_bytes().splitlines()[row["request"] - 1]
+            memory = json.loads(line, object_pairs_hook=unique_object)
+            validate(memory, row["request"], LIMITS["memory_mb"])
+            require({key: memory[key] for key in MEMORY} == row["memory"])
+
+
 def reduce(jobs, folder):
     def read(name):
         return json.loads((folder / name).read_bytes(), object_pairs_hook=unique_object)
@@ -290,6 +321,7 @@ def reduce(jobs, folder):
     for rotation, mode, batch in schedule(jobs):
         rows = read(f"{rotation}-{mode}.json")
         check(mode, batch, rows)
+        replay(folder / f"{rotation}-{mode}", mode, batch, rows)
         ledger.extend(rows)
         for job, row in zip(batch, rows, strict=True):
             require((job, mode) not in records)
