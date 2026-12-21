@@ -510,3 +510,71 @@ cd bench/vldb/unified/radical
 python3 -B study/mixed.py | cmp - results/rect/mixed.json
 python3 -B study/pareto.py | cmp - results/rect/pareto.json
 ```
+
+## Minimum and directionally priced layouts
+
+The [small structural ledger](rect/small.jsonl) and
+[main structural ledger](rect/structural.jsonl) use
+d8bf1b61bdb17bf9a803f267a6bafc9663420f78. All 30 smaller images
+and 40 main images passed six complete independent order checks each,
+for 420 comparisons. Every minimum-cut loss identity agreed with the
+actual matching-incidence counts on reopened images. Maximum process
+RSS was 381.3 MiB. No timer selected a layout.
+
+In the first table V and H denote the two fixed directions. Minimum
+is exact for incidence count. The last three columns give complete
+serialized image bytes for that count objective and the two independently
+priced workload directions. All images use the same reverse slot map.
+The RDF dictionary is unchanged and excluded.
+
+| Graph | V / H | Minimum | Minimum bytes | Subject bytes | Label bytes |
+|---|---:|---:|---:|---:|---:|
+| steps | 500,000 / 500,000 | 400,000 | 6,750,288 | 7,791,992 | 7,791,992 |
+| grid | 3,996 / 3,996 | 3,996 | 32,877 | 32,928 | 32,877 |
+| comb | 400,006 / 400,006 | 200,008 | 3,179,096 | 3,243,776 | 3,243,784 |
+| flip | 2,498 / 2,498 | 2,498 | 12,208 | 12,208 | 12,208 |
+| shift | 58,838 / 102,943 | 58,838 | 648,885 | 1,297,968 | 648,885 |
+| hub | 812,501 / 812,989 | 812,501 | 10,318,760 | 10,492,224 | 10,318,760 |
+| GO-basic | 61,249 / 61,276 | 61,248 | 643,864 | 643,896 | 644,168 |
+| citations | 342,535 / 342,536 | 342,533 | 1,366,024 | 1,366,024 | 1,366,088 |
+
+The comb result approaches the factor-of-two fixed-direction bound,
+yet the minimum-count image saves only 5.0% against the earlier
+3,346,581-byte image. The grid has 997,996 pair conflicts. The entire
+network took 6,160 vertices, 12,236 forward arcs and six blocking
+phases. Steps has 300,000 conflicts and needed 450,002 vertices,
+750,000 arcs and one phase. On that graph the implicit network
+actually has more arcs than explicit conflicts. Compression depends
+on overlap among the conflict neighborhoods.
+
+Each score below charges three units per stored rectangle plus weighted
+matching-incidence visits. A key at rank i costs five if floor(i/4)
+mod 3 = 0 and one otherwise. Each cell reports three scores in order,
+minimum count, subject pricing and label pricing.
+
+| Graph | Subject objective | Label objective |
+|---|---:|---:|
+| steps | 2,833,352 / 2,600,014 / 3,433,364 | 2,833,352 / 3,433,364 / 2,600,014 |
+| grid | 2,353,300 / 23,968 / 2,353,300 | 23,968 / 2,353,300 / 23,968 |
+| comb | 2,266,696 / 2,133,368 / 3,133,380 | 1,866,724 / 2,200,044 / 1,733,388 |
+| flip | 12,664 / 12,664 / 12,664 | 2,350,822 / 2,350,822 / 2,350,822 |
+| shift | 2,510,018 / 995,154 / 2,510,018 | 313,808 / 857,881 / 313,808 |
+| hub | 4,479,319 / 4,478,990 / 4,479,319 | 4,480,481 / 4,484,217 / 4,480,481 |
+| GO-basic | 349,796 / 349,782 / 350,187 | 325,793 / 325,848 / 325,303 |
+| citations | 1,837,337 / 1,837,337 / 1,837,660 | 1,839,363 / 1,839,363 / 1,838,992 |
+
+On grid the unweighted cost tie hides a 98-fold difference in the
+subject objective. The cost checker's single pass per key inspected
+3,034,592 logical bytes before and 2,890,024 after pricing. On hub the
+subject score improves by 329 but inspected bytes rise from 99,677,184
+to 126,733,576. The objective counts matching rectangles and the
+checker can count a long contiguous sequence using prefix boundaries.
+Neither the score nor the read counters measure all costs of emitting
+bindings. On GO-basic and citations the fixed-order incidence optimum
+beats the better orientation by just one and two slots, respectively.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/tilings.py results/rect/small.jsonl
+python3 -B study/tilings.py results/rect/structural.jsonl
+```
