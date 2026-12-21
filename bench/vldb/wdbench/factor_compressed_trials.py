@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from audit_pack import STORE, uint
 from budget_report import finish
 from factor_compressed import configure
-from factor_compressed_cases import ARMS
+from factor_compressed_cases import ARMS, WITH_DEFER
 from factor_compressed_scope import census, components
 from factor_diagnostic import encoded, inputs, write
 from factor_meter import Meter
@@ -63,18 +63,19 @@ def requests(root, receipts):
         yield Request(query, tier, count, width)
 
 
-def order(jobs):
-    return ((rotation, mode, job) for rotation, mode, batch in schedule(jobs, MODES) for job in batch)
+def order(jobs, modes=MODES):
+    return ((rotation, mode, job) for rotation, mode, batch in schedule(jobs, modes) for job in batch)
 
 
-def register(jobs):
+def register(jobs, modes=MODES, revision=REVISION):
+    require(modes in (MODES, WITH_DEFER))
     tiers = Counter(item.tier for item in jobs)
     require(tiers == dict(typed=26, blank=3, native=11, open=7))
     require(len({j.query for j in jobs}) == len(jobs))
-    plan = [(r, m, digest(j.query), j.tier, j.expected, j.width) for r, m, j in order(jobs)]
-    require(len(plan) == 423)
-    return dict(scope=SCOPE, worker=REVISION, store=STORE, triples=TRIPLES, schedule=digest(encoded(plan)),
-                attempts=len(plan), controls=list(MODES), tiers=tiers, fresh_process=True,
+    plan = [(r, m, digest(j.query), j.tier, j.expected, j.width) for r, m, j in order(jobs, modes)]
+    require(len(plan) == 47 * len(modes))
+    return dict(scope=SCOPE, worker=revision, store=STORE, triples=TRIPLES, schedule=digest(encoded(plan)),
+                attempts=len(plan), controls=list(modes), tiers=tiers, fresh_process=True,
                 limits=dict(LIMITS, scratch=SCRATCH, minimum_free=MIN_SPACE, stop_margin=GUARD))
 
 
@@ -127,25 +128,26 @@ def attempt(binary, graph, folder, mode, job, meter, pool, count=TRIPLES):
                 shutdown=shutdown, samples=sample.samples)
 
 
-def capture(folder, jobs, frozen, store, worker, stop):
+def capture(folder, jobs, frozen, store, worker, stop, modes=MODES, revision=REVISION):
+    require(frozen == register(jobs, modes, revision))
     folder.mkdir(mode=0o700)
-    tool = release(worker, "wdbench-ids", REVISION)
+    tool = release(worker, "wdbench-ids", revision)
     write(folder / "schedule.json", frozen)
     meter = Meter()
     stopped = None
     statuses = Counter()
     with inputs("mirrors", store) as (graph, source), ThreadPoolExecutor(max_workers=1) as pool:
-        for i, (rotation, mode, job) in enumerate(order(jobs)):
+        for i, (rotation, mode, job) in enumerate(order(jobs, modes)):
             location = folder / f"{i:03}"
             stopped = stopped or pressure(folder, stop)
             if stopped:
                 packet = dict(query=digest(job.query), mode=mode, reply=dict(status=stopped))
             else:
-                require(release(worker, "wdbench-ids", REVISION) == tool)
+                require(release(worker, "wdbench-ids", revision) == tool)
                 packet = attempt(worker / "wdbench-ids", graph, location, mode, job, meter, pool)
             write(location.with_suffix(".json"), packet)
             statuses[packet["reply"]["status"]] += 1
-            if i % 9 == 8:
+            if (i + 1) % len(modes) == 0:
                 print(i + 1, rotation, statuses, flush=True)
-    require(release(worker, "wdbench-ids", REVISION) == tool)
+    require(release(worker, "wdbench-ids", revision) == tool)
     write(folder / "complete.json", dict(source=source, worker=tool))

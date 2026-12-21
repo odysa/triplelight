@@ -6,7 +6,7 @@ import re
 
 from audit_pack import uint
 from budget_report import validate
-from factor_compressed import ROOT_FIELDS, inspect, telemetry
+from factor_compressed import DEFER_FIELDS, LIVE_FIELDS, ROOT_FIELDS, inspect, telemetry
 from factor_compressed_check import projection, selection
 from factor_follow_panel import coupled
 from factor_panel import LIMITS, WORK, expected_document
@@ -89,14 +89,25 @@ def replay_plan(folder, row, mode, job):
                    provisional=Counter(choice["outcome"] for choice in choices))
         return
     log = plan["logical"]
-    fields = set(WORK) | EXTRA_FIELDS[mass]
+    fields = set(WORK)
+    if mass == "defer":
+        fields.update(EXTRA_FIELDS["follow"], DEFER_FIELDS)
+    else:
+        fields.update(EXTRA_FIELDS[mass])
     if planned:
         fields.update(ROOT_FIELDS)
+        if mass == "direct":
+            fields.update(LIVE_FIELDS)
     require(set(log) == fields and all(uint(n) for n in log.values()))
     require(log["exceptions"] <= log["components"] <= 16)
     require(log["corrections"] <= log["repeated"] <= log["seeks"] + log.get("point_hits", 0))
     if row["memory"] is not None:
         require(log["descriptor_bytes"] + log.get("heads_bytes", 0) <= row["memory"]["peak_reserved_bytes"])
+    if log.get("heads_refused"):
+        require(log["heads_refused"] == 1 and log["heads_bytes"] == 0 and not choices)
+        require(row["memory"] is None or row["memory"]["refusals"] > 0)
+        row.update(selection="heads_refused", physical=projection(events), fallback=log)
+        return
     require(log.get("joined", 0) <= 1 and log.get("races", 0) == 0)
     width = job.width if log.get("joined") else 0
     live = log.get("live", 0)
@@ -111,7 +122,7 @@ def replay_plan(folder, row, mode, job):
     physical = projection(events, status, width, live, bounds)
     if status == "accepted":
         require(log["base_probes"] == width)
-    row.update(logical=log, selection="direct" if mass == "direct" else status, physical=physical)
+    row.update(logical=log, selection="direct" if mode == "direct/scalar" else status, physical=physical)
 
 
 def replay(folder, packet, mode, job):
