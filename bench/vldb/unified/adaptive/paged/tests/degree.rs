@@ -46,6 +46,7 @@ fn axes(rows: &[Triple], k: usize) -> Vec<u8> {
         k,
         Plan::Known(rows.len() as u64),
         None,
+        Strategy::Anchors,
     )
     .unwrap();
     data

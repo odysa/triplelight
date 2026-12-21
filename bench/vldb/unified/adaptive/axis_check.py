@@ -124,7 +124,7 @@ def original(body,entry,lent,axis):
     return body,stats,count
 
 
-def audit(image,n,k,limit,trace,lazy=False,fee=None,observe=None):
+def audit(image,n,k,limit,trace,lazy=False,fee=None,observe=None,inspect=None):
     rebuilt=hashlib.sha256()
     leaves,loans=[],[]
     stats=Counter(groups=0,pooled=0,owners=0,axis_bytes=0,axis_ids=0,s=0,o=0,
@@ -142,6 +142,8 @@ def audit(image,n,k,limit,trace,lazy=False,fee=None,observe=None):
             payload,fields,rows=original(raw,d,ids,axis)
             if group is not None and fee is not None:
                 require(group[1]+fee<=fields[axis][-1],"uncovered page cost")
+            if inspect is not None:
+                inspect(payload,rows,d)
             restored=framed(payload)
             stats["removed"]+=len(restored)-d.length
             rebuilt.update(restored)

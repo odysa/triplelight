@@ -34,6 +34,9 @@ pub enum Strategy {
     Balanced,
     Anchors,
     Pruned,
+    Positions,
+    Products,
+    Aligned,
 }
 
 impl Strategy {

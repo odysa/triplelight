@@ -192,7 +192,15 @@ fn one_owner_control_mixed_pages_doubling_and_short_final_leaf() {
 
 fn later(rows: &[Triple], k: usize, plan: Plan, price: Option<usize>) -> Vec<u8> {
     let mut bytes = Vec::new();
-    let size = deferred(rows.iter().copied().map(Ok), &mut bytes, k, plan, price).unwrap();
+    let size = deferred(
+        rows.iter().copied().map(Ok),
+        &mut bytes,
+        k,
+        plan,
+        price,
+        Strategy::Anchors,
+    )
+    .unwrap();
     assert_eq!(
         size.payload + size.framing + size.navigation,
         bytes.len() as u64

@@ -40,14 +40,27 @@ fn rows(mut file: impl BufRead) -> impl Iterator<Item = io::Result<Triple>> {
 
 pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::Result<()> {
     let mut scratch = File::create_new(scratch)?;
-    let policy = Policy {
-        strategy: Strategy::Anchors,
-        ..Policy::default()
-    };
     let full = cap == "loaded";
     let schedule = [
-        "auto", "online", "monge", "rolling", "elastic", "dynamic", "overlap", "sliding", "solo",
-        "pooled", "streamed", "late", "strict", "priced",
+        "auto",
+        "online",
+        "monge",
+        "rolling",
+        "elastic",
+        "dynamic",
+        "overlap",
+        "sliding",
+        "solo",
+        "pooled",
+        "streamed",
+        "late",
+        "strict",
+        "priced",
+        "positions",
+        "products",
+        "aligned",
+        "maplate",
+        "mapstrict",
     ]
     .into_iter()
     .find_map(|name| cap.strip_prefix(name).map(|k| (name, k)));
@@ -73,9 +86,19 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     let file = File::open(data)?;
     let bytes = file.metadata()?.len();
     let mode = schedule.map_or("fixed", |(name, _)| name);
+    let policy = Policy {
+        strategy: match mode {
+            "positions" => Strategy::Positions,
+            "products" => Strategy::Products,
+            "aligned" | "maplate" | "mapstrict" => Strategy::Aligned,
+            _ => Strategy::Anchors,
+        },
+        ..Policy::default()
+    };
     let n = bytes / 24;
     let plan = match mode {
-        "auto" | "solo" | "pooled" | "late" | "strict" | "priced" => Some(Plan::Known(n)),
+        "auto" | "solo" | "pooled" | "late" | "strict" | "priced" | "positions" | "products"
+        | "aligned" | "maplate" | "mapstrict" => Some(Plan::Known(n)),
         "online" | "streamed" => Some(Plan::Online),
         "monge" => Some(Plan::Bounded(Some(n))),
         "rolling" => Some(Plan::Bounded(None)),
@@ -91,8 +114,8 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         _ => None,
     };
     let deferred = match mode {
-        "late" => Some(None),
-        "strict" => Some(Some(0)),
+        "late" | "maplate" => Some(None),
+        "strict" | "mapstrict" => Some(Some(0)),
         "priced" => Some(Some(64)),
         _ => None,
     };
@@ -102,7 +125,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         let mut sink = BufWriter::with_capacity(BUFFER, File::create_new(output)?);
         let size = if let Some(r) = plan {
             if let Some(fee) = deferred {
-                paged::deferred(source, &mut sink, limit, r, fee)?
+                paged::deferred(source, &mut sink, limit, r, fee, policy.strategy)?
             } else if let Some(h) = group {
                 paged::grouped(source, &mut sink, limit, r, h)?
             } else {

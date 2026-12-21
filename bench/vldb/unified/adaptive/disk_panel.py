@@ -199,7 +199,11 @@ def check(header, record, images, hashes):
 def inputs(args, tmp):
     paths, descriptions = {}, {}
     for name in args.cases:
-        if name == "wide":
+        if name in ("cycle","switch","shuffle"):
+            import position_check
+            path=tmp/(name+".bin")
+            info=position_check.fixture(path,name)
+        elif name == "wide":
             path = tmp / "wide.bin"
             info = stream_panel.wide(path)
         elif name in SHAPES:

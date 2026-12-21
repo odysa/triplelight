@@ -157,6 +157,9 @@ fn all_binary_relations_orders_prefixes_ranges_and_mixed_tail_pairs() {
             (Strategy::Anchors, false),
             (Strategy::Pruned, false),
             (Strategy::Balanced, false),
+            (Strategy::Positions, false),
+            (Strategy::Products, false),
+            (Strategy::Aligned, false),
         ] {
             let r = checked(&rows, mode, replicas);
             for order in ORDERS {
@@ -225,6 +228,9 @@ fn multi_tile_boundaries_and_disjoint_global_coordinates() {
         Strategy::Anchors,
         Strategy::Pruned,
         Strategy::Balanced,
+        Strategy::Positions,
+        Strategy::Products,
+        Strategy::Aligned,
     ] {
         for copies in [false, true] {
             let r = checked(&rows, mode, copies);
@@ -237,6 +243,9 @@ fn multi_tile_boundaries_and_disjoint_global_coordinates() {
                         | Strategy::Anchors
                         | Strategy::Pruned
                         | Strategy::Balanced
+                        | Strategy::Positions
+                        | Strategy::Products
+                        | Strategy::Aligned
                 )
             {
                 assert!(r.size().replicas > 0);
