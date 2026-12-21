@@ -1,0 +1,4 @@
+{"elapsed":0.0,"stage":"prepare"}
+{"elapsed":2.493,"stage":"files"}
+{"elapsed":46.07,"stage":"diagnostic"}
+{"elapsed":360.175,"stage":"closed","statuses":{"count":2,"timeout":2}}
