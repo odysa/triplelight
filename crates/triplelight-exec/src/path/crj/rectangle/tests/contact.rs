@@ -1,3 +1,5 @@
+mod activation;
+
 use super::*;
 use crate::opt::representation::Sweep;
 
@@ -238,10 +240,16 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
         assert!(field(&limited, "peak_bytes") <= upper);
         assert_eq!(field(&limited, "events"), field(&full, "events"));
         if !admitted {
-            let denied = attempt(Strategy::ContactRetire, upper);
-            assert!(denied.contains(r#""contact_index_declined":true"#));
-            assert_eq!(field(&denied, "pairs"), n * n);
-            assert_eq!(field(&denied, "contact_negative_pairs"), 0);
+            for plan in [
+                Strategy::ContactRetire,
+                Strategy::ContactFrontier,
+                Strategy::ContactPivot,
+            ] {
+                let denied = attempt(plan, upper);
+                assert!(denied.contains(r#""contact_index_declined":true"#));
+                assert_eq!(field(&denied, "pairs"), n * n);
+                assert_eq!(field(&denied, "contact_negative_pairs"), 0);
+            }
         }
     }
 }

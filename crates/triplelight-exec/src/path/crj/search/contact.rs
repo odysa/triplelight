@@ -6,6 +6,7 @@
 //! unmatched probe has already paid for the anchor's first discovery of
 //! that row, so that discovery cannot fund a second row event.
 mod exceptions;
+mod frontier;
 mod retire;
 
 use super::{END, Meter, Pair, Proof, Searches, Space, TermId, UNBOUND};
@@ -18,6 +19,8 @@ pub(in crate::path::crj) enum Plan {
     Live,
     Groups,
     Retire,
+    Frontier,
+    Pivot,
 }
 
 impl Plan {
@@ -27,6 +30,8 @@ impl Plan {
             Self::Live => "live",
             Self::Groups => "groups",
             Self::Retire => "retire",
+            Self::Frontier => "frontier",
+            Self::Pivot => "pivot",
         }
     }
 }
@@ -199,8 +204,7 @@ impl Groups {
         // prepare reserved one first ID and at least one directory
         // slot per column. Reuse only that payload, never spare capacity,
         // hashing metadata, prepaid commitments or the retained searches.
-        let per = size_of::<TermId>() + size_of::<(TermId, Frequency)>();
-        let retired = (self.first.len() * per) as u64;
+        let retired = self.payload();
         space.exchange(self, retired, bytes, |old, space| {
             let index = layout.build(
                 &old.first,
@@ -210,6 +214,11 @@ impl Groups {
             )?;
             Some((index, bytes))
         })
+    }
+
+    fn payload(&self) -> u64 {
+        let per = size_of::<TermId>() + size_of::<(TermId, Frequency)>();
+        (self.first.len() * per) as u64
     }
 
     fn scalar(&self, weight: u64) -> Option<u64> {
@@ -232,6 +241,7 @@ struct Trial {
     index_bytes: u64,
     index_declined: bool,
     retired: retire::Totals,
+    frontier: frontier::Stats,
     prelude: Option<[u64; 2]>,
     prelude_ns: u128,
 }
@@ -256,7 +266,10 @@ impl Trial {
             let [direct, meet, single] = self.incidence;
             let [buckets, live] = cardinalities;
             let [visits, retired] = self.candidate_work;
-            if plan == Plan::Retire {
+            if matches!(plan, Plan::Frontier | Plan::Pivot) {
+                self.frontier.record(s);
+            }
+            if matches!(plan, Plan::Retire | Plan::Frontier | Plan::Pivot) {
                 self.retired.record(s);
             }
             write!(s, r#","contact_index_bytes":{},"contact_index_declined":{}"#, self.index_bytes, self.index_declined).unwrap();
@@ -636,6 +649,12 @@ impl<'a> Product<'a> {
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<u64> {
+        if matches!(self.plan, Plan::Frontier | Plan::Pivot) {
+            if let Some(order) = self.frontier_index(walks, space)? {
+                return self.frontier_count(order, walks, calls, meter, space);
+            }
+            self.trial.index_declined = true;
+        }
         if matches!(self.plan, Plan::Groups | Plan::Retire) {
             let active = (self.plan == Plan::Retire).then_some(self.rows.keys.len());
             let labels = std::mem::take(&mut self.groups);

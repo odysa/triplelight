@@ -50,6 +50,8 @@ fn every_directed_three_node_graph_matches_the_bag_join_in_both_orders() {
                     Strategy::ContactLive,
                     Strategy::ContactGroups,
                     Strategy::ContactRetire,
+                    Strategy::ContactFrontier,
+                    Strategy::ContactPivot,
                 ] {
                     let mut contact = paired();
                     contact.mode = Mode::Meeting;
