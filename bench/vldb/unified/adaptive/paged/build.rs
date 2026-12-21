@@ -1,9 +1,11 @@
+mod group;
 mod partition;
 use super::{checksum, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
 use crate::{
     adaptive::{Policy, Relation},
     contract::{Index, Size, Triple},
 };
+pub(crate) use group::{deferred, grouped};
 pub(crate) use partition::Plan;
 use std::io::{self, Write};
 
@@ -11,10 +13,16 @@ struct Writer<'a> {
     out: &'a mut dyn Write,
     levels: Vec<Vec<Entry>>,
     size: Size,
+    magic: &'static [u8; 8],
 }
 
 impl<'a> Writer<'a> {
-    fn new(out: &'a mut dyn Write, cap: usize, policy: Policy) -> io::Result<Self> {
+    fn new(
+        out: &'a mut dyn Write,
+        cap: usize,
+        policy: Policy,
+        magic: &'static [u8; 8],
+    ) -> io::Result<Self> {
         if !(1..=u32::MAX as usize).contains(&cap) || policy.route_fragments {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -25,6 +33,7 @@ impl<'a> Writer<'a> {
             out,
             levels: Vec::new(),
             size: Size::default(),
+            magic,
         })
     }
 
@@ -35,9 +44,15 @@ impl<'a> Writer<'a> {
         for child in entries.drain(..) {
             parent.extend(child.low);
             parent.extend(child.high);
+            let physical =
+                if (self.magic == super::ATLAS || self.magic == super::LAZY) && depth == 0 {
+                    super::atlas::Header::physical(child.bytes)?
+                } else {
+                    child.bytes
+                };
             parent.bytes = parent
                 .bytes
-                .checked_add(child.bytes)
+                .checked_add(physical)
                 .ok_or_else(|| io::Error::other("page tree size overflow"))?;
             child.append(&mut data);
         }
@@ -66,7 +81,16 @@ impl<'a> Writer<'a> {
         }
     }
 
-    fn leaf(&mut self, index: Relation, mut span: Entry) -> io::Result<()> {
+    fn axis_page(&mut self, data: &[u8]) -> io::Result<()> {
+        self.out.write_all(data)?;
+        // Include the entire incidence stream in navigation, even the
+        // endpoint information that used to reside in the payload.
+        self.size.framing += 12;
+        self.size.navigation += (data.len() - 12) as u64;
+        Ok(())
+    }
+
+    fn payload(&mut self, index: Relation) -> io::Result<u64> {
         let Size {
             payload,
             navigation,
@@ -78,11 +102,15 @@ impl<'a> Writer<'a> {
         self.size.navigation += navigation;
         self.size.replicas += replicas;
         self.size.framing += framing;
-        span.bytes = payload + navigation + replicas + framing;
+        Ok(payload + navigation + replicas + framing)
+    }
+
+    fn leaf(&mut self, index: Relation, mut span: Entry) -> io::Result<()> {
+        span.bytes = self.payload(index)?;
         self.push(0, span)
     }
 
-    fn finish(mut self, rows: u64, limit: u32, magic: &[u8; 8]) -> io::Result<Size> {
+    fn finish(mut self, rows: u64, limit: u32) -> io::Result<Size> {
         let mut depth = 0;
         while depth + 1 < self.levels.len() {
             if !self.levels[depth].is_empty() {
@@ -95,7 +123,7 @@ impl<'a> Writer<'a> {
             self.collapse(depth)?;
         }
         let mut footer = Vec::with_capacity(FOOTER - CHECK);
-        footer.extend(magic);
+        footer.extend(self.magic);
         footer.extend(rows.to_le_bytes());
         footer.extend(limit.to_le_bytes());
         self.out.write_all(&footer)?;
@@ -114,7 +142,7 @@ pub(crate) fn write(
     policy: Policy,
     demand: impl Fn(u64, bool, u64) -> u16,
 ) -> io::Result<Size> {
-    let mut writer = Writer::new(out, cap, policy)?;
+    let mut writer = Writer::new(out, cap, policy, MAGIC)?;
     let mut source = input.into_iter().fuse();
     let mut previous = None;
     let mut count = 0u64;
@@ -145,7 +173,7 @@ pub(crate) fn write(
             break;
         }
     }
-    writer.finish(count, cap as u32, MAGIC)
+    writer.finish(count, cap as u32)
 }
 
 /// Pack consecutive SPO windows into rank slices of POS, optionally OPS.
@@ -159,7 +187,7 @@ pub(crate) fn grid(
     policy: Policy,
     demand: impl Fn(u64, bool, u64) -> u16,
 ) -> io::Result<Size> {
-    let mut writer = Writer::new(out, cap, policy)?;
+    let mut writer = Writer::new(out, cap, policy, GRID)?;
     let count = partition::partition(input, cap, plan, |strip| {
         let mut entry = Entry::empty();
         let data = strip.iter().copied().map(|row| {
@@ -168,5 +196,5 @@ pub(crate) fn grid(
         });
         writer.leaf(Relation::streamed(data, None, cap, policy, &demand)?, entry)
     })?;
-    writer.finish(count, cap as u32, GRID)
+    writer.finish(count, cap as u32)
 }

@@ -1,8 +1,10 @@
 //! An unopened subtree contributes a lower bound. A suspended leaf
 //! contributes an exact next key. Only rows beyond the least competing
 //! bound need buffering. The first disjoint run streams directly.
+use super::projection::{Lens, Project};
 use super::{Archive, Query, Relation, Span, Traffic};
 use crate::contract::{Index, Triple, Work};
+use crate::paged::guard;
 use std::{
     cmp::Ordering,
     collections::{BinaryHeap, VecDeque},
@@ -16,10 +18,11 @@ struct Head {
     after: Option<Triple>,
     seen: u64,
     done: bool,
+    view: Lens,
 }
 
 impl Head {
-    fn new(key: Triple, span: Span) -> Self {
+    fn new(key: Triple, span: Span, view: Lens) -> Self {
         Self {
             key,
             span,
@@ -27,6 +30,7 @@ impl Head {
             after: None,
             seen: 0,
             done: false,
+            view,
         }
     }
     fn priority(&self) -> (Triple, u64) {
@@ -57,12 +61,14 @@ struct Frontier {
     heap: BinaryHeap<Head>,
     rows: usize,
     slots: usize,
+    labels: usize,
 }
 
 impl Frontier {
     fn push(&mut self, item: Head, t: &mut Traffic) {
         self.rows += item.pending.len();
         self.slots += item.pending.capacity();
+        self.labels += Project::heap_bytes(&item.view);
         self.heap.push(item);
         t.local.sorted += 1;
         t.local.buffered += 1;
@@ -71,13 +77,15 @@ impl Frontier {
         p.pushes += 1;
         p.peak_rows = p.peak_rows.max(self.rows);
         p.peak_heads = p.peak_heads.max(self.heap.len());
-        p.peak_queue_bytes = p.peak_queue_bytes.max(bytes);
+        p.peak_queue_bytes = p.peak_queue_bytes.max(bytes + self.labels);
+        p.projection.peak = p.projection.peak.max(self.labels);
     }
 
     fn take(&mut self) -> Option<(Head, Triple)> {
         let head = self.heap.pop()?;
         self.rows -= head.pending.len();
         self.slots -= head.pending.capacity();
+        self.labels -= Project::heap_bytes(&head.view);
         let limit = self.heap.peek().map_or([u64::MAX; 3], |x| x.key);
         Some((head, limit))
     }
@@ -131,6 +139,33 @@ impl Query<'_> {
 }
 
 impl<R: Read + Seek> Archive<R> {
+    /// Only the leaf interpretation changes. Reads, queue bounds
+    /// and page translation retain their shared scheduling code.
+    pub(super) fn consume(
+        &mut self,
+        span: Span,
+        q: Query<'_>,
+        after: Option<Triple>,
+        t: &mut Traffic,
+        emit: &mut dyn FnMut(Triple) -> bool,
+    ) -> io::Result<bool> {
+        if t.schedule.traversal.is_some() {
+            let image = self.image(span, t)?;
+            let request =
+                crate::adaptive::OrderedRequest::new(q.order, q.prefix, q.lo, q.hi, after)?;
+            t.schedule.ranges += 1;
+            request.visit(
+                &image,
+                &mut t.local,
+                t.schedule.traversal.as_mut().unwrap(),
+                emit,
+            )
+        } else {
+            let leaf = self.leaf(span, t)?;
+            Ok(q.resume(&leaf, after, &mut t.local, &mut t.schedule.ranges, emit))
+        }
+    }
+
     pub(super) fn merge(
         &mut self,
         q: Query<'_>,
@@ -139,12 +174,17 @@ impl<R: Read + Seek> Archive<R> {
         emit: &mut dyn FnMut(Triple) -> bool,
     ) -> io::Result<()> {
         let mut frontier = Frontier::default();
-        frontier.push(Head::new([0; 3], self.root), t);
+        frontier.push(Head::new([0; 3], self.root, None), t);
         while let Some((mut item, limit)) = frontier.take() {
             let span = item.span;
-            if span.height > 0 {
-                for (key, child) in self.children(span, q, t)? {
-                    frontier.push(Head::new(key, child), t);
+            let children = if span.height > 0 {
+                Some(self.candidates(span, q, t)?)
+            } else {
+                self.wake(&item.view, q, t)?
+            };
+            if let Some(children) = children {
+                for (key, child, view) in children {
+                    frontier.push(Head::new(key, child, view), t);
                 }
                 continue;
             }
@@ -159,7 +199,6 @@ impl<R: Read + Seek> Archive<R> {
                 }
             }
             if item.pending.is_empty() && !item.done {
-                let leaf = self.leaf(span, t)?;
                 let max_rows = batch.min(span.rows as usize);
                 if item.after.is_some() {
                     t.schedule.reopened += 1;
@@ -170,29 +209,33 @@ impl<R: Read + Seek> Archive<R> {
                 }
                 let mut more = true;
                 let mut direct = 0;
-                let done = q.resume(
-                    &leaf,
-                    item.after,
-                    &mut t.local,
-                    &mut t.schedule.ranges,
-                    &mut |row| {
-                        let key = q.order.map(|i| row[i]);
-                        debug_assert!(item.after.is_none_or(|previous| previous < key));
-                        item.after = Some(key);
-                        item.seen += 1;
-                        if key <= limit {
-                            debug_assert!(item.pending.is_empty());
-                            direct += 1;
-                            more = emit(row);
-                            return more;
-                        }
-                        if item.pending.capacity() == 0 {
-                            item.pending.reserve_exact(max_rows);
-                        }
-                        item.pending.push_back(row);
-                        item.pending.len() < max_rows
-                    },
-                );
+                let mut prefix = [0; 3];
+                let localized = Project::local(&item.view, q, &mut prefix)
+                    .ok_or_else(|| io::Error::other("empty projected range"))?;
+                let mut valid = true;
+                let done = self.consume(span, localized, item.after, t, &mut |local| {
+                    let Some(row) = Project::global(&item.view, local) else {
+                        valid = false;
+                        return false;
+                    };
+                    let key = q.order.map(|i| row[i]);
+                    let ordinal = q.order.map(|i| local[i]);
+                    debug_assert!(item.after.is_none_or(|previous| previous < ordinal));
+                    item.after = Some(ordinal);
+                    item.seen += 1;
+                    if key <= limit {
+                        debug_assert!(item.pending.is_empty());
+                        direct += 1;
+                        more = emit(row);
+                        return more;
+                    }
+                    if item.pending.capacity() == 0 {
+                        item.pending.reserve_exact(max_rows);
+                    }
+                    item.pending.push_back(row);
+                    item.pending.len() < max_rows
+                })?;
+                guard(valid)?;
                 t.schedule.direct += direct;
                 if !more {
                     return Ok(());
@@ -200,6 +243,9 @@ impl<R: Read + Seek> Archive<R> {
                 t.local.buffered += item.pending.len() as u64;
                 t.schedule.staged += item.pending.len() as u64;
                 item.done = done || item.seen == span.rows;
+                if item.done {
+                    item.view = None;
+                }
             }
             if let Some(&row) = item.pending.front() {
                 item.key = q.order.map(|i| row[i]);

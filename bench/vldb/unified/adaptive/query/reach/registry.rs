@@ -1,5 +1,6 @@
 //! Query-local identifiers shared by the axes of already resident
 //! strips. Move their matrices into the query. No edge list is built.
+mod admit;
 use super::{insert, Expansion, Flow, Frontier, Matrix, Relation, Work};
 use std::{collections::HashMap, io, ops::Range};
 
@@ -10,11 +11,13 @@ pub(crate) enum Access {
     Local,
     Handles,
     Links,
+    Paid(u16),
 }
 
 pub(crate) enum Stored {
     Local(Relation),
     Moved(Range<usize>),
+    Waiting(usize),
 }
 
 #[derive(Default, Debug)]
@@ -29,6 +32,10 @@ pub(crate) struct Residency {
     pub(crate) hits: u64,
     pub(crate) ranks: u64,
     pub(crate) emitted: u64,
+    pub(crate) considered: u64,
+    pub(crate) floor: u64,
+    pub(crate) setup: u64,
+    pub(crate) allowance: u64,
 }
 
 fn handle(value: usize) -> io::Result<u32> {
@@ -43,7 +50,7 @@ fn handle(value: usize) -> io::Result<u32> {
 
 #[derive(Default)]
 struct Terms {
-    index: HashMap<u64, u32>,
+    index: HashMap<u64, (u32, u8)>,
     ids: Vec<u64>,
     front: Vec<[u64; 2]>,
     accumulated: Vec<[u64; 2]>,
@@ -52,13 +59,20 @@ struct Terms {
 }
 
 impl Terms {
-    fn intern(&mut self, id: u64, w: &mut Work, stats: &mut Residency) -> io::Result<u32> {
+    fn intern(
+        &mut self,
+        id: u64,
+        side: usize,
+        w: &mut Work,
+        stats: &mut Residency,
+    ) -> io::Result<u32> {
         let slot = self.index.entry(id);
-        if let std::collections::hash_map::Entry::Occupied(found) = slot {
-            return Ok(*found.get());
+        if let std::collections::hash_map::Entry::Occupied(mut found) = slot {
+            found.get_mut().1 |= 1 << side;
+            return Ok(found.get().0);
         }
         let k = handle(self.ids.len())?;
-        slot.or_insert(k);
+        slot.or_insert((k, 1 << side));
         self.ids.push(id);
         stats.vertices += 1;
         self.front.push([0, 0]);
@@ -71,7 +85,10 @@ impl Terms {
         for (side, terms) in front.iter().enumerate() {
             for (id, &mask) in terms {
                 stats.lookups += 1;
-                if let Some(&k) = self.index.get(id) {
+                if let Some(&(k, roles)) = self.index.get(id) {
+                    if roles & (1 << side) == 0 {
+                        continue;
+                    }
                     self.front[k as usize][side] = mask;
                     self.active[side].push(k);
                     w.buffered += 1;
@@ -231,6 +248,19 @@ impl Incidence {
     }
 }
 
+impl Relation {
+    fn registration_cost(&self) -> u64 {
+        8 * self.parts.len() as u64
+    }
+
+    fn into_predicate(self, predicate: u64, w: &mut Work) -> impl Iterator<Item = super::Part> {
+        w.read_bytes += self.registration_cost();
+        self.parts
+            .into_iter()
+            .filter(move |part| part.predicate == predicate)
+    }
+}
+
 pub(crate) struct Registry {
     mode: Access,
     predicate: u64,
@@ -239,6 +269,7 @@ pub(crate) struct Registry {
     incidence: Incidence,
     slots: Vec<u32>,
     groups: Vec<Group>,
+    pending: Vec<Option<Relation>>,
     stats: Residency,
 }
 
@@ -252,6 +283,7 @@ impl Registry {
             incidence: Incidence::default(),
             slots: vec![],
             groups: vec![],
+            pending: vec![],
             stats: Residency::default(),
         }
     }
@@ -260,19 +292,25 @@ impl Registry {
         if self.mode == Access::Local {
             return Ok(Stored::Local(leaf));
         }
+        if matches!(self.mode, Access::Paid(_)) {
+            let k = self.pending.len();
+            self.pending.push(Some(leaf));
+            w.buffered += 1;
+            return Ok(Stored::Waiting(k));
+        }
+        self.register(leaf, w)
+    }
+
+    fn register(&mut self, leaf: Relation, w: &mut Work) -> io::Result<Stored> {
         let start = self.groups.len();
-        for part in leaf.parts {
-            w.read_bytes += 8;
-            if part.predicate != self.predicate {
-                continue;
-            }
+        for part in leaf.into_predicate(self.predicate, w) {
             let group = handle(self.groups.len())?;
             let mut axes = [0..0, 0..0];
-            for (side, axis) in part.axes.into_iter().enumerate() {
+            for (side, axis) in part.axes.both().iter().enumerate() {
                 let base = self.slots.len();
                 for id in axis.sweep(w) {
-                    let key = self.terms.intern(id, w, &mut self.stats)?;
-                    if self.mode == Access::Links {
+                    let key = self.terms.intern(id, side, w, &mut self.stats)?;
+                    if matches!(self.mode, Access::Links | Access::Paid(_)) {
                         self.incidence.add(group, side, key, w)?;
                         self.stats.links += 1;
                     }
@@ -301,7 +339,13 @@ impl Registry {
         w: &mut Work,
         flow: &mut Flow,
         out: &mut [Frontier; 2],
-    ) -> u64 {
+    ) -> io::Result<u64> {
+        let mut leaves = leaves;
+        let mut n = if matches!(self.mode, Access::Paid(_)) {
+            self.decide(leaves.by_ref(), front, w, out)?
+        } else {
+            0
+        };
         if self.mode != Access::Local {
             self.terms.start(front, w, &mut self.stats);
         }
@@ -311,7 +355,6 @@ impl Registry {
             w,
             stats: &mut self.stats,
         };
-        let mut n = 0;
         for leaf in leaves {
             n += 1;
             match leaf {
@@ -324,13 +367,14 @@ impl Registry {
                     }
                 }
                 Stored::Moved(_) => {}
+                Stored::Waiting(_) => unreachable!(),
             }
         }
-        if self.mode == Access::Links {
+        if matches!(self.mode, Access::Links | Access::Paid(_)) {
             self.incidence.apply(&self.groups, &mut b);
         }
         b.terms.finish(out, b.w, b.stats);
-        n
+        Ok(n)
     }
 
     pub(crate) fn receipt(mut self) -> Residency {

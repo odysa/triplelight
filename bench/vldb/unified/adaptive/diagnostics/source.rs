@@ -40,20 +40,44 @@ fn rows(mut file: impl BufRead) -> impl Iterator<Item = io::Result<Triple>> {
 
 pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::Result<()> {
     let mut scratch = File::create_new(scratch)?;
-    let policy = Policy {
-        strategy: Strategy::Anchors,
-        ..Policy::default()
-    };
     let full = cap == "loaded";
-    let auto = cap.strip_prefix("auto");
-    let online = cap.strip_prefix("online");
+    let schedule = [
+        "auto",
+        "online",
+        "monge",
+        "rolling",
+        "elastic",
+        "dynamic",
+        "overlap",
+        "sliding",
+        "solo",
+        "pooled",
+        "streamed",
+        "late",
+        "strict",
+        "priced",
+        "positions",
+        "products",
+        "aligned",
+        "maplate",
+        "mapstrict",
+        "repaired",
+        "occurrences",
+        "occurlate",
+        "occurstrict",
+        "occurpriced",
+        "fixlate",
+        "fixstrict",
+    ]
+    .into_iter()
+    .find_map(|name| cap.strip_prefix(name).map(|k| (name, k)));
     let (limit, factor) = if let Some(grid) = cap.strip_prefix("grid") {
         let (k, r) = grid.split_once('x').expect("grid KxR");
         (
             k.parse::<usize>().expect("strip rows"),
             Some(r.parse::<usize>().expect("slice count")),
         )
-    } else if let Some(width) = auto.or(online) {
+    } else if let Some((_, width)) = schedule {
         (width.parse::<usize>().expect("strip rows"), None)
     } else if full {
         (0, None)
@@ -68,19 +92,55 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     let clock = Instant::now();
     let file = File::open(data)?;
     let bytes = file.metadata()?.len();
-    let (mode, plan) = if auto.is_some() {
-        ("auto", Some(Plan::Known(bytes / 24)))
-    } else if online.is_some() {
-        ("online", Some(Plan::Online))
-    } else {
-        ("fixed", factor.map(Plan::Fixed))
+    let mode = schedule.map_or("fixed", |(name, _)| name);
+    let policy = Policy {
+        strategy: match mode {
+            "positions" => Strategy::Positions,
+            "products" => Strategy::Products,
+            "aligned" | "maplate" | "mapstrict" => Strategy::Aligned,
+            "repaired" | "fixlate" | "fixstrict" => Strategy::Repaired,
+            "occurrences" | "occurlate" | "occurstrict" | "occurpriced" => Strategy::Occurrences,
+            _ => Strategy::Anchors,
+        },
+        ..Policy::default()
+    };
+    let n = bytes / 24;
+    let plan = match mode {
+        "occurrences" | "occurlate" | "occurstrict" | "occurpriced" | "auto" | "solo"
+        | "pooled" | "late" | "strict" | "priced" | "positions" | "products" | "aligned"
+        | "maplate" | "mapstrict" | "repaired" | "fixlate" | "fixstrict" => Some(Plan::Known(n)),
+        "online" | "streamed" => Some(Plan::Online),
+        "monge" => Some(Plan::Bounded(Some(n))),
+        "rolling" => Some(Plan::Bounded(None)),
+        "elastic" => Some(Plan::Elastic(Some(n))),
+        "dynamic" => Some(Plan::Elastic(None)),
+        "overlap" => Some(Plan::Overlap(Some(n))),
+        "sliding" => Some(Plan::Overlap(None)),
+        _ => factor.map(Plan::Fixed),
+    };
+    let group = match mode {
+        "solo" => Some(1),
+        "pooled" | "streamed" => Some(64),
+        _ => None,
+    };
+    let deferred = match mode {
+        "late" | "maplate" | "fixlate" | "occurlate" => Some(None),
+        "strict" | "mapstrict" | "fixstrict" | "occurstrict" => Some(Some(0)),
+        "priced" | "occurpriced" => Some(Some(64)),
+        _ => None,
     };
     let mut count = 0u64;
     let source = rows(BufReader::with_capacity(BUFFER, file)).inspect(|_| count += 1);
     let (index, size, build, write) = if plan.is_some() || cap.starts_with("pages") {
         let mut sink = BufWriter::with_capacity(BUFFER, File::create_new(output)?);
         let size = if let Some(r) = plan {
-            paged::grid(source, &mut sink, limit, r, policy, |_, _, _| 1)?
+            if let Some(fee) = deferred {
+                paged::deferred(source, &mut sink, limit, r, fee, policy.strategy)?
+            } else if let Some(h) = group {
+                paged::grouped(source, &mut sink, limit, r, h)?
+            } else {
+                paged::grid(source, &mut sink, limit, r, policy, |_, _, _| 1)?
+            }
         } else {
             paged::write(source, &mut sink, limit, policy, |_, _, _| 1)?
         };
@@ -131,7 +191,13 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         let q = Query::new(ORDERS[0], &[], 0, None)?;
         let format = if plan.is_some() {
             file.buffered(q, limit, &mut charge, &mut compare)?;
-            "TLGRID01"
+            if deferred.is_some() {
+                "TLAXIS02"
+            } else if group.is_some() {
+                "TLAXIS01"
+            } else {
+                "TLGRID01"
+            }
         } else {
             file.visit(q, &mut charge, &mut compare)?;
             "TLPAGE01"
@@ -142,6 +208,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     assert!(reference.next().is_none());
     assert_eq!(checked, count);
     let verify = start.elapsed().as_nanos();
+    let extra = crate::scan_meter::projection(&charge.schedule);
     let Traffic {
         directory,
         images,
@@ -164,7 +231,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     } = size;
     let factor = factor.unwrap_or(0);
     println!(
-        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}}}"#
+        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}{extra}}}"#
     );
     Ok(())
 }

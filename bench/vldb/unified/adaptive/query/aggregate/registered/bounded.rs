@@ -49,13 +49,13 @@ impl Selection {
         for (id, mask) in labels() {
             let copies = u64::from(mask.count_ones());
             cost.merged += copies - 1;
-            minimum += axis.probe_floor(id, source) * copies;
+            minimum += axis.header().probe_floor(id, source) * copies;
         }
         let mut selected = Self::default();
         if minimum == 0 {
             return selected;
         }
-        if axis.sweep_bytes() <= minimum {
+        if axis.header().sweep_bytes() <= minimum {
             cost.swept_axes += 1;
             cost.axis_floor += minimum;
             let mut requested = labels().peekable();
@@ -106,7 +106,7 @@ impl Owners {
         for part in view.0 {
             let before = w.read_bytes;
             let prior = cost.axis_floor;
-            let [x, y] = &part.axes;
+            let [x, y] = part.axes.both();
             w.read_bytes += 4;
             let bounds = [x.id(0, w), x.id(x.len() - 1, w)];
             cost.axis_floor += (w.read_bytes - before) * u64::from(active.count_ones());

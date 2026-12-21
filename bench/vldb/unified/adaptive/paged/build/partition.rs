@@ -1,6 +1,7 @@
 //! Consecutive source windows. Fixed packing always ranks on three
 //! axes. Adaptive windows stop when the leading dimension can pay
 //! for the number of distinct predicates observed, up to a ceiling.
+mod bands;
 use crate::contract::Triple;
 use std::{collections::BTreeSet, io};
 
@@ -9,6 +10,9 @@ pub(crate) enum Plan {
     Fixed(usize),
     Known(u64),
     Online,
+    Bounded(Option<u64>),
+    Elastic(Option<u64>),
+    Overlap(Option<u64>),
 }
 
 struct Budget {
@@ -29,19 +33,26 @@ fn wrong_size() -> io::Error {
 }
 
 impl Plan {
+    fn declared(self) -> Option<u64> {
+        match self {
+            Self::Known(n) => Some(n),
+            Self::Bounded(n) | Self::Elastic(n) | Self::Overlap(n) => n,
+            Self::Fixed(_) | Self::Online => None,
+        }
+    }
+
     fn budget(self, cap: usize, rows: u64) -> io::Result<Budget> {
         let used = rows / cap as u64;
-        let (strips, remaining) = match self {
-            Self::Fixed(_) => (0, u64::MAX),
-            Self::Known(total) => {
-                let n = total.div_ceil(cap as u64);
-                (n, n - used)
-            }
-            Self::Online if used == 0 => (1, 1),
-            Self::Online => {
-                let n = 1u64 << used.ilog2();
-                (n, n - (used - n))
-            }
+        let (strips, remaining) = if matches!(self, Self::Fixed(_)) {
+            (0, u64::MAX)
+        } else if let Some(total) = self.declared() {
+            let n = total.div_ceil(cap as u64);
+            (n, n - used)
+        } else if used == 0 {
+            (1, 1)
+        } else {
+            let n = 1u64 << used.ilog2();
+            (n, n - (used - n))
         };
         let factor = match self {
             Self::Fixed(r) => r,
@@ -77,7 +88,7 @@ pub(super) fn partition(
     let mut previous = None;
     let mut count = 0u64;
     loop {
-        if let Plan::Known(total) = plan {
+        if let Some(total) = plan.declared() {
             if count >= total {
                 if count > total || source.next().transpose()?.is_some() {
                     return Err(wrong_size());
@@ -125,7 +136,12 @@ pub(super) fn partition(
             .checked_add(window.len() as u64)
             .ok_or_else(|| io::Error::other("triple count overflow"))?;
         window.sort_unstable_by_key(|&[s, p, o]| [p, o, s]);
-        if strips == 0 || labels.len() > factor {
+        if labels.len() > factor
+            && matches!(plan, Plan::Bounded(_) | Plan::Elastic(_) | Plan::Overlap(_))
+        {
+            let base = (count - window.len() as u64) / cap as u64;
+            bands::transpose(&mut window, cap, factor, plan, base);
+        } else if strips == 0 || labels.len() > factor {
             for band in window.chunks_mut(step) {
                 band.sort_unstable_by_key(|&[s, p, o]| [o, p, s]);
             }
@@ -138,7 +154,7 @@ pub(super) fn partition(
             break;
         }
     }
-    if matches!(plan, Plan::Known(total) if total != count) {
+    if plan.declared().is_some_and(|total| total != count) {
         return Err(wrong_size());
     }
     Ok(count)

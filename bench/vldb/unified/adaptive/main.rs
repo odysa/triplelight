@@ -8,10 +8,38 @@ use contract::{Index, Work, ORDERS};
 
 fn main() {
     let rows = [[0, 0, u64::MAX], [0, 0, u64::MAX], [1, 0, 3], [1, 1, 4]];
+    let pure = [[0, 0, 0], [0, 0, 7], [1, 0, u64::MAX]];
+    let proposal = adaptive::Projection::prepare(&pure).unwrap();
+    assert_eq!(proposal.offer(1).0, [0, 7, u64::MAX]);
+    let local = proposal.finish(Some(1));
+    assert_eq!(local.count(ORDERS[0], &[1, 0, 2], &mut Work::default()), 1);
     let relation = Relation::build(&rows);
     let mut bytes = Vec::new();
     relation.write(&mut bytes).unwrap();
     let loaded = Relation::open(&bytes).unwrap();
+    let mut suffix = Vec::new();
+    adaptive::OrderedRequest::new(ORDERS[0], &[], 0, None, Some([0, 0, u64::MAX]))
+        .unwrap()
+        .visit(
+            &bytes,
+            &mut Work::default(),
+            &mut adaptive::Traversal::default(),
+            &mut |row| {
+                suffix.push(row);
+                true
+            },
+        )
+        .unwrap();
+    assert_eq!(suffix, rows[2..]);
+    let mut native = adaptive::Natural::default();
+    let margins = Relation::natural_degrees(
+        &bytes,
+        [Some((0, false)), Some((0, true))],
+        &mut Work::default(),
+        &mut native,
+    )
+    .unwrap();
+    assert_eq!(margins, [vec![(0, 1), (1, 1)], vec![(3, 1), (u64::MAX, 1)]]);
     let mut work = Work::default();
     println!(
         "{} metered={} bytes={:?}",
@@ -34,6 +62,9 @@ fn main() {
         &mut work,
     );
     let view = loaded.rectangle(0, &mut work).unwrap();
+    let mut marginal = Vec::new();
+    view.degrees(true, &mut work, |label, n| marginal.push((label, n)));
+    assert_eq!(marginal, [(3, 1), (u64::MAX, 1)]);
     let mut found = 0;
     let projected = owners.project(&view, true, view.can_sweep(), &mut work, |_, mask, n| {
         assert_eq!(mask, 1);
@@ -78,6 +109,7 @@ fn main() {
         adaptive::Access::Local,
         adaptive::Access::Handles,
         adaptive::Access::Links,
+        adaptive::Access::Paid(80),
     ] {
         let mut registry = adaptive::Registry::new(0, adaptive::Expansion::Neighbors, access);
         let leaf: adaptive::Stored = registry
@@ -85,18 +117,20 @@ fn main() {
             .unwrap();
         let mut out = Default::default();
         let mut cost = adaptive::Flow::default();
-        registry.expand(
-            std::iter::once(&leaf),
-            &frontier,
-            &mut work,
-            &mut cost,
-            &mut out,
-        );
+        registry
+            .expand(
+                std::iter::once(&leaf),
+                &frontier,
+                &mut work,
+                &mut cost,
+                &mut out,
+            )
+            .unwrap();
         assert_eq!(out, [[(u64::MAX, 1)].into(), [(1, 2)].into()]);
         let receipt: adaptive::Residency = registry.receipt();
         assert_eq!(
             receipt.retained,
-            if access == adaptive::Access::Local {
+            if matches!(access, adaptive::Access::Local | adaptive::Access::Paid(_)) {
                 0
             } else {
                 2

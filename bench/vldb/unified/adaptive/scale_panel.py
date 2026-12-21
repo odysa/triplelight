@@ -8,7 +8,9 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import time
 
+import band_model
 import disk_panel as disk
 import page_check
 import panel
@@ -19,6 +21,8 @@ HERE = Path(__file__).resolve().parent
 LAYOUTS = ("auto","grid","online","pages")
 KINDS = ("hit","miss","pair","unit","seek")
 VERSION = "tl-external-scale-1"
+FRAGMENTS = "tl-external-scale-2"
+SCHEDULES={VERSION:LAYOUTS, FRAGMENTS:("auto","monge","elastic","dynamic","rolling","online")}
 
 
 def samples(source,n,seed):
@@ -95,7 +99,7 @@ def check_peek(row,expected,plans,packed):
 
 
 def config(head,layout):
-    mode = layout if layout in ("auto","online") else "fixed"
+    mode = layout if layout in ("auto","online",*band_model.MODES) else "fixed"
     return dict(mode=mode,cap=head["cap"],factor=head["factor"] if layout=="grid" else 0,
                 data={"raw":head["manifest"]})
 
@@ -109,6 +113,49 @@ def budget(root,reserve,limit):
     return size
 
 
+def archive_facts(builds,head):
+    """Cross-arm checks require neither the source nor a retained output image."""
+    for old,basic,extended in [("auto","monge","elastic"),("online","rolling","dynamic")]:
+        base=builds[old]["events"][0]["parts"]
+        for mode in (old,basic,extended):
+            build=builds[mode]
+            event,=build["events"]
+            require(event["framing"]==52*event["parts"]+28*event["windows"]+
+                    8*build["audit"]["nodes"]+28,"header lengths")
+            require(event["replicas"]==event["scratch_bytes"]==0,"unexpected materialization")
+            if mode!=old:
+                require(build["audit"]["cuts"]["uniform"]==base,"counterfactual part count")
+        require(builds[extended]["audit"]["cuts"]["bound"]<=builds[basic]["audit"]["cuts"]["bound"],
+                "widening feasible set raised the optimum")
+    require(head["temporary_scope"]=="one child image and trace","workspace identity")
+
+
+def tight_probes(build,peek,k):
+    cuts=build["audit"]["cuts"]
+    u,g,c,f=(cuts[name] for name in ("largest","groups","extra","windows"))
+    for event,plan in zip(peek["events"],build["prefixes"],strict=True):
+        nodes=plan["nodes"]
+        if event["kind"] in ("hit","miss","unit"):
+            require(nodes[0]<=41 and max(nodes[1:],default=0)<=83,"exact lookup cover")
+        elif event["kind"]=="pair":
+            pair=(1,2,1,3,2,3)[event["order"]]
+            extra={1:4*u,2:2*u+2*g+c,3:10*f}[pair]
+            require(nodes[0]<=extra+(event["rows"]+k-1)//k,"pair cover")
+
+
+def reference(reference_path,head,rows):
+    """Require repeatable baseline images, ordered scans and all prefix answers."""
+    list(replay(reference_path))
+    prior,*observations,_=map(json.loads,reference_path.read_text().splitlines())
+    require(prior["format"]==VERSION and head["format"]==FRAGMENTS,"unknown reference")
+    require(all(prior[k]==head[k] for k in ("cap","manifest","trace")),"source or packet changed")
+    def images(data):
+        return {r["layout"]:r["image_sha256"] for r in data
+                if r["task"]=="build" and r["layout"] in ("auto","online")}
+    require(images(observations)==images(rows),"baseline physical digests changed")
+    require(observations[0]["events"]==rows[0]["events"],"raw oracle disagreement")
+
+
 def run(args):
     root = args.input.resolve(strict=True)
     source,binary = root/"rows.bin",args.binary.resolve(strict=True)
@@ -119,20 +166,34 @@ def run(args):
             manifest["generator_sha256"],"seeded input")
     require(not source.stat().st_mode & 0o222,"expected immutable source")
     trace = list(samples(source,n,int(manifest["seed"],0)))
-    peak = 0
+    peak=0
+    started=time.monotonic()
+    target=root
+    version=FRAGMENTS if args.fragments else VERSION
+    if args.fragments:
+        target=args.workspace.resolve(strict=True)
+        require(not target.is_relative_to(root),"keep immutable input outside temporary output")
     def guard():
         nonlocal peak
-        peak = max(peak,budget(root,args.reserve_gib<<30,args.scratch_mib<<20))
-    guard()
+        if args.max_seconds and time.monotonic()-started>args.max_seconds:
+            raise TimeoutError("campaign deadline")
+        peak=max(peak,budget(workspace,args.reserve_gib<<30,args.scratch_mib<<20))
     files = [*HERE.rglob("*.rs"), *HERE.glob("*.py"), HERE.parent/"contract.rs",
              HERE.parent/"permutations.rs",HERE.parent/"operations.rs"]
-    head = dict(format=VERSION,manifest=manifest,trace=trace,cap=k,factor=args.factor,
+    head = dict(format=version,manifest=manifest,trace=trace,cap=k,factor=args.factor,
                 deadline=args.deadline,reserve_gib=args.reserve_gib,scratch_mib=args.scratch_mib,
                 binary=disk.sha(binary),boot=panel.boot(),machine=platform.machine(),os=platform.system(),
                 kernel=platform.release(),revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=HERE,text=True).strip(),
                 compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
                 code={str(p.relative_to(HERE.parent)):disk.sha(p) for p in sorted(files)})
-    with args.ledger.open("x") as log, tempfile.TemporaryDirectory(dir=root,prefix="measurement-") as tmp:
+    if args.fragments:
+        head.update(temporary_scope="one child image and trace",max_seconds=args.max_seconds)
+        require(not args.ledger.resolve().is_relative_to(root),"keep ledgers outside immutable input")
+        if args.reference:
+            head.update(reference_sha256=disk.sha(args.reference))
+    with args.ledger.open("x") as log, tempfile.TemporaryDirectory(dir=target,prefix="measurement-") as tmp:
+        workspace=Path(tmp) if args.fragments else root
+        guard()
         def append(obj):
             print(json.dumps(obj,separators=(",",":")),file=log,flush=True)
         append(head)
@@ -151,7 +212,7 @@ def run(args):
             hashes = {("raw",e["order"]):e["hash"] for e in row["events"] if "kind" not in e}
             require(len(refs)==len(trace)*30 and len(hashes)==6,"oracle cardinality")
             append(row)
-            for layout in LAYOUTS:
+            for layout in SCHEDULES[version]:
                 print("building",layout,flush=True)
                 cfg = config(head,layout)
                 images = {}
@@ -192,19 +253,27 @@ def run(args):
                     dump_sha256=disk.sha(source),success=True))
 
 
-def replay(path):
+def replay(path,reference_path=None):
     head,*rows,tail = map(json.loads,path.read_text().splitlines())
-    require(head["format"]==VERSION and tail.get("success") and tail["boot"]==head["boot"] and
+    require(head["format"] in SCHEDULES and tail.get("success") and tail["boot"]==head["boot"] and
             tail["binary"]==head["binary"] and tail["dump_sha256"]==head["manifest"]["dump_sha256"],
             "incomplete or changed run")
     require(tail["peak_named_bytes"] <= head["scratch_mib"]<<20,"peak")
     require(all(row.get("status")==0 and not row["timeout"] and row["rss"]>0 and not row.get("error")
                 for row in rows),"process")
+    if "reference_sha256" in head:
+        require(reference_path is not None,"pass --reference to verify the pinned prior images")
+    if reference_path is not None:
+        require(head.get("reference_sha256")==disk.sha(reference_path),"reference changed")
+        reference(reference_path,head,rows)
     oracle = rows.pop(0)
     refs = [e for e in oracle["events"] if "kind" in e]
     hashes = {("raw",e["order"]):e["hash"] for e in oracle["events"] if "kind" not in e}
-    require(len(refs)==len(head["trace"])*30 and len(hashes)==6 and len(rows)==8*len(LAYOUTS),"counts")
-    for layout in LAYOUTS:
+    require(len(refs)==len(head["trace"])*30 and len(hashes)==6 and
+            len(rows)==8*len(SCHEDULES[head["format"]]),"counts")
+    if head["format"]==FRAGMENTS:
+        archive_facts({r["layout"]:r for r in rows if r["task"]=="build"},head)
+    for layout in SCHEDULES[head["format"]]:
         cfg = config(head,layout)
         images = {}
         group,rows = rows[:8],rows[8:]
@@ -214,13 +283,19 @@ def replay(path):
         for r in group[:7]:
             disk.check(cfg,r,images,hashes)
         check_peek(group[-1],refs,group[0]["prefixes"],layout!="pages")
+        metadata={}
+        if head["format"]==FRAGMENTS:
+            event,=group[0]["events"]
+            metadata=dict(parts=event["parts"],ops_rows=group[0]["audit"]["cuts"]["ops_rows"],
+                          payload=event["payload"],navigation=event["navigation"],framing=event["framing"])
+            tight_probes(group[0],group[-1],head["cap"])
         scans = [r["events"][0] for r in group[1:7]]
         yield dict(layout=layout,bytes=group[0]["length"],build_ms=group[0]["events"][0]["build_write_ns"]/1e6,
                    build_rss=group[0]["rss"],max_queue=max(s["peak_pending_rows"] for s in scans),
                    max_rss=max(r["rss"] for r in group[1:7]),reads=scans[0]["file_reads"],
                    scan_ms=[round(s["ns"]/1e6,1) for s in scans],
                    prefix_bytes={key:sum(e["bytes"] for e in group[-1]["events"] if e["kind"]==key)
-                                 for key in KINDS})
+                                 for key in KINDS},**metadata)
 
 
 def main():
@@ -234,10 +309,18 @@ def main():
     p.add_argument("--scratch-mib",type=int,default=700)
     p.add_argument("--deadline",type=float,default=480)
     p.add_argument("--replay",action="store_true")
+    p.add_argument("--fragments",action="store_true")
+    p.add_argument("--workspace",type=Path)
+    p.add_argument("--max-seconds",type=int,default=0)
+    p.add_argument("--reference",type=Path)
     args = p.parse_args()
     if not args.replay:
+        if args.fragments and not args.workspace:
+            p.error("--fragments requires a separate --workspace")
+        if args.reference and not args.fragments:
+            p.error("--reference requires --fragments")
         run(args)
-    print(json.dumps(list(replay(args.ledger)),indent=2))
+    print(json.dumps(list(replay(args.ledger,args.reference)),indent=2))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 //! The counting wrapper sees actual Read and Seek calls. Directory
 //! accounting and predicted bounds are computed by the reader itself.
+#[path = "degree.rs"]
+pub(crate) mod degree;
 #[path = "group.rs"]
 pub(crate) mod group;
 #[path = "join.rs"]
@@ -54,6 +56,52 @@ fn finish(mut digest: Digest) -> u64 {
     digest.hash
 }
 
+pub(super) fn projection(s: &Schedule) -> String {
+    let c = &s.projection;
+    let a = &s.synthesis;
+    format!(
+        r#","axis_pages":{},"axis_bytes":{},"axis_ids":{},"axis_rejected":{},"peak_axis_bytes":{},"generated_parts":{},"generated_slots":{},"representatives":{},"rank_planes":{},"rank_reads":{},"peak_rank_bytes":{}"#,
+        c.pages,
+        c.bytes,
+        c.ids,
+        c.rejected,
+        c.peak,
+        a.parts,
+        a.rows,
+        a.representatives,
+        a.planes,
+        a.reads,
+        a.peak
+    )
+}
+
+fn traversal(s: &Schedule) -> String {
+    let Some(t) = &s.traversal else {
+        return String::new();
+    };
+    format!(
+        r#","walk_parts":{},"walk_slots":{},"walk_runs":{},"walk_chosen":{},"walk_intervals":{},"walk_trees":{},"walk_native":{},"walk_reverse":{},"walk_refills":{},"walk_comparisons":{},"walk_updates":{},"walk_packed_reads":{},"walk_cache_reads":{},"walk_cursor_bytes":{},"walk_peak_cursor_bytes":{},"walk_peak_parts_bytes":{},"walk_peak_stream_bytes":{},"walk_peak_control_bytes":{}"#,
+        t.parts,
+        t.slots,
+        t.runs,
+        t.chosen,
+        t.intervals,
+        t.trees,
+        t.native,
+        t.reverse,
+        t.refills,
+        t.comparisons,
+        t.updates,
+        t.packed_reads,
+        t.cache_reads,
+        t.cursor_bytes,
+        t.peak_cursor_bytes,
+        t.peak_parts_bytes,
+        t.peak_stream_bytes,
+        t.peak_control_bytes
+    )
+}
+
 /// Separate, untimed correctness process. The caller supplies a
 /// maximum source size and launches it only for bounded fixtures.
 pub(super) fn truth(mut rows: Vec<Triple>, trace: Option<&str>) {
@@ -72,7 +120,7 @@ pub(super) fn truth(mut rows: Vec<Triple>, trace: Option<&str>) {
     }
 }
 
-pub(super) fn probe(path: &str, rank: usize, batch: usize) -> io::Result<()> {
+pub(super) fn probe(path: &str, rank: usize, batch: usize, ordered: bool) -> io::Result<()> {
     let order = ORDERS[rank];
     let file = File::open(path)?;
     let length = file.metadata()?.len();
@@ -83,6 +131,7 @@ pub(super) fn probe(path: &str, rank: usize, batch: usize) -> io::Result<()> {
         bytes: 0,
     };
     let mut traffic = Traffic::default();
+    traffic.schedule.traversal = ordered.then(Default::default);
     let mut digest = Digest::default();
     let mut previous = None;
     let query = Query::new(order, &[], 0, None)?;
@@ -118,6 +167,7 @@ pub(super) fn probe(path: &str, rank: usize, batch: usize) -> io::Result<()> {
         buffered,
         sorted,
     } = local;
+    let extra = projection(&schedule) + &traversal(&schedule);
     let Schedule {
         directory_calls,
         reopened,
@@ -130,6 +180,7 @@ pub(super) fn probe(path: &str, rank: usize, batch: usize) -> io::Result<()> {
         peak_heads,
         peak_rows,
         peak_queue_bytes,
+        ..
     } = schedule;
     let upper = u128::from(directory) + upper_bytes;
     let Meter {
@@ -144,7 +195,7 @@ pub(super) fn probe(path: &str, rank: usize, batch: usize) -> io::Result<()> {
     assert!(reads >= seeks && u128::from(bytes) <= upper);
     assert_eq!(count, staged + direct);
     println!(
-        r#"{{"order":{rank},"batch":{batch},"rows":{count},"hash":{hash},"ns":{ns},"file_bytes":{length},"file_reads":{reads},"file_seeks":{seeks},"file_read_bytes":{bytes},"storage_bytes":{storage},"upper_bytes":{upper},"directory_calls":{directory_calls},"directory_bytes":{directory},"window_reads":{leaves},"window_bytes":{images},"parts_opened":{parts},"reopened":{reopened},"repeat_bytes":{repeated_bytes},"ranges":{ranges},"staged":{staged},"direct":{direct},"pushes":{pushes},"peak_heads":{peak_heads},"peak_pending_rows":{peak_rows},"peak_queue_bytes":{peak_queue_bytes},"local_read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}}}"#
+        r#"{{"order":{rank},"batch":{batch},"rows":{count},"hash":{hash},"ns":{ns},"file_bytes":{length},"file_reads":{reads},"file_seeks":{seeks},"file_read_bytes":{bytes},"storage_bytes":{storage},"upper_bytes":{upper},"directory_calls":{directory_calls},"directory_bytes":{directory},"window_reads":{leaves},"window_bytes":{images},"parts_opened":{parts},"reopened":{reopened},"repeat_bytes":{repeated_bytes},"ranges":{ranges},"staged":{staged},"direct":{direct},"pushes":{pushes},"peak_heads":{peak_heads},"peak_pending_rows":{peak_rows},"peak_queue_bytes":{peak_queue_bytes},"local_read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}{extra}}}"#
     );
     Ok(())
 }

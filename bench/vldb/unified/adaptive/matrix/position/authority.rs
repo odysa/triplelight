@@ -1,0 +1,166 @@
+//! Replace a local alphabet and transmitted rank planes by one
+//! occurrence-ordered ID column when that wins on total payload.
+use super::{ends, mark, write_ends, Positions, Shape, Strategy, LIMIT};
+use crate::adaptive::{
+    image::{guard, Input},
+    packed::Endpoints,
+};
+use std::io;
+
+fn packed(n: usize, span: u64) -> usize {
+    8 * (n * (64 - span.leading_zeros() as usize)).div_ceil(64)
+}
+
+fn marked(ends: &[usize]) -> bool {
+    ends.windows(2).any(|w| w[1] - w[0] != ends[1])
+}
+
+/// Hold the ordinary matrix decision while either alphabet may move
+/// into a shared page. Relabeling by rank preserves both partitions.
+pub(in crate::adaptive) struct Assignment {
+    cuts: [Vec<usize>; 2],
+    shape: Shape,
+    extra: usize,
+}
+
+impl Assignment {
+    pub(in crate::adaptive) fn fit(dims: [usize; 2], pairs: &[[u32; 2]]) -> Self {
+        let cuts = [0, 1].map(|j| ends(pairs, j, dims[j]));
+        let (shape, extra) = Shape::fit(pairs, dims, &cuts, Strategy::Repaired);
+        Self { cuts, shape, extra }
+    }
+
+    /// Total variable bytes and occurrence side, if any. The header
+    /// charge is invariant across local and projected choices.
+    fn price(&self, labels: &[Vec<u64>; 2], projected: Option<usize>) -> (usize, Option<usize>) {
+        let n = *self.cuts[0].last().unwrap();
+        let dims = labels.each_ref().map(Vec::len);
+        let span = [0, 1].map(|j| {
+            if projected == Some(j) {
+                dims[j] as u64 - 1
+            } else {
+                labels[j].last().unwrap() - labels[j][0]
+            }
+        });
+        let gaps = [0, 1].map(|j| packed(dims[j], span[j] - (dims[j] as u64 - 1)));
+        let mut best = (gaps[0] + gaps[1] + self.shape.bytes(dims, n), None);
+        for (j, x) in span.into_iter().enumerate() {
+            if x == 0 {
+                continue;
+            }
+            let runs = n.div_ceil(8) * usize::from(marked(&self.cuts[1 - j]));
+            let direct = packed(n, x) + gaps[1 - j] + runs;
+            if direct < best.0 {
+                best = (direct, Some(j));
+            }
+        }
+        best
+    }
+
+    pub(in crate::adaptive) fn credits(&self, labels: &[Vec<u64>; 2]) -> [usize; 2] {
+        let local = self.price(labels, None).0;
+        [0, 1].map(|j| local - self.price(labels, Some(j)).0)
+    }
+
+    pub(in crate::adaptive) fn encode(
+        self,
+        labels: &[Vec<u64>; 2],
+        pairs: &[[u32; 2]],
+    ) -> (Endpoints, Positions) {
+        let n = pairs.len();
+        let dims = labels.each_ref().map(Vec::len);
+        let target = self.price(labels, None).1;
+        let Self {
+            cuts: ends,
+            shape,
+            extra,
+        } = self;
+        let Some(minor) = target else {
+            return (
+                Endpoints::new(labels, None),
+                Positions::assemble(pairs, dims, ends, shape, extra),
+            );
+        };
+        let major = 1 - minor;
+        let mut offsets = ends[major].clone();
+        let mut ranks = vec![0u8; n];
+        for e in pairs {
+            let i = &mut offsets[e[major] as usize];
+            ranks[*i] = e[minor] as u8;
+            *i += 1;
+        }
+        let mut marks = Vec::new();
+        if marked(&ends[major]) {
+            marks.resize(n.div_ceil(8), 0);
+            write_ends(&mut marks, &ends[major]);
+        }
+        let axes = Endpoints::new(labels, Some((minor, &ranks)));
+        (axes, Positions::generated(dims, major, &marks, &ranks))
+    }
+}
+
+impl Positions {
+    /// Derive the bit-sliced occurrence ranks for local consumption.
+    /// Their source column is already part of the opposite axis.
+    fn generated(dims: [usize; 2], major: usize, marks: &[u8], ranks: &[u8]) -> Self {
+        let n = ranks.len();
+        let step = n.div_ceil(8);
+        let shape = Shape::Planes {
+            major,
+            marked: !marks.is_empty(),
+        };
+        let mut data = vec![0u8; shape.bytes(dims, n)];
+        data[..marks.len()].copy_from_slice(marks);
+        for (i, &rank) in ranks.iter().enumerate() {
+            let mut bits = rank;
+            while bits != 0 {
+                let lane = bits.trailing_zeros() as usize;
+                mark(&mut data[marks.len() + lane * step..], i);
+                bits &= bits - 1;
+            }
+        }
+        Self {
+            dims,
+            n,
+            shape,
+            data: data.into_boxed_slice(),
+            stored: marks.len(),
+        }
+    }
+
+    pub(in crate::adaptive::matrix) fn boundaries<'a>(
+        src: &mut Input<'a>,
+        n: usize,
+        tag: u8,
+        major: usize,
+        labels: usize,
+    ) -> io::Result<&'a [u8]> {
+        guard(
+            (1..=LIMIT).contains(&n)
+                && (12..=15).contains(&tag)
+                && usize::from(tag & 1) == major
+                && (1..=n).contains(&labels),
+        )?;
+        let mask = if tag & 2 != 0 {
+            Some(src.take(n.div_ceil(8))?)
+        } else {
+            None
+        };
+        guard(super::Runs::new(n, labels, mask).valid())?;
+        Ok(mask.unwrap_or_default())
+    }
+
+    pub(in crate::adaptive::matrix) fn recover(
+        src: &mut Input,
+        dims: [usize; 2],
+        tag: u8,
+        minor: usize,
+        ranks: &[u8],
+    ) -> io::Result<Self> {
+        let n = ranks.len();
+        let marks = Self::boundaries(src, n, tag, 1 - minor, dims[1 - minor])?;
+        let grid = Self::generated(dims, 1 - minor, marks, ranks);
+        guard(grid.valid())?;
+        Ok(grid)
+    }
+}

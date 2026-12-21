@@ -157,6 +157,11 @@ fn all_binary_relations_orders_prefixes_ranges_and_mixed_tail_pairs() {
             (Strategy::Anchors, false),
             (Strategy::Pruned, false),
             (Strategy::Balanced, false),
+            (Strategy::Positions, false),
+            (Strategy::Products, false),
+            (Strategy::Aligned, false),
+            (Strategy::Repaired, false),
+            (Strategy::Occurrences, false),
         ] {
             let r = checked(&rows, mode, replicas);
             for order in ORDERS {
@@ -225,6 +230,11 @@ fn multi_tile_boundaries_and_disjoint_global_coordinates() {
         Strategy::Anchors,
         Strategy::Pruned,
         Strategy::Balanced,
+        Strategy::Positions,
+        Strategy::Products,
+        Strategy::Aligned,
+        Strategy::Repaired,
+        Strategy::Occurrences,
     ] {
         for copies in [false, true] {
             let r = checked(&rows, mode, copies);
@@ -237,6 +247,11 @@ fn multi_tile_boundaries_and_disjoint_global_coordinates() {
                         | Strategy::Anchors
                         | Strategy::Pruned
                         | Strategy::Balanced
+                        | Strategy::Positions
+                        | Strategy::Products
+                        | Strategy::Aligned
+                        | Strategy::Repaired
+                        | Strategy::Occurrences
                 )
             {
                 assert!(r.size().replicas > 0);
@@ -695,4 +710,122 @@ fn endpoint_frequencies_survive_unaligned_bands_and_split_subjects() {
             }
         }
     }
+}
+
+#[test]
+fn direct_ids_derive_exactly_one_axis_in_both_directions() {
+    for n in [127usize, 128, 129, 255, 256] {
+        for minor in [0, 1] {
+            let mut rows = Vec::new();
+            for i in 0..n {
+                let x = if i + 1 == n {
+                    u64::MAX
+                } else {
+                    i as u64 * 9967
+                };
+                let y = ((17 * i + 3) % 19) as u64;
+                rows.push(if minor == 0 { [x, 0, y] } else { [y, 0, x] });
+            }
+            rows.sort_unstable();
+            let old = checked(&rows, Strategy::Repaired, false);
+            let new = checked(&rows, Strategy::Occurrences, false);
+            assert!(new.size().payload < old.size().payload);
+            let mut bytes = Vec::new();
+            new.write(&mut bytes).unwrap();
+            let mut stats = crate::adaptive::Synthesis::default();
+            let mut work = Work::default();
+            let opened = Relation::restore(&bytes, &mut work, &mut stats).unwrap();
+            assert_eq!(stats.parts, 1);
+            assert_eq!(stats.rows, n as u64);
+            assert_eq!(stats.representatives, n as u64);
+            let w = usize::BITS as usize - (n - 1).leading_zeros() as usize;
+            assert_eq!(stats.planes, (n.div_ceil(8) * w) as u64);
+            assert_eq!(stats.peak, stats.planes + 3 * n as u64);
+            assert_eq!(work.decoded, 0);
+            assert_eq!(work.sorted, n as u64);
+            assert_eq!(work.buffered, 4 * n as u64);
+            assert_eq!(work.read_bytes, stats.reads);
+            assert!(stats.reads >= n as u64 * 9);
+            for order in ORDERS {
+                compare(&opened, &rows, order, &[], 0, None);
+                for rank in [0, n / 2, n - 1] {
+                    let key = order.map(|j| rows[rank][j]);
+                    compare(&opened, &rows, order, &key[..1], 0, None);
+                    compare(&opened, &rows, order, &key[..2], 0, None);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn projection_credit_matches_all_three_independent_builds() {
+    use crate::adaptive::Projection;
+    let mut changed = [false; 2];
+    let mut check = |rows: &[Triple]| {
+        let value = |rows: &[Triple]| {
+            let mut bytes = Vec::new();
+            let policy = Policy {
+                strategy: Strategy::Occurrences,
+                ..Policy::default()
+            };
+            Relation::with_policy(rows, policy, |_, _, _| 1)
+                .write(&mut bytes)
+                .unwrap();
+            bytes
+        };
+        let local = value(rows);
+        for side in [None, Some(0), Some(1)] {
+            let plan = Projection::prepare(rows).unwrap();
+            let mut expected = rows.to_vec();
+            let mut credit = 0;
+            if let Some(j) = side {
+                let (ids, saving) = plan.offer(j);
+                let span = ids.last().unwrap() - ids[0] - (ids.len() as u64 - 1);
+                let old = 8 * (ids.len() * (64 - span.leading_zeros() as usize)).div_ceil(64);
+                changed[j] |= old != saving;
+                credit = saving;
+                for r in &mut expected {
+                    r[2 * j] = ids.binary_search(&r[2 * j]).unwrap() as u64;
+                }
+            }
+            let mut data = Vec::new();
+            plan.finish(side).write(&mut data).unwrap();
+            assert_eq!(data.len() + credit, local.len());
+            assert_eq!(data, value(&expected));
+            let reopened = Relation::open(&data).unwrap();
+            for order in ORDERS {
+                compare(&reopened, &expected, order, &[], 0, None)
+            }
+        }
+    };
+    let ids = [0, 3, u64::MAX];
+    for m in 1..512 {
+        let rows: Vec<_> = (0..9)
+            .filter(|i| m & (1 << i) != 0)
+            .map(|i| [ids[i / 3], 11, ids[i % 3]])
+            .collect();
+        check(&rows);
+    }
+    for n in [65, 127, 128, 129, 159, 255, 256] {
+        for rev in [false, true] {
+            let mut rows: Vec<_> = (0..n)
+                .map(|i| {
+                    let a = i * 65537;
+                    let b = i * 17 % 19;
+                    if rev {
+                        [b, 11, a]
+                    } else {
+                        [a, 11, b]
+                    }
+                })
+                .collect();
+            rows.sort_unstable();
+            check(&rows);
+        }
+    }
+    assert_eq!(changed, [true, true]);
+    assert!(Projection::prepare(&[]).is_none());
+    assert!(Projection::prepare(&[[0, 1, 2], [1, 2, 3]]).is_none());
+    assert!(Projection::prepare(&(0..257).map(|i| [i, 0, i]).collect::<Vec<_>>()).is_none());
 }

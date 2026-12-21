@@ -28,12 +28,27 @@ fn insert(output: &mut Frontier, id: u64, mask: u64, w: &mut Work) {
 }
 
 impl Part {
+    fn bounds(&self, axis: usize, w: &mut Work) -> [u64; 2] {
+        let a = &self.axes[axis];
+        w.read_bytes += 8;
+        [a.id(0, w), a.id(a.len() - 1, w)]
+    }
+
     fn advance(&self, axis: usize, front: &Frontier, out: &mut Frontier, w: &mut Work) {
+        let range = self.bounds(axis, w);
+        self.advance_in(axis, range, front, out, w);
+    }
+
+    fn advance_in(
+        &self,
+        axis: usize,
+        [lo, hi]: [u64; 2],
+        front: &Frontier,
+        out: &mut Frontier,
+        w: &mut Work,
+    ) {
         let a = &self.axes[axis];
         let b = &self.axes[1 - axis];
-        w.read_bytes += 8;
-        let lo = a.id(0, w);
-        let hi = a.id(a.len() - 1, w);
         for (&x, &mask) in front.range(lo..=hi) {
             let Some(rank) = a.rank(x, w) else {
                 continue;
@@ -63,6 +78,7 @@ impl Relation {
             if let (true, Matrix::Bands(bands)) = (mode != Expansion::Neighbors, &part.grid) {
                 let ids = part
                     .axes
+                    .both()
                     .each_ref()
                     .map(|axis| axis.sweep(w).collect::<Vec<_>>());
                 let requests: [Vec<u64>; 2] = std::array::from_fn(|side| {

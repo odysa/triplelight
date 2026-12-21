@@ -3,6 +3,8 @@ from collections import namedtuple
 from operator import itemgetter
 import struct
 
+import band_model
+import overlap_model
 from panel import require
 from grid_model import ceiling, episodes
 
@@ -36,7 +38,10 @@ def physical(source, width, factor):
 
 def adaptive(source,n,k,mode,cuts):
     """Reproduce each stopping decision from raw rows and the declared schedule."""
-    for e,count,r in episodes(ceiling(n,k),mode == "online"):
+    used=0
+    if mode in overlap_model.MODES:
+        cuts.update(direct=0,unordered=0,unordered_rows=0)
+    for e,count,r in episodes(ceiling(n,k),mode in ("online","rolling","dynamic","sliding")):
         cuts["epochs"] += 1
         while count:
             window, labels = [], set()
@@ -60,8 +65,16 @@ def adaptive(source,n,k,mode,cuts):
             cuts["mixed"] += h
             cuts["extra"] += g-h
             cuts["fallback"] += int(fallback)
-            cuts["ops_rows"] += len(window) if fallback else 0
             window.sort(key=itemgetter(1,2,0))
+            start=used
+            used+=m
+            if mode in overlap_model.MODES and fallback:
+                yield from overlap_model.repartition(window,k,r,start,cuts)
+                continue
+            if mode in (*band_model.MODES,*overlap_model.MODES):
+                yield from band_model.repartition(window,k,r,fallback,cuts,mode in band_model.ELASTIC)
+                continue
+            cuts["ops_rows"] += len(window) if fallback else 0
             for i in range(0,len(window),r*k):
                 band = window[i:i+r*k]
                 if fallback:
@@ -96,6 +109,7 @@ def validate(raw, image, rows, width, leaves=None, factor=0, mode="fixed"):
                 require(tag == b"TLTILE01" and count == n and 0 < n <= width and parts, "window")
                 values = next(strips, ())
                 require(len(values) == n, "short source")
+                require(parts==len({p for _,p,_ in values}),"strip vocabulary")
                 axes = list(zip(*values))
                 objects += n
                 entry = Descriptor(total, tuple(map(min, axes)), tuple(map(max, axes)))

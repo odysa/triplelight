@@ -48,7 +48,7 @@ impl Probe {
         digest
     }
 
-    fn scan(&self, image: &str, batch: usize) -> io::Result<(Digest, String)> {
+    fn scan(&self, image: &str, batch: usize, ordered: bool) -> io::Result<(Digest, String)> {
         let (prefix, lo, hi) = self.bounds();
         let request = Query::new(self.order, prefix, lo, hi)?;
         let mut meter = Meter {
@@ -58,6 +58,7 @@ impl Probe {
             seeks: 0,
         };
         let mut t = Traffic::default();
+        t.schedule.traversal = ordered.then(Default::default);
         let mut d = Digest::default();
         let mut previous = None;
         let clock = Instant::now();
@@ -87,8 +88,9 @@ impl Probe {
         assert_eq!(bytes, directory + images);
         assert_eq!(seeks, leaves + s.directory_calls);
         assert_eq!(s.reopened, 0);
+        let extra = super::projection(&s) + &super::traversal(&s);
         let work = format!(
-            r#","ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"directory":{directory},"images":{images},"leaves":{leaves},"decoded":{},"local_read_bytes":{},"buffered":{},"sorted":{},"peak_heads":{},"peak_pending_rows":{},"peak_queue_bytes":{}"#,
+            r#","ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"directory":{directory},"images":{images},"leaves":{leaves},"decoded":{},"local_read_bytes":{},"buffered":{},"sorted":{},"peak_heads":{},"peak_pending_rows":{},"peak_queue_bytes":{}{extra}"#,
             w.decoded,
             w.read_bytes,
             w.buffered,
@@ -115,11 +117,7 @@ fn walk(
             std::array::from_fn(|i| u64::from_le_bytes(raw[8 * i..8 * i + 8].try_into().unwrap()));
         for kind in ["hit", "miss", "pair", "unit", "seek"] {
             let key = order.map(|i| [s, p, if kind == "miss" { absent } else { o }][i]);
-            let task = Probe {
-                order,
-                kind,
-                key,
-            };
+            let task = Probe { order, kind, key };
             let (answer, extra) = run(&task)?;
             let rows = answer.count;
             let hash = finish(answer);
@@ -142,9 +140,9 @@ pub(super) fn answers(trace: &str, rank: usize, rows: &[Triple]) -> io::Result<(
     })
 }
 
-pub(crate) fn probe(image: &str, batch: usize, trace: &str) -> io::Result<()> {
+pub(crate) fn probe(image: &str, batch: usize, trace: &str, ordered: bool) -> io::Result<()> {
     for rank in 0..6 {
-        walk(trace, rank, |task| task.scan(image, batch))?;
+        walk(trace, rank, |task| task.scan(image, batch, ordered))?;
     }
     Ok(())
 }

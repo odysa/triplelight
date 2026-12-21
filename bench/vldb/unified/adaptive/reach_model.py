@@ -100,7 +100,7 @@ def forecast(source,leaves,cap,mode,trial,serial):
     tree = list(levels(leaves))
     physical = list(strips(source,p,n,cap,mode))
     require(len(physical)==len(leaves),"physical leaf count")
-    oracle = reach_oracle.optimum([[len(l) for l in side] for side in layers],distance,pairs)
+    oracle = reach_oracle.optimum([[len(layer) for layer in side] for side in layers],distance,pairs)
     answer = [k for k,(i,j,_) in enumerate(pairs) if distance[i][j]]
     result = dict(oracle=oracle,accepted=answer,
                   matching=schedule(pairs,distance,layers,graph,tree,physical,p,oracle,False))
