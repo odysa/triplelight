@@ -20,9 +20,9 @@ PANELS = {
 }
 
 
-def sessions():
+def sessions(panels=PANELS):
     for m, mode in enumerate(MODES):
-        for panel, (queries, arms) in PANELS.items():
+        for panel, (queries, arms) in panels.items():
             for i, query in enumerate(queries):
                 rotation = (i + m) % len(arms)
                 order = arms[rotation:] + arms[:rotation]
@@ -37,6 +37,6 @@ def controls(arms, arm):
     return tuple(k for k in dict.fromkeys(keys) if k in arms and k != arm)
 
 
-def traces():
-    return dict.fromkeys((tag["arm"], tag["query"]) for tag in sessions()
-                         if POLICIES[tag["arm"]][1])
+def traces(panels=PANELS, policies=POLICIES):
+    return dict.fromkeys((tag["arm"], tag["query"]) for tag in sessions(panels)
+                         if policies[tag["arm"]][1])

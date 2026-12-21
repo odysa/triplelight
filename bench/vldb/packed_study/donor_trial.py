@@ -48,7 +48,7 @@ def replay(args, release, query, arm, texts, answers, emit):
             require(row["status"] == "ok", "physical diagnostic failed")
 
 
-if __name__ == "__main__":
+def main(protocol=donor_plan):
     parser = argparse.ArgumentParser(description=__doc__)
     for field in ("main", "candidate", "work", "output"):
         parser.add_argument(field, type=Path)
@@ -56,4 +56,8 @@ if __name__ == "__main__":
     parser.add_argument("candidate_sha")
     parser.add_argument("--no-evict", action="store_false", dest="evict", help="uncontrolled OS pages")
     parser.set_defaults(**LIMITS)
-    compare(parser.parse_args(), donor_plan, replay)
+    compare(parser.parse_args(), protocol, replay)
+
+
+if __name__ == "__main__":
+    main()
