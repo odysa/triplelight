@@ -113,6 +113,7 @@ impl Product<'_> {
             ledger[k].pairs += 1;
             prepaid += 1;
         }
+        self.trial.history.close(j);
         self.trial.retired.column(prepaid);
         Some(())
     }
@@ -171,7 +172,17 @@ impl Product<'_> {
                 if columns.keys[j] == first {
                     return Some((Value::Cell(columns.mass[j]), false));
                 }
+                let before = meter.contact_work()[0];
                 let answer = self.visit(walks, i, j, calls, meter, space)?;
+                if answer != 0 && self.trial.history.tracking() {
+                    self.trial.history.nominate(
+                        (s, first),
+                        (j, columns.keys[j]),
+                        meter.contact_work()[0] > before,
+                        walks,
+                        space,
+                    )?;
+                }
                 let (a, b) = self.pair(i, j);
                 let (f, r) = walks.exhausted(a, b);
                 let (row, column) = if self.reverse { (r, f) } else { (f, r) };
@@ -207,6 +218,9 @@ impl Product<'_> {
                         next: i + 1,
                     },
                 });
+            }
+            if !self.trial.guard.watching() {
+                self.trial.history.release(space)
             }
         }
         Some(Linked::Complete(sum))

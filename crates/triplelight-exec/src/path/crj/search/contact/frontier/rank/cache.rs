@@ -289,7 +289,7 @@ mod tests {
                 let budget = MemoryBudget::new(limit);
                 {
                     let mut space = Space::new(Some(&budget), 0, None).unwrap();
-                    let mut tree = Maxima::new(n as usize, false, true, &space).unwrap();
+                    let mut tree = Maxima::new(n as usize, false, true, false, &space).unwrap();
                     let mut memo = Memo::new(plan);
                     let mut work = Work::default();
                     let mut labels = vec![END; n as usize];
@@ -345,7 +345,7 @@ mod tests {
     #[test]
     fn historical_sentinel_and_current_rank_can_both_need_a_rule() {
         let mut space = Space::new(None, 0, None).unwrap();
-        let mut tree = Maxima::new(4, false, true, &space).unwrap();
+        let mut tree = Maxima::new(4, false, true, false, &space).unwrap();
         for (k, rank) in [(1, 1), (2, 3), (3, 3)] {
             tree.lower(k, rank);
         }
@@ -392,7 +392,7 @@ mod tests {
     #[test]
     fn folded_root_replaces_child_masks_without_changing_other_labels() {
         let mut space = Space::new(None, 0, None).unwrap();
-        let tree = Maxima::new(128, false, true, &space).unwrap();
+        let tree = Maxima::new(128, false, true, false, &space).unwrap();
         let mut memo = Memo::new(Plan::Fold);
         let mut work = Work::default();
         assert_eq!(

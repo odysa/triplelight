@@ -4,6 +4,7 @@
 mod cache;
 mod maxima;
 mod support;
+use super::super::history::{Catalog, Ledger};
 use super::{END, Layer, Plan, Role, Row, Searches, Slot, Space, Stats, TermId, Visit};
 use cache::Memo;
 use maxima::Maxima;
@@ -104,10 +105,28 @@ pub(super) struct Ranked {
     directory: Directory,
     maxima: Maxima,
     promoted: Vec<TermId>,
+    paid_only: bool,
     intervals: Option<Intervals>,
     packed: bool,
     memo: Option<Memo>,
     row: Progress,
+}
+
+impl Catalog for Ranked {
+    fn ranked(&self, vertex: TermId) -> Option<u32> {
+        self.directory.rank(vertex)
+    }
+
+    fn install(&mut self, vertex: TermId, space: &mut Space<'_>) -> Option<()> {
+        let rank = self.promoted.len() as u32 + 1;
+        self.directory.seed(vertex, rank, space)?;
+        self.promoted.push(vertex);
+        Some(())
+    }
+
+    fn assign(&mut self, position: u32, rank: u32) {
+        self.maxima.lower(position, rank)
+    }
 }
 
 impl Ranked {
@@ -127,14 +146,14 @@ impl Ranked {
         }
     }
 
-    pub(super) fn charge(plan: Plan, n: usize) -> usize {
+    pub(super) fn charge(plan: Plan, n: usize, width: usize) -> usize {
         if !plan.ranked() {
             return 0;
         }
         let runs = plan == Plan::Runs;
-        Maxima::charge(n, runs)
+        Maxima::charge(n, runs, plan == Plan::Full)
             + if plan.masked() { 256 } else { 0 }
-            + n * size_of::<TermId>()
+            + width * size_of::<TermId>()
             + if runs {
                 Layer::charge(n) + n * size_of::<u32>()
             } else {
@@ -142,17 +161,23 @@ impl Ranked {
             }
     }
 
-    pub(super) fn new(plan: Plan, n: usize, space: &Space<'_>) -> Option<Self> {
+    pub(super) fn new(plan: Plan, n: usize, width: usize, space: &Space<'_>) -> Option<Self> {
         let runs = plan == Plan::Runs;
         let mut promoted = Vec::new();
-        promoted.try_reserve_exact(n).ok()?;
+        promoted.try_reserve_exact(width).ok()?;
         Some(Self {
-            reserved: Self::charge(plan, n) as u64,
-            maxima: Maxima::new(n, runs, plan.packed(), space)?,
+            reserved: Self::charge(plan, n, width) as u64,
+            maxima: Maxima::new(n, runs, plan.packed(), plan == Plan::Full, space)?,
             packed: plan.packed(),
-            memo: plan.masked().then(|| Memo::new(plan)),
+            memo: plan.masked().then(|| {
+                Memo::new(match plan {
+                    Plan::Paid | Plan::Full => Plan::Switch,
+                    other => other,
+                })
+            }),
+            paid_only: plan == Plan::Paid,
             promoted,
-            directory: Directory::new(plan, n),
+            directory: Directory::new(plan, n, width),
             intervals: if runs {
                 Some(Intervals::new(n, space)?)
             } else {
@@ -160,6 +185,42 @@ impl Ranked {
             },
             row: Progress::default(),
         })
+    }
+
+    /// Replay only owner metadata. Closed columns contribute support
+    /// and cannot create live waiting posts. A denied directory growth
+    /// leaves only already proven skips usable.
+    pub(super) fn restore(
+        &mut self,
+        history: &mut Ledger,
+        columns: &[TermId],
+        slots: &[Slot],
+        walks: &Searches<'_>,
+        stats: &mut Stats,
+        space: &mut Space<'_>,
+    ) {
+        let survivors = slots
+            .iter()
+            .enumerate()
+            .map(|(k, slot)| (k as u32, slot.cursor));
+        let ok = history.replay(columns, survivors, walks, self, space);
+        let (promotions, assignments) = history.totals();
+        stats.promotions += promotions;
+        stats.rank.assignments += assignments;
+        stats.rank.limited = ok.is_none()
+            || history
+                .closed(
+                    columns,
+                    walks,
+                    |v, space| {
+                        stats.rank.exposures += 1;
+                        self.directory.add((None, v), false, slots, walks, space)?;
+                        Some(())
+                    },
+                    space,
+                )
+                .is_none();
+        self.directory.measure(&mut stats.rank);
     }
 
     pub(super) fn prime(
@@ -202,7 +263,10 @@ impl Ranked {
         }
         stats.exposures += 1;
         let unowned = self.maxima.at(k) == END;
-        let Some(rank) = self.directory.add((k, v), unowned, slots, walks, space) else {
+        let Some(rank) = self
+            .directory
+            .add((Some(k), v), unowned, slots, walks, space)
+        else {
             stats.limited = true;
             return;
         };
@@ -310,6 +374,9 @@ impl Ranked {
             }
             return Some(());
         }
+        if self.paid_only && !visit.paid {
+            return Some(());
+        }
         let vertex = walks.reverse_witness(row.cursor, slot.cursor, space)?;
         self.promoted.push(vertex);
         let rank = self.promoted.len() as u32;
@@ -344,7 +411,7 @@ impl Ranked {
     }
 
     pub(super) fn complete(&self) -> bool {
-        self.row.full
+        self.row.full && self.maxima.settled()
     }
 
     /// In prefix mode only the first consecutive ranks can hide
@@ -396,12 +463,13 @@ impl Ranked {
             self.row.ranked = true;
             return Some(next);
         }
-        if let Some(index) = self.row.lock
-            && let Some(j) = self.directory.missing(index, k)
-        {
-            stats.dense_jumps += 1;
-            return Some(j);
-        }
-        None
+        let end = if self.row.full {
+            END
+        } else {
+            self.directory.missing(self.row.lock?, k)?
+        };
+        let j = self.maxima.cap(k, end)?;
+        stats.dense_jumps += 1;
+        Some(j)
     }
 }

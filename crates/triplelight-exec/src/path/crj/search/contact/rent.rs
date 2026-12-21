@@ -19,6 +19,7 @@ enum State {
 #[derive(Default)]
 pub(super) struct Decision {
     state: State,
+    restore: Option<Plan>,
     upper: u64,
     axes: u64,
     columns: usize,
@@ -48,7 +49,12 @@ impl Decision {
         self.columns = live;
         self.events = events;
         self.remaining = m as u64 * live as u64;
-        self.state = if plan == Plan::Rent {
+        self.restore = match plan {
+            Plan::Replay => Some(Plan::Paid),
+            Plan::Restore => Some(Plan::Full),
+            _ => None,
+        };
+        self.state = if plan != Plan::Forecast {
             State::Watching
         } else if self.upper > self.axes.saturating_add(events) {
             State::Forecast
@@ -60,6 +66,10 @@ impl Decision {
         } else {
             Plan::Retire
         }
+    }
+
+    pub(super) fn recall(&self) -> Option<(Plan, usize)> {
+        self.restore.map(|plan| (plan, self.columns))
     }
 
     pub(super) fn watching(&self) -> bool {
