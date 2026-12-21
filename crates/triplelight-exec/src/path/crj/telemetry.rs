@@ -210,7 +210,7 @@ impl Meter {
 
     pub(super) fn fan(&mut self, started: Option<Instant>, replay: Option<Instant>, stats: [usize; 4]) {
         self.replayed(replay);
-        self.filter_elapsed(started);
+        self.finish_filter(started, None);
         self.fan = Some(stats);
     }
 
