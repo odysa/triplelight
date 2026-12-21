@@ -283,6 +283,10 @@ jobs:
           python3 -B -m bench.vldb.crj.postings.sign_index | cmp - bench/results/crj-posting-oracle/sign-index/model.json
           python3 -B -m bench.vldb.crj.postings.index_report | cmp - bench/results/crj-posting-oracle/sign-index/report.json
           python3 -B -m bench.vldb.crj.postings.index_locality | cmp - bench/results/crj-posting-oracle/sign-index/locality-report.json
+          python3 -B -m bench.vldb.crj.postings.chunk_model | cmp - bench/results/crj-posting-oracle/sign-chunks/model.json
+          python3 -B -m bench.vldb.crj.postings.chunk_game | cmp - bench/results/crj-posting-oracle/sign-chunks/game.json
+          python3 -B -m bench.vldb.crj.postings.chunk_report | cmp - bench/results/crj-posting-oracle/sign-chunks/report.json
+          python3 -B -m bench.vldb.crj.postings.chunk_dispatch report | cmp - bench/results/crj-posting-oracle/sign-chunks/wdbench-report.json
           python3 -B -m bench.vldb.crj.postings.linked_dispatch report | cmp - bench/results/crj-posting-oracle/links/report.json
           python3 -B -m bench.vldb.crj.postings.sink_price_checks | cmp - bench/results/crj-posting-oracle/sink/price-checks.json
           python3 -B -m bench.vldb.crj.postings.sink_price_dispatch report > "$RUNNER_TEMP/crj-sink-price.json"

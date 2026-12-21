@@ -17,11 +17,11 @@ CASES = {
 }
 
 
-def fixture():
+def fixture(cases=CASES):
     graph = "".join(f"<urn:a:{i}> <urn:p> <urn:t:{i}> .\n<urn:b:{i}> <urn:p> <urn:dead> .\n"
-                    for i in range(max(map(len, CASES.values()))))
+                    for i in range(max(map(len, cases.values()))))
     pool = {}
-    for case, weights in CASES.items():
+    for case, weights in cases.items():
         bag = "".join(f"({'a' if w > 0 else 'b'}:{i} t:{i}) " * abs(w) for i, w in enumerate(weights))
         query = ("PREFIX a: <urn:a:> PREFIX b: <urn:b:> PREFIX t: <urn:t:> "
                  f"SELECT ?x ?y WHERE {{ VALUES (?x ?y) {{ {bag} }} ?x <urn:p>+ ?y . }}")
@@ -29,12 +29,12 @@ def fixture():
     return graph.encode(), pool
 
 
-def signatures():
+def signatures(cases=CASES):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "wdbench"))
     from run import canonical
 
     expected = {}
-    for case, weights in CASES.items():
+    for case, weights in cases.items():
         bindings = []
         for i, w in enumerate(weights):
             if w > 0:
