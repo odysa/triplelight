@@ -39,6 +39,32 @@ matrix. This separately justifies every paid identity, even
 when that term has no positive cycle. A matrix of all zeros
 would not prove membership in the active graph.
 
+## What the original release answered
+
+All 2,256 jobs returned the correct weighted count. Every directional
+event count, start count and list end count matched. All compared
+logical fields matched on 2,251 jobs. The five deviations were in
+reuse on one collision product. The columns Raw and Immediate below
+are independent model prices for each assigned job. Immediate credits
+an owner as soon as its class appears. It was not timed here.
+
+| Jobs | Answers | Raw events | Immediate events | Observed events | Fewer than raw | Fewer / more than immediate |
+|---|---:|---:|---:|---:|---:|---:|
+| Selected, ordinary | 1,248 | 947,478,768 | 859,395,126 | 859,395,126 | 860 | 0 / 0 |
+| Selected, supplemental | 960 | 14,551,524 | 11,222,664 | 11,222,217 | 115 | 10 / 45 |
+| Fallback control | 48 | 1,998,192 | 337,578 | 1,998,192 | 0 | 0 / 40 |
+
+The distinction between IDs and classes changed no event count on
+the ordinary inputs, though checking the guard required 14,480
+literal comparisons. Among supplemental selected jobs, a net saving
+of 447 events against Immediate hides 45 increases and only ten
+reductions. The 960 jobs include 40 collisions. The fallback control
+repeats the 48 star settings from the two collision inputs. On those
+same 48 settings selection used 338,622 events. Raw fallback increased
+the cost on every one of the 40 settings that took it. Neither the
+number of settings nor the sums are a workload frequency estimate.
+The same graph can supply several predicates, partitions and masks.
+
 ## Separating the corrected release
 
 The [correction](role-guard-order.md) repeats the 48 selected,
@@ -119,15 +145,21 @@ Randomized table order can affect physical accounting in other trials.
 ## Verifying both archives
 
 ```sh
+first=bench/results/role-recovery-v7
+ordered=bench/results/role-recovery-v8
+index=a5f02066fef3a929eb219f846434020273da5f446f12dec298d2d3d827b04f64
+second=596aead1d20d4046ecf1913b0cc3a58fa4f9a524e0a687cd26f76a16c728547e
 python3 -B -m unittest docs.vldb.test_role_guard_native
 python3 -B -m docs.vldb.role_guard_native "$first" --manifest "$index" \
-    --compare "$ordered" --compare-manifest "$second"
+    --compare "$ordered" --compare-manifest "$second" > paired.json
+shasum -a 256 paired.json
 python3 -B -m docs.vldb.role_guard_native "$ordered" --ordered --manifest "$second"
 ```
 
-Set `first` and `ordered` to the v7 and v8 archive roots.
-`index` and `second` are the respective published SHA-256 values
-of `index.json`. For the original local experiment folders omit both
+The paired JSON from the archives and the uncompressed per-attempt
+folders had the same SHA-256,
+`26201e6fb253b532da4e74820749a4ba1537b78453bb78cc3e4b2a6db4548ecb`.
+For the original local experiment folders omit both
 manifest arguments. A partial check is available only on an unfinished
 first release and cannot produce a paired comparison. The two
 source revisions and exact binary digests are pinned in
