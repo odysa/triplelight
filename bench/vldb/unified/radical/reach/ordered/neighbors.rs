@@ -16,9 +16,7 @@ pub struct Exploration {
 
 impl Relation {
     pub(super) fn predicate_terms(&self, p: u64, w: &mut Work) -> Range<usize> {
-        let start = partition(0..self.p.len(), |i| self.p.get(i, w) < p);
-        let end = partition(start..self.p.len(), |i| self.p.get(i, w) == p);
-        start..end
+        self.p.range(p, w)
     }
 
     pub(super) fn source_signature(

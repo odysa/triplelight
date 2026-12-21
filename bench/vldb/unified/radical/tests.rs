@@ -1286,3 +1286,5 @@ fn periodic_layouts_charge_the_stride_only_when_it_earns_a_token() {
         }
     }
 }
+
+mod catalogs;

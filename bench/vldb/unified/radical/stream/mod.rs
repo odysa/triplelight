@@ -289,7 +289,7 @@ impl Relation {
                 subjects: encoded,
                 ranges,
                 receivers: super::Spans::build(&[], &[]),
-                p,
+                p: p.into(),
                 o,
                 by_label,
                 mapping,
