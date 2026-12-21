@@ -21,7 +21,11 @@ BINARY = {"owned": "wdbench-owned", "ids": "wdbench-ids", "http": "triplelight"}
 ARMS = {"base": dict(crj=None, support=None, closed=None),
         "integrated": dict(crj="auto", support="bits", closed="components")}
 CACHE = {f"cold{n}": f"c2rpqs/{n}" for n in (124, 125, 129, 234)}
-SUITES = ("cohort", "gate", "full", *CACHE)
+# Seven diagnostic queries in their original full-corpus order. Four
+# bound-selection training cases have HDT evidence, three controls have Jena.
+BOUND = ("paths/510", "c2rpqs/126", "c2rpqs/272", "paths/213", "c2rpqs/124", "c2rpqs/127", "c2rpqs/123")
+BOUND_HASH = "b14581920da215d1eb9ecb0b01b958fe2a72d60bc73551804e2d6bfb3545f5ca"
+SUITES = ("cohort", "gate", "full", "bound7", *CACHE)
 MIRROR = ("base", "integrated", "integrated", "base", "integrated", "base", "base", "integrated")
 
 
@@ -81,6 +85,8 @@ class Design:
             return [c.key for c in ordered(self.suite)]
         if self.suite in CACHE:
             return [CACHE[self.suite]]
+        if self.suite == "bound7":
+            return list(BOUND)
         return anchor_inputs()[1]
 
     def limits(self):
@@ -96,8 +102,10 @@ class Design:
             manifest = dict(source_commit=REVISION, source_sha256={k: v for k, (_, v) in FILES.items()},
                             suite=self.suite, query_sha256=hashes)
             require(digest(encoded(manifest)) == SUPPORT[self.suite + "_manifest_sha256"], "request identity")
+        if self.suite == "bound7":
+            require(digest(encoded(hashes)) == BOUND_HASH, "bound request identity")
         checked, _ = anchor_inputs()
-        jena = reference(self.suite)
+        jena = reference(self.jena_source())
         answers = {}
         for key, value in hashes.items():
             evidence = {}
@@ -111,8 +119,12 @@ class Design:
             answers[key] = (list(evidence), expected)
         return answers
 
+    def jena_source(self):
+        return "full" if self.suite == "bound7" else self.suite
+
     def contract(self, hashes):
         controls = {a: ARMS[a] for a in dict.fromkeys(self.schedule())}
+        source = self.jena_source()
         snapshot = graph(False)
         require(snapshot == dict(dataset=SUPPORT["dataset"], graph_variant=DERIVED,
                                  source_hdt_sha256=SUPPORT["hdt_sha256"], mapping_sha256=SUPPORT["mapping_sha256"]),
@@ -122,7 +134,7 @@ class Design:
                     query_sha256=hashes, graph=snapshot, store=STORE, source_commit=REVISION,
                     worker=BINARY[self.mode], threads=4, stats=False, limits=self.limits(), cgroup_v2=CGROUP,
                     hdt_sha256=CHECKED, cohort_sha256=COHORT,
-                    jena_sha256=JENA[self.suite][1] if self.suite in JENA else None)
+                    jena_sha256=JENA[source][1] if source in JENA else None)
 
 
 def revision(value):

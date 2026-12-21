@@ -62,12 +62,15 @@ def lifetimes(leaves, rows, mode):
     require(len(leaves) == rows[-1]["start"], "missing worker segment")
 
 
-def attempt(row, mode, limit, reference, settings=None):
+def attempt(row, mode, limit, reference, settings=None, binary=None):
     clock = mode + "_ns"
     fields = {"index", "arm", "repeat", "case", "start", "cgroup", "status", "wall_ns", "origins", "reference"}
     if settings is not None:
         require(row.get("settings_sha256") == releases.checksum(settings), "worker settings changed")
         fields.add("settings_sha256")
+    if binary is not None:
+        require(row.get("worker_sha256") == binary, "running worker changed")
+        fields.add("worker_sha256")
     numeric = {clock, "startup_ns", "bytes"}
     if mode == "http":
         numeric.update(("observed_rows", "http_status"))
@@ -126,7 +129,8 @@ def audit(job):
             require(same([row[k] for k in ("index", "arm", "repeat", "case", "start")],
                          [index, arm, repeat, key, start]) and launch == ("startup_ns" in row), "wrong request slot")
             settings = m["settings"][arm] if launch and m["format"] == releases.FORMAT else None
-            attempt(row, d.mode, m["limits"], answers[key], settings)
+            binary = releases.startup_binary(m["panel"], arm, d.mode) if settings is not None else None
+            attempt(row, d.mode, m["limits"], answers[key], settings, binary)
             launch = row.get("aborted", False)
         lifetimes(worker["cgroups"], block, d.mode)
     total = sum(r["wall_ns"] + r.get("startup_ns", 0) for r in rows)

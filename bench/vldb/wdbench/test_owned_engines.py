@@ -13,7 +13,7 @@ import owned_releases as releases
 
 from owned_bench import ObservedWorker, request
 from owned_protocol import ARMS, BINARY
-from prepare import Case
+from prepare import Case, digest
 from run import canonical
 from worker import session
 
@@ -65,17 +65,21 @@ class ResultInterfaces(unittest.TestCase):
         expected = dict(x1=dict(type="uri", value="urn:b"))
         case, answer = example("<urn:a> <urn:p> ?x1 FILTER(?x1 = <urn:b>)", ["x1"], [expected])
         with patch.dict(os.environ, {"RAYON_NUM_THREADS": "4", "TL_CRJ_TRACE": "must-not-escape"}):
-            for flags in ({}, {"TL_CRJ": "paired", "TL_PACKED_SOURCE": "all", "TL_REPR_INTERSECT": "packed"}):
-                options = SimpleNamespace(**self.options, release_settings=flags)
+            for flags in ({}, {"TL_CRJ": "paired", "TL_PACKED_SOURCE": "all", "TL_REPR_INTERSECT": "packed"},
+                          {"TL_CRJ_SELECT": "bound"}):
                 for mode, binary in ENGINES.items():
+                    pin = digest(Path(binary).read_bytes()) if "TL_CRJ_SELECT" in flags else None
+                    options = SimpleNamespace(**self.options, release_settings=flags, startup_binary=pin)
                     with self.subTest(mode=mode, flags=flags), session(mode, binary, options,
                                                                       worker_type=ObservedWorker) as w:
                         first = request(w, case, answer, options.max_rows)
                         self.assertEqual(first["reference"], "match", first)
                         self.assertEqual(first["settings_sha256"], releases.checksum(flags))
+                        self.assertEqual(first.get("worker_sha256"), pin)
                         again = request(w, case, answer, options.max_rows)
                         self.assertEqual(again["reference"], "match", again)
                         self.assertNotIn("settings_sha256", again)
+                        self.assertNotIn("worker_sha256", again)
 
     def test_capped_answers_are_never_verified(self):
         case, answer = example("<urn:a> <urn:p>+ ?x1", ["x1"], [])

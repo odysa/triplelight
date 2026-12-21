@@ -82,7 +82,10 @@ class ObservedWorker(Worker):
             super().start()
         else:
             super().start(environment=releases.environment(settings))
-            self.settings_sha256 = releases.child_hash(self.proc.pid, self.binary, settings)
+            self.worker_sha256 = getattr(self.args, "startup_binary", None)
+            scratch = self.spill.name if self.spill is not None else self.scratch
+            self.settings_sha256 = releases.child_hash(self.proc.pid, self.binary, settings, self.worker_sha256,
+                                                       scratch=scratch)
         self.setup = time.perf_counter_ns() - begin
 
     def ask(self, query):
@@ -92,6 +95,8 @@ class ObservedWorker(Worker):
             sample["startup_ns"] = self.setup
             if hasattr(self, "settings_sha256"):
                 sample["settings_sha256"] = self.settings_sha256
+                if self.worker_sha256 is not None:
+                    sample["worker_sha256"] = self.worker_sha256
         return sample, body
 
 
@@ -134,7 +139,8 @@ def collect(args, budget, manifest, selected, answers, out):
         folder.mkdir()
         if manifest["format"] == releases.FORMAT:
             binary = args.deployment.binary(arm, manifest["mode"])
-            switches = dict(release_settings=manifest["settings"][arm])
+            switches = dict(release_settings=manifest["settings"][arm],
+                            startup_binary=releases.startup_binary(manifest["panel"], arm, manifest["mode"]))
         else:
             binary, switches = args.binary, ARMS[arm]
         options = SimpleNamespace(output=folder, store=args.store, cgroup=budget,
