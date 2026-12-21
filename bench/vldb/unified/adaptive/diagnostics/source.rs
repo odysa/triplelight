@@ -49,13 +49,21 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     let online = cap.strip_prefix("online");
     let monge = cap.strip_prefix("monge");
     let rolling = cap.strip_prefix("rolling");
+    let elastic = cap.strip_prefix("elastic");
+    let dynamic = cap.strip_prefix("dynamic");
     let (limit, factor) = if let Some(grid) = cap.strip_prefix("grid") {
         let (k, r) = grid.split_once('x').expect("grid KxR");
         (
             k.parse::<usize>().expect("strip rows"),
             Some(r.parse::<usize>().expect("slice count")),
         )
-    } else if let Some(width) = auto.or(online).or(monge).or(rolling) {
+    } else if let Some(width) = auto
+        .or(online)
+        .or(monge)
+        .or(rolling)
+        .or(elastic)
+        .or(dynamic)
+    {
         (width.parse::<usize>().expect("strip rows"), None)
     } else if full {
         (0, None)
@@ -78,6 +86,10 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         ("monge", Some(Plan::Bounded(Some(bytes / 24))))
     } else if rolling.is_some() {
         ("rolling", Some(Plan::Bounded(None)))
+    } else if elastic.is_some() {
+        ("elastic", Some(Plan::Elastic(Some(bytes / 24))))
+    } else if dynamic.is_some() {
+        ("dynamic", Some(Plan::Elastic(None)))
     } else {
         ("fixed", factor.map(Plan::Fixed))
     };

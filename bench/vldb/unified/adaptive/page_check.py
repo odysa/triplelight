@@ -37,7 +37,7 @@ def physical(source, width, factor):
 
 def adaptive(source,n,k,mode,cuts):
     """Reproduce each stopping decision from raw rows and the declared schedule."""
-    for e,count,r in episodes(ceiling(n,k),mode in ("online","rolling")):
+    for e,count,r in episodes(ceiling(n,k),mode in ("online","rolling","dynamic")):
         cuts["epochs"] += 1
         while count:
             window, labels = [], set()
@@ -63,7 +63,7 @@ def adaptive(source,n,k,mode,cuts):
             cuts["fallback"] += int(fallback)
             window.sort(key=itemgetter(1,2,0))
             if mode in band_model.MODES:
-                yield from band_model.repartition(window,k,r,fallback,cuts)
+                yield from band_model.repartition(window,k,r,fallback,cuts,mode in band_model.ELASTIC)
                 continue
             cuts["ops_rows"] += len(window) if fallback else 0
             for i in range(0,len(window),r*k):

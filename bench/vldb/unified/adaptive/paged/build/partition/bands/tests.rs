@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 
 /// Direct DP over every feasible previous cut. Compute fragment
 /// bounds from raw vocabulary sets, including partial final strips.
-fn reference(rows: &[Triple], k: usize, r: usize) -> Vec<usize> {
+fn reference(rows: &[Triple], k: usize, r: usize, elastic: bool) -> Vec<usize> {
     let m = rows.len().div_ceil(k);
     let mut old = vec![None; m + 1];
     old[0] = Some((0, Vec::<usize>::new()));
@@ -14,11 +14,13 @@ fn reference(rows: &[Triple], k: usize, r: usize) -> Vec<usize> {
                 continue;
             };
             let mut labels = BTreeSet::new();
-            for (len, strip) in rows[(i * k).min(rows.len())..]
-                .chunks(k)
-                .take(r)
-                .enumerate()
-            {
+            for (len, strip) in rows[(i * k).min(rows.len())..].chunks(k).enumerate() {
+                let end = ((i + len + 1) * k).min(rows.len());
+                if len >= r
+                    && (!elastic || !rows[i * k..end].windows(2).all(|w| w[0][2] <= w[1][2]))
+                {
+                    break;
+                }
                 labels.extend(strip.iter().map(|row| row[1]));
                 let mut candidate = path.clone();
                 candidate.push(len + 1);
@@ -48,8 +50,8 @@ fn every_predicate_boundary_pattern_matches_the_full_recurrence() {
                 for r in 1..=5 {
                     if rows.len().div_ceil(k) <= r * r {
                         assert_eq!(
-                            lengths(&rows, k, r),
-                            reference(&rows, k, r),
+                            lengths(&rows, k, r, false),
+                            reference(&rows, k, r, false),
                             "{boundaries} {n} {k} {r}"
                         );
                     }
@@ -75,15 +77,59 @@ fn irregular_cuts_isolate_predicate_transitions_before_transposition() {
     rows.sort_by_key(|&[s, p, o]| [p, o, s]);
     let mut expected = rows.clone();
     let mut start = 0;
-    for len in reference(&rows, 7, 4) {
+    for len in reference(&rows, 7, 4, false) {
         let end = (start + len * 7).min(rows.len());
         expected[start..end].sort_by_key(|&[s, p, o]| [o, p, s]);
         start = end;
     }
-    transpose(&mut rows, 7, 4);
+    transpose(&mut rows, 7, 4, false);
     for (strip, goal) in rows.chunks_mut(7).zip(expected.chunks_mut(7)) {
         strip.sort();
         goal.sort();
         assert_eq!(strip, goal);
     }
+}
+
+#[test]
+fn object_ordered_runs_reach_exactly_the_unrestricted_feasible_cuts() {
+    for seed in 0..53u64 {
+        for n in 1..98u64 {
+            let mut rows: Vec<_> = (0..n)
+                .map(|i| {
+                    let p = (i * 17 + seed * (i % 7)) % (seed % 20 + 1);
+                    let object = match seed % 5 {
+                        0 => p,
+                        1 => u64::MAX,
+                        2 => u64::MAX - p,
+                        3 => (p / 4) * 8 + (i % 5),
+                        _ => (i * 29 + seed) % 11,
+                    };
+                    [i, p, object]
+                })
+                .collect();
+            rows.sort_by_key(|&[s, p, o]| [p, o, s]);
+            let k = 1 + (seed as usize % 7);
+            let r = 4 + (n as usize % 7);
+            if rows.len().div_ceil(k) <= r * r {
+                assert_eq!(
+                    lengths(&rows, k, r, true),
+                    reference(&rows, k, r, true),
+                    "{seed} {n} {k} {r}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn ordered_mixed_band_is_longer_than_the_normal_width() {
+    let rows: Vec<_> = (0..16u64)
+        .map(|i| {
+            let p = if i < 10 { i / 5 } else { i };
+            [i, p, p]
+        })
+        .collect();
+    let bands = lengths(&rows, 1, 4, true);
+    assert!(bands.iter().any(|&len| len > 4));
+    assert_eq!(bands, reference(&rows, 1, 4, true));
 }

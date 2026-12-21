@@ -96,6 +96,8 @@ fn ordered_prefixes_intervals_and_split_subjects_in_all_six_orders() {
             Some(Plan::Online),
             Some(Plan::Known(rows.len() as u64)),
             Some(Plan::Bounded(None)),
+            Some(Plan::Elastic(None)),
+            Some(Plan::Elastic(Some(rows.len() as u64))),
             Some(Plan::Bounded(Some(rows.len() as u64))),
         ]
         .map(|r| (k, r))
@@ -197,6 +199,8 @@ fn every_resumption_capacity_and_limit_restores_global_order() {
             Some(Plan::Online),
             Some(Plan::Known(rows.len() as u64)),
             Some(Plan::Bounded(None)),
+            Some(Plan::Elastic(None)),
+            Some(Plan::Elastic(Some(rows.len() as u64))),
             Some(Plan::Bounded(Some(rows.len() as u64))),
         ]
         .map(|r| (k, r))
@@ -288,6 +292,8 @@ fn validate_known_length_and_online_stream_failures() {
             Plan::Known(n),
             Plan::Bounded(Some(n)),
             Plan::Bounded(None),
+            Plan::Elastic(None),
+            Plan::Elastic(Some(n)),
         ] {
             let (data, _) = packed(&rows, 4, Some(plan));
             let query = Query::new(ORDERS[0], &[], 0, None).unwrap();
@@ -309,7 +315,11 @@ fn validate_known_length_and_online_stream_failures() {
             );
         }
         for expected in [0, n / 2, n + 1, n + 4].into_iter().filter(|m| *m != n) {
-            for plan in [Plan::Known(expected), Plan::Bounded(Some(expected))] {
+            for plan in [
+                Plan::Known(expected),
+                Plan::Bounded(Some(expected)),
+                Plan::Elastic(Some(expected)),
+            ] {
                 let input = rows.iter().copied().map(Ok);
                 let result = grid(
                     input,
@@ -337,7 +347,12 @@ fn vocabulary_boundaries_preserve_tied_point_and_pair_lookups() {
     }
     rows.sort_unstable();
     rows.dedup();
-    for plan in [Plan::Bounded(None), Plan::Bounded(Some(rows.len() as u64))] {
+    for plan in [
+        Plan::Bounded(None),
+        Plan::Bounded(Some(rows.len() as u64)),
+        Plan::Elastic(None),
+        Plan::Elastic(Some(rows.len() as u64)),
+    ] {
         let (image, _) = packed(&rows, 7, Some(plan));
         for order in ORDERS {
             let mut reference = rows.clone();
