@@ -23,13 +23,13 @@ impl Cache {
         position.is_none()
     }
 }
-struct Tracker {
+pub(super) struct Tracker {
     counts: Counts,
     small: Cache,
     large: Cache,
 }
 impl Tracker {
-    fn new(bytes: usize) -> Self {
+    pub(super) fn new(bytes: usize) -> Self {
         Self {
             counts: Counts {
                 sequential_lines: bytes.div_ceil(64) as u64,
@@ -39,7 +39,10 @@ impl Tracker {
             large: Cache::new(32_768),
         }
     }
-    fn touch(&mut self, word: usize) {
+    pub(super) fn finish(self) -> Counts {
+        self.counts
+    }
+    pub(super) fn touch(&mut self, word: usize) {
         let line = word / 8;
         self.counts.references += 1;
         self.counts.misses_32k += u64::from(self.small.miss(line));
@@ -73,7 +76,7 @@ impl Placement {
         }
     }
     pub fn finish(self) -> [Counts; 2] {
-        [self.cursors.counts, self.slots.counts]
+        [self.cursors.finish(), self.slots.finish()]
     }
 }
 

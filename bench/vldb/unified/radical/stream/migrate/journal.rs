@@ -2,7 +2,12 @@
 //! in label order. Within a label the log is in disjoint run order.
 //! Two independent prefix sums determine both final slot numbers.
 use super::super::super::{incidence::Map, packed::Scatter};
-use super::{catalog::Encoded, mismatch, serial::Recorder, Bounds, BuildWork, Label, Writer};
+use super::{
+    catalog::Encoded,
+    mismatch,
+    record::{Extent, Sink},
+    Bounds, BuildWork, Label, Writer,
+};
 use std::{
     collections::{btree_map::Entry, BTreeMap},
     fs::File,
@@ -15,18 +20,11 @@ struct Ticket {
     ordinal: u32,
     count: u32,
 }
-#[derive(Clone, Copy, Default)]
-struct Extent {
-    begin: u32,
-    end: u32,
-}
 
 pub(super) struct Journal<'a> {
     stream: BufWriter<&'a mut File>,
     limit: usize,
     labels: BTreeMap<Label, Ticket>,
-    chains: Vec<(u32, u32)>,
-    heads: Vec<Extent>,
 }
 
 impl<'a> Journal<'a> {
@@ -42,42 +40,17 @@ impl<'a> Journal<'a> {
             stream: BufWriter::with_capacity(WINDOW, file),
             limit,
             labels: BTreeMap::new(),
-            chains: Vec::new(),
-            heads: Vec::new(),
         })
     }
-    fn register(&mut self, label: Label) -> io::Result<u32> {
-        let n = self.labels.len();
-        let ticket = match self.labels.entry(label) {
-            Entry::Occupied(e) => e.into_mut(),
-            Entry::Vacant(e) => {
-                if n >= self.limit {
-                    return Err(io::Error::new(
-                        io::ErrorKind::Unsupported,
-                        "distinct label limit reached",
-                    ));
-                }
-                e.insert(Ticket {
-                    ordinal: n as u32,
-                    count: 0,
-                })
-            }
-        };
-        ticket.count += 1;
-        Ok(ticket.ordinal)
-    }
-
     /// Free each tree entry as the catalog is packed. No token is
     /// reread until all label posting ranges have been assigned.
-    pub fn finish(self, bounds: Bounds, work: &mut BuildWork) -> io::Result<Encoded> {
-        let Self {
-            stream,
-            labels,
-            heads,
-            chains,
-            ..
-        } = self;
-        drop(chains);
+    pub fn finish(
+        self,
+        heads: Vec<Extent>,
+        bounds: Bounds,
+        work: &mut BuildWork,
+    ) -> io::Result<Encoded> {
+        let Self { stream, labels, .. } = self;
         let file = stream.into_inner().map_err(|e| e.into_error())?;
         let bytes = file.metadata()?.len();
         if bytes != 4 * work.tokens as u64 {
@@ -113,39 +86,31 @@ impl<'a> Journal<'a> {
     }
 }
 
-impl Recorder for Journal<'_> {
-    const REPLAY: bool = true;
-
-    fn expire(&mut self, key: Label, prior: u32) -> io::Result<u32> {
-        let ordinal = self.register(key)?;
-        self.chains.push((ordinal, prior));
-        Ok(self.chains.len() as u32)
-    }
-    fn flush(&mut self, mut chain: u32) -> io::Result<u32> {
-        let mut n = 0;
-        while chain != 0 {
-            let (ordinal, prior) = self.chains[chain as usize - 1];
-            self.stream.write_all(&ordinal.to_le_bytes())?;
-            chain = prior;
-            n += 1;
-        }
-        Ok(n)
-    }
-    fn complete_rank(&mut self) {
-        self.chains.clear();
-    }
-    fn direct(&mut self, key: Label) -> io::Result<()> {
-        let ordinal = self.register(key)?;
-        self.stream.write_all(&ordinal.to_le_bytes())
-    }
-    fn allocate(&mut self, heads: usize) {
-        self.heads.resize(heads, Extent::default());
-    }
-    fn bind(&mut self, record: usize, first: u32, len: u32) {
-        self.heads[record] = Extent {
-            begin: first,
-            end: first + len,
+impl Sink for Journal<'_> {
+    type Token = u32;
+    fn token(&mut self, label: Label) -> io::Result<u32> {
+        let n = self.labels.len();
+        let ticket = match self.labels.entry(label) {
+            Entry::Occupied(e) => e.into_mut(),
+            Entry::Vacant(e) => {
+                if n >= self.limit {
+                    return Err(io::Error::new(
+                        io::ErrorKind::Unsupported,
+                        "distinct label limit reached",
+                    ));
+                }
+                e.insert(Ticket {
+                    ordinal: n as u32,
+                    count: 0,
+                })
+            }
         };
+        ticket.count += 1;
+        Ok(ticket.ordinal)
+    }
+
+    fn push(&mut self, token: u32) -> io::Result<()> {
+        self.stream.write_all(&token.to_le_bytes())
     }
 }
 
