@@ -2626,3 +2626,167 @@ python3 -B "$d/disk_panel.py" "$new_grid" --input "$registered_dumps" --binary /
 python3 -B "$d/disk_panel.py" "$new_control" --input "$registered_dumps" --binary /tmp/tl-panel --cap 256 --batches 256 --cases ontology citations wide cube
 python3 -B "$d/disk_panel.py" --plan 100000000 --cap 256 --batches 256 --factor 64
 ```
+
+## Revision 17. Predicate counts determine the number of rank cuts
+
+### Why change the builder?
+
+On citations, 1,580 queued rows for OPS went with 59,500 for SPO.
+The fixed layout spends a full axis of cuts on a constant predicate.
+The new [partitioner](../bench/vldb/unified/adaptive/paged/build/partition.rs)
+stops after fewer source rows when the local predicate vocabulary
+is small. Only the builder changes. The reader, full strip capacity,
+checksums and persisted file format stay the same.
+
+```text
+Before     fixed W -> POS -> OPS inside bands -> K-row strips
+After      declared N or doubling epochs -> bounded set of predicates
+                 -> stop at a rank boundary by local cardinality
+                    few predicates -> POS ------------------> K-row strips
+                    many           -> POS -> OPS in bands --> K-row strips
+```
+
+### Stopping rule and proof
+
+Let L = ⌈N/K⌉. Mode `auto` uses the input row count, checks it
+and treats all L strips as one epoch. Mode `online` accepts a
+strict stream of unknown length. It uses consecutive epochs of
+1, 1, 2, 4, 8, … strips, stopping at source exhaustion. Within an
+epoch of capacity E take the smallest power of two R with R³ ≥ E.
+Extend a source window by R strips at a time, truncated at the end
+of the epoch or input. Count distinct predicates t up to R+1.
+Stop as soon as M² ≥ E min(t,R) for M strips in the window, or at
+the epoch or source boundary. If t ≤ R, slice the POS ordering
+directly into K-row strips. Otherwise use revision 16's OPS
+subdivision in bands of R strips. This is always possible within
+R² strips by the choice of R. The last strip alone may be short.
+The online builder never needs the future length or a global
+predicate dictionary.
+
+For window i define gᵢ = min(Mᵢ,tᵢ,Rᵢ). Use hᵢ = 1 for a direct
+POS window and hᵢ = gᵢ for a subdivided one. Set
+U = max Mᵢ, G = Σ gᵢ, H = Σ hᵢ, C = G−H and F to the number of
+windows. A direct window has at most tᵢ−1 strips crossing a
+predicate boundary. Within a single predicate its remaining strips
+are separated by OS. In a subdivided window use the previous
+analysis with at most Rᵢ bands of up to Rᵢ strips each. A window
+with fewer than Rᵢ strips can always be charged its actual Mᵢ.
+
+| Order | Active strips, including corner ties |
+|---|---:|
+| SPO | 5U |
+| SOP | 2U + 3G |
+| PSO | 2H + 3U |
+| POS | 2H + 3F |
+| OSP | 2G + C + 3U |
+| OPS | 5G |
+
+For SOP the two mixed-S windows can each contribute U. In the
+remaining windows a constant subject leaves only OP. The direct
+packing has at most one active pure strip per predicate when S is
+constant, plus the strips crossing predicate boundaries. For PSO
+and POS a direct window has at most two mixed-P strips covering a
+fixed P. For OSP each direct pure-P run contributes up to two
+mixed-O strips. Charge its mixed-P strips separately through C.
+Pure-O candidates belong to at most three windows after projecting
+on O. For OPS a direct pure-P run contributes up to three strips
+by separation in OS, plus the mixed-P strips. When gᵢ = Mᵢ < tᵢ
+charge the whole window through gᵢ. At any internal level, count
+nodes crossing window or band boundaries separately by F + G.
+Those contained within one band or direct window obey the same
+separation argument. The heap bound follows as in revision 16.
+
+Let T be the global predicate count, used only for the analysis.
+Within an epoch, Uₑ ≤ R ⌈√(E min(T,R))/R⌉. Each window reaching the
+stopping condition satisfies gᵢ ≤ Mᵢ²/E. Summing gives Gₑ ≤ Uₑ
+plus at most min(T,R) for the single boundary window. These two
+bounds are O(min(E^(2/3), √(ET))). The geometric sum over the
+doubling epochs has the same order at E = L. Consequently pending
+rows and the source window are each bounded by
+
+```text
+O(min(K^(1/3) N^(2/3), √(K N T)))   for 1 ≤ K ≤ N.
+```
+
+Heap heads have a separate O((U+G) log(L+1)) bound. Counting
+predicates adds O(N log(R+1)) work and O(R+1) labels within an
+epoch. An allocated window vector may retain its largest capacity
+between windows. The measured process peak includes subsequent
+verification.
+
+### Weighted threshold lower bound
+
+For low predicate counts, give each predicate cut weight w and
+each subject and object cut weight one. On the full box
+[0,q) × [0,t) × [0,q), N = tq², the weighted count of cuts is
+2(q−1)+w(t−1). The sum of compulsory residuals now counts weighted
+distance from each strip minimum. At most
+
+```text
+Σ over 0 ≤ p < t and wp < j of C(j−wp+1,2)
+```
+
+displacement vectors have weighted distance below j. Substitute
+this sum for C(j+2,3) in revision 16's lower bound and divide by
+the weighted count of cuts. With w = ⌊√K⌋ and t√K ≤ q, the first
+Θ(√K) terms permit only predicate displacement zero and each charge
+Ω(K) rows. Thus some order retains Ω(N√K/q) = Ω(√(KNt)) records.
+Together with the cube example for high cardinality, this witnesses
+the two regimes on families of inputs within the indivisible-strip
+model. Other representations can retain unresolved rows in more
+compact form. There is no general lower bound here on resident
+memory in bytes.
+
+### Evidence and regressions
+
+[Known-length observations](../bench/vldb/unified/adaptive/evidence/auto-v17.jsonl)
+and [unknown-length observations](../bench/vldb/unified/adaptive/evidence/online-v17.jsonl)
+at `bb341c35552a71e12b5b4adc5778eb137d3b355c` use the same binary,
+K = B = 256. The thin graph has shape 640 × 2 × 640. It also has
+[chronological](../bench/vldb/unified/adaptive/evidence/thin-0-v17.jsonl)
+and [fixed R = 16](../bench/vldb/unified/adaptive/evidence/thin-16-v17.jsonl)
+controls. All 144 scans agreed with independent raw sorting, each
+reading exactly one image worth of application bytes. The separate
+Python verifier reconstructed every stopping decision and checked
+all corners. No file other than the index received construction data.
+
+| Input | Known / online windows | Known / online OPS-sort rows | Known / online image bytes | Known / online max pending | Fixed R=16 max pending |
+|---|---:|---:|---:|---:|---:|
+| Ontology | 7 / 20 | 0 / 32,768 | 357,144 / 372,124 | 9,617 / 11,449 | 57,173 |
+| Citations | 29 / 81 | 0 / 0 | 1,329,300 / 1,372,468 | 12,121 / 14,744 | 59,500 |
+| Wide IDs | 41 / 105 | 0 / 512 | 10,847,504 / 10,908,912 | 23,108 / 47,412 | 63,128 |
+| Cube | 15 / 49 | 884,736 / 884,736 | 3,724,828 / 5,700,652 | 53,327 / 96,993 | 57,251 |
+| Thin | 40 / 93 | 0 / 0 | 1,180,836 / 1,273,268 | 19,230 / 45,082 | 64,266 |
+
+The weighted lower bound on the thin graph is 8,829 records.
+Its chronological control reached 327,040 queued rows. The
+known-length plan performs well on these low-cardinality inputs.
+Its wide-ID OPS queue grew from the fixed layout's 7,792 to 20,204
+to reduce the worst queue across orders. Doubling retains an
+asymptotic guarantee but increases the number of simultaneous
+partially consumed windows. On the cube it incurred a severe space
+and queue penalty. Known-length build times for the five rows of
+the table were 12.6, 58.0, 128.4, 167.3 and 90.4 ms. Corresponding
+online times were 14.0, 113.5, 148.8, 186.2 and 88.7 ms. Shared
+machine timings from a single build each are diagnostic only.
+
+| Rows | Plan | Worst pending bytes, any T | Pending bytes if T ≤ 2 | Source rows, any T |
+|---:|---|---:|---:|---:|
+| 10,000,000 | known | 60,162,048 | 11,833,344 | 409,600 |
+| 10,000,000 | online | 73,543,680 | 21,964,800 | 262,144 |
+| 100,000,000 | known | 266,600,448 | 33,067,008 | 1,835,008 |
+| 100,000,000 | online | 319,887,360 | 67,584,000 | 1,048,576 |
+| 1,250,000,000 | known | 1,316,487,168 | 122,720,256 | 9,109,504 |
+| 1,250,000,000 | online | 1,681,735,680 | 236,912,640 | 8,388,608 |
+
+These are conservative dimensions at 24 bytes per queued triple
+and K = B = 256, excluding the heap and active decoder. The number
+of reads and directory bytes match revision 16 for equal N and K.
+The predicate cap is a planning sensitivity and never passed to
+the builder.
+
+```sh
+python3 -B "$d/disk_panel.py" "$new_auto" --input "$registered_dumps" --binary /tmp/tl-panel --cap 256 --mode auto --batches 256 --cases ontology citations wide cube thin
+python3 -B "$d/disk_panel.py" "$new_online" --input "$registered_dumps" --binary /tmp/tl-panel --cap 256 --mode online --batches 256 --cases ontology citations wide cube thin
+python3 -B "$d/disk_panel.py" --plan 10000000 100000000 --cap 256 --mode auto --batches 256 --predicates 2
+```
