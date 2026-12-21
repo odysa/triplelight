@@ -139,7 +139,8 @@ def _retire(job, rows, columns, candidates, closure):
 
 def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, policy):
     live = policy != "sample"
-    ranked = policy in ("double", "prefix", "universal", "dense", "runs", "bits")
+    ranked = policy in ("double", "prefix", "universal", "dense", "runs", "bits",
+                        *rank_dispatch.MASKED)
     rank_fields = {}
     active = ranked or policy in ("frontier", "pivot")
     graph, distinct, bag_size, scalar, inverse = _input(data, ordinal, sweep, factors, plan)
@@ -230,7 +231,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("private", type=Path)
     policies = ("sample", "live", "groups", "retire", "frontier", "pivot", "double",
-                "prefix", "universal", "dense", "runs", "bits")
+                "prefix", "universal", "dense", "runs", "bits", *rank_dispatch.MASKED)
     parser.add_argument("--policy", choices=policies, default="sample")
     args = parser.parse_args()
     print(json.dumps(audit(args.private, policy=args.policy), indent=2, sort_keys=True))

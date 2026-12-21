@@ -5,6 +5,21 @@ from .walks import Snapshot
 NAMES = ("split", "interleaved", "dilute", "trap", "alternating")
 
 
+def complement(n, period):
+    """Place local A proofs periodically, or at positive powers of two."""
+    if n < 3 or period < 0 or period == 1:
+        raise ValueError("need n >= 3 and a hub at column zero")
+    a = 2 * n + 2
+    left = [(a + 1 + n + i, 1) for i in range(n)]
+    right = [(a + 1 + 2 * n + i, 1) for i in range(n)]
+    edges = [(v, 0) for v in range(1, a + 1)]
+    for i, ((s, _), (t, _)) in enumerate(zip(left, right)):
+        y = a + 1 + i
+        local = (i + 1) % period == 0 if period else i > 0 and i.bit_count() == 1
+        edges.extend(((s, a), (a if local else 0, y), (y, t)))
+    return (Snapshot(range(a + 1 + 3 * n), edges), left, right), 6 * n
+
+
 def hubs(n, k, *, name="split", holes=0):
     if name not in NAMES or not 1 <= k <= n:
         raise ValueError("invalid hub family")
