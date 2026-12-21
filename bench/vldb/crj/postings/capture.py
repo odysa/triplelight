@@ -6,20 +6,24 @@ from pathlib import Path
 import sys
 
 from ..prefixes.capture import cohort, reference
+from ...wdbench.prepare import cases as corpus, digest
 from .dispatch import BALANCED, POLICIES, WEIGHTED, add_modes
 
 
-def capture(args, modes):
+def capture(args, modes, *, ordered=False, memory_mb=1024, selected=None):
     # The worker's helpers use script-relative imports.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "wdbench"))
     from run import check_body, session
 
     cases = cohort(args.source, args.store, "original")
+    if selected is not None:
+        pool = {c.key: c for c in corpus(args.source, "full")}
+        cases = [pool[k] for k in selected]
     args.private.mkdir(mode=0o700)
     for mode in modes:
         log = args.private / (mode + ".dispatch")
         cfg = argparse.Namespace(store=args.store, crj=mode, dispatch_path=log,
-                                 timeout=60, grace=2, startup_timeout=200, cache_mb=1024, memory_mb=1024,
+                                 timeout=60, grace=2, startup_timeout=200, cache_mb=1024, memory_mb=memory_mb,
                                  max_bytes=536870912, max_rows=1_000_000,
                                  expected_triples=reference()["expected_triples"])
         log.touch(exist_ok=False)
@@ -28,6 +32,8 @@ def capture(args, modes):
             for case in cases:
                 sample, body = worker.ask(case.query)
                 if body is not None:
+                    if ordered:
+                        sample["ordered_raw"] = digest(body)
                     sample.update(check_body(body, case.variables, cfg.max_rows, sample.get("id_rows")))
                 del body
                 sample.update(id=case.key, batches=[json.loads(line) for line in dispatch.readlines()])

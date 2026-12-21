@@ -1,0 +1,72 @@
+{
+  "c2rpqs/123": {
+    "lower_bytes": 17982,
+    "pairs": 78,
+    "rows": 22966,
+    "suffix_bytes": 22966,
+    "upper_bytes": 18081
+  },
+  "c2rpqs/124": {
+    "lower_bytes": 1616,
+    "pairs": 28,
+    "rows": 2717,
+    "suffix_bytes": 2717,
+    "upper_bytes": 1644
+  },
+  "c2rpqs/125": {
+    "lower_bytes": 3171995,
+    "pairs": 494,
+    "rows": 2986562,
+    "suffix_bytes": 4555401,
+    "upper_bytes": 3173515
+  },
+  "c2rpqs/126": {
+    "lower_bytes": 16335,
+    "pairs": 72,
+    "rows": 21252,
+    "suffix_bytes": 21252,
+    "upper_bytes": 16426
+  },
+  "c2rpqs/127": {
+    "lower_bytes": 16335,
+    "pairs": 72,
+    "rows": 21252,
+    "suffix_bytes": 21252,
+    "upper_bytes": 16426
+  },
+  "c2rpqs/129": {
+    "lower_bytes": 3070391,
+    "pairs": 483,
+    "rows": 2903812,
+    "suffix_bytes": 4364622,
+    "upper_bytes": 3071679
+  },
+  "c2rpqs/132": {
+    "lower_bytes": 3152943,
+    "pairs": 494,
+    "rows": 2969038,
+    "suffix_bytes": 4524987,
+    "upper_bytes": 3154458
+  },
+  "c2rpqs/133": {
+    "lower_bytes": 3316978,
+    "pairs": 532,
+    "rows": 3090498,
+    "suffix_bytes": 4812699,
+    "upper_bytes": 3318771
+  },
+  "c2rpqs/143": {
+    "lower_bytes": 34304798,
+    "pairs": 413014,
+    "rows": 15207731,
+    "suffix_bytes": 44969610,
+    "upper_bytes": 34643207
+  },
+  "c2rpqs/234": {
+    "lower_bytes": 67,
+    "pairs": 1176,
+    "rows": 1230,
+    "suffix_bytes": 2197,
+    "upper_bytes": 107
+  }
+}

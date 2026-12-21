@@ -48,12 +48,13 @@ class CheckTrials(unittest.TestCase):
                 self.assertFalse(any(k.startswith(("TL_CRJ_FRAME", "TL_CRJ_FRONTIER")) for k in env))
 
     def test_ordinal_replay_selects_only_a_staged_scheduler(self):
-        for layout in ("plain", "suffix"):
+        for layout in ("plain", "suffix", "slot", "slotbits"):
             for name in ("1", "4", "-sink1", "-bid1-events", "-bid4-4", "-cycle-priced4"):
                 arm = layout+name
                 self.assertEqual(controls(arm)["crj"], arm)
                 self.assertNotIn(arm, DEFAULT_POLICIES)
-        for invalid in ("observe-order", "plain-solo4", "plain", "suffix-auto", "suffix-meeting"):
+        for invalid in ("observe-order", "plain-solo4", "plain", "suffix-auto", "suffix-meeting",
+                        "slot-solo4", "slotbits", "slotbits-paired", "slot-meeting"):
             with self.assertRaises(ValueError):
                 controls(invalid)
 
