@@ -72,8 +72,11 @@ impl Groups {
     /// Partition the union r[t] = s, r[t] = f[s] and t = f[s].
     /// A self-loop at the source collapses the first two buckets.
     /// The singleton contributes only if live and outside both.
-    fn incidence(&self, s: TermId, f: TermId, columns: Shore<'_>) -> [usize; 3] {
+    fn incidence(&self, s: TermId, first: Option<TermId>, columns: Shore<'_>) -> [usize; 3] {
         let direct = self.frequency.get(&s).copied().unwrap_or(0);
+        let Some(f) = first else {
+            return [direct, 0, 0];
+        };
         let meet = if f == s {
             0
         } else {
@@ -84,6 +87,18 @@ impl Groups {
             r != UNBOUND && r != s && r != f
         });
         [direct, meet, usize::from(single)]
+    }
+
+    fn cardinalities(&self) -> [usize; 2] {
+        [self.frequency.len(), self.live]
+    }
+
+    fn covered(&self, incidence: [usize; 3]) -> bool {
+        incidence.iter().sum::<usize>() == self.live
+    }
+
+    fn scalar(&self, weight: u64) -> Option<u64> {
+        self.weight.checked_mul(weight)
     }
 }
 
@@ -111,11 +126,12 @@ impl Trial {
             };
             let bulk = result.map_or(0, |out| out[1]);
             let [direct, meet, single] = self.incidence;
+            let [buckets, live] = groups.cardinalities();
             write!(s, r#","contact":"{status}","contact_transposed":{reverse},"contact_events":{events},"contact_edges":{edges},"contact_ns":{}"#, self.prelude_ns).unwrap();
             write!(s, r#","contact_matched":{},"contact_probes":{},"contact_reserved":{},"contact_redeemed":{}"#,
                    self.matched, self.probes, self.reserved, self.redeemed).unwrap();
             write!(s, r#","contact_groups":{},"contact_live_columns":{},"contact_included":{},"contact_skipped":{}"#,
-                   groups.frequency.len(), groups.live, self.included, self.skipped).unwrap();
+                   buckets, live, self.included, self.skipped).unwrap();
             write!(s, r#","contact_direct":{direct},"contact_meet":{meet},"contact_single":{single},"contact_bulk":{bulk}"#).unwrap();
         });
     }
@@ -125,10 +141,85 @@ impl Trial {
 struct Pivot {
     pair: Pair,
     roots: (u32, u32),
-    column: usize,
+    reverse: bool,
 }
 
-struct Product<'a> {
+/// A pivot owns the orientation, cursor ordinals and logical demand
+/// for one round. Only the search engine reads cursor internals or
+/// chooses between a retained intersection and a delta test.
+impl Searches<'_> {
+    fn contact_pivot(&mut self, pair: Pair, reverse: bool, space: &mut Space<'_>) -> Option<Pivot> {
+        let f = self.forward.open(pair.0, false, space)?;
+        let r = self.reverse.open(pair.1, false, space)?;
+        Some(Pivot {
+            pair,
+            roots: (f, r),
+            reverse,
+        })
+    }
+
+    fn contact_step(
+        &mut self,
+        pivot: Pivot,
+        anchor: bool,
+        meter: &mut Meter,
+        space: &mut Space<'_>,
+    ) -> Option<Option<TermId>> {
+        let reverse = pivot.reverse ^ anchor;
+        let (side, id) = if reverse {
+            (&mut self.reverse, pivot.roots.1)
+        } else {
+            (&mut self.forward, pivot.roots.0)
+        };
+        side.step(id, self.p?, pivot.pair, reverse, meter, space)
+    }
+
+    fn contact_proof(
+        &self,
+        pivot: Pivot,
+        recent: Option<[Option<TermId>; 2]>,
+        space: &Space<'_>,
+    ) -> Option<Proof> {
+        let changed = recent.map(|[row, anchor]| {
+            if pivot.reverse {
+                [anchor, row]
+            } else {
+                [row, anchor]
+            }
+        });
+        if let Some(proof) = self.known(pivot.pair, pivot.roots, changed, &mut None, space) {
+            return Some(proof);
+        }
+        let (f, r) = pivot.roots;
+        let met = if let Some([x, y]) = changed {
+            x.is_some_and(|v| self.reverse.has(r, v)) || y.is_some_and(|v| self.forward.has(f, v))
+        } else {
+            self.forward.intersects(f, &self.reverse, r, space)
+        };
+        met.then_some(Proof::Meet)
+    }
+
+    fn anchor_proves(&self, reverse: bool, root: TermId, goal: TermId) -> Option<bool> {
+        let side = self.side(!reverse);
+        let id = side.lookup(root)?;
+        Some(side.has(id, goal) || side.exhausted(id))
+    }
+
+    /// Outer None means unopened. Some(None) is a negative from an
+    /// empty list. A real self-loop is a valid positive first arrival.
+    fn first_contact(
+        &self,
+        root: TermId,
+        reverse: bool,
+        space: &Space<'_>,
+    ) -> Option<Option<TermId>> {
+        let side = self.side(reverse);
+        let id = side.lookup(root)?;
+        Some(side.arrivals(Some(id), None, space).next().map(|(_, v)| v))
+    }
+}
+
+pub(in crate::path::crj) struct Product<'a> {
     rows: Shore<'a>,
     columns: Shore<'a>,
     reverse: bool,
@@ -167,40 +258,6 @@ impl<'a> Product<'a> {
         }
     }
 
-    fn pivot(
-        &self,
-        walks: &mut Searches<'_>,
-        i: usize,
-        j: usize,
-        space: &mut Space<'_>,
-    ) -> Option<Pivot> {
-        let pair = self.pair(i, j);
-        let f = walks.forward.open(pair.0, false, space)?;
-        let r = walks.reverse.open(pair.1, false, space)?;
-        Some(Pivot {
-            pair,
-            roots: (f, r),
-            column: j,
-        })
-    }
-
-    fn advance(
-        &self,
-        walks: &mut Searches<'_>,
-        pivot: Pivot,
-        anchor: bool,
-        meter: &mut Meter,
-        space: &mut Space<'_>,
-    ) -> Option<Option<TermId>> {
-        let reverse = self.reverse ^ anchor;
-        let (side, id) = if reverse {
-            (&mut walks.reverse, pivot.roots.1)
-        } else {
-            (&mut walks.forward, pivot.roots.0)
-        };
-        side.step(id, walks.p?, pivot.pair, reverse, meter, space)
-    }
-
     fn redeem(&mut self, j: usize, arrival: Option<TermId>) -> bool {
         if self.trial.reserved == self.trial.redeemed {
             return false;
@@ -217,32 +274,6 @@ impl<'a> Product<'a> {
         true
     }
 
-    fn visible(
-        &self,
-        walks: &Searches<'_>,
-        pivot: Pivot,
-        recent: Option<[Option<TermId>; 2]>,
-        space: &Space<'_>,
-    ) -> Option<Proof> {
-        let changed = recent.map(|[row, anchor]| {
-            if self.reverse {
-                [anchor, row]
-            } else {
-                [row, anchor]
-            }
-        });
-        if let Some(proof) = walks.known(pivot.pair, pivot.roots, changed, &mut None, space) {
-            return Some(proof);
-        }
-        let (f, r) = pivot.roots;
-        let met = if let Some([x, y]) = changed {
-            x.is_some_and(|v| walks.reverse.has(r, v)) || y.is_some_and(|v| walks.forward.has(f, v))
-        } else {
-            walks.forward.intersects(f, &walks.reverse, r, space)
-        };
-        met.then_some(Proof::Meet)
-    }
-
     fn open(
         &mut self,
         walks: &mut Searches<'_>,
@@ -252,14 +283,14 @@ impl<'a> Product<'a> {
         let n = self.columns.keys.len();
         self.groups.prepare(n)?;
         for i in 0..n {
-            let pivot = self.pivot(walks, i, i, space)?;
+            let pivot = walks.contact_pivot(self.pair(i, i), self.reverse, space)?;
             meter.round(space);
-            self.advance(walks, pivot, false, meter, space)?;
-            let first = self.advance(walks, pivot, true, meter, space)?;
+            walks.contact_step(pivot, false, meter, space)?;
+            let first = walks.contact_step(pivot, true, meter, space)?;
             self.groups.add(first, self.columns.mass[i])?;
             self.trial.matched += 1;
         }
-        if n == self.rows.keys.len() || self.groups.live == 0 {
+        if n == self.rows.keys.len() || self.groups.cardinalities()[1] == 0 {
             return Some(());
         }
         self.prepaid.try_reserve_exact(self.rows.keys.len()).ok()?;
@@ -272,20 +303,18 @@ impl<'a> Product<'a> {
             let Some(j) = self.groups.anchor(s) else {
                 continue;
             };
-            let side = walks.side(!self.reverse);
-            let id = side.lookup(self.columns.keys[j])?;
             // A previous failed probe may have advanced this column.
             // Knowing one such cell says nothing about the other columns.
-            if side.has(id, s) || side.exhausted(id) {
+            if walks.anchor_proves(self.reverse, self.columns.keys[j], s)? {
                 self.trial.skipped += 1;
                 continue;
             }
-            let pivot = self.pivot(walks, i, j, space)?;
+            let pivot = walks.contact_pivot(self.pair(i, j), self.reverse, space)?;
             meter.round(space);
-            let row = self.advance(walks, pivot, false, meter, space)?;
+            let row = walks.contact_step(pivot, false, meter, space)?;
             self.trial.probes += 1;
-            if self
-                .visible(walks, pivot, Some([row, None]), space)
+            if walks
+                .contact_proof(pivot, Some([row, None]), space)
                 .is_some_and(Proof::yes)
             {
                 self.prepaid[i] = j as u32;
@@ -294,7 +323,7 @@ impl<'a> Product<'a> {
                 // Even an empty row must buy a fresh partner. The final
                 // end marker is never prepaid, so this loop terminates.
                 loop {
-                    let x = self.advance(walks, pivot, true, meter, space)?;
+                    let x = walks.contact_step(pivot, true, meter, space)?;
                     if !self.redeem(j, x) {
                         break;
                     }
@@ -309,24 +338,18 @@ impl<'a> Product<'a> {
     /// the unmatched probes. An unopened row is included only if every
     /// live column's first event is already a direct proof for the row.
     fn certificate(&mut self, walks: &Searches<'_>, space: &Space<'_>) -> Option<u64> {
-        let side = walks.side(self.reverse);
         let mut weight = 0u64;
         let mut complete = true;
         for (i, &s) in self.rows.keys.iter().enumerate() {
             if i.is_multiple_of(4096) {
                 space.check()
             }
-            let incidence = if let Some(id) = side.lookup(s) {
-                let first = side.roots.get(id).first;
-                if first == END {
-                    continue;
-                }
-                self.groups
-                    .incidence(s, side.seen.get(first).value, self.columns)
-            } else {
-                [self.groups.frequency.get(&s).copied().unwrap_or(0), 0, 0]
+            let first = match walks.first_contact(s, self.reverse, space) {
+                Some(None) => continue,
+                contact => contact.flatten(),
             };
-            if incidence.iter().sum::<usize>() != self.groups.live {
+            let incidence = self.groups.incidence(s, first, self.columns);
+            if !self.groups.covered(incidence) {
                 complete = false;
                 continue;
             }
@@ -336,27 +359,28 @@ impl<'a> Product<'a> {
             self.trial.included += 1;
             weight = weight.checked_add(self.rows.mass[i])?;
         }
-        complete.then_some(weight)?.checked_mul(self.groups.weight)
+        self.groups.scalar(complete.then_some(weight)?)
     }
 
     fn decide(
         &mut self,
         walks: &mut Searches<'_>,
         pivot: Pivot,
+        column: usize,
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<Proof> {
         let mut recent = None;
         loop {
-            if let Some(proof) = self.visible(walks, pivot, recent, space) {
+            if let Some(proof) = walks.contact_proof(pivot, recent, space) {
                 return Some(proof);
             }
             meter.round(space);
-            let anchor = self.advance(walks, pivot, true, meter, space)?;
-            let row = if self.redeem(pivot.column, anchor) {
+            let anchor = walks.contact_step(pivot, true, meter, space)?;
+            let row = if self.redeem(column, anchor) {
                 None
             } else {
-                self.advance(walks, pivot, false, meter, space)?
+                walks.contact_step(pivot, false, meter, space)?
             };
             recent = Some([row, anchor]);
         }
@@ -377,9 +401,9 @@ impl<'a> Product<'a> {
                 if calls.is_multiple_of(4096) {
                     space.check()
                 }
-                let pivot = self.pivot(walks, i, j, space)?;
+                let pivot = walks.contact_pivot(self.pair(i, j), self.reverse, space)?;
                 meter.demand(pivot.pair);
-                let proof = self.decide(walks, pivot, meter, space)?;
+                let proof = self.decide(walks, pivot, j, meter, space)?;
                 meter.decide(pivot.pair, proof, space)?;
                 *calls += 1;
                 if proof.yes() {
@@ -391,10 +415,10 @@ impl<'a> Product<'a> {
     }
 }
 
-impl Searches<'_> {
-    pub(in crate::path::crj) fn contact(
-        &mut self,
+impl Product<'_> {
+    pub(in crate::path::crj) fn count(
         axes: [Shore<'_>; 2],
+        walks: &mut Searches<'_>,
         calls: &mut usize,
         meter: &mut Meter,
         space: &mut Space<'_>,
@@ -402,8 +426,8 @@ impl Searches<'_> {
         let mut product = Product::orient(axes);
         let start = meter.begin();
         let accepted = product
-            .open(self, meter, space)
-            .map(|_| product.certificate(self, space));
+            .open(walks, meter, space)
+            .map(|_| product.certificate(walks, space));
         product.trial.prelude = Some(meter.contact_work());
         if let Some(t) = start {
             product.trial.prelude_ns = t.elapsed().as_nanos()
@@ -414,7 +438,7 @@ impl Searches<'_> {
                 Some([total, bulk, 0])
             }
             None => {
-                let total = product.resume(self, calls, meter, space)?;
+                let total = product.resume(walks, calls, meter, space)?;
                 Some([total, 0, *calls as u64])
             }
         });

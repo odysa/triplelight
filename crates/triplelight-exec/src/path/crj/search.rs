@@ -4,7 +4,7 @@
 mod arena;
 mod assist;
 mod contact;
-pub(super) use contact::Shore;
+pub(super) use contact::{Product as Contact, Shore};
 mod cover;
 mod deferred;
 mod postings;
