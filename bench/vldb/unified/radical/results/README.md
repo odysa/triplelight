@@ -850,3 +850,61 @@ python3 -B study/fixtures/witness.py results/spans/small-proof.jsonl --baseline 
 python3 -B study/fixtures/witness.py results/spans/proof.jsonl --baseline results/spans/periodic.jsonl
 python3 -B study/fixtures/witness.py results/spans/proof-large.jsonl
 ```
+
+## Sharing terminal expansions
+
+Measured revision `380829c4c9209735f843536c1256a1d30adc95ab`.
+The [small replay](spans/small-shared.jsonl), [structural replay](spans/shared.jsonl)
+and [10M replay](spans/shared-large.jsonl) retained all 55 input and
+layout combinations with the previous literal control. Every pair of
+proofs passed, with zero refusals, identical source and target classes,
+queue lengths, concrete chains, shortest distances and weighted counts.
+All previous literal observations except RSS remained identical.
+All figures below use the predeclared reverse runs layout.
+
+| Graph | Literal reads | Shared reads | Shared allocation bound |
+|---|---:|---:|---:|
+| cluster | 1,044,264 | 349,616 | 240,112 |
+| stripe | 64,411,344 | 3,651,304 | 458,848 |
+| scar | 71,238,784 | 4,537,448 | 586,856 |
+| pure | 57,566,824 | 3,322,352 | 458,848 |
+| mix | 79,999,400 | 2,272,608 | 466,080 |
+| poly | 73,856,608 | 5,948,784 | 701,584 |
+| random | 491,552 | 151,088 | 1,107,176 |
+| shift | 81,727,472 | 18,209,216 | 4,370,912 |
+| GO-basic | 1,082,336 | 576,328 | 779,392 |
+| citations | 11,785,980,488 | 182,765,528 | 11,708,328 |
+| 10M | 290,854,624 | 32,330,912 | 3,177,496 |
+
+The shared algorithm reduces nominal index bytes inspected versus
+literal in all 30 structural cases across layouts, and versus the earlier
+count-only projection in 17 of 30. The repeated-shift case remains
+above the count-only 3,182,064 bytes. On citations the shared mode
+skips 1,947,046 repeated candidate occurrences and follows 2,039,144
+successor links. Its 182,765,528 logical bytes remain above 108,154,304
+for count-only projection. On random the earlier jumping mode uses
+146,104 bytes versus shared's 151,088. Allocation costs grow on
+every structural input. Metered index reads exclude query-local
+cache accesses. No hardware-read or elapsed-time gain follows.
+
+The independent 10M input and existing pinned image were verified
+against the original receipt. The literal and shared runs both return
+256 ordered class witnesses, 644 shared links and total weight 1,504.
+The latter captures 3,001 heads with 11,858 incidence slots, coalescing
+to 10,624 intervals. It loads 3,173 terminals and 6,414 successor IDs.
+The literal search offered 64,011 transitions, the shared search 48,986.
+The shared allocation bound increases from 2,015,008 to 3,177,496 bytes.
+Whole process RSS including the physical oracle peaks at 352,436,224
+bytes. Generation and ingestion were not repeated.
+
+```text
+6b78433760f3a1c8aa79f958fe34fc5f1925a1bfa1629299a4f57c17e5c56a8d  10M input
+a81c1a01f0750dabdf7e58e7d24bcfbf30913609897626b914995ef6b577287c  10M image
+```
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/fixtures/witness.py results/spans/small-shared.jsonl --baseline results/spans/small-periodic.jsonl --shared results/spans/small-proof.jsonl
+python3 -B study/fixtures/witness.py results/spans/shared.jsonl --baseline results/spans/periodic.jsonl --shared results/spans/proof.jsonl
+python3 -B study/fixtures/witness.py results/spans/shared-large.jsonl --shared results/spans/proof-large.jsonl
+```
