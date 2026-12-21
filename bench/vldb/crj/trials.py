@@ -39,6 +39,9 @@ DIAGONALS = ("base", "walk", "cut", "both", "prune")
 
 def controls(arm):
     """Derive a full fresh worker configuration. No policy inherits another's flags."""
+    joint = re.fullmatch(r"(cover|cover-reverse|matched)\+(control|project-carry)", arm)
+    if joint:
+        return controls(joint[1]) | dict(frame=joint[2])
     if arm.startswith("frame-"):
         policy = arm.removeprefix("frame-")
         require(policy in FRAME_POLICIES, "unknown frame policy")
