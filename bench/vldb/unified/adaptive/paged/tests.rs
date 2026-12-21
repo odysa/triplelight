@@ -97,6 +97,8 @@ fn ordered_prefixes_intervals_and_split_subjects_in_all_six_orders() {
             Some(Plan::Known(rows.len() as u64)),
             Some(Plan::Bounded(None)),
             Some(Plan::Elastic(None)),
+            Some(Plan::Overlap(None)),
+            Some(Plan::Overlap(Some(rows.len() as u64))),
             Some(Plan::Elastic(Some(rows.len() as u64))),
             Some(Plan::Bounded(Some(rows.len() as u64))),
         ]
@@ -200,6 +202,8 @@ fn every_resumption_capacity_and_limit_restores_global_order() {
             Some(Plan::Known(rows.len() as u64)),
             Some(Plan::Bounded(None)),
             Some(Plan::Elastic(None)),
+            Some(Plan::Overlap(None)),
+            Some(Plan::Overlap(Some(rows.len() as u64))),
             Some(Plan::Elastic(Some(rows.len() as u64))),
             Some(Plan::Bounded(Some(rows.len() as u64))),
         ]
@@ -294,6 +298,8 @@ fn validate_known_length_and_online_stream_failures() {
             Plan::Bounded(None),
             Plan::Elastic(None),
             Plan::Elastic(Some(n)),
+            Plan::Overlap(None),
+            Plan::Overlap(Some(n)),
         ] {
             let (data, _) = packed(&rows, 4, Some(plan));
             let query = Query::new(ORDERS[0], &[], 0, None).unwrap();
@@ -319,6 +325,7 @@ fn validate_known_length_and_online_stream_failures() {
                 Plan::Known(expected),
                 Plan::Bounded(Some(expected)),
                 Plan::Elastic(Some(expected)),
+                Plan::Overlap(Some(expected)),
             ] {
                 let input = rows.iter().copied().map(Ok);
                 let result = grid(
@@ -352,6 +359,8 @@ fn vocabulary_boundaries_preserve_tied_point_and_pair_lookups() {
         Plan::Bounded(Some(rows.len() as u64)),
         Plan::Elastic(None),
         Plan::Elastic(Some(rows.len() as u64)),
+        Plan::Overlap(None),
+        Plan::Overlap(Some(rows.len() as u64)),
     ] {
         let (image, _) = packed(&rows, 7, Some(plan));
         for order in ORDERS {

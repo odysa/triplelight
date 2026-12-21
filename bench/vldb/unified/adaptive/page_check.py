@@ -4,6 +4,7 @@ from operator import itemgetter
 import struct
 
 import band_model
+import overlap_model
 from panel import require
 from grid_model import ceiling, episodes
 
@@ -37,7 +38,10 @@ def physical(source, width, factor):
 
 def adaptive(source,n,k,mode,cuts):
     """Reproduce each stopping decision from raw rows and the declared schedule."""
-    for e,count,r in episodes(ceiling(n,k),mode in ("online","rolling","dynamic")):
+    used=0
+    if mode in overlap_model.MODES:
+        cuts.update(direct=0,unordered=0,unordered_rows=0)
+    for e,count,r in episodes(ceiling(n,k),mode in ("online","rolling","dynamic","sliding")):
         cuts["epochs"] += 1
         while count:
             window, labels = [], set()
@@ -62,7 +66,12 @@ def adaptive(source,n,k,mode,cuts):
             cuts["extra"] += g-h
             cuts["fallback"] += int(fallback)
             window.sort(key=itemgetter(1,2,0))
-            if mode in band_model.MODES:
+            start=used
+            used+=m
+            if mode in overlap_model.MODES and fallback:
+                yield from overlap_model.repartition(window,k,r,start,cuts)
+                continue
+            if mode in (*band_model.MODES,*overlap_model.MODES):
                 yield from band_model.repartition(window,k,r,fallback,cuts,mode in band_model.ELASTIC)
                 continue
             cuts["ops_rows"] += len(window) if fallback else 0

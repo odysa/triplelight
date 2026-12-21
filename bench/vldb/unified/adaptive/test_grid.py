@@ -7,6 +7,7 @@ import random
 import unittest
 
 import band_model
+import overlap_model
 import disk_panel
 import grid_model
 import page_check
@@ -64,7 +65,7 @@ class Grid(unittest.TestCase):
             for cardinality in [1,2,32]:
                 rows = sorted((i//127, rng.randrange(cardinality), i) for i in range(n))
                 raw = b"".join(page_check.TRIPLE.pack(*row) for row in rows)
-                for mode in ["auto","online",*band_model.MODES]:
+                for mode in ["auto","online",*band_model.MODES,*overlap_model.MODES]:
                     cuts = dict(epochs=0, windows=0, largest=0, groups=0, mixed=0, extra=0, fallback=0, ops_rows=0)
                     strips = list(page_check.adaptive(BytesIO(raw),n,k,mode,cuts))
                     self.assertEqual(rows,sorted(row for strip in strips for row in strip))
@@ -174,6 +175,50 @@ class Grid(unittest.TestCase):
                     peak=lambda scans:max(s["peak_pending_rows"] for s in scans if s["case"]=="skew")
                     self.assertGreater(peak(chosen),peak(baseline))
         self.assertEqual(count,192)
+
+    def test_depth_profile_detects_mixed_parents_of_constant_strips(self):
+        rows=[(i,i,i%2) for i in range(257)]
+        profile=overlap_model.limits(rows,1,0)
+        self.assertEqual(profile[191],0)
+        self.assertEqual(profile[192],1)
+        self.assertEqual(profile[256],65)
+        shifted=overlap_model.limits(rows,1,1)
+        self.assertEqual(shifted[254],0)
+        self.assertEqual(shifted[255],64)
+
+    def test_mixed_prices_against_all_partitions_and_all_endpoint_thresholds(self):
+        rng=random.Random(938)
+        for r in (2,3,4):
+            for m in range(1,r*r+1):
+                for k in (1,2,5):
+                    n=m*k-rng.randrange(k)
+                    rows=sorted([(i,rng.randrange(11),rng.randrange(5)) for i in range(n)],
+                                key=lambda r:(r[1],r[2],r[0]))
+                    raw=[rows[i:i+k] for i in range(0,n,k)]
+                    corners=[describe(strip)[1] for strip in raw]
+                    def valid(i,j):
+                        return all(sum(d.low[2]<=x<=d.high[2] and d.low[2]!=d.high[2]
+                                       for d in corners[i:j])<=2 for x in range(5))
+                    first=overlap_model.limits(rows,k,0)
+                    self.assertEqual(first[1:],[next(i for i in range(j) if valid(i,j))
+                                                for j in range(1,m+1)])
+                    t=min(r,m)
+                    def prices():
+                        for cuts in combinations(range(1,m),t-1):
+                            path=(0,*cuts,m)
+                            price=0
+                            for i,j in pairwise(path):
+                                if valid(i,j):
+                                    price+=sum(len({p for _,p,_ in strip}) for strip in raw[i:j])
+                                elif j-i<=r:
+                                    price+=(j-i)*len({p for _,p,_ in rows[k*i:k*j]})
+                                else:
+                                    break
+                            else:
+                                yield price,tuple(path[i] for i in overlap_model.priority(0,t)),list(path)
+                    path,value=overlap_model.choose(rows,k,r,first)
+                    expected,_,witness=min(prices())
+                    self.assertEqual((value,path),(expected,witness))
 
     def test_recorded_resizing(self):
         auto = list(disk_panel.replay(ROOT / "auto-v17.jsonl"))
