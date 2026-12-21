@@ -188,6 +188,12 @@ struct CountingSnap {
     probe_seeks: std::sync::atomic::AtomicUsize,
     stateless_seeks: std::sync::atomic::AtomicUsize,
 }
+/// Stateful test cursors avoid copying a complete high-degree posting
+/// for each continuation in reachability and other probe benchmarks.
+pub(crate) fn indexed(t: &[[u64; 3]]) -> impl Snapshot {
+    CountingSnap::new(t)
+}
+
 impl CountingSnap {
     fn new(t: &[[u64; 3]]) -> Self {
         Self {
