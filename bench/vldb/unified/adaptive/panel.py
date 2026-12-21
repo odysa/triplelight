@@ -23,7 +23,7 @@ ROUTES = ["route4", "route64", "trained_route4", "trained_route64"]
 FACTORS = ["sum_six", "sum_dual", "sum_pair", "sum_stream", "sum_fold",
            "sum_10_pair", "sum_10_stream", "sum_10_fold",
            "sum_reverse", "sum_cross", "sum_10_reverse", "sum_10_cross"]
-WEIGHTS = ["weight_six", "weight_dual", "weight_reverse", "weight_cross"]
+WEIGHTS = ["weight_six", "weight_dual", "weight_reverse", "weight_cross", "weight_delay", "weight_lazy"]
 OPS = ["spo", "sop", "pso", "pos", "osp", "ops", "contains", "seek", "fwd", "rev",
        "predicates", "pattern", "count", "intersect", "intersect_count", "join", "aggregate"]
 EXTRA = ["adjacent_count", "adjacent_merge"]
@@ -65,7 +65,7 @@ def plan(config):
 
 
 def operation_names(config):
-    if config["format"] == "tl-adaptive-weight-1":
+    if config["format"] in ("tl-adaptive-weight-1", "tl-adaptive-weight-2"):
         return ["weight", "degree"]
     if config["format"] == "tl-adaptive-factor-1":
         return ["sum"]
@@ -97,7 +97,7 @@ def check(config, row, references):
             require(op["results"] == head["rows"] and op["decoded"] >= head["rows"], "scan")
         if name in ("sum", "weight", "degree"):
             require(op["results"] == n and 0 <= op["multi_buffered"] <= n, "aggregate cardinality")
-            if arm.endswith(("_fold", "_cross")):
+            if arm.endswith(("_fold", "_cross", "_lazy")):
                 require(op["decoded"] == op["sorted"] == 0, "compressed fold materialized triples")
             if arm.endswith("_stream"):
                 require(op["buffered"] == 0, "streamed aggregate retained candidates")
@@ -154,7 +154,7 @@ def run(args):
     code = [*HERE.rglob("*.rs"), Path(__file__), HERE.parent / "contract.rs",
             HERE.parent / "permutations.rs", HERE.parent / "operations.rs"]
     modes = {"tl-adaptive-factor-1" if arm in FACTORS else
-             "tl-adaptive-weight-1" if arm in WEIGHTS else
+             "tl-adaptive-weight-2" if arm in WEIGHTS else
              "tl-adaptive-training-2" for arm in args.arms}
     require(len(modes) == 1, "cannot mix different operation sets")
     format_name, = modes
@@ -212,6 +212,8 @@ def replay(path):
             logical = {k: measured[0][k] for k in ("results", "bytes", "decoded", "buffered", "sorted")}
             if name in ("sum", "weight", "degree"):
                 logical["multi_buffered"] = measured[0]["multi_buffered"]
+            if config["format"] == "tl-adaptive-weight-2":
+                logical["weight_calls"] = measured[0]["weight_calls"]
             require(all(all(m[k] == v for k, v in logical.items()) for m in measured), "work changed")
             operations[name] = dict(**logical, n=len(ns), p50_ns=statistics.median(ns),
                                     p95_ns=ns[(len(ns)*95-1)//100], p99_ns=ns[(len(ns)*99-1)//100])

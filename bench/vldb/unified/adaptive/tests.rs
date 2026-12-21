@@ -632,3 +632,67 @@ fn endpoint_weights_cover_mixed_axes_fragment_boundaries_and_u128_results() {
         }
     }
 }
+
+#[test]
+fn endpoint_frequencies_survive_unaligned_bands_and_split_subjects() {
+    use std::collections::BTreeMap;
+    let rows = graph();
+    for mode in [
+        Strategy::Sparse,
+        Strategy::Bands,
+        Strategy::Anchors,
+        Strategy::Dual,
+    ] {
+        for cap in [37, usize::MAX] {
+            let policy = Policy {
+                strategy: mode,
+                replicas: mode == Strategy::Dual,
+                band_bits: Some(5),
+                ..Policy::default()
+            };
+            let index =
+                Relation::streamed(rows.iter().copied().map(Ok), None, cap, policy, |_, _, _| 1)
+                    .unwrap();
+            for s in [0, 1, 13, HI - 13, HI] {
+                for rel in [
+                    [0, 1, 0],
+                    [1, 0, 0],
+                    [0, 0, 0],
+                    [HI, HI, HI],
+                    [99, 0, 0],
+                    [0, 1, 99],
+                    [0, 99, 1],
+                ] {
+                    let mut expected = BTreeMap::new();
+                    crate::operations::triangles(
+                        &index,
+                        s,
+                        rel,
+                        &mut Work::default(),
+                        &mut |_, y| {
+                            *expected.entry(y).or_insert(0u64) += 1;
+                            true
+                        },
+                    );
+                    for limit in [1, 3, usize::MAX] {
+                        let mut got = Vec::new();
+                        let mut w = Work::default();
+                        index.endpoint_counts(s, rel, &mut w, |y, n, _| {
+                            got.push((y, n));
+                            got.len() < limit
+                        });
+                        assert_eq!(
+                            got,
+                            expected
+                                .iter()
+                                .take(limit)
+                                .map(|(&y, &n)| (y, n))
+                                .collect::<Vec<_>>()
+                        );
+                        assert_eq!(w.decoded + w.sorted, 0);
+                    }
+                }
+            }
+        }
+    }
+}
