@@ -1,11 +1,12 @@
 //! Append-only file of compressed bidirectional windows. The writer
 //! buffers a radix-64 carry chain of subtree summaries. Tree blocks
 //! follow their children so the byte sink need not support seeking.
+mod atlas;
 mod build;
 mod read;
 #[cfg(test)]
 mod tests;
-pub(super) use build::{grid, write, Plan};
+pub(super) use build::{grid, grouped, write, Plan};
 pub(super) use read::reach::{
     reach, retained, Account, Billing, Epoch, Proofs, Round, Search, Tariff,
 };
@@ -18,6 +19,7 @@ use std::io;
 
 const MAGIC: &[u8; 8] = b"TLPAGE01";
 const GRID: &[u8; 8] = b"TLGRID01";
+const ATLAS: &[u8; 8] = b"TLAXIS01";
 const ARITY: usize = 64;
 const DESCRIPTOR: usize = 56;
 const FOOTER: usize = 28;

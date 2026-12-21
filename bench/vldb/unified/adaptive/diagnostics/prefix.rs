@@ -87,8 +87,9 @@ impl Probe {
         assert_eq!(bytes, directory + images);
         assert_eq!(seeks, leaves + s.directory_calls);
         assert_eq!(s.reopened, 0);
+        let extra = super::projection(&s);
         let work = format!(
-            r#","ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"directory":{directory},"images":{images},"leaves":{leaves},"decoded":{},"local_read_bytes":{},"buffered":{},"sorted":{},"peak_heads":{},"peak_pending_rows":{},"peak_queue_bytes":{}"#,
+            r#","ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"directory":{directory},"images":{images},"leaves":{leaves},"decoded":{},"local_read_bytes":{},"buffered":{},"sorted":{},"peak_heads":{},"peak_pending_rows":{},"peak_queue_bytes":{}{extra}"#,
             w.decoded,
             w.read_bytes,
             w.buffered,
@@ -115,11 +116,7 @@ fn walk(
             std::array::from_fn(|i| u64::from_le_bytes(raw[8 * i..8 * i + 8].try_into().unwrap()));
         for kind in ["hit", "miss", "pair", "unit", "seek"] {
             let key = order.map(|i| [s, p, if kind == "miss" { absent } else { o }][i]);
-            let task = Probe {
-                order,
-                kind,
-                key,
-            };
+            let task = Probe { order, kind, key };
             let (answer, extra) = run(&task)?;
             let rows = answer.count;
             let hash = finish(answer);

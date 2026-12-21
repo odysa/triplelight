@@ -4,6 +4,7 @@ mod deferred;
 pub(crate) use deferred::Join;
 mod join;
 mod merge;
+mod projection;
 pub(crate) mod reach;
 use super::{checksum, guard, read_word, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
 use crate::{
@@ -26,6 +27,7 @@ pub(crate) struct Traffic {
 
 #[derive(Default)]
 pub(crate) struct Schedule {
+    pub(crate) projection: AxisBill,
     pub(crate) directory_calls: u64,
     pub(crate) reopened: u64,
     pub(crate) repeated_bytes: u64,
@@ -37,6 +39,15 @@ pub(crate) struct Schedule {
     pub(crate) peak_heads: usize,
     pub(crate) peak_rows: usize,
     pub(crate) peak_queue_bytes: usize,
+}
+
+#[derive(Default)]
+pub(crate) struct AxisBill {
+    pub(crate) pages: u64,
+    pub(crate) bytes: u64,
+    pub(crate) ids: u64,
+    pub(crate) rejected: u64,
+    pub(crate) peak: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -105,6 +116,7 @@ pub(crate) struct Archive<R> {
     root: Span,
     cap: u64,
     source_order: bool,
+    atlas: bool,
 }
 
 impl<R: Read + Seek> Archive<R> {
@@ -116,7 +128,8 @@ impl<R: Read + Seek> Archive<R> {
         traffic.schedule.directory_calls += 1;
         let (head, tail) = data.split_at(FOOTER - CHECK);
         let source_order = &head[..8] == MAGIC;
-        guard((source_order || &head[..8] == GRID) && checksum(head) == tail)?;
+        let atlas = &head[..8] == super::ATLAS;
+        guard((source_order || atlas || &head[..8] == GRID) && checksum(head) == tail)?;
         let rows = read_word(&head[8..]);
         let cap = u64::from(u32::from_le_bytes(head[16..].try_into().unwrap()));
         guard(cap != 0 && (bytes == 0) == (rows == 0))?;
@@ -130,6 +143,7 @@ impl<R: Read + Seek> Archive<R> {
             source,
             cap,
             source_order,
+            atlas,
             root: Span {
                 start: 0,
                 bytes,
@@ -173,23 +187,35 @@ impl<R: Read + Seek> Archive<R> {
         Ok((width, len))
     }
 
-    fn select<T>(
-        &mut self,
-        span: Span,
-        t: &mut Traffic,
-        mut keep: impl FnMut(Entry, Span) -> Option<T>,
-    ) -> io::Result<Vec<T>> {
+    fn descriptors(&mut self, span: Span, t: &mut Traffic) -> io::Result<(u64, u64, Vec<u8>)> {
         let (width, len) = self.directory(span)?;
-        let height = span.height - 1;
         let at = span.start + (span.bytes - len);
         self.source.seek(SeekFrom::Start(at))?;
         let mut data = vec![0u8; len as usize];
         self.source.read_exact(&mut data)?;
         t.directory += len;
         t.schedule.directory_calls += 1;
-        let mut out = Vec::new();
         let (entries, tail) = data.split_at(data.len() - CHECK);
         guard(checksum(entries) == tail)?;
+        data.truncate(data.len() - CHECK);
+        Ok((width, at, data))
+    }
+
+    fn select<T>(
+        &mut self,
+        span: Span,
+        t: &mut Traffic,
+        mut keep: impl FnMut(Entry, Span) -> Option<T>,
+    ) -> io::Result<Vec<T>> {
+        if self.atlas && span.height == 1 {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "external axes require the projected cursor",
+            ));
+        }
+        let (width, at, entries) = self.descriptors(span, t)?;
+        let height = span.height - 1;
+        let mut out = Vec::new();
         let (mut start, mut remaining) = (span.start, span.rows);
         for raw in entries.as_chunks::<DESCRIPTOR>().0 {
             let entry = Entry::read(raw)?;

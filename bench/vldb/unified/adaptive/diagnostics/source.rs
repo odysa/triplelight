@@ -46,7 +46,8 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     };
     let full = cap == "loaded";
     let schedule = [
-        "auto", "online", "monge", "rolling", "elastic", "dynamic", "overlap", "sliding",
+        "auto", "online", "monge", "rolling", "elastic", "dynamic", "overlap", "sliding", "solo",
+        "pooled", "streamed",
     ]
     .into_iter()
     .find_map(|name| cap.strip_prefix(name).map(|k| (name, k)));
@@ -74,8 +75,8 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     let mode = schedule.map_or("fixed", |(name, _)| name);
     let n = bytes / 24;
     let plan = match mode {
-        "auto" => Some(Plan::Known(n)),
-        "online" => Some(Plan::Online),
+        "auto" | "solo" | "pooled" => Some(Plan::Known(n)),
+        "online" | "streamed" => Some(Plan::Online),
         "monge" => Some(Plan::Bounded(Some(n))),
         "rolling" => Some(Plan::Bounded(None)),
         "elastic" => Some(Plan::Elastic(Some(n))),
@@ -84,12 +85,21 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         "sliding" => Some(Plan::Overlap(None)),
         _ => factor.map(Plan::Fixed),
     };
+    let group = match mode {
+        "solo" => Some(1),
+        "pooled" | "streamed" => Some(64),
+        _ => None,
+    };
     let mut count = 0u64;
     let source = rows(BufReader::with_capacity(BUFFER, file)).inspect(|_| count += 1);
     let (index, size, build, write) = if plan.is_some() || cap.starts_with("pages") {
         let mut sink = BufWriter::with_capacity(BUFFER, File::create_new(output)?);
         let size = if let Some(r) = plan {
-            paged::grid(source, &mut sink, limit, r, policy, |_, _, _| 1)?
+            if let Some(h) = group {
+                paged::grouped(source, &mut sink, limit, r, h)?
+            } else {
+                paged::grid(source, &mut sink, limit, r, policy, |_, _, _| 1)?
+            }
         } else {
             paged::write(source, &mut sink, limit, policy, |_, _, _| 1)?
         };
@@ -140,7 +150,11 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         let q = Query::new(ORDERS[0], &[], 0, None)?;
         let format = if plan.is_some() {
             file.buffered(q, limit, &mut charge, &mut compare)?;
-            "TLGRID01"
+            if group.is_some() {
+                "TLAXIS01"
+            } else {
+                "TLGRID01"
+            }
         } else {
             file.visit(q, &mut charge, &mut compare)?;
             "TLPAGE01"
@@ -151,6 +165,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     assert!(reference.next().is_none());
     assert_eq!(checked, count);
     let verify = start.elapsed().as_nanos();
+    let extra = crate::scan_meter::projection(&charge.schedule);
     let Traffic {
         directory,
         images,
@@ -173,7 +188,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     } = size;
     let factor = factor.unwrap_or(0);
     println!(
-        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}}}"#
+        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}{extra}}}"#
     );
     Ok(())
 }
