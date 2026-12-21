@@ -1202,11 +1202,13 @@ checks and cleanup.
 | HTTP meeting | 13.688 | 760.201 | 3,012.949 | 0.223 |
 
 The four runs agreed on 8,880,047 rows including 110 empty answers.
-Independent checks covered nine of ten active cases with HDT and
-thirteen of thirty selected cases with Jena. A [historical audit](../perf-vldb-wave75.md)
-at `fe5f68e8` matched all 1,065 same-graph Jena completions on both
-interfaces. TripleLight alone completed 146. Neither completed
-1,447. That audit cannot verify a later executable.
+We [rescored](rescore.py)
+the archived bags against [Jena](../perf-vldb-wave75.md) and HDT
+on the same graph. Their earlier references covered 1,073 distinct
+queries. Direct HDT evaluation matched all remaining 138 completed
+queries (656,254 rows). This verifies every completed bag in Table 4.
+The 1,447 incomplete queries per run and later binaries remain outside
+this comparison.
 
 Among 1,211 matched cases, 541 ID and 728 HTTP clocks increased.
 Geometric means of the paired ratios were 1.229 and 1.004.

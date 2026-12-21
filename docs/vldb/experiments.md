@@ -141,7 +141,7 @@ One attempt per query and arm limits causal interpretation. Latencies are neares
 | crjmain-http-base | 1,447 | memory_limit 752, oversized_bytes 531, oversized_rows 116, timeout 4, unsupported_bnode 44 |
 | crj1-http-meeting | 1,447 | memory_limit 752, oversized_bytes 532, oversized_rows 116, timeout 3, unsupported_bnode 44 |
 
-The active column uses the earlier observer's frozen IDs. Agreement here compares two TripleLight builds. [Independent Jena checks](../perf-vldb-wave75.md) refer to the separate wave 75 executables. Keep these denominators separate.
+The active column uses the earlier observer's frozen IDs. Agreement here compares two TripleLight builds. A [separate rescore](README.md#rescoring-the-four-full-wdbench-runs) checks each archived typed bag against the union of mapped-graph Jena and HDT references. It leaves the original failure and timing denominators unchanged.
 
 ## Fifteen selected producer queries
 

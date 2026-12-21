@@ -140,8 +140,9 @@ def coverage(corpus):
     yield from table("Worker/Complete of 2,658/Active complete/p50/p95/p99/Typed per s/Starts/Cgroup GiB/Slower than control", rows)
     yield from table("Worker/Incomplete/All other outcomes", excluded)
     yield ("The active column uses the earlier observer's frozen IDs. Agreement here compares two TripleLight "
-           "builds. [Independent Jena checks](../perf-vldb-wave75.md) refer to the separate wave 75 "
-           "executables. Keep these denominators separate.")
+           "builds. A [separate rescore](README.md#rescoring-the-four-full-wdbench-runs) checks each archived "
+           "typed bag against the union of mapped-graph Jena and HDT references. It leaves the original "
+           "failure and timing denominators unchanged.")
     yield ""
 
 
