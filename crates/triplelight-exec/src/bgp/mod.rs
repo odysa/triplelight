@@ -2,10 +2,10 @@
 //! morsel-style: large inputs are split into chunks that rayon workers extend independently.
 pub(super) mod scan;
 pub(super) mod sorted_runs;
-mod anchor;
 mod degree;
 mod expansion;
 mod flat;
+mod nested;
 mod paired;
 mod product;
 mod selection;
@@ -245,105 +245,6 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     fn bound_in_every_row(&self, rows: &[TermId]) -> HashSet<usize> {
         let w = self.w;
         (0..w).filter(|&i| rows.chunks(w).all(|r| r[i] != UNBOUND)).collect()
-    }
-
-    /// One join step shared by both evaluation orders: extend `rows` by pattern `pat`, mark its variables bound, then
-    /// let `post` apply whatever has become evaluable. With a plan trace (`plan_trace`), records the step as pattern `pi`.
-    fn join_step(&self, pat: &[Slot; 3], pi: usize, mut rows: Vec<TermId>, bound: &mut HashSet<usize>, post: &mut Consumer<'_>, selection: &mut Option<Selection<'_>>, trace: Option<&mut Trace>) -> Vec<TermId> {
-        let t = trace.is_some().then(std::time::Instant::now);
-        let input = rows.len();
-        let union = post.distinct.as_mut().and_then(|d| d.union(self.snap, pat, bound, &rows, || self.check()));
-        let fused = union.is_some();
-        let (mut out, access) = if !fused && self.retain_members(pat, &mut rows) {
-            (rows, "member-merge")
-        } else {
-            let result = if let Some(out) = union {
-                (out, "witness-union")
-            } else if selection.is_some() && let Some(out) = self.extend_selected(pat, &rows, bound, selection) {
-                (out, "path-membership")
-            } else {
-                self.extend_via(pat, &rows)
-            };
-            self.check_budget(input.saturating_add(result.0.len()));
-            result
-        };
-        let extended = out.len();
-        for s in pat { if let Slot::Var(v) = s { bound.insert(*v); } }
-        if let Some(filter) = &mut post.filter { filter(&mut out, bound); }
-        if let Some(d) = &mut post.distinct {
-            d.after_join(pat, bound, &mut out, fused, || self.check());
-        }
-        if let (Some(tr), Some(t)) = (trace, t) { let w = self.w.max(1); tr.step(Some(pi), access, input / w, extended / w, out.len() / w, t) }
-        out
-    }
-
-    /// Greedy order with exact index counts, evaluated by index nested-loop joins.
-    /// `post` runs after every join step with the set of variables bound so far (used to apply filters as early as
-    /// their variables are bound).
-    pub fn eval_greedy(&self, pats: &[[Slot; 3]], leaves: &[usize], rows: Vec<TermId>, filter: &mut FilterRows<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
-        self.eval_greedy_with(pats, leaves, false, rows, &mut Consumer { filter: Some(filter), distinct: None }, &mut None, trace)
-    }
-
-    fn eval_greedy_with(&self, pats: &[[Slot; 3]], leaves: &[usize], sample: bool, mut rows: Vec<TermId>, post: &mut Consumer<'_>, selection: &mut Option<Selection<'_>>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
-        let w = self.w;
-        if rows.is_empty() { return rows }
-        let mut remaining: Vec<usize> = (0..pats.len()).collect();
-        let mut bound = self.bound_in_every_row(&rows);
-        let fuse = self.budget.is_some() && self.ranges.is_none() && !sample
-            && selection.is_none() && post.filter.is_none() && post.distinct.is_none();
-        let mut sampled_steps = 0usize;
-        while !remaining.is_empty() && !rows.is_empty() {
-            let is_bound_leaf = |pi: usize| {
-                leaves.contains(&pi) && matches!(pats[pi][0], Slot::Var(v) if bound.contains(&v))
-            };
-            let choice = if sample {
-                self.choose_spoke(pats, &remaining, &bound, &mut rows, trace.as_deref_mut())
-            } else { None };
-            let k = if let Some(k) = choice {
-                sampled_steps += 1;
-                if rows.is_empty() { break }
-                k
-            } else {
-                // A bound output-only leaf unlocks neither a filter nor another join. On
-                // equal estimated fanout, let the other pattern reduce the input first.
-                remaining.iter().enumerate()
-                    .map(|(k, &pi)| (k, pi, self.estimate(&pats[pi], &bound, &rows[..w])))
-                    .min_by(|a, b| a.2.partial_cmp(&b.2).unwrap()
-                        .then_with(|| is_bound_leaf(a.1).cmp(&is_bound_leaf(b.1)))).unwrap().0
-            };
-            let pi = remaining.remove(k);
-            if fuse && let &[a, b] = remaining.as_slice() {
-                let start = trace.is_some().then(std::time::Instant::now);
-                if let Some(out) = self.anchored_tail(&pats[pi], &pats[a], &pats[b], &bound, &rows) {
-                    if let (Some(tr), Some(t)) = (trace.as_deref_mut(), start) {
-                        tr.note("tail", format_args!("{a},{b}"));
-                        tr.step(Some(pi), "anchored-tail", rows.len() / w, out.len() / w, out.len() / w, t);
-                    }
-                    return out;
-                }
-            }
-            // Early removal could change the sample used to choose the
-            // next pattern. Wait until there is at most one choice.
-            let active = if remaining.len() <= 1 { &mut *selection } else { &mut None };
-            rows = self.join_step(&pats[pi], pi, rows, &mut bound, post, active, trace.as_deref_mut());
-        }
-        if sampled_steps > 0 && let Some(trace) = trace {
-            trace.note("sampled_steps", sampled_steps);
-        }
-        rows
-    }
-
-    pub fn eval_order(&self, pats: &[[Slot; 3]], order: &[usize], rows: Vec<TermId>, filter: &mut FilterRows<'_>, trace: Option<&mut Trace>) -> Vec<TermId> {
-        self.eval_order_with(pats, order, rows, &mut Consumer { filter: Some(filter), distinct: None }, &mut None, trace)
-    }
-
-    fn eval_order_with(&self, pats: &[[Slot; 3]], order: &[usize], mut rows: Vec<TermId>, post: &mut Consumer<'_>, selection: &mut Option<Selection<'_>>, mut trace: Option<&mut Trace>) -> Vec<TermId> {
-        let mut bound = if rows.is_empty() { HashSet::new() } else { self.bound_in_every_row(&rows) };
-        for &pi in order {
-            if rows.is_empty() { break }
-            rows = self.join_step(&pats[pi], pi, rows, &mut bound, post, selection, trace.as_deref_mut());
-        }
-        rows
     }
 
     fn estimate(&self, pat: &[Slot; 3], bound: &HashSet<usize>, sample: &[TermId]) -> f64 {
@@ -1242,7 +1143,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         let lead_is_probe = !lists.contains(&0);
         let lists = if lead_is_probe { std::iter::once(0).chain(lists).collect() } else { lists };
         Some(StarPlan::General(StarJoin {
-            list_prefixes: lists.iter().map(|&i| (prefixes[i].0, prefixes[i].1)).collect(),
+            list_prefixes: lists.iter().map(|&i| (prefixes[i].0, [prefixes[i].1[0], prefixes[i].1[1]])).collect(),
             lists: lists.into_iter().map(|i| plans[i]).collect(),
             probes: probes.into_iter().map(|i| prefixes[i]).collect(),
             lead_is_probe,
@@ -1267,6 +1168,19 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             if lower == start { break }
         }
         false
+    }
+
+    /// Bound speculative intersection output before writing a single ID
+    /// or one complete wide row. Limit growth by the budget left after
+    /// accounting for any input still in use by the consumer.
+    fn grow_intersection(&self, out: &mut Vec<TermId>, extra: usize, input: usize) {
+        let end = out.len().saturating_add(extra);
+        if end > out.capacity() && let Some(budget) = self.budget {
+            let max = usize::try_from(budget.available() / 8).unwrap_or(usize::MAX);
+            let target = out.len().saturating_mul(2).min(max.saturating_sub(input)).max(end);
+            self.check_budget(input.saturating_add(target));
+            out.reserve_exact(target - out.len());
+        }
     }
 
     /// Distinct ascending centers from `plan.lists`. When there is only one list, scans it sequentially instead of
@@ -1307,6 +1221,18 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             return (candidates, counts, plan.lead_is_probe);
         }
         let mut candidates = Vec::new();
+        if !plan.lead_is_probe && plan.lists.len() > 1 {
+            let mut emit = |x| {
+                self.grow_intersection(&mut candidates, 1, 0);
+                candidates.push(x);
+            };
+            if self.snap.intersect_tails(&plan.list_prefixes, &|| self.check(), Some(&mut emit))
+                .unwrap_or_else(|e| storage_failure(e)).is_some()
+            {
+                self.check_budget(candidates.len());
+                return (candidates, None, false);
+            }
+        }
         let mut seekers = self.make_probes(&plan.lists);
         self.leap_with_probes(&plan.lists, center, &vec![UNBOUND; self.w], &mut seekers, allow_scan, |x, _| candidates.push(x));
         (candidates, None, false)
@@ -1441,7 +1367,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// The first list is read by a scan, so it costs no searches, and each value is sought in the other lists through
     /// a cursor (its targets ascend). From `PAR_LIST` values on, a window is split across rayon workers, each with its
     /// own cursors; below that one thread does it, since the fork would cost more than a sub-millisecond count.
-    fn intersect_count(&self, lists: &[(Perm, [TermId; 3])]) -> u64 {
+    fn intersect_count(&self, lists: &[UnaryKey]) -> u64 {
+        if let Some(n) = self.snap.intersect_tails(lists, &|| self.check(), None)
+            .unwrap_or_else(|e| storage_failure(e)) { return n }
         let ((perm, first), rest) = (lists[0], &lists[1..]);
         let count = |values: &[TermId]| -> u64 {
             let mut seekers: Vec<_> = rest.iter().map(|&(perm, _)| self.snap.probe(perm)).collect();
@@ -1700,7 +1628,7 @@ enum StarPlan {
 
 struct StarJoin {
     lists: Vec<(Perm, [Slot; 3])>,
-    list_prefixes: Vec<(Perm, [TermId; 3])>,
+    list_prefixes: Vec<UnaryKey>,
     probes: Vec<(Perm, [TermId; 3], usize)>,
     lead_is_probe: bool,
 }

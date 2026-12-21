@@ -288,6 +288,17 @@ impl Snapshot for Overlay {
         if self.delta.is_empty() { self.base.wide_tables() } else { None }
     }
 
+    fn intersect_tails(
+        &self, lists: &[(Perm, [TermId; 2])], check: &dyn Fn(),
+        emit: Option<&mut dyn FnMut(TermId)>,
+    ) -> Result<Option<u64>, StorageError> {
+        // One edited prefix invalidates the base intersection. An
+        // unrelated edit cannot change any candidate or its multiplicity.
+        if !self.delta.is_empty() && !lists.iter().all(|(perm, key)| self.delta.untouched(*perm, key)) {
+            return Ok(None);
+        }
+        self.base.intersect_tails(lists, check, emit)
+    }
     fn probe(&self, perm: Perm) -> Box<dyn triplelight_core::storage::Probe + '_> {
         // With no changes in this order, `count` and `seek` are the base's own answers.
         if self.delta.adds[slot(perm)].is_empty() && self.delta.dels[slot(perm)].is_empty() { return self.base.probe(perm) }
