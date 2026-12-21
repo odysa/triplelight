@@ -1,7 +1,7 @@
 use super::super::Column;
 use super::*;
 use crate::contract::Index;
-use crate::radical::{Cover, Relation, Routing, Shape, SpanIndex, Validation};
+use crate::radical::{Cover, CycleCheck, Relation, Routing, Shape, SpanIndex, Validation};
 
 /// Simulate a short-read transport. Every successful call follows an
 /// interruption. A terminal error, if requested, occurs at the EOF check.
@@ -58,6 +58,29 @@ fn check(db: Relation) {
         assert!(input.bytes.is_empty());
         assert_eq!(reference, receipt);
         assert_eq!(image(&loaded), bytes);
+        let mut input = Chunks::new(&bytes, 7);
+        let (walked, report) =
+            Relation::open_reader_with(&mut input, bytes.len() as u64, policy, CycleCheck::Walk)
+                .unwrap();
+        assert_eq!(image(&walked), bytes);
+        assert_eq!(report.method, receipt.method);
+        assert_eq!(report.workspace, receipt.workspace);
+        assert_eq!(report.incidence_bytes, receipt.incidence_bytes);
+        assert_eq!(report.owner_checks, receipt.owner_checks);
+        #[cfg(feature = "footprint")]
+        assert_eq!(report.check_bytes, receipt.check_bytes);
+        match (report.samples, receipt.samples) {
+            (Some(w), Some(b)) => {
+                assert_eq!(
+                    (w.method, b.method),
+                    (CycleCheck::Walk, CycleCheck::Rebuild)
+                );
+                assert_eq!((w.count, w.packed_bytes), (b.count, b.packed_bytes));
+                assert!(w.workspace <= b.workspace);
+            }
+            (None, None) => {}
+            _ => panic!("sample eligibility changed"),
+        }
     }
 }
 
@@ -148,7 +171,7 @@ fn packed_values_cross_batch_edges_and_preserve_high_bits() {
         for step in [1, 7, 8, 997, BATCH] {
             let mut stream = Chunks::new(&bytes, step);
             let mut reader = Image::new(&mut stream, bytes.len() as u64);
-            assert!(Column::read(&mut reader).unwrap() == source);
+            assert!(reader.column().unwrap() == source);
             reader.finish().unwrap();
         }
     }
@@ -163,7 +186,7 @@ fn invalid_width_or_impossible_extent_precedes_payload_allocation() {
         let mut source = bytes.as_slice();
         let mut reader = Image::new(&mut source, bytes.len() as u64);
         assert_eq!(
-            Column::read(&mut reader).err().unwrap().kind(),
+            reader.column().err().unwrap().kind(),
             io::ErrorKind::InvalidData
         );
     }

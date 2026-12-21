@@ -1,7 +1,7 @@
 //! Length-delimited image input. Both an in-memory slice and a buffered
 //! file use the same little-endian parser. A column cannot allocate its
 //! packed words unless their bytes fit in the remaining frame.
-use super::invalid;
+use super::{invalid, Column};
 use std::io::{self, Read};
 
 const BATCH: usize = 8192;
@@ -37,7 +37,24 @@ impl<'a> Image<'a> {
         self.fixed().map(u64::from_le_bytes)
     }
 
-    pub(super) fn words(&mut self, count: usize) -> io::Result<Vec<u64>> {
+    pub fn column(&mut self) -> io::Result<Column> {
+        let len = usize::try_from(self.integer()?).map_err(|_| invalid())?;
+        let base = self.integer()?;
+        let width = self.fixed::<1>()?[0] as usize;
+        if width > 64 {
+            return Err(invalid());
+        }
+        let count = len.checked_mul(width).ok_or_else(invalid)?.div_ceil(64);
+        let words = self.words(count)?;
+        Ok(Column {
+            len,
+            base,
+            width,
+            words,
+        })
+    }
+
+    fn words(&mut self, count: usize) -> io::Result<Vec<u64>> {
         if count as u64 > self.remaining / 8 {
             return Err(invalid());
         }

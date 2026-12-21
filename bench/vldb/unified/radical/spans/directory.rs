@@ -76,11 +76,11 @@ impl Directory {
         if !matches!(code, b'1' | b'2') {
             return Err(invalid());
         }
-        let limits = Column::read(input)?;
+        let limits = input.column()?;
         let rank = if code == b'2' {
             Some(Rank {
-                words: Column::read(input)?,
-                prior: Column::read(input)?,
+                words: input.column()?,
+                prior: input.column()?,
             })
         } else {
             None

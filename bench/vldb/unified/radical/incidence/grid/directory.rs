@@ -161,8 +161,8 @@ impl Directory {
     }
 
     pub fn read(input: &mut Image<'_>, shape: Shape) -> io::Result<Self> {
-        let words = Column::read(input)?;
-        let prefix = Column::read(input)?;
+        let words = input.column()?;
+        let prefix = input.column()?;
         if words.len() != shape.bits().div_ceil(64) || prefix.len() != words.len().div_ceil(SAMPLE)
         {
             return Err(invalid());
