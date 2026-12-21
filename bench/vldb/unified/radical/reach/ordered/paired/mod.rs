@@ -3,6 +3,8 @@
 mod cursor;
 mod links;
 mod positions;
+mod sweep;
+pub use cursor::Retirement;
 
 pub use super::budget::Ledger;
 use super::{support::Demand, Budget, Endpoint, Exploration, Failure, Relation};
@@ -60,6 +62,7 @@ pub struct Stats {
     pub rectangles: usize,
     pub reserved: usize,
     pub paging: Option<Ledger>,
+    pub retired: Option<Retirement>,
 }
 
 #[derive(Default)]
@@ -84,6 +87,36 @@ pub struct Witness<'a> {
     hit: &'a Hit,
 }
 impl Product {
+    fn hit(
+        &mut self,
+        left: &Demand,
+        right: &Demand,
+        a: usize,
+        b: usize,
+        meeting: Meeting,
+        trace: bool,
+        budget: &mut Budget,
+    ) -> Result<(), Failure> {
+        let (l, source) = left.block(a);
+        let (r, target) = right.block(b);
+        let mass = source.checked_mul(target).ok_or(Failure::Overflow)?;
+        self.count = self.count.checked_add(mass).ok_or(Failure::Overflow)?;
+        self.stats.rectangles += 1;
+        if trace {
+            budget.push(
+                &mut self.hits,
+                Hit {
+                    left: l,
+                    right: r,
+                    a,
+                    b,
+                    meeting,
+                },
+            )?;
+        }
+        Ok(())
+    }
+
     pub fn count(&self) -> u128 {
         self.count
     }
@@ -168,13 +201,28 @@ fn bank<'db>(
     Ok(out)
 }
 
+#[derive(Clone, Copy)]
+enum Layout {
+    Flat,
+    Paged,
+    Retire,
+}
+impl Layout {
+    fn paged(self) -> bool {
+        !matches!(self, Self::Flat)
+    }
+    fn serial(self) -> bool {
+        matches!(self, Self::Retire)
+    }
+}
+
 struct Request<'a> {
     predicate: u64,
     left: &'a [Endpoint],
     right: &'a [Endpoint],
     schedule: Schedule,
     trace: bool,
-    paged: bool,
+    layout: Layout,
 }
 impl Request<'_> {
     fn evaluate(
@@ -230,48 +278,37 @@ impl Request<'_> {
         if (0..left.len()).any(|i| !left.heads(i).is_empty())
             && (0..right.len()).any(|j| !right.heads(j).is_empty())
         {
-            let mut forward = bank(self.trace, &left, false, budget)?;
-            let mut reverse = bank(self.trace, &right, true, budget)?;
-            product.stats.seeded =
-                [&forward, &reverse].map(|side| side.iter().map(Cursor::visits).sum());
-            for (a, x) in forward.iter_mut().enumerate() {
-                let (l, source) = left.block(a);
-                for (b, y) in reverse.iter_mut().enumerate() {
-                    let mut search = Search::new(&graph, schedule, &mut product.stats, budget, w);
-                    let Some(meeting) = search.meet(x, y)? else {
-                        continue;
-                    };
-                    let (r, target) = right.block(b);
-                    let mass = source.checked_mul(target).ok_or(Failure::Overflow)?;
-                    product.count = product.count.checked_add(mass).ok_or(Failure::Overflow)?;
-                    product.stats.rectangles += 1;
-                    if self.trace {
-                        budget.push(
-                            &mut product.hits,
-                            Hit {
-                                left: l.clone(),
-                                right: r,
-                                a,
-                                b,
-                                meeting,
-                            },
-                        )?;
+            if self.layout.serial() {
+                self.sweep(&graph, &left, &right, budget, w, &mut product)?;
+            } else {
+                let mut forward = bank(self.trace, &left, false, budget)?;
+                let mut reverse = bank(self.trace, &right, true, budget)?;
+                product.stats.seeded =
+                    [&forward, &reverse].map(|side| side.iter().map(Cursor::visits).sum());
+                for (a, x) in forward.iter_mut().enumerate() {
+                    for (b, y) in reverse.iter_mut().enumerate() {
+                        let mut search =
+                            Search::new(&graph, schedule, &mut product.stats, budget, w);
+                        let Some(meeting) = search.meet(x, y)? else {
+                            continue;
+                        };
+                        product.hit(&left, &right, a, b, meeting, self.trace, budget)?;
                     }
                 }
-            }
-            product.stats.reached =
-                [&forward, &reverse].map(|side| side.iter().map(Cursor::visits).sum());
-            for (side, cursors) in [&forward, &reverse].into_iter().enumerate() {
-                for c in cursors {
-                    c.account(side, &mut product.stats);
+                product.stats.reached =
+                    [&forward, &reverse].map(|side| side.iter().map(Cursor::visits).sum());
+                for (side, cursors) in [&forward, &reverse].into_iter().enumerate() {
+                    for c in cursors {
+                        c.account(side, &mut product.stats);
+                    }
                 }
-            }
-            if self.trace {
-                for cursor in forward {
-                    budget.push(&mut product.forward, cursor.trace())?;
-                }
-                for cursor in reverse {
-                    budget.push(&mut product.reverse, cursor.trace())?;
+                if self.trace {
+                    for cursor in forward {
+                        budget.push(&mut product.forward, cursor.trace())?;
+                    }
+                    for cursor in reverse {
+                        budget.push(&mut product.reverse, cursor.trace())?;
+                    }
                 }
             }
         }
@@ -283,8 +320,10 @@ impl Request<'_> {
     }
 
     fn run(&self, db: &Relation, limit: usize, w: &mut Work) -> Result<Product, Failure> {
-        let mut budget = if self.paged {
-            if db.heads() > u32::MAX as usize {
+        let mut budget = if self.layout.paged() {
+            if db.heads() > u32::MAX as usize
+                || (self.layout.serial() && db.heads() > usize::MAX / 2)
+            {
                 return Err(Failure::Overflow);
             }
             let mut budget = Budget::paged(limit)?;
@@ -298,7 +337,7 @@ impl Request<'_> {
         };
         let result = self.evaluate(db, &mut budget, w);
         let result = result.and_then(|product| {
-            if self.paged && self.trace {
+            if self.layout.paged() && self.trace {
                 let longest = product
                     .hits
                     .iter()
@@ -332,9 +371,17 @@ impl Policy {
     pub fn plan(self, paged: bool) -> Plan {
         Plan {
             schedule: self.schedule(),
-            paged,
+            layout: if paged { Layout::Paged } else { Layout::Flat },
         }
     }
+    /// Reuse one active clock when its opposite bank never advances.
+    pub fn serial(self) -> Option<Plan> {
+        matches!(self, Self::Forward | Self::Reverse).then(|| Plan {
+            schedule: self.schedule(),
+            layout: Layout::Retire,
+        })
+    }
+
     pub fn product(
         self,
         db: &Relation,
@@ -363,7 +410,7 @@ impl Policy {
 #[derive(Clone, Copy)]
 pub struct Plan {
     schedule: Schedule,
-    paged: bool,
+    layout: Layout,
 }
 
 impl Plan {
@@ -385,7 +432,7 @@ impl Plan {
             left,
             right,
             schedule: self.schedule,
-            paged: self.paged,
+            layout: self.layout,
             trace: true,
         }
         .run(db, limit, w)
@@ -407,7 +454,7 @@ impl Plan {
             left,
             right,
             schedule: self.schedule,
-            paged: self.paged,
+            layout: self.layout,
             trace: false,
         }
         .run(db, limit, w)?;

@@ -120,6 +120,17 @@ fn summary(n: u128, stats: &Stats, w: &Work) {
     if let Some(a) = stats.paging {
         println!("paging fixed={} allocations={} requested={} superseded={} margin={} pages={} page_bytes={} populated={} inputs={} output={}", a.fixed,a.allocations,a.requested,a.superseded,a.margin,a.pages,a.page_bytes,a.populated,a.inputs,a.output);
     }
+    if let Some(r) = &stats.retired {
+        println!(
+            "retire backward={} longest={} cleared={} links={} roots={} probes={}",
+            u8::from(r.backward),
+            r.longest,
+            r.cleared,
+            r.links,
+            r.roots,
+            r.probes
+        );
+    }
     if stats.funded {
         println!(
             "funding left={} right={}",
@@ -197,11 +208,12 @@ fn main() -> io::Result<()> {
     }
     let [kind, schedule, path, cap, p, l, r] = args.as_slice() else {
         return Err(invalid(
-            "build SPO IMAGE | total|product|cache [page-]forward|reverse|paired|credit|sliced|funded IMAGE LIMIT P LEFT RIGHT",
+            "build SPO IMAGE | total|product|cache [page-|serial-]forward|reverse|paired|credit|sliced|funded IMAGE LIMIT P LEFT RIGHT",
         ));
     };
     let paged = schedule.strip_prefix("page-");
-    let plan = match paged.unwrap_or(schedule) {
+    let serial = schedule.strip_prefix("serial-");
+    let policy = match paged.or(serial).unwrap_or(schedule) {
         "forward" => Policy::Forward,
         "reverse" => Policy::Reverse,
         "paired" => Policy::Paired,
@@ -209,8 +221,14 @@ fn main() -> io::Result<()> {
         "sliced" => Policy::Sliced,
         "funded" => Policy::Funded,
         _ => return Err(invalid("unknown schedule")),
-    }
-    .plan(paged.is_some());
+    };
+    let plan = if serial.is_some() {
+        policy
+            .serial()
+            .ok_or_else(|| invalid("one-sided policy required"))?
+    } else {
+        policy.plan(paged.is_some())
+    };
     let (cap, p) = (
         cap.parse().map_err(io::Error::other)?,
         p.parse().map_err(io::Error::other)?,

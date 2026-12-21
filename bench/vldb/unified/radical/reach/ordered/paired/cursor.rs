@@ -1,11 +1,13 @@
 //! A retained FIFO for one endpoint signature. All visits through the
 //! depth of the next unexpanded head have already been discovered.
 mod log;
+mod retire;
 use super::super::{funded::Reader, steps::Stream};
 use super::positions::{Positions, NIL};
 use super::{links::Graph, Budget, Failure, Stats};
 use crate::contract::Work;
 use log::{Log, Record, SLOTS};
+pub use retire::Retirement;
 
 #[derive(Clone, Copy)]
 struct Visit {
@@ -64,6 +66,9 @@ impl Trace {
         self.0.bytes()
     }
     pub fn spell(&self, mut at: usize, forward: bool, out: &mut Vec<u64>) {
+        if at == NIL {
+            return;
+        }
         let start = out.len();
         loop {
             let v = self.0.at(at);
@@ -133,8 +138,13 @@ impl<'db> Cursor<'db> {
             reader: None,
             balance: 0,
         };
+        cursor.seed_queue(heads, budget)?;
+        Ok(cursor)
+    }
+
+    fn seed_queue(&mut self, heads: &[usize], budget: &mut Budget) -> Result<(), Failure> {
         for &h in heads {
-            cursor.insert(
+            self.insert(
                 Visit { head: h, depth: 0 },
                 Step {
                     parent: NIL,
@@ -143,7 +153,7 @@ impl<'db> Cursor<'db> {
                 budget,
             )?;
         }
-        Ok(cursor)
+        Ok(())
     }
 
     /// Unexpanded, sorted seed rows are already searchable. A passive
@@ -443,6 +453,46 @@ impl<'a, 'db> Search<'a, 'db> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejected_directory_growth_keeps_the_page_initialization_charge() {
+        let mut budget = Budget::paged((64 << 10) + 2048 + 64).unwrap();
+        let mut queue = Log::<Visit>::new(true);
+        assert!(matches!(
+            queue.push(Visit { head: 1, depth: 0 }, &mut budget),
+            Err(Failure::Budget { .. })
+        ));
+        assert_eq!(queue.len(), 0);
+        let bill = budget.ledger().unwrap();
+        assert_eq!((bill.pages, bill.page_bytes, bill.populated), (1, 2048, 0));
+        let mut w = Work::default();
+        budget.finish(&mut w);
+        assert_eq!(w.buffered, 256);
+    }
+
+    #[test]
+    fn recycled_pages_pay_initialization_once_and_charge_every_append() {
+        let mut budget = Budget::paged(2 << 20).unwrap();
+        let mut queue = Log::<Visit>::new(true);
+        let lengths = [257usize, 0, 1, 514, 2];
+        for len in lengths {
+            queue.clear();
+            for i in 0..len {
+                queue
+                    .push(Visit { head: i, depth: i }, &mut budget)
+                    .unwrap();
+            }
+            assert_eq!(queue.len(), len);
+        }
+        let bill = budget.ledger().unwrap();
+        assert_eq!(
+            (bill.pages, bill.page_bytes, bill.populated),
+            (3, 6144, 514 * 8)
+        );
+        let mut w = Work::default();
+        budget.finish(&mut w);
+        assert_eq!(w.buffered, lengths.iter().sum::<usize>() as u64 + 3 * 257);
+    }
 
     #[test]
     fn ordinal_extremes_keep_full_bridge_ids_and_boundary_pages() {

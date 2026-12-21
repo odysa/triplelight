@@ -20,6 +20,11 @@ impl Positions {
             .unwrap_or(NIL)
     }
 
+    pub fn replace(&mut self, key: usize, value: usize) {
+        debug_assert_ne!(self.read(key), NIL);
+        self.0[key / (BLOCK * BLOCK)][key / BLOCK % BLOCK][key % BLOCK] = value;
+    }
+
     pub fn claim(
         &mut self,
         key: usize,
