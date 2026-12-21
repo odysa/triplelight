@@ -67,7 +67,7 @@ fn closed_columns_release_their_arrivals_without_spending_another_event() {
     }
 }
 
-fn same_paid(control: &str, candidate: &str) {
+pub(super) fn same_paid(control: &str, candidate: &str) {
     fn digest(s: &str) -> Option<&str> {
         s.split_once(r#""paid_sha256":""#)?.1.split('"').next()
     }
