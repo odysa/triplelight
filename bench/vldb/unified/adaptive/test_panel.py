@@ -12,6 +12,22 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_page_tree_matches_each_resident_fragment_and_descriptor_budget(self):
+        builds = list(stream_panel.replay(ROOT / "pages-v10.jsonl"))
+        self.assertEqual(sum(r["n"] for r in builds), 56)
+        cases = {(r["case"], r["cap"]): r for r in builds}
+        for data in ("ontology", "citations", "huge", "wide"):
+            for cap in (65536, 4096, 256):
+                resident, disk = cases[data, cap], cases[data, f"pages{cap}"]
+                self.assertEqual(resident["payload"], disk["payload"])
+                self.assertEqual(resident["parts"], disk["parts"])
+                self.assertEqual(disk["scratch_bytes"], 0)
+                self.assertEqual(disk["image_bytes"] - resident["image_bytes"],
+                                 disk["directory_bytes"] + 28 * (disk["windows"] - 1))
+        self.assertEqual(cases["huge", "pages256"]["windows"], 3907)
+        self.assertEqual(cases["citations", "pages4096"]["directory_bytes"], 5036)
+        self.assertEqual(cases["wide", "pages4096"]["image_bytes"], 11261008)
+
     def test_interval_covers_price_both_positive_and_negative_outcomes(self):
         reports = panel.replay(ROOT / "routes-v9.jsonl")
         self.assertEqual(sum(r["n"] for r in reports), 96)

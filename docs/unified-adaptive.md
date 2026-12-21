@@ -1565,3 +1565,189 @@ nice -n 15 python3 -B "$d/panel.py" "$new_routes" --binary /tmp/tl-panel \
   --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
   --arms six anchors window64 route64 trained_route64 window4 route4 trained_route4
 ```
+
+## Revision 10. A forward-only file of compressed windows
+
+Revision 8 retained every compressed fragment while collecting the
+output. The [file experiment](../bench/vldb/unified/adaptive/paged/mod.rs)
+instead makes each window an independently readable bidirectional
+index. An append-only tree can skip whole windows without retaining
+the compressed graph even during construction.
+
+```mermaid
+flowchart LR
+  A[Before, independent windows] --> B[All compressed fragments resident]
+  B --> C[Sort descriptors by predicate]
+  C --> D[Write complete relation]
+  E[After, strict SPO input] --> F[One compressed relation per window]
+  F --> G[Append leaf and release its memory]
+  G --> H[Combine groups of 64 subtree summaries]
+  H --> I[Append index blocks and final footer]
+  I --> J[Filter subtrees and open one matching leaf at a time]
+```
+
+[Small Materialized Aggregates](https://www.vldb.org/conf/1998/p476.pdf)
+established block-level aggregate pruning.
+[Parquet page indexes](https://parquet.apache.org/docs/file-format/pageindex/)
+support skipping pages based on column bounds. Ordered bulk loading,
+bounding boxes and postorder trees are established tools. The design
+question here is whether physical windows can carry independent
+bidirectional relations while retaining strict RDF order, bounded
+ingest memory and negligible extra navigation.
+
+### Layout, construction and cost
+
+Write each W-row leaf immediately as a complete `TLTILE01` image.
+The last leaf may be shorter. Disallow zero, W ≥ 2³² and inter-window
+route planning. A descriptor contains a u64 subtree byte count, three
+u64 coordinate minima and three u64 maxima. Each internal block is
+the descriptors of its children in source order followed by an
+eight-byte checksum of the descriptors. Write it immediately after
+the last child. All integers are little endian. The final 28 bytes
+hold the eight-byte magic `TLPAGE01`, u64 row count, u32 W and a
+checksum of those 20 bytes. The empty file consists of this footer
+alone. Every checksum uses the same FNV-1a rule as the local image.
+
+A level has at most 64 pending descriptors. Filling it appends one
+internal block, unions the coordinate bounds, adds the subtree and
+block byte lengths and carries one descriptor to the next level.
+After input ends, flush the lowest incomplete group upwards until
+only the top level remains. An incomplete group below that level may
+have one child. Write the top block if it has multiple children.
+The builder requires a writable stream starting at byte zero. Neither
+seek nor a scratch destination is required. Input duplicates and
+non-increasing order are errors, including at a leaf transition.
+After an input or output error the caller must discard the partial
+stream.
+
+For N positive rows, put x₀ = ceil(N/W) and xᵢ₊₁ = ceil(xᵢ/64) until
+xₕ = 1. Each level contributes exactly one descriptor per child and
+one checksum per parent. A full group contributes one carry and a
+nonempty remainder contributes exactly one more. By induction the
+serialized length is
+
+```text
+Σ_leaves TLTILE01 bytes + 28 + Σᵢ₌₀..ₕ₋₁ (56 xᵢ + 8 xᵢ₊₁).
+```
+
+Charge descriptors to navigation and outer checksums and footer to
+framing. The full leaf accounts, including each local 28-byte header
+and checksum, are charged separately. Addressed bands use O(W)
+temporary construction memory plus O(64 h) descriptors. This excludes
+any caller-owned source, output buffering and demand table. The file
+is written once. There is no global descriptor sort. Local axis
+sorting and local index construction still occur within each leaf.
+
+### Reading the file
+
+The footer determines the height. For a node of height h > 0 each
+child except possibly the last spans W·64^(h−1) rows. The number of
+children is therefore known before reading the block. Its location
+is the subtree end minus its block length. Prefix sums of the child
+byte counts locate all children without storing absolute offsets.
+Ordered traversal reads a block, skips each box disjoint from the
+fixed coordinates or requested next-coordinate range and opens each
+remaining leaf. No true match can be excluded because every
+descendant value contributed to every bounding box above it.
+
+When the unfixed coordinates in the requested order form an
+increasing subsequence of S, P, O, matching rows already have the
+required inter-window order. Each earlier leaf lies strictly before
+every later leaf in SPO. Projecting out the fixed coordinates
+preserves this comparison, even when a subject spans multiple leaves.
+This includes all six two-field prefixes, forward and reverse
+adjacency, predicate enumeration, exact lookup, all SPO scans and
+certain single-field prefixes. This version explicitly returns
+`Unsupported` for an order requiring a global merge. It makes no
+claim of direct on-disk execution of arbitrary joins.
+
+The reader can use O(W + 64 h) memory for the measured bands. A full
+SPO scan requests every byte of the file once through the reader,
+though it seeks to blocks out of sequential order. Point reads can
+still load complete leaves. With uncorrelated objects or predicates,
+a reverse lookup may open every leaf. The logical directory and leaf
+byte counters are separate from local matrix accesses and from
+operating-system block I/O. The process does not manipulate the page
+cache. The trusted-image caveat for local checksums still applies.
+
+### File checks and matched measurements
+
+The executable and tests are at
+`0fe08131f2bf59ce0a6ce7041077b4de31facd08`. The standalone structural
+check first flagged the breadth of the experiment directory. The
+in-memory reader now keeps shared prefix and predicate selection,
+ordered scanning and tail intersection together under
+[`query`](../bench/vldb/unified/adaptive/query/mod.rs). Its read-only
+boundary remains the common index contract. The file reader calls
+that same boundary for each leaf.
+
+```mermaid
+flowchart LR
+  A[Before, relation] --> B[Prefix and predicate bounds]
+  A --> C[Scan]
+  A --> D[Tail]
+  E[After, file and resident readers] --> F[Common index interface]
+  F --> G[Query module with shared rank bounds]
+  G --> H[Ordered scans]
+  G --> I[Cardinality and intersection]
+```
+
+Tests force carries at 63, 64, 65, 4,095, 4,096 and 4,097 leaves,
+including singleton groups at several heights. They flip every byte
+and test every truncation of a three-leaf image. The initial file
+reader passed a redundant range to a fully fixed local key when called
+outside the common contract. One oracle case exposed an empty answer
+for a fully specified hit with an empty extra range. The file query
+constructor now discards the unused range for fully specified triples.
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/pages-v10.jsonl)
+contains 56 completed starts. Each file was reopened, scanned in SPO
+and compared row for row to the original source. A separate untimed
+[Python reader](../bench/vldb/unified/adaptive/page_check.py) recomputed
+every persisted bounding box from raw triples, checked every internal
+block length and checksum and verified exact row coverage. The loaded
+and resident-window controls verified their in-memory indexes. Their
+verification times therefore exclude rereading the image. For all
+matched windows the stored payload and number of local predicate
+partitions agree. The extra bytes equal the outer directory plus
+28 times the number of additional leaf headers and checksums.
+
+| Source | Output | Input cap | Image bytes | Build and write ms | Peak process MiB |
+|---|---|---:|---:|---:|---:|
+| Ontology | Loaded | All | 345,976 | 16.01 | 7.97 |
+| Ontology | Resident | 4,096 | 333,444 | 17.64 | 4.60 |
+| Ontology | File | 4,096 | 334,964 | 12.42 | 4.34 |
+| Citations | Loaded | All | 1,026,112 | 74.23 | 25.13 |
+| Citations | Resident | 4,096 | 1,253,976 | 74.39 | 5.09 |
+| Citations | File | 4,096 | 1,261,420 | 75.35 | 3.84 |
+| Single subject | Loaded | All | 3,320,432 | 97.82 | 92.76 |
+| Single subject | Resident | 4,096 | 2,235,304 | 66.41 | 5.38 |
+| Single subject | File | 4,096 | 2,256,148 | 112.01 | 3.25 |
+| Wide IDs | Loaded | All | 13,312,036 | 247.89 | 83.83 |
+| Wide IDs | Resident | 4,096 | 11,240,164 | 170.79 | 14.41 |
+| Wide IDs | File | 4,096 | 11,261,008 | 150.01 | 3.25 |
+| Wide IDs | Resident | 256 | 10,906,420 | 174.18 | 19.62 |
+| Wide IDs | File | 256 | 11,238,584 | 447.82 | 2.91 |
+
+The additional one-million-row input has two predicates per subject,
+each with four consecutive objects. The start of each group of four
+uses an odd multiplicative permutation of 62-bit IDs. The fixture
+tests a large output with wide coordinate gaps. It is synthetic.
+
+Two mirrored starts contribute to each median. Combined times include
+source reads, independent size accounting, construction and a flush
+to the operating system. No durability sync is included. For the file
+arm `build_ns` includes writing and `write_ns` is zero to avoid double
+counting. The `build_write_ns` field covers the entire period for all
+three arms. Reported RSS includes file verification. The scratch file
+was empty in every process. Single-subject throughput regressed at
+4,096 and wide-ID throughput regressed at 256. The host was shared,
+so throughput differences need isolated repeats.
+
+```sh
+rustc +1.100.0 --edition=2021 -D warnings -O --test "$d/panel.rs" -o /tmp/tl-panel-tests
+/tmp/tl-panel-tests --test-threads=1
+nice -n 15 python3 -B "$d/stream_panel.py" "$new_pages" --paged \
+  --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/stream_panel.py" "$d/evidence/pages-v10.jsonl" --replay
+```
