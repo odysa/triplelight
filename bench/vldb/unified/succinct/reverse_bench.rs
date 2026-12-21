@@ -203,12 +203,14 @@ enum Strategy {
     Uniform,
     Adaptive,
     Pruned,
+    Shared,
+    All,
 }
 
 struct Panel {
     native: Production,
     order: Order,
-    pruned: bool,
+    variants: [Strategy; 3],
     succinct: Relation,
     lists: Postings,
     expanded: Option<frontier::Study>,
@@ -264,6 +266,8 @@ impl Panel {
                 | Strategy::Uniform
                 | Strategy::Adaptive
                 | Strategy::Pruned
+                | Strategy::Shared
+                | Strategy::All
         ) {
             work.read_bytes.to_string()
         } else {
@@ -298,19 +302,7 @@ impl Panel {
                 }
                 if self.expanded.is_some() {
                     arms.push(Strategy::Dense);
-                    if self.order == SPO {
-                        let first = if self.pruned {
-                            Strategy::Pruned
-                        } else {
-                            Strategy::Degree
-                        };
-                        arms.extend([first, Strategy::Uniform, Strategy::Adaptive]);
-                    } else {
-                        arms.extend([Strategy::Leaves16, Strategy::Leaves64, Strategy::Leaves256]);
-                    }
-                    if round > rounds * arms.len() {
-                        continue;
-                    }
+                    arms.extend(self.variants);
                 }
                 let first = (round + i) % arms.len();
                 arms.rotate_left(first);
@@ -324,13 +316,16 @@ impl Panel {
 
 fn main() {
     let args: Vec<_> = std::env::args().collect();
-    let pruned = args.len() == 10 && args[5] == "pruned";
-    let forward = pruned || (args.len() == 10 && args[5] == "forward");
-    let frontier = forward || (args.len() == 6 && args[5] == "frontier");
-    assert!(
-        args.len() == 5 || frontier,
-        "reverse_bench rows.bin db probes rounds [frontier | forward off degree uniform adaptive | pruned off pruned uniform adaptive]"
-    );
+    use Strategy::*;
+    let variants = match (args.len(), args.get(5).map(String::as_str)) {
+        (5,None)|(6,Some("frontier"))=> [Leaves16,Leaves64,Leaves256],
+        (10,Some("forward"))=>[Degree,Uniform,Adaptive],
+        (10,Some("pruned"))=>[Pruned,Uniform,Adaptive],
+        (10,Some("envelope"))=>[Pruned,Shared,All],
+        _=>panic!("reverse_bench rows.bin db probes rounds [frontier | forward off degree uniform adaptive | pruned off pruned uniform adaptive | envelope off pruned shared all]")
+    };
+    let forward = args.len() == 10;
+    let frontier = args.len() > 5;
     let q: usize = args[3].parse().unwrap();
     let rounds: usize = args[4].parse().unwrap();
     assert!(q > 0 && rounds > 0 && (frontier || rounds.is_multiple_of(12)));
@@ -380,6 +375,7 @@ fn main() {
             &lists,
             &succinct,
             &args[7..],
+            variants,
         ))
     } else {
         frontier.then(|| frontier::Study::new(&rows, &lists))
@@ -387,7 +383,7 @@ fn main() {
     let panel = Panel {
         native: Production::attach(&args[2]).unwrap(),
         order: if forward { SPO } else { POS },
-        pruned,
+        variants,
         succinct,
         lists,
         expanded,

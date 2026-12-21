@@ -147,19 +147,25 @@ impl Study {
         postings: &Postings,
         reference: &Relation,
         paths: &[String],
+        variants: [Strategy; 3],
     ) -> Self {
         let indices = std::array::from_fn(|i| {
             let bytes = std::fs::read(&paths[i]).unwrap();
             let index = Relation::open(&bytes).unwrap();
-            assert_eq!(index.decomposition(), reference.decomposition());
+            let index = match variants[i] {
+                Strategy::Shared => index.with_envelopes("shared"),
+                Strategy::All => index.with_envelopes("all"),
+                _ => index,
+            };
+            assert_eq!(index.decomposition()[..7], reference.decomposition()[..7]);
             assert_eq!(index.size().payload, reference.size().payload);
             assert_eq!(
                 index.count(super::SPO, &[], &mut Work::default()) as usize,
                 rows.len()
             );
-            let [masks, support, edges, ..] = index.decomposition();
+            let [masks, support, edges, .., envelope, exact, singletons] = index.decomposition();
             println!(
-                "# mode={i} image={} masks={masks} support={support} edges={edges}",
+                "# mode={i} image={} masks={masks} support={support} edges={edges} envelope={envelope} exact={exact} singletons={singletons}",
                 bytes.len()
             );
             index
@@ -181,8 +187,12 @@ impl Study {
             Strategy::Leaves16 | Strategy::Degree | Strategy::Pruned => {
                 q.index(&self.indices[0], order, w)
             }
-            Strategy::Leaves64 | Strategy::Uniform => q.index(&self.indices[1], order, w),
-            Strategy::Leaves256 | Strategy::Adaptive => q.index(&self.indices[2], order, w),
+            Strategy::Leaves64 | Strategy::Uniform | Strategy::Shared => {
+                q.index(&self.indices[1], order, w)
+            }
+            Strategy::Leaves256 | Strategy::Adaptive | Strategy::All => {
+                q.index(&self.indices[2], order, w)
+            }
             _ => unreachable!(),
         }
     }
