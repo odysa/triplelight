@@ -1,0 +1,33 @@
+{
+  "boot_policy": "pseudonymous common UUID",
+  "carry_protocol": "037b7ec7976618ef0e783d6dba27c7cf18712e6a",
+  "carry_reader": "48e53bca7f6d0393263bc73ea5f82a41db179a6a",
+  "control": "198e542090339656f5ed3cd02a8e35851b1cff90",
+  "host": "Darwin shared host",
+  "ingestion": "55fd50c1e349afde8d337f4d089cff0f5493d42e",
+  "os_cache": "uncontrolled",
+  "prefix_and_pair_protocol": "70cf320311942e81c1ba24b61af1b22fb8d262dc",
+  "run_protocol": "feb3127e03c0814214992efecfa49f8ccb112019",
+  "run_reader": "0c40cc94b9a0a77bdc86b6571bedfc87920dcdb2",
+  "sha256": {
+    "carry/complete.json": "4762b11816cab3b49bc4f8569db61c3606cdca452af7147ac00fdd7d237ed28a",
+    "carry/frames.json": "07b199e89b0c6a1df91861cd97844527af868365da84abf522db5fb13917fbb4",
+    "carry/samples.jsonl.gz": "dcc0364facadb459f26d0bd7f68a8ec4a8ca6c04fb75cbf7954fc108084e23c4",
+    "carry/setup.json": "e615297331d8eb5b11a03f6a79c40dde72911f6bd26f5002161b1b8b636f3a12",
+    "checks/failures.jsonl": "ffdb1f3c0315b65d155e9af301e109df3f9df8b24517ce83194c2b5846c8a513",
+    "checks/passed.jsonl": "821819dff5ad91bfa01d4c19022f4c288e29e7c73f9a98f1221e9cf38183a79f",
+    "checks/smoke-both.jsonl.gz": "7235685e87294a01a2061b72452cc8eae787847726798baf3be93e5d1abd1cf2",
+    "checks/smoke-ids.jsonl.gz": "d47f5a58beea02ec6ec4aee73bd1a50f3708c6b115cddc399cbc754588d195c3",
+    "runs/complete.json": "f96c856c44633c653d58e2a39af6c0f0400b6c00a8cb76adb59365d5652d751e",
+    "runs/frames.json": "07b199e89b0c6a1df91861cd97844527af868365da84abf522db5fb13917fbb4",
+    "runs/samples.jsonl.gz": "074c6567509d31e3e94d50f9027268cfe3012e64243764e94c37ce0f016e9ad9",
+    "runs/setup.json": "7249d05226d6e59e66d852ec3d496a64a20e884036943a4d911c1b9260689f5d",
+    "sp2/build.jsonl": "a22d9bac45bfabe00870c26598302e1815cc0cc45e846c5cf28dd6662f4117e8",
+    "sp2/pairs-v1.jsonl.xz": "88ca727744d4f494b4437b0ef23a98e570d499f904788e8bd2d04af1c3425e4d",
+    "sp2/pairs-v2.jsonl.xz": "36cc8184d8895367157111986078bd5bfa7066c5288f6bc41433f73e59f03584",
+    "sp2/pairs-v3.jsonl.xz": "efb0d4968d09457ae3c7770c2a2a16b3888b36fd314395153b924ee7a3b6a997",
+    "sp2/prefixes.jsonl.xz": "a41dfee2c30e1eb4eb1536a00b4e04f8512499aacba81c73f205d9dde43dfed8"
+  },
+  "timing_claims": false,
+  "version": "packed-donors-darwin-v1"
+}
