@@ -115,8 +115,9 @@ def inputs(folder):
     return result
 
 
-def fixed(graphs):
-    return dict(format="system-peers-v1", graphs=graphs, split="train", size=SIZE, schedule=list(schedule()),
+def fixed(graphs, *, legacy=False):
+    version = "system-peers-v1" if legacy else "system-peers-v2"
+    return dict(format=version, graphs=graphs, split="train", size=SIZE, schedule=list(schedule()),
                 warmups=1, timed_passes=PASSES - 1, body_bytes=BODY_LIMIT, request_seconds=REQUEST_SECONDS,
                 threads=CPU_COUNT, memory_mib=MEMORY_MIB, swap_bytes=0, scratch_budget=SCRATCH_BYTES,
                 triplelight=dict(stats=False, cache_mib=MEMORY_MIB // 2), native_sha256=NATIVE,
@@ -124,12 +125,19 @@ def fixed(graphs):
                 qlever_cache="clear-before-each", oxigraph="optimized", fuseki="tdb2-stats")
 
 
-def bag(body, *, qlever=False):
+def bag(body, *, qlever=False, virtuoso=False):
     """Commit to sorted column names and every complete typed row, retaining duplicates."""
+    require(not (qlever and virtuoso), "ambiguous result profile")
     data = parse(body)
     require(isinstance(data, dict) and data.keys() == ({"head", "results", "meta"} if qlever else {"head", "results"}),
             "SELECT envelope")
     head, result = data["head"], data["results"]
+    # Only the pinned Virtuoso endpoint may report these exact two flags.
+    # Neither flag is allowed to change term, ordering or multiplicity checks.
+    if virtuoso and isinstance(result, dict) and result.keys() != {"bindings"}:
+        require(result.keys() == {"bindings", "distinct", "ordered"}
+                and result["distinct"] is False and result["ordered"] is True, "Virtuoso metadata")
+        result = {"bindings": result["bindings"]}
     require(isinstance(head, dict) and head.keys() <= {"vars", "link"} and head.get("link", []) == []
             and isinstance(result, dict) and result.keys() == {"bindings"}, "SELECT structure")
     names, rows = head["vars"], result["bindings"]

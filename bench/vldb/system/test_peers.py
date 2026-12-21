@@ -29,6 +29,9 @@ class Contract(unittest.TestCase):
         with TemporaryDirectory() as root:
             plan = peers.fixed(peers.inputs(Path(root)))
             self.assertEqual(peers.digest(peers.encoded(plan)),
+                             "ef054518316626ae05d875790f6f4b1087104dea53134948ff038d71f385cf3b")
+            legacy = peers.fixed(plan["graphs"], legacy=True)
+            self.assertEqual(peers.digest(peers.encoded(legacy)),
                              "389d436d22245ceb2950e8e898a24534bbe6bd83113910cdfe027ee581738b55")
             self.assertEqual(len(plan["schedule"]), 84)
             for i in range(0, 84, 12):
@@ -69,6 +72,50 @@ class Contract(unittest.TestCase):
         self.assertNotIn("TL_SHARED_POS", observed[0])
         self.assertEqual(observed[0]["TL_CRJ"], "paired")
         self.assertNotIn("TL_CRJ", observed[1])
+
+    def test_virtuoso_metadata_only_on_registered_profile(self):
+        rows = [dict(s=dict(type="uri", value="urn:tl:1"))] * 2
+        data = peers.parse(body(["s"], rows))
+        expected = peers.bag(peers.line(data))
+        data["results"].update(ordered=True, distinct=False)
+        wire = peers.line(data)
+        self.assertEqual(peers.bag(wire, virtuoso=True), expected)
+        self.assertEqual(expected.count(b"\n"), 2)
+        with self.assertRaises(ValueError):
+            peers.bag(wire)
+        with self.assertRaises(ValueError):
+            peers.bag(wire, virtuoso=True, qlever=True)
+        for change in [{"ordered": 1}, {"distinct": 0}, {"ordered": False},
+                       {"extra": True}, {"distinct": True}, {"bindings": {}}]:
+            wrong = dict(data, results=dict(data["results"], **change))
+            with self.assertRaises(ValueError):
+                peers.bag(peers.line(wrong), virtuoso=True)
+        del data["results"]["distinct"]
+        with self.assertRaises(ValueError):
+            peers.bag(peers.line(data), virtuoso=True)
+
+    def test_transport_and_replay_do_not_share_profiles(self):
+        spec = dict(variables=["s"], query_sha256="c" * 64, typed=[0, peers.digest(peers.bag(body(["s"], [])))])
+        payload = peers.line(dict(head=dict(vars=["s"]), results=dict(bindings=[], ordered=True, distinct=False)))
+        wire = peers.digest(payload)
+        reply = dict(ns=1, bytes=len(payload), code=200, wire_sha256=wire, cache=None, status="complete")
+        with TemporaryDirectory() as root, patch.object(peers_http, "exchange") as send:
+            send.side_effect = lambda *a, **kw: (reply.copy(), payload)
+            capture = peers_http.Capture(Path(root))
+            result = capture.ask("host", "virtuoso", spec, b"x")
+            self.assertEqual(result["status"], "ok")
+            send.assert_called_once_with("host", b"x", False, send_close=False)
+            other = capture.ask("host", "base", spec, b"x")
+            self.assertEqual(other["status"], "invalid_answer")
+            archives = {wire: (Path(root) / "answers" / (wire + ".gz")).read_bytes()}
+            memo = {}
+            row = dict(index=0, id="q", iteration=1, **result)
+            spec["id"] = "q"
+            peers_audit.sample(row, 0, 1, spec, "virtuoso", archives, memo)
+            with self.assertRaises(ValueError):
+                peers_audit.sample(row, 0, 1, spec, "virtuoso", archives, memo, legacy=True)
+            with self.assertRaises(ValueError):
+                peers_audit.sample(row, 0, 1, spec, "base", archives, memo)
 
     def test_select_terms_and_multiplicity(self):
         term = dict(type="uri", value="urn:a")
@@ -215,7 +262,7 @@ class Replay(unittest.TestCase):
         reply = dict(ns=500, bytes=len(payload), code=200, wire_sha256=wire, cache=None, status="complete")
         with TemporaryDirectory() as root, patch.object(peers_http, "exchange", return_value=(reply, payload)):
             capture = peers_http.Capture(Path(root))
-            row = dict(index=2, id=spec["id"], iteration=0, **capture.ask(Mock(), False, spec, b""))
+            row = dict(index=2, id=spec["id"], iteration=0, **capture.ask(Mock(), "base", spec, b""))
             archives = {wire: (Path(root)/"answers"/(wire+".gz")).read_bytes()}
             peers_audit.sample(row, 2, 0, spec, "base", archives, {})
             row["typed"][1] = "a"*64

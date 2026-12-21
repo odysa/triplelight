@@ -72,9 +72,9 @@ def exchange(target, payload, clear, *, send_close=True):
     return dict(metrics, status=reason, ns=time.perf_counter_ns() - start), None
 
 
-def verify(body, spec, qlever):
+def verify(body, spec, qlever, *, virtuoso=False):
     try:
-        return classify(spec, bag(body, qlever=qlever))
+        return classify(spec, bag(body, qlever=qlever, virtuoso=virtuoso))
     except (KeyError, TypeError, ValueError, RecursionError):
         return dict(status="invalid_answer")
 
@@ -87,15 +87,16 @@ class Capture:
         for folder in ("answers", "errors"):
             (root / folder).mkdir()
 
-    def ask(self, target, clear, spec, payload):
-        record, body = exchange(target, payload, clear)
+    def ask(self, target, arm, spec, payload):
+        clear = arm == "qlever"
+        record, body = exchange(target, payload, clear, send_close=False)
         if body is None:
             return record
         wire = record["wire_sha256"]
         if record["status"] == "complete":
-            key = spec["query_sha256"], wire, clear, spec["typed"][1]
+            key = spec["query_sha256"], wire, arm, spec["typed"][1]
             if key not in self.verified:
-                self.verified[key] = verify(body, spec, clear)
+                self.verified[key] = verify(body, spec, clear, virtuoso=arm == "virtuoso")
             record.update(self.verified[key])
         folder = "answers" if "typed" in record else "errors"
         dest = self.root / folder / (wire + ".gz")

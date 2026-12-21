@@ -169,3 +169,34 @@ python3 -B -m unittest discover -s bench/vldb/engines -p test_measure.py
 A successful replay establishes coverage and receipt integrity. Inspect
 the per-engine exclusions, count term breakdown, launch stops, missing
 measurements and regressions before interpreting any speed comparison.
+
+## Two independently replayable transport versions
+
+The first measurement used driver
+`6a579268855fa003cbdd0b74da954a4bb1844a13`, protocol `system-peers-v1`.
+Its 84 launches remain in the record. Each Fuseki graph probe stopped
+at transport and all Virtuoso bodies were rejected before comparison.
+A separate loopback diagnosis with the same Fuseki jar on 5,000 generated
+triples isolated a request-side choice. With `Connection: close`, both
+the full export and its COUNT returned status 200 without a length or
+chunk frame. Omitting that header made both explicitly chunked. The
+reader must continue to reject an ambiguous or truncated body.
+
+Version `system-peers-v2` runs **all six** engines again. It omits the
+request header for all, opens a fresh client for each request, enforces
+the same bounded framing checks, and still closes the socket. It accepts
+the additional Boolean fields `distinct=false` and `ordered=true` only
+together, only with exactly those values, and only for Virtuoso. They
+are metadata. They do not authorize row reordering beyond the original
+unordered bag rule, duplicate removal, numeric conversion or repair of
+an RDF term. Capture and replay segregate profiles in their caches.
+Both canonicalizers read the original bytes.
+
+This amendment follows inspection of the first attempt. It retains
+both releases, policy, graph equations, request texts, order, resource
+limits and eligibility rule. The same training graphs have already been
+observed. Treat the repeat as a measurement with a repaired harness.
+Never pool timers across the two versions or replace failed first-run
+slots. Keep differences in graph exports, path multiplicity and COUNT
+terms in the respective ledgers, even when the underlying numeric
+values can be explained.
