@@ -75,7 +75,7 @@ impl<'a> Cursor<'a> {
         };
         if !range.is_empty() {
             for (i, r) in leaves.rows.iter().enumerate() {
-                w.read_bytes += 16;
+                w.read_bytes += leaves.row_bytes();
                 if cursor.filter.accepts(2, r.key[0]) && cursor.filter.accepts(1, r.key[1]) {
                     cursor.push(i, range.start, w);
                 }
@@ -95,7 +95,7 @@ impl<'a> Cursor<'a> {
         if s >= self.end {
             return;
         }
-        w.read_bytes += 16;
+        w.read_bytes += self.leaves.row_bytes();
         let [o, p] = row.key;
         let key = self.filter.key([self.leaves.subjects.get(s, w), p, o]);
         self.heap.push(Reverse((key, i, s)));
@@ -140,7 +140,7 @@ impl Terminals {
         }
         let mut n = 0;
         for row in &self.rows {
-            w.read_bytes += 16;
+            w.read_bytes += self.row_bytes();
             if filter.accepts(2, row.key[0]) && filter.accepts(1, row.key[1]) {
                 n += if filter.fixed[0].is_some() {
                     row.bits.test(r.start, w) as u64
@@ -178,7 +178,7 @@ impl Terminals {
         }
         let mut first = cold.map(|row| filter.key(row));
         for row in &self.rows {
-            w.read_bytes += 16;
+            w.read_bytes += self.row_bytes();
             let [o, p] = row.key;
             if !filter.accepts(1, p) || !filter.accepts(2, o) {
                 continue;

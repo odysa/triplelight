@@ -1,125 +1,47 @@
 //! Factor *all* occurrences of selected object labels out of both matrices.
-//! Each retained object owns one mask per predicate over a common, local
+//! Each retained object owns one set per predicate over a common, local
 //! subject alphabet. Every edge belongs to exactly one representation.
 mod join;
+mod members;
 mod probe;
+mod selection;
 
 use super::image::{malformed, Decoder, Encoder};
-use super::{distinct, Alphabet, Bits};
+use super::{Alphabet, Bits};
 use crate::contract::{Triple, Work};
-use std::collections::{BTreeSet, HashMap};
+use members::{Accumulator, Members};
+use selection::Policy;
+use std::collections::HashMap;
 use std::io;
 
-const CANDIDATES: usize = 4096;
 const MAX_ROWS: usize = 256;
 type Pair = [u64; 2];
 
 struct Row {
     key: Pair, // O,P
-    bits: Bits,
+    bits: Members,
 }
 
 pub(super) struct Terminals {
     subjects: Alphabet,
     rows: Vec<Row>,
-}
-
-/// Misra–Gries nominates a bounded set. Recount survivors exactly and
-/// include only frequencies strictly above the guaranteed threshold.
-fn frequent(input: &[Triple], budget: usize) -> (usize, Vec<u64>) {
-    let mut counts = HashMap::with_capacity(CANDIDATES);
-    let mut n = 0;
-    for [_, _, o] in distinct(input, &[]) {
-        n += 1;
-        if let Some(c) = counts.get_mut(&o) {
-            *c += 1;
-        } else if counts.len() < CANDIDATES {
-            counts.insert(o, 1usize);
-        } else {
-            counts.retain(|_, v| {
-                *v -= 1;
-                *v > 0
-            });
-        }
-    }
-    for c in counts.values_mut() {
-        *c = 0;
-    }
-    for [_, _, o] in distinct(input, &[]) {
-        if let Some(c) = counts.get_mut(&o) {
-            *c += 1;
-        }
-    }
-    let floor = (n / (CANDIDATES + 1) + 1).max(64);
-    let mut ranked: Vec<_> = counts.into_iter().filter(|&(_, c)| c >= floor).collect();
-    ranked.sort_unstable_by_key(|&(o, c)| (std::cmp::Reverse(c), o));
-    (n, ranked.into_iter().take(budget).map(|x| x.0).collect())
-}
-
-/// Reuse the sort needed for the residual object's local alphabet.
-/// Distinct SPO edges appear exactly once before this pass. The threshold
-/// leaves at most CANDIDATES survivors, independent of the input size.
-fn frequencies(sorted: &[u64], budget: usize) -> (usize, Vec<u64>) {
-    let n = sorted.len();
-    let floor = (n / (CANDIDATES + 1) + 1).max(64);
-    let mut ranked: Vec<_> = sorted
-        .chunk_by(|a, b| a == b)
-        .filter(|group| group.len() >= floor)
-        .map(|group| (std::cmp::Reverse(group.len()), group[0]))
-        .collect();
-    ranked.sort_unstable();
-    (n, ranked.into_iter().take(budget).map(|k| k.1).collect())
-}
-
-/// For a ranked object prefix of length j, a subject participates iff
-/// the minimum rank among its incident objects is below j. This prices
-/// every prefix in a single SPO pass, without building tentative masks.
-fn choose(input: &[Triple], budget: usize, sorted: Option<&[u64]>) -> Vec<Pair> {
-    let (n, labels) = match sorted {
-        Some(objects) => frequencies(objects, budget),
-        None => frequent(input, budget),
-    };
-    if labels.is_empty() {
-        return Vec::new();
-    }
-    let ranked: HashMap<_, _> = labels.iter().enumerate().map(|(i, &o)| (o, i)).collect();
-    let mut predicates = vec![BTreeSet::new(); labels.len()];
-    let mut first = vec![0; labels.len() + 1];
-    for group in input.chunk_by(|x, y| x[0] == y[0]) {
-        let mut rank = labels.len();
-        for &[_, p, o] in group {
-            if let Some(&j) = ranked.get(&o) {
-                rank = rank.min(j);
-                if predicates[j].len() <= budget {
-                    predicates[j].insert(p);
-                }
-            }
-        }
-        first[rank] += 1usize;
-    }
-    let mut keys = Vec::new();
-    let mut union = 0;
-    for (j, &o) in labels.iter().enumerate() {
-        union += first[j];
-        let rows = keys.len() + predicates[j].len();
-        // Limit the rounded raw mask payload to one byte per input edge.
-        // Directories, keys and alphabet are charged in addition to this.
-        if rows > budget || rows.saturating_mul(8 * union.div_ceil(64)) > n {
-            break;
-        }
-        keys.extend(predicates[j].iter().map(|&p| [o, p]));
-    }
-    keys.sort_unstable();
-    keys
+    signed: bool,
 }
 
 impl Terminals {
-    pub(super) fn shape(&self) -> [usize; 3] {
-        [
-            self.rows.len(),
-            self.subjects.len(),
-            self.rows.iter().map(|row| row.bits.ones()).sum(),
-        ]
+    pub(super) fn signed(&self) -> bool {
+        self.signed
+    }
+
+    pub(super) fn shape(&self) -> [usize; 7] {
+        let mut totals = [self.rows.len(), self.subjects.len(), 0, 0, 0, 0, 0];
+        for row in &self.rows {
+            totals[2] += row.bits.ones();
+            let (class, words) = row.bits.storage();
+            totals[3 + class] += 1;
+            totals[6] += 8 * (words + self.signed as usize);
+        }
+        totals
     }
 
     pub(super) fn factor(
@@ -130,42 +52,59 @@ impl Terminals {
         if budget == 0 || input.len() < 64 {
             return (None, Vec::new());
         }
-        let keys = choose(input, budget.min(MAX_ROWS), sorted);
+        Self::select(input, budget, sorted, Policy::configured())
+    }
+
+    fn select(
+        input: &[Triple],
+        budget: usize,
+        sorted: Option<&[u64]>,
+        policy: Policy,
+    ) -> (Option<Self>, Vec<u64>) {
+        let signed = policy.signed();
+        let (keys, n) = policy.choose(input, budget, sorted);
         if keys.is_empty() {
             return (None, Vec::new());
         }
-        let ids: HashMap<_, _> = keys.iter().enumerate().map(|(i, &k)| (k, i)).collect();
-        let mut support = Vec::new();
-        let mut masks = vec![Vec::new(); keys.len()];
+        let ids: HashMap<_, _> = keys.iter().enumerate().map(|(i, &(k, _))| (k, i)).collect();
+        let mut support = Vec::with_capacity(n);
+        let mut masks: Vec<_> = keys
+            .iter()
+            .map(|&(_, degree)| Accumulator::new(n, degree, signed))
+            .collect();
         let mut removed = vec![0; input.len().div_ceil(64)];
         for (i, &[s, p, o]) in input.iter().enumerate() {
             let Some(&j) = ids.get(&[o, p]) else {
                 continue;
             };
+            removed[i / 64] |= 1 << (i % 64);
+            if i > 0 && input[i] == input[i - 1] {
+                continue;
+            }
             if support.last() != Some(&s) {
-                if support.len().is_multiple_of(64) {
-                    for v in &mut masks {
-                        v.push(0u64);
-                    }
-                }
                 support.push(s);
             }
-            *masks[j].last_mut().unwrap() |= 1 << ((support.len() - 1) % 64);
-            removed[i / 64] |= 1 << (i % 64);
+            masks[j].push(support.len() - 1);
         }
+        assert_eq!(support.len(), n);
         let subjects = Alphabet::sorted(support).compact();
         let rows = keys
             .into_iter()
             .zip(masks)
-            .map(|(key, mut words)| {
-                words.shrink_to_fit();
-                Row {
-                    key,
-                    bits: Bits::from_words(subjects.len(), words),
-                }
+            .map(|((key, degree), mask)| {
+                let bits = mask.finish();
+                debug_assert_eq!(bits.ones(), degree);
+                Row { key, bits }
             })
             .collect();
-        (Some(Self { subjects, rows }), removed)
+        (
+            Some(Self {
+                subjects,
+                rows,
+                signed,
+            }),
+            removed,
+        )
     }
 
     /// The extraction unit is an entire O label. Project the remaining
@@ -180,6 +119,10 @@ impl Terminals {
         });
     }
 
+    fn row_bytes(&self) -> u64 {
+        16 + 8 * self.signed as u64
+    }
+
     fn at(&self, k: Pair, w: &mut Work) -> usize {
         self.rows.partition_point(|r| {
             w.read_bytes += 16;
@@ -187,10 +130,10 @@ impl Terminals {
         })
     }
 
-    fn lookup(&self, key: Pair, w: &mut Work) -> Option<&Bits> {
+    fn lookup(&self, key: Pair, w: &mut Work) -> Option<&Members> {
         let i = self.at(key, w);
         let row = self.rows.get(i)?;
-        w.read_bytes += 16;
+        w.read_bytes += self.row_bytes();
         (row.key == key).then_some(&row.bits)
     }
 
@@ -199,15 +142,31 @@ impl Terminals {
         self.subjects.encode(out)?;
         for r in &self.rows {
             out.payload(&r.key)?;
-            r.bits.encode(out)?;
+            r.bits.encode(out, self.signed)?;
         }
         Ok(())
     }
 
-    pub(super) fn decode(input: &mut Decoder, limit: usize) -> io::Result<Self> {
+    pub(super) fn decode(input: &mut Decoder, limit: usize, signed: bool) -> io::Result<Self> {
         let k = input.number()?;
         let n = input.number()?;
-        if k == 0 || k > MAX_ROWS || n == 0 || n > limit / k {
+        let rows_limit = if signed {
+            selection::SIGNED_ROWS
+        } else {
+            MAX_ROWS
+        };
+        let support_limit = if signed {
+            isize::MAX as usize / 24
+        } else {
+            limit
+        };
+        if k == 0
+            || k > rows_limit
+            || n == 0
+            || (!signed && n > support_limit / k)
+            || n > support_limit
+            || n.checked_mul(k).is_none()
+        {
             return Err(malformed());
         }
         let subjects = Alphabet::decode(input, n)?;
@@ -217,12 +176,65 @@ impl Terminals {
         let mut rows: Vec<Row> = Vec::with_capacity(k);
         for _ in 0..k {
             let key = [input.word()?, input.word()?];
-            let bits = Bits::decode(input, n)?;
+            let bits = Members::decode(input, n, signed)?;
             if bits.ones() == 0 || rows.last().is_some_and(|r| r.key >= key) {
                 return Err(malformed());
             }
             rows.push(Row { key, bits });
         }
-        Ok(Self { subjects, rows })
+        Ok(Self {
+            subjects,
+            rows,
+            signed,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Relation;
+    use super::*;
+    use crate::contract::{Index, ORDERS};
+
+    #[test]
+    fn signed_roundtrip_with_full_partial_and_sparse_slices() {
+        let mut input = Vec::new();
+        for s in 0..2048 {
+            input.push([s, 1, 0]);
+            if s % 257 != 0 {
+                input.push([s, 2, 1]);
+            }
+            if s % 24 == 0 {
+                input.extend([[s, 2, 2]; 2]);
+            }
+            if s % 2 == 1 {
+                input.push([s, 2, 3]);
+            }
+            input.push([s, 3, 9 + s]);
+        }
+        let unique: Vec<_> = super::super::distinct(&input, &[]).collect();
+        for policy in [Policy::Signed, Policy::Priced] {
+            let (leaves, excluded) = Terminals::select(&input, 64, None, policy);
+            let cold: Vec<_> = super::super::distinct(&input, &excluded).collect();
+            let mut index = Relation::construct(&cold, 0);
+            index.terminals = leaves;
+            let mut bytes = Vec::new();
+            index.write(&mut bytes).unwrap();
+            assert_eq!(&bytes[..8], b"TLSUCC05");
+            let index = Relation::open(&bytes).unwrap();
+            let mut copy = Vec::new();
+            index.write(&mut copy).unwrap();
+            assert_eq!(bytes, copy);
+            for order in ORDERS {
+                let mut expected = unique.clone();
+                expected.sort_unstable_by_key(|r| order.map(|j| r[j]));
+                let mut got = Vec::new();
+                index.visit(order, &[], 0, None, &mut Work::default(), &mut |row| {
+                    got.push(row);
+                    true
+                });
+                assert_eq!(expected, got);
+            }
+        }
     }
 }

@@ -129,9 +129,9 @@ impl Study {
             built.write(&mut bytes).unwrap();
             drop(built);
             let index = Relation::open(&bytes).unwrap();
-            let [n_rows, subjects, edges] = index.decomposition();
+            let [n_rows, subjects, edges, dense, included, excluded, slice_bytes] = index.decomposition();
             println!(
-                "# budget={budget} image={} masks={n_rows} support={subjects} edges={edges}",
+                "# budget={budget} image={} masks={n_rows} support={subjects} edges={edges} dense={dense} included={included} excluded={excluded} slice_bytes={slice_bytes}",
                 bytes.len()
             );
             index

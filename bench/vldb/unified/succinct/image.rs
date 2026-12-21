@@ -6,6 +6,7 @@ use super::{Relation, Terminals};
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const SIGNED: &[u8; 8] = b"TLSUCC05";
 const LEAVES: &[u8; 8] = b"TLSUCC04";
 const MAGIC: &[u8; 8] = b"TLSUCC03";
 const SEED: u64 = 0xfead_beef_2734_1001;
@@ -97,10 +98,10 @@ impl Relation {
             size: Size::default(),
         };
         writer.header(&[
-            u64::from_le_bytes(if self.terminals.is_some() {
-                *LEAVES
-            } else {
-                *MAGIC
+            u64::from_le_bytes(match &self.terminals {
+                Some(leaves) if leaves.signed() => *SIGNED,
+                Some(_) => *LEAVES,
+                None => *MAGIC,
             }),
             self.edges.len() as u64,
             self.subjects.len() as u64,
@@ -134,7 +135,7 @@ impl Relation {
         }
         let mut reader = Decoder(payload);
         let magic = reader.word()?.to_le_bytes();
-        if magic != *MAGIC && magic != *LEAVES {
+        if magic != *MAGIC && magic != *LEAVES && magic != *SIGNED {
             return Err(malformed());
         }
         let n = reader.number()?;
@@ -151,10 +152,11 @@ impl Relation {
         let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
         let edges = Bits::decode(&mut reader, n)?;
         let objects = Matrix::decode(&mut reader, n, domain[2].len(), false)?;
-        let terminals = if magic == *LEAVES {
+        let terminals = if magic == *LEAVES || magic == *SIGNED {
             Some(Terminals::decode(
                 &mut reader,
                 bytes.len().saturating_mul(8),
+                magic == *SIGNED,
             )?)
         } else {
             None
@@ -171,5 +173,30 @@ impl Relation {
             objects,
             terminals,
         })
+    }
+}
+
+#[cfg(test)]
+mod signed_tests {
+    use super::*;
+
+    #[test]
+    fn reject_corrupt_packed_membership_even_with_valid_framing() {
+        // One row on local IDs 0..127. Its base, key, tag and payload are
+        // explicit here to exercise validation below the outer checksum.
+        let read = |tag, word| {
+            let values = [1u64, 128, 1, 128, 0, 7, 9, tag, word];
+            let data: Vec<_> = values.into_iter().flat_map(u64::to_le_bytes).collect();
+            let mut d = Decoder(&data);
+            Terminals::decode(&mut d, data.len() * 8, true).is_ok() && d.0.is_empty()
+        };
+        assert!(read(2, 1 | (127 << 8)));
+        assert!(read((1 << 63) | 2, 1 | (127 << 8)));
+        assert!(!read(2, 1 | (1 << 8)));
+        assert!(!read(2, 3 | (2 << 8)));
+        assert!(!read(2, 1 | (128 << 8)));
+        assert!(!read(2, 1 | (3 << 8) | (7 << 16)));
+        assert!(!read(9, 0x0807060504030201));
+        assert!(!read(u64::MAX, 0));
     }
 }

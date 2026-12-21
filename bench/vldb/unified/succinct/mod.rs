@@ -134,8 +134,8 @@ impl Relation {
         }
     }
 
-    pub(super) fn decomposition(&self) -> [usize; 3] {
-        self.terminals.as_ref().map_or([0; 3], Terminals::shape)
+    pub(super) fn decomposition(&self) -> [usize; 7] {
+        self.terminals.as_ref().map_or([0; 7], Terminals::shape)
     }
 
     fn fixed(&self, order: Order, prefix: &[u64], w: &mut Work) -> Option<[usize; 3]> {

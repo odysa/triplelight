@@ -1,5 +1,5 @@
-use super::super::{Bits, Relation};
-use super::{probe::charge, Terminals};
+use super::super::Relation;
+use super::{probe::charge, Members, Terminals};
 use crate::contract::{Index, Order, Work};
 
 type Binding = (Order, [u64; 2]);
@@ -23,8 +23,8 @@ fn sp((order, key): Binding) -> [u64; 2] {
 impl Terminals {
     fn common_subjects(
         &self,
-        a: &Bits,
-        b: &Bits,
+        a: &Members,
+        b: &Members,
         w: &mut Work,
         out: Option<&mut dyn FnMut(u64) -> bool>,
     ) -> u64 {
@@ -49,7 +49,7 @@ impl Terminals {
     fn mixed_subjects(
         &self,
         base: &Relation,
-        row: &Bits,
+        row: &Members,
         cold: Binding,
         w: &mut Work,
         mut out: Option<&mut dyn FnMut(u64) -> bool>,
@@ -90,7 +90,7 @@ impl Terminals {
         let mut hot = Vec::new();
         let mut matches = 0;
         for row in &self.rows {
-            w.read_bytes += 16;
+            w.read_bytes += self.row_bytes();
             let [o, prop] = row.key;
             if prop == p
                 && row.bits.test(s, w)
