@@ -1,0 +1,317 @@
+{
+  "all_inputs": "e5e81a9a6b7e052da5051b43686696e93606566f17fae0d4e0d94528e9b6816d",
+  "cache_mib": 1024,
+  "files": {
+    "c2rpqs": "a3fa446a74c3c05a901708f41616d6d7861ddab7f082ce6107caeba372a7c233",
+    "multiple_bgps": "eda026a5b75018ce0c425d555bf357ddc3af361311ca7d84d9c8fb5ca583d348",
+    "opts": "e6f8d1a24df1af3893f3f7ce4a372c494f5d101133ce5398b59fbd79988f5c7a",
+    "paths": "d2a1aa87a2b256d22b71765648b7136eaa7942a8aa737e0b933e5106d2a81cec",
+    "single_bgps": "9cc37e9fab345adde151f04c3596c26cd716c049f1141cfb232f6cdfee53aa24"
+  },
+  "format": "component-panel-v1",
+  "groups": {
+    "controls": 3,
+    "index_over": 4,
+    "unresolved": 13
+  },
+  "historical": {
+    "http": "9e058f60dd314a0711e5440d3b65c548cc6a64b4c94dff52963cd889cc90c881",
+    "ids": "e94e18de5e54574ff9538835a9b4904e7aa6aef91023b6009576c5caa356967c",
+    "labels": "a67d737407528d43c6cebd5d597bd09796bee21684acd4b7f2b2ec6a6ad701dc"
+  },
+  "limits": {
+    "aligned": [
+      4096,
+      65536
+    ],
+    "off": null,
+    "scalar": [
+      4096,
+      65536
+    ],
+    "tiny": [
+      16,
+      64
+    ]
+  },
+  "max_bytes": 33554432,
+  "max_rows": 100000,
+  "memory": 33554432,
+  "real_attempts": 160,
+  "real_order": "aa6de908b0a114f69115c0b500b48e82aa0a739f1c24a40255eb8b3c53b81a3a",
+  "selected": "52ec15536a2b6ce9fa4acdb5b92dc10337628f334e2c765ab5f67702ecbc4532",
+  "source": "6767ee2612ad0cde510c3e2791f4ad7acf7794ab",
+  "startup_seconds": 30,
+  "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "synthetic": [
+    {
+      "depth": 1,
+      "detached": 1,
+      "expected_rows": 0,
+      "graph_sha256": "8641f96759fd1fef0e39eff6c6088b80c1a6e0f88732f9be5e306814ae907cea",
+      "label": "gap-small",
+      "passive": 4,
+      "pattern": "gap",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 777,
+      "width": 256
+    },
+    {
+      "depth": 1,
+      "detached": 768,
+      "expected_rows": 0,
+      "graph_sha256": "ef298eb540c9e6b3735e488da950ab2fec6da94349bf09d74066b6122362a7a8",
+      "label": "gap-large",
+      "passive": 1024,
+      "pattern": "gap",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 4865,
+      "width": 256
+    },
+    {
+      "depth": 1,
+      "detached": 1,
+      "expected_rows": 0,
+      "graph_sha256": "b233f9c3c6ee683123e14924820a724a2dff34dc00e9e05408661ce7634f04bb",
+      "label": "fragmented-small",
+      "passive": 4,
+      "pattern": "fragmented",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 777,
+      "width": 256
+    },
+    {
+      "depth": 1,
+      "detached": 768,
+      "expected_rows": 0,
+      "graph_sha256": "c524b9dc557c491d7d43b2e987c6683482dc22ca005b8724d313efd3e106587c",
+      "label": "fragmented-large",
+      "passive": 1024,
+      "pattern": "fragmented",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 4865,
+      "width": 256
+    },
+    {
+      "depth": 1,
+      "detached": 1,
+      "expected_rows": 0,
+      "graph_sha256": "b233f9c3c6ee683123e14924820a724a2dff34dc00e9e05408661ce7634f04bb",
+      "label": "reversed-small",
+      "passive": 4,
+      "pattern": "reversed",
+      "query_sha256": "7a2ef389ff105cabc03b9113fbd2c8a8a52d5b7b6fa521eb3d075fe80453d066",
+      "triples": 777,
+      "width": 256
+    },
+    {
+      "depth": 1,
+      "detached": 768,
+      "expected_rows": 0,
+      "graph_sha256": "c524b9dc557c491d7d43b2e987c6683482dc22ca005b8724d313efd3e106587c",
+      "label": "reversed-large",
+      "passive": 1024,
+      "pattern": "reversed",
+      "query_sha256": "7a2ef389ff105cabc03b9113fbd2c8a8a52d5b7b6fa521eb3d075fe80453d066",
+      "triples": 4865,
+      "width": 256
+    },
+    {
+      "depth": 1,
+      "detached": 1,
+      "expected_rows": 0,
+      "graph_sha256": "a1c141c91830c753007728ba27c139eb312833f4ba457050859ee0dce343fbb1",
+      "label": "free-small",
+      "passive": 4,
+      "pattern": "free",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 777,
+      "width": 256
+    },
+    {
+      "depth": 1,
+      "detached": 768,
+      "expected_rows": 0,
+      "graph_sha256": "6e03e958b83bd5fdf6bad4dee9fa93ebd199b02c22d0c78c075e8877f93c17e7",
+      "label": "free-large",
+      "passive": 1024,
+      "pattern": "free",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 4865,
+      "width": 256
+    },
+    {
+      "depth": 1,
+      "detached": 1,
+      "expected_rows": 4,
+      "graph_sha256": "d085af83ee604dce0bea184a949db3ae3b73f6a76698413b4b733afa018d49b1",
+      "label": "first-small",
+      "passive": 4,
+      "pattern": "first",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 778,
+      "width": 256
+    },
+    {
+      "depth": 1,
+      "detached": 768,
+      "expected_rows": 1024,
+      "graph_sha256": "4664fd9c7f6a430c5c4d315d5b2051ce2a4d761a2a20d9c6eaccf25c39a62d50",
+      "label": "first-large",
+      "passive": 1024,
+      "pattern": "first",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 4866,
+      "width": 256
+    },
+    {
+      "depth": 1,
+      "detached": 1,
+      "expected_rows": 4,
+      "graph_sha256": "fa1ea8e3e6b8b3b8ffd1828522598620095b7d668d42dffd3a60ad9385926bcb",
+      "label": "last-small",
+      "passive": 4,
+      "pattern": "last",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 778,
+      "width": 256
+    },
+    {
+      "depth": 1,
+      "detached": 768,
+      "expected_rows": 1024,
+      "graph_sha256": "7613ee84279a7b95effe55e40f3916112b90ab81f16deec02e7d7409529b8d99",
+      "label": "last-large",
+      "passive": 1024,
+      "pattern": "last",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 4866,
+      "width": 256
+    },
+    {
+      "depth": 3,
+      "detached": 1,
+      "expected_rows": 8,
+      "graph_sha256": "9c4665aa7d59fae187045c06c53e25fd8fecac4f9d6a68e340adc73eff51e424",
+      "label": "duplicate-small",
+      "passive": 4,
+      "pattern": "duplicate",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 782,
+      "width": 256
+    },
+    {
+      "depth": 3,
+      "detached": 768,
+      "expected_rows": 2048,
+      "graph_sha256": "10851fd8812da3ed970a8b6ae188264b8b8562a514a25dfd284ef7029fe390b2",
+      "label": "duplicate-large",
+      "passive": 1024,
+      "pattern": "duplicate",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 4870,
+      "width": 256
+    },
+    {
+      "depth": 1,
+      "detached": 1,
+      "expected_rows": 0,
+      "graph_sha256": "8641f96759fd1fef0e39eff6c6088b80c1a6e0f88732f9be5e306814ae907cea",
+      "label": "direct-small",
+      "passive": 4,
+      "pattern": "direct",
+      "query_sha256": "4e6a689b2476af623fd05e6b2ca703d76a41b4a05e849418ddc7841138175342",
+      "triples": 777,
+      "width": 256
+    },
+    {
+      "depth": 1,
+      "detached": 768,
+      "expected_rows": 0,
+      "graph_sha256": "ef298eb540c9e6b3735e488da950ab2fec6da94349bf09d74066b6122362a7a8",
+      "label": "direct-large",
+      "passive": 1024,
+      "pattern": "direct",
+      "query_sha256": "4e6a689b2476af623fd05e6b2ca703d76a41b4a05e849418ddc7841138175342",
+      "triples": 4865,
+      "width": 256
+    },
+    {
+      "depth": 16,
+      "detached": 1,
+      "expected_rows": 0,
+      "graph_sha256": "9f1f17104a1bdca4c23ac44cfb55f78af973764996bcbbb5fd8817ce79c836ff",
+      "label": "depth-16",
+      "passive": 4,
+      "pattern": "gap",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 28,
+      "width": 1
+    },
+    {
+      "depth": 17,
+      "detached": 1,
+      "expected_rows": 0,
+      "graph_sha256": "48ca4bd79e0374c1d7e323de2280f8c8b8597f3177a0337648b39d10c5a8edb1",
+      "label": "depth-17",
+      "passive": 4,
+      "pattern": "gap",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 29,
+      "width": 1
+    },
+    {
+      "depth": 4096,
+      "detached": 1,
+      "expected_rows": 0,
+      "graph_sha256": "40aa06c450e6ddbd992bd63316e1e2b3c70448e962696e0c844850736b4e4b2e",
+      "label": "depth-4096",
+      "passive": 4,
+      "pattern": "gap",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 4108,
+      "width": 1
+    },
+    {
+      "depth": 4097,
+      "detached": 1,
+      "expected_rows": 0,
+      "graph_sha256": "e47b411bdbb46999f60d9aed8221ee90dd76550e4da667538980759d088d46e7",
+      "label": "depth-4097",
+      "passive": 4,
+      "pattern": "gap",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 4109,
+      "width": 1
+    },
+    {
+      "depth": 1,
+      "detached": 1,
+      "expected_rows": 0,
+      "graph_sha256": "3d1cc4c43ddc4776acf23b68ea6ca2beaffc0c6339a543674273c2556b4b7d68",
+      "label": "work-16380",
+      "passive": 4,
+      "pattern": "free",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 49149,
+      "width": 16380
+    },
+    {
+      "depth": 1,
+      "detached": 1,
+      "expected_rows": 0,
+      "graph_sha256": "fe9251db7cc7830d18c83a0a2f02868297898368053cbc712888912c03b1043b",
+      "label": "work-16384",
+      "passive": 4,
+      "pattern": "free",
+      "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+      "triples": 49161,
+      "width": 16384
+    }
+  ],
+  "synthetic_attempts": 352,
+  "synthetic_order": "fa1f53dd4a54819417a5a298bb6c18aaf6f1c6c90fbe081e68f17c57e76f599b",
+  "timeout_seconds": 8,
+  "triples": 1253567798,
+  "wall_seconds": 10
+}
