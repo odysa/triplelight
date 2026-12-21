@@ -936,3 +936,59 @@ The [follow-up panel](../bench/vldb/unified/succinct/results/transport-a31.jsonl
 | + compact | 130 | 394 | 422 | 422 | 428 | 1.833 |
 
 The lists and compact rows are alternatives on top of paired writes. Both use the fan cursors. The compact row peaked at 165,150,720 B process RSS. Selection remains provisional. Changes to POS in the fan and paired variants with no corresponding work change illustrate the noise in these local timings.
+
+## A32–A34 bounded owner navigation
+
+Global propagation needs at least one tag per edge. A32 `723fa553` binds just a high prefix of O. Split the Y interval by its leading digits until it contains at most `C` occurrences or represents one complete object. Visit the zero child first. Each surviving tile therefore covers a disjoint consecutive interval of O keys, in ascending order. A giant terminal tie can be streamed in smaller pieces for POS and OPS. OSP must sort all ties on its SP key. A preflight checks for giant OSP ties and defers the entire call before emission if necessary.
+
+For two positions `i<j` in one tile, their inverse positions in Y's parent are ordered because each is the select of the same digit at increasing rank. Induct over the fixed high digits. Source PSO positions therefore increase, and B owner ranks are nondecreasing. Within one predicate the distinct PS ranks recover increasing SP positions by exactly the same argument on X. Hence two stacks, each holding one sequential select cursor per level, suffice to reconstruct all owners. A repeated group uses its previous tag. A change of polarity, backwards jump, gap over 128 ranks or walk over eight words resets the affected cursor via ordinary select. All speculative word reads and resets count. The scan then carries tags only through the remaining suffix levels of Y.
+
+The upper bound is two `C`-word planes plus fixed cursor and call-stack state, independent of the number of edges. For a prefix of depth `d` and size `k` the Y cursor stack makes `kd` selects. Bounded gaps reuse words. An adversarial sparse path can still force binary anchors on nearly every call. This is a workspace guarantee. It does not imply a sublinear-time result for enumerating an unbounded output. One initial test failed because a 128-slot budget that rejected an entire 4,097-row array now streamed the query successfully. The revised tests exercise the original full-plane refusal, a successful 17-tag tiled traversal and rejection when even one two-plane entry cannot fit.
+
+### A33 a temporary index on owner slack
+
+When the predicate alphabet has at most 256 symbols and the memory check admits the extra work, `434927fc` can replace the second cursor stack by a temporary PS-to-S map. Restore X into a byte plane. For a predicate with `g` groups let `s_i` be its zero-based i-th subject ordinal. Strict increase implies that `x_i = s_i-i` is nondecreasing in `[0,S-g]`. A complete support stores no symbols. Otherwise select `b` in {8,16,32} minimizing
+
+```text
+g b / 8 + 4 floor((S-g) / 2^b).
+```
+
+Store low bits in whole bytes and a cumulative end for every high bucket except the last. The current high bucket advances while its end does not exceed `i`. Its index and low bits recover `x_i`, hence `s_i`. Empty buckets need no special case. A Y tile visits PS ordinals in increasing order, so its cursor never needs to retreat. For `P` predicates and `m` groups, total temporary map data `M` and run-header size `R`, the guarded byte bound is `P R + max(2m, m+M, M+8C)`, plus the role-offset reservation and stack guard. If rejected, the original monotone cursor path remains available. `TL_SUCCINCT_OWNERS=rows` stores four-byte differences everywhere for an ablation. `gaps` uses the width rule. The byte alphabet is an eligibility choice for this temporary map. There is no new on-disk structure.
+
+### A34 words of prefix membership without stored masks
+
+A34 `f7e4668e` implements a second way to invert a fixed prefix, using the same stable-subsequence fact. For a slice of up to 64 bits at level `j` let `E` mark the positions with the requested polarity. Ask level `j+1` for exactly `popcount(E)` membership bits, in order. Deposit the result at the set positions of `E`. The deepest layer returns its own `E`. The parent candidates and the child's consecutive input positions are in order-preserving bijection, proving by induction that the returned word marks exactly the source positions with the entire prefix. Every gate keeps a single current bitplane word, an offset and a polarity. It can begin unaligned, retaining the unused suffix for the next request. No full-length masks are formed.
+
+With `r_j` the number of positions still admitted before digit `j`, the stream reads at most `sum_j(ceil(r_j/64)+1)` payload words for one tile, plus the rank setup. It processes `O(d ceil(r_0/64))` small recursive calls at worst. This can backfire for many tiny tiles because each restarts at the same source range. `TL_SUCCINCT_STEP=pull` uses the sparse software bit deposit. `table` instead splits the availability word into bytes. Each byte mask `m` has `2^popcount(m)` valid packed inputs, so concatenating all small tables needs just `3^8 = 6,561` bytes plus 512 bytes of base addresses. The count follows by the binomial theorem. This constant table and the A28 route table belong to executable memory, shared across queries and independent of the graph. They are absent from the index image.
+
+```mermaid
+flowchart LR
+    subgraph prior["Whole graph"]
+        X["All SP owners"] --> B["Expand all n tags"]
+        B --> Y["Carry all Y digits"]
+    end
+    subgraph bounded["Disjoint high-O intervals"]
+        P["Numeric prefix partition"] --> J["Select cursor or word pull"]
+        J --> A["Increasing B group ranks"]
+        A --> L["X cursor or owner slack"]
+        L --> T["At most C tags"]
+        T --> C["Carry only remaining digits"]
+        C --> O["Emit leaf or sort OSP ties"]
+    end
+```
+
+### Fixed workspace versus global reconstruction
+
+The [A34 process ledger](../bench/vldb/unified/succinct/results/transport-a34.jsonl) uses the same 10M image, with `TL_SUCCINCT_TILE=524288` for the bounded arms. Two tile planes consume 4,194,304 B. The temporary owner map is optional and charged separately within the original 64 MiB limit. The global control enables all A31 switches. Other arms use the same controls plus the specified tile options. Each of seven proof processes checks 4M POS and 10M OPS, POS and OSP against independent SHA-256. Six balanced rotations time the first three scans, bracketed by two processes using independent selects. Audit using `python3 "$U/transport_panel.py" --study a34`. Use the same flag to replay. Median times are milliseconds.
+
+| Method | POS 4M | OPS 10M | POS 10M | Median CPU s | Maximum RSS B |
+|---|---:|---:|---:|---:|---:|
+| Tiled, independent selects | 3,166 | 8,985 | 5,462 | 14.722 | 77,447,168 |
+| Global A31 | 136 | 403 | 484 | 1.049 | 161,857,536 |
+| Tiled, cursor | 323 | 1,838 | 1,087 | 3.255 | 79,413,248 |
+| Cursor + owner rows | 313 | 1,164 | 1,045 | 2.569 | 103,530,496 |
+| Cursor + owner gaps | 306 | 1,125 | 978 | 2.413 | 87,670,784 |
+| Pull + gaps | 245 | 889 | 875 | 2.054 | 88,457,216 |
+| Byte table + gaps | 203 | 795 | 812 | 1.829 | 87,670,784 |
+
+Independent selects use `TL_SUCCINCT_STEP=seek`. The cursor is the default within opted-in tiles. The owner rows, owner gaps and word pulls use the respective variables above. All tiled arms stream the same number of output triples. On OPS the cursor reduced nominal image reads from 9,761,216,296 to 992,961,312 bytes. Reusable owner gaps cut them to 170,741,432. The table version read 187,439,616 bytes because the high planes are revisited per tile. It took less CPU than the cursor variant and 74% more than global A31, at 54% of its peak RSS. The owner map costs another query-time stable transpose of four million groups. No result establishes that a particular tile size scales to billion-edge scans, nor that the byte table helps on another CPU.
