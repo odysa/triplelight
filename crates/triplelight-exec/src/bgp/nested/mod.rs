@@ -3,6 +3,7 @@
 //! The flat-row planner chooses fixed or greedy execution and other
 //! operators continue to see the same evaluation entry points.
 mod anchor;
+mod lookahead;
 mod seed;
 
 use super::{Bgp, Consumer, FilterRows, HashSet, Selection, Slot, Snapshot, TermId, Trace};
@@ -18,10 +19,10 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         bound: &mut HashSet<usize>,
         post: &mut Consumer<'_>,
         selection: &mut Option<Selection<'_>>,
-        trace: Option<&mut Trace>,
+        mut trace: Option<&mut Trace>,
     ) -> Vec<TermId> {
         let t = trace.is_some().then(std::time::Instant::now);
-        let input = rows.len();
+        let mut input = rows.len();
         let union = post
             .distinct
             .as_mut()
@@ -30,6 +31,20 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         let (mut out, access) = if !fused && self.retain_members(pat, &mut rows) {
             (rows, "member-merge")
         } else {
+            // Greedy execution withholds the test while an earlier
+            // rejection could still change a subsequent order choice.
+            // Keep in-place member merges and other consumers untouched.
+            let _slack = if selection.is_some() && post.filter.is_none() && post.distinct.is_none()
+            {
+                let held = self.select_bound(&mut rows, bound, selection, trace.as_deref_mut());
+                if rows.is_empty() {
+                    return Vec::new();
+                }
+                input = rows.len();
+                held
+            } else {
+                None
+            };
             let result = if let Some(out) = union {
                 (out, "witness-union")
             } else if selection.is_some()
@@ -110,6 +125,16 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
             && post.filter.is_none()
             && post.distinct.is_none();
         let mut seed = self.seed_mode(pats.len(), &rows, post, selection);
+        let preview = selection.is_some()
+            && !order_free
+            && leaves.is_empty()
+            && self.ranges.is_none()
+            && post.filter.is_none()
+            && post.distinct.is_none()
+            && rows.len() == w
+            && bound.is_empty()
+            && super::selection::bound_enabled();
+        let mut pinned = false;
         let mut sampled_steps = 0usize;
         while !remaining.is_empty() && !rows.is_empty() {
             let choice = if sample {
@@ -117,7 +142,9 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
             } else {
                 None
             };
-            let k = if let Some(k) = choice {
+            let k = if pinned {
+                0
+            } else if let Some(k) = choice {
                 sampled_steps += 1;
                 if rows.is_empty() {
                     break;
@@ -176,9 +203,27 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
                     return out;
                 }
             }
-            // Early removal could change the sample used to choose the
-            // next pattern. Wait until there is at most one choice.
-            let active = if remaining.len() <= 1 {
+            // The unfiltered first binding determines each future choice.
+            // Prove all such choices before testing the first key. On a
+            // decline, keep waiting until at most one pattern remains.
+            let pin = if preview
+                && !pinned
+                && let Some((key, _)) = selection
+            {
+                self.pin_selection(
+                    pats,
+                    pi,
+                    &mut remaining,
+                    &rows,
+                    &bound,
+                    *key,
+                    trace.as_deref_mut(),
+                )
+            } else {
+                None
+            };
+            pinned |= pin.is_some();
+            let active = if pinned || remaining.len() <= 1 {
                 &mut *selection
             } else {
                 &mut None
@@ -192,6 +237,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
                 active,
                 trace.as_deref_mut(),
             );
+            drop(pin);
         }
         if sampled_steps > 0
             && let Some(trace) = trace

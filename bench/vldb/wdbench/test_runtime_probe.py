@@ -36,6 +36,17 @@ class RuntimeProbe(unittest.TestCase):
                 self.assertEqual(worker_env(probe), dict(diagnostics, TL_CRJ="meeting",
                                                          TL_CRJ_FACTOR="cells", TL_CRJ_SWEEP=sweep))
 
+    def test_bound_membership_is_explicit_even_without_a_crj_scheduler(self):
+        with patch.dict(os.environ, dict(TL_CRJ_SELECT="bound"), clear=True):
+            self.assertEqual(worker_env(SimpleNamespace()), {})
+            self.assertEqual(worker_env(SimpleNamespace(crj_select="bound")),
+                             {"TL_CRJ_SELECT": "bound"})
+            self.assertEqual(worker_env(SimpleNamespace(crj_select="bound", crj="slot4")),
+                             {"TL_CRJ_SELECT": "bound", "TL_CRJ": "slot4"})
+            for bad in ("", "all", "off", True, 1):
+                with self.assertRaises(ValueError):
+                    worker_env(SimpleNamespace(crj_select=bad))
+
     def test_malformed_probe_options_are_rejected(self):
         for kwargs in (dict(memory_spill_rows=4), dict(memory_log="x", memory_spill_rows=-1),
                        dict(memory_log="x", memory_spill_rows=True), dict(repr_intersect="typo"),
