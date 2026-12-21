@@ -272,6 +272,7 @@ def replay(path):
     require(footer["complete"] and head["arms"] in arms[head["format"]],"panel")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and
             all(head[k]==footer[k] for k in ("boot","binary")),"identity")
+    pending_scan = pending_peek = None
     for row,expected in zip(rows,packet(head),strict=True):
         c,arm,k,task,rank=expected
         require(tuple(row[f] for f in ("case","layout","k","task","order"))==expected,"order")
@@ -297,11 +298,17 @@ def replay(path):
                 pair={key:ordered_check.Pair(plans[key],key!="direct") for key in READERS[head["format"]]}
         if task.startswith("scan_"):
             direct,=row["events"]
-            pair[task[5:]].scan(rank,direct,e)
+            require(pending_scan is not None and pending_scan["order"]==rank,"missing paired scan")
+            key=task[5:]
+            pair[key].scan(rank,direct,pending_scan)
+            if key==READERS[head["format"]][-1]:
+                pending_scan=None
             continue
         if task.startswith("peek_"):
             require(row["image_sha256"]==build["image_sha256"],"changed direct archive")
             key=task[5:]
+            require(pending_peek is not None,"missing paired prefix")
+            rec,prefix=pending_peek
             values=pair[key].finish(row["events"],prefix)
             if key=="direct":
                 rec.update(values)
@@ -310,6 +317,7 @@ def replay(path):
             if key==READERS[head["format"]][-1]:
                 if head["format"]==ROUTES:
                     route_check.reconcile(rec)
+                pending_peek=None
                 yield rec
             continue
         if task=="scan":
@@ -334,6 +342,9 @@ def replay(path):
             peak_axis=max(peak_axis,e["peak_axis_bytes"])
             queued=max(queued,e["peak_pending_rows"])
             scan_ns+=e["ns"]
+            if head["format"] in READERS:
+                require(pending_scan is None,"unconsumed paired scan")
+                pending_scan=e
         if task!="peek":
             continue
         require(row["image_sha256"]==build["image_sha256"],"file changed")
@@ -373,9 +384,11 @@ def replay(path):
                 rec.update(patched=build["positions"]["patched"],moved=build["positions"].get("moved",0),
                            support=build["positions"]["support"])
         if head["format"] in READERS:
-            prefix=row["events"]
+            require(pending_peek is None,"unconsumed paired prefix")
+            pending_peek=rec,row["events"]
         else:
             yield rec
+    require(pending_scan is None and pending_peek is None,"incomplete pair")
 
 
 def main():

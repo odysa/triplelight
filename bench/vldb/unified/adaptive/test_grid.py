@@ -48,6 +48,10 @@ def observations(mode,k,revision):
     return builds,scans
 
 
+def peak(scans, case="skew"):
+    return max(s["peak_pending_rows"] for s in scans if s["case"] == case)
+
+
 class Grid(unittest.TestCase):
     def test_weighted_thresholds_on_mixed_shapes(self):
         rng = random.Random(913)
@@ -148,7 +152,6 @@ class Grid(unittest.TestCase):
                     self.assertEqual(b["file_read_bytes"],b["file_bytes"])
                     self.assertTrue(b["oracle"])
                 if new=="rolling" and width==256:
-                    peak=lambda scans:max(s["peak_pending_rows"] for s in scans if s["case"]=="skew")
                     self.assertGreater(peak(chosen),peak(baseline))
                     self.assertLess(after["skew"]["length"],before["skew"]["length"])
         self.assertEqual(count,384)
@@ -172,7 +175,6 @@ class Grid(unittest.TestCase):
                         self.assertEqual(a[field],b[field])
                 self.assertLess(after["skew"]["length"],before["skew"]["length"])
                 if new=="dynamic":
-                    peak=lambda scans:max(s["peak_pending_rows"] for s in scans if s["case"]=="skew")
                     self.assertGreater(peak(chosen),peak(baseline))
         self.assertEqual(count,192)
 
@@ -208,7 +210,6 @@ class Grid(unittest.TestCase):
                 self.assertEqual(braid["ops_rows"],0)
                 self.assertGreater(braid["unordered"],0)
                 self.assertGreater(2*braid["unordered_rows"],after["braid"]["audit"]["rows"])
-                peak=lambda scans,case:max(s["peak_pending_rows"] for s in scans if s["case"]==case)
                 self.assertLess(peak(chosen,"braid"),peak(baseline,"braid"))
                 if width==256:
                     self.assertGreater(after["braid"]["length"],before["braid"]["length"])
