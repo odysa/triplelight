@@ -805,3 +805,88 @@ nice -n 15 python3 -B "$d/panel.py" "$new_cover" --binary /tmp/tl-panel \
   --arms six matched margins cover trained_cover dual
 python3 -B "$d/panel.py" "$d/evidence/cover-v4.jsonl" --replay
 ```
+
+### Eliminating independent decisions before building the cut
+
+The long chains were especially costly on ontology. Only pairs touching
+a failed singleton probe need a graph vertex. Between these retained
+pairs, fix the two endpoint decisions x and y and minimize every
+interior decision by a forward pass. Put a virtual zero decision
+outside each end of each axis. In a segment, include the right unary
+price and exclude the left, so every real unary is charged once.
+
+For each possible left boundary state keep the accumulated costs
+(U,V) of reaching the previous position unselected or selected.
+The starting cost is zero for the chosen state and infinity for the
+other. At the next pair let D be the integer byte term times B,
+P be B when its start has a partial preceding byte and zero otherwise,
+T be 12B + A, and H the forecast cost of skipping it. Update by
+
+```text
+U' = H + min(U, V + P)
+V' = D + min(U + T, V).
+```
+
+This recurrence enumerates the only two possible predecessors.
+It stores four predecessor bits in one byte per pair, one for each
+combination of left boundary state and ending state. The final
+segment ends at a virtual zero pair. Prices H above T + D + B
+can be clamped to T + D + B + 1 because selecting that pair costs
+at most T + D + B extra and never violates a coverage constraint.
+This also bounds accumulated costs under the u32 edge limit.
+
+For a segment with retained endpoints, the four costs are a, b, c, d
+in order 00, 01, 10, 11. Each transition table is submodular because
+charging a change has nonnegative cost. Their sum is submodular.
+Minimizing interior variables preserves this property. In particular,
+take optimal interior assignments for boundaries 01 and 10. Their
+coordinatewise minimum and maximum give feasible witnesses for 00
+and 11, whose combined cost is at most b+c. Thus a+d ≤ b+c.
+An equivalent graph charge for the segment is
+
+```text
+a + (c−a) x + (d−c) y + (b+c−a−d) y (1−x).
+```
+
+Negative unary differences become positive fees on the opposite
+assignment plus a constant. The last coefficient is nonnegative.
+One directed link and two unary charges therefore replace the entire
+segment. A virtual boundary leaves at most one unary charge. After
+solving the reduced cut, unwind each segment in reverse using its
+two boundary states and the predecessor bits. This proves equal
+optimum price. Tied choices can produce different images and reads.
+
+For K exceptional cells the graph now has at most 2K+2 vertices and
+O(K+1) arcs. The linear passes over E edges and R+C endpoints remain.
+The builder still holds overlapping streams, degree arrays and pair
+state. This change does not give an external-memory bound.
+
+The [reduced solver ledger](../bench/vldb/unified/adaptive/evidence/transfer-v4.jsonl)
+uses `406c2571c855f3ea6cae50b993b7e9587afc35a2`. All 48 starts finished,
+and the small reader and price oracle still passed. The minimum-byte
+image price matched the prior solver for every case. On ontology the
+chosen solution moved 96 bytes from low labels to run records. The
+trained citation solution used seven fewer bytes at its forecast
+objective. The ledger does not directly measure the objective value.
+
+| Input | Cover before ms | Cover after ms | Trained before ms | Trained after ms | Dual after ms |
+|---|---:|---:|---:|---:|---:|
+| Ontology | 216.12 | 13.31 | 217.41 | 12.25 | 4.51 |
+| Citations | 48.20 | 25.18 | 56.14 | 26.46 | 25.96 |
+| Random | 235.52 | 82.42 | 377.98 | 91.53 | 68.85 |
+| Repeated | 50.78 | 49.56 | 54.55 | 48.46 | 44.77 |
+| Complete | 33.68 | 32.75 | 53.11 | 43.22 | 46.51 |
+| Hubs | 59.73 | 55.79 | 74.55 | 61.84 | 58.05 |
+
+These medians come from two separate training panels on a shared
+host. Even the unchanged dual citation control moved from 17.97 to
+25.96 ms. Timing ratios here motivate further experiments. The
+structural claim is the reduction in graph size and preservation of
+the minimum objective.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_transfer" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six cover trained_cover dual
+python3 -B "$d/panel.py" "$d/evidence/transfer-v4.jsonl" --replay
+```

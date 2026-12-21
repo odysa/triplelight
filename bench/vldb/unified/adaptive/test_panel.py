@@ -10,6 +10,16 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_boundary_elimination_preserves_the_minimum_image_price(self):
+        original = {(r["data"], r["arm"]): r for r in panel.replay(ROOT / "cover-v4.jsonl")}
+        optimized = panel.replay(ROOT / "transfer-v4.jsonl")
+        self.assertEqual(sum(r["n"] for r in optimized), 48)
+        for row in optimized:
+            other = original[row["data"], row["arm"]]
+            if row["arm"] != "trained_cover":
+                self.assertEqual(row["bytes"], other["bytes"])
+            self.assertEqual(row["payload"], other["payload"])
+
     def test_covered_and_fully_materialized_labels(self):
         results = panel.replay(ROOT / "cover-v4.jsonl")
         self.assertEqual(sum(r["n"] for r in results), 72)
