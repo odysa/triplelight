@@ -4,6 +4,7 @@
 use super::super::bands::WindowMode;
 use super::{scale, OnceLock, Order, Relation, Triple, Work};
 
+mod root;
 #[cfg(test)]
 mod tests;
 
@@ -12,6 +13,7 @@ thread_local! {
     static RECEIPT: std::cell::Cell<[u64; 28]> = const { std::cell::Cell::new([0; 28]) };
 }
 
+#[derive(Clone, Copy)]
 struct Plan {
     order: Order,
     bounds: (u64, Option<u64>),
@@ -28,13 +30,20 @@ enum Source {
     Staged,
 }
 
-fn enabled() -> Option<(u32, Source, WindowMode)> {
-    static POLICY: OnceLock<Option<(u32, Source, WindowMode)>> = OnceLock::new();
+#[derive(Clone, Copy)]
+enum Route {
+    Root,
+    Detached(u32),
+}
+
+fn enabled() -> Option<(Route, Source, WindowMode)> {
+    static POLICY: OnceLock<Option<(Route, Source, WindowMode)>> = OnceLock::new();
     *POLICY.get_or_init(|| {
-        let delay = match std::env::var("TL_SUCCINCT_CONTINUATION").as_deref() {
-            Ok("ordinary") => u32::MAX,
-            Ok("frontier") => 1,
-            Ok("eager") => 0,
+        let route = match std::env::var("TL_SUCCINCT_CONTINUATION").as_deref() {
+            Ok("root") => Route::Root,
+            Ok("ordinary") => Route::Detached(u32::MAX),
+            Ok("frontier") => Route::Detached(1),
+            Ok("eager") => Route::Detached(0),
             _ => return None,
         };
         let source = match std::env::var("TL_SUCCINCT_FRONTIER_SOURCE").as_deref() {
@@ -51,7 +60,7 @@ fn enabled() -> Option<(u32, Source, WindowMode)> {
             Ok("refund") => WindowMode::Refund,
             _ => WindowMode::Off,
         };
-        Some((delay, source, window))
+        Some((route, source, window))
     })
 }
 
@@ -71,24 +80,69 @@ impl Relation {
         w: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
     ) -> bool {
-        if order[2] != 2 || prefix.len() > 1 || !self.bands.is_detached() {
+        if order[2] != 2 || prefix.len() > 1 {
             return false;
         }
-        let Some((delay, source, window)) = enabled() else {
+        let Some((route, source, window)) = enabled() else {
             return false;
         };
         let plan = Plan {
             order,
             bounds,
-            delay,
+            delay: match route {
+                Route::Detached(delay) => delay,
+                Route::Root => 0,
+            },
             source,
             window,
             budget: scale::grant(),
         };
-        let counts = self.frontier_scan(plan, prefix, w, emit);
+        let counts = match route {
+            Route::Root => self.root_scan(plan, prefix, w, emit),
+            Route::Detached(_) if self.bands.is_detached() => {
+                self.frontier_scan(plan, prefix, w, emit)
+            }
+            Route::Detached(_) => return false,
+        };
         #[cfg(feature = "frontier_trace")]
         RECEIPT.set(counts.unwrap_or_default());
         counts.is_some()
+    }
+
+    // With S fixed each predicate contributes at most one PS row.
+    fn accepts(&self, order: Order, prefix: &[u64]) -> bool {
+        self.terminals.is_none()
+            && matches!((order, prefix), ([0, 1, 2], []) | ([1, 0, 2], [] | [_]))
+    }
+
+    fn scope(
+        &self,
+        plan: Plan,
+        prefix: &[u64],
+        w: &mut Work,
+    ) -> Option<(std::ops::Range<usize>, std::ops::Range<usize>)> {
+        let order = plan.order;
+        let (lo, hi) = plan.bounds;
+        let b = order[1];
+        if hi.is_some_and(|bound| lo >= bound) {
+            return None;
+        }
+        let fixed = match prefix {
+            [p] => Some(self.domain[1].lookup(*p, w)?),
+            _ => None,
+        };
+        let d = &self.domain[order[prefix.len()]];
+        let band =
+            (if lo == 0 { 0 } else { d.lower(lo, w) })..hi.map_or(d.len(), |h| d.lower(h, w));
+        if band.is_empty() {
+            return None;
+        }
+        let (first, second) = if let Some(p) = fixed {
+            (p..p + 1, band)
+        } else {
+            (band, 0..self.domain[b].len())
+        };
+        Some((first, second))
     }
 
     fn frontier_scan(
@@ -100,41 +154,18 @@ impl Relation {
     ) -> Option<[u64; 28]> {
         let Plan {
             order,
-            bounds: (lo, hi),
             delay,
             source,
             window,
             budget,
+            ..
         } = plan;
-        let [a, b, _] = order;
-        // With S fixed each predicate contributes at most one PS row.
-        if self.terminals.is_some()
-            || !matches!((order, prefix), ([0, 1, 2], []) | ([1, 0, 2], [] | [_]))
-        {
+        let a = order[0];
+        if !self.accepts(order, prefix) {
             return None;
         }
-        if hi.is_some_and(|bound| lo >= bound) {
+        let Some((first, second)) = self.scope(plan, prefix, w) else {
             return Some([0; 28]);
-        }
-        let fixed = match prefix {
-            [p] => {
-                let Some(id) = self.domain[1].lookup(*p, w) else {
-                    return Some([0; 28]);
-                };
-                Some(id)
-            }
-            _ => None,
-        };
-        let d = &self.domain[order[prefix.len()]];
-        let band =
-            (if lo == 0 { 0 } else { d.lower(lo, w) })..hi.map_or(d.len(), |h| d.lower(h, w));
-        if band.is_empty() {
-            return Some([0; 28]);
-        }
-        let (first, second) = if let Some(p) = fixed {
-            (p..p + 1, band)
-        } else {
-            (band, 0..self.domain[b].len())
         };
         let slots = if a == 0 { self.domain[1].len() } else { 1 };
         let stop = if a == 0 { first.end } else { second.end };

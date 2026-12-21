@@ -4720,3 +4720,111 @@ python3 -B credit_check.py --panel a69
 python3 -B credit_check.py --panel a69 --data "$DATA" --builder "$OUT/build" \
   --driver "$OUT/probe" --output "$OUT/prepaid"
 ```
+
+## A70 · Prefix comparison on a single unsigned image
+
+A60's flat and projected unsigned images can use the A69 bound
+directly. Opt in with `TL_SUCCINCT_CONTINUATION=root`,
+`TL_SUCCINCT_FRONTIER_SOURCE=scalar|stream` and
+`TL_SUCCINCT_FRONTIER_WINDOW=off|prepaid|refund`. No new
+bits are serialized. Signed programs, detached or terminal
+encodings, non-source orders, and ineligible query shapes retain
+their old dispatch. Ordinary SPO and PSO ranges and one-key
+PSO prefixes are eligible. The benchmark's explicit probe
+returns a refusal for unsupported shapes.
+
+```text
+Unsigned object bands       A63 whole sweep
+                            or ordinary row-at-a-time
+
+A70 optional scan           ordinary or streaming SP/PS navigation
+                              -> first 64 deliveries without windows
+                              -> isolated lazy predicate pages
+                              -> A69 packet certificate
+                              -> ordered u64 translation and checked sink
+```
+
+The scalar source obtains subject ownership by ordinary
+select and rank. The streaming source visits SP ordinals in
+order for SPO, retaining the previous subject word. For PSO
+it carries one inverse selector per predicate-matrix layer
+plus that owner word. A changed polarity, backward jump
+or large gap anchors an ordinary select. Both sources preserve
+the same increasing PS ordinal subsequence for every predicate.
+The `off` window setting isolates these navigation changes.
+Source choice itself carries no 1.25× guarantee across sources.
+
+A prefix ending within the first 64 deliveries uses no dynamic
+directory storage. At the next group, slots are allocated only
+on reached pages of 64 predicates. A denied page remains on
+the scalar route. PSO reuses one slot and discards its credit
+at every predicate transition. The initial deliveries earn no
+credit. Fully projected roots bypass the directory since `b=0`.
+The object width, edge bound and SPO slot cap are unchanged
+from A69. When a predicate's first credit can pay 608 bytes
+and 64 locally tracked labels have been delivered, acquire
+its exclusive PS boundary. In SPO this costs at most 28 packed
+select words and 16 three-word ranks, hence `8·(28+3·16)` bytes.
+In PSO the source already has the endpoint. Charge actual
+bytes to the same planning balance. All further speculation
+uses the A69 rule without a moved-column queue. Thus the
+prefix theorem holds relative to `off` with the same source,
+including queries with no room for even the first page.
+
+### Reproduce the independent comparator
+
+Build from the repository root. No Cargo dependencies are needed.
+The process clock binding in the standalone driver targets
+64-bit Linux or macOS. Use the same root image across all
+arms and an independently ordered reference. The default
+`proof` run takes no timing samples. `measure` records process
+CPU and wall time for loading, reading the oracle, each visit
+and the comparator overall. It rotates arm order per limit
+then immediately mirrors it and requires identical logical
+work. Repeated probes reuse the open image. They do not model
+cold storage latency.
+
+```sh
+src=bench/vldb/unified/succinct/prefix_compare.rs
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' "$src" -o "$OUT/prefix-compare"
+rustc +1.100.0 --edition=2021 -Dwarnings --test -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' "$src" -o "$OUT/prefix-tests"
+"$OUT/prefix-tests" --test-threads=1
+"$OUT/prefix-compare" spo "$IMAGE" "$N" "$GRANT_BYTES" '*' \
+  1,31,64,1024,16384,65536 full proof <"$SPO"
+"$OUT/prefix-compare" pso "$IMAGE" "$N" "$GRANT_BYTES" "$P" \
+  1,31,64,1024,16384 page measure <"$PSO_P_PAGE"
+```
+
+`N` is the distinct triple count of the entire image. The
+calculator checks it against the restored relation and accounts
+for all serialized bytes. The standard input consists of exactly
+24 bytes per key in **physical** u64 little-endian field order.
+For `spo` this means S,P,O and for `pso` it means P,S,O.
+The scope `'*'` selects all predicates. A decimal u64 predicate
+is supported in PSO. Use one to 64 strictly increasing limits in
+1 through 1,048,576. The full mode drains all `N` keys, verifies
+strict ordering, EOF, and scope cardinality, and retains only
+the requested prefix. A short scope must exhaust the query.
+The page mode accepts exactly the largest limit of in-scope
+keys followed by EOF. Establish page provenance separately by
+capturing the first matching keys of an independent ordered
+producer, recording its revision, exit status, and file digest.
+Page validation cannot establish completeness of the suffix.
+A prefix mismatch, duplicate, length error, changed counter
+under reversed arm order, or accounting violation fails the run.
+Require a successful exit and final `verified` record.
+
+The admitted grant reserves image length plus one MiB for
+opening, one MiB for feed buffering, one MiB of driver allowance
+and 32 bytes per retained reference position, including the
+independent predicate census. The rest is the window ceiling.
+The driver rejects optional live or routing structures outside
+this accounting. Process RSS and address-space caps remain
+separate external measurements. The verified record reports
+physical input bytes separately from total nominal index reads
+summed over all visits. Sink equality checks are inside the
+per-visit measurement. The oracle read, census and serialization
+are outside it. The clock covers the comparator process and
+excludes any independent upstream producer.
