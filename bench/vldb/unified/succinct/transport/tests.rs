@@ -117,3 +117,44 @@ fn sparse_object_bitmap_keeps_external_ids_at_full_precision() {
         assert_eq!(actual, expected);
     }
 }
+
+#[test]
+fn support_reuse_preserves_pos_order_and_rejects_before_emission() {
+    let mut source = Vec::new();
+    for s in 0..193u64 {
+        for p in 0..11u64 {
+            // Complete, dense and tiny sets interleaved; at least one
+            // unused scratch bit in each dense packet.
+            if p % 3 == 0 || (p % 3 == 1 && s % 5 != 0) || (p % 3 == 2 && s == p) {
+                for k in 0..if p == 0 { 9 } else { 1 } {
+                    source.push([s, p, (37 * s + 71 * k + p * 149) % 380]);
+                }
+            }
+        }
+    }
+    source.sort_unstable();
+    let index = Relation::construct(&source, 0);
+    source.sort_unstable_by_key(|&[s, p, o]| [p, o, s]);
+    for stop in [1, 133, 193 * 9 + 10, usize::MAX] {
+        for compact in [false, true] {
+            let mut seen = Vec::new();
+            assert!(index.sweep(SLOTS).unwrap().scatter(
+                compact,
+                &mut Work::default(),
+                &mut |row, w| {
+                    seen.push(std::array::from_fn(|j| {
+                        index.domain[j].get(row[j] as usize, w)
+                    }));
+                    seen.len() < stop
+                }
+            ));
+            assert_eq!(seen, source[..stop.min(source.len())]);
+        }
+    }
+    let n = source.len();
+    let sweep = index.sweep(n + n / 2 + 1200).unwrap();
+    let mut w = Work::default();
+    assert!(!sweep.scatter(false, &mut w, &mut |_, _| panic!("lists should not fit")));
+    assert!(sweep.scatter(true, &mut w, &mut |_, _| true));
+    assert!(w.read_bytes > 0);
+}

@@ -5,6 +5,7 @@ use super::{Alphabet, Bits, Matrix, Relation};
 use crate::contract::{Order, Triple, Work};
 use std::sync::OnceLock;
 
+mod pos;
 mod source;
 #[cfg(test)]
 mod tests;
@@ -164,6 +165,9 @@ impl Sweep<'_> {
             && width(self.index.domain[0].len()) + width(self.index.domain[1].len()) > 32
         {
             return false;
+        }
+        if order == [1, 2, 0] && self.try_pos(w, emit) {
+            return true;
         }
         self.by_object(order, w, emit);
         true
