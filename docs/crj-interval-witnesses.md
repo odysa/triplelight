@@ -454,3 +454,7 @@ nice -n19 python3 -B -m "$proof.run_panel" | cmp - "$out/run-panel.jsonl"
 nice -n19 python3 -B -m "$proof.run_panel" --padded | cmp - "$out/run-padded.jsonl"
 nice -n19 python3 -B -m "$proof.run_panel" --wide | cmp - "$out/run-wide.jsonl"
 ```
+
+The [partition follow-up](crj-strip-partitions.md) takes the
+striped counterexample through a billion-cell replay and tests
+the cost of assigning one permanent witness per role.
