@@ -70,7 +70,7 @@
         for (n, size) in [LIMIT / 2 + 1, LIMIT / 2 + 1, MAX_TERM].into_iter().enumerate() {
             let id = TermId((1 << 60) | n as u64);
             let term: Term = NamedNode::new(format!("urn:item-{n}")).unwrap().into();
-            expected.extend(Order::Unified.write_format().encode(&[(id, term.clone())]).unwrap());
+            expected.extend(Order::Unified.write_format().encode(&[(id, term.clone())], writer.pack_iri).unwrap());
             writer.push(id, term, size - 16).unwrap();
             writer.flush().unwrap();
             if n < 2 {
@@ -682,4 +682,26 @@
             h.join().unwrap();
         }
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn packed_iris_use_existing_tags_and_decline_unprofitable_blocks() {
+        let iris: Vec<_> = (1..=256).map(|i| {
+            let term = NamedNode::new(format!("urn:customer:{i:012}")).unwrap();
+            (TermId((id_tag::IRI << 60) | i), Term::from(term))
+        }).collect();
+        let format = BlockFormat::Tagged;
+        let raw = format.encode(&iris, false).unwrap();
+        let packed = format.encode(&iris, true).unwrap();
+        assert_eq!(raw[0], term_block_codec::RAW);
+        assert_eq!(packed[0], term_block_codec::ZSTD);
+        assert!(packed.len() < raw.len());
+        assert_eq!(term_block_codec::decode_tagged(&packed, true).unwrap(), iris);
+        let short = [(TermId((id_tag::IRI << 60) | 1), Term::from(NamedNode::new("urn:z").unwrap()))];
+        assert_eq!(format.encode(&short, false).unwrap(), format.encode(&short, true).unwrap());
+        for old in [BlockFormat::Lean, BlockFormat::Fixed] {
+            assert_eq!(old.encode(&iris, false).unwrap(), old.encode(&iris, true).unwrap());
+        }
+        let literals = [(TermId((id_tag::LITERAL << 60) | 1), Term::from(Literal::new_simple_literal("z".repeat(400))))];
+        assert_eq!(format.encode(&literals, false).unwrap(), format.encode(&literals, true).unwrap());
     }

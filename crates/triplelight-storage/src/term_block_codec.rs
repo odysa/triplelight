@@ -884,7 +884,7 @@ mod tests {
 
 /// `RDFDID04` (#105): a one-byte codec tag, then the lean block (`encode(_, true)`): stored as is (`RAW`), or as one
 /// zstd frame (`ZSTD`). The dictionary writer compresses literal blocks, whose text front coding barely shrinks
-/// (`docs/literal-compression-v1/`), and only when that is smaller; IRI blocks stay raw.
+/// (`docs/dict-zstd-literals-v1/`). The opt-in IRI policy uses the same size check and codec tag.
 pub(super) const RAW: u8 = 0;
 pub(super) const ZSTD: u8 = 1;
 const ZSTD_LEVEL: i32 = 3;

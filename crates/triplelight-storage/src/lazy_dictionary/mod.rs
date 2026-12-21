@@ -48,12 +48,19 @@ impl BlockFormat {
             Self::Tagged => term_block_codec::decode_tagged_block(bytes, canonical),
         }
     }
-    /// Literal blocks are compressed: their text is most of a dictionary and front coding barely shrinks it.
-    fn encode(self, block: &[(TermId, Term)]) -> io::Result<Vec<u8>> {
+    /// RDFDID04 already permits a compressed payload for any term kind.
+    /// Front coding leaves the ID and length pattern of numeric IRIs highly repetitive.
+    fn encode(self, block: &[(TermId, Term)], pack_iri: bool) -> io::Result<Vec<u8>> {
         match self {
             Self::Fixed => term_block_codec::encode(block, false),
             Self::Lean => term_block_codec::encode(block, true),
-            Self::Tagged => term_block_codec::encode_tagged(block, block.first().is_some_and(|(id, _)| id_kind(id.0) == 3)),
+            Self::Tagged => {
+                let compress = block.first().is_some_and(|(id, _)| {
+                    let kind = id_kind(id.0);
+                    kind == id_tag::LITERAL || (pack_iri && kind == id_tag::IRI)
+                });
+                term_block_codec::encode_tagged(block, compress)
+            }
         }
     }
 }
@@ -1050,6 +1057,7 @@ struct BlockWriter<W: Write> {
     block_bytes: usize,
     pending: Vec<Vec<(TermId, Term)>>,
     pending_bytes: usize,
+    pack_iri: bool,
     entries: Vec<BlockEntry>,
     offset: u64,
 }
@@ -1063,6 +1071,7 @@ impl<W: Write> BlockWriter<W> {
             block_bytes: 0,
             pending: Vec::new(),
             pending_bytes: 0,
+            pack_iri: std::env::var("TL_TERM_PACK").as_deref() == Ok("iri"),
             entries: Vec::new(),
             offset: 8,
         }
@@ -1105,11 +1114,12 @@ impl<W: Write> BlockWriter<W> {
         }
         let order = self.order;
         let format = order.write_format();
+        let pack_iri = self.pack_iri;
         let encoded: Vec<(Vec<u8>, Vec<u8>, Vec<u8>, [u8; 32])> = self
             .pending
             .par_iter()
             .map(|block| {
-                let bytes = format.encode(block)?;
+                let bytes = format.encode(block, pack_iri)?;
                 let (id, t) = block.last().unwrap();
                 let key = order.key(*id, t);
                 let last_text = if matches!(order, Order::Unified) {
