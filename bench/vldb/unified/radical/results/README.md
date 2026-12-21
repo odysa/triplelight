@@ -635,3 +635,42 @@ cd bench/vldb/unified/radical
 python3 -B study/tilings.py results/rect/small-joint.jsonl --controls results/rect/small.jsonl
 python3 -B study/tilings.py results/rect/joint.jsonl --controls results/rect/structural.jsonl
 ```
+
+## Peeling as a follow-up to the dense-grid failure
+
+This [smoke trial](rect/small-fringe.jsonl) and [structural trial](rect/fringe.jsonl)
+use b15615470b99e4d07826df14b1a007f37d9f3bc9 and the exact hashes
+of both earlier studies. They redesign the solver on observed training
+data. All six small and eight large images completed and passed six
+independent complete sorted scans each. Both demand passes on each
+reopened image recovered its objective. The largest process RSS was
+433,766,400 bytes on the shared machine.
+
+Peeling 1,996 leaves from the million-edge grid isolated the solid
+998 by 998 center. Together with 2,000 disconnected singletons this
+gave 3,997 rectangles. The combined score dropped from 2,365,280 to
+40,619, reaching the earlier geometric certificate without any transfer
+work. The two probe costs were 14,314 each, exclusive of the single
+rectangle charge of 11,991. At the smaller size the mixed 1,600-cell
+graph achieved 1,579 after peeling 76 leaves.
+
+The larger image grew 26.3%, from 32,928 to 41,600 bytes. The checker
+inspected 13,313,104 logical bytes in its two earlier passes, versus
+7,156,416 after peeling, a ratio of 1.86. Forward reads increased while
+reverse reads fell. Weighting the matched incidences gives a score ratio
+of 58.23 for this constructed family. The reader can aggregate many
+incidences at once, so score and read improvements differ. Duration
+was outside the protocol.
+
+The other seven large graphs retained their previous layouts' costs
+and sizes. All eight final objectives equal the tightened certificates
+on these demands. Transfer transitions, cache charges and geometric
+bounds matched the earlier cached solver on every input. The checker
+also retained the best earlier feasible score as an upper bound on
+every reported certificate.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/tilings.py results/rect/small-fringe.jsonl --controls results/rect/small.jsonl --pair results/rect/small-joint.jsonl
+python3 -B study/tilings.py results/rect/fringe.jsonl --controls results/rect/structural.jsonl --pair results/rect/joint.jsonl
+```
