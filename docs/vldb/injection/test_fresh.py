@@ -54,3 +54,12 @@ class Fresh(unittest.TestCase):
         self.assertEqual(control, self.expected["results"]["native1"])
         for summary in disk["results"].values():
             self.assertEqual(summary, control)
+
+    def test_structural_release(self):
+        disk = load(ROOT / "structural.json")
+        old = load(ROOT / "historical-disk.json")
+        self.assertEqual(disk["queries_sha256"], fresh_probe.PIN)
+        self.assertEqual(disk["graph_sha256"], old["graph_sha256"])
+        self.assertEqual(disk["engine"]["revision"], "21b20ce9b388f4c7cdcbf27126a7e0c0274c3597")
+        self.assertNotEqual(disk["engine"]["binaries"], old["engine"]["binaries"])
+        self.assertEqual(disk["results"], old["results"])

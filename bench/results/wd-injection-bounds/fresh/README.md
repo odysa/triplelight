@@ -72,6 +72,7 @@ gave byte-identical receipts.
 | PyOxigraph 0.5.13 | 45 | 3 |
 | TripleLight `6970eab1` in-memory and each HTTP / IDs / owned | 20 | 28 |
 | TripleLight `5fb726bc8` in-memory | 20 | 28 |
+| TripleLight `21b20ce9b` each HTTP / IDs / owned | 20 | 28 |
 
 All 12 default ARQ differences involve OPTIONAL. PyOxigraph differs
 only for `BNODE("k")` on the flat two-solution and both two-row right
@@ -88,8 +89,11 @@ The CLI and external reference probes run on the empty graph.
 [The disk receipt](historical-disk.json) uses the existing six-triple
 synthetic fixture to exercise the worker protocol. None of the queries
 contains an RDF graph lookup. No actual generated identifiers enter
-the answer comparison. Original native executable hashes, jar digests
-and the earlier scope packet remain unchanged.
+the answer comparison. The [structural release replay](structural.json)
+agrees with the historical disk run on every result, including all
+28 discrepancies per interface. It uses the same six triples and limits.
+Original native executable hashes, jar digests and the earlier scope packet
+remain unchanged.
 
 ## Replay
 
@@ -101,6 +105,8 @@ expected-count SHA-256 is
 `d28499585033c0d0694c3d7c62cdaf8ce10afb145778d326eafdef556bc2a734`.
 The evaluation settings use the same helper and limits as the
 [compatibility study](../matrix/README.md).
+Set `structural` to the full server-enabled
+`21b20ce9b388f4c7cdcbf27126a7e0c0274c3597` release.
 
 ```bash
 set -eu
@@ -108,6 +114,7 @@ export RAYON_NUM_THREADS=1
 uv run --isolated --with pyoxigraph==0.5.13 python -B -m docs.vldb.injection.fresh_terms \
     "$tool" "$work/fresh" "$old/triplelight" "$revised/triplelight" > "$work/diagnostic.json"
 python3 -B -m docs.vldb.injection.fresh_probe "$work/disk" --release "$old" > "$work/disk.json"
+python3 -B -m docs.vldb.injection.fresh_probe "$work/structural" --release "$structural" > "$work/structural.json"
 python3 -B -m docs.vldb.injection.fresh_probe "$work/single" --binary "$revised/triplelight" > "$work/cli.json"
 python3 -B -m unittest docs.vldb.injection.test_fresh
 shasum -a 256 -c bench/results/wd-injection-bounds/fresh/SHA256SUMS
