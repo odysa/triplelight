@@ -12,7 +12,7 @@ def node(i):
     return f"{NS}x{i:012d}"
 
 
-def graph(n):
+def graph(n, needles=False):
     for i in range(n):
         x = node(i)
         for predicate in ["all", "dense", "even" if i % 2 == 0 else "odd"]:
@@ -20,6 +20,11 @@ def graph(n):
         for predicate, stride in [("third", 3), ("skew", 23), ("sparse", 47), ("rarer", 53)]:
             if i % stride == 0:
                 yield x, predicate, NS + "yes"
+        if needles:
+            if i % 1021 == 0:
+                yield x, "needle", NS + "yes"
+            if i <= (n - 1) // 1021:
+                yield x, "cluster", NS + "yes"
         if i < 37:
             yield x, "tiny", NS + "yes"
         if (i * 104729 + 13) % 131 < 63:
@@ -63,56 +68,68 @@ def queries():
     }
 
 
-def fingerprint(variable, bindings):
-    digest = sha256(json.dumps([variable]).encode())
-    rows = sorted(json.dumps([term], sort_keys=True, separators=(",", ":")).encode() for term in bindings)
-    for row in rows:
-        digest.update(b"\n" + row)
-    return [len(rows), digest.hexdigest()]
+def fingerprint(variables, bindings):
+    digest = sha256(json.dumps(variables).encode())
+    for row in bindings:
+        digest.update(b"\n" + json.dumps(row, sort_keys=True, separators=(",", ":")).encode())
+    return [len(bindings), digest.hexdigest()]
 
 
 def literal(n):
     return {"type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#integer", "value": str(n)}
 
 
-@lru_cache(maxsize=1)
-def ground_truth():
-    # Replay the original generator above. Derive answers by matching
-    # relations instead of using the original closed-form stride counts.
+def uri(value):
+    return {"type": "uri", "value": value}
+
+
+def evaluate(text, columns, leaves):
+    """Enumerate the bindings of these fixed shapes from the actual graph."""
+    body = text.split("{ ")[1].split(" }")[0].split(" FILTER")[0]
+    keys, varying = [], 0
+    for pattern in body.split(" . "):
+        _, predicate, obj = pattern.split()
+        if predicate != ":leaf":
+            keys.append(columns[predicate[1:]])
+        elif obj == ":second":
+            keys.append(columns["fourth"])
+        else:
+            varying += 1
+    selected = sorted(set.intersection(*keys))
+    if "SELECT ?x ?y" in text:
+        pairs = []
+        for x in selected:
+            for y in sorted(leaves[x]):
+                if "FILTER" in text and y == NS + "second":
+                    continue
+                # Each projected pair repeats once for every hidden witness.
+                pairs.extend([[uri(x), uri(y)]] * (len(leaves[x]) if varying == 2 else 1))
+        if "ORDER BY" in text:
+            pairs = pairs[11:48]
+        return fingerprint(["x", "y"], pairs)
+    if varying and "DISTINCT" not in text:
+        selected = [x for x in selected for _ in leaves[x]]
+    if "COUNT(" in text:
+        return fingerprint(["n"], [[literal(len(selected))]])
+    return fingerprint(["x"], [[uri(x)] for x in selected])
+
+
+@lru_cache(maxsize=4)
+def ground_truth(n=N, needles=False, suite=()):
+    # Cache only the resulting identities, never the graph or bindings.
     source = sha256()
     columns = defaultdict(set)
-    leaf = defaultdict(int)
+    leaves = defaultdict(list)
     rows = 0
-    for s, p, o in graph(N):
+    for s, p, o in graph(n, needles):
         source.update(f"<{s}> <{NS}{p}> <{o}> .\n".encode())
         rows += 1
         if p == "leaf":
-            leaf[s] += 1
-            if o == NS+"second":
+            leaves[s].append(o)
+            if o == NS + "second":
                 columns["fourth"].add(s)
         else:
             columns[p].add(o if p == "reverse" else s)
-    answers = {}
-    for name, text in queries().items():
-        terms = text.split("{ ")[1].split(" }")[0].split(" . ")
-        keys = []
-        varying = False
-        for pattern in terms:
-            s, p, o = pattern.split()
-            if p == ":leaf":
-                if o == ":second":
-                    keys.append(columns["fourth"])
-                else:
-                    varying = True
-            else:
-                keys.append(columns[p[1:]])
-        selected = set.intersection(*keys)
-        bag = [x for x in selected for _ in range(leaf[x] if varying else 1)]
-        if "DISTINCT" in text:
-            bag = set(bag)
-        if "COUNT(" in text:
-            answer = fingerprint("n", [literal(len(bag))])
-        else:
-            answer = fingerprint("x", ({"type": "uri", "value": x} for x in bag))
-        answers[name] = (sha256(text.encode()).hexdigest(), answer)
+    answers = {name: (sha256(text.encode()).hexdigest(), evaluate(text, columns, leaves))
+               for name, text in (suite or queries().items())}
     return source.hexdigest(), rows, answers

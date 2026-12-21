@@ -312,3 +312,201 @@ Posting charges come from the cache pool. Query-side candidate growth
 uses the executor's flat ID budget. These are logical budgets. Allocator
 metadata, transient copies during vector reallocation, public API result
 conversion and file cache pages can change process memory independently.
+
+## Bounded reuse across batch boundaries
+
+The separate experimental `carry` policy retains only the final checked
+frame's masks for each target. The record belongs to one target occurrence
+in the current join. It is never put in the posting cache. Even a 256-row
+fallback frame emits at most 256 mask fragments. Seven targets therefore
+retain at most 28 KiB of mask payload inside the existing 1 MiB scratch
+reservation. The source needs no such record. A failed replacement drops
+the previous rank before processing any potentially invalid bits.
+
+The overlap argument above gives a stronger bound with this policy. If
+the next nonempty window begins on the last rank already read, reapply
+the saved masks and remove that rank from the window. If it begins later,
+no visited rank can recur. A batch fully served by replay leaves the same
+record available, and a batch that skips this target cannot change it.
+When a new rank is read, all subsequent candidates are bounded below by
+the rank of the last such read. This proves by induction that every
+target block is fetched at most once, even under feedback reordering.
+For the target's new reads the bound becomes
+
+    V ≤ min(B, 2D)
+
+The entire frame is retained because a later batch may set different
+bits in a word split across the boundary. Filtering each source bit against
+the same target occurrence preserves the original result without emitting
+duplicates. The same limitations on prefix discovery and physical I/O
+apply. The finite checker also removes exactly these boundary overlaps
+and verifies that no target rank is then read twice.
+
+Use `--filter carry` with the same two-list cases as `--filter fence`.
+Use `--multi carry` with the same larger cases as `--multi feedback`.
+These set `TL_PACKED_FILTER` and `TL_PACKED_MULTI`, respectively.
+The multi-list feedback score uses reads plus replays to preserve the
+logical request counts that determine future target order. It never uses
+the lower physical-read count to give a target a better score.
+
+Run both arms with `--diagnostics`, then invoke
+`python3 bench/vldb/packed_carry.py CONTROL.json CARRY.json CHECK.json`.
+The checker compares the source and target populations, feedback counters
+and answer checks. It verifies that each saved logical read has one replay
+and that the new reads never exceed the available target blocks. These
+are counters from a separate HTTP pass. They cannot establish a speedup,
+a cold page cache or an embedded-mode dispatch count.
+
+## Search work in the existing directory
+
+Use `--search restart|resume|gallop` for a separate ablation of
+`TL_PACKED_SEARCH`. No storage format, admission threshold or candidate
+order changes. The control restarts binary search at each batch boundary.
+The second policy retains the cursor across batches and applies the same
+binary search. The third policy retains the cursor and first brackets each
+lower fence using exponential search, a standard technique. The bound here
+accounts for how this search interacts with clipped frames, split words and
+a changing order among targets. It does not claim exponential search as a
+new algorithm.
+
+For one target the cursor points to the last upper-fence rank reached, or
+to the first rank before any search. After searching a word ending at h it
+never exceeds b(h). The next low ID is greater than h even across split
+words and skipped batches. Monotonicity permits discarding every earlier
+rank permanently. If the cursor is exhausted, no later word can contribute.
+Reordering carries each cursor with its own target occurrence.
+
+Count D actual low-end searches on nonempty suffixes, including searches
+which return the sentinel. Count B available target ranks across these
+occurrences. Let δ be the movement to the next low rank from the current
+cursor position, capped by the suffix length. The galloping policy tests
+the last element of consecutive spans of lengths 1, 2, 4, and so on. Each
+fully skipped span doubles the next span. With k such skips, 2^k − 1 ≤ δ.
+The next span takes at most one endpoint comparison followed by binary
+search on fewer than 2^k elements. On the pinned Rust toolchain this takes
+at most k + 1 more comparisons. A short final suffix has the same bound.
+Thus the low endpoint needs at most 2 floor(log₂(δ + 1)) + 2 comparisons.
+The two-block argument above bounds the high endpoint by two comparisons
+even for a final prefix-clipped frame.
+
+Summing over all words and targets, the nonnegative low-end movements sum
+to at most B because the cursors never retreat. Concavity of log gives an
+upper bound on the number C of upper-fence tuple comparisons in this search.
+
+    C = 0                                  if D = 0
+    C ≤ 4D + 2D log₂(1 + B / D)            otherwise
+
+This metric excludes prefix discovery, planner probes, frame decoding and
+cache lookups. Each occurrence uses a single cursor regardless of target
+size. A long first jump may make galloping worse than binary search.
+
+Run three matched `packed_tail.py bench` invocations with `--diagnostics`.
+Use one search policy per invocation. Keep the release, input, filter and
+multi-list controls unchanged. Compare the raw ledgers with
+
+```sh
+python3 bench/vldb/packed_search.py restart.json resume.json gallop.json check.json
+```
+
+The checker verifies the schedule, arithmetic reference answers, dispatch
+counters, low-end word counts and the galloping bound. It records per-query
+regressions and gains in comparison counts. Dispatch traces are from a
+separate HTTP pass. For WDBench use the corresponding `packed_dispatch.py`
+sessions with `--cohort single`, export each `public.json` using
+`packed_compare.py`, and add `--reference reference.json` to the checker.
+This uses the pinned independent V5 proof and includes both live interfaces.
+Any incomplete three-way comparison is kept outside the comparison totals.
+
+## Grouping disjoint physical reads under a byte cap
+
+The target filter emits disjoint windows. An ordinary reader may allocate
+one scratch buffer and issue a positional read for every singleton. The
+opt-in grouping experiment minimizes a weighted combination of bytes and
+read calls subject to a 256 KiB limit per call. Each group reuses one
+bounded read buffer. A group can cover holes between requested frames.
+Only requested frames enter the existing checksum, order, prefix and
+projection checks. Bytes fetched across a hole are ignored. This has the
+same corruption scope as reading the requested frames separately. Full
+store verification remains necessary to detect damage in skipped frames.
+
+For each target batch consider n requested, disjoint frames in ascending
+physical order, with offset interval [sᵢ, eᵢ). Groups partition this order
+without splitting frames. Each group is one exact positional read of the
+span from its first offset through its last byte. Define P as the sum of
+the requested lengths and T as the read count for ordinary adjacent reads
+without holes. The grouping method and comparator use the same maximum
+read size M. Use multiplier K ∈ {1, 2, 4} and a per-read price λ in bytes.
+
+    λ = 0                                        if T = 1
+    λ = min(4096, floor((K − 1) P / (T − 1)))    otherwise
+
+Let F(i) be the minimum weighted cost of serving the first i frames, with
+F(0) = 0. Every last group starts at some j no later than i. Conversely
+every legal last group can follow an optimal partition ending at j − 1.
+
+    F(i) = eᵢ + λ + min { F(j − 1) − sⱼ | 1 ≤ j ≤ i, eᵢ − sⱼ ≤ M }
+
+The minimum breaks ties toward fewer calls. A new left endpoint dominates
+any earlier candidate with a greater or equal pair of adjusted cost and
+call count. It expires no earlier since its offset is larger. A monotone
+deque removes dominated candidates from the back and expired candidates
+from the front. Each candidate enters and leaves at most once. Parent
+links recover an optimal partition in O(n) time and space. This is a
+standard sliding minimum applied to one batch of a compressed join.
+
+If the selected plan reads W bytes with C calls, the exact contiguous
+partition is a feasible comparator. Since W ≥ P,
+
+    W + λ C ≤ P + λ T
+    C ≤ T
+    W − P ≤ λ (T − C) ≤ (K − 1) P
+
+The second inequality follows from the first when λ is positive. At
+zero price it follows from the tie rule. The last bound uses C ≥ 1.
+As K increases, the chosen price cannot decrease for the same requests.
+Writing the optimality inequality at both prices and adding shows that
+the call count cannot increase, and then the bytes cannot decrease. This
+is optimality for a fixed weighted objective. It does not guarantee
+minimum call count among all partitions satisfying the byte cap. Actual
+performance depends on device, cache state and read sizes.
+
+Only multi-window requests with at most 2,048 frames and monotone offsets
+are eligible. This covers the worst-case two-frame windows from 1,024
+candidate words. Shared OSP projections and legacy checksum formats use
+the ordinary path. The plan and deque occupy at most 144 KiB of payload
+and the deque is dropped before allocating the target read buffer. They
+fit inside the same existing per-filter 1 MiB scratch charge. A refusal
+before planning still uses the normal fallback. Once a read or callback
+starts, an error aborts the operation without retry or re-emission.
+
+```mermaid
+flowchart LR
+    F["Checked target intervals"] --> R["Index reader"]
+    R --> A["Ordinary adjacent reads"]
+    R --> G["Partition by physical offsets"]
+    G --> B["One bounded buffer"]
+    B --> V["Requested slices only"]
+    A --> V
+    V --> C["CRC, fences and exact masks"]
+```
+
+Use `--fetch off|exact|twice|quad` to control `TL_PACKED_FETCH`.
+The off arm keeps ordinary reads. Exact runs the optimizer at K = 1.
+The other arms allow K = 2 or K = 4. Keep the search, filter, multi-list
+policy and binary fixed in all four trials. For synthetic data run
+`packed_tail.py bench` with `--diagnostics`. For the single-variable
+WDBench cohort use the same public dispatch ledgers as above.
+
+```sh
+python3 bench/vldb/packed_fetch.py off.json exact.json twice.json quad.json check.json
+python3 bench/vldb/packed_fetch.py off/public.json exact/public.json \
+  twice/public.json quad/public.json checks.json --reference reference.json
+```
+
+The checker retains byte amplification alongside read-call reductions,
+checks the price and byte certificate for each trace on ingestion, and
+compares logical demand and typed answers across methods. Only eligible
+target groups contribute to these read-call and byte counters. They count
+bounded read requests to the positional reader. They exclude the source,
+prefix discovery, metadata probes, operating-system read-ahead, partial
+read retries and unrelated store work. They do not count device I/O.

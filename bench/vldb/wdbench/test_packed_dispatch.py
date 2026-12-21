@@ -58,6 +58,31 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(events(raw), {"filter.fence": 1, "filter.sweep": 1, "frames.target": 600,
                                       "frames.visits": 372, "frames.direct": 79})
 
+    def test_directory_method_and_comparisons(self):
+        raw = (b"packed_directory method=gallop words=35 comparisons=52\n"
+               b"packed_directory method=private words=3 comparisons=4\n"
+               b"packed_directory method=gallop words=1 comparisons=17 partial\n")
+        self.assertEqual(events(raw), {"directory.gallop": 1, "directory.words": 35,
+                                      "directory.comparisons": 52})
+
+    def test_read_grouping_charges_every_intervening_byte(self):
+        row = b"packed_fetch multiple=2 requested=3 payload=300 contiguous=3 calls=2 fetched=449 price=150"
+        self.assertEqual(events(row), {"fetch.twice": 1, "fetch.requested": 3, "fetch.payload": 300,
+                                      "fetch.contiguous": 3, "fetch.calls": 2, "fetch.fetched": 449,
+                                      "fetch.allowance": 150})
+        self.assertEqual(events(row + b" partial"), {})
+        for bad in [row.replace(b"449", b"451"), row.replace(b"150", b"151"), row.replace(b"calls=2", b"calls=4")]:
+            with self.assertRaises(ValueError):
+                events(bad)
+
+    def test_boundary_replays_are_separate_from_checked_reads(self):
+        raw = (b"packed_carry replays=6\n"
+               b"packed_carry replays=8 partial\n"
+               b"packed_filter mode=carry input_rows=2918 target_blocks=300 visits=88 direct_frames=40\n"
+               b"packed_multi policy=carry input_rows=2287 rounds=4 changes=1 resident=0 target_blocks=512 visits=20 direct_frames=18\n")
+        self.assertEqual(events(raw), {"filter.carry": 1, "multi.carry": 1, "multi.rounds": 4, "multi.changes": 1,
+                                      "frames.target": 812, "frames.visits": 108, "frames.replays": 6, "frames.direct": 58})
+
     def test_timeout_never_recycles_previous_evidence_or_reveals_query(self):
         log = io.BytesIO(b'packed_seed access=packed-seed rows=10\n')
         worker = SimpleNamespace(ask=lambda q: (dict(status="timeout", wall_ns=3, debug=q), None))

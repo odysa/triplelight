@@ -317,6 +317,9 @@ jobs:
           root=bench/results/vldb-packed-v5
           python3 -B bench/vldb/wdbench/packed_matrix.py "$root" "$RUNNER_TEMP/v5-matrix.json" --reference "$root/reference.json"
           cmp "$root/matrix.json" "$RUNNER_TEMP/v5-matrix.json"
+          controls=bench/results/vldb-packed-controls
+          python3 -B bench/vldb/packed_controls.py "$controls" "$root/reference.json" "$RUNNER_TEMP/packed-controls.json"
+          cmp "$controls/checked.json" "$RUNNER_TEMP/packed-controls.json"
           export TL_PACKED_BGP=adaptive TL_PACKED_LAYOUT=adaptive TL_PACKED_ORDER=pair
           export TL_PACKED_TAIL=full TL_PACKED_FILTER=hybrid TL_PACKED_MULTI=adaptive TL_PACKED_BORROW=1
           TL_PACKED_TRACE=1 cargo test --locked --features server,async --test query packed_unary -- --nocapture 2>&1 | tee "$RUNNER_TEMP/packed-v5.log"

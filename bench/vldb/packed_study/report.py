@@ -40,9 +40,9 @@ def plans(case):
                     yield store+"-source-"+src, store, BOTH, (*SMALL[:2], "05-three", *SMALL[2:])
 
 
-def check_stores(ledger, case, triples):
+def check_stores(ledger, layouts, triples):
     stores = ledger["stores"]
-    require(set(stores) == ({"v5"} if case == "v5" else set(FORMATS)), "missing layout")
+    require(set(stores) == layouts, "missing layout")
     ref = stores["v5"]["files"]
     keys = {"MANIFEST", "dictionary.unified", "spo", "pso", "osp", "pos"}
     summary, ordered = {}, {}
@@ -91,24 +91,25 @@ def summarize(samples):
                 sum_ms=round(sum(medians.values()), 6), ms=medians)
 
 
-def panel(ledger, spec):
-    label, store, arms, names = spec
+def controls(ledger, label, store, arms, source, isolated, candidate="candidate"):
     r = ledger["panels"][label]
-    source = label.split("-source-")[1] if "-source-" in label else "plain"
-    builds = ("candidate", "main") if "main" in arms else ("candidate",)
+    binaries = {"candidate": ledger["binaries"][candidate]}
+    if "main" in arms:
+        binaries["main"] = ledger["binaries"]["main"]
     require(r.get("packed_source", "plain") == source
             and r["manifest_sha256"] == ledger["stores"][store]["files"]["MANIFEST"]["sha256"]
-            and r["binaries"] == {k: ledger["binaries"][k] for k in builds}, "physical input drift")
-    scope = "fresh process per " + ("query" if label.endswith("-fresh") else "suite")
+            and r["binaries"] == binaries, "physical input drift")
+    scope = "fresh process per " + ("query" if isolated else "suite")
     require(r["cache_scope"] == scope and r["os_pages"] == "uncontrolled"
             and r["stats"] is True and r["cache_mib"] == 6144 and r["rayon_threads"] == "4"
             and r["kernel"] == ledger["kernel"] and r["boot"] == ledger["boot"], "controls")
-    _, n, expected = ground_truth()
-    answers = {key: expected[key][1] for key in names}
-    require(r["reference"] == dict(items=N, triples=n, answers=answers)
-            and r["query_sha256"] == {k: expected[k][0] for k in names}, "query or answer changed")
-    schedule = [(mode, turn, arm) for mode in MODES for turn in (0, 1) for arm in (arms if turn == 0 else arms[::-1])]
-    samples = {m: {a: {k: [] for k in names} for a in arms} for m in MODES}
+    return r
+
+
+def measurements(r, names, arms, answers, modes=MODES, turns=2):
+    schedule = [(mode, turn, arm) for mode in modes for turn in range(turns) for arm in (arms if turn % 2 == 0 else arms[::-1])]
+    samples = {m: {a: {k: [] for k in names} for a in arms} for m in modes}
+    first = {m: {a: {k: [] for k in names} for a in arms} for m in modes}
     require(len(r["attempts"]) == len(schedule), "missing attempts")
     for item, (mode, turn, arm) in zip(r["attempts"], schedule):
         require(item["success"] is True and (item["mode"], item["turn"], item["arm"]) == (mode, turn, arm)
@@ -119,10 +120,23 @@ def panel(ledger, spec):
                     and all(type(t) in (float, int) and math.isfinite(t) and t > 0 for t in times + warm)
                     and math.isclose(median(times), obs["median_ms"], abs_tol=1e-7), "typed answer or clock")
             samples[mode][arm][key].append(times)
+            first[mode][arm][key].append(warm[:1])
     traces = r["diagnostics"]
     require(set(traces) == set(arms) - {"main", "off"}
             and all(set(row) == {"pools", *names} for row in traces.values()), "missing diagnostics")
-    return dict(attempts=len(schedule), query_visits=len(schedule)*len(names),
+    return samples, first
+
+
+def panel(ledger, spec):
+    label, store, arms, names = spec
+    source = label.split("-source-")[1] if "-source-" in label else "plain"
+    r = controls(ledger, label, store, arms, source, label.endswith("-fresh"))
+    _, n, expected = ground_truth()
+    answers = {key: expected[key][1] for key in names}
+    require(r["reference"] == dict(items=N, triples=n, answers=answers)
+            and r["query_sha256"] == {k: expected[k][0] for k in names}, "query or answer changed")
+    samples, _ = measurements(r, names, arms, answers)
+    return dict(attempts=len(r["attempts"]), query_visits=len(r["attempts"])*len(names),
                 suite_max_rss_kib=ledger["usage"][label]["max_rss_kib"],
                 modes={m: {a: summarize(s) for a, s in records.items()} for m, records in samples.items()})
 
@@ -139,7 +153,7 @@ def check(ledger, case):
                     for name, value in ledger["binaries"]["candidate"].items()), "binary mismatch")
     source, count, _ = ground_truth()
     require(ledger["source"] == source, "graph changed")
-    stores = check_stores(ledger, case, count)
+    stores = check_stores(ledger, {"v5"} if case == "v5" else set(FORMATS), count)
     design = list(plans(case))
     steps = {"prepare"} | {k for k, *_ in design}
     for store in stores:
