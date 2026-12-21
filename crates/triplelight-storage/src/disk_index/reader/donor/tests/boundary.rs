@@ -14,7 +14,7 @@ const CHILD: &str = "TL_PACKED_BOUNDARY_TEST";
 fn clipped_references_use_no_extra_io_on_a_memo_hit() {
     if std::env::var_os(CHILD).is_some() {
         exercise(
-            std::env::var("TL_PACKED_BOUNDARY").as_deref() == Ok("partial"),
+            std::env::var("TL_PACKED_BOUNDARY").as_deref() != Ok("off"),
             std::env::var("TL_PACKED_DONOR").as_deref() == Ok("run"),
         );
         return;
@@ -24,7 +24,7 @@ fn clipped_references_use_no_extra_io_on_a_memo_hit() {
         "::clipped_references_use_no_extra_io_on_a_memo_hit"
     );
     let (_, test) = qualified.split_once("::").unwrap();
-    for boundary in ["off", "partial"] {
+    for boundary in ["off", "partial", "edges"] {
         for donor in ["off", "run"] {
             let output = Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", test, "--nocapture"])
@@ -39,7 +39,7 @@ fn clipped_references_use_no_extra_io_on_a_memo_hit() {
             let log = String::from_utf8(output.stderr).unwrap();
             eprintln!("{log}");
             assert!(output.status.success());
-            let rows = if boundary == "partial" { 6 } else { 0 };
+            let rows = if boundary == "off" { 0 } else { 6 };
             assert_eq!(log.matches("packed_boundary ").count(), rows);
         }
     }

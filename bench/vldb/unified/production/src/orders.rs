@@ -219,9 +219,6 @@ impl Snapshot for Orders {
         check: &dyn Fn(),
         emit: Option<&mut dyn FnMut(TermId)>,
     ) -> io::Result<Option<u64>> {
-        if !self.index(Perm::Pso).has_packed_tails() {
-            return Ok(None);
-        }
         let inputs = lists.iter().map(|&(p, key)| {
             if self.has(p) {
                 (self.index(p), key)
@@ -229,6 +226,9 @@ impl Snapshot for Orders {
                 (self.index(derived_order::route(p).0), [key[1], key[0]])
             }
         });
+        if !self.index(Perm::Pso).allows_packed_tails(inputs.clone()) {
+            return Ok(None);
+        }
         disk_index::intersect_tails(&self.indexes, inputs, check, emit)
     }
 }
