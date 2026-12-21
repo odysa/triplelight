@@ -1,0 +1,240 @@
+{
+  "fields": {
+    "cpu_ns": {
+      "absolute_error": 59687943,
+      "attempts": 504,
+      "exact": 1,
+      "negative": 2,
+      "over_ten_percent": 150,
+      "over_twice": 8,
+      "zero_observations": 0
+    },
+    "dictionary_bytes": {
+      "absolute_error": 0,
+      "attempts": 504,
+      "exact": 504,
+      "negative": 0,
+      "over_ten_percent": 0,
+      "over_twice": 0,
+      "zero_observations": 252
+    },
+    "index_bytes": {
+      "absolute_error": 0,
+      "attempts": 504,
+      "exact": 504,
+      "negative": 0,
+      "over_ten_percent": 0,
+      "over_twice": 0,
+      "zero_observations": 252
+    },
+    "index_reads": {
+      "absolute_error": 0,
+      "attempts": 504,
+      "exact": 504,
+      "negative": 0,
+      "over_ten_percent": 0,
+      "over_twice": 0,
+      "zero_observations": 252
+    },
+    "probes": {
+      "absolute_error": 0,
+      "attempts": 504,
+      "exact": 504,
+      "negative": 0,
+      "over_ten_percent": 0,
+      "over_twice": 0,
+      "zero_observations": 0
+    }
+  },
+  "generated_summary": "be1450895534e866a27d6f33f25852db6d56afea9a8145a584071be35c260cfb",
+  "panels": {
+    "1024/initial": {
+      "cpu_ns": {
+        "absolute_error": 2744287,
+        "attempts": 126,
+        "exact": 0,
+        "negative": 0,
+        "over_ten_percent": 14,
+        "over_twice": 0,
+        "zero_observations": 0
+      },
+      "dictionary_bytes": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 0
+      },
+      "index_bytes": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 0
+      },
+      "index_reads": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 0
+      },
+      "probes": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 0
+      }
+    },
+    "1024/repeat": {
+      "cpu_ns": {
+        "absolute_error": 2205020,
+        "attempts": 126,
+        "exact": 1,
+        "negative": 0,
+        "over_ten_percent": 55,
+        "over_twice": 0,
+        "zero_observations": 0
+      },
+      "dictionary_bytes": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 126
+      },
+      "index_bytes": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 126
+      },
+      "index_reads": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 126
+      },
+      "probes": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 0
+      }
+    },
+    "16384/initial": {
+      "cpu_ns": {
+        "absolute_error": 27720625,
+        "attempts": 126,
+        "exact": 0,
+        "negative": 0,
+        "over_ten_percent": 24,
+        "over_twice": 0,
+        "zero_observations": 0
+      },
+      "dictionary_bytes": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 0
+      },
+      "index_bytes": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 0
+      },
+      "index_reads": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 0
+      },
+      "probes": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 0
+      }
+    },
+    "16384/repeat": {
+      "cpu_ns": {
+        "absolute_error": 27018011,
+        "attempts": 126,
+        "exact": 0,
+        "negative": 2,
+        "over_ten_percent": 57,
+        "over_twice": 8,
+        "zero_observations": 0
+      },
+      "dictionary_bytes": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 126
+      },
+      "index_bytes": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 126
+      },
+      "index_reads": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 126
+      },
+      "probes": {
+        "absolute_error": 0,
+        "attempts": 126,
+        "exact": 126,
+        "negative": 0,
+        "over_ten_percent": 0,
+        "over_twice": 0,
+        "zero_observations": 0
+      }
+    }
+  }
+}
