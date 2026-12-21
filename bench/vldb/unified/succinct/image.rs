@@ -7,6 +7,7 @@ use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Ter
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const PLANES: &[u8; 8] = b"TLSUCC17";
 const LANES: &[u8; 8] = b"TLSUCC16";
 const LOCAL: &[u8; 8] = b"TLSUCC15";
 const DETACHED: &[u8; 8] = b"TLSUCC14";
@@ -118,6 +119,7 @@ impl Relation {
                 Moved::Global => DETACHED,
                 Moved::Local => LOCAL,
                 Moved::Lanes => LANES,
+                Moved::Planes => PLANES,
             };
             writer.header(&[u64::from_le_bytes(*tag)])?;
         } else if self.bands.is_forked() {
@@ -187,6 +189,7 @@ impl Relation {
             LOCAL => Some(Moved::Local),
             DETACHED => Some(Moved::Global),
             LANES => Some(Moved::Lanes),
+            PLANES => Some(Moved::Planes),
             _ => None,
         };
         let detached = moved.is_some();

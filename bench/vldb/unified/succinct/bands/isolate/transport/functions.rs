@@ -1,5 +1,6 @@
 //! Bulk materialization for independent functions over one support.
 //! The original mask path remains the admission fallback.
+use super::super::lanes::Function;
 use super::{Detached, Span, Work};
 use std::sync::OnceLock;
 
@@ -43,7 +44,12 @@ impl Detached {
         let g = self.lanes.count();
         let m = rows.len();
         let k = self.columns.len();
-        if g == 0 || tmp.len() < k + m + m / 2 {
+        let workspace = if self.lanes.vertical() {
+            k
+        } else {
+            k + m + m / 2
+        };
+        if g == 0 || tmp.len() < workspace {
             return None;
         }
         if m == 0 {
@@ -58,8 +64,28 @@ impl Detached {
             at += self.span(c, rows, w).len();
         }
         debug_assert_eq!(at, output.len());
+        if self.lanes.vertical() {
+            // Positions are already in PS order in every plane. One
+            // cursor per global column suffices for a stable scatter.
+            for (i, lane) in self.lanes.indices().enumerate() {
+                let Function::Vertical(v) = lane else {
+                    unreachable!()
+                };
+                for x in rows.clone() {
+                    let slot = &mut offsets[v.symbol(x, w) * g + i];
+                    output[*slot as usize] = input[self.logical(x, w) - base];
+                    *slot += 1;
+                }
+            }
+            w.buffered += (2 * mass + k) as u64;
+            w.sorted += mass as u64;
+            return Some(mass);
+        }
         let (tags, scratch) = rest.split_at_mut(m);
-        for (i, matrix) in self.lanes.indices().enumerate() {
+        for (i, lane) in self.lanes.indices().enumerate() {
+            let Function::Wavelet(matrix) = lane else {
+                unreachable!()
+            };
             for (dst, x) in tags.iter_mut().zip(rows.clone()) {
                 *dst = input[self.logical(x, w) - base];
             }
@@ -77,9 +103,22 @@ impl Detached {
     pub(super) fn restore_lanes(&self, values: &mut [u32], cursor: &mut [u32], w: &mut Work) {
         let d = self.support.universe(self.rows);
         let g = self.lanes.count();
-        let mut plane = vec![0u32; d];
-        let mut scratch = vec![0u32; d / 2];
-        for (i, matrix) in self.lanes.indices().enumerate() {
+        let slots = if self.lanes.vertical() { 0 } else { d };
+        let mut plane = vec![0u32; slots];
+        let mut scratch = vec![0u32; slots / 2];
+        for (i, lane) in self.lanes.indices().enumerate() {
+            let matrix = match lane {
+                Function::Vertical(v) => {
+                    for r in 0..d {
+                        let row = self.logical(r, w);
+                        values[cursor[row] as usize] =
+                            self.columns[v.symbol(r, w) * g + i].code as u32;
+                        cursor[row] += 1;
+                    }
+                    continue;
+                }
+                Function::Wavelet(matrix) => matrix,
+            };
             if i != 0 {
                 plane.fill(0);
             }

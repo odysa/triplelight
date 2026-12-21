@@ -18,8 +18,10 @@ use support::Support;
 #[cfg(test)]
 mod tests;
 mod transport;
+mod vertical;
 use live::Rows;
 use mask::{price, Mask};
+use vertical::Vertical;
 
 type Sink<'a> = dyn FnMut(usize, &mut Work) -> bool + 'a;
 
@@ -28,6 +30,7 @@ pub(in super::super) enum Mode {
     Global,
     Local,
     Lanes,
+    Planes,
 }
 
 struct Column {
@@ -96,7 +99,9 @@ impl Bands {
 
     pub(in super::super) fn moved(&self) -> Option<Mode> {
         let split = self.detached()?;
-        Some(if split.lanes.count() > 0 {
+        Some(if split.lanes.vertical() {
+            Mode::Planes
+        } else if split.lanes.count() > 0 {
             Mode::Lanes
         } else if split.support.tag() != 0 {
             Mode::Local
@@ -162,12 +167,25 @@ impl Bands {
         drop(slot);
         fee += live::price(rows, live.len());
         let (support, saved, g) = if mode != Mode::Global {
-            Support::plan(rows, live.len(), &mut batches, mode == Mode::Lanes)
+            Support::plan(
+                rows,
+                live.len(),
+                &mut batches,
+                matches!(mode, Mode::Lanes | Mode::Planes),
+            )
         } else {
             (Support::Global, 0, 0)
         };
         fee -= saved;
         let d = support.universe(rows);
+        // Keep A53's certificate and decision surface. Offer a different
+        // encoding only after verifying its exact incremental saving.
+        let saving = if mode == Mode::Planes {
+            Lanes::vertical_savings(g, d, &batches)
+        } else {
+            0
+        };
+        fee -= saving;
         let (suffix, h) = Self::projected_price(&kept, &begins, objects);
         fee += suffix - 8 * usize::from(h > 0);
         assert!(fee <= plan.bytes && plan.depth <= width(objects));
@@ -178,7 +196,7 @@ impl Bands {
         drop((input, positions));
         let map = Rows::build(rows, &live);
         drop(live);
-        let lanes = Lanes::build(g, d, &batches);
+        let lanes = Lanes::build(g, d, &batches, saving != 0);
         let mut columns = Vec::with_capacity(plan.selected.len());
         let mut base = residual;
         for ((code, count), hits) in plan.selected.into_iter().zip(batches) {
@@ -219,7 +237,9 @@ impl Bands {
         }
         let g = (tag >> 37) as usize;
         let kind = (tag >> 35) & 3;
-        if (g != 0) != (mode == Mode::Lanes) || (g == 0 && (kind != 0) != (mode == Mode::Local)) {
+        if (g != 0) != matches!(mode, Mode::Lanes | Mode::Planes)
+            || (g == 0 && (kind != 0) != (mode == Mode::Local))
+        {
             return Err(malformed());
         }
         let live = Rows::decode(input, m, (tag >> 33) & 3)?;
@@ -228,7 +248,7 @@ impl Bands {
         let d = support.universe(m);
         let (lanes, mut columns, residual) = if g > 0 {
             let count = g.checked_mul(d).filter(|&z| z <= n).ok_or_else(malformed)?;
-            let (lanes, columns) = Lanes::decode(input, g, d, k, objects)?;
+            let (lanes, columns) = Lanes::decode(input, g, d, k, objects, mode == Mode::Planes)?;
             (lanes, columns, n - count)
         } else {
             let mut columns: Vec<Column> = Vec::new();

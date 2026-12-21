@@ -11,7 +11,7 @@ from forest_score import support_bytes, symbols
 from joint_check import alphabet, width
 
 
-def support(before):
+def support(before, *, functional=False):
     tag, n, m = struct.unpack_from("<8sQQ", before, 8)
     require(tag in (b"TLSUCC03", b"TLSUCC10"), tag)
     s, off = alphabet(before, 32)
@@ -20,6 +20,9 @@ def support(before):
     r, k = struct.unpack_from("<QQ", before, off) if tag == b"TLSUCC10" else (0, 0)
     off += support_bytes(tag == b"TLSUCC10", s, p, m, k, r)
     k, flags = struct.unpack_from("<II", before, off)
+    if functional:
+        require(1 <= flags >> 5 <= min(k, 32), flags)
+        flags &= 31
     require(0 < k <= objects and flags < 32, flags)
     start, count, _ = retained(before, off+8, m, (flags >> 1) & 3, False)
     base, d, _ = projection(before, start, m, count, None, flags >> 3, False)

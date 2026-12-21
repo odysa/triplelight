@@ -391,6 +391,23 @@ fn lane_fixture() -> Vec<Triple> {
 
 #[test]
 fn colored_columns_preserve_both_axis_orders_and_same_lane_exclusion() {
+    let original = Orientation::Lanes {
+        toll: 0,
+        guard: false,
+    };
+    check_functional(original, b"TLSUCC16");
+}
+
+#[test]
+fn vertical_columns_reopen_all_orders_and_cross_lane_meet() {
+    let vertical = Orientation::Planes {
+        toll: 0,
+        guard: false,
+    };
+    check_functional(vertical, b"TLSUCC17");
+}
+
+fn check_functional(axis: Orientation, magic: &[u8; 8]) {
     let rows = lane_fixture();
     for forest in [None, Some("cover")] {
         let base = image(
@@ -401,18 +418,11 @@ fn colored_columns_preserve_both_axis_orders_and_same_lane_exclusion() {
             },
             forest,
         );
-        let raw = image(
-            &rows,
-            Orientation::Lanes {
-                toll: 0,
-                guard: false,
-            },
-            forest,
-        );
+        let raw = image(&rows, axis, forest);
         // The old two-step decision rejected this noncontiguous
         // support when each column had to keep its own mask.
         assert_eq!(&base[..8], b"TLSUCC14");
-        assert_eq!(&raw[..8], b"TLSUCC16");
+        assert_eq!(&raw[..8], magic);
         assert!(raw.len() < base.len());
         let relation = Relation::open(&raw).unwrap().with_alignment("fork-merge");
         assert_eq!(relation.bands.detached().unwrap().lanes.count(), 3);

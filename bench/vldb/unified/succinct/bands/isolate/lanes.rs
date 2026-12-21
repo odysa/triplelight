@@ -1,9 +1,9 @@
 //! A certified partition of moved labels into total functions of the
 //! local PS ordinal. The lane of label j is j mod g, so there is no
-//! permutation table. Each lane has one matrix, shared by all its labels.
+//! permutation table. Each lane has one function, shared by all its labels.
 use super::{
     malformed, price, width, Bits, Column, Decoder, Detached, Encoder, Mask, Matrix, Sink, Span,
-    Work,
+    Vertical, Work,
 };
 use std::io;
 use std::sync::{Arc, OnceLock};
@@ -19,10 +19,57 @@ fn pullback() -> Option<bool> {
     })
 }
 
+pub(super) enum Function {
+    Wavelet(Matrix),
+    Vertical(Vertical),
+}
+
+impl Function {
+    fn boundary(&self, row: usize, symbol: usize, w: &mut Work) -> usize {
+        match self {
+            Self::Wavelet(m) => m.boundary(row, symbol, w),
+            Self::Vertical(v) => v.rank(row, symbol, w),
+        }
+    }
+    fn map(&self, rows: Span, symbol: usize, w: &mut Work) -> Span {
+        match self {
+            Self::Wavelet(m) => m.map(rows, symbol, w),
+            Self::Vertical(v) => v.rank(rows.start, symbol, w)..v.rank(rows.end, symbol, w),
+        }
+    }
+    fn symbol(&self, row: usize, w: &mut Work) -> usize {
+        match self {
+            Self::Wavelet(m) => m.route(row, w).0,
+            Self::Vertical(v) => v.symbol(row, w),
+        }
+    }
+    fn route(&self, row: usize, w: &mut Work) -> (usize, usize) {
+        match self {
+            Self::Wavelet(m) => m.route(row, w),
+            Self::Vertical(v) => {
+                let x = v.symbol(row, w);
+                (x, v.rank(row, x, w))
+            }
+        }
+    }
+    fn owner(&self, symbol: usize, pos: usize, w: &mut Work) -> usize {
+        match self {
+            Self::Wavelet(m) => m.back(pos, w).1,
+            Self::Vertical(v) => v.owner(symbol, pos, w),
+        }
+    }
+    fn encode(&self, out: &mut Encoder) -> io::Result<()> {
+        match self {
+            Self::Wavelet(m) => m.encode(out),
+            Self::Vertical(v) => v.encode(out),
+        }
+    }
+}
+
 pub(super) enum Hits {
     Mask(Mask),
     Lane {
-        index: Arc<Matrix>,
+        index: Arc<Function>,
         digit: usize,
         run: Span,
     },
@@ -56,23 +103,23 @@ impl Hits {
     pub(super) fn hit(&self, row: usize, w: &mut Work) -> bool {
         match self {
             Self::Mask(m) => m.hit(row, w),
-            Self::Lane { index, digit, .. } => index.route(row, w).0 == *digit,
+            Self::Lane { index, digit, .. } => index.symbol(row, w) == *digit,
         }
     }
 
     pub(super) fn owner(&self, i: usize, w: &mut Work) -> usize {
         match self {
             Self::Mask(m) => m.owner(i, w),
-            Self::Lane { index, run, .. } => index.back(run.start + i, w).1,
+            Self::Lane { index, run, digit } => index.owner(*digit, run.start + i, w),
         }
     }
 
     pub(super) fn owners(&self, span: Span, w: &mut Work, mut visit: impl FnMut(usize, &mut Work)) {
         match self {
             Self::Mask(m) => m.owners(span, w, visit),
-            Self::Lane { index, run, .. } => {
+            Self::Lane { index, run, digit } => {
                 for i in span {
-                    let row = index.back(run.start + i, w).1;
+                    let row = index.owner(*digit, run.start + i, w);
                     visit(row, w);
                 }
             }
@@ -124,10 +171,25 @@ impl Hits {
                     index: b, digit: j, ..
                 },
             ) => {
-                let bytes = pullback()?;
                 if x.is_empty() || y.is_empty() {
                     return Some(0);
                 }
+                if let (Function::Vertical(l), Function::Vertical(r)) = (a.as_ref(), b.as_ref()) {
+                    let mut range = 0..l.rows();
+                    for (column, span) in [(self, &x), (other, &y)] {
+                        if span.start > 0 {
+                            range.start = range.start.max(column.owner(span.start, w));
+                        }
+                        if span.end < column.len() {
+                            range.end = range.end.min(column.owner(span.end - 1, w) + 1);
+                        }
+                    }
+                    return Some(Vertical::join((l, *i), (r, *j), range, w, emit));
+                }
+                let (Function::Wavelet(a), Function::Wavelet(b)) = (a.as_ref(), b.as_ref()) else {
+                    return None;
+                };
+                let bytes = pullback()?;
                 // Coordinate monotonicity makes the outer owners exact
                 // bounds for every occurrence between the two cuts.
                 let lo = self.owner(x.start, w).max(other.owner(y.start, w));
@@ -144,13 +206,31 @@ impl Hits {
 }
 
 #[derive(Default)]
-pub(super) struct Lanes(Vec<Arc<Matrix>>);
+pub(super) struct Lanes(Vec<Arc<Function>>);
 
 impl Lanes {
-    pub(super) fn indices(&self) -> impl Iterator<Item = &Matrix> {
+    pub(super) fn indices(&self) -> impl Iterator<Item = &Function> {
         self.0.iter().map(AsRef::as_ref)
     }
 
+    pub(super) fn vertical(&self) -> bool {
+        matches!(self.indices().next(), Some(Function::Vertical(_)))
+    }
+    pub(super) fn vertical_savings(g: usize, d: usize, batches: &[Vec<u32>]) -> usize {
+        if g == 0 || batches.iter().any(|hits| hits.len() > u16::MAX as usize) {
+            return 0;
+        }
+        let (mut matrix, mut planes) = (0, 0);
+        for i in 0..g {
+            let sigma = (batches.len() - i).div_ceil(g);
+            let Some(bytes) = Vertical::price(d, sigma) else {
+                return 0;
+            };
+            planes += bytes;
+            matrix += width(sigma) * Bits::stream_bytes(d) as usize;
+        }
+        matrix.saturating_sub(planes)
+    }
     pub(super) fn count(&self) -> usize {
         self.0.len()
     }
@@ -191,20 +271,24 @@ impl Lanes {
         Some((g, before - cost))
     }
 
-    pub(super) fn build(g: usize, d: usize, batches: &[Vec<u32>]) -> Self {
+    pub(super) fn build(g: usize, d: usize, batches: &[Vec<u32>], vertical: bool) -> Self {
         let mut lanes = Vec::with_capacity(g);
         for i in 0..g {
+            let sigma = (batches.len() - i).div_ceil(g);
+            if vertical {
+                let index = Vertical::build(d, sigma, batches[i..].iter().step_by(g));
+                lanes.push(Arc::new(Function::Vertical(index)));
+                continue;
+            }
             let mut symbols = vec![0usize; d];
             for (j, batch) in batches[i..].iter().step_by(g).enumerate() {
                 for &row in batch {
                     symbols[row as usize] = j;
                 }
             }
-            lanes.push(Arc::new(Matrix::new(
-                symbols,
-                (batches.len() - i).div_ceil(g),
-                false,
-            )));
+            lanes.push(Arc::new(Function::Wavelet(Matrix::new(
+                symbols, sigma, false,
+            ))));
         }
         Self(lanes)
     }
@@ -244,6 +328,7 @@ impl Lanes {
         d: usize,
         k: usize,
         objects: usize,
+        vertical: bool,
     ) -> io::Result<(Self, Vec<Column>)> {
         if g == 0 || g > LIMIT || g > k {
             return Err(malformed());
@@ -258,7 +343,12 @@ impl Lanes {
             if symbols > d {
                 return Err(malformed());
             }
-            indices.push(Arc::new(Matrix::decode(input, d, symbols, false)?));
+            let lane = if vertical {
+                Function::Vertical(Vertical::decode(input, d, symbols)?)
+            } else {
+                Function::Wavelet(Matrix::decode(input, d, symbols, false)?)
+            };
+            indices.push(Arc::new(lane));
         }
         let lanes = Self(indices);
         let mut columns: Vec<Column> = Vec::with_capacity(k);
@@ -315,8 +405,8 @@ impl Detached {
         let mut codes = Vec::new();
         let mut count = 0;
         for (i, lane) in self.lanes.0.iter().enumerate() {
-            let x = lane.route(a, w).0;
-            if x == lane.route(b, w).0 {
+            let x = lane.symbol(a, w);
+            if x == lane.symbol(b, w) {
                 count += 1;
                 if labels {
                     w.read_bytes += 4;
@@ -373,7 +463,7 @@ mod tests {
                 let (selected, delta) = Lanes::plan(d, d, &source).unwrap();
                 assert_eq!(g, selected);
                 assert!(delta > 0);
-                let table = Lanes::build(g, d, &source);
+                let table = Lanes::build(g, d, &source, false);
                 let mut w = Work::default();
                 for (j, expected) in source.iter().enumerate() {
                     let hits = table.column(j, d);

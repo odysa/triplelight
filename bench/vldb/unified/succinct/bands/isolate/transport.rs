@@ -194,8 +194,9 @@ impl Detached {
         };
         let mut cursor = vec![0u32; self.rows];
         let d = self.support.universe(self.rows);
-        let bulk =
-            bulk && budget >= n + self.rows + (Bits::stream_bytes(n) / 4) as usize + d + d / 2;
+        let bulk = bulk
+            && (self.lanes.vertical()
+                || budget >= n + self.rows + (Bits::stream_bytes(n) / 4) as usize + d + d / 2);
         if bulk {
             for i in 0..d {
                 cursor[self.logical(i, w)] = self.lanes.count() as u32;

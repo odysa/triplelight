@@ -157,7 +157,7 @@ fn bounded_carry_handles_saved_owners_and_saved_direct_columns() {
 
 /// Build mixed-coverage lanes without depending on the planner's chosen
 /// cut. Codes interleave with the retained even object codes.
-fn functional(mode: usize, g: usize) -> (Detached, Vec<Vec<u32>>) {
+fn functional(mode: usize, g: usize, vertical: bool) -> (Detached, Vec<Vec<u32>>) {
     use super::super::Support;
     let m = 1393;
     let local: Vec<u32> = (0..m as u32)
@@ -207,7 +207,7 @@ fn functional(mode: usize, g: usize) -> (Detached, Vec<Vec<u32>>) {
         2 * k,
         Orientation::Ternary(Some(0)),
     );
-    let lanes = Lanes::build(g, d, &labels);
+    let lanes = Lanes::build(g, d, &labels, vertical);
     let mut edges = count;
     let columns = labels
         .iter()
@@ -240,7 +240,7 @@ fn functional(mode: usize, g: usize) -> (Detached, Vec<Vec<u32>>) {
 fn lane_scans_restore_mixed_rows_with_exact_admission() {
     for mode in 0..4 {
         for g in [1, 3, 7] {
-            let (part, rows) = functional(mode, g);
+            let (part, rows) = functional(mode, g, false);
             let d = part.support.universe(part.rows);
             let full =
                 part.edges + part.rows + (Bits::stream_bytes(part.edges) / 4) as usize + d + d / 2;
@@ -278,7 +278,7 @@ fn lane_scans_restore_mixed_rows_with_exact_admission() {
 fn lane_scans_gather_partial_intervals_and_decline_without_mutation() {
     for mode in 0..4 {
         for g in [1, 3, 7] {
-            let (part, rows) = functional(mode, g);
+            let (part, rows) = functional(mode, g, false);
             for region in [0..rows.len(), 0..3, 64..129, 77..972, 101..1275, 1341..1393] {
                 let direct = part.direct(&region, &mut Work::default());
                 let d = direct.len();
@@ -330,7 +330,7 @@ fn lane_scans_gather_partial_intervals_and_decline_without_mutation() {
 
 #[test]
 fn lane_scans_keep_order_around_retained_codes_in_both_scratch_branches() {
-    let (part, rows) = functional(3, 3);
+    let (part, rows) = functional(3, 3, false);
     let mut expected = vec![];
     for (r, labels) in rows.iter().enumerate() {
         for &o in labels {
@@ -365,6 +365,39 @@ fn lane_scans_keep_order_around_retained_codes_in_both_scratch_branches() {
             );
             assert_eq!(more, stop > n);
             assert_eq!(got, expected[..n.min(stop)]);
+        }
+    }
+}
+
+#[test]
+fn vertical_scatter_reuses_only_directory_and_peak_slots() {
+    for mode in 0..4 {
+        let (part, rows) = functional(mode, 3, true);
+        let mut w = Work::default();
+        let (v, _, _) = part.restore_with(part.peak(), true, &mut w).unwrap();
+        assert!(v.into_iter().eq(rows.iter().flatten().copied()));
+        for r in [0..rows.len(), 0..4, 61..770, 928..1393] {
+            let local = part.direct(&r, &mut w);
+            let input: Vec<_> = r.clone().map(|i| i as u32).collect();
+            let mut hits = vec![];
+            for i in r.clone() {
+                for &x in &rows[i] {
+                    if x % 2 != 0 {
+                        hits.push((x, i as u32));
+                    }
+                }
+            }
+            hits.sort_unstable();
+            let mut out = vec![u32::MAX; hits.len()];
+            let mut tmp = vec![0; part.columns.len()];
+            assert!(part
+                .gather_lanes((&local, r.start), &input, &mut out, &mut tmp[1..], &mut w)
+                .is_none());
+            assert_eq!(
+                part.gather_lanes((&local, r.start), &input, &mut out, &mut tmp, &mut w),
+                Some(hits.len())
+            );
+            assert!(out.into_iter().eq(hits.iter().map(|&(_, i)| i)));
         }
     }
 }

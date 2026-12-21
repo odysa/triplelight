@@ -3165,3 +3165,75 @@ Run `python3 -B lane_meet.py --graph regular` to audit. Rebuild with
 `--data <pilot-root> --builder <main> --driver <lane_probe>
 --output <new-dir>`. The A53 packet and full image digests are
 required before running any arm.
+
+## A56. Store certified functions in owner order
+
+A55 recovered a common coordinate system by undoing two stable
+permutations. The same coverage certificate permits a representation
+that never moves the coordinates. A label test then takes a conjunction
+of bit planes at the same offsets in every lane. This is an application
+of established vertical bit-parallel storage. See [Li and Patel,
+BitWeaving, SIGMOD 2013](https://doi.org/10.1145/2463676.2465322)
+and [section 3.3](https://www.cs.albany.edu/~jhh/courses/readings/li.sigmod13.scan.pdf#page=5).
+The contribution under investigation is the choice of coordinate
+system for a relational cut, making both forward function evaluation
+and inverse RDF joins operate over one copy of each edge.
+
+```text
+A53    Fᵢ → stable radix levels → label terminal → inverse owner map
+A56    Fᵢ → 64-owner tiles of aligned bits ┬→ intersect two equality words
+                                          ├→ extract one owner's symbol
+                                          └→ checkpointed rank and select
+```
+
+Set `TL_SUCCINCT_AXIS=closure-planes-λ` or `detach-planes-λ`. A56 reuses
+the A53 coverage certificate. After the A53 function proposal qualifies
+against direct masks, A56 tests a second exact size comparison before
+the final storage guard. It keeps the smaller function representation,
+preferring A53 on ties. The candidate requires each lane alphabet
+`2≤q≤4096` and each label count at most 65,535. Ineligible proposals
+retain the previous encoding. The guard can still reject all moved
+columns.
+
+**Wire format.** In `TLSUCC17` the prefix after the magic and the packed
+keys retain A53's representation. For each lane define
+
+```text
+b = ⌈log₂ q⌉               T = ⌈d / 64⌉
+B = next power of 2 at least ⌈5q / (2b)⌉
+P = ⌈T / B⌉                lane bytes = 8 b T + 8 ⌈q P / 4⌉
+```
+
+For each tile store `b` little-endian words, least significant plane
+first. Bit `r mod 64` of plane `j` is bit `j` of `Fᵢ(r)`. After all
+tiles, store the cumulative count of symbol `x` through page `p` in
+u16 slot `xP+p`. Each page spans `B` tiles except the last. The formula
+for `B` targets a checkpoint cost at most 10% of full page payload.
+Rounding and the partial page are charged explicitly. Both arrays use
+zero padding. Validation reconstructs up to 64 symbols at a time,
+checks every digit, every cumulative count, nonempty labels and both
+padding regions. Opening costs `O(db+qP)` operations and `O(q+64)`
+temporary counters.
+
+**Queries.** For target `x`, complement each tile plane whose target bit
+is zero, AND all resulting words and clear the positions outside the
+requested range. An output bit is set if and only if every bit of
+the corresponding digit matches `x`. Thus two labels in distinct
+lanes require only AND and popcount of the two equality words or
+enumeration of their set bits. A full-column meet avoids all endpoint
+inversions. For partial occurrence ranges the same clipping proof as
+A55 applies. Evaluating a single digit takes `b` bit reads. Forward
+COUNT needs just two digit evaluations per lane and the residual
+contribution. Rank adds the preceding checkpoint to the population
+inside the current page in `O(bB)` operations. Select searches checkpoint
+counts before scanning one page, costing `O(log P+bB)`. Accessing a
+terminal occurrence address still needs a rank. For infrequent labels
+the cost of a whole page can dominate.
+
+**Traversal.** With the A54 options, carrying owners into globally sorted
+label runs needs only `k` temporary cursors. Scan the active positions
+in increasing order and scatter each tag to the next reserved slot for
+its label. Inversion writes each digit directly to the reserved gap for
+its row before the at-most-`g` local sort and residual merge. Neither
+direction needs another function-sized buffer. Ordinary rank and select
+remain the fallback for scalar callers.
