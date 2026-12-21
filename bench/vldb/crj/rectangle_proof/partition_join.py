@@ -19,6 +19,9 @@ class _Buckets:
     def size(self, vertex):
         return len(self.ranks.get(vertex, ()))
 
+    def covers(self, rank, seen):
+        return self.keys[rank] in seen
+
     def complement(self, seen, amount):
         pending = []
         if amount:
@@ -34,14 +37,17 @@ class _Buckets:
 
 class _Aggregate(_Intervals):
     def __init__(self, width, stats, *, policy, observe, choice, **kwargs):
-        if choice not in ("first", "support", "both"):
-            raise ValueError("expected a canonical owner choice")
-        self.strategies = ("first", "support") if choice == "both" else (choice,)
-        self.buckets = {key: (_Buckets(stats), _Buckets(stats)) for key in self.strategies}
+        self.buckets = self._partitions(choice, stats)
         self.policy, self.observe = policy, observe
         super().__init__(width, stats, **kwargs)
 
-    def _activate(self, side, tape):
+    def _partitions(self, choice, stats):
+        if choice not in ("first", "support", "both"):
+            raise ValueError("expected a canonical owner choice")
+        rules = ("first", "support") if choice == "both" else (choice,)
+        return {key: (_Buckets(stats), _Buckets(stats)) for key in rules}
+
+    def _owners(self, side, tape):
         other = self.groups[1-side]
         first = popular = None
         best = 0
@@ -52,8 +58,12 @@ class _Aggregate(_Intervals):
                 if first is None:
                     first = v
                 best, popular = size, v
-                if "support" not in self.buckets:
+                if self.buckets.keys() == {"first"}:
                     break
+        return first, popular
+
+    def _activate(self, side, tape):
+        first, popular = self._owners(side, tape)
         for key, pair in self.buckets.items():
             pair[side].append(first if key == "first" else popular)
 
@@ -124,7 +134,7 @@ class _Partition(_Jump):
             rank = self.pending.pop()
             self.stats["filtered"] += 1
             if (rank < self.lower or other.closed[rank] is not None
-                    or incoming & other.masks[rank] or self.bucket.keys[rank] in tape.seen
+                    or incoming & other.masks[rank] or self.bucket.covers(rank, tape.seen)
                     or self.meet.limit(rank) >= rank):
                 continue
             return rank

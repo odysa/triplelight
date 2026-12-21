@@ -65,7 +65,7 @@ def work(trial, width, matched, compressed, policy, copies):
     interval(trial, width, matched, compressed)
     s = Counter(trial)
     if (s["owner_tests"] > s["incidences"] or s["discount_tests"] > copies*s["incidences"]
-            or s["buckets"] > s["sorted_ranks"]+s["incidences"]
+            or s["buckets"] > s["sorted_ranks"]+s["incidences"]+s["cross_scans"]
             or s["filtered"] > s["sorted_ranks"] or s["strip_calls"] > s["strip_charge"]
             or policy is guard and s["sorted_ranks"] > s["switches"]+s["paid_before"]):
         raise ArithmeticError(("unfunded work", trial))

@@ -394,3 +394,7 @@ nice -n19 python3 -B -m "$proof.partition_panel" | cmp - "$out/partition-panel.j
 nice -n19 python3 -B -m "$proof.partition_panel" --families | cmp - "$out/partition-families.jsonl"
 nice -n19 python3 -B -m "$proof.partition_panel" --wide | cmp - "$out/partition-wide.jsonl"
 ```
+
+The [union of both owners](crj-owner-union.md) can leave
+a strictly smaller complement than the cheaper separate
+partition. It also introduces a second maintenance cost.
