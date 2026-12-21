@@ -199,10 +199,20 @@ fn verify_spo(kind: &str, source: &str, path: &str) -> io::Result<()> {
 
 fn main() -> io::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
-    let [mode, kind, source, block, scratch, output] = args.as_slice() else {
+    let [mode, kind, source, block, scratch, output, options @ ..] = args.as_slice() else {
         return Err(io::Error::other(
-            "carry|grid|cut|whole|pair|native|prepare|verify|verify-spo GRAPH|file N|SPO.bin BLOCK SPILL|POS.bin IMAGE",
+            "carry|grid|journal|cut|whole|pair|native|prepare|verify|verify-spo GRAPH|file N|SPO.bin BLOCK SPILL|POS.bin IMAGE [MAX_LABELS]",
         ));
+    };
+    let label_limit = match (mode.as_str(), options) {
+        ("journal", [limit]) => limit.parse::<usize>().map_err(io::Error::other)?,
+        ("journal", _) => {
+            return Err(io::Error::other(
+                "journal requires the maximum distinct label count",
+            ))
+        }
+        (_, []) => 0,
+        _ => return Err(io::Error::other("unexpected extra arguments")),
     };
     match mode.as_str() {
         "verify" => return verify(kind, source, output),
@@ -234,13 +244,15 @@ fn main() -> io::Result<()> {
             let rows = rows.collect::<io::Result<Vec<_>>>()?;
             (Relation::routed(&rows, Shape::Runs, Routing::Reverse), None)
         }
-        "cut" | "carry" | "grid" => {
+        "cut" | "carry" | "grid" | "journal" => {
             let mut file = OpenOptions::new()
                 .create_new(true)
                 .read(true)
                 .write(true)
                 .open(scratch)?;
-            let (db, w) = if mode == "grid" {
+            let (db, w) = if mode == "journal" {
+                Relation::journaled(rows, &mut file, block, label_limit)?
+            } else if mode == "grid" {
                 Relation::streamed_grid(rows, &mut file, block, true)?
             } else {
                 Relation::streamed(rows, &mut file, block, mode == "carry")?
@@ -267,6 +279,15 @@ fn main() -> io::Result<()> {
     println!("rows={n} bytes={bytes} payload={} navigation={} replicas={} framing={} build_ns={build_ns} write_ns={write_ns}",size.payload,size.navigation,size.replicas,size.framing);
     if let Some(w) = work {
         assert_eq!(w.distinct, n);
+        #[cfg(feature = "footprint")]
+        if mode == "journal" {
+            for (name, data) in ["cursor", "slot"].into_iter().zip(w.replay) {
+                println!(
+                    "{name}_words={} {name}_lines={} {name}_32k={} {name}_2m={}",
+                    data.references, data.sequential_lines, data.misses_32k, data.misses_2m
+                );
+            }
+        }
         println!("source={} subjects={} batches={} giants={} tokens={} extensions={} patches={} heads={} labels={} predicates={} runs={} spill={}",w.source,w.subjects,w.batches,w.giant_stars,w.tokens,w.extensions,w.patched_slots,w.heads,w.labels,w.predicates,w.sorted_runs,w.spill_bytes);
     }
     Ok(())

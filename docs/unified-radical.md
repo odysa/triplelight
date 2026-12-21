@@ -3098,3 +3098,141 @@ selection or exclusion of failed cases.
 python3 -B study/fixtures/migration.py "$OUT/panel.jsonl" --exe "$OUT/ingest" --sources "$SOURCE"
 python3 -B study/fixtures/migration.py "$OUT/large.jsonl" --exe "$OUT/ingest" --large --rows "$SPO"
 ```
+
+## A single sequential ordinal log from SPO alone
+
+When the initial store lacks POS, each run already ends in a useful
+order. Two different structures constrain the sequence of these ends.
+For one head all its labels expire on the same transition, and their
+prior star was ordered by label. For one label its successive disjoint
+runs expire in increasing first-rank order. The log preserves both
+subsequences without globally ordering tokens by either key.
+
+**Before**
+
+```text
+SPO → provisional head and local slot
+             ↓
+      C sorted (p,o,slot) records → heap merge → corrected permutation
+```
+
+**After**
+
+```text
+SPO → descending adjacent-star merge → one pending chain per start
+                             ├─→ head stacks → local slot ranges
+                             ├─→ label tree → posting slot ranges
+                             └─→ one sequential u32 label log
+                                              ↓
+          replay each head group → fill its labels' next posting slots
+```
+
+This route shares the owner geometry with the two-scan construction.
+Each live label now receives a dense ticket when it first expires. An
+ordered dictionary maps the label to this immutable ticket and its run
+count. During the star merge take both stars in descending label order.
+Push each departing ticket onto a chain for that label's first rank.
+A chain contains only labels of a single final [first,end) head.
+Drain each touched chain to disk at the time of head creation. Its
+LIFO order is increasing in label. After all chains are drained, reuse
+the bounded temporary array. If a star exceeds the cap, first flush all
+prior heads. Its own incoming labels can then go directly to the log in
+ascending order as one isolated singleton. Emit no head or slot number
+to the log.
+
+**Why one ordinal suffices.** Number head records by creation order.
+While popping the per-start stacks in final head order, store the
+half-open local slot range for each creation ordinal. Its length is the
+number of tickets written together when that record was created.
+Separately traverse the dictionary in label order. The accumulated
+counts give a disjoint posting range for each immutable ticket. Consume
+the log in head creation order, exactly one ticket for every local slot
+i in the corresponding range. For a ticket, take the next unused
+posting slot j and write i at j in the packed reverse permutation.
+
+Every local range lists exactly the sorted labels of its head. Each
+ticket's subsequence follows increasing expiration rank. Two distinct
+runs of that label are disjoint, so their expiration order also equals
+their first-rank order, including isolated giants. Therefore every
+posting slot gets the same local ordinal as in the conventional
+(label,head) sort. The ranges partition both slot spaces. Checking
+posting capacities prevents double writes to a packed position. The
+dictionary gives the same ordered label catalog and every remaining
+index column retains its canonical construction.
+
+The counting and scattering idea is related to the sparse transposition
+techniques above. The property used here is that expiration processing
+of a maximal-run grammar supplies *both* necessary subsequences
+simultaneously. It would not follow for arbitrary overlapping rectangle
+covers of a graph or for delivery of ungrouped labels in random order.
+
+**Costs and limits.** Let b be the ordinary star cap. The first scan
+performs O(N) adjacent-star operations, O(C log(D+1)) ordered dictionary
+work and O(C) ticket pushes and writes. Only the D distinct (p,o)
+labels need a persistent comparison order during the scan. The second
+stage replays C ordinals, reading and writing 4C bytes each way, with
+no k-way token merge. For headerless distinct SPO the logical file
+traffic up through the completed image is 24N + 8C + image bytes,
+excluding validation. Temporary log and image can coexist. The
+alternative merge reads and writes 24C bytes each way. Both still
+pay the catalog's O(D log(P+1)) final OP merge, geometry packing and
+cycle inversion costs.
+
+The SPO pass retains the owner geometry, O(b) temporary chains and
+D dictionary entries. Each tree entry needs at least a 16-byte key
+and an 8-byte ticket/count pair on this platform, before node overhead
+and unused capacity. During head packing a table of 8H bytes records
+the slot ranges in creation order. During dictionary consumption
+an 8D-byte posting range table is filled. The ordered tree is drained
+before the packed permutation scatter begins. Range tables can coexist
+with packed output and allocator slack. The user-provided label limit
+bounds entry count only. It is not a byte or RSS limit. Inputs with a
+new label per triple are a natural adverse case.
+
+The stream must be sorted. The two endpoint u64 IDs remain valid,
+but the number of distinct triples must fit in a u32. The scratch file
+must be empty, private and seekable. On insufficient label capacity or
+I/O error the call fails and the caller owns any partial log. Replay
+checks total length, ticket range and posting capacity. Arbitrary
+permutations of valid ticket bytes by an external writer are outside
+the private scratch assumption. Run `verify-spo` to check the entire
+stored graph against the original independently.
+
+**Replay diagnostics.** The footprint build observes each eight-byte
+cursor pair and packed output word updated by scatter. It separately
+models each vector at zero-based 64-byte alignment, with initially empty
+eight-way LRU caches of 32 KiB and 2 MiB and no prefetch. Each miss is
+one modeled line fill. No physical cache or I/O counters are implied.
+A sequential lower reference is the number of distinct lines of a
+complete vector. Both vectors are completely visited. The small and
+large simulators together retain 532,480 tag bytes across both vectors
+on a 64-bit host, included in the measured build peak.
+
+For width w=⌈log₂ C⌉>0, the number of destination-word updates is
+
+    C + floor((Cw−1)/64) − floor((C−1) gcd(w,64) / 64).
+
+A word boundary strictly inside a token requires a second update. The
+subtracted term counts coincidences with internal token boundaries.
+At C≤1 no packed update is required. Replay logically reads 4C log
+bytes, 8H head ranges, C cursor pairs, the D final cursor checks and
+one destination word per packed update. It also writes one advancing
+cursor per occurrence and every updated word. Dictionary comparisons,
+other arrays and later cycle construction remain separate. Cache models
+do not include those operations or interactions between the two arrays.
+
+**Fixed comparison.** Repeat the previous six synthetic million-row
+graphs, two public training graphs, then the split-skew 10M input.
+Use a distinct-label cap of 2,000,000 for all. Compare complete image
+hashes, disjoint size counters and all source rows, with all six orders
+through 1M and one full streaming SPO comparison on 10M. Preserve
+the coexisting scratch and image lengths as well as the build and
+separate verifier process peaks. No clocks inform the design choice.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings --cfg 'feature="footprint"' study/ingest.rs -o "$OUT/log"
+"$OUT/log" journal file "$SPO" 65536 "$OUT/spill" "$OUT/image" 2000000
+python3 -B study/fixtures/journal.py "$OUT/panel.jsonl" --exe "$OUT/log" --sources "$SOURCE"
+python3 -B study/fixtures/journal.py "$OUT/large.jsonl" --exe "$OUT/log" --large --rows "$SPO"
+```

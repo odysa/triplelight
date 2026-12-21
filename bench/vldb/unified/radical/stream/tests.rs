@@ -48,6 +48,15 @@ fn compare(db: &Relation, rows: &[Triple]) {
     }
 }
 
+fn logged(rows: &[Triple], cap: usize, f: &mut File) -> Vec<u8> {
+    f.set_len(0).unwrap();
+    let (db, t) = Relation::journaled(rows.iter().copied().map(Ok), f, cap, rows.len()).unwrap();
+    assert_eq!(t.sorted_runs, 0);
+    assert_eq!(t.spill_bytes, 4 * t.tokens as u64);
+    assert_eq!(t.spill_bytes, f.metadata().unwrap().len());
+    write(&db)
+}
+
 fn dual(rows: &[Triple], cap: usize) -> (Relation, MigrationWork) {
     let mut labels = rows.to_vec();
     labels.sort_unstable_by_key(|&[s, p, o]| [p, o, s]);
@@ -94,6 +103,7 @@ fn all_four_star_cuts_preserve_the_exact_reverse_image() {
                 "dual stars={stars:?} cap={cap}"
             );
             assert_eq!(report.counts.tokens, work.tokens);
+            assert_eq!(logged(&rows, cap, &mut file), expected);
             assert_eq!(work.giant_stars, 0);
             patched += work.patched_slots;
         }
@@ -207,6 +217,11 @@ fn migration_covers_small_sparse_domains_and_giant_cuts() {
             let (db, report) = dual(&rows, cap);
             let (reference, work) = build(&rows, &mut f, cap, true);
             assert_eq!(write(&db), write(&reference), "{mask}/{cap}");
+            assert_eq!(
+                logged(&rows, cap, &mut f),
+                write(&reference),
+                "log {mask}/{cap}"
+            );
             assert_eq!(report.counts.giant_stars, work.giant_stars);
             compare(&Relation::open(&write(&db)).unwrap(), &rows);
         }
@@ -227,6 +242,7 @@ fn migration_group_counts_span_dense_bitmaps_and_word_boundaries() {
     let reference = Relation::routed(&rows, Shape::Runs, Routing::Reverse);
     assert_eq!(write(&db), write(&reference));
     assert_eq!(report.largest_bucket, 129);
+    assert_eq!(logged(&rows, 129, &mut temp("dense-log")), write(&db));
     assert!(report.rank_bytes > 0);
     compare(&Relation::open(&write(&db)).unwrap(), &rows);
 }
@@ -276,8 +292,66 @@ fn migration_processes_the_last_label_after_an_oversize_subject() {
     }
     let (db, report) = dual(&rows, 65536);
     assert_eq!(report.largest_star, 65537);
+    assert_eq!(logged(&rows, 65536, &mut temp("giant-log")), write(&db));
     assert_eq!(report.counts.giant_stars, 1);
     assert_eq!(report.counts.heads, 3);
     assert_eq!(report.counts.tokens, rows.len());
     compare(&Relation::open(&write(&db)).unwrap(), &rows);
+}
+
+#[test]
+fn journal_rejects_unknown_capacity_and_preserves_an_occupied_log() {
+    let mut scratch = temp("log-bound");
+    let rows = (0..4096)
+        .flat_map(|s| [[s, 0, s % 2], [s, 1, 0], [s, 1, 1]])
+        .collect::<Vec<_>>();
+    let run =
+        |f: &mut File, b, limit| Relation::journaled(rows.iter().copied().map(Ok), f, b, limit);
+    scratch.set_len(7).unwrap();
+    assert_eq!(
+        run(&mut scratch, 8, 4).err().unwrap().kind(),
+        io::ErrorKind::InvalidInput
+    );
+    assert_eq!(scratch.metadata().unwrap().len(), 7);
+    scratch.set_len(0).unwrap();
+    assert_eq!(
+        run(&mut scratch, 0, 4).err().unwrap().kind(),
+        io::ErrorKind::InvalidInput
+    );
+    assert_eq!(
+        run(&mut scratch, 8, 3).err().unwrap().kind(),
+        io::ErrorKind::Unsupported
+    );
+    scratch.set_len(0).unwrap();
+    let (db, w) = run(&mut scratch, 8, 4).unwrap();
+    assert_eq!((w.tokens, w.labels, w.heads), (4098, 4, 4097));
+    compare(&Relation::open(&write(&db)).unwrap(), &rows);
+    scratch.set_len(0).unwrap();
+    let bad = [Ok(rows[0]), Err(io::Error::other("interrupted"))];
+    assert_eq!(
+        Relation::journaled(bad, &mut scratch, 8, 4)
+            .err()
+            .unwrap()
+            .to_string(),
+        "interrupted"
+    );
+}
+
+#[test]
+fn journal_flushes_multiple_interleaved_expiry_buckets_in_label_order() {
+    let mut file = temp("log-order");
+    for m in [7, 31, 256] {
+        let mut rows = Vec::new();
+        for s in 0..m {
+            for p in 0..4 {
+                for o in 0..49 {
+                    if s % ((o + 2) % 7 + 2) != p {
+                        rows.push([s * 17, p, o]);
+                    }
+                }
+            }
+        }
+        let reference = Relation::routed(&rows, Shape::Runs, Routing::Reverse);
+        assert_eq!(logged(&rows, 256, &mut file), write(&reference));
+    }
 }

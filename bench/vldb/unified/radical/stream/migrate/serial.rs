@@ -7,6 +7,35 @@ use super::{
 };
 use std::{io, ops::Range};
 
+/// A pending word names either a count, or a chain of label ordinals
+/// belonging to one start at the current expiry. Zero means empty.
+pub(super) trait Recorder {
+    const REPLAY: bool;
+    fn expire(&mut self, label: Label, prior: u32) -> io::Result<u32>;
+    fn flush(&mut self, chain: u32) -> io::Result<u32>;
+    fn complete_rank(&mut self);
+    fn direct(&mut self, label: Label) -> io::Result<()>;
+    fn allocate(&mut self, heads: usize);
+    fn bind(&mut self, record: usize, first: u32, len: u32);
+}
+
+pub(super) struct Counts;
+impl Recorder for Counts {
+    const REPLAY: bool = false;
+    fn expire(&mut self, _: Label, prior: u32) -> io::Result<u32> {
+        Ok(prior + 1)
+    }
+    fn flush(&mut self, chain: u32) -> io::Result<u32> {
+        Ok(chain)
+    }
+    fn complete_rank(&mut self) {}
+    fn direct(&mut self, _: Label) -> io::Result<()> {
+        Ok(())
+    }
+    fn allocate(&mut self, _: usize) {}
+    fn bind(&mut self, _: usize, _: u32, _: u32) {}
+}
+
 const EMPTY: u32 = u32::MAX;
 struct Cell {
     end: u32,
@@ -30,18 +59,25 @@ impl Starts {
         self.last.push(EMPTY);
         self.pending.push(0);
     }
-    fn expire(&mut self, first: u32) {
+    fn expire(
+        &mut self,
+        (label, first): (Label, u32),
+        record: &mut impl Recorder,
+    ) -> io::Result<()> {
         let pending = &mut self.pending[first as usize];
         if *pending == 0 {
             self.touched.push(first);
         }
-        *pending += 1;
+        *pending = record.expire(label, *pending)?;
+        Ok(())
     }
-    fn end(&mut self, stop: u32) {
+    fn end(&mut self, stop: u32, record: &mut impl Recorder) -> io::Result<()> {
         while let Some(first) = self.touched.pop() {
-            let degree = std::mem::take(&mut self.pending[first as usize]);
-            self.insert(first, stop, degree);
+            let bucket = std::mem::take(&mut self.pending[first as usize]);
+            self.insert(first, stop, record.flush(bucket)?);
         }
+        record.complete_rank();
+        Ok(())
     }
     fn insert(&mut self, first: u32, end: u32, degree: u32) {
         let older = std::mem::replace(&mut self.last[first as usize], self.cells.len() as u32);
@@ -55,7 +91,12 @@ impl Starts {
         self.cells.push(Cell { end, degree, older });
     }
 
-    fn seal(self, domain: Domain, report: &mut MigrationWork) -> Outline {
+    fn seal<R: Recorder>(
+        self,
+        domain: Domain,
+        report: &mut MigrationWork,
+        record: &mut R,
+    ) -> Outline {
         let Self {
             mut last,
             cells,
@@ -68,6 +109,7 @@ impl Starts {
         } = self;
         drop((pending, touched));
         let h = cells.len();
+        record.allocate(h);
         report.counts.heads = h;
         report.counts.tokens = tokens;
         report.rank_bytes = domain.bytes();
@@ -90,6 +132,7 @@ impl Starts {
                     starts.push(first as u64);
                     lengths.push((cell.end as usize - first) as u64);
                 }
+                record.bind(link as usize, at as u32, cell.degree);
                 offsets.push((at - head) as u64);
                 head += 1;
                 at += cell.degree as usize;
@@ -101,7 +144,11 @@ impl Starts {
         assert_eq!((head, at), (h, tokens));
         // Append the sentinel after draining the cells to avoid a
         // simultaneous larger allocation of both large collections.
-        last.push(h as u32);
+        if R::REPLAY {
+            last = Vec::new();
+        } else {
+            last.push(h as u32);
+        }
         offsets.push((tokens - h) as u64);
         let ranges = if explicit {
             Spans::indexed(starts.finish(), lengths.finish())
@@ -113,7 +160,7 @@ impl Starts {
             ranges,
             offsets: offsets.finish(),
             starts: last,
-            used: vec![0; h],
+            used: if R::REPLAY { Vec::new() } else { vec![0; h] },
         }
     }
 }
@@ -125,22 +172,31 @@ struct Active {
 }
 
 impl Active {
-    fn move_to(&mut self, star: &[Label], rank: u32, table: &mut Starts) {
+    /// Descending star merge. Chaining each expired key at the front
+    /// yields ascending label order when a run group is flushed.
+    fn move_to(
+        &mut self,
+        star: &[Label],
+        rank: u32,
+        table: &mut Starts,
+        record: &mut impl Recorder,
+    ) -> io::Result<()> {
         let mut before = self.live.drain(..).peekable();
-        for &label in star {
-            while before.peek().is_some_and(|&(key, _)| key < label) {
-                table.expire(before.next().unwrap().1);
+        for &label in star.iter().rev() {
+            while before.peek().is_some_and(|&(key, _)| key > label) {
+                table.expire(before.next().unwrap(), record)?;
             }
             let first = before
                 .next_if(|&(key, _)| key == label)
                 .map_or(rank, |(_, i)| i);
             self.next.push((label, first));
         }
-        for (_, first) in before {
-            table.expire(first);
+        for item in before {
+            table.expire(item, record)?;
         }
-        table.end(rank);
+        table.end(rank, record)?;
         std::mem::swap(&mut self.live, &mut self.next);
+        Ok(())
     }
 }
 
@@ -154,28 +210,44 @@ struct Owners {
 }
 
 impl Owners {
-    fn close(&mut self, id: u64, star: &[Label], degree: u32) {
+    fn boundary(&mut self, record: &mut impl Recorder) -> io::Result<()> {
+        self.active
+            .move_to(&[], self.ids.len() as u32, &mut self.table, record)
+    }
+    fn close(
+        &mut self,
+        id: u64,
+        star: &[Label],
+        degree: u32,
+        record: &mut impl Recorder,
+    ) -> io::Result<()> {
         let rank = self.ids.len() as u32;
         self.largest = self.largest.max(degree);
         self.ids.push(id);
         self.table.new_rank();
         if star.len() < degree as usize {
-            self.active.move_to(&[], rank, &mut self.table);
             self.table.insert(rank, rank + 1, degree);
             self.giants.push(rank);
         } else {
-            self.active.move_to(star, rank, &mut self.table);
+            self.active.move_to(star, rank, &mut self.table, record)?;
         }
+        Ok(())
     }
-    fn seal(mut self, report: &mut MigrationWork) -> Outline {
-        self.active
-            .move_to(&[], self.ids.len() as u32, &mut self.table);
+    fn seal<R: Recorder>(
+        mut self,
+        report: &mut MigrationWork,
+        record: &mut R,
+    ) -> io::Result<Outline> {
+        self.boundary(record)?;
         drop(self.active);
         report.counts.subjects = self.ids.len();
         report.counts.giant_stars = self.giants.len();
         report.largest_star = self.largest;
-        self.table
-            .seal(Domain::build(self.ids, self.giants), report)
+        Ok(self.table.seal(
+            Domain::build(self.ids, self.giants, !R::REPLAY),
+            report,
+            record,
+        ))
     }
 }
 
@@ -183,7 +255,14 @@ pub(super) fn outline(
     input: impl IntoIterator<Item = io::Result<Triple>>,
     cap: usize,
     report: &mut MigrationWork,
+    record: &mut impl Recorder,
 ) -> io::Result<(Outline, Bounds)> {
+    if cap == 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "zero star limit",
+        ));
+    }
     let mut owners = Owners::default();
     let mut previous = None;
     let mut degree = 0;
@@ -192,7 +271,7 @@ pub(super) fn outline(
     let (source, n) = distinct(input, [0, 1, 2], |[s, p, o]| {
         if previous != Some(s) {
             if let Some(id) = previous {
-                owners.close(id, &star, degree);
+                owners.close(id, &star, degree, record)?;
             }
             previous = Some(s);
             degree = 0;
@@ -200,17 +279,26 @@ pub(super) fn outline(
         }
         degree += 1;
         bounds.add([p, o]);
-        if star.len() < cap {
+        if degree as usize <= cap {
             star.push([p, o]);
+        } else {
+            // Close the previous rank before streaming a singleton head.
+            if !star.is_empty() {
+                owners.boundary(record)?;
+                for key in star.drain(..) {
+                    record.direct(key)?;
+                }
+            }
+            record.direct([p, o])?;
         }
         Ok(())
     })?;
     if let Some(id) = previous {
-        owners.close(id, &star, degree);
+        owners.close(id, &star, degree, record)?;
     }
     report.counts.source = source;
     report.counts.distinct = u64::from(n);
-    Ok((owners.seal(report), bounds))
+    Ok((owners.seal(report, record)?, bounds))
 }
 
 /// The posting stream consumes one slot from the exact matching head.

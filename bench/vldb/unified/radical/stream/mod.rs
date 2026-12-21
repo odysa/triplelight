@@ -4,6 +4,8 @@ mod boundary;
 mod migrate;
 pub use migrate::MigrationWork;
 mod spool;
+#[cfg(feature = "footprint")]
+pub mod traffic;
 use super::{
     grammar, incidence,
     packed::{Column, Writer},
@@ -32,6 +34,8 @@ pub struct BuildWork {
     pub predicates: usize,
     pub sorted_runs: usize,
     pub spill_bytes: u64,
+    #[cfg(feature = "footprint")]
+    pub replay: [traffic::Counts; 2],
 }
 
 struct Batches<'a> {
