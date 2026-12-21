@@ -22,6 +22,7 @@ pub(super) struct Catalog {
     p: Writer,
     o: Writer,
     labels: usize,
+    expected: Option<usize>,
     posted: usize,
     tokens: usize,
 }
@@ -38,15 +39,36 @@ impl Catalog {
             p,
             o,
             labels: 0,
+            expected: None,
             posted: 0,
             tokens,
         }
+    }
+    fn wrong_count() -> io::Error {
+        io::Error::new(io::ErrorKind::InvalidData, "incorrect POS label count")
+    }
+    fn sized(bounds: Bounds, tokens: usize, expected: Option<usize>) -> io::Result<Self> {
+        if expected.is_some_and(|n| n > tokens || (n == 0) != (tokens == 0)) {
+            return Err(Self::wrong_count());
+        }
+        let mut catalog = Self::new(bounds, tokens);
+        if let Some(n) = expected {
+            catalog.p.try_reserve_exact(n)?;
+            catalog.o.try_reserve_exact(n)?;
+            catalog.expected = Some(n);
+        }
+        Ok(catalog)
     }
     pub(super) fn emit(&mut self, key: Label, slot: usize) -> io::Result<()> {
         if self.posted >= self.tokens {
             return Err(mismatch());
         }
         if self.previous != Some(key) {
+            // Multiple runs of the final label are legal. Only a new
+            // key could grow the writers beyond their reservations.
+            if self.expected == Some(self.labels) {
+                return Err(Self::wrong_count());
+            }
             if !self.bounds.contains(key) {
                 return Err(mismatch());
             }
@@ -68,6 +90,9 @@ impl Catalog {
     ) -> io::Result<Encoded> {
         if self.observed != self.bounds || self.tokens != self.posted {
             return Err(mismatch());
+        }
+        if self.expected.is_some_and(|n| self.labels != n) {
+            return Err(Self::wrong_count());
         }
         counts.labels = self.labels;
         *label_mask_bytes = self.marks.len() * 8;
@@ -106,8 +131,9 @@ pub(super) fn fill(
     outline: &mut Outline,
     bounds: Bounds,
     report: &mut MigrationWork,
+    expected: Option<usize>,
 ) -> io::Result<Catalog> {
-    let mut catalog = Catalog::new(bounds, report.counts.tokens);
+    let mut catalog = Catalog::sized(bounds, report.counts.tokens, expected)?;
     let mut pending: Option<(Label, Range<usize>, bool)> = None;
     let mut work = Work::default();
     let (source, n) = distinct(input, [1, 2, 0], |[p, o, s]| {
