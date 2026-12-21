@@ -1,0 +1,21 @@
+{
+  "complete": 336,
+  "games": 784,
+  "partial": 38,
+  "sparse": 16,
+  "tied": 410,
+  "witness": {
+    "counts": [
+      2,
+      2,
+      2
+    ],
+    "credit": 1,
+    "fixed": true,
+    "groups": 144,
+    "interleave": 140,
+    "price": 5,
+    "width": 3,
+    "worst": 12
+  }
+}

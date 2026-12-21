@@ -1,0 +1,159 @@
+{
+  "arms": [
+    "certified",
+    "interleave",
+    "groups"
+  ],
+  "attempts": 7920,
+  "common": [
+    "events",
+    "edges",
+    "seeks",
+    "rounds",
+    "peak_bytes"
+  ],
+  "counts": [
+    "rows",
+    "pairs",
+    "retained_rows",
+    "complement",
+    "marked_rows",
+    "marked_labels",
+    "indexed_labels",
+    "selected_labels",
+    "index_words",
+    "weight_labels",
+    "weight_lower_no",
+    "weight_lower_yes",
+    "replay_bytes"
+  ],
+  "expected_sha256": "d9fbac3fd1127ae8fbe8f418674913ba045dd7ec3aea23142ef0f62234c84219",
+  "groups": {
+    "24": {
+      "certified": {
+        "comparisons": {
+          "same": 720
+        },
+        "max_regret": 0,
+        "min_regret": 0,
+        "sum_difference": 0
+      },
+      "groups": {
+        "comparisons": {
+          "higher": 365,
+          "lower": 354,
+          "same": 1
+        },
+        "max_regret": 368,
+        "min_regret": -393,
+        "sum_difference": -2174
+      },
+      "interleave": {
+        "comparisons": {
+          "higher": 369,
+          "lower": 350,
+          "same": 1
+        },
+        "max_regret": 368,
+        "min_regret": -393,
+        "sum_difference": -844
+      }
+    },
+    "28": {
+      "certified": {
+        "comparisons": {
+          "same": 840
+        },
+        "max_regret": 0,
+        "min_regret": 0,
+        "sum_difference": 0
+      },
+      "groups": {
+        "comparisons": {
+          "higher": 406,
+          "lower": 417,
+          "same": 17
+        },
+        "max_regret": 432,
+        "min_regret": -443,
+        "sum_difference": -4011
+      },
+      "interleave": {
+        "comparisons": {
+          "higher": 413,
+          "lower": 410,
+          "same": 17
+        },
+        "max_regret": 432,
+        "min_regret": -443,
+        "sum_difference": -1295
+      }
+    },
+    "32": {
+      "certified": {
+        "comparisons": {
+          "same": 960
+        },
+        "max_regret": 0,
+        "min_regret": 0,
+        "sum_difference": 0
+      },
+      "groups": {
+        "comparisons": {
+          "higher": 464,
+          "lower": 479,
+          "same": 17
+        },
+        "max_regret": 493,
+        "min_regret": -510,
+        "sum_difference": -7304
+      },
+      "interleave": {
+        "comparisons": {
+          "higher": 475,
+          "lower": 468,
+          "same": 17
+        },
+        "max_regret": 493,
+        "min_regret": -510,
+        "sum_difference": -1970
+      }
+    },
+    "4": {
+      "certified": {
+        "comparisons": {
+          "same": 120
+        },
+        "max_regret": 0,
+        "min_regret": 0,
+        "sum_difference": 0
+      },
+      "groups": {
+        "comparisons": {
+          "higher": 57,
+          "lower": 62,
+          "same": 1
+        },
+        "max_regret": 60,
+        "min_regret": -64,
+        "sum_difference": -232
+      },
+      "interleave": {
+        "comparisons": {
+          "higher": 57,
+          "lower": 59,
+          "same": 4
+        },
+        "max_regret": 60,
+        "min_regret": -61,
+        "sum_difference": -58
+      }
+    }
+  },
+  "placements": 2640,
+  "probes": [
+    "weight_reads",
+    "weight_chunks"
+  ],
+  "revision": "7e78d975d01a1de028ce0aa3955cc364ba2afb90"
+}
