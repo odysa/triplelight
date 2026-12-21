@@ -1,0 +1,34 @@
+{
+  "attempts": 20,
+  "query": "c2rpqs/143",
+  "revision": "ffe1a1bb36a0ca2181c0b148aa0ce309ccdb3839",
+  "statuses": {
+    "plain4": {
+      "ok": 1,
+      "timeout": 4
+    },
+    "slot4": {
+      "ok": 2,
+      "timeout": 1
+    },
+    "slotbits4": {
+      "ok": 2,
+      "timeout": 1
+    },
+    "solo4": {
+      "ok": 1,
+      "timeout": 3
+    },
+    "suffix4": {
+      "ok": 1,
+      "timeout": 4
+    }
+  },
+  "threshold_mib": {
+    "plain4": 787,
+    "slot4": 729,
+    "slotbits4": 729,
+    "solo4": 731,
+    "suffix4": 772
+  }
+}
