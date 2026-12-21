@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "bench/vldb/unified/**"
+      # The isolated control imports private storage modules by source path.
+      - "crates/triplelight-storage/**"
       - "docs/vldb/*role*"
       - "bench/results/role-prefix-*/**"
       - ".github/workflows/unified.yml"
@@ -11,6 +13,8 @@ on:
     branches: [main]
     paths:
       - "bench/vldb/unified/**"
+      # The isolated control imports private storage modules by source path.
+      - "crates/triplelight-storage/**"
       - "docs/vldb/*role*"
       - "bench/results/role-prefix-*/**"
       - ".github/workflows/unified.yml"
@@ -43,6 +47,8 @@ jobs:
             cargo clippy --locked --manifest-path "$crate/Cargo.toml" --all-targets -- -D warnings
             cargo test --locked --manifest-path "$crate/Cargo.toml" --all-targets
           done
+          cargo clippy --locked --manifest-path production/Cargo.toml --features pos-vectored --all-targets -- -D warnings
+          cargo test --locked --manifest-path production/Cargo.toml --features pos-vectored --test native
           cargo clippy --locked --manifest-path trial/Cargo.toml --features fiber --all-targets -- -D warnings
           TL_SHARED_POS=share TL_ADAPTIVE=all TL_CRJ=paired cargo test --locked --manifest-path bridge/Cargo.toml --test sparql
           cargo build --locked --manifest-path trial/Cargo.toml --features fiber

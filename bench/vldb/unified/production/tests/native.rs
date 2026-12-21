@@ -49,6 +49,9 @@ fn one(root: &Path, name: &str) {
     backend::external_build::set_build_budget_mb(64).unwrap();
     backend::external_build::force_external_build();
     backend::build_disk_snapshot_with_workers(&dir, Some(&source), 1).unwrap();
+    if mode == "A" {
+        production::audit_raw_pos(&dir, 64 << 20).unwrap();
+    }
     let snap = DiskSnapshot::open(&dir).unwrap();
     snap.verify().unwrap();
     let set: BTreeSet<Triple> = fs::read_to_string(source)
