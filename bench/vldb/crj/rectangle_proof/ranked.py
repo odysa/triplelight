@@ -1,4 +1,4 @@
-"""Promote arbitrarily many witnesses but assign each column at most once."""
+"""Promote vertex witnesses with permanent assignments or a supplied replacement rule."""
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -34,12 +34,13 @@ class Ranked(Retired):
 
 
 class _Portfolio:
-    def __init__(self, left, right, columns, opened, stats, prefix, guard):
+    def __init__(self, left, right, columns, opened, stats, prefix, guard, choose):
         self._left = left
         self._right = right
         self._stats = stats
         self._prefix = prefix
         self._weight = columns
+        self._choose = choose
         self._tracked = {left[s].first for s in opened}
         self._order, self._end = _layout(right)
         self._pos = {t: j for j, t in enumerate(self._order)}
@@ -75,7 +76,7 @@ class _Portfolio:
 
     def arrive(self, t, vertex):
         """Record a new reverse fact or a repeated occurrence of a known one."""
-        if t not in self._owner:
+        if self._choose is None and t not in self._owner:
             if vertex in self._rank:
                 self._assign(t, vertex)
             else:
@@ -97,8 +98,27 @@ class _Portfolio:
         else:
             self.arrive(t, vertex)
 
+    def _replace(self, s, t):
+        left = self._left[s].reached
+        right = self._right[t].reached
+        old = self._owner.get(t)
+        if old in left:
+            raise ArithmeticError("a sampled owner was not hidden")
+        vertex = self._choose(s, t, left, right)
+        if vertex not in left or vertex not in right:
+            raise ArithmeticError("replacement is not a current witness")
+        if vertex not in self._rank:
+            self._stats.promotions += 1
+            self._rank[vertex] = self._stats.promotions
+            self.reach(vertex)
+        self._stats.cached_conflict += old is not None
+        self._stats.cached_new += old is None
+        self._stats.assignments += 1
+        self._owner[t] = vertex
+        self._index.transfer(self._pos[t], self._rank.get(old, 0), self._rank[vertex], self._labels[t])
+
     def explain(self, s, t, answer, paid):
-        """Only an unassigned column may nominate a new common vertex."""
+        """A permanent assignment can also be learned after a paid visit."""
         if self._guard:
             self._guard.refresh(self._pos[t], *self._new)
             self._new = [], []
@@ -111,6 +131,10 @@ class _Portfolio:
                 or left.first in right.reached or right.first in left.reached):
             if not paid:
                 raise ArithmeticError("first or direct hit escaped the rank index")
+            return
+        if self._choose is not None:
+            if not paid:
+                self._replace(s, t)
             return
         if t in self._owner:
             if not paid:
@@ -169,15 +193,17 @@ class _Portfolio:
 
 
 class _RankSweep(_Sweep):
-    def __init__(self, *args, prefix, guard, **kwargs):
+    def __init__(self, *args, prefix, guard, choose=None, **kwargs):
         super().__init__(*args, **kwargs)
         self._prefix = prefix
         self._guard = guard
+        self._choose = choose
         self._index = None
 
     def _roster(self, columns, opened):
         self._reverse_ids = {cursor: t for t, cursor in self._right.items()}
-        self._index = _Portfolio(self._left, self._right, columns, opened, self._result, self._prefix, self._guard)
+        self._index = _Portfolio(self._left, self._right, columns, opened, self._result,
+                                 self._prefix, self._guard, self._choose)
         return self._index, [t for t, v in self._right.items() if v.done and self._index.includes(t)]
 
     def _advance(self, cursor):

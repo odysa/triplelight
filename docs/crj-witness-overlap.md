@@ -326,3 +326,228 @@ separate from the billion-triple server workload.
 | Alternating | 294,912 | 458,744 | 174,747 | 2 | 720,886 |
 | Dilute one | 425,976 | 720,868 | 327,663 | 1 | 622,577 |
 | Dilute seven | 622,536 | 1,048,478 | 491,464 | 1 | 917,503 |
+
+## Pricing arbitrary overlap by the survival of a sampled witness
+
+The permanent choice can be wrong for an entire later block of
+rows. A second policy chooses a fresh witness on a cached deep
+miss. Its full distribution depends on the intersections of the
+witness sets over consecutive rows of one column. This gives an
+exact price in the simplest setting and a computable upper bound
+when additional shortcuts may suppress some opportunities.
+
+**Separate the models.** After exposing the witness sets, choosing
+one member per request and paying to change it is a metrical service
+system in a uniform metric. See [Bubeck and Rabani, Section 1](https://doi.org/10.4230/LIPIcs.APPROX-RANDOM.2020.54).
+Here visiting a cached positive pair to see that set is itself
+work. An algorithm that updates its candidates at every request,
+including hits, may need the Cartesian scan we aim to avoid. The
+contribution investigated here is extracting an invariant request
+stream from a graph execution, using exact prices for that stream
+and representing the resulting skips over implicit products.
+We claim no priority for chasing sets, uniform sampling, renewal
+identities or linear programming duality.
+
+### Policy and invariant stream
+
+First fix the snapshot, axes, order, eligibility and private traversal
+schedule. Run the earlier all-label sparse rule conceptually without
+any promoted witnesses. For one column retain only its cached deep
+opportunities in their original order. At opportunity $i$, let
+$W_i$ be the intersection of the two reached sets **at entry**.
+A direct proof, first-label proof or negative never occurs in this
+stream. A paid visit that itself discovers a meeting is excluded too.
+
+Keep a separate current witness for each column, initially absent.
+Do nothing on paid visits. If the current witness belongs to $W_i$,
+the rank index can skip the pair. Otherwise visit, and select a
+uniformly random member of $W_i$ as the new witness of this column.
+There is no automatic assignment to other columns in this experiment.
+The choice uses current observations only. Use all rank intervals.
+As before the skipped cells would consume no events. A skipped deep
+meeting cannot cause a column or row to close. Hence the stream
+$(W_i)$ is fixed independently of every choice, even though the
+scheduler itself will observe only some of its members.
+
+```mermaid
+flowchart LR
+  A[Retained search and first-label tests] --> B[Cached deep opportunity]
+  B --> C{Current column witness present?}
+  C -->|Yes| D[Skip cell without changing witness]
+  C -->|No| E[Visit and sample common vertex]
+  E --> F[Update one column in rank histograms]
+  F --> G[Later rows]
+  D --> G
+  B -. Offline only .-> H[Consecutive witness survival]
+  H --> I[Expected calls and weighted upper bound]
+```
+
+The [online prototype](../bench/vldb/crj/rectangle_proof/renewal.py)
+uses a seeded pseudorandom choice over sorted IDs. The analysis
+assumes fresh independent uniform draws. The expensive collection
+of *all* $W_i$ for the [offline audit](../bench/vldb/crj/rectangle_proof/survival_checks.py)
+is separate. It can require quadratic space.
+
+### Exact renewal and a guarded upper bound
+
+Write $L$ for the stream length and define
+
+$$
+ P_{ij}=\frac{|\bigcap_{a=i}^jW_a|}{|W_i|},\quad
+ 1\le i\le j\le L.
+$$
+
+For fixed $i$ these coefficients are nonincreasing in $j$ and
+$P_{ii}=1$. Let $x_i$ be the probability of an explicit cached
+miss and a draw at opportunity $i$. A draw at $i$ surviving through
+$j$ means the selected member lies in all these sets. Its probability
+is $x_i P_{ij}$ because the decision to draw precedes the draw.
+For fixed $j$ the survival events for different $i$ are disjoint.
+A surviving choice forbids any intervening draw.
+
+Without additional guards exactly one draw survives to each $j$.
+The latest draw suffices, since every later unguarded absence
+would have forced a refresh. Thus the expected number of explicit
+cached visits is $\sum_i x_i$ where
+
+$$
+ x_j=1-\sum_{i<j} x_iP_{ij}.
+$$
+
+Allow now any other valid shortcuts to suppress individual
+opportunities. They may use previous outcomes but cannot depend
+on an as yet unmade random draw. They cannot change the traversal
+events, evict a witness or replace it on a skipped cell. The most
+recent choice need no longer survive across suppressed positions.
+Disjointness still holds. For nonnegative fixed charges $w_i$,
+expected cached cost is therefore at most the optimum of
+
+$$
+ \max \sum_i w_i x_i
+ \quad\text{subject to}\quad
+ x\ge0,\qquad \sum_{i\le j}x_iP_{ij}\le1\quad(1\le j\le L).
+$$
+
+The primal variables in the optimization are a relaxation. An
+optimal feasible vector need not arise from any shortcut schedule.
+
+**Exact solution of the relaxation.** Form nonnegative dual prices
+backward, then a primal vector forward.
+
+$$
+ z_i=\max\left(0,w_i-\sum_{j>i}P_{ij}z_j\right),\qquad
+ y_j=\begin{cases}
+ 1-\sum_{i<j} y_i P_{ij} & z_j>0,\\
+ 0 & z_j=0.
+ \end{cases}
+$$
+
+Dual feasibility follows immediately. The forward residual is
+nonnegative by monotonicity and feasibility at $j-1$. A positive
+$z_j$ saturates primal constraint $j$, and a positive $y_i$ uses
+a tight dual inequality. Hence
+$\sum_i w_i y_i=\sum_j z_j$ by complementary slackness.
+
+For an interpretable corollary, partition each column stream into
+arbitrary consecutive blocks. If a block has a common core of
+$c>0$ witnesses and maximum set size $d$, there are at most $d/c$
+expected misses in it by the constraint at its last position.
+Sum over any such partition, then add the unchanged number of paid
+visits. The policy need not know this partition. The unit-cost
+bound is asymptotically tight for this sampling rule on abstract
+streams. With one persistent witness and $d-1$ fresh distractors
+at every position the expectation after $L$ positions is
+$d(1-(1-1/d)^L)$.
+
+**Computing prices.** In a backward pass over each stream maintain,
+for each occurrence of a vertex, the first later position at which
+it is absent. For a draw from $W_i$ the corresponding survival
+row is the average of those individual initial intervals. The
+backward dual sum is the average of interval sums via suffix
+totals. In a forward pass add each new contribution to live mass
+and schedule its removal at the first absence. This evaluates both
+the renewal and optimal packing recurrences in
+$O(\sum_i |W_i|)$ arithmetic operations with the same storage
+bound. The [solver](../bench/vldb/crj/rectangle_proof/survival.py)
+uses exact rational numbers. Their bit lengths may be large.
+
+The audit prices both unit visits and the actual transfers of
+histogram incidences. If the column has $b_i$ tracked local labels
+at the draw, use $w_i=1+b_i$. These labels depend only on prior
+events. The fixed cost of creating and retiring those incidences
+is separate. The AVL implementation deletes obsolete ranks to
+bound live state even when ownership changes repeatedly. Each
+transfer still takes $O(\log^2(n+1))$ index work per incidence.
+The choice also has to intersect reached sets and sort the common
+IDs. Sampling can increase both transfer costs and interval counts.
+
+### Exact checks, order sensitivity and negative results
+
+```sh
+python3 -B -m "$proof.survival_checks" | cmp - "$out/survival.json"
+```
+
+The [audit](../bench/results/crj-rectangle-proof/survival.json)
+propagates an explicit distribution over current witnesses,
+separately from the interval solver. For all 19,607 nonempty
+streams of up to five requests on three possible witnesses it also
+computes the worst expected cost among all fixed subsequences.
+In 3,414 streams omitting positions can *raise* expected calls.
+For example, the three sets $\{a\},\{a,b\},\{a\}$ require one
+draw, whereas suppressing the first position leaves an expectation
+of $3/2$. In 2,388 streams the LP upper bound is strict for all
+fixed subsequences. The stream
+$\{a\},\{b\},\{a,b,c\},\{b\}$ has upper bound $8/3$ and worst
+subsequence expectation two. The ledger represents the three
+witnesses by the bits of integer masks. Additional tests compare
+both feasible vectors to an explicit triangular matrix and check
+all subsequences of short random weighted streams.
+
+In the earlier 9,018 meeting cases, use seed $1347+i$ with $i$
+the zero-based index within each family. Every trial preserves the
+71,870 aggregate events and all weighted counts. Check each chosen
+vertex against the corresponding opportunity and check that a
+previously covered cell triggered no draw. The number of index
+updates other than reassignments must agree with and without
+the dense guard.
+
+| Rule | Permanent calls | Sampled calls | Cases better | Cases worse |
+|---|---:|---:|---:|---:|
+| All rank intervals | 7,687 | 7,821 | 4 | 94 |
+| All intervals and dense | 7,644 | 7,714 | 4 | 52 |
+
+Every observed loss is recorded. The sampled rule gives up the
+ability to learn during paid visits or assign many columns on one
+nomination. Waiting for a cached miss often costs more than it saves.
+
+The order experiment uses 48 sources, 48 targets, three regular
+hubs and a fourth common hub. Every private $x_i$ points to its
+regular hub and the common hub, and each $y_j$ has one regular
+predecessor and the common one. Sort the common hub last. Assign
+regular classes cyclically by $i\bmod 3$ or in three consecutive
+blocks, independently per shore. Rotate the target class by zero,
+one or two. All twelve layouts have optimum 384. Each role reaches
+the common hub in four events. Match all sources to targets of
+different regular classes. Their paths share only the common hub
+between private labels. A route to the opposite private label
+must also scan a nonempty regular-hub list before reaching that
+label. Each matched pair therefore requires at least eight total
+events. The explicit minimum cuts agree.
+
+The following unguarded figures include the paid visits. The
+expectation is exact. The range is observed over seeds 0 through
+31, separate from the LP upper bound for guarded calls. The ledger
+retains every seed, both guard states, all layouts and all costs.
+
+| Source and target order | Rotation | Events | Permanent | Sampled expectation | Observed |
+|---|---:|---:|---:|---:|---:|
+| Cyclic, cyclic | 0 | 664 | 598 | 185.5 | 182–189 |
+| Cyclic, cyclic | 1 | 666 | 136 | 189 | 186–193 |
+| Cyclic, blocks | 2 | 666 | 363 | 596 | 593–599 |
+| Blocks, blocks | 1 | 666 | 889 | 282 | 282 |
+| Blocks, blocks | 2 | 666 | 867 | 269 | 269 |
+
+The first two rows show opposite decisions after rotating one
+shore. These counts give no evidence for a default change. The
+probability model concerns cached calls only. The private event
+bound still holds on every individual draw sequence.
