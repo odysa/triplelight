@@ -108,6 +108,7 @@ fn training(rows: &[Triple]) -> impl Fn(u64, bool, u64) -> u16 {
 struct Digest {
     hash: u64,
     count: u64,
+    weight_calls: u64,
 }
 
 impl Digest {
@@ -151,9 +152,13 @@ fn batch(name: &str, n: usize, mut run: impl FnMut(usize, &mut Work, &mut Digest
         buffered,
         sorted,
     } = work;
-    let Digest { hash, count } = checksum;
+    let Digest {
+        hash,
+        count,
+        weight_calls,
+    } = checksum;
     println!(
-        r#"{{"op":"{name}","ns":{times:?},"bytes":{read_bytes},"decoded":{decoded},"sorted":{sorted},"buffered":{buffered},"multi_buffered":{multi_buffered},"results":{count},"hash":{hash}}}"#
+        r#"{{"op":"{name}","ns":{times:?},"bytes":{read_bytes},"decoded":{decoded},"sorted":{sorted},"buffered":{buffered},"multi_buffered":{multi_buffered},"weight_calls":{weight_calls},"results":{count},"hash":{hash}}}"#
     );
 }
 
@@ -331,7 +336,8 @@ fn reversed_count<T: Index>(
     s: u64,
     [p, q, r]: Triple,
     w: &mut Work,
-    weight: impl Fn(u64, &mut Work) -> u64,
+    lazy: bool,
+    mut weight: impl FnMut(u64, &mut Work) -> u64,
 ) -> u128 {
     let mut roots = Vec::new();
     neighbors(index, forward(s, p), w, &mut |x| {
@@ -350,24 +356,37 @@ fn reversed_count<T: Index>(
     let ys = if p == r { &roots } else { &endpoints };
     let mut n = 0;
     for &y in ys {
-        let value = weight(y, w);
+        let value = if lazy { 1 } else { weight(y, w) };
         if value == 0 {
             continue;
         }
         let mut i = 0;
+        let mut hits = 0u64;
         neighbors(index, reverse(y, q), w, &mut |x| {
             i += roots[i..].partition_point(|&id| id < x);
             if roots.get(i) == Some(&x) {
-                n += u128::from(value);
+                hits += 1;
                 i += 1;
             }
             i < roots.len()
         });
+        if hits != 0 {
+            let amount = if lazy { weight(y, w) } else { value };
+            n += u128::from(hits) * u128::from(amount);
+        }
     }
     n
 }
 
-fn endpoint(index: &impl Index, y: u64, p: u64, degree: bool, w: &mut Work) -> u64 {
+fn endpoint(
+    index: &impl Index,
+    y: u64,
+    p: u64,
+    degree: bool,
+    w: &mut Work,
+    calls: &mut u64,
+) -> u64 {
+    *calls += 1;
     if degree {
         index.count(ORDERS[0], &[y, p], w)
     } else {
@@ -378,21 +397,28 @@ fn endpoint(index: &impl Index, y: u64, p: u64, degree: bool, w: &mut Work) -> u
 fn weighted<T: Index>(
     index: T,
     keys: &[Triple],
-    run: impl Fn(&T, u64, u64, bool, &mut Work) -> u128,
+    run: impl Fn(&T, u64, u64, bool, &mut Work, &mut u64) -> u128,
 ) {
     for (op, degree) in [("weight", false), ("degree", true)] {
         batch(op, keys.len(), |i, w, h| {
             let [s, p, _] = keys[i];
-            let n = run(&index, s, p, degree, w);
+            let n = run(&index, s, p, degree, w, &mut h.weight_calls);
             h.word((n >> 64) as u64);
             h.id(n as u64);
         });
     }
 }
 
-fn weighted_reverse<T: Index>(index: &T, s: u64, p: u64, degree: bool, w: &mut Work) -> u128 {
-    reversed_count(index, s, [p, p, p], w, |y, w| {
-        endpoint(index, y, p, degree, w)
+fn weighted_reverse<T: Index>(
+    index: &T,
+    s: u64,
+    p: u64,
+    degree: bool,
+    w: &mut Work,
+    calls: &mut u64,
+) -> u128 {
+    reversed_count(index, s, [p, p, p], w, false, |y, w| {
+        endpoint(index, y, p, degree, w, calls)
     })
 }
 
@@ -429,8 +455,27 @@ fn factors(rows: &[Triple], n: usize, arm: &str) {
     });
     if arm.starts_with("weight_") {
         if arm == "weight_cross" {
-            return weighted(index, &keys, |index, s, p, degree, w| {
-                index.weighted_aggregate(s, [p, p, p], w, |y, w| endpoint(index, y, p, degree, w))
+            return weighted(index, &keys, |index, s, p, degree, w, calls| {
+                index.weighted_aggregate(s, [p, p, p], w, |y, w| {
+                    endpoint(index, y, p, degree, w, calls)
+                })
+            });
+        }
+        if arm == "weight_lazy" {
+            return weighted(index, &keys, |index, s, p, degree, w, calls| {
+                let mut total = 0;
+                index.endpoint_counts(s, [p, p, p], w, |y, n, w| {
+                    total += u128::from(n) * u128::from(endpoint(index, y, p, degree, w, calls));
+                    true
+                });
+                total
+            });
+        }
+        if arm == "weight_delay" {
+            return weighted(index, &keys, |index, s, p, degree, w, calls| {
+                reversed_count(index, s, [p, p, p], w, true, |y, w| {
+                    endpoint(index, y, p, degree, w, calls)
+                })
             });
         }
         return weighted(index, &keys, weighted_reverse);
@@ -439,7 +484,7 @@ fn factors(rows: &[Triple], n: usize, arm: &str) {
         "fold" => sums(index, &keys, Relation::local_aggregate),
         "cross" => sums(index, &keys, Relation::aggregate),
         "reverse" => sums(index, &keys, |index, s, p, w| {
-            reversed_count(index, s, p, w, |_, _| 1)
+            reversed_count(index, s, p, w, false, |_, _| 1)
         }),
         "stream" => sums(index, &keys, streamed_count),
         "dual" | "pair" => sums(index, &keys, aggregate),
