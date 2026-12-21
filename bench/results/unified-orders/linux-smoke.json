@@ -1,0 +1,254 @@
+{
+  "cases": [
+    {
+      "action": "build",
+      "alphabet": [
+        3,
+        3,
+        3
+      ],
+      "array_bytes": [
+        8388768,
+        8388912,
+        8389248
+      ],
+      "distinct": 4,
+      "framing": 80,
+      "grant": 402653184,
+      "groups": 4,
+      "navigation": 120,
+      "payload": 48,
+      "pos_records": 8,
+      "projected": false,
+      "replicas": 0,
+      "spo_records": 4,
+      "stamp": "5a0feecd6b2c51f8",
+      "total": 248
+    },
+    {
+      "action": "build",
+      "alphabet": [
+        1024,
+        13,
+        61
+      ],
+      "array_bytes": [
+        8630042,
+        8614676,
+        8600328
+      ],
+      "distinct": 15863,
+      "framing": 104,
+      "grant": 402653184,
+      "groups": 9303,
+      "navigation": 2528,
+      "payload": 19640,
+      "pos_records": 31726,
+      "projected": true,
+      "replicas": 0,
+      "spo_records": 15863,
+      "stamp": "e2624a6592856da7",
+      "total": 22272
+    },
+    {
+      "action": "build",
+      "alphabet": [
+        240,
+        3,
+        16
+      ],
+      "array_bytes": [
+        8526448,
+        8520480,
+        8512384
+      ],
+      "distinct": 9240,
+      "framing": 128,
+      "grant": 402653184,
+      "groups": 720,
+      "navigation": 208,
+      "payload": 1296,
+      "pos_records": 18480,
+      "projected": true,
+      "replicas": 0,
+      "spo_records": 9240,
+      "stamp": "001d26c95157d305",
+      "total": 1632
+    }
+  ],
+  "checks": "equal images and 3 stream comparisons, passed 18 independent sorts, 18 full scans and 54 intentional rejections",
+  "fixture_driver_sha256": "768120a48f06c1c1769f213cd919b4b48437ca707c14a513d4ddc94cdb67c657",
+  "toolchain": [
+    "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "binary: rustc",
+    "commit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a",
+    "commit-date: 2026-11-09",
+    "host: x86_64-unknown-linux-gnu",
+    "release: 1.100.0",
+    "LLVM version: 23.1.5"
+  ],
+  "tools": {
+    "l4-d60-01": {
+      "adapter": "5341b4e9419a76f09a6871b76b5bf91bc57850d2",
+      "archive": "b1e6470a7a98bd99cb30eb256b7825fd2f2d9277354ce4873a598b3e7d245e61",
+      "build_log_sha256": "82d13bc06f2c8b9e2a7e1d445a9da07c253b1ce0af54b2627441cc1e3b4a7458",
+      "error": "Missing bench/vldb/wdbench/src/memory.rs in the first adapter archive. The bridge failed to compile after 154 component tests passed.",
+      "sources": {
+        "adapter.tgz": "e1d3631eec8850a35c7b685d07a64a9ae88dfad7db2ed5e15fad763efcfd3692",
+        "build.sh": "94e952f5c13bef6f56808a799bedea7a01fa1a6fd535b9ac7812757b5e51f546",
+        "relation.tgz": "45deaa430e8da6ce53e65d664bd2fa7d0cac13ba75d30c610b7f5818c22ba5ab"
+      },
+      "succinct": "6f15cf8a6901229486261abf95f8fec07e39467b"
+    },
+    "l4-d60-02": {
+      "adapter": "5341b4e9419a76f09a6871b76b5bf91bc57850d2",
+      "archive": "f9a70035a7611b2301d0edf2270ce5251750498cf857589e14dbdf4589c795f7",
+      "executables": {
+        "relation-trial": "50d7fd8969da1def4741b7179a4cb9245f18242c23277a78022590a017ce9826",
+        "stream": "a1778b9c7fe00f454fe9e5ca9ded5bd08ec1f8a2369de6dd608361870f61e31f"
+      },
+      "logs": {
+        "cargo.log": "73fa9b6204b710c55ca80484294f7fbb6d08181a0fe4a219b518a9172ee2920a",
+        "conformance.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "fused.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests.log": "8ca547d74815ae94f352ecc9354866831d4528a5559ea802e8b046c95e7bd2bc"
+      },
+      "negative": {
+        "array_bytes": [
+          19179741644,
+          17871729800,
+          16735684080
+        ],
+        "eligible": false,
+        "grant": 17179869184
+      },
+      "preflight": {
+        "100000000": {
+          "array_bytes": [
+            2218690112,
+            1433388672,
+            1342763760
+          ],
+          "eligible": true,
+          "grant": 23622320128
+        },
+        "1253567798": {
+          "array_bytes": [
+            19179741644,
+            17871729800,
+            16735684080
+          ],
+          "eligible": true,
+          "grant": 23622320128
+        }
+      },
+      "sources": {
+        "adapter.tgz": "e4ef513f35c333ae1bbe3a6c87a9718c37fc013e904ae4f164d95ef6ba070e46",
+        "build.sh": "94e952f5c13bef6f56808a799bedea7a01fa1a6fd535b9ac7812757b5e51f546",
+        "relation.tgz": "45deaa430e8da6ce53e65d664bd2fa7d0cac13ba75d30c610b7f5818c22ba5ab"
+      },
+      "succinct": "6f15cf8a6901229486261abf95f8fec07e39467b",
+      "tests": "test result: ok. 154 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.47s"
+    },
+    "l4-d61-01": {
+      "adapter": "693603b170893003f1973895e393c67902045c55",
+      "archive": "42cb3caebd99425bfce3f5056849be713d2de4f793df36479b6dcea1b02af58e",
+      "executables": {
+        "stream": "3ce5df44dbe5b214b823b3373acbce3caac1b288f45b05fe5ea9c7e20ed8c2a0",
+        "succinct-replay": "e50b402ce61daf7a43aee4fde655e9d9086700e4367cb104f6ab3789bb15e0c1"
+      },
+      "logs": {
+        "conformance.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "fused.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests.log": "eb4b77e56d6cd04f6405d22db3a7cb0be9d4d5d753bcff567f25a6ab828a8890"
+      },
+      "negative": {
+        "array_bytes": [
+          19179741644,
+          17871729800,
+          16735684080
+        ],
+        "eligible": false,
+        "grant": 17179869184
+      },
+      "preflight": {
+        "100000000": {
+          "array_bytes": [
+            2218690112,
+            1433388672,
+            1342763760
+          ],
+          "eligible": true,
+          "grant": 23622320128
+        },
+        "1253567798": {
+          "array_bytes": [
+            19179741644,
+            17871729800,
+            16735684080
+          ],
+          "eligible": true,
+          "grant": 23622320128
+        }
+      },
+      "sources": {
+        "adapter.tgz": "eccaac804a2a3f3a6655c3cc26a5b00242449e60a39e2b37142383e4a29bade8",
+        "build.sh": "24a0f1cdd8a808d7987c3a5301276dbd20bbd9cf533d610b9d13c277f96ab650",
+        "relation.tgz": "803f3fb0c4dc2d1a1320dd8095aeae6953ff038f368db1029bc98ee9a54206bb"
+      },
+      "succinct": "93eb61e447c0e580365a82ad82c5cfa63286101b",
+      "tests": "test result: ok. 159 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.42s"
+    },
+    "l4-d63-01": {
+      "adapter": "4f2b2951026d7f618420b77e25598fd144444542",
+      "archive": "be7a672284765ce91871533fa35aad8c78b1a6f3f625639ca4750fedb3be404a",
+      "executables": {
+        "order-feed": "6c3076e67fffe6bab4b537c774bda2ba9b079117d529282a0285e9aca929b8fd",
+        "stream": "3ce5df44dbe5b214b823b3373acbce3caac1b288f45b05fe5ea9c7e20ed8c2a0",
+        "succinct-replay": "b7f3ed15a28199be486c008692edb252e359a1d81c83d60356281e905f1a0741"
+      },
+      "logs": {
+        "conformance.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "feed.log": "51aef22d42326cb29a697e33a3be386c58b2b0e9a8dd3039a8e9fd5a667d16d1",
+        "fused.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "tests.log": "1c3d4fd36ef665403176dd79962c44582da0596ce0425116cfe02421a9d5fef8"
+      },
+      "negative": {
+        "array_bytes": [
+          19179741644,
+          17871729800,
+          16735684080
+        ],
+        "eligible": false,
+        "grant": 17179869184
+      },
+      "preflight": {
+        "100000000": {
+          "array_bytes": [
+            2218690112,
+            1433388672,
+            1342763760
+          ],
+          "eligible": true,
+          "grant": 23622320128
+        },
+        "1253567798": {
+          "array_bytes": [
+            19179741644,
+            17871729800,
+            16735684080
+          ],
+          "eligible": true,
+          "grant": 23622320128
+        }
+      },
+      "sources": {
+        "adapter.tgz": "b24919be3b0cca7039da726bc5a7806e21617a5f4110f08f4b969e95d7953c71",
+        "build.sh": "b0d2c98521e03fffce9aa4a0fe0cdbd15e148b745ea77c9232ec6a7088b0fbc5",
+        "relation.tgz": "45abddbb1db69551398c90730803750d4a967addcf2bf52ca0376c6936733717"
+      },
+      "succinct": "8ff04ca6de05235b0a4c439b69eaeff2a48ce239",
+      "tests": "test result: ok. 164 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.40s"
+    }
+  }
+}
