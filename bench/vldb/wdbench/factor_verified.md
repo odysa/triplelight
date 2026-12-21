@@ -120,3 +120,65 @@ and receipt hashes. The private archive checksum covers the sorted
 file sequence, including private timings, traces and raw scalar
 responses. A separate digest covers normalized status and resource
 records in assignment order.
+
+## Read-only diagnostic
+
+The [public aggregate](../../results/optional-verified/report.json)
+covers every frozen assignment. The worker used revision
+`9e751d7edd3b94842631a9883f112c8fd2cf88f4` under protocol
+`2bde237a43e9e056b3ae6909dd5440b379a300db`. All 348 completed
+responses matched the expected typed integer. Four exception
+attempts reached the engine deadline. The primary group had two
+of those timeouts on multiple-posting cases and one on a joined
+case. The supplemental group had one on a multiple-posting case.
+Direct, race and joined completed every assignment in both groups.
+
+Most primary cases regressed in probes against direct. The joined
+schedule made more calls in 43 of 77 primary cases and 10 of 11
+supplemental cases. The primary aggregate fell by 5.5 percent.
+The supplemental aggregate rose by 21.9 percent. Rows in the
+table compare joined with direct using every assignment. The
+schedule column gives total probes including all applicable
+component strategies selected by `TL_OPTIONAL_MASS=joined`.
+
+| Reference | Eligible shape | Cases | Direct | Joined schedule | Fewer | Equal | More |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Primary | Single | 22 | 27,504 | 27,410 | 5 | 5 | 12 |
+| Primary | Multiple | 19 | 186,937 | 85,908 | 3 | 4 | 12 |
+| Primary | Joined | 36 | 2,629,498 | 2,574,296 | 5 | 12 | 19 |
+| Primary | All | 77 | 2,843,939 | 2,687,614 | 13 | 21 | 43 |
+| Supplemental | Single | 3 | 189,272 | 229,966 | 0 | 0 | 3 |
+| Supplemental | Multiple | 3 | 367,691 | 448,117 | 1 | 0 | 2 |
+| Supplemental | Joined | 5 | 1,118,906 | 1,364,978 | 0 | 0 | 5 |
+| Supplemental | All | 11 | 1,675,869 | 2,043,061 | 1 | 0 | 10 |
+
+The primary group had 68 activated intersections including 32
+joined bases. All 11 supplemental cases activated, including
+five joined bases. A syntactic opportunity can encounter an
+empty mandatory domain or a missing constant. In the five
+supplemental joined bases there were 95,801 meetings on 99,479
+live roots. This high overlap leaves little room for skipping
+whole intervals and each aligned degree still needs a count.
+
+Against race the joined policy used fewer calls on 69 primary
+cases and tied on eight. On the supplemental cases all eleven
+used fewer. The 74 primary cases where all four methods completed
+had 2,568,472 joined probes against 856,732,591 for exceptions.
+The ten complete supplemental comparisons had 2,021,561 joined
+probes against 111,964,622 for exceptions. The three primary
+and one supplemental cases censored by the exception deadline
+are excluded only from comparisons needing that method's full
+work. All jointly observed calls obeyed the applicable logical
+bounds. These ratios provide no estimate of a latency ratio.
+
+All 352 attempts have complete memory records. No trace was
+malformed. All completed responses have a plan. The four engine
+timeouts have no completed operator trace. Peak reservations
+were at most 640 bytes in the joined mode and 448 bytes in the
+other modes. Each success recorded three materialized rows and
+each timeout recorded zero. There were no flat rows, spills,
+head refusals or recorded reservation refusals. The ledger
+excludes storage caches and runtime memory outside the query
+budget. These diagnostic results concern COUNT mirrors on the
+mapped graph. The workload's original SELECT outcomes, remaining
+unknown lengths and full-corpus completion totals are unchanged.
