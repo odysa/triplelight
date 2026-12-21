@@ -50,7 +50,8 @@ class LayoutReceipt(unittest.TestCase):
                         worker = worker_env(SimpleNamespace())
                         self.assertEqual(worker["TL_FAST_V5"], "1" if name == "packing" else "0")
                         self.assertNotIn("TL_CRJ", os.environ)
-                        self.assertNotIn("TL_POS_CALLS_PER_K", os.environ)
+                        self.assertEqual(worker.get("TL_POS_CALLS_PER_K"),
+                                         settings(name)[stage].get("TL_POS_CALLS_PER_K"))
                         self.assertEqual(os.environ["TRIPLELIGHT_SCRATCH_DIR"], "root")
                     self.assertEqual({k: os.environ[k] for k in inherited}, inherited)
 
@@ -80,6 +81,107 @@ class LayoutReceipt(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "lossless"):
             parity({"main": {"dictionary.unified": 1, "spo": 1}}, "packing_control",
                    {"dictionary.unified": 1, "spo": 2})
+
+    def test_cap_controls_are_persisted_and_not_inherited(self):
+        names = ["main", "adaptive", "direct_coalesced", "cap500", "cap1000"]
+        meta = dict(policies={name: list(NAMES[name]) for name in names},
+                    releases={name: dict.fromkeys(EXECUTABLES, "f"*64) for name in names},
+                    settings={name: settings(name) for name in names},
+                    builds=[list(item) for item in schedule(names, 1)],
+                    query_blocks=0, runs=1, triples=65537)
+        self.assertEqual(sequence(meta), names)
+        for arm, cap in (("cap500", "500"), ("cap1000", "1000")):
+            self.assertEqual(NAMES[arm], ("cap", "cap", "all"))
+            self.assertEqual(settings(arm), dict(build={"TL_POS_CALLS_PER_K": cap,
+                                                        "TL_POS_READS_PER_K": "1000", "TL_FAST_V5": "0"},
+                                                 query={"TL_FAST_V5": "0"}))
+            with patch.dict(os.environ, {"TL_POS_COALESCE_BYTES": "128", "TL_POS_CALLS_PER_K": "0"}):
+                with controls("cap", "all", ".", settings(arm)["build"]):
+                    self.assertNotIn("TL_POS_COALESCE_BYTES", os.environ)
+                    self.assertEqual(os.environ["TL_POS_CALLS_PER_K"], cap)
+                with controls("off", "off", ".", settings(arm)["query"]):
+                    self.assertNotIn("TL_POS_COALESCE_BYTES", os.environ)
+                    self.assertNotIn("TL_POS_CALLS_PER_K", os.environ)
+        meta["settings"]["cap500"]["build"]["TL_POS_CALLS_PER_K"] = "1000"
+        with self.assertRaisesRegex(RuntimeError, "environment"):
+            sequence(meta)
+
+    def test_profile_build_controls_and_equivalence(self):
+        names = ["main", "profile500", "cap1000", "cap500", "profile1000"]
+        meta = dict(policies={name: list(NAMES[name]) for name in names},
+                    releases={name: dict.fromkeys(EXECUTABLES, "f"*64) for name in names},
+                    settings={name: settings(name) for name in names},
+                    builds=[list(item) for item in schedule(names, 1)],
+                    query_blocks=0, runs=1, triples=65537)
+        self.assertEqual(sequence(meta), names)
+        for limit in ("500", "1000"):
+            measured, control = "profile" + limit, "cap" + limit
+            self.assertEqual(NAMES[measured], ("profile", "cap", "all"))
+            expected = settings(control)
+            expected["build"]["TL_POS_PROFILE"] = "measure"
+            self.assertEqual(settings(measured), expected)
+            with patch.dict(os.environ, {"TL_POS_PROFILE": "full"}):
+                with controls("cap", "all", ".", settings(measured)["build"]):
+                    self.assertEqual(os.environ["TL_POS_PROFILE"], "measure")
+                with controls("cap", "all", ".", settings(control)["build"]):
+                    self.assertNotIn("TL_POS_PROFILE", os.environ)
+                with controls("off", "off", ".", settings(measured)["query"]):
+                    self.assertNotIn("TL_POS_PROFILE", os.environ)
+            for a, b in ((measured, control), (control, measured)):
+                parity({a: {"pos": "same"}}, b, {"pos": "same"})
+                with self.assertRaisesRegex(RuntimeError, "changed"):
+                    parity({a: {"pos": "different"}}, b, {"pos": "same"})
+        swapped = deepcopy(meta)
+        for arm in ("profile500", "profile1000"):
+            swapped["releases"][arm]["wdbench-ids"] = "a"*64
+        with self.assertRaisesRegex(RuntimeError, "identical executables"):
+            sequence(swapped)
+        del meta["settings"]["profile500"]["build"]["TL_POS_PROFILE"]
+        with self.assertRaisesRegex(RuntimeError, "environment"):
+            sequence(meta)
+
+    def test_cap_wires_and_realized_call_budget(self):
+        meta = dict(policies={"main": None, "cap500": None, "cap1000": None}, triples=1099)
+        records = [dict(order=key, rows=1099, checked_rows=331, checked_blocks=2,
+                        full=False, checked_sha256="a"*64,
+                        formats=["RDFIDX05", "RDFPOS10" if key == "pos" else "RDFIDX06"])
+                   for key in FILES[2:]]
+        records[-1]["full_scan"] = dict(frames=5, pos_bytes=700, osp_calls=2, osp_bytes=800, merged=1, gap=0)
+        frames = dict(cap500=records, cap1000=deepcopy(records))
+        frames["cap1000"][-1]["full_scan"]["osp_calls"] = 5
+        validate_frames(frames, meta, 1)
+        for key, value in [("frames", 4), ("merged", True), ("pos_bytes", 1), ("osp_calls", 3), ("osp_bytes", 0), ("merged", 3), ("gap", 128)]:
+            changed = deepcopy(frames)
+            changed["cap500"][-1]["full_scan"][key] = value
+            with self.assertRaisesRegex(RuntimeError, "full-scan"):
+                validate_frames(changed, meta, 1)
+        changed = deepcopy(frames)
+        changed["cap500"][0]["full_scan"] = changed["cap500"][-1]["full_scan"]
+        with self.assertRaisesRegex(RuntimeError, "unexpected full-scan"):
+            validate_frames(changed, meta, 1)
+        for version in ("RDFPOS08", "RDFPOS09", "RDFIDX06"):
+            changed = deepcopy(frames)
+            changed["cap1000"][-1]["formats"][1] = version
+            with self.assertRaisesRegex(RuntimeError, "layout control"):
+                validate_frames(changed, meta, 1)
+
+        for arm, merged, gap in [("direct", 0, 0), ("direct_coalesced", 1, 128)]:
+            meta["policies"][arm] = None
+            frames[arm] = deepcopy(records)
+            frames[arm][-1]["formats"][1] = "RDFPOS08"
+            frames[arm][-1]["full_scan"].update(osp_calls=7-merged, merged=merged, gap=gap, osp_bytes=800+gap)
+        validate_frames(frames, meta, 1)
+        for key in ("osp_bytes", "osp_calls", "pos_bytes"):
+            changed = deepcopy(frames)
+            changed["direct_coalesced"][-1]["full_scan"][key] += 1
+            with self.assertRaisesRegex(RuntimeError, "inconsistent coalesced"):
+                validate_frames(changed, meta, 1)
+        meta["policies"]["profile500"] = None
+        frames["profile500"] = deepcopy(frames["cap500"])
+        validate_frames(frames, meta, 1)
+        frames["profile500"][-1]["full_scan"]["osp_bytes"] += 1
+        with self.assertRaisesRegex(RuntimeError, "frame audit"):
+            validate_frames(frames, meta, 1)
 
     def test_frame_selection_and_wire_labels(self):
         names = ["main", "packing_control", "packing", "adaptive", "combined"]
@@ -224,6 +326,16 @@ class LayoutReceipt(unittest.TestCase):
         self.assertEqual(row["metrics"]["service"]["paired_deltas"], [-1, 1])
         measurements["other"]["service"][1] = 4
         self.assertTrue(controls(build, measurements)["other"]["improves_every_pair"])
+
+    def test_per_query_disagreement_is_visible_even_when_a_panel_gets_faster(self):
+        from layout_study import case_effects
+        before = dict(a=[5000000, 5000000], b=[5000000, 5000000], c=[5000000, 5000000])
+        after = dict(a=[1000000, 1000000], b=[6000000, 6000000], c=[2000000, 5500000])
+        self.assertEqual(case_effects(before, after), dict(
+            wins=1, losses=1, mixed_or_tied=1, delta_ms=dict(a=[-4, -4], b=[1, 1], c=[-3, 0.5])))
+        del after["c"]
+        with self.assertRaisesRegex(RuntimeError, "different paired"):
+            case_effects(before, after)
 
     def test_changed_seal(self):
         with TemporaryDirectory() as tmp:

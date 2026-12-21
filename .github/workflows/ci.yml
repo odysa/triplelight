@@ -248,8 +248,10 @@ jobs:
       - name: Verify paired layout receipts and projected graph storage
         run: |
           python3 -B -m unittest discover -s bench/vldb -p test_layout_report.py
-          python3 -B bench/vldb/layout_study.py shared-layout-v2 > "$RUNNER_TEMP/paired-layout.json"
-          cmp bench/results/shared-layout-v2/summary.json "$RUNNER_TEMP/paired-layout.json"
+          for panel in shared-layout-v2 shared-layout-v3; do
+            python3 -B bench/vldb/layout_study.py "$panel" > "$RUNNER_TEMP/paired-layout.json"
+            cmp "bench/results/$panel/summary.json" "$RUNNER_TEMP/paired-layout.json"
+          done
           python3 -B -m unittest discover -s bench/vldb/packed_study
           bash -n bench/vldb/packed_study/run.sh
           for suite in watdiv bsbm lubm; do

@@ -9,7 +9,8 @@ from math import ceil, isclose
 from pathlib import Path
 from statistics import median
 
-from layout_trials import FILES, NAMES, check_pair, formats, load_queries, parity, require, schedule, settings
+from layout_trials import (CAPS, FILES, NAMES, PROFILES, check_pair, formats, load_queries,
+                          measure_pos_requests, parity, require, schedule, settings)
 
 
 def verify_build(row, triples, ledger):
@@ -121,7 +122,7 @@ def read_samples(meta, records, *, pre_gate=False):
                         key = row["typed"]
                         require(row["start"] == 1 and 0 < row[clock] <= row["wall_ns"] and row["startup_ns"] > 0,
                                 "broken worker or clock")
-                        require(len(key) == 2 and type(key[0]) == int and 0 <= key[0] <= meta["max_rows"]
+                        require(len(key) == 2 and type(key[0]) is int and 0 <= key[0] <= meta["max_rows"]
                                 and len(bytes.fromhex(key[1])) == 32 and row.get("id_rows", key[0]) == key[0],
                                 "bad answer")
                         require(answers.setdefault(query, key) == key, "typed bag drift")
@@ -136,6 +137,23 @@ def read_samples(meta, records, *, pre_gate=False):
     for (mode, phase), runs in groups.items():
         summary[mode + "_" + phase] = {k: query_summary(v, mode + "_ns", common) for k, v in runs.items()}
     return summary
+
+
+def validate_requests(name, stats, blocks):
+    """Application requests inferred from the directory and payload descriptors."""
+    from verify_frames import BLOCK, REFERENCE
+    gap = int(settings(name)["query"].get("TL_POS_COALESCE_BYTES", 0))
+    fields = {"frames", "pos_bytes", "osp_calls", "osp_bytes", "merged", "gap"}
+    require(isinstance(stats, dict) and set(stats) == fields
+            and all(type(v) is int and v >= 0 for v in stats.values()), "invalid full-scan fields")
+    calls = stats["osp_calls"]
+    largest = 27 + BLOCK * 24
+    require(stats["frames"] == blocks and stats["gap"] == gap
+            and REFERENCE.size * blocks <= stats["pos_bytes"] <= largest * blocks
+            and stats["merged"] <= calls <= blocks * CAPS.get(name, 2000) // 1000
+            and stats["merged"] + calls <= 2 * blocks
+            and calls <= stats["osp_bytes"] <= 2 * largest * calls
+            and (gap or name in CAPS or not stats["merged"]), "invalid full-scan POS requests")
 
 
 def validate_frames(frames, meta, sample_count):
@@ -154,9 +172,24 @@ def validate_frames(frames, meta, sample_count):
                     "invalid frame coverage")
             format_id = formats(name)[result["order"]]
             require(result["formats"] == ["RDFIDX05", format_id], "layout control did not take effect")
+            if result["order"] == "pos" and measure_pos_requests(name, frames):
+                validate_requests(name, result.get("full_scan"), blocks)
+            else:
+                require("full_scan" not in result, "unexpected full-scan requests")
             digest = result["checked_sha256"]
             require(len(bytes.fromhex(digest)) == 32 and seen.setdefault(result["order"], digest) == digest,
                     "decoded ID mismatch")
+
+    if CAPS.keys() & frames.keys() and {"direct", "direct_coalesced"} <= frames.keys():
+        before = frames["direct"][-1]["full_scan"]
+        after = frames["direct_coalesced"][-1]["full_scan"]
+        require(before["pos_bytes"] == after["pos_bytes"]
+                and before["osp_calls"] == after["osp_calls"] + after["merged"]
+                and 0 <= after["osp_bytes"] - before["osp_bytes"] <= after["gap"] * after["merged"],
+                "inconsistent coalesced reads")
+    for measured, control in PROFILES.items():
+        if measured in frames:
+            require(frames[measured] == frames.get(control), f"{measured} changed {control} frame audit")
 
 
 def samples(root):
@@ -186,7 +219,17 @@ def report(root, *, pre_gate=False):
     pins = {name: sha256(" ".join(s.splitlines()).encode()).hexdigest()
             for name, s in load_queries(meta["suite"])}
     require(list(pins.items()) == list(meta["query_sha256"].items()), "workload drift")
-    return read_samples(meta, map(json.loads, records.splitlines()), pre_gate=pre_gate)
+    summary = read_samples(meta, map(json.loads, records.splitlines()), pre_gate=pre_gate)
+    if windows:
+        from verify_frames import DIRECTORY, HEADER
+        for name, checks in frames.items():
+            if measure_pos_requests(name, frames):
+                stats = checks[-1]["full_scan"]
+                build = summary["builds"][name]
+                require(stats["pos_bytes"] + DIRECTORY.size * stats["frames"] + HEADER.size + 32 == build["pos_bytes"],
+                        "unexpected POS payload length")
+                build["full_scan"] = stats
+    return summary
 
 
 if __name__ == "__main__":
