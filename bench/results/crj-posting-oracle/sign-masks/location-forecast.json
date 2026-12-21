@@ -1,0 +1,120 @@
+{
+  "arms": [
+    "certified",
+    "mask-prefix",
+    "mask-budget",
+    "mask-interleave"
+  ],
+  "attempts": 4320,
+  "common": [
+    "events",
+    "edges",
+    "seeks",
+    "rounds",
+    "peak_bytes"
+  ],
+  "counts": [
+    "rows",
+    "pairs",
+    "retained_rows",
+    "complement",
+    "marked_rows",
+    "marked_labels",
+    "indexed_labels",
+    "selected_labels",
+    "index_words",
+    "weight_labels",
+    "weight_lower_no",
+    "weight_lower_yes",
+    "replay_bytes"
+  ],
+  "expected_sha256": "93ae01b952a7f991fa0283bae40b53c637a28aed07946b8b7776e978145517a0",
+  "groups": {
+    "32": {
+      "certified": {
+        "comparisons": {
+          "same": 960
+        },
+        "max_regret": 0,
+        "min_regret": 0,
+        "sum_difference": 0
+      },
+      "mask-budget": {
+        "comparisons": {
+          "higher": 465,
+          "lower": 468,
+          "same": 27
+        },
+        "max_regret": 495,
+        "min_regret": -498,
+        "sum_difference": -981
+      },
+      "mask-interleave": {
+        "comparisons": {
+          "higher": 475,
+          "lower": 468,
+          "same": 17
+        },
+        "max_regret": 493,
+        "min_regret": -510,
+        "sum_difference": -1970
+      },
+      "mask-prefix": {
+        "comparisons": {
+          "higher": 465,
+          "lower": 494,
+          "same": 1
+        },
+        "max_regret": 494,
+        "min_regret": -526,
+        "sum_difference": -14624
+      }
+    },
+    "4": {
+      "certified": {
+        "comparisons": {
+          "same": 120
+        },
+        "max_regret": 0,
+        "min_regret": 0,
+        "sum_difference": 0
+      },
+      "mask-budget": {
+        "comparisons": {
+          "higher": 58,
+          "lower": 59,
+          "same": 3
+        },
+        "max_regret": 61,
+        "min_regret": -61,
+        "sum_difference": 3
+      },
+      "mask-interleave": {
+        "comparisons": {
+          "higher": 57,
+          "lower": 59,
+          "same": 4
+        },
+        "max_regret": 60,
+        "min_regret": -61,
+        "sum_difference": -58
+      },
+      "mask-prefix": {
+        "comparisons": {
+          "higher": 57,
+          "lower": 62,
+          "same": 1
+        },
+        "max_regret": 60,
+        "min_regret": -64,
+        "sum_difference": -232
+      }
+    }
+  },
+  "placements": 1080,
+  "probes": [
+    "weight_reads",
+    "weight_chunks"
+  ],
+  "revision": "7c748e13417dc9c9bb5f5ef7ee89fe6f7448c598"
+}
