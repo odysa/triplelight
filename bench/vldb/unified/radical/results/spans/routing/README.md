@@ -272,3 +272,69 @@ follows. Check the receipts from the radical directory with
 python3 -B study/fixtures/journal.py results/spans/routing/journal-panel.jsonl
 python3 -B study/fixtures/journal.py results/spans/routing/journal-large.jsonl --large
 ```
+
+## Sorted expiration pages
+
+The [page protocol](../../../../../../../docs/unified-radical.md#sequential-posting-construction-by-expiration-pages)
+ran from `760e46df930cfa94031ae8c357a8a28eeb5d7eac`. The
+[panel](pages-panel.jsonl) reproduced 48 ordered scans. The
+[10M input](pages-large.jsonl) passed complete streaming SPO equality.
+All nine image hashes and size components agreed with the earlier
+reverse images. The separate Python reader decoded every scratch
+page, including 3,595,369 panel positions and 8,094,746 positions
+for 10M. The run-order and ordinal checks all passed.
+
+| Graph | Scratch B | Scratch + image B | Build peak RSS B | Refill seeks | Translation pieces | Indirect lookups | Translation B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Identical | 147 | 424 | 3,768,320 | 1 | 1 | 0 | 0 |
+| Cluster | 357,490 | 1,693,991 | 8,945,664 | 6 | 750 | 11,572 | 36,384 |
+| Stripe | 2,773,891 | 6,706,664 | 22,396,928 | 44 | 1 | 0 | 0 |
+| Shift | 157,771 | 806,656 | 6,782,976 | 3 | 33 | 54 | 14,848 |
+| Unique | 3,877,531 | 12,596,552 | 29,933,568 | 60 | 1 | 0 | 0 |
+| Wide | 4,005,678 | 17,724,699 | 32,227,328 | 62 | 1 | 0 | 0 |
+| GO terms | 168,801 | 719,110 | 7,520,256 | 3 | 13,176 | 54,016 | 73,120 |
+| Citations | 934,529 | 2,213,910 | 15,171,584 | 15 | 5,437 | 87,584 | 118,760 |
+| Split-skew 10M | 27,144,942 | 69,660,459 | 75,366,400 | 427 | 89,572 | 1,483,610 | 2,556,056 |
+
+Compared with the journal, the new scratch file grew on Identical
+and Wide. Build RSS grew on Identical, Stripe, GO terms and Citations.
+Stripe had no translation table but still needed two bounded sort
+runs. The native two-order conversion retained the lowest 10M peak.
+The scan of an existing POS image could be particularly useful with
+that route.
+
+The 10M scratch file took 3.353 bytes per token, 86.0% less than the
+older 24-byte sorted records. The header, ordinal, label-gap and
+padding charges were 8,600,776, 153,569,748, 54,706,439 and 282,573
+bits respectively. Its SHA-256 was
+`842c6dca7d25eee019f21952fcee9f3ce8c1d6d9f2705a9227c2da107dfcf135`.
+Its 16 runs needed 427 explicit refill seeks, using 1,048,576
+window bytes and 49,152 decoded page bytes. Temporary scratch and
+image coexisted. The independent final verifier peaked at 113,360,896 B.
+
+| Same 10M image | Ordered input B | Temporary B | File traffic through image B | Build peak RSS B |
+| --- | ---: | ---: | ---: | ---: |
+| Stitched merge | 240,000,000 | 194,273,904 | 671,063,325 | 86,638,592 |
+| Native pair from existing dumps | 480,000,000 | 0 | 522,515,517 | 56,950,784 |
+| Ordinal log | 240,000,000 | 32,378,984 | 347,273,485 | 127,696,896 |
+| Expiration pages | 240,000,000 | 27,144,942 | 336,805,401 | 75,366,400 |
+
+These raw-file counts exclude creating either input, audit reads
+and validation. With an existing compressed store, the extra POS
+source would have to read more than 54,289,884 bytes to exceed this
+one write and read of page scratch. CPU, caching and device behavior
+remain separate.
+
+The 10M translation used 70,692,408 logical read bytes. The block
+and displacement arrays each fit separately in 2 MiB. The modeled
+2 MiB line fills were 31,621 and 8,319 respectively. For 32 KiB they
+rose to 7,893,736 and 1,293,296. The sequential output contributes
+363,632 distinct lines. These isolated counts omit sorting, merge,
+decoding, rank metadata, cycle construction and interaction among
+the arrays. This was a single shared-host structural trial. It
+establishes no latency result. Verify from the radical directory with
+
+```sh
+python3 -B study/fixtures/pages.py results/spans/routing/pages-panel.jsonl
+python3 -B study/fixtures/pages.py results/spans/routing/pages-large.jsonl --large
+```
