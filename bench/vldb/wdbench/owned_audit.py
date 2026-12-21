@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 
 from audit_pack import ABORTS, FAILURES, encoded, parse, require, same, segments, sha, uint
+import owned_releases as releases
 from owned_protocol import CACHE, CGROUP, Design, fingerprint, revision
 from prepare import digest
 from run import compare
@@ -21,11 +22,15 @@ def design(manifest):
     d = Design(*(manifest[k] for k in ("suite", "mode", "policy")))
     hashes = manifest["query_sha256"]
     expected = d.contract(hashes)
-    require(manifest.keys() == expected.keys() | IDENTITY and all(same(manifest[k], v) for k, v in expected.items()),
+    if manifest["format"] == releases.FORMAT:
+        expected = releases.bind(expected, manifest["panel"])
+        identity = IDENTITY - {"revision", "binary_sha256"}
+    else:
+        require(sha(manifest["binary_sha256"]) and revision(manifest["revision"]), "worker identity")
+        identity = IDENTITY
+    require(manifest.keys() == expected.keys() | identity and all(same(manifest[k], v) for k, v in expected.items()),
             "protocol drift")
-    require(all(sha(manifest[k]) for k in ("binary_sha256", "boot_sha256"))
-            and all(revision(manifest[k]) for k in ("revision", "driver"))
-            and uint(manifest["started_ns"], 1)
+    require(sha(manifest["boot_sha256"]) and revision(manifest["driver"]) and uint(manifest["started_ns"], 1)
             and all(re.fullmatch(r"[\w.+-]{1,100}", manifest[k], flags=re.ASCII)
                     for k in ("machine", "kernel")), "wrong release or machine")
     return d, d.questions(hashes)
@@ -57,9 +62,12 @@ def lifetimes(leaves, rows, mode):
     require(len(leaves) == rows[-1]["start"], "missing worker segment")
 
 
-def attempt(row, mode, limit, reference):
+def attempt(row, mode, limit, reference, settings=None):
     clock = mode + "_ns"
     fields = {"index", "arm", "repeat", "case", "start", "cgroup", "status", "wall_ns", "origins", "reference"}
+    if settings is not None:
+        require(row.get("settings_sha256") == releases.checksum(settings), "worker settings changed")
+        fields.add("settings_sha256")
     numeric = {clock, "startup_ns", "bytes"}
     if mode == "http":
         numeric.update(("observed_rows", "http_status"))
@@ -117,7 +125,8 @@ def audit(job):
             start += launch
             require(same([row[k] for k in ("index", "arm", "repeat", "case", "start")],
                          [index, arm, repeat, key, start]) and launch == ("startup_ns" in row), "wrong request slot")
-            attempt(row, d.mode, m["limits"], answers[key])
+            settings = m["settings"][arm] if launch and m["format"] == releases.FORMAT else None
+            attempt(row, d.mode, m["limits"], answers[key], settings)
             launch = row.get("aborted", False)
         lifetimes(worker["cgroups"], block, d.mode)
     total = sum(r["wall_ns"] + r.get("startup_ns", 0) for r in rows)

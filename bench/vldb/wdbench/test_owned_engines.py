@@ -2,10 +2,14 @@
 import json
 import os
 from pathlib import Path
+import sys
 import subprocess
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
+
+import owned_releases as releases
 
 from owned_bench import ObservedWorker, request
 from owned_protocol import ARMS, BINARY
@@ -55,6 +59,23 @@ class ResultInterfaces(unittest.TestCase):
                         self.assertEqual(sample["reference"], "match", sample)
                         self.assertEqual("startup_ns" in sample, index == 0)
                         self.assertLessEqual(sample[mode + "_ns"], sample["wall_ns"])
+
+    @unittest.skipUnless(sys.platform == "linux", "live /proc attestation requires Linux")
+    def test_release_controls_reach_each_process(self):
+        expected = dict(x1=dict(type="uri", value="urn:b"))
+        case, answer = example("<urn:a> <urn:p> ?x1 FILTER(?x1 = <urn:b>)", ["x1"], [expected])
+        with patch.dict(os.environ, {"RAYON_NUM_THREADS": "4", "TL_CRJ_TRACE": "must-not-escape"}):
+            for flags in ({}, {"TL_CRJ": "paired", "TL_PACKED_SOURCE": "all", "TL_REPR_INTERSECT": "packed"}):
+                options = SimpleNamespace(**self.options, release_settings=flags)
+                for mode, binary in ENGINES.items():
+                    with self.subTest(mode=mode, flags=flags), session(mode, binary, options,
+                                                                      worker_type=ObservedWorker) as w:
+                        first = request(w, case, answer, options.max_rows)
+                        self.assertEqual(first["reference"], "match", first)
+                        self.assertEqual(first["settings_sha256"], releases.checksum(flags))
+                        again = request(w, case, answer, options.max_rows)
+                        self.assertEqual(again["reference"], "match", again)
+                        self.assertNotIn("settings_sha256", again)
 
     def test_capped_answers_are_never_verified(self):
         case, answer = example("<urn:a> <urn:p>+ ?x1", ["x1"], [])

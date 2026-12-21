@@ -3,8 +3,10 @@
 One query can require very different amounts of work to enumerate IDs,
 decode owned terms and send a complete SPARQL Results JSON response.
 The [collector](owned_bench.py) measures each route separately on the
-same disk snapshot. A policy comparison always uses **one executable
-and one interface**. The comparison across interfaces is a consistency
+same disk snapshot. In the original protocol a policy comparison uses
+**one executable and one interface**. The optional [two-release
+protocol](result-releases.md) uses a distinct manifest and separate
+reports. The comparison across interfaces is a consistency
 check. Matching two TripleLight results alone cannot establish correctness.
 
 ```mermaid

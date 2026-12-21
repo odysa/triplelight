@@ -9,6 +9,7 @@ import platform
 import time
 from types import SimpleNamespace
 
+import owned_releases as releases
 from owned_protocol import ARMS, BINARY, CACHE, CGROUP, Design, STORE, SUITES, encoded, require, revision
 from prepare import cases, digest
 from run import Budget, check_body, compare
@@ -76,7 +77,12 @@ class ObservedBudget(Budget):
 class ObservedWorker(Worker):
     def start(self):
         begin = time.perf_counter_ns()
-        super().start()
+        settings = getattr(self.args, "release_settings", None)
+        if settings is None:
+            super().start()
+        else:
+            super().start(environment=releases.environment(settings))
+            self.settings_sha256 = releases.child_hash(self.proc.pid, self.binary, settings)
         self.setup = time.perf_counter_ns() - begin
 
     def ask(self, query):
@@ -84,6 +90,8 @@ class ObservedWorker(Worker):
         sample, body = super().ask(query)
         if self.starts != previous:
             sample["startup_ns"] = self.setup
+            if hasattr(self, "settings_sha256"):
+                sample["settings_sha256"] = self.settings_sha256
         return sample, body
 
 
@@ -92,10 +100,14 @@ def controls(args):
     require(not any(k.startswith(("TL_", "TRIPLELIGHT_")) for k in os.environ), "inherited engine settings")
     require(not (args.store / "CURRENT").exists() and digest((args.store / "MANIFEST").read_bytes()) == STORE,
             "wrong immutable base")
+    driver = revision(args.driver)
+    host = dict(boot_sha256=digest(BOOT.read_bytes()), kernel=platform.release(), machine=platform.machine())
+    if getattr(args, "deployment", None):
+        args.deployment.verify()
+        return dict(driver=driver, **host)
     require(args.binary.name == BINARY[args.mode] and digest(args.binary.read_bytes()) == args.binary_sha256,
             "worker identity")
-    return dict(revision=revision(args.revision), driver=revision(args.driver), binary_sha256=args.binary_sha256,
-                boot_sha256=digest(BOOT.read_bytes()), kernel=platform.release(), machine=platform.machine())
+    return dict(revision=revision(args.revision), driver=driver, binary_sha256=args.binary_sha256, **host)
 
 
 def assignments(source, design):
@@ -120,8 +132,13 @@ def collect(args, budget, manifest, selected, answers, out):
     for index, arm in enumerate(manifest["schedule"]):
         folder = args.output / f"worker-{index}"
         folder.mkdir()
+        if manifest["format"] == releases.FORMAT:
+            binary = args.deployment.binary(arm, manifest["mode"])
+            switches = dict(release_settings=manifest["settings"][arm])
+        else:
+            binary, switches = args.binary, ARMS[arm]
         options = SimpleNamespace(output=folder, store=args.store, cgroup=budget,
-                                  **manifest["limits"], **ARMS[arm])
+                                  **manifest["limits"], **switches)
         if manifest["suite"] in CACHE:
             residency = []
             for _ in range(3):
@@ -129,7 +146,7 @@ def collect(args, budget, manifest, selected, answers, out):
                 if not residency[-1]:
                     break
             (folder / "residency.json").write_bytes(encoded(residency))
-        with session(manifest["mode"], args.binary, options, worker_type=ObservedWorker) as worker:
+        with session(manifest["mode"], binary, options, worker_type=ObservedWorker) as worker:
             for case in selected:
                 for repeat in range(manifest["repeats"]):
                     sample = request(worker, case, answers[case.key], options.max_rows)
@@ -142,6 +159,8 @@ def collect(args, budget, manifest, selected, answers, out):
 def run(args):
     design = Design(args.suite, args.mode, args.policy)
     contract, selected, answers = assignments(args.source, design)
+    if getattr(args, "deployment", None):
+        contract = releases.bind(contract, args.deployment.panel)
     machine = controls(args)
     budget = ObservedBudget(args.cgroup_parent, CGROUP["memory.max"] >> 20)
     require(budget.controls == CGROUP, "worker controls")
@@ -166,13 +185,19 @@ def main(argv=None):
     parser.add_argument("--mode", required=True, choices=BINARY)
     parser.add_argument("--suite", required=True, choices=SUITES)
     parser.add_argument("--policy", required=True, choices=(*ARMS, "mirror"))
-    parser.add_argument("--revision", required=True, help="engine source commit")
+    parser.add_argument("--revision", help="single engine source commit")
     parser.add_argument("--driver", required=True, help="collector source commit")
-    parser.add_argument("--binary", type=Path, required=True)
-    parser.add_argument("--binary-sha256", required=True)
+    parser.add_argument("--binary", type=Path)
+    parser.add_argument("--binary-sha256")
+    parser.add_argument("--releases", type=Path, help="alternative release pair manifest")
+    parser.add_argument("--releases-sha256")
+    parser.add_argument("--settings", type=Path, help="frozen build and query JSON, applies query keys only")
+    parser.add_argument("--settings-sha256")
     parser.add_argument("--cgroup-parent", type=Path, required=True)
     args = parser.parse_args(argv)
-    args.binary = args.binary.resolve(strict=True)
+    args.deployment = releases.deployment(args)
+    if not args.deployment:
+        args.binary = args.binary.resolve(strict=True)
     run(args)
 
 

@@ -9,6 +9,7 @@ from statistics import median
 
 from audit_pack import encoded, require
 from owned_audit import load
+import owned_releases as releases
 from owned_protocol import ARMS, BINARY, CACHE
 from prepare import digest
 
@@ -176,11 +177,16 @@ def analyze(jobs):
         m = job["manifest"]
         suite, policy, mode = m["suite"], m["policy"], m["mode"]
         tag = "/".join((suite, mode, policy))
-        shared = {k: m[k] for k in ("revision", "driver", "boot_sha256", "kernel", "machine", "store", "graph")}
+        if m["format"] == releases.FORMAT:
+            key = "panel"
+            identity = {a: v["workers"][mode]["binary_sha256"] for a, v in m[key]["releases"].items()}
+        else:
+            key, identity = "revision", m["binary_sha256"]
+        shared = {k: m[k] for k in (key, "driver", "boot_sha256", "kernel", "machine", "store", "graph")}
         pin = shared if pin is None else pin
         require(tag not in inputs and pin == shared and end <= m["started_ns"], "overlap, duplicate or pin drift")
         end = job["complete"]["ended_ns"]
-        require(workers.setdefault(mode, m["binary_sha256"]) == m["binary_sha256"], "worker changed")
+        require(workers.setdefault(mode, identity) == identity, "worker changed")
         for key, value in m["query_sha256"].items():
             require(identities.setdefault(key, value) == value, "changed query identity")
         inputs[tag] = digest(encoded(job))
@@ -209,7 +215,8 @@ def analyze(jobs):
             x, y = (arms.get((suite, repeat, arm, mode)) for arm in ARMS)
             if x and y:
                 policies[f"{suite}/{repeat}/{mode}"] = paired(x, y, mode + "_ns", inconsistent)
-    return dict(format="wdbench-results-report-v1", pin=pin, workers=workers, inputs_sha256=inputs,
+    version = "wdbench-releases-report-v1" if "panel" in pin else "wdbench-results-report-v1"
+    return dict(format=version, pin=pin, workers=workers, inputs_sha256=inputs,
                 assigned_ids=len(identities), completed_ids=len(bags), jobs=summaries, policy_pairs=policies,
                 interface_pairs=modes, failed_checks=issues, inconsistent_ids=sorted(inconsistent))
 

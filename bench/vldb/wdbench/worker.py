@@ -174,9 +174,9 @@ class Worker:
         return [self.binary, *protocol, args.store, str(args.cache_mb), str(args.timeout),
                 str(args.memory_mb), str(args.max_rows), str(args.max_bytes)]
 
-    def start(self):
+    def start(self, *, environment=None, stderr=subprocess.DEVNULL):
         args = self.args
-        env = worker_env(args)
+        env = worker_env(args) if environment is None else dict(environment)
         env.update(TRIPLELIGHT_HOST="127.0.0.1", TRIPLELIGHT_SCRATCH_DIR=self.scratch)
         if self.mode == "http":
             with socket.socket() as sock:
@@ -197,7 +197,7 @@ class Worker:
                 self.spill = tempfile.TemporaryDirectory(dir=self.scratch)
                 env["TRIPLELIGHT_SCRATCH_DIR"] = self.spill.name
                 command = self.leaf.command(command)
-            self.proc = subprocess.Popen(command, stdin=stream, stdout=stream, stderr=subprocess.DEVNULL, env=env)
+            self.proc = subprocess.Popen(command, stdin=stream, stdout=stream, stderr=stderr, env=env)
             self.await_ready()
             if self.leaf:
                 self.ready = self.leaf.snapshot(self.proc)
