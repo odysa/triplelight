@@ -296,6 +296,12 @@ impl<'g> Side<'g> {
         let id = self.open(root, false, space)?;
         let c = self.roots.edit(id);
         c.work = 1;
+        if first == UNBOUND {
+            // The unindexed fallback revisits even paid empty rows.
+            // Reconstruct their exhausted cursor with no new read.
+            c.node = UNBOUND;
+            return Some(());
+        }
         c.last = first;
         Self::append_arrival(&mut self.seen, c, id, first, space)
     }

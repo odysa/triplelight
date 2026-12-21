@@ -112,7 +112,9 @@ pub(super) struct Trial {
     questions: u64,
     bounds: u64,
     members: u64,
-    order: Option<Sha256>,
+    // The combined record commits to every explicit pivot and decision.
+    // The second stream isolates actual traversal from prepaid answers.
+    order: Option<[Sha256; 2]>,
     lane: FrameWork,
 }
 
@@ -122,7 +124,7 @@ impl Trial {
         Self {
             policy,
             frontier,
-            order: (log && verify && policy != Policy::Off).then(Sha256::new),
+            order: (log && verify && policy != Policy::Off).then(Default::default),
             ..Self::default()
         }
     }
@@ -211,7 +213,7 @@ impl Trial {
     // Domain-separated fixed-width records. This verification pass hashes
     // even repeated demands and never retains a query or a graph ID.
     pub(super) fn demand(&mut self, pair: Pair) {
-        if let Some(h) = &mut self.order {
+        if let Some([h, _]) = &mut self.order {
             h.update([0]);
             h.update(pair.0.0.to_le_bytes());
             h.update(pair.1.0.to_le_bytes());
@@ -220,13 +222,20 @@ impl Trial {
 
     pub(super) fn event(
         &mut self,
+        pair: Pair,
         round: u64,
         reverse: bool,
         k: u64,
         y: Option<TermId>,
         exhausted: bool,
     ) {
-        if let Some(h) = &mut self.order {
+        if let Some([h, paid]) = &mut self.order {
+            paid.update([3, u8::from(reverse), u8::from(exhausted)]);
+            paid.update(pair.0.0.to_le_bytes());
+            paid.update(pair.1.0.to_le_bytes());
+            paid.update(round.to_le_bytes());
+            paid.update(k.to_le_bytes());
+            paid.update(y.map_or(0, |id| id.0).to_le_bytes());
             h.update([1, u8::from(reverse), u8::from(exhausted)]);
             h.update(round.to_le_bytes());
             h.update(k.to_le_bytes());
@@ -235,7 +244,7 @@ impl Trial {
     }
 
     pub(super) fn verdict(&mut self, proof: Proof) {
-        if let Some(h) = &mut self.order {
+        if let Some([h, _]) = &mut self.order {
             h.update([2, u8::from(proof.yes()), proof.name().len() as u8]);
             h.update(proof.name().as_bytes());
         }
@@ -281,12 +290,14 @@ impl Trial {
             )
             .unwrap();
         }
-        if let Some(h) = &self.order {
-            out.push_str(",\"demand_sha256\":\"");
-            for byte in h.clone().finalize() {
-                write!(out, "{byte:02x}").unwrap();
+        if let Some([order, paid]) = &self.order {
+            for (name, hash) in [("demand", order), ("paid", paid)] {
+                write!(out, r#","{name}_sha256":""#).unwrap();
+                for byte in hash.clone().finalize() {
+                    write!(out, "{byte:02x}").unwrap();
+                }
+                out.push('"');
             }
-            out.push('"');
         }
     }
 }
