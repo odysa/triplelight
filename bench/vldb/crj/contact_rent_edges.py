@@ -94,7 +94,7 @@ def expired():
     return [r for r in panel["meta"]["requests"] if r["name"] in missed]
 
 
-def capture(release, base, private, retry=False):
+def capture(release, base, private, retry=False, *, panel=rent.PANEL, worker=None):
     demo.fresh_env()
     db = base / "db"
     refs = list(questions(base))
@@ -106,7 +106,10 @@ def capture(release, base, private, retry=False):
         refs = [q for q in refs if q[0] in names]
         require(study.targets(refs) == requests, "changed retry target")
     prior = rent.read(RESULTS / "ledger.json.gz")["meta"]
-    require(provenance(release).items() <= prior.items(), "different worker builds")
+    if worker is not None:
+        require(not retry and worker["db"] == prior["db"], "different degree store or retry")
+        require((worker["source"], worker["tree"]) == panel.pin, "wrong worker revision")
+    require(provenance(release).items() <= (worker or prior).items(), "different worker builds")
 
     def hashes():
         return {f.name: checksum(f.read_bytes()) for f in db.iterdir() if f.is_file()}
@@ -118,7 +121,7 @@ def capture(release, base, private, retry=False):
         meta.update(first=FIRST, memory_mb=256)
     (private / "meta.json").write_text(json.dumps(meta, sort_keys=True) + "\n")
     with (private / "rows.jsonl").open("x") as out:
-        for index, selection in enumerate(study.schedule(rent.PANEL)):
+        for index, selection in enumerate(study.schedule(panel)):
             mode, plan, sweep = selection
             flags = study.settings(db, plan, sweep)
             if retry:
@@ -133,8 +136,14 @@ def capture(release, base, private, retry=False):
 
 
 def verify(data):
+    result = verify_against(data, rent.PANEL, rent.read(RESULTS / "ledger.json.gz")["meta"])
+    rent.verify_decisions(data)
+    return result
+
+
+def verify_against(data, panel, base):
     meta = data["meta"]
-    base = rent.read(RESULTS / "ledger.json.gz")["meta"]
+    require((base["source"], base["tree"]) == panel.pin, "different panel")
     require(meta["scope"] == SCOPE, "changed structural selection")
     for key in ("graph", "source", "tree", "db", "binaries", "compiler"):
         require(meta[key] == base[key], "changed degree inputs")
@@ -153,8 +162,7 @@ def verify(data):
     if retry:
         expected = {k: v for k, v in expected.items() if k in refs}
     require({k: v["sha256"] for k, v in refs.items()} == expected, "changed query text")
-    result = study.verify_rows(data["rows"], meta["requests"], rent.PANEL)
-    rent.verify_decisions(data)
+    result = study.verify_rows(data["rows"], meta["requests"], panel)
     for r in data["rows"]:
         ref = refs[r["name"]]
         if r["status"] == "ok":
