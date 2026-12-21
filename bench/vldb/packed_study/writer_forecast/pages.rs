@@ -126,6 +126,10 @@ pub(super) struct Prefix {
 }
 
 impl Prefix {
+    pub(super) fn spans(&self) -> [usize; 2] {
+        [self.body, self.entries]
+    }
+
     pub(super) fn after(&self, n: usize) -> usize {
         (self.body + n).div_ceil(PAGE_SIZE) + (self.entries + ENTRY).div_ceil(PAGE_SIZE)
     }
@@ -202,17 +206,17 @@ impl Layouts {
         prefix.entries = 0;
     }
 
-    pub(super) fn print(self, scenario: &str, grants: usize, spans: usize) {
+    fn verify(&mut self, grants: usize, spans: usize) {
         assert_eq!(self.granted, self.released);
         assert_eq!(grants, self.granted);
-        for tree in self.contiguous {
+        for tree in &self.contiguous {
             assert_eq!(tree.0, FreeTree::new().0);
         }
-        for mut labels in self.lists {
+        for labels in &mut self.lists {
             labels.sort_unstable();
-            assert!(labels.into_iter().eq(0..MAX_PAGES));
+            assert!(labels.iter().copied().eq(0..MAX_PAGES));
         }
-        let p = self.permutation;
+        let p = &self.permutation;
         assert!(
             p.labels
                 .iter()
@@ -220,6 +224,20 @@ impl Layouts {
                 .all(|(i, &x)| p.positions[x] == i)
         );
         assert!(p.swaps <= grants && p.still <= spans);
+        for v in &self.views {
+            assert!(v.batches >= spans && v.batches <= spans + (grants - spans) / VIEWS);
+        }
+    }
+
+    pub(super) fn dyadic(mut self, grants: usize, spans: usize) -> [usize; 3] {
+        self.verify(grants, spans);
+        let v = &self.views[3];
+        [v.views, v.longest, v.batches]
+    }
+
+    pub(super) fn print(mut self, scenario: &str, grants: usize, spans: usize) {
+        self.verify(grants, spans);
+        let p = self.permutation;
         println!(
             "output_gather scenario={scenario} swaps={} stationary={} moved={}",
             p.swaps,
@@ -227,7 +245,6 @@ impl Layouts {
             p.swaps * 2 * PAGE_SIZE
         );
         for (mode, v) in LABELS.into_iter().zip(self.views) {
-            assert!(v.batches >= spans && v.batches <= spans + (grants - spans) / VIEWS);
             println!(
                 "output_vector scenario={scenario} mode={mode} views={} longest={} batches={}",
                 v.views, v.longest, v.batches

@@ -235,6 +235,8 @@ fn main() -> io::Result<()> {
         match option.as_str() {
             "--writers" => writer_forecast::report(&journal),
             "--departure" => writer_forecast::departures(&journal),
+            "--admission" => writer_forecast::admission(&journal, false),
+            "--admission-inline" => writer_forecast::admission(&journal, true),
             _ => panic!("unknown replay option"),
         }
         return Ok(());
