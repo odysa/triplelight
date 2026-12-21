@@ -88,3 +88,67 @@ a bijection. Validate every distinct physical index by CRC, monotonicity,
 descriptor checks and the SHA-256 of its full decoded little-endian row
 stream. Bind all five directory identities to the original manifest.
 This checker is specific to the pinned RDFDID04 and RDFSNAP6 layouts.
+
+## Reproduction
+
+Use the [HTTP experiment](../yago_http/README.md) instructions for
+`$YAGO_WORK/panel`, the two original ID `$packets` and the pinned
+`$CANDIDATE` executable directory. Prepare an independent source
+checkout at [930ae6ff](https://github.com/odysa/triplelight/commit/930ae6ff4f5b991a385c387f9a55a5103b3aa1c9)
+for the production export reader. In that checkout run the following
+with a private empty `$WORK` directory.
+
+```sh
+CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$WORK/reader" \
+  cargo +1.100.0 build --manifest-path bench/vldb/unified/production/Cargo.toml \
+  --locked --release --bin production-dump
+reader="$WORK/reader/release/production-dump"
+```
+
+Return to this checkout. Use Python 3.14 or newer with standard
+`compression.zstd` support for the independent term checks. Run the
+following serially for each trial in a new output directory. Neither
+an RDF engine nor network access is required for the final archive
+tests alone.
+
+```sh
+suite=bench/vldb/yago_layout
+evidence=bench/results/system-yago-v6
+for trial in first second
+do
+  terms="$WORK/$trial-terms"
+  out="$WORK/$trial-grid"
+  nice -n 10 python3 -B "$suite/retain.py" "$YAGO_WORK/panel" "$CANDIDATE" "$reader" "$terms"
+  nice -n 10 python3 -B "$suite/terms.py" "$YAGO_WORK/panel" "$packets" "$terms" "$terms/proof.json"
+  nice -n 10 python3 -B "$suite/layout_grid.py" "$YAGO_WORK/panel" "$packets" "$CANDIDATE" "$terms" "$out"
+  python3 -B "$suite/analyze_layout.py" "$out/ledger.json" "$out/report.json" --pack "$out/new.json.gz"
+  python3 -B "$suite/analyze_layout.py" "$out/ledger.json" "$evidence/summary.json" --compare "$evidence/ledger.json.gz"
+done
+```
+
+The export step verifies every encoded SPO row via the pinned reference
+digest and keeps `MANIFEST` and `dictionary.unified` separately.
+The pair is input to downstream term readers and is insufficient to
+open a standalone native index. The standalone term proof is optional
+when running the full grid because each graph's distinct dictionaries
+are checked there too. Only the two finite graphs, versions, source
+spellings and layouts in this study are supported.
+
+The public [report](../../results/system-yago-v6/) preserves both
+grids. Recheck the assignments, controls, counts, term proofs,
+manifest composition, frame sizes, donor ranks, price ceilings and
+byte decomposition without rebuilding as follows.
+
+```sh
+python3 -B -m unittest discover -s "$suite"
+python3 -B -m unittest discover -s bench/vldb/wdbench -p test_packed_oracle.py
+python3 -B "$suite/analyze_layout.py" "$evidence/ledger.json.gz" "$evidence/summary.json"
+python3 -B "$suite/analyze_layout.py" "$evidence/replica.json.gz" "$evidence/replica.json"
+```
+
+The stored ledgers contain hashes, intervals, frame lengths and
+resource measurements. A fresh build is required to recheck the CRC
+and lexical bytes themselves. The exposure of different cached data
+and overlapping activity on the shared host prevents a portable
+timing estimate. Replaying machine reports never adds replicas or
+replaces failures.

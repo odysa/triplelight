@@ -1,0 +1,1966 @@
+{
+  "graphs": {
+    "compact": {
+      "attempts": 22,
+      "builds": {
+        "A": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 4080953,
+            "osp": 951841,
+            "pos": 908317,
+            "pso": 919943,
+            "spo": 1191518
+          },
+          "bytes": 8052742,
+          "bytes_per_triple": 26.8698806,
+          "dictionary_lanes": 2163,
+          "elapsed_ns": 554872959,
+          "gap_lanes": 4009,
+          "rss": 42827776,
+          "sampled_excess": 24399872,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 540112.822,
+          "workspace": 32464896
+        },
+        "AR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 4080953,
+            "osp": 951841,
+            "pos": 908317,
+            "pso": 919943,
+            "spo": 1191518
+          },
+          "bytes": 8052742,
+          "bytes_per_triple": 26.8698806,
+          "dictionary_lanes": 2163,
+          "elapsed_ns": 505328750,
+          "gap_lanes": 4009,
+          "rss": 46612480,
+          "sampled_excess": 28565504,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 593067.384,
+          "workspace": 36630528
+        },
+        "AS": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 4080953,
+            "osp": 951841,
+            "pos": 908317,
+            "pso": 919943,
+            "spo": 1191518
+          },
+          "bytes": 8052742,
+          "bytes_per_triple": 26.8698806,
+          "dictionary_lanes": 2163,
+          "elapsed_ns": 574103916,
+          "gap_lanes": 4009,
+          "rss": 45350912,
+          "sampled_excess": 20467712,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 114,
+              "non_contiguous": 1057
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 522020.477,
+          "workspace": 28532736
+        },
+        "ASR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 4080953,
+            "osp": 951841,
+            "pos": 908317,
+            "pso": 919943,
+            "spo": 1191518
+          },
+          "bytes": 8052742,
+          "bytes_per_triple": 26.8698806,
+          "dictionary_lanes": 2163,
+          "elapsed_ns": 529616667,
+          "gap_lanes": 4009,
+          "rss": 47972352,
+          "sampled_excess": 22564864,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 114,
+              "non_contiguous": 1057
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 565869.654,
+          "workspace": 30629888
+        },
+        "AST": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 951841,
+            "pos": 908317,
+            "pso": 919943,
+            "spo": 1191518
+          },
+          "bytes": 6704438,
+          "bytes_per_triple": 22.370945,
+          "dictionary_lanes": 2163,
+          "elapsed_ns": 490353167,
+          "gap_lanes": 4009,
+          "rss": 43761664,
+          "sampled_excess": 16367616,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 114,
+              "non_contiguous": 1057
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 611179.901,
+          "workspace": 23085056
+        },
+        "ASTR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 951841,
+            "pos": 908317,
+            "pso": 919943,
+            "spo": 1191518
+          },
+          "bytes": 6704438,
+          "bytes_per_triple": 22.370945,
+          "dictionary_lanes": 2163,
+          "elapsed_ns": 656310750,
+          "gap_lanes": 4009,
+          "rss": 46481408,
+          "sampled_excess": 26796032,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 114,
+              "non_contiguous": 1057
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 456634.3,
+          "workspace": 33513472
+        },
+        "AT": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 951841,
+            "pos": 908317,
+            "pso": 919943,
+            "spo": 1191518
+          },
+          "bytes": 6704438,
+          "bytes_per_triple": 22.370945,
+          "dictionary_lanes": 2163,
+          "elapsed_ns": 519029709,
+          "gap_lanes": 4009,
+          "rss": 43663360,
+          "sampled_excess": 15196160,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 577412.034,
+          "workspace": 21913600
+        },
+        "ATR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 951841,
+            "pos": 908317,
+            "pso": 919943,
+            "spo": 1191518
+          },
+          "bytes": 6704438,
+          "bytes_per_triple": 22.370945,
+          "dictionary_lanes": 2163,
+          "elapsed_ns": 606014333,
+          "gap_lanes": 4009,
+          "rss": 48103424,
+          "sampled_excess": 20242432,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 494532.858,
+          "workspace": 26959872
+        },
+        "ATR-free": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 951841,
+            "pos": 847276,
+            "pso": 919943,
+            "spo": 1191518
+          },
+          "bytes": 6643397,
+          "bytes_per_triple": 22.1672673,
+          "dictionary_lanes": 2163,
+          "elapsed_ns": 525605083,
+          "gap_lanes": 3888,
+          "rss": 47464448,
+          "sampled_excess": 13746176,
+          "sharing": {
+            "distinct_donor_bytes": 92535,
+            "donor_bytes": 135619,
+            "overlap": {
+              "1": 72,
+              "2": 78
+            },
+            "reasons": {
+              "non_contiguous": 1057,
+              "selected": 114
+            },
+            "references": 114,
+            "repeated_bytes": 43084,
+            "repeated_touches": 78,
+            "rows": 29102,
+            "touches": 228,
+            "unique": 150
+          },
+          "temporary": 0,
+          "triples_per_s": 570188.55,
+          "workspace": 20402176
+        },
+        "ATR-scatter": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 951841,
+            "pos": 908317,
+            "pso": 919943,
+            "spo": 1191518
+          },
+          "bytes": 6704438,
+          "bytes_per_triple": 22.370945,
+          "dictionary_lanes": 2163,
+          "elapsed_ns": 517588292,
+          "gap_lanes": 4009,
+          "rss": 48398336,
+          "sampled_excess": 14598144,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 579020.052,
+          "workspace": 21315584
+        },
+        "ATR-zero": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 951841,
+            "pos": 908317,
+            "pso": 919943,
+            "spo": 1191518
+          },
+          "bytes": 6704438,
+          "bytes_per_triple": 22.370945,
+          "dictionary_lanes": 2163,
+          "elapsed_ns": 609506875,
+          "gap_lanes": 4009,
+          "rss": 47104000,
+          "sampled_excess": 24436736,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 114,
+              "non_contiguous": 1057
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 491699.13,
+          "workspace": 31154176
+        },
+        "R": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 4080953,
+            "osp": 1385692,
+            "pos": 1094199,
+            "pso": 1119172,
+            "spo": 1590552
+          },
+          "bytes": 9270738,
+          "bytes_per_triple": 30.9340127,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 558156125,
+          "gap_lanes": 0,
+          "rss": 46579712,
+          "sampled_excess": 14000128,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 536935.79,
+          "workspace": 23289856
+        },
+        "S": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 4080953,
+            "osp": 1385692,
+            "pos": 1094199,
+            "pso": 1119172,
+            "spo": 1590552
+          },
+          "bytes": 9270738,
+          "bytes_per_triple": 30.9340127,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 535396417,
+          "gap_lanes": 0,
+          "rss": 45137920,
+          "sampled_excess": 14438400,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 114,
+              "non_contiguous": 1057
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 559760.937,
+          "workspace": 23728128
+        },
+        "SR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 4080953,
+            "osp": 1385692,
+            "pos": 1094199,
+            "pso": 1119172,
+            "spo": 1590552
+          },
+          "bytes": 9270738,
+          "bytes_per_triple": 30.9340127,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 502660083,
+          "gap_lanes": 0,
+          "rss": 48758784,
+          "sampled_excess": 27340800,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 114,
+              "non_contiguous": 1057
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 596216.032,
+          "workspace": 36630528
+        },
+        "ST": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 1385692,
+            "pos": 1094199,
+            "pso": 1119172,
+            "spo": 1590552
+          },
+          "bytes": 7922434,
+          "bytes_per_triple": 26.4350771,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 592418125,
+          "gap_lanes": 0,
+          "rss": 45973504,
+          "sampled_excess": 28688384,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 114,
+              "non_contiguous": 1057
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 505882.564,
+          "workspace": 36630528
+        },
+        "STR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 1385692,
+            "pos": 1094199,
+            "pso": 1119172,
+            "spo": 1590552
+          },
+          "bytes": 7922434,
+          "bytes_per_triple": 26.4350771,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 503432084,
+          "gap_lanes": 0,
+          "rss": 48152576,
+          "sampled_excess": 12722176,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 114,
+              "non_contiguous": 1057
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 595301.749,
+          "workspace": 20664320
+        },
+        "T": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 1385692,
+            "pos": 1094199,
+            "pso": 1119172,
+            "spo": 1590552
+          },
+          "bytes": 7922434,
+          "bytes_per_triple": 26.4350771,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 601339167,
+          "gap_lanes": 0,
+          "rss": 44744704,
+          "sampled_excess": 28688384,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 498377.648,
+          "workspace": 36630528
+        },
+        "TR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 1385692,
+            "pos": 1094199,
+            "pso": 1119172,
+            "spo": 1590552
+          },
+          "bytes": 7922434,
+          "bytes_per_triple": 26.4350771,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 725898417,
+          "gap_lanes": 0,
+          "rss": 45727744,
+          "sampled_excess": 12722176,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 412859.421,
+          "workspace": 20664320
+        },
+        "TR-free": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 1385692,
+            "pos": 1013355,
+            "pso": 1119172,
+            "spo": 1590552
+          },
+          "bytes": 7841590,
+          "bytes_per_triple": 26.165322,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 705912500,
+          "gap_lanes": 0,
+          "rss": 49676288,
+          "sampled_excess": 21983232,
+          "sharing": {
+            "distinct_donor_bytes": 115794,
+            "donor_bytes": 162284,
+            "overlap": {
+              "1": 72,
+              "2": 78
+            },
+            "reasons": {
+              "non_contiguous": 1057,
+              "selected": 114
+            },
+            "references": 114,
+            "repeated_bytes": 46490,
+            "repeated_touches": 78,
+            "rows": 29102,
+            "touches": 228,
+            "unique": 150
+          },
+          "temporary": 0,
+          "triples_per_s": 424548.368,
+          "workspace": 29843456
+        },
+        "TR-scatter": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 1385692,
+            "pos": 1094199,
+            "pso": 1119172,
+            "spo": 1590552
+          },
+          "bytes": 7922434,
+          "bytes_per_triple": 26.4350771,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 743715833,
+          "gap_lanes": 0,
+          "rss": 48103424,
+          "sampled_excess": 21639168,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 402968.428,
+          "workspace": 29581312
+        },
+        "TR-zero": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 2732649,
+            "osp": 1385692,
+            "pos": 1094199,
+            "pso": 1119172,
+            "spo": 1590552
+          },
+          "bytes": 7922434,
+          "bytes_per_triple": 26.4350771,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 703887000,
+          "gap_lanes": 0,
+          "rss": 49463296,
+          "sampled_excess": 13373440,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 114,
+              "non_contiguous": 1057
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 425770.045,
+          "workspace": 21315584
+        },
+        "base": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 4080953,
+            "osp": 1385692,
+            "pos": 1094199,
+            "pso": 1119172,
+            "spo": 1590552
+          },
+          "bytes": 9270738,
+          "bytes_per_triple": 30.9340127,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 552980292,
+          "gap_lanes": 0,
+          "rss": 47235072,
+          "sampled_excess": 19243008,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 541961.448,
+          "workspace": 28532736
+        }
+      },
+      "contiguous": 114,
+      "dictionaries": {
+        "167fcbdd6c06014d5742fba0afed350d6959ea5b8510a9ec4511b1b7ad6d05b2": {
+          "blocks": 923,
+          "bytes": 4080953,
+          "file": "dictionary.unified",
+          "identity": "91f37119061b8fd9252f6150f406581ecbd0aa401405b8b864bb7682155e08bf",
+          "kinds": {
+            "iri": {
+              "blocks": 644,
+              "bytes": 3385308,
+              "terms": 164652,
+              "zstd": 0
+            },
+            "literal": {
+              "blocks": 279,
+              "bytes": 590052,
+              "terms": 71306,
+              "zstd": 279
+            }
+          },
+          "metadata": 105593,
+          "proof": "5de64e1f9fb44a344f713d846ca16dc33254fe5adac92cd350b58ed461b9d473",
+          "zstd": 279
+        },
+        "d5021de2a88d693ae98099bcc3966df5362344346371d1e0c69b1e8b8e3537fa": {
+          "blocks": 923,
+          "bytes": 2732649,
+          "file": "dictionary.unified",
+          "identity": "cafa728ed3f907f1314e624908dc9d53eed6d2b37432843ac20b90e821d41a08",
+          "kinds": {
+            "iri": {
+              "blocks": 644,
+              "bytes": 2037004,
+              "terms": 164652,
+              "zstd": 644
+            },
+            "literal": {
+              "blocks": 279,
+              "bytes": 590052,
+              "terms": 71306,
+              "zstd": 279
+            }
+          },
+          "metadata": 105593,
+          "proof": "5de64e1f9fb44a344f713d846ca16dc33254fe5adac92cd350b58ed461b9d473",
+          "zstd": 923
+        }
+      },
+      "effects": {
+        "A": [
+          {
+            "bytes_saved": 1217996,
+            "ingest_ratio": 0.996589,
+            "left": "base",
+            "peak_rss_delta": -4407296,
+            "peak_workspace_delta": 3932160,
+            "right": "A"
+          },
+          {
+            "bytes_saved": 1217996,
+            "ingest_ratio": 0.932578,
+            "left": "S",
+            "peak_rss_delta": 212992,
+            "peak_workspace_delta": 4804608,
+            "right": "AS"
+          },
+          {
+            "bytes_saved": 1217996,
+            "ingest_ratio": 1.158583,
+            "left": "T",
+            "peak_rss_delta": -1081344,
+            "peak_workspace_delta": -14716928,
+            "right": "AT"
+          },
+          {
+            "bytes_saved": 1217996,
+            "ingest_ratio": 1.208146,
+            "left": "ST",
+            "peak_rss_delta": -2211840,
+            "peak_workspace_delta": -13545472,
+            "right": "AST"
+          },
+          {
+            "bytes_saved": 1217996,
+            "ingest_ratio": 1.104541,
+            "left": "R",
+            "peak_rss_delta": 32768,
+            "peak_workspace_delta": 13340672,
+            "right": "AR"
+          },
+          {
+            "bytes_saved": 1217996,
+            "ingest_ratio": 0.949102,
+            "left": "SR",
+            "peak_rss_delta": -786432,
+            "peak_workspace_delta": -6000640,
+            "right": "ASR"
+          },
+          {
+            "bytes_saved": 1217996,
+            "ingest_ratio": 1.197824,
+            "left": "TR",
+            "peak_rss_delta": 2375680,
+            "peak_workspace_delta": 6295552,
+            "right": "ATR"
+          },
+          {
+            "bytes_saved": 1217996,
+            "ingest_ratio": 0.767064,
+            "left": "STR",
+            "peak_rss_delta": -1671168,
+            "peak_workspace_delta": 12849152,
+            "right": "ASTR"
+          }
+        ],
+        "R": [
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.990727,
+            "left": "base",
+            "peak_rss_delta": -655360,
+            "peak_workspace_delta": -5242880,
+            "right": "R"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.098044,
+            "left": "A",
+            "peak_rss_delta": 3784704,
+            "peak_workspace_delta": 4165632,
+            "right": "AR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.065126,
+            "left": "S",
+            "peak_rss_delta": 3620864,
+            "peak_workspace_delta": 12902400,
+            "right": "SR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.083999,
+            "left": "AS",
+            "peak_rss_delta": 2621440,
+            "peak_workspace_delta": 2097152,
+            "right": "ASR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.828407,
+            "left": "T",
+            "peak_rss_delta": 983040,
+            "peak_workspace_delta": -15966208,
+            "right": "TR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.856464,
+            "left": "AT",
+            "peak_rss_delta": 4440064,
+            "peak_workspace_delta": 5046272,
+            "right": "ATR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.176759,
+            "left": "ST",
+            "peak_rss_delta": 2179072,
+            "peak_workspace_delta": -15966208,
+            "right": "STR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.747136,
+            "left": "AST",
+            "peak_rss_delta": 2719744,
+            "peak_workspace_delta": 10428416,
+            "right": "ASTR"
+          }
+        ],
+        "S": [
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.032843,
+            "left": "base",
+            "peak_rss_delta": -2097152,
+            "peak_workspace_delta": -4804608,
+            "right": "S"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.966503,
+            "left": "A",
+            "peak_rss_delta": 2523136,
+            "peak_workspace_delta": -3932160,
+            "right": "AS"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.015059,
+            "left": "T",
+            "peak_rss_delta": 1228800,
+            "peak_workspace_delta": 0,
+            "right": "ST"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.058481,
+            "left": "AT",
+            "peak_rss_delta": 98304,
+            "peak_workspace_delta": 1171456,
+            "right": "AST"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.110405,
+            "left": "R",
+            "peak_rss_delta": 2179072,
+            "peak_workspace_delta": 13340672,
+            "right": "SR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.954141,
+            "left": "AR",
+            "peak_rss_delta": 1359872,
+            "peak_workspace_delta": -6000640,
+            "right": "ASR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.441899,
+            "left": "TR",
+            "peak_rss_delta": 2424832,
+            "peak_workspace_delta": 0,
+            "right": "STR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.923365,
+            "left": "ATR",
+            "peak_rss_delta": -1622016,
+            "peak_workspace_delta": 6553600,
+            "right": "ASTR"
+          }
+        ],
+        "T": [
+          {
+            "bytes_saved": 1348304,
+            "ingest_ratio": 0.919581,
+            "left": "base",
+            "peak_rss_delta": -2490368,
+            "peak_workspace_delta": 8097792,
+            "right": "T"
+          },
+          {
+            "bytes_saved": 1348304,
+            "ingest_ratio": 1.069058,
+            "left": "A",
+            "peak_rss_delta": 835584,
+            "peak_workspace_delta": -10551296,
+            "right": "AT"
+          },
+          {
+            "bytes_saved": 1348304,
+            "ingest_ratio": 0.903748,
+            "left": "S",
+            "peak_rss_delta": 835584,
+            "peak_workspace_delta": 12902400,
+            "right": "ST"
+          },
+          {
+            "bytes_saved": 1348304,
+            "ingest_ratio": 1.170797,
+            "left": "AS",
+            "peak_rss_delta": -1589248,
+            "peak_workspace_delta": -5447680,
+            "right": "AST"
+          },
+          {
+            "bytes_saved": 1348304,
+            "ingest_ratio": 0.768918,
+            "left": "R",
+            "peak_rss_delta": -851968,
+            "peak_workspace_delta": -2625536,
+            "right": "TR"
+          },
+          {
+            "bytes_saved": 1348304,
+            "ingest_ratio": 0.833856,
+            "left": "AR",
+            "peak_rss_delta": 1490944,
+            "peak_workspace_delta": -9670656,
+            "right": "ATR"
+          },
+          {
+            "bytes_saved": 1348304,
+            "ingest_ratio": 0.998467,
+            "left": "SR",
+            "peak_rss_delta": -606208,
+            "peak_workspace_delta": -15966208,
+            "right": "STR"
+          },
+          {
+            "bytes_saved": 1348304,
+            "ingest_ratio": 0.80696,
+            "left": "ASR",
+            "peak_rss_delta": -1490944,
+            "peak_workspace_delta": 2883584,
+            "right": "ASTR"
+          }
+        ]
+      },
+      "failures": {},
+      "interactions": {
+        "A": 1217996,
+        "AR": 0,
+        "AS": 0,
+        "ASR": 0,
+        "AST": 0,
+        "ASTR": 0,
+        "AT": 0,
+        "ATR": 0,
+        "R": 0,
+        "S": 0,
+        "SR": 0,
+        "ST": 0,
+        "STR": 0,
+        "T": 1348304,
+        "TR": 0
+      },
+      "rows": 299694,
+      "terms": 235958
+    },
+    "expanded": {
+      "attempts": 22,
+      "builds": {
+        "A": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 10430797,
+            "osp": 2382080,
+            "pos": 2453657,
+            "pso": 2789908,
+            "spo": 3838440
+          },
+          "bytes": 21895052,
+          "bytes_per_triple": 21.8559299,
+          "dictionary_lanes": 6813,
+          "elapsed_ns": 2184437833,
+          "gap_lanes": 17236,
+          "rss": 103038976,
+          "sampled_excess": 95109120,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 458603.117,
+          "workspace": 117022720
+        },
+        "AR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 10430797,
+            "osp": 2382080,
+            "pos": 2453657,
+            "pso": 2789908,
+            "spo": 3838440
+          },
+          "bytes": 21895052,
+          "bytes_per_triple": 21.8559299,
+          "dictionary_lanes": 6813,
+          "elapsed_ns": 2133914875,
+          "gap_lanes": 17236,
+          "rss": 116899840,
+          "sampled_excess": 105594880,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 469461.089,
+          "workspace": 127508480
+        },
+        "AS": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 10430797,
+            "osp": 2382080,
+            "pos": 2453657,
+            "pso": 2789908,
+            "spo": 3838440
+          },
+          "bytes": 21895052,
+          "bytes_per_triple": 21.8559299,
+          "dictionary_lanes": 6813,
+          "elapsed_ns": 1601615084,
+          "gap_lanes": 17236,
+          "rss": 103317504,
+          "sampled_excess": 121741312,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "call_charge": 1,
+              "donor_charge": 1073,
+              "non_contiguous": 2840
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 625487.366,
+          "workspace": 143654912
+        },
+        "ASR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 10430797,
+            "osp": 2382080,
+            "pos": 2453657,
+            "pso": 2789908,
+            "spo": 3838440
+          },
+          "bytes": 21895052,
+          "bytes_per_triple": 21.8559299,
+          "dictionary_lanes": 6813,
+          "elapsed_ns": 2187341125,
+          "gap_lanes": 17236,
+          "rss": 114245632,
+          "sampled_excess": 121741312,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "call_charge": 1,
+              "donor_charge": 1073,
+              "non_contiguous": 2840
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 457994.406,
+          "workspace": 143654912
+        },
+        "AST": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 2382080,
+            "pos": 2453657,
+            "pso": 2789908,
+            "spo": 3838440
+          },
+          "bytes": 20546813,
+          "bytes_per_triple": 20.5100999,
+          "dictionary_lanes": 6813,
+          "elapsed_ns": 1419945000,
+          "gap_lanes": 17236,
+          "rss": 101122048,
+          "sampled_excess": 123088896,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "call_charge": 1,
+              "donor_charge": 1073,
+              "non_contiguous": 2840
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 705513.242,
+          "workspace": 143654912
+        },
+        "ASTR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 2382080,
+            "pos": 2453657,
+            "pso": 2789908,
+            "spo": 3838440
+          },
+          "bytes": 20546813,
+          "bytes_per_triple": 20.5100999,
+          "dictionary_lanes": 6813,
+          "elapsed_ns": 1948270042,
+          "gap_lanes": 17236,
+          "rss": 114458624,
+          "sampled_excess": 111398912,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "call_charge": 1,
+              "donor_charge": 1073,
+              "non_contiguous": 2840
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 514194.633,
+          "workspace": 131964928
+        },
+        "AT": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 2382080,
+            "pos": 2453657,
+            "pso": 2789908,
+            "spo": 3838440
+          },
+          "bytes": 20546813,
+          "bytes_per_triple": 20.5100999,
+          "dictionary_lanes": 6813,
+          "elapsed_ns": 1447083250,
+          "gap_lanes": 17236,
+          "rss": 102334464,
+          "sampled_excess": 98029568,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 692282.217,
+          "workspace": 118595584
+        },
+        "ATR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 2382080,
+            "pos": 2453657,
+            "pso": 2789908,
+            "spo": 3838440
+          },
+          "bytes": 20546813,
+          "bytes_per_triple": 20.5100999,
+          "dictionary_lanes": 6813,
+          "elapsed_ns": 2899016166,
+          "gap_lanes": 17236,
+          "rss": 113704960,
+          "sampled_excess": 96980992,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 345562.061,
+          "workspace": 117547008
+        },
+        "ATR-free": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 2382080,
+            "pos": 1811043,
+            "pso": 2789908,
+            "spo": 3838440
+          },
+          "bytes": 19904199,
+          "bytes_per_triple": 19.8686341,
+          "dictionary_lanes": 6813,
+          "elapsed_ns": 2734661333,
+          "gap_lanes": 16121,
+          "rss": 115474432,
+          "sampled_excess": 106749952,
+          "sharing": {
+            "distinct_donor_bytes": 748012,
+            "donor_bytes": 1340275,
+            "overlap": {
+              "1": 239,
+              "2": 954
+            },
+            "reasons": {
+              "non_contiguous": 2840,
+              "selected": 1074
+            },
+            "references": 1074,
+            "repeated_bytes": 592263,
+            "repeated_touches": 954,
+            "rows": 274750,
+            "touches": 2147,
+            "unique": 1193
+          },
+          "temporary": 0,
+          "triples_per_s": 366330.554,
+          "workspace": 126984192
+        },
+        "ATR-scatter": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 2382080,
+            "pos": 2453657,
+            "pso": 2789908,
+            "spo": 3838440
+          },
+          "bytes": 20546813,
+          "bytes_per_triple": 20.5100999,
+          "dictionary_lanes": 6813,
+          "elapsed_ns": 2109797375,
+          "gap_lanes": 17236,
+          "rss": 114769920,
+          "sampled_excess": 123088896,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 474827.589,
+          "workspace": 143654912
+        },
+        "ATR-zero": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 2382080,
+            "pos": 2453600,
+            "pso": 2789908,
+            "spo": 3838440
+          },
+          "bytes": 20546756,
+          "bytes_per_triple": 20.510043,
+          "dictionary_lanes": 6813,
+          "elapsed_ns": 2175140084,
+          "gap_lanes": 17234,
+          "rss": 114425856,
+          "sampled_excess": 109563904,
+          "sharing": {
+            "distinct_donor_bytes": 391,
+            "donor_bytes": 391,
+            "overlap": {
+              "1": 2
+            },
+            "reasons": {
+              "donor_charge": 1073,
+              "non_contiguous": 2840,
+              "selected": 1
+            },
+            "references": 1,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 256,
+            "touches": 2,
+            "unique": 2
+          },
+          "temporary": 0,
+          "triples_per_s": 460563.44,
+          "workspace": 130129920
+        },
+        "R": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 10430797,
+            "osp": 3665794,
+            "pos": 3597507,
+            "pso": 3624337,
+            "spo": 5201884
+          },
+          "bytes": 26520489,
+          "bytes_per_triple": 26.4731021,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 2095381542,
+          "gap_lanes": 0,
+          "rss": 115965952,
+          "sampled_excess": 113295360,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 478094.314,
+          "workspace": 139825152
+        },
+        "S": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 10430797,
+            "osp": 3665794,
+            "pos": 3597507,
+            "pso": 3624337,
+            "spo": 5201884
+          },
+          "bytes": 26520489,
+          "bytes_per_triple": 26.4731021,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 2077765041,
+          "gap_lanes": 0,
+          "rss": 103497728,
+          "sampled_excess": 103862272,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 1074,
+              "non_contiguous": 2840
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 482147.875,
+          "workspace": 130392064
+        },
+        "SR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 10430797,
+            "osp": 3665794,
+            "pos": 3597507,
+            "pso": 3624337,
+            "spo": 5201884
+          },
+          "bytes": 26520489,
+          "bytes_per_triple": 26.4731021,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 2877917625,
+          "gap_lanes": 0,
+          "rss": 113917952,
+          "sampled_excess": 111505408,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 1074,
+              "non_contiguous": 2840
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 348095.439,
+          "workspace": 138813440
+        },
+        "ST": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 3665794,
+            "pos": 3597507,
+            "pso": 3624337,
+            "spo": 5201884
+          },
+          "bytes": 25172250,
+          "bytes_per_triple": 25.1272722,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 1472947041,
+          "gap_lanes": 0,
+          "rss": 102973440,
+          "sampled_excess": 112807936,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 1074,
+              "non_contiguous": 2840
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 680126.286,
+          "workspace": 137990144
+        },
+        "STR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 3665794,
+            "pos": 3597507,
+            "pso": 3624337,
+            "spo": 5201884
+          },
+          "bytes": 25172250,
+          "bytes_per_triple": 25.1272722,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 1417932542,
+          "gap_lanes": 0,
+          "rss": 116080640,
+          "sampled_excess": 72708096,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 1074,
+              "non_contiguous": 2840
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 706514.57,
+          "workspace": 97890304
+        },
+        "T": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 3665794,
+            "pos": 3597507,
+            "pso": 3624337,
+            "spo": 5201884
+          },
+          "bytes": 25172250,
+          "bytes_per_triple": 25.1272722,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 1555458584,
+          "gap_lanes": 0,
+          "rss": 103890944,
+          "sampled_excess": 102326272,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 644048.006,
+          "workspace": 127508480
+        },
+        "TR": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 3665794,
+            "pos": 3597507,
+            "pso": 3624337,
+            "spo": 5201884
+          },
+          "bytes": 25172250,
+          "bytes_per_triple": 25.1272722,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 2155808042,
+          "gap_lanes": 0,
+          "rss": 114360320,
+          "sampled_excess": 91840512,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 464693.507,
+          "workspace": 117022720
+        },
+        "TR-free": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 3665794,
+            "pos": 2718004,
+            "pso": 3624337,
+            "spo": 5201884
+          },
+          "bytes": 24292747,
+          "bytes_per_triple": 24.2493407,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 1807723917,
+          "gap_lanes": 0,
+          "rss": 114835456,
+          "sampled_excess": 108449792,
+          "sharing": {
+            "distinct_donor_bytes": 788051,
+            "donor_bytes": 1386193,
+            "overlap": {
+              "1": 239,
+              "2": 954
+            },
+            "reasons": {
+              "non_contiguous": 2840,
+              "selected": 1074
+            },
+            "references": 1074,
+            "repeated_bytes": 598142,
+            "repeated_touches": 954,
+            "rows": 274750,
+            "touches": 2147,
+            "unique": 1193
+          },
+          "temporary": 0,
+          "triples_per_s": 554172.012,
+          "workspace": 132751360
+        },
+        "TR-scatter": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 3665794,
+            "pos": 3597507,
+            "pso": 3624337,
+            "spo": 5201884
+          },
+          "bytes": 25172250,
+          "bytes_per_triple": 25.1272722,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 2605288750,
+          "gap_lanes": 0,
+          "rss": 114851840,
+          "sampled_excess": 117903360,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 384521.677,
+          "workspace": 143654912
+        },
+        "TR-zero": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 9082558,
+            "osp": 3665794,
+            "pos": 3597507,
+            "pso": 3624337,
+            "spo": 5201884
+          },
+          "bytes": 25172250,
+          "bytes_per_triple": 25.1272722,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 1930527583,
+          "gap_lanes": 0,
+          "rss": 115720192,
+          "sampled_excess": 118472704,
+          "sharing": {
+            "distinct_donor_bytes": 0,
+            "donor_bytes": 0,
+            "overlap": {},
+            "reasons": {
+              "donor_charge": 1074,
+              "non_contiguous": 2840
+            },
+            "references": 0,
+            "repeated_bytes": 0,
+            "repeated_touches": 0,
+            "rows": 0,
+            "touches": 0,
+            "unique": 0
+          },
+          "temporary": 0,
+          "triples_per_s": 518920.325,
+          "workspace": 143654912
+        },
+        "base": {
+          "by_file": {
+            "MANIFEST": 170,
+            "dictionary.unified": 10430797,
+            "osp": 3665794,
+            "pos": 3597507,
+            "pso": 3624337,
+            "spo": 5201884
+          },
+          "bytes": 26520489,
+          "bytes_per_triple": 26.4731021,
+          "dictionary_lanes": 0,
+          "elapsed_ns": 2122245041,
+          "gap_lanes": 0,
+          "rss": 102875136,
+          "sampled_excess": 99143680,
+          "sharing": null,
+          "temporary": 0,
+          "triples_per_s": 472042.568,
+          "workspace": 125673472
+        }
+      },
+      "contiguous": 1074,
+      "dictionaries": {
+        "f7dee018cd8389a8bf0185ba766e35de8cfd090f21c2b2b3fe7f1226e77dc6f4": {
+          "blocks": 3663,
+          "bytes": 9082558,
+          "file": "dictionary.unified",
+          "identity": "121794e808c227abe1f78bff8d3b997657fab95493c9a9be7e055c5f1f0ae130",
+          "kinds": {
+            "iri": {
+              "blocks": 644,
+              "bytes": 2037069,
+              "terms": 164652,
+              "zstd": 644
+            },
+            "literal": {
+              "blocks": 3019,
+              "bytes": 6624727,
+              "terms": 772619,
+              "zstd": 3018
+            }
+          },
+          "metadata": 420762,
+          "proof": "0c3c71a1b99766e0b0ff33cac5058d36bee82d24ba6d97e7f107e0eaf6722368",
+          "zstd": 3662
+        },
+        "febcfe98df8204a62dd54762a2f61ba206823fbbb552b813a2907abd40786458": {
+          "blocks": 3663,
+          "bytes": 10430797,
+          "file": "dictionary.unified",
+          "identity": "c4e1a5261fca329ce7ea2f9696bcfe4b9fe7b96f6030daaf1d3d971416851c0a",
+          "kinds": {
+            "iri": {
+              "blocks": 644,
+              "bytes": 3385308,
+              "terms": 164652,
+              "zstd": 0
+            },
+            "literal": {
+              "blocks": 3019,
+              "bytes": 6624727,
+              "terms": 772619,
+              "zstd": 3018
+            }
+          },
+          "metadata": 420762,
+          "proof": "0c3c71a1b99766e0b0ff33cac5058d36bee82d24ba6d97e7f107e0eaf6722368",
+          "zstd": 3018
+        }
+      },
+      "effects": {
+        "A": [
+          {
+            "bytes_saved": 4625437,
+            "ingest_ratio": 0.971529,
+            "left": "base",
+            "peak_rss_delta": 163840,
+            "peak_workspace_delta": -8650752,
+            "right": "A"
+          },
+          {
+            "bytes_saved": 4625437,
+            "ingest_ratio": 1.297294,
+            "left": "S",
+            "peak_rss_delta": -180224,
+            "peak_workspace_delta": 13262848,
+            "right": "AS"
+          },
+          {
+            "bytes_saved": 4625437,
+            "ingest_ratio": 1.074892,
+            "left": "T",
+            "peak_rss_delta": -1556480,
+            "peak_workspace_delta": -8912896,
+            "right": "AT"
+          },
+          {
+            "bytes_saved": 4625437,
+            "ingest_ratio": 1.037327,
+            "left": "ST",
+            "peak_rss_delta": -1851392,
+            "peak_workspace_delta": 5664768,
+            "right": "AST"
+          },
+          {
+            "bytes_saved": 4625437,
+            "ingest_ratio": 0.981942,
+            "left": "R",
+            "peak_rss_delta": 933888,
+            "peak_workspace_delta": -12316672,
+            "right": "AR"
+          },
+          {
+            "bytes_saved": 4625437,
+            "ingest_ratio": 1.315715,
+            "left": "SR",
+            "peak_rss_delta": 327680,
+            "peak_workspace_delta": 4841472,
+            "right": "ASR"
+          },
+          {
+            "bytes_saved": 4625437,
+            "ingest_ratio": 0.743634,
+            "left": "TR",
+            "peak_rss_delta": -655360,
+            "peak_workspace_delta": 524288,
+            "right": "ATR"
+          },
+          {
+            "bytes_saved": 4625437,
+            "ingest_ratio": 0.727791,
+            "left": "STR",
+            "peak_rss_delta": -1622016,
+            "peak_workspace_delta": 34074624,
+            "right": "ASTR"
+          }
+        ],
+        "R": [
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.01282,
+            "left": "base",
+            "peak_rss_delta": 13090816,
+            "peak_workspace_delta": 14151680,
+            "right": "R"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.023676,
+            "left": "A",
+            "peak_rss_delta": 13860864,
+            "peak_workspace_delta": 10485760,
+            "right": "AR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.721968,
+            "left": "S",
+            "peak_rss_delta": 10420224,
+            "peak_workspace_delta": 8421376,
+            "right": "SR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.73222,
+            "left": "AS",
+            "peak_rss_delta": 10928128,
+            "peak_workspace_delta": 0,
+            "right": "ASR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.72152,
+            "left": "T",
+            "peak_rss_delta": 10469376,
+            "peak_workspace_delta": -10485760,
+            "right": "TR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.499164,
+            "left": "AT",
+            "peak_rss_delta": 11370496,
+            "peak_workspace_delta": -1048576,
+            "right": "ATR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.038799,
+            "left": "ST",
+            "peak_rss_delta": 13107200,
+            "peak_workspace_delta": -40099840,
+            "right": "STR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.728824,
+            "left": "AST",
+            "peak_rss_delta": 13336576,
+            "peak_workspace_delta": -11689984,
+            "right": "ASTR"
+          }
+        ],
+        "S": [
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.021408,
+            "left": "base",
+            "peak_rss_delta": 622592,
+            "peak_workspace_delta": 4718592,
+            "right": "S"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.363897,
+            "left": "A",
+            "peak_rss_delta": 278528,
+            "peak_workspace_delta": 26632192,
+            "right": "AS"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.056018,
+            "left": "T",
+            "peak_rss_delta": -917504,
+            "peak_workspace_delta": 10481664,
+            "right": "ST"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.019112,
+            "left": "AT",
+            "peak_rss_delta": -1212416,
+            "peak_workspace_delta": 25059328,
+            "right": "AST"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.728089,
+            "left": "R",
+            "peak_rss_delta": -2048000,
+            "peak_workspace_delta": -1011712,
+            "right": "SR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 0.975575,
+            "left": "AR",
+            "peak_rss_delta": -2654208,
+            "peak_workspace_delta": 16146432,
+            "right": "ASR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.520388,
+            "left": "TR",
+            "peak_rss_delta": 1720320,
+            "peak_workspace_delta": -19132416,
+            "right": "STR"
+          },
+          {
+            "bytes_saved": 0,
+            "ingest_ratio": 1.487995,
+            "left": "ATR",
+            "peak_rss_delta": 753664,
+            "peak_workspace_delta": 14417920,
+            "right": "ASTR"
+          }
+        ],
+        "T": [
+          {
+            "bytes_saved": 1348239,
+            "ingest_ratio": 1.364385,
+            "left": "base",
+            "peak_rss_delta": 1015808,
+            "peak_workspace_delta": 1835008,
+            "right": "T"
+          },
+          {
+            "bytes_saved": 1348239,
+            "ingest_ratio": 1.509545,
+            "left": "A",
+            "peak_rss_delta": -704512,
+            "peak_workspace_delta": 1572864,
+            "right": "AT"
+          },
+          {
+            "bytes_saved": 1348239,
+            "ingest_ratio": 1.410618,
+            "left": "S",
+            "peak_rss_delta": -524288,
+            "peak_workspace_delta": 7598080,
+            "right": "ST"
+          },
+          {
+            "bytes_saved": 1348239,
+            "ingest_ratio": 1.127942,
+            "left": "AS",
+            "peak_rss_delta": -2195456,
+            "peak_workspace_delta": 0,
+            "right": "AST"
+          },
+          {
+            "bytes_saved": 1348239,
+            "ingest_ratio": 0.97197,
+            "left": "R",
+            "peak_rss_delta": -1605632,
+            "peak_workspace_delta": -22802432,
+            "right": "TR"
+          },
+          {
+            "bytes_saved": 1348239,
+            "ingest_ratio": 0.736082,
+            "left": "AR",
+            "peak_rss_delta": -3194880,
+            "peak_workspace_delta": -9961472,
+            "right": "ATR"
+          },
+          {
+            "bytes_saved": 1348239,
+            "ingest_ratio": 2.029658,
+            "left": "SR",
+            "peak_rss_delta": 2162688,
+            "peak_workspace_delta": -40923136,
+            "right": "STR"
+          },
+          {
+            "bytes_saved": 1348239,
+            "ingest_ratio": 1.122709,
+            "left": "ASR",
+            "peak_rss_delta": 212992,
+            "peak_workspace_delta": -11689984,
+            "right": "ASTR"
+          }
+        ]
+      },
+      "failures": {},
+      "interactions": {
+        "A": 4625437,
+        "AR": 0,
+        "AS": 0,
+        "ASR": 0,
+        "AST": 0,
+        "ASTR": 0,
+        "AT": 0,
+        "ATR": 0,
+        "R": 0,
+        "S": 0,
+        "SR": 0,
+        "ST": 0,
+        "STR": 0,
+        "T": 1348239,
+        "TR": 0
+      },
+      "rows": 1001790,
+      "terms": 937271
+    }
+  },
+  "status": {
+    "ok": 44
+  }
+}
