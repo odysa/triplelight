@@ -1,12 +1,12 @@
 //! Traverse the source direction. Reversing Y in one pass per plane
 //! makes the contiguous PS rows available to both PSO and SP scans.
-use super::{footprint, width, Sink, Sweep};
+use super::{footprint, width, Sink, Source};
 use crate::contract::Work;
 
 /// Advance the PS runs for a subject's sorted predicate iterator. Both
 /// materialized labels and generated memberships use this same sink.
 struct Rows<'a> {
-    scan: &'a Sweep<'a>,
+    scan: &'a Source<'a>,
     objects: Vec<u32>,
     next: Vec<u32>,
     pairs: Option<Vec<u32>>,
@@ -50,7 +50,7 @@ impl Rows<'_> {
     }
 }
 
-impl Sweep<'_> {
+impl Source<'_> {
     fn source(&self, objects: Vec<u32>, pairs: Option<usize>, w: &mut Work) -> Rows<'_> {
         Rows {
             scan: self,
@@ -61,10 +61,10 @@ impl Sweep<'_> {
         }
     }
 
-    pub(super) fn predicates_first(&self, w: &mut Work, emit: &mut Sink) {
+    pub(super) fn predicates_first(&mut self, w: &mut Work, emit: &mut Sink) {
         let n = self.cuts.len();
         let m = self.cuts.ones();
-        let objects = self.objects.restore(n, self.budget, w);
+        let objects = self.restore(w);
         let mut tags = vec![0; m];
         self.index
             .owner_tags(&mut tags, &mut vec![0; m.min(self.budget - n - m)], w);
@@ -176,7 +176,7 @@ impl Sweep<'_> {
         total
     }
 
-    pub(super) fn transpose_scan(&self, sop: bool, w: &mut Work, emit: &mut Sink) -> bool {
+    pub(super) fn transpose_scan(&mut self, sop: bool, w: &mut Work, emit: &mut Sink) -> bool {
         let Some(forest) = &self.index.forest else {
             return false;
         };
@@ -190,7 +190,7 @@ impl Sweep<'_> {
         if n + p + maximum + forest.transpose_slots() > self.budget {
             return false;
         }
-        let objects = self.objects.restore(n, self.budget, w);
+        let objects = self.restore(w);
         let mut rows = self.source(objects, sop.then_some(maximum), w);
         forest.ordered(self.index, w, &mut |s, members, w| {
             rows.send::<true>(s, members, w, emit)
@@ -198,7 +198,7 @@ impl Sweep<'_> {
         true
     }
 
-    pub(super) fn subjects_first(&self, sop: bool, w: &mut Work, emit: &mut Sink) -> bool {
+    pub(super) fn subjects_first(&mut self, sop: bool, w: &mut Work, emit: &mut Sink) -> bool {
         let n = self.cuts.len();
         let m = self.cuts.ones();
         let predicates = self.index.domain[1].len();
@@ -221,7 +221,7 @@ impl Sweep<'_> {
         {
             return false;
         }
-        let objects = self.objects.restore(n, self.budget, w);
+        let objects = self.restore(w);
         let (labels, ends) = if signed {
             self.transpose_programs(m, shift, w)
         } else {

@@ -160,7 +160,7 @@ fn support_reuse_preserves_pos_order_and_rejects_before_emission() {
     for stop in [1, 133, 193 * 9 + 10, usize::MAX] {
         for compact in [false, true] {
             let mut seen = Vec::new();
-            assert!(index.sweep(SLOTS).unwrap().scatter(
+            assert!(index.sweep(SLOTS).unwrap().source().scatter(
                 compact,
                 &mut Work::default(),
                 &mut |row, w| {
@@ -176,8 +176,10 @@ fn support_reuse_preserves_pos_order_and_rejects_before_emission() {
     let n = source.len();
     let sweep = index.sweep(n + n / 2 + 1200).unwrap();
     let mut w = Work::default();
-    assert!(!sweep.scatter(false, &mut w, &mut |_, _| panic!("lists should not fit")));
-    assert!(sweep.scatter(true, &mut w, &mut |_, _| true));
+    assert!(!sweep
+        .source()
+        .scatter(false, &mut w, &mut |_, _| panic!("lists should not fit")));
+    assert!(sweep.source().scatter(true, &mut w, &mut |_, _| true));
     assert!(w.read_bytes > 0);
 }
 
@@ -350,19 +352,19 @@ fn transpose_scan_obeys_budget_order_and_early_stop() {
                         + predicates as usize
                         + index.forest.as_ref().unwrap().transpose_slots()
                         + if sop {
-                            index.sweep(SLOTS).unwrap().sop_bound(&mut w)
+                            index.sweep(SLOTS).unwrap().source().sop_bound(&mut w)
                         } else {
                             0
                         },
                 );
-                assert!(!index.sweep(exact - 1).unwrap().transpose_scan(
+                assert!(!index.sweep(exact - 1).unwrap().source().transpose_scan(
                     sop,
                     &mut w,
                     &mut |_, _| panic!("budget")
                 ));
                 for stop in [1, 85, usize::MAX] {
                     let mut output = Vec::new();
-                    assert!(index.sweep(exact).unwrap().transpose_scan(
+                    assert!(index.sweep(exact).unwrap().source().transpose_scan(
                         sop,
                         &mut w,
                         &mut |codes, w| {

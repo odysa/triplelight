@@ -1,6 +1,9 @@
 //! Object-first orders consume a single carry over the PS axis. POS
 //! consumes one per predicate, staging the remaining owners at the end.
-use super::{footprint, width, Order, Relation, Selection, Sink, Triple, Work, SLOTS};
+use super::{
+    footprint, width, Alphabet, Bits, Order, Relation, Selection, Sink, Source, Triple, Values,
+    Work, SLOTS,
+};
 
 impl Relation {
     pub(super) fn try_fork_sweep(
@@ -11,17 +14,55 @@ impl Relation {
         w: &mut Work,
         out: &mut dyn FnMut(Triple) -> bool,
     ) -> bool {
-        if std::env::var("TL_SUCCINCT_FORK_SCAN").as_deref() != Ok("carry") {
+        let (map, merge) = match std::env::var("TL_SUCCINCT_FORK_SCAN").as_deref() {
+            Ok("carry") => (false, false),
+            Ok("map") => (true, false),
+            Ok("merge") => (false, true),
+            Ok("all") => (true, true),
+            _ => return false,
+        };
+        let n = self.bands.edges();
+        if n < threshold || n > u32::MAX as usize {
             return false;
         }
-        self.projected(
-            order,
-            prefix,
-            threshold,
-            SLOTS,
-            w,
-            &mut self.translator(None, out),
-        )
+        let mut bitmap = None;
+        let mut budget = SLOTS;
+        if map && prefix.is_empty() && order[0] != 2 {
+            if let Alphabet::Bitmap { base, bits } = &self.domain[2] {
+                let marks = (Bits::stream_bytes(n) / 4) as usize;
+                let needed =
+                    (footprint(n) + 2 * marks).max(n + footprint(self.bands.axis().ones()) + marks);
+                if bits.ones() <= n / 4 && bits.ones() <= budget.saturating_sub(needed) {
+                    budget -= bits.ones();
+                    bitmap = Some((*base, bits));
+                }
+            }
+        }
+        let mut send = self.translator(bitmap, out);
+        if merge
+            && prefix.is_empty()
+            && order[0] != 2
+            && self.read_forks(order, budget, w, &mut send)
+        {
+            return true;
+        }
+        self.projected(order, prefix, threshold, budget, w, &mut send)
+    }
+
+    fn read_forks(&self, order: Order, budget: usize, w: &mut Work, send: &mut Sink) -> bool {
+        if self.domain[1].len() > 65536 {
+            return false;
+        }
+        let Some((items, cuts, budget)) = self.bands.restore_forks(budget, w) else {
+            return false;
+        };
+        Source {
+            index: self,
+            cuts: &cuts,
+            budget,
+            values: Values::Expanded(items),
+        }
+        .read(order, w, send)
     }
 
     fn projected(
@@ -246,5 +287,55 @@ mod tests {
         ));
         assert_eq!(seen, rows.len());
         assert_eq!(w.sorted, rows.len() as u64);
+    }
+
+    #[test]
+    fn restored_source_obeys_all_orders_and_runtime_admission() {
+        let mut rows = fixture();
+        rows.dedup();
+        for axis in [
+            Orientation::BranchDepth(1),
+            Orientation::BranchDepth(5),
+            Orientation::Branch,
+        ] {
+            for forest in [None, Some("cover")] {
+                let index = build(&rows, axis, forest);
+                for order in &ORDERS[..4] {
+                    let mut expected = rows.clone();
+                    expected.sort_unstable_by_key(|r| order.map(|i| r[i]));
+                    assert!(!index.read_forks(
+                        *order,
+                        footprint(rows.len()),
+                        &mut Work::default(),
+                        &mut |_, _| panic!("budget")
+                    ));
+                    for stop in [1, 87, usize::MAX] {
+                        let mut w = Work::default();
+                        let mut actual = vec![];
+                        let (objects, cuts, budget) =
+                            index.bands.restore_forks(SLOTS, &mut w).unwrap();
+                        let mut src = Source {
+                            index: &index,
+                            cuts: &cuts,
+                            budget,
+                            values: Values::Expanded(objects),
+                        };
+                        let mut sink = |r: [u32; 3], w: &mut Work| {
+                            actual.push(std::array::from_fn(|i| {
+                                index.domain[i].get(r[i] as usize, w)
+                            }));
+                            actual.len() < stop
+                        };
+                        let success = if *order == [1, 2, 0] {
+                            src.scatter(true, &mut w, &mut sink)
+                        } else {
+                            src.read(*order, &mut w, &mut sink)
+                        };
+                        assert!(success);
+                        assert_eq!(actual, expected[..stop.min(expected.len())]);
+                    }
+                }
+            }
+        }
     }
 }

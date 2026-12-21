@@ -26,6 +26,46 @@ struct Sweep<'a> {
     budget: usize,
 }
 
+/// Traversals that consume a read-once stream of PS-ordered object
+/// codes. Rows can originate from a matrix or a projected packet merge.
+struct Source<'a> {
+    index: &'a Relation,
+    cuts: &'a Bits,
+    values: Values<'a>,
+    budget: usize,
+}
+
+enum Values<'a> {
+    Matrix(&'a Matrix),
+    Expanded(Vec<u32>),
+}
+
+impl Source<'_> {
+    fn restore(&mut self, w: &mut Work) -> Vec<u32> {
+        match &mut self.values {
+            Values::Matrix(ys) => ys.restore(self.cuts.len(), self.budget, w),
+            Values::Expanded(items) => {
+                debug_assert_eq!(items.len(), self.cuts.len());
+                std::mem::take(items)
+            }
+        }
+    }
+
+    fn read(&mut self, order: Order, w: &mut Work, emit: &mut Sink) -> bool {
+        if order[0] == 0 {
+            return self.subjects_first(order[1] == 2, w, emit);
+        }
+        if order == [1, 0, 2] {
+            if self.cuts.len() + footprint(self.cuts.ones()) > self.budget {
+                return false;
+            }
+            self.predicates_first(w, emit);
+            return true;
+        }
+        order == [1, 2, 0] && self.try_pos(w, emit)
+    }
+}
+
 impl Relation {
     /// One S owner per SP group. X is LSD, so forwarding the S payload
     /// to its terminal address gives PS order, preserving the S ties.
@@ -175,7 +215,16 @@ fn footprint(n: usize) -> usize {
     n.saturating_add(n / 2)
 }
 
-impl Sweep<'_> {
+impl<'a> Sweep<'a> {
+    fn source(&self) -> Source<'a> {
+        Source {
+            index: self.index,
+            cuts: self.cuts,
+            budget: self.budget,
+            values: Values::Matrix(self.objects),
+        }
+    }
+
     fn scan(
         &self,
         order: Order,
@@ -216,22 +265,15 @@ impl Sweep<'_> {
         if self.index.domain[1].len() > 65536 || footprint(n) > self.budget {
             return false;
         }
-        if order[0] == 0 {
-            return self.subjects_first(order[1] == 2, w, emit);
-        }
-        if order[0] == 1 && order[1] == 0 {
-            if n + footprint(m) > self.budget {
-                return false;
-            }
-            self.predicates_first(w, emit);
-            return true;
+        if order[0] == 0 || order == [1, 0, 2] {
+            return self.source().read(order, w, emit);
         }
         if order[0] == 2
             && width(self.index.domain[0].len()) + width(self.index.domain[1].len()) > 32
         {
             return false;
         }
-        if order == [1, 2, 0] && self.try_pos(w, emit) {
+        if order == [1, 2, 0] && self.source().try_pos(w, emit) {
             return true;
         }
         self.by_object(order, w, emit);

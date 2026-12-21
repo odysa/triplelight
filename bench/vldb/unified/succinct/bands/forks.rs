@@ -10,6 +10,7 @@ mod compile;
 mod join;
 pub(in super::super) use join::Pull;
 mod query;
+mod restore;
 #[cfg(test)]
 mod tests;
 

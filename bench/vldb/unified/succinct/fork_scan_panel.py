@@ -79,15 +79,34 @@ def layout(graph, arm):
     return "branch-2" if graph == "ontology" else "branch-price"
 
 
-def jobs(graph):
+def policy(study, arm):
+    if study == "a45":
+        return "off" if arm == "rank" else "carry"
+    return arm if arm in ("carry", "map", "merge") else "all"
+
+
+def jobs(graph, study):
     split = graph == "split"
-    proofs = (305, 315, 285, 320, 275, 361, 447) if split else (3, 4, 5, 6)
-    timed = (305, 275, 447) if split else proofs
-    arms = SPLIT if split else PILOT
+    if study == "a45":
+        proofs = (305, 315, 285, 320, 275, 361, 447) if split else (3, 4, 5, 6)
+        timed = (305, 275, 447) if split else proofs
+        arms = SPLIT if split else PILOT
+    else:
+        proofs = (0, 103, 189, 275, 361, 447, 305) if split else (0, 1, 2, 3, 4, 5, 6)
+        timed = (275, 189, 0) if split else (0, 1, 2, 3)
+        arms = ("matrix", "carry", "map", "merge", "all", "combined")
+        if not split:
+            arms += ("implicit",)
+
+    def selected(arm, slots):
+        if study == "a46" and (arm == "map" or split and arm == "carry"):
+            return (275,) if split else (3,)
+        return slots
+
     for arm in arms:
-        yield "proof", 0, 0, arm, proofs
+        yield "proof", 0, 0, arm, selected(arm, proofs)
     for cycle, slot, arm in run_order(arms):
-        yield "timed", cycle, slot, arm, timed
+        yield "timed", cycle, slot, arm, selected(arm, timed)
 
 
 def stamps(graph):
@@ -111,30 +130,30 @@ def prepare(graph, data, builder, cache):
     return paths
 
 
-def record(graph, paths, binary, output):
+def record(graph, paths, binary, output, study):
     inputs = answers(graph)
     with output.open("x") as fp:
-        put(fp, dict(format="fork-a45", graph=graph, arch=platform.machine(),
+        put(fp, dict(format=f"fork-{study}", graph=graph, arch=platform.machine(),
                      system=platform.system(), cache="uncontrolled",
                      images=stamps(graph), binary=digest(binary)))
-        for mode, cycle, slot, arm, selected in jobs(graph):
+        for mode, cycle, slot, arm, selected in jobs(graph, study):
             image = paths[layout(graph, arm)]
             args = [spec(i, inputs[i][0]) for i in selected]
-            fork = "off" if arm == "rank" else "carry"
+            fork = policy(study, arm)
             result = execute(binary, image, mode, ("all", *OPTIONS), args, fork=fork, source="transpose")
             put(fp, dict(mode=mode, cycle=cycle, slot=slot, arm=arm, **result))
             require(result["exit"] == 0, result)
 
 
-def audit(graph, path):
+def audit(graph, path, study):
     inputs = answers(graph)
     meters, times = {}, {}
     with path.open() as fp:
         info = json.loads(next(fp))
         require(info["images"] == stamps(graph) and info["graph"] == graph, info)
-        require(info["format"] == "fork-a45" and info["cache"] == "uncontrolled", info)
+        require(info["format"] == f"fork-{study}" and info["cache"] == "uncontrolled", info)
         require(len(bytes.fromhex(info["binary"])) == 32 and info["arch"] and info["system"], info)
-        for mode, cycle, slot, arm, selected in jobs(graph):
+        for mode, cycle, slot, arm, selected in jobs(graph, study):
             entry = json.loads(next(fp))
             require((entry["mode"], entry["cycle"], entry["slot"], entry["arm"]) ==
                     (mode, cycle, slot, arm), entry)
@@ -148,8 +167,11 @@ def audit(graph, path):
                 require(row["sha256"] == (expected["sha256"] if mode == "proof" else ""), row)
                 counts = [int(row[k]) for k in ("read_bytes", "sorted", "buffered")]
                 require(meters.setdefault((arm, i), counts) == counts, row)
-                if arm in ("carry", "implicit"):
+                target = int(row["order"])
+                if target in (3, 4, 5) and arm not in ("matrix", "rank"):
                     require(counts[1] >= expected["rows"] and counts[2] > 0, row)
+                if target < 3 and arm != "carry":
+                    require(counts[2] > 0, row)
                 if mode == "timed":
                     times.setdefault(i, {}).setdefault(arm, []).append(int(row["ns"]))
         require(next(fp, None) is None, "extra scan jobs")
@@ -162,6 +184,7 @@ if __name__ == "__main__":
     for flag in ("data", "output", "builder", "driver", "cache"):
         parser.add_argument("--" + flag, type=Path)
     parser.add_argument("--graph", choices=GRAPHS)
+    parser.add_argument("--study", choices=("a45", "a46"), default="a45")
     args = parser.parse_args()
     if args.data:
         with tempfile.TemporaryDirectory() as tmp:
@@ -173,7 +196,7 @@ if __name__ == "__main__":
             parser.error("use --data, --builder, --driver, --cache and --output together")
         args.output.mkdir(exist_ok=True)
     for name in ([args.graph] if args.graph else GRAPHS):
-        file = (args.output or RESULTS / "fork-scan-a45") / f"{name}.jsonl"
+        file = (args.output or RESULTS / f"fork-scan-{args.study}") / f"{name}.jsonl"
         if args.output:
-            record(name, prepare(name, args.data, args.builder, args.cache), args.driver, file)
-        audit(name, file)
+            record(name, prepare(name, args.data, args.builder, args.cache), args.driver, file, args.study)
+        audit(name, file, args.study)
