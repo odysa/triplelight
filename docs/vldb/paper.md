@@ -747,6 +747,17 @@ offline schedule's cost $m+n$. Thus $W/D_h\ge n^2(m-1)/(m+n)$ with
 $\epsilon=1/(2n)$. This obstruction exploits the sweep's update order.
 The gap for other deterministic policies remains open.
 
+Can the machine avoid this cost by delaying loads and consulting
+discarded suffixes until eviction? For a physical adapter with
+forward-first ties and FIFO eviction of surplus events, a
+[second fixed stream](bypass.md) again forces quadratic dependence
+on inverse slack. It interleaves copies of the rotations so that
+needed surplus events have already left the queue. Extra requests
+force the missing reverse purchases. For $K=19{,}598$ and
+$h=19{,}319$, replay of 3,878,083 requests costs 3,858,617 physical
+purchases against an exact 29,184. Changing the eviction order
+invalidates this construction.
+
 ### 5.6 Independent oracle
 
 Each monotone decision predicate has finitely many maximal false
