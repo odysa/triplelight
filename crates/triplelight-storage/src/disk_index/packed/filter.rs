@@ -157,6 +157,66 @@ fn consume(word: u64, mut live: u64, emit: &mut Option<&mut dyn FnMut(TermId)>) 
     count
 }
 
+/// A unary endpoint factor can be consumed without constructing a
+/// posting or an output array. A failure invalidates all prior output.
+pub(super) fn one(
+    lenders: &[Option<DiskIndex<3>>],
+    index: &DiskIndex<3>,
+    key: Key,
+    check: &dyn Fn(),
+    mut emit: Option<&mut dyn FnMut(TermId)>,
+) -> io::Result<Option<u64>> {
+    check();
+    let Some(prefix) = index.prefix_window(key)? else {
+        return Ok(None);
+    };
+    let pool = prefix.pool;
+    if let Some(hit) = pool.lookup(key)? {
+        hit.trace_hit();
+        if let Some(emit) = emit {
+            let mut seen = 0usize;
+            hit.tail.visit(&mut |id| {
+                if seen.is_multiple_of(4096) {
+                    check()
+                }
+                emit(id);
+                seen += 1;
+            });
+        }
+        return Ok(Some(hit.tail.len()));
+    }
+    let range = prefix.rows;
+    let expected = range.end - range.start;
+    if expected == 0 {
+        return Ok(Some(0));
+    }
+    // Use the same charge as a filtering scan. A single frame
+    // reader needs strictly less scratch than a source/target pair.
+    let Some(_guard) = scratch(pool, lenders)? else {
+        return Ok(None);
+    };
+    let mut seen = 0u64;
+    let direct = index.fold_tail(
+        key,
+        range,
+        pool.mode != Retention::Decoded,
+        check,
+        |frame| {
+            frame.words(|word, bits| {
+                seen += consume(word, bits, &mut emit);
+                Ok(())
+            })
+        },
+    )?;
+    if seen != expected {
+        return Err(invalid("incomplete unary projection"));
+    }
+    if tracing() {
+        eprintln!("packed_unary rows={seen} direct_frames={direct}");
+    }
+    Ok(Some(seen))
+}
+
 // A target posting earns its build cost when the small list can touch
 // a large fraction of its frames. A concentrated input benefits from
 // existing fences instead. The bounds below affect plan choice only.

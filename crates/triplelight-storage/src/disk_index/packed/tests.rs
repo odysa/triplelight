@@ -348,6 +348,109 @@ fn overlap_across_unaligned_blocks_all_versions_and_modes() {
 }
 
 #[test]
+fn singleton_emits_exactly_the_prefix_across_frames_and_with_cache_hits() {
+    let data = rows(1, 1..=113)
+        .chain(rows(2, (0..10_001u64).map(|i| 29 + 3 * i)))
+        .chain(rows(3, 1..=2))
+        .collect::<Vec<_>>();
+    for version in [
+        None,
+        Some(IndexVersion::V3),
+        Some(IndexVersion::V4),
+        Some(V5),
+        Some(IndexVersion::V6(block_codec::Policy::All)),
+    ] {
+        let (mut idx, _) = index(&data, version, Mode::Full, 1 << 20);
+        for shape in [Shape::Dense, Shape::Sparse] {
+            idx.packed = Some(Box::new(Pool::new(Mode::Full, shape, 2 << 20)));
+            for resident in [false, true] {
+                if resident {
+                    assert_eq!(
+                        intersect_tails(&[], [(&idx, key(2)); 2].into_iter(), &|| {}, None)
+                            .unwrap(),
+                        Some(10_001)
+                    );
+                }
+                let calls = Cell::new(0usize);
+                let check = || calls.set(calls.get() + 1);
+                for (prefix, n) in [(1, 113), (2, 10_001), (3, 2), (4, 0)] {
+                    let run = |emit| {
+                        intersect_tails(&[], [(&idx, key(prefix))].into_iter(), &check, emit)
+                    };
+                    let want = data
+                        .iter()
+                        .filter_map(|r| (r[1] == TermId(prefix)).then_some(r[2]));
+                    let mut values = vec![];
+                    assert_eq!(run(None).unwrap(), Some(n));
+                    assert_eq!(run(Some(&mut |id| values.push(id))).unwrap(), Some(n));
+                    assert!(values.iter().copied().eq(want));
+                }
+                assert!(calls.get() >= 10);
+                let pool = idx.packed.as_ref().unwrap();
+                assert_eq!(pool.lookup(key(2)).unwrap().is_some(), resident);
+                calls.set(0);
+                let cancel = || {
+                    check();
+                    assert!(calls.get() < 3);
+                };
+                let stopped = catch_unwind(AssertUnwindSafe(|| {
+                    let _ = intersect_tails(
+                        &[],
+                        [(&idx, key(2))].into_iter(),
+                        &cancel,
+                        Some(&mut |_| {}),
+                    );
+                }));
+                assert!(stopped.is_err());
+                assert!(pool.resident().is_ok());
+                if !resident {
+                    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+                }
+            }
+        }
+        idx.packed = None;
+        assert_eq!(
+            intersect_tails(
+                &[],
+                [(&idx, key(2))].into_iter(),
+                &|| {},
+                Some(&mut |_| panic!())
+            )
+            .unwrap(),
+            None
+        );
+    }
+}
+
+#[test]
+fn invalid_late_frame_fails_even_after_singleton_output() {
+    let data = rows(1, 1..=2048).collect::<Vec<_>>();
+    let (idx, file) = index(&data, Some(V5), Mode::Full, 1 << 20);
+    let mut byte = [0];
+    let at = idx.blocks[3].offset + 27;
+    file.read_exact_at(&mut byte, at).unwrap();
+    file.write_all_at(&[byte[0] ^ 1], at).unwrap();
+    let mut output = vec![];
+    let error = intersect_tails(
+        &[],
+        [(&idx, key(1))].into_iter(),
+        &|| {},
+        Some(&mut |id| output.push(id)),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidData);
+    assert_eq!(output.len(), 3 * 256);
+    assert!(
+        idx.packed
+            .as_ref()
+            .unwrap()
+            .lookup(key(1))
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
 fn disjoint_mixed_indexes_and_skew_are_safe() {
     let a: Vec<_> = rows(1, 1..1025)
         .chain(rows(2, 1..60000))
@@ -386,9 +489,19 @@ fn disjoint_mixed_indexes_and_skew_are_safe() {
     );
     assert_eq!(
         intersect_tails(&[], [(&idx, key(1))].into_iter(), &|| {}, None).unwrap(),
-        None
+        Some(1024)
     );
     let (tiny, _) = index(&b, Some(V5), Mode::Full, 128);
+    assert_eq!(
+        intersect_tails(
+            &[],
+            [(&tiny, key(1))].into_iter(),
+            &|| {},
+            Some(&mut |_| panic!())
+        )
+        .unwrap(),
+        None
+    );
     assert_eq!(
         intersect_tails(&[], pair(&tiny), &|| {}, Some(&mut |_| panic!())).unwrap(),
         None
