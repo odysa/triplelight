@@ -4,6 +4,7 @@
 mod closed;
 mod diagnostics;
 mod open;
+mod unary;
 pub(super) mod witness;
 
 use super::{
