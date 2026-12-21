@@ -202,14 +202,16 @@ $k(k-1)+1$.
 
 For global liveness one can trade much more space for a shorter
 Marks prefix. In owner order put one record per live joint cell,
-including live minima. Its color is $S$ and its priority is
-decreasing in the cell's minimum ID. For a contiguous range of
+including live minima. Its color is $S$. Number the $N$ distinct
+cell minima in decreasing ID order with priorities $1,\ldots,N$
+and store the inverse map. For a contiguous range of
 owners the first distinct live continuations are exactly the sorted
 categorical range maxima. [Patil et al., Theorem 1](https://www.ittc.ku.edu/~jsv/Papers/PTS14.CategoricalRangeMaxQueries.pdf#page=2)
 already give the first $b$ in $O(b)$ time after a linear-*word*
 index in the word RAM. Resolve the interval via owner boundaries
 and merge with the sorted minima, suppressing duplicate IDs.
-Requesting $1,2,4,\ldots$ maxima till enough are available gives
+Request $1,2,4,\ldots$ maxima, stopping at the number of colors
+and discarding absent colors of priority $-\infty$. This gives
 $O(b)$ work through $b$ Marks in one run, assuming constant-time
 boundary and minimum access. This is a theoretical alternative.
 
@@ -295,6 +297,9 @@ and 1,433 ones. The two prices are 103,568 and 2,024 bytes.
 The useful choice flips by direction even on a single graph.
 
 ## Replay
+
+The [five-panel replay](role-events.md) prices actual interrupted
+searches and checks the minimum for each filter independently.
 
 Use exact input hashes in the receipt. Each `rows.bin` is a sequence
 of little-endian unsigned 64-bit triples in strict SPO order with
