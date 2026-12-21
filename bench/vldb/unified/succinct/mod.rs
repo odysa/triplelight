@@ -1,0 +1,277 @@
+//! Single-copy relation with an order-preserving contraction of SP groups.
+//! An LSD matrix induces the physical order of the object matrix. No edge
+//! permutation, reverse adjacency payload, or expanded SP row is retained.
+mod bits;
+mod image;
+mod scan;
+#[cfg(test)]
+mod tests;
+
+use crate::contract::{Index, Order, Size, Triple, Work};
+use bits::{Alphabet, Bits, Matrix};
+use scan::Tail;
+use std::io;
+
+pub struct Relation {
+    domain: [Alphabet; 3],
+    subjects: Bits,
+    predicates: Matrix,
+    edges: Bits,
+    objects: Matrix,
+}
+
+fn distinct(input: &[Triple]) -> impl Iterator<Item = Triple> + '_ {
+    input
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &row)| (i == 0 || row != input[i - 1]).then_some(row))
+}
+
+impl Relation {
+    /// Collect local alphabets and route the second pass with predicate
+    /// counters. The staging array has only object ordinals, never triples.
+    fn construct(input: &[Triple]) -> Self {
+        let mut subjects = Vec::new();
+        let mut starts = Vec::new();
+        let mut labels = Vec::new();
+        let mut objects = Vec::new();
+        for [s, p, o] in distinct(input) {
+            if subjects.last() != Some(&s) {
+                subjects.push(s);
+                starts.push(labels.len());
+                labels.push(p);
+            } else if labels.last() != Some(&p) {
+                labels.push(p);
+            }
+            objects.push(o);
+        }
+        let (m, n) = (labels.len(), objects.len());
+        let domain = [
+            Alphabet::sorted(subjects),
+            Alphabet::distinct(labels.clone()),
+            Alphabet::distinct(objects),
+        ];
+        let subjects = Bits::starts(m, starts.into_iter());
+        let by_id = |col: usize, id: u64| domain[col].lower(id, &mut Work::default());
+        let mut freq = vec![0; domain[1].len()];
+        for [_, p, _] in distinct(input) {
+            freq[by_id(1, p)] += 1usize;
+        }
+        let mut offset = 0;
+        for cursor in &mut freq {
+            let len = *cursor;
+            *cursor = offset;
+            offset += len;
+        }
+        let predicates = Matrix::new(
+            labels.into_iter().map(|p| by_id(1, p)).collect(),
+            domain[1].len(),
+            true,
+        );
+        let mut positions = Vec::with_capacity(m);
+        let mut stream = vec![0; n];
+        let mut previous = None;
+        for [s, p, o] in distinct(input) {
+            let cursor = &mut freq[by_id(1, p)];
+            if previous != Some((s, p)) {
+                positions.push(*cursor);
+                previous = Some((s, p));
+            }
+            stream[*cursor] = by_id(2, o);
+            *cursor += 1;
+        }
+        let edges = Bits::starts(n, positions.into_iter());
+        let objects = Matrix::new(stream, domain[2].len(), false);
+        Self {
+            domain,
+            subjects,
+            predicates,
+            edges,
+            objects,
+        }
+    }
+
+    fn fixed(&self, order: Order, prefix: &[u64], w: &mut Work) -> Option<[usize; 3]> {
+        let mut ids = [0; 3];
+        for (&col, &value) in order.iter().zip(prefix) {
+            ids[col] = self.domain[col].lookup(value, w)?;
+        }
+        Some(ids)
+    }
+
+    fn meet(
+        &self,
+        left: (Order, [u64; 2]),
+        right: (Order, [u64; 2]),
+        w: &mut Work,
+        mut emit: Option<&mut dyn FnMut(u64) -> bool>,
+    ) -> u64 {
+        let Some(a) = self.fixed(left.0, &left.1, w) else {
+            return 0;
+        };
+        let Some(b) = self.fixed(right.0, &right.1, w) else {
+            return 0;
+        };
+        let (i, j) = (left.0[2], right.0[2]);
+        let Some(a) = self.tail(i, a, w) else {
+            return 0;
+        };
+        let Some(b) = self.tail(j, b, w) else {
+            return 0;
+        };
+        if let (Tail::Objects(l), Tail::Objects(r)) = (&a, &b) {
+            return match emit {
+                None => self.objects.intersect(l.clone(), r.clone(), w, None),
+                Some(out) => self.objects.intersect(
+                    l.clone(),
+                    r.clone(),
+                    w,
+                    Some(&mut |o, w| out(self.domain[2].get(o, w))),
+                ),
+            };
+        }
+        // Established merge fallback, retaining only tail IDs. Row ordinals
+        // belong to distinct local alphabets and must be translated first.
+        let mut ids = Vec::new();
+        self.enumerate(a, 0..self.domain[i].len(), w, &mut |v, w| {
+            ids.push(self.domain[i].get(v, w));
+            w.buffered += 1;
+            true
+        });
+        if ids.is_empty() {
+            return 0;
+        }
+        let (mut at, mut n) = (0, 0);
+        self.enumerate(b, 0..self.domain[j].len(), w, &mut |v, w| {
+            let value = self.domain[j].get(v, w);
+            while at < ids.len() && ids[at] < value {
+                at += 1;
+            }
+            if at == ids.len() {
+                return false;
+            }
+            if ids[at] == value {
+                n += 1;
+                at += 1;
+                if let Some(out) = emit.as_mut() {
+                    if !out(value) {
+                        return false;
+                    }
+                }
+            }
+            at < ids.len()
+        });
+        n
+    }
+}
+
+impl Index for Relation {
+    const NAME: &'static str = "succinct";
+    const METERED: bool = true;
+
+    fn build(sorted: &[Triple]) -> Self {
+        Self::construct(sorted)
+    }
+
+    fn size(&self) -> Size {
+        self.encode(None).expect("size-only writer")
+    }
+
+    fn write(&self, out: &mut dyn io::Write) -> io::Result<()> {
+        self.encode(Some(out)).map(|_| ())
+    }
+
+    fn open(image: &[u8]) -> io::Result<Self> {
+        Self::decode(image)
+    }
+
+    fn visit(
+        &self,
+        order: Order,
+        prefix: &[u64],
+        lo: u64,
+        hi: Option<u64>,
+        work: &mut Work,
+        emit: &mut dyn FnMut(Triple) -> bool,
+    ) {
+        if hi.is_some_and(|h| lo >= h) {
+            return;
+        }
+        let Some(mut row) = self.fixed(order, prefix, work) else {
+            return;
+        };
+        if prefix.len() == 3 {
+            if self.contains(row, work) {
+                work.decoded += 1;
+                emit(std::array::from_fn(|j| self.domain[j].get(row[j], work)));
+            }
+            return;
+        }
+        let col = order[prefix.len()];
+        let d = &self.domain[col];
+        let band = d.lower(lo, work)..hi.map_or(d.len(), |h| d.lower(h, work));
+        if band.is_empty() {
+            return;
+        }
+        let mut sink = |codes: [usize; 3], w: &mut Work| {
+            w.decoded += 1;
+            emit(std::array::from_fn(|j| self.domain[j].get(codes[j], w)))
+        };
+        match prefix.len() {
+            0 => {
+                let second = 0..self.domain[order[1]].len();
+                for first in band {
+                    if !self.one(order, first, second.clone(), work, &mut sink) {
+                        return;
+                    }
+                }
+            }
+            1 => {
+                self.one(order, row[order[0]], band, work, &mut sink);
+            }
+            2 => {
+                if let Some(tail) = self.tail(col, row, work) {
+                    self.enumerate(tail, band, work, &mut |value, w| {
+                        row[col] = value;
+                        sink(row, w)
+                    });
+                }
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    fn count(&self, order: Order, prefix: &[u64], w: &mut Work) -> u64 {
+        let Some(row) = self.fixed(order, prefix, w) else {
+            return 0;
+        };
+        match prefix.len() {
+            0 => self.edges.len() as u64,
+            1 => self.degree(order[0], row[order[0]], w) as u64,
+            2 => self
+                .tail(order[2], row, w)
+                .map_or(0, |q| self.cardinality(q, w) as u64),
+            3 => self.contains(row, w) as u64,
+            _ => unreachable!(),
+        }
+    }
+
+    fn intersect(
+        &self,
+        left: (Order, [u64; 2]),
+        right: (Order, [u64; 2]),
+        w: &mut Work,
+        emit: &mut dyn FnMut(u64) -> bool,
+    ) {
+        self.meet(left, right, w, Some(emit));
+    }
+
+    fn intersect_count(
+        &self,
+        left: (Order, [u64; 2]),
+        right: (Order, [u64; 2]),
+        w: &mut Work,
+    ) -> u64 {
+        self.meet(left, right, w, None)
+    }
+}

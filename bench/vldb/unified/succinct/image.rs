@@ -1,0 +1,152 @@
+//! The research image is little-endian. A final checksum detects accidental
+//! truncation/corruption. Images from untrusted sources are outside this API.
+use super::bits::{Alphabet, Bits, Matrix};
+use super::Relation;
+use crate::contract::Size;
+use std::io::{self, Write};
+
+const MAGIC: &[u8; 8] = b"TLSUCC01";
+const SEED: u64 = 0xfead_beef_2734_1001;
+
+pub(super) fn malformed() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "invalid succinct index")
+}
+
+fn update(check: u64, value: u64) -> u64 {
+    (check ^ value)
+        .rotate_left(13)
+        .wrapping_mul(0x9e37_79b9_7f4a_7c15)
+}
+
+/// Size categories are charged by the same writer that produces the bytes.
+pub(super) struct Encoder<'a> {
+    out: Option<&'a mut dyn Write>,
+    check: u64,
+    pub size: Size,
+}
+
+impl Encoder<'_> {
+    fn words(&mut self, words: &[u64]) -> io::Result<()> {
+        if let Some(out) = &mut self.out {
+            let mut bytes = [0; 4096];
+            for chunk in words.chunks(512) {
+                for (slot, &v) in bytes.chunks_exact_mut(8).zip(chunk) {
+                    self.check = update(self.check, v);
+                    slot.copy_from_slice(&v.to_le_bytes());
+                }
+                out.write_all(&bytes[..chunk.len() * 8])?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn header(&mut self, words: &[u64]) -> io::Result<()> {
+        self.size.framing += 8 * words.len() as u64;
+        self.words(words)
+    }
+
+    pub fn payload(&mut self, words: &[u64]) -> io::Result<()> {
+        self.size.payload += 8 * words.len() as u64;
+        self.words(words)
+    }
+
+    pub fn directory(&mut self, words: &[u64]) -> io::Result<()> {
+        self.size.navigation += 8 * words.len() as u64;
+        self.words(words)
+    }
+}
+
+pub(super) struct Decoder<'a>(&'a [u8]);
+
+impl Decoder<'_> {
+    fn take(&mut self, n: usize) -> io::Result<&[u8]> {
+        let (bytes, tail) = self
+            .0
+            .split_at_checked(n.checked_mul(8).ok_or_else(malformed)?)
+            .ok_or_else(malformed)?;
+        self.0 = tail;
+        Ok(bytes)
+    }
+
+    pub fn word(&mut self) -> io::Result<u64> {
+        Ok(u64::from_le_bytes(self.take(1)?.try_into().unwrap()))
+    }
+
+    pub fn number(&mut self) -> io::Result<usize> {
+        usize::try_from(self.word()?).map_err(|_| malformed())
+    }
+
+    pub fn words(&mut self, n: usize) -> io::Result<Vec<u64>> {
+        Ok(self
+            .take(n)?
+            .chunks_exact(8)
+            .map(|v| u64::from_le_bytes(v.try_into().unwrap()))
+            .collect())
+    }
+}
+
+impl Relation {
+    pub(super) fn encode(&self, out: Option<&mut dyn Write>) -> io::Result<Size> {
+        let mut writer = Encoder {
+            out,
+            check: SEED,
+            size: Size::default(),
+        };
+        writer.header(&[
+            u64::from_le_bytes(*MAGIC),
+            self.edges.len() as u64,
+            self.subjects.len() as u64,
+        ])?;
+        for d in &self.domain {
+            d.encode(&mut writer)?;
+        }
+        self.subjects.encode(&mut writer)?;
+        self.predicates.encode(&mut writer)?;
+        self.edges.encode(&mut writer)?;
+        self.objects.encode(&mut writer)?;
+        writer.header(&[writer.check])?;
+        Ok(writer.size)
+    }
+
+    pub(super) fn decode(bytes: &[u8]) -> io::Result<Self> {
+        if bytes.len() < 32 || bytes.len() % 8 != 0 {
+            return Err(malformed());
+        }
+        let (payload, tail) = bytes.split_at(bytes.len() - 8);
+        let check = payload.chunks_exact(8).fold(SEED, |state, v| {
+            update(state, u64::from_le_bytes(v.try_into().unwrap()))
+        });
+        if tail != check.to_le_bytes() {
+            return Err(malformed());
+        }
+        let mut reader = Decoder(payload);
+        if reader.word()? != u64::from_le_bytes(*MAGIC) {
+            return Err(malformed());
+        }
+        let n = reader.number()?;
+        let m = reader.number()?;
+        if m > n || (m == 0) != (n == 0) || n > bytes.len().saturating_mul(8) {
+            return Err(malformed());
+        }
+        let domain = [
+            Alphabet::decode(&mut reader, m)?,
+            Alphabet::decode(&mut reader, m)?,
+            Alphabet::decode(&mut reader, n)?,
+        ];
+        let subjects = Bits::decode(&mut reader, m)?;
+        let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
+        let edges = Bits::decode(&mut reader, n)?;
+        let objects = Matrix::decode(&mut reader, n, domain[2].len(), false)?;
+        if !reader.0.is_empty() || !subjects.valid_starts(domain[0].len()) || !edges.valid_starts(m)
+        {
+            return Err(malformed());
+        }
+        Ok(Self {
+            domain,
+            subjects,
+            predicates,
+            edges,
+            objects,
+        })
+    }
+}
