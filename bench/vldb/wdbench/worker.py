@@ -98,9 +98,10 @@ def worker_env(args):
     reserved = ("TRIPLELIGHT_", "TL_CRJ", "TL_REPR_", "TL_MEMORY_", "TL_FACTOR_")
     env = {k: v for k, v in os.environ.items() if not k.startswith(reserved)}
     for field, variable, allowed in (
-        ("repr_intersect", "TL_REPR_INTERSECT", ("cursor", "packed", "auto", "adaptive")),
+        ("repr_intersect", "TL_REPR_INTERSECT", ("cursor", "packed", "auto", "adaptive", "calibrated", "cardinality")),
         ("factor_count", "TL_FACTOR_COUNT", ("off", "rows", "factor", "auto")),
         ("factor_lifetime", "TL_FACTOR_LIFETIME", ("tracked",)),
+        ("factor_roots", "TL_FACTOR_ROOTS", ("stats", "directory")),
         ("sweep", "TL_CRJ_SWEEP", ("row", "column", "auto")),
     ):
         value = getattr(args, field, None)
