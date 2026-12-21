@@ -54,6 +54,7 @@ fn checked(db: Relation, data: &[Triple], left: &[Endpoint], right: &[Endpoint])
         Policy::Paired,
         Policy::Credit,
         Policy::Sliced,
+        Policy::Funded,
     ] {
         let mut w = Work::default();
         let product = policy.product(&db, P, left, right, LIMIT, &mut w).unwrap();
@@ -260,6 +261,7 @@ fn allocation_refusal_at_the_boundary_never_publishes_partial_counts() {
         Policy::Paired,
         Policy::Credit,
         Policy::Sliced,
+        Policy::Funded,
     ] {
         let full = |lim| plan.product(&db, P, &left, &right, lim, &mut Work::default());
         let total = |lim| plan.total(&db, P, &left, &right, lim, &mut Work::default());
@@ -292,6 +294,7 @@ fn zero_absent_and_both_overflow_modes() {
         Policy::Paired,
         Policy::Credit,
         Policy::Sliced,
+        Policy::Funded,
     ] {
         let scalar = |left: &[Endpoint], right: &[Endpoint]| {
             plan.total(&db, P, left, right, LIMIT, &mut Work::default())

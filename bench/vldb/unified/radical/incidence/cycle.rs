@@ -23,6 +23,74 @@ pub(super) struct Shortcuts {
     previous: Column,
 }
 
+// Both direct and interruptible readers follow the same sequence of
+// marked words, rank entries, optional shortcut and permutation probes.
+enum Fetch {
+    Mark,
+    Prefix(u64),
+    Previous(usize),
+    Next,
+}
+struct Inverse {
+    target: usize,
+    base: usize,
+    slot: usize,
+    phase: Fetch,
+    allow: bool,
+    remaining: usize,
+}
+impl Inverse {
+    fn new(index: &Shortcuts, target: usize, base: usize) -> Self {
+        let allow = index.previous.len() != 0;
+        Self {
+            target,
+            base,
+            slot: target,
+            phase: if allow { Fetch::Mark } else { Fetch::Next },
+            allow,
+            remaining: STRIDE,
+        }
+    }
+    fn read<'a>(&self, index: &'a Shortcuts, perm: &'a Column) -> (&'a Column, usize) {
+        match self.phase {
+            Fetch::Mark => (&index.marked, self.slot / 64),
+            Fetch::Prefix(_) => (&index.prefix, self.slot / 64),
+            Fetch::Previous(r) => (&index.previous, r),
+            Fetch::Next => (perm, self.slot),
+        }
+    }
+    fn accept(&mut self, value: u64) -> Option<usize> {
+        self.phase = match self.phase {
+            Fetch::Mark if value & bit(self.slot) != 0 => Fetch::Prefix(value),
+            Fetch::Mark => Fetch::Next,
+            Fetch::Prefix(word) => Fetch::Previous(rank(value, word, self.slot)),
+            Fetch::Previous(_) => {
+                self.allow = false;
+                self.slot = self.base + value as usize;
+                Fetch::Next
+            }
+            Fetch::Next => {
+                let next = self.base + value as usize;
+                if next == self.target {
+                    return Some(self.slot);
+                }
+                self.remaining -= 1;
+                assert!(
+                    self.remaining > 0,
+                    "validated permutation gap exceeds stride"
+                );
+                self.slot = next;
+                if self.allow {
+                    Fetch::Mark
+                } else {
+                    Fetch::Next
+                }
+            }
+        };
+        None
+    }
+}
+
 impl Shortcuts {
     /// Validate bijectivity while marking. Every newly reached node must
     /// close a cycle at its own start or lead to another unseen node.
@@ -176,28 +244,29 @@ impl Shortcuts {
 
     /// Walk to the next mark, jump back one gap and resume toward the
     /// target. The two traversed pieces together fit in one marked gap.
-    pub fn inverse(&self, perm: &Column, target: usize, w: &mut Work) -> usize {
-        self.within(perm, target, 0, w)
-    }
-    pub fn within(&self, perm: &Column, target: usize, base: usize, w: &mut Work) -> usize {
-        let mut slot = target;
-        let mut may_jump = self.previous.len() != 0;
-        for _ in 0..STRIDE {
-            if may_jump {
-                let word = self.marked.get(slot / 64, w);
-                if word & bit(slot) != 0 {
-                    let r = rank(self.prefix.get(slot / 64, w), word, slot);
-                    slot = base + self.previous.get(r, w) as usize;
-                    may_jump = false;
-                }
-            }
-            let next = base + perm.get(slot, w) as usize;
-            if next == target {
+    pub(super) async fn funded_inverse(
+        &self,
+        perm: &Column,
+        target: usize,
+        fee: &crate::radical::packed::Permit,
+    ) -> usize {
+        let mut walk = Inverse::new(self, target, 0);
+        loop {
+            let (col, i) = walk.read(self, perm);
+            if let Some(slot) = walk.accept(fee.get(col, i).await) {
                 return slot;
             }
-            slot = next;
         }
-        unreachable!("validated permutation has no gap larger than the stride")
+    }
+
+    pub fn within(&self, perm: &Column, target: usize, base: usize, w: &mut Work) -> usize {
+        let mut walk = Inverse::new(self, target, base);
+        loop {
+            let (col, i) = walk.read(self, perm);
+            if let Some(slot) = walk.accept(col.get(i, w)) {
+                return slot;
+            }
+        }
     }
 
     pub fn columns(&self) -> [&Column; 3] {
@@ -234,7 +303,7 @@ mod tests {
         let table = Shortcuts::build(&perm).unwrap();
         for (id, &target) in links.iter().enumerate() {
             let mut w = Work::default();
-            assert_eq!(table.inverse(&perm, target as usize, &mut w), id);
+            assert_eq!(table.within(&perm, target as usize, 0, &mut w), id);
             assert!(w.read_bytes <= 24 * (2 * STRIDE + 2) as u64);
         }
     }

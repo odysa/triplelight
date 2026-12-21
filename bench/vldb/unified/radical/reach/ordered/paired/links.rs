@@ -1,6 +1,6 @@
 //! The transpose of the head graph on demand. A predecessor is any
 //! head that owns (p,x) for a subject x of the expanded head.
-use super::super::{steps::Stream, Exploration};
+use super::super::{funded::Reader, steps::Stream, Budget, Exploration, Failure};
 use super::Relation;
 use crate::contract::Work;
 
@@ -19,6 +19,9 @@ impl<'a> Graph<'a> {
     }
     pub fn resumable(&self) -> bool {
         self.db.interruptible()
+    }
+    pub fn reader(&self, backward: bool, budget: &mut Budget) -> Result<Reader<'a>, Failure> {
+        Reader::new(self.db, self.terms.clone(), backward, budget)
     }
     pub fn step(
         &self,

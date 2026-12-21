@@ -3,6 +3,7 @@
 //! one concrete interior path valid for all its source-target pairs.
 mod budget;
 mod frontier;
+mod funded;
 mod neighbors;
 pub mod paired;
 mod shared;

@@ -20,6 +20,8 @@ pub enum Policy {
     /// Also pause within individual heads when the immutable layout
     /// supports deterministic packed-read slices.
     Sliced,
+    /// Suspend before each packed lookup until its price is covered.
+    Funded,
 }
 
 #[derive(Debug, Default)]
@@ -34,6 +36,9 @@ pub struct Stats {
     pub expansion_bytes: [u64; 2],
     /// Number of executed units and the largest one on each side.
     pub sliced: bool,
+    pub funded: bool,
+    /// Credit already assigned to a future packed lookup, unspent at close.
+    pub pending: [u64; 2],
     pub completed: [u64; 2],
     pub units: [u64; 2],
     pub maximum: [u64; 2],
@@ -147,12 +152,12 @@ impl Witness<'_> {
     }
 }
 
-fn bank(
+fn bank<'db>(
     trace: bool,
     demand: &Demand,
     backward: bool,
     budget: &mut Budget,
-) -> Result<Vec<Cursor>, Failure> {
+) -> Result<Vec<Cursor<'db>>, Failure> {
     let mut out = Vec::new();
     for i in 0..demand.len() {
         let cursor = Cursor::seed(demand.heads(i), backward, trace, budget)?;
@@ -213,6 +218,11 @@ impl Request<'_> {
         let graph = Graph::new(db, terms);
         product.stats.sliced =
             matches!(self.schedule, Schedule::Charge { sliced: true }) && graph.resumable();
+        product.stats.funded = matches!(self.schedule, Schedule::Funded) && graph.resumable();
+        let schedule = match self.schedule {
+            Schedule::Funded if !product.stats.funded => Schedule::Charge { sliced: false },
+            policy => policy,
+        };
         product.stats.classes = [left.len(), right.len()];
         if (0..left.len()).any(|i| !left.heads(i).is_empty())
             && (0..right.len()).any(|j| !right.heads(j).is_empty())
@@ -224,8 +234,7 @@ impl Request<'_> {
             for (a, x) in forward.iter_mut().enumerate() {
                 let (l, source) = left.block(a);
                 for (b, y) in reverse.iter_mut().enumerate() {
-                    let mut search =
-                        Search::new(&graph, self.schedule, &mut product.stats, budget, w);
+                    let mut search = Search::new(&graph, schedule, &mut product.stats, budget, w);
                     let Some(meeting) = search.meet(x, y)? else {
                         continue;
                     };
@@ -283,6 +292,7 @@ impl Request<'_> {
 impl Policy {
     fn schedule(self) -> Schedule {
         match self {
+            Self::Funded => Schedule::Funded,
             Self::Credit => Schedule::Charge { sliced: false },
             Self::Sliced => Schedule::Charge { sliced: true },
             _ => Schedule::Fixed([self != Self::Reverse, self != Self::Forward]),
