@@ -689,3 +689,63 @@ fn promoted_alphabet_can_leave_an_empty_matrix() {
         assert!(Relation::open(&bytes[..i]).is_err());
     }
 }
+
+#[test]
+fn pair_seek_certifies_hits_and_resolves_nonmember_successors() {
+    let mut rows = Vec::new();
+    for s in [0, 2, 7, 9, 20, 43, u64::MAX] {
+        for p in [0, 1, 3, 8, u64::MAX] {
+            if (s ^ p) % 4 == 2 {
+                continue;
+            }
+            for o in [0, 2, 3, 5, 17, u64::MAX] {
+                if (o ^ p ^ s) % 3 != 0 {
+                    rows.extend([[s, p, o]; 2]);
+                }
+            }
+        }
+    }
+    let index = Relation::construct(&rows, 0);
+    let values = [0, 1, 2, 3, 5, 7, 8, 9, 17, 19, 20, 43, 44, u64::MAX];
+    for order in ORDERS.into_iter().filter(|o| o[2] != 1) {
+        let expected = sorted(&rows, order);
+        for a in values {
+            for b in values {
+                for lo in values {
+                    let mut w = Work::default();
+                    let answer = index.pair_seek(order, &[a, b], lo, &mut w);
+                    let reference = expected.iter().copied().find(|&t| {
+                        let [x, y, v] = key(order, t);
+                        x == a && y == b && v >= lo
+                    });
+                    assert_eq!(answer, reference, "{order:?} {a} {b} {lo}");
+                    assert_eq!(
+                        (w.decoded, w.sorted, w.buffered),
+                        (answer.is_some() as u64, 0, 0)
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn weighted_hit_uses_less_work_than_enumeration() {
+    let rows: Vec<_> = (0..8192).map(|i| [i / 8, i % 3, i]).collect();
+    let rows = sorted(&rows, [0, 1, 2]);
+    let index = Relation::construct(&rows, 0);
+    for order in [[1, 2, 0], [0, 1, 2]] {
+        let mut direct = Work::default();
+        let mut generic = Work::default();
+        for &t in rows.iter().step_by(7) {
+            let [a, b, lo] = key(order, t);
+            assert_eq!(index.pair_seek(order, &[a, b], lo, &mut direct), Some(t));
+            index.scalar(order, &[a, b], lo, None, &mut generic, &mut |row| {
+                assert_eq!(row, t);
+                false
+            });
+        }
+        assert!(direct.read_bytes < generic.read_bytes);
+        assert_eq!(direct.decoded, generic.decoded);
+    }
+}

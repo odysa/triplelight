@@ -442,13 +442,18 @@ impl Matrix {
     }
 
     /// Number less than the requested code in an arbitrary source interval.
-    pub fn less(&self, mut r: Span, code: usize, w: &mut Work) -> usize {
-        debug_assert!(!self.lsd);
+    pub fn less(&self, r: Span, code: usize, w: &mut Work) -> usize {
         if code == 0 {
             return 0;
         }
+        self.lower_rank(r, code, w).0
+    }
+
+    /// Partition around one symbol. The final live prefix certifies a hit.
+    pub fn lower_rank(&self, mut r: Span, code: usize, w: &mut Work) -> (usize, bool) {
+        debug_assert!(!self.lsd);
         if code >= 1usize << self.layers.len() {
-            return r.len();
+            return (r.len(), false);
         }
         let mut n = 0;
         for (d, bits) in self.layers.iter().enumerate() {
@@ -463,7 +468,7 @@ impl Matrix {
                 break;
             }
         }
-        n
+        (n, !r.is_empty())
     }
 
     /// Enumerate present symbols in numeric order with their terminal spans.

@@ -342,6 +342,9 @@ impl Relation {
     }
 
     fn base_seek(&self, order: Order, prefix: &[u64], lo: u64, work: &mut Work) -> Option<Triple> {
+        if prefix.len() == 2 && order[2] != 1 && scan::want_pair_seek() {
+            return self.pair_seek(order, prefix, lo, work);
+        }
         let mut first = None;
         self.scalar(order, prefix, lo, None, work, &mut |row| {
             first = Some(row);

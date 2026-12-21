@@ -2,7 +2,12 @@
 //! selected columns back into external u64 IDs.
 use super::bits::Span;
 use super::{reverse::Reverse, Relation};
-use crate::contract::{Order, Work};
+use crate::contract::{Order, Triple, Work};
+
+pub(super) fn want_pair_seek() -> bool {
+    static PAIR: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *PAIR.get_or_init(|| std::env::var("TL_SUCCINCT_SEEK").as_deref() == Ok("pair"))
+}
 
 pub(super) enum Tail {
     Objects(Span),
@@ -38,6 +43,72 @@ impl Relation {
         let groups = self.subjects.group(s, w);
         let selected = self.predicates.map(groups, p, w);
         (!selected.is_empty()).then(|| self.edges.group(selected.start, w))
+    }
+
+    /// The two adjacent weighted cuts test the candidate without an
+    /// inverse walk. Only an actual greater successor needs selection.
+    fn subject_successor(&self, s: usize, p: usize, o: usize, w: &mut Work) -> Option<usize> {
+        let groups = self.subjects.group(s, w);
+        let selected = self.predicates.map(groups, p, w);
+        let start = if selected.is_empty() {
+            self.objects
+                .boundary(self.edges.cut(selected.start, w), o, w)
+        } else {
+            let edges = self.edges.group(selected.start, w);
+            let span = self.objects.map(edges, o, w);
+            if !span.is_empty() {
+                return Some(s);
+            }
+            span.start
+        };
+        if s + 1 == self.domain[0].len() {
+            return None;
+        }
+        let end = self.predicates.boundary(self.subjects.len(), p, w);
+        let last = self.objects.boundary(self.edges.cut(end, w), o, w);
+        (start < last).then(|| self.endpoints(start, w).0)
+    }
+
+    fn object_successor(&self, s: usize, p: usize, o: usize, w: &mut Work) -> Option<usize> {
+        let row = self.sp(s, p, w)?;
+        if row.len() == 1 || o == 0 {
+            let first = self.objects.route(row.start, w).0;
+            return (first >= o).then_some(first);
+        }
+        let (rank, hit) = self.objects.lower_rank(row.clone(), o, w);
+        if hit {
+            return Some(o);
+        }
+        let edge = row.start + rank;
+        (edge < row.end).then(|| self.objects.route(edge, w).0)
+    }
+
+    pub(super) fn pair_seek(
+        &self,
+        order: Order,
+        prefix: &[u64],
+        lo: u64,
+        w: &mut Work,
+    ) -> Option<Triple> {
+        let col = order[2];
+        let mut ids = self.fixed(order, prefix, w)?;
+        let start = self.domain[col].lower(lo, w);
+        if start == self.domain[col].len() {
+            return None;
+        }
+        ids[col] = start;
+        let [s, p, o] = ids;
+        let tail = match col {
+            0 => self.subject_successor(s, p, o, w)?,
+            2 => self.object_successor(s, p, o, w)?,
+            _ => unreachable!(),
+        };
+        let mut row = [0; 3];
+        row[order[0]] = prefix[0];
+        row[order[1]] = prefix[1];
+        row[col] = self.domain[col].get(tail, w);
+        w.decoded += 1;
+        Some(row)
     }
 
     pub(super) fn contains(&self, [s, p, o]: [usize; 3], w: &mut Work) -> bool {
