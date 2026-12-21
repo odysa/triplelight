@@ -1426,3 +1426,79 @@ bitmap operations and bit matrix transposition are standard. The
 architectural observation here is that the same signed representation
 supporting weighted ordinal rank also permits this source-order circuit
 with no materialized inverse.
+
+## A40. Certified shared rank coordinates for reverse joins
+
+To intersect `(p,o,?s)` and `(q,t,?s)` the original search bisects
+subject ordinals and transforms each boundary through X, then B and Y.
+A40 (`7b13ad09616857302ff339cfc8579df35701d76f`) asks when it can
+retire X for the whole join. A certificate supplies two PS row intervals
+`[a,a+d)` and `[b,b+d)`. Corresponding rows must name identical subjects,
+and every possible common subject must occur inside these intervals.
+
+* The same predicate always supplies identical intervals.
+* Byte-identical support programs apart from PS base prove equal
+  supports. The retained atom and sign participate in this comparison.
+* Pure progressions with the same step and residue align on their
+  overlapping ranges. Disjoint bounds or incompatible residues modulo
+  the gcd prove emptiness for pure and subtractive envelopes. A positive
+  residual may lie outside its progression, so this last rule must decline
+  those programs. Tests include a witness of that failure mode.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    S[Subject midpoint] --> X[Two predicate ranks] --> B[PS boundaries]
+  end
+  subgraph After
+    P[Support certificate] --> A[Equal-length PS intervals]
+    A --> J[Shared relative midpoint] --> B2[One or two PS boundaries]
+  end
+  B --> Y[Two object ranks]
+  B2 --> Y
+  Y --> Z[Prune, count or split]
+```
+
+At offset j, the two weighted cuts are `Y_o(B(a+j))` and `Y_t(B(b+j))`.
+Distinct triples ensure each terminal interval has at most one match per
+position. An interval of length d is therefore full on its entire
+support, even when that support is sparse in subject space. Empty and
+full certificates recurse after the same relative split. When the shorter
+tail has at most eight occurrences, invert each occurrence only to its
+PS row and test the corresponding row on the other side. COUNT performs
+no subject translation after certification. Ordered output translates
+only accepted rows. Time is the cost of the certificate plus one or two
+B selects and two Y boundary walks per split, one inverse Y walk and one
+Y membership test per short-tail candidate, and output translations.
+The algorithm requires logarithmic stack space and no query array.
+
+The [native rotation](../bench/vldb/unified/succinct/results/forest-a40/)
+preserves the A25 native adapter, one-direction arrays and dense bitmap
+control. The working DB cache budget is 32 MiB. For each input, a
+32-query smoke cycle precedes the 512-query study. Each measured COUNT
+arm visits ten slots twice, each seek arm visits nine slots twice, and
+the recorded primer is excluded from medians. All queries check against
+ordered sets. Both image hashes equal the A37 receipts. The table shows
+medians of per-round p50s in microseconds for reverse COUNT.
+
+| Input and sampling | Matrix | Same P | Signed | Signed same P | Shared | Arithmetic | Native | Array | Dense |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ontology heavy | 63.71 | 50.10 | 51.69 | 49.83 | 49.71 | 50.00 | 2.83 | 0.54 | 0.25 |
+| Ontology edge | 4.29 | 3.75 | 3.71 | 3.67 | 3.67 | 3.71 | 1.54 | 0.35 | 0.75 |
+| Citations heavy | 348.63 | 339.06 | 343.15 | 343.75 | 340.98 | 341.35 | 10.75 | 3.00 | 0.17 |
+| Citations edge | 21.56 | 21.04 | 20.98 | 20.92 | 20.94 | 20.63 | 6.10 | 0.71 | 0.67 |
+
+The shared and arithmetic variants have no demonstrated incremental win
+over the simple same-predicate control. Eliminating X alone is clearly
+insufficient. The best ontology heavy median remains over 17 times the
+native one. The specialized dense controls occupy 116,326,360 and
+73,263,912 bytes while providing only POS. Raw timings, reads, p95, p99,
+native dispatch and process costs remain in the linked panel.
+
+Use `TL_SUCCINCT_ALIGN=predicate|shared|arithmetic` for progressively
+stronger entry proofs. All are disabled by default. The 89-test suite
+and all five independent signed modes passed. Regenerate using the A40
+`main.rs` builder and the A40 `reverse_bench.rs` driver linked to the
+A25 adapter (`a0a97a7a`). Pass those binaries as `--builder` and `--driver`
+to `python3 "$U/alignment_panel.py" --data "$D" --output NEW_DIRECTORY`.
+Running the script without arguments audits the committed receipts.

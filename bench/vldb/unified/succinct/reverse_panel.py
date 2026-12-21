@@ -70,7 +70,9 @@ def plan(cycles, study):
         seek.update(ranks)
         count.update(ranks | {"r1_16_rest"})
         arms.add("Dense")
-        if study == QUOTIENT:
+        if study == "aligned-pos":
+            arms.update({"Ordinal", "Signed", "SignedOrdinal", "SharedRanks", "Lattice"})
+        elif study == QUOTIENT:
             arms.update(GUIDES)
         elif study in CHAINS:
             arms.update({"Optimal", "Near", "Route", "Fused"})
