@@ -20,6 +20,27 @@ def complement(n, period):
     return (Snapshot(range(a + 1 + 3 * n), edges), left, right), 6 * n
 
 
+def laggard(n, k=32):
+    """Balanced owner supports. After two rows only the last owner is useful."""
+    if n < 5 or not 2 <= k <= n // 2 or n % k:
+        raise ValueError("need equal groups of at least two positions")
+    x = k + 8 * n
+    a = x + 1
+    left = [(x + 2 + n + i, 1) for i in range(n)]
+    right = [(x + 2 + 2 * n + i, 1) for i in range(n)]
+    edges = [(s, a if i else x) for i, (s, _) in enumerate(left)]
+    edges.extend((v, h) for v in range(k, x + 1) for h in range(k))
+    edges.append((a, k - 1))
+    for j, (t, _) in enumerate(right):
+        y, h = x + 2 + j, j * k // n
+        edges.extend(((h, y), (y, t)))
+        if h < k - 1:
+            edges.append((a, y))
+    end = x + 2 + 3 * n
+    edges.extend((x, z) for z in range(end, end + 2 * n))
+    return (Snapshot(range(end + 2 * n), edges), left, right), 7 * n - n // k + k - 1
+
+
 def surplus(n, k, extra=32, *, front=False, mixed=False):
     """A complete positive rectangle with permanently local, unassigned columns."""
     if k < 2 or not 1 <= extra <= n - k:

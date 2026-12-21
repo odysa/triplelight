@@ -34,8 +34,11 @@ class _Roster:
     """Fully expanded membership sets. Scan contiguous jumps instead of querying trees."""
 
     def __init__(self, policy, columns, arrivals, m, *, memo_stop=None, rank_stop=None,
-                 slot_width=31, slot_deny=False):
+                 slot_width=31, slot_deny=False, election=None):
         self.policy = policy
+        self._election = election
+        if election is not None and policy != "reset":
+            raise ValueError("experimental elections require an unmodified roster")
         self._columns = columns
         self._n = len(columns)
         self.gone = set()
@@ -53,7 +56,8 @@ class _Roster:
         if policy in PACKED:
             if policy in POLICIES:
                 labels = (next(iter(row)) for row in arrivals.left.values() if row)
-                self._mask = Remap(self._n, policy, width=slot_width, deny=slot_deny, labels=labels)
+                self._mask = Remap(self._n, policy, width=slot_width, deny=slot_deny,
+                                   labels=labels, election=election)
             else:
                 plan = "fold" if policy == "switch" else policy
                 self._mask = Masks(self._n, plan, stop_after=memo_stop)
@@ -133,7 +137,7 @@ class _Roster:
             return ()
         return tuple(v for v in self._promoted if v in self._row)
 
-    def _jump(self, j, t):
+    def _jump(self, s, j, t):
         if self.policy == "double" or self._released:
             return False
         if self._after_rank is not None and j != self._after_rank:
@@ -147,6 +151,8 @@ class _Roster:
                 end += 1
             present = set(range(1, end))
         if rank in present:
+            if self._election is not None:
+                self._election.missed(s, rank)
             if self.policy in ("bits", *PACKED):
                 present = {k for k in present if self._encoded(k)}
             elif self.policy == "runs":
@@ -209,7 +215,7 @@ class _Roster:
             return False
         layer.stop(j)
         self.fields["contact_ordinal_checks"] += 1
-        if self._jump(j, t):
+        if self._jump(s, j, t):
             return False
         label = next(iter(values))
         if label == s or label in self._row:

@@ -37,7 +37,7 @@ class Grid:
         if self.reference.count != self.n**2 or not self.optimum <= len(self.events) <= 2 * self.optimum:
             raise ArithmeticError("wrong positive grid or retained price")
 
-    def measure(self, policy, *, width=31, deny=False):
+    def measure(self, policy, *, width=31, deny=False, election=None):
         job = _Replay(self.graph, self.inverse, False)
         rows, columns = self.rows, self.columns
         pair = lambda s, t: (s, t)
@@ -51,7 +51,7 @@ class Grid:
                       groups=len(set(_first(job, job.anchor).values())), policy=policy,
                       index_declined=False, jump_limited=False)
         pairs, decisions, fields = replay(job, rows, columns, self.closure, policy,
-                                           slot_width=width, slot_deny=deny)
+                                           slot_width=width, slot_deny=deny, election=election)
         actual = [(s, t, yes) for _, s, t, _, yes in decisions]
         trace = [("fr".index(role), root, v, end) for _, _, _, role, root, _, v, end in job.events]
         if self.events != trace or self.visits != actual:
