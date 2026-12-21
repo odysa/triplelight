@@ -16,7 +16,10 @@ def marker(query):
     """Only the exact generated BGP qualifies. This is not a SPARQL parser."""
     pattern = rf"SELECT \(COUNT\(\*\) AS \?n\) WHERE \{{ \?s <{re.escape(SUB)}> <([^<>\s]+)> \. "
     ending = rf" \. \?s <{re.escape(SUB)}>\+ \?t \}}"
-    match = re.fullmatch(pattern + r".+" + ending, query)
+    node = r"<[^<>\s]+>"
+    predicate = f"<{re.escape(SUB)}>"
+    middle = rf"(?:\?t {predicate} {node}|{node} {predicate} \?t)"
+    match = re.fullmatch(pattern + middle + ending, query)
     require(match is not None, "missing fixed source factor and matching path")
     return match.group(1)
 

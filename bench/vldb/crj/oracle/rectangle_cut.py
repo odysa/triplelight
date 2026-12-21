@@ -2,7 +2,7 @@
 from itertools import chain
 
 from .cut import Allocation, Certificate, PrefixCut
-from .graph import complete
+from .graph import complete, identifier
 from .rectangle import weights
 
 
@@ -36,22 +36,28 @@ class _Intervals:
             hi //= 2
 
 
-def _common_first(left, right, forward, reverse):
+def _common_first(left, right, forward, reverse, anchor):
     """The first event at every root reaches one common exterior vertex."""
     row = forward.get(next(iter(left)))
     if not row or row[0] in left or row[0] in right:
+        return False
+    if anchor is not None and row[0] != anchor:
         return False
     return all(edges.get(root) and edges[root][0] == row[0]
                for factor, edges in ((left, forward), (right, reverse)) for root in factor)
 
 
-def minimum_rectangle(graph, left, right, *, plus=True, inverse=False, labels=False, max_events=500_000):
+def minimum_rectangle(graph, left, right, *, plus=True, inverse=False, labels=False, anchor=None,
+                      max_events=500_000):
     """Generate only positive pairs and free exceptions. Complete walks are untimed."""
+    if anchor is not None:
+        identifier(anchor)
+        labels = True
     left, right = weights(left), weights(right)
     if not left or not right or not graph.known:
         return Allocation(dict.fromkeys(left, 0), dict.fromkeys(right, 0))
     forward, reverse = graph.orient(inverse)
-    if labels and (plus or left.keys().isdisjoint(right)) and _common_first(left, right, forward, reverse):
+    if labels and (plus or left.keys().isdisjoint(right)) and _common_first(left, right, forward, reverse, anchor):
         # Missing k > 0 sources forces every target to buy at least k+1
         # events. The symmetric argument handles missing targets.
         return Allocation(dict.fromkeys(left, 1), dict.fromkeys(right, 1))
@@ -64,7 +70,10 @@ def minimum_rectangle(graph, left, right, *, plus=True, inverse=False, labels=Fa
             max_events -= walk.length
             profiles[role][v] = walk
             marks[role][v] = {walk.length}
-            if labels:
+            if anchor is not None:
+                if anchor in walk.arrivals:
+                    selected[role][v] = anchor, walk.arrivals[anchor]
+            elif labels:
                 for node, k in walk.arrivals.items():
                     if node not in left and node not in right:
                         selected[role][v] = node, k

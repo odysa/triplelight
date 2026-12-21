@@ -1,0 +1,509 @@
+{
+  "classes": {
+    "direct": {
+      "cost": 95724,
+      "matched": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 0,
+        "ties": 16,
+        "work": 189862,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 0,
+        "ties": 16,
+        "work": 190014,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 0
+    },
+    "first": {
+      "cost": 95724,
+      "matched": {
+        "control": "direct",
+        "regression_events": {
+          "class-04-parent": 576,
+          "class-07-parent": 72,
+          "class-08-parent": 154
+        },
+        "saves": 0,
+        "ties": 13,
+        "work": 190664,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "direct",
+        "regression_events": {
+          "class-03-parent": 58,
+          "class-04-parent": 798,
+          "class-07-parent": 266,
+          "class-08-parent": 206
+        },
+        "saves": 0,
+        "ties": 12,
+        "work": 191342,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 0
+    },
+    "marker": {
+      "cost": 90026,
+      "matched": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 6,
+        "ties": 10,
+        "work": 175956,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "1993/1027",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 6,
+        "ties": 10,
+        "work": 176110,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "15934/8179",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 6
+    }
+  },
+  "original": {
+    "all": {
+      "cost": 24816,
+      "full_ties": 20,
+      "strict_mixed": 18
+    },
+    "direct": {
+      "cost": 30513,
+      "full_ties": 2,
+      "matched": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 0,
+        "ties": 20,
+        "work": 59424,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 0,
+        "ties": 20,
+        "work": 59446,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 3
+    },
+    "first": {
+      "cost": 30016,
+      "full_ties": 3,
+      "matched": {
+        "control": "direct",
+        "regression_events": {
+          "sibling-11": 8
+        },
+        "saves": 1,
+        "ties": 18,
+        "work": 58448,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "direct",
+        "regression_events": {
+          "sibling-11": 12
+        },
+        "saves": 2,
+        "ties": 17,
+        "work": 58456,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 3
+    },
+    "first_marker": {
+      "cost": 25640,
+      "full_ties": 13,
+      "matched": {
+        "control": "first",
+        "regression_events": {},
+        "saves": 18,
+        "ties": 2,
+        "work": 49474,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "587/301",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "first",
+        "regression_events": {},
+        "saves": 18,
+        "ties": 2,
+        "work": 49486,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "587/301",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 18
+    },
+    "marker": {
+      "cost": 25646,
+      "full_ties": 12,
+      "matched": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 18,
+        "ties": 2,
+        "work": 49478,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "639/328",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 18,
+        "ties": 2,
+        "work": 49488,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "639/328",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 18
+    },
+    "two": {
+      "cost": 29881,
+      "full_ties": 5,
+      "matched": {
+        "control": "direct",
+        "regression_events": {
+          "sibling-11": 8
+        },
+        "saves": 3,
+        "ties": 16,
+        "work": 58170,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "direct",
+        "regression_events": {
+          "sibling-11": 12
+        },
+        "saves": 4,
+        "ties": 15,
+        "work": 58180,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 5
+    },
+    "two_marker": {
+      "cost": 25640,
+      "full_ties": 13,
+      "matched": {
+        "control": "two",
+        "regression_events": {},
+        "saves": 18,
+        "ties": 2,
+        "work": 49474,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "587/301",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "two",
+        "regression_events": {},
+        "saves": 18,
+        "ties": 2,
+        "work": 49486,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "587/301",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 18
+    }
+  },
+  "subsequent": {
+    "all": {
+      "cost": 21952,
+      "full_ties": 20,
+      "strict_mixed": 15
+    },
+    "direct": {
+      "cost": 25524,
+      "full_ties": 5,
+      "matched": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 0,
+        "ties": 20,
+        "work": 50330,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 0,
+        "ties": 20,
+        "work": 50332,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 3
+    },
+    "first": {
+      "cost": 25520,
+      "full_ties": 5,
+      "matched": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 1,
+        "ties": 19,
+        "work": 50318,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 1,
+        "ties": 19,
+        "work": 50322,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 4
+    },
+    "first_marker": {
+      "cost": 23545,
+      "full_ties": 11,
+      "matched": {
+        "control": "first",
+        "regression_events": {
+          "sibling-26": 6
+        },
+        "saves": 15,
+        "ties": 4,
+        "work": 46162,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "298/153",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "first",
+        "regression_events": {
+          "sibling-26": 22
+        },
+        "saves": 16,
+        "ties": 3,
+        "work": 46156,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "298/153",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 13
+    },
+    "marker": {
+      "cost": 23547,
+      "full_ties": 11,
+      "matched": {
+        "control": "direct",
+        "regression_events": {
+          "sibling-26": 6
+        },
+        "saves": 15,
+        "ties": 4,
+        "work": 46162,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "298/153",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "direct",
+        "regression_events": {
+          "sibling-26": 22
+        },
+        "saves": 15,
+        "ties": 4,
+        "work": 46164,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "298/153",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 13
+    },
+    "two": {
+      "cost": 25497,
+      "full_ties": 7,
+      "matched": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 2,
+        "ties": 18,
+        "work": 50268,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "direct",
+        "regression_events": {},
+        "saves": 2,
+        "ties": 18,
+        "work": 50274,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "2",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 5
+    },
+    "two_marker": {
+      "cost": 23541,
+      "full_ties": 12,
+      "matched": {
+        "control": "two",
+        "regression_events": {
+          "sibling-26": 6
+        },
+        "saves": 14,
+        "ties": 5,
+        "work": 46158,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "298/153",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "plain": {
+        "control": "two",
+        "regression_events": {
+          "sibling-26": 22
+        },
+        "saves": 16,
+        "ties": 3,
+        "work": 46152,
+        "work_per_optimum": {
+          "100": "2",
+          "50": "298/153",
+          "95": "2",
+          "99": "2"
+        }
+      },
+      "strict_mixed": 13
+    }
+  }
+}

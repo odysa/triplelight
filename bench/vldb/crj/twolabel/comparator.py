@@ -3,7 +3,7 @@
 from itertools import islice
 
 from ..oracle.cut import Certificate, minimum
-from ..oracle.graph import Cursor, LimitExceeded, complete
+from ..oracle.graph import Cursor, LimitExceeded, complete, identifier
 from ..oracle.rectangle_cut import minimum_rectangle
 
 
@@ -69,17 +69,19 @@ def _common_hub(left, right, forward, reverse):
     return total
 
 
-def optimum(graph, left, right, plus, inverse, k, *, max_cells=65_536, max_events=500_000):
+def optimum(graph, left, right, plus, inverse, k, *, max_cells=65_536, max_events=500_000, anchor=None):
     """Use original factors. Observed pivots never restrict the universe."""
     if type(k) is not int or k not in (0, 1, 2):
         raise ValueError("unsupported label count")
+    if anchor is not None:
+        identifier(anchor)
     if not graph.known or not left or not right:
         return 0
-    if k < 2:
+    if k == 0 or (k == 1 and anchor is None):
         return minimum_rectangle(graph, left, right, plus=plus, inverse=inverse,
-                                 labels=bool(k), max_events=max_events).cost
+                                 labels=bool(k), anchor=anchor, max_events=max_events).cost
     forward, reverse = graph.orient(inverse)
-    hub = _common_hub(left, right, forward, reverse)
+    hub = _common_hub(left, right, forward, reverse) if anchor is None else None
     if hub is not None:
         return hub
     if len(left) * len(right) > max_cells:
@@ -93,7 +95,10 @@ def optimum(graph, left, right, plus, inverse, k, *, max_cells=65_536, max_event
             walk = complete(v, edges, max_events)
             max_events -= walk.length
             exterior = ((u, d) for u, d in walk.arrivals.items() if u not in endpoints)
-            data[v] = walk, dict(islice(exterior, k))
+            selected = dict(islice(exterior, k))
+            if anchor in walk.arrivals:
+                selected[anchor] = walk.arrivals[anchor]
+            data[v] = walk, selected
         return data
 
     rows = profiles(left, forward)
