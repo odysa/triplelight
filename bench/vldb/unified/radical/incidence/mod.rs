@@ -5,7 +5,7 @@ mod grid;
 mod proof;
 pub use proof::{Certificate, Validation};
 mod scan;
-use super::packed::{invalid, Body, Column, Writer};
+use super::packed::{invalid, Body, Column, Image, Writer};
 use crate::contract::Work;
 use cycle::Shortcuts;
 pub use scan::{ScanMethod, ScanWork};
@@ -193,7 +193,7 @@ impl Map {
         }
     }
 
-    pub fn read(mode: Routing, direct: Column, input: &mut &[u8]) -> io::Result<Self> {
+    pub fn read(mode: Routing, direct: Column, input: &mut Image<'_>) -> io::Result<Self> {
         let lookup = match mode {
             Routing::Mirrored => {
                 let inverse = Column::read(input)?;

@@ -3725,3 +3725,61 @@ exact stream exhaustion. Existing command signatures remain available.
 "$OUT/open" ready-blocks-spo "$SPO" "$IMAGE" 268435456
 "$OUT/open" ready-smaller-spo "$SPO" "$IMAGE" 268435456
 ```
+
+### One resident copy during opening
+
+The validator works over packed columns. Its previous file driver also
+held the original bytes until all checks finished. This overlap matters
+as C grows. A file whose encoded image has B bytes can now be opened by
+`Relation::open_reader` from a buffered reader and its length. The
+existing in-memory API uses the same parser.
+
+```text
+Before    file → B contiguous bytes → packed columns → checks → queries
+                      └──────────── retained through checks ────┘
+
+After     file → 64 KiB input → packed columns → checks → queries
+                      └─ 8 KiB scratch for little-endian batches
+```
+
+The parser keeps one remaining-length counter. Every read debits
+its exact byte count using checked subtraction. A column with n
+values and bit width b reserves ⌈nb/64⌉ words only after checking
+the multiplication, width and remaining number of complete words.
+Success requires exact exhaustion of the declared extent and observed
+EOF, including for empty relations. A failing final read propagates.
+Given a finite source, induction on these reads establishes that the
+buffered decoder consumes the same ordered bytes as a slice through
+each header and payload. All layout, incidence, order and count checks
+run on those columns.
+
+This removes the B-byte caller buffer when using the file route.
+It retains the full packed relation, validation workspace and normal
+allocator overhead. The caller should supply a length from a trusted
+file handle. These checks do not enforce a heap or CPU budget on
+arbitrarily large or untrusted images. Each caller is responsible for
+a stable file during the read. EOF is required, so this API cannot
+frame several bare images on one stream without an outer delimiter.
+
+**Checks.** Alternate interrupted calls and successful reads of at most
+three bytes. Compare exact validation receipts and reserialized bytes
+for four routings, four grammar shapes, empty graphs, duplicate input,
+forced residue and spliced orders, and folded catalogs. A first
+64-subject test did not trigger either fold and was rejected by the
+test's eligibility assertion. The corrected fixture uses 256 subjects
+and verifies both directories explicitly. Other tests vary chunk sizes,
+cross 8 KiB boundaries with high-bit values, test every premature EOF
+and every short declared length independently, and reject trailing
+data, a failed EOF probe and impossible column dimensions.
+
+The command `stream-{original,heads,ready,smaller} IMAGE` selects the
+buffered route. The four combined SPO commands above also accept
+`stream-` in place of `ready-`. Their validation phase uses `Ready`.
+`window` is the caller's requested input buffer size. `file_ns`
+includes opening the file and releasing that buffer for both paths.
+For compatibility `open_ns` starts after the preload in `open-`
+and `ready-`, and before opening the file in `stream-`. Only
+`file_ns` has the same boundaries. The packed access counters exclude
+the original file bytes. Use `input_bytes` for that separate charge.
+EOF and alignment effects can change physical system calls and disk
+transfers.
