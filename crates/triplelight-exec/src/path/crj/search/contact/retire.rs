@@ -152,11 +152,12 @@ impl Product<'_> {
         walks: &mut Searches<'_>,
         i: usize,
         prior: &Credit,
+        ledger: &[Credit],
         space: &Space<'_>,
     ) -> Option<u64> {
         if self.plan.parking() {
             let mut skipped = 0usize;
-            while let Some(j) = self.trial.suffix.superseded() {
+            while let Some(j) = self.trial.suffix.superseded(ledger) {
                 skipped += 1;
                 if skipped.is_multiple_of(4096) {
                     space.check();
@@ -203,17 +204,19 @@ impl Product<'_> {
             let Some(first) = self.trial.window.begin(i, s, self.reverse, walks, space)? else {
                 continue;
             };
-            if self.plan.grouped_suffix() {
+            let prior = if self.plan.grouped_suffix() {
                 self.trial
                     .suffix
-                    .enter(self.plan, i, &mut ledger[i], columns, space)?;
-            }
-            let mass = active.row(s, first, columns, ledger[i].mass(), |at| {
+                    .enter(self.plan, i, &mut ledger, columns, space)?
+            } else {
+                ledger[i].clone()
+            };
+            let mass = active.row(s, first, columns, prior.mass(), |at| {
                 // Merge due exceptions into the surviving ordered stream.
                 // None is the boundary after the last active position.
                 let mut extra = 0u64;
                 if self.plan.parking() {
-                    while let Some(j) = self.trial.suffix.before(at) {
+                    while let Some(j) = self.trial.suffix.before(at, &ledger) {
                         let answer = self.visit(walks, i, j, calls, meter, space)?;
                         let (a, b) = self.pair(i, j);
                         let (f, r) = walks.exhausted(a, b);
@@ -230,7 +233,7 @@ impl Product<'_> {
                             space,
                         )?;
                         if row {
-                            let exact = self.replace_row(walks, i, &ledger[i], space)?;
+                            let exact = self.replace_row(walks, i, &prior, &ledger, space)?;
                             return Some((Value::Row(exact), false));
                         }
                         extra = extra.checked_add(answer)?;
@@ -286,7 +289,7 @@ impl Product<'_> {
                     }
                 }
                 let value = if row {
-                    Value::Row(self.replace_row(walks, i, &ledger[i], space)?)
+                    Value::Row(self.replace_row(walks, i, &prior, &ledger, space)?)
                 } else {
                     Value::Cell(extra.checked_add(answer)?)
                 };

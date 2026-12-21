@@ -13,7 +13,7 @@
 mod thread;
 
 use super::ledger::Order;
-use super::{END, Shore, Space, ledger::Credit};
+use super::{END, Plan, Shore, Space, ledger::Credit};
 use std::{fmt::Write, ops::Range};
 use thread::Roster;
 
@@ -129,10 +129,11 @@ impl Parking {
 
     /// Short factors support an intrusive directory. Wide factors
     /// keep the ordinary queue and all its explicit admission checks.
-    pub(super) fn prepare_for(&mut self, m: usize, n: usize, short: bool, space: &mut Space<'_>) {
-        if short && Roster::accepts(m, n) {
-            self.roster = Some(Roster::default());
-        } else {
+    pub(super) fn prepare_for(&mut self, m: usize, n: usize, plan: Plan, space: &mut Space<'_>) {
+        if plan != Plan::Park {
+            self.roster = Roster::choose(m, n, plan == Plan::Wide);
+        }
+        if self.roster.is_none() {
             self.prepare(n, space);
         }
     }
@@ -162,9 +163,9 @@ impl Parking {
 
     /// Read one saved miss along with the ordinary suffix position.
     /// An unresolved row is written back at the end of this visit.
-    pub(super) fn resume(&mut self, j: usize, word: &mut u32) {
-        self.current = if self.roster.is_some() {
-            Roster::read(word)
+    pub(super) fn resume(&mut self, j: usize, word: &mut u32, at: &Credit) {
+        self.current = if let Some(roster) = &self.roster {
+            roster.read(word, at)
         } else {
             self.holes.get(j).copied().filter(|&v| v != END)
         };
@@ -210,24 +211,21 @@ impl Parking {
         if let Some(slot) = self.holes.get_mut(j) {
             *slot = hole.unwrap_or(END);
         }
-        let Some(k) = hole else {
-            return if done {
+        let Some(k) = hole.filter(|_| done && remaining > 1) else {
+            if let Some(roster) = &self.roster {
+                roster.save(word, &mut ledger[j], hole);
+            }
+            return if done && hole.is_none() {
                 Coverage::Complete
             } else {
                 Coverage::Open
             };
         };
-        if !done || remaining <= 1 {
-            if self.roster.is_some() {
-                Roster::save(word, k);
-            }
-            return Coverage::Open;
-        }
         // The saved ordinal belongs to the compact opening, so the
         // corresponding factor position can exceed 16 bits.
         let i = Order::new(ledger, ledger.len()).row(k as usize);
-        if self.roster.is_some() {
-            Roster::post(word, (group, j), &mut ledger[i]);
+        if let Some(roster) = &self.roster {
+            roster.post(word, (group, j), ledger, i);
         } else {
             self.schedule.push((i as u32, group as u32, j as u32));
         }
@@ -241,14 +239,15 @@ impl Parking {
     pub(super) fn enter(
         &mut self,
         i: usize,
-        row: &mut Credit,
+        ledger: &mut [Credit],
         columns: Shore<'_>,
         words: &mut [u32],
         space: &Space<'_>,
-    ) -> Option<()> {
+    ) -> Option<Credit> {
         if let Some(roster) = &mut self.roster {
-            return roster.start(row, columns, words, space);
+            return roster.start(i, ledger, columns, words, space);
         }
+        let row = &mut ledger[i];
         let mut work = 0usize;
         self.schedule.start(i, |j| {
             work += 1;
@@ -256,12 +255,18 @@ impl Parking {
                 space.check();
             }
             row.withdraw(columns.weight(j))
-        })
+        })?;
+        Some(row.clone())
     }
 
-    pub(super) fn before(&mut self, stop: Option<Position>, words: &[u32]) -> Option<usize> {
+    pub(super) fn before(
+        &mut self,
+        stop: Option<Position>,
+        words: &[u32],
+        ledger: &[Credit],
+    ) -> Option<usize> {
         if let Some(roster) = &mut self.roster {
-            roster.before(stop, words)
+            roster.before(stop, words, ledger)
         } else {
             self.schedule.before(stop)
         }
@@ -272,8 +277,8 @@ impl Parking {
         self.negative += u64::from(!yes);
     }
 
-    pub(super) fn superseded(&mut self, words: &[u32]) -> Option<usize> {
-        let column = self.before(None, words)?;
+    pub(super) fn superseded(&mut self, words: &[u32], ledger: &[Credit]) -> Option<usize> {
+        let column = self.before(None, words, ledger)?;
         self.skipped += 1;
         Some(column)
     }
@@ -286,13 +291,9 @@ impl Parking {
             .then_some(())
     }
 
-    pub(super) fn record(&self, out: &mut String, threaded: bool) {
-        if threaded {
-            write!(out, r#","thread_active":{}"#, self.roster.is_some()).unwrap();
-            self.roster
-                .as_ref()
-                .unwrap_or(&Roster::default())
-                .record(out);
+    pub(super) fn record(&self, out: &mut String, plan: Plan) {
+        if plan != Plan::Park {
+            Roster::record(self.roster.as_ref(), out, plan == Plan::Wide);
         }
         write!(
             out,
@@ -321,16 +322,16 @@ mod tests {
         assert_eq!(opened, 2);
         let mut space = Space::new(None, 0, None).unwrap();
         let mut park = Parking::default();
-        park.prepare_for(opened, 5, true, &mut space);
+        park.prepare_for(opened, 5, Plan::Thread, &mut space);
         let mut next = 0;
-        park.resume(2, &mut next);
+        park.resume(2, &mut next, &ledger[2]);
         assert!(park.skip_first(0));
         next += 1;
         assert!(matches!(
             park.settle((1, 2), 2, false, &mut next, &mut ledger),
             Coverage::Open
         ));
-        park.resume(2, &mut next);
+        park.resume(2, &mut next, &ledger[2]);
         park.reconsider(&Order::new(&ledger, opened), m - 2, |i| {
             assert_eq!(i, m - 1);
             false
@@ -347,9 +348,36 @@ mod tests {
     fn wide_openings_fall_back_to_the_explicit_queue() {
         let mut space = Space::new(None, 0, None).unwrap();
         let mut park = Parking::default();
-        park.prepare_for(65536, 5, true, &mut space);
+        park.prepare_for(65536, 5, Plan::Thread, &mut space);
         assert!(park.roster.is_none());
         assert_eq!(space.peak(), 80);
+    }
+
+    #[test]
+    fn extended_openings_retain_the_explicit_and_no_queue_fallbacks() {
+        for bits in [16, 21] {
+            let plan = if bits == 16 { Plan::Thread } else { Plan::Wide };
+            let limit = 1usize << bits;
+            for opened in [limit - 1, limit, limit + 1] {
+                for cap in [79u64, 80] {
+                    let budget = crate::MemoryBudget::new(cap);
+                    let mut space = Space::new(Some(&budget), 0, None).unwrap();
+                    let mut park = Parking::default();
+                    park.prepare_for(opened, 5, plan, &mut space);
+                    assert_eq!(park.roster.is_some(), opened < limit);
+                    assert_eq!(park.declined, opened >= limit && cap < 80);
+                    assert_eq!(
+                        space.peak(),
+                        if opened >= limit && cap == 80 { 80 } else { 0 }
+                    );
+                    assert_eq!(park.skip_first(2), !park.declined);
+                    park.finish().unwrap();
+                    drop(park);
+                    drop(space);
+                    assert_eq!(budget.used(), 0);
+                }
+            }
+        }
     }
 
     #[test]

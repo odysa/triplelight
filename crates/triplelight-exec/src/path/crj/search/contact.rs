@@ -44,6 +44,7 @@ pub(in crate::path::crj) enum Plan {
     Mixed,
     Park,
     Thread,
+    Wide,
     Recover,
     Frontier,
     Pivot,
@@ -61,7 +62,7 @@ pub(in crate::path::crj) enum Plan {
 
 impl Plan {
     fn parking(self) -> bool {
-        matches!(self, Self::Park | Self::Thread)
+        matches!(self, Self::Park | Self::Thread | Self::Wide)
     }
 
     fn grouped_suffix(self) -> bool {
@@ -143,6 +144,7 @@ impl Plan {
             Self::Mixed => "mixed",
             Self::Park => "park",
             Self::Thread => "thread",
+            Self::Wide => "wide",
             Self::Recover => "recover",
             Self::Frontier => "frontier",
             Self::Pivot => "pivot",

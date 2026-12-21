@@ -80,7 +80,7 @@ impl Pending<'_> {
     ) -> (bool, u64) {
         let order = Order::new(self.ledger, groups.opened);
         if self.plan.parking() {
-            parking.resume(self.at.1, next);
+            parking.resume(self.at.1, next, &self.ledger[self.at.1]);
             parking.reconsider(&order, self.from, |i| {
                 self.opening.connects(i, self.column, &has) || has(rows.key(i))
             });
@@ -168,8 +168,7 @@ impl Suffix {
                 return;
             };
             if plan.parking() {
-                self.parking
-                    .prepare_for(opened, n, plan == Plan::Thread, space);
+                self.parking.prepare_for(opened, n, plan, space);
             }
             self.groups = Some(Groups {
                 opened,
@@ -192,26 +191,28 @@ impl Suffix {
         &mut self,
         plan: Plan,
         i: usize,
-        row: &mut Credit,
+        ledger: &mut [Credit],
         columns: Shore<'_>,
         space: &Space<'_>,
-    ) -> Option<()> {
+    ) -> Option<Credit> {
         if let Some(groups) = &mut self.groups {
             groups.remaining = groups.remaining.checked_sub(1)?;
-            row.merge(&groups.closed)?;
+            ledger[i].merge(&groups.closed)?;
             if plan.parking() {
-                self.parking.enter(i, row, columns, &mut self.last, space)?;
+                return self
+                    .parking
+                    .enter(i, ledger, columns, &mut self.last, space);
             }
         }
-        Some(())
+        Some(ledger[i].clone())
     }
 
-    pub(super) fn before(&mut self, stop: Option<Position>) -> Option<usize> {
-        self.parking.before(stop, &self.last)
+    pub(super) fn before(&mut self, stop: Option<Position>, ledger: &[Credit]) -> Option<usize> {
+        self.parking.before(stop, &self.last, ledger)
     }
 
-    pub(super) fn superseded(&mut self) -> Option<usize> {
-        self.parking.superseded(&self.last)
+    pub(super) fn superseded(&mut self, ledger: &[Credit]) -> Option<usize> {
+        self.parking.superseded(&self.last, ledger)
     }
 
     pub(super) fn settled(&mut self, yes: bool) {
@@ -240,7 +241,7 @@ impl Suffix {
                 .record(out);
         }
         if plan.parking() {
-            self.parking.record(out, plan == Plan::Thread);
+            self.parking.record(out, plan);
         }
         let bytes = size_of_val(self.last.as_slice());
         write!(out,r#","saturation_bytes":{bytes},"saturation_declined":{},"saturation_columns":{},"saturation_hits":{},"saturation_misses":{}"#,self.declined,self.columns,self.hits,self.misses).unwrap();
