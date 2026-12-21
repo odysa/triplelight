@@ -53,6 +53,25 @@ impl Interrupt {
 /// The panic payload of a stopped query (`Interrupt::check`).
 pub(crate) struct Interrupted(pub(crate) QueryErrorKind);
 
+/// Growth rules for the experimental tagged spill output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SpillGrowth {
+    Together,
+    Staged,
+    Terminal,
+    Certified,
+    #[cfg(test)]
+    Eager,
+    #[cfg(test)]
+    FitsOnly,
+    #[cfg(test)]
+    CoverageOnly,
+    #[cfg(test)]
+    RingOnly,
+    #[cfg(test)]
+    NoGrowth,
+}
+
 /// A byte budget for one query's working memory (#110). Operators charge it for the structures they build (BGP
 /// intermediate rows, GROUP BY tables, sort keys, join tables, path pair lists) and release on drop; a charge that
 /// would exceed the limit ends the query with `QueryErrorKind::ResourceLimit` instead of running the process out of
@@ -68,7 +87,7 @@ pub struct MemoryBudget {
     stream_join_spill: Option<(bool, bool)>,
     spill_encoding: record::Encoding,
     packed_join_index: bool,
-    staged_join_growth: bool,
+    spill_growth: SpillGrowth,
     ledger: Option<std::sync::Arc<accounting::Ledger>>,
 }
 
@@ -78,7 +97,7 @@ pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
-        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, stream_join_spill: None, spill_encoding: record::Encoding::Raw, packed_join_index: false, staged_join_growth: false, ledger: None }
+        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, stream_join_spill: None, spill_encoding: record::Encoding::Raw, packed_join_index: false, spill_growth: SpillGrowth::Together, ledger: None }
     }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
@@ -134,8 +153,23 @@ impl MemoryBudget {
     /// output keep their original reservation policies.
     #[doc(hidden)]
     #[must_use]
-    pub fn with_staged_spill_growth(mut self) -> Self { self.staged_join_growth = true; self }
-    pub(crate) fn stages_join_growth(&self) -> bool { self.staged_join_growth }
+    pub fn with_staged_spill_growth(mut self) -> Self {
+        if self.spill_growth == SpillGrowth::Together { self.spill_growth = SpillGrowth::Staged; }
+        self
+    }
+    /// Experimental. Choose the largest reachable capacity before the
+    /// last opportunity to reserve it. Set `future_pairs` to also allow
+    /// a larger step when the remaining file counts certify safety.
+    /// Includes staged output accounting, without enabling spilling.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_certified_spill_growth(mut self, future_pairs: bool) -> Self {
+        self.spill_growth = if future_pairs { SpillGrowth::Certified } else { SpillGrowth::Terminal };
+        self
+    }
+    pub(crate) fn spill_growth(&self) -> SpillGrowth { self.spill_growth }
+    #[cfg(test)]
+    pub(crate) fn test_spill_growth(mut self, policy: SpillGrowth) -> Self { self.spill_growth = policy; self }
     /// A workspace could not be represented by the allocator or byte ledger.
     /// Record one sentinel refusal even if the nominal budget is u64::MAX.
     pub(crate) fn oversized_workspace(&self) -> ! {

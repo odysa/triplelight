@@ -15,6 +15,7 @@ pub(super) struct Ordered<'a> {
     rows: Vec<Row>,
     order: Order,
     slots: usize,
+    future: staged::Future,
     held: Reservation<'a>,
     budget: &'a MemoryBudget,
 }
@@ -29,13 +30,22 @@ impl<'a> Ordered<'a> {
             rows: Vec::new(),
             order,
             slots: 0,
+            future: staged::Future::Keep,
             held: charge(budget, 0),
             budget,
         }
     }
 
+    /// Called before charging this pair's index, while only the prior
+    /// output, fixed run metadata and outer reservations are live.
+    pub(super) fn begin_pair(&mut self, width: usize, remaining: impl Iterator<Item = u64>) {
+        if matches!(self.order, Order::Tagged(_)) {
+            self.future = staged::Future::plan(self.budget, self.held.bytes(), width, remaining);
+        }
+    }
+
     fn grow(&mut self, width: usize, margin: Option<u64>) {
-        if self.budget.stages_join_growth()
+        if self.budget.spill_growth() != crate::limits::SpillGrowth::Together
             && let Order::Tagged(tags) = &mut self.order
         {
             self.slots = staged::grow(
@@ -45,6 +55,7 @@ impl<'a> Ordered<'a> {
                 tags,
                 width,
                 margin,
+                self.future,
             );
             return;
         }

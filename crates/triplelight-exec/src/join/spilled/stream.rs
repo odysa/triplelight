@@ -42,17 +42,17 @@ struct Ring<'a> {
     _held: Reservation<'a>,
 }
 
+fn ring_shape(n: usize) -> Option<(usize, u128)> {
+    let buckets = n.checked_next_power_of_two()?;
+    let headers = buckets as u128 * size_of::<usize>() as u128
+        + n as u128 * size_of::<(u64, usize)>() as u128;
+    Some((buckets, headers))
+}
+
 impl<'a> Ring<'a> {
     fn new(budget: &'a MemoryBudget, keys: &'a [usize], n: usize, payload: u128) -> Self {
-        let buckets = n
-            .checked_next_power_of_two()
-            .unwrap_or_else(|| budget.oversized_workspace());
-        let held = charge(
-            budget,
-            buckets as u128 * size_of::<usize>() as u128
-                + n as u128 * size_of::<(u64, usize)>() as u128
-                + payload,
-        );
+        let (buckets, headers) = ring_shape(n).unwrap_or_else(|| budget.oversized_workspace());
+        let held = charge(budget, headers + payload);
         Self {
             keys,
             seed: IdState::default(),
@@ -135,14 +135,28 @@ impl<'a> Index<'a> {
 
 // Both representations keep the same conservative reader charge.
 // This isolates the payload choice from changes to admission policy.
+fn reader_buffer(bytes: u128) -> u128 {
+    bytes.clamp(4096, 65536)
+}
 fn reader_window(free: u64) -> u64 {
-    (free / 8).clamp(4096, 65536)
+    reader_buffer(free as u128 / 8) as u64
+}
+
+fn reader_fixed(width: usize) -> u128 {
+    let row = 24 + width as u128 * size_of::<TermId>() as u128;
+    8 * (width as u128 + 1) + 2 * row
+}
+
+/// Smallest remaining budget F with F ≥ fixed + clamp(⌊F/8⌋).
+/// On the linear segment solve ⌈7F/8⌉ ≥ fixed and clamp the buffer.
+fn minimum_reader(width: usize) -> u128 {
+    let fixed = reader_fixed(width);
+    fixed + reader_buffer((fixed - 1) / 7)
 }
 
 fn reader(budget: &MemoryBudget, width: usize) -> (usize, Reservation<'_>) {
     let read = reader_window(budget.available()) as usize;
-    let row = 24 + width as u128 * size_of::<TermId>() as u128;
-    let held = charge(budget, read as u128 + 8 * (width as u128 + 1) + 2 * row);
+    let held = charge(budget, read as u128 + reader_fixed(width));
     (read, held)
 }
 
@@ -266,6 +280,7 @@ fn probe_pairs(
         let flipped = l.rows(p) < r.rows(p);
         let (build, probe) = if flipped { (l, r) } else { (r, l) };
         let protect = protect_prefix && Some(p) != last;
+        output.begin_pair(width, (p + 1..parts).map(|f| l.rows(f).min(r.rows(f))));
         if budget.try_packed_index() {
             let plan = spill::packed::Plan::measure(build, probe, p)
                 .unwrap_or_else(|e| storage_failure(e));

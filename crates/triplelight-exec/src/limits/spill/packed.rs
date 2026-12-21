@@ -5,6 +5,22 @@ use crate::limits::record::{Archive, Frame};
 use std::fs::File;
 use std::io::{self, BufReader};
 
+/// Lower bound for a build file with distinct input positions. At
+/// most 2^(8k-3) ordinals fit a k-byte lane. Every excess record adds
+/// another byte to the ordinal and every ID. The payload alone is
+/// counted here, before the caller compares to a decoded index.
+pub(crate) fn ordinal_minimum(count: u64, width: usize) -> u128 {
+    let mut lanes = count as u128;
+    for k in 1..8 {
+        let more = count.saturating_sub(1u64 << (8 * k - 3));
+        if more == 0 {
+            break;
+        }
+        lanes += more as u128;
+    }
+    lanes.saturating_mul(width as u128 + 1)
+}
+
 pub(crate) struct Plan<'a> {
     build: &'a Spill,
     probe: &'a Spill,

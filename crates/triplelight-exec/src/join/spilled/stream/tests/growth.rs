@@ -2,7 +2,8 @@
 //! positions, file sizes and key assignments are possible under hashing.
 use super::super::{Spill, charge, probe_pairs};
 use super::{OverBudgetStop, Scratch, TermId, catch_unwind};
-use crate::UNBOUND;
+use crate::{UNBOUND, limits::SpillGrowth};
+mod certified;
 
 const CAP: u64 = 64089;
 const LONG: TermId = TermId(0xf767666564636261);
@@ -20,26 +21,30 @@ fn attempt(
     right: &[Triplet],
     expected: &[Triplet],
 ) -> (bool, bool, String) {
-    let (retain, staged, protect) = match mode {
-        "flat" => (false, false, false),
-        "packed" => (true, false, false),
-        "guarded" => (true, false, true),
-        "staged_flat" => (false, true, true),
-        "staged_flat_open" => (false, true, false),
-        "staged_packed" => (true, true, true),
-        "staged_packed_open" => (true, true, false),
+    let flat = || {
+        scratch
+            .budget(CAP)
+            .with_inline_packed_spills()
+            .with_streaming_join_scratch(true, true)
+    };
+    let packed = || flat().with_packed_join_index();
+    let (budget, protect) = match mode {
+        "flat" => (flat(), false),
+        "packed" => (packed(), false),
+        "guarded" => (packed(), true),
+        "staged_flat" => (flat().with_staged_spill_growth(), true),
+        "staged_flat_open" => (flat().with_staged_spill_growth(), false),
+        "staged_packed" => (packed().with_staged_spill_growth(), true),
+        "staged_packed_open" => (packed().with_staged_spill_growth(), false),
+        "terminal" => (packed().with_certified_spill_growth(false), true),
+        "certified" => (packed().with_certified_spill_growth(true), true),
+        "eager" => (packed().test_spill_growth(SpillGrowth::Eager), true),
+        "fits" => (packed().test_spill_growth(SpillGrowth::FitsOnly), true),
+        "covers" => (packed().test_spill_growth(SpillGrowth::CoverageOnly), true),
+        "ring" => (packed().test_spill_growth(SpillGrowth::RingOnly), true),
+        "strict" => (packed().test_spill_growth(SpillGrowth::NoGrowth), true),
         _ => panic!("unknown layout"),
     };
-    let mut budget = scratch
-        .budget(CAP)
-        .with_inline_packed_spills()
-        .with_streaming_join_scratch(true, true);
-    if retain {
-        budget = budget.with_packed_join_index()
-    }
-    if staged {
-        budget = budget.with_staged_spill_growth()
-    }
     let result = catch_unwind(|| {
         let _metadata = charge(&budget, 40);
         let (a, b) = {
@@ -87,6 +92,10 @@ fn attempt(
         u8::from(valid)
     );
     scratch.clean(&budget);
+    if status == "limit" && matches!(mode, "certified" | "terminal") {
+        super::recover(&budget);
+        scratch.clean(&budget);
+    }
     (status == "ok", valid, line)
 }
 
@@ -124,9 +133,32 @@ fn deterministic_partition_order_and_growth_boundaries() {
     assert!(failures.is_empty(), "{failures:?}");
 }
 
-fn probe(early: usize, late: usize) -> Vec<Triplet> {
+const DEMANDS: [(usize, usize); 20] = [
+    (257, 102),
+    (358, 0),
+    (420, 0),
+    (256, 103),
+    (357, 0),
+    (359, 0),
+    (384, 0),
+    (385, 0),
+    (513, 0),
+    (513, 1),
+    (513, 2),
+    (257, 116),
+    (257, 117),
+    (257, 101),
+    (258, 102),
+    (257, 257),
+    (257, 258),
+    (257, 0),
+    (257, 290),
+    (258, 0),
+];
+
+fn probe(early: usize, late: usize, count: usize) -> Vec<Triplet> {
     let mut rows = Vec::new();
-    for (k, n, hits) in [(id(1), 513, early), (id(6), 412, late)] {
+    for (k, n, hits) in [(id(1), 513, early), (id(6), count, late)] {
         rows.extend(std::iter::repeat_n([k, UNBOUND, id(3)], hits));
         rows.extend(std::iter::repeat_n([k, id(2), UNBOUND], n - hits));
     }
@@ -140,31 +172,10 @@ fn identical_build_files_and_probe_prefixes_have_incompatible_suffixes() {
     right.push([id(1), id(4), id(3)]);
     right.extend([[id(6), LONG, id(5)]; 411]);
     right.push([id(6), LONG, id(3)]);
-    assert_eq!(probe(257, 102)[..257], probe(358, 0)[..257]);
+    assert_eq!(probe(257, 102, 412)[..257], probe(358, 0, 412)[..257]);
     let mut failures = Vec::new();
-    for (early, late) in [
-        (257, 102),
-        (358, 0),
-        (420, 0),
-        (256, 103),
-        (357, 0),
-        (359, 0),
-        (384, 0),
-        (385, 0),
-        (513, 0),
-        (513, 1),
-        (513, 2),
-        (257, 116),
-        (257, 117),
-        (257, 101),
-        (258, 102),
-        (257, 257),
-        (257, 258),
-        (257, 0),
-        (257, 290),
-        (258, 0),
-    ] {
-        let left = probe(early, late);
+    for (early, late) in DEMANDS {
+        let left = probe(early, late, 412);
         let mut expected = vec![[id(1), id(4), id(3)]; early];
         expected.extend(std::iter::repeat_n([id(6), LONG, id(3)], late));
         for (mode, first_capacity, final_capacity) in [
