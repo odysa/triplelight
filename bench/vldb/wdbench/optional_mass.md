@@ -180,3 +180,150 @@ query identifier. Cohort hashes concatenate the sorted raw SHA-256
 digests of each query in the cohort and hash again. The selected
 twenty COUNT mirrors have cohort digest
 `07058437b789d83620e695d0ebef24155d6ea96e6053f8fbcaf2ee5a61fd5646`.
+
+## Native eligibility and synthetic results
+
+The [census](../../results/optional-mass/scope.json) uses complete
+lengths from the wave 75 ID sidecar. The [native check](../../results/optional-mass/shapes.json)
+used a disjoint one-triple store. Every query returned the typed
+integer zero. The static and native decisions agreed on all 1,179
+queries with 459 accepted and 720 routed to ordinary evaluation.
+Prior SELECT outcomes of the accepted shapes are shown below.
+
+| COUNT mirror shape | Cases | SELECT memory limit | SELECT timeout | Complete SELECT lengths | Sum of known lengths |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Connected anchored OPTIONAL | 232 | 17 | 1 | 214 | 691,876,595 |
+| Disconnected mandatory with joins | 165 | 137 | 0 | 28 | 174,860,153 |
+| Disconnected with OPTIONAL | 62 | 55 | 0 | 7 | 9,201,332 |
+| Total | 459 | 209 | 1 | 249 | 875,938,080 |
+
+The 249 known lengths include 90 full typed answers, 148 row-capped
+answers and 11 answers with blank nodes. The cohort excludes 226 pure
+singleton products, already covered by the existing binary counter.
+
+All [48 constructed attempts](../../results/optional-mass/fixtures.json)
+matched the stated counts. A separate Python join enumerated 3,212,911
+mappings for the 12 fixtures, including each occurrence of repeated
+leaf values. Each candidate result traverses Group, Extend and Project.
+The ledger records the three scalar outputs per query. The direct,
+exception and automatic modes each recorded 36 such rows in total,
+with no flat rows, spills or refusals. Their largest reservation was
+128 bytes. The ordinary evaluator recorded 2,179,843 materialized rows.
+
+| Forced or chosen mode | Components using corrections | Root seeks | Prefix counts | Repeated candidates | Positive corrections |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0 | 12,300 | 18,448 | 0 | 0 |
+| Exceptions | 11 | 4,417 | 6,738 | 2,201 | 1,137 |
+| Auto | 7 | 5,407 | 6,685 | 136 | 96 |
+
+Three cases explain why the work and reservation columns must be read
+separately.
+
+* The disconnected optional product has 1,097,728 logical solutions.
+  Its ordinary plan records 2,146,307 materialized rows across operators
+  and a peak charge of 109,969,408 bytes. The three candidates record
+  three scalar outputs each and a 64-byte peak.
+* The mandatory product has 2,097,152 logical solutions. The old binary
+  counter records just three rows and no retained charge, versus three
+  rows and 64 bytes under the new plan. Its internal raw-ID buffers
+  make availability checks without retaining every allocation as a
+  reservation. Zero recorded bytes cannot establish zero allocation.
+* All 4,096 witnesses of the spike belong to one key. The automatic
+  rule pays 1,025 seeks and 1,026 counts. Forced exceptions pay two
+  seeks and three counts. Conversely, on dense support or equally dense
+  support entirely outside the anchor, both forced modes need 1,025
+  seeks. Exceptions make 2,049 counts against 1,025 for direct.
+
+Peak reservations exclude memory outside the query ledger. Work
+counts are logical calls. The tests give no time or I/O ratios.
+
+## Read-only WDBench COUNT screen
+
+The [aggregate screen](../../results/optional-mass/mirrors.json) contains
+80 assignments. All 60 candidate answers matched the complete lengths
+of prior SELECTs. The worker used an existing snapshot of 1,253,567,798
+triples. Its manifest matched the frozen derived graph. The control
+matched 12 answers covering 5,844,837 rows. The three modes each
+matched all 20 covering 29,567,395 rows. Each successful candidate
+attempt reported a completed plan and the largest recorded reservation
+was 512 bytes. There were no spills in the available ledgers.
+
+| Stratum of five | Ordinary correct | Memory limit | Engine timeout | Supervisor timeout | Correct per candidate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Unary anchors | 4 | 1 | 0 | 0 | 5 |
+| Other anchored star | 3 | 2 | 0 | 0 | 5 |
+| Mandatory product | 2 | 0 | 1 | 2 | 5 |
+| Optional product | 3 | 2 | 0 | 0 | 5 |
+
+Two supervisor timeouts left no complete memory report, so the
+ordinary ledger covers 18 of 20 requests. All five memory-limit
+statuses remain in the results. Only three reservation refusals
+appear in the ledger. Availability checks can stop an allocation
+before a reservation attempt. The earlier SELECT lengths were
+taken from the same engine, under a different budget. This selected
+panel cannot estimate success on the 210 unavailable lengths or
+the original SELECT workload.
+
+| Mode | Completed traces | Queries using corrections | Seeks | Counts | Sum |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 20 | 0 | 16,053,312 | 36,048,030 | 52,101,342 |
+| Exceptions | 20 | 13 | 79,415,568 | 89,147,290 | 168,562,858 |
+| Auto | 20 | 2 | 11,055,053 | 22,647,003 | 33,702,056 |
+
+A [post-hoc paired check](../../results/optional-mass/work.json)
+sums seeks and counts with equal weight. Forced exceptions used fewer
+calls than direct in three cases, tied in seven and used more in ten.
+Automatic selection saved 18,399,295 calls across two cases, tied
+in twelve and added nine calls across six cases. The per-query minimum
+over the two forced totals summed to 33,695,296 calls. Work on this
+small selected panel does not predict latency, physical reads or
+performance under another deadline. The shared host and fixed mode
+order may have affected the deadline outcomes.
+
+## Reproduction
+
+The executor revision is `6d9af114ea558f78c1e663cc5bab52e0309d45a5`.
+The paired driver is `71937dbec043d70f3995595ea675a49b9bf5ea74`.
+Use an isolated checkout of the executor revision for the worker.
+The four-order loader is the CLI at
+`6970eab1b94a4c56be38da709698a2d6f0930c3f`.
+Each binary folder contains a text file named `revision` holding the
+full commit ID and the output of `shasum -a 256 revision BINARY` in
+`checksums`. The binary names are `wdbench-ids` and `triplelight`.
+
+```sh
+CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 cargo +1.100.0 build --release --locked \
+  --manifest-path bench/vldb/wdbench/Cargo.toml --features runtime-probe --bin wdbench-ids
+```
+
+Run the driver from the artifact checkout. Set `QUERIES` to the
+verified private checkout containing its Queries directory, `WD` to
+the unmodified derived snapshot, `LOADER` and `WORKER` to the binary
+folders and `OUT` to an empty private directory. The driver samples
+temporary storage every 10 ms and stops a worker above 64 MiB of
+allocated scratch. Short spikes can escape this sampling. It verifies
+the bootstrap count at each start and the pinned WD manifest before and
+after the screen. It verifies the full synthetic store before use and
+compares its file hashes again afterwards.
+
+```sh
+B=bench/vldb/wdbench
+python3 -B "$B/factor_scope.py" "$QUERIES" bench/results/vldb-wave75 > "$OUT/scope.json"
+for panel in shapes fixtures
+do
+  nice -n 10 python3 -B "$B/factor_diagnostic.py" "$panel" "$OUT/$panel" "$OUT/$panel.json" \
+    --pinned "$QUERIES" --run "$WORKER" "$LOADER"
+done
+nice -n 10 python3 -B "$B/factor_diagnostic.py" mirrors "$OUT/mirrors" "$OUT/mirrors.json" \
+  --pinned "$QUERIES" --run "$WORKER" "$WD"
+python3 -B "$B/check_factor_panel.py" "$OUT" --private "$OUT/mirrors" --derive-work
+python3 -B "$B/check_factor_panel.py" bench/results/optional-mass --pinned "$QUERIES"
+(cd "$B" && python3 -B -m unittest test_factor_scope test_factor_panel)
+```
+
+Omit `--run` and choose a new output filename to repeat the reduction
+from the private per-request digests, outcomes and validated accounting
+counters. The public check validates the synthetic assignments and
+work counts, the census partition, and the consistency of the aggregate
+status, transition and resource totals. Rechecking individual WDBench
+answers requires the private inputs. The summary cannot do that alone.
