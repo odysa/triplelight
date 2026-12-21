@@ -34,9 +34,13 @@ class Budget:
         return self.mass * (self.width + 1)
 
     @property
+    def shrink(self):
+        return self.mass // self.width + 1
+
+    @property
     def factor(self):
         m = self.width
-        return m * (m + 2) * (2 + Fraction(2 * self.online, self.offline + 1))
+        return m * (m + 2) * (1 + Fraction(2 * (self.online - 2), self.shrink + 2))
 
 
 @dataclass

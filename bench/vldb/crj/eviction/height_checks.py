@@ -27,14 +27,16 @@ def evidence():
 
 
 def audit(budget, stats, optimum):
-    h, k, m = budget.offline, budget.online, budget.width
+    k, m = budget.online, budget.width
+    q = stats.events - stats.backtracks
+    checks.require(0 <= q <= stats.peak, "final live state")
     checks.require(stats.peak <= k and stats.counters <= budget.mass + 2, "space")
-    checks.require((h + 1) * stats.decrements <= 2 * stats.repairs, "shrink charge")
-    checks.require(stats.events <= 2 * stats.repairs + k * stats.decrements, "sweep charge")
+    checks.require(budget.shrink * stats.decrements <= 2 * stats.repairs, "shrink charge")
+    checks.require(stats.events <= stats.repairs + (k - 1) * stats.decrements + q, "sweep charge")
     checks.require(stats.idle <= stats.repairs and stats.switches <= stats.repairs, "repair counts")
     if optimum is not None:
         checks.require(not stats.refused, "refused a feasible stream")
-        checks.require(stats.repairs + stats.decrements <= m * (m + 2) * optimum, "height potential")
+        checks.require(stats.repairs + stats.decrements + q <= m * (m + 2) * optimum, "height potential")
         checks.require(stats.events <= budget.factor * optimum, "competitive guarantee")
 
 
