@@ -1,0 +1,477 @@
+{
+  "checks": {
+    "clip": 3,
+    "codec": 6,
+    "credit": 3,
+    "interrupt": 2,
+    "public": 18,
+    "quota": 2
+  },
+  "cohorts": {
+    "added": {
+      "hold": {
+        "cases": 22,
+        "completed": 16,
+        "discarded": 2853,
+        "extra_admitted": 32424,
+        "extra_consumed": 138400,
+        "extra_fetched": 155688,
+        "headers": 374928,
+        "higher_peak": 1,
+        "kept": 1351,
+        "max_peak_delta": 24,
+        "partial_probes": 5,
+        "replay_consumed": 153732,
+        "replay_fetched": 158024,
+        "rewinds": 21,
+        "skipped_bytes": 52172,
+        "skipped_partners": 6,
+        "skipped_records": 3832
+      },
+      "restart": {
+        "cases": 22,
+        "completed": 16,
+        "discarded": 4204,
+        "extra_admitted": 0,
+        "extra_consumed": 190572,
+        "extra_fetched": 207860,
+        "headers": 374928,
+        "higher_peak": 0,
+        "kept": 0,
+        "max_peak_delta": 0,
+        "partial_probes": 0,
+        "replay_consumed": 205904,
+        "replay_fetched": 210196,
+        "rewinds": 21,
+        "skipped_bytes": 0,
+        "skipped_partners": 0,
+        "skipped_records": 0
+      },
+      "seek": {
+        "cases": 22,
+        "completed": 16,
+        "discarded": 4204,
+        "extra_admitted": 0,
+        "extra_consumed": 147288,
+        "extra_fetched": 164576,
+        "headers": 374928,
+        "higher_peak": 0,
+        "kept": 0,
+        "max_peak_delta": 0,
+        "partial_probes": 0,
+        "replay_consumed": 162620,
+        "replay_fetched": 166912,
+        "rewinds": 21,
+        "skipped_bytes": 43284,
+        "skipped_partners": 0,
+        "skipped_records": 2721
+      }
+    },
+    "all": {
+      "hold": {
+        "cases": 121,
+        "completed": 96,
+        "discarded": 6326,
+        "extra_admitted": 36552,
+        "extra_consumed": 449344,
+        "extra_fetched": 523392,
+        "headers": 2184528,
+        "higher_peak": 12,
+        "kept": 1523,
+        "max_peak_delta": 24,
+        "partial_probes": 10,
+        "replay_consumed": 518012,
+        "replay_fetched": 530784,
+        "rewinds": 70,
+        "skipped_bytes": 73732,
+        "skipped_partners": 11,
+        "skipped_records": 5383
+      },
+      "restart": {
+        "cases": 121,
+        "completed": 96,
+        "discarded": 7849,
+        "extra_admitted": 0,
+        "extra_consumed": 523076,
+        "extra_fetched": 597124,
+        "headers": 2184528,
+        "higher_peak": 0,
+        "kept": 0,
+        "max_peak_delta": 0,
+        "partial_probes": 0,
+        "replay_consumed": 591744,
+        "replay_fetched": 604516,
+        "rewinds": 70,
+        "skipped_bytes": 0,
+        "skipped_partners": 0,
+        "skipped_records": 0
+      },
+      "seek": {
+        "cases": 121,
+        "completed": 96,
+        "discarded": 7849,
+        "extra_admitted": 0,
+        "extra_consumed": 458736,
+        "extra_fetched": 532784,
+        "headers": 2184528,
+        "higher_peak": 0,
+        "kept": 0,
+        "max_peak_delta": 0,
+        "partial_probes": 0,
+        "replay_consumed": 527404,
+        "replay_fetched": 540176,
+        "rewinds": 70,
+        "skipped_bytes": 64340,
+        "skipped_partners": 0,
+        "skipped_records": 4209
+      }
+    },
+    "earlier": {
+      "hold": {
+        "cases": 99,
+        "completed": 80,
+        "discarded": 3473,
+        "extra_admitted": 4128,
+        "extra_consumed": 310944,
+        "extra_fetched": 367704,
+        "headers": 1809600,
+        "higher_peak": 11,
+        "kept": 172,
+        "max_peak_delta": 24,
+        "partial_probes": 5,
+        "replay_consumed": 364280,
+        "replay_fetched": 372760,
+        "rewinds": 49,
+        "skipped_bytes": 21560,
+        "skipped_partners": 5,
+        "skipped_records": 1551
+      },
+      "restart": {
+        "cases": 99,
+        "completed": 80,
+        "discarded": 3645,
+        "extra_admitted": 0,
+        "extra_consumed": 332504,
+        "extra_fetched": 389264,
+        "headers": 1809600,
+        "higher_peak": 0,
+        "kept": 0,
+        "max_peak_delta": 0,
+        "partial_probes": 0,
+        "replay_consumed": 385840,
+        "replay_fetched": 394320,
+        "rewinds": 49,
+        "skipped_bytes": 0,
+        "skipped_partners": 0,
+        "skipped_records": 0
+      },
+      "seek": {
+        "cases": 99,
+        "completed": 80,
+        "discarded": 3645,
+        "extra_admitted": 0,
+        "extra_consumed": 311448,
+        "extra_fetched": 368208,
+        "headers": 1809600,
+        "higher_peak": 0,
+        "kept": 0,
+        "max_peak_delta": 0,
+        "partial_probes": 0,
+        "replay_consumed": 364784,
+        "replay_fetched": 373264,
+        "rewinds": 49,
+        "skipped_bytes": 21056,
+        "skipped_partners": 0,
+        "skipped_records": 1488
+      }
+    }
+  },
+  "failed": [
+    [
+      "wide",
+      412,
+      257,
+      290,
+      "front"
+    ],
+    [
+      "wide",
+      412,
+      257,
+      289,
+      "front"
+    ],
+    [
+      "wide",
+      445,
+      513,
+      14,
+      "front"
+    ],
+    [
+      "wide",
+      468,
+      513,
+      2,
+      "front"
+    ],
+    [
+      "wide",
+      469,
+      513,
+      1,
+      "front"
+    ],
+    [
+      "edge",
+      412,
+      258,
+      288,
+      "front"
+    ],
+    [
+      "fan",
+      185,
+      258,
+      444,
+      "front"
+    ],
+    [
+      "fan",
+      185,
+      298,
+      402,
+      "front"
+    ],
+    [
+      "price",
+      64,
+      507,
+      171,
+      "front"
+    ],
+    [
+      "via",
+      185,
+      399,
+      303,
+      "front"
+    ],
+    [
+      "jump",
+      185,
+      500,
+      85,
+      "front"
+    ],
+    [
+      "risk",
+      256,
+      513,
+      37,
+      "front"
+    ],
+    [
+      "risk",
+      256,
+      513,
+      51,
+      "front"
+    ],
+    [
+      "risk",
+      256,
+      513,
+      52,
+      "front"
+    ],
+    [
+      "small",
+      185,
+      2,
+      664,
+      "front"
+    ],
+    [
+      "small",
+      185,
+      2,
+      696,
+      "front"
+    ],
+    [
+      "small",
+      185,
+      2,
+      700,
+      "front"
+    ],
+    [
+      "via",
+      185,
+      399,
+      303,
+      "back"
+    ],
+    [
+      "risk",
+      256,
+      513,
+      37,
+      "back"
+    ],
+    [
+      "single",
+      440,
+      270,
+      260,
+      "back"
+    ],
+    [
+      "single",
+      412,
+      420,
+      126,
+      "back"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "front"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "inside"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "back"
+    ],
+    [
+      "compressed",
+      256,
+      296,
+      402,
+      "back"
+    ]
+  ],
+  "graph": {
+    "matrices": 350,
+    "multiple_shortest": 17918,
+    "reachable": 59800,
+    "starts": 87532,
+    "two": 6807
+  },
+  "injected": [
+    [
+      "via",
+      185,
+      399,
+      300,
+      "back",
+      "hold_fail_rows_first",
+      "limit",
+      19152
+    ],
+    [
+      "via",
+      185,
+      399,
+      300,
+      "back",
+      "hold_fail_tags_first",
+      "limit",
+      19152
+    ],
+    [
+      "via",
+      185,
+      399,
+      300,
+      "back",
+      "hold_fail_rows_second",
+      "limit",
+      33552
+    ],
+    [
+      "via",
+      185,
+      399,
+      300,
+      "back",
+      "hold_fail_tags_second",
+      "limit",
+      33552
+    ],
+    [
+      "single",
+      440,
+      270,
+      259,
+      "back",
+      "hold_fail_rows_first",
+      "limit",
+      25392
+    ],
+    [
+      "single",
+      440,
+      270,
+      259,
+      "back",
+      "hold_fail_tags_first",
+      "limit",
+      25392
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      258,
+      "back",
+      "hold_fail_rows_first",
+      "ok",
+      14256
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      258,
+      "back",
+      "hold_fail_tags_first",
+      "ok",
+      14256
+    ]
+  ],
+  "witness": {
+    "extra": 864,
+    "keep": 216,
+    "path": [
+      397,
+      829
+    ],
+    "peaks": [
+      [
+        43728,
+        63600
+      ],
+      [
+        44160,
+        64032
+      ],
+      [
+        44184,
+        64056
+      ]
+    ]
+  }
+}

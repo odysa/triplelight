@@ -64,6 +64,18 @@ pub(crate) enum SpillGrowth {
     LengthBits,
     LengthRank,
     Contract,
+    Repack { two_moves: bool, credit: bool },
+    Tentative { weight: u8 },
+    Checkpoint { weight: u8, retain: bool },
+    Priced { weight: u8, extra: u16 },
+    #[cfg(test)]
+    PriceFault { weak: bool, step: Option<usize>, tags: bool },
+    #[cfg(test)]
+    RepackFault { step: usize, tags: bool, trial: bool, checkpoint: bool },
+    #[cfg(test)]
+    Unguarded { fail: bool },
+    #[cfg(test)]
+    Uncapped,
     #[cfg(test)]
     Shrink,
     #[cfg(test)]
@@ -85,10 +97,48 @@ pub(crate) enum SpillGrowth {
 }
 
 impl SpillGrowth {
-    pub(crate) fn contracts(self) -> bool {
+    pub(crate) fn repack(self) -> Option<(bool, bool)> {
+        match self {
+            Self::Repack { two_moves, credit } => Some((two_moves, credit)),
+            _ if self.trial_weight().is_some() => Some((true, true)),
+            #[cfg(test)]
+            Self::RepackFault { .. } | Self::Unguarded { .. } | Self::Uncapped => Some((true, true)),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn trial_weight(self) -> Option<u8> {
+        match self {
+            Self::Tentative { weight } | Self::Checkpoint { weight, .. } | Self::Priced { weight, .. } => Some(weight),
+            #[cfg(test)]
+            Self::RepackFault { trial: true, .. } | Self::PriceFault { .. } => Some(0),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn checkpoint(self) -> Option<bool> {
+        match self {
+            Self::Checkpoint { retain, .. } => Some(retain),
+            _ if self.header_allowance().is_some() => Some(true),
+            #[cfg(test)]
+            Self::RepackFault { checkpoint: true, .. } => Some(true),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn header_allowance(self) -> Option<(u16, bool)> {
+        match self {
+            Self::Priced { extra, .. } => Some((extra, true)),
+            #[cfg(test)]
+            Self::PriceFault { weak, .. } => Some((u16::MAX, !weak)),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn replaces_headers(self) -> bool {
         #[cfg(test)]
         if matches!(self, Self::Shrink | Self::DenyRows | Self::DenyTags) { return true; }
-        self == Self::Contract
+        self == Self::Contract || self.repack().is_some()
     }
 }
 
@@ -205,6 +255,49 @@ impl MemoryBudget {
     #[must_use]
     pub fn with_contracting_spill_growth(mut self) -> Self {
         self.spill_growth = SpillGrowth::Contract;
+        self
+    }
+    /// Experimental. Permit a smaller or larger tagged output at the
+    /// final spill boundary. At most double the original capacity.
+    /// Independently allow a safe intermediate capacity and credit for
+    /// IDs whose output slots are still empty. Requires streaming.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_repacking_spill_growth(mut self, two_moves: bool, credit: bool) -> Self {
+        self.spill_growth = SpillGrowth::Repack { two_moves, credit };
+        self
+    }
+    /// Experimental streaming join. Before a feasible final replacement
+    /// try the old slots if `weight` times the two file lengths is at
+    /// most the new header bytes. Zero always tries. An overflow undoes
+    /// the private suffix and replays both files once. Includes credited
+    /// two-step replacement. Does not turn on spilling or streaming.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_tentative_spill_growth(mut self, weight: u8) -> Self {
+        self.spill_growth = SpillGrowth::Tentative { weight };
+        self
+    }
+    /// Experimental. Seek to the first missing probe record on a
+    /// tentative restart. When `retain` is true keep the longest
+    /// prefix that fits the same replacement path and header price.
+    /// The build restarts at zero. Weight has the same meaning as
+    /// in `with_tentative_spill_growth`. Requires streaming.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_checkpoint_spill_growth(mut self, weight: u8, retain: bool) -> Self {
+        self.spill_growth = SpillGrowth::Checkpoint { weight, retain };
+        self
+    }
+    /// Experimental. Retain the largest trial prefix within an extra
+    /// allowance for header allocations, preserving completion after
+    /// each installation. The allowance never raises the query memory
+    /// limit or the reference price used by the trial entry gate.
+    /// Requires a streaming spill. Zero recovers fixed-price retention.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_priced_checkpoint_spill_growth(mut self, weight: u8, extra_bytes: u16) -> Self {
+        self.spill_growth = SpillGrowth::Priced { weight, extra: extra_bytes };
         self
     }
     pub(crate) fn spill_growth(&self) -> SpillGrowth { self.spill_growth }

@@ -1,0 +1,3 @@
+after	kept	skipped_bytes	replay_records	replay_fetched	unwound	aborted
+false	0	0	0	0	38056	25552
+true	258	3512	440	14080	64048	25552

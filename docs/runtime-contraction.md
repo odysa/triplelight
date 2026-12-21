@@ -244,6 +244,9 @@ ordinary partitioning. All require 192 typed answers. The tests do
 not infer how often ordinary queries reach this boundary. No latency,
 RSS, HTTP throughput or physical allocator claim follows from this panel.
 
+The [bidirectional follow-up](runtime-repacking.md) considers expansion
+at the same boundary, including a safe contraction before expanding.
+
 ## Reproduction
 
 Measured implementation `59c67570ed3ace515b184441c6e483c38d6c6cee` on a 64-bit target.

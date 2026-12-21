@@ -1,0 +1,993 @@
+{
+  "all_cases": {
+    "hold": {
+      "admitted": 2829895,
+      "committed": 437328,
+      "completed": 13,
+      "discarded": 4707,
+      "jobs": 19,
+      "kept": 238,
+      "max_peak_delta": 0,
+      "min_peak_delta": 0,
+      "peak_down": 0,
+      "peak_up": 0,
+      "replay_consumed": 127156,
+      "replay_fetched": 130016,
+      "rewinds": 18,
+      "skipped_bytes": 16548,
+      "within_probe": 4
+    },
+    "pay0": {
+      "admitted": 2829895,
+      "committed": 437328,
+      "completed": 13,
+      "discarded": 4707,
+      "jobs": 19,
+      "kept": 238,
+      "max_peak_delta": 0,
+      "min_peak_delta": 0,
+      "peak_down": 0,
+      "peak_up": 0,
+      "replay_consumed": 127156,
+      "replay_fetched": 130016,
+      "rewinds": 18,
+      "skipped_bytes": 16548,
+      "within_probe": 4
+    },
+    "pay48": {
+      "admitted": 2829805,
+      "committed": 438096,
+      "completed": 13,
+      "discarded": 4691,
+      "jobs": 19,
+      "kept": 254,
+      "max_peak_delta": 0,
+      "min_peak_delta": -9,
+      "peak_down": 10,
+      "peak_up": 0,
+      "replay_consumed": 127132,
+      "replay_fetched": 129992,
+      "rewinds": 18,
+      "skipped_bytes": 16572,
+      "within_probe": 17
+    },
+    "pay65535": {
+      "admitted": 2848112,
+      "committed": 517728,
+      "completed": 13,
+      "discarded": 3101,
+      "jobs": 19,
+      "kept": 1844,
+      "max_peak_delta": 7,
+      "min_peak_delta": -23,
+      "peak_down": 5,
+      "peak_up": 5,
+      "replay_consumed": 119268,
+      "replay_fetched": 122128,
+      "rewinds": 18,
+      "skipped_bytes": 24436,
+      "within_probe": 20
+    }
+  },
+  "by_profile": {
+    "compressed": {
+      "hold": {
+        "admitted": 754850,
+        "committed": 71280,
+        "completed": 3,
+        "discarded": 1085,
+        "jobs": 5,
+        "kept": 157,
+        "max_peak_delta": 0,
+        "min_peak_delta": 0,
+        "peak_down": 0,
+        "peak_up": 0,
+        "replay_consumed": 25788,
+        "replay_fetched": 28648,
+        "rewinds": 5,
+        "skipped_bytes": 10916,
+        "within_probe": 1
+      },
+      "pay65535": {
+        "admitted": 754885,
+        "committed": 83520,
+        "completed": 3,
+        "discarded": 830,
+        "jobs": 5,
+        "kept": 412,
+        "max_peak_delta": 7,
+        "min_peak_delta": 7,
+        "peak_down": 0,
+        "peak_up": 5,
+        "replay_consumed": 25108,
+        "replay_fetched": 27968,
+        "rewinds": 5,
+        "skipped_bytes": 11596,
+        "within_probe": 1
+      }
+    },
+    "fan": {
+      "hold": {
+        "admitted": 753311,
+        "committed": 71568,
+        "completed": 3,
+        "discarded": 1079,
+        "jobs": 5,
+        "kept": 81,
+        "max_peak_delta": 0,
+        "min_peak_delta": 0,
+        "peak_down": 0,
+        "peak_up": 0,
+        "replay_consumed": 34960,
+        "replay_fetched": 34960,
+        "rewinds": 5,
+        "skipped_bytes": 2040,
+        "within_probe": 3
+      },
+      "pay65535": {
+        "admitted": 753205,
+        "committed": 84000,
+        "completed": 3,
+        "discarded": 820,
+        "jobs": 5,
+        "kept": 340,
+        "max_peak_delta": -14,
+        "min_peak_delta": -23,
+        "peak_down": 5,
+        "peak_up": 0,
+        "replay_consumed": 34280,
+        "replay_fetched": 34280,
+        "rewinds": 5,
+        "skipped_bytes": 2720,
+        "within_probe": 7
+      }
+    },
+    "step": {
+      "hold": {
+        "admitted": 398136,
+        "committed": 151920,
+        "completed": 2,
+        "discarded": 1503,
+        "jobs": 3,
+        "kept": 0,
+        "max_peak_delta": 0,
+        "min_peak_delta": 0,
+        "peak_down": 0,
+        "peak_up": 0,
+        "replay_consumed": 5656,
+        "replay_fetched": 5656,
+        "rewinds": 3,
+        "skipped_bytes": 104,
+        "within_probe": 0
+      },
+      "pay65535": {
+        "admitted": 418080,
+        "committed": 166320,
+        "completed": 2,
+        "discarded": 1203,
+        "jobs": 3,
+        "kept": 300,
+        "max_peak_delta": 0,
+        "min_peak_delta": 0,
+        "peak_down": 0,
+        "peak_up": 0,
+        "replay_consumed": 5464,
+        "replay_fetched": 5464,
+        "rewinds": 3,
+        "skipped_bytes": 296,
+        "within_probe": 12
+      }
+    },
+    "via": {
+      "hold": {
+        "admitted": 325138,
+        "committed": 105408,
+        "completed": 2,
+        "discarded": 230,
+        "jobs": 2,
+        "kept": 0,
+        "max_peak_delta": 0,
+        "min_peak_delta": 0,
+        "peak_down": 0,
+        "peak_up": 0,
+        "replay_consumed": 13304,
+        "replay_fetched": 13304,
+        "rewinds": 2,
+        "skipped_bytes": 1496,
+        "within_probe": 0
+      },
+      "pay65535": {
+        "admitted": 325138,
+        "committed": 105408,
+        "completed": 2,
+        "discarded": 230,
+        "jobs": 2,
+        "kept": 0,
+        "max_peak_delta": 0,
+        "min_peak_delta": 0,
+        "peak_down": 0,
+        "peak_up": 0,
+        "replay_consumed": 13304,
+        "replay_fetched": 13304,
+        "rewinds": 2,
+        "skipped_bytes": 1496,
+        "within_probe": 0
+      }
+    },
+    "wide": {
+      "hold": {
+        "admitted": 598460,
+        "committed": 37152,
+        "completed": 3,
+        "discarded": 810,
+        "jobs": 4,
+        "kept": 0,
+        "max_peak_delta": 0,
+        "min_peak_delta": 0,
+        "peak_down": 0,
+        "peak_up": 0,
+        "replay_consumed": 47448,
+        "replay_fetched": 47448,
+        "rewinds": 3,
+        "skipped_bytes": 1992,
+        "within_probe": 0
+      },
+      "pay65535": {
+        "admitted": 596804,
+        "committed": 78480,
+        "completed": 3,
+        "discarded": 18,
+        "jobs": 4,
+        "kept": 792,
+        "max_peak_delta": 0,
+        "min_peak_delta": 0,
+        "peak_down": 0,
+        "peak_up": 0,
+        "replay_consumed": 41112,
+        "replay_fetched": 41112,
+        "rewinds": 3,
+        "skipped_bytes": 8328,
+        "within_probe": 0
+      }
+    }
+  },
+  "failed": [
+    [
+      "wide",
+      412,
+      258,
+      287,
+      "back",
+      "hold_fail_rows_first"
+    ],
+    [
+      "wide",
+      412,
+      258,
+      287,
+      "back",
+      "hold_fail_tags_first"
+    ],
+    [
+      "wide",
+      412,
+      258,
+      287,
+      "back",
+      "pay65535_fail_rows_first"
+    ],
+    [
+      "wide",
+      412,
+      258,
+      287,
+      "back",
+      "pay65535_fail_tags_first"
+    ],
+    [
+      "wide",
+      412,
+      258,
+      288,
+      "back",
+      "hold"
+    ],
+    [
+      "wide",
+      412,
+      258,
+      288,
+      "back",
+      "pay0"
+    ],
+    [
+      "wide",
+      412,
+      258,
+      288,
+      "back",
+      "pay47"
+    ],
+    [
+      "wide",
+      412,
+      258,
+      288,
+      "back",
+      "pay48"
+    ],
+    [
+      "wide",
+      412,
+      258,
+      288,
+      "back",
+      "pay672"
+    ],
+    [
+      "wide",
+      412,
+      258,
+      288,
+      "back",
+      "pay13775"
+    ],
+    [
+      "wide",
+      412,
+      258,
+      288,
+      "back",
+      "pay13776"
+    ],
+    [
+      "wide",
+      412,
+      258,
+      288,
+      "back",
+      "pay65535"
+    ],
+    [
+      "fan",
+      185,
+      258,
+      444,
+      "back",
+      "hold"
+    ],
+    [
+      "fan",
+      185,
+      258,
+      444,
+      "back",
+      "pay0"
+    ],
+    [
+      "fan",
+      185,
+      258,
+      444,
+      "back",
+      "pay48"
+    ],
+    [
+      "fan",
+      185,
+      258,
+      444,
+      "back",
+      "pay2495"
+    ],
+    [
+      "fan",
+      185,
+      258,
+      444,
+      "back",
+      "pay2496"
+    ],
+    [
+      "fan",
+      185,
+      258,
+      444,
+      "back",
+      "pay65535"
+    ],
+    [
+      "fan",
+      185,
+      298,
+      402,
+      "back",
+      "hold"
+    ],
+    [
+      "fan",
+      185,
+      298,
+      402,
+      "back",
+      "pay0"
+    ],
+    [
+      "fan",
+      185,
+      298,
+      402,
+      "back",
+      "pay48"
+    ],
+    [
+      "fan",
+      185,
+      298,
+      402,
+      "back",
+      "pay2495"
+    ],
+    [
+      "fan",
+      185,
+      298,
+      402,
+      "back",
+      "pay2496"
+    ],
+    [
+      "fan",
+      185,
+      298,
+      402,
+      "back",
+      "pay65535"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "front",
+      "hold"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "front",
+      "pay0"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "front",
+      "pay48"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "front",
+      "pay2447"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "front",
+      "pay2448"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "front",
+      "pay65535"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "back",
+      "hold"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "back",
+      "pay0"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "back",
+      "pay48"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "back",
+      "pay2447"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "back",
+      "pay2448"
+    ],
+    [
+      "compressed",
+      256,
+      258,
+      438,
+      "back",
+      "pay65535"
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "hold_fail_rows_first"
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "hold_fail_tags_first"
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "hold_fail_rows_second"
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "hold_fail_tags_second"
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "pay65535_fail_rows_first"
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "pay65535_fail_tags_first"
+    ],
+    [
+      "step",
+      48,
+      258,
+      540,
+      "back",
+      "hold"
+    ],
+    [
+      "step",
+      48,
+      258,
+      540,
+      "back",
+      "pay0"
+    ],
+    [
+      "step",
+      48,
+      258,
+      540,
+      "back",
+      "pay48"
+    ],
+    [
+      "step",
+      48,
+      258,
+      540,
+      "back",
+      "pay4799"
+    ],
+    [
+      "step",
+      48,
+      258,
+      540,
+      "back",
+      "pay4800"
+    ],
+    [
+      "step",
+      48,
+      258,
+      540,
+      "back",
+      "pay65535"
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "hold_fail_rows_first"
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "hold_fail_tags_first"
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "pay65535_fail_rows_first"
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "pay65535_fail_tags_first"
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "weak_fail_rows_first"
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "weak_fail_tags_first"
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "weak_fail_rows_second"
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "weak_fail_tags_second"
+    ]
+  ],
+  "finite": {
+    "budgets": 569784,
+    "jumps": 239,
+    "reached": 337525,
+    "states": 46086
+  },
+  "injected": [
+    [
+      "wide",
+      412,
+      258,
+      287,
+      "back",
+      "hold_fail_rows_first",
+      "limit",
+      12384
+    ],
+    [
+      "wide",
+      412,
+      258,
+      287,
+      "back",
+      "hold_fail_tags_first",
+      "limit",
+      12384
+    ],
+    [
+      "wide",
+      412,
+      258,
+      287,
+      "back",
+      "pay65535_fail_rows_first",
+      "limit",
+      26160
+    ],
+    [
+      "wide",
+      412,
+      258,
+      287,
+      "back",
+      "pay65535_fail_tags_first",
+      "limit",
+      26160
+    ],
+    [
+      "compressed",
+      256,
+      296,
+      219,
+      "back",
+      "hold_fail_rows_first",
+      "ok",
+      14256
+    ],
+    [
+      "compressed",
+      256,
+      296,
+      219,
+      "back",
+      "hold_fail_tags_first",
+      "ok",
+      14256
+    ],
+    [
+      "compressed",
+      256,
+      296,
+      219,
+      "back",
+      "pay65535_fail_rows_first",
+      "ok",
+      16704
+    ],
+    [
+      "compressed",
+      256,
+      296,
+      219,
+      "back",
+      "pay65535_fail_tags_first",
+      "ok",
+      16704
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "hold_fail_rows_first",
+      "limit",
+      12384
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "hold_fail_tags_first",
+      "limit",
+      12384
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "hold_fail_rows_second",
+      "limit",
+      38256
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "hold_fail_tags_second",
+      "limit",
+      38256
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "pay65535_fail_rows_first",
+      "limit",
+      17184
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "pay65535_fail_tags_first",
+      "limit",
+      17184
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "pay65535_fail_rows_second",
+      "ok",
+      38256
+    ],
+    [
+      "step",
+      48,
+      258,
+      528,
+      "back",
+      "pay65535_fail_tags_second",
+      "ok",
+      38256
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "hold_fail_rows_first",
+      "limit",
+      19152
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "hold_fail_tags_first",
+      "limit",
+      19152
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "hold_fail_rows_second",
+      "ok",
+      33552
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "hold_fail_tags_second",
+      "ok",
+      33552
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "pay65535_fail_rows_first",
+      "limit",
+      19152
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "pay65535_fail_tags_first",
+      "limit",
+      19152
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "pay65535_fail_rows_second",
+      "ok",
+      33552
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "pay65535_fail_tags_second",
+      "ok",
+      33552
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "weak_fail_rows_first",
+      "limit",
+      20304
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "weak_fail_tags_first",
+      "limit",
+      20304
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "weak_fail_rows_second",
+      "limit",
+      33552
+    ],
+    [
+      "via",
+      185,
+      399,
+      249,
+      "back",
+      "weak_fail_tags_second",
+      "limit",
+      33552
+    ]
+  ],
+  "public": 18
+}

@@ -1,0 +1,6 @@
+phase	unwound	spill	aborted	trials	rewinds	discarded	trial_records	trial_consumed	replay_records	replay_consumed	requested	committed	peak
+first	50720	15352	15352	1	0	0	185	5920	0	0	0	0	63011
+rewound	37048	15352	15352	1	1	115	370	7400	0	0	0	0	63011
+replacement	53440	15352	15352	1	1	115	370	7400	0	0	19152	0	63011
+second	64040	15352	15352	1	1	115	370	7400	185	5920	52704	52704	64040
+after	50368	15352	15352	1	1	115	370	7400	370	7400	52704	52704	64040

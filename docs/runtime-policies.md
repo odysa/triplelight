@@ -23,6 +23,10 @@ count-only arm to isolate the extra work of retaining lengths.
 | Future table sizes vary at the same counts | [One-word residual](runtime-lengths.md) | One additional completion on the 20 separate boundaries. Individual lengths still cannot predict the last record's compatibility. |
 | More than 2,147,483,647 records in a single file | [Dense one-word rank](runtime-lengths.md) | Exact lengths through 3,120,183,087 records under the specified count contract. Only arithmetic boundaries were tested at this scale. Decoding includes integer square roots. |
 | Spare slots at the last build | [Transactional contraction](runtime-contraction.md) | One more boundary success. The optimized rule preserves the primary completions, with one 61-byte peak increase. Trimming every output to the row count loses two primary and eight boundary completions. |
+| Two allocations before the final index could fit | [Bidirectional replacement](runtime-repacking.md) | The credited two-step policy completes four of five planted 399-row cases versus two under contraction. It installs 260,208 replacement header bytes versus 24,768 with no additional primary completion. |
+| The output is likely to fit the paid slots | [Tentative final pass](runtime-tentative.md) | Drops all 260,208 primary replacement header bytes. In the 99 planted cases it rereads 332,504 bytes of records and fetches 389,264 additional bytes at weight zero. |
+| Expensive prefix replay after a trial overflow | [Probe checkpoint](runtime-checkpoint.md) | Seek past leading misses, then compare retention at fixed replacement price. Every rewind still rebuilds the table and can pay a higher reservation peak. |
+| A strict extra header budget | [Paid prefix](runtime-reprice.md) | The highest allowance buys 7,888 fewer encoded replay bytes with 80,400 more replacement header bytes. Retain the fixed-price control. |
 
 ## Independent arms
 
@@ -44,6 +48,10 @@ the earlier controls unless explicitly replaced.
 | Residual summary | Replace staged with `with_spill_length_growth(false)` |
 | Dense summary | Replace staged with `with_spill_length_growth(true)` |
 | Contraction | Replace staged with `with_contracting_spill_growth()` |
+| Bidirectional | Replace staged with `with_repacking_spill_growth(two_moves, credit)` for each Boolean pair |
+| Tentative | Replace staged with `with_tentative_spill_growth(weight)` for weights 0, 1 and 4 |
+| Probe checkpoint | Replace staged with `with_checkpoint_spill_growth(weight, retain)` for weight 0 and both values of `retain` |
+| Paid prefix | Replace staged with `with_priced_checkpoint_spill_growth(weight, extra_bytes)` for weight 0 and allowances 0, 48 and 65,535 |
 
 The codec also applies to other temporary sorts and grouping runs.
 The length-summary mode specializes only the streaming join writer.

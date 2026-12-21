@@ -1,6 +1,6 @@
 //! Deliberate two-file order. Record every attempted join, including
 //! failed optional reservations followed by successful answers.
-use super::super::super::{CAP, LONG, Spill, charge, probe_pairs};
+use super::super::super::{CAP, LONG, invoke};
 use super::{BOUNDARIES, DEMANDS, Scratch, Triplet, UNBOUND, attempt, exact, files, id, product};
 use crate::{Interrupt, limits::Interrupted};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -8,7 +8,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 const CORE: &[&str] = &["fixed", "shrink", "contract"];
 const FAULTS: &[&str] = &["fixed", "shrink", "contract", "deny_rows", "deny_tags"];
 
-fn multiplicity(
+pub(super) fn multiplicity(
     profile: &str,
     count: usize,
     early: usize,
@@ -18,7 +18,7 @@ fn multiplicity(
         let (left, right, _) = exact(early, late);
         return (left, right);
     }
-    if profile != "price" && profile != "fan" {
+    if !matches!(profile, "price" | "fan" | "via" | "small") {
         let (left, right, _) = files(profile == "shifted", count, early, late);
         return (left, right);
     }
@@ -29,9 +29,10 @@ fn multiplicity(
     } else {
         (513, 1)
     };
+    let fan = if profile == "small" { 4 } else { 3 };
     for (key, value, rows, fan, hits) in [
         (id(1), id(4), n, copies, early),
-        (id(6), LONG, count, 3, late),
+        (id(6), LONG, count, fan, late),
     ] {
         assert_eq!(hits % fan, 0);
         let probes = hits / fan;
@@ -41,6 +42,45 @@ fn multiplicity(
         right.extend(std::iter::repeat_n([key, value, id(3)], fan));
     }
     (left, right)
+}
+
+pub(super) fn controls(mut run: impl FnMut(&str, usize, usize, usize)) {
+    for (early, late) in DEMANDS {
+        run("wide", 412, early, late);
+    }
+    for (n, early, late) in BOUNDARIES {
+        run("wide", n, early, late);
+    }
+    for late in [2, 16] {
+        run("shifted", 256, 513, late);
+    }
+    for (early, late) in [(514, 0), (513, 23)] {
+        run("exact", 185, early, late);
+    }
+    for (n, early, late) in [(469, 513, 0), (412, 258, 287), (412, 258, 288)] {
+        run("edge", n, early, late);
+    }
+    for (early, late) in [
+        (258, 435),
+        (258, 438),
+        (258, 441),
+        (258, 444),
+        (297, 402),
+        (298, 402),
+        (299, 399),
+    ] {
+        run("fan", 185, early, late);
+    }
+    for (early, late) in [
+        (507, 120),
+        (507, 168),
+        (507, 171),
+        (510, 120),
+        (510, 123),
+        (510, 162),
+    ] {
+        run("price", 64, early, late);
+    }
 }
 
 #[test]
@@ -72,42 +112,14 @@ fn transactional_contraction_preserves_order_and_never_loses_a_completion() {
             }
         }
     };
-    for (early, late) in DEMANDS {
-        run("wide", 412, early, late, CORE);
-    }
-    for (n, early, late) in BOUNDARIES {
-        run("wide", n, early, late, CORE);
-    }
-    for late in [2, 16] {
-        run("shifted", 256, 513, late, CORE);
-    }
-    for (early, late) in [(514, 0), (513, 23)] {
-        run("exact", 185, early, late, FAULTS);
-    }
-    for (n, early, late) in [(469, 513, 0), (412, 258, 287), (412, 258, 288)] {
-        run("edge", n, early, late, FAULTS);
-    }
-    for (early, late) in [
-        (258, 435),
-        (258, 438),
-        (258, 441),
-        (258, 444),
-        (297, 402),
-        (298, 402),
-        (299, 399),
-    ] {
-        run("fan", 185, early, late, FAULTS);
-    }
-    for (early, late) in [
-        (507, 120),
-        (507, 168),
-        (507, 171),
-        (510, 120),
-        (510, 123),
-        (510, 162),
-    ] {
-        run("price", 64, early, late, FAULTS);
-    }
+    controls(|profile, n, early, late| {
+        let modes = if matches!(profile, "wide" | "shifted") {
+            CORE
+        } else {
+            FAULTS
+        };
+        run(profile, n, early, late, modes);
+    });
     assert_eq!(trials, 210);
     assert!(failures.is_empty(), "{failures:?}");
 }
@@ -123,20 +135,7 @@ fn cancellation_inside_the_transfer_drops_the_entire_join_and_its_runs() {
     let interrupt = Interrupt::new();
     let (left, right, _) = exact(513, 23);
     let result = catch_unwind(AssertUnwindSafe(|| {
-        let _metadata = charge(&budget, 40);
-        let (l, r) = {
-            let buffer = (CAP / 8) as usize;
-            let _writer = charge(&budget, Spill::write_workspace(&budget, 3, 2, buffer));
-            let write = |rows: &[Triplet]| {
-                let records = rows
-                    .iter()
-                    .enumerate()
-                    .map(|(i, row)| (usize::from(i >= 513), i as u64, row.as_slice()));
-                Spill::write_join(&budget, 3, (2, buffer), records, || {}).unwrap()
-            };
-            (write(&left), write(&right))
-        };
-        probe_pairs(&budget, 3, &[0], &l, &r, true, || {
+        invoke(&budget, "narrow", &left, &right, true, || {
             if budget.report().unwrap().spill_replacement_requested_bytes > 0 {
                 interrupt.cancel();
             }

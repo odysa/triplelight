@@ -1,10 +1,9 @@
 //! One plan validates both file layouts and owns all packed traversal.
 //! The normal spill interface need not understand a join's build index.
 pub(super) mod words;
-use super::{Encoding, Spill};
+use super::{Encoding, Replay, Spill, replay::Cursor};
 use crate::limits::record::{Archive, Frame};
-use std::fs::File;
-use std::io::{self, BufReader};
+use std::io;
 
 /// Lower bound for a build file with distinct input positions. At
 /// most 2^(8k-3) ordinals fit a k-byte lane. Every excess record adds
@@ -72,18 +71,17 @@ impl<'a> Plan<'a> {
         run: &Spill,
         buffer: usize,
         check: impl Fn(),
-        mut accept: impl FnMut(Frame<'_>) -> io::Result<()>,
-    ) -> io::Result<()> {
-        let mut file = BufReader::with_capacity(buffer, File::open(run.path(self.part))?);
-        let mut raw = vec![0; 8 * (run.width + 1)];
+        replay: Option<&Replay<'_>>,
+        mut accept: impl FnMut(Frame<'_>) -> io::Result<bool>,
+    ) -> io::Result<bool> {
+        let mut cursor = Cursor::open(run, self.part, buffer, replay)?;
         let rows = run.rows(self.part);
-        for i in 0..rows {
-            if i.is_multiple_of(4096) {
-                check()
+        while let Some(last) = cursor.next(rows, &check)? {
+            if !accept(cursor.frame(last)?)? {
+                return Ok(false);
             }
-            accept(Frame::read(&mut file, &mut raw, i + 1 == rows)?)?;
         }
-        Ok(())
+        Ok(true)
     }
 
     /// Call only after checking the allocation size and taking the full
@@ -92,13 +90,14 @@ impl<'a> Plan<'a> {
         &self,
         buffer: usize,
         check: impl Fn(),
+        replay: Option<&Replay<'_>>,
         mut accept: impl FnMut(u64, Frame<'_>),
     ) -> io::Result<Archive> {
         let mut archive = Archive::new(self.build.encoding, self.build.width, self.bytes as usize);
-        self.scan(self.build, buffer, check, |frame| {
+        self.scan(self.build, buffer, check, replay, |frame| {
             let offset = archive.append(frame)?;
             accept(offset, frame);
-            Ok(())
+            Ok(true)
         })?;
         archive.complete()
     }
@@ -107,11 +106,9 @@ impl<'a> Plan<'a> {
         &self,
         buffer: usize,
         check: impl Fn(),
-        mut accept: impl FnMut(Frame<'_>),
-    ) -> io::Result<()> {
-        self.scan(self.probe, buffer, check, |frame| {
-            accept(frame);
-            Ok(())
-        })
+        replay: Option<&Replay<'_>>,
+        mut accept: impl FnMut(Frame<'_>) -> bool,
+    ) -> io::Result<bool> {
+        self.scan(self.probe, buffer, check, replay, |frame| Ok(accept(frame)))
     }
 }

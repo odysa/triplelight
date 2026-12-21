@@ -1,0 +1,5 @@
+goal	steps	destination	reachable	header_bytes
+399	0	514	535	0
+648	1	399	650	19152
+651	2	651	651	50400
+699	2	699	699	52704

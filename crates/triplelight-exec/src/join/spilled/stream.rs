@@ -2,6 +2,7 @@
 //! Retain the smaller side as flat IDs or packed file bytes. Sequence
 //! tags restore the original order even when the build side changes.
 mod ordered;
+mod pair;
 mod retained;
 #[cfg(test)]
 mod tests;
@@ -188,31 +189,6 @@ impl Candidate {
     }
 }
 
-fn visit(
-    run: &Spill,
-    part: usize,
-    buffer: usize,
-    reuse: bool,
-    check: &impl Fn(),
-    mut accept: impl FnMut(u64, &[TermId]),
-) {
-    if reuse {
-        return run
-            .scan(part, buffer, check, accept)
-            .unwrap_or_else(|e| storage_failure(e));
-    }
-    let records = run
-        .read(part, buffer)
-        .unwrap_or_else(|e| storage_failure(e));
-    for (i, record) in records.enumerate() {
-        if i.is_multiple_of(4096) {
-            check()
-        }
-        let (seq, row) = record.unwrap_or_else(|e| storage_failure(e));
-        accept(seq, &row);
-    }
-}
-
 pub(super) fn join(
     budget: &MemoryBudget,
     width: usize,
@@ -270,76 +246,20 @@ fn probe_pairs(
         }
         _ => None,
     };
-    let (reuse_reader, reuse_merge) = budget.join_scratch();
     let mut output = Ordered::new(budget, direct);
     for p in 0..parts {
         check();
-        if l.rows(p) == 0 || r.rows(p) == 0 {
-            continue;
-        }
-        let flipped = l.rows(p) < r.rows(p);
-        let (build, probe) = if flipped { (l, r) } else { (r, l) };
-        let protect = protect_prefix && Some(p) != last;
-        let packed = if budget.try_packed_index() {
-            let plan = spill::packed::Plan::measure(build, probe, p)
-                .unwrap_or_else(|e| storage_failure(e));
-            budget.index_decision(plan.is_some());
-            plan
-        } else {
-            None
-        };
-        output.begin_pair(
+        pair::probe(
+            budget,
             width,
-            (build.rows(p), packed.as_ref().map(|plan| plan.bytes())),
-            (p + 1..parts).map(|f| {
-                let left = l.extent(f);
-                let right = r.extent(f);
-                if left.0 < right.0 { left } else { right }
-            }),
+            key,
+            l,
+            r,
+            p,
+            protect_prefix && Some(p) != last,
+            &mut output,
             &check,
         );
-        if let Some(plan) = packed {
-            retained::join(
-                budget,
-                key,
-                width,
-                build.rows(p),
-                plan,
-                flipped,
-                protect,
-                &mut output,
-                &check,
-            );
-            continue;
-        }
-        let mut index = Index::new(budget, key, build.rows(p), width);
-        // One buffered reader + record bytes, one decoded row, one
-        // transient compatible mapping. Build and probe readers never overlap.
-        let (read, _reader) = reader(budget, width);
-        visit(build, p, read, reuse_reader, &check, |seq, ids| {
-            index.insert(seq, ids)
-        });
-        let mut candidate = Candidate::new(reuse_merge);
-        let mut visits = 0usize;
-        visit(probe, p, read, reuse_reader, &check, |seq, a| {
-            for (other, b) in index.chain(a) {
-                if visits.is_multiple_of(4096) {
-                    check()
-                }
-                visits = visits.wrapping_add(1);
-                if !key.iter().all(|&i| a[i] == b[i]) {
-                    continue;
-                }
-                let (left, right) = if flipped {
-                    ((other, b), (seq, a))
-                } else {
-                    ((seq, a), (other, b))
-                };
-                if let Some(merged) = candidate.merge(left.1, right.1) {
-                    output.push(left.0, right.0, merged, protect.then_some(0));
-                }
-            }
-        });
     }
     output.finish(check)
 }
