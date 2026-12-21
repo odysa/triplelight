@@ -1,5 +1,7 @@
 //! Pipe a strict native index to a streaming consumer. Optionally retain
-//! exactly k ranks of the SPO stream, without staging the full relation.
+//! exactly k ranks of the SPO stream, or regroup one leading key at a time.
+#[path = "production-feed/groups.rs"]
+mod groups;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::{
@@ -46,17 +48,98 @@ impl Ranks {
     }
 }
 
+fn append(bytes: &mut Vec<u8>, key: [u64; 3]) {
+    for id in key {
+        bytes.extend_from_slice(&id.to_le_bytes());
+    }
+}
+
+fn grouped(snapshot: &DiskSnapshot, order: &str, grant: usize) -> io::Result<()> {
+    let (source, name) = match order {
+        "sop" => (Perm::Spo, "spo"),
+        "ops" => (Perm::Osp, "osp"),
+        _ => return Err(invalid("only sop and ops permit regrouping")),
+    };
+    let total = snapshot.count(source, &[])?;
+    let mut groups = groups::Groups::new(total, grant)?;
+    let mut stream = BufWriter::with_capacity(1 << 20, io::stdout().lock());
+    let (mut input, mut output) = (Sha256::new(), Sha256::new());
+    let mut seen = 0;
+    let mut sent = 0;
+    let mut last = [0; 3];
+    let mut incoming = Vec::with_capacity(4096 * 24);
+    let mut outgoing = Vec::with_capacity(4096 * 24);
+    let bill = {
+        let mut emit = |key: [u64; 3]| -> io::Result<()> {
+            if key <= last || key.contains(&0) || sent == total {
+                return Err(invalid("invalid emitted order or length"));
+            }
+            last = key;
+            sent += 1;
+            append(&mut outgoing, key);
+            if outgoing.len() == 4096 * 24 {
+                stream.write_all(&outgoing)?;
+                output.update(&outgoing);
+                outgoing.clear();
+            }
+            Ok(())
+        };
+        for batch in snapshot.scan(source, &[]) {
+            let batch = batch?;
+            incoming.clear();
+            for i in 0..batch.len() {
+                if seen == total {
+                    return Err(invalid("excess sibling row"));
+                }
+                let key = batch.cols.each_ref().map(|column| column[i].0);
+                groups.push(key, &mut emit)?;
+                append(&mut incoming, key);
+                seen += 1;
+            }
+            input.update(&incoming);
+        }
+        groups.finish(&mut emit)?
+    };
+    if (seen, sent) != (total, total) {
+        return Err(invalid("incomplete regrouped feed"));
+    }
+    stream.write_all(&outgoing)?;
+    output.update(&outgoing);
+    stream.flush()?;
+    let receipt = json!({
+        "schema":"native-regroup-v1", "order":order, "encoding":"u64le[3]",
+        "rows":sent, "sha256":production::digest_hex(output),
+        "source_order":name, "source_sha256":production::digest_hex(input),
+        "regroup":bill,
+    });
+    eprintln!("{receipt}");
+    Ok(())
+}
+
 fn main() -> io::Result<()> {
     let args: Vec<_> = env::args_os().collect();
     if !matches!(args.len(), 3 | 5) {
         return Err(invalid(
-            "usage: production-feed spo|pos BASE [K SPO-SAMPLE]",
+            "usage: production-feed spo BASE [K SPO-SAMPLE] | pos|pso|osp BASE | sop|ops BASE --regroup BYTES",
         ));
     }
     let perm = match args[1].to_str() {
         Some("spo") => Perm::Spo,
         Some("pos") if args.len() == 3 => Perm::Pos,
-        _ => return Err(invalid("choose spo [with sample] or pos")),
+        Some("osp") if args.len() == 3 => Perm::Osp,
+        Some("pso") if args.len() == 3 => Perm::Pso,
+        Some(order @ ("sop" | "ops")) if args.len() == 5 && args[3] == "--regroup" => {
+            let grant = args[4]
+                .to_str()
+                .and_then(|s| s.parse().ok())
+                .ok_or_else(|| invalid("invalid regroup grant"))?;
+            return grouped(&DiskSnapshot::open(&args[2])?, order, grant);
+        }
+        _ => {
+            return Err(invalid(
+                "expected a physical order or sop|ops with --regroup BYTES",
+            ));
+        }
     };
     let snapshot = DiskSnapshot::open(&args[2])?;
     let total = snapshot.count(perm, &[])?;
@@ -91,9 +174,7 @@ fn main() -> io::Result<()> {
             }
             last = Some(key);
             let offset = bytes.len();
-            for id in key {
-                bytes.extend_from_slice(&id.to_le_bytes());
-            }
+            append(&mut bytes, key);
             seen += 1;
             if ranks.take() {
                 part.extend_from_slice(&bytes[offset..]);
