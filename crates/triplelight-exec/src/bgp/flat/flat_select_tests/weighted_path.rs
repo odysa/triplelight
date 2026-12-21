@@ -161,10 +161,16 @@ fn shared_proof(tail: bool) {
 fn weighted_path_switches() {
     const CHILD: &str = "TL_TEST_WEIGHTED_PATH_CHILD";
     if let Ok(mode) = std::env::var(CHILD) {
-        let tail = matches!(mode.as_str(), "both" | "tail");
-        let bag = matches!(mode.as_str(), "both" | "bag" | "point");
+        let tail = matches!(mode.as_str(), "both" | "compact" | "tail");
+        let bag = matches!(mode.as_str(), "both" | "compact" | "bag" | "point");
         semantics(tail, bag);
         shared_proof(tail);
+        if mode == "compact" {
+            repeated_operators();
+        }
+        if matches!(mode.as_str(), "both" | "compact") {
+            exact_replay(mode == "compact");
+        }
         if bag {
             faults(false);
             sparse_product(mode != "point");
@@ -175,7 +181,9 @@ fn weighted_path_switches() {
         return;
     }
     let name = "bgp::flat::flat_select_tests::weighted_path::weighted_path_switches";
-    for mode in ["unset", "invalid", "tail", "bag", "point", "both"] {
+    for mode in [
+        "unset", "invalid", "tail", "bag", "point", "both", "compact",
+    ] {
         for bound in [false, true] {
             let mut command = std::process::Command::new(std::env::current_exe().unwrap());
             command
@@ -189,6 +197,11 @@ fn weighted_path_switches() {
             }
             if mode != "unset" {
                 command.env("TL_FACTOR_PATH", mode);
+            }
+            if mode == "compact" {
+                command
+                    .env("TL_CRJ_OPEN", "compact")
+                    .env("TL_CRJ_CLOSED", "packed");
             }
             if bound {
                 command.env("TL_CRJ_SELECT", "bound");
@@ -364,4 +377,106 @@ fn sparse_product(sparse: bool) {
             "{trace:?}"
         );
     }
+}
+
+fn exact_replay(compact: bool) {
+    for dense in [false, true] {
+        let mut triples = Vec::new();
+        let mut expected = Vec::new();
+        for i in 0..128 {
+            let x = term(&format!("source{i}"));
+            triples.push((x.clone(), term("seed"), term("u")));
+            triples.push((x.clone(), term("r"), term("t")));
+            expected.push(vec![Some(x.clone()), Some(term("u"))]);
+            if i == 0 || dense {
+                triples.push((x.clone(), term("p"), term("t")));
+                expected.push(vec![Some(x), Some(term("u"))]);
+            }
+        }
+        let snap = MemSnap::new(&triples);
+        let text = "PREFIX : <urn:> SELECT ?s ?v WHERE { ?s :seed ?v . ?s (:r+|:p/:r*) :t }";
+        for cap in [1 << 20, 32768, 7272, 7271, 1024] {
+            let budget = MemoryBudget::new(cap).with_accounting();
+            let opts = Options {
+                memory_budget: Some(&budget),
+                ..Options::default()
+            };
+            let (result, trace) = plan_trace::capture(|| query_with(&snap, text, &opts));
+            let used = budget.report().unwrap();
+            let has = |part: &str| trace.iter().any(|s| s.contains(part));
+            assert_eq!(budget.used(), 0);
+            assert!(used.peak_reserved_bytes <= cap);
+            let ok = match result {
+                Ok(QueryResult::Solutions { rows, .. }) => {
+                    assert_eq!(rows, expected, "dense={dense} cap={cap}");
+                    true
+                }
+                Err(e) if e.kind == QueryErrorKind::ResourceLimit => false,
+                _ => unreachable!(),
+            };
+            if cap >= 32768 {
+                assert!(ok, "{trace:?}");
+                assert_eq!(
+                    has("exception_keys="),
+                    compact && !(dense && cap == 32768),
+                    "{trace:?}"
+                );
+                assert_eq!(
+                    has("exception_refused=true"),
+                    compact && dense && cap == 32768,
+                    "{trace:?}"
+                );
+            }
+            if compact && !dense {
+                if cap == 7272 {
+                    assert!(ok && has("exception_keys=1"), "{trace:?}");
+                    assert_eq!(used.peak_reserved_bytes, cap);
+                } else if cap == 7271 {
+                    assert!(has("path-factor-decline"), "{trace:?}");
+                }
+            }
+            if cap == (1 << 20) && !dense {
+                if compact {
+                    assert!(used.peak_reserved_bytes < 12000, "{used:?}");
+                } else {
+                    assert!(used.peak_reserved_bytes >= 25000, "{used:?}");
+                }
+            }
+        }
+    }
+}
+
+// Each branch has a different use of repeated links. A closed walk
+// filters prefix bindings, an open walk enumerates suffix witnesses,
+// and the last branch restores a multiplicity on a bound source.
+fn repeated_operators() {
+    let snap = graph();
+    let text = "PREFIX : <urn:> SELECT ?s WHERE {
+        { ?s :r ?m . ?m :r+ ?s }
+        UNION { ?s :r* ?z . ?z :r ?v }
+        UNION { ?s :seed ?v . ?s (:r+|:p/:r*) :t }
+    }";
+    let budget = MemoryBudget::new(1 << 20).with_accounting();
+    let opts = Options {
+        memory_budget: Some(&budget),
+        ..Options::default()
+    };
+    let (result, trace) = plan_trace::capture(|| query_with(&snap, text, &opts).unwrap());
+    let QueryResult::Solutions { rows, .. } = result else {
+        unreachable!()
+    };
+    assert_eq!(rows.len(), 23);
+    for (value, expected) in [("a", 14), ("b", 1), ("u1", 2), ("u2", 2), ("t", 4)] {
+        let cell = Some(term(value));
+        assert_eq!(rows.iter().filter(|row| row[0] == cell).count(), expected);
+    }
+    for route in [
+        "strategy=closed-packed ",
+        "strategy=open-witness ",
+        "strategy=path-factor ",
+        "exception_keys=2",
+    ] {
+        assert!(trace.iter().any(|s| s.contains(route)), "{route} {trace:?}");
+    }
+    assert_eq!(budget.used(), 0);
 }
