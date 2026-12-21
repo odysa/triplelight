@@ -1,6 +1,7 @@
 //! Isolated POS experiment. Keep the target order identical for scalar
 //! fallback and direct masks. Consume each sorted ID into a streaming digest.
 use sha2::{Digest, Sha256};
+use std::fmt::Write;
 use triplelight_core::model::{Perm, TermId};
 use triplelight_rdf::{NamedNode, Term};
 use triplelight_storage::{Dictionary, DiskSnapshot, Snapshot, disk_index};
@@ -86,9 +87,12 @@ fn measure(snapshot: &DiskSnapshot, keys: &[Key], cursor: bool, repeat: u8) {
     let counter: [u64; 5] = std::array::from_fn(|j| after[3][j].checked_sub(before[3][j]).unwrap());
     let [hits, misses, reads, bytes, evictions] = counter;
     let packed = u8::from(direct.is_some());
-    let hash = digest.finalize();
+    let mut hash = String::with_capacity(64);
+    for byte in digest.finalize() {
+        write!(hash, "{byte:02x}").unwrap();
+    }
     println!(
-        "sample repeat={repeat} packed={packed} count={total} digest={hash:x} seeks={seeks} probes={probes} hits={hits} misses={misses} reads={reads} bytes={bytes} evictions={evictions}"
+        "sample repeat={repeat} packed={packed} count={total} digest={hash} seeks={seeks} probes={probes} hits={hits} misses={misses} reads={reads} bytes={bytes} evictions={evictions}"
     );
 }
 
