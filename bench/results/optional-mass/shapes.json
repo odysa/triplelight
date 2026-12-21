@@ -1,0 +1,87 @@
+{
+  "cohort": "0ce302d831898010708f2c44312457e2fb5ea2b31e3873b50e9cc7033391f031",
+  "confusion": {
+    "eligible to accepted": 459,
+    "other to ordinary": 720
+  },
+  "direct": {
+    "assigned": 1179,
+    "largest_peak": 512,
+    "ledger_sums": {
+      "flat_rows": 0,
+      "materialized_rows": 3537,
+      "peak_reserved_bytes": 47904,
+      "refusals": 0,
+      "spill_bytes": 0
+    },
+    "outcomes": {
+      "ok": 1179
+    },
+    "recorded": 1179,
+    "traced": 459,
+    "with_exceptions": 0,
+    "work": {
+      "components": 459,
+      "corrections": 0,
+      "counts": 0,
+      "descriptor_bytes": 47904,
+      "exceptions": 0,
+      "repeated": 0,
+      "seeks": 0
+    }
+  },
+  "inputs": {
+    "direct": "27e63d924e4326e572f7cbfaca4aed1ee1c18d3f575557001c068460b3bb838f"
+  },
+  "limits": {
+    "cache_mb": 64,
+    "grace": 2,
+    "max_bytes": 67108864,
+    "max_rows": 500000,
+    "memory_mb": 128,
+    "startup_timeout": 60,
+    "timeout": 3
+  },
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "panel": "shapes",
+  "rayon": 1,
+  "scratch_limit": 67108864,
+  "source": {
+    "files": {
+      "MANIFEST": {
+        "bytes": 170,
+        "sha256": "e3b9ff3fe76cd6bb470bd8bd97aa57b227301c2662316f4e28459e9aef096eef"
+      },
+      "dictionary.unified": {
+        "bytes": 160,
+        "sha256": "9ffa750735b28d566e7f7cd96f52bd8f910252bf0cea5c8b18846a320ad7ab38"
+      },
+      "osp": {
+        "bytes": 119,
+        "sha256": "380c53cab58a3bc7cedd45db232d372dc11ab84a58408ad72fa365c39bd35594"
+      },
+      "pos": {
+        "bytes": 119,
+        "sha256": "1519a91085d3ae22c55d37daed1ba9f4d79975149ffe72d51f0e8b8ca6fea162"
+      },
+      "pso": {
+        "bytes": 119,
+        "sha256": "bbc16d896e940e04f25f4afb6bafa3765532ae7cc6d73e9e2446fc6825eeb361"
+      },
+      "spo": {
+        "bytes": 119,
+        "sha256": "c7378ef9984decdc2b702a072b099bcda1b81bd0bc122bfbd3734425f8bb7477"
+      }
+    },
+    "graph": "624552336d6444f2bb4e01a1161e46babcb7fd753582f1f088df575a89c75002",
+    "loader": {
+      "revision": "6970eab1b94a4c56be38da709698a2d6f0930c3f",
+      "sha256": "3c0990ebc4b63d1e9ae0fd407e9b875d874724e9e98f6138a7a6866ebaa50532"
+    },
+    "triples": 1
+  },
+  "worker": {
+    "revision": "6d9af114ea558f78c1e663cc5bab52e0309d45a5",
+    "sha256": "fa355a4ab69dbd63df274a42f4acde873fb1f6d5264c5c335d9788f2d59b7ac4"
+  }
+}

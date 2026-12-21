@@ -1,0 +1,704 @@
+{
+  "all": {
+    "assigned": 20,
+    "checked_rows": {
+      "auto": 29567395,
+      "direct": 29567395,
+      "exceptions": 29567395,
+      "off": 5844837
+    },
+    "expected_rows": 29567395,
+    "modes": {
+      "auto": {
+        "assigned": 20,
+        "largest_peak": 512,
+        "ledger_sums": {
+          "flat_rows": 0,
+          "materialized_rows": 60,
+          "peak_reserved_bytes": 2144,
+          "refusals": 0,
+          "spill_bytes": 0
+        },
+        "outcomes": {
+          "ok": 20
+        },
+        "recorded": 20,
+        "traced": 20,
+        "with_exceptions": 2,
+        "work": {
+          "components": 29,
+          "corrections": 29039,
+          "counts": 22647003,
+          "descriptor_bytes": 2144,
+          "exceptions": 2,
+          "repeated": 93535,
+          "seeks": 11055053
+        }
+      },
+      "direct": {
+        "assigned": 20,
+        "largest_peak": 512,
+        "ledger_sums": {
+          "flat_rows": 0,
+          "materialized_rows": 60,
+          "peak_reserved_bytes": 2144,
+          "refusals": 0,
+          "spill_bytes": 0
+        },
+        "outcomes": {
+          "ok": 20
+        },
+        "recorded": 20,
+        "traced": 20,
+        "with_exceptions": 0,
+        "work": {
+          "components": 29,
+          "corrections": 0,
+          "counts": 36048030,
+          "descriptor_bytes": 2144,
+          "exceptions": 0,
+          "repeated": 0,
+          "seeks": 16053312
+        }
+      },
+      "exceptions": {
+        "assigned": 20,
+        "largest_peak": 512,
+        "ledger_sums": {
+          "flat_rows": 0,
+          "materialized_rows": 60,
+          "peak_reserved_bytes": 2144,
+          "refusals": 0,
+          "spill_bytes": 0
+        },
+        "outcomes": {
+          "ok": 20
+        },
+        "recorded": 20,
+        "traced": 20,
+        "with_exceptions": 13,
+        "work": {
+          "components": 29,
+          "corrections": 623536,
+          "counts": 89147290,
+          "descriptor_bytes": 2144,
+          "exceptions": 13,
+          "repeated": 3448693,
+          "seeks": 79415568
+        }
+      },
+      "off": {
+        "assigned": 20,
+        "largest_peak": 134217720,
+        "ledger_sums": {
+          "flat_rows": 0,
+          "materialized_rows": 15684966,
+          "peak_reserved_bytes": 634842704,
+          "refusals": 3,
+          "spill_bytes": 0
+        },
+        "outcomes": {
+          "client_timeout": 2,
+          "memory_limit": 5,
+          "ok": 12,
+          "timeout": 1
+        },
+        "recorded": 18,
+        "traced": 0,
+        "with_exceptions": 0,
+        "work": {
+          "components": 0,
+          "corrections": 0,
+          "counts": 0,
+          "descriptor_bytes": 0,
+          "exceptions": 0,
+          "repeated": 0,
+          "seeks": 0
+        }
+      }
+    },
+    "transitions": {
+      "auto": {
+        "client_timeout to ok": 2,
+        "memory_limit to ok": 5,
+        "ok to ok": 12,
+        "timeout to ok": 1
+      },
+      "direct": {
+        "client_timeout to ok": 2,
+        "memory_limit to ok": 5,
+        "ok to ok": 12,
+        "timeout to ok": 1
+      },
+      "exceptions": {
+        "client_timeout to ok": 2,
+        "memory_limit to ok": 5,
+        "ok to ok": 12,
+        "timeout to ok": 1
+      }
+    }
+  },
+  "by_shape": {
+    "anchored-unary": {
+      "assigned": 5,
+      "checked_rows": {
+        "auto": 2614841,
+        "direct": 2614841,
+        "exceptions": 2614841,
+        "off": 978222
+      },
+      "expected_rows": 2614841,
+      "modes": {
+        "auto": {
+          "assigned": 5,
+          "largest_peak": 512,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 15,
+            "peak_reserved_bytes": 864,
+            "refusals": 0,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "ok": 5
+          },
+          "recorded": 5,
+          "traced": 5,
+          "with_exceptions": 1,
+          "work": {
+            "components": 5,
+            "corrections": 3,
+            "counts": 5523735,
+            "descriptor_bytes": 864,
+            "exceptions": 1,
+            "repeated": 24,
+            "seeks": 1771412
+          }
+        },
+        "direct": {
+          "assigned": 5,
+          "largest_peak": 512,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 15,
+            "peak_reserved_bytes": 864,
+            "refusals": 0,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "ok": 5
+          },
+          "recorded": 5,
+          "traced": 5,
+          "with_exceptions": 0,
+          "work": {
+            "components": 5,
+            "corrections": 0,
+            "counts": 5780421,
+            "descriptor_bytes": 864,
+            "exceptions": 0,
+            "repeated": 0,
+            "seeks": 2028128
+          }
+        },
+        "exceptions": {
+          "assigned": 5,
+          "largest_peak": 512,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 15,
+            "peak_reserved_bytes": 864,
+            "refusals": 0,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "ok": 5
+          },
+          "recorded": 5,
+          "traced": 5,
+          "with_exceptions": 4,
+          "work": {
+            "components": 5,
+            "corrections": 445791,
+            "counts": 55521200,
+            "descriptor_bytes": 864,
+            "exceptions": 4,
+            "repeated": 2855408,
+            "seeks": 51178669
+          }
+        },
+        "off": {
+          "assigned": 5,
+          "largest_peak": 134217720,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 3623560,
+            "peak_reserved_bytes": 252463656,
+            "refusals": 1,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "memory_limit": 1,
+            "ok": 4
+          },
+          "recorded": 5,
+          "traced": 0,
+          "with_exceptions": 0,
+          "work": {
+            "components": 0,
+            "corrections": 0,
+            "counts": 0,
+            "descriptor_bytes": 0,
+            "exceptions": 0,
+            "repeated": 0,
+            "seeks": 0
+          }
+        }
+      },
+      "transitions": {
+        "auto": {
+          "memory_limit to ok": 1,
+          "ok to ok": 4
+        },
+        "direct": {
+          "memory_limit to ok": 1,
+          "ok to ok": 4
+        },
+        "exceptions": {
+          "memory_limit to ok": 1,
+          "ok to ok": 4
+        }
+      }
+    },
+    "joined-product": {
+      "assigned": 5,
+      "checked_rows": {
+        "auto": 4765494,
+        "direct": 4765494,
+        "exceptions": 4765494,
+        "off": 901612
+      },
+      "expected_rows": 4765494,
+      "modes": {
+        "auto": {
+          "assigned": 5,
+          "largest_peak": 64,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 15,
+            "peak_reserved_bytes": 320,
+            "refusals": 0,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "ok": 5
+          },
+          "recorded": 5,
+          "traced": 5,
+          "with_exceptions": 0,
+          "work": {
+            "components": 10,
+            "corrections": 0,
+            "counts": 3676379,
+            "descriptor_bytes": 320,
+            "exceptions": 0,
+            "repeated": 0,
+            "seeks": 2387749
+          }
+        },
+        "direct": {
+          "assigned": 5,
+          "largest_peak": 64,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 15,
+            "peak_reserved_bytes": 320,
+            "refusals": 0,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "ok": 5
+          },
+          "recorded": 5,
+          "traced": 5,
+          "with_exceptions": 0,
+          "work": {
+            "components": 10,
+            "corrections": 0,
+            "counts": 3676379,
+            "descriptor_bytes": 320,
+            "exceptions": 0,
+            "repeated": 0,
+            "seeks": 2387749
+          }
+        },
+        "exceptions": {
+          "assigned": 5,
+          "largest_peak": 64,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 15,
+            "peak_reserved_bytes": 320,
+            "refusals": 0,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "ok": 5
+          },
+          "recorded": 5,
+          "traced": 5,
+          "with_exceptions": 0,
+          "work": {
+            "components": 10,
+            "corrections": 0,
+            "counts": 3676379,
+            "descriptor_bytes": 320,
+            "exceptions": 0,
+            "repeated": 0,
+            "seeks": 2387749
+          }
+        },
+        "off": {
+          "assigned": 5,
+          "largest_peak": 0,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 8,
+            "peak_reserved_bytes": 0,
+            "refusals": 0,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "client_timeout": 2,
+            "ok": 2,
+            "timeout": 1
+          },
+          "recorded": 3,
+          "traced": 0,
+          "with_exceptions": 0,
+          "work": {
+            "components": 0,
+            "corrections": 0,
+            "counts": 0,
+            "descriptor_bytes": 0,
+            "exceptions": 0,
+            "repeated": 0,
+            "seeks": 0
+          }
+        }
+      },
+      "transitions": {
+        "auto": {
+          "client_timeout to ok": 2,
+          "ok to ok": 2,
+          "timeout to ok": 1
+        },
+        "direct": {
+          "client_timeout to ok": 2,
+          "ok to ok": 2,
+          "timeout to ok": 1
+        },
+        "exceptions": {
+          "client_timeout to ok": 2,
+          "ok to ok": 2,
+          "timeout to ok": 1
+        }
+      }
+    },
+    "optional-product": {
+      "assigned": 5,
+      "checked_rows": {
+        "auto": 9201213,
+        "direct": 9201213,
+        "exceptions": 9201213,
+        "off": 2540045
+      },
+      "expected_rows": 9201213,
+      "modes": {
+        "auto": {
+          "assigned": 5,
+          "largest_peak": 128,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 15,
+            "peak_reserved_bytes": 384,
+            "refusals": 0,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "ok": 5
+          },
+          "recorded": 5,
+          "traced": 5,
+          "with_exceptions": 0,
+          "work": {
+            "components": 9,
+            "corrections": 0,
+            "counts": 27954,
+            "descriptor_bytes": 384,
+            "exceptions": 0,
+            "repeated": 0,
+            "seeks": 15214
+          }
+        },
+        "direct": {
+          "assigned": 5,
+          "largest_peak": 128,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 15,
+            "peak_reserved_bytes": 384,
+            "refusals": 0,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "ok": 5
+          },
+          "recorded": 5,
+          "traced": 5,
+          "with_exceptions": 0,
+          "work": {
+            "components": 9,
+            "corrections": 0,
+            "counts": 27950,
+            "descriptor_bytes": 384,
+            "exceptions": 0,
+            "repeated": 0,
+            "seeks": 15214
+          }
+        },
+        "exceptions": {
+          "assigned": 5,
+          "largest_peak": 128,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 15,
+            "peak_reserved_bytes": 384,
+            "refusals": 0,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "ok": 5
+          },
+          "recorded": 5,
+          "traced": 5,
+          "with_exceptions": 4,
+          "work": {
+            "components": 9,
+            "corrections": 4,
+            "counts": 9270676,
+            "descriptor_bytes": 384,
+            "exceptions": 4,
+            "repeated": 183329,
+            "seeks": 9087341
+          }
+        },
+        "off": {
+          "assigned": 5,
+          "largest_peak": 126278784,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 7080988,
+            "peak_reserved_bytes": 243447416,
+            "refusals": 1,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "memory_limit": 2,
+            "ok": 3
+          },
+          "recorded": 5,
+          "traced": 0,
+          "with_exceptions": 0,
+          "work": {
+            "components": 0,
+            "corrections": 0,
+            "counts": 0,
+            "descriptor_bytes": 0,
+            "exceptions": 0,
+            "repeated": 0,
+            "seeks": 0
+          }
+        }
+      },
+      "transitions": {
+        "auto": {
+          "memory_limit to ok": 2,
+          "ok to ok": 3
+        },
+        "direct": {
+          "memory_limit to ok": 2,
+          "ok to ok": 3
+        },
+        "exceptions": {
+          "memory_limit to ok": 2,
+          "ok to ok": 3
+        }
+      }
+    },
+    "other-optional-star": {
+      "assigned": 5,
+      "checked_rows": {
+        "auto": 12985847,
+        "direct": 12985847,
+        "exceptions": 12985847,
+        "off": 1424958
+      },
+      "expected_rows": 12985847,
+      "modes": {
+        "auto": {
+          "assigned": 5,
+          "largest_peak": 192,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 15,
+            "peak_reserved_bytes": 576,
+            "refusals": 0,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "ok": 5
+          },
+          "recorded": 5,
+          "traced": 5,
+          "with_exceptions": 1,
+          "work": {
+            "components": 5,
+            "corrections": 29036,
+            "counts": 13418935,
+            "descriptor_bytes": 576,
+            "exceptions": 1,
+            "repeated": 93511,
+            "seeks": 6880678
+          }
+        },
+        "direct": {
+          "assigned": 5,
+          "largest_peak": 192,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 15,
+            "peak_reserved_bytes": 576,
+            "refusals": 0,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "ok": 5
+          },
+          "recorded": 5,
+          "traced": 5,
+          "with_exceptions": 0,
+          "work": {
+            "components": 5,
+            "corrections": 0,
+            "counts": 26563280,
+            "descriptor_bytes": 576,
+            "exceptions": 0,
+            "repeated": 0,
+            "seeks": 11622221
+          }
+        },
+        "exceptions": {
+          "assigned": 5,
+          "largest_peak": 192,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 15,
+            "peak_reserved_bytes": 576,
+            "refusals": 0,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "ok": 5
+          },
+          "recorded": 5,
+          "traced": 5,
+          "with_exceptions": 5,
+          "work": {
+            "components": 5,
+            "corrections": 177741,
+            "counts": 20679035,
+            "descriptor_bytes": 576,
+            "exceptions": 5,
+            "repeated": 409956,
+            "seeks": 16761809
+          }
+        },
+        "off": {
+          "assigned": 5,
+          "largest_peak": 133012384,
+          "ledger_sums": {
+            "flat_rows": 0,
+            "materialized_rows": 4980410,
+            "peak_reserved_bytes": 138931632,
+            "refusals": 1,
+            "spill_bytes": 0
+          },
+          "outcomes": {
+            "memory_limit": 2,
+            "ok": 3
+          },
+          "recorded": 5,
+          "traced": 0,
+          "with_exceptions": 0,
+          "work": {
+            "components": 0,
+            "corrections": 0,
+            "counts": 0,
+            "descriptor_bytes": 0,
+            "exceptions": 0,
+            "repeated": 0,
+            "seeks": 0
+          }
+        }
+      },
+      "transitions": {
+        "auto": {
+          "memory_limit to ok": 2,
+          "ok to ok": 3
+        },
+        "direct": {
+          "memory_limit to ok": 2,
+          "ok to ok": 3
+        },
+        "exceptions": {
+          "memory_limit to ok": 2,
+          "ok to ok": 3
+        }
+      }
+    }
+  },
+  "cohort": "07058437b789d83620e695d0ebef24155d6ea96e6053f8fbcaf2ee5a61fd5646",
+  "inputs": {
+    "auto": "dbd96607f70e1b88459743d93f336b4e7f953e97bd9be679ae6e393e7bfc11a1",
+    "direct": "ad497eb1918b6f31899649e944ee72e573ccb44079925ceefbd04186960b6fdb",
+    "exceptions": "e1136ea472b26d6145995f1f81c64c2b85f937841c6aeadc80c447da1cad0b06",
+    "off": "6ef5bb612da6344cde8f1f4f33ac0f6e366fb6bd5a201bca14d9baac05726acd"
+  },
+  "limits": {
+    "cache_mb": 64,
+    "grace": 2,
+    "max_bytes": 67108864,
+    "max_rows": 500000,
+    "memory_mb": 128,
+    "startup_timeout": 60,
+    "timeout": 3
+  },
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "panel": "mirrors",
+  "prior": {
+    "derived.json": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+    "sweep7-ids-counts.json": "0fc0540154e0636361a5cd5caf0dcc1e6588ce0175181df8d6f809094c4f4245",
+    "sweep7-ids.json": "e94e18de5e54574ff9538835a9b4904e7aa6aef91023b6009576c5caa356967c"
+  },
+  "rayon": 1,
+  "scratch_limit": 67108864,
+  "source": {
+    "manifest": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+    "triples": 1253567798
+  },
+  "worker": {
+    "revision": "6d9af114ea558f78c1e663cc5bab52e0309d45a5",
+    "sha256": "fa355a4ab69dbd63df274a42f4acde873fb1f6d5264c5c335d9788f2d59b7ac4"
+  }
+}

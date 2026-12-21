@@ -1,0 +1,25 @@
+{
+  "compared_to_direct": {
+    "auto": {
+      "added": 9,
+      "equal": 12,
+      "fewer": 2,
+      "more": 6,
+      "saved": 18399295
+    },
+    "exceptions": {
+      "added": 134867562,
+      "equal": 7,
+      "fewer": 3,
+      "more": 10,
+      "saved": 18406046
+    }
+  },
+  "inputs": {
+    "auto": "dbd96607f70e1b88459743d93f336b4e7f953e97bd9be679ae6e393e7bfc11a1",
+    "direct": "ad497eb1918b6f31899649e944ee72e573ccb44079925ceefbd04186960b6fdb",
+    "exceptions": "e1136ea472b26d6145995f1f81c64c2b85f937841c6aeadc80c447da1cad0b06",
+    "off": "6ef5bb612da6344cde8f1f4f33ac0f6e366fb6bd5a201bca14d9baac05726acd"
+  },
+  "per_query_forced_minimum": 33695296
+}

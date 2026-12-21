@@ -1,0 +1,208 @@
+//! A weighted count over independent mandatory stars with private
+//! optional arms. A root occurrence always contributes at least one row
+//! per OPTIONAL. Correct that baseline only at non-unit degrees.
+mod route;
+mod shape;
+mod stream;
+#[cfg(test)]
+mod tests;
+mod value;
+
+use crate::model::TermId;
+use crate::pattern::Slot;
+use crate::sparql::{GraphPattern, TriplePattern};
+use crate::storage::Snapshot;
+use crate::{Ctx, MemoryBudget, plan_trace};
+use shape::Proof;
+use stream::Spoke;
+use value::Mass;
+
+const MAX_ATOMS: usize = 16;
+#[derive(Clone, Copy)]
+enum Mode {
+    Direct,
+    Exceptions,
+    Auto,
+    Race,
+}
+impl Mode {
+    fn configured() -> Option<Self> {
+        match std::env::var("TL_OPTIONAL_MASS").as_deref() {
+            Ok("direct") => Some(Self::Direct),
+            Ok("exceptions") => Some(Self::Exceptions),
+            Ok("auto") => Some(Self::Auto),
+            Ok("race") => Some(Self::Race),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Default)]
+struct Work {
+    seeks: u128,
+    counts: u128,
+    repeated: u128,
+    corrections: u128,
+    components: usize,
+    exceptions: usize,
+    races: usize,
+    abandoned: u128,
+}
+
+impl Work {
+    fn probes(&self) -> u128 {
+        self.seeks + self.counts
+    }
+
+    fn record(&self, t: &mut plan_trace::Trace, mode: Mode) {
+        t.note("components", self.components);
+        t.note("exceptions", self.exceptions);
+        t.note("seeks", self.seeks);
+        t.note("counts", self.counts);
+        t.note("repeated", self.repeated);
+        t.note("corrections", self.corrections);
+        if matches!(mode, Mode::Race) {
+            t.note("races", self.races);
+            t.note("abandoned", self.abandoned);
+        }
+    }
+}
+
+struct Star<'a, S: Snapshot + ?Sized> {
+    graph: &'a S,
+    mandatory: &'a [Spoke],
+    optional: &'a [Spoke],
+}
+
+impl<S: Snapshot + ?Sized> Star<'_, S> {
+    fn weight(&self, key: TermId, known: Option<(usize, u64)>, work: &mut Work) -> Mass {
+        let mut weight = Mass::ONE;
+        for (i, spoke) in self.mandatory.iter().enumerate() {
+            let degree = match known {
+                Some((j, n)) if i == j => n,
+                _ => spoke.degree(self.graph, key, work),
+            };
+            if degree == 0 {
+                return Mass::ZERO;
+            }
+            weight = weight.times(degree.into());
+        }
+        weight
+    }
+
+    /// The first repeated optional spoke owns the correction. Keep testing
+    /// earlier degrees even after a zero in a conjunction. A failed arm
+    /// may still contain the first repeated spoke of a different live arm.
+    fn multiplier(&self, key: TermId, owner: Option<(usize, u64)>, work: &mut Work) -> Mass {
+        let mut mass = Mass::ONE;
+        let mut group = 0;
+        let mut product = Mass::ONE;
+        for (i, spoke) in self.optional.iter().enumerate() {
+            if group != spoke.group {
+                mass = mass.times(product.padded());
+                product = Mass::ONE;
+                group = spoke.group;
+            }
+            let degree = match owner {
+                Some((j, n)) if i == j => n,
+                _ => spoke.degree(self.graph, key, work),
+            };
+            if degree > 1 && owner.is_some_and(|(j, _)| i < j) {
+                return Mass::ONE;
+            }
+            product = product.times(degree.into());
+        }
+        mass.times(product.padded())
+    }
+
+    fn base(&self, key: TermId, first: usize, n: u64, correct: bool, work: &mut Work) -> Mass {
+        let w = self.weight(key, Some((first, n)), work);
+        if correct || w == Mass::ZERO {
+            w
+        } else {
+            w.times(self.multiplier(key, None, work))
+        }
+    }
+
+    fn correction(&self, key: TermId, owner: usize, degree: u64, work: &mut Work) -> Mass {
+        if degree <= 1 {
+            return Mass::ZERO;
+        }
+        work.repeated += 1;
+        let w = self.weight(key, None, work);
+        if w == Mass::ZERO {
+            return w;
+        }
+        let extra = self.multiplier(key, Some((owner, degree)), work).excess();
+        if extra != Mass::ZERO {
+            work.corrections += 1;
+        }
+        w.times(extra)
+    }
+}
+
+fn execute<S: Snapshot + ?Sized>(
+    proof: &Proof<'_>,
+    mode: Mode,
+    graph: &S,
+    budget: Option<&MemoryBudget>,
+    compile: impl Fn(&TriplePattern) -> [Slot; 3],
+    check: &dyn Fn(),
+    trace: &mut Option<plan_trace::Trace>,
+) -> Option<u64> {
+    let bytes = proof.width().checked_mul(size_of::<Spoke>())? as u64;
+    if let Some(t) = trace {
+        t.note("descriptor_bytes", bytes)
+    }
+    let _held = budget.map(|b| b.try_charge(bytes)).transpose().ok()?;
+    let mut buffer = Vec::with_capacity(proof.width());
+    let mut work = Work::default();
+    let mut count = Mass::ONE;
+    proof.visit(|key, parts| {
+        check();
+        buffer.clear();
+        buffer.extend(parts.map(|(p, group)| Spoke::new(compile(p), key, group)));
+        let required = buffer.partition_point(|s| s.group == 0);
+        let (mandatory, optional) = buffer.split_at(required);
+        let star = Star {
+            graph,
+            mandatory,
+            optional,
+        };
+        count = count.times(route::count(&star, mode, &mut work, check));
+        count != Mass::ZERO
+    });
+    if let Some(t) = trace {
+        work.record(t, mode)
+    }
+    Some(count.exact())
+}
+
+impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    pub(super) fn try_star_product(&self, inner: &GraphPattern) -> Option<u64> {
+        let mode = Mode::configured()?;
+        let proof = Proof::recognize(inner, |v| self.var(v))?;
+        let mut trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
+        let result = on_data!(self, |g| execute(
+            &proof,
+            mode,
+            g,
+            self.budget,
+            |p| self.slots(p),
+            &|| self.check(),
+            &mut trace
+        ));
+        if let Some(mut t) = trace {
+            t.note(
+                "outcome",
+                if result.is_some() {
+                    "accepted"
+                } else {
+                    "budget"
+                },
+            );
+            t.finish("optional-mass", usize::from(result.is_some()));
+        }
+        result
+    }
+}
