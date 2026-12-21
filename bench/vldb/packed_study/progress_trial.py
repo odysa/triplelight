@@ -50,7 +50,7 @@ def measure(args, release, tag, texts, answers, emit):
     return not failed
 
 
-def diagnose(args, release, group, arm, texts, answers, emit):
+def diagnose(args, release, group, arm, texts, answers, emit, *, sequence=None):
     """Replay two cycles separately. Preserve a checked trace for every individual request."""
     cmd = [release / "wdbench-ids", args.store, str(args.cache_mb), str(args.timeout),
            str(args.memory_mb), str(args.max_rows), str(args.max_bytes)]
@@ -62,7 +62,7 @@ def diagnose(args, release, group, arm, texts, answers, emit):
                 ready = proc.stdout.readline(128).strip()
                 require(ready == f"ready {TRIPLES}".encode(), "wrong diagnostic graph")
             start = os.fstat(trace.fileno()).st_size
-            for cycle, query in calls(group, 1):
+            for cycle, query in (calls(group, 1) if sequence is None else sequence):
                 with deadline(args.timeout + args.grace):
                     row, body = embedded(proc, texts[query].encode(), args.max_bytes)
                 check_answer(row, body, answers[query])

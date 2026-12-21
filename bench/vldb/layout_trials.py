@@ -231,10 +231,10 @@ def process(pid):
         return {}
 
 
-def drain(args, release, db, mode, text, tag, answers, emit):
+def drain(args, release, db, mode, text, tag, answers, emit, *, evict_pages=True):
     args.store = db
     command = release / EXECUTABLES[mode == "ids"]
-    resident = evict(db)
+    resident = evict(db) if evict_pages else None
     with session(mode, command, args) as worker:
         start = time.perf_counter_ns()
         worker.start()
