@@ -128,11 +128,7 @@ fn private_chains_restore_one_arrival_without_a_second_purchase() {
 #[test]
 fn ordered_controls_require_strict_positive_factor_bags() {
     let graph = Triples::new(&[[1, 8, 2], [2, 8, 1]]);
-    let cfg = Config {
-        mode: Mode::Meeting,
-        trace: None,
-        log: None,
-    };
+    let cfg = Config::new(Mode::Meeting);
     let one = [(TermId(1), 1)];
     for plan in [Strategy::ContactSorted, Strategy::ContactCompact] {
         for invalid in [
