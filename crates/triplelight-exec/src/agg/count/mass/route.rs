@@ -30,17 +30,18 @@ pub(super) fn count<S: Snapshot + ?Sized>(
         return rows.into();
     }
     let anchor = |correct| Route::new(star, first, rows, correct);
-    if matches!(mode, Mode::Intersect)
-        && let Some(answer) = super::intersect::try_count(star, rows, work, check)
+    if matches!(mode, Mode::Intersect | Mode::Union)
+        && let Some(answer) =
+            super::intersect::try_count(star, rows, matches!(mode, Mode::Union), work, check)
     {
         return answer;
     }
-    if matches!(mode, Mode::Race | Mode::Intersect) && !star.optional.is_empty() {
+    if matches!(mode, Mode::Race | Mode::Intersect | Mode::Union) && !star.optional.is_empty() {
         return anchor(false).race(anchor(true), work, check);
     }
     let sparse = !star.optional.is_empty()
         && match mode {
-            Mode::Direct | Mode::Race | Mode::Intersect => false,
+            Mode::Direct | Mode::Race | Mode::Intersect | Mode::Union => false,
             Mode::Exceptions => true,
             Mode::Auto => {
                 singleton

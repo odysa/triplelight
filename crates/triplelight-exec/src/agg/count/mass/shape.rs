@@ -159,6 +159,32 @@ impl<'a> Proof<'a> {
             .unwrap_or(0)
     }
 
+    /// Upper bound before any dictionary access. A compiled constant
+    /// can remove a posting, never introduce another repeatable one.
+    pub(super) fn union_width(&self) -> usize {
+        let mut width = 0;
+        self.visit(|_, atoms| {
+            let (mut base, mut optional, mut binary) = (0, 0, 0);
+            for (triple, group) in atoms {
+                if group == 0 {
+                    base += 1;
+                } else {
+                    optional += 1;
+                    if matches!(triple.subject, TermPattern::Variable(_))
+                        && matches!(triple.object, TermPattern::Variable(_))
+                    {
+                        binary += 1;
+                    }
+                }
+            }
+            if base == 1 && binary > 1 {
+                width = width.max(optional);
+            }
+            true
+        });
+        width
+    }
+
     pub(super) fn visit(
         &self,
         mut apply: impl FnMut(usize, &mut dyn Iterator<Item = (&'a TriplePattern, u8)>) -> bool,

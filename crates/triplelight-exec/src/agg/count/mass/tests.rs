@@ -75,6 +75,14 @@ fn field(trace: &str, name: &str) -> u128 {
         .unwrap()
 }
 
+fn heads(line: &str) -> u128 {
+    if line.contains("heads_bytes=") {
+        field(line, "heads_bytes")
+    } else {
+        0
+    }
+}
+
 fn check(snap: &MemSnap, body: &str, expected: Option<i64>, accepted: bool) -> String {
     let text = format!("SELECT (COUNT(*) AS ?n) WHERE {{ {body} }}");
     let reference = Options {
@@ -117,7 +125,7 @@ fn check(snap: &MemSnap, body: &str, expected: Option<i64>, accepted: bool) -> S
     if let Some(t) = line {
         assert!(t.contains("outcome=accepted"));
         assert_eq!(
-            field(t, "descriptor_bytes"),
+            field(t, "descriptor_bytes") + heads(t),
             budget.report().unwrap().peak_reserved_bytes as u128
         );
     }
@@ -127,7 +135,7 @@ fn check(snap: &MemSnap, body: &str, expected: Option<i64>, accepted: bool) -> S
 fn supported(mode: &str) {
     let active = matches!(
         mode,
-        "exceptions" | "direct" | "auto" | "race" | "intersect"
+        "exceptions" | "direct" | "auto" | "race" | "intersect" | "union"
     );
     let snap = fixture();
     let separate = format!("{ANCHOR} {P} {Q}");
@@ -176,7 +184,24 @@ fn supported(mode: &str) {
         return;
     }
     let line = check(&snap, &separate, Some(10), true);
-    assert_eq!(field(&line, "exceptions"), u128::from(mode == "exceptions"));
+    assert_eq!(
+        field(&line, "exceptions"),
+        u128::from(matches!(mode, "exceptions" | "union"))
+    );
+    if mode == "union" {
+        assert_eq!(field(&line, "unions"), 1);
+        assert_eq!(field(&line, "sources"), 2);
+        assert_eq!(field(&line, "aliases"), 0);
+        assert_eq!(heads(&line), u128::from(intersect::workspace(2)));
+        let alias = check(
+            &snap,
+            &format!("{ANCHOR} {P} OPTIONAL {{ ?k <urn:p> ?y }}"),
+            Some(12),
+            true,
+        );
+        assert_eq!(field(&alias, "sources"), 1);
+        assert_eq!(field(&alias, "aliases"), 1);
+    }
     if mode == "intersect" {
         assert_eq!(field(&line, "intersections"), 0);
         assert_eq!(field(&line, "races"), 1);
@@ -199,8 +224,9 @@ fn supported(mode: &str) {
         true,
     );
     assert_eq!(field(&line, "exceptions"), u128::from(mode != "direct"));
-    if mode == "intersect" {
+    if matches!(mode, "intersect" | "union") {
         assert_eq!(field(&line, "intersections"), 1);
+        assert_eq!(heads(&line), 0);
         assert_eq!(field(&line, "meetings"), 2);
         assert_eq!(field(&line, "races"), 0);
         assert_eq!(field(&line, "abandoned"), 0);
@@ -328,8 +354,10 @@ fn unsupported(snap: &MemSnap) {
 fn charged(snap: &MemSnap, body: &str) {
     let line = check(snap, body, Some(10), true);
     let bytes = u64::try_from(field(&line, "descriptor_bytes")).unwrap();
+    let extra = heads(&line) as u64;
+    let full = bytes + extra;
     let text = format!("SELECT (COUNT(*) AS ?n) WHERE {{ {body} }}");
-    for limit in [bytes - 1, bytes] {
+    for limit in [bytes - 1, bytes, full - 1, full] {
         let budget = MemoryBudget::new(limit).with_accounting();
         let options = Options {
             memory_budget: Some(&budget),
@@ -341,12 +369,23 @@ fn charged(snap: &MemSnap, body: &str) {
             .iter()
             .find(|s| s.contains("strategy=optional-mass "))
             .unwrap();
-        if limit == bytes {
+        if limit >= bytes {
             let QueryResult::Solutions { rows, .. } = answer.unwrap() else {
                 unreachable!()
             };
             assert_eq!(rows, vec![vec![Some(int(10))]]);
-            assert_eq!(budget.report().unwrap().peak_reserved_bytes, bytes);
+            let declined = limit < full;
+            let report = budget.report().unwrap();
+            assert_eq!(
+                report.peak_reserved_bytes,
+                if declined { bytes } else { full }
+            );
+            if extra != 0 {
+                assert_eq!(field(tr, "heads_refused"), u128::from(declined));
+                assert_eq!(field(tr, "unions"), u128::from(!declined));
+                assert_eq!(field(tr, "races"), u128::from(declined));
+                assert_eq!(report.refusals, u64::from(declined));
+            }
             assert!(tr.contains("outcome=accepted"));
         } else {
             assert!(tr.contains("outcome=budget"));
@@ -375,6 +414,7 @@ fn forced_and_automatic() {
         "auto",
         "race",
         "intersect",
+        "union",
     ] {
         let mut child = std::process::Command::new(std::env::current_exe().unwrap());
         child
