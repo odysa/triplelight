@@ -19,7 +19,7 @@ synthetic graph, the geometric mean speedup over nine warm HTTP
 queries was 10.34. One intersection slowed slightly. On an
 expanded YAGO projection, an
 experimental class index and packed dictionary reduced component
-size from 26.52 to 11.68 MB. In twelve timed WDBench sweeps
+size from 26.52 to 11.68 MB. In fourteen timed WDBench sweeps
 on 1.25 billion triples, the same 1,211 of 2,658 answers
 matched independent typed references. Ten queries reached the
 bound-pair operator in a diagnostic run. On the nine verified
@@ -494,24 +494,17 @@ each step. It carries exhaustion to exhaustion and direct hits
 to class hits. A return to the seed's class can supply a positive
 arrival even when it enqueues nothing.
 
-For a raw meeting, take the forward list out of $v$ and reverse
-list into $u$ that supplied it. Let $x$ be the least common ID
-of these two lists. Both prefixes have reached $x$. The edges
-$v\to x\to u$ make it live in both directions. Any earlier
-forward neighbor with $S(x)$ would also lead to $u$, contradicting
-minimality. Similarly no earlier reverse neighbor shares $O(x)$.
-Both lists therefore keep $x$. If either expansion was omitted,
-its earlier copy already delivered $x$. Conversely every retained
-literal occurred in the corresponding raw prefix.
-
-In fact each cursor can [store a minimum](role-reuse.md) per
-live continuation class across *all* lists visited so far.
-If a prior forward list had delivered $y<x$ with $S(y)=S(x)$,
-the reverse list that supplied $x$ would contain $y$ earlier
-too. That contradicts minimality in the raw prefixes. The same
-holds for reverse lists and $O$. Update minima even after the
-class has expanded, and count only positive arrivals. A seed
-can have a first positive return through a different class member.
+Let $x$ be the least common positive arrival in the two raw
+prefixes. Edges $v\to x\to u$ make it live in both directions.
+If *any* forward list had delivered $y<x$ with $S(y)=S(x)$,
+then $y\to u$ and the reverse list into $u$ must already have
+delivered $y$, contradicting minimality. The symmetric argument
+uses $O$ in reverse. Both lists therefore keep $x$. If either
+expansion was omitted, its earlier copy already delivered $x$.
+Conversely each retained ID appeared in the raw prefix. This
+also proves that each cursor can [store a minimum](role-reuse.md)
+per live continuation class across all lists. Update minima
+even after expansion, including positive returns through an alias.
 
 For roots sharing a class take the maximum of their mapped
 lengths, at most their sum. Every previously certified pair
@@ -521,15 +514,12 @@ applies at every state of a stream. An increase in a class
 maximum is bounded by the sum of positive raw increases, so
 the offline cost cannot rise at a fixed live-event capacity.
 
-The paired policy is thus within twice the raw optimum even
-on the filtered tapes. It can nevertheless cost almost twice its
-own raw run. [Three ordered pivots](role-refinement.md) suffice
-for this reversal. With different list orders even the literal
-claim fails. Two lists can enumerate twins in opposite orders
-and retain disjoint first IDs. With the first $\ell$ exterior
-labels below, additionally keep the first $\ell$ eligible IDs
-of every list. A global first $\ell$ arrival must occur among
-the first $\ell$ eligible IDs of its list.
+The paired policy stays within twice the raw optimum but can
+cost almost twice its own raw run on [three pivots](role-refinement.md).
+Opposite orders can retain different twins and lose a literal
+meeting. For the first $\ell$ exterior labels below, also keep
+each list's first $\ell$ eligible IDs. They contain every global
+first-$\ell$ arrival.
 
 In the 39-triple example the meeting optimum and paired cost
 fall from 17 and 30 to 8 and 14 with empty expansions charged,
@@ -831,11 +821,15 @@ empty results. This is an untimed check of the reference data.
 
 ### 6.2 Space versus access
 
-The [billion-triple import](../perf-vldb-wave48.md) at `093305c9`
-processed 577,740 coded triples/s at 7.154 GiB peak RSS. Scratch
-peak is unknown. SPO, dictionary and manifest alone cost
-8.617 bytes per triple. We therefore measured what sharing
-another order saves and what the reader pays to recover it.
+The [billion-triple import](../perf-vldb-wave48.md) processed
+577,740 coded triples/s at 7.154 GiB peak RSS. Scratch peak
+is unknown. The stored graph has at most 825,288,511 subject–predicate
+groups and 305,877,616 distinct objects. These counts
+[bound](https://github.com/odysa/triplelight/blob/9314e4d64c9aca4b66ca9f5b313d75ce0a028634/docs/unified-succinct.md)
+a succinct image at 8.96 GB. Reusing the 3.09 GB lexical and
+manifest allowance gives a conditional **9.607 bytes per triple**.
+This calculation assumes stable term IDs. A build at this scale
+remains unverified.
 
 The [layout experiment](../shared-layout-study.md) used three
 synthetic fixtures, 17 choices and two mirrored builds apiece.
@@ -1127,6 +1121,35 @@ HTTP hit the byte cap with count unknown. Its HDT reference
 normalizes one blank node. Each job rejected 44 other answers for
 unsupported blanks.
 
+What would more working memory buy? An [answer-size
+audit](output_limits/archived.md) places 836 results above the
+100,000-row cap independently of these workers. Another 29
+under-limit answers contain blank nodes the frozen scorer rejects.
+Even with infinite execution resources, this limits the score to
+1,793 of 2,658. Accepting size evidence from the store snapshot
+lowers that ceiling to 1,631. In each meeting run, 508 of 752
+memory refusals already exceed the row cap under that assumption.
+
+**Figure 5. Delivery limits on WDBench.** Bars show shares of all
+assignments and of memory refusals in each meeting sweep. Over
+denotes independent evidence above the row cap. Extra adds cases
+supported only by the snapshot. Blank counts independently witnessed
+under-limit blanks. Other includes seven small refusals and cases
+without a conclusive classification.
+
+| Cases | Typed | Over | Extra | Blank | Other |
+|---|---:|---:|---:|---:|---:|
+| Assigned | 1,211 | 836 | 162 | 29 | 420 |
+| Memory | 0 | 348 | 160 | 1 | 243 |
+
+Aggregation changes this constraint. On seven disconnected
+OPTIONAL queries that exceeded memory, HDT enumerated 82,508,043
+component occurrences. Pairing them within each query yields
+744,927,942,087 rows in total. All seven exceed the cap, one
+even though both components fit. [Nine plans](../../bench/vldb/wdbench/factor_hdt.md)
+returned the correct integer on all 47 derived counts, including
+these seven. The original SELECT score stays unchanged.
+
 Among 1,211 matched cases, 541 ID and 728 HTTP clocks increased.
 Geometric means of the paired ratios were 1.229 and 1.004.
 The ID jobs each used a single worker and reached the 12 GiB
@@ -1135,16 +1158,19 @@ history and the timing of failures differed between jobs. In
 `c2rpqs/143` the timeout became a cap on 709,993 rows. That change
 accelerates the job without adding a completed answer.
 
-[Eight more sweeps](attribution.md) used forward, reverse,
-degree-based and shared paired search on each interface.
-All verified the same 1,211 answers. The five HTTP policies
+[Ten further sweeps](attribution.md) used forward, reverse,
+degree-based, independent and shared paired search per interface.
+All verified the same 1,211 answers. The six HTTP policies
 improved the geometric mean on the nine observed completions
 by factors of 1.89 to 4.01. With the other 1,202 clocks fixed,
 even 4.01 contributes only $4.01^{9/1211}=1.010$ overall.
-All five lost on those other queries. The largest overall ID
+All six ratios fell below one on the others. The largest ID
 ratio, 1.319 for the degree heuristic, included a ratio of
-1.308 outside the nine. The separate observer and one sweep
-per policy cannot attribute these changes to CRJ.
+1.308 outside the nine. If all ten observed cases took zero
+time and every other control clock stayed fixed, typed p99 could
+fall only to 3.417 s for IDs and 3.062 s for HTTP. Meeting fell
+below both [floors](attribution.md), so clocks outside the ten
+changed. One sweep per policy cannot establish why.
 
 A [wide replay](https://github.com/odysa/triplelight/blob/6178647dce6993ab8e6a47678ee02f2952796d75/bench/vldb/crj/bounded_replay.md)
 outside these caps exposes why counts alone are unsafe. For
@@ -1210,57 +1236,61 @@ savings and 99.1% of the HTTP savings reported for the main comparison.
 On these completions the simpler forward policy already captured
 most of the savings and had the lowest total of the three.
 
-For `/143`, [sharing fan prefixes](https://github.com/odysa/triplelight/blob/44e509f319fba01cfd56dd35ea0681dfe647f6f9/docs/crj-fan-prefix-proof.md)
-reduced 15,207,731 positions to 2,815,825 calls at the same
-413,014 distinct pairs and 647,158 meeting events. Eleven of
-32 attempts still exhausted memory.
-
-A [producer change](../crj-corpus-extensions-results.md)
-raised completions from nine to thirteen on fifteen selected
-queries in each of four passes per interface. Empty `/124`
-slowed by 138 ms for HTTP. Of 850 assignments, 486 matched,
-332 exhausted memory, sixteen timed out and sixteen exceeded
-output limits. Another interruption left 45 unknown. A
-[follow-up](https://github.com/odysa/triplelight/blob/9e5647aee386466bc6247fbe7cf02ddaac60a4e3/docs/crj-corpus-v3-results.md)
-with larger caps streamed seeds on `/217` and recovered all
-183 rows. Across eleven selected queries, 627 of 660 attempts
-matched HDT, 30 exhausted memory and three timed out.
+For `/143`, [shared fan prefixes](https://github.com/odysa/triplelight/blob/44e509f319fba01cfd56dd35ea0681dfe647f6f9/docs/crj-fan-prefix-proof.md)
+cut 15,207,731 positions to 2,815,825 calls at unchanged traversal
+work. Eleven of 32 attempts still exhausted memory. Changing the
+[producer](../crj-corpus-extensions-results.md) raised completions
+from nine to thirteen on fifteen selected queries per pass.
+At [wider limits](https://github.com/odysa/triplelight/blob/9e5647aee386466bc6247fbe7cf02ddaac60a4e3/docs/crj-corpus-v3-results.md),
+627 of 660 attempts matched HDT, 30 exhausted memory and three
+timed out. None changes Table 4.
 
 ### 6.8 Do class compression and traversal compose?
 
-On a ten-million-triple skew graph, the [adaptive strip study](https://github.com/odysa/triplelight/blob/36c5312c6440bf9d7d14c88726c1491b5e4d47bb/docs/unified-adaptive.md)
-reduced index bytes per triple from 17.22 to 5.88 by switching
-from chronological to online placement. The change cut requested
-bytes on 24 two-key probes by over two orders of magnitude
-but increased them on 24 exact hits. All scanned and probed
-counts and rolling digests matched.
+On expanded [YAGO](https://doi.org/10.1145/3626772.3657876),
+a single SPO order costs less than every compressed alternative
+in Table 7. The same 106 ID operations then decode over 48
+million triples. D and E use fewer than half the index bytes
+of A, with 152 reported decodes each. Navigation alone takes
+64% of D. F reaches the same decode count with a larger index
+than A. A decoded tuple does not price a rank lookup or a
+grammar expansion.
 
-The [next encoding](attribution.md) reduced the online image
-from 58.76 to 51.58 MB. Its maximum queued rows rose from
-263,512 to 406,431. Smaller indexes can require larger scan
-buffers even for the same ordered results.
+**Table 7. [Ordered kernels](../../bench/results/unified-yago/README.md) on 1,001,790 triples.**
+Index MB includes navigation (Nav). Total B/triple adds 10.43 MB
+for terms and manifest. Peak is maximum build RSS in MiB from
+sorted integer input. Each mirrored start checked 36 intersections,
+17 joins and their scalar versions. Decodes count triples per
+packet. These shared-host tests exclude SPARQL and term conversion.
 
-The [separate-role builder](role-components.md) groups 32-bit ranks
-and marks removed rows with one bit each. In 40 builds over
-five graphs, four methods in mirrored order reproduced the
-same respective images. The ten-million-triple image occupied
-28,682,776 bytes without a dictionary. Reference process peaks
-were 1,088–1,090 MB versus 487–488 MB using ranks. Both
-measurements begin with coded input on a shared host.
+| Layout | Index | Nav | Total | Peak | Decodes |
+|---|---:|---:|---:|---:|---:|
+| A four | 16.09 | 0.56 | 26.47 | 52.4 | 7,624 |
+| B six | 24.95 | 0.85 | 35.32 | 52.8 | 7,624 |
+| C shared | 15.21 | 0.59 | 25.60 | 52.8 | 7,624 |
+| D succinct | 7.83 | 4.99 | 18.23 | 58.6 | 152 |
+| E strips | 7.73 | 2.98 | 18.13 | 93.8 | 152 |
+| F stars | 18.18 | 2.21 | 28.56 | 152.6 | 152 |
+| Plain one | 5.95 | 0.06 | 16.36 | 57.5 | 48,118,872 |
+| Plain six | 69.96 | 0.38 | 80.24 | 121.9 | 30,802 |
 
-Where does the space go on [YAGO](https://doi.org/10.1145/3626772.3657876)?
-On the expanded projection, replacing the native indexes with a
-succinct relation using alphabet cuts reduced 26.52 MB to 13.79 MB
-including terms. Separate roles then saved 0.76 MB. Packing the
-dictionary saved another 1.35 MB. Of the final 11.68 MB, 9.08 MB
-are dictionary, 2.60 MB index and 170 bytes manifest. This is
-**11.66 bytes per triple**, compared with **12.30** on compact
-YAGO. These are experimental component sums. The corresponding
-reader passed 148 of 152 primary requests on each view, including
-diagnostics. One request accounted for all four memory refusals
-per view.
+On the same IDs, [alphabet cuts](role-components.md) reduce the
+18.26 MB total for D to 13.79 MB. Separate roles save 0.76 MB,
+then packing the dictionary saves 1.35 MB. The resulting
+11.66 bytes per triple include 9.08 MB dictionary, 2.60 MB index
+and a 170-byte manifest. Compact YAGO still needs 12.30 bytes
+per triple. These experimental components passed 148 of 152
+primary requests per view. One query accounted for all four
+memory refusals on each.
 
-**Table 7. Search after grouping.** Each pair of columns gives
+On ten million skewed triples, a [strip encoding](attribution.md)
+reduced E from 58.76 to 51.58 MB but increased maximum queued
+rows from 263,512 to 406,431. The separate-role builder used
+32-bit ranks and a deletion bitmap to reproduce a 28.68 MB index
+at 487–488 MB peak RSS, down from 1,088–1,090 MB. Both experiments
+start with coded data.
+
+**Table 8. Search after grouping.** Each pair of columns gives
 the exact minimum and paired cost with literal meetings.
 R means raw, J joint and S separate roles with the live marks of
 Theorem 1. The last six rows cover both YAGO views. They coincide
@@ -1293,34 +1323,18 @@ better one-way direction. Forward and reverse took 2,252 and
 
 The [first reader](role-refinement.md) completed 240 of 250
 attempts, the [positional reader](role-exposure.md) 1,056 of
-1,068. Every completed count and logical trace total matched
-the independent replay. All 22 refusals were reverse scans on
-the skew graph at 4,194,304 query records. Streaming aliases
-and filtering them at the cursor returned exactly the same
-events as using prepared marks. Across 176 completed pairs it
-needed more alias reads in 90 and a higher peak in 44. With
-[one root at a time](role-retirement.md), all 312 one-way
-attempts completed at their predicted maxima. The twelve
-previously refused configurations needed at most 1,256,563
-records. These tests use supplied endpoint weights.
+1,068. Every completed count and logical trace total matched.
+All refusals were reverse skew scans at 4,194,304 query records.
+[Retiring](role-retirement.md) one root at a time completed all
+312 one-way attempts at their predicted peaks. The twelve
+previously refused configurations used at most 1,256,563 records.
 
-Retiring the forward cursor after each row lowered all 468
-paired peaks against measured baselines, 96 of which ran later.
-In [2,652 further trials](role-support.md), filtering direct
-keys lowered 754 of 780 peaks. Closing columns at exhaustion
-or complete coverage lowered 346 of 468 paired peaks further.
-
-**Can a smaller proof use more memory?** On all 156 meeting
-configurations, storing minima lowered logical peaks. Wider
-entries raised occupied bytes on 35. Delaying insertion of
-the seed until a positive return lowered occupancy on all
-156 against the eager minimum. Separate tables for one-word
-keys and three-word exceptions still raised usable capacity
-on eight YAGO subclass cases. A [shared vector](role-vector.md)
+Peak records can mislead. Across 156 meeting configurations,
+storing minima always lowered record counts. Wider entries
+raised occupied bytes on 35. A [shared vector](role-vector.md)
 for at most eight entries lowered steady capacity on 132 and
-tied on 24, but accounting for conversion exposed 16 higher
-peaks. These [charges](role-worker.md) exclude allocator and
-process overhead.
+tied on 24, yet conversion exposed 16 higher peaks. These
+[charges](role-worker.md) exclude allocator and process overhead.
 
 **Does delayed direct evidence matter?** On a weighted
 two-by-two [stress case](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard-forecast.md)
@@ -1347,32 +1361,15 @@ effect, particularly on a shared host.
 
 ### 6.9 External controls
 
-At `b1ee041a` an [earlier study](../perf-vldb-wave50.md) ran
-54 generated requests on one N2 boot. Each arm had a 24 GiB
-cgroup without swap. Six paired starts alternated order, with
-one warm and one timed pass. Containerized QLever cleared its
-result cache per request. Other engines ran natively. HTTP drained
-SELECT JSON and the owned interface built RDF terms.
-
-**Table 8. Historical warm controls.** Median over six blocks of
-within-block geometric mean peer time divided by TripleLight time.
-BSBM pc28500 and WatDiv SF100 had twenty distinct requests each.
-LUBM 100 had fourteen labels and twelve distinct texts.
-
-| Peer and interface | BSBM | LUBM | WatDiv |
-|---|---:|---:|---:|
-| Oxigraph 0.5.14 HTTP | 2.983 | 11.224 | 12.855 |
-| Fuseki 6.4.0 HTTP | 14.186 | 18.783 | 13.942 |
-| QLever `173d20c` HTTP | Withheld | 12.030 | 21.024 |
-| Oxigraph 0.5.14 owned | 5.088 | 25.534 | 34.657 |
-
-Two BSBM QLever launches had startup and metadata failures. On the
-completed attempt 13/20 texts differed from the strict Fuseki
-reference in every block. In a [separate study](../perf-vldb-wave22.md)
-with unequal limits and one start, Virtuoso 7.2.18-dev passed
-14/14 LUBM, 20/20 WatDiv and 13/20 BSBM comparisons. Explicit
-string typing affected BSBM. Both studies predate the combined
-operator.
+An [earlier warm comparison](../perf-vldb-wave50.md) predates
+the combined operator. Six paired blocks on one N2 boot used
+24 GiB per arm and no swap. Across BSBM, LUBM and WatDiv, median
+geometric peer-to-TripleLight HTTP ratios ranged from 2.98 to
+12.86 for Oxigraph and 13.94 to 18.78 for Fuseki. We withhold
+QLever on BSBM. After two failed starts, 13 of 20 texts differed
+from the Fuseki reference in every block. A [separate study](../perf-vldb-wave22.md)
+with unequal limits found seven BSBM discrepancies on Virtuoso.
+Explicit string typing mattered.
 
 ## 7. Related work
 
@@ -1489,7 +1486,7 @@ term decoding, memory limits and cache state.
 ## Artifact guide
 
 Run `python3 -B -m docs.vldb.evidence` for the eight tables
-and Figures 3 and 4. See [the example](example/README.md) for
+and Figures 3–5. See [the example](example/README.md) for
 the native workers, original inputs and registration sequence.
 Reproducing the [WDBench audit](rescore_full.py) also needs the
 [mapped graph](../../bench/vldb/wdbench/README.md) and pinned binaries.

@@ -1,0 +1,33 @@
+"""Reject double counting, changed status classes and malformed conditional ceilings."""
+
+import unittest
+
+from . import delivery
+
+
+class Delivery(unittest.TestCase):
+    def setUp(self):
+        self.data = delivery.load("wd-output-limits/union.json")
+
+    def test_disjoint(self):
+        rows = delivery.coverage(self.data)
+        self.assertEqual([sum(row) for _, row in rows], [2658, 752])
+        self.assertEqual([row[0] for _, row in rows], [1211, 0])
+        self.assertEqual([row[3] for _, row in rows], [29, 1])
+
+    def test_conditional(self):
+        self.data["corpus"]["combined_comparison_ceiling"] += 1
+        with self.assertRaises(ValueError):
+            delivery.coverage(self.data)
+
+    def test_reclassification(self):
+        statuses = self.data["attempts"]["full-crj1-http-meeting"]["statuses"]
+        statuses["memory_limit"]["blank"] -= 1
+        statuses["memory_limit"]["within_rows"] += 1
+        with self.assertRaises(ValueError):
+            delivery.coverage(self.data)
+
+    def test_status_types(self):
+        self.data["attempts"]["full-crj1-ids-meeting"]["statuses"]["ok"]["within_rows"] = 1211.0
+        with self.assertRaises(ValueError):
+            delivery.coverage(self.data)
