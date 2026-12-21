@@ -1,5 +1,6 @@
 //! Joins of materialized solution sets (subquery results joined back into the outer rows, OPTIONAL's merge).
 mod optional;
+pub(super) mod projection;
 mod spilled;
 use crate::{Row, UNBOUND};
 use crate::model::TermId;
