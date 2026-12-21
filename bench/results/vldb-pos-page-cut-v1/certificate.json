@@ -1,0 +1,968 @@
+{
+  "summary": {
+    "direct": {
+      "prior": 679,
+      "feasible": 774,
+      "coupled": 679,
+      "fractional": 707,
+      "pages": 713,
+      "joint": 713,
+      "strongest": 713,
+      "steps": 2399,
+      "evaluations": 154640250,
+      "independent_intervals": 127170872,
+      "closed": 11,
+      "labels": 42,
+      "count": 30,
+      "coupled_below_prior": 0,
+      "fractional_below_prior": 0,
+      "pages_below_prior": 0,
+      "joint_below_prior": 0
+    },
+    "staged": {
+      "prior": 679,
+      "feasible": 774,
+      "coupled": 679,
+      "fractional": 707,
+      "pages": 713,
+      "joint": 713,
+      "strongest": 713,
+      "steps": 2399,
+      "evaluations": 154402368,
+      "independent_intervals": 127126760,
+      "closed": 11,
+      "labels": 42,
+      "count": 30,
+      "coupled_below_prior": 0,
+      "fractional_below_prior": 0,
+      "pages_below_prior": 0,
+      "joint_below_prior": 0
+    }
+  },
+  "controls": {
+    "synthetic-v5.inline.direct": {
+      "labels": [
+        "inline"
+      ],
+      "prior": 25,
+      "feasible": 31,
+      "coupled": 25,
+      "fractional": 27,
+      "pages": 28,
+      "joint": 28,
+      "strongest": 28,
+      "steps": 121,
+      "evaluations": 10997237,
+      "independent_intervals": 8659288
+    },
+    "synthetic-v5.inline.staged": {
+      "labels": [
+        "inline"
+      ],
+      "prior": 25,
+      "feasible": 31,
+      "coupled": 25,
+      "fractional": 27,
+      "pages": 28,
+      "joint": 28,
+      "strongest": 28,
+      "steps": 121,
+      "evaluations": 10977161,
+      "independent_intervals": 8655280
+    },
+    "synthetic-v5.unpriced.direct": {
+      "labels": [
+        "unpriced"
+      ],
+      "prior": 25,
+      "feasible": 31,
+      "coupled": 25,
+      "fractional": 26,
+      "pages": 27,
+      "joint": 27,
+      "strongest": 27,
+      "steps": 121,
+      "evaluations": 11488451,
+      "independent_intervals": 9157844
+    },
+    "synthetic-v5.unpriced.staged": {
+      "labels": [
+        "unpriced"
+      ],
+      "prior": 25,
+      "feasible": 31,
+      "coupled": 25,
+      "fractional": 26,
+      "pages": 27,
+      "joint": 27,
+      "strongest": 27,
+      "steps": 121,
+      "evaluations": 11470231,
+      "independent_intervals": 9156004
+    },
+    "synthetic-v5.light.direct": {
+      "labels": [
+        "light"
+      ],
+      "prior": 25,
+      "feasible": 30,
+      "coupled": 25,
+      "fractional": 26,
+      "pages": 27,
+      "joint": 27,
+      "strongest": 27,
+      "steps": 121,
+      "evaluations": 11565073,
+      "independent_intervals": 9157844
+    },
+    "synthetic-v5.light.staged": {
+      "labels": [
+        "light"
+      ],
+      "prior": 25,
+      "feasible": 30,
+      "coupled": 25,
+      "fractional": 26,
+      "pages": 27,
+      "joint": 27,
+      "strongest": 27,
+      "steps": 121,
+      "evaluations": 11559245,
+      "independent_intervals": 9156004
+    },
+    "synthetic-v5.heavy.direct": {
+      "labels": [
+        "heavy",
+        "transfer"
+      ],
+      "prior": 25,
+      "feasible": 32,
+      "coupled": 25,
+      "fractional": 27,
+      "pages": 28,
+      "joint": 28,
+      "strongest": 28,
+      "steps": 121,
+      "evaluations": 11066089,
+      "independent_intervals": 8661612
+    },
+    "synthetic-v5.heavy.staged": {
+      "labels": [
+        "heavy",
+        "transfer"
+      ],
+      "prior": 25,
+      "feasible": 32,
+      "coupled": 25,
+      "fractional": 27,
+      "pages": 28,
+      "joint": 28,
+      "strongest": 28,
+      "steps": 121,
+      "evaluations": 11041629,
+      "independent_intervals": 8657608
+    },
+    "synthetic-v5.highcall.direct": {
+      "labels": [
+        "highcall"
+      ],
+      "prior": 25,
+      "feasible": 31,
+      "coupled": 25,
+      "fractional": 27,
+      "pages": 28,
+      "joint": 28,
+      "strongest": 28,
+      "steps": 121,
+      "evaluations": 11018637,
+      "independent_intervals": 8661612
+    },
+    "synthetic-v5.highcall.staged": {
+      "labels": [
+        "highcall"
+      ],
+      "prior": 25,
+      "feasible": 31,
+      "coupled": 25,
+      "fractional": 27,
+      "pages": 28,
+      "joint": 28,
+      "strongest": 28,
+      "steps": 121,
+      "evaluations": 10972603,
+      "independent_intervals": 8657608
+    },
+    "synthetic-v5.light_transfer.direct": {
+      "labels": [
+        "light_transfer"
+      ],
+      "prior": 25,
+      "feasible": 31,
+      "coupled": 25,
+      "fractional": 26,
+      "pages": 27,
+      "joint": 27,
+      "strongest": 27,
+      "steps": 121,
+      "evaluations": 11475191,
+      "independent_intervals": 9157844
+    },
+    "synthetic-v5.light_transfer.staged": {
+      "labels": [
+        "light_transfer"
+      ],
+      "prior": 25,
+      "feasible": 31,
+      "coupled": 25,
+      "fractional": 26,
+      "pages": 27,
+      "joint": 27,
+      "strongest": 27,
+      "steps": 121,
+      "evaluations": 11460585,
+      "independent_intervals": 9156004
+    },
+    "synthetic-v6.inline.direct": {
+      "labels": [
+        "inline",
+        "heavy",
+        "highcall",
+        "transfer"
+      ],
+      "prior": 11,
+      "feasible": 16,
+      "coupled": 11,
+      "fractional": 15,
+      "pages": 15,
+      "joint": 15,
+      "strongest": 15,
+      "steps": 121,
+      "evaluations": 12102485,
+      "independent_intervals": 9366704
+    },
+    "synthetic-v6.inline.staged": {
+      "labels": [
+        "inline",
+        "heavy",
+        "highcall",
+        "transfer"
+      ],
+      "prior": 11,
+      "feasible": 16,
+      "coupled": 11,
+      "fractional": 15,
+      "pages": 15,
+      "joint": 15,
+      "strongest": 15,
+      "steps": 121,
+      "evaluations": 12086571,
+      "independent_intervals": 9366704
+    },
+    "synthetic-v6.unpriced.direct": {
+      "labels": [
+        "unpriced"
+      ],
+      "prior": 11,
+      "feasible": 15,
+      "coupled": 11,
+      "fractional": 15,
+      "pages": 15,
+      "joint": 15,
+      "strongest": 15,
+      "steps": 44,
+      "evaluations": 4437228,
+      "independent_intervals": 9366704
+    },
+    "synthetic-v6.unpriced.staged": {
+      "labels": [
+        "unpriced"
+      ],
+      "prior": 11,
+      "feasible": 15,
+      "coupled": 11,
+      "fractional": 15,
+      "pages": 15,
+      "joint": 15,
+      "strongest": 15,
+      "steps": 44,
+      "evaluations": 4440812,
+      "independent_intervals": 9366704
+    },
+    "synthetic-v6.light.direct": {
+      "labels": [
+        "light",
+        "light_transfer"
+      ],
+      "prior": 11,
+      "feasible": 16,
+      "coupled": 11,
+      "fractional": 15,
+      "pages": 15,
+      "joint": 15,
+      "strongest": 15,
+      "steps": 121,
+      "evaluations": 12049085,
+      "independent_intervals": 9366704
+    },
+    "synthetic-v6.light.staged": {
+      "labels": [
+        "light",
+        "light_transfer"
+      ],
+      "prior": 11,
+      "feasible": 16,
+      "coupled": 11,
+      "fractional": 15,
+      "pages": 15,
+      "joint": 15,
+      "strongest": 15,
+      "steps": 121,
+      "evaluations": 12041475,
+      "independent_intervals": 9366704
+    },
+    "sp2-v6.inline.direct": {
+      "labels": [
+        "inline",
+        "highcall"
+      ],
+      "prior": 48,
+      "feasible": 56,
+      "coupled": 48,
+      "fractional": 49,
+      "pages": 49,
+      "joint": 49,
+      "strongest": 49,
+      "steps": 121,
+      "evaluations": 8139452,
+      "independent_intervals": 4024880
+    },
+    "sp2-v6.inline.staged": {
+      "labels": [
+        "inline",
+        "highcall"
+      ],
+      "prior": 48,
+      "feasible": 56,
+      "coupled": 48,
+      "fractional": 49,
+      "pages": 49,
+      "joint": 49,
+      "strongest": 49,
+      "steps": 121,
+      "evaluations": 8114134,
+      "independent_intervals": 4023276
+    },
+    "sp2-v6.unpriced.direct": {
+      "labels": [
+        "unpriced"
+      ],
+      "prior": 47,
+      "feasible": 53,
+      "coupled": 47,
+      "fractional": 48,
+      "pages": 48,
+      "joint": 48,
+      "strongest": 48,
+      "steps": 121,
+      "evaluations": 7957524,
+      "independent_intervals": 4037092
+    },
+    "sp2-v6.unpriced.staged": {
+      "labels": [
+        "unpriced"
+      ],
+      "prior": 47,
+      "feasible": 53,
+      "coupled": 47,
+      "fractional": 48,
+      "pages": 48,
+      "joint": 48,
+      "strongest": 48,
+      "steps": 121,
+      "evaluations": 7948198,
+      "independent_intervals": 4036000
+    },
+    "sp2-v6.light.direct": {
+      "labels": [
+        "light"
+      ],
+      "prior": 48,
+      "feasible": 52,
+      "coupled": 48,
+      "fractional": 49,
+      "pages": 49,
+      "joint": 49,
+      "strongest": 49,
+      "steps": 121,
+      "evaluations": 7926176,
+      "independent_intervals": 4028152
+    },
+    "sp2-v6.light.staged": {
+      "labels": [
+        "light"
+      ],
+      "prior": 48,
+      "feasible": 52,
+      "coupled": 48,
+      "fractional": 49,
+      "pages": 49,
+      "joint": 49,
+      "strongest": 49,
+      "steps": 121,
+      "evaluations": 7930044,
+      "independent_intervals": 4027008
+    },
+    "sp2-v6.heavy.direct": {
+      "labels": [
+        "heavy"
+      ],
+      "prior": 48,
+      "feasible": 56,
+      "coupled": 48,
+      "fractional": 49,
+      "pages": 49,
+      "joint": 49,
+      "strongest": 49,
+      "steps": 121,
+      "evaluations": 8129614,
+      "independent_intervals": 4024880
+    },
+    "sp2-v6.heavy.staged": {
+      "labels": [
+        "heavy"
+      ],
+      "prior": 48,
+      "feasible": 56,
+      "coupled": 48,
+      "fractional": 49,
+      "pages": 49,
+      "joint": 49,
+      "strongest": 49,
+      "steps": 121,
+      "evaluations": 8132372,
+      "independent_intervals": 4023276
+    },
+    "sp2-v6.light_transfer.direct": {
+      "labels": [
+        "light_transfer"
+      ],
+      "prior": 48,
+      "feasible": 53,
+      "coupled": 48,
+      "fractional": 49,
+      "pages": 49,
+      "joint": 49,
+      "strongest": 49,
+      "steps": 121,
+      "evaluations": 7949164,
+      "independent_intervals": 4028152
+    },
+    "sp2-v6.light_transfer.staged": {
+      "labels": [
+        "light_transfer"
+      ],
+      "prior": 48,
+      "feasible": 53,
+      "coupled": 48,
+      "fractional": 49,
+      "pages": 49,
+      "joint": 49,
+      "strongest": 49,
+      "steps": 121,
+      "evaluations": 7924108,
+      "independent_intervals": 4027008
+    },
+    "sp2-v6.transfer.direct": {
+      "labels": [
+        "transfer"
+      ],
+      "prior": 48,
+      "feasible": 56,
+      "coupled": 48,
+      "fractional": 49,
+      "pages": 49,
+      "joint": 49,
+      "strongest": 49,
+      "steps": 121,
+      "evaluations": 8134662,
+      "independent_intervals": 4024880
+    },
+    "sp2-v6.transfer.staged": {
+      "labels": [
+        "transfer"
+      ],
+      "prior": 48,
+      "feasible": 56,
+      "coupled": 48,
+      "fractional": 49,
+      "pages": 49,
+      "joint": 49,
+      "strongest": 49,
+      "steps": 121,
+      "evaluations": 8139684,
+      "independent_intervals": 4023276
+    },
+    "citations-v6.inline.direct": {
+      "labels": [
+        "inline"
+      ],
+      "prior": 4,
+      "feasible": 4,
+      "coupled": 4,
+      "fractional": 4,
+      "pages": 4,
+      "joint": 4,
+      "strongest": 4,
+      "steps": 6,
+      "evaluations": 127238,
+      "independent_intervals": 2081504
+    },
+    "citations-v6.inline.staged": {
+      "labels": [
+        "inline"
+      ],
+      "prior": 4,
+      "feasible": 4,
+      "coupled": 4,
+      "fractional": 4,
+      "pages": 4,
+      "joint": 4,
+      "strongest": 4,
+      "steps": 6,
+      "evaluations": 129616,
+      "independent_intervals": 2077796
+    },
+    "citations-v6.unpriced.direct": {
+      "labels": [
+        "unpriced",
+        "light_transfer"
+      ],
+      "prior": 1,
+      "feasible": 1,
+      "coupled": 1,
+      "fractional": 1,
+      "pages": 1,
+      "joint": 1,
+      "strongest": 1,
+      "steps": 4,
+      "evaluations": 121328,
+      "independent_intervals": 3800524
+    },
+    "citations-v6.unpriced.staged": {
+      "labels": [
+        "unpriced",
+        "light_transfer"
+      ],
+      "prior": 1,
+      "feasible": 1,
+      "coupled": 1,
+      "fractional": 1,
+      "pages": 1,
+      "joint": 1,
+      "strongest": 1,
+      "steps": 4,
+      "evaluations": 121328,
+      "independent_intervals": 3800524
+    },
+    "citations-v6.light.direct": {
+      "labels": [
+        "light"
+      ],
+      "prior": 2,
+      "feasible": 2,
+      "coupled": 2,
+      "fractional": 2,
+      "pages": 2,
+      "joint": 2,
+      "strongest": 2,
+      "steps": 6,
+      "evaluations": 170834,
+      "independent_intervals": 3482504
+    },
+    "citations-v6.light.staged": {
+      "labels": [
+        "light"
+      ],
+      "prior": 2,
+      "feasible": 2,
+      "coupled": 2,
+      "fractional": 2,
+      "pages": 2,
+      "joint": 2,
+      "strongest": 2,
+      "steps": 6,
+      "evaluations": 170816,
+      "independent_intervals": 3481256
+    },
+    "citations-v6.heavy.direct": {
+      "labels": [
+        "heavy"
+      ],
+      "prior": 3,
+      "feasible": 3,
+      "coupled": 3,
+      "fractional": 3,
+      "pages": 3,
+      "joint": 3,
+      "strongest": 3,
+      "steps": 6,
+      "evaluations": 120192,
+      "independent_intervals": 2226384
+    },
+    "citations-v6.heavy.staged": {
+      "labels": [
+        "heavy"
+      ],
+      "prior": 3,
+      "feasible": 3,
+      "coupled": 3,
+      "fractional": 3,
+      "pages": 3,
+      "joint": 3,
+      "strongest": 3,
+      "steps": 6,
+      "evaluations": 121320,
+      "independent_intervals": 2222796
+    },
+    "citations-v6.highcall.direct": {
+      "labels": [
+        "highcall"
+      ],
+      "prior": 4,
+      "feasible": 4,
+      "coupled": 4,
+      "fractional": 4,
+      "pages": 4,
+      "joint": 4,
+      "strongest": 4,
+      "steps": 6,
+      "evaluations": 131692,
+      "independent_intervals": 2101412
+    },
+    "citations-v6.highcall.staged": {
+      "labels": [
+        "highcall"
+      ],
+      "prior": 4,
+      "feasible": 4,
+      "coupled": 4,
+      "fractional": 4,
+      "pages": 4,
+      "joint": 4,
+      "strongest": 4,
+      "steps": 6,
+      "evaluations": 130600,
+      "independent_intervals": 2097712
+    },
+    "citations-v6.transfer.direct": {
+      "labels": [
+        "transfer"
+      ],
+      "prior": 1,
+      "feasible": 1,
+      "coupled": 1,
+      "fractional": 1,
+      "pages": 1,
+      "joint": 1,
+      "strongest": 1,
+      "steps": 4,
+      "evaluations": 121328,
+      "independent_intervals": 3800524
+    },
+    "citations-v6.transfer.staged": {
+      "labels": [
+        "transfer"
+      ],
+      "prior": 1,
+      "feasible": 1,
+      "coupled": 1,
+      "fractional": 1,
+      "pages": 1,
+      "joint": 1,
+      "strongest": 1,
+      "steps": 4,
+      "evaluations": 121328,
+      "independent_intervals": 3800524
+    },
+    "ontology-v6.inline.direct": {
+      "labels": [
+        "inline",
+        "heavy",
+        "highcall",
+        "transfer"
+      ],
+      "prior": 5,
+      "feasible": 5,
+      "coupled": 5,
+      "fractional": 5,
+      "pages": 5,
+      "joint": 5,
+      "strongest": 5,
+      "steps": 6,
+      "evaluations": 24846,
+      "independent_intervals": 102484
+    },
+    "ontology-v6.inline.staged": {
+      "labels": [
+        "inline",
+        "heavy",
+        "highcall",
+        "transfer"
+      ],
+      "prior": 5,
+      "feasible": 5,
+      "coupled": 5,
+      "fractional": 5,
+      "pages": 5,
+      "joint": 5,
+      "strongest": 5,
+      "steps": 6,
+      "evaluations": 24846,
+      "independent_intervals": 102484
+    },
+    "ontology-v6.unpriced.direct": {
+      "labels": [
+        "unpriced"
+      ],
+      "prior": 5,
+      "feasible": 5,
+      "coupled": 5,
+      "fractional": 5,
+      "pages": 5,
+      "joint": 5,
+      "strongest": 5,
+      "steps": 6,
+      "evaluations": 24846,
+      "independent_intervals": 102484
+    },
+    "ontology-v6.unpriced.staged": {
+      "labels": [
+        "unpriced"
+      ],
+      "prior": 5,
+      "feasible": 5,
+      "coupled": 5,
+      "fractional": 5,
+      "pages": 5,
+      "joint": 5,
+      "strongest": 5,
+      "steps": 6,
+      "evaluations": 24846,
+      "independent_intervals": 102484
+    },
+    "ontology-v6.light.direct": {
+      "labels": [
+        "light"
+      ],
+      "prior": 5,
+      "feasible": 5,
+      "coupled": 5,
+      "fractional": 5,
+      "pages": 5,
+      "joint": 5,
+      "strongest": 5,
+      "steps": 6,
+      "evaluations": 24846,
+      "independent_intervals": 102484
+    },
+    "ontology-v6.light.staged": {
+      "labels": [
+        "light"
+      ],
+      "prior": 5,
+      "feasible": 5,
+      "coupled": 5,
+      "fractional": 5,
+      "pages": 5,
+      "joint": 5,
+      "strongest": 5,
+      "steps": 6,
+      "evaluations": 24846,
+      "independent_intervals": 102484
+    },
+    "ontology-v6.light_transfer.direct": {
+      "labels": [
+        "light_transfer"
+      ],
+      "prior": 5,
+      "feasible": 5,
+      "coupled": 5,
+      "fractional": 5,
+      "pages": 5,
+      "joint": 5,
+      "strongest": 5,
+      "steps": 6,
+      "evaluations": 24846,
+      "independent_intervals": 102484
+    },
+    "ontology-v6.light_transfer.staged": {
+      "labels": [
+        "light_transfer"
+      ],
+      "prior": 5,
+      "feasible": 5,
+      "coupled": 5,
+      "fractional": 5,
+      "pages": 5,
+      "joint": 5,
+      "strongest": 5,
+      "steps": 6,
+      "evaluations": 24846,
+      "independent_intervals": 102484
+    },
+    "compact-v6.inline.direct": {
+      "labels": [
+        "inline",
+        "heavy",
+        "highcall"
+      ],
+      "prior": 35,
+      "feasible": 36,
+      "coupled": 35,
+      "fractional": 35,
+      "pages": 35,
+      "joint": 35,
+      "strongest": 35,
+      "steps": 121,
+      "evaluations": 1872092,
+      "independent_intervals": 702296
+    },
+    "compact-v6.inline.staged": {
+      "labels": [
+        "inline",
+        "heavy",
+        "highcall"
+      ],
+      "prior": 35,
+      "feasible": 36,
+      "coupled": 35,
+      "fractional": 35,
+      "pages": 35,
+      "joint": 35,
+      "strongest": 35,
+      "steps": 121,
+      "evaluations": 1856134,
+      "independent_intervals": 701040
+    },
+    "compact-v6.unpriced.direct": {
+      "labels": [
+        "unpriced"
+      ],
+      "prior": 34,
+      "feasible": 36,
+      "coupled": 34,
+      "fractional": 35,
+      "pages": 35,
+      "joint": 35,
+      "strongest": 35,
+      "steps": 121,
+      "evaluations": 1872238,
+      "independent_intervals": 724140
+    },
+    "compact-v6.unpriced.staged": {
+      "labels": [
+        "unpriced"
+      ],
+      "prior": 34,
+      "feasible": 36,
+      "coupled": 34,
+      "fractional": 35,
+      "pages": 35,
+      "joint": 35,
+      "strongest": 35,
+      "steps": 121,
+      "evaluations": 1873474,
+      "independent_intervals": 722972
+    },
+    "compact-v6.light.direct": {
+      "labels": [
+        "light"
+      ],
+      "prior": 35,
+      "feasible": 36,
+      "coupled": 35,
+      "fractional": 35,
+      "pages": 35,
+      "joint": 35,
+      "strongest": 35,
+      "steps": 121,
+      "evaluations": 1870006,
+      "independent_intervals": 707128
+    },
+    "compact-v6.light.staged": {
+      "labels": [
+        "light"
+      ],
+      "prior": 35,
+      "feasible": 36,
+      "coupled": 35,
+      "fractional": 35,
+      "pages": 35,
+      "joint": 35,
+      "strongest": 35,
+      "steps": 121,
+      "evaluations": 1849578,
+      "independent_intervals": 705896
+    },
+    "compact-v6.light_transfer.direct": {
+      "labels": [
+        "light_transfer"
+      ],
+      "prior": 35,
+      "feasible": 36,
+      "coupled": 35,
+      "fractional": 35,
+      "pages": 35,
+      "joint": 35,
+      "strongest": 35,
+      "steps": 121,
+      "evaluations": 1847822,
+      "independent_intervals": 707348
+    },
+    "compact-v6.light_transfer.staged": {
+      "labels": [
+        "light_transfer"
+      ],
+      "prior": 35,
+      "feasible": 36,
+      "coupled": 35,
+      "fractional": 35,
+      "pages": 35,
+      "joint": 35,
+      "strongest": 35,
+      "steps": 121,
+      "evaluations": 1840558,
+      "independent_intervals": 706116
+    },
+    "compact-v6.transfer.direct": {
+      "labels": [
+        "transfer"
+      ],
+      "prior": 35,
+      "feasible": 36,
+      "coupled": 35,
+      "fractional": 35,
+      "pages": 35,
+      "joint": 35,
+      "strongest": 35,
+      "steps": 121,
+      "evaluations": 1850028,
+      "independent_intervals": 702980
+    },
+    "compact-v6.transfer.staged": {
+      "labels": [
+        "transfer"
+      ],
+      "prior": 35,
+      "feasible": 36,
+      "coupled": 35,
+      "fractional": 35,
+      "pages": 35,
+      "joint": 35,
+      "strongest": 35,
+      "steps": 121,
+      "evaluations": 1849380,
+      "independent_intervals": 701728
+    }
+  }
+}
