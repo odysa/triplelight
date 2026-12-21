@@ -3,7 +3,7 @@ from itertools import product
 from random import Random
 import unittest
 
-from pos_oracle import Frame, charge, greedy, optimum, validate
+from pos_oracle import Frame, certificate, charge, greedy, optimum, validate
 
 
 def literal(frames, selected, ordered, weight, call, cap):
@@ -67,8 +67,20 @@ class Oracle(unittest.TestCase):
                     expected.append((result["score"], len(picked)))
                 best = optimum(frames, ordered, w, c, cap)
                 self.assertEqual((best["cost"]["score"], len(best["selected"])), min(expected))
+                proof = certificate(frames, ordered, w, c, cap)
+                self.assertLessEqual(proof["lower"], min(expected)[0])
+                self.assertLessEqual(min(expected)[0], proof["upper"])
                 if ordered:
                     selected = greedy(frames, w, c)
                     a = charge(frames, selected, True, w, c, cap)
                     self.assertLessEqual(a["score"], expected[0][0])
                     self.assertEqual(a["score"] == expected[0][0], not selected)
+
+    def test_one_cap_cut_can_realize_the_entire_certificate_gap(self):
+        frames = [Frame(1, i > 0, 283, 283, i) for i in range(927)]
+        proof = certificate(frames, True, 1000, 239)
+        self.assertEqual(proof["overflows"], 1)
+        self.assertEqual(proof["upper"] - proof["lower"], 239000)
+        savings = charge(frames, {926}, True, 1000, 239)
+        self.assertEqual(savings["score"], proof["lower"])
+        self.assertEqual(savings["extents"], 1)

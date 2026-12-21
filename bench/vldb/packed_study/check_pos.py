@@ -10,7 +10,7 @@ from pathlib import Path
 from check_comparison import digest, events, layout, require
 import pos_files
 import pos_plan as plan
-from pos_oracle import Frame, charge, greedy, optimum, validate
+from pos_oracle import Frame, certificate, charge, greedy, optimum, validate
 from verify_frames import BLOCK, DIRECTORY, HEADER
 
 
@@ -130,8 +130,13 @@ def oracle(frames):
             # A scatter optimum can also fall back to ordinary independent POS.
             optimum_score = min(costs["independent"]["score"], best["cost"]["score"])
             gap = costs[decision]["score"] - optimum_score
-            require(gap >= 0, "impossible oracle gain")
-            result[arm] = dict(best, best_including_fallback=optimum_score, gap=gap)
+            proof = certificate(frames, ordered, w, c)
+            require(proof["lower"] <= best["cost"]["score"] <= proof["upper"]
+                    and proof["fallback_lower"] <= optimum_score <= proof["fallback_upper"]
+                    and gap >= 0, "oracle and cost certificate disagree")
+            result[arm] = dict(best, best_including_fallback=optimum_score, gap=gap, proof=proof)
+        require(result[label + "-ordered"]["cost"]["score"] <= result[label + "-scatter"]["cost"]["score"],
+                "ordered optimum cannot lose to another placement")
     return result
 
 
