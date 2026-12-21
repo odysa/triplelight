@@ -27,17 +27,14 @@ fewer events and faster completion can diverge.
 
 ## 1. Introduction
 
-Suppose an analyst asks how many pairs of records satisfy a path
-condition. Both records must pass local filters. Each source has several
-owners and each target several names. The analyst wants to count
-combinations of owners and names, irrespective of how many paths connect
-the records. A physical plan has three opportunities to reuse work.
-Several indexes can address the same sorted subjects. Several bindings
-can share an endpoint. Several questions about those endpoints can share
-the prefix of a search. These opportunities interact. An index that saves
-space can cost an extra read on a reverse step. Keeping only one copy of
-each endpoint can silently change the answer. Retaining all partially
-explored searches can exhaust the memory saved by the join.
+An analyst counts owner–name combinations for pairs of records
+connected by a path. Both records must pass local filters. Each source
+may have several owners, each target several names. Extra paths add
+no weight. The engine can reuse sorted subjects across indexes,
+endpoints across bindings and searches across endpoint pairs. Each
+choice has a cost. Sharing a list may add a reverse read. Collapsing
+repeated endpoints can lose multiplicity. Keeping every search alive
+can exhaust the memory saved by the join.
 
 Our question is how much of this repeated representation and work a
 single RDF engine can remove while preserving the answer. Consider the
@@ -68,9 +65,8 @@ TripleLight studies three contributions together.
    Independent replay prices work against exact certificates and exposes
    the cost of restricted labels, replay and scheduling.
 
-The studies below identify their measured revisions. Several experiments
-exercise adjacent stages in one executable. A controlled comparison of
-the complete pipeline on the billion-triple graph remains open.
+We measure adjacent stages together where possible. A full-pipeline
+comparison on the billion-triple graph remains open.
 
 ## 2. A query and its representations
 
@@ -301,6 +297,12 @@ At least $\lceil m/d\rceil$ lists finish immediately. This minimizes
 states in the stated range while spending $mdb$ payload bits. The
 [finite audit](navigation.md) checks both bounds. Neither gives a
 latency guarantee or a total-space estimate for Wikidata.
+
+For example, counting neighbors given the degrees is free in this
+model. Asking for the full reverse list is harder. A seek followed
+by early termination may lie between these extremes. The storage
+experiment therefore distinguishes first answers from complete lists
+and charges the inspected bytes in both directions.
 
 ## 4. Executing on projections and factors
 
@@ -960,6 +962,15 @@ those sums from 2.79 to 2.82 ms and from 0.212 to 0.303 ms. Repeated
 work that a direct reader would avoid had already disappeared.
 Extrapolating the separate gains would predict the wrong sign.
 
+A [follow-up](https://github.com/odysa/triplelight/blob/4939def5997bf3db930beb86cb5df1ffe1f3b568/docs/packed-followups.md)
+on 1,402,467 generated triples exposed the importance of prior
+demand. Adaptive multi-input filtering cut the sum of eleven ID
+medians from 8.290 to 6.531 ms while losing seven paired comparisons.
+After seven other queries could populate the postings, the analogous
+sums were 9.796 and 1.036 ms with no losses. Those seven queries cost
+13.048 and 0.358 ms in the respective warm runs. Reuse changes the
+workload and requires pricing its history.
+
 Two additional studies separate intermediate work from search work.
 In a [cyclic join](../perf-vldb-wave80.md), reusing the independent
 suffix of a triangle and a leaf reduced four-thread ID time from
@@ -1035,6 +1046,16 @@ Seeks fell from 149,682 to 11,022. Deliveries barely moved, from
 0.995 over HTTP. All 19,104 attempts across the tiny, training,
 held-out and separate targeted suites matched independent typed answers.
 The scheduler still paid for delivery and directory maintenance.
+
+A [helper experiment](https://github.com/odysa/triplelight/blob/ef1bd121da583c842f5b76f4558b07c363c1c4bf/docs/crj-frontier-helpers.md)
+checked pending exits against earlier proofs and sometimes advanced
+a search from a pending vertex. The combined policy reduced events
+from 355,506 to 9,672 on twelve targeted residual cases. A hindsight
+choice between the separate techniques used 8,418. On 54 held-out
+cases the combined count instead rose from 149,682 to 153,345.
+The two embedded timing blocks gave opposite signs. All 36,366
+requests including diagnostics and warmups matched the generated
+answers. Arbitrary helper roots expand the proof family beyond §5.1.
 
 ### 6.5 Can the work comparator be trusted?
 
@@ -1166,6 +1187,17 @@ for direct certificates and 248,274 for meeting. The ratios of total
 events to total optima were $668034/410929=1.626$ and
 $666578/409593=1.627$. Better certificates lowered both costs.
 
+With limited memory the comparison changes. A [bounded replay](https://github.com/odysa/triplelight/blob/93ab2c3723461d983d038df1afbac9251e57894c/docs/crj-eviction.md)
+of the same ten demand batches restarted empty for each batch.
+For meetings with $K=512$ slots the integer sweep charged 39,053,187
+eager purchases. Deferring loads and retaining discarded suffixes
+reduced this to 13,188,127. Consulting those suffixes before repair
+gave 13,029,386 but increased purchases on four batches. For $h=448$
+the summed dynamic optimum lies between 5,416,083 and 5,591,259.
+The last policy therefore spent 2.33 to 2.41 times that optimum,
+excluding scheduler work. At $(128,96)$ only eight of nine attempted
+batches completed.
+
 The [minimum-root control](../../bench/vldb/crj/oracle/cover.py)
 gives each distinct unresolved pair unit cost on either endpoint.
 On Figure 1 the two extremes of the minimum cut select both sources
@@ -1281,6 +1313,7 @@ can switch between partial tries. Comparisons require equivalent
 ordered operations and accounting for every auxiliary structure.
 
 [Binary relations](https://doi.org/10.1016/j.ic.2013.10.003),
+[compressed predicate matrices](https://link.springer.com/article/10.1007/s10115-014-0770-y),
 [interleaved ternary trees](https://arxiv.org/pdf/1707.02759)
 and [shared tensor slices](https://link.springer.com/chapter/10.1007/978-3-031-19433-7_4)
 offer alternatives to independent ordered files.
@@ -1369,14 +1402,11 @@ same queries. No result above establishes that these gains compose.
 
 ## Artifact guide
 
-Run `python3 -B -m docs.vldb.example.check` from the repository root
-to reproduce the example and small optima. Run
-`python3 -B -m docs.vldb.evidence` to check the seven tables against
-the archived summaries. The fractional comparison has a separate
-`python3 -B -m docs.vldb.chasing` check. The integer comparison uses
-`bench/results/crj-eviction/heights/checks.json` and its event ledger.
-Run `python3 -B -m docs.vldb.navigation` for the reverse-list bounds.
-The studies link revisions, counters and replay instructions. The
-[corpus protocol](../../bench/vldb/wdbench/README.md) specifies graph
-acquisition, mapping and answers. Regenerating private traces requires
-the corresponding data and programs.
+Run `python3 -B -m docs.vldb.evidence` at the repository root
+to check all seven tables against the archived summaries. Replace
+`evidence` with `example.check` for the query, `navigation` for
+reverse access, `chasing` for fractional bounds or `sweep` for
+the fixed streams. Each study records its revisions and replay
+commands. The [corpus protocol](../../bench/vldb/wdbench/README.md)
+specifies graph acquisition, mapping and answers. Rebuilding private
+traces requires the underlying graph and binaries.
