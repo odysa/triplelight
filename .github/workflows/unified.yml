@@ -99,6 +99,17 @@ jobs:
           python3 -B -m docs.vldb.role_vector_alias
           python3 -B -m docs.vldb.role_alias_physical
           python3 -B -m unittest docs.vldb.test_role_support docs.vldb.test_role_panels docs.vldb.test_role_reuse docs.vldb.test_role_seed docs.vldb.test_role_alias_physical docs.vldb.test_role_vector docs.vldb.test_role_vector_native docs.vldb.test_role_worker
+      - name: Check ordered path proofs and retain the five historical price discrepancies
+        run: |
+          d=bench/results
+          first="$d/role-recovery-v7"
+          ordered="$d/role-recovery-v8"
+          index=a5f02066fef3a929eb219f846434020273da5f446f12dec298d2d3d827b04f64
+          second=596aead1d20d4046ecf1913b0cc3a58fa4f9a524e0a687cd26f76a16c728547e
+          python3 -B -m unittest docs.vldb.test_role_guard docs.vldb.test_role_guard_native docs.vldb.test_role_guard_prices
+          python3 -B -m docs.vldb.role_guard_builds --pins "$d/role-prefix-panels/guard-builds.json.gz" --images "$d/role-prefix-panels/guard-images"
+          python3 -B -m docs.vldb.role_guard_native "$first" --manifest "$index" --compare "$ordered" --compare-manifest "$second"
+          python3 -B -m docs.vldb.role_guard_native "$ordered" --ordered --manifest "$second"
       - name: Replay independently answered operation packets
         run: python3 -B -m unittest bench.vldb.unified.panels.test_positive
       - name: Audit each captured start and replay the exploratory frontiers
