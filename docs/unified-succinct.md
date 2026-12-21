@@ -5237,3 +5237,67 @@ are needed. The reserve check can handle reported allocation failure.
 It cannot protect against an overcommitting operating system killing
 the process when touched pages become resident. No bounded-time
 or throughput gain follows merely from eliminating comparisons.
+
+### A73 byte comparison and sparse controls
+
+The [A73 receipts](../bench/vldb/unified/succinct/results/inventory-a73/)
+use `5deedcf86fe0dd092286578a078c66d7c22bd005`. The reference
+executable built each image using A72 at
+`3341c408b67f340d9cfcafc45e6d45342b53b5be`. The candidate
+`compare` command checked every emitted byte through EOF against
+that image. The seven previous controls also matched the archived
+A72 image digests. The fourteen inputs include seven more synthetic
+controls with repeated triples where nonempty. Two input layouts
+(physical POS and canonical triples in POS order), two rank profiles
+(off and support) and five construction choices (unset plus the four
+explicit settings) yield 280 matched comparisons. A Python census
+from sets of PO pairs checked tag counts, actual selected spans and
+prices. The table shows the mixed construction. Other settings
+remain in the ledger.
+
+| Graph | Distinct PO labels | Sent to sort | Bitmap B | Peak POS arrays B |
+|---|---:|---:|---:|---:|
+| Ontology | 24,252 | 0 | 4,768 | 1,489,472 |
+| Citations | 23,180 | 0 | 0 | 3,739,960 |
+| Pure | 4,477 | 0 | 2,384 | 800,760 |
+| Holes | 17,496 | 0 | 2,384 | 1,324,160 |
+| Shared | 8,382 | 0 | 2,384 | 959,568 |
+| Burst | 81,724 | 0 | 11,264 | 1,614,944 |
+| Wide | 86,019 | 0 | 8,192 | 1,605,656 |
+| Empty | 0 | 0 | 0 | 393,216 |
+| Strict | 4,112 | 0 | 0 | 491,904 |
+| Adjacent | 4,112 | 0 | 0 | 491,904 |
+| Sparse | 96 | 96 | 0 | 395,520 |
+| Mixed | 8,206 | 14 | 1,024 | 688,128 |
+| Exact | 65,540 | 0 | 393,240 | 1,441,848 |
+| Overflow | 65,540 | 65,540 | 0 | 1,441,824 |
+
+Citations skips both sort and deduplication. The sparse case
+asks for `2^58` words before admission. Sorting its 96 labels
+avoids a proportional allocation. In mixed, the complete cover
+fails and two cheap tags leave fourteen labels to sort. The
+sharpest failure is overflow. Increasing the last object ID by
+48 costs one additional word, sending all 65,540 labels to sort.
+The limit is a sufficient storage guard. It is discontinuous
+in data spread and does not predict elapsed time.
+
+A pre-pin validator compilation rejected the unused audit field
+under `-Dwarnings`. The corrected fragmented-reader test compares
+both input formats' audit records as well as their images.
+The pinned source passed 201 release checks, eight combinations
+of 17 feed and image checks, and twelve debug feed checks.
+The exhaustive small test compares every length-zero-through-six
+sequence over five extremal IDs against an ordered set. The
+allocation refusal is exercised with an injected failed reservation.
+No hardware performance comparison is claimed here.
+
+```sh
+cd bench/vldb/unified/succinct
+python3 -B -m unittest test_inventory_check.py
+python3 -B inventory_check.py
+# Compile once from each source pin above and keep the executables apart.
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  stream.rs -o "$OUT/stream-$REV"
+python3 -B inventory_check.py --data "$DATA" --reference "$OUT/stream-a72" \
+  --builder "$OUT/stream-a73" --output "$OUT/a73"
+```
