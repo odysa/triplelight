@@ -135,6 +135,14 @@ jobs:
           python3 -B bench/vldb/crj/corpus_extended.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/extensions/summary.json
           python3 -B bench/vldb/crj/corpus_trial_tables.py bench/results/crj-corpus/extensions/summary.json --verify bench/results/crj-corpus/extensions/tables.md
           python3 -B bench/vldb/crj/corpus_interrupted.py bench/results/crj-corpus --verify bench/results/crj-corpus/extensions/interrupted/summary.json
+          python3 -B bench/vldb/crj/corpus_v3.py bench/results/crj-corpus --plan --verify bench/results/crj-corpus/v3/plan.json
+          python3 -B bench/vldb/crj/corpus_v3.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/v3/summary.json
+          python3 -B bench/vldb/crj/corpus_trial_tables.py bench/results/crj-corpus/v3/summary.json --verify bench/results/crj-corpus/v3/tables.md
+          python3 -B bench/vldb/crj/corpus_v3_transfer.py bench/results/crj-corpus --train --verify bench/results/crj-corpus/v3/training.json
+          python3 -B bench/vldb/crj/corpus_v3_transfer.py bench/results/crj-corpus --verify bench/results/crj-corpus/v3/transfer.json
+          python3 -B bench/vldb/crj/corpus_v3_robust.py bench/results/crj-corpus --verify bench/results/crj-corpus/v3/risk.json
+          python3 -B bench/vldb/crj/corpus_v3_offline.py bench/results/crj-corpus --verify bench/results/crj-corpus/v3/offline.json
+          python3 -B bench/vldb/crj/corpus_price_tables.py bench/results/crj-corpus/v3 --verify bench/results/crj-corpus/v3/prices.md
           python3 -B bench/vldb/crj/corpus_mirror_balance.py --verify bench/results/crj-corpus/cohorts/balance.json
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-bridges > "$RUNNER_TEMP/crj-bridges.json"
           cmp bench/results/crj-bridges/summary.json "$RUNNER_TEMP/crj-bridges.json"

@@ -86,9 +86,10 @@ def timed(arms, mode, keys, control="main"):
     return dict(common=common, excluded=[k for k in keys if k not in common], arms=result)
 
 
-def evaluate(run, observer, refs, oracle, issues, answers, sizes, validated=None):
+def evaluate(run, observer, refs, oracle, issues, answers, sizes, validated=None, source=None):
     tag = run["tag"]
-    phase, mode = (panel.v2.TAGS if tag in panel.v2.TAGS else panel.TAGS)[tag]
+    phase, _, label, mode = tag.split("-")
+    source = source or panel.SOURCES[label]
     m, groups, segments = validated or panel.validate(run, tag, observer)
     out = {}
     for arm, rows in groups.items():
@@ -127,7 +128,7 @@ def evaluate(run, observer, refs, oracle, issues, answers, sizes, validated=None
     complete = sum(x["statuses"]["ok"] for x in out.values())
     summary = dict(arms=out, utc_seconds=run["utc_seconds"], attempts=attempts, elapsed_s=seconds,
                    submitted_per_s=round(attempts / seconds, 6), typed_per_s=round(complete / seconds, 6),
-                   source=panel.SOURCES[tag.split("-")[2]])
+                   source=source)
     if m["diagnostics"]:
         # Hold the independently answered subset fixed across all policies.
         common = [k for k in m["query_sha256"] if k in refs and

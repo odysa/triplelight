@@ -28,11 +28,11 @@ def group(delta=False):
     return row
 
 
-def fixture(tag, observer, ref):
+def fixture(tag, observer, ref, contract=panel.contract, tags=v2.TAGS):
     # Synthetic attempts exercise the schedule and parser, never written
     # to the published campaign directory.
-    keys, meta = panel.contract(tag, observer)
-    start = 2000000000 + list(v2.TAGS).index(tag) * 10
+    keys, meta = contract(tag, observer)
+    start = 2000000000 + list(tags).index(tag) * 10
     stamp = datetime.fromtimestamp(start, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     meta.update(query_sha256={k: ref["query_sha256"][k] for k in keys}, timestamp=stamp, boot_sha256="a" * 64)
     rows, leaves, files = [], [], {"manifest.json": encoded(meta).decode()}
