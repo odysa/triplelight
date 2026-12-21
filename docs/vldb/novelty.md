@@ -49,6 +49,13 @@ fixture, fewer modeled calls increased both stored and full-pass bytes
 yet improved both first-request HTTP totals. Neither storage nor the
 pass model predicts observed latency alone.
 
+The [paired lane study](https://github.com/odysa/triplelight/blob/30d35014708f367a066fbeed1bfe5ff7d19f16fa/docs/paired-lane-savings.md)
+also measures how much two local policies save on the **same** bytes.
+The overlap on generated LUBM-like data was 80,926 bytes out of
+22,230,925 saved by dictionaries alone. On WatDiv-like data it was
+1,126 out of 1,228. A general statement about complementarity would
+discard the second case.
+
 ### Level 4 and the single-payload claim
 
 The [registration](roadmap.md) separates candidate designs from
@@ -83,6 +90,21 @@ graph with the same directory. Its tight regime optimizes directory
 states alone. A payload-dependent answer need not obey a bound for
 promised fast coordinates. Neither case establishes a total-space
 limit for a particular RDF graph or a lower bound on cache misses.
+
+The [directory rate](directory-rate.md) uses a covering with two
+allowed set sizes. The standard [greedy covering by translates](https://arxiv.org/pdf/0910.3815#page=4)
+and [finite-blocklength lossy compression](https://arxiv.org/abs/1102.3944)
+already supply the covering and counting ideas. Here every answer
+must be exact, including after a miss. The directory can determine
+which alphabet a payload field represents. A payload supporting all
+six orders independently would impose additional constraints.
+Fixed fields plus exceptions have strong precedents including
+[PFOR](https://ir.cwi.nl/pub/15564/15564B.pdf#page=6) and
+[FastPFOR](https://arxiv.org/pdf/1209.2137#page=15). The
+[fixed-rotation controls](directory-shifts.md) illustrate a failure
+case for extrapolating from a directory saving to savings over a
+packed store. The two strongest skew controls were added after the
+initial results.
 
 ## 2. Compressed access and intermediate multiplicity
 
@@ -139,6 +161,17 @@ passes. A matching certifies the offline cost independently. This
 obstruction relies on the controller's coupled height increments,
 threshold order and restart rule. A different update rule, a retained
 verdict cache or a graph-wide absence index needs its own comparison.
+
+The [native minimum-cover comparison](https://github.com/odysa/triplelight/blob/503eb525fe9353748fd944963ac4947a74a6c5a1/docs/crj-native-cover.md)
+uses directed source and target roles, a standard bipartite matching
+and early termination. It adapts one control from the literature.
+Other parts of Orionet such as weighted shortest paths remain outside
+this experiment. A loopless clique with an isolated loop separates
+the minimum number of roots from the minimum event cost by a quadratic
+factor. On 48 eligible replay queries, the cover used fewer events on
+24 but spent over 100 times the aggregate of paired meeting. The
+clique case dominates that sum. Label the split as reused even though
+the archive designates it as held.
 
 The [independent trace checker](../crj-prefix-inspection.md) obtained
 exact optima for both families on the ten observed batches after increasing

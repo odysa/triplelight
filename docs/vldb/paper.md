@@ -248,7 +248,9 @@ the degrees and a state from a directory with $D$ possible states.
 Include all graph-dependent information available before reading
 the payload, including a warm cache if present. Start each query
 in that state. Count all bits returned by payload probes, allowing
-adaptive addresses and unlimited local computation.
+adaptive addresses and unlimited local computation. Each probe
+specifies its length before the reply. Charge any graph-dependent
+metadata or termination signal as state or reply bits.
 
 With no payload reads, a set $S$ of queries is answerable from
 the state alone. Those lists are fixed across its compatible graphs.
@@ -272,37 +274,41 @@ the directory must name four fast columns in advance, each admits at
 most two possible answers per state. Covering all graphs then needs
 at least $(3/2)^4>4$ states.
 
-**Adaptive access bound.** Let every $C_j=C>2^b$ for $b\ge1$.
-Require at least $t$ of the $m$ queries to finish within $b$ bits
-apiece on every graph.
-For $d=\lceil C/(2^b-1)\rceil$, we have $D\ge\min(t+1,d)$, with
-minimum $d$ when $d-1\le t\le\lceil m/d\rceil$.
+**Adaptive access bound.** Let $C_j=C>B=2^b$ for $b\ge1$ and
+require at least $t$ fast columns on every graph, each reading at
+most $b$ bits. Set $L=C-B+1$ and define
 
-**Proof.** In one state, call a column forced if all compatible
-graphs finish it fast. Its decision tree has at most $2^b$ answers.
-Every other column has at most $2^b-1$ fast answers because at
-least one branch continues past depth $b$. Suppose $D\le t$ and
-$D<d$. While a remaining state has an unassigned forced column,
-assign a value outside its answers and remove that state. If any
-state remains, fewer than $D$ columns have been assigned. Each
-unassigned column has at most $D(2^b-1)<C$ possible fast values
-across survivors. Choose an outside value independently for each.
-No state can serve the resulting graph.
+$$
+A_f=B^f\!\sum_{i=\max(0,t-f)}^{m-f}
+\binom{m-f}{i}(B-1)^i L^{m-f-i}.
+$$
 
-For equality, partition the $C$ ranks into $d$ bins holding at most
-$2^b-1$ ranks each. Store $d$ fields of $b$ bits per column, with one
-nonzero field giving the rank within its bin. The state names a most
-frequent bin. Probe its field first and scan the others on a miss.
-At least $\lceil m/d\rceil$ lists finish immediately. This minimizes
-states in the stated range while spending $mdb$ payload bits. The
-[finite audit](navigation.md) checks both bounds. Neither gives a
-latency guarantee or a total-space estimate for Wikidata.
+For $A=\max_{0\le f\le m} A_f$ the minimum number of states lies
+between $C^m/A$ and $\lceil(C^m/A)(1+m\ln C)\rceil$.
 
-For example, counting neighbors given the degrees is free in this
-model. Asking for the full reverse list is harder. A seek followed
-by early termination may lie between these extremes. The storage
-experiment therefore distinguishes first answers from complete lists
-and charges the inspected bytes in both directions.
+**Proof.** In one state suppose $f$ columns always finish fast.
+Their decision trees each admit at most $B$ answers. For every
+other column at least one depth-$b$ string continues, leaving at
+most $B-1$ fast answers. Enlarge each set of fast values to its
+limit. All $f$ forced values and at least $t-f$ others must lie in
+their sets. This counts at most $A_f$ graphs.
+
+Conversely take the first $f$ columns as forced for a maximizing
+$f$. Use initial intervals of ranks for the sets. Independently
+rotating each interval modulo $C$ produces translates of a region
+of size $A$. By averaging, a [greedy translate](https://arxiv.org/pdf/0910.3815#page=4)
+covers at least fraction $A/C^m$ of the remainder per step, proving
+the upper bound. Store the translate index in the directory.
+Relative to that translate, a $b$-bit field holds each literal or,
+on a flexible column, one reserved miss code. A miss reads earlier
+tags to locate its digit in a sequence of $m-t$ base-$L$ residuals.
+
+This construction allows a directory-dependent payload. At fixed
+$C,b$ and $t/m\ge1-1/B$, [the rate calculation](directory-rate.md)
+gives $m\log_2 C+O(\log m)$ bits for both together, excluding public
+tables. Even then the tables can be enormous. A count given the
+degrees, a first match and a full list also impose different demands
+on a physical reader.
 
 ## 4. Executing on projections and factors
 
@@ -919,6 +925,25 @@ produced identical files at each cap. Even with identical readers,
 two LUBM-like queries on one cold HTTP pass moved by +31.46 and
 −20.95 ms. These differences measure variation in the control.
 
+A [codec ablation](https://github.com/odysa/triplelight/blob/30d35014708f367a066fbeed1bfe5ff7d19f16fa/docs/paired-lane-savings.md)
+separated gaps and dictionaries over 84 builds and 1,176 validated
+responses. On WatDiv-like data only 102 dictionary bytes survived
+competition with gaps. On LUBM-like data the two saved 24,133,732
+and 22,230,925 bytes separately, 46,283,731 together. Sharing saved
+another 2,753,336 bytes but raised both first-request totals.
+
+For §3.3 we [tested small shift tables](directory-shifts.md)
+on blocks of 64 singletons. With three source IDs and 32 fast
+one-bit queries, a constant shift and prefix corrections use
+17 directory bits, below the 19 required for promised positions.
+The total was 113 bits against 109 when the directory names a
+missing source for each pair of promised columns. On one uniform
+input a 64-center table saved 247 bytes before bit packing and lost
+372 after packing. With two further controls chosen after inspecting
+results, no tested table won on any of 15 generated inputs.
+All 29,097,984 reverse queries were exact. The test excludes forward
+access and timing.
+
 ### 6.3 Do packed sources and reused joins reinforce each other?
 
 The [joint experiment](../packed-joint-gcp.md) on 700,997 generated
@@ -1058,6 +1083,20 @@ requests including diagnostics and warmups matched the generated
 answers. Arbitrary helper roots expand the proof family beyond §5.1.
 
 ### 6.5 Can the work comparator be trusted?
+
+Does minimizing roots suffice? In a loopless directed clique on $n$
+vertices, demand $(s,s)$ then $(s,z)$ for each vertex under positive
+closure, where $z$ has only an isolated loop. Omitting any forward
+root requires its reverse counterpart and $z$, so the unique minimum
+cover uses all forward roots. Each must exhaust, costing $n^3$ in
+total. Paired meeting takes $2n+4$ with identical neighbor order.
+The diagonal searches meet on their first edges and two rounds
+exhaust $z$ once. At $n=256$ both [engine interfaces](https://github.com/odysa/triplelight/blob/503eb525fe9353748fd944963ac4947a74a6c5a1/docs/crj-native-cover.md)
+confirmed 16,777,216 versus 516 events. Across 48 eligible synthetic
+replays at 32 MiB the cover beat meeting 24 times but paid
+17,191,371 versus 149,682 events per interface. Running a matching
+first paid 151,152. All 3,840 attempts across splits, budgets and
+policies returned the generated bag.
 
 An [exhaustive check](../../bench/results/crj-theory/exhaustive.json)
 enumerated 160,000 monotone instances on two sources and two targets
