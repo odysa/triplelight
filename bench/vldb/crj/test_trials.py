@@ -99,7 +99,7 @@ class CheckTrials(unittest.TestCase):
         for arm in ("packed", "grouped", "interval", "regular", "compressed"):
             self.assertEqual(controls("closed-" + arm), dict(controls("meeting"), closed=arm))
         self.assertEqual(controls("main-domain-bits"), controls("domain-bits"))
-        for arm in ("scalar", "bits", "span", "byte", "packed"):
+        for arm in ("scalar", "bits", "span", "byte", "packed", "low", "low-byte"):
             self.assertEqual(controls("domain-" + arm), dict(controls("meeting_filter"), domain=arm))
         for arm in ("domain-all", "support-unknown", "closed-invalid", "support-", "bridge-off"):
             with self.assertRaises(ValueError):

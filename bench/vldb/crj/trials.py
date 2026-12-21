@@ -35,7 +35,7 @@ def require(ok, name):
 
 
 DIAGONALS = ("base", "walk", "cut", "both", "prune")
-DOMAINS = ("scalar", "bits", "span", "byte", "packed")
+DOMAINS = ("scalar", "bits", "span", "byte", "packed", "low", "low-byte")
 
 
 def controls(arm):

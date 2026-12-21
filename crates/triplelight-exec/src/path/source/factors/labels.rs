@@ -27,6 +27,8 @@ enum Policy {
     Span,
     Byte,
     Packed,
+    Low,
+    LowByte,
 }
 
 fn policy() -> Option<Policy> {
@@ -37,6 +39,8 @@ fn policy() -> Option<Policy> {
         Ok("span") => Some(Policy::Span),
         Ok("byte") => Some(Policy::Byte),
         Ok("packed") => Some(Policy::Packed),
+        Ok("low") => Some(Policy::Low),
+        Ok("low-byte") => Some(Policy::LowByte),
         _ => None,
     })
 }
@@ -173,7 +177,10 @@ impl Plan {
         let palette = Palette::read(graph, self.labels)?;
         stats.width = palette.width;
         let mut layout = Layout::plan(self.label_edges)?;
-        if matches!(self.policy, Policy::Span | Policy::Packed) {
+        if matches!(
+            self.policy,
+            Policy::Span | Policy::Packed | Policy::Low | Policy::LowByte
+        ) {
             let mut probe = graph.probe(Perm::Pso);
             layout.fit_span(|from| {
                 ctx.check();
@@ -183,7 +190,11 @@ impl Plan {
                     .unwrap_or_else(|e| storage_failure(e))
             });
         }
-        if matches!(self.policy, Policy::Byte | Policy::Packed) {
+        if matches!(self.policy, Policy::Low | Policy::LowByte) {
+            layout.fit_low();
+            stats.low_groups = layout.low_groups();
+        }
+        if matches!(self.policy, Policy::Byte | Policy::Packed | Policy::LowByte) {
             layout.fit_bytes(palette.width);
         }
         stats.span_pages = layout.span_pages();
@@ -344,7 +355,7 @@ impl Relations {
     ) -> Option<u128> {
         let mut need = match policy {
             Policy::Scalar => labels,
-            Policy::Bits | Policy::Span | Policy::Byte | Policy::Packed => labels & !self.seen[i],
+            _ => labels & !self.seen[i],
         };
         while need != 0 {
             let j = take(&mut need);
@@ -365,6 +376,7 @@ struct Stats {
     row_bytes: u64,
     span_pages: usize,
     span_seeks: usize,
+    low_groups: usize,
     code_width: u64,
     multi: usize,
     subjects: usize,
@@ -385,13 +397,20 @@ impl Stats {
             Policy::Span => "span",
             Policy::Byte => "byte",
             Policy::Packed => "packed",
+            Policy::Low => "low",
+            Policy::LowByte => "low-byte",
+        };
+        let extra = if matches!(plan.policy, Policy::Low | Policy::LowByte) {
+            format!(",\"low_groups\":{}", self.low_groups)
+        } else {
+            String::new()
         };
         let result = std::fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut file| {
             writeln!(file,
                 "{{\"strategy\":\"{strategy}\",\"complete\":{complete},\"rows\":{rows},\
                  \"width\":{},\"reserved\":{},\"subjects\":{},\"groups\":{},\"pivots\":{},\"emitted\":{},\
                  \"label_edges\":{},\"link_edges\":{},\"row_bytes\":{},\"requested\":{},\
-                 \"span_pages\":{},\"span_seeks\":{},\"code_width\":{},\"multi\":{}}}",
+                 \"span_pages\":{},\"span_seeks\":{},\"code_width\":{},\"multi\":{}{extra}}}",
                 self.width, self.reserved, self.subjects, self.groups, self.pivots, self.emitted,
                 plan.label_edges, plan.link_edges, self.row_bytes, self.requested,
                 self.span_pages, self.span_seeks, self.code_width, self.multi)

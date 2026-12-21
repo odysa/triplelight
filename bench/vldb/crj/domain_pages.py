@@ -10,6 +10,7 @@ from domain_wd import KEYS, REF, STORE
 from trials import TRIPLES, canonical, cases, check_body, checksum, controls, digest, graph, require, session
 
 ARMS = ("bits", "span", "byte", "packed")
+LOW = ("low", "low-byte")
 REFERENCE = Path(__file__).resolve().parents[2] / "results/crj-domains/wd.json"
 
 
@@ -48,7 +49,9 @@ def capture(args):
                    query_sha256={key: digest(pool[key].query) for key in KEYS}, memory_mib=args.memory_mb,
                    cache_mib=args.cache_mb, threads=1, max_rows=args.max_rows, max_bytes=args.max_bytes,
                    timeout=args.timeout, rows={})
-    for arm in ARMS:
+    if args.low:
+        receipt["profile"] = "sparse"
+    for arm in (ARMS + LOW if args.low else ARMS):
         vars(args).update(controls("domain-" + arm))
         with TemporaryDirectory() as tmp:
             paths = [Path(tmp) / key for key in ("dispatch", "domain", "trace")]
@@ -71,6 +74,11 @@ def reservation(stats):
     hashed = 48 * count + 4 * (1 << (2 * count - 1).bit_length())
     pages = stats["span_pages"]
     directory = 68 * pages + 4 if pages else hashed
+    if stats.get("low_groups", 0):
+        groups = (2 * pages + 126) // 127
+        require(pages and stats["low_groups"] == groups and n + 260 * groups < directory,
+                "incorrect sparse group budget")
+        directory = n + 260 * groups
     codes = n + 2 * ((n + 63) // 64) if stats["code_width"] == 1 else 2 * n
     require(directory <= hashed and codes <= 2 * n, "layout exceeded control")
     return directory + codes + min(n, 32640) * 16 + min(max(128, links), 65536) * 8 + 2 * stats["row_bytes"]
@@ -79,13 +87,16 @@ def reservation(stats):
 def verify(data):
     require(data["dataset"] == graph(False) and data["store"] == STORE, "graph drift")
     require(len(bytes.fromhex(data["binary"])) == 32 and data["mode"] in ("ids", "http"), "worker drift")
-    require(data["memory_mib"] in (16, 128) and data["cache_mib"] == 128 and data["threads"] == 1
+    sparse = data.get("profile") == "sparse"
+    require(sparse or "profile" not in data, "unknown profile")
+    caps = (7, 8, 16, 128) if sparse else (16, 128)
+    require(data["memory_mib"] in caps and data["cache_mib"] == 128 and data["threads"] == 1
             and data["max_rows"] == 512 and data["max_bytes"] == 1 << 20 and data["timeout"] == 30,
             "changed limits")
     reference = json.loads(REF.read_bytes())
     require(data["query_sha256"] == {k: reference["query_sha256"][k] for k in KEYS}, "wrong queries")
     control = json.loads(REFERENCE.read_bytes())["rows"]["domain-bits"]
-    require(tuple(data["rows"]) == ARMS, "changed policies")
+    require(tuple(data["rows"]) == (ARMS + LOW if sparse else ARMS), "changed policies")
     traces, order, summary = {}, {}, {}
     for arm, rows in data["rows"].items():
         require(tuple(r["id"] for r in rows) == KEYS, "changed cohort")
@@ -93,7 +104,9 @@ def verify(data):
         for row, base in zip(rows, control, strict=True):
             key = row["id"]
             (stats,) = row["domain"]
-            direct, narrow = arm in ("span", "packed"), arm in ("byte", "packed")
+            direct = arm in ("span", "packed") + LOW
+            narrow = arm in ("byte", "packed", "low-byte")
+            require(stats.get("low_groups") == (2846 if arm in LOW else None), "wrong group count")
             require(stats["strategy"] == arm and stats["label_edges"] == 3_082_525
                     and stats["link_edges"] == 3_092_764 and stats["width"] == 114 and stats["row_bytes"] == 56
                     and stats["span_pages"] == (180669 if direct else 0)
@@ -117,7 +130,7 @@ def verify(data):
                         "CRJ work drift")
                 require(charged + batch["peak_bytes"] <= data["memory_mib"] << 20, "over budget")
                 result["peak_crj_bytes"] = max(result.get("peak_crj_bytes", 0), batch["peak_bytes"])
-                if data["memory_mib"] == 16:
+                if data["memory_mib"] != 128:
                     require("trace_sha256" not in row and "demand_sha256" not in row
                             and batch["peak_bytes"] == base["batches"][0]["peak_bytes"], "pressure instrumentation drift")
                 else:
@@ -136,9 +149,11 @@ if __name__ == "__main__":
     for key in ("binary", "wd", "store"):
         parser.add_argument("--" + key, type=Path)
     parser.add_argument("--mode", choices=("ids", "http"), default="ids")
-    parser.add_argument("--memory-mb", choices=(16, 128), type=int, default=128)
+    parser.add_argument("--low", action="store_true", help="add sparse directory ablations")
+    parser.add_argument("--memory-mb", choices=(7, 8, 16, 128), type=int, default=128)
     config = parser.parse_args()
     if config.binary:
         require(config.wd and config.store, "capture requires graph and query inputs")
+        require(config.low or config.memory_mb in (16, 128), "7 and 8 MiB require --low")
         capture(config)
     print(json.dumps(verify(json.loads(config.output.read_bytes())), indent=2))

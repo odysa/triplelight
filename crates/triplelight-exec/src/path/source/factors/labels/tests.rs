@@ -215,3 +215,80 @@ fn exception_codes_remain_ordered_and_bounded_under_guard_marking() {
         }
     }
 }
+
+#[test]
+fn sorted_low_bytes_rank_full_groups_holes_and_tagged_ends() {
+    let extent = 3000 * 512;
+    let full = 127 * 256;
+    for base in [0, 1 << 62, u64::MAX - (extent - 1)] {
+        let start = TermId(base);
+        let last = TermId(base + (extent - 1));
+        let mut layout = Layout::plan(full + 8).unwrap();
+        fit(&mut layout, &[start, last]);
+        layout.fit_low();
+        layout.fit_bytes(127);
+        assert_eq!(layout.span_pages(), 3000);
+        assert_eq!(layout.low_groups(), 48);
+        let mut column = layout.allocate(|| {}).unwrap();
+        let mask = |i| (1u128 << (i % 126 + 1)) | (i & 1) as u128;
+        for i in (0..=full).chain([full + 3, full + 514, extent - 2, extent - 1]) {
+            let id = TermId(base + i);
+            column.append(id, mask(i)).unwrap();
+            assert_eq!(column.get(id, false), mask(i));
+            if i % 3 == 0 {
+                column.mark(id);
+            }
+        }
+        for i in (0..=full)
+            .rev()
+            .chain([full + 3, full + 514, extent - 2, extent - 1])
+        {
+            let id = TermId(base + i);
+            assert_eq!(column.get(id, false), mask(i));
+            assert_eq!(column.get(id, true), if i % 3 == 0 { mask(i) } else { 0 });
+        }
+        for i in [
+            full + 1,
+            full + 255,
+            full + 256,
+            full + 512,
+            5 * full,
+            extent - 3,
+        ] {
+            column.mark(TermId(base + i));
+            assert_eq!(column.get(TermId(base + i), false), 0);
+        }
+        if base != 0 {
+            assert_eq!(column.get(TermId(base - 1), false), 0);
+        }
+        if let Some(next) = base.checked_add(extent) {
+            assert_eq!(column.get(TermId(next), false), 0);
+            // The final physical group has unused pages beyond the verified span.
+            assert!(column.append(TermId(next), 1).is_none());
+        }
+    }
+}
+
+#[test]
+fn sorted_low_bytes_only_replace_a_more_expensive_verified_span() {
+    for pages in [1, 4, 64, 127, 512, 3000, 180_669, 1 << 53] {
+        let n = 3_082_525;
+        let mut layout = Layout::plan(n).unwrap();
+        fit(&mut layout, &[TermId(0), TermId((pages << 9) - 1)]);
+        let old = layout.bytes();
+        layout.fit_low();
+        let groups = (2 * pages).div_ceil(127);
+        let delta = (68 * pages + 4).saturating_sub(260 * groups + n);
+        if delta > 0 && layout.span_pages() != 0 {
+            assert_eq!(layout.low_groups(), groups as usize);
+            assert_eq!(layout.bytes(), old - delta);
+        } else {
+            assert_eq!(layout.low_groups(), 0);
+            assert_eq!(layout.bytes(), old);
+        }
+        if pages == 180_669 {
+            layout.fit_bytes(114);
+            assert_eq!(layout.bytes() + 65536 * 8 + 2 * 56, 8_047_980);
+        }
+    }
+}

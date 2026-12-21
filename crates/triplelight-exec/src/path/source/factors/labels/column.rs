@@ -1,7 +1,9 @@
 //! A packed subject-to-label map. One ordered scan appends nonempty
 //! endpoint sets. Subject membership and bitmap rank are independent of
 //! singleton, multi-label and guard encoding at the resulting ordinal.
+mod low;
 use crate::{id_hash::IdState, model::TermId};
+use low::Low;
 use std::hash::BuildHasher;
 
 const ABSENT: u32 = u32::MAX;
@@ -19,8 +21,20 @@ struct Page {
 }
 
 enum Pages {
-    Sparse { count: usize, slots: usize },
-    Span { base: u64, count: usize },
+    Sparse {
+        count: usize,
+        slots: usize,
+    },
+    Span {
+        base: u64,
+        count: usize,
+    },
+    Low {
+        base: u64,
+        count: usize,
+        groups: usize,
+        n: usize,
+    },
 }
 
 impl Pages {
@@ -29,6 +43,7 @@ impl Pages {
             Self::Sparse { count, slots } => {
                 count as u64 * size_of::<Page>() as u64 + slots as u64 * size_of::<u32>() as u64
             }
+            Self::Low { groups, n, .. } => Low::bytes(groups, n),
             Self::Span { count, .. } => {
                 count as u64 * size_of::<Bits>() as u64
                     + (count as u64 + 1) * size_of::<u32>() as u64
@@ -96,6 +111,30 @@ impl Layout {
         };
     }
 
+    /// A sparse span may spend most of its budget on zeros. Use the
+    /// already verified span when sorted byte slices cost fewer bytes.
+    pub(super) fn fit_low(&mut self) {
+        if let Pages::Span { base, count } = self.pages
+            && let Some(groups) = Low::groups(count)
+            && Low::bytes(groups, self.n) < self.pages.bytes()
+        {
+            self.pages = Pages::Low {
+                base,
+                count,
+                groups,
+                n: self.n,
+            };
+        }
+    }
+
+    pub(super) fn low_groups(&self) -> usize {
+        if let Pages::Low { groups, .. } = self.pages {
+            groups
+        } else {
+            0
+        }
+    }
+
     pub(super) fn fit_bytes(&mut self, width: usize) {
         // Rank 127 is reserved for an exception. Each block has one
         // checkpoint. Compare worst cases before narrowing the column.
@@ -106,7 +145,7 @@ impl Layout {
     pub(super) fn span_pages(&self) -> usize {
         match self.pages {
             Pages::Sparse { .. } => 0,
-            Pages::Span { count, .. } => count,
+            Pages::Span { count, .. } | Pages::Low { count, .. } => count,
         }
     }
 
@@ -132,6 +171,9 @@ impl Layout {
                 slots: filled(slots, ABSENT, &mut check)?,
                 hash: IdState::default(),
             },
+            Pages::Low { base, count, n, .. } => {
+                Directory::Low(Low::allocate(base, count, n, &mut check)?)
+            }
             Pages::Span { base, count } => Directory::Span {
                 base,
                 words: filled(count, [0; 8], &mut check)?,
@@ -172,6 +214,7 @@ fn filled<T: Copy>(n: usize, value: T, check: &mut impl FnMut()) -> Option<Vec<T
 }
 
 enum Directory {
+    Low(Low),
     Sparse {
         pages: Vec<Page>,
         slots: Vec<u32>,
@@ -208,6 +251,7 @@ impl Directory {
         let bit = 1 << (id.0 & 63);
         let word = (id.0 >> 6) as usize;
         match self {
+            Self::Low(low) => return low.append(id, rank),
             Self::Sparse { pages, slots, hash } => {
                 let number = id.0 >> 8;
                 if pages.last().is_none_or(|page| page.number != number) {
@@ -246,6 +290,7 @@ impl Directory {
 
     fn rank(&self, id: TermId) -> Option<usize> {
         let (words, first, end): (&[u64], _, _) = match self {
+            Self::Low(low) => return low.rank(id),
             Self::Sparse { pages, slots, hash } => {
                 let i = slots[slot(pages, slots, hash, id.0 >> 8)];
                 let page = pages.get(i as usize)?;
