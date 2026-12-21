@@ -148,7 +148,7 @@ class Family:
         return {k:p.payload() for k,p in self.plans.items()}
 
 
-def check(actual,reference,plan,full,routed=False):
+def check(actual,reference,plan,full,routed=False,physical=False):
     early=actual.get("kind")=="seek"
     if full:
         fields=("file_bytes","file_read_bytes","file_reads","file_seeks","window_reads","window_bytes",
@@ -161,6 +161,11 @@ def check(actual,reference,plan,full,routed=False):
         require(actual[key]==reference[key],"changed output or physical schedule: "+key)
     for field in ("generated_parts","generated_slots","representatives","rank_planes","rank_reads","peak_rank_bytes"):
         require(actual[field]==0,"retained inverse: "+field)
+    if physical:
+        for name in ("reorder_slots","reorder_reads"):
+            bound=plan.get(name,0)
+            require(actual[name]==0 and (reference[name]<=bound if early else reference[name]==bound),
+                    "inverse normalization "+name)
     metrics=KEYS+route_check.FIELDS if routed else KEYS
     t={k:actual["walk_"+k] for k in (*metrics,*PEAKS)}
     for name in metrics:
@@ -171,7 +176,11 @@ def check(actual,reference,plan,full,routed=False):
             "different occurrence population")
     consumed=t["native"]+t["reverse"]
     require(t["refills"]<=consumed<=t["chosen"]<=t["slots"] and
-            t["intervals"]<=t["runs"]<=t["slots"] and t["comparisons"]<=t["updates"],"iteration bounds")
+            t["intervals"]<=(t["chosen"] if physical else t["runs"]) and
+            t["runs"]<=t["slots"] and t["comparisons"]<=t["updates"],"iteration bounds")
+    if physical:
+        total=plan.get("turn_native",0)+plan.get("turn_reverse",0)
+        require(t["intervals"]<=total if early else t["intervals"]==total,"physical heads")
     controls=t["refills"]
     if routed:
         require(t["followed"]<=t["jumps"] and t["steps"]>=t["refills"]
@@ -189,26 +198,27 @@ def check(actual,reference,plan,full,routed=False):
         require(actual["rows"]<=actual["decoded"]<=reference["decoded"],"early emission")
     if full:
         require(actual["sorted"]+t["slots"]==reference["sorted"]+plan.get("ordered",0),"hidden sort")
-        require(actual["buffered"]+3*t["slots"]+reference["representatives"]==
+        require(actual["buffered"]+3*t["slots"]+reference["representatives"]+reference.get("reorder_slots",0)==
                 reference["buffered"]+plan.get("held",0),"hidden buffer")
 
 
 class Pair:
-    def __init__(self,forecast,routed=False):
+    def __init__(self,forecast,routed=False,physical=False):
+        self.physical=physical
         self.routed=routed
         self.forecast=forecast
         self.scans=[]
 
     def scan(self,rank,event,old):
         require(len(self.scans)==rank,"unpaired full scan")
-        check(event,old,self.forecast["full"][lead(rank)//2],True,self.routed)
+        check(event,old,self.forecast["full"][lead(rank)//2],True,self.routed,self.physical)
         self.scans.append((event,old))
 
     def finish(self,probes,old):
         require(len(self.scans)==6,"missing scan")
         pairs=[]
         for event,control,plan in zip(probes,old,self.forecast["peek"],strict=True):
-            check(event,control,plan,False,self.routed)
+            check(event,control,plan,False,self.routed,self.physical)
             pairs.append((event,control))
         return dict(scan=reduce(self.scans,self.routed),peek=reduce(pairs,self.routed))
 

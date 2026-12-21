@@ -154,7 +154,7 @@ def decode(data,n,dims):
     return mode,sorted(pairs),at
 
 
-def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None,walk=None):
+def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None,walk=None,arrange=None):
     require(arm in ALL and k<=256,"expected small rank matrices")
     counts=Counter(parts=0,rows=0,body=0,gaps=0,**{x:0 for x in SHAPES})
     supports=Counter()
@@ -182,7 +182,7 @@ def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None,walk=
                     dims=tuple(map(len,labels))
                     pairs=sorted((labels[0][s],labels[1][o]) for s,o in edges)
                     ordinary=costs(pairs,dims,DIRECT)
-                    used=occurrence.inspect(memoryview(payload)[at:],edges,ordinary,counts,usage,profiles,predicate)
+                    used=occurrence.inspect(memoryview(payload)[at:],edges,ordinary,counts,usage,profiles,predicate,arrange)
                     if used is not None:
                         at+=used
                         covered+=size

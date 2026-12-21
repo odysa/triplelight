@@ -3,7 +3,7 @@
 use super::{ends, mark, write_ends, Positions, Shape, Strategy, LIMIT};
 use crate::adaptive::{
     image::{guard, Input},
-    packed::Endpoints,
+    packed::{Endpoints, SlotRanks, Synthesis},
 };
 use std::io;
 
@@ -66,6 +66,7 @@ impl Assignment {
         self,
         labels: &[Vec<u64>; 2],
         pairs: &[[u32; 2]],
+        price: u16,
     ) -> (Endpoints, Positions) {
         let n = pairs.len();
         let dims = labels.each_ref().map(Vec::len);
@@ -94,8 +95,12 @@ impl Assignment {
             marks.resize(n.div_ceil(8), 0);
             write_ends(&mut marks, &ends[major]);
         }
-        let axes = Endpoints::new(labels, Some((minor, &ranks)));
-        (axes, Positions::generated(dims, major, &marks, &ranks))
+        // The transient inverse uses logical order. After its last use
+        // the rank vector can be permuted in place for physical emission.
+        let grid = Positions::generated(dims, major, &marks, &ranks);
+        let cyclic = super::turn::orient(&mut ranks, &ends[major], price);
+        let axes = Endpoints::new(labels, Some((minor, &ranks, cyclic)));
+        (axes, grid)
     }
 }
 
@@ -134,7 +139,7 @@ impl Positions {
         tag: u8,
         major: usize,
         labels: usize,
-    ) -> io::Result<&'a [u8]> {
+    ) -> io::Result<(&'a [u8], impl ExactSizeIterator<Item = bool> + 'a)> {
         guard(
             (1..=LIMIT).contains(&n)
                 && (12..=15).contains(&tag)
@@ -147,19 +152,31 @@ impl Positions {
             None
         };
         guard(super::Runs::new(n, labels, mask).valid())?;
-        Ok(mask.unwrap_or_default())
+        let bits = mask.unwrap_or_default();
+        let ends = (0..n).map(move |i| {
+            if bits.is_empty() {
+                (i + 1).is_multiple_of(n / labels)
+            } else {
+                bits[i / 8] & (1 << (i % 8)) != 0
+            }
+        });
+        Ok((bits, ends))
     }
 
     pub(in crate::adaptive::matrix) fn recover(
         src: &mut Input,
         dims: [usize; 2],
+        n: usize,
         tag: u8,
-        minor: usize,
-        ranks: &[u8],
+        ranks: SlotRanks,
+        usage: &mut Synthesis,
     ) -> io::Result<Self> {
-        let n = ranks.len();
-        let marks = Self::boundaries(src, n, tag, 1 - minor, dims[1 - minor])?;
-        let grid = Self::generated(dims, 1 - minor, marks, ranks);
+        // Derive orientation independently from the matrix tag.
+        // Only the event column can certify agreement with its shape.
+        let major = usize::from(tag & 1);
+        let (marks, ends) = Self::boundaries(src, n, tag, major, dims[major])?;
+        let ordered = ranks.ordered(major, ends, !marks.is_empty(), usage)?;
+        let grid = Self::generated(dims, major, marks, &ordered);
         guard(grid.valid())?;
         Ok(grid)
     }

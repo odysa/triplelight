@@ -562,7 +562,7 @@ fn main() {
     }
     if matches!(
         arm.as_str(),
-        "disk" | "disk_direct" | "disk_rotated" | "disk_minimum" | "disk_forward"
+        "disk" | "disk_direct" | "disk_rotated" | "disk_minimum" | "disk_forward" | "disk_physical"
     ) {
         let order = args.next().unwrap().parse().unwrap();
         let batch = args.next().unwrap().parse().unwrap();
@@ -580,7 +580,7 @@ fn main() {
     }
     if matches!(
         arm.as_str(),
-        "peek" | "peek_direct" | "peek_rotated" | "peek_minimum" | "peek_forward"
+        "peek" | "peek_direct" | "peek_rotated" | "peek_minimum" | "peek_forward" | "peek_physical"
     ) {
         let batch = args.next().unwrap().parse().unwrap();
         let trace = args.next().unwrap();

@@ -130,7 +130,7 @@ def compare(event,baseline,estimate):
     require(event["local_read_bytes"]>=event["packed_reads"]+event["cache_reads"],"hidden local work")
     require(event["sorted"]+baseline["generated_slots"]==baseline["sorted"]+estimate["ordered"],
             "hidden merge order")
-    require(event["buffered"]+3*baseline["generated_slots"]+baseline["representatives"]==
+    require(event["buffered"]+3*baseline["generated_slots"]+baseline["representatives"]+baseline.get("reorder_slots",0)==
             baseline["buffered"]+estimate["held"],"hidden merge memory")
     r=estimate["max_runs"]
     upper=0 if not r else 16*max(4,1<<(r-1).bit_length())+4*r

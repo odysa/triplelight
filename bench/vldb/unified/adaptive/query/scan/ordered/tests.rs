@@ -3,6 +3,7 @@ use crate::adaptive::query::fixture::leaf;
 use crate::adaptive::RunOrder;
 
 const MAX: u64 = u64::MAX;
+mod physical;
 
 fn oracle(image: &[u8], rows: &[Triple], q: &OrderedRequest, limit: usize) -> Traversal {
     let mut expected: Vec<_> = rows
@@ -25,6 +26,7 @@ fn oracle(image: &[u8], rows: &[Triple], q: &OrderedRequest, limit: usize) -> Tr
         RunOrder::Rotated,
         RunOrder::Minimum,
         RunOrder::Forward,
+        RunOrder::Physical,
     ] {
         let mut work = Work::default();
         let mut usage = Traversal {
@@ -75,6 +77,7 @@ fn oracle(image: &[u8], rows: &[Triple], q: &OrderedRequest, limit: usize) -> Tr
         }
         match order {
             RunOrder::Stored => baseline = Some(usage),
+            RunOrder::Physical => (),
             RunOrder::Rotated => {
                 assert!(usage.intervals <= baseline.as_ref().unwrap().intervals);
                 greedy = Some((usage.intervals, usage.jumps));

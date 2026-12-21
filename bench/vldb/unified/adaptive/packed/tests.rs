@@ -67,7 +67,7 @@ fn repeated_symbols_roundtrip_every_displacement_width() {
         let ranks: Vec<_> = (0..256)
             .map(|i| ((i * 31 + 3) % labels.len()) as u8)
             .collect();
-        let column = Axis::occurrences(&labels, &ranks);
+        let column = Axis::occurrences(&labels, &ranks, false);
         let mut bytes = Vec::new();
         let mut sink = Sink::new(Some(&mut bytes)).unwrap();
         column.save(&mut sink).unwrap();
@@ -75,9 +75,15 @@ fn repeated_symbols_roundtrip_every_displacement_width() {
         assert_eq!(size.payload, 8 + (32 * width) as u64);
         let (mut src, _, _) = Input::new(&bytes).unwrap();
         let mut bill = Synthesis::default();
-        let (opened, derived) = Axis::open(&mut src, 256, &mut bill).unwrap();
+        let (opened, derived) = Axis::open(&mut src, 256, 0, &mut bill).unwrap();
         src.finish().unwrap();
-        assert_eq!(derived.unwrap(), ranks);
+        assert_eq!(
+            derived
+                .unwrap()
+                .ordered(0, (0..256).map(|_| true), false, &mut bill)
+                .unwrap(),
+            ranks
+        );
         assert_eq!(bill.representatives, labels.len() as u64);
         let mut w = Work::default();
         assert_eq!(opened.sweep(&mut w).collect::<Vec<_>>(), labels);
@@ -111,11 +117,11 @@ fn invalid_occurrence_columns_and_dual_ownership() {
         sink.put(&body.to_le_bytes(), Field::Data).unwrap();
         sink.finish().unwrap();
         let (mut src, _, _) = Input::new(&bytes).unwrap();
-        assert!(Axis::open(&mut src, 2, &mut Synthesis::default()).is_err());
+        assert!(Axis::open(&mut src, 2, 0, &mut Synthesis::default()).is_err());
     }
     let mut bytes = Vec::new();
     let mut sink = Sink::new(Some(&mut bytes)).unwrap();
-    let a = Axis::occurrences(&[7, 19], &[0, 1]);
+    let a = Axis::occurrences(&[7, 19], &[0, 1], false);
     a.save(&mut sink).unwrap();
     a.save(&mut sink).unwrap();
     sink.finish().unwrap();

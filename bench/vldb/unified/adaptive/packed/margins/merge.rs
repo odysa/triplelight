@@ -48,6 +48,8 @@ impl Head {
     }
 }
 
+mod native;
+pub(super) use native::Native;
 mod planner;
 pub(super) use planner::Planner;
 pub(crate) use planner::RunOrder;
@@ -71,6 +73,18 @@ impl Merge {
         self.jumps |= jumps > 0;
         self.heads.push(head);
         (length, jumps)
+    }
+
+    /// Adjacent ranges are contiguous in native order even across
+    /// a fall in the carrier value when the owner has advanced.
+    fn native(&mut self, head: Head) {
+        if let Some(last) = self.heads.last_mut() {
+            if usize::from(last.last) + 1 == usize::from(head.slot) {
+                last.last = head.last;
+                return;
+            }
+        }
+        self.heads.push(head);
     }
 
     /// A split changes two adjacent end positions. A closure retires

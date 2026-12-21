@@ -58,13 +58,17 @@ impl Projection {
         (&self.labels[side], self.credits[side])
     }
 
-    pub(crate) fn finish(mut self, side: Option<usize>) -> Relation {
+    pub(crate) fn finish(self, side: Option<usize>) -> Relation {
+        self.priced(side, 0)
+    }
+
+    pub(crate) fn priced(mut self, side: Option<usize>, price: u16) -> Relation {
         if let Some(side) = side {
             for (i, id) in self.labels[side].iter_mut().enumerate() {
                 *id = i as u64;
             }
         }
-        let (axes, grid) = self.assignment.encode(&self.labels, &self.pairs);
+        let (axes, grid) = self.assignment.encode(&self.labels, &self.pairs, price);
         let count = self.pairs.len();
         Relation {
             parts: vec![Part {

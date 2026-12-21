@@ -13,6 +13,7 @@ import tempfile
 import axis_check
 import ordered_check
 import route_check
+import turn_check
 import natural_check
 import disk_panel as disk
 import page_check
@@ -38,7 +39,9 @@ JOINT="tl-axis-placement-6"
 ORDERED="tl-axis-placement-7"
 ROUTES="tl-axis-placement-8"
 FORWARD="tl-axis-placement-9"
-READERS={ORDERED:("direct",),ROUTES:("direct",*route_check.MODES),FORWARD:("direct",*route_check.MODES,"forward")}
+TURN="tl-axis-placement-10"
+TURN_ARMS=["repaired",position.DIRECT,"occurlate","occurstrict"]
+READERS={ORDERED:("direct",),ROUTES:("direct",*route_check.MODES),FORWARD:("direct",*route_check.MODES,"forward"),TURN:("physical",)}
 PAIRED=[*OWN,*position.JOINT]
 FEES={"late":None,"strict":0,"priced":64}
 LATE=[*list(LAYOUTS)[:3],*FEES]
@@ -131,14 +134,17 @@ def measure(args):
             d["samples"]=trace(case,paths[case],d["rows"])
         files=[*ROOT.rglob("*.rs"),*ROOT.glob("*.py"),
                *(ROOT.parent/(f+".rs") for f in ["contract","operations","permutations"])]
-        ordered=args.ordered or args.routes or args.forward
-        head=dict(format=FORWARD if args.forward else ROUTES if args.routes else ORDERED if args.ordered else JOINT if args.joint else DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
+        turning=args.turn_price is not None
+        ordered=args.ordered or args.routes or args.forward or turning
+        head=dict(format=TURN if turning else FORWARD if args.forward else ROUTES if args.routes else ORDERED if args.ordered else JOINT if args.joint else DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
                   boot=panel.boot(),os=platform.system(),kernel=platform.release(),machine=platform.machine(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
                   code={str(p.relative_to(ROOT.parent)):disk.sha(p) for p in sorted(files)},
-                  arms=PAIRED if args.joint or ordered else OWN if args.occurrences else PATCH if args.repaired else MAP if args.positions else LATE if args.deferred else list(LAYOUTS) if args.online else list(LAYOUTS)[:3],
+                  arms=TURN_ARMS if turning else PAIRED if args.joint or ordered else OWN if args.occurrences else PATCH if args.repaired else MAP if args.positions else LATE if args.deferred else list(LAYOUTS) if args.online else list(LAYOUTS)[:3],
                   deadline=args.deadline,reserve_gib=args.reserve_gib)
+        if turning:
+            head["turn_price"]=args.turn_price
         save(head)
         image,spill,queries=(temp/name for name in ("image","spill","queries"))
         for case,arm,k,task,rank in packet(head):
@@ -152,7 +158,8 @@ def measure(args):
                     row.update(attempt(url,"truth",n,queries))
                 elif task=="build":
                     print(case,k,arm,flush=True)
-                    row.update(attempt(url,"stream",f"{arm}{k}",spill,image))
+                    price=f"{args.turn_price}@" if turning and arm!="repaired" else ""
+                    row.update(attempt(url,"stream",f"{price}{arm}{k}",spill,image))
                     require(row["status"]==0,"build failed")
                     parent,limit=context(arm)
                     row.update(image_sha256=disk.sha(image),length=image.stat().st_size,
@@ -166,12 +173,15 @@ def measure(args):
                             reference=[]
                         paired=(args.joint or ordered) and (arm==position.DIRECT or arm in position.JOINT)
                         walk=None
-                        if args.routes or args.forward:
+                        if turning:
+                            walk=turn_check.Forecast(samples,args.turn_price)
+                        elif args.routes or args.forward:
                             walk=ordered_check.Family(samples,READERS[head["format"]][1:])
                         elif args.ordered:
                             walk=ordered_check.Forecast(samples)
                         row["audit"],row["plans"],row["positions"]=position.audit(
-                            url,image,n,k,arm,samples,reference=reference if paired else None,walk=walk)
+                            url,image,n,k,arm,samples,reference=reference if paired else None,walk=walk,
+                            arrange=walk.arrange if turning else None)
                         if walk:
                             row["walk"]=walk.payload()
                     else:
@@ -281,7 +291,7 @@ def records(path):
 
 def replay(path):
     head,*rows,footer=records(path)
-    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH],DIRECT:[OWN],JOINT:[PAIRED],ORDERED:[PAIRED],ROUTES:[PAIRED],FORWARD:[PAIRED]}
+    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH],DIRECT:[OWN],JOINT:[PAIRED],ORDERED:[PAIRED],ROUTES:[PAIRED],FORWARD:[PAIRED],TURN:[TURN_ARMS]}
     require(footer["complete"] and head["arms"] in arms[head["format"]],"panel")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and
             all(head[k]==footer[k] for k in ("boot","binary")),"identity")
@@ -307,8 +317,10 @@ def replay(path):
             event,=build["events"]
             peak=peak_axis=queued=scan_ns=0
             if head["format"] in READERS:
-                plans=build["walk"] if head["format"] in (ROUTES,FORWARD) else {"direct":build["walk"]}
-                pair={key:ordered_check.Pair(plans[key],key!="direct") for key in READERS[head["format"]]}
+                physical=head["format"]==TURN
+                key="physical" if physical else "direct"
+                plans=build["walk"] if head["format"] in (ROUTES,FORWARD) else {key:build["walk"]}
+                pair={name:ordered_check.Pair(plans[name],name!=key,physical) for name in READERS[head["format"]]}
         if task.startswith("scan_"):
             direct,=row["events"]
             require(pending_scan is not None and pending_scan["order"]==rank,"missing paired scan")
@@ -323,13 +335,15 @@ def replay(path):
             require(pending_peek is not None,"missing paired prefix")
             rec,prefix=pending_peek
             values=pair[key].finish(row["events"],prefix)
-            if key=="direct":
+            if key in ("direct","physical"):
                 rec.update(values)
             else:
                 rec[key]=values
             if key==READERS[head["format"]][-1]:
                 if head["format"] in (ROUTES,FORWARD):
                     route_check.reconcile(rec)
+                if head["format"]==TURN:
+                    turn_check.report(rec,head,build)
                 pending_peek=None
                 yield rec
             continue
@@ -389,7 +403,7 @@ def replay(path):
                 rec.update({f:name.get(f,0) for f in ("generated_parts","generated_slots",
                           "carrier_s","carrier_o","representatives","rank_planes","peak_rank_bytes","event_bytes")})
                 rec["rank_reads"]=event["rank_reads"]
-                if head["format"] in (JOINT,ORDERED,ROUTES,FORWARD):
+                if head["format"] in (JOINT,ORDERED,ROUTES,FORWARD,TURN):
                     rec.update({f:name.get(f,0) for f in ("offered","overpriced","underpriced",
                                "reassigned","reassigned_rows","activated","retired","rotated","naive_removed")})
                     rec["net_removed"]=build["audit"]["removed"]
@@ -408,6 +422,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("ledger",type=Path)
     p.add_argument("--replay",action="store_true")
+    p.add_argument("--against",type=Path,help="paired zero-price ledger for --replay")
     p.add_argument("--input",type=Path)
     p.add_argument("--binary",type=Path)
     mode=p.add_mutually_exclusive_group()
@@ -420,14 +435,23 @@ def main():
     mode.add_argument("--ordered",action="store_true")
     mode.add_argument("--routes",action="store_true")
     mode.add_argument("--forward",action="store_true")
+    mode.add_argument("--turn-price",type=int,choices=(0,4,6,8,256))
     p.add_argument("--cases",nargs="+",choices=(*CASES,*position.SHAPED,*natural_check.RUNS,*route_check.PATTERNS),default=list(CASES))
     p.add_argument("--caps",type=int,nargs="+",default=[128])
     p.add_argument("--deadline",type=int,default=120)
     p.add_argument("--reserve-gib",type=int,default=15)
     args=p.parse_args()
+    if args.against:
+        require(args.replay,"paired comparison runs on completed ledgers only")
+        for path in (args.against,args.ledger):
+            for _ in replay(path):
+                pass
+        summary=turn_check.compare(records(args.against),records(args.ledger))
+        print(json.dumps(summary,indent=2))
+        return
     if not args.replay:
         require(args.input and args.binary and min(args.caps)>0,"binary, input and caps required")
-        require(not (args.positions or args.repaired or args.occurrences or args.joint or args.ordered or args.routes or args.forward) or max(args.caps)<=256,"position audit limit")
+        require(not (args.positions or args.repaired or args.occurrences or args.joint or args.ordered or args.routes or args.forward or args.turn_price is not None) or max(args.caps)<=256,"position audit limit")
         measure(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))
 

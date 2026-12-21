@@ -40,6 +40,13 @@ fn rows(mut file: impl BufRead) -> impl Iterator<Item = io::Result<Triple>> {
 
 pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::Result<()> {
     let mut scratch = File::create_new(scratch)?;
+    // Optional physical turn price before an ordinary occurrence arm.
+    let (turn_price, cap) = match cap.split_once('@') {
+        Some((price, arm)) if arm.starts_with("occur") => {
+            (price.parse::<u16>().expect("turn price"), arm)
+        }
+        _ => (0, cap),
+    };
     let full = cap == "loaded";
     let schedule = [
         "auto",
@@ -99,6 +106,9 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
             "products" => Strategy::Products,
             "aligned" | "maplate" | "mapstrict" => Strategy::Aligned,
             "repaired" | "fixlate" | "fixstrict" => Strategy::Repaired,
+            "occurrences" | "occurlate" | "occurstrict" | "occurpriced" if turn_price > 0 => {
+                Strategy::Turned(turn_price)
+            }
             "occurrences" | "occurlate" | "occurstrict" | "occurpriced" => Strategy::Occurrences,
             _ => Strategy::Anchors,
         },
@@ -231,7 +241,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     } = size;
     let factor = factor.unwrap_or(0);
     println!(
-        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}{extra}}}"#
+        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","turn_price":{turn_price},"scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}{extra}}}"#
     );
     Ok(())
 }

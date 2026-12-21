@@ -45,7 +45,7 @@ enum Columns {
 
 impl Columns {
     fn read(src: &mut Input, n: usize) -> io::Result<Self> {
-        Ok(match [Axis::read(src, n)?, Axis::read(src, n)?] {
+        Ok(match [Column::read(src, n)?, Column::read(src, n)?] {
             [Column::Labels(a), Column::Labels(b)] => Self::Labels([a, b]),
             [Column::Labels(peer), Column::Events(values)] => Self::Bound(Bound {
                 major: 0,

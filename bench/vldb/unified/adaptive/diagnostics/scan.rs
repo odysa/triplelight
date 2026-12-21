@@ -60,7 +60,7 @@ pub(super) fn projection(s: &Schedule) -> String {
     let c = &s.projection;
     let a = &s.synthesis;
     format!(
-        r#","axis_pages":{},"axis_bytes":{},"axis_ids":{},"axis_rejected":{},"peak_axis_bytes":{},"generated_parts":{},"generated_slots":{},"representatives":{},"rank_planes":{},"rank_reads":{},"peak_rank_bytes":{}"#,
+        r#","axis_pages":{},"axis_bytes":{},"axis_ids":{},"axis_rejected":{},"peak_axis_bytes":{},"generated_parts":{},"generated_slots":{},"representatives":{},"rank_planes":{},"rank_reads":{},"peak_rank_bytes":{},"reorder_reads":{},"reorder_slots":{}"#,
         c.pages,
         c.bytes,
         c.ids,
@@ -71,7 +71,9 @@ pub(super) fn projection(s: &Schedule) -> String {
         a.representatives,
         a.planes,
         a.reads,
-        a.peak
+        a.peak,
+        a.reorder_reads,
+        a.reorder_slots
     )
 }
 
@@ -82,6 +84,7 @@ fn variant(arm: &str) -> Option<crate::adaptive::Traversal> {
         "rotated" => RunOrder::Rotated,
         "minimum" => RunOrder::Minimum,
         "forward" => RunOrder::Forward,
+        "physical" => RunOrder::Physical,
         _ => unreachable!(),
     };
     Some(crate::adaptive::Traversal {

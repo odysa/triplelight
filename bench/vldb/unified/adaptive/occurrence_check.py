@@ -26,12 +26,13 @@ def choice(edges,ordinary):
     return best,columns,labels
 
 
-def column(ids):
+def column(ids,cyclic=False):
     """The high header bit switches from sorted labels to all occurrences."""
     base=min(ids)
     width=(max(ids)-base).bit_length()
     packed=sum((x-base)<<(width*i) for i,x in enumerate(ids))
-    return struct.pack("<QIB",base,len(ids),128+width)+packed.to_bytes(8*((width*len(ids)+63)//64),"little")
+    tag=128+width if not cyclic else (128 if width==64 else 192+width)
+    return struct.pack("<QIB",base,len(ids),tag)+packed.to_bytes(8*((width*len(ids)+63)//64),"little")
 
 
 def matrix(edges,labels,target):
@@ -48,7 +49,7 @@ def matrix(edges,labels,target):
     return result
 
 
-def inspect(raw,edges,ordinary,counts,usage,profiles=None,predicate=None):
+def inspect(raw,edges,ordinary,counts,usage,profiles=None,predicate=None,arrange=None):
     """Check an entire direct part byte for byte against the source.
 
     A direct payload contains no rank planes. Recovering the fixed major
@@ -58,13 +59,18 @@ def inspect(raw,edges,ordinary,counts,usage,profiles=None,predicate=None):
     if target is None:
         return None
     n=len(edges)
-    event=[pair[target] for pair in sorted(edges,key=lambda pair:(pair[1-target],pair[target]))]
-    columns[target]=column(event)
+    if arrange:
+        part=arrange(predicate,edges,target,counts)
+        columns[target]=column(part.events,part.cyclic)
+        profiles.append(part)
+    else:
+        event=[pair[target] for pair in sorted(edges,key=lambda pair:(pair[1-target],pair[target]))]
+        columns[target]=column(event)
     matrix_bytes=matrix(edges,labels,target)
     expected=b"".join(columns)+matrix_bytes
     require(cost+1==len(expected) and raw[:len(expected)]==expected,"occurrence column, marker, or price")
     rank_count=len(labels[target])
-    if profiles is not None:
+    if profiles is not None and arrange is None:
         import natural_check
         profiles.append(natural_check.profile(predicate,edges,target))
     usage["parts"]+=1
@@ -95,8 +101,11 @@ def verify(event,actual=None):
         require(all(event[key]==actual[key] for key in fields),"generated navigation charge")
     n=event["generated_slots"]
     d=event["representatives"]
-    require(n>=d>=event["generated_parts"] and event["rank_reads"]>=9*n,"sorted ID positions")
-    require(event["sorted"]>=n and event["buffered"]>=3*n+d,"transient rank work")
+    moved=event.get("reorder_slots",0)
+    reads=event.get("reorder_reads",0)
+    require(0<=moved<=n and moved<=reads<=2*n+moved and bool(reads)==bool(moved),"rank restoration")
+    require(n>=d>=event["generated_parts"] and event["rank_reads"]>=9*n+reads,"sorted ID positions")
+    require(event["sorted"]>=n and event["buffered"]>=3*n+d+moved,"transient rank work")
     if not n:
         require(not any(event[k] for k in (*fields,"rank_reads")),"unexplained synthesis")
 
@@ -106,5 +115,5 @@ def compare(trial,base,file=""):
             "added physical traffic")
     n=trial["generated_slots"]
     require(trial["sorted"]==base["sorted"]+n,"unexplained ordering")
-    require(trial["buffered"]==base["buffered"]+3*n+trial["representatives"],
+    require(trial["buffered"]==base["buffered"]+3*n+trial["representatives"]+trial.get("reorder_slots",0),
             "unexplained buffering")
