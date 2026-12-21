@@ -8,6 +8,7 @@ on:
       - "crates/triplelight-storage/**"
       - "docs/vldb/*role*"
       - "bench/results/role-prefix-*/**"
+      - "bench/results/role-recovery-*/**"
       - ".github/workflows/unified.yml"
   push:
     branches: [main]
@@ -17,6 +18,7 @@ on:
       - "crates/triplelight-storage/**"
       - "docs/vldb/*role*"
       - "bench/results/role-prefix-*/**"
+      - "bench/results/role-recovery-*/**"
       - ".github/workflows/unified.yml"
 
 concurrency:
@@ -80,6 +82,22 @@ jobs:
           "$RUNNER_TEMP/role-tests" --test-threads=2
           python3 -B -m docs.vldb.role_retire_fixture "$RUNNER_TEMP/relation-target/debug/relation-trial"
           python3 -B -m docs.vldb.role_alias_fixture "$RUNNER_TEMP/relation-target/debug/relation-trial"
+      - name: Replay discovery credits, residual support, alias returns and vector prices
+        run: |
+          set -e
+          d=bench/results
+          old="$d/role-recovery-v3"
+          seed="$d/role-recovery-v5"
+          vec="$d/role-recovery-v6"
+          a=befa1853e241dd2853fe1311703d9b3f96f0cd83908476a485165ef1414c71d3
+          b=7540b5a044e2fb7a5a60a115afe027f9acc642d04ee371ed778ce97b8cb3403b
+          python3 -B -m docs.vldb.role_support_native "$old"
+          python3 -B -m docs.vldb.role_reuse_native "$d/role-recovery-v4" "$old" --manifest 5bede3867afc7380a2d95d94c3e6e2a31f3a1c44f2a49e646c5e1aafa52d1d79
+          python3 -B -m docs.vldb.role_seed_native "$seed" "$old" --manifest "$a"
+          python3 -B -m docs.vldb.role_vector_native "$vec" "$old" --manifest "$b" --late "$seed" --late-manifest "$a"
+          python3 -B -m docs.vldb.role_vector_alias
+          python3 -B -m docs.vldb.role_alias_physical
+          python3 -B -m unittest docs.vldb.test_role_support docs.vldb.test_role_panels docs.vldb.test_role_reuse docs.vldb.test_role_seed docs.vldb.test_role_alias_physical docs.vldb.test_role_vector docs.vldb.test_role_vector_native docs.vldb.test_role_worker
       - name: Replay independently answered operation packets
         run: python3 -B -m unittest bench.vldb.unified.panels.test_positive
       - name: Audit each captured start and replay the exploratory frontiers
