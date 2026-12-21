@@ -13,7 +13,7 @@ type Merge = BinaryHeap<Head>;
 
 enum State {
     Cold,
-    Next,
+    Waiting(u32),
     Declined,
     Ready(Merge),
 }
@@ -215,20 +215,23 @@ impl Frontier<'_> {
         slot: usize,
         row: usize,
         end: impl FnOnce(&mut Work) -> usize,
-        delay: bool,
+        delay: u32,
         w: &mut Work,
         emit: &mut Sink,
     ) -> bool {
         let state = &mut self.slots[slot];
         if matches!(state, State::Cold) {
             self.meter.touched += 1;
+            *state = State::Waiting(delay);
         }
-        if delay && matches!(state, State::Cold) {
-            *state = State::Next;
-        } else if matches!(state, State::Cold | State::Next) {
-            *state = self
-                .split
-                .prepare(row..end(w), w, &mut self.space, &mut self.meter);
+        if let State::Waiting(remaining) = state {
+            if *remaining == 0 {
+                *state = self
+                    .split
+                    .prepare(row..end(w), w, &mut self.space, &mut self.meter);
+            } else {
+                *remaining -= 1;
+            }
         }
         if let State::Ready(heap) = state {
             let more = self

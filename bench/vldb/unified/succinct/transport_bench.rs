@@ -71,7 +71,7 @@ fn main() {
         _ => panic!("proof or timed"),
     };
     #[cfg(feature = "frontier_trace")]
-    let fields = ",touched,scalar_groups,started,probed,seeded,direct,declined,peak_bytes";
+    let fields = ",touched,scalar_groups,started,probed,seeded,direct,declined,peak_bytes,groups,support_bytes,board_subjects,residuals,board_bytes";
     #[cfg(not(feature = "frontier_trace"))]
     let fields = "";
     println!("slot,order,rows,fold,sha256,ns,decoded,read_bytes,sorted,buffered{fields}");

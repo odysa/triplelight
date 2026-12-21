@@ -8,32 +8,47 @@ mod tests;
 
 #[cfg(feature = "frontier_trace")]
 thread_local! {
-    static RECEIPT: std::cell::Cell<[u64; 8]> = const { std::cell::Cell::new([0; 8]) };
+    static RECEIPT: std::cell::Cell<[u64; 13]> = const { std::cell::Cell::new([0; 13]) };
 }
 
 struct Plan {
     order: Order,
     bounds: (u64, Option<u64>),
-    delay: bool,
+    delay: u32,
+    source: Source,
     budget: usize,
 }
 
-fn enabled() -> Option<bool> {
-    static POLICY: OnceLock<Option<bool>> = OnceLock::new();
-    *POLICY.get_or_init(
-        || match std::env::var("TL_SUCCINCT_CONTINUATION").as_deref() {
-            Ok("frontier") => Some(true),
-            Ok("eager") => Some(false),
-            _ => None,
-        },
-    )
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Scalar,
+    Stream,
+    Staged,
+}
+
+fn enabled() -> Option<(u32, Source)> {
+    static POLICY: OnceLock<Option<(u32, Source)>> = OnceLock::new();
+    *POLICY.get_or_init(|| {
+        let delay = match std::env::var("TL_SUCCINCT_CONTINUATION").as_deref() {
+            Ok("ordinary") => u32::MAX,
+            Ok("frontier") => 1,
+            Ok("eager") => 0,
+            _ => return None,
+        };
+        let source = match std::env::var("TL_SUCCINCT_FRONTIER_SOURCE").as_deref() {
+            Ok("stream") => Source::Stream,
+            Ok("staged") => Source::Staged,
+            _ => Source::Scalar,
+        };
+        Some((delay, source))
+    })
 }
 
 impl Relation {
     /// Available only to the standalone research driver. One receipt
     /// per visit on its calling thread, never attached to an index.
     #[cfg(feature = "frontier_trace")]
-    pub fn take_frontier() -> [u64; 8] {
+    pub fn take_frontier() -> [u64; 13] {
         RECEIPT.take()
     }
 
@@ -48,13 +63,14 @@ impl Relation {
         if order[2] != 2 || prefix.len() > 1 || !self.bands.is_detached() {
             return false;
         }
-        let Some(delay) = enabled() else {
+        let Some((delay, source)) = enabled() else {
             return false;
         };
         let plan = Plan {
             order,
             bounds,
             delay,
+            source,
             budget: scale::grant(),
         };
         let counts = self.frontier_scan(plan, prefix, w, emit);
@@ -69,11 +85,12 @@ impl Relation {
         prefix: &[u64],
         w: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
-    ) -> Option<[u64; 8]> {
+    ) -> Option<[u64; 13]> {
         let Plan {
             order,
             bounds: (lo, hi),
             delay,
+            source,
             budget,
         } = plan;
         let [a, b, _] = order;
@@ -84,12 +101,12 @@ impl Relation {
             return None;
         }
         if hi.is_some_and(|bound| lo >= bound) {
-            return Some([0; 8]);
+            return Some([0; 13]);
         }
         let fixed = match prefix {
             [p] => {
                 let Some(id) = self.domain[1].lookup(*p, w) else {
-                    return Some([0; 8]);
+                    return Some([0; 13]);
                 };
                 Some(id)
             }
@@ -99,7 +116,7 @@ impl Relation {
         let band =
             (if lo == 0 { 0 } else { d.lower(lo, w) })..hi.map_or(d.len(), |h| d.lower(h, w));
         if band.is_empty() {
-            return Some([0; 8]);
+            return Some([0; 13]);
         }
         let (first, second) = if let Some(p) = fixed {
             (p..p + 1, band)
@@ -108,22 +125,61 @@ impl Relation {
         };
         let slots = if a == 0 { self.domain[1].len() } else { 1 };
         let stop = if a == 0 { first.end } else { second.end };
-        let mut frontier = self
-            .bands
-            .frontier(slots, self.domain[2].len(), budget, w)?;
+        let programs = self.forest.as_ref().filter(|_| source != Source::Scalar);
+        let mut board_start = first.start;
+        if source == Source::Staged {
+            board_start += 1;
+        }
+        let reserved = if a == 0 && board_start < first.end {
+            programs.map_or(0, |f| f.online_slots())
+        } else {
+            0
+        };
+        let mut frontier = self.bands.frontier(
+            slots,
+            self.domain[2].len(),
+            budget.checked_sub(reserved)?,
+            w,
+        )?;
         let mut send = self.translator(None, emit);
-        for id in first {
-            let more = self.source_groups(order, id, second.clone(), w, &mut |s, p, r, w| {
+        let start = w.read_bytes;
+        let (mut groups, mut object_reads, mut prepared, mut atoms, mut active) = (0, 0, 0, 0, 0);
+        for id in first.clone() {
+            let mut serve = |s: usize, p: usize, r: usize, w: &mut Work| {
+                groups += 1;
                 let slot = if a == 0 { p } else { 0 };
-                frontier.row(
+                let before = w.read_bytes;
+                let mut cuts = 0;
+                let more = frontier.row(
                     slot,
                     r,
-                    |w| self.p_cut(p, stop, w),
+                    |w| {
+                        let initial = w.read_bytes;
+                        let result = self.p_cut(p, stop, w);
+                        cuts = w.read_bytes - initial;
+                        result
+                    },
                     delay,
                     w,
                     &mut |o, w| send([s as u32, p as u32, o as u32], w),
-                )
-            });
+                );
+                object_reads += w.read_bytes - before - cuts;
+                more
+            };
+            let more = match programs {
+                Some(forest) if a == 0 && id == board_start => {
+                    active = reserved;
+                    [prepared, atoms] = forest.subject_groups(self, id..first.end, w, &mut serve);
+                    break;
+                }
+                Some(forest) if a == 1 => {
+                    let (more, inspected) =
+                        forest.predicate_groups(self, id, second.clone(), w, &mut serve);
+                    atoms += inspected;
+                    more
+                }
+                _ => self.source_groups(order, id, second.clone(), w, &mut serve),
+            };
             if !more {
                 break;
             }
@@ -131,6 +187,16 @@ impl Relation {
                 frontier.reset();
             }
         }
-        Some(frontier.counters())
+        let mut result = [0; 13];
+        result[..8].copy_from_slice(&frontier.counters());
+        result[8..].copy_from_slice(&[
+            groups,
+            w.read_bytes - start - object_reads,
+            prepared,
+            atoms,
+            (active * 4) as u64,
+        ]);
+        result[7] += result[12];
+        Some(result)
     }
 }

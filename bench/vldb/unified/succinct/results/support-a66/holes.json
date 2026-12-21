@@ -1,0 +1,14 @@
+{
+  "build": {
+    "TL_SUCCINCT_AXIS": "detach-0",
+    "TL_SUCCINCT_BUILD": "fused",
+    "TL_SUCCINCT_FOREST": "cover"
+  },
+  "builder": "6048c02358a1931efb80786db01890ec638f3ccbf748adaaa7e1163411fc744e",
+  "bytes": 169240,
+  "driver": "b10600b4359885c65cea2597a6570f98bafaa096d83c084f6025b2e3b1c9f349",
+  "edges": 50832,
+  "graph": "holes",
+  "image": "c229c891021fb35d7ee4fed7ed517683f68ca86c63464a783443063ca234c7a7",
+  "inputs": "2eb941898218b20d25a3b3fa9d34ca906d765709872bf2264628f64c12a6fb57"
+}

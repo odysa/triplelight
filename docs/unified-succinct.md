@@ -4315,3 +4315,90 @@ python3 -B frontier_check.py
 python3 -B frontier_check.py --data "$DATA" --builder "$OUT/build" \
   --driver "$OUT/probe" --output "$OUT/replayed"
 ```
+
+## A66 · Incremental signed support in both source orders
+
+The signed fallback of A65 can inspect every predicate program at
+every subject. The older bulk transpose first restores the whole
+residual label sequence. `TL_SUCCINCT_FRONTIER_SOURCE=stream` uses
+the signed programs without requiring either a full restoration or
+a separate predicate-by-subject search. `staged` gives SPO its
+first subject by the previous traversal and then starts the streamed
+source. Fixed and unbound PSO share the streamed generator under
+both switches. An omitted switch retains scalar support navigation.
+The three independent object policies are `ordinary` (the scalar
+object row through the same ID translator), `eager` and `frontier`.
+Use `TL_SUCCINCT_CONTINUATION` to select one of them.
+
+```text
+Prior SPO     each subject -> p independent program ranges -> PS rows
+Stream SPO    64 S -> core words XOR only the selected atom incidences
+                   -> transpose -> lazily positioned PS row counters
+Prior PSO     each PS ordinal -> invert its signed program
+Stream PSO    P -> clipped progression XOR monotone atom cursor -> S
+Both          (S,P,PS ordinal) -> same A65 object access and ID translation
+```
+
+**Why the stream is exact.** A positive atom is disjoint from its
+progression and a negative atom is a subset. XOR therefore reconstructs
+both signs. For SPO, start each progression at its first selected term.
+Each subject run has one delimiter. Removing that marker and the markers
+of earlier subjects gives the contiguous residual interval. Route each
+residual symbol once into the local atom word. The transpose produces
+increasing predicate IDs for each subject. The first actual membership
+for a predicate buys its PS rank. Further memberships increment that
+ordinal exactly once. For PSO, the same signed rank at the lower
+boundary gives the first ordinal. Merge the clipped progression with
+the increasing residual owners, cancelling equal heads. Inverse
+selection occurs only for the residual elements that reach that merge.
+The pull cursor looks ahead by at most one residual element. A long
+run of holes may still be expensive to cross.
+
+With `P` predicates, `A` residual classes and `L` bytes per progression
+lane, SPO charges `P + 2(round64(P) + A + 1) + P·L/4` extra u32
+slots for row counters, predicate words, atom words and arithmetic
+state. This is also charged against the sweep grant. There are at
+most 63 speculative subject positions per interrupted stream, each
+of which may have many incidences. The board reads all program
+descriptors when first activated, including programs for untouched
+predicates. They buy no moved-mask probes. Staging avoids this
+initialization on a first-subject stop. PSO uses only bounded cursor
+state in the existing stack reservation. A streamed SPO membership
+costs one transposed position in `sorted`. The slot arrays,
+transpose stages, residual words, rank-cursor positions and owner
+advances count towards `buffered`. The trace adds reached groups,
+support reads, prepared subjects, routed or inverted residuals and
+board workspace. Support reads include the continuation's end cuts.
+The initial external prefix and range lookups stay in total reads.
+
+**Structural ablation.** The [signed receipts](../bench/vldb/unified/succinct/results/support-a66/)
+cover 257 subjects and 70 predicates across two predicate words. Each
+fixture has three object policies, three support methods and seven
+query stops. The independent generator orders distinct input IDs and
+verifies the digest and fold of every result. For a fixed object
+policy every corresponding run must agree on the read count outside
+support navigation. All 189 cells passed. These are nominal index
+bytes with A65 `frontier`, with no elapsed-time comparison.
+
+| Shape and order | Actual triples | Scalar support | Stream support | Staged support | Scalar total | Staged total |
+|---|---:|---:|---:|---:|---:|---:|
+| Pure SPO | 16,981 | 433,440 | 5,040 | 6,720 | 5,448,928 | 5,022,208 |
+| Pure PSO | 16,981 | 97,368 | 3,360 | 3,360 | 5,206,144 | 5,112,136 |
+| Holes SPO | 50,832 | 3,274,544 | 15,424 | 22,904 | 27,789,976 | 24,538,336 |
+| Holes PSO | 50,832 | 5,777,408 | 35,736 | 35,736 | 30,725,000 | 24,983,328 |
+| Shared SPO | 23,598 | 3,305,224 | 23,624 | 33,192 | 13,338,760 | 10,066,728 |
+| Shared PSO | 23,598 | 346,280 | 52,608 | 52,608 | 10,584,600 | 10,290,928 |
+
+Strong support gains coexist with large residual-row costs. For
+one shared SPO result, immediate streaming reads 6,336 B against 544 B
+for ordinary and staged support, a factor of 11.65. Complete shared
+SPO also increases transient position writes from 16,264 to 28,030
+with staging. The maximum charged array total of the staged cells is
+13,760 B. These controls do not establish a winning default.
+
+```sh
+# Reuse the two A65 compile commands at this source revision.
+python3 -B support_check.py
+python3 -B support_check.py --builder "$OUT/build" --driver "$OUT/probe" \
+  --output "$OUT/signed"
+```

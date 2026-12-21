@@ -67,7 +67,8 @@ fn plan(order: Order, delay: bool) -> Plan {
     Plan {
         order,
         bounds: (0, None),
-        delay,
+        delay: u32::from(delay),
+        source: Source::Scalar,
         budget: 1 << 20,
     }
 }
@@ -78,7 +79,7 @@ fn verify(
     plan: Plan,
     prefix: &[u64],
     stop: usize,
-) -> ([u64; 8], Work) {
+) -> ([u64; 13], Work) {
     let [a, b, _] = plan.order;
     let (lo, hi) = plan.bounds;
     let field = if prefix.is_empty() { a } else { b };
@@ -194,4 +195,169 @@ fn insufficient_heap_space_declines_once_and_never_replays() {
         }
     }
     assert!((1..119).contains(&clipped));
+}
+
+#[test]
+fn online_signed_support_has_bounded_lookahead_and_charges_each_advance() {
+    let rows = input(true);
+    let rel = build(&rows, false, true);
+    for order in [SPO, PSO] {
+        let reference = sorted(&rows, order);
+        let mut prefixes = vec![vec![]];
+        if order == PSO {
+            prefixes.extend([0, 73, 74, MAX].map(|x| vec![x]));
+        }
+        for source in [Source::Stream, Source::Staged] {
+            for prefix in &prefixes {
+                for bounds in [
+                    (0, None),
+                    (1, Some(1)),
+                    (17, Some(2511)),
+                    (MAX, None),
+                    (1, Some(MAX)),
+                ] {
+                    for delay in [0, 1, u32::MAX] {
+                        for stop in [1, 31, 513, usize::MAX] {
+                            let mut cfg = plan(order, false);
+                            cfg.source = source;
+                            cfg.delay = delay;
+                            cfg.bounds = bounds;
+                            let (stats, w) = verify(&rel, &reference, cfg, prefix, stop);
+                            assert!(stats[9] <= w.read_bytes);
+                            assert!(stats[8] <= w.decoded);
+                            if delay == u32::MAX {
+                                assert_eq!(stats[1], stats[8]);
+                                assert_eq!(stats[2], 0);
+                            }
+                            if order == PSO {
+                                assert_eq!((stats[10], stats[12]), (0, 0));
+                            } else {
+                                let mut seen = reference
+                                    .iter()
+                                    .filter(|r| {
+                                        r[0] >= bounds.0 && bounds.1.is_none_or(|h| r[0] < h)
+                                    })
+                                    .take(stop)
+                                    .map(|r| r[0])
+                                    .collect::<Vec<_>>();
+                                seen.dedup();
+                                let first =
+                                    usize::from(source == Source::Staged && !seen.is_empty());
+                                let prepared = stats[10] as usize + first;
+                                assert!((seen.len()..=seen.len() + 63).contains(&prepared));
+                                if stop == 1 && source == Source::Staged {
+                                    assert_eq!((stats[10], stats[12]), (0, 0));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let first = sorted(&rows, SPO);
+    let mut cfg = plan(SPO, true);
+    cfg.source = Source::Stream;
+    let (full, work) = verify(&rel, &first, cfg, &[], usize::MAX);
+    assert_eq!(full[10], 521);
+    assert!(full[11] > 0 && full[12] > 0);
+    let (ordinary, control) = verify(&rel, &first, plan(SPO, true), &[], usize::MAX);
+    assert_eq!(ordinary[..7], full[..7]);
+    assert!(full[9] < ordinary[9], "{full:?} vs {ordinary:?}");
+    assert_eq!(work.read_bytes - full[9], control.read_bytes - ordinary[9]);
+    let mut denied = plan(SPO, false);
+    denied.source = Source::Stream;
+    denied.budget = full[12] as usize / 4;
+    let mut w = Work::default();
+    assert!(rel
+        .frontier_scan(denied, &[], &mut w, &mut |_| panic!())
+        .is_none());
+    assert_eq!(w, Work::default());
+}
+
+#[test]
+fn online_programs_recover_sparse_and_shared_atoms_across_two_predicate_words() {
+    let mut rows = Vec::new();
+    for s in 0..195 {
+        for p in 0..71 {
+            let keep = match p % 6 {
+                0 => true,
+                1 => s % 17 != 1,
+                2 => s % 13 == 1,
+                3 => s % 3 == 0 || (67..151).contains(&s),
+                _ => (s * 37 + 13 * p) % 127 < 19,
+            };
+            if keep {
+                rows.push([s, p, 0]);
+            }
+        }
+    }
+    let mut expected = sorted(&rows, PSO);
+    let mut triples: Vec<_> = expected
+        .drain(..)
+        .enumerate()
+        .map(|(i, [s, p, _])| (s as usize, p as usize, i))
+        .collect();
+    triples.sort_unstable();
+    for mode in ["direct", "positive", "strip", "cover"] {
+        let rel = Relation::residual::<u32>(
+            &rows,
+            None,
+            vec![],
+            None,
+            "off",
+            None,
+            Shape {
+                axis: Orientation::Rows,
+                forest: Some(mode),
+            },
+        );
+        let f = rel.forest.as_ref().unwrap();
+        for band in [
+            0..1,
+            0..195,
+            3..131,
+            63..129,
+            64..132,
+            65..69,
+            129..195,
+            137..137,
+        ] {
+            let mut w = Work::default();
+            let mut got = vec![];
+            let mut target: Vec<_> = triples
+                .iter()
+                .copied()
+                .filter(|r| band.contains(&r.0))
+                .collect();
+            let [prepared, _] = f.subject_groups(&rel, band.clone(), &mut w, &mut |s, p, r, _| {
+                got.push((s, p, r));
+                true
+            });
+            assert_eq!(prepared as usize, band.len());
+            assert_eq!(got, target);
+            for stop in [1, 64, 2731] {
+                let mut prefix = vec![];
+                let [peek, _] = f.subject_groups(&rel, band.clone(), &mut w, &mut |s, p, r, _| {
+                    prefix.push((s, p, r));
+                    prefix.len() < stop
+                });
+                assert_eq!(prefix, target[..stop.min(target.len())]);
+                if let Some((s, _, _)) = prefix.last().copied() {
+                    assert!((s + 1 - band.start..=s + 64 - band.start).contains(&(peek as usize)));
+                }
+            }
+            got.clear();
+            for p in 0..71 {
+                let (more, _) =
+                    f.predicate_groups(&rel, p, band.clone(), &mut w, &mut |s, p, r, _| {
+                        got.push((s, p, r));
+                        true
+                    });
+                assert!(more);
+            }
+            target.sort_unstable_by_key(|&(s, p, _)| (p, s));
+            assert_eq!(got, target);
+        }
+    }
 }
