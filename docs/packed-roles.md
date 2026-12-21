@@ -77,6 +77,10 @@ balance. Neither layout nor order priority is inferred from cache size.
 
 ## Validation
 
+The [generated OPTIONAL replay](packed-role-evaluation.md) compares
+676 fresh workers, including a separate capacity transfer and failed
+split refunds. It reports greater packed payload under some route changes.
+
 The [isolated tests](../crates/triplelight-storage/src/disk_index/packed/tests/roles.rs)
 derive expected charges from encoded block lengths. They cover fixed
 controls, V5 with a live grouped-fetch plan, V6 shared POS with two-donor
