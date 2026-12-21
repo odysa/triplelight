@@ -4,6 +4,7 @@
 //! The optional progressive arm remembers coverage of fully validated frames.
 //! Other arms require no additional per-frame directory.
 mod directory;
+mod overlap;
 
 use super::{
     BATCH_WORDS as WORDS, DiskIndex, Key, LISTS, Layout, MIN_ROWS, Mode as Retention, Plan, Pool,
@@ -13,6 +14,7 @@ use crate::disk_index::{
     BLOCK_ROWS, invalid,
     reader::{TailFrame, TailRange},
 };
+use overlap::Domain;
 use std::{
     io,
     ops::Range,
@@ -100,10 +102,21 @@ impl Batch {
     fn frame(
         &mut self,
         frame: TailFrame<'_>,
+        domain: Domain,
         more: bool,
         flush: &mut impl FnMut(&mut Self, bool) -> io::Result<()>,
     ) -> io::Result<()> {
-        frame.words(|word, bits| self.push(word, bits))?;
+        if domain.clipping() {
+            frame.words(|word, bits| {
+                let kept = domain.mask(word, bits)?;
+                if kept != 0 {
+                    self.push(word, kept)?;
+                }
+                Ok(())
+            })?;
+        } else {
+            frame.words(|word, bits| self.push(word, bits))?;
+        }
         if matches!(self.batching, scratch::Batching::Rolling)
             && self.candidates.len() > WORDS - MAX_FRAME
         {
@@ -173,7 +186,7 @@ pub(super) fn one(
         return Ok(Some(0));
     }
     let Some((_guard, span, _)) =
-        index.filter_workspace(range, pool, lenders, std::iter::empty())?
+        index.filter_workspace(range, u64::MAX, pool, lenders, std::iter::empty())?
     else {
         return Ok(None);
     };
@@ -362,6 +375,24 @@ impl Prefix<'_> {
             .min(self.fences.len())
             .saturating_sub(locate(low))
     }
+
+    /// Keep whole potential owner frames, including mixed endpoint
+    /// frames. The exact source masks enforce the closed ID interval.
+    fn enclose(&mut self, low: TermId, high: TermId) -> io::Result<()> {
+        let [a, b] = self.key;
+        let locate = |id| self.fences.partition_point(|&k| k < [a, b, id]);
+        let (first, last) = (locate(low), locate(high));
+        if first > last || last >= self.fences.len() {
+            return Err(invalid("tail outside prefix fences"));
+        }
+        let origin = self.first() as u64;
+        let start = (origin + first as u64) * BLOCK_ROWS;
+        let end = (origin + last as u64 + 1).saturating_mul(BLOCK_ROWS);
+        self.rows = self.rows.start.max(start)..self.rows.end.min(end);
+        self.fences = &self.fences[first..=last];
+        Ok(())
+    }
+
     /// If x might be present, its only possible block is the first with
     /// fence >= [prefix,x]. This map is monotone. Thus the images of a
     /// word's lowest and highest set bits enclose every possible hit,
@@ -478,11 +509,42 @@ impl<'a> Interval<'a> {
         }))
     }
 
+    fn overlap(
+        &mut self,
+        targets: &mut [Self],
+        progressive: bool,
+        check: &dyn Fn(),
+    ) -> io::Result<Option<Domain>> {
+        let inputs = std::iter::once(&*self)
+            .chain(targets.iter())
+            .map(|s| (s.index, s.prefix.key, &s.prefix.rows));
+        let Some(domain) = Domain::select(progressive, inputs, check)? else {
+            return Ok(None);
+        };
+        if let Some((lo, hi)) = domain.selected(true) {
+            self.prefix.enclose(lo, hi)?;
+        }
+        if let Some((lo, hi)) = domain.selected(false) {
+            for side in &mut *targets {
+                side.prefix.enclose(lo, hi)?;
+            }
+        }
+        if tracing() {
+            domain.report(
+                self.prefix.len(),
+                self.prefix.fences.len(),
+                targets.iter().map(|s| s.prefix.fences.len()).sum(),
+            );
+        }
+        Ok(Some(domain))
+    }
+
     /// The final drain runs strictly after releasing the source reader.
     fn drive(
         &self,
         span: TailRange<'_>,
         batching: scratch::Batching,
+        domain: Domain,
         check: &dyn Fn(),
         mut flush: impl FnMut(&mut Batch, bool) -> io::Result<()>,
     ) -> io::Result<usize> {
@@ -495,7 +557,7 @@ impl<'a> Interval<'a> {
             check,
             |frame| {
                 remaining -= 1;
-                batch.frame(frame, remaining != 0, &mut flush)
+                batch.frame(frame, domain, remaining != 0, &mut flush)
             },
         )?;
         batch.drain(check, flush)?;
@@ -634,8 +696,12 @@ pub(super) fn many(
     if n < 32 || m < MIN_ROWS || (n >= MIN_ROWS && m <= n.saturating_mul(16)) {
         return Ok(None);
     }
+    let Some(domain) = source.overlap(rest, matches!(mode, Multi::Progressive), check)? else {
+        return Ok(Some(0));
+    };
     let Some((_guard, span, batching)) = source.index.filter_workspace(
         source.prefix.rows.clone(),
+        domain.limit(),
         source.prefix.pool,
         lenders,
         rest.iter().map(|s| (s.index, &s.prefix.rows)),
@@ -659,7 +725,7 @@ pub(super) fn many(
     let mut rounds = 0;
     let mut changes = 0;
     let mut count = 0;
-    let source_direct = source.drive(span, batching, check, |batch, more| {
+    let source_direct = source.drive(span, batching, domain, check, |batch, more| {
         let mut left = batch.cardinality();
         if left == 0 {
             return Ok(());
@@ -736,7 +802,7 @@ pub(super) fn pair(
     let (Some(a), Some(b)) = (Interval::open(a, ka, 0)?, Interval::open(b, kb, 1)?) else {
         return Ok(None);
     };
-    let (scan, mut probe) = if a.prefix.len() <= b.prefix.len() {
+    let (mut scan, mut probe) = if a.prefix.len() <= b.prefix.len() {
         (a, b)
     } else {
         (b, a)
@@ -836,8 +902,17 @@ pub(super) fn pair(
     } else {
         route
     };
+    let Some(domain) = scan.overlap(
+        std::slice::from_mut(&mut probe),
+        matches!(route, Mode::Progressive),
+        check,
+    )?
+    else {
+        return Ok(Some(0));
+    };
     let Some((_scratch, span, batching)) = source.filter_workspace(
         scan.prefix.rows.clone(),
+        domain.limit(),
         pt,
         lenders,
         std::iter::once((target, &probe.prefix.rows)),
@@ -857,7 +932,7 @@ pub(super) fn pair(
         }
         probe.projection = Projection::Deferred;
     }
-    let source_direct = scan.drive(span, batching, check, |batch, more| {
+    let source_direct = scan.drive(span, batching, domain, check, |batch, more| {
         if matches!(route, Mode::Progressive) {
             probe.restrict(batch, more, &mut windows, &mut live, check)?;
             count += batch.finish(emit);

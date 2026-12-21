@@ -92,7 +92,7 @@ fn role_bounds_cover_nested_readers_and_mixed_charges() {
     }
 }
 
-fn shared_target() -> DiskIndex {
+pub(super) fn shared_target() -> DiskIndex {
     let dir = std::env::temp_dir().join(format!("packed-role-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     let mut osp = vec![[TermId(1), TermId(1), TermId(5)]];

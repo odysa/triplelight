@@ -45,9 +45,9 @@ pub(super) enum Batching {
 }
 
 impl Batching {
-    fn for_source(rows: u64, targets: usize) -> Self {
-        if sizing() == Sizing::Single && targets != 0 && (1..=BATCH_WORDS as u64).contains(&rows) {
-            Self::Single(rows as usize)
+    fn for_source(words: u64, targets: usize) -> Self {
+        if sizing() == Sizing::Single && targets != 0 && (1..=BATCH_WORDS as u64).contains(&words) {
+            Self::Single(words as usize)
         } else {
             Self::Rolling
         }
@@ -149,11 +149,14 @@ impl DiskIndex<3> {
     pub(super) fn filter_workspace<'a>(
         &self,
         rows: Range<u64>,
+        word_limit: u64,
         owner: &Pool,
         indexes: &[Option<Self>],
         targets: impl ExactSizeIterator<Item = (&'a Self, &'a Range<u64>)>,
     ) -> io::Result<Option<(Workspace, TailRange<'static>, Batching)>> {
-        let batching = Batching::for_source(rows.end - rows.start, targets.len());
+        // Both row count and a certified closed interval limit the number
+        // of nonempty source words. The batch enforces this bound on push.
+        let batching = Batching::for_source((rows.end - rows.start).min(word_limit), targets.len());
         let (span, bytes) = if by_role() {
             let (span, source) = self.posting_span(rows, usize::MAX)?;
             let bytes = filter_bytes(
