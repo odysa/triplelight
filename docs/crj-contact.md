@@ -330,3 +330,120 @@ For a small smoke check use `capture "$B" "$W/smoke" --cases tall mixed trap`.
 Packing and the full verifier expect the entire matrix. The fresh-run
 verifier lists all worker statuses. Preserve the raw directory and any
 failed runs along with the final results.
+
+## Follow-up ablation under memory pressure
+
+The first grouped index reserves a record for every column, a new
+label map and one link per column. Yet the opening histogram already
+observes every first label in order. Revision
+`8bfd6a8ee368277f509eab559982a68c02105845` stores a 32-bit
+first-appearance ordinal alongside each 32-bit frequency. The parent
+bounds both factors together by $2^{24}$ keys. A second map is
+unnecessary. Only the forced grouped plan builds this residual index.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Histogram] --> B[Second label map and per-column links]
+    B --> C[Both allocations retained through continuation]
+  end
+  subgraph After
+    D[Histogram with stable ordinals] --> E[Observe nonempty runs]
+    E --> F{Optional construction fits}
+    F -->|yes| G[Per-label records with ranges or links]
+    G --> H[Drop histogram and transfer its reserved payload]
+    F -->|no| I[Stream all cells]
+    H --> J[Retained cursors]
+    I --> J
+  end
+```
+
+Let $g$ be distinct first labels on $n$ columns and $r$ the number
+of maximal nonempty runs with one common label. Empty columns break
+a run. The reservation in bytes changes from $512+96n$ to
+
+$$
+512+24g+\min(4n,12r).
+$$
+
+Each range stores its inclusive endpoints and a link. Every group
+retains its first-appearance position, total mass and column order.
+The scan to choose an encoding is linear in $n$. Both alternatives
+enumerate precisely the original exceptions. Thus fixed cursors buy
+the same logical events when both index versions are admitted.
+
+During construction both structures coexist. Only after the histogram
+drops does the budget transfer the smaller of the new charge and
+the reserved payload of its first IDs and map entries. An early
+prototype skipped this transfer and failed at event 131 of 132 for
+a 64 × 64 gap at a 47,616-byte cap. The index fit but displaced
+the next arrival allocation. The corrected version completes at
+the same cap. At 8 × 8 and 8,192 bytes it still declines the index
+and streams all cells. The [preflight record](../bench/results/crj-contact/pressure/preflight.json)
+preserves the unsuccessful prototype and four early baseline timeouts
+separately from the paired experiment. No cap guarantees admission
+of all later traversal growth.
+
+### Two-version diagnostic
+
+The [pressure tables](../bench/results/crj-contact/pressure/report.md)
+summarize [all 640 attempts](../bench/results/crj-contact/pressure/ledger.json.gz).
+Each generated base uses the first release writer with V6 and shared
+POS. Both builds read that same base. For each reader, sweep, surface
+and cap we alternate build order by the parity of the four panel
+indices. First and repeated queries share a worker. The limit is two
+seconds with a three-second supervisor allowance. The high cap is
+128 MiB. The lower cap is 24 MiB for the 32,768-ID cases and 1 MiB
+otherwise. The overlap gets a second, projected reader arm.
+
+In the 272 completed pairs all edge and event counts agree. The
+ranges build also completed 48 attempts whose earlier counterparts
+timed out at 24 MiB. None of the timeouts emitted a final dispatch,
+so their exact reason for exceeding the deadline remains unresolved.
+The lower caps were chosen to exercise allocation boundaries, with
+pilot results visible before the paired run. These counts describe
+one local stress diagnostic, with no claim of independent replication
+or an estimate of timeout frequency in another workload.
+
+At 1 MiB both versions completed all 1,200 × 1,200 cases. The earlier
+index was explicitly declined in 16 attempts, leaving 1,440,000
+individual checks each. The new gaps required 1,200 explicit checks
+and the interleaved cases 8,400. At 128 MiB the 32,768 × 32,768
+overlap reached a peak operator charge of 23,857,664 bytes compared
+with 27,003,904 before. This is a reduction in charged memory. RSS
+and allocator fragmentation are outside the measurement.
+
+The interleaved generator replaces seven ordinary $H \to t_j$ edges
+with $x_j \to t_j$ for $j=in/8$ and $1 \le i \le 7$. Each $x_j$
+is a distinct isolated predecessor. For $k=7$ this leaves $kn$
+first-contact exceptions, all negative. The common-hub part needs
+$2n-k$ ordinary marks. Exhausting the $k$ private reverse tapes takes
+$3k$ more events. If any is omitted, every forward tape must exhaust.
+Each needs at least three events, so for these sizes the optimum is
+$2n+2k$. The grouped solver buys $2n+4k$, or 65,564 at $n=32,768$,
+against 65,550 optimal.
+
+### Reproduce the pressure comparison
+
+For the exact local builds repeat the preceding worker build in
+separate directories at `1d9bef9b39bba6e0b33e040b4c4f2b7d94e40cd7`
+and `8bfd6a8ee368277f509eab559982a68c02105845`. Set `LINKS`
+and `RANGES` to their binary directories including the three
+provenance files. A fresh run uses the ordinary verifier.
+
+```sh
+D=$(mktemp -d)
+python3 -B bench/vldb/crj/contact_pressure.py capture "$LINKS" "$RANGES" "$D/raw"
+python3 -B bench/vldb/crj/contact_pressure.py pack "$D/raw" "$D/run.json.gz"
+python3 -B bench/vldb/crj/contact_pressure.py verify "$D/run.json.gz"
+```
+
+Offline checks include an independent bag calculation for the two
+1,200-ID cases and exact comparisons of 136 repeated first-release
+observations against the preceding 760-attempt panel.
+
+```sh
+p=bench/results/crj-contact/pressure
+python3 -B -m unittest discover -s bench/vldb/crj -p 'test_contact*.py'
+python3 -B bench/vldb/crj/contact_pressure_report.py "$p/ledger.json.gz" | cmp - "$p/report.md"
+```

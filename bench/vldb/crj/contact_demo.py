@@ -40,6 +40,12 @@ CASES = {
     "billion-outlier": ("outlier", 32768, 32768),
     "billion-detour": ("detour", 32768, 32768),
 }
+# Additional memory-pressure controls use the same query, physical
+# generator and scalar verifier. The original 760-attempt panel is fixed.
+SHAPES = {**CASES,
+          "cap-row": ("gap", 1200, 1200),
+          "cap-runs": ("runs", 1200, 1200),
+          "billion-runs": ("runs", 32768, 32768)}
 LAYOUTS = ("v5", "v6", "v5-shared", "v6-shared")
 CONTACT = ("contact", "contact-live", "contact-groups")
 BASE = ("cells", "cover", "hub", "matching")
@@ -55,12 +61,12 @@ def checksum(blob):
 
 
 def weights(name):
-    kind, n, m = CASES[name]
+    kind, n, m = SHAPES[name]
     left = [1 + i % 3 for i in range(n)]
     right = [1 + j % 5 for j in range(m)]
     if kind == "diagonal":
         left, right = [2] * n, [3] * m
-    elif kind in ("outlier", "detour"):
+    elif kind in ("outlier", "detour", "runs"):
         left, right = [1] * n, [1] * m
     return left, right
 
@@ -68,7 +74,9 @@ def weights(name):
 def expected(name):
     """Closed forms from the reachability relation of each generator."""
     left, right = weights(name)
-    kind = CASES[name][0]
+    kind = SHAPES[name][0]
+    if kind == "runs":
+        return len(left) * (len(right) - 7)
     if kind == "diagonal":
         return sum(left) * sum(right) - left[0] * right[0]
     if kind in ("gap", "empty", "trap"):
@@ -79,7 +87,7 @@ def expected(name):
 
 
 def graph(name):
-    kind, n, m = CASES[name]
+    kind, n, m = SHAPES[name]
     left, right = weights(name)
     if kind == "outlier":
         # Introduce h before the outlier so each reverse list sees it
@@ -112,7 +120,8 @@ def graph(name):
             continue
         yield f"<urn:s{i:05}> <urn:edge> <urn:h> ."
     for j in range(int(kind == "diagonal"), m):
-        yield f"<urn:h> <urn:edge> <urn:t{j:05}> ."
+        label = f"x{j:05}" if kind == "runs" and j and j % (m // 8) == 0 else "h"
+        yield f"<urn:{label}> <urn:edge> <urn:t{j:05}> ."
 
 
 def payload(name):
@@ -249,7 +258,7 @@ def packed(private):
 
 def shape_bounds(name):
     """Exact meeting optima in the one-event-per-step private cursor model."""
-    kind, n, m = CASES[name]
+    kind, n, m = SHAPES[name]
     if kind in ("hub", "empty"):
         return n + m
     if kind == "diagonal":
@@ -258,6 +267,8 @@ def shape_bounds(name):
         return 2 * n + 2
     if kind == "outlier":
         return 3 * n - 1
+    if kind == "runs":
+        return 2 * n + 14
     if kind == "mixed":
         return 5
     if kind == "trap":
@@ -265,9 +276,9 @@ def shape_bounds(name):
     raise ValueError("missing optimum")
 
 
-def check_contact(row, batch, factors):
+def check_contact(row, batch, factors, allow_decline=False):
     name, arm = row["name"], row["arm"]
-    kind, n, m = CASES[name]
+    kind, n, m = SHAPES[name]
     events = batch["events"]
     pairs = batch["pairs"]
     bulk = batch["contact_bulk"]
@@ -286,8 +297,11 @@ def check_contact(row, batch, factors):
     require(batch["contact_edges"] <= batch["contact_events"] <= events
             and batch["contact_edges"] <= batch["edges"] <= events, "speculation outside total")
     require(batch["seeks"] + batch["frame_advances"] == events, "cursor work mismatch")
-    require(batch["contact_index_declined"] is False, "exception index charge failed")
-    require(bool(batch["contact_index_bytes"]) == (arm == "contact-groups" and pairs > 0),
+    declined = batch["contact_index_declined"]
+    require(declined is False or (declined is True and allow_decline and arm == "contact-groups"
+                                  and pairs == n * m), "exception index charge failed")
+    grouped = arm == "contact-groups" and not declined
+    require(bool(batch["contact_index_bytes"]) == (grouped and pairs > 0),
             "unexpected partition allocation")
     require((sum(batch["contact_" + f] for f in ("direct", "meet", "single")) ==
              batch["contact_included"] * batch["contact_live_columns"]), "incidence overlap")
@@ -299,9 +313,11 @@ def check_contact(row, batch, factors):
         require(events == 6 * n - 4, "negative diagonal replay changed")
     if kind == "outlier":
         require(events == 4 * n - 2, "outlier cursor ordering changed")
-    if kind in ("gap", "detour", "diagonal", "outlier"):
-        exceptions = {"gap": n, "detour": n, "diagonal": 1, "outlier": n - 1}[kind]
-        require(pairs == (exceptions if arm == "contact-groups" else n * m), "wrong exception count")
+    if kind == "runs":
+        require(events == 2 * n + 28, "interleaved reverse exhaustion changed")
+    if kind in ("gap", "detour", "diagonal", "outlier", "runs"):
+        exceptions = {"gap": n, "detour": n, "diagonal": 1, "outlier": n - 1, "runs": 7 * n}[kind]
+        require(pairs == (exceptions if grouped else n * m), "wrong exception count")
     bound = shape_bounds(name)
     require(bound <= events <= 2 * bound, "outside the private-event bounds")
 
@@ -317,6 +333,37 @@ def reference_cell(name):
 def reference_bag(name):
     data = {"head": {"vars": ["count"]}, "results": {"bindings": [{"count": reference_cell(name)}]}}
     return list(check_body(json.dumps(data).encode(), {"count"}, 1, 1)["typed"])
+
+
+def check_answer(row, references, seen, memory_mb=128, allow_decline=False):
+    name, _, arm, _, sweep, mode, _ = identity(row)
+    require((row["typed"], row.get("cell")) == references[name], "typed answer mismatch")
+    require(row["wall_ns"] >= row[f"{mode}_ns"] >= 0 and row["start"] == 1, "invalid clock")
+    require(len(row["dispatch"]) == len(row["factors"]) == 1, "incomplete receipt")
+    plans = [p for p in row["plans"] if p["shape"] == "rectangle"]
+    require(len(plans) == 1 and plans[0]["outcome"] == "Accepted", "representation declined")
+    log, factors = row["dispatch"][0], row["factors"][0]
+    total, answer = graph_facts(name)[2:]
+    roots = list(SHAPES[name][1:])
+    if sweep == "column":
+        roots.reverse()
+    # First-exterior Hub replaces paired mode on the first real
+    # pivot, including when the opening policy is matching-first.
+    strategy = "hub" if arm in ("hub", "matching") else "cover" if arm == "cover" else "meeting"
+    require(log["strategy"] == strategy
+            and log["plus"] and log["predicate_known"] and log["inverse"] == (sweep == "column")
+            and log["reason"] == "eligible" and not log["fallback"], "inactive plan")
+    require(log["rows"] == total and factors["count"] == answer
+            and [factors["sources"], factors["targets"]] == roots, "wrong bag")
+    require(plans[0]["operator"] == ("RowFirst" if sweep == "row" else "ColumnFirst")
+            and plans[0]["reason"] == "Forced", "wrong sweep")
+    require(log["events"] >= shape_bounds(name), "fewer events than the meeting optimum")
+    require(log["factor_bytes"] <= log["peak_bytes"] <= memory_mb << 20, "query cap exceeded")
+    if arm in CONTACT:
+        check_contact(row, log, factors, allow_decline)
+    key = name, arm, sweep, log.get("contact_index_declined", False)
+    work = (log["events"], log["edges"], log["rounds"], log["pairs"], log["demand_sha256"], factors)
+    require(seen.setdefault(key, work) == work, "layout, frame, surface or replay changed logical work")
 
 
 def validate(data, cases=CASES):
@@ -336,37 +383,10 @@ def validate(data, cases=CASES):
     seen = {}
     statuses = Counter()
     for row in rows:
-        name, layout, arm, frame, sweep, mode, _ = identity(row)
         statuses[row["status"]] += 1
         if row["status"] != "ok":
             continue
-        require((row["typed"], row.get("cell")) == references[name], "typed answer mismatch")
-        require(row["wall_ns"] >= row[f"{mode}_ns"] >= 0 and row["start"] == 1, "invalid clock")
-        require(len(row["dispatch"]) == len(row["factors"]) == 1, "incomplete receipt")
-        plans = [p for p in row["plans"] if p["shape"] == "rectangle"]
-        require(len(plans) == 1 and plans[0]["outcome"] == "Accepted", "representation declined")
-        log, factors = row["dispatch"][0], row["factors"][0]
-        total, answer = graph_facts(name)[2:]
-        roots = list(CASES[name][1:])
-        if sweep == "column":
-            roots.reverse()
-        # First-exterior Hub replaces paired mode on the first real
-        # pivot, including when the opening policy is matching-first.
-        strategy = "hub" if arm in ("hub", "matching") else "cover" if arm == "cover" else "meeting"
-        require(log["strategy"] == strategy
-                and log["plus"] and log["predicate_known"] and log["inverse"] == (sweep == "column")
-                and log["reason"] == "eligible" and not log["fallback"], "inactive plan")
-        require(log["rows"] == total and factors["count"] == answer
-                and [factors["sources"], factors["targets"]] == roots, "wrong bag")
-        require(plans[0]["operator"] == ("RowFirst" if sweep == "row" else "ColumnFirst")
-                and plans[0]["reason"] == "Forced", "wrong sweep")
-        require(log["events"] >= shape_bounds(name), "fewer events than the meeting optimum")
-        require(log["factor_bytes"] <= log["peak_bytes"] <= 128 << 20, "query cap exceeded")
-        if arm in CONTACT:
-            check_contact(row, log, factors)
-        key = name, arm, sweep
-        work = (log["events"], log["edges"], log["rounds"], log["pairs"], log["demand_sha256"], factors)
-        require(seen.setdefault(key, work) == work, "layout, frame, surface or replay changed logical work")
+        check_answer(row, references, seen)
     return dict(attempts=len(rows), statuses=dict(statuses), comparisons=len(seen))
 
 
