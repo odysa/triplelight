@@ -25,20 +25,23 @@ LAYOUTS={"auto":("auto",0),"solo":("auto",1),"pooled":("auto",64),
 DELAY="tl-axis-placement-2"
 POSITION="tl-axis-placement-3"
 MAP=["auto",*position.ARMS]
+REPAIR="tl-axis-placement-4"
+PATCH=["auto",*position.LOCAL,*position.REPAIR]
 FEES={"late":None,"strict":0,"priced":64}
 LATE=[*list(LAYOUTS)[:3],*FEES]
 CASES=("ontology","citations","skew","cube","braid","wide","thin")
 
 
 def context(layout):
-    if layout in position.ARMS:
-        return ("aligned",64) if layout in position.FEES else (layout,0)
+    if layout in position.ALL:
+        local="repaired" if layout in position.REPAIR else "aligned"
+        return (local,64) if layout in position.FEES else (layout,0)
     return ("auto",64) if layout in FEES else LAYOUTS[layout]
 
 
 def covered(arm,trial,base,physical=""):
     fees=position.FEES if arm in position.FEES else FEES
-    if arm in position.ARMS or arm in fees:
+    if arm in position.ALL or arm in fees:
         require(trial["peak_pending_rows"]==base["peak_pending_rows"],"uncoupled queue")
     if arm not in fees:
         return
@@ -105,12 +108,12 @@ def measure(args):
             d["samples"]=trace(case,paths[case],d["rows"])
         files=[*ROOT.rglob("*.rs"),*ROOT.glob("*.py"),
                *(ROOT.parent/(f+".rs") for f in ["contract","operations","permutations"])]
-        head=dict(format=POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
+        head=dict(format=REPAIR if args.repaired else POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
                   boot=panel.boot(),os=platform.system(),kernel=platform.release(),machine=platform.machine(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
                   code={str(p.relative_to(ROOT.parent)):disk.sha(p) for p in sorted(files)},
-                  arms=MAP if args.positions else LATE if args.deferred else list(LAYOUTS) if args.online else list(LAYOUTS)[:3],
+                  arms=PATCH if args.repaired else MAP if args.positions else LATE if args.deferred else list(LAYOUTS) if args.online else list(LAYOUTS)[:3],
                   deadline=args.deadline,reserve_gib=args.reserve_gib)
         save(head)
         image,spill,queries=(temp/name for name in ("image","spill","queries"))
@@ -131,10 +134,10 @@ def measure(args):
                     row.update(image_sha256=disk.sha(image),length=image.stat().st_size,
                                scratch_length=spill.stat().st_size)
                     if not limit:
-                        row["baseline"]=page_check.validate(url,image,n,k,mode="auto" if args.positions else parent)
+                        row["baseline"]=page_check.validate(url,image,n,k,mode="auto" if args.positions or args.repaired else parent)
                     if args.deferred:
                         row["body_sha256"]=hashlib.sha256(image.read_bytes()[:-28]).hexdigest()
-                    if arm in position.ARMS:
+                    if arm in position.ALL:
                         row["audit"],row["plans"],row["positions"]=position.audit(url,image,n,k,arm,samples)
                     else:
                         row["audit"],row["plans"]=axis_check.audit(image,n,k,limit,samples,
@@ -162,7 +165,7 @@ def verify_build(header,row,builds):
     k=row["k"]
     info=row["audit"]
     parent,h=context(row["layout"])
-    mapped=row["layout"] in position.ARMS
+    mapped=row["layout"] in position.ALL
     lazy=row["layout"] in FEES or row["layout"] in position.FEES
     base=builds[parent]
     require(n==e["rows"]==e["checked"] and n*24==e["input_bytes"],"SPO rows")
@@ -193,16 +196,20 @@ def verify_build(header,row,builds):
     if mapped:
         counts=row["positions"]
         require(counts["parts"]==e["parts"] and
-                counts["rows"]==n==sum(counts[k] for k in position.SHAPES),"position coverage")
+                counts["rows"]==n==sum(counts.get(k,0) for k in position.SHAPES),"position coverage")
         require(e["navigation"]==56*(e["windows"]+info["directories"]-1)+
                 info["axis_bytes"]-12*info["groups"],"position navigation")
         require(e["payload"]==24*e["parts"]+counts["body"]+counts["gaps"]-info["removed"],
                 "matrix accounting")
         require((e["parts"],e["windows"])==(builds["auto"]["events"][0]["parts"],
                                             builds["auto"]["events"][0]["windows"]),"new tile plan")
-        if row["layout"] in ("products","aligned","mapstrict"):
-            prev={"products":"positions","aligned":"products","mapstrict":"aligned"}[row["layout"]]
+        prev={"products":"positions","aligned":"products","mapstrict":"aligned",
+              "repaired":"aligned","fixstrict":"repaired"}.get(row["layout"])
+        if prev:
             require(row["length"]<=builds[prev]["length"],"larger body")
+        if row["layout"] in position.REPAIR:
+            require(sum(int(k)*v for k,v in counts["support"].items())==counts.get("moved",0)
+                    <=counts["patched"],"moved occurrence charge")
         if h:
             require(counts==base["positions"],"changed position assignment")
     expected=(15 if mapped else 52)*e["parts"]+28*e["windows"]+8*info["directories"]+28+12*info["groups"]
@@ -214,7 +221,7 @@ def verify_build(header,row,builds):
 
 def replay(path):
     head,*rows,footer=map(json.loads,Path(path).read_text().splitlines())
-    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP]}
+    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH]}
     require(footer["complete"] and head["arms"] in arms[head["format"]],"panel")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and
             all(head[k]==footer[k] for k in ("boot","binary")),"identity")
@@ -252,7 +259,7 @@ def replay(path):
             if arm=="auto":
                 full.append(e)
             covered(arm,e,full[rank],"file_")
-            if arm=="aligned":
+            if arm in ("aligned","repaired"):
                 full[rank]=e
             peak=max(peak,e["peak_queue_bytes"])
             peak_axis=max(peak_axis,e["peak_axis_bytes"])
@@ -271,7 +278,7 @@ def replay(path):
                         f"{field} actual {answer[field]} expected {bound} {c}/{arm}/{answer['kind']}")
             require(answer["bytes"]==answer["images"]+answer["directory"] and
                     answer["reads"]>=answer["seeks"],"physical counters")
-        if arm=="aligned":
+        if arm in ("aligned","repaired"):
             baseline=row["events"]
         rec=dict(case=c,layout=arm,k=k,bytes=build["length"],rss=build["rss"],
                  build_ms=round(event["build_write_ns"]/1e6,2),scans_ms=round(scan_ns/1e6,2),
@@ -281,9 +288,12 @@ def replay(path):
             batch=[r for r in row["events"] if r["kind"]==kind and r["order"]==order]
             for f in ("bytes","leaves","seeks","axis_rejected"):
                 rec[name+"_"+f]=sum(r[f] for r in batch)
-        if arm in position.ARMS:
+        if arm in position.ALL:
             rec.update(body=build["positions"]["body"],**{f:build["positions"].get(f,0)
-                       for f in (*position.SHAPES,"shifted","reflected")})
+                       for f in (*position.SHAPES[:-1],"shifted","reflected")})
+            if arm in position.REPAIR:
+                rec.update(patched=build["positions"]["patched"],moved=build["positions"].get("moved",0),
+                           support=build["positions"]["support"])
         yield rec
 
 
@@ -297,6 +307,7 @@ def main():
     mode.add_argument("--online",action="store_true")
     mode.add_argument("--deferred",action="store_true")
     mode.add_argument("--positions",action="store_true")
+    mode.add_argument("--repaired",action="store_true")
     p.add_argument("--cases",nargs="+",choices=(*CASES,*position.SHAPED),default=list(CASES))
     p.add_argument("--caps",type=int,nargs="+",default=[128])
     p.add_argument("--deadline",type=int,default=120)
@@ -304,7 +315,7 @@ def main():
     args=p.parse_args()
     if not args.replay:
         require(args.input and args.binary and min(args.caps)>0,"binary, input and caps required")
-        require(not args.positions or max(args.caps)<=256,"position audit limit")
+        require(not (args.positions or args.repaired) or max(args.caps)<=256,"position audit limit")
         measure(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))
 

@@ -1,8 +1,10 @@
 //! One ordered position per edge in a small predicate fragment.
 //! The opposite endpoint is either implicit from its own ordered
 //! occurrence partition, or named by a set of vertical bit lanes.
+mod cycles;
 mod fit;
 mod mask;
+mod repair;
 mod shape;
 #[cfg(test)]
 mod tests;
@@ -11,9 +13,10 @@ use crate::adaptive::image::{guard, Field, Input, Sink};
 use crate::adaptive::Strategy;
 use crate::contract::Work;
 use fit::Offset;
+use mask::width;
 pub(super) use mask::Mask;
 use mask::{bit, canonical, mark, Runs};
-use shape::{width, Shape};
+use shape::Shape;
 use std::{io, ops::Range};
 
 pub(super) const LIMIT: usize = 256;
@@ -46,8 +49,19 @@ impl Positions {
     pub(super) fn build(pairs: &[[u32; 2]], dims: [usize; 2], strategy: Strategy) -> Self {
         let n = pairs.len();
         assert!((1..=LIMIT).contains(&n));
-        let mut ends = [0, 1].map(|a| ends(pairs, a, dims[a]));
+        let ends = [0, 1].map(|a| ends(pairs, a, dims[a]));
         let (shape, extra) = Shape::fit(pairs, dims, &ends, strategy);
+        Self::assemble(pairs, dims, ends, shape, extra)
+    }
+
+    fn assemble(
+        pairs: &[[u32; 2]],
+        dims: [usize; 2],
+        mut ends: [Vec<usize>; 2],
+        shape: Shape,
+        extra: usize,
+    ) -> Self {
+        let n = pairs.len();
         let mut data = vec![0u8; shape.bytes(dims, n)];
         let step = n.div_ceil(8);
         match shape {
@@ -58,16 +72,33 @@ impl Positions {
             }
             Shape::Product => {}
             Shape::Interval(_) => data[0] = extra as u8,
-            Shape::Aligned { shifted, marks, .. } => {
-                if shifted {
-                    data[0] = extra as u8;
+            Shape::Aligned {
+                shifted,
+                reversed,
+                marks,
+                moved,
+            } => {
+                let mut at = 0;
+                if moved >= repair::EXTENDED {
+                    data[at] = (moved - repair::EXTENDED) as u8;
+                    at += 1;
                 }
-                let mut at = usize::from(shifted);
+                if shifted {
+                    data[at] = extra as u8;
+                    at += 1;
+                }
                 for (side, v) in ends.iter().enumerate() {
                     if marks & (1 << side) != 0 {
                         write_ends(&mut data[at..at + step], v);
                         at += step;
                     }
+                }
+                if moved != 0 {
+                    let offset = Offset {
+                        turn: extra,
+                        reversed,
+                    };
+                    repair::write(&mut data[at..], pairs, &ends, offset, moved);
                 }
             }
             Shape::Planes { major, marked } => {
@@ -104,9 +135,16 @@ impl Positions {
 
     fn runs(&self, side: usize) -> Runs<'_> {
         let start = match self.shape {
-            Shape::Aligned { marks, shifted, .. } if marks & (1 << side) != 0 => {
-                Some(usize::from(shifted) + side * (marks & 1) * self.step())
-            }
+            Shape::Aligned {
+                marks,
+                shifted,
+                moved,
+                ..
+            } if marks & (1 << side) != 0 => Some(
+                usize::from(moved >= repair::EXTENDED)
+                    + usize::from(shifted)
+                    + side * (marks & 1) * self.step(),
+            ),
             Shape::Planes {
                 major,
                 marked: true,
@@ -119,16 +157,28 @@ impl Positions {
 
     fn offset(&self, w: &mut Work) -> Offset {
         let Shape::Aligned {
-            reversed, shifted, ..
+            reversed,
+            shifted,
+            moved,
+            ..
         } = self.shape
         else {
             unreachable!()
         };
         w.read_bytes += u64::from(shifted);
         Offset {
-            turn: if shifted { self.data[0] as usize } else { 0 },
+            turn: if shifted {
+                self.data[usize::from(moved >= repair::EXTENDED)] as usize
+            } else {
+                0
+            },
             reversed,
         }
+    }
+
+    fn cycles(&self, moved: usize) -> cycles::Cycles<'_> {
+        let len = repair::bytes(self.n, moved) - usize::from(moved >= repair::EXTENDED);
+        cycles::Cycles::new(&self.data[self.data.len() - len..], moved, self.n)
     }
 
     fn lanes(&self) -> impl Iterator<Item = &[u8]> {
@@ -207,6 +257,12 @@ impl Positions {
                     }
                 }
             }
+            Shape::Aligned { moved, .. } if moved != 0 => {
+                let r = self.runs(side).interval(id, w);
+                out = self
+                    .cycles(moved)
+                    .stripe(self.offset(w), side, r, self.runs(other), w);
+            }
             Shape::Aligned { .. } => {
                 let r = self.runs(side).interval(id, w);
                 let start = self.offset(w).start(side, r.start, r.end, self.n);
@@ -240,8 +296,21 @@ impl Positions {
 
     pub(super) fn open(src: &mut Input, dims: [usize; 2], n: usize, tag: u8) -> io::Result<Self> {
         guard((1..=LIMIT).contains(&n) && dims.iter().all(|&d| (1..=n).contains(&d)))?;
-        let shape = Shape::parse(tag)?;
-        let data = src.take(shape.bytes(dims, n))?.into();
+        let extended = if usize::from(tag >> 4) == repair::EXTENDED {
+            Some(src.u8()?)
+        } else {
+            None
+        };
+        let shape = Shape::parse(tag, extended)?;
+        let size = shape.bytes(dims, n);
+        let data = if let Some(count) = extended {
+            let mut bytes = Vec::with_capacity(size);
+            bytes.push(count);
+            bytes.extend_from_slice(src.take(size - 1)?);
+            bytes.into_boxed_slice()
+        } else {
+            src.take(size)?.into()
+        };
         let grid = Self {
             dims,
             n,
@@ -301,12 +370,18 @@ impl Positions {
                 }
                 seen.count() == d
             }
-            Shape::Aligned { .. } => {
+            Shape::Aligned { moved, .. } => {
                 let offset = self.offset(&mut w);
                 let a = self.runs(0);
                 let b = self.runs(1);
                 if offset.turn >= n || !a.valid() || !b.valid() {
                     return false;
+                }
+                if moved != 0 {
+                    return moved <= n
+                        && self
+                            .cycles(moved)
+                            .valid(offset, [a, b], self.dims[0], &mut w);
                 }
                 (0..self.dims[0]).all(|x| {
                     let r = a.interval(x, &mut w);

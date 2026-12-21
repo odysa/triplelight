@@ -199,7 +199,7 @@ def check(header, record, images, hashes):
 def inputs(args, tmp):
     paths, descriptions = {}, {}
     for name in args.cases:
-        if name in ("cycle","switch","shuffle"):
+        if name in ("cycle","switch","shuffle","parallel","sweep"):
             import position_check
             path=tmp/(name+".bin")
             info=position_check.fixture(path,name)

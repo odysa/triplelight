@@ -37,6 +37,7 @@ pub enum Strategy {
     Positions,
     Products,
     Aligned,
+    Repaired,
 }
 
 impl Strategy {

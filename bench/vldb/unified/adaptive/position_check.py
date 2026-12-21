@@ -4,12 +4,15 @@ import struct
 
 import axis_check
 import page_check
+import repair_check as repair
 from panel import require
 
 LOCAL=("positions","products","aligned")
-FEES={"maplate":None,"mapstrict":0}
-ARMS=(*LOCAL,*FEES)
-SHAPES=("planes","dense","complete","interval","coupled")
+FEES={"maplate":None,"mapstrict":0,"fixlate":None,"fixstrict":0}
+ARMS=(*LOCAL,"maplate","mapstrict")
+REPAIR=("repaired","fixlate","fixstrict")
+ALL=(*ARMS,*REPAIR)
+SHAPES=("planes","dense","complete","interval","coupled","patched")
 
 
 def shifts(neighbors,cols):
@@ -41,7 +44,7 @@ def shifts(neighbors,cols):
     return valid
 
 
-def costs(pairs,dims,arm):
+def costs(pairs,dims,arm,record=None):
     n=len(pairs)
     a,b=dims
     step=(n+7)//8
@@ -63,12 +66,20 @@ def costs(pairs,dims,arm):
         ranks=[e[major]*dims[1-major]+e[1-major] for e in pairs]
         if max(ranks)+1-min(ranks)==n:
             price=min(price,1)
-    if arm=="products" or n>a+b:
+    if arm=="products":
         return price
-    right=shifts(neighbors,cols)
-    left=shifts([[b-1-y for y in row] for row in neighbors],cols[::-1])
-    if left or right:
-        price=min(price,step*sum(marks)+int(not ((right|left)&1)))
+    overhead=step*sum(marks)
+    if n<=a+b:
+        right=shifts(neighbors,cols)
+        left=shifts([[b-1-y for y in row] for row in neighbors],cols[::-1])
+        if left or right:
+            return min(price,overhead+int(not ((right|left)&1)))
+    if arm in REPAIR and price>overhead:
+        extra,moved=repair.best(neighbors,cols)
+        if price>overhead+extra:
+            if record is not None:
+                record.append(moved)
+            return overhead+extra
     return price
 
 
@@ -92,7 +103,7 @@ def decode(data,n,dims):
         marks=lane(n)
         require(marks.bit_count()==labels and marks>>(n-1)==1,"missing owner")
         return [(marks&((1<<i)-1)).bit_count() for i in range(n)]
-    require(8<=tag<32,"unexpected matrix tag")
+    require(8<=tag,"unexpected matrix tag")
     if tag==8:
         mode="complete"
         pairs=[divmod(i,b) for i in range(a*b)]
@@ -121,7 +132,8 @@ def decode(data,n,dims):
             y=sum(((v>>i)&1)<<k for k,v in enumerate(lanes))
             pairs.append((y,x) if side else (x,y))
     else:
-        mode="coupled"
+        mode="coupled" if tag<32 else "patched"
+        moved=repair.support(tag,lane(8) if tag>=240 else 0) if tag>=32 else 0
         turn=lane(8) if tag&8 else 0
         require(turn<n,"rotation outside domain")
         s=owners(a,tag&1)
@@ -129,13 +141,18 @@ def decode(data,n,dims):
         if tag&4:
             o.reverse()
             turn=-turn
-        pairs=[(x,o[(i+turn)%n]) for i,x in enumerate(s)]
+        if moved:
+            image=repair.permutation(n,moved,lane(moved*(n-1).bit_length()))
+        else:
+            image=range(n)
+        pairs=[(x,o[(image[i]+turn)%n]) for i,x in enumerate(s)]
     return mode,sorted(pairs),at
 
 
 def audit(raw,image,n,k,arm,trace,observe=None):
-    require(arm in ARMS and k<=256,"expected small rank matrices")
+    require(arm in ALL and k<=256,"expected small rank matrices")
     counts=Counter(parts=0,rows=0,body=0,gaps=0,**{x:0 for x in SHAPES})
+    supports=Counter()
     with raw.open("rb") as source:
         strips=page_check.adaptive(source,n,k,"auto",Counter())
         def inspect(payload,rows,entry):
@@ -163,8 +180,16 @@ def audit(raw,image,n,k,arm,trace,observe=None):
                 pairs=sorted((ranks[0][s],ranks[1][o]) for s,o in edges)
                 kind,matrix,used=decode(memoryview(payload)[at:],size,dims)
                 require(matrix==pairs,"matrix order or multiplicity")
-                require(used==1+costs(pairs,dims,arm),"suboptimal assignment")
-                if kind=="coupled":
+                expected_moves=[]
+                require(used==1+costs(pairs,dims,arm,expected_moves),"suboptimal assignment")
+                if kind=="patched":
+                    moved=repair.support(payload[at],payload[at+1])
+                    require(expected_moves==[moved],"suboptimal support")
+                    supports[moved]+=1
+                    counts["moved"]+=moved
+                else:
+                    require(not expected_moves,"missed recovery")
+                if kind in ("coupled","patched"):
                     counts["shifted"]+=int(bool(payload[at]&8))
                     counts["reflected"]+=int(bool(payload[at]&4))
                 counts[kind]+=size
@@ -178,17 +203,30 @@ def audit(raw,image,n,k,arm,trace,observe=None):
         audit,plans=axis_check.audit(image,n,k,64 if arm in FEES else 0,trace,arm in FEES,
                                      FEES.get(arm),observe,inspect)
         require(next(strips,None) is None and counts["rows"]==n and not source.read(1),"coverage")
+    if arm in REPAIR:
+        counts["support"]={str(k):v for k,v in sorted(supports.items())}
     return audit,plans,dict(counts)
 
-SHAPED=("cycle","switch","shuffle")
+SHAPED=("cycle","switch","shuffle","parallel","sweep")
 
 
 def fixture(path,case):
-    """Each 128-edge block has the same row and column degrees."""
+    """Generate one of the registered 128-edge block families."""
     import hashlib
     q=64
     digest=hashlib.sha256()
     with path.open("xb") as f:
+        if case in ("parallel","sweep"):
+            size=96 if case=="parallel" else q
+            blocks=512 if case=="parallel" else 528
+            for i in range(blocks):
+                base=i*size
+                pairs=sorted(repair.block(case,i))
+                require(len(pairs)==len(set(pairs))==128,"invalid correction fixture")
+                record=b"".join(struct.pack("<3Q",base+s,13,base+o) for s,o in pairs)
+                digest.update(record)
+                f.write(record)
+            return dict(pattern=case,rows=128*blocks,dump_sha256=digest.hexdigest())
         for base in range(0,32768,q):
             for i in range(q):
                 left,right=i,(i+1)%q

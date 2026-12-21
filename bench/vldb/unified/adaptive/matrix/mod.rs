@@ -244,7 +244,14 @@ impl Matrix {
         policy: Policy,
         demand: impl Fn(usize, usize) -> u16,
     ) -> Self {
-        if [Strategy::Positions, Strategy::Products, Strategy::Aligned].contains(&policy.strategy) {
+        if [
+            Strategy::Positions,
+            Strategy::Products,
+            Strategy::Aligned,
+            Strategy::Repaired,
+        ]
+        .contains(&policy.strategy)
+        {
             if pairs.len() <= position::LIMIT {
                 return Self::Positions(position::Positions::build(&pairs, dims, policy.strategy));
             }

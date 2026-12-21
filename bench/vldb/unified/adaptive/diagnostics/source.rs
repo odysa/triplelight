@@ -61,6 +61,9 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         "aligned",
         "maplate",
         "mapstrict",
+        "repaired",
+        "fixlate",
+        "fixstrict",
     ]
     .into_iter()
     .find_map(|name| cap.strip_prefix(name).map(|k| (name, k)));
@@ -91,6 +94,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
             "positions" => Strategy::Positions,
             "products" => Strategy::Products,
             "aligned" | "maplate" | "mapstrict" => Strategy::Aligned,
+            "repaired" | "fixlate" | "fixstrict" => Strategy::Repaired,
             _ => Strategy::Anchors,
         },
         ..Policy::default()
@@ -98,7 +102,9 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     let n = bytes / 24;
     let plan = match mode {
         "auto" | "solo" | "pooled" | "late" | "strict" | "priced" | "positions" | "products"
-        | "aligned" | "maplate" | "mapstrict" => Some(Plan::Known(n)),
+        | "aligned" | "maplate" | "mapstrict" | "repaired" | "fixlate" | "fixstrict" => {
+            Some(Plan::Known(n))
+        }
         "online" | "streamed" => Some(Plan::Online),
         "monge" => Some(Plan::Bounded(Some(n))),
         "rolling" => Some(Plan::Bounded(None)),
@@ -114,8 +120,8 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         _ => None,
     };
     let deferred = match mode {
-        "late" | "maplate" => Some(None),
-        "strict" | "mapstrict" => Some(Some(0)),
+        "late" | "maplate" | "fixlate" => Some(None),
+        "strict" | "mapstrict" | "fixstrict" => Some(Some(0)),
         "priced" => Some(Some(64)),
         _ => None,
     };
