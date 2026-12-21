@@ -104,3 +104,55 @@ fn all_selected_and_no_surviving_alphabet_use_empty_core() {
     rows.sort_unstable();
     check_price_and_answers(&rows);
 }
+
+#[test]
+fn count_occupied_labels_once_across_predicates_and_preserve_scattered_gaps() {
+    let mut rows = Vec::new();
+    for s in 0..70u64 {
+        for o in 0..256u64 {
+            if o % 4 == 1 {
+                rows.extend([[s, 0, o], [s, 1, o]]);
+            } else if s == 0 || (o + s) % 7 > s % 5 {
+                rows.push([s, 0, o]);
+            }
+        }
+    }
+    rows.sort_unstable();
+    let keys: Vec<_> = (1..256u64)
+        .step_by(4)
+        .flat_map(|o| [([o, 0], 70usize), ([o, 1], 70)])
+        .collect();
+    for stable in [false, true] {
+        for plan in ["off", "2,4,6"] {
+            let (leaves, removed) = Terminals::materialize(&rows, keys.clone(), 70, true);
+            let objects = (0..256).filter(|o| stable || o % 4 != 1).collect();
+            let relation = Relation::residual::<u32>(&rows, leaves, removed, Some(objects), plan);
+            let mut bytes = Vec::new();
+            relation.write(&mut bytes).unwrap();
+            let baseline = Relation::decode(&bytes).unwrap();
+            let enabled = Relation::decode(&bytes).unwrap().with_occupancy();
+            let gaps = enabled.terminals.as_ref().unwrap().gaps();
+            assert_eq!(gaps, if stable { 64 } else { 0 });
+            let mut after = Vec::new();
+            enabled.write(&mut after).unwrap();
+            assert_eq!(after, bytes);
+            let mut cheaper = false;
+            for s in [0, 1, 2, 69] {
+                for t in [0, 3, 17, 69] {
+                    let a = ([0, 1, 2], [s, 0]);
+                    let b = ([1, 0, 2], [0, t]);
+                    let mut old = Work::default();
+                    let mut new = Work::default();
+                    let left = rows.iter().filter(|x| x[0] == s && x[1] == 0);
+                    let expected = left
+                        .filter(|x| rows.binary_search(&[t, 0, x[2]]).is_ok())
+                        .count();
+                    assert_eq!(baseline.intersect_count(a, b, &mut old), expected as u64);
+                    assert_eq!(enabled.intersect_count(a, b, &mut new), expected as u64);
+                    cheaper |= new.read_bytes < old.read_bytes;
+                }
+            }
+            assert_eq!(cheaper, stable);
+        }
+    }
+}

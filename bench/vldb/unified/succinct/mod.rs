@@ -166,11 +166,23 @@ impl Relation {
         self
     }
 
+    fn with_occupancy(mut self) -> Self {
+        if let Some(leaves) = &mut self.terminals {
+            leaves.bind_objects(&self.domain[2]);
+        }
+        self
+    }
+
     fn configure(self) -> Self {
         let configured = if let Ok(policy) = std::env::var("TL_SUCCINCT_ROUTING") {
             self.with_routing(&policy)
         } else {
             self
+        };
+        let configured = if std::env::var("TL_SUCCINCT_LIVE").as_deref() == Ok("1") {
+            configured.with_occupancy()
+        } else {
+            configured
         };
         if let Ok(policy) = std::env::var("TL_SUCCINCT_ENVELOPE") {
             configured.with_envelopes(&policy)
@@ -216,16 +228,22 @@ impl Relation {
             return 0;
         };
         if let (Tail::Objects(l), Tail::Objects(r)) = (&a, &b) {
+            let gaps = self.terminals.as_ref().map_or(0, Terminals::gaps);
+            let coverage = if gaps != 0 || self.bands.flat().is_none() {
+                Some(self.domain[2].len() - gaps)
+            } else {
+                None
+            };
             return match emit {
                 None => self
                     .bands
-                    .intersect(l.clone(), r.clone(), w, None, self.domain[2].len()),
+                    .intersect(l.clone(), r.clone(), w, None, coverage),
                 Some(out) => self.bands.intersect(
                     l.clone(),
                     r.clone(),
                     w,
                     Some(&mut |o, w| out(self.domain[2].get(o, w))),
-                    self.domain[2].len(),
+                    coverage,
                 ),
             };
         }

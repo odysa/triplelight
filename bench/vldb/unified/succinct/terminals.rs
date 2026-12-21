@@ -45,6 +45,9 @@ pub(super) struct Terminals {
     // If nonzero, every support ordinal below this limit is incident to
     // every row and all rows have the same predicate.
     complete_until: usize,
+    // Number of extracted object labels still present as empty slots in
+    // the stable residual alphabet. Derived from its map at configuration.
+    gaps: usize,
     directory: Option<Directory>,
 }
 
@@ -69,6 +72,7 @@ impl Terminals {
             rows,
             signed,
             complete_until,
+            gaps: 0,
             directory,
         }
     }
@@ -80,6 +84,22 @@ impl Terminals {
             None if self.signed => Layout::Signed,
             None => Layout::Dense,
         }
+    }
+
+    pub(super) fn bind_objects(&mut self, alphabet: &Alphabet) {
+        self.gaps = self
+            .rows
+            .chunk_by(|x, y| x.key[0] == y.key[0])
+            .filter(|group| {
+                alphabet
+                    .lookup(group[0].key[0], &mut Work::default())
+                    .is_some()
+            })
+            .count();
+    }
+
+    pub(super) fn gaps(&self) -> usize {
+        self.gaps
     }
 
     pub(super) fn prepare_envelopes(&mut self, mode: &str) {

@@ -151,22 +151,25 @@ impl Bands {
         b: Span,
         w: &mut Work,
         emit: Option<&mut Sink>,
-        sigma: usize,
+        coverage: Option<usize>,
     ) -> u64 {
-        if self.child.is_none() {
-            return self.labels.intersect(a, b, w, emit);
-        }
-        if emit.is_none() {
+        if let (None, Some(sigma)) = (&emit, coverage) {
             if a == b {
                 return self.weight(a, w) as u64;
             }
-            let all = sigma.div_ceil(1 << self.shift);
-            if a.len() == all && self.weight(a.clone(), w) == sigma {
+            // Vacant codes can be scattered. A complete row may occupy
+            // more digits than this necessary minimum. Only exact weight
+            // equality certifies it, because a row contains no duplicates.
+            let minimum = sigma.div_ceil(1 << self.shift);
+            if a.len() >= minimum && self.weight(a.clone(), w) == sigma {
                 return self.weight(b, w) as u64;
             }
-            if b.len() == all && self.weight(b.clone(), w) == sigma {
+            if b.len() >= minimum && self.weight(b.clone(), w) == sigma {
                 return self.weight(a, w) as u64;
             }
+        }
+        if self.child.is_none() {
+            return self.labels.intersect(a, b, w, emit);
         }
         let mut state = Matches { emit, count: 0 };
         self.meet(a, b, 0, w, &mut state);
