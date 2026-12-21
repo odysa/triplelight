@@ -415,3 +415,23 @@ On citations ranks 65–256, repricing reduced p99 from 165.2 µs with dense row
 At `a2302a04`, `TL_SUCCINCT_INTERSECT=word` intersects two signed lists directly over complete 64-bit words. All lanes in a row use the same width b. For a pair of words compare each left lane with each cyclic rotation of the right word. For each XOR difference, clear every high bit and add the low-bit mask, then OR with the original difference. The sum of two low parts fits in one lane. The resulting high bit stays zero exactly when the entire lane was zero. OR the resulting match flags over rotations and popcount the lane indicators. Strictly ascending IDs ensure at most one match per lane. Retire the word whose maximum is smaller, or both on equality. Its contents cannot match any future word on the other side. Scalar rank merge handles short tails and excludes padding. This is a portable packed implementation of established blockwise comparisons. See [Lemire, Boytsov and Kurz](https://arxiv.org/abs/1401.6399) for SIMD intersection methods and earlier approaches.
 
 The [A13 panel](../bench/vldb/unified/succinct/results/frontier/a13-priced/) uses the same images and answers as priced A12. Audit with `reverse_panel.py --study frontier-a13-priced`. At budget 256 the citation ranks 17–64 COUNT p50 changed from 2,666 to 709 ns and ranks 65–256 from 1,375 to 417 ns. The latter read 925,360 nominal bytes per 512-query round, down from 2,909,488, with p99 of 958 ns. In the same latter stratum native p50 was 4,917 ns, array 1,333 ns, gallop 1,250 ns and dense 209 ns. On GO ranks 1–16 the change was 1,146 to 334 ns. The residual weakness persists. Citation ranks 257–1,024 at the same budget have p50 of 51.73 µs against native 5.04 µs. A query crossing two unselected rows does not benefit from the packed kernel.
+
+## A14 proving coverage on the opposite axis
+
+A14 (`1a0d2155`) adds `TL_SUCCINCT_CERTIFICATES=rows`. For one predicate shared by every extracted row, compute the minimum certified all-ones prefix on H. A full dense mask contributes u. A negative list contributes its first omitted rank or u when empty. Unproven cases contribute zero. Every smaller rank belongs to every extracted row, so the extracted contribution to a forward (S,P) COUNT is the number of extracted rows when P matches and zero otherwise. The same proof applies to the intersection of two certified ranks at the same P. The scalar cutoff costs one in-memory word, recomputed at build and open. No extra copy of an edge or serialized data is needed.
+
+For mixed reverse COUNT a full extracted row covers the entire residual subject domain if its support progression contains the latter progression. Check that both endpoints fit, the initial offset is divisible by the support step and, unless the residual has only one element, the residual step is divisible by the support step. The result then reduces to the exact residual row cardinality. Irregular alphabets decline. Separate access improvements bound fixed-O enumeration by two key searches, use exact OP count lookup, and stop forward seek at the first viable extracted object or the first smaller residual answer.
+
+The same executable ran with and without the new switch, both with A13 word intersection. The [control](../bench/vldb/unified/succinct/results/a14word-priced-4096/) and [certificate](../bench/vldb/unified/succinct/results/a14-priced-4096/) examples below use a 4,096-row cap. The evidence audit includes signed 64 and priced 256 controls too. Image sizes agree. All results agree with independent sorted inputs.
+
+| Median operation ns | Without | With | Nominal bytes without | Nominal bytes with |
+|---|---:|---:|---:|---:|
+| Repeated, SP common COUNT | 61,541 | 42 | 31,195,136 | 2,048 |
+| Repeated, SP seek | 7,417 | 125 | 3,866,208 | 25,600 |
+| Skew, PO common COUNT | 21,209 | 4,083 | 2,694,320 | 2,177,016 |
+| Citations, SP seek | 9,500 | 1,083 | 14,556,704 | 571,400 |
+| Citations, PO prefix COUNT | 875 | 500 | 7,332,800 | 308,160 |
+| Citations, SP common COUNT | 22,292 | 22,875 | 20,001,352 | 19,100,952 |
+| GO, PO common COUNT | 4,708 | 5,041 | 4,465,024 | 4,465,024 |
+
+Bytes cover all 128 synthetic or 512 graph probes for the operation. The repeated rectangle is a near-best case. Its 42 ns reaches the local timer increment. A14 runs experienced higher wall times on unrelated operations than previous panels on the same host. The table compares the new same-binary controls. This panel is a single local sequence with no interleaving. Reductions in charged work support narrower claims than timing alone.

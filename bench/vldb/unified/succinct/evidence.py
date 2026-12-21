@@ -12,11 +12,15 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
 A12 = "cf80d0ff52162db3c066bb58c07ac4a44ed69d44"
+A14 = "1a0d21555776f6637e58459db7e21d13a8fd20bd"
 SLICES = {
     "a12-signed-64": A12,
     "a12-signed-256": A12,
     "a12-priced-256": A12,
     "a12-priced-4096": A12,
+    **{f"{build}-{policy}": A14
+       for build in ("a14word", "a14")
+       for policy in ("signed-64", "priced-256", "priced-4096")},
 }
 REVISIONS = {
     "a1": "2f54243570f4301b9beadb9ac18659e2ab93a4aa",
@@ -132,6 +136,12 @@ def audit_all():
             if expected is None:
                 expected = outputs
             require(outputs == expected, (fixture, version, "result divergence"))
+            if version.startswith("a14"):
+                control = RESULTS / ("a12-" + version.split("-", 1)[1]) / path.name
+                meta, _ = read(path)
+                original, _ = read(control)
+                require(all(meta[k] == original[k] for k in ("image", "payload", "navigation", "framing")),
+                        (fixture, version, "certificate changed the image size"))
             if version in ("a9-64", "a10-64", "a11-64"):
                 meta, _ = read(path)
                 facts = counters, tuple(meta[k] for k in ("image", "payload", "navigation", "framing"))
@@ -207,9 +217,13 @@ def replay(version, fixture, source, output):
         with path.open("xb") as out, path.with_suffix(".time").open("xb") as err:
             env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
             if version in SLICES:
-                _, variant, budget = version.split("-")
+                build, variant, budget = version.split("-")
                 env.update(TL_SUCCINCT_LEAVES=budget, TL_SUCCINCT_SLICES=variant,
                            TL_SUCCINCT_SEEK="pair", TL_SUCCINCT_BUILD="fused")
+                if build in ("a14word", "a14"):
+                    env["TL_SUCCINCT_INTERSECT"] = "word"
+                if build == "a14":
+                    env["TL_SUCCINCT_CERTIFICATES"] = "rows"
             elif version.endswith("-64"):
                 env["TL_SUCCINCT_LEAVES"] = "64"
             if version == "a11-10m":
