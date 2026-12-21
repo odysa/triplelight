@@ -2,6 +2,7 @@
 """Verify every admission decision's counters from independently reconstructed traces."""
 import argparse
 from collections import Counter, defaultdict
+import gzip
 import json
 from pathlib import Path
 
@@ -21,8 +22,20 @@ PRIMARY = "two1"
 BASE = "size0"
 
 
+def receipt(path):
+    if path.suffix == ".gz":
+        with gzip.open(path, "rb") as stream:
+            raw = stream.read((128 << 10)+1)
+        require(len(raw) <= 128 << 10, "oversized released receipt")
+        return json.loads(raw)
+    return json.loads(path.read_bytes())
+
+
 def cases(directory, graph):
-    source = json.loads((directory/(graph+".json")).read_bytes())
+    path = directory/(graph+".json")
+    packed = directory/(graph+".json.gz")
+    require(path.exists() != packed.exists(), "ambiguous or missing receipt")
+    source = receipt(path if path.exists() else packed)
     require(source["version"] == VERSION and source["graph"] == graph
             and source["input_bytes"] == ((source["rows"]+255)//256)*8, "wrong release group")
     inline = graph not in CONTROLS
@@ -113,6 +126,6 @@ if __name__ == "__main__":
         with args.record.open("x") as out:
             json.dump(results, out, indent=2)
     else:
-        require(results == json.loads(args.verify.read_bytes()), "changed admission results")
+        require(results == receipt(args.verify), "changed admission results")
     for group, totals in results["totals"].items():
         print(group, *(totals[k]["calls"] for k in (BASE, PRIMARY)))
