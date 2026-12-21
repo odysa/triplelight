@@ -15,6 +15,7 @@ const MAX_PRICE: u64 = 4096;
 pub(super) struct Policy {
     multiple: u64,
     trace: bool,
+    bounded: bool,
 }
 
 pub(super) fn configured() -> Option<Policy> {
@@ -26,8 +27,14 @@ pub(super) fn configured() -> Option<Policy> {
             Ok("quad") => 4,
             _ => return None,
         };
+        let bounded = match std::env::var("TL_PACKED_FETCH_FRONTIER").as_deref() {
+            Err(std::env::VarError::NotPresent) => false,
+            Ok("bounded") => true,
+            _ => return None,
+        };
         Some(Policy {
             multiple,
+            bounded,
             trace: std::env::var_os("TL_PACKED_TRACE").is_some(),
         })
     })
@@ -41,6 +48,50 @@ struct Frame {
 
 type Candidate = ((i128, usize), usize);
 const _: () = assert!(size_of::<Frame>() + size_of::<Candidate>() <= 72);
+
+// The reservation and monotone order are one invariant. In particular,
+// pushing a live start must never trigger an unbudgeted reallocation.
+struct Frontier {
+    entries: VecDeque<Candidate>,
+    slots: usize,
+}
+
+impl Frontier {
+    /// The live keys span at most price + 1 integer scores. Across the
+    /// deque the prior call count increases at most once, allowing one
+    /// extra key on a tie, including the append before expiry.
+    fn reserve(count: usize, price: u64, bounded: bool) -> Option<Self> {
+        let mut slots = count;
+        let entries = if bounded {
+            slots = slots.min(usize::try_from(price).ok()?.checked_add(2)?);
+            let mut queue = VecDeque::new();
+            queue.try_reserve_exact(slots).ok()?;
+            queue
+        } else {
+            VecDeque::with_capacity(slots)
+        };
+        Some(Self { entries, slots })
+    }
+
+    /// Discard older dominated keys, then return the cheapest start
+    /// whose requested byte range still fits the caller's read cap.
+    fn choose(&mut self, next: Candidate, fits: impl Fn(usize) -> bool) -> Option<Candidate> {
+        while self.entries.back().is_some_and(|&(key, _)| key >= next.0) {
+            self.entries.pop_back();
+        }
+        if self.entries.len() == self.slots {
+            return None;
+        }
+        self.entries.push_back(next);
+        while let Some(&best) = self.entries.front() {
+            if fits(best.1) {
+                return Some(best);
+            }
+            self.entries.pop_front();
+        }
+        None
+    }
+}
 
 struct Plan {
     frames: Vec<Frame>,
@@ -96,25 +147,23 @@ impl Plan {
 
     /// Minimize bytes + price * reads, breaking ties toward fewer reads.
     /// Each possible left endpoint enters and leaves the deque once.
-    fn partition(&mut self, blocks: &[BlockMeta], limit: u64, price: u64) {
-        let mut frontier = VecDeque::<Candidate>::with_capacity(self.frames.len());
+    fn partition(
+        &mut self,
+        blocks: &[BlockMeta],
+        limit: u64,
+        price: u64,
+        bounded: bool,
+    ) -> Option<usize> {
+        let mut frontier = Frontier::reserve(self.frames.len(), price, bounded)?;
         let mut score = 0i128;
         let mut calls = 0usize;
         for i in 0..self.frames.len() {
             let meta = blocks[self.frames[i].rank];
             let end = meta.offset + u64::from(meta.length);
             let candidate = (score - i128::from(meta.offset), calls);
-            while frontier.back().is_some_and(|&(key, _)| key >= candidate) {
-                frontier.pop_back();
-            }
-            frontier.push_back((candidate, i));
-            let ((best, previous), start) = loop {
-                let &(key, j) = frontier.front().unwrap();
-                if end - blocks[self.frames[j].rank].offset <= limit {
-                    break (key, j);
-                }
-                frontier.pop_front();
-            };
+            let ((best, previous), start) = frontier.choose((candidate, i), |j| {
+                end - blocks[self.frames[j].rank].offset <= limit
+            })?;
             self.frames[i].start = start;
             score = best + i128::from(end) + i128::from(price);
             calls = previous + 1;
@@ -125,6 +174,7 @@ impl Plan {
             tail.last = true;
             stop = tail.start;
         }
+        Some(frontier.slots)
     }
 
     fn groups(&self) -> impl Iterator<Item = &[Frame]> {
@@ -148,7 +198,9 @@ pub(super) fn read(
         return Ok(false);
     };
     let price = plan.price(policy.multiple);
-    plan.partition(blocks, READ_BYTES as u64, price);
+    let Some(slots) = plan.partition(blocks, READ_BYTES as u64, price, policy.bounded) else {
+        return Ok(false);
+    };
     let mut buffer = Vec::with_capacity(READ_BYTES);
     let (mut fetched, mut calls) = (0, 0usize);
     for group in plan.groups() {
@@ -168,6 +220,12 @@ pub(super) fn read(
         }
     }
     if policy.trace {
+        if policy.bounded {
+            eprintln!(
+                "fetch_frontier slots={slots} candidate_bytes={}",
+                slots * size_of::<Candidate>()
+            );
+        }
         eprintln!(
             "packed_fetch multiple={} requested={} payload={} contiguous={} calls={calls} fetched={fetched} price={price}",
             policy.multiple,
@@ -226,7 +284,24 @@ mod tests {
                     for factor in [1, 2, 4] {
                         let mut plan = Plan::collect(&blocks, &windows, limit).unwrap();
                         let price = plan.price(factor);
-                        plan.partition(&blocks, limit, price);
+                        assert_eq!(
+                            plan.partition(&blocks, limit, price, false),
+                            Some(windows.len())
+                        );
+                        let mut bounded = Plan::collect(&blocks, &windows, limit).unwrap();
+                        let expected = windows.len().min(price as usize + 2);
+                        assert_eq!(
+                            bounded.partition(&blocks, limit, price, true),
+                            Some(expected)
+                        );
+                        let step = |f: &Frame| (f.rank, f.start, f.last);
+                        assert!(
+                            bounded
+                                .frames
+                                .iter()
+                                .map(step)
+                                .eq(plan.frames.iter().map(step))
+                        );
                         let actual = score(&blocks, &plan, price, limit);
                         let (weighted, calls) = actual;
                         assert!(calls <= plan.exact_reads);
@@ -256,6 +331,101 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn full_batch_preserves_reads_and_emits_only_requested_frames() {
+        let mut file = vec![0; 24];
+        let blocks = (0..3 * MAX_FRAMES / 2)
+            .map(|rank| {
+                let length = 27 + (37 * rank % 257);
+                let offset = file.len();
+                file.resize(offset + length, rank as u8);
+                BlockMeta {
+                    offset: offset as u64,
+                    length: length as u32,
+                    checksum: 0,
+                }
+            })
+            .collect::<Vec<_>>();
+        let windows = (0..blocks.len())
+            .step_by(3)
+            .map(|i| i..i + 2)
+            .collect::<Vec<_>>();
+        for multiple in [1, 2, 4] {
+            let [ordinary, limited] = [false, true].map(|bounded| {
+                let policy = Some(Policy {
+                    multiple,
+                    bounded,
+                    trace: true,
+                });
+                let mut reads = Vec::new();
+                let mut expected = windows.iter().cloned().flatten();
+                let answered = read(
+                    &blocks,
+                    &windows,
+                    policy,
+                    |offset, target| {
+                        let start = offset as usize;
+                        let range = start..start + target.len();
+                        assert!(target.len() <= READ_BYTES);
+                        target.copy_from_slice(&file[range.clone()]);
+                        reads.push(range);
+                        Ok(())
+                    },
+                    |rank, bytes| {
+                        assert_eq!(Some(rank), expected.next());
+                        assert_eq!(bytes.len(), blocks[rank].length as usize);
+                        assert!(bytes.iter().all(|&byte| byte == rank as u8));
+                        Ok(())
+                    },
+                )
+                .unwrap();
+                assert!(answered && expected.next().is_none());
+                reads
+            });
+            assert_eq!(ordinary, limited);
+        }
+    }
+
+    #[test]
+    fn bounded_planning_handles_price_ties_and_declines_overflow() {
+        // Exercise a deliberately inconsistent admission directly. Even
+        // when the caller promises one frame but offers two, no growth.
+        let mut one = Frontier::reserve(1, 0, true).unwrap();
+        let first = ((0, 0), 0);
+        assert_eq!(one.choose(first, |_| true), Some(first));
+        assert_eq!(one.choose(((0, 1), 1), |_| true), None);
+        for price in [0u64, 1, 2, 64, 256] {
+            let mut offset = 24;
+            let mut blocks = Vec::new();
+            for gap in (0..=price + 1).rev() {
+                blocks.push(BlockMeta {
+                    offset,
+                    length: 1,
+                    checksum: 0,
+                });
+                offset += 1 + gap.saturating_sub(1);
+            }
+            let windows = (0..blocks.len()).map(|i| i..i + 1).collect::<Vec<_>>();
+            let mut plan = Plan::collect(&blocks, &windows, offset).unwrap();
+            assert_eq!(plan.partition(&blocks, offset, u64::MAX, true), None);
+            assert_eq!(
+                plan.partition(&blocks, offset, price, true),
+                Some(blocks.len())
+            );
+            assert_eq!(plan.groups().count(), 1);
+
+            // The complete span exceeds the cap by one. The first start
+            // expires only *after* inserting the last tied candidate.
+            let limit = offset - 25;
+            let mut plan = Plan::collect(&blocks, &windows, limit).unwrap();
+            assert_eq!(
+                plan.partition(&blocks, limit, price, true),
+                Some(blocks.len())
+            );
+            assert_eq!(plan.groups().count(), 2);
         }
     }
 
@@ -300,9 +470,10 @@ mod tests {
         fs::write(&path, &original).unwrap();
         let index = DiskIndex::<3>::open(&path).unwrap();
         let load = |offset, buf: &mut [u8]| index.file.read_exact_at(buf, offset);
-        for multiple in [1, 2, 4] {
+        for (multiple, bounded) in [1, 2, 4].into_iter().flat_map(|m| [(m, false), (m, true)]) {
             let policy = Some(Policy {
                 multiple,
+                bounded,
                 trace: false,
             });
             for bad in 0..5 {
