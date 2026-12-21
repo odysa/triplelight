@@ -37,21 +37,18 @@ impl Bands {
         self.starts.owner(source, w)
     }
 
-    /// Exact edge cardinality without reconstructing labels. The top
-    /// cardinality may be strictly smaller than its represented edge mass.
+    /// Root callers provide entire adjacent PS groups. Account only for
+    /// excess over the number of stored high digits in those groups.
     pub(in super::super) fn weight(&self, source: Span, w: &mut Work) -> usize {
-        let Some(child) = &self.child else {
+        let Some(excess) = &self.excess else {
             return source.len();
         };
-        if source.start == 0 && source.end == self.starts.len() {
-            return self.edges();
+        if source.is_empty() {
+            return 0;
         }
-        source
-            .map(|i| {
-                let (_, k) = self.labels.route(i, w);
-                child.weight(child.starts.group(k, w), w)
-            })
-            .sum()
+        let first = self.starts.rank(source.start, w);
+        let last = self.starts.rank(source.end, w);
+        source.len() + excess.get(last, w) - excess.get(first, w)
     }
 
     pub(in super::super) fn successor(
@@ -151,9 +148,22 @@ impl Bands {
         b: Span,
         w: &mut Work,
         emit: Option<&mut Sink>,
+        sigma: usize,
     ) -> u64 {
         if self.child.is_none() {
             return self.labels.intersect(a, b, w, emit);
+        }
+        if emit.is_none() {
+            if a == b {
+                return self.weight(a, w) as u64;
+            }
+            let all = sigma.div_ceil(1 << self.shift);
+            if a.len() == all && self.weight(a.clone(), w) == sigma {
+                return self.weight(b, w) as u64;
+            }
+            if b.len() == all && self.weight(b.clone(), w) == sigma {
+                return self.weight(a, w) as u64;
+            }
         }
         let mut state = Matches { emit, count: 0 };
         self.meet(a, b, 0, w, &mut state);
@@ -161,10 +171,6 @@ impl Bands {
     }
 
     fn meet(&self, a: Span, b: Span, base: usize, w: &mut Work, state: &mut Matches) -> bool {
-        if state.emit.is_none() && a == b {
-            state.count += self.weight(a, w) as u64;
-            return true;
-        }
         if let Some(child) = &self.child {
             self.labels.paired(a, b, w, &mut |digit, l, r, w| {
                 let left = child.starts.group(l, w);

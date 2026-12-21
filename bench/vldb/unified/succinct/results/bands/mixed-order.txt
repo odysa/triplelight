@@ -1,0 +1,25 @@
+running 4 tests
+test succinct::bands::plan::tests::shortest_path_matches_every_split_and_histogram_matches_actual_prefixes ... ok
+test succinct::bands::tests::arbitrary_ranges_and_mixed_tail_joins_survive_nonuniform_packets ... FAILED
+test succinct::bands::tests::every_three_to_seven_bit_partition_matches_its_exact_image_budget ... FAILED
+test succinct::bands::tests::incomplete_lower_digits_never_certify_the_whole_range ... ok
+
+failures:
+
+---- succinct::bands::tests::arbitrary_ranges_and_mixed_tail_joins_survive_nonuniform_packets stdout ----
+
+thread 'succinct::bands::tests::arbitrary_ranges_and_mixed_tail_joins_survive_nonuniform_packets' (1074076865) panicked at bench/vldb/unified/succinct/bands/excess.rs:45:30:
+attempt to subtract with overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- succinct::bands::tests::every_three_to_seven_bit_partition_matches_its_exact_image_budget stdout ----
+
+thread 'succinct::bands::tests::every_three_to_seven_bit_partition_matches_its_exact_image_budget' (1074076866) panicked at bench/vldb/unified/succinct/bands/excess.rs:45:30:
+attempt to subtract with overflow
+
+
+failures:
+    succinct::bands::tests::arbitrary_ranges_and_mixed_tail_joins_survive_nonuniform_packets
+    succinct::bands::tests::every_three_to_seven_bit_partition_matches_its_exact_image_budget
+
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 37 filtered out; finished in 0.24s

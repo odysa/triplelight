@@ -1,7 +1,7 @@
 //! Select all contraction depths with one histogram of adjacent code changes.
 //! A record of D bits has an outgoing arc to every feasible suffix width.
 //! The exact word-rounded arc cost includes both rank samples and boundaries.
-use super::{Bits, Code};
+use super::{Bits, Code, Excess};
 
 const MAX_SCATTER_BITS: usize = 20;
 pub(super) const EXTRA_BYTES: u128 = 16;
@@ -55,7 +55,12 @@ fn solve(sizes: &[usize], single: bool) -> u64 {
                 plans[lo]
             };
             let policy = cuts | (1u64 << lo);
-            let price = bytes(sizes[lo], hi - lo) + rest;
+            let extra = if hi == width {
+                Excess::bytes(sizes[width], sizes[0] - sizes[lo])
+            } else {
+                0
+            };
+            let price = bytes(sizes[lo], hi - lo) + rest + extra;
             if (price, policy.count_ones()) < (best.0, best.1.count_ones()) {
                 best = (price, policy);
             }
@@ -122,7 +127,12 @@ mod tests {
                     total += bytes(count[j], high - j);
                     high = j;
                 }
-                total + u128::from(mask != 0) * EXTRA_BYTES
+                if mask == 0 {
+                    total
+                } else {
+                    let top = (63 - mask.leading_zeros()) as usize;
+                    total + EXTRA_BYTES + Excess::bytes(rows, count[0] - count[top])
+                }
             };
             for single in [true, false] {
                 let answer = solve(&count, single);

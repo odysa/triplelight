@@ -186,12 +186,15 @@ impl Relation {
         };
         if let (Tail::Objects(l), Tail::Objects(r)) = (&a, &b) {
             return match emit {
-                None => self.bands.intersect(l.clone(), r.clone(), w, None),
+                None => self
+                    .bands
+                    .intersect(l.clone(), r.clone(), w, None, self.domain[2].len()),
                 Some(out) => self.bands.intersect(
                     l.clone(),
                     r.clone(),
                     w,
                     Some(&mut |o, w| out(self.domain[2].get(o, w))),
+                    self.domain[2].len(),
                 ),
             };
         }

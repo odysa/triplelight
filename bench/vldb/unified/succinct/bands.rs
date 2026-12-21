@@ -2,7 +2,9 @@
 //! sequence of digits at this level. Its repeated high prefixes contract
 //! into single digits. The corresponding suffix rows are stored in the
 //! stable terminal order of those digits, not their source order.
+mod excess;
 mod plan;
+use excess::Excess;
 mod query;
 #[cfg(test)]
 mod tests;
@@ -17,6 +19,7 @@ pub(super) struct Bands {
     labels: Matrix,
     shift: usize,
     child: Option<Box<Bands>>,
+    excess: Option<Box<Excess>>,
 }
 
 fn reverse(x: usize, bits: usize) -> usize {
@@ -48,10 +51,13 @@ impl Bands {
         alphabet: usize,
         policy: &str,
     ) -> Self {
-        let starts = Bits::starts(input.len(), positions.into_iter());
+        let n = input.len();
+        let starts = Bits::starts(n, positions.iter().copied());
         let bits = width(alphabet);
         let cuts = plan::choose(&input, &starts, bits, policy);
-        Self::assemble(input, starts, bits, cuts)
+        let mut layer = Self::assemble(input, starts, bits, cuts);
+        layer.excess = Excess::build(&positions, &layer.starts, n);
+        layer
     }
 
     fn assemble<C: Code>(mut input: Vec<C>, starts: Bits, bits: usize, cuts: u64) -> Self {
@@ -63,6 +69,7 @@ impl Bands {
                 labels: C::finish(input, 1 << width, false),
                 shift,
                 child: None,
+                excess: None,
             };
         }
         // The MSD wavelet matrix finishes in reversed-digit order, stable
@@ -113,6 +120,7 @@ impl Bands {
             labels,
             shift,
             child: Some(Box::new(child)),
+            excess: None,
         }
     }
 
@@ -143,7 +151,11 @@ impl Bands {
             next.encode(out)?;
         }
         self.starts.encode(out)?;
-        self.labels.encode(out)
+        self.labels.encode(out)?;
+        if let Some(excess) = &self.excess {
+            excess.encode(out)?;
+        }
+        Ok(())
     }
 
     pub(super) fn decode(
@@ -157,10 +169,11 @@ impl Bands {
         if !plan::valid(bits, cuts) {
             return Err(malformed());
         }
-        let result = Self::read(input, n, bits, cuts)?;
+        let mut result = Self::read(input, n, bits, cuts)?;
         if !result.starts.valid_starts(groups) {
             return Err(malformed());
         }
+        result.excess = Excess::decode(input, groups, n - result.starts.len())?;
         Ok(result)
     }
 
@@ -182,6 +195,7 @@ impl Bands {
             labels,
             shift,
             child,
+            excess: None,
         })
     }
 
