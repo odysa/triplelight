@@ -1,0 +1,476 @@
+{
+  "attempts": 220,
+  "boundaries": {
+    "all_failed": [
+      [
+        "wide",
+        185,
+        513,
+        23
+      ],
+      [
+        "wide",
+        256,
+        513,
+        16
+      ],
+      [
+        "wide",
+        412,
+        257,
+        289
+      ],
+      [
+        "wide",
+        445,
+        513,
+        14
+      ],
+      [
+        "wide",
+        468,
+        513,
+        2
+      ],
+      [
+        "wide",
+        469,
+        513,
+        1
+      ]
+    ],
+    "cases": 20,
+    "changes": {
+      "certified": {
+        "gained": [
+          [
+            "wide",
+            257,
+            513,
+            2
+          ],
+          [
+            "wide",
+            269,
+            513,
+            2
+          ],
+          [
+            "wide",
+            270,
+            513,
+            2
+          ],
+          [
+            "wide",
+            354,
+            513,
+            2
+          ],
+          [
+            "wide",
+            355,
+            513,
+            2
+          ],
+          [
+            "wide",
+            412,
+            257,
+            288
+          ],
+          [
+            "wide",
+            445,
+            513,
+            13
+          ]
+        ],
+        "larger_peak": 0,
+        "lost": [],
+        "max_extra": 0,
+        "same_successes": 6,
+        "smaller_peak": 0
+      },
+      "covers": {
+        "gained": [
+          [
+            "wide",
+            257,
+            513,
+            2
+          ],
+          [
+            "wide",
+            269,
+            513,
+            2
+          ],
+          [
+            "wide",
+            270,
+            513,
+            2
+          ],
+          [
+            "wide",
+            354,
+            513,
+            2
+          ],
+          [
+            "wide",
+            355,
+            513,
+            2
+          ],
+          [
+            "wide",
+            412,
+            257,
+            288
+          ]
+        ],
+        "larger_peak": 0,
+        "lost": [
+          [
+            "wide",
+            468,
+            513,
+            1
+          ]
+        ],
+        "max_extra": 0,
+        "same_successes": 5,
+        "smaller_peak": 0
+      },
+      "eager": {
+        "gained": [
+          [
+            "wide",
+            256,
+            513,
+            2
+          ],
+          [
+            "wide",
+            257,
+            513,
+            2
+          ],
+          [
+            "wide",
+            269,
+            513,
+            2
+          ],
+          [
+            "wide",
+            270,
+            513,
+            2
+          ],
+          [
+            "wide",
+            354,
+            513,
+            2
+          ],
+          [
+            "wide",
+            355,
+            513,
+            2
+          ],
+          [
+            "wide",
+            412,
+            257,
+            288
+          ]
+        ],
+        "larger_peak": 0,
+        "lost": [
+          [
+            "shifted",
+            256,
+            513,
+            16
+          ],
+          [
+            "wide",
+            185,
+            513,
+            16
+          ],
+          [
+            "wide",
+            185,
+            513,
+            22
+          ],
+          [
+            "wide",
+            468,
+            513,
+            1
+          ]
+        ],
+        "max_extra": -45,
+        "same_successes": 2,
+        "smaller_peak": 2
+      },
+      "fits": {
+        "gained": [
+          [
+            "wide",
+            256,
+            513,
+            2
+          ],
+          [
+            "wide",
+            257,
+            513,
+            2
+          ],
+          [
+            "wide",
+            269,
+            513,
+            2
+          ],
+          [
+            "wide",
+            270,
+            513,
+            2
+          ],
+          [
+            "wide",
+            354,
+            513,
+            2
+          ],
+          [
+            "wide",
+            355,
+            513,
+            2
+          ],
+          [
+            "wide",
+            412,
+            257,
+            288
+          ],
+          [
+            "wide",
+            445,
+            513,
+            13
+          ]
+        ],
+        "larger_peak": 0,
+        "lost": [
+          [
+            "shifted",
+            256,
+            513,
+            16
+          ],
+          [
+            "wide",
+            185,
+            513,
+            16
+          ],
+          [
+            "wide",
+            185,
+            513,
+            22
+          ]
+        ],
+        "max_extra": 0,
+        "same_successes": 3,
+        "smaller_peak": 2
+      },
+      "ring": {
+        "gained": [
+          [
+            "wide",
+            355,
+            513,
+            2
+          ],
+          [
+            "wide",
+            412,
+            257,
+            288
+          ],
+          [
+            "wide",
+            445,
+            513,
+            13
+          ]
+        ],
+        "larger_peak": 0,
+        "lost": [],
+        "max_extra": 0,
+        "same_successes": 6,
+        "smaller_peak": 0
+      },
+      "strict": {
+        "gained": [
+          [
+            "wide",
+            270,
+            513,
+            2
+          ],
+          [
+            "wide",
+            354,
+            513,
+            2
+          ],
+          [
+            "wide",
+            355,
+            513,
+            2
+          ],
+          [
+            "wide",
+            412,
+            257,
+            288
+          ],
+          [
+            "wide",
+            445,
+            513,
+            13
+          ]
+        ],
+        "larger_peak": 0,
+        "lost": [],
+        "max_extra": 0,
+        "same_successes": 6,
+        "smaller_peak": 0
+      },
+      "terminal": {
+        "gained": [
+          [
+            "wide",
+            412,
+            257,
+            288
+          ]
+        ],
+        "larger_peak": 0,
+        "lost": [],
+        "max_extra": 0,
+        "same_successes": 6,
+        "smaller_peak": 0
+      }
+    },
+    "completions": {
+      "certified": 13,
+      "covers": 11,
+      "eager": 9,
+      "fits": 11,
+      "ring": 9,
+      "staged_packed": 6,
+      "strict": 11,
+      "terminal": 7
+    }
+  },
+  "grid": {
+    "covered": 337469,
+    "covered_despite_old_growth": 247136,
+    "intervals": 1422648,
+    "separating_interval_witness": 738168,
+    "terminal_states": 7030
+  },
+  "matched": {
+    "bytes": 18192,
+    "shifted": [
+      513,
+      514
+    ],
+    "wide": [
+      515,
+      516,
+      517,
+      518,
+      519,
+      520,
+      521,
+      522,
+      523,
+      524,
+      525,
+      526,
+      527,
+      528
+    ]
+  },
+  "prior": {
+    "all_failed": [
+      [
+        "wide",
+        412,
+        257,
+        290
+      ]
+    ],
+    "cases": 20,
+    "changes": {
+      "certified": {
+        "gained": [
+          [
+            "wide",
+            412,
+            257,
+            258
+          ],
+          [
+            "wide",
+            412,
+            513,
+            2
+          ]
+        ],
+        "larger_peak": 16,
+        "lost": [],
+        "max_extra": 2376,
+        "same_successes": 17,
+        "smaller_peak": 0
+      },
+      "terminal": {
+        "gained": [
+          [
+            "wide",
+            412,
+            257,
+            258
+          ]
+        ],
+        "larger_peak": 6,
+        "lost": [],
+        "max_extra": 2376,
+        "same_successes": 17,
+        "smaller_peak": 0
+      }
+    },
+    "completions": {
+      "certified": 19,
+      "staged_packed": 17,
+      "terminal": 18
+    }
+  }
+}
