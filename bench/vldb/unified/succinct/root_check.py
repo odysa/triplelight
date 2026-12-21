@@ -11,11 +11,13 @@ from credit_check import SHAPES, material
 from evidence import DUMPS, RESULTS, require
 from transport_panel import digest
 
-PIN = "ad406b6952b7a02d88385ac955f0266ee8b5a662"
-HERE = RESULTS / "root-a70"
+PINS = {
+    "a70": "ad406b6952b7a02d88385ac955f0266ee8b5a662",
+    "a71": "a6bd208a0108f093dfa2239cfe6295a40c83c890",
+}
 GRANT = 64 << 20
 LIMITS = (1, 31, 64, 128, 1024, 16_384)
-ARMS = [(s, m) for s in ("scalar", "stream") for m in ("off", "prepaid", "refund")]
+ARMS = [(s, m) for s in ("scalar", "stream", "rank") for m in ("off", "prepaid", "refund")]
 PACK = struct.Struct("<QQQ")
 
 
@@ -58,7 +60,7 @@ def launch(fp, args, tape):
     return proc.stdout
 
 
-def record(graph, data, output, builder, driver):
+def record(graph, data, output, builder, driver, panel):
     rows = material(graph, data)
     n, subjects = len(rows), len({s for s, _, _ in rows})
     with tempfile.TemporaryDirectory() as tmp, (output/f"{graph}.jsonl").open("x") as fp:
@@ -67,7 +69,7 @@ def record(graph, data, output, builder, driver):
         pos = keys(sorted((p, o, s) for s, p, o in rows))
         args = [builder, "build", str(n), str(subjects), str(GRANT >> 20), "-", spo, image]
         build = json.loads(launch(fp, args, pos))
-        emit(fp, dict(graph=graph, pin=PIN, build=build, builder=digest(builder), driver=digest(driver),
+        emit(fp, dict(graph=graph, pin=PINS[panel], build=build, builder=digest(builder), driver=digest(driver),
                       spo=digest(spo), pos=sha256(pos).hexdigest(),
                       image=digest(image), length=image.stat().st_size))
         for desc, tape in references(rows):
@@ -105,7 +107,19 @@ def visit(row, keys_expected, source, mode, ordinary, release):
         require(row["read_bytes"] == reads and row["peak_bytes"] == spent == 0, row)
 
 
-def audit_case(entries, header, desc, full_reads):
+def control_visits(entries):
+    observations = {}
+    for row in entries:
+        if "goals" in row:
+            key = row["order"], row["prefix"], row["feed"]
+        elif row.get("type") == "visit":
+            observations[key + (row["limit"], row["source"], row["window"])] = {
+                k: v for k, v in row.items() if k != "position"
+            }
+    return observations
+
+
+def audit_case(entries, header, desc, full_reads, arms, prior):
     first = next(entries)
     n = header["build"]["distinct"]
     whole = desc["feed"] == "full"
@@ -123,9 +137,9 @@ def audit_case(entries, header, desc, full_reads):
     total = peak = 0
     for i, expected in enumerate(desc["goals"]):
         rows = {}
-        for j in range(len(ARMS)):
+        for j in range(len(arms)):
             row = next(entries)
-            arm = ARMS[(i+j) % len(ARMS)]
+            arm = arms[(i+j) % len(arms)]
             require(row["position"] == j, row)
             rows[arm] = row
         for (source, mode), row in rows.items():
@@ -134,6 +148,15 @@ def audit_case(entries, header, desc, full_reads):
                 require(row["loaded"] == row["consumed"], row)
             signature = desc["order"], fixed, expected[0], source, mode
             comparable = {k: v for k, v in row.items() if k != "position"}
+            if source == "rank":
+                baseline = rows["scalar", mode]
+                require(row["source_bytes"] <= baseline["source_bytes"], row)
+                require(row["read_bytes"] - row["source_bytes"] ==
+                        baseline["read_bytes"] - baseline["source_bytes"], row)
+                require(4*row["read_bytes"] <= 5*rows["scalar", "off"]["read_bytes"], row)
+            elif prior is not None:
+                key = desc["order"], fixed, desc["feed"], expected[0], source, mode
+                require(comparable == prior.pop(key), row)
             if whole:
                 full_reads[signature] = comparable
             else:
@@ -150,18 +173,18 @@ def audit_case(entries, header, desc, full_reads):
             total += row["read_bytes"]
             peak = max(peak, row["peak_bytes"])
     final = next(entries)
-    require(final == dict(type="verified", checks=len(desc["goals"])*len(ARMS),
+    require(final == dict(type="verified", checks=len(desc["goals"])*len(arms),
                           elapsed_ns=0, cpu_ns=0, peak_bytes=peak, total_read_bytes=total,
                           input_bytes=header["length"]+first["source_bytes"]), final)
     return final["checks"]
 
 
-def audit(graph, folder, data):
+def audit(graph, folder, data, panel):
     with (folder/f"{graph}.jsonl").open() as fp:
         entries = iter(json.loads(line) for line in fp)
         header = next(entries)
         build = header["build"]
-        require(header["graph"] == graph and header["pin"] == PIN, header)
+        require(header["graph"] == graph and header["pin"] == PINS[panel], header)
         require(build["total"] == header["length"] and build["grant"] == GRANT, build)
         require(build["distinct"] == build["pos_records"] == build["spo_records"], build)
         require(all(len(bytes.fromhex(header[k])) == 32 for k in
@@ -175,6 +198,15 @@ def audit(graph, folder, data):
             require(sha256(keys(sorted((p,o,s) for s,p,o in rows))).hexdigest() == header["pos"], graph)
             expected = references(rows)
         full_reads = {}
+        prior = None
+        if panel != "a70":
+            with (RESULTS/"root-a70"/f"{graph}.jsonl").open() as prev:
+                records = map(json.loads, prev)
+                former = next(records)
+                fields = ("build", "spo", "pos", "length", "image")
+                require(all(header[k] == former[k] for k in fields), graph)
+                prior = control_visits(records)
+        arms = ARMS[:6] if panel == "a70" else ARMS
         count = 0
         for i in range(6):
             case = next(entries)
@@ -183,10 +215,10 @@ def audit(graph, folder, data):
             require(case["order"] == ("spo" if i < 2 else "pso"), case)
             require(case["feed"] == ("full" if i % 2 == 0 else "page"), case)
             require((case["prefix"] is None) == (i < 4), case)
-            count += audit_case(entries, header, case, full_reads)
-        require(next(entries,None) is None, "trailing observations")
+            count += audit_case(entries, header, case, full_reads, arms, prior)
+        require(not prior and next(entries, None) is None, "missing or trailing observations")
         n = build["distinct"]
-        totals = [[full_reads[(order, None, n) + arm]["read_bytes"] for arm in ARMS]
+        totals = [[full_reads[(order, None, n) + arm]["read_bytes"] for arm in arms]
                   for order in ("spo", "pso")]
         print(graph, count, header["length"], build["projected"], totals, flush=True)
 
@@ -195,6 +227,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for field in ("data", "builder", "driver", "output"):
         parser.add_argument(f"--{field}", type=Path)
+    parser.add_argument("--panel", choices=PINS, default="a70")
     args = parser.parse_args()
     if args.builder or args.driver or args.output:
         if not all(vars(args).values()):
@@ -202,8 +235,8 @@ def main():
         args.output.mkdir(exist_ok=True)
     for graph in SHAPES:
         if args.output:
-            record(graph, args.data, args.output, args.builder, args.driver)
-        audit(graph, args.output or HERE, args.data)
+            record(graph, args.data, args.output, args.builder, args.driver, args.panel)
+        audit(graph, args.output or RESULTS / f"root-{args.panel}", args.data, args.panel)
 
 
 if __name__ == "__main__":

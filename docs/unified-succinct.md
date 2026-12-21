@@ -4957,3 +4957,40 @@ strict interruption and speculative reconstruction for the two
 RDF source orders. The comparator adds three arms when compiled
 with `--cfg 'feature="rank_trace"'` alongside the A70 flags.
 The A70 six-arm build remains available independently.
+
+### A71 replay and the cost of refusing extra probes
+
+The [A71 pilot](../bench/vldb/unified/succinct/results/root-a71/)
+uses the A70 images and `a6bd208a0108f093dfa2239cfe6295a40c83c890`
+comparator. Its independent Python auditor requires the original
+1,248 A70 work records unchanged, apart from position in the
+rotated schedule. It adds 624 checks of the rank source.
+The original A70 audit incident references the checker text at
+`40f0e12d33b628f775cf7bb9411bac35df65276e`.
+
+Across 118 full-reference limits, rank/off uses fewer nominal
+bytes than scalar/off in 111 cases and ties in seven. For the
+pure fixture's first PSO row, costs are 600 bytes for scalar/off,
+648 for stream/off and 592 for rank/off. With refund, rank
+wins in 111 cases, ties in four and loses in three against
+scalar/off. The three losses reach 2.07% on citations at
+1,024 positions.
+
+The broader comparison is mixed. Against A70 stream/refund,
+rank/refund wins 54, loses 43 and ties 21. On ontology the
+full SPO sweep falls from 14,476,272 to 11,436,584 bytes, while
+the full PSO sweep rises from 11,671,304 to 11,957,880.
+For the last ontology predicate's 2,820 hits it rises from
+877,744 to 944,352 bytes. The pointwise rule sacrifices cheap
+successful probes beyond the current word. No CPU or deployment
+recommendation follows from this structural test.
+
+```sh
+cd bench/vldb/unified/succinct
+python3 -B root_check.py --panel a71
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' --cfg 'feature="rank_trace"' \
+  prefix_compare.rs -o "$OUT/rank-compare"
+python3 -B root_check.py --panel a71 --data "$DATA" --builder "$OUT/stream" \
+  --driver "$OUT/rank-compare" --output "$OUT/a71"
+```
