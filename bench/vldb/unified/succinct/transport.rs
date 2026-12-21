@@ -1,7 +1,7 @@
 //! Pass S ordinals through the two stable partitions. No inverse
 //! permutation, expanded SP table or resolved result survives a call.
 use super::bits::{width, Span};
-use super::{Bits, Matrix, Relation};
+use super::{Alphabet, Bits, Matrix, Relation};
 use crate::contract::{Order, Triple, Work};
 use std::sync::OnceLock;
 
@@ -42,24 +42,55 @@ impl Relation {
         {
             return false;
         }
-        static MODE: OnceLock<usize> = OnceLock::new();
-        let threshold = *MODE.get_or_init(|| match std::env::var("TL_SUCCINCT_SWEEP").as_deref() {
-            Ok("all") => 1,
-            Ok("large") => 1 << 15,
-            _ => usize::MAX,
-        });
+        static MODE: OnceLock<(usize, bool)> = OnceLock::new();
+        let (threshold, expand) =
+            *MODE.get_or_init(|| match std::env::var("TL_SUCCINCT_SWEEP").as_deref() {
+                Ok("all") => (1, true),
+                Ok("large") => (1 << 15, true),
+                Ok("carry") => (1 << 15, false),
+                _ => (usize::MAX, false),
+            });
         if self.subjects.len() == 0 || threshold == usize::MAX {
             return false;
         }
-        let Some(sweep) = self.sweep(SLOTS) else {
+        let Some(mut sweep) = self.sweep(SLOTS) else {
             return false;
         };
+        let mut offsets = Vec::new();
+        let mut bitmap = None;
+        if expand && prefix.is_empty() && order[0] != 2 {
+            if let Alphabet::Bitmap { base, bits } = &self.domain[2] {
+                let n = sweep.cuts.len();
+                let limit = if order[0] == 0 || order[1] == 0 {
+                    footprint(n).max(n.saturating_add(footprint(self.subjects.len())))
+                } else {
+                    footprint(n)
+                };
+                if bits.ones() <= n / 4 && bits.ones() <= SLOTS.saturating_sub(limit) {
+                    sweep.budget -= bits.ones();
+                    bitmap = Some((*base, bits));
+                }
+            }
+        }
         let mut previous = [u32::MAX; 3];
         let mut ids = [0; 3];
         sweep.scan(order, prefix, threshold, w, &mut |codes, w| {
             for j in 0..3 {
                 if previous[j] != codes[j] {
-                    ids[j] = self.domain[j].get(codes[j] as usize, w);
+                    let i = codes[j] as usize;
+                    ids[j] = if let (2, Some((base, bits))) = (j, bitmap) {
+                        if offsets.is_empty() {
+                            offsets.reserve_exact(bits.ones());
+                            bits.runs(0..bits.len(), w, |span, _| {
+                                offsets.push(span.start as u32);
+                                true
+                            });
+                            w.buffered += offsets.len() as u64;
+                        }
+                        base + offsets[i] as u64
+                    } else {
+                        self.domain[j].get(i, w)
+                    };
                     previous[j] = codes[j];
                 }
             }
