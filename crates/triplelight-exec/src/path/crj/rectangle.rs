@@ -36,6 +36,9 @@ pub(in crate::path) enum Strategy {
     ContactWindow,
     ContactCompact,
     ContactReclaim,
+    ContactStream,
+    ContactTrim,
+    ContactSaturate,
     ContactRecover,
     ContactFrontier,
     ContactPivot,
@@ -60,7 +63,11 @@ impl Strategy {
     /// Weighted factors have a checked, strictly increasing key order.
     /// A flat occurrence bag cannot use this representation.
     fn ordered(self) -> bool {
-        matches!(self, Self::ContactSorted | Self::ContactCompact | Self::ContactReclaim | Self::ContactRecover)
+        matches!(
+            self,
+            Self::ContactSorted | Self::ContactCompact | Self::ContactReclaim
+                | Self::ContactStream | Self::ContactTrim | Self::ContactSaturate | Self::ContactRecover
+        )
     }
 
     fn contact(self) -> Option<super::search::ContactPlan> {
@@ -80,6 +87,9 @@ impl Strategy {
             Self::ContactWindow => Some(ContactPlan::Window),
             Self::ContactCompact => Some(ContactPlan::Compact),
             Self::ContactReclaim => Some(ContactPlan::Reclaim),
+            Self::ContactStream => Some(ContactPlan::Stream),
+            Self::ContactTrim => Some(ContactPlan::Trim),
+            Self::ContactSaturate => Some(ContactPlan::Saturate),
             Self::ContactRecover => Some(ContactPlan::Recover),
             Self::ContactFrontier => Some(ContactPlan::Frontier),
             Self::ContactPivot => Some(ContactPlan::Pivot),

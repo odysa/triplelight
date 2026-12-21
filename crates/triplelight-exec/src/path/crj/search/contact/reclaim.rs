@@ -7,10 +7,11 @@ use super::{END, Searches, Side, Space, TermId};
 use std::fmt::Write;
 
 impl Cursor {
-    fn retire_tape(&mut self) -> Option<usize> {
-        if !self.done() || self.len == 0 {
+    fn retire_tape(&mut self, saturated: bool) -> Option<usize> {
+        if (!self.done() && !saturated) || self.len == 0 {
             return None;
         }
+        self.node = super::UNBOUND;
         self.first = END;
         self.next = END;
         self.tail = END;
@@ -42,11 +43,12 @@ impl Side<'_> {
     fn reclaim_column(
         &mut self,
         column: TermId,
+        saturated: bool,
         prior: usize,
         space: &Space<'_>,
     ) -> Option<(usize, usize, usize)> {
         let id = self.lookup(column)?;
-        let released = self.roots.edit(id).retire_tape()?;
+        let released = self.roots.edit(id).retire_tape(saturated)?;
         let (read, slots) = self.seen.reclaim(
             prior.checked_add(released)?,
             space,
@@ -75,11 +77,12 @@ impl Searches<'_> {
         &mut self,
         reverse: bool,
         column: TermId,
+        saturated: bool,
         collector: &mut Garbage,
         space: &Space<'_>,
     ) -> Option<()> {
         let side = self.side_mut(reverse);
-        let result = side.reclaim_column(column, collector.pending, space)?;
+        let result = side.reclaim_column(column, saturated, collector.pending, space)?;
         collector.observe(result);
         Some(())
     }

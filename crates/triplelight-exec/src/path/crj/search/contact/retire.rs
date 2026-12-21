@@ -1,4 +1,4 @@
-//! Retire only after a full positive-length traversal. A reversed
+//! Retire a column when its tape settles every future row. A reversed
 //! arrival can credit an unopened future *position* only when its row
 //! cursor exists. The prelude already settled all unstarted cursors.
 use super::{
@@ -190,12 +190,17 @@ impl Product<'_> {
                     debug_assert!(row || column);
                     self.trial.retired.negative();
                 }
-                if column {
+                let saturated = !column
+                    && self.plan == super::Plan::Saturate
+                    && self.saturated(walks, i + 1, j, space)?;
+                let closed = column || saturated;
+                if closed {
                     self.close_column(walks, i + 1, j, &mut ledger, space)?;
-                    if self.plan == super::Plan::Reclaim {
+                    if self.plan.collects() {
                         walks.release_column(
                             !self.reverse,
                             columns.key(j),
+                            saturated,
                             &mut self.trial.reclamation,
                             space,
                         )?;
@@ -206,7 +211,7 @@ impl Product<'_> {
                 } else {
                     Value::Cell(answer)
                 };
-                Some((value, column))
+                Some((value, closed))
             })?;
             sum = sum.checked_add(rows.contribution(i, mass)?)?;
             if self.trial.guard.watching()

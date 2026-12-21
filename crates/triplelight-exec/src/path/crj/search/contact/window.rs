@@ -25,6 +25,18 @@ impl Searches<'_> {
         bytes.checked_sub(self.side(reverse).directory_size())
     }
 
+    fn suspend_opening(
+        &mut self,
+        reverse: bool,
+        root: TermId,
+        space: &mut Space<'_>,
+    ) -> Option<TermId> {
+        let side = self.side_mut(reverse);
+        let first = side.suspend_first(root)?;
+        side.recycle(space);
+        Some(first)
+    }
+
     fn resume_row(
         &mut self,
         reverse: bool,
@@ -45,6 +57,34 @@ pub(super) struct Frozen {
 }
 
 impl Frozen {
+    fn reserve(&mut self, n: usize, space: &mut Space<'_>) -> Option<Vec<TermId>> {
+        let bytes = (n * size_of::<TermId>()) as u64;
+        if space.input(bytes).is_none() {
+            self.declined = true;
+            return None;
+        }
+        let mut first = Vec::new();
+        if first.try_reserve_exact(n).is_err() {
+            self.declined = true;
+            space.release(first, bytes);
+            return None;
+        }
+        Some(first)
+    }
+
+    /// Reserve before buying the first event. On denial we retain the
+    /// ordinary directories and can safely continue the opening.
+    pub(super) fn reserve_opening(&mut self, n: usize, space: &mut Space<'_>) {
+        let Some(mut first) = self.reserve(n, space) else {
+            return;
+        };
+        while first.len() < n {
+            space.check();
+            first.resize((first.len() + 4096).min(n), UNBOUND);
+        }
+        self.first = Some(first);
+    }
+
     /// Reserve the overlap explicitly. Until the final suspended term
     /// is copied nothing is reclaimed and a decline keeps all tapes.
     pub(super) fn freeze(
@@ -54,17 +94,12 @@ impl Frozen {
         walks: &mut Searches<'_>,
         space: &mut Space<'_>,
     ) -> Option<()> {
-        let bytes = (rows.len() * size_of::<TermId>()) as u64;
-        let mut first = Vec::new();
-        if space.input(bytes).is_none() {
-            self.declined = true;
+        if self.first.is_some() || self.declined {
             return Some(());
         }
-        if first.try_reserve_exact(rows.len()).is_err() {
-            self.declined = true;
-            space.release(first, bytes);
+        let Some(mut first) = self.reserve(rows.len(), space) else {
             return Some(());
-        }
+        };
         self.released = walks.suspend_rows(rows, reverse, &mut first, space)?;
         self.first = Some(first);
         Some(())
@@ -127,5 +162,60 @@ impl Frozen {
     pub(super) fn record(&self, out: &mut String) {
         let bytes = self.first.as_deref().map_or(0, size_of_val);
         write!(out,r#","window_bytes":{bytes},"window_declined":{},"window_released":{},"window_resumed":{}"#,self.declined,self.released,self.restored).unwrap();
+    }
+
+    /// A probe can advance its anchor more than once, never its row.
+    /// No row-local ordinal crosses this cut. Credits are keyed by
+    /// factor positions, so a reused cursor ID cannot redeem a claim.
+    pub(super) fn suspend(
+        &mut self,
+        i: usize,
+        s: TermId,
+        reverse: bool,
+        walks: &mut Searches<'_>,
+        space: &mut Space<'_>,
+    ) -> Option<()> {
+        if let Some(first) = &mut self.first {
+            first[i] = walks.suspend_opening(reverse, s, space)?;
+        }
+        Some(())
+    }
+
+    pub(super) fn opening(
+        &self,
+        i: usize,
+        key: Option<TermId>,
+        reverse: bool,
+        walks: &Searches<'_>,
+        space: &Space<'_>,
+    ) -> Option<Option<TermId>> {
+        let s = key?;
+        let Some(first) = &self.first else {
+            return walks.first_contact(s, reverse, space);
+        };
+        Some((first[i] != UNBOUND).then_some(first[i]))
+    }
+
+    /// If the grouped index cannot fit, restore the original state of
+    /// each row before visiting its cells in column order. An unprobed
+    /// row still gets its usual virgin cursor through contact_pivot.
+    pub(super) fn resume_unindexed(
+        &mut self,
+        i: usize,
+        key: Option<TermId>,
+        reverse: bool,
+        walks: &mut Searches<'_>,
+        space: &mut Space<'_>,
+    ) -> Option<()> {
+        let Some(first) = &self.first else {
+            return Some(());
+        };
+        if let Some(s) = key {
+            walks.resume_row(reverse, s, first[i], space)?;
+            self.restored += 1;
+        } else {
+            walks.recycle(reverse, space);
+        }
+        Some(())
     }
 }
