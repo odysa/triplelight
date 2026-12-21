@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Measure structural workloads with fixed prices and no timing selection."""
+
+import argparse
+from itertools import product
+import json
+from pathlib import Path
+import platform
+import re
+import subprocess
+
+from ledger import digest, REAL
+
+LAYOUTS = ("vertical", "horizontal", "minimum", "subject", "label")
+GRAPHS = ("steps", "grid", "comb", "flip", "shift", "hub")
+
+
+def attempt(exe, layout, source):
+    command = [exe, layout, *source]
+    if platform.system() == "Darwin":
+        command = ["/usr/bin/time", "-lp", *command]
+    elif platform.system() == "Linux":
+        command = ["/usr/bin/time", "-v", *command]
+    try:
+        proc = subprocess.run(command, text=True, capture_output=True, timeout=300)
+        if proc.returncode != 0:
+            raise RuntimeError(proc.stderr[:1400])
+        result = {k: int(v) for k, v in (x.split("=", 1) for x in proc.stdout.split())}
+        if platform.system() == "Darwin":
+            peak = re.search(r"(\d+)\s+maximum resident set size", proc.stderr)
+            result["process_peak_bytes"] = int(peak[1])
+        elif platform.system() == "Linux":
+            peak = re.search(
+                r"Maximum resident set size \(kbytes\):\s*(\d+)", proc.stderr
+            )
+            result["process_peak_bytes"] = int(peak[1]) * 1024
+        return result
+    except Exception as failure:
+        return {"error": re.sub(r"/[^\s,']+", "<path>", str(failure))[:1600]}
+
+
+def campaign(args):
+    sources = {}
+    inputs = {graph: (graph, str(args.n)) for graph in GRAPHS}
+    if args.sources:
+        for graph in REAL:
+            folder = args.sources / f"l4-pilot-{graph}"
+            info = json.loads((folder / "native.json").read_bytes())
+            path = folder / "rows.bin"
+            if digest(path) != info["dump_sha256"]:
+                raise ValueError("dump changed")
+            sources[graph] = info
+            inputs[graph] = ("file", path)
+    here = Path(__file__).resolve().parent
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=here, text=True
+    )
+    manifest = dict(
+        schema="tile-cost-1",
+        graphs=list(inputs),
+        layouts=LAYOUTS,
+        n=args.n,
+        source=sources,
+        revision=revision.strip(),
+        executable=digest(args.exe),
+        compiler="rustc 1.100.0 --edition=2021 -O -D warnings",
+        harness=digest(Path(__file__)),
+        os=platform.system(),
+        machine=platform.machine(),
+        conditions="one worker, in-memory, shared CPU and caches, no timings",
+    )
+    with args.out.open("x") as stream:
+
+        def save(record):
+            print(json.dumps(record, separators=(",", ":")), file=stream, flush=True)
+
+        save(manifest)
+        failed = 0
+        for graph, layout in product(inputs, LAYOUTS):
+            result = attempt(args.exe, layout, inputs[graph])
+            failed += int("error" in result)
+            save(dict(graph=graph, layout=layout, **result))
+            print(graph, layout, result.get("error", "ok"), flush=True)
+        save(dict(failed=failed, unchanged=manifest["executable"] == digest(args.exe)))
+
+
+def verify(path):
+    with path.open() as stream:
+        manifest, *events, footer = map(json.loads, stream)
+    expected = list(product(manifest["graphs"], LAYOUTS))
+    if (
+        manifest["schema"] != "tile-cost-1"
+        or manifest["layouts"] != list(LAYOUTS)
+        or footer != {"failed": 0, "unchanged": True}
+        or [(e["graph"], e["layout"]) for e in events] != expected
+    ):
+        raise ValueError("incomplete study")
+    for graph in manifest["graphs"]:
+        entries = {e["layout"]: e for e in events if e["graph"] == graph}
+        v, h, m, f, r = (entries[k] for k in LAYOUTS)
+        n = manifest["source"][graph]["rows"] if graph in REAL else manifest["n"]
+        for event in entries.values():
+            if event["n"] != n or event["verified"] != 6 or event["price"] != 3:
+                raise ValueError("wrong graph, checks or price")
+            if event["bytes"] != sum(
+                event[k] for k in ("payload", "nav", "replicas", "framing")
+            ):
+                raise ValueError("incomplete image charge")
+            if event["process_peak_bytes"] > 2 << 30:
+                raise ValueError("process exceeds study cap")
+            if any(event[k] != v[k] for k in ("runs", "subjects", "labels")):
+                raise ValueError("input mismatch")
+            if (
+                event["tiles"] < m["tiles"]
+                or event["f_cost"] < f["f_cost"]
+                or event["r_cost"] < r["r_cost"]
+            ):
+                raise ValueError("a control beats the proposed optimum")
+        if (
+            m["tiles"] + m["savings"] != h["tiles"]
+            or m["tiles"] + m["h"] != v["tiles"] + m["flow"]
+            or f["f_cost"] + f["savings"] != h["f_cost"]
+            or r["r_cost"] + r["savings"] != v["r_cost"]
+        ):
+            raise ValueError("min-cut reconstruction mismatch")
+        for key in ("conflicts", "v", "h"):
+            if len({e[key] for e in (m, f, r)}) != 1:
+                raise ValueError("graph changed between cost models")
+    print(
+        f"{len(events)} images, {len(events) * 6} complete scans, all objectives verified"
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--exe", type=Path)
+    parser.add_argument("--sources", type=Path)
+    parser.add_argument("--n", type=int, default=1_000_000)
+    args = parser.parse_args()
+    if args.exe:
+        campaign(args)
+    verify(args.out)
+
+
+if __name__ == "__main__":
+    main()

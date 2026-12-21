@@ -1,0 +1,187 @@
+//! One measured construction or separate readback. The caller provides
+//! fresh output and scratch paths. Existing files are never overwritten.
+#[path = "../../contract.rs"]
+pub mod contract;
+#[path = "../mod.rs"]
+pub mod radical;
+
+use contract::{Index, Triple, Work, ORDERS};
+use radical::{Relation, Routing, Shape};
+use std::fs::{File, OpenOptions};
+use std::io::{self, BufReader, BufWriter, Read, Write};
+use std::time::Instant;
+
+#[derive(Clone, Copy)]
+enum Pattern {
+    Same,
+    Clusters,
+    Shift,
+    Stripe,
+    Unique,
+    Wide,
+}
+
+impl Pattern {
+    fn parse(s: &str) -> io::Result<Self> {
+        match s {
+            "identical" => Ok(Self::Same),
+            "cluster" => Ok(Self::Clusters),
+            "shift" => Ok(Self::Shift),
+            "stripe" => Ok(Self::Stripe),
+            "unique" => Ok(Self::Unique),
+            "wide" => Ok(Self::Wide),
+            _ => Err(io::Error::other("unknown generator")),
+        }
+    }
+    fn object(self, s: u64, j: u64, m: u64) -> u64 {
+        match self {
+            Self::Same => j,
+            Self::Shift => 16 * ((s + j) / 17) + j,
+            Self::Clusters if j < 14 => 16 * (s / 250) + j,
+            Self::Stripe if j < 14 => 16 * (s % m.div_ceil(250)) + j,
+            Self::Clusters | Self::Stripe => 16 * (s + m) + j,
+            Self::Unique | Self::Wide => {
+                let base = ((16 * s + j) * 1_000_003 + 97) % (1 << 24);
+                if matches!(self, Self::Wide) {
+                    base | ((j & 1) << 63)
+                } else {
+                    base
+                }
+            }
+        }
+    }
+    fn star(self, s: u64, m: u64) -> [Triple; 16] {
+        let mut star = std::array::from_fn(|j| {
+            let j = j as u64;
+            [s, 1 + j / 4, self.object(s, j, m)]
+        });
+        star.sort_unstable();
+        star
+    }
+    fn contains(self, [s, p, o]: Triple, m: u64) -> bool {
+        s < m && (1..=4).contains(&p) && (4 * p - 4..4 * p).any(|j| self.object(s, j, m) == o)
+    }
+}
+
+fn number(s: &str) -> io::Result<u64> {
+    let n = s.parse::<u64>().map_err(io::Error::other)?;
+    if n == 0 || n > 1 << 24 || n % 16 != 0 {
+        return Err(io::Error::other(
+            "use a positive multiple of 16 through 2^24",
+        ));
+    }
+    Ok(n)
+}
+
+fn input(kind: &str, source: &str) -> io::Result<Box<dyn Iterator<Item = io::Result<Triple>>>> {
+    if kind == "file" {
+        let file = File::open(source)?;
+        let bytes = file.metadata()?.len();
+        if bytes % 24 != 0 {
+            return Err(io::Error::other("truncated SPO record"));
+        }
+        let mut file = BufReader::new(file);
+        Ok(Box::new((0..bytes / 24).map(move |_| {
+            let mut row = [0; 3];
+            for id in &mut row {
+                let mut v = [0; 8];
+                file.read_exact(&mut v)?;
+                *id = u64::from_le_bytes(v);
+            }
+            Ok(row)
+        })))
+    } else {
+        let graph = Pattern::parse(kind)?;
+        let m = number(source)? / 16;
+        Ok(Box::new((0..m).flat_map(move |s| graph.star(s, m)).map(Ok)))
+    }
+}
+
+fn verify(kind: &str, source: &str, path: &str) -> io::Result<()> {
+    let db = Relation::open(&std::fs::read(path)?)?;
+    let mut w = Work::default();
+    if kind == "file" {
+        let mut rows = input(kind, source)?.collect::<io::Result<Vec<_>>>()?;
+        assert!(rows.is_sorted());
+        rows.dedup();
+        for order in ORDERS {
+            rows.sort_unstable_by_key(|row| order.map(|i| row[i]));
+            let mut seq = rows.iter();
+            db.visit(order, &[], 0, None, &mut w, &mut |row| {
+                assert_eq!(seq.next(), Some(&row));
+                true
+            });
+            assert!(seq.next().is_none());
+        }
+        assert_eq!(w.decoded, 6 * rows.len() as u64);
+    } else {
+        let graph = Pattern::parse(kind)?;
+        let n = number(source)?;
+        for order in ORDERS {
+            let mut prior = None;
+            let before = w.decoded;
+            db.visit(order, &[], 0, None, &mut w, &mut |row| {
+                let key = order.map(|i| row[i]);
+                assert!(prior.is_none_or(|last| last < key));
+                assert!(graph.contains(row, n / 16));
+                prior = Some(key);
+                true
+            });
+            assert_eq!(w.decoded - before, n);
+        }
+    }
+    println!("verified=6 distinct={}", w.decoded / 6);
+    Ok(())
+}
+
+fn main() -> io::Result<()> {
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    let [mode, kind, source, block, scratch, output] = args.as_slice() else {
+        return Err(io::Error::other(
+            "carry|cut|whole|verify GRAPH|file N|SPO.bin BLOCK SPILL IMAGE",
+        ));
+    };
+    if mode == "verify" {
+        return verify(kind, source, output);
+    }
+    let block = block.parse::<usize>().map_err(io::Error::other)?;
+    let begin = Instant::now();
+    let rows = input(kind, source)?;
+    let (db, work) = match mode.as_str() {
+        "whole" => {
+            let rows = rows.collect::<io::Result<Vec<_>>>()?;
+            (Relation::routed(&rows, Shape::Runs, Routing::Reverse), None)
+        }
+        "cut" | "carry" => {
+            let mut file = OpenOptions::new()
+                .create_new(true)
+                .read(true)
+                .write(true)
+                .open(scratch)?;
+            let (db, w) = Relation::streamed(rows, &mut file, block, mode == "carry")?;
+            assert_eq!(w.spill_bytes, file.metadata()?.len());
+            (db, Some(w))
+        }
+        _ => return Err(io::Error::other("unknown mode")),
+    };
+    let build_ns = begin.elapsed().as_nanos();
+    let writing = Instant::now();
+    let mut writer = BufWriter::new(File::create_new(output)?);
+    db.write(&mut writer)?;
+    writer.flush()?;
+    writer.get_ref().sync_data()?;
+    let write_ns = writing.elapsed().as_nanos();
+    let size = db.size();
+    let bytes = writer.get_ref().metadata()?.len();
+    assert_eq!(
+        size.payload + size.navigation + size.replicas + size.framing,
+        bytes
+    );
+    let n = db.count(ORDERS[0], &[], &mut Work::default());
+    println!("rows={n} bytes={bytes} payload={} navigation={} replicas={} framing={} build_ns={build_ns} write_ns={write_ns}",size.payload,size.navigation,size.replicas,size.framing);
+    if let Some(w) = work {
+        assert_eq!(w.distinct, n);
+        println!("source={} subjects={} batches={} giants={} tokens={} extensions={} patches={} heads={} labels={} predicates={} runs={} spill={}",w.source,w.subjects,w.batches,w.giant_stars,w.tokens,w.extensions,w.patched_slots,w.heads,w.labels,w.predicates,w.sorted_runs,w.spill_bytes);
+    }
+    Ok(())
+}
