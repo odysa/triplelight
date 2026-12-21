@@ -5,6 +5,7 @@ mod expand;
 mod gap;
 use gap::Gap;
 mod leaders;
+pub mod reach;
 use leaders::Walk;
 #[cfg(test)]
 mod tests;
