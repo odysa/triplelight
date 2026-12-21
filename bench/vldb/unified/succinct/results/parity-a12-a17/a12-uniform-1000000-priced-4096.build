@@ -1,0 +1,2 @@
+# index=succinct metered=true fixture=uniform n=1000000 probes=128
+# image=2742528 payload=2437560 navigation=304888 replicas=0 framing=80 build_ns=86985541 write_ns=1062666 open_ns=1043833
