@@ -11,6 +11,7 @@ import tempfile
 import block_model
 import disk_panel as disk
 import join_panel
+import joint_model
 import page_check
 import panel
 from panel import require
@@ -25,7 +26,9 @@ BLOCKS = "tl-adaptive-reach-2"
 BLOCK_METHODS = ("reach_cache","reach_pair","reach_shared","reach_packed")
 DELAYED = "tl-adaptive-reach-3"
 DELAYED_METHODS = ("reach_shared","reach_prune","reach_choose","reach_forced","reach_fold")
-SCHEDULES={VERSION:METHODS,BLOCKS:BLOCK_METHODS,DELAYED:DELAYED_METHODS}
+JOINT = "tl-adaptive-reach-4"
+JOINT_METHODS = ("joint_cache","joint_delay","joint_layer","joint_label","joint_line","joint_exact")
+SCHEDULES={VERSION:METHODS,BLOCKS:BLOCK_METHODS,DELAYED:DELAYED_METHODS,JOINT:JOINT_METHODS}
 PHYSICAL={BLOCKS:("cache","pair","shared"),DELAYED:("shared","prune","choose","forced")}
 BLOCK_CASES = (*CASES,"equal","unequal","varying")
 
@@ -58,9 +61,12 @@ def fixture(case,root,folder):
 
 
 def verify_blocks(plan,cost,rounds,forecast):
-    arm = {"reach_packed":"shared","reach_fold":"choose"}.get(plan,plan.removeprefix("reach_"))
+    arm = {"reach_packed":"shared","reach_fold":"choose","joint_delay":"choose",
+           "joint_exact":"line"}.get(plan,plan.split("_",1)[1])
     ref = forecast[arm]
-    require(rounds==ref["rounds"],"credit or advancement disagreement")
+    require(len(rounds)==len(ref["rounds"]),"round count")
+    for i,(actual,expected) in enumerate(zip(rounds,ref["rounds"],strict=True)):
+        require(actual==expected,f"{plan} stage {i} {actual} vs {expected}")
     measured = cost["bytes"]-28
     oracle = forecast["oracle"]
     best = oracle["optimum"]
@@ -69,6 +75,16 @@ def verify_blocks(plan,cost,rounds,forecast):
             sum(r["opened"] for r in rounds)+1==cost["seeks"],"unpaid file reads")
     require(cost["ns"]>0 and cost["reads"]>=cost["seeks"] and
             cost["bytes"]==cost["images"]+cost["directory"],"file accounting")
+    if plan in JOINT_METHODS:
+        require(forecast["pure"]["total"]==best,"archive optimum disagrees")
+        positions=sum(r["positions"] for r in rounds)
+        work=sum(r["work"] for r in rounds)
+        weight,terms=joint_model.RATES.get(arm,(0,False))
+        require(work==weight*(positions if terms else cost["layers"]),"layer price")
+        measured+=work
+        if arm in joint_model.RATES:
+            best=forecast["combined"][arm]["total"]
+            require(best<=measured,"mixed optimum")
     if arm!="cache":
         dual = sum(r["dual"] for r in rounds)
         forced = sum(r["forced"] for r in rounds)
@@ -76,7 +92,7 @@ def verify_blocks(plan,cost,rounds,forecast):
                 measured<=2*dual<=2*best,"invalid block lower bound")
         require(forced<=oracle["forced"],"impossible forced purchases")
     metrics = ref["metrics"]
-    direct = plan not in ("reach_packed","reach_fold")
+    direct = plan not in ("reach_packed","reach_fold","joint_exact")
     for k,value in metrics.items():
         expected=0 if (k=="decoded" and not direct) or (k in ("entries","budget","terminals") and direct) else value
         require(cost[k]==expected,f"{k} {cost[k]} versus {expected}")
@@ -93,7 +109,7 @@ def verify(row,build):
     forecast = build["forecast"]
     require(cost["accepted"]==forecast["accepted"] and len(cost["accepted"])==packet["pairs"] and
             cost["mass"]==packet["positive"],"ordered acceptance")
-    if plan in BLOCK_METHODS or plan in DELAYED_METHODS:
+    if plan not in METHODS:
         verify_blocks(plan,cost,rounds,forecast)
         return
     ref = forecast["serial" if plan=="reach_serial" else "matching"]
@@ -155,7 +171,9 @@ def run(args):
                     trace.write_bytes(struct.pack("<QQ",trial[0]["predicate"],0)+
                                       b"".join(struct.pack("<3Q",*d) for d in trial[1]))
                     row["trace_sha256"] = disk.sha(trace)
-                    if args.version in PHYSICAL:
+                    if args.version==JOINT:
+                        row["forecast"] = joint_model.forecast(source,leaves,args.cap,args.mode,trial)
+                    elif args.version in PHYSICAL:
                         row["forecast"] = block_model.forecast(source,leaves,args.cap,args.mode,trial,PHYSICAL[args.version])
                     else:
                         row["forecast"] = reach_model.forecast(source,leaves,args.cap,args.mode,trial,serial=True)
@@ -214,6 +232,13 @@ def replay(path):
                 fixed.update(dual=sum(e["dual"] for e in epochs),forced=sum(e["forced"] for e in epochs),
                              residual=epochs[-1]["residual"],minimum=build["forecast"]["oracle"]["forced"],
                              visited=sum(e["visited"] for e in epochs),executed=sum(e["executed"] for e in epochs))
+                if head["format"]==JOINT:
+                    terms=sum(e["positions"] for e in epochs)
+                    bills={k:fixed["bytes"]-28+w*(terms if by_size else fixed["layers"])
+                           for k,(w,by_size) in joint_model.RATES.items()}
+                    best={k:v["total"] for k,v in build["forecast"]["combined"].items()}
+                    require(all(bills[k]>=best[k] for k in bills),"control below optimum")
+                    fixed.update(positions=terms,prices=bills,optimal=best)
             yield dict(case=case,plan=arm,optimum=build["forecast"]["oracle"]["optimum"],
                        pairs=len(fixed.pop("accepted")),
                        ms=statistics.mean(c["ns"] for c in costs)/1e6,peak=max(r["rss"] for r in pair),**fixed)
@@ -233,9 +258,10 @@ def main():
     group.add_argument("--delayed",dest="version",action="store_const",const=DELAYED)
     p.add_argument("--deadline",type=float,default=180)
     p.add_argument("--replay",action="store_true")
+    group.add_argument("--joint",dest="version",action="store_const",const=JOINT)
     args = p.parse_args()
     if not args.cases:
-        args.cases = BLOCK_CASES if args.version in PHYSICAL else CASES
+        args.cases = CASES if args.version==VERSION else BLOCK_CASES
     if not args.replay:
         run(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))

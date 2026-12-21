@@ -514,6 +514,12 @@ fn main() {
             | "reach_choose"
             | "reach_fold"
             | "reach_forced"
+            | "joint_cache"
+            | "joint_delay"
+            | "joint_layer"
+            | "joint_label"
+            | "joint_line"
+            | "joint_exact"
     ) {
         let trace = args.next().unwrap();
         assert!(args.next().is_none());

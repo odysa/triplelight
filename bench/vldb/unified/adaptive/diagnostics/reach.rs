@@ -2,7 +2,7 @@
 use super::{Archive, Meter, Traffic};
 use crate::{
     adaptive::{Expansion, Flow},
-    paged::{reach, retained, Account, Billing, Epoch, Proofs, Round, Search},
+    paged::{reach, retained, Account, Billing, Epoch, Proofs, Round, Search, Tariff},
 };
 use std::{
     fs::{self, File},
@@ -28,9 +28,10 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
     let pairs: Vec<_> = rows.iter().map(|r| [number(r), number(&r[8..])]).collect();
     let expansion = match method {
         "reach_neighbors" | "reach_cache" | "reach_pair" | "reach_shared" | "reach_prune"
-        | "reach_choose" | "reach_forced" => Expansion::Neighbors,
+        | "reach_choose" | "reach_forced" | "joint_cache" | "joint_delay" | "joint_layer"
+        | "joint_label" | "joint_line" => Expansion::Neighbors,
         "reach_split" => Expansion::Split,
-        "reach_exact" | "reach_packed" | "reach_fold" => Expansion::Exact,
+        "reach_exact" | "reach_packed" | "reach_fold" | "joint_exact" => Expansion::Exact,
         "reach_density" | "reach_serial" => Expansion::Density,
         _ => unreachable!(),
     };
@@ -50,12 +51,15 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
     let started = Instant::now();
     let mut archive = Archive::open(&mut meter, &mut t)?;
     let billing = match method {
-        "reach_cache" => Some(Billing::Matched),
+        "reach_cache" | "joint_cache" => Some(Billing::Matched),
         "reach_pair" => Some(Billing::Paired),
         "reach_shared" | "reach_packed" => Some(Billing::Shared),
         "reach_prune" => Some(Billing::Prune),
-        "reach_choose" | "reach_fold" => Some(Billing::Choose),
+        "reach_choose" | "reach_fold" | "joint_delay" => Some(Billing::Choose),
         "reach_forced" => Some(Billing::Forced),
+        "joint_layer" => Some(Billing::Combined(Tariff::Layer(4096))),
+        "joint_label" => Some(Billing::Combined(Tariff::Position(8))),
+        "joint_line" | "joint_exact" => Some(Billing::Combined(Tariff::Position(64))),
         _ => None,
     };
     let (accepted, flow, rounds, epochs) = if let Some(plan) = billing {
@@ -144,10 +148,17 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
         digest,
         visited,
         executed,
+        positions,
+        work,
     } in epochs
     {
+        let extra = if method.starts_with("joint_") {
+            format!(r#","positions":{positions},"work":{work}"#)
+        } else {
+            String::new()
+        };
         println!(
-            r#"{{"active":{active:?},"advance":{advance:?},"missing":{missing},"opened":{opened},"paid":{paid},"dual":{dual},"forced":{forced},"residual":{residual},"digest":{digest},"visited":{visited},"executed":{executed}}}"#
+            r#"{{"active":{active:?},"advance":{advance:?},"missing":{missing},"opened":{opened},"paid":{paid},"dual":{dual},"forced":{forced},"residual":{residual},"digest":{digest},"visited":{visited},"executed":{executed}{extra}}}"#
         );
     }
     Ok(())

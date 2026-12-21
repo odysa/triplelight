@@ -18,6 +18,36 @@ pub(crate) enum Billing {
     Prune,
     Choose,
     Forced,
+    Combined(Tariff),
+}
+
+#[derive(PartialEq, Eq, Clone, Copy)]
+pub(crate) enum Tariff {
+    Layer(u64),
+    Position(u64),
+}
+
+impl Tariff {
+    fn fee(self, positions: u64) -> u64 {
+        match self {
+            Self::Layer(x) => x,
+            Self::Position(x) => x * positions,
+        }
+    }
+
+    fn check(self, root: Span) -> io::Result<()> {
+        // A lane never expands an ID twice. At most 128 lanes, up
+        // to two distinct endpoint labels per row plus its own seed.
+        let bound = 128 * (2 * u128::from(root.rows) + 1);
+        let max = u128::from(u64::MAX - root.bytes) / bound;
+        if self.fee(1) == 0 || u128::from(self.fee(1)) > max {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "combined price out of range",
+            ));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Default)]
@@ -33,6 +63,8 @@ pub(crate) struct Epoch {
     pub(crate) digest: u64,
     pub(crate) visited: u64,
     pub(crate) executed: u64,
+    pub(crate) positions: u64,
+    pub(crate) work: u64,
 }
 
 #[derive(Default)]
@@ -103,7 +135,7 @@ impl<'a, R: Read + Seek> View<'a, '_, R> {
                 } else {
                     self.archive.directory(span)?.1
                 };
-                found.misses.push(Offer { span, users, bytes });
+                found.misses.push(Offer::block(span, users, bytes));
                 for (blocked, mask) in found.blocked.iter_mut().zip(users) {
                     *blocked |= mask;
                 }
@@ -153,22 +185,33 @@ impl Request {
         (!pairs.is_empty()).then_some(Self { pairs, billing })
     }
 
-    fn ready(&self, survey: &Survey<'_>, epoch: &mut Epoch) -> bool {
+    fn plan(
+        &self,
+        demands: &Demands,
+        survey: &mut Survey<'_>,
+        credit: &mut Credits,
+        epoch: &mut Epoch,
+    ) -> Vec<Span> {
         epoch.missing = survey.misses.len();
         epoch.visited = survey.visited;
-        if self.billing == Billing::Matched && !survey.misses.is_empty() {
-            return false;
-        }
-        epoch.advance = std::array::from_fn(|i| epoch.active[i] & !survey.blocked[i]);
-        epoch.advance != [0, 0]
-    }
-
-    fn admit(&self, offers: Vec<Offer>, credit: &mut Credits, epoch: &mut Epoch) -> Vec<Span> {
-        if self.billing == Billing::Matched {
-            offers.into_iter().map(|o| o.span).collect()
+        if let Billing::Combined(tariff) = self.billing {
+            for (side, counts) in demands.counts(epoch.active).into_iter().enumerate() {
+                for (lane, n) in counts.into_iter().enumerate() {
+                    if n != 0 {
+                        survey.misses.push(Offer::layer(side, lane, tariff.fee(n)));
+                    }
+                }
+            }
         } else {
-            credit.select(&offers, &self.pairs, self.billing, epoch)
+            if self.billing == Billing::Matched && !survey.misses.is_empty() {
+                return survey.misses.iter().filter_map(Offer::span).collect();
+            }
+            epoch.advance = std::array::from_fn(|i| epoch.active[i] & !survey.blocked[i]);
+            if epoch.advance != [0, 0] {
+                return Vec::new();
+            }
         }
+        credit.select(&survey.misses, &self.pairs, self.billing, epoch)
     }
 }
 
@@ -183,6 +226,7 @@ impl Survey<'_> {
     ) {
         let mut round = Round::default();
         let mut layer = demands.take(search, epoch.advance, &mut round, &mut t.local);
+        epoch.positions = round.positions.iter().sum();
         for (leaf, users) in self.hits {
             if users[0] & epoch.advance[0] != 0 || users[1] & epoch.advance[1] != 0 {
                 leaf.expand(
@@ -207,6 +251,9 @@ pub(crate) fn retained<R: Read + Seek>(
     billing: Billing,
     t: &mut Traffic,
 ) -> io::Result<Account> {
+    if let Billing::Combined(tariff) = billing {
+        tariff.check(archive.root)?;
+    }
     let mut demands = Demands::new(pairs, search.star, &mut t.local)?;
     let mut result = Account::default();
     let mut cache = Cache::default();
@@ -228,19 +275,24 @@ pub(crate) fn retained<R: Read + Seek>(
             predicate: search.predicate,
         };
         view.inspect(archive.root, epoch.active, &mut survey)?;
+        let spans = request.plan(&demands, &mut survey, &mut credit, &mut epoch);
         t.local.buffered += (survey.hits.len() + survey.misses.len()) as u64;
-        if request.ready(&survey, &mut epoch) {
+        if spans.is_empty() {
+            assert_ne!(epoch.advance, [0, 0]);
+            assert_eq!(
+                [0, 0],
+                std::array::from_fn(|i| survey.blocked[i] & epoch.advance[i])
+            );
             survey.execute(&mut demands, search, t, &mut result.flow, &mut epoch);
         } else {
-            let spans = request.admit(survey.misses, &mut credit, &mut epoch);
             cache.open(archive, spans, t, &mut epoch)?;
-            if billing != Billing::Matched {
-                assert_eq!(
-                    u128::from(epoch.paid) + u128::from(epoch.residual),
-                    u128::from(residual) + 2 * u128::from(epoch.dual) - u128::from(epoch.forced)
-                );
-                residual = epoch.residual;
-            }
+        }
+        if billing != Billing::Matched {
+            assert_eq!(
+                u128::from(epoch.paid) + u128::from(epoch.work) + u128::from(epoch.residual),
+                u128::from(residual) + 2 * u128::from(epoch.dual) - u128::from(epoch.forced)
+            );
+            residual = epoch.residual;
         }
         result.epochs.push(epoch);
         t.local.buffered += 1;

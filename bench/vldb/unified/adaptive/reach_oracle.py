@@ -104,13 +104,16 @@ class Network:
                         queue.append(y)
             if "sink" not in before:
                 return paid,set(before)
+            path = []
             y = "sink"
             while y!="source":
-                x = before[y]
-                self.residual[x][y] -= 1
-                self.residual[y][x] += 1
-                y = x
-            paid += 1
+                path.append((before[y],y))
+                y = before[y]
+            volume = min(self.residual[x][y] for x,y in path)
+            for x,y in path:
+                self.residual[x][y] -= volume
+                self.residual[y][x] += volume
+            paid += volume
 
 
 def decided(depth,stops,distance,i,j):

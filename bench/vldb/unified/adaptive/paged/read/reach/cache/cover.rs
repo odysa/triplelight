@@ -5,14 +5,48 @@ use super::{Billing, Epoch, Span};
 use std::collections::BTreeMap;
 
 pub(super) struct Offer {
-    pub(super) span: Span,
-    pub(super) users: [u64; 2],
-    pub(super) bytes: u64,
+    span: Option<Span>,
+    users: [u64; 2],
+    bytes: u64,
 }
 
 impl Offer {
+    pub(super) fn block(span: Span, users: [u64; 2], bytes: u64) -> Self {
+        Self {
+            span: Some(span),
+            users,
+            bytes,
+        }
+    }
+
+    pub(super) fn layer(side: usize, lane: usize, bytes: u64) -> Self {
+        let mut users = [0, 0];
+        users[side] = 1u64 << lane;
+        Self {
+            span: None,
+            users,
+            bytes,
+        }
+    }
+
+    pub(super) fn span(&self) -> Option<Span> {
+        self.span
+    }
+
+    /// File offsets and root-layer slots have disjoint namespaces.
+    /// A slot can be reused after its layer has been consumed.
+    fn key(&self) -> (bool, u64) {
+        (self.span.is_none(), self.end())
+    }
+
     fn end(&self) -> u64 {
-        self.span.start + self.span.bytes
+        match self.span {
+            Some(span) => span.start + span.bytes,
+            None => {
+                let side = usize::from(self.users[0] == 0);
+                u64::MAX - (64 * side as u64 + u64::from(self.users[side].trailing_zeros()))
+            }
+        }
     }
 
     fn needed(&self, selected: [u64; 2]) -> bool {
@@ -38,7 +72,7 @@ fn fingerprint(epoch: &mut Epoch, n: u64) {
 
 #[derive(Default)]
 pub(super) struct Credits {
-    paid: BTreeMap<u64, u64>,
+    paid: BTreeMap<(bool, u64), u64>,
 }
 
 struct Plan<'a> {
@@ -138,7 +172,7 @@ impl Credits {
     ) -> Vec<Span> {
         let due = offers
             .iter()
-            .map(|o| o.bytes - self.paid.remove(&o.end()).unwrap_or(0))
+            .map(|o| o.bytes - self.paid.remove(&o.key()).unwrap_or(0))
             .collect();
         let mut plan = Plan { offers, due, epoch };
         let mut edges = [0u64; 64];
@@ -162,24 +196,45 @@ impl Credits {
                 plan.pair(i, j);
             }
         }
-        let delayed = matches!(billing, Billing::Prune | Billing::Choose | Billing::Forced);
+        let delayed = matches!(
+            billing,
+            Billing::Prune | Billing::Choose | Billing::Forced | Billing::Combined(_)
+        );
         let lanes = if delayed && !forced_only {
             plan.choose(&edges, pairs, billing != Billing::Prune)
         } else {
             plan.epoch.active
         };
-        let mut selected = Vec::new();
+        // Loaded blocks are visible only in the next survey.
+        // Keep every funded layer slot until its whole layer runs.
+        let admitted = |o: &Offer| o.needed(lanes) && (!forced_only || conflicts(&edges, o.users));
+        let opened: Vec<_> = offers
+            .iter()
+            .zip(&plan.due)
+            .filter_map(|(o, &unpaid)| {
+                if unpaid == 0 && admitted(o) {
+                    o.span()
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let execute = opened.is_empty();
         for (o, unpaid) in offers.iter().zip(plan.due) {
-            if unpaid == 0 && o.needed(lanes) && (!forced_only || conflicts(&edges, o.users)) {
+            if unpaid == 0 && admitted(o) && (o.span.is_some() || execute) {
                 if delayed {
                     fingerprint(plan.epoch, o.end());
                 }
-                selected.push(o.span);
+                if execute {
+                    plan.epoch.work += o.bytes;
+                    plan.epoch.advance[0] |= o.users[0];
+                    plan.epoch.advance[1] |= o.users[1];
+                }
             } else if unpaid < o.bytes {
-                self.paid.insert(o.end(), o.bytes - unpaid);
+                self.paid.insert(o.key(), o.bytes - unpaid);
             }
         }
         epoch.residual = self.paid.values().sum();
-        selected
+        opened
     }
 }
