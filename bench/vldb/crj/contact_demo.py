@@ -14,6 +14,7 @@ import sys
 
 import contact_shapes
 import contact_rank_shapes
+import contact_mask_shapes
 
 # Run from the repository root. Both worker surfaces use the WDBench
 # supervision, timeout, complete-body and typed bag checks.
@@ -51,10 +52,11 @@ SHAPES = {**CASES,
           "billion-runs": ("runs", 32768, 32768)}
 ALL = {**SHAPES, **contact_shapes.EXTRA}
 DYNAMIC = {**ALL, **contact_shapes.DYNAMIC}
-REGISTERED = {**DYNAMIC, **contact_rank_shapes.CASES}
+REGISTERED = {**DYNAMIC, **contact_rank_shapes.CASES, **contact_mask_shapes.EXTRA}
 SUCCESSORS = ("contact-frontier", "contact-pivot")
 RANKED = ("contact-double", "contact-prefix", "contact-universal", "contact-dense", "contact-runs", "contact-bits")
-INDEXED = (*SUCCESSORS, *RANKED)
+MASKED = ("contact-cache", "contact-branch", "contact-fold", "contact-switch")
+INDEXED = (*SUCCESSORS, *RANKED, *MASKED)
 LAYOUTS = ("v5", "v6", "v5-shared", "v6-shared")
 CONTACT = ("contact", "contact-live", "contact-groups")
 BASE = ("cells", "cover", "hub", "matching")
@@ -78,7 +80,7 @@ def weights(name):
     elif kind == "blocks":
         left = [1 + i % 5 for i in range(n)]
         right = [1 + i % 7 for i in range(m)]
-    elif kind in ("outlier", "detour", "runs", "lag", "bridge", "private", "forest", "split", "barrier", "ranked"):
+    elif kind in ("outlier", "detour", "runs", "lag", "bridge", "private", "forest", "split", "barrier", "ranked", "mask", "overflow"):
         left, right = [1] * n, [1] * m
     return left, right
 
@@ -120,6 +122,10 @@ def graph(name):
             for j in range(weight):
                 yield f"<urn:{key}> <urn:{leaf}> <urn:{leaf}{j}> ."
     if kind == "barrier":
+        return
+    if name in contact_mask_shapes.EXTRA:
+        for s, t in contact_mask_shapes.edges(name):
+            yield f"<urn:{s}> <urn:edge> <urn:{t}> ."
         return
     if kind == "ranked":
         for s, t in contact_rank_shapes.edges(name):
@@ -309,6 +315,8 @@ def shape_bounds(name):
         return 5
     if kind == "trap":
         return 2 * n + 1
+    if kind in ("mask", "overflow"):
+        return (6 if kind == "mask" else 38) * n
     if kind == "ranked":
         return contact_rank_shapes.optimum(name)
     return contact_shapes.optimum(kind, n)

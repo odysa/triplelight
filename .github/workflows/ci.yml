@@ -242,6 +242,9 @@ jobs:
           cmp bench/results/crj-contact/activation/report.md "$RUNNER_TEMP/contact-activation.md"
           python3 -B bench/vldb/crj/contact_rank_report.py bench/results/crj-contact/rank/ledger.json.gz > "$RUNNER_TEMP/contact-rank.md"
           cmp bench/results/crj-contact/rank/report.md "$RUNNER_TEMP/contact-rank.md"
+          python3 -B bench/vldb/crj/contact_mask_report.py bench/results/crj-contact/mask/ledger.json.gz > "$RUNNER_TEMP/contact-mask.md"
+          cmp bench/results/crj-contact/mask/report.md "$RUNNER_TEMP/contact-mask.md"
+          python3 -B bench/vldb/crj/contact_mask_units.py bench/results/crj-contact/mask/units.json.gz
       - name: Verify compressed frame observations and physical work
         run: |
           TL_CRJ=meeting TL_CRJ_FRAME=carry TL_ADAPTIVE=all cargo test --locked --features server,async --test query reachability::
