@@ -35,7 +35,7 @@ fn main() {
     );
     let view = loaded.rectangle(0, &mut work).unwrap();
     let mut found = 0;
-    let projected = owners.project(&view, true, &mut work, |_, mask, n| {
+    let projected = owners.project(&view, true, view.can_sweep(), &mut work, |_, mask, n| {
         assert_eq!(mask, 1);
         found += n;
     });

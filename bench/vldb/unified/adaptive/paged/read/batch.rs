@@ -26,6 +26,9 @@ pub(crate) enum Sharing {
     Cut,
     Ranks,
     Planes,
+    Sweep,
+    Proof,
+    Admit,
 }
 
 impl Sharing {
@@ -50,6 +53,11 @@ pub(crate) struct Batch {
     pub(crate) terminals: u64,
     pub(crate) planes: u64,
     pub(crate) budget: u64,
+    pub(crate) considered: u64,
+    pub(crate) qualified: u64,
+    pub(crate) floor: u64,
+    pub(crate) cap: u64,
+    pub(crate) measured: u64,
 }
 
 impl Batch {
@@ -120,20 +128,9 @@ impl Registry {
             .map(|&spec| self.prepare(spec, &mut stats, w))
             .collect();
         w.buffered += queries.len() as u64;
-        let mut registered = BTreeMap::new();
-        if matches!(self.sharing, Sharing::Ranks | Sharing::Planes) {
-            for (&q, &mask) in &self.owners {
-                let lanes = indices(mask).map(|i| {
-                    let request = &requests[i];
-                    (i, request.xs.as_ref(), request.ys)
-                });
-                registered.insert(q, Owners::new(lanes, w));
-                w.buffered += 1;
-            }
-        }
         Group {
             requests,
-            registered,
+            registered: BTreeMap::new(),
             owners: &self.owners,
             sharing: self.sharing,
             stats,
@@ -251,6 +248,35 @@ fn clip(e: Entry, keys: &[u64], axis: usize) -> Range<usize> {
     keys.partition_point(|v| *v < e.low[axis])..keys.partition_point(|v| *v <= e.high[axis])
 }
 
+impl Group<'_> {
+    /// A pure strip exposes the exact bounds of both axes. Each
+    /// clipped source needs a rank probe, even if its ID is absent.
+    /// A source at either bound also forces all target rank probes.
+    fn qualify(&mut self, e: Entry, mask: u64) -> Option<u64> {
+        let mut floor = 0u64;
+        self.stats.considered += 1;
+        for i in indices(mask) {
+            let r = &self.requests[i];
+            let rows = &r.xs[clip(e, &r.xs, 0)];
+            let cols = clip(e, r.ys, 2);
+            self.stats.join.axis_checks += 4;
+            if rows.is_empty() || cols.is_empty() {
+                continue;
+            }
+            let hit = rows[0] == e.low[0] || rows[rows.len() - 1] == e.high[0];
+            let terms = 1 + rows.len() + usize::from(hit) * cols.len();
+            floor = floor.saturating_add(22u64.saturating_mul(terms as u64));
+        }
+        if floor < e.bytes {
+            return None;
+        }
+        self.stats.qualified += 1;
+        self.stats.floor += floor;
+        self.stats.cap += e.bytes;
+        Some(floor)
+    }
+}
+
 impl Middle for Group<'_> {
     fn accept(&mut self, e: Entry) -> bool {
         self.owners.range(e.low[1]..=e.high[1]).any(|(_, mask)| {
@@ -272,10 +298,30 @@ impl Middle for Group<'_> {
             let Some(rectangle) = leaf.rectangle(q, w) else {
                 continue;
             };
-            if let Some(lanes) = self.registered.get(&q) {
+            let floor = if matches!(self.sharing, Sharing::Admit | Sharing::Proof)
+                && e.low[1] == e.high[1]
+                && rectangle.can_sweep()
+            {
+                self.qualify(e, mask)
+            } else {
+                None
+            };
+            let sweep = (matches!(self.sharing, Sharing::Sweep) && rectangle.can_sweep())
+                || (matches!(self.sharing, Sharing::Admit) && floor.is_some());
+            let before = w.read_bytes;
+            if sweep || matches!(self.sharing, Sharing::Ranks | Sharing::Planes) {
+                let lanes = self.registered.entry(q).or_insert_with(|| {
+                    let lanes = indices(mask).map(|i| {
+                        let request = &self.requests[i];
+                        (i, request.xs.as_ref(), request.ys)
+                    });
+                    w.buffered += 1;
+                    Owners::new(lanes, w)
+                });
                 let cost = lanes.project(
                     &rectangle,
-                    matches!(self.sharing, Sharing::Planes),
+                    sweep || matches!(self.sharing, Sharing::Planes),
+                    sweep,
                     w,
                     |y, owners, n| {
                         for i in indices(owners) {
@@ -292,6 +338,13 @@ impl Middle for Group<'_> {
                 self.stats.terminals += cost.terminals;
                 self.stats.planes += cost.planes;
                 self.stats.budget += cost.budget;
+                if sweep {
+                    let used = w.read_bytes - before;
+                    assert!(used <= e.bytes);
+                    if floor.is_some() {
+                        self.stats.measured += used;
+                    }
+                }
                 continue;
             }
             if matches!(self.sharing, Sharing::Classes | Sharing::Cut) {
@@ -335,6 +388,11 @@ impl Middle for Group<'_> {
                 self.stats.row_labels += rows.len() as u64;
                 self.stats.column_labels += cols.len() as u64;
                 rectangle.add(&r.xs[rows], &r.ys[cols.clone()], &mut r.counts[cols], w);
+            }
+            if let Some(minimum) = floor {
+                let used = w.read_bytes - before;
+                assert!(used >= minimum);
+                self.stats.measured += used;
             }
         }
     }

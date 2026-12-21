@@ -73,18 +73,50 @@ impl Bands {
         &self,
         rows: &[u64],
         columns: &[u64],
+        sweep: bool,
         w: &mut Work,
+        emit: impl FnMut(usize, u64, u64),
+    ) -> (u64, u64, u64) {
+        let (terminals, sources, buffered) = if sweep {
+            let spans = self
+                .occurrences
+                .0
+                .sweep(w)
+                .enumerate()
+                .map(|(i, n)| i + 1 + n as usize);
+            let targets = self.targets.sweep(w).map(|id| id as usize);
+            self.pass(rows, columns, spans, targets, emit)
+        } else {
+            let mut boundaries = Work::default();
+            let spans =
+                (0..self.occurrences.len()).map(|i| self.occurrences.range(i, &mut boundaries).end);
+            let targets = (0..self.targets.len()).map(|i| self.targets.get(i, w) as usize);
+            let result = self.pass(rows, columns, spans, targets, emit);
+            w.read_bytes += boundaries.read_bytes;
+            result
+        };
+        w.buffered += buffered;
+        w.read_bytes += 1 + 8 * (sources + terminals);
+        (terminals, sources, terminals * self.bits as u64)
+    }
+
+    fn pass(
+        &self,
+        rows: &[u64],
+        columns: &[u64],
+        mut spans: impl Iterator<Item = usize>,
+        mut targets: impl Iterator<Item = usize>,
         mut emit: impl FnMut(usize, u64, u64),
     ) -> (u64, u64, u64) {
         let mut group = 0;
-        let mut end = self.occurrences.range(0, w).end;
-        let total = self.occurrences.range(self.occurrences.len() - 1, w).end;
-        let mut next = 0;
+        let mut end = spans.next();
+        let mut buffered = 0;
         let mut carried = None;
         let mut sources = 0;
         let mut terminals = 0;
-        w.read_bytes += 1;
-        for (i, block) in self.data.blocks().enumerate() {
+        let blocks = self.data.blocks();
+        let chunks = blocks.len();
+        for (i, block) in blocks.enumerate() {
             let start = i * 64;
             let mut word = Word {
                 ends: block[0],
@@ -96,41 +128,34 @@ impl Bands {
             };
             terminals += 1;
             let complete = word.ends.count_ones() as usize;
-            let partial = word.ends >> 63 == 0 && start + 64 < total;
+            let partial = word.ends >> 63 == 0 && i + 1 < chunks;
             let count = complete + usize::from(partial);
             for dest in &mut word.columns[..count] {
-                let col = carried.take().unwrap_or_else(|| {
-                    let id = self.targets.get(next, w) as usize;
-                    next += 1;
-                    id
-                });
+                let col = carried.take().unwrap_or_else(|| targets.next().unwrap());
                 *dest = col;
                 word.available |= columns[col];
             }
-            w.buffered += count as u64;
+            buffered += count as u64;
             if partial {
                 carried = Some(word.columns[complete]);
             }
             let mut at = start;
-            while at < start + 64 && group < self.occurrences.len() {
-                let stop = end.min(start + 64);
+            while at < start + 64 {
+                let Some(boundary) = end else { break };
+                let stop = boundary.min(start + 64);
                 let live = (u64::MAX << (at - start)) & (u64::MAX >> (start + 64 - stop));
                 let base = group << self.bits;
                 let members = &rows[base..(base + (1 << self.bits)).min(rows.len())];
                 word.divide(members, self.bits, live, columns, &mut emit);
                 at = stop;
-                if at == end {
+                if at == boundary {
                     group += 1;
-                    if group < self.occurrences.len() {
-                        end = self.occurrences.range(group, w).end;
-                    }
+                    end = spans.next();
                 }
             }
             sources += u64::from(word.loaded.count_ones());
         }
-        w.read_bytes += 8 * (sources + terminals);
-        debug_assert_eq!(next, self.targets.len());
-        debug_assert!(carried.is_none());
-        (terminals, sources, terminals * self.bits as u64)
+        debug_assert!(targets.next().is_none() && end.is_none() && carried.is_none());
+        (terminals, sources, buffered)
     }
 }

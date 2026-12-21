@@ -173,6 +173,8 @@ fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
     }
     reference.truncate(stop);
     let mut limit = u64::MAX;
+    let mut direct = 0;
+    let mut charged = 0;
     for mode in [
         Sharing::Pages,
         Sharing::Stars,
@@ -180,6 +182,9 @@ fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
         Sharing::Cut,
         Sharing::Ranks,
         Sharing::Planes,
+        Sharing::Sweep,
+        Sharing::Proof,
+        Sharing::Admit,
     ] {
         let mut source = fresh();
         let mut t = Traffic::default();
@@ -203,6 +208,9 @@ fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
             planes,
             budget,
             terminals,
+            floor,
+            cap,
+            measured,
             ..
         } = stats;
         let price = join.projected + row_labels + column_labels;
@@ -211,7 +219,19 @@ fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
             Sharing::Classes => limit = price,
             Sharing::Cut => assert!(price <= baseline.min(limit)),
             Sharing::Ranks => assert_eq!((planes, budget, terminals), (0, 0, 0)),
-            Sharing::Planes => assert!(planes <= budget && budget <= 10 * terminals),
+            Sharing::Planes | Sharing::Sweep => {
+                assert!(planes <= budget && budget <= 10 * terminals)
+            }
+            Sharing::Proof => {
+                assert!(measured >= floor && floor >= cap);
+                direct = t.local.read_bytes;
+                charged = measured;
+            }
+            Sharing::Admit => {
+                assert!(measured <= cap && cap <= floor);
+                assert_eq!(direct - charged + measured, t.local.read_bytes);
+                assert!(t.local.read_bytes <= direct);
+            }
         }
         assert!(unique_stars <= 2 * queries.len());
         assert!(cross_hits == 0 || known_rows > 0);

@@ -16,6 +16,7 @@ import panel
 import planes_model
 from panel import require
 import signature_model
+import sweep_model
 
 HERE = Path(__file__).resolve().parent
 VERSION = "tl-batch-1"
@@ -24,7 +25,9 @@ SIGNATURES = "tl-batch-2"
 SIGNATURE_METHODS = ("many_stars","many_classes","many_cut")
 PLANES = "tl-batch-3"
 PLANE_METHODS = ("many_stars","many_cut","many_ranks","many_planes")
-SCHEDULES = {VERSION:METHODS,SIGNATURES:SIGNATURE_METHODS,PLANES:PLANE_METHODS}
+SWEEP = "tl-batch-4"
+SCHEDULES = {VERSION:METHODS,SIGNATURES:SIGNATURE_METHODS,PLANES:PLANE_METHODS,
+             SWEEP:("many_stars","many_sweep","many_proof","many_admit")}
 CASES = (*join_panel.CASES,"fan")
 SIGNATURE_CASES = (*CASES,"patch")
 
@@ -96,13 +99,16 @@ def verify(row,build):
             require(cost[key]==value,f"{key} {cost[key]} vs {value}")
         require(cost["planes"]<=cost["budget"]<=10*cost["terminals"],"plane visits")
         require(cost["vertices"]==cost["arcs"]==0,"unexpected graph")
+    if "bound" in build and plan in build["bound"]:
+        for key,value in build["bound"][plan].items():
+            require(cost[key]==value,f"{key} {cost[key]} vs {value}")
 
 
 def run(args):
     binary = args.binary.resolve(strict=True)
     files = [*HERE.rglob("*.rs"),*HERE.glob("*.py"),HERE.parent/"contract.rs",
              HERE.parent/"operations.rs",HERE.parent/"permutations.rs"]
-    version = PLANES if args.planes else SIGNATURES if args.cut else VERSION
+    version = args.version
     methods = SCHEDULES[version]
     head = dict(format=version,cases=args.cases,cap=args.cap,mode=args.mode,deadline=args.deadline,
                 machine=platform.machine(),os=platform.system(),kernel=platform.release(),boot=panel.boot(),
@@ -128,10 +134,13 @@ def run(args):
                     row["image_sha256"] = disk.sha(image)
                     row["audit"] = page_check.validate(source,image,data["rows"],args.cap,leaves,0,args.mode)
                     row["forecast"] = batch_model.expected(source,queries,leaves)
-                    if args.cut or args.planes:
+                    if version in (SIGNATURES,PLANES):
                         row["projection"] = signature_model.forecast(source,queries,data["rows"],args.cap,args.mode)
-                    if args.planes:
+                    if version==PLANES:
                         row["words"] = planes_model.forecast(source,queries,data["rows"],args.cap,args.mode)
+                    if version==SWEEP:
+                        row["bound"] = sweep_model.forecast(source,queries,data["rows"],args.cap,args.mode,leaves)
+                        row["bound"]["many_sweep"] = planes_model.forecast(source,queries,data["rows"],args.cap,args.mode)["many_planes"]
                     build = row
                     append(row)
                     for pos,plan in enumerate(methods+methods[::-1]):
@@ -162,12 +171,16 @@ def replay(path):
         require(src["scratch_bytes"]==0 and src["checked"]==build["rows"] and src["mode"]==head["mode"],
                 "source")
         answers = build["forecast"]["answers"]
-        require(("projection" in build)==(head["format"]!=VERSION),"missing price check")
+        require(("projection" in build)==(head["format"] in (SIGNATURES,PLANES)),"missing price check")
         require(("words" in build)==(head["format"]==PLANES),"missing word check")
+        require(("bound" in build)==(head["format"]==SWEEP),"missing sweep check")
         require(len(answers)==len(build["queries"])>0,"trace")
         for i,(r,arm) in enumerate(zip(plans,plan,strict=True)):
             require(r["position"]==i and r["task"]==arm and r["case"]==case,"trace")
             verify(r,build)
+        if head["format"]==SWEEP:
+            sweep_model.compare(plans[:4])
+            sweep_model.compare(plans[4:][::-1])
         for arm in methods:
             pair = [r for r in plans if r["task"]==arm]
             costs = [r["events"][0] for r in pair]
@@ -188,13 +201,15 @@ def main():
     p.add_argument("--mode",choices=["online","auto"],default="auto")
     p.add_argument("--cases",nargs="+",choices=SIGNATURE_CASES)
     group = p.add_mutually_exclusive_group()
-    group.add_argument("--cut",action="store_true")
-    group.add_argument("--planes",action="store_true")
+    p.set_defaults(version=VERSION)
+    group.add_argument("--cut",dest="version",action="store_const",const=SIGNATURES)
+    group.add_argument("--planes",dest="version",action="store_const",const=PLANES)
+    group.add_argument("--sweep",dest="version",action="store_const",const=SWEEP)
     p.add_argument("--deadline",type=float,default=180)
     p.add_argument("--replay",action="store_true")
     args = p.parse_args()
     if not args.cases:
-        args.cases = SIGNATURE_CASES if args.cut or args.planes else CASES
+        args.cases = SIGNATURE_CASES if args.version!=VERSION else CASES
     if not args.replay:
         run(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))
