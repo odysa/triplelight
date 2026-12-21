@@ -73,3 +73,50 @@ events per direction, starts and stable traversal counters. For
 a refusal require a query-budget error and no mass. Record all
 exceptions. Treat these as semantic and accounting controls.
 The cases cannot measure throughput or operator coverage.
+
+
+## Physical results
+
+The plan was visible on the pin branch at `97fa6f04` by
+19:30:27 UTC on 21 December. The physical collection started
+at 19:30:36 UTC. A private copy of the same binary produced
+eight images and all 1,344 responses. The compressed
+[receipts](../../bench/results/role-prefix-panels/seed-alias-results.json.gz)
+include every request and the exact output text, diagnostic
+clocks, exit code and standard error from each invocation.
+The [verifier](role_alias_physical.py) checks the file digest,
+assignment order, build properties, settings and outcomes.
+It never invokes the production verdict checker.
+
+| Case | Correct | At a cap one below | Refused before reverse start |
+|---|---:|---:|---:|
+| Outgoing | 168 | 168 refused | 0 |
+| Incoming | 168 | 168 refused | 0 |
+| Dead | 168 | 168 refused | 168 |
+| Loop | 168 | 168 refused | 27 |
+
+All successful results met their exact record and table-byte
+predictions. For each build and projection, traversal counters
+other than the record peak matched across all fourteen methods.
+The two directional cases each include 70 successes with a
+predicted return through a different term. That count is five
+non-Raw projections of the separate partition times fourteen
+methods. The worker exposes table updates and per-direction
+event counts. It does not expose a per-event ID log.
+
+The verifier initially expected both starts even on a failed
+call. A query can reach its limit before starting the second
+search. The final check still requires both starts on success.
+On refusal it checks a feasible prefix of starts and events, a
+peak at most the assigned limit, a query-budget error and no
+partial result. No observation was replaced.
+
+```sh
+python3 -B -m docs.vldb.role_alias_physical
+python3 -B -m unittest docs.vldb.test_role_alias_physical
+python3 -B -m docs.vldb.role_alias_physical --collect "$G12" /tmp/fresh-alias.json.gz
+```
+
+The last command creates a new file with the registered worker
+and verifies its contents. The archive bytes can differ because
+they preserve per-invocation clocks.
