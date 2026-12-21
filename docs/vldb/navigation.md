@@ -157,6 +157,11 @@ with **no optimality claim for total space**. The bound can be weak
 outside its equality range, in particular for large $t$. At $t=m$
 all columns are forced and the promised-set bound applies.
 
+The [directory rate](directory-rate.md) extends this result to all
+target fractions. Its construction can choose an encoding jointly
+with the directory. The fixed, self-sufficient field array above
+remains a useful stricter control.
+
 ## Relation to prior work and measurement
 
 [Golynski](https://epubs.siam.org/doi/10.1137/1.9781611973068.69)

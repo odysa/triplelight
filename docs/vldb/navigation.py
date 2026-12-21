@@ -3,6 +3,8 @@
 from itertools import combinations, product
 from math import comb, prod
 
+from .directory_rate import audit
+
 
 def require(ok, message):
     if not ok:
@@ -116,3 +118,4 @@ if __name__ == "__main__":
     tiny_adaptive()
     check_modal(3, 12, 1)
     check_modal(8, 8, 2)
+    audit()
