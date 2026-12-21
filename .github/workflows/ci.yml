@@ -36,6 +36,7 @@ jobs:
           cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bins --features runtime-probe,owned,burst,component
           python3 -B bench/vldb/wdbench/test_component.py
           python3 -B bench/vldb/wdbench/component_plan.py | cmp - bench/results/runtime-accounting/component/plan.json
+          python3 -B bench/vldb/wdbench/component_verify.py replay bench/results/runtime-accounting/component/synthetic.json.gz --output bench/results/runtime-accounting/component/synthetic-summary.json
           python3 -B -m unittest discover -s bench/vldb/wdbench -p test_runtime_probe.py
           python3 -B -m unittest bench.vldb.crj.test_bound_selection
           python3 -B bench/vldb/wdbench/runtime_probe.py report bench/results/runtime-accounting/receipt.json > "$RUNNER_TEMP/runtime-report.json"
