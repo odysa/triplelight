@@ -248,7 +248,7 @@ fn a_non_canonical_date_disables_the_pushdown() {
     let q_upper = select(&format!("?d < {}", d("2007-10-11")));
     let q_both = select(&format!("?d >= {} && ?d < {}", d("2007-10-10"), d("2007-11-07")));
     // N-Triples text of each lexical form; `\n` is an escaped newline.
-    for (i, bad) in ["2007-10-15Z", " 2007-10-15", "2007-10-10 ", "-2007-10-15", "12007-10-15", "2007-10-1\\n", "2007-10-15+01:00", "2007-10-15 "].into_iter().enumerate() {
+    for (i, bad) in ["2007-10-15Z", " 2007-10-15", "2007-10-10 ", "-2007-10-15", "12007-10-15", "2007-10-1\\n", "\\n2007-10-10", "2007-10-15+01:00", "2007-10-15 "].into_iter().enumerate() {
         let nt = format!("{}<urn:bad> <urn:date> \"{bad}\"^^<{DATE}> .\n", base_nt());
         let base = disk(&format!("bad{i}"), &nt);
         let reference = memory(&nt);
@@ -261,8 +261,12 @@ fn a_non_canonical_date_disables_the_pushdown() {
     // The forms whose text sorts outside the interval although the filter keeps them: the reason for the check.
     let nt = format!("{}<urn:bad> <urn:date> \"2007-10-10 \"^^<{DATE}> .\n", base_nt());
     assert!(on_off(&disk("trailing", &nt).snap, &q_lower).0.iter().any(|r| r.starts_with("<urn:bad>")));
-    let nt = format!("{}<urn:bad> <urn:date> \"2007-10-1\\n\"^^<{DATE}> .\n", base_nt());
+    let nt = format!("{}<urn:bad> <urn:date> \"\\n2007-10-10\"^^<{DATE}> .\n", base_nt());
     assert!(on_off(&disk("escaped", &nt).snap, &q_upper).0.iter().any(|r| r.starts_with("<urn:bad>")));
+    // The earlier escaped fixture has a single-digit day after whitespace collapse. A lexical
+    // comparison admitted that invalid date. Both plans must now reject it as an expression error.
+    let nt = format!("{}<urn:bad> <urn:date> \"2007-10-1\\n\"^^<{DATE}> .\n", base_nt());
+    assert!(!on_off(&disk("invalid", &nt).snap, &q_upper).0.iter().any(|r| r.starts_with("<urn:bad>")));
 }
 
 #[test]

@@ -10,23 +10,21 @@
 //!    (`Term::to_string()`, the text `find_term` and `check_text_order` compare). `Dictionary::literal_text_bound`
 //!    answers the smallest stored literal ID whose text is `>= t` (or `> t`) only for such stores; every other store
 //!    answers `None` and the pushdown is off.
-//! 2. Only an `xsd:date` literal can satisfy a comparison with an `xsd:date` constant: `expr::compare` requires the
-//!    same datatype (IRIs, blank nodes, triple terms, other datatypes, language and directional strings are type
-//!    errors, i.e. false), and it compares two dates by their lexical forms.
-//! 3. Suppose every `xsd:date` literal among the stored-literal objects of `<p>` is canonical: exactly
-//!    `^\d{4}-\d{2}-\d{2}$` (four-digit year, no timezone). The constants are required to be canonical too. Such a
-//!    literal's text is `"` + the 10-byte form + `"^^<http://www.w3.org/2001/XMLSchema#date>`: no character of the
-//!    form is escaped, every text has the same prefix and suffix around a same-length middle, so byte order of two
-//!    texts is the byte order of their forms, which is the order `expr::compare` uses (and, for this fixed-width
-//!    form, the value order). So `v >= c` iff `text(v) >= text(c)` iff `id(v) >= literal_text_bound(text(c), false)`,
-//!    and likewise `v > c` with `strict`, `v < c` iff `id(v) < literal_text_bound(text(c), false)` and `v <= c` iff
-//!    `id(v) < literal_text_bound(text(c), true)`. Other literals whose text falls inside the interval (an
-//!    `xsd:string` "2007-10-15", a `dateTime` "2007-10-15T..." whose text sorts between two dates) are scanned and
-//!    then removed by the residual filter.
-//!    Non-canonical forms break step 3. `"2007-10-10 "` (trailing space) satisfies `?d >= "2007-10-10"` (it is the
-//!    longer string) but its text sorts first (space < `"`); `"2007-10-1\n"` satisfies `?d < "2007-10-11"` but its
-//!    text sorts after (the escape `\` > `1`); negative, five-digit-year or timezoned forms do not sort like their
-//!    values. If any `xsd:date` object of `<p>` is not canonical, the pattern keeps its full scan.
+//! 2. Only an xsd:date literal can satisfy a bound on an xsd:date constant. The retained filter rejects
+//!    all other datatypes, malformed dates and indeterminate comparisons.
+//! 3. Require four-digit years, two-digit months and days and no timezone on the constant and every
+//!    stored date for the predicate. All valid dates in this fixed-width class share a timezone convention
+//!    and order lexically by year, month, day. Their N-Triples texts have identical surrounding bytes and
+//!    contain no escapes. Therefore each matching date's ID lies in the interval given by the two
+//!    literal_text_bound calls. Inclusive lower bounds and exclusive upper bounds use the first ID at or
+//!    after that text, the opposite bounds the first ID strictly after it. Invalid calendar dates inside
+//!    the interval still encounter the original filter. An invalid constant has no satisfying date.
+//!
+//!    Outside that class a stored date may compare inside the interval while its text sorts outside.
+//!    For example, trailing whitespace sorts before the closing quote and a leading newline escapes to
+//!    a backslash that sorts above any year digit. Both are removed during value comparison. Timezones,
+//!    negative years and variable-width years also invalidate the fixed-width proof. Fall back to a full
+//!    scan if any such date occurs.
 //! 4. The condition is checked per predicate by enumerating the distinct stored-literal objects of `<p>` with index
 //!    seeks and decoding them once (at most `CHECK_LIMIT`; more, and the pushdown is off). The result is kept in the
 //!    snapshot's `object_memo` (disk bases, and overlays of their own contents), so a store pays for it once per
