@@ -226,6 +226,7 @@ jobs:
           python3 -B -m bench.vldb.crj.postings.slot_stopped report | cmp - bench/results/crj-posting-oracle/slots/stopped-counts.json
           python3 -B -m unittest discover -s bench/vldb/crj/reference -p test_closure_check.py
           python3 -B -m bench.vldb.crj.postings.linked_model | cmp - bench/results/crj-posting-oracle/links/model.json
+          python3 -B -m bench.vldb.crj.postings.linked_planted report | cmp - bench/results/crj-posting-oracle/links/planted-report.json
           python3 -B -m bench.vldb.crj.postings.sink_price_checks | cmp - bench/results/crj-posting-oracle/sink/price-checks.json
           python3 -B -m bench.vldb.crj.postings.sink_price_dispatch report > "$RUNNER_TEMP/crj-sink-price.json"
           python3 -B -m bench.vldb.crj.postings.sink_bid_dispatch report > "$RUNNER_TEMP/crj-sink-bids.json"
