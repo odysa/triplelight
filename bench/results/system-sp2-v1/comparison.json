@@ -1,0 +1,487 @@
+{
+  "columns": [
+    "eq",
+    "ne",
+    "lt",
+    "le",
+    "gt",
+    "ge",
+    "same",
+    "inside",
+    "outside"
+  ],
+  "correction": {
+    "http": {
+      "verified": 17
+    },
+    "ids": {
+      "unexpected_result": 3,
+      "verified": 14
+    },
+    "owned": {
+      "unexpected_result": 3,
+      "verified": 14
+    }
+  },
+  "equality": {
+    "first": {
+      "counts": {
+        "verified": 89
+      },
+      "discrepancies": []
+    },
+    "second": {
+      "counts": {
+        "verified": 89
+      },
+      "discrepancies": []
+    }
+  },
+  "followups": {
+    "first": "5c838df5b9725d0ee24ce96ec23cebbe1f9074d1",
+    "second": "2239b075b6d66bd417cfca537db66f069cb14eff"
+  },
+  "matrix": {
+    "first-http": {
+      "agrees": 432,
+      "differs": 112,
+      "reference_split": 68
+    },
+    "first-ids": {
+      "agrees": 432,
+      "differs": 112,
+      "reference_split": 68
+    },
+    "first-owned": {
+      "agrees": 432,
+      "differs": 112,
+      "reference_split": 68
+    },
+    "main-http": {
+      "agrees": 336,
+      "differs": 208,
+      "reference_split": 68
+    },
+    "main-ids": {
+      "agrees": 336,
+      "differs": 208,
+      "reference_split": 68
+    },
+    "main-owned": {
+      "agrees": 336,
+      "differs": 208,
+      "reference_split": 68
+    },
+    "second-http": {
+      "agrees": 468,
+      "differs": 76,
+      "reference_split": 68
+    },
+    "second-ids": {
+      "agrees": 468,
+      "differs": 76,
+      "reference_split": 68
+    },
+    "second-owned": {
+      "agrees": 468,
+      "differs": 76,
+      "reference_split": 68
+    },
+    "system-http": {
+      "agrees": 336,
+      "differs": 208,
+      "reference_split": 68
+    },
+    "system-ids": {
+      "agrees": 336,
+      "differs": 208,
+      "reference_split": 68
+    },
+    "system-owned": {
+      "agrees": 336,
+      "differs": 208,
+      "reference_split": 68
+    }
+  },
+  "sha256": "e155a6dec2e5493a58992f68bfff3fc126b2282a323b21c6bfa7070f49ad1bb5",
+  "windows": {
+    "first": {
+      "exceptions": [
+        [
+          "ids",
+          "standard",
+          "clock-valid",
+          "difference"
+        ],
+        [
+          "ids",
+          "standard",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "ids",
+          "standard",
+          "utc-valid",
+          "difference"
+        ],
+        [
+          "ids",
+          "standard",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "ids",
+          "standard",
+          "date-invalid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "clock-valid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "utc-valid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "date-invalid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "clock-valid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "utc-valid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "date-invalid",
+          "difference"
+        ]
+      ],
+      "status": {
+        "difference": 15,
+        "match": 15
+      }
+    },
+    "main": {
+      "exceptions": [
+        [
+          "ids",
+          "standard",
+          "clock-valid",
+          "difference"
+        ],
+        [
+          "ids",
+          "standard",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "ids",
+          "alias",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "ids",
+          "standard",
+          "utc-valid",
+          "difference"
+        ],
+        [
+          "ids",
+          "standard",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "ids",
+          "alias",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "ids",
+          "standard",
+          "date-invalid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "clock-valid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "owned",
+          "alias",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "utc-valid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "owned",
+          "alias",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "date-invalid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "clock-valid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "http",
+          "alias",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "utc-valid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "http",
+          "alias",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "date-invalid",
+          "difference"
+        ]
+      ],
+      "status": {
+        "difference": 21,
+        "match": 9
+      }
+    },
+    "ref": {
+      "exceptions": [],
+      "status": {
+        "match": 20
+      }
+    },
+    "second": {
+      "exceptions": [],
+      "status": {
+        "match": 30
+      }
+    },
+    "system": {
+      "exceptions": [
+        [
+          "ids",
+          "standard",
+          "clock-valid",
+          "difference"
+        ],
+        [
+          "ids",
+          "standard",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "ids",
+          "alias",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "ids",
+          "standard",
+          "utc-valid",
+          "difference"
+        ],
+        [
+          "ids",
+          "standard",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "ids",
+          "alias",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "ids",
+          "standard",
+          "date-invalid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "clock-valid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "owned",
+          "alias",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "utc-valid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "owned",
+          "alias",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "owned",
+          "standard",
+          "date-invalid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "clock-valid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "http",
+          "alias",
+          "clock-invalid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "utc-valid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "http",
+          "alias",
+          "utc-invalid",
+          "difference"
+        ],
+        [
+          "http",
+          "standard",
+          "date-invalid",
+          "difference"
+        ]
+      ],
+      "status": {
+        "difference": 21,
+        "match": 9
+      }
+    }
+  }
+}

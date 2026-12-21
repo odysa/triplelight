@@ -1,0 +1,204 @@
+{
+  "bytes_saved": {
+    "A": {
+      "MANIFEST": 0,
+      "dictionary.unified": 0,
+      "osp": 566059,
+      "pos": 862740,
+      "pso": 912362,
+      "spo": 346359,
+      "total": 2687520
+    },
+    "AS": {
+      "MANIFEST": 0,
+      "dictionary.unified": 0,
+      "osp": 0,
+      "pos": 72631,
+      "pso": 0,
+      "spo": 0,
+      "total": 72631
+    },
+    "AST": {
+      "MANIFEST": 0,
+      "dictionary.unified": 0,
+      "osp": 0,
+      "pos": 0,
+      "pso": 0,
+      "spo": 0,
+      "total": 0
+    },
+    "AT": {
+      "MANIFEST": 0,
+      "dictionary.unified": 0,
+      "osp": 0,
+      "pos": 0,
+      "pso": 0,
+      "spo": 0,
+      "total": 0
+    },
+    "S": {
+      "MANIFEST": 0,
+      "dictionary.unified": 0,
+      "osp": 0,
+      "pos": 0,
+      "pso": 0,
+      "spo": 0,
+      "total": 0
+    },
+    "ST": {
+      "MANIFEST": 0,
+      "dictionary.unified": 0,
+      "osp": 0,
+      "pos": 0,
+      "pso": 0,
+      "spo": 0,
+      "total": 0
+    },
+    "T": {
+      "MANIFEST": 0,
+      "dictionary.unified": 482487,
+      "osp": 0,
+      "pos": 0,
+      "pso": 0,
+      "spo": 0,
+      "total": 482487
+    }
+  },
+  "checks": [
+    [
+      "S",
+      "q5b",
+      "verified"
+    ],
+    [
+      "S",
+      "q10",
+      "verified"
+    ],
+    [
+      "T",
+      "q5b",
+      "verified"
+    ],
+    [
+      "T",
+      "q10",
+      "verified"
+    ],
+    [
+      "ST",
+      "q5b",
+      "verified"
+    ],
+    [
+      "ST",
+      "q10",
+      "verified"
+    ],
+    [
+      "AT",
+      "q5b",
+      "verified"
+    ],
+    [
+      "AT",
+      "q10",
+      "verified"
+    ]
+  ],
+  "decoded": {
+    "AS": {
+      "blocks": 3908,
+      "cell": "AS",
+      "event": "frames",
+      "referenced_rows": 315392,
+      "references": 1232,
+      "sha256": "100b9585fc0ae582399feb264c920cd9c8426665400309e4270c2dde558bee10",
+      "triples": 1000206
+    },
+    "S": {
+      "blocks": 3908,
+      "cell": "S",
+      "event": "frames",
+      "referenced_rows": 0,
+      "references": 0,
+      "sha256": "100b9585fc0ae582399feb264c920cd9c8426665400309e4270c2dde558bee10",
+      "triples": 1000206
+    }
+  },
+  "files": {
+    "A": {
+      "MANIFEST": 170,
+      "dictionary.unified": 8677225,
+      "osp": 1803119,
+      "pos": 1776171,
+      "pso": 1750645,
+      "spo": 3781516,
+      "total": 17788846
+    },
+    "AS": {
+      "MANIFEST": 170,
+      "dictionary.unified": 8677225,
+      "osp": 1803119,
+      "pos": 1703540,
+      "pso": 1750645,
+      "spo": 3781516,
+      "total": 17716215
+    },
+    "AST": {
+      "MANIFEST": 170,
+      "dictionary.unified": 8194738,
+      "osp": 1803119,
+      "pos": 1703540,
+      "pso": 1750645,
+      "spo": 3781516,
+      "total": 17233728
+    },
+    "AT": {
+      "MANIFEST": 170,
+      "dictionary.unified": 8194738,
+      "osp": 1803119,
+      "pos": 1776171,
+      "pso": 1750645,
+      "spo": 3781516,
+      "total": 17306359
+    },
+    "S": {
+      "MANIFEST": 170,
+      "dictionary.unified": 8677225,
+      "osp": 2369178,
+      "pos": 2638911,
+      "pso": 2663007,
+      "spo": 4127875,
+      "total": 20476366
+    },
+    "ST": {
+      "MANIFEST": 170,
+      "dictionary.unified": 8194738,
+      "osp": 2369178,
+      "pos": 2638911,
+      "pso": 2663007,
+      "spo": 4127875,
+      "total": 19993879
+    },
+    "T": {
+      "MANIFEST": 170,
+      "dictionary.unified": 8194738,
+      "osp": 2369178,
+      "pos": 2638911,
+      "pso": 2663007,
+      "spo": 4127875,
+      "total": 19993879
+    },
+    "off": {
+      "MANIFEST": 170,
+      "dictionary.unified": 8677225,
+      "osp": 2369178,
+      "pos": 2638911,
+      "pso": 2663007,
+      "spo": 4127875,
+      "total": 20476366
+    }
+  },
+  "sha256": "0b3c0610af9bd79bc83372451cdd5d251d5d6c4f69d54b713bab2d918481389c"
+}
