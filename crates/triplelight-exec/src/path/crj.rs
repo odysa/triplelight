@@ -2,8 +2,11 @@
 //! receives one boolean verdict. Retention is committed only after the
 //! whole batch is decided. Failure drops the complete speculation.
 mod fan;
+pub(super) use fan::Plan as FanPlan;
 mod index;
 mod labels;
+mod masks;
+pub(super) use masks::Reuse;
 mod protocol;
 pub(super) mod rectangle;
 mod returns;
@@ -158,8 +161,75 @@ impl<'g> Crj<'g> {
 
     fn check(&self) { self.space.check() }
 
-    pub(crate) fn record_masks(&mut self, stats: [u64; 5]) {
-        self.meter.masks(stats);
+    /// One execution owns the full mask directory and its charge,
+    /// from the first center to the last. Bindings stay with the producer.
+    pub(super) fn masked_fan(
+        &mut self, reuse: Reuse, budget: Option<&MemoryBudget>, normal: bool,
+        scan: impl FnOnce(&mut dyn FnMut(TermId, &[TermId]) -> Option<()>) -> Option<()>,
+        mut emit: impl FnMut(TermId, TermId, TermId),
+    ) -> Option<usize> {
+        let started = self.meter.begin();
+        let mut cache = masks::Masks::new(reuse, budget);
+        let mut rows = 0usize;
+        let result = scan(&mut |center, group| {
+            rows = rows.checked_add(group.len().checked_mul(group.len())?)?;
+            masks::Masks::select(cache.as_mut(), group,
+                |x, y| if normal { self.test(x, y) } else { self.test(y, x) },
+                |x, y| emit(center, x, y))
+        });
+        self.meter.masked(started, cache.as_ref());
+        result.map(|_| rows)
+    }
+
+    /// The producer owns a reusable, already charged scan buffer and
+    /// all speculative bindings. CRJ owns the demand and replay phases.
+    pub(super) fn prefixed_fan(
+        &mut self, plan: FanPlan, normal: bool, scratch: &mut Vec<TermId>,
+        scan: impl FnOnce(&mut Vec<TermId>, &mut dyn FnMut(TermId, &[TermId]) -> Option<()>) -> Option<()>,
+        mut emit: impl FnMut(TermId, TermId, TermId),
+    ) -> Option<usize> {
+        let online = plan == FanPlan::Online;
+        if online && self.mode.staged() { return None }
+        let started = self.meter.begin();
+        let mut bag = fan::Fan::new(plan);
+        let orient = |x, y| if normal { (x, y) } else { (y, x) };
+        scan(scratch, &mut |center, values| {
+            let square = bag.insert(center, values, &mut self.space)?;
+            if online {
+                square.stream(center, |x, y, known| {
+                    let pair = orient(x, y);
+                    if known {
+                        self.check();
+                        self.verdicts.answer(self.verdicts.find(pair)?)
+                    } else {
+                        self.test(pair.0, pair.1)
+                    }
+                }, &mut emit)
+            } else {
+                square.defer(|x, y| {
+                    let pair = orient(x, y);
+                    if self.mode.staged() {
+                        if self.calls.is_multiple_of(4096) { self.check() }
+                        self.calls += 1;
+                        self.verdicts.intern(Verdict { pair, yes: None }, &mut self.space)?;
+                    } else {
+                        self.test(pair.0, pair.1)?;
+                    }
+                    Some(())
+                })
+            }
+        })?;
+        self.meter.grouped(started);
+        let (rows, stats) = bag.summary();
+        let mut replay = None;
+        if !online {
+            if self.mode.staged() { self.schedule()? }
+            replay = self.meter.begin();
+            bag.replay(&self.space, scratch,
+                |x, y| self.verdicts.answer(self.verdicts.find(orient(x, y))?), emit)?;
+        }
+        self.meter.fan(started, replay, stats);
+        Some(rows)
     }
 
     fn record_product(&self, keys: [&[TermId]; 2], mass: [&[u64]; 2], stats: [u64; 3]) {

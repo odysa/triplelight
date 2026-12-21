@@ -2,8 +2,14 @@
 //! Each center contributes a square of demands and exactly one tape
 //! record. An old trie prefix certifies that its ENTIRE square is
 //! already in the global demand table, even when no center ends there.
-use super::{Crj, Pair, Record, Space, Table, TermId, UNBOUND, Verdict, index::END};
-use std::time::Instant;
+use super::{Record, Space, Table, TermId, UNBOUND, index::END};
+
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub(in crate::path) enum Plan {
+    Bag,
+    Prefix,
+    Online,
+}
 
 const WIDTH: usize = 8;
 
@@ -49,6 +55,10 @@ impl Tape {
         Some(())
     }
 
+    fn size(&self) -> (usize, usize) {
+        (self.centers, self.bytes.len())
+    }
+
     fn entries(&self) -> impl Iterator<Item = (TermId, u32)> + '_ {
         let mut bytes = self.bytes.iter().copied();
         let mut center = 0u64;
@@ -71,37 +81,22 @@ impl Tape {
     }
 }
 
-pub(in crate::path) struct Fan<'a, 'g> {
-    join: &'a mut Crj<'g>,
+pub(super) struct Fan {
     nodes: Table<Prefix>,
     tape: Tape,
-    start: Option<Instant>,
-    normal: bool,
-    share: bool,
+    plan: Plan,
     rows: usize,
     skipped: usize,
     streamed: usize,
 }
 
-impl<'g> Crj<'g> {
-    pub(in crate::path) fn factor_fan(&mut self, normal: bool, share: bool) -> Fan<'_, 'g> {
-        let start = self.meter.begin();
-        Fan {
-            join: self,
-            nodes: Table::new(),
-            tape: Tape::default(),
-            start,
-            normal,
-            share,
-            rows: 0,
-            skipped: 0,
-            streamed: 0,
-        }
-    }
-}
-
-fn oriented(normal: bool, x: TermId, y: TermId) -> Pair {
-    if normal { (x, y) } else { (y, x) }
+/// Exactly one center. A square borrows its just-interned prefix path
+/// during the visit, so no other center can replace its frontier.
+pub(super) struct Square<'a> {
+    nodes: &'a mut Table<Prefix>,
+    path: [u32; WIDTH],
+    prefix: usize,
+    values: &'a [TermId],
 }
 
 fn emit_mask(
@@ -117,8 +112,38 @@ fn emit_mask(
     }
 }
 
-impl Fan<'_, '_> {
-    fn extend(&mut self, values: &[TermId], path: &mut [u32]) -> Option<(u32, usize)> {
+impl Fan {
+    pub(super) fn new(plan: Plan) -> Self {
+        Self {
+            nodes: Table::new(),
+            tape: Tape::default(),
+            plan,
+            rows: 0,
+            skipped: 0,
+            streamed: 0,
+        }
+    }
+
+    pub(super) fn summary(&self) -> (usize, [usize; 4]) {
+        let (recorded, bytes) = self.tape.size();
+        (
+            self.rows,
+            [
+                self.streamed + recorded,
+                self.nodes.len(),
+                bytes,
+                self.skipped,
+            ],
+        )
+    }
+
+    pub(super) fn insert<'a>(
+        &'a mut self,
+        center: TermId,
+        values: &'a [TermId],
+        space: &mut Space<'_>,
+    ) -> Option<Square<'a>> {
+        let mut path = [END; WIDTH];
         if values.is_empty() || values.contains(&UNBOUND) {
             return None;
         }
@@ -129,7 +154,7 @@ impl Fan<'_, '_> {
         let mut parent = END;
         for (i, &term) in values.iter().enumerate() {
             if i.is_multiple_of(4096) {
-                self.join.check()
+                space.check()
             }
             let node = Prefix {
                 term,
@@ -137,8 +162,8 @@ impl Fan<'_, '_> {
                 depth: u32::try_from(i + 1).ok()?,
                 mask: 0,
             };
-            let (id, fresh) = self.nodes.intern(node, &mut self.join.space)?;
-            if self.share && !fresh {
+            let (id, fresh) = self.nodes.intern(node, space)?;
+            if self.plan != Plan::Bag && !fresh {
                 prefix = i + 1
             }
             parent = id;
@@ -147,15 +172,26 @@ impl Fan<'_, '_> {
             }
         }
         self.skipped += prefix * prefix;
-        Some((parent, prefix))
-    }
-
-    pub(in crate::path) fn append(&mut self, center: TermId, values: &[TermId]) -> Option<()> {
-        if self.streamed != 0 {
-            return None;
+        if self.plan == Plan::Online {
+            self.streamed += 1;
+        } else {
+            self.tape.push(center, parent, space)?;
         }
-        let (parent, prefix) = self.extend(values, &mut [])?;
-        self.tape.push(center, parent, &mut self.join.space)?;
+        Some(Square {
+            nodes: &mut self.nodes,
+            path,
+            prefix,
+            values,
+        })
+    }
+}
+
+impl Square<'_> {
+    pub(super) fn defer(
+        self,
+        mut register: impl FnMut(TermId, TermId) -> Option<()>,
+    ) -> Option<()> {
+        let Self { prefix, values, .. } = self;
         if prefix == values.len() {
             return Some(());
         }
@@ -163,18 +199,8 @@ impl Fan<'_, '_> {
         // Extending the trie one row/column at a time would change that order.
         for (i, &x) in values.iter().enumerate() {
             let start = if i < prefix { prefix } else { 0 };
-            for (j, &y) in values[start..].iter().enumerate() {
-                if j.is_multiple_of(4096) {
-                    self.join.check()
-                }
-                let pair = oriented(self.normal, x, y);
-                if self.join.mode.staged() {
-                    self.join
-                        .verdicts
-                        .intern(Verdict { pair, yes: None }, &mut self.join.space)?;
-                } else {
-                    self.join.test(pair.0, pair.1)?;
-                }
+            for &y in &values[start..] {
+                register(x, y)?;
             }
         }
         Some(())
@@ -183,41 +209,34 @@ impl Fan<'_, '_> {
     /// A streaming scheduler already knows the verdict on return.
     /// Carry its bit directly to every newly completed leading square.
     /// The caller retains all speculative output until the last center.
-    pub(in crate::path) fn stream(
-        &mut self,
+    pub(super) fn stream(
+        self,
         center: TermId,
-        values: &[TermId],
+        mut decide: impl FnMut(TermId, TermId, bool) -> Option<bool>,
         mut emit: impl FnMut(TermId, TermId, TermId),
     ) -> Option<()> {
-        if self.join.mode.staged() || self.tape.centers != 0 {
-            return None;
-        }
-        self.streamed += 1;
-        let mut path = [END; WIDTH];
-        let (_, prefix) = self.extend(values, &mut path)?;
+        let Self {
+            nodes,
+            path,
+            prefix,
+            values,
+        } = self;
         let saved = prefix.min(WIDTH);
         let mut bits = if saved == 0 {
             0
         } else {
-            self.nodes.get(path[saved - 1]).mask
+            nodes.get(path[saved - 1]).mask
         };
         let wide = values.len() > WIDTH;
         if wide || prefix < values.len() {
             for (i, &x) in values.iter().enumerate() {
                 let start = if !wide && i < prefix { prefix } else { 0 };
                 for (j, &y) in values.iter().enumerate().skip(start) {
-                    if j.is_multiple_of(4096) {
-                        self.join.check()
-                    }
-                    let yes = if i < prefix && j < prefix {
-                        if i < WIDTH && j < WIDTH {
-                            (bits >> (i * WIDTH + j)) & 1 != 0
-                        } else {
-                            self.accepted(x, y)?
-                        }
+                    let old = i < prefix && j < prefix;
+                    let yes = if old && i < WIDTH && j < WIDTH {
+                        (bits >> (i * WIDTH + j)) & 1 != 0
                     } else {
-                        let (source, target) = oriented(self.normal, x, y);
-                        self.join.test(source, target)?
+                        decide(x, y, old)?
                     };
                     if yes {
                         if i < WIDTH && j < WIDTH {
@@ -232,7 +251,7 @@ impl Fan<'_, '_> {
             for (i, &id) in path.iter().enumerate().take(values.len()).skip(saved) {
                 let columns = 0x0101_0101_0101_0101u64 * ((1 << (i + 1)) - 1);
                 let rows = u64::MAX >> ((WIDTH - 1 - i) * WIDTH);
-                self.nodes.edit(id).mask = bits & columns & rows;
+                nodes.edit(id).mask = bits & columns & rows;
             }
         }
         if !wide {
@@ -240,18 +259,18 @@ impl Fan<'_, '_> {
         }
         Some(())
     }
-
-    fn accepted(&self, x: TermId, y: TermId) -> Option<bool> {
-        let table = &self.join.verdicts;
-        table.answer(table.find(oriented(self.normal, x, y))?)
-    }
-
+}
+impl Fan {
     /// Parents precede children. Extending a width-k square requires
     /// exactly 2k+1 decisions. The fixed stride preserves the old bits.
-    fn paint(&mut self) -> Option<()> {
+    fn paint(
+        &mut self,
+        space: &Space<'_>,
+        accepted: &impl Fn(TermId, TermId) -> Option<bool>,
+    ) -> Option<()> {
         for id in 0..self.nodes.len() as u32 {
             if id.is_multiple_of(4096) {
-                self.join.check()
+                space.check()
             }
             let node = self.nodes.get(id);
             let n = node.depth as usize;
@@ -265,11 +284,11 @@ impl Fan<'_, '_> {
             } else {
                 self.nodes.get(parent).mask
             };
-            bits |= u64::from(self.accepted(x, x)?) << (i * WIDTH + i);
+            bits |= u64::from(accepted(x, x)?) << (i * WIDTH + i);
             for j in (0..i).rev() {
                 let p = self.nodes.get(parent);
-                bits |= u64::from(self.accepted(x, p.term)?) << (i * WIDTH + j);
-                bits |= u64::from(self.accepted(p.term, x)?) << (j * WIDTH + i);
+                bits |= u64::from(accepted(x, p.term)?) << (i * WIDTH + j);
+                bits |= u64::from(accepted(p.term, x)?) << (j * WIDTH + i);
                 parent = p.parent;
             }
             self.nodes.edit(id).mask = bits;
@@ -279,27 +298,17 @@ impl Fan<'_, '_> {
 
     /// Reuse the producer's already charged group storage, even when
     /// emitting a long tail. A partial output remains speculative.
-    pub(in crate::path) fn finish(
-        mut self,
+    pub(super) fn replay(
+        &mut self,
+        space: &Space<'_>,
         scratch: &mut Vec<TermId>,
+        accepted: impl Fn(TermId, TermId) -> Option<bool>,
         mut emit: impl FnMut(TermId, TermId, TermId),
-    ) -> Option<usize> {
-        self.join.meter.grouped(self.start);
-        if self.streamed != 0 {
-            self.join
-                .meter
-                .fan([self.streamed, self.nodes.len(), 0, self.skipped]);
-            self.join.meter.filter_elapsed(self.start);
-            return Some(self.rows);
-        }
-        if self.join.mode.staged() {
-            self.join.schedule()?;
-        }
-        let replay = self.join.meter.begin();
-        self.paint()?;
+    ) -> Option<()> {
+        self.paint(space, &accepted)?;
         for (i, (center, id)) in self.tape.entries().enumerate() {
             if i.is_multiple_of(4096) {
-                self.join.check()
+                space.check()
             }
             let node = self.nodes.get(id);
             let mask = node.mask;
@@ -325,24 +334,16 @@ impl Fan<'_, '_> {
                 for &x in scratch.iter() {
                     for (j, &y) in scratch.iter().enumerate() {
                         if j.is_multiple_of(4096) {
-                            self.join.check()
+                            space.check()
                         }
-                        if self.accepted(x, y)? {
+                        if accepted(x, y)? {
                             emit(center, x, y)
                         }
                     }
                 }
             }
         }
-        self.join.meter.fan([
-            self.tape.centers,
-            self.nodes.len(),
-            self.tape.bytes.len(),
-            self.skipped,
-        ]);
-        self.join.meter.replayed(replay);
-        self.join.meter.filter_elapsed(self.start);
-        Some(self.rows)
+        Some(())
     }
 }
 

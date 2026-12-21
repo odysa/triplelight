@@ -9,7 +9,7 @@ const WIDTH: usize = 8;
 const SLOTS: usize = 4096;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Reuse { Singleton, Exact, Restrict }
+pub(in crate::path) enum Reuse { Singleton, Exact, Restrict }
 
 #[derive(Clone, Copy)]
 struct Square {
@@ -84,11 +84,11 @@ impl<'a> Masks<'a> {
                     hits: 0, projections: 0, skipped: 0, fills: 0 })
     }
 
-    pub(super) fn accepts(&self, n: usize) -> bool {
+    fn accepts(&self, n: usize) -> bool {
         n == 1 || (self.mode != Reuse::Singleton && (2..=WIDTH).contains(&n))
     }
 
-    pub(super) fn resolve(
+    fn resolve(
         &mut self, group: &[TermId], mut answer: impl FnMut(TermId, TermId) -> Option<bool>,
     ) -> Option<Matches> {
         debug_assert!(self.accepts(group.len()));
@@ -120,7 +120,7 @@ impl<'a> Masks<'a> {
     }
 }
 
-pub(super) struct Matches(u64);
+struct Matches(u64);
 
 impl Iterator for Matches {
     type Item = (usize, usize);
@@ -129,6 +129,31 @@ impl Iterator for Matches {
         let bit = self.0.trailing_zeros() as usize;
         self.0 &= self.0 - 1;
         Some((bit / WIDTH, bit % WIDTH))
+    }
+}
+
+/// A cache miss asks the caller for a proof in the same row order as
+/// ordinary expansion. The callback stays independent of both the
+/// reachability algorithm and the binding producer.
+impl Masks<'_> {
+    pub(super) fn select(
+        cache: Option<&mut Self>,
+        group: &[TermId],
+        mut ask: impl FnMut(TermId,TermId) -> Option<bool>,
+        mut emit: impl FnMut(TermId,TermId),
+    ) -> Option<()> {
+        if let Some(cache) = cache.filter(|c| c.accepts(group.len())) {
+            for (i, j) in cache.resolve(group, ask)? {
+                emit(group[i], group[j])
+            }
+        } else {
+            for &x in group {
+                for &y in group {
+                    if ask(x, y)? { emit(x, y) }
+                }
+            }
+        }
+        Some(())
     }
 }
 
