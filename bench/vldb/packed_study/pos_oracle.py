@@ -76,6 +76,33 @@ def charge(frames, selected, ordered, weight, call, limit=LIMIT):
                 references=len(selected), requests=requests, score=score)
 
 
+def certificate(frames, ordered, weight, call, limit=LIMIT):
+    """A posteriori certificate for the local selector, before and after veto."""
+    selected = greedy(frames, weight, call)
+    chosen = charge(frames, selected, ordered, weight, call, limit)
+    minimum_runs = sum(f.keys - int(f.continues and
+                       (ordered or frames[i-1].physical + 1 == f.physical))
+                       for i, f in enumerate(frames))
+    beyond_runs = chosen["extents"] - minimum_runs
+    maximum = max((REFERENCE.size if i in selected else f.local
+                   for i, f in enumerate(frames)), default=0)
+    floor = limit - maximum + 1
+    # Each overflow group ends before another frame of the same key.
+    # Every rank in that group therefore belongs to its final key only
+    # for purposes of this charge, even if several keys overlap the rank.
+    require(floor > 0 and 0 <= beyond_runs * floor <= chosen["stored"],
+            "invalid disjoint overflow charge")
+    lower = chosen["score"] - weight * call * beyond_runs
+    extra = weight * call
+    scale = (1000 + weight) * floor
+    require(scale * chosen["score"] <= (scale + extra) * lower, "selector bound failed")
+    fallback = charge(frames, set(), True, weight, call, limit)["score"]
+    return dict(runs=minimum_runs, overflows=beyond_runs, max_frame=maximum,
+                lower=lower, upper=chosen["score"], fallback_lower=min(fallback, lower),
+                fallback_upper=min(fallback, chosen["score"]),
+                fraction=[scale + extra, scale])
+
+
 def optimum(frames, ordered, weight, call, limit=LIMIT):
     """Exact global selector for a fixed placement, with a replayable witness.
 
