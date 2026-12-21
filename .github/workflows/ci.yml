@@ -253,6 +253,11 @@ jobs:
           python3 -B bench/vldb/wdbench/http_stream_audit.py verify bench/results/crj-http-stream/verified.json
           cargo test --locked --manifest-path bench/vldb/crj/classification/Cargo.toml
           cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --example path_counts
+      - name: Verify native minimum-cover and matching-first schedules
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/crj -p test_cover_ledger.py
+          python3 -B bench/vldb/crj/cover_ledger.py bench/results/crj-native-cover > "$RUNNER_TEMP/native-cover.json"
+          cmp bench/results/crj-native-cover/review.json "$RUNNER_TEMP/native-cover.json"
       - name: Verify compressed frame observations and physical work
         run: |
           TL_CRJ=meeting TL_CRJ_FRAME=carry TL_ADAPTIVE=all cargo test --locked --features server,async --test query reachability::

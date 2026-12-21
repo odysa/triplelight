@@ -1,0 +1,204 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "tradeoff",
+    "workload_sha256": "8819e93bfc05acbdb666ae18d9ac6783d0ac64096ba547b6816102915e2720ea",
+    "graph_sha256": "2d90af4770e54aa491f8275aa9a68b369dfe201d6fe4fd0b55183094b7c389e1"
+  },
+  "expected_triples": 5344,
+  "query_sha256": {
+    "tradeoff-forward-16": "3445b87cb5adfd443ba3132ee76bc906a59ad3b80c4e20b570706036b474b2ee",
+    "tradeoff-reverse-16": "6beb95c5953e4a96f7dc88a1d3b570eecce51d275abe9312f87a9e485514e4bb",
+    "tradeoff-forward-64": "6421f3337bd1bbc8b37871a3b789165452556b3b8b3658073e467e36e7ec7d39",
+    "tradeoff-reverse-64": "da9ea09bc244013f1d1424dcb1da9562503638afeb5580ade0a28a218182e47d",
+    "tradeoff-forward-256": "48f25c6bac625a968f70f192bb603b563d7dfd30a1970d94bfac11af72474bde",
+    "tradeoff-reverse-256": "70ca7663d010211d03c4986737ec912ec3fcbd75278f3c5f0efec4bb90160ade"
+  },
+  "boot_sha256": null,
+  "kernel": "27.0.0",
+  "mode": "ids",
+  "binaries": {
+    "main": "fdff7409e144a38dd74576920d6119670f469179c99013a4a5561ad7b188080d",
+    "release": "fdff7409e144a38dd74576920d6119670f469179c99013a4a5561ad7b188080d"
+  },
+  "store": "7ea53e093f31919be3ee03a749e5291b9a92d051e1c9540922c9344a1b9be797",
+  "cache_mib": 32,
+  "memory_mib": 1,
+  "stats": false,
+  "threads": 1,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 12,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-21T11:32:50Z",
+  "runs": 1,
+  "warmups": 0,
+  "diagnostics": true,
+  "schedule": [
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "forward"
+    ],
+    [
+      0,
+      "reverse"
+    ],
+    [
+      0,
+      "heuristic"
+    ],
+    [
+      0,
+      "independent"
+    ],
+    [
+      0,
+      "paired"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "cover"
+    ],
+    [
+      0,
+      "cover-reverse"
+    ],
+    [
+      0,
+      "matched"
+    ]
+  ],
+  "policy_controls": {
+    "disabled": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "forward": {
+      "crj": "forward",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "reverse": {
+      "crj": "reverse",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "heuristic": {
+      "crj": "heuristic",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "independent": {
+      "crj": "independent",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "paired": {
+      "crj": "paired",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "meeting": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "cover": {
+      "crj": "cover",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "cover-reverse": {
+      "crj": "cover-reverse",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "matched": {
+      "crj": "matched",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    }
+  },
+  "factor_policy": {}
+}

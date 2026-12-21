@@ -1,0 +1,18 @@
+{
+  "revision": "c666b093f939c874e356fdfaa3f3d461a6c33818",
+  "tree": "e16e29ddb2952452cbbbc11c624d7b8340d57b25",
+  "toolchain": [
+    "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "binary: rustc",
+    "commit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a",
+    "commit-date: 2026-11-09",
+    "host: aarch64-apple-darwin",
+    "release: 1.100.0",
+    "LLVM version: 23.1.5"
+  ],
+  "ids": "fdff7409e144a38dd74576920d6119670f469179c99013a4a5561ad7b188080d",
+  "http": "1d9e15a51f5c08927fdacc92510dd708030677d7941ecfd6315c036ee44efda9",
+  "exporter": "1fcb4e1266978bed3b902472dfa01fee6f361ddf0b8916f139e48b199bbf05f5",
+  "lto": false,
+  "codegen_units": 16
+}
