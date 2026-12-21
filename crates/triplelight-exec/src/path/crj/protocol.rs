@@ -323,7 +323,10 @@ pub(super) enum SlotMode {
 /// Stride changes placement alone. The remaining rules use weights
 /// observed when saving each completed chunk's signs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum WeightRule { Stride, Anchored, Priced, Certified }
+pub(super) enum WeightRule {
+    Stride, Anchored, Priced, Certified,
+    MaskPrice, MaskCertified, MaskPrefix, MaskBudget, MaskInterleave, MaskEager,
+}
 
 /// Which side of the occurrence chains to mark. These rules never change
 /// which pairs must be proved or which answer rows are accepted.
@@ -331,8 +334,16 @@ pub(super) enum WeightRule { Stride, Anchored, Priced, Certified }
 pub(super) enum SignRule { Exact, Twice, Guard }
 
 impl Layout {
+    /// Every named layout and the schedule's default must pass the
+    /// graph, budget and rollback checks when a control is added.
+    #[cfg(test)]
+    pub(super) fn cases(mode: Mode) -> impl Iterator<Item = (Mode, Option<Self>)> {
+        std::iter::once((mode, None))
+            .chain(Self::CONTROLS.into_iter().map(move |(_, layout)| (mode, Some(layout))))
+    }
+
     // The longer forms precede their prefixes.
-    const CONTROLS: [(&'static str, Self); 19] = [
+    const CONTROLS: [(&'static str, Self); 25] = [
         ("plain", Self::Plain), ("suffix", Self::Suffix),
         ("slotbits", Self::Slot(SlotMode::Bits)), ("slot", Self::Slot(SlotMode::Direct)),
         ("linked-negative", Self::Slot(SlotMode::Negative)),
@@ -342,6 +353,12 @@ impl Layout {
         ("minority-priced", Self::Slot(SlotMode::Chunks { rule: WeightRule::Priced, retain: false })),
         ("minority-certified-retain", Self::Slot(SlotMode::Chunks { rule: WeightRule::Certified, retain: true })),
         ("minority-certified", Self::Slot(SlotMode::Chunks { rule: WeightRule::Certified, retain: false })),
+        ("minority-mask-price", Self::Slot(SlotMode::Chunks { rule: WeightRule::MaskPrice, retain: false })),
+        ("minority-mask-certified", Self::Slot(SlotMode::Chunks { rule: WeightRule::MaskCertified, retain: false })),
+        ("minority-mask-prefix", Self::Slot(SlotMode::Chunks { rule: WeightRule::MaskPrefix, retain: false })),
+        ("minority-mask-budget", Self::Slot(SlotMode::Chunks { rule: WeightRule::MaskBudget, retain: false })),
+        ("minority-mask-interleave", Self::Slot(SlotMode::Chunks { rule: WeightRule::MaskInterleave, retain: false })),
+        ("minority-mask-eager", Self::Slot(SlotMode::Chunks { rule: WeightRule::MaskEager, retain: false })),
         ("minority-exact", Self::Slot(SlotMode::Prefix(SignRule::Exact))),
         ("minority-twice", Self::Slot(SlotMode::Prefix(SignRule::Twice))),
         ("minority-guard", Self::Slot(SlotMode::Prefix(SignRule::Guard))),
