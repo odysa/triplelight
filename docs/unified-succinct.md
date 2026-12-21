@@ -4828,3 +4828,55 @@ summed over all visits. Sink equality checks are inside the
 per-visit measurement. The oracle read, census and serialization
 are outside it. The clock covers the comparator process and
 excludes any independent upstream producer.
+
+### A70 pilot evidence
+
+The [raw ledger](../bench/vldb/unified/succinct/results/root-a70/)
+uses comparator and streaming construction sources at
+`ad406b6952b7a02d88385ac955f0266ee8b5a662`. The 64 MiB
+controls are two original training inputs plus four A69 adversarial
+inputs. Each image was built from POS and SPO. A separate physical
+oracle was sorted in Python. Every run in this panel used proof
+mode. Full references include 118 unique graph, order, scope and
+limit combinations, tested in six arms each. Another 540 checks
+use exact short reference pages, giving 1,248 comparisons.
+
+| Graph | Order | Scalar off | Stream off | Scalar refund | Stream refund |
+|---|---|---:|---:|---:|---:|
+| Ontology | SPO | 45,782,800 | 41,155,472 | 19,103,600 | 14,476,272 |
+| Ontology | PSO | 46,669,960 | 38,359,360 | 19,981,904 | 11,671,304 |
+| Citations | SPO | 189,608,392 | 189,608,392 | 55,809,464 | 55,809,464 |
+| Citations | PSO | 190,106,312 | 189,608,392 | 56,307,384 | 55,809,464 |
+
+Numbers are nominal index bytes for exhausting the whole scope.
+On the 118 full-reference limits, stream with refund has
+101 lower, 11 higher and 6 identical observations relative to
+scalar off. The largest increase is 600 to 648 bytes on the first
+PSO row in pure. Within a source, the largest guarded increase
+is 550,240 to 561,616 bytes for citations SPO at 1,024. Fully
+projected synthetic inputs again buy no windows. An early page
+can expose the cost of anchoring a selector even when a whole
+PSO sweep is cheaper.
+
+The initial audit made a further mistake, preserved in the
+[incident](../bench/vldb/unified/succinct/results/root-a70/audit-incident.json).
+It required identical nominal reads for a callback that stops on
+the final key and a callback that asks the source to prove the
+scope exhausted. For pure's last predicate the page stopped at
+640 keys and 404,864 bytes. Proving exhaustion cost 405,096 bytes.
+Projection may still inspect an empty sibling after the last hit.
+The repaired audit requires exact counter equality before the
+scope boundary. At the boundary it permits the page to omit
+reads, checking all other work fields exactly. Among 540
+comparisons, 18 boundary cases omit up to 264 bytes. The first
+three graph ledgers replay byte-for-byte. Their hashes and the
+failed check are retained.
+
+```sh
+cd bench/vldb/unified/succinct
+python3 -B root_check.py
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  stream.rs -o "$OUT/stream"
+python3 -B root_check.py --data "$DATA" --builder "$OUT/stream" \
+  --driver "$OUT/prefix-compare" --output "$OUT/a70"
+```
