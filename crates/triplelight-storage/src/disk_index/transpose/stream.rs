@@ -1,6 +1,7 @@
 //! Bounded two-pass placement. Charge each frame in completion order,
 //! then refund legal coalescences in rank order. Never retain the source
 //! directories, the output directory, a spool, or an array of last keys.
+mod journal;
 mod place;
 mod schedule;
 #[cfg(test)]
@@ -154,6 +155,7 @@ impl Plan {
         policy: schedule::Mode,
     ) -> io::Result<Option<Self>> {
         const { assert!(N > 0 && N <= u16::BITS as usize) };
+        let mut journal = journal::capture::<N>(input.osp.blocks())?;
         let mut plan = Self::allocate(input.osp.blocks())?;
         let mut independent = Cost::default();
         let mut ordered: [Cost; N] = std::array::from_fn(|_| Cost::default());
@@ -191,8 +193,14 @@ impl Plan {
                         }
                         ordered[i].account(keys, slot.size(i), if borrow { donor } else { 0 });
                     }
+                    if let Some(out) = &mut journal {
+                        out.append(id, *slot, keys, donor)?;
+                    }
                     Ok(())
                 })?;
+        if let Some(out) = journal {
+            out.finish()?;
+        }
 
         // A completed frame always has positive length. No matter how
         // many bytes a price saves, scatter adjacency is ordinal adjacency.

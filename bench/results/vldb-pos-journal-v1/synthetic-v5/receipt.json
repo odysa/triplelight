@@ -1,0 +1,50 @@
+{
+  "binary_sha256": "a46d315564489d5079bf4b5754a428aaf577ba0453962c59ed313b35bf242788",
+  "graph": "synthetic-v5",
+  "host": {
+    "boot_sha256": "13b4eb3536e1188fe647c1a4e74b8a1c4ed05ffd51958a9e38c738edcd3437e2",
+    "kernel": "27.0.0",
+    "machine": "arm64",
+    "system": "Darwin"
+  },
+  "journal": {
+    "compression_ns": 2881542,
+    "gzip": {
+      "bytes": 11590,
+      "sha256": "e5d4415310bc9e7237fb654ff0d042f047a86a98cc13037bd32333b36e84297c"
+    },
+    "raw": {
+      "bytes": 43832,
+      "sha256": "0b282bd9b4b151f5bfae7d24874aaa79ee058ce99a47ce90caa1f53a1fd08449"
+    }
+  },
+  "revision": "31edb45000f95c1c8ef8ec58da11dd2f639205c8",
+  "run": {
+    "adaptive": null,
+    "block_in": 0,
+    "block_out": 0,
+    "exit_code": 0,
+    "major_faults": 0,
+    "peak_rss_bytes": 2736128,
+    "raw": "pos_stream decision=admit budget=268435456 fixed=972400 rows=1402467 blocks=5479 predicates=14 pso_decoded=9606 stage=0 spills=0\npos_price scenario=unpriced ordered=true scatter=true\npos_cost arm=independent stored=1692841 primary=21604537 extents=52446 references=0 donor=0 requests=0 score=1692841000\npos_cost arm=scatter stored=1269426 primary=2609273 extents=56435 references=1483 donor=13678080 requests=53504 score=1269426000\npos_cost arm=ordered stored=1269426 primary=2609273 extents=52445 references=1483 donor=13678080 requests=53504 score=1269426000\npos_price scenario=light ordered=true scatter=true\npos_cost arm=independent stored=1692841 primary=21604537 extents=52446 references=0 donor=0 requests=0 score=5195912300\npos_cost arm=scatter stored=1342254 primary=21253241 extents=56435 references=1279 donor=757248 requests=1280 score=5020806900\npos_cost arm=ordered stored=1342254 primary=21253241 extents=52445 references=1279 donor=757248 requests=1280 score=4918662900\npos_price scenario=heavy ordered=true scatter=true\npos_cost arm=independent stored=1692841 primary=21604537 extents=52446 references=0 donor=0 requests=0 score=26653922000\npos_cost arm=scatter stored=1619661 primary=3050543 extents=56436 references=204 donor=12785388 requests=51970 score=24393576000\npos_cost arm=ordered stored=1619661 primary=3050543 extents=52446 references=204 donor=12785388 requests=51970 score=24138216000\npos_price scenario=highcall ordered=true scatter=false\npos_cost arm=independent stored=1692841 primary=21604537 extents=52446 references=0 donor=0 requests=0 score=36723554000\npos_cost arm=scatter stored=1692132 primary=21603119 extents=56436 references=1 donor=1260 requests=2 score=37744639000\npos_cost arm=ordered stored=1692132 primary=21603119 extents=52446 references=1 donor=1260 requests=2 score=36723199000\npos_price scenario=light_transfer ordered=true scatter=true\npos_cost arm=independent stored=1692841 primary=21604537 extents=52446 references=0 donor=0 requests=0 score=3853294700\npos_cost arm=scatter stored=1269783 primary=2700665 extents=56435 references=1482 donor=13541376 requests=53248 score=2893987100\npos_cost arm=ordered stored=1269783 primary=2700665 extents=52445 references=1482 donor=13541376 requests=53248 score=2893987100\npos_price scenario=transfer ordered=true scatter=true\npos_cost arm=independent stored=1692841 primary=21604537 extents=52446 references=0 donor=0 requests=0 score=23297378000\npos_cost arm=scatter stored=1619661 primary=3050543 extents=56436 references=204 donor=12785388 requests=51970 score=17455592000\npos_cost arm=ordered stored=1619661 primary=3050543 extents=52446 references=204 donor=12785388 requests=51970 score=17455592000\npos_placement payload=1269426 local=1692841 partial_peak=19\npos_buffers scenario=unpriced slots=0 cap=262144 runs=3996 cuts=0\npos_buffers scenario=unpriced slots=1 cap=262080 runs=2974 cuts=1\npos_buffers scenario=unpriced slots=2 cap=131008 runs=1954 cuts=4\npos_buffers scenario=unpriced slots=4 cap=65472 runs=940 cuts=12\npos_buffers scenario=unpriced slots=8 cap=32704 runs=72 cuts=42\npos_buffers scenario=unpriced slots=16 cap=16320 runs=97 cuts=87\npos_buffers scenario=unpriced slots=32 cap=8128 runs=189 cuts=179\npos_choice scenario=unpriced slots=8 runs=72\npos_buffers scenario=light slots=0 cap=262144 runs=3996 cuts=0\npos_buffers scenario=light slots=1 cap=262080 runs=2974 cuts=1\npos_buffers scenario=light slots=2 cap=131008 runs=1954 cuts=4\npos_buffers scenario=light slots=4 cap=65472 runs=941 cuts=13\npos_buffers scenario=light slots=8 cap=32704 runs=74 cuts=44\npos_buffers scenario=light slots=16 cap=16320 runs=101 cuts=91\npos_buffers scenario=light slots=32 cap=8128 runs=198 cuts=188\npos_choice scenario=light slots=8 runs=74\npos_buffers scenario=heavy slots=0 cap=262144 runs=3997 cuts=0\npos_buffers scenario=heavy slots=1 cap=262080 runs=2975 cuts=2\npos_buffers scenario=heavy slots=2 cap=131008 runs=1957 cuts=7\npos_buffers scenario=heavy slots=4 cap=65472 runs=945 cuts=17\npos_buffers scenario=heavy slots=8 cap=32704 runs=83 cuts=53\npos_buffers scenario=heavy slots=16 cap=16320 runs=119 cuts=109\npos_buffers scenario=heavy slots=32 cap=8128 runs=233 cuts=223\npos_choice scenario=heavy slots=8 runs=83\npos_buffers scenario=highcall slots=0 cap=262144 runs=3997 cuts=0\npos_buffers scenario=highcall slots=1 cap=262080 runs=2975 cuts=2\npos_buffers scenario=highcall slots=2 cap=131008 runs=1957 cuts=7\npos_buffers scenario=highcall slots=4 cap=65472 runs=946 cuts=18\npos_buffers scenario=highcall slots=8 cap=32704 runs=85 cuts=55\npos_buffers scenario=highcall slots=16 cap=16320 runs=123 cuts=113\npos_buffers scenario=highcall slots=32 cap=8128 runs=242 cuts=232\npos_choice scenario=highcall slots=8 runs=85\npos_buffers scenario=light_transfer slots=0 cap=262144 runs=3996 cuts=0\npos_buffers scenario=light_transfer slots=1 cap=262080 runs=2974 cuts=1\npos_buffers scenario=light_transfer slots=2 cap=131008 runs=1954 cuts=4\npos_buffers scenario=light_transfer slots=4 cap=65472 runs=940 cuts=12\npos_buffers scenario=light_transfer slots=8 cap=32704 runs=72 cuts=42\npos_buffers scenario=light_transfer slots=16 cap=16320 runs=97 cuts=87\npos_buffers scenario=light_transfer slots=32 cap=8128 runs=189 cuts=179\npos_choice scenario=light_transfer slots=8 runs=72\npos_buffers scenario=transfer slots=0 cap=262144 runs=3997 cuts=0\npos_buffers scenario=transfer slots=1 cap=262080 runs=2975 cuts=2\npos_buffers scenario=transfer slots=2 cap=131008 runs=1957 cuts=7\npos_buffers scenario=transfer slots=4 cap=65472 runs=945 cuts=17\npos_buffers scenario=transfer slots=8 cap=32704 runs=83 cuts=53\npos_buffers scenario=transfer slots=16 cap=16320 runs=119 cuts=109\npos_buffers scenario=transfer slots=32 cap=8128 runs=233 cuts=223\npos_choice scenario=transfer slots=8 runs=83\npos_verified rows=1402467 references=1483 donor=807090 payload=1692841 blocks=5479\n",
+    "swaps": 0,
+    "sys_s": 0.009105,
+    "user_s": 0.071074,
+    "wall_ns": 187885167
+  },
+  "snapshot": {
+    "codec": "RDFIDX05",
+    "files_bytes": {
+      "MANIFEST": 170,
+      "dictionary.unified": 1459967,
+      "osp": 2114785,
+      "pos": 1890141,
+      "pso": 2037085,
+      "spo": 4467932
+    },
+    "manifest_sha256": "b1f468c80c3f12e5b6933bc8ef91cdd8adf28df7352c51cd083ad8cb283cadd8",
+    "rows": 1402467
+  },
+  "stable": true,
+  "version": "pos-buffer-audit-v1"
+}
