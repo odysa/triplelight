@@ -56,12 +56,12 @@ def _cases():
             yield f"{name}-{n}", data, [dict(star=False, meeting=True, projection="Marks")]
 
 
-def replay(program, directory):
+def replay(program, directory, cases=None):
     directory.mkdir()
     failures = []
     digest = sha256()
     runs = rows = 0
-    for name, data, settings in _cases():
+    for name, data, settings in (_cases() if cases is None else cases):
         folder = directory/name
         folder.mkdir()
         g, a, b = data
@@ -102,5 +102,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
     parser.add_argument("scratch", type=Path)
+    parser.add_argument("--bridge", action="store_true")
     args = parser.parse_args()
-    replay(args.worker.resolve(), args.scratch)
+    cases = None
+    if args.bridge:
+        from .guarded_bridge_cases import native
+        cases = native()
+    replay(args.worker.resolve(), args.scratch, cases)

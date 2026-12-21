@@ -13,9 +13,11 @@ class Completion(Control):
             raise ValueError("unsupported owner budget")
         self.budget = budget
         self.enabled = self.active and self.combined
+        if self.enabled:
+            self._prepare(budget)
+
+    def _prepare(self, budget):
         self.xor = self.first = self.second = 0
-        if not self.enabled:
-            return
         self.mass = sum(self.p.b.mass.values())
         self.s["completion_mass_steps"] += len(self.p.b.mass)
         if (max(self.p.a.mass.values())*self.mass > MAX
@@ -75,8 +77,11 @@ class Completion(Control):
             return None
         self.s["completed_"+str(missing)] += 1
         self.s["completed_slots"] += len(self.p.b.slots)-col.rank
+        return self._debts(col, self._unknown(f, missing))
+
+    def _debts(self, col, ranks):
         debts, missing_owners = [], []
-        for k in self._unknown(f, missing):
+        for k in ranks:
             self.s["debt_groups"] += 1
             item = self.p.b.slots[k]
             missing_owners.append(item.owner)
@@ -87,11 +92,18 @@ class Completion(Control):
         self.s["debt_ordinals"] += len(debts)
         return missing_owners, sorted(debts, key=lambda t: t.rank)
 
-    def _settle(self, row, f, owners, debts):
+    def _owed(self, item):
+        return True
+
+    def _discharge(self, row, f, debts):
         for item in debts:
             if f.done:
                 break
-            self._visit(row, item)
+            if self._owed(item):
+                self._visit(row, item)
+
+    def _settle(self, row, f, owners, debts):
+        self._discharge(row, f, debts)
         if f.done:
             self.debit = 0
             for t in owners:
@@ -136,21 +148,27 @@ class Completion(Control):
         self.s["reused"] += int(not changed)
         return changed
 
+    def _begin(self, row, f):
+        return self.p.a.first[row.owner] != row.literal
+
+    def _complete_row(self, row):
+        self.debit = 0
+        start = self.total
+        f = self.tapes[0][row.owner]
+        changed = self._begin(row, f)
+        for col in self.p.b.slots:
+            if changed:
+                if self._fold(row, col):
+                    break
+                debts = self._suffix(f, col)
+                if debts is not None:
+                    self.total = start+self._settle(row, f, *debts)
+                    break
+            changed = self._visit(row, col)
+
     def run(self):
         if not self.enabled:
             return super().run()
         for row in self.p.a.slots:
-            self.debit = 0
-            start = self.total
-            f = self.tapes[0][row.owner]
-            changed = self.p.a.first[row.owner] != row.literal
-            for col in self.p.b.slots:
-                if changed:
-                    if self._fold(row, col):
-                        break
-                    debts = self._suffix(f, col)
-                    if debts is not None:
-                        self.total = start+self._settle(row, f, *debts)
-                        break
-                changed = self._visit(row, col)
+            self._complete_row(row)
         return self.finish()

@@ -147,30 +147,34 @@ class Control(Search):
                     self.s["fold_credited"] += 1
         return True
 
+    def _ordinary_cell(self, row, col):
+        self.s["identity_probes"] += int(self.p.star)
+        if self.p.star and row.literal == col.literal:
+            self.s["identities"] += 1
+            return False
+        # Use the two local first terms, independent of the candidate payer lookup.
+        x, y = self.p.a.first[row.owner], self.p.b.first[col.owner]
+        pays = (row.literal, col.literal) == (x, y) or self.p.star and x == y
+        self.s["cells"] += int(pays)
+        due = self.p.due(row.owner, col.owner) if pays else 0
+        self.s["zero_due"] += int(due == 0)
+        before = len(self.log)
+        if self.claim(row, col):
+            self.total += due
+        self.s["reused"] += int(before == len(self.log))
+        return before != len(self.log)
+
+    def _ordinary_row(self, row):
+        fold = self.combined and self.safe
+        changed = fold and self.p.a.first[row.owner] != row.literal
+        for col in self.p.b.slots:
+            if changed and self._fold(row, col):
+                break
+            changed = self._ordinary_cell(row, col) and fold
+
     def run(self):
         if not self.active:
             return self.finish()
-        fold = self.combined and self.safe
         for row in self.p.a.slots:
-            changed = fold and self.p.a.first[row.owner] != row.literal
-            for col in self.p.b.slots:
-                if changed:
-                    if self._fold(row, col):
-                        break
-                    changed = False
-                self.s["identity_probes"] += int(self.p.star)
-                if self.p.star and row.literal == col.literal:
-                    self.s["identities"] += 1
-                    continue
-                # Use the two local first terms, independent of the candidate payer lookup.
-                x, y = self.p.a.first[row.owner], self.p.b.first[col.owner]
-                pays = (row.literal, col.literal) == (x, y) or self.p.star and x == y
-                self.s["cells"] += int(pays)
-                due = self.p.due(row.owner, col.owner) if pays else 0
-                self.s["zero_due"] += int(due == 0)
-                before = len(self.log)
-                if self.claim(row, col):
-                    self.total += due
-                changed = fold and before != len(self.log)
-                self.s["reused"] += int(before == len(self.log))
+            self._ordinary_row(row)
         return self.finish()
