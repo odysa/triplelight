@@ -125,7 +125,10 @@ fn check(snap: &MemSnap, body: &str, expected: Option<i64>, accepted: bool) -> S
 }
 
 fn supported(mode: &str) {
-    let active = matches!(mode, "exceptions" | "direct" | "auto" | "race");
+    let active = matches!(
+        mode,
+        "exceptions" | "direct" | "auto" | "race" | "intersect"
+    );
     let snap = fixture();
     let separate = format!("{ANCHOR} {P} {Q}");
     let grouped = format!("{ANCHOR} OPTIONAL {{ ?k <urn:p> ?x . ?k <urn:q> ?y }}");
@@ -174,6 +177,10 @@ fn supported(mode: &str) {
     }
     let line = check(&snap, &separate, Some(10), true);
     assert_eq!(field(&line, "exceptions"), u128::from(mode == "exceptions"));
+    if mode == "intersect" {
+        assert_eq!(field(&line, "intersections"), 0);
+        assert_eq!(field(&line, "races"), 1);
+    }
     if mode == "exceptions" {
         assert_eq!(field(&line, "repeated"), 3);
         assert_eq!(field(&line, "corrections"), 2);
@@ -192,7 +199,13 @@ fn supported(mode: &str) {
         true,
     );
     assert_eq!(field(&line, "exceptions"), u128::from(mode != "direct"));
-    if mode == "race" {
+    if mode == "intersect" {
+        assert_eq!(field(&line, "intersections"), 1);
+        assert_eq!(field(&line, "meetings"), 2);
+        assert_eq!(field(&line, "races"), 0);
+        assert_eq!(field(&line, "abandoned"), 0);
+        assert!(2 * (field(&line, "seeks") + field(&line, "counts")) <= 3 * 7);
+    } else if mode == "race" {
         assert_eq!(field(&line, "races"), 1);
         let probes = field(&line, "seeks") + field(&line, "counts");
         assert_eq!(probes - field(&line, "abandoned"), 7);
@@ -354,7 +367,15 @@ fn forced_and_automatic() {
         return;
     }
     let name = concat!(module_path!(), "::forced_and_automatic");
-    for mode in ["unset", "unknown", "direct", "exceptions", "auto", "race"] {
+    for mode in [
+        "unset",
+        "unknown",
+        "direct",
+        "exceptions",
+        "auto",
+        "race",
+        "intersect",
+    ] {
         let mut child = std::process::Command::new(std::env::current_exe().unwrap());
         child
             .args(["--exact", name.split_once("::").unwrap().1, "--nocapture"])

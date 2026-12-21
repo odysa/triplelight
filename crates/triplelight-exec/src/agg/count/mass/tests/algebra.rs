@@ -33,6 +33,7 @@ fn check_probes(star: &Star<'_, impl Snapshot>, expected: u64) -> Work {
     let direct = run(Mode::Direct).probes();
     let extra = run(Mode::Exceptions).probes();
     run(Mode::Auto);
+    run(Mode::Intersect);
     let race = run(Mode::Race);
     let width = (star.mandatory.len() + star.optional.len()) as u128;
     assert!(race.probes() <= 2 * direct.min(extra) + width + 1);
@@ -151,7 +152,13 @@ fn overflow_survives_only_live_products() {
         sizes: [0, 1, 1 << 32, 1 << 32, 0, 2],
         broken: None,
     };
-    for mode in [Mode::Direct, Mode::Exceptions, Mode::Auto, Mode::Race] {
+    for mode in [
+        Mode::Direct,
+        Mode::Exceptions,
+        Mode::Auto,
+        Mode::Race,
+        Mode::Intersect,
+    ] {
         let mandatory = [outgoing(1, 0)];
         let missing = [
             outgoing(2, 1),
@@ -215,7 +222,13 @@ fn late_failure_or_interrupt_cannot_publish_a_partial_mass() {
             .unwrap();
         [Slot::Var(0), id(i), Slot::Var(i as usize)]
     };
-    for mode in [Mode::Direct, Mode::Exceptions, Mode::Auto, Mode::Race] {
+    for mode in [
+        Mode::Direct,
+        Mode::Exceptions,
+        Mode::Auto,
+        Mode::Race,
+        Mode::Intersect,
+    ] {
         for broken in [None, Some(3)] {
             let graph = Wide {
                 sizes: [0, 1, 3, 2, 0, 0],

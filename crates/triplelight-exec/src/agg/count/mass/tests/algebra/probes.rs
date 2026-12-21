@@ -1,4 +1,6 @@
 //! Validate the work bound against calls observed at the snapshot boundary.
+mod intersection;
+
 use super::*;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 

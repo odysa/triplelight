@@ -18,32 +18,40 @@ from worker import DeadlineExceeded, deadline
 
 SIZES = (1024, 16384)
 ROUTES = ("direct", "exceptions", "auto", "race")
+INTERSECTION = ("direct", "exceptions", "race", "intersect")
 REPETITIONS = 4
 CACHE = ("hits", "misses", "reads", "bytes", "evictions")
 REQUESTS = ("initial", "repeat")
 
 
-def schedule(size):
+def schedule(size, routes=ROUTES):
     for rep in range(REPETITIONS):
         for j, item in enumerate(fixtures(size)):
-            shift = (rep + j) % len(ROUTES)
-            for route in ROUTES[shift:] + ROUTES[:shift]:
-                first = (ROUTES.index(route) + j + rep) % 2 == 0
+            shift = (rep + j) % len(routes)
+            for route in routes[shift:] + routes[:shift]:
+                first = (routes.index(route) + j + rep) % 2 == 0
                 for traced in [first, not first]:
                     yield dict(size=size, rep=rep, case=item.name, route=route, traced=traced), item
 
 
 def trace(raw, route):
-    if route != "race":
+    if route not in ("race", "intersect"):
         return work(raw)
     lines = [s for s in raw.splitlines() if s.startswith(b"plan_trace strategy=optional-mass ")]
     if not lines:
         return None
     require(len(lines) == 1)
-    fields = re.fullmatch(rb"(.+) races=([0-9]+) abandoned=([0-9]+) outcome=accepted", lines[0])
+    row = lines[0]
+    counts = {}
+    if route == "intersect":
+        suffix = re.fullmatch(rb"(.+) intersections=([0-9]+) meetings=([0-9]+) last_candidates=([0-9]+) outcome=accepted", row)
+        require(suffix)
+        counts = dict(intersections=int(suffix[2]), meetings=int(suffix[3]), last_candidates=int(suffix[4]))
+        row = suffix[1] + b" outcome=accepted"
+    fields = re.fullmatch(rb"(.+) races=([0-9]+) abandoned=([0-9]+) outcome=accepted", row)
     require(fields)
     result = work(fields[1] + b" outcome=accepted")
-    return dict(**result, races=int(fields[2]), abandoned=int(fields[3]))
+    return dict(**result, races=int(fields[2]), abandoned=int(fields[3]), **counts)
 
 
 def difference(before, after):
@@ -127,7 +135,7 @@ def trial(program, store, count, meter, identity, item):
     return result
 
 
-def capture(destination, loader, folder, revision):
+def capture(destination, loader, folder, revision, routes=ROUTES):
     tool = release(folder, "factor_probe", revision)
     meter = Meter()
     host = dict(system=platform.system(), machine=platform.machine(), release=platform.release(),
@@ -140,7 +148,7 @@ def capture(destination, loader, folder, revision):
         for size in SIZES:
             with build(loader, b"".join(graph(size))) as (store, info):
                 save(dict(size=size, source=info))
-                for identity, item in schedule(size):
+                for identity, item in schedule(size, routes):
                     save(trial(folder / "factor_probe", store, info["triples"], meter, identity, item))
             require(release(folder, "factor_probe", revision) == tool)
         save(dict(complete=True))
@@ -151,5 +159,6 @@ if __name__ == "__main__":
     for field in ("destination", "loader", "worker"):
         parser.add_argument(field, type=Path)
     parser.add_argument("revision")
+    parser.add_argument("--intersection", action="store_true", help="compare support intersection against both forced controls and race")
     args = parser.parse_args()
-    capture(args.destination, args.loader, args.worker, args.revision)
+    capture(args.destination, args.loader, args.worker, args.revision, INTERSECTION if args.intersection else ROUTES)

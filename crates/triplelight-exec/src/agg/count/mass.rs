@@ -1,6 +1,7 @@
 //! A weighted count over independent mandatory stars with private
 //! optional arms. A root occurrence always contributes at least one row
 //! per OPTIONAL. Correct that baseline only at non-unit degrees.
+mod intersect;
 mod route;
 mod shape;
 mod stream;
@@ -24,6 +25,7 @@ enum Mode {
     Exceptions,
     Auto,
     Race,
+    Intersect,
 }
 impl Mode {
     fn configured() -> Option<Self> {
@@ -32,6 +34,7 @@ impl Mode {
             Ok("exceptions") => Some(Self::Exceptions),
             Ok("auto") => Some(Self::Auto),
             Ok("race") => Some(Self::Race),
+            Ok("intersect") => Some(Self::Intersect),
             _ => None,
         }
     }
@@ -47,6 +50,9 @@ struct Work {
     exceptions: usize,
     races: usize,
     abandoned: u128,
+    intersections: usize,
+    meetings: u128,
+    last_candidates: usize,
 }
 
 impl Work {
@@ -61,9 +67,14 @@ impl Work {
         t.note("counts", self.counts);
         t.note("repeated", self.repeated);
         t.note("corrections", self.corrections);
-        if matches!(mode, Mode::Race) {
+        if matches!(mode, Mode::Race | Mode::Intersect) {
             t.note("races", self.races);
             t.note("abandoned", self.abandoned);
+        }
+        if matches!(mode, Mode::Intersect) {
+            t.note("intersections", self.intersections);
+            t.note("meetings", self.meetings);
+            t.note("last_candidates", self.last_candidates);
         }
     }
 }
@@ -124,12 +135,19 @@ impl<S: Snapshot + ?Sized> Star<'_, S> {
         }
     }
 
-    fn correction(&self, key: TermId, owner: usize, degree: u64, work: &mut Work) -> Mass {
+    fn correction(
+        &self,
+        key: TermId,
+        owner: usize,
+        degree: u64,
+        known_mandatory: Option<(usize, u64)>,
+        work: &mut Work,
+    ) -> Mass {
         if degree <= 1 {
             return Mass::ZERO;
         }
         work.repeated += 1;
-        let w = self.weight(key, None, work);
+        let w = self.weight(key, known_mandatory, work);
         if w == Mass::ZERO {
             return w;
         }
