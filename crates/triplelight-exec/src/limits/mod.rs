@@ -65,7 +65,7 @@ pub struct MemoryBudget {
     used: std::sync::atomic::AtomicU64,
     scratch_dir: Option<std::path::PathBuf>,
     spill_rows: Option<usize>,
-    stream_join_spill: bool,
+    stream_join_spill: Option<(bool, bool)>,
     spill_encoding: record::Encoding,
     ledger: Option<std::sync::Arc<accounting::Ledger>>,
 }
@@ -76,7 +76,7 @@ pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
-        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, stream_join_spill: false, spill_encoding: record::Encoding::Raw, ledger: None }
+        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, stream_join_spill: None, spill_encoding: record::Encoding::Raw, ledger: None }
     }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
@@ -97,8 +97,20 @@ impl MemoryBudget {
     /// partition and stream the other input. Does not force or enable spilling.
     #[doc(hidden)]
     #[must_use]
-    pub fn with_streaming_join_spill(mut self) -> Self { self.stream_join_spill = true; self }
-    pub(crate) fn streams_join_spill(&self) -> bool { self.stream_join_spill }
+    pub fn with_streaming_join_spill(mut self) -> Self {
+        self.stream_join_spill.get_or_insert((false, false));
+        self
+    }
+    /// Experimental streaming join with independently reusable reader and
+    /// merge workspaces. Neither option changes the charged row capacities.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_streaming_join_scratch(mut self, reader: bool, merge: bool) -> Self {
+        self.stream_join_spill = Some((reader, merge));
+        self
+    }
+    pub(crate) fn streams_join_spill(&self) -> bool { self.stream_join_spill.is_some() }
+    pub(crate) fn join_scratch(&self) -> (bool, bool) { self.stream_join_spill.unwrap_or_default() }
     /// Experimental: store temporary run records in the shortest common
     /// whole-byte width after rotating each term's tag to the low bits.
     #[doc(hidden)]

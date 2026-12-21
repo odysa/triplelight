@@ -71,6 +71,21 @@ impl Encoding {
         buf: &mut [u8],
         last: bool,
     ) -> io::Result<(u64, Vec<TermId>)> {
+        let mut ids = Vec::with_capacity(buf.len() / 8 - 1);
+        let seq = self.decode_into(file, buf, last, &mut ids)?;
+        Ok((seq, ids))
+    }
+
+    /// The caller owns exactly one row of storage across all its records.
+    /// No partially decoded row is delivered to a consumer after failure.
+    pub(super) fn decode_into(
+        self,
+        file: &mut impl BufRead,
+        buf: &mut [u8],
+        last: bool,
+        ids: &mut Vec<TermId>,
+    ) -> io::Result<u64> {
+        ids.clear();
         if self == Self::Raw {
             file.read_exact(buf)?;
             let mut words = buf
@@ -78,7 +93,9 @@ impl Encoding {
                 .0
                 .iter()
                 .map(|b| u64::from_le_bytes(*b));
-            return Ok((words.next().unwrap(), words.map(TermId).collect()));
+            let seq = words.next().unwrap();
+            ids.extend(words.map(TermId));
+            return Ok(seq);
         }
         file.read_exact(&mut buf[..1])?;
         let lane = usize::from(buf[0] & 7) + 1;
@@ -91,19 +108,17 @@ impl Encoding {
         });
         let head = words.next().unwrap();
         let mut occupied = head;
-        let ids = words
-            .map(|code| {
-                occupied |= code;
-                self.unfold(code)
-            })
-            .collect();
+        ids.extend(words.map(|code| {
+            occupied |= code;
+            self.unfold(code)
+        }));
         if bytes(occupied) != lane || last && !file.fill_buf()?.is_empty() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "invalid packed spill framing",
             ));
         }
-        Ok((head >> 3, ids))
+        Ok(head >> 3)
     }
 }
 
