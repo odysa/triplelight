@@ -25,7 +25,13 @@ CUTS = {
     "G-role-fold-span": "G-role-fold",
     "G-joint-fold-span": "G-joint-fold",
 }
+WALKS = {
+    f"{name}-{walk}": (name, walk)
+    for name in ("G-role", "G-joint", "G-role-span", "G-joint-span")
+    for walk in ("page", "step", "both")
+}
 ABLATIONS = (
+    *WALKS,
     *CUTS,
     *SUCCINCT,
     "G-role",
@@ -46,12 +52,17 @@ ABLATIONS = (
 
 
 def engine(arm):
+    if arm in WALKS:
+        return engine(WALKS[arm][0])
     if arm == "native":
         return "A"
     return "D" if arm in SUCCINCT else CUTS.get(arm, arm)
 
 
 def options(arm):
+    if arm in WALKS:
+        name, walk = WALKS[arm]
+        return dict(options(name), TL_FIBER_WALK=walk)
     if arm in CUTS:
         return {"TL_SUCCINCT_CUTS": "span"}
     return {("TL_SUCCINCT_" + k): v for k, v in SUCCINCT.get(arm, {}).items()}

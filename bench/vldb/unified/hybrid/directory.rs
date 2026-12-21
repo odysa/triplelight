@@ -49,6 +49,10 @@ pub(super) fn classes(sorted: &[Triple], incoming: bool, outgoing: bool) -> Vec<
 }
 
 impl Directory {
+    pub(super) fn aliases(&self) -> &Alphabet {
+        &self.exceptions
+    }
+
     pub(super) fn build(aliases: &[(u64, u64)]) -> Self {
         let exceptions = Alphabet::sorted(aliases.iter().map(|p| p.0).collect()).compact();
         let mut ids: Vec<_> = aliases.iter().map(|p| p.1).collect();
