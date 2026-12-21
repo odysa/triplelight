@@ -5433,3 +5433,128 @@ The panel passed 56 Rust tests. All 59 Python tests passed, including
 the 55-archive replay and independent width and placement checks.
 Clippy, the standalone structure check and repository structure
 check passed.
+
+## Ten-million-row follow-up to revisions 31 and 32
+
+This run was frozen before adding the overlap and axis-page
+experiments. The [source](../bench/vldb/unified/adaptive/scale_panel.py)
+was checked out separately at
+`d6066d22cd589bedf05e1a8e4e87a7cbde4ee982`.
+The local macOS binary SHA-256 was
+`dadc755e3a743cbf06e5b06a0539887b1a84f3ad0f3db055a240850c6830cfe3`.
+The one-worker agreement and free-space guards apply to
+this follow-up alone. Wall times are diagnostic.
+
+The [original record](../bench/vldb/unified/adaptive/evidence/scale-v17-10m.jsonl)
+pins the 10,000,000-row source, seed `0x17a2b3c4d5e6f709`,
+four probe samples, raw-order digests and physical baseline
+hashes. The immutable 240,000,000-byte SPO file has SHA-256
+`6b78433760f3a1c8aa79f958fe34fc5f1925a1bfa1629299a4f57c17e5c56a8d`.
+All six builders used this same file in turn and one 256-row
+batch per strip, keeping one image and a 128-byte trace beside
+the source. Scratch measurements exclude the separately
+retained input, ledger, executable, anonymous process memory,
+kernel caches and temporary capture logs. The working-space
+guard sampled named file sizes and required at least 15 GiB
+of global free space. The extra directory budget was 169 MiB.
+A 1,560-second campaign guard and 480-second child limit were
+configured. Read volumes below are user-space file requests.
+
+### Measurements and controls
+
+The [follow-up ledger](../bench/vldb/unified/adaptive/evidence/scale-v32-10m.jsonl)
+has SHA-256
+`15d921a1870b310a74d31dba5ce706186f9062d3a422c14f8a905d30b9f9e65e`.
+Both baseline images reproduced the exact historical digests.
+The new raw oracle also reproduced all historical scan and probe
+answers. Every builder checked all ten million SPO triples
+against the file and reported zero spill. The largest live
+image plus trace occupied 58,759,484 bytes. The campaign
+constructed the first three layouts in the order shown, then
+the final three in reverse order. Process RSS below includes
+verification. Build time ends after flushing output, before
+the verification pass.
+
+| Length | Placement | OPS rows | Predicate parts | File bytes | Build ms | Build RSS bytes |
+|---|---|---:|---:|---:|---:|---:|
+| Known | auto | 5,133,952 | 137,705 | 57,447,532 | 1,400 | 24,379,392 |
+| Known | monge | 1,247,616 | 49,049 | 49,587,804 | 1,311 | 24,281,088 |
+| Known | elastic | 1,247,616 | 45,687 | 49,417,756 | 1,343 | 24,330,240 |
+| Online | online | 5,052,032 | 137,005 | 58,759,356 | 1,393 | 18,006,016 |
+| Online | rolling | 1,708,160 | 88,429 | 54,178,380 | 1,351 | 17,809,408 |
+| Online | dynamic | 1,270,400 | 58,867 | 51,575,956 | 1,348 | 18,087,936 |
+
+The smallest known-length file saved 8,029,776 bytes (14.0%),
+comprising 2,484,360 payload, 760,480 navigation and 4,784,936
+framing bytes. On this source 39 known-length and 77 online
+bands exceeded the previous width. Every such band was
+single-predicate. The online change saved 7,183,400 bytes
+(12.2%). File sizes exclude term dictionaries. These results
+are for a seeded ID distribution.
+
+The six layouts had 39,063 strips and 622 directory nodes
+each. All 36 ordered scans matched the independently sorted
+raw digests. Each used 39,686 reads, including the footer,
+and read the exact file length once. Directory traffic was
+2,227,308 bytes in every complete scan. The following peaks
+are maxima over the six orders and can arise on different
+orders. The rows column counts pending triples. Queue capacity
+also includes the allocated heap entries and reserved row slots.
+
+| Placement | Peak rows | Queue bytes | Scan RSS bytes | Sum of six scans ms |
+|---|---:|---:|---:|---:|
+| auto | 320,968 | 8,155,136 | 11,747,328 | 9,632 |
+| monge | 320,968 | 11,245,568 | 14,057,472 | 9,375 |
+| elastic | 320,968 | 12,474,368 | 15,417,344 | 9,424 |
+| online | 263,512 | 15,085,568 | 19,628,032 | 10,127 |
+| rolling | 312,408 | 16,394,240 | 20,561,920 | 10,067 |
+| dynamic | 406,431 | 18,421,760 | 22,691,840 | 9,904 |
+
+The unchanged maximum number of known-length pending rows
+masks a substantial regression. SPO still peaked at 320,968,
+while OSP and OPS went from 97,267 to 268,416 pending rows.
+Those orders held more than 20,000 active heads. Their memory
+peak overtook SPO. The online penalty was visible even in
+the pending count, which grew by 54% for `dynamic`.
+
+All 720 prefix and seek checks matched the raw answers.
+The complete probes agreed with predicted body and directory
+read volumes. Early-stop seeks stayed within their predicted
+limits. Each pair column below sums four probes in one order.
+Each layout returned the same 21, 4 and 1,337 triples
+respectively. The last column sums 24 seeks across six orders.
+
+| Placement | SP bytes | SO bytes | PO bytes | Seek bytes |
+|---|---:|---:|---:|---:|
+| auto | 762,816 | 232,480 | 1,542,720 | 856,200 |
+| monge | 654,168 | 356,596 | 1,545,284 | 649,640 |
+| elastic | 650,064 | 391,996 | 1,545,180 | 641,432 |
+| online | 425,764 | 187,488 | 4,509,692 | 1,666,320 |
+| rolling | 359,812 | 209,724 | 4,490,708 | 1,537,072 |
+| dynamic | 338,572 | 235,152 | 4,517,104 | 1,503,944 |
+
+On known-length SO probes the change from 48 to 140
+candidate strips outweighed the smaller files. Full PO
+queries spent 1,138,144 bytes on directories alone under
+`elastic`, rising to 3,085,008 under `dynamic`. The original
+`auto` probe packet's first-column results are the motivation
+for the endpoint experiments in revisions 34 and 35.
+
+### Reproduction
+
+Use the frozen source to build the binary and run its script.
+The output ledger must be a fresh path outside the immutable
+dataset directory. The comparison record for the reference is
+the version already present in the frozen source.
+
+```sh
+d=bench/vldb/unified/adaptive
+ref="$d/evidence/scale-v17-10m.jsonl"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$scratch/l4-adaptive-panel33"
+nice -n 15 python3 -B "$d/scale_panel.py" "$new/scale-v32-10m.jsonl" --fragments --workspace "$scratch" --input "$immutable_10m" --binary "$scratch/l4-adaptive-panel33" --cap 256 --factor 32 --reserve-gib 15 --scratch-mib 169 --max-seconds 1560 --reference "$ref"
+python3 -B "$d/scale_panel.py" "$new/scale-v32-10m.jsonl" --replay --reference "$ref"
+```
+
+The input generator and permissions follow revision 17. The
+replay also verifies the reference record hash and requires
+the scan, charge and comparison fields to be present.
