@@ -27,7 +27,8 @@ fn check_price_and_answers(rows: &[Triple]) {
         } else {
             ids.clone()
         };
-        let relation = Relation::residual::<u32>(rows, leaves, removed, Some(labels), "optimal");
+        let relation =
+            Relation::residual::<u32>(rows, leaves, removed, Some(labels), "optimal", None);
         assert_eq!(relation.bands.edges(), candidate.edges);
         assert_eq!(relation.band_mask(), candidate.cuts);
         let mut image = Vec::new();
@@ -126,7 +127,8 @@ fn count_occupied_labels_once_across_predicates_and_preserve_scattered_gaps() {
         for plan in ["off", "2,4,6"] {
             let (leaves, removed) = Terminals::materialize(&rows, keys.clone(), 70, true);
             let objects = (0..256).filter(|o| stable || o % 4 != 1).collect();
-            let relation = Relation::residual::<u32>(&rows, leaves, removed, Some(objects), plan);
+            let relation =
+                Relation::residual::<u32>(&rows, leaves, removed, Some(objects), plan, None);
             let mut bytes = Vec::new();
             relation.write(&mut bytes).unwrap();
             let baseline = Relation::decode(&bytes).unwrap();

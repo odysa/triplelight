@@ -119,7 +119,28 @@ impl Relation {
             return self.lifted_count((a.p, a.o), (b.p, b.o), w);
         }
         let mut result = Matches { sink, count: 0 };
-        self.subject_join(a, b, 0..self.domain[0].len(), w, &mut result);
+        let subjects = self.domain[0].len();
+        let bypass = a.span == b.span || a.len().max(b.len()) == subjects;
+        match &self.quotients {
+            Some(map) if !bypass => {
+                map.intersect(a.span.clone(), b.span.clone(), w, |left, right, band, w| {
+                    let l = Reverse::new(a.p, a.o, left);
+                    let r = Reverse::new(b.p, b.o, right);
+                    // Two singleton occurrences in an aligned pair agree iff
+                    // both select the lower member or both select the upper.
+                    if band.len() == 2 && l.len() == 1 && r.len() == 1 {
+                        let first = self.contains([band.start, a.p, a.o], w);
+                        let same = first == self.contains([band.start, b.p, b.o], w);
+                        !same || result.accept(self, band.start + usize::from(!first), w)
+                    } else {
+                        self.subject_join(&l, &r, band, w, &mut result)
+                    }
+                })
+            }
+            _ => {
+                self.subject_join(a, b, 0..subjects, w, &mut result);
+            }
+        }
         result.count
     }
 

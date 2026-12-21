@@ -11,7 +11,7 @@ fn image(rows: &[Triple]) -> Vec<u8> {
         bytes.len() as u64,
         size.payload + size.replicas + size.navigation + size.framing
     );
-    assert_eq!(size.replicas, 0);
+    assert_eq!(size.replicas != 0, index.quotients.is_some());
     bytes
 }
 
@@ -762,18 +762,18 @@ fn ranked_alphabet_assembly_matches_every_byte_of_streaming_selection() {
             relation.write(&mut bytes).unwrap();
             (relation.decomposition()[..3].to_vec(), bytes)
         };
-        let control = compile(Relation::compile::<usize>(rows, budget, false, "off"));
+        let control = compile(Relation::compile::<usize>(rows, budget, false, "off", None));
         assert_eq!(
             control,
-            compile(Relation::compile::<usize>(rows, budget, true, "off"))
+            compile(Relation::compile::<usize>(rows, budget, true, "off", None))
         );
         assert_eq!(
             control,
-            compile(Relation::compile::<u32>(rows, budget, false, "off"))
+            compile(Relation::compile::<u32>(rows, budget, false, "off", None))
         );
         assert_eq!(
             control,
-            compile(Relation::compile::<u32>(rows, budget, true, "off"))
+            compile(Relation::compile::<u32>(rows, budget, true, "off", None))
         );
         control.0
     };

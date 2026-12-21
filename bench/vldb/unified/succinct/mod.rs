@@ -7,6 +7,7 @@ mod bits;
 mod codes;
 mod columns;
 mod image;
+mod quotient;
 mod reverse;
 mod scan;
 mod terminals;
@@ -17,6 +18,7 @@ use crate::contract::{Index, Order, Size, Triple, Work};
 use alphabet::Alphabet;
 use bands::Bands;
 use bits::{Bits, Code, Matrix};
+use quotient::Quotients;
 use scan::Tail;
 use std::io;
 use terminals::Terminals;
@@ -27,6 +29,7 @@ pub struct Relation {
     predicates: Matrix,
     bands: Bands,
     terminals: Option<Terminals>,
+    quotients: Option<Quotients>,
 }
 
 fn distinct<'a>(input: &'a [Triple], removed: &'a [u64]) -> impl Iterator<Item = Triple> + 'a {
@@ -40,20 +43,26 @@ impl Relation {
     /// Collect local alphabets and route the second pass with predicate
     /// counters. The staging array has only object ordinals, never triples.
     pub(super) fn construct(input: &[Triple], budget: usize) -> Self {
-        Self::assemble(input, budget, "off")
+        Self::assemble(input, budget, "off", None)
     }
 
-    fn assemble(input: &[Triple], budget: usize, chain: &str) -> Self {
+    fn assemble(input: &[Triple], budget: usize, chain: &str, quotient: Option<usize>) -> Self {
         let mode = std::env::var("TL_SUCCINCT_BUILD").unwrap_or_default();
         let ranked = matches!(mode.as_str(), "ranked" | "fused");
         if matches!(mode.as_str(), "packed" | "fused") && u32::try_from(input.len()).is_ok() {
-            Self::compile::<u32>(input, budget, ranked, chain)
+            Self::compile::<u32>(input, budget, ranked, chain, quotient)
         } else {
-            Self::compile::<usize>(input, budget, ranked, chain)
+            Self::compile::<usize>(input, budget, ranked, chain, quotient)
         }
     }
 
-    fn compile<C: Code>(input: &[Triple], budget: usize, ranked: bool, chain: &str) -> Self {
+    fn compile<C: Code>(
+        input: &[Triple],
+        budget: usize,
+        ranked: bool,
+        chain: &str,
+        quotient: Option<usize>,
+    ) -> Self {
         let preordered = ranked && budget != 0;
         let mut objects = Vec::new();
         if preordered {
@@ -64,11 +73,13 @@ impl Relation {
         let (terminals, removed, expected) =
             Terminals::factor(input, budget, preordered.then_some(&mut objects), chain);
         let initial = preordered.then_some(objects);
-        let relation = Self::residual::<C>(input, terminals, removed, initial, chain);
+        let relation = Self::residual::<C>(input, terminals, removed, initial, chain, quotient);
         if let Some(price) = expected {
             let size = relation.size();
             assert_eq!(
-                price,
+                price
+                    + u128::from(size.replicas)
+                    + if relation.quotients.is_some() { 16 } else { 0 },
                 u128::from(size.payload + size.replicas + size.navigation + size.framing),
                 "joint image prediction"
             );
@@ -82,6 +93,7 @@ impl Relation {
         removed: Vec<u64>,
         initial: Option<Vec<u64>>,
         chain: &str,
+        quotient: Option<usize>,
     ) -> Self {
         let preordered = initial.is_some();
         let mut objects = initial.unwrap_or_default();
@@ -158,6 +170,9 @@ impl Relation {
             *cursor += 1;
         }
         drop(direct);
+        let quotients = quotient.and_then(|shift| {
+            Quotients::build(shift, &stream, &positions, &subjects, domain[2].len())
+        });
         let bands = Bands::build(stream, positions, domain[2].len(), chain);
         Self {
             domain: domain.map(Alphabet::compact),
@@ -165,6 +180,7 @@ impl Relation {
             predicates,
             bands,
             terminals,
+            quotients,
         }
     }
 
@@ -308,9 +324,14 @@ impl Index for Relation {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
-        let index = match std::env::var("TL_SUCCINCT_CHAIN") {
-            Ok(policy) => Self::assemble(sorted, budget, &policy),
-            Err(_) => Self::construct(sorted, budget),
+        let quotient = std::env::var("TL_SUCCINCT_QUOTIENT")
+            .ok()
+            .and_then(|v| v.parse().ok());
+        let chain = std::env::var("TL_SUCCINCT_CHAIN").ok();
+        let index = if chain.is_none() && quotient.is_none() {
+            Self::construct(sorted, budget)
+        } else {
+            Self::assemble(sorted, budget, chain.as_deref().unwrap_or("off"), quotient)
         };
         index.configure()
     }

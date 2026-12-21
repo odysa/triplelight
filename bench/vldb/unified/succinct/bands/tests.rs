@@ -27,7 +27,7 @@ fn irregular() -> Vec<Triple> {
 #[test]
 fn every_three_to_seven_bit_partition_matches_its_exact_image_budget() {
     let rows = irregular();
-    let reference = Relation::assemble(&rows, 0, "off");
+    let reference = Relation::assemble(&rows, 0, "off", None);
     let n = reference.bands.edges();
     let groups = reference.bands.starts.ones();
     let source = reference.bands.unpack(7, &mut Work::default());
@@ -41,7 +41,7 @@ fn every_three_to_seven_bit_partition_matches_its_exact_image_budget() {
             .map(|j| j.to_string())
             .collect::<Vec<_>>()
             .join(",");
-        let relation = Relation::compile::<u32>(&rows, 0, false, &text);
+        let relation = Relation::compile::<u32>(&rows, 0, false, &text, None);
         assert_eq!(relation.bands.cuts(), mask);
         let mut image = Vec::new();
         relation.write(&mut image).unwrap();
@@ -97,7 +97,7 @@ fn every_three_to_seven_bit_partition_matches_its_exact_image_budget() {
             );
         }
     }
-    let chosen = Relation::compile::<usize>(&rows, 0, false, "optimal");
+    let chosen = Relation::compile::<usize>(&rows, 0, false, "optimal", None);
     let mut image = Vec::new();
     chosen.write(&mut image).unwrap();
     assert_eq!(image.len(), best);
@@ -115,7 +115,7 @@ fn arbitrary_ranges_and_mixed_tail_joins_survive_nonuniform_packets() {
         [99, 3, 0],
     ];
     for plan in ["1", "2,4,6", "1,2,3,4,5,6", "6", "optimal"] {
-        let index = Relation::assemble(&rows, 0, plan);
+        let index = Relation::assemble(&rows, 0, plan, None);
         let mut image = Vec::new();
         index.write(&mut image).unwrap();
         let index = Relation::open(&image).unwrap();
@@ -142,7 +142,7 @@ fn incomplete_lower_digits_never_certify_the_whole_range() {
     }
     rows.sort_unstable();
     for policy in ["1", "9", "1,3,5,7,9,11", "optimal"] {
-        let index = Relation::assemble(&rows, 0, policy);
+        let index = Relation::assemble(&rows, 0, policy, None);
         let q = |s| (ORDERS[0], [s, 7]);
         let mut w = Work::default();
         assert_eq!(index.intersect_count(q(0), q(1), &mut w), 2048);
@@ -170,7 +170,7 @@ fn bounded_adjacent_select_covers_endpoints_and_sparse_fallbacks() {
 fn guided_successor_backtracks_across_missing_and_exhausted_suffixes() {
     let rows = irregular();
     for policy in ["1", "1,2,3,4,5,6", "2,4,5", "5"] {
-        let mut index = Relation::assemble(&rows, 0, policy);
+        let mut index = Relation::assemble(&rows, 0, policy, None);
         let mut w = Work::default();
         for mode in ["off", "near", "route", "fused"] {
             index.bands.configure(mode);

@@ -2,7 +2,7 @@
 //! truncation/corruption. Images from untrusted sources are outside this API.
 use super::alphabet::Alphabet;
 use super::bits::{Bits, Matrix};
-use super::{terminals::Layout, Bands, Relation, Terminals};
+use super::{quotient, terminals::Layout, Bands, Quotients, Relation, Terminals};
 use crate::contract::Size;
 use std::io::{self, Write};
 
@@ -56,6 +56,11 @@ impl Encoder<'_> {
         self.words(words)
     }
 
+    pub(super) fn replicas(&mut self, words: &[u64]) -> io::Result<()> {
+        self.size.replicas += 8 * words.len() as u64;
+        self.words(words)
+    }
+
     pub fn directory(&mut self, words: &[u64]) -> io::Result<()> {
         self.size.navigation += 8 * words.len() as u64;
         self.words(words)
@@ -100,6 +105,9 @@ impl Relation {
             check: SEED,
             size: Size::default(),
         };
+        if let Some(map) = &self.quotients {
+            map.header(&mut writer)?;
+        }
         let cuts = self.band_mask();
         if cuts != 0 {
             writer.header(&[u64::from_le_bytes(*CHAIN), cuts])?;
@@ -124,6 +132,9 @@ impl Relation {
         if let Some(leaf) = &self.terminals {
             leaf.encode(&mut writer)?;
         }
+        if let Some(map) = &self.quotients {
+            map.encode(&mut writer)?;
+        }
         writer.header(&[writer.check])?;
         Ok(writer.size)
     }
@@ -143,6 +154,11 @@ impl Relation {
         }
         let mut reader = Decoder(payload);
         let mut magic = reader.word()?.to_le_bytes();
+        let mut shift = None;
+        if &magic == quotient::MAGIC {
+            shift = Some(reader.number()?);
+            magic = reader.word()?.to_le_bytes();
+        }
         let mut cuts = 0;
         if &magic == CHAIN {
             cuts = reader.word()?;
@@ -175,6 +191,9 @@ impl Relation {
         let terminals = layout
             .map(|layout| Terminals::decode(&mut reader, bytes.len().saturating_mul(8), layout))
             .transpose()?;
+        let quotients = shift
+            .map(|s| Quotients::decode(&mut reader, s, domain[0].len(), n))
+            .transpose()?;
         if !reader.0.is_empty() || !subjects.valid_starts(domain[0].len()) {
             return Err(malformed());
         }
@@ -184,6 +203,7 @@ impl Relation {
             predicates,
             bands,
             terminals,
+            quotients,
         })
     }
 }
@@ -191,6 +211,23 @@ impl Relation {
 #[cfg(test)]
 mod signed_tests {
     use super::*;
+
+    #[test]
+    fn reject_invalid_quotient_shape_padding_and_range() {
+        let valid = |shift, words: &[u64]| {
+            let data: Vec<_> = words.iter().flat_map(|x| x.to_le_bytes()).collect();
+            let mut reader = Decoder(&data);
+            Quotients::decode(&mut reader, shift, 5, 5).is_ok() && reader.0.is_empty()
+        };
+        assert!(valid(1, &[0b10_01_01_00_00]));
+        for invalid in [0, 3, usize::MAX] {
+            assert!(!valid(invalid, &[0]));
+        }
+        assert!(!valid(1, &[]));
+        assert!(!valid(1, &[0, 0]));
+        assert!(!valid(1, &[3]));
+        assert!(!valid(1, &[1 << 10]));
+    }
 
     #[test]
     fn reject_pruned_codes_with_missing_labels_or_inconsistent_degrees() {
