@@ -5,6 +5,7 @@ import unittest
 
 from ..oracle.cut import Certificate
 from ..oracle.graph import Graph, offline
+from . import heights
 from .materialize import _Failures, buffered
 from .offline import calendar
 from .schedule import limits
@@ -71,6 +72,24 @@ class MaterializationChecks(unittest.TestCase):
                         if policy != "flush":
                             self.assertLessEqual(virtual.events, limits(cap, policy)[1] * opt)
                     self.assertLessEqual(physical.frontier, cap + 1)
+
+    def test_height_repairs_drive_reversible_cursors(self):
+        rows = [(s, t) for s in range(3) for t in range(3)] * 2
+        for mask in range(16):
+            edges = [(i // 2, i % 2) for i in range(4) if mask & (1 << i)]
+            graph = Graph(range(3), edges)
+            batch = offline(graph, rows, True, False)
+            for meeting in (False, True):
+                opts = dict(scheduler=heights.serve, meeting=meeting)
+                answer, eager = execute(graph, rows, 8, 7, **opts)
+                self.assertEqual(answer, [batch.decisions[p] for p in rows])
+                for mode in ("defer", "retain", "bypass"):
+                    real, virtual, traffic = execute(graph, rows, 8, 7, mode=mode, **opts)
+                    self.assertEqual(real, answer)
+                    self.assertLessEqual(traffic.events, virtual.events)
+                    self.assertLessEqual(traffic.peak, 8)
+                    if mode != "bypass":
+                        self.assertEqual(virtual, eager)
 
     def test_wider_physical_checks_can_regress(self):
         graph = Graph(range(4), [(0, 2), (0, 3), (1, 0), (1, 1), (2, 0), (2, 1)])

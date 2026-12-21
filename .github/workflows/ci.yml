@@ -83,6 +83,8 @@ jobs:
         run: |
           python3 -B -m unittest discover -s bench/vldb/crj/eviction -t .
           python3 -B -m bench.vldb.crj.eviction.height_checks
+          python3 -B -m bench.vldb.crj.eviction.envelope_checks | cmp - bench/results/crj-eviction/envelopes.json
+          python3 -B -m bench.vldb.crj.eviction.study | cmp - bench/results/crj-eviction/study.json
           python3 -B -m bench.vldb.crj.eviction.checks
           python3 -B -m bench.vldb.crj.eviction.price_checks | cmp - bench/results/crj-eviction/intervals.json
       - name: Verify reachability workloads, trial receipts and reference framing
