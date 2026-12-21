@@ -1,0 +1,21 @@
+# index=succinct metered=true fixture=dump n=10000000 probes=1
+# image=32695584 payload=29000000 navigation=3695496 replicas=0 framing=88 build_ns=2377735958 write_ns=14891291 open_ns=14122875 envelope_bytes=0 exact_classes=0 singletons=0 band_mask=0
+        2.65 real         2.25 user         0.12 sys
+           840761344  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               57017  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                 915  involuntary context switches
+         12562182444  instructions retired
+          5171355385  cycles elapsed
+           840369208  peak memory footprint
+9c28a6c7231dbdf9e728767d0c69e06caef95371aeb0ef974187264279b62eb9
