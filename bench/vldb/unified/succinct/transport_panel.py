@@ -35,7 +35,20 @@ FOLLOWUP = {
     "lists": ("large", "fan", "pair", "lists"),
     "compact": ("large", "fan", "pair", "compact"),
 }
-PANELS = {"a28": (ARMS, (305, 315, 447, 189)), "a31": (FOLLOWUP, (305, 447, 189, 275, 0))}
+TILES = {
+    "reseek": ("large", "fan", "pair", "compact", "524288", "seek", "off"),
+    "global": FOLLOWUP["compact"],
+    "cursor": ("large", "fan", "pair", "compact", "524288", "cursor", "off"),
+    "rows": ("large", "fan", "pair", "compact", "524288", "cursor", "rows"),
+    "gaps": ("large", "fan", "pair", "compact", "524288", "cursor", "gaps"),
+    "pull": ("large", "fan", "pair", "compact", "524288", "pull", "gaps"),
+    "table": ("large", "fan", "pair", "compact", "524288", "table", "gaps"),
+}
+PANELS = {
+    "a28": (ARMS, (305, 315, 447, 189)),
+    "a31": (FOLLOWUP, (305, 447, 189, 275, 0)),
+    "a34": (TILES, (305, 447, 275)),
+}
 PROOF = (305, 285, 320, 315, 447, 275, 361, 189, 0, 103)
 CHECK = ("rows", "fold", "decoded", "read_bytes", "sorted", "buffered")
 
@@ -54,15 +67,17 @@ def jobs(panel):
     arms, timed = PANELS[panel]
     for arm in arms:
         broad = panel == "a31" or arm in ("carry", "map", "both")
-        yield "proof", 0, arm, PROOF if broad else timed
-    if "old" in arms:
-        yield "timed", 0, "old", timed
-    ordered = [a for a in arms if a != "old"]
+        slots = timed + (361,) if panel == "a34" else (PROOF if broad else timed)
+        yield "proof", 0, arm, slots
+    control = {"a28": "old", "a34": "reseek"}.get(panel)
+    if control:
+        yield "timed", 0, control, timed
+    ordered = [a for a in arms if a != control]
     for cycle in range(len(ordered)):
         for arm in ordered[cycle:] + ordered[:cycle]:
             yield "timed", cycle + 1, arm, timed
-    if "old" in arms:
-        yield "timed", len(ordered) + 1, "old", timed
+    if control:
+        yield "timed", len(ordered) + 1, control, timed
 
 
 def spec(slot, query):
@@ -79,7 +94,7 @@ def spec(slot, query):
 
 def execute(binary, image, mode, settings, arguments):
     env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
-    for key, value in zip(("SWEEP", "ROUTE", "SPILL", "POS"), settings):
+    for key, value in zip(("SWEEP", "ROUTE", "SPILL", "POS", "TILE", "STEP", "OWNERS"), settings):
         env[f"TL_SUCCINCT_{key}"] = value
     with tempfile.TemporaryFile("w+t") as stdout, tempfile.TemporaryFile("w+t") as stderr:
         start = time.monotonic_ns()
