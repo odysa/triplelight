@@ -2,6 +2,7 @@
 from io import BytesIO
 from itertools import combinations, product
 from pathlib import Path
+import json
 import random
 import unittest
 
@@ -34,6 +35,16 @@ def cut_peak(blocks,q):
     return max(sum(sum(row[axis] >= t for row in block)
                    for block in blocks if min(row[axis] for row in block) < t)
                for axis in range(3) for t in range(1,q))
+
+
+def observations(mode,k,revision):
+    ledger=ROOT/f"bands-{mode}-{k}-v{revision}.jsonl"
+    builds={r["case"]:r for r in map(json.loads,ledger.read_text().splitlines()) if r.get("task")=="build"}
+    scans=list(disk_panel.replay(ledger))
+    for r in builds.values():
+        e,=r["events"]
+        disk_panel.require(e["framing"]==52*e["parts"]+28*e["windows"]+8*r["audit"]["nodes"]+28,"framing")
+    return builds,scans
 
 
 class Grid(unittest.TestCase):
@@ -91,6 +102,31 @@ class Grid(unittest.TestCase):
                                 yield sum(bound for _,_,bound in band_model.emit(rows,k,sizes,False)),sizes
                     sizes,price=band_model.boundaries(rows,k,r)
                     self.assertEqual((price,sizes),min(all_choices()))
+
+    def test_bounded_fragment_replays_and_queue_regressions(self):
+        count=0
+        for width in (128,256):
+            for old,new in (("auto","monge"),("online","rolling")):
+                before,baseline=observations(old,width,31)
+                after,chosen=observations(new,width,31)
+                count+=sum(s["n"] for s in baseline+chosen)
+                for case,row in after.items():
+                    cuts=row["audit"]["cuts"]
+                    self.assertEqual(cuts["uniform"],before[case]["events"][0]["parts"])
+                    self.assertLessEqual(cuts["parts"],cuts["bound"])
+                    self.assertLessEqual(cuts["bound"],cuts["uniform_bound"])
+                    if not cuts["changed"]:
+                        self.assertEqual(row["image_sha256"],before[case]["image_sha256"])
+                for a,b in zip(baseline,chosen,strict=True):
+                    for field in ("case","hash","rows","order","file_seeks","directory_bytes"):
+                        self.assertEqual(a[field],b[field])
+                    self.assertEqual(b["file_read_bytes"],b["file_bytes"])
+                    self.assertTrue(b["oracle"])
+                if new=="rolling" and width==256:
+                    peak=lambda scans:max(s["peak_pending_rows"] for s in scans if s["case"]=="skew")
+                    self.assertGreater(peak(chosen),peak(baseline))
+                    self.assertLess(after["skew"]["length"],before["skew"]["length"])
+        self.assertEqual(count,384)
 
     def test_recorded_resizing(self):
         auto = list(disk_panel.replay(ROOT / "auto-v17.jsonl"))
