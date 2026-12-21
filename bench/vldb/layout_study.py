@@ -32,6 +32,10 @@ CONTRASTS = {
         ("adaptive", "direct"), ("direct", "direct_coalesced"),
         ("direct_coalesced", "cap500"), ("direct_coalesced", "cap1000"), ("cap1000", "cap500"),
     ),
+    "shared-layout-v4": (
+        ("cap1000", "cap500"), ("profile1000", "profile500"),
+        ("cap500", "profile500"), ("cap1000", "profile1000"),
+    ),
 }
 
 
@@ -205,6 +209,36 @@ def contrasts(pairs, meta, summary, totals, cases):
     return result
 
 
+def separate_caps(before, after):
+    """Compare disjoint launch ranges with the larger same-store spread, in nanoseconds."""
+    require(len(before) == len(after) == 4, "need four launches for each call limit")
+    spread = max(max(group) - min(group) for group in (before, after))
+    faster = min(before) - max(after)
+    slower = min(after) - max(before)
+    result = "faster" if faster > spread else "slower" if slower > spread else "unresolved"
+    return dict(before_ns=before, after_ns=after, spread_ns=spread,
+                separation_ns=max(0, faster, slower), result=result)
+
+
+def cap_replicates(cases, totals, meta):
+    """Only the first build pass differs. Require identical files (checked in report), readers and settings."""
+    arms = ("cap1000", "profile1000", "cap500", "profile500")
+    for arm in arms:
+        require(meta["releases"][arm] == meta["releases"]["cap1000"]
+                and meta["settings"][arm]["query"] == meta["settings"]["cap1000"]["query"],
+                "different query workers")
+    rows = {}
+    for timer in TIMERS:
+        def compare_runs(get):
+            baseline, measured, tight, other = [get(a) for a in arms]
+            return separate_caps(baseline + measured, tight + other)
+        cases_by_key = {query: compare_runs(lambda a: cases[a][timer][query])
+                        for query in cases["cap1000"][timer]}
+        totals_ns = {arm: [round(v * 1e6) for v in totals[arm][timer + "_ms"]] for arm in arms}
+        rows[timer] = dict(total=compare_runs(totals_ns.get), queries=cases_by_key)
+    return rows
+
+
 def replay(root, oracle):
     digest, pre_gate = CAPTURES[root.name]
     capture = inventory(root, digest)
@@ -231,6 +265,8 @@ def replay(root, oracle):
         summary["relative_to_main"] = controls(summary["builds"], quantities)
         if root.name in CONTRASTS:
             summary["contrasts"] = contrasts(CONTRASTS[root.name], meta, summary, quantities, cases)
+        if root.name == "shared-layout-v4":
+            summary["cap_replicates"] = cap_replicates(cases, quantities, meta)
         builds = summary["builds"]
         summary["joint_median_wins"] = [arm for arm, cost in builds.items()
             if cost["store_bytes"] < builds["main"]["store_bytes"]

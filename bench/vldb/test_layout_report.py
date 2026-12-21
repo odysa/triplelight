@@ -337,6 +337,17 @@ class LayoutReceipt(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "different paired"):
             case_effects(before, after)
 
+    def test_replicated_limit_separation_exceeds_both_same_store_spreads(self):
+        from layout_study import separate_caps
+        lo = [100, 101, 101, 102]
+        hi = [105, 106, 106, 107]
+        self.assertEqual(separate_caps(lo, hi)["result"], "slower")
+        self.assertEqual(separate_caps(hi, lo)["result"], "faster")
+        for shifted in ([104, 105, 105, 106], [100, 120, 121, 122], [105, 106, 106, 108]):
+            self.assertEqual(separate_caps(lo, shifted)["result"], "unresolved")
+        with self.assertRaisesRegex(RuntimeError, "four launches"):
+            separate_caps(lo, hi[:-1])
+
     def test_changed_seal(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
