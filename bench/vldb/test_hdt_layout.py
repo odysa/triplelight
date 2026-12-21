@@ -227,6 +227,31 @@ class Layout(unittest.TestCase):
         self.assertEqual(h.cool(lambda: next(mixed)), [17, 12, 11])
         self.assertEqual(h.cool(lambda: next(success)), [8, 0])
 
+    def test_absent_io_is_neither_zero_nor_a_successful_build(self):
+        with patch.object(Path, "read_text", side_effect=PermissionError):
+            self.assertIsNone(h.io_counters(123))
+        p = h.Peaks()
+        sample = [3, 15, 11, 0, 26, 80, 4]
+        p.observe([*sample, None, None])
+        self.assertIsNone(p.report()["observed_read"])
+        self.assertIsNone(p.report()["observed_write"])
+        with self.assertRaisesRegex(ValueError, "sample"):
+            p.observe([*sample, 0, None])
+        p.observe([*sample, 0, 7])
+        p.observe([*sample, None, None])
+        self.assertEqual(p.report()["observed_read"], 0)
+        self.assertEqual(p.report()["observed_write"], 7)
+        with tempfile.TemporaryDirectory() as work:
+            root = mock_import(Path(work) / "trial", "main", 1)
+            receipt = json.loads((root / "receipt.json").read_bytes())
+            c.phase(root, receipt, "build")
+            receipt["build"]["process_io"] = None
+            with self.assertRaisesRegex(ValueError, "process IO"):
+                c.phase(root, receipt, "build")
+            failed = c.phase(root, receipt, "build", require_success=False)
+            self.assertIsNone(failed["read_bytes"])
+            self.assertIsNone(failed["write_bytes"])
+
     def test_peaks_are_pointwise(self):
         p = h.Peaks()
         p.observe([0, 5, 2, 10, 17, 98, 5, 2, 4])
@@ -283,8 +308,8 @@ class Layout(unittest.TestCase):
                 self.assertEqual(item["status"], -15 if low else code)
                 self.assertEqual(item["low_space"], bool(low))
                 self.assertFalse(item["timed_out"])
-                self.assertIn("read_bytes", item["process_io"])
-                self.assertIn("write_bytes", item["process_io"])
+                if item["process_io"] is not None:
+                    self.assertTrue(h.measured_io(item["process_io"]))
                 self.assertGreater(item["wall_ns"], 0)
                 ledger = h.Peaks()
                 with gzip.open(root / f"{name}.jsonl.gz", "rt") as stream:

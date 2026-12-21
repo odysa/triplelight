@@ -176,4 +176,14 @@ On Apple Silicon with Homebrew, set
 decoder tests if libzstd is outside the default search path.
 The two procfs tests run only on Linux.
 
+On Linux, reading another process's I/O counters can fail even for a
+direct child. A missing read/write pair is recorded as two JSON nulls.
+Sample maxima use only observed pairs, including genuine zeros, and
+remain null if no counters are available. The sample after process exit
+covers disk usage only. The child is still reaped and the phase preserved.
+A successful import or deep verification must include all six unsigned
+process counters taken before reaping. The failure replay accepts an
+explicitly unavailable final observation. The publication replay rejects
+it. Counts from wait4 remain separate.
+
 [Mirrored experiment plan and independent gate receipts](../bench/results/hdt-mirror-v1/)

@@ -35,8 +35,7 @@ def phase(root, receipt, name, require_success=True):
               and p["pid"] > 0 and p["start_ns"] > 0 and p["timeout_s"] == h.TIMEOUT[name]
               and all(math.isfinite(p[v]) and p[v] >= 0 for v in ("user_s", "sys_s")), "timing")
     io = p["process_io"]
-    h.require(all(type(io[k]) is int and io[k] >= 0 for k in
-                  ("read_bytes", "write_bytes", "rchar", "wchar", "syscr", "syscw"))
+    h.require((not require_success and io is None or h.measured_io(io))
               and min(p["input_blocks"], p["output_blocks"]) >= 0, "process IO")
     if require_success:
         h.require(p["status"] == 0 and p["low_space"] is False and p["timed_out"] is False
@@ -51,7 +50,8 @@ def phase(root, receipt, name, require_success=True):
     return dict(cold=history[-1] == 0, seconds=p["wall_ns"] / 1e9, rss=p["peak_rss"],
                 status=p["status"], timed_out=p["timed_out"], low_space=p["low_space"],
                 over_soft_cap=p["over_soft_cap"], cpu_s=p["user_s"] + p["sys_s"],
-                read_bytes=io["read_bytes"], write_bytes=io["write_bytes"],
+                read_bytes=None if io is None else io["read_bytes"],
+                write_bytes=None if io is None else io["write_bytes"],
                 temporary=p["max_temporary"], total=p["max_allocated"], min_free=p["min_free"],
                 biggest_gap_ms=p["max_gap_ns"] / 1e6)
 
