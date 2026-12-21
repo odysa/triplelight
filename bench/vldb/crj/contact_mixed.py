@@ -71,11 +71,11 @@ def contract(data, old):
             require(d["saturation_opened"] == d["window_resumed"], "uncredited active row")
 
 
-def verify(data, cap):
+def verify_inputs(data, cap, panel):
     meta = data["meta"]
     if cap is None:
         old = read(PRIOR / "classes.json.gz")
-        counts = study.verify(data, PANEL)
+        counts = study.verify(data, panel)
     else:
         old = read(PRIOR / "degree-128.json.gz")
         require(
@@ -85,20 +85,25 @@ def verify(data, cap):
         require("first" not in meta and cap in baseline.CAPS, "wrong structural selection")
         expected = dict(
             old["meta"],
-            source=SOURCE,
-            tree=TREE,
+            source=panel.pin[0],
+            tree=panel.pin[1],
             binaries=meta["binaries"],
             compiler=meta["compiler"],
         )
-        counts = degrees.verify_against(data, PANEL, expected)
-        baseline.verify_workers(data, cap, PANEL)
+        counts = degrees.verify_against(data, panel, expected)
+        baseline.verify_workers(data, cap, panel)
     require(meta["db"] == old["meta"]["db"], "different compact store")
+    return counts, old
+
+
+def verify(data, cap):
+    counts, old = verify_inputs(data, cap, PANEL)
     contract(data, old)
     return counts
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def run(panel, check, title):
+    parser = argparse.ArgumentParser(description=title)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--release", type=Path)
     parser.add_argument("--inputs", type=Path)
@@ -113,14 +118,14 @@ def main():
             require(args.release and args.inputs, "need worker and database")
             release, base = args.release.resolve(), args.inputs.resolve()
             if limit is None:
-                study.capture(release, base, root / key, PANEL)
+                study.capture(release, base, root / key, panel)
                 data = study.packed(root / key)
             else:
-                baseline.capture(release, base, root / key, limit, panel=PANEL)
-                data = baseline.packed(root / key, panel=PANEL)
+                baseline.capture(release, base, root / key, limit, panel=panel)
+                data = baseline.packed(root / key, panel=panel)
             archive(data, path)
-        print(key, verify(read(path), limit))
+        print(key, check(read(path), limit))
 
 
 if __name__ == "__main__":
-    main()
+    run(PANEL, verify, __doc__)
