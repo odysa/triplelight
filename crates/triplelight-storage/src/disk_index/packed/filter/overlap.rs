@@ -16,6 +16,7 @@ enum Policy {
     Source,
     All,
     Words,
+    Coverage,
 }
 
 fn configured() -> Policy {
@@ -26,6 +27,7 @@ fn configured() -> Policy {
         Ok("source") => Policy::Source,
         Ok("all") => Policy::All,
         Ok("words") => Policy::Words,
+        Ok("coverage") => Policy::Coverage,
         _ => Policy::Off,
     })
 }
@@ -77,12 +79,14 @@ impl Domain {
         inputs: impl Iterator<Item = (&'a DiskIndex<3>, Key, &'a Range<u64>)>,
         check: &dyn Fn(),
     ) -> io::Result<Option<Self>> {
-        let policy = configured();
-        // A progressive entry is keyed by the original prefix. Leave its
-        // admission and complete frame coverage unchanged.
-        if policy == Policy::Off || progressive {
-            return Ok(Some(Self::FULL));
-        }
+        // Only the explicit coverage control combines the per-request
+        // bounds with an independently keyed persistent projection.
+        let policy = match configured() {
+            Policy::Coverage => Policy::Words,
+            Policy::Off => return Ok(Some(Self::FULL)),
+            _ if progressive => return Ok(Some(Self::FULL)),
+            other => other,
+        };
         let mut common = Self {
             policy,
             ..Self::FULL

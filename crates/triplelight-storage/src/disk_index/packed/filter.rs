@@ -278,11 +278,12 @@ impl Batch {
     fn covered(
         &mut self,
         target: &Target<'_>,
+        rows: &Range<u64>,
         windows: &[Range<usize>],
         check: &dyn Fn(),
     ) -> io::Result<(u64, u64, usize)> {
         let requested: usize = windows.iter().map(Range::len).sum();
-        let (reads, direct) = target.restrict(&mut self.candidates, windows, check)?;
+        let (reads, direct) = target.restrict(&mut self.candidates, rows, windows, check)?;
         let reused = requested
             .checked_sub(reads)
             .ok_or_else(|| invalid("excess coverage reads"))?;
@@ -473,7 +474,7 @@ impl Boundary {
 enum Projection<'a> {
     Uncached,
     Complete(Arc<Posting>),
-    Deferred,
+    Deferred(Range<u64>),
     Partial(Target<'a>),
 }
 
@@ -521,6 +522,14 @@ impl<'a> Interval<'a> {
         let Some(domain) = Domain::select(progressive, inputs, check)? else {
             return Ok(None);
         };
+        // The cache entry, its bitmap origin and the reuse history always
+        // refer to the original prefix. Capture this identity before any
+        // per-request frame restriction changes the read allowance.
+        if progressive {
+            for side in &mut *targets {
+                side.projection = Projection::Deferred(side.prefix.rows.clone());
+            }
+        }
         if let Some((lo, hi)) = domain.selected(true) {
             self.prefix.enclose(lo, hi)?;
         }
@@ -636,13 +645,13 @@ impl<'a> Interval<'a> {
             .windows(&mut self.cursor, batch.endpoints(), Mode::Fence, windows);
         // The first live batch requests admission exactly once per target.
         // A refused request still uses the windows already selected here.
-        if matches!(self.projection, Projection::Deferred) {
-            self.projection =
-                Target::selected(self.index, self.prefix.key, &self.prefix.rows, windows)?
-                    .map_or(Projection::Uncached, Projection::Partial);
+        if let Projection::Deferred(full) = &self.projection {
+            self.projection = Target::selected(self.index, self.prefix.key, full, windows)?
+                .map_or(Projection::Uncached, Projection::Partial);
         }
         if let Projection::Partial(parts) = &self.projection {
-            let (reused, reads, direct) = batch.covered(parts, windows, check)?;
+            let (reused, reads, direct) =
+                batch.covered(parts, &self.prefix.rows, windows, check)?;
             self.reused += reused;
             self.visits += reads;
             self.direct += direct;
@@ -710,12 +719,10 @@ pub(super) fn many(
         return Ok(None);
     };
     for side in &mut *rest {
-        if matches!(mode, Multi::Adaptive | Multi::Progressive) {
-            side.projection = match side.prefix.pool.lookup(side.prefix.key)? {
-                Some(hit) => Projection::Complete(hit),
-                None if matches!(mode, Multi::Progressive) => Projection::Deferred,
-                None => Projection::Uncached,
-            };
+        if matches!(mode, Multi::Adaptive | Multi::Progressive)
+            && let Some(hit) = side.prefix.pool.lookup(side.prefix.key)?
+        {
+            side.projection = Projection::Complete(hit);
         } else if matches!(mode, Multi::Carry) {
             side.boundary = Some(Boundary::default());
         }
@@ -926,11 +933,8 @@ pub(super) fn pair(
     let mut windows = Vec::with_capacity(batching.slots());
     let mut live = Vec::new();
     let mut count = 0;
-    if matches!(route, Mode::Progressive) {
-        if scratch::by_role() {
-            live.reserve_exact(batching.slots());
-        }
-        probe.projection = Projection::Deferred;
+    if matches!(route, Mode::Progressive) && scratch::by_role() {
+        live.reserve_exact(batching.slots());
     }
     let source_direct = scan.drive(span, batching, domain, check, |batch, more| {
         if matches!(route, Mode::Progressive) {
