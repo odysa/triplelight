@@ -12,7 +12,7 @@ use crate::{block_codec, model::TermId};
 use sha2::{Digest, Sha256};
 use std::{io, ops::Range};
 
-const READ_BYTES: usize = 256 << 10;
+pub(super) const READ_BYTES: usize = 256 << 10;
 
 thread_local! {
     /// Per-thread scratch buffer for raw on-disk block bytes, avoiding a heap allocation on every cache miss.

@@ -1,11 +1,14 @@
 //! Build a POS projection of an immutable OSP stream. Within a predicate,
 //! OSP is already in (object, subject) order. PSO supplies exact bucket
-//! boundaries. Scatter to one partial block per predicate and flush full
-//! blocks immediately. The directory maps physical order back to POS.
+//! boundaries. Scatter to partial blocks by predicate. The default writer
+//! flushes at completion. The optional planner controls physical order.
 //!
 //! If every row of a logical POS block is a contiguous OSP interval, the
 //! block can instead name that interval. A reference checksums both source
 //! frames, including any unprojected rows. No references to references.
+mod cost;
+mod output;
+
 use super::{BLOCK_ROWS, BlockIdBuildHasher, DiskIndex, Format, HEADER, IndexVersion, invalid, shared};
 use crate::{block_codec, model::TermId};
 use sha2::{Digest, Sha256};
@@ -19,12 +22,14 @@ use std::{
 
 const ROWS: usize = BLOCK_ROWS as usize;
 type Key = [TermId; 3];
+type Buckets = HashMap<TermId, Range<u64>>;
+const PER_PREDICATE: usize = 16 << 10;
 
 impl DiskIndex<3> {
     /// Decode only PSO boundary blocks to recover each predicate's range.
     /// For bounded ingestion, decline the plan before creating the destination
     /// if partial block storage for the distinct predicates would be too large.
-    fn buckets(&self, limit: usize) -> io::Result<Option<HashMap<TermId, Range<u64>>>> {
+    fn buckets(&self, limit: usize) -> io::Result<Option<Buckets>> {
         let mut next = 0;
         let mut ranges = HashMap::<TermId, Range<u64>>::default();
         let mut head = None;
@@ -90,21 +95,20 @@ pub(crate) fn transpose_pos(
     }
     // At most two unfinished blocks per predicate (including a block
     // straddling several predicates) plus routing and table overhead.
-    let Some(mut ranges) = pso.buckets(budget / (16 << 10))? else {
+    let Some(ranges) = pso.buckets(budget / PER_PREDICATE)? else {
         return Ok(None);
     };
     drop(pso);
     let Some(osp) = DiskIndex::projection_source(&dir.join("osp"))? else {
         return Ok(None);
     };
-    let path = dir.join("pos");
-    let mut out = BufWriter::with_capacity(
-        256 * 1024,
-        OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&path)?,
-    );
+    if let Some(policy) = output::Policy::configured()? {
+        return policy.build(dir, osp, ranges, share, budget);
+    }
+    immediate(dir, osp, ranges, share)
+}
+
+fn encoding(osp: &DiskIndex<3>) -> io::Result<([u8; HEADER as usize], IndexVersion)> {
     let mut header = [0; HEADER as usize];
     // Local frames and borrowed OSP frames share a decoder, selected
     // solely by the projection header, including after process restart.
@@ -116,50 +120,53 @@ pub(crate) fn transpose_pos(
     header[..8].copy_from_slice(magic);
     header[8..16].copy_from_slice(&osp.len().to_le_bytes());
     header[16..].copy_from_slice(&BLOCK_ROWS.to_le_bytes());
+    Ok((header, version))
+}
+
+fn directory_entry(id: u32, last: Key, crc: u32, length: u32) -> [u8; 36] {
+    let mut entry = [0; 36];
+    for (term, bytes) in last.iter().zip(entry[..24].as_chunks_mut::<8>().0) {
+        bytes.copy_from_slice(&term.0.to_le_bytes());
+    }
+    entry[24..28].copy_from_slice(&crc.to_le_bytes());
+    entry[28..32].copy_from_slice(&length.to_le_bytes());
+    entry[32..].copy_from_slice(&id.to_le_bytes());
+    entry
+}
+
+fn immediate(
+    dir: &Path,
+    osp: DiskIndex<3>,
+    ranges: Buckets,
+    share: bool,
+) -> io::Result<Option<[u8; 32]>> {
+    let (header, version) = encoding(&osp)?;
+    let path = dir.join("pos");
+    let mut out = BufWriter::with_capacity(
+        256 * 1024,
+        OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(&path)?,
+    );
     out.write_all(&header)?;
     let mut directory = Vec::with_capacity(osp.block_count() * 36);
-    let mut partial = HashMap::<u32, Partial>::default();
-    let mut rank = 0;
-    osp.visit_uncached(0..osp.block_count(), |rows| {
-        for &[o, s, p] in rows {
-            let pos = ranges
-                .get_mut(&p)
-                .and_then(Iterator::next)
-                .ok_or_else(|| invalid("unexpected OSP predicate"))?;
-            let id = (pos / BLOCK_ROWS) as u32;
-            let n = (osp.len() - u64::from(id) * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
-            let b = partial.entry(id).or_insert_with(Partial::empty);
-            b.push((pos % BLOCK_ROWS) as usize, rank, [p, o, s]);
-            rank += 1;
-            if b.filled == n {
-                let rows = &b.rows[..n];
-                let local;
-                let borrowed;
-                let bytes: &[u8] = if b.contiguous && share {
-                    borrowed = osp.reference(b.first, n);
-                    &borrowed
-                } else {
-                    local = version.encode(rows)?;
-                    &local
-                };
-                out.write_all(bytes)?;
-                for term in rows[n - 1] {
-                    directory.extend_from_slice(&term.0.to_le_bytes())
-                }
-                directory.extend_from_slice(&block_codec::crc32c(bytes).to_le_bytes());
-                directory.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
-                directory.extend_from_slice(&id.to_le_bytes());
-                partial.remove(&id);
-            }
-        }
+    scatter(&osp, ranges, |id, rows, start| {
+        let local;
+        let borrowed;
+        let bytes: &[u8] = if let Some(first) = start.filter(|_| share) {
+            borrowed = osp.reference(first, rows.len());
+            &borrowed
+        } else {
+            local = version.encode(rows)?;
+            &local
+        };
+        out.write_all(bytes)?;
+        let crc = block_codec::crc32c(bytes);
+        let entry = directory_entry(id, rows[rows.len() - 1], crc, bytes.len() as u32);
+        directory.extend_from_slice(&entry);
         Ok(())
     })?;
-    if !partial.is_empty()
-        || ranges.values().any(|r| !r.is_empty())
-        || directory.len() != osp.block_count() * 36
-    {
-        return Err(invalid("incomplete POS projection"));
-    }
     drop(osp);
     out.write_all(&directory)?;
     let footer = Sha256::new()
@@ -173,6 +180,42 @@ pub(crate) fn transpose_pos(
     Ok(Some(DiskIndex::<3>::open(path)?.identity()))
 }
 
+fn scatter(
+    osp: &DiskIndex<3>,
+    mut ranges: Buckets,
+    mut emit: impl FnMut(u32, &[Key], Option<u64>) -> io::Result<()>,
+) -> io::Result<()> {
+    let mut partial = HashMap::<u32, Partial>::default();
+    let mut rank = 0;
+    let mut filled = 0;
+    osp.visit_uncached(0..osp.block_count(), |rows| {
+        for &[o, s, p] in rows {
+            let pos = ranges
+                .get_mut(&p)
+                .and_then(Iterator::next)
+                .ok_or_else(|| invalid("unexpected OSP predicate"))?;
+            let id = (pos / BLOCK_ROWS) as u32;
+            let n = (osp.len() - u64::from(id) * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
+            let b = partial.entry(id).or_insert_with(Partial::empty);
+            b.push((pos % BLOCK_ROWS) as usize, rank, [p, o, s]);
+            rank += 1;
+            if b.filled == n {
+                emit(id, &b.rows[..n], b.contiguous.then_some(b.first))?;
+                filled += 1;
+                partial.remove(&id);
+            }
+        }
+        Ok(())
+    })?;
+    if !partial.is_empty()
+        || ranges.values().any(|r| !r.is_empty())
+        || filled != osp.block_count()
+    {
+        return Err(invalid("incomplete POS projection"));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,7 +223,7 @@ mod tests {
     use std::fs::{self, File};
     use std::os::unix::fs::FileExt;
 
-    fn prepare(dir: &Path, keys: &[[u64; 3]]) -> Vec<Key> {
+    pub(super) fn prepare(dir: &Path, keys: &[[u64; 3]]) -> Vec<Key> {
         let mut pos = Vec::new();
         for (name, order) in [("pso", [0, 2, 1]), ("osp", [1, 2, 0]), ("pos", [0, 1, 2])] {
             pos = keys
