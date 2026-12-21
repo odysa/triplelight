@@ -20,6 +20,10 @@ SUCCINCT = {
 }
 ABLATIONS = (
     *SUCCINCT,
+    "G-role",
+    "G-joint",
+    "G-role-fold",
+    "G-joint-fold",
     "E-anchors",
     "E-anchors-fold",
     "E-pruned",
