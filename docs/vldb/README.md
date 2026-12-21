@@ -19,9 +19,11 @@ end-to-end cost.
 * [Directory bounds](navigation.md) separate queries answered from a
   fixed summary from queries that decide whether to continue after
   probing the graph. The [finite check](navigation.py) tests both.
-  A [general rate bound](directory-rate.md) and a
-  [packed storage study](directory-shifts.md) show how much the
-  remaining payload and the public tables matter.
+  A [general rate bound](directory-rate.md) prices the directory.
+  The [joint bound](directory-joint.md) prices the rest of the
+  store at this rate and gives the full one-bit tradeoff. A
+  [packed storage study](directory-shifts.md) counts metadata
+  and public tables in finite implementations.
 * [The experiment ledger](experiments.md) regenerates the measured
   denominators, the storage frontier and conditional space budgets
   from checked campaign reports.

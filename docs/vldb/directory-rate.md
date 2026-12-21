@@ -196,6 +196,10 @@ $u_*$. At $t=m$ a directory can carry nearly all the information
 when $b$ is small. Calling its contents mere navigation would obscure
 that fact.
 
+The [joint lower bound](directory-joint.md) shows when this payload
+rate is necessary. It also prices the extra directory space required
+to attain the graph entropy with one-bit fast queries.
+
 ## Construction and public storage
 
 A directory state selects one public center. Public data are free
