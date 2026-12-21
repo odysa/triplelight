@@ -242,7 +242,9 @@ impl Matrix {
         policy: Policy,
         demand: impl Fn(usize, usize) -> u16,
     ) -> Self {
-        if [Strategy::Bands, Strategy::Balanced, Strategy::Anchors].contains(&policy.strategy) {
+        if [Strategy::Bands, Strategy::Balanced].contains(&policy.strategy)
+            || policy.strategy.addressed()
+        {
             Self::Bands(Bands::build(dims, pairs, policy, demand))
         } else {
             Self::Slots(Slots::build(dims, pairs, policy, demand))
@@ -271,8 +273,8 @@ impl Matrix {
 
     pub(super) fn open(src: &mut Input, dims: [usize; 2], count: usize) -> io::Result<Self> {
         let kind = src.u8()?;
-        if kind == 5 || kind == 6 {
-            Ok(Self::Bands(Bands::open(src, dims, count, kind == 6)?))
+        if (5..=7).contains(&kind) {
+            Ok(Self::Bands(Bands::open(src, dims, count, kind)?))
         } else {
             Ok(Self::Slots(Slots::open(src, dims, count, kind)?))
         }

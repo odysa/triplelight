@@ -3,6 +3,7 @@
 //! An inverse route lists occupied bands, with no local row positions.
 mod choice;
 mod inverse;
+mod pruning;
 mod stream;
 use super::{
     image::{guard, Field, Input, Sink},
@@ -10,6 +11,7 @@ use super::{
     Policy, Strategy,
 };
 use crate::contract::Work;
+use pruning::{Guide, Mask};
 use std::{io, ops::Range};
 use stream::{Hits, Stream, Writer};
 
@@ -68,6 +70,7 @@ pub(super) struct Bands {
     targets: Packed,
     tags: inverse::Inverse,
     data: Stream,
+    guide: Option<Guide>,
 }
 
 impl Bands {
@@ -77,7 +80,7 @@ impl Bands {
         policy: Policy,
         demand: impl Fn(usize, usize) -> u16,
     ) -> Self {
-        let bits = choice::choose(dims, &pairs, policy, demand);
+        let bits = choice::choose(dims, &pairs, policy, &demand);
         let groups = dims[0].div_ceil(1 << bits);
         let mut occurrence_at = vec![0; groups];
         let mut target_at = vec![0; groups];
@@ -99,7 +102,8 @@ impl Bands {
         let occurrences = Ends::take(&mut occurrence_at);
         let distinct = Ends::take(&mut target_at);
         let mut targets = vec![0; n];
-        let fast = policy.strategy == Strategy::Anchors;
+        let fast = policy.strategy.addressed();
+        let guided = policy.strategy == Strategy::Pruned;
         let mut tags = inverse::Writer::new(fast, groups, dims[1], pairs.len(), n);
         let mut inverse_count = Vec::with_capacity(dims[1]);
         let mut data = Writer::new(bits, pairs.len());
@@ -112,6 +116,11 @@ impl Bands {
                 let last = next == NONE || pairs[next as usize][0] >> bits != row >> bits;
                 start.get_or_insert(occurrence_at[g]);
                 data.push(occurrence_at[g], row as usize, last);
+                if guided {
+                    // The next pointer is now dead. This input slot is
+                    // still in source order, ready for row-level pricing.
+                    pairs[slot as usize][1] = (occurrence_at[g] / 64) as u32;
+                }
                 occurrence_at[g] += 1;
                 if last {
                     targets[target_at[g]] = column as u64;
@@ -132,9 +141,11 @@ impl Bands {
             targets: Packed::new(&targets),
             tags: tags.finish(groups, dims[1]),
             data: data.finish(),
+            guide: guided.then(|| Guide::build(bits, &pairs, policy.prices, |i| demand(0, i))),
         };
         debug_assert_eq!(
-            choice::price(bits, dims, pairs.len(), n, fast),
+            choice::price(bits, dims, pairs.len(), n, fast)
+                + result.guide.as_ref().map_or(0, Guide::bytes),
             result.encoded_bytes()
         );
         result
@@ -148,20 +159,29 @@ impl Bands {
     }
 
     pub(super) fn save(&self, sink: &mut Sink) -> io::Result<()> {
-        sink.put(&[self.tags.kind(), self.bits as u8], Field::Frame)?;
+        let kind = if self.guide.is_some() {
+            7
+        } else {
+            self.tags.kind()
+        };
+        sink.put(&[kind, self.bits as u8], Field::Frame)?;
         self.occurrences.save(sink, Field::Data)?;
         self.distinct.save(sink, Field::Index)?;
         self.inverse.save(sink, Field::Index)?;
         self.targets.save(sink, Field::Data)?;
         self.tags.save(sink)?;
-        self.data.save(sink)
+        self.data.save(sink)?;
+        if let Some(g) = &self.guide {
+            g.save(sink)?;
+        }
+        Ok(())
     }
 
     pub(super) fn open(
         src: &mut Input,
         dims: [usize; 2],
         count: usize,
-        fast: bool,
+        kind: u8,
     ) -> io::Result<Self> {
         let bits = usize::from(src.u8()?);
         guard(bits <= choice::MAX_BITS)?;
@@ -173,14 +193,20 @@ impl Bands {
         let (inverse, t) = Ends::open(src, dims[1], count)?;
         guard(t == m)?;
         let targets = Packed::open(src)?;
-        let tags = inverse::Inverse::open(src, fast, groups, dims[1], count, m)?;
+        let tags = inverse::Inverse::open(src, kind >= 6, groups, dims[1], count, m)?;
         guard(targets.len() == m)?;
         let mut w = Work::default();
         for i in 0..m {
             guard(targets.get(i, &mut w) < dims[1] as u64)?;
         }
         let data = Stream::open(src, bits, count, m)?;
+        let guide = if kind == 7 {
+            Some(Guide::open(src, dims[0], bits, &occurrences)?)
+        } else {
+            None
+        };
         Ok(Self {
+            guide,
             bits,
             occurrences,
             distinct,
@@ -197,15 +223,24 @@ impl Bands {
         })
     }
 
-    fn row_span(&self, row: usize, limits: Range<usize>, w: &mut Work) -> Range<usize> {
+    fn row_span(
+        &self,
+        row: usize,
+        limits: Range<usize>,
+        w: &mut Work,
+    ) -> (Range<usize>, Option<Mask<'_>>) {
         let g = row >> self.bits;
         let span = self.occurrences.range(g, w);
         if limits.is_empty() {
-            return 0..0;
+            return (0..0, None);
         }
+        let mask = self
+            .guide
+            .as_ref()
+            .and_then(|guide| guide.find(row, &span, w));
         w.read_bytes += 4;
         if limits.start == 0 && limits.end == self.inverse.len() {
-            return span;
+            return (span, mask);
         }
         let entries = self.distinct.range(g, w);
         let locate = |rank, w: &mut Work| {
@@ -218,7 +253,7 @@ impl Bands {
                 self.data.position(q, w)
             }
         };
-        locate(limits.start, w)..locate(limits.end, w)
+        (locate(limits.start, w)..locate(limits.end, w), mask)
     }
 
     pub(super) fn stripe(
@@ -230,8 +265,8 @@ impl Bands {
     ) -> BandStripe<'_> {
         w.read_bytes += 1;
         let route = if side == 0 {
-            let range = self.row_span(origin, limits, w);
-            let hits = self.data.hits(range.clone(), origin, origin);
+            let (range, mask) = self.row_span(origin, limits, w);
+            let hits = self.data.hits(range.clone(), origin, origin).pruned(mask);
             Path::Row {
                 range,
                 origin,
@@ -342,12 +377,8 @@ impl BandStripe<'_> {
     }
 
     pub(super) fn count(&mut self, w: &mut Work) -> u64 {
-        if let Path::Row { origin, range, .. } = &self.route {
-            return self
-                .grid
-                .data
-                .hits(range.clone(), *origin, *origin)
-                .count(w);
+        if let Path::Row { hits, .. } = &mut self.route {
+            return hits.count(w);
         }
         let mut total = 0;
         while self.next(w).is_some() {
@@ -364,12 +395,14 @@ impl BandStripe<'_> {
     ) -> Option<u64> {
         let (
             Path::Row {
-                range, origin: a, ..
+                range,
+                origin: a,
+                hits: u,
             },
             Path::Row {
                 range: r,
                 origin: b,
-                ..
+                hits: v,
             },
         ) = (&self.route, &other.route)
         else {
@@ -378,7 +411,7 @@ impl BandStripe<'_> {
         if !std::ptr::eq(self.grid, other.grid) || range != r {
             return None;
         }
-        let mut hits = self.grid.data.hits(range.clone(), *a, *b);
+        let mut hits = self.grid.data.hits(range.clone(), *a, *b).combined(u, v);
         let Some(emit) = send.as_mut() else {
             return Some(hits.count(w));
         };

@@ -126,7 +126,7 @@ pub(super) fn choose(
                 bits,
                 dims,
                 balanced.then_some(policy.prices),
-                policy.strategy == Strategy::Anchors,
+                policy.strategy.addressed(),
             )
         })
         .unwrap()

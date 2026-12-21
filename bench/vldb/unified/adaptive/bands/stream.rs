@@ -6,6 +6,7 @@ use super::super::{
     image::{guard, Field, Input, Sink},
     packed::{lower, Packed},
 };
+use super::pruning::Mask;
 use crate::contract::Work;
 use std::{io, ops::Range};
 
@@ -161,6 +162,7 @@ impl Stream {
         let b = last & mask;
         Hits {
             stream: self,
+            masks: [None, None],
             span,
             a: a.min(b),
             b: a.max(b),
@@ -176,6 +178,7 @@ impl Stream {
 /// ranks. Counting stays entirely on the bit planes and terminators.
 pub(super) struct Hits<'a> {
     stream: &'a Stream,
+    masks: [Option<Mask<'a>>; 2],
     span: Range<usize>,
     a: usize,
     b: usize,
@@ -192,10 +195,46 @@ fn propagate(ends: u64, marks: u64, borrow: &mut bool) -> u64 {
     v ^ ends
 }
 
-impl Hits<'_> {
+impl<'a> Hits<'a> {
+    pub(super) fn pruned(mut self, mask: Option<Mask<'a>>) -> Self {
+        self.masks[0] = mask;
+        self
+    }
+    pub(super) fn combined(mut self, a: &Self, b: &Self) -> Self {
+        if a.masks[0].is_some() && b.masks[0].is_some() {
+            self.masks = [a.masks[0], b.masks[0]];
+        }
+        self
+    }
+    fn next_block(&mut self, w: &mut Work) -> Option<usize> {
+        let first = self.span.start / 64;
+        let Some(mask) = self.masks[0] else {
+            return Some(first);
+        };
+        let a = mask.next(first, w);
+        let b = self.masks[1].and_then(|other| other.next(first, w));
+        let block = match (a, b) {
+            (Some(x), Some(y)) => x.min(y),
+            (Some(x), None) | (None, Some(x)) => x,
+            (None, None) => return None,
+        };
+        if block * 64 >= self.span.end {
+            return None;
+        }
+        if block > first {
+            // Empty chunks do not generate a borrow. They cancel an
+            // incoming borrow exactly when a terminal intervenes.
+            if self.borrow && self.stream.before(block, w) != self.stream.before(first, w) {
+                self.borrow = false;
+            }
+            self.span.start = block * 64;
+        }
+        Some(block)
+    }
+
     fn chunk(&mut self, w: &mut Work) -> Option<(usize, u64)> {
         while !self.span.is_empty() {
-            let block = self.span.start / 64;
+            let block = self.next_block(w)?;
             let start = block * 64;
             let limit = (start + 64).min(self.span.end);
             let live = (u64::MAX << (self.span.start - start)) & (u64::MAX >> (start + 64 - limit));
@@ -247,7 +286,7 @@ impl Hits<'_> {
         Some(self.before + (self.ends & preceding).count_ones() as usize)
     }
 
-    pub(super) fn count(mut self, w: &mut Work) -> u64 {
+    pub(super) fn count(&mut self, w: &mut Work) -> u64 {
         let mut count = u64::from(self.pending.count_ones());
         while let Some((_, hits)) = self.chunk(w) {
             count += u64::from(hits.count_ones());

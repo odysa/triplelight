@@ -155,6 +155,7 @@ fn all_binary_relations_orders_prefixes_ranges_and_mixed_tail_pairs() {
             (Strategy::Dual, true),
             (Strategy::Bands, false),
             (Strategy::Anchors, false),
+            (Strategy::Pruned, false),
             (Strategy::Balanced, false),
         ] {
             let r = checked(&rows, mode, replicas);
@@ -222,6 +223,7 @@ fn multi_tile_boundaries_and_disjoint_global_coordinates() {
         Strategy::Dual,
         Strategy::Bands,
         Strategy::Anchors,
+        Strategy::Pruned,
         Strategy::Balanced,
     ] {
         for copies in [false, true] {
@@ -233,6 +235,7 @@ fn multi_tile_boundaries_and_disjoint_global_coordinates() {
                         | Strategy::Margins
                         | Strategy::Bands
                         | Strategy::Anchors
+                        | Strategy::Pruned
                         | Strategy::Balanced
                 )
             {

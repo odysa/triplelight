@@ -112,3 +112,53 @@ fn exact_physical_price_all_widths_and_cross_chunk_borrow() {
     let selected = Bands::build(dims, input, options, |_, _| 0);
     assert_eq!(selected.encoded_bytes(), smallest);
 }
+
+#[test]
+fn skipped_chunks_preserve_a_borrow_only_when_the_target_continues() {
+    let mut input = Vec::new();
+    for i in 0..1024u32 {
+        for j in 0..4 {
+            if (i, j) != (0, 2) && (i, j) != (1023, 1) {
+                input.push([i, j]);
+            }
+        }
+    }
+    let mut traffic = Vec::new();
+    for strategy in [Strategy::Anchors, Strategy::Pruned] {
+        let policy = Policy {
+            strategy,
+            band_bits: Some(10),
+            ..Policy::default()
+        };
+        let grid = Bands::build([1024, 4], input.clone(), policy, |_, row| {
+            if row == 0 || row == 1023 {
+                u16::MAX
+            } else {
+                0
+            }
+        });
+        let mut work = Work::default();
+        let first = grid.stripe(0, 0, 0..4, &mut work);
+        let last = grid.stripe(0, 1023, 0..4, &mut work);
+        let mut seen = Vec::new();
+        let count = first.together(
+            &last,
+            &mut work,
+            Some(&mut |j, _| {
+                seen.push(j);
+                true
+            }),
+        );
+        assert_eq!(seen, [0, 3]);
+        assert_eq!(count, Some(2));
+        assert_eq!(last.together(&first, &mut work, None), Some(2));
+        traffic.push((grid.encoded_bytes(), work.read_bytes));
+        for (row, target) in [(0, vec![1, 3]), (1023, vec![2, 3])] {
+            let mut stripe = grid.stripe(0, row, 1..4, &mut work);
+            let values: Vec<_> = std::iter::from_fn(|| stripe.next(&mut work)).collect();
+            assert_eq!(values, target);
+        }
+    }
+    assert_eq!(traffic[1].0, traffic[0].0 + 4 + 2 * 16 + 2 * 8);
+    assert!(traffic[1].1 < traffic[0].1);
+}

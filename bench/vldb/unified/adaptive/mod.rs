@@ -30,6 +30,13 @@ pub enum Strategy {
     Bands,
     Balanced,
     Anchors,
+    Pruned,
+}
+
+impl Strategy {
+    fn addressed(self) -> bool {
+        [Self::Anchors, Self::Pruned].contains(&self)
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
