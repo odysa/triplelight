@@ -78,6 +78,20 @@ the competing prototypes.
 | [HDT predicate families in RDF-TR](https://research.wu.ac.at/ws/files/18758092/HDTpp_journal_Submission_2019%20%288%29.pdf#page=18), [Tentris](https://link.springer.com/chapter/10.1007/978-3-030-62419-4_4) and [Hashing the Hypertrie, §§3–4](https://link.springer.com/chapter/10.1007/978-3-031-19433-7_4) | Shared subject signatures, type-enriched predicate families, tensor slices and deduplication of equal nodes have direct RDF precedents. | Disentangle repeated predicate sets, equal neighborhoods, repeated subrelations and identical query answers. Test collision-safe reconstruction, ordering, updates where claimed, and the irregular case with almost no sharing. |
 | [Qdags, §3.2](https://drops.dagstuhl.de/storage/00lipics/lipics-vol155-icdt2020/LIPIcs.ICDT.2020.21/LIPIcs.ICDT.2020.21.pdf#page=6), [Maneth and Peternek](https://doi.org/10.1016/j.is.2018.03.002) and [gRDF, §3](https://www.mdpi.com/1424-8220/22/7/2545) | Quadtree completion supports compact joins. Graph grammars compress repeated substructures and can directly answer reachability. RDF compression combining grammar replacement and K² structures exists. | Show what is shared across repeated blocks and what must expand for six sorted views. Measure the cost of an exact weighted path count, a bag-producing query, negative endpoints and certificate reuse. A grammar-size reduction alone cannot establish a query gain. |
 
+**Endpoint classes.** The proposed [role-class quotient](role-classes.md)
+can replace both endpoint alphabets by classes. Separate equal-row
+and equal-column partitions are established in
+[two-mode blockmodeling](https://www.analytictech.com/borgatti/papers/2modeconcepts.pdf#page=17).
+[Equivalent data vertices](https://www.vldb.org/pvldb/vol8/p617-ren.pdf#page=5)
+and [factorized RDF stars](https://arxiv.org/pdf/2003.05238#page=11)
+are direct precedents. Hashing the Hypertrie above covers equality
+of entire tensor slices. A bitmap and wavelet matrix for the
+nonminimum members specialize known binary relation methods. Compare
+the costs of ordered expansion and exact shared-term joins against
+one-sided and joint classes. Even with a diagonal quotient and fixed
+class sizes, [the assignment of labels](role-classes.md#exact-original-id-lookup)
+can cost nearly as much as both unindexed class streams.
+
 **Lower bounds.** [Golynski, SODA 2009](https://epubs.siam.org/doi/10.1137/1.9781611973068.69)
 studies succinct cell-probe bounds including access to a permutation
 and its inverse. [Garg et al., CCC 2026](https://doi.org/10.4230/LIPIcs.CCC.2026.41)
