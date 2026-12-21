@@ -46,7 +46,9 @@ def design():
     return [(mode, CAP, list(CASES)) for mode in audit.PANEL]
 
 
-def capture(args):
+def collect(args, plan, projection, *, frame_order=False):
+    """Build the synthetic store once and retain each private attempt before projecting."""
+    plan = tuple(plan)
     audit.setup()
     args.private.mkdir(mode=0o700)
     source, store = args.private / "input.nt", args.private / "store"
@@ -56,31 +58,49 @@ def capture(args):
     inputs = args.private / "inputs"
     cfg = argparse.Namespace(private=inputs, binary=args.binary, store=store,
                              revision=args.revision, stop_before=None)
-    audit.capture(cfg, pool, graph.count(b"\n"), design())
-    data = dict(builder=args.builder_revision, revision=args.revision, graph=digest(graph),
+    audit.capture(cfg, pool, graph.count(b"\n"), plan, frame_order=frame_order)
+    data = dict(revision=args.revision, graph=digest(graph),
                 worker_sha256=digest(args.binary.read_bytes()), builder_sha256=digest(args.builder.read_bytes()),
                 queries={key: digest(case.query) for key, case in pool.items()}, runs=[])
-    for mode, cap, keys in design():
+    for mode, cap, keys in plan:
         folder = inputs / f"{mode}-{cap}"
         attempts = audit.lines(folder / "attempts.jsonl")
         budgets = records(folder / "budget.jsonl", len(keys), cap)
         for sample, report in zip(attempts, budgets, strict=True):
             batch, = sample["batches"]
             if (sample["status"] != "ok" or sample["id_rows"] != sample["typed"][0]
-                    or batch["strategy"] != mode or batch["eligible"] is not True or batch["fallback"] is not False):
-                raise ValueError("failed planted attempt")
-            stats = {k: batch[k] for k in ("rows", "pairs", "peak_bytes", "replay_bytes", "events", "edges",
-                                          "retained_rows", "marked_rows", "complement") if k in batch}
+                    or batch["strategy"] != mode or batch["eligible"] is not True or batch["fallback"] is not False
+                    or batch["peak_bytes"] > report["peak_reserved_bytes"]):
+                raise ValueError(f"see retained {mode} attempt {sample['id']}")
             data["runs"].append(dict(id=sample["id"], policy=mode, start=sample["start"], typed=sample["typed"],
-                                     ordered_raw=sample["ordered_raw"], stats=stats, memory=report))
+                                     ordered_raw=sample["ordered_raw"], **projection(batch, report)))
+    return data
+
+
+def capture(args):
+    def project(batch, report):
+        stats = {k: batch[k] for k in ("rows", "pairs", "peak_bytes", "replay_bytes", "events", "edges",
+                                      "retained_rows", "marked_rows", "complement") if k in batch}
+        return dict(stats=stats, memory=report)
+
+    data = collect(args, design(), project)
+    data["builder"] = args.builder_revision
     with (args.private / "receipt.json").open("x") as output:
         print(json.dumps(data, sort_keys=True, indent=2), file=output)
 
 
-def verify(data):
+def signatures(answers):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "wdbench"))
     from run import canonical
 
+    expected = {}
+    for key, bindings in answers.items():
+        wire = dict(head=dict(vars=["x", "y"]), results=dict(bindings=bindings))
+        expected[key] = canonical(json.dumps(wire).encode(), False)
+    return expected
+
+
+def verify(data):
     graph, pool, answers = fixture()
     if (set(data) != {"builder", "revision", "graph", "worker_sha256", "builder_sha256", "queries", "runs"}
             or data["builder"] != BUILDER or data["revision"] != audit.REVISION
@@ -88,10 +108,7 @@ def verify(data):
             or data["graph"] != digest(graph)
             or data["queries"] != {key: digest(case.query) for key, case in pool.items()}):
         raise ValueError("planted worker or input changed")
-    expected = {}
-    for key, bindings in answers.items():
-        wire = dict(head=dict(vars=["x", "y"]), results=dict(bindings=bindings))
-        expected[key] = canonical(json.dumps(wire).encode(), False)
+    expected = signatures(answers)
     summary, identities = {}, {}
     plan = ((m, cap, i, key) for m, cap, keys in design() for i, key in enumerate(keys, 1))
     for row, (mode, cap, i, key) in zip(data["runs"], plan, strict=True):

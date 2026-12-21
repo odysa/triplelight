@@ -49,7 +49,7 @@ def setup():
     os.environ["RAYON_NUM_THREADS"] = "2"
 
 
-def capture(args, pool, triples, schedule):
+def capture(args, pool, triples, schedule, *, frame_order=False):
     # The process helpers use script-relative imports.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "wdbench"))
     from run import check_body, session
@@ -67,6 +67,7 @@ def capture(args, pool, triples, schedule):
         trace.touch(exist_ok=False)
         budget.touch(exist_ok=False)
         cfg = argparse.Namespace(store=args.store, crj=mode, dispatch_path=trace, memory_log=budget,
+                                 frame="control" if frame_order else None, frame_order=frame_order,
                                  timeout=60, grace=2, startup_timeout=200, cache_mb=1024, memory_mb=cap,
                                  max_bytes=536870912, max_rows=1_000_000,
                                  expected_triples=triples)
