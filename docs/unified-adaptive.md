@@ -1,0 +1,357 @@
+# Bidirectional storage through local edge ownership
+
+**Status.** This is a standalone ID-relation experiment for the joint
+TripleLight paper. It uses the [common contract](../bench/vldb/unified/contract.rs).
+The production engine, files and defaults do not depend on it.
+
+The question is whether choosing a storage direction separately for
+each edge pays for the work needed to find that edge in the opposite
+direction. Both directions share a physical directory and the same edge
+slots. A tile can buy a copy of just the missing part of a frequently
+requested neighborhood. The default experiment buys no copies.
+
+## Structure before and after
+
+```mermaid
+flowchart LR
+  A[Canonical term IDs] --> B[Independent sorted orders]
+  B --> C[SPO]
+  B --> D[PSO]
+  B --> E[OSP]
+  B --> F[POS or projected POS]
+  C --> G[Prefix and range readers]
+  D --> G
+  E --> G
+  F --> G
+  A --> H[Group by predicate and rank each axis]
+  H --> I{Occupied tiles dense enough}
+  I -->|No| J[Packed edge slots]
+  I -->|Yes| K[Pair tiles or disjoint owner masks]
+  K --> L[Opposite probe groups or priced residual copies]
+  J --> M[One slot directory with inverse addresses]
+  L --> M
+  M --> N[Two directions per predicate]
+  N --> O[Merge only when a free coordinate precedes P]
+  N --> P[Word intersection and multiplicity counts]
+```
+
+The first graph describes TripleLight's four common orders. The new
+prototype accepts sorted `[S,P,O]` triples of opaque u64 IDs, including
+zero and the maximum ID. It collapses adjacent duplicates. Ordering is
+numeric, so the caller must use the same term IDs for every layout. A
+predicate has at most 2³²−1 unique edges. This first implementation is
+an in-memory builder for 64-bit hosts. It does not contain an RDF term
+dictionary, a SPARQL parser, updates, named-graph support or an HTTP
+server. It tests ordered ID access and the common conjunctive operations.
+Index-only bytes must be augmented by the shared dictionary to obtain a
+whole-store number.
+
+## The physical relation
+
+For each predicate p, let S and O be the distinct sorted subject and
+object ID lists. Local coordinates i and j are ranks within S and O.
+For either axis X, store its first value and the packed column
+`X[i] − X[0] − i`. The residual is monotone and nonnegative. Consecutive
+IDs need no payload words. Every packed column uses one fixed bit
+width w, charges all final-word padding and has a four-byte length and
+one-byte width. Its length in bytes is
+
+```text
+B(n,w) = 5 + 8 ceil(n w / 64).
+```
+
+The relation is a sorted array of predicate partitions. Each partition
+uses one slot per edge in sparse mode or one slot per occupied 64×64
+tile in tiled mode. In both modes, slots are ordered by local row then
+column. For T slots and A active rows, let d(i) be the degree in slots.
+Store a packed column of inclusive cumulative degrees minus i+1.
+The column is monotone because every row is active. Repeat for the
+other axis. The first sequence encodes which slots belong to a row.
+The second partitions the inverse directory. Store the target column
+of each canonical slot, and the packed sequence of canonical slot
+ordinals in column-major order. Construct this sequence by stable
+counting scatter. Equal columns retain increasing rows.
+
+A reverse lookup reads an ordinal and finds its row by binary search
+in the first cumulative-degree column. Unit row degree for the entire
+relation eliminates that search. The inverse ordinals count as navigation.
+They carry up to T ceil(log₂ T) bits before rounding, which can approach
+another edge sequence for sparse relations. Reporting just the number
+of physical edge slots would obscure this cost.
+
+The initial automatic policy counts occupied tiles in one ordered pass.
+It selects sparse slots below twelve edges per occupied tile on average.
+A tiled partition stores local pairs in two-byte cells for up to 24 edges
+per tile. The fixed owner header alone costs 48 bytes. Larger tiles use
+the optimizer below. The thresholds are engineering controls. An exact
+within-tile result gives no optimality guarantee for this outer choice.
+
+### Masked tile invariant
+
+Let E be the set of occupied coordinates in a tile. Each edge has
+exactly one owner. For each row i and column j, let R[i] and C[j] be
+64-bit words of their owned incident edges. A coordinate is present
+precisely when one of bit j of R[i] and bit i of C[j] is set. They
+can never both be set. Zero owner words are omitted.
+
+The residual of a row is the set of its column-owned edges. For a
+nonempty residual, store either one byte marking the nonempty groups
+of eight column positions or one full word containing the residual.
+A column has the symmetric choices. For probes, read the active owner
+words in each marked group and extract the bit at the requested row.
+The directory and bits are exact. Empty positions within a marked
+group only cause extra reads. The output is the union of the owner's
+word and its disjoint residual. Group bits skip no match, and a copied
+residual contributes no second occurrence to the answer. The two
+readers thus reconstruct transposes of the same relation.
+
+Each tile has a one-byte kind. The masked body contains six 64-bit
+presence masks for owner rows and columns, probing rows and columns,
+and copied rows and columns. Rank in a presence mask locates the
+corresponding packed array entry. Owner words precede copy words,
+then probe bytes follow. For U nonempty owner masks, V nonempty
+residuals and H copied residuals, the tile size is exactly
+
+```text
+49 + 8 U + V + 7 H bytes.
+```
+
+The disjoint accounts are one framing byte, 48 + V − H navigation
+bytes, 8 U canonical payload bytes and 8 H replica bytes. Sparse pair
+tiles charge one framing byte and two payload bytes per edge.
+The tile directory stores one packed offset column of T+1 values plus
+an eight-byte body length. The sparse partition needs neither.
+
+The `TLTILE01` image has eight magic bytes, a four-byte predicate
+count, an eight-byte edge count, the partitions and an eight-byte
+FNV-1a checksum. Each partition stores eight bytes for p, four for
+its count, two axes with eight-byte bases, a one-byte matrix kind and
+the four packed slot columns above. All integers use little endian.
+`size()` and `write()` use the same field enumeration. Opening checks
+the version, checksum, framing, local dimensions, bounds and cumulative
+degrees. It reads packed arrays directly without sorting or inferring
+missing orders. The checksum detects accidental damage. The reader
+assumes trusted same-version images and does not prove semantic
+consistency under adversarial rewriting of the checksum.
+
+## Choosing owners, opposite probes and residual copies
+
+The [optimizer](../bench/vldb/unified/adaptive/plan.rs) solves a finite
+pricing problem. Let b be the charge per stored byte, a the construction
+charge per written record, r the charge per byte accessed, d the cost
+of decoding a word and m the sum of the cache-line and page penalties.
+All prices and the estimated number n of visits to a given endpoint
+are nonnegative u16 integers, with b positive. The default prices are
+(32, 8, 1, 4, 16, 0) for storage, construction, read, decode, line and
+page. They are synthetic accounting units. A training callback can
+supply a different n per predicate, direction and fixed endpoint.
+The untrained default uses n = 1 for each active endpoint.
+
+```text
+A = 8 b + a + n (8 r + d + m)        owning or copying one mask
+B =   b + a + n (  r     + m)        one residual group byte
+G = n (8 (8 r + d) + 2 m)            probing one group
+```
+
+A queried group contains at most eight consecutive words. An unaligned
+group spans at most two 64-byte lines and two pages of at least 64
+bytes each. The model prices the entire group conservatively. Each
+individual mask has one nominal miss charge. The objective adds A
+for an owner and either B + kG for k probed groups or A for a copy.
+Fixed header and directory work cancels for a given masked tile.
+The model excludes solver time, allocator cost, reuse across calls and
+cross-tile cache interactions. A and B are accounting conventions.
+This is neither a physical miss counter nor a bound on elapsed time.
+
+### Exact reduction
+
+For an edge (i,j), define R and C as its row and column owner events.
+Let X mean that row i's residual includes group floor(j/8), and Y that
+column j's residual includes group floor(i/8). A residual group remains
+a logical event when the residual is copied. The route condition is
+
+```text
+(R ∧ Y) ∨ (C ∧ X)
+  = (R ∨ C) ∧ (R ∨ X) ∧ (Y ∨ C) ∧ (Y ∨ X).
+```
+
+Each clause has one positive event, R or Y, and one negative event,
+C or X. A positive event occurs on the source side of the cut and a
+negative event on the sink side. For a positive P and negative N, the
+clause P ∨ N is a hard arc from N's node to P's node. Only the
+assignment with N on the source side and P on the sink side cuts it.
+Two clauses are local to endpoint groups and need appear just once
+per occupied group. The other two are contributed by every edge.
+There is no decision vertex per edge.
+
+For each endpoint add an owner, an any-residual indicator, a copy
+indicator and a node per occupied residual group. The latter three
+have the same sign. Every active group and copy implies any-residual.
+Charge A on owners, B on any-residual, A−B on copies and G for
+each active group without a copy. For positive events the final cost
+is the directed arc group → copy. Reverse the arc for negative events.
+Disable copying by a hard unary charge. All finite fees are nonnegative.
+The graph has at most 2 + 128(3+8) = 1,410 vertices. Its arc count
+is linear in edges plus endpoints and occupied groups. Hard capacity
+2⁶¹ exceeds all finite fees combined, even at the largest allowed
+prices. For example, every finite fee is below 2⁴⁰ and there are
+fewer than 2¹¹ of them.
+
+**Optimality within this model.** Any concrete ownership and copy
+assignment induces exactly its activated events and a feasible cut of
+its cost. Conversely every finite cut permits at least one route for
+every edge by the displayed identity. Choose the row route whenever
+both work, assign the remaining edges to columns, and drop unused
+events. Every actual probe group is active in the cut. Discarding
+unused groups and empty residuals cannot increase any charge. The
+resulting plan costs at most the cut. Applying both inequalities to
+a minimum cut gives equality and proves optimality for these allowed
+records, prices, training demands and tile boundaries. The proof uses
+ordinary directed cuts. It offers no general optimum for a hard space
+budget or arbitrary sharing across tiles.
+
+## Logical access and costs
+
+Within a fixed predicate, deleting P from any order leaves S,O or O,S.
+Ascending endpoint ranks, ordered slot traversal and low-bit enumeration
+already have that order. For several predicates the reader concatenates
+partitions when P is the first free field or has a fixed value. Otherwise
+it merges the sorted streams in a heap ordered by the requested triple
+key. Every row belongs to exactly one partition. The heap therefore
+emits every match once in strict order. Endpoints constrained by equality
+use half-open bounds. Equality with u64::MAX has no upper bound. The
+first unfixed coordinate accepts an additional half-open range.
+
+Let K be the number of predicates, T the slots in a partition, X and Y
+the axis cardinalities and z the matching slots actually inspected.
+
+- Predicate selection is O(log K) for a fixed P. Without a fixed P
+  the prototype can inspect every predicate. Enumerating predicates
+  for (S,O) runs one membership test per candidate predicate.
+- Converting ID ranges to ranks costs O(log X + log Y), with constant
+  time for consecutive labels. Slot boundaries need two packed accesses.
+  Binary search within d slots costs O(log(d+1)) target reads. A forward
+  target needs one packed access. A reverse target may require an
+  additional O(log T) row search. A complete exact lookup needs at most
+  one tile after seeking.
+- For a tile, a direction reads at most one own word and either one
+  copied word or one byte and 64 opposite words. The sparse pair form
+  scans at most 24 cells. A sparse edge slot yields one neighbor.
+  Thus a bounded neighborhood costs O(z + output) after searching
+  forwards, or O(z log(T+1) + output) in the reverse worst case.
+  An empty row inside an occupied band can cause unnecessary tile reads.
+  A full scan visits a tiled slot at most 64 times in either direction.
+- A heap scan across k active predicates has O(k) transient cursors and
+  O(log(k+1)) work per heap record. An early stop avoids the rest of
+  the merge but may already have examined one record per candidate.
+- A length-two prefix count can count bits without materializing IDs.
+  Two final-coordinate streams over the same axis or consecutive axes
+  with the same base can intersect by word AND and population count.
+  Other axes merge global IDs in order. Equal ranks from different
+  axes are never equated without the alignment proof. The predicate
+  tail iterates membership tests. The common triangle join enumerates
+  each witness x before intersecting y. Projection can repeat y and
+  COUNT(*) sums every witness. This does not establish full SPARQL
+  compliance or worst-case optimality of arbitrary multiway joins.
+
+The `Work` meter charges the nominal encoded fields used in a lookup.
+A packed extraction charges the width byte and each eight-byte word
+read. Axis reconstruction also charges the base. Predicate comparisons,
+counts, tile tags and body reads are charged explicitly. A masked
+lookup includes all 49 header bytes and each inspected value. These
+counts include repeated reads but exclude CPU-local handles, sizes of
+Rust objects, loaded scalar loop state and hardware prefetch. They are
+logical traffic, distinct from physical I/O. A complete triple assembled
+for an output or a heap head increments `decoded`. Every heap insertion
+increments both `sorted` and `buffered`. Every active merge cursor
+adds a buffered position. Reassembling a heap key in SPO order does
+not charge a second decode of the same record. Direct intersections
+and counts use no ordered triple buffer.
+
+### Construction boundary
+
+For N unique rows the current builder groups sorted input by predicate
+using a balanced map. This costs O(N log(K+1)) after the input scan.
+The subjects of each partition are already ordered. For E rows of one
+partition it sorts E object labels and uses binary search for local
+ordinals. This costs O(E log(E+1)). Tiled records are reordered within
+one subject band at a time. The directory uses counting scatter in
+O(T + X + Y). For a tile with V cut vertices and M arcs the generic
+Dinic bound is O(V²M) time and O(V+M) memory. V is bounded above
+independently of the number of edges. This bound does not make the
+constant small. The first builder retains all partitions' input and
+can allocate O(N) additional memory. It creates no scratch files.
+The caller's sorted input and a serialized image can coexist with the
+index. This prototype has no demonstrated external-memory guarantee.
+A streaming replacement must price partitioning, rank assignment,
+spill and forward/reverse directory construction.
+
+## Closest prior work and the claim to test
+
+- [RDF-3X](https://www.vldb.org/pvldb/vol1/1453927.pdf#page=4) maintains
+  all six compressed orders and additional aggregates.
+  [Hexastore](https://www.vldb.org/pvldb/vol1/1453965.pdf#page=5)
+  already shares sorted adjacency lists between indexes.
+  [HDT and HDT-FoQ](https://perso.liris.cnrs.fr/pchampin/enseignement/semweb/slides/_static/articles/martinez_2012.pdf#page=5)
+  combine compact subject adjacency with extra query structures.
+- [BitMat](https://www.cse.iitk.ac.in/users/atrem/papers/atre-ssws2009.pdf)
+  and [TripleBit](https://www.vldb.org/pvldb/vol6/p517-yuan.pdf)
+  already use RDF bit matrices and auxiliary access structures.
+  [Compressed vertical partitioning](https://arxiv.org/abs/1310.4954)
+  represents predicate relations with compact matrices.
+  [Barbay, Claude and Navarro](https://arxiv.org/abs/1201.3602)
+  study much richer compact binary-relation operations.
+- A particularly close precedent is [Grabowski and Bieniecki](https://www.sciencedirect.com/science/article/pii/S0166218X13002576).
+  Their web graph design stores nonempty boxes with pointers for both
+  directions and allows transposition and filtering of decoded boxes.
+  Blocking and cross-direction directories alone are established.
+- [RDFCSA](https://arxiv.org/abs/2009.10045) uses circular strings and
+  compressed suffix arrays. [The Ring](https://aidanhogan.com/docs/ring-graph-wco.pdf)
+  navigates among orders with succinct representations.
+  [CompactLTJ](https://link.springer.com/article/10.1007/s00778-025-00945-5)
+  includes switching between tries to omit shared children.
+  [Optimal Joins Using Compact Data Structures](https://drops.dagstuhl.de/storage/00lipics/lipics-vol155-icdt2020/LIPIcs.ICDT.2020.21/LIPIcs.ICDT.2020.21.pdf)
+  uses hierarchical compressed relations. [New Compressed Indices
+  for Multijoins](https://arxiv.org/pdf/2408.00558#page=11) extends
+  RDFCSA with both directions for join navigation.
+- Graph-representable binary energies and directed cut gadgets have
+  extensive prior work, including [Kolmogorov and Zabih](https://www.robots.ox.ac.uk/~cvrg/trinity2005/kolmogorov_zabih_pami04.pdf).
+  Projecting away an edge variable by elementary Boolean algebra and
+  solving a bipartite cover are established techniques.
+
+The narrow candidate contribution is a physical representation with
+disjoint word owners, exact opposite-group probes and optional residual
+copies whose joint conservative bill has the compact reduction above.
+A useful result requires evidence that these choices improve the
+frontier after paying for metadata, solving and real reads. This
+literature comparison does not establish a priority claim.
+
+## Reproduction and checks
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/main.rs" -o /tmp/tl-adaptive
+/tmp/tl-adaptive
+rustc +1.100.0 --edition=2021 -D warnings -O --test "$d/main.rs" -o /tmp/tl-adaptive-tests
+/tmp/tl-adaptive-tests --test-threads=1
+python3 -B "$d/audit.py"
+ci/deslop.sh
+```
+
+The common row oracle covers 262 cases. An independent set oracle
+enumerates all 256 binary-coordinate graphs with duplicate input,
+three layouts, all six orders, prefixes, seeks and mixed-direction
+tail pairs. Larger multi-tile cases include empty stripes, extreme IDs
+and differently aligned axes. Every case checks a serialized reopen.
+The price oracle considers all 512 graphs across three spaced rows
+and three spaced columns under three demand profiles, both with and
+without copies. For each assignment of edges to endpoints it prices
+the cheaper allowed residual operation directly. All 3,072 optimum
+costs match. The dense extreme test exercises the maximum prices.
+
+The production structure gate does not index this standalone binary.
+The separate temporary-package audit initially found a cycle between
+the relation partition and query tail, plus two callers depending on
+the inverse directory field. Tail construction now belongs to the
+reader. The directory owns both forward and reverse targets. Both
+structure checks pass without changing the allowlist.
