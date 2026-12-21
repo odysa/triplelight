@@ -141,6 +141,10 @@ def build_trace(path):
     return trace
 
 
+class DescriptorAccessError(PermissionError):
+    """The kernel denied a live-process file descriptor observation."""
+
+
 def disk_usage(folder, store, pid):
     """Approximate live physical bytes. Count each inode once, including deleted-open temporaries."""
     pending = [folder]
@@ -182,7 +186,22 @@ def disk_usage(folder, store, pid):
                     continue
         except (FileNotFoundError, ProcessLookupError):
             pass
+        except PermissionError as exc:
+            raise DescriptorAccessError(*exc.args) from exc
     return sizes
+
+
+def sample_disk(folder, store, pid, exited):
+    """Drop a torn live sample only after the parent confirms child exit."""
+    try:
+        return disk_usage(folder, store, pid)
+    except DescriptorAccessError:
+        # During exit procfs may revoke fd access before waitid wakes the
+        # parent. Never turn this into a live sample with zero unlinked bytes.
+        # A persistent denial for a running builder is a measurement failure.
+        if pid is None or not exited.wait(0.1):
+            raise
+        return None
 
 
 def io_counters(pid):
@@ -270,7 +289,10 @@ def measure(command, env, folder, store, output, phase, interval=0.1, low=LOW_SP
                 while True:
                     last = finished.is_set()
                     pid = None if last else child.pid
-                    sizes = disk_usage(folder, store, pid)
+                    sizes = sample_disk(folder, store, pid, finished)
+                    if sizes is None:
+                        # Rescan the complete tree in the final, post-exit round.
+                        continue
                     free = shutil.disk_usage(folder).free
                     usage = (0, None, None) if last else counters(pid)
                     row = [time.monotonic_ns() - start, *sizes, sum(sizes), free, *usage]
