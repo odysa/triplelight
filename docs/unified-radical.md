@@ -9,6 +9,12 @@ incidence stream and a separately charged transpose of rule memberships.
 That transpose is redundant information. A strict single-copy claim would
 require eliminating or reducing it.
 
+The [paired search proof](../bench/vldb/unified/radical/study/fixtures/prefix_debt/README.md)
+identifies which earlier contacts an ordered graph representation
+must preserve. It compares cumulative rounds under independent fixed
+tapes. A reduction preserving only shortest walks can cost arbitrarily
+more rounds even on a single positive pair.
+
 ## Closest work and the question left open
 
 | Primary work | Established technique relevant to this experiment |
