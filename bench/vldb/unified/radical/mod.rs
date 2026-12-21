@@ -3,6 +3,7 @@
 //! of subject intervals. The transpose of this incidence is charged in full.
 mod access;
 mod grammar;
+pub use grammar::Shape;
 mod packed;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
@@ -45,6 +46,10 @@ fn run(col: &Column, id: usize, w: &mut Work) -> Range<usize> {
 }
 
 impl Relation {
+    pub fn build_with(sorted: &[Triple], shape: Shape) -> Self {
+        let (subjects, rules) = grammar::factorize(sorted, shape);
+        Self::encode(&subjects, rules)
+    }
     /// The label-major incidence is canonical. Its transpose is measured as
     /// redundant information even though it contains only label numbers.
     fn encode(subjects: &[u64], rules: impl Iterator<Item = grammar::Production>) -> Self {
@@ -307,8 +312,7 @@ impl Index for Relation {
     const NAME: &'static str = "radical";
     const METERED: bool = true;
     fn build(sorted: &[Triple]) -> Self {
-        let (subjects, rules) = grammar::factorize(sorted);
-        Self::encode(&subjects, rules)
+        Self::build_with(sorted, Shape::Balanced)
     }
     fn size(&self) -> Size {
         let cols = self.columns();

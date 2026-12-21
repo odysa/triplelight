@@ -3,7 +3,10 @@ use crate::contract::ORDERS;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn open(input: &[Triple]) -> Relation {
-    let grammar = Relation::build(input);
+    open_with(input, Shape::Balanced)
+}
+fn open_with(input: &[Triple], shape: Shape) -> Relation {
+    let grammar = Relation::build_with(input, shape);
     assert!(Relation::METERED);
     let mut bytes = Vec::new();
     grammar.write(&mut bytes).unwrap();
@@ -37,7 +40,13 @@ fn visit(db: &Relation, order: Order, key: &[u64], lo: u64, hi: Option<u64>) -> 
 }
 
 fn check(source: &[Triple], exhaustive: bool) {
-    let db = open(source);
+    for shape in [Shape::Balanced, Shape::Flat, Shape::Local] {
+        check_shape(source, exhaustive, shape);
+    }
+}
+
+fn check_shape(source: &[Triple], exhaustive: bool, shape: Shape) {
+    let db = open_with(source, shape);
     let mut rows = source.to_vec();
     rows.dedup();
     let mut tails = Vec::new();
@@ -223,4 +232,26 @@ fn reject_bad_frames() {
     image.pop();
     image[0] ^= 1;
     assert!(Relation::open(&image).is_err())
+}
+
+#[test]
+fn irregular_chunks_survive_reopening_in_all_orders() {
+    let mut rows = Vec::new();
+    for i in 0..133 {
+        for p in [0, 5, u64::MAX] {
+            rows.extend([[i, p, i / 5], [i, p, 100 + i]]);
+        }
+    }
+    for shape in [Shape::Balanced, Shape::Local, Shape::Flat] {
+        let db = open_with(&rows, shape);
+        for order in ORDERS {
+            let mut wanted = rows.clone();
+            wanted.sort_by_key(|row| order.map(|i| row[i]));
+            assert_eq!(visit(&db, order, &[], 0, None), wanted);
+        }
+        assert_eq!(
+            db.witness_count(&[0, 5, u64::MAX], &mut Work::default()),
+            Some(133 * 8)
+        );
+    }
 }

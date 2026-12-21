@@ -6,7 +6,7 @@ mod contract;
 mod radical;
 
 use contract::{Index, Triple, Work, ORDERS};
-use radical::Relation;
+use radical::{Relation, Shape};
 use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 
@@ -65,9 +65,13 @@ fn verify(mut rows: Vec<Triple>, db: &Relation) {
 fn main() -> io::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     match args.as_slice() {
-        [task, input, path] if task == "build" => {
+        [task, input, path] if matches!(task.as_str(), "build" | "flat" | "local") => {
             let rows = load(input)?;
-            let db = Relation::build(&rows);
+            let db = match task.as_str() {
+                "flat" => Relation::build_with(&rows, Shape::Flat),
+                "local" => Relation::build_with(&rows, Shape::Local),
+                _ => Relation::build(&rows),
+            };
             let mut out = BufWriter::new(File::create_new(path)?);
             db.write(&mut out)?;
             out.flush()?;
@@ -97,7 +101,7 @@ fn main() -> io::Result<()> {
         }
         _ => {
             return Err(io::Error::other(
-                "build|verify SPO.bin IMAGE | count IMAGE P...",
+                "build|flat|local|verify SPO.bin IMAGE | count IMAGE P...",
             ))
         }
     }

@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 CASES = ("identical", "cluster", "stripe", "five", "hub", "random", "wide")
-LAYOUTS = ("balanced", "three", "six")
+LAYOUTS = ("balanced", "three", "six", "flat", "local")
 REAL = ("ontology", "citations")
 OPS = ("member", "forward", "prefix_count", "reverse", "predicates", "common",
        "intersection", "star", "spo", "sop", "pso", "pos", "osp", "ops")

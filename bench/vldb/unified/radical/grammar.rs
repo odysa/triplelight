@@ -1,6 +1,18 @@
 //! Bottom-up factoring in subject order. A parent takes just the labels
 //! shared by both children. Residuals belong to their respective children.
+mod plan;
 use crate::contract::Triple;
+use plan::Partition;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    /// Matched label dictionary and incidence navigation, one rule per subject.
+    Flat,
+    /// Recursively divide each interval at its midpoint.
+    Balanced,
+    /// Optimize ordered subtrees of at most 32 subjects exactly.
+    Local,
+}
 
 type Label = [u64; 2];
 
@@ -58,6 +70,8 @@ fn factor(
     from: usize,
     end: usize,
     rules: &mut Vec<Rule>,
+    optimize: bool,
+    partition: Option<&Partition>,
 ) -> Rule {
     if end == from + 1 {
         let mut labels = Vec::with_capacity(bounds[end] - bounds[from]);
@@ -69,9 +83,13 @@ fn factor(
         }
         return Rule { from, end, labels };
     }
-    let mid = from + (end - from) / 2;
-    let left = factor(rows, bounds, from, mid, rules);
-    let right = factor(rows, bounds, mid, end, rules);
+    if optimize && end - from <= plan::LIMIT {
+        let local = Partition::compute(rows, &bounds[from..=end], from);
+        return factor(rows, bounds, from, end, rules, false, local.as_ref());
+    }
+    let mid = partition.map_or_else(|| from + (end - from) / 2, |tree| tree.split(from, end));
+    let left = factor(rows, bounds, from, mid, rules, optimize, partition);
+    let right = factor(rows, bounds, mid, end, rules, optimize, partition);
     Rule::merge(left, right, rules)
 }
 
@@ -79,7 +97,10 @@ fn factor(
 /// The emitter guarantees parent-before-child interval order. It has no
 /// knowledge of the eventual packed image or either navigation direction.
 pub(super) type Production = (std::ops::Range<usize>, Vec<[u64; 2]>);
-pub(super) fn factorize(rows: &[Triple]) -> (Vec<u64>, impl Iterator<Item = Production>) {
+pub(super) fn factorize(
+    rows: &[Triple],
+    shape: Shape,
+) -> (Vec<u64>, impl Iterator<Item = Production>) {
     let mut subjects = Vec::new();
     let mut bounds = Vec::new();
     for (i, &[s, _, _]) in rows.iter().enumerate() {
@@ -90,8 +111,21 @@ pub(super) fn factorize(rows: &[Triple]) -> (Vec<u64>, impl Iterator<Item = Prod
     }
     bounds.push(rows.len());
     let mut rules = Vec::new();
-    if !subjects.is_empty() {
-        factor(rows, &bounds, 0, subjects.len(), &mut rules).save(&mut rules);
+    if shape == Shape::Flat {
+        for i in 0..subjects.len() {
+            factor(rows, &bounds, i, i + 1, &mut rules, false, None).save(&mut rules);
+        }
+    } else if !subjects.is_empty() {
+        factor(
+            rows,
+            &bounds,
+            0,
+            subjects.len(),
+            &mut rules,
+            shape == Shape::Local,
+            None,
+        )
+        .save(&mut rules);
     }
     rules.sort_unstable_by_key(|r| (r.from, std::cmp::Reverse(r.end)));
     (
@@ -100,4 +134,91 @@ pub(super) fn factorize(rows: &[Triple]) -> (Vec<u64>, impl Iterator<Item = Prod
             .into_iter()
             .map(|rule| (rule.from..rule.end, rule.labels)),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    type Cost = (usize, usize, usize);
+
+    fn score(input: &[Triple], shape: Shape) -> Cost {
+        let (_, rules) = factorize(input, shape);
+        rules.fold((0, 0, 0), |(tokens, heads, area), (range, labels)| {
+            (tokens + labels.len(), heads + 1, area + range.len())
+        })
+    }
+
+    // Enumerate all possible binary splits. Compute owned sets directly
+    // from leaf bitsets without the run algorithm or the savings identity.
+    fn brute(stars: &[u8], inherited: u8) -> Cost {
+        let common = stars.iter().fold(u8::MAX, |v, x| v & x);
+        let own = (common & !inherited).count_ones() as usize;
+        let active = usize::from(own > 0);
+        let sub = (1..stars.len())
+            .map(|split| {
+                let (t, h, a) = brute(&stars[..split], common);
+                let (u, j, b) = brute(&stars[split..], common);
+                (t + u, h + j, a + b)
+            })
+            .min()
+            .unwrap_or_default();
+        (sub.0 + own, sub.1 + active, sub.2 + active * stars.len())
+    }
+
+    #[test]
+    fn exact_objective_on_every_four_subject_three_label_graph_with_live_subjects() {
+        let mut improved = [0; 3];
+        for graph in 0..7usize.pow(4) {
+            let stars = [0, 1, 2, 3].map(|i| ((graph / 7usize.pow(i)) % 7 + 1) as u8);
+            let mut rows = Vec::new();
+            for (i, set) in stars.iter().enumerate() {
+                for k in 0..3 {
+                    if set & (1 << k) != 0 {
+                        let row = [i as u64, k, u64::MAX];
+                        rows.extend([row, row]);
+                    }
+                }
+            }
+            let best = score(&rows, Shape::Local);
+            let balanced = score(&rows, Shape::Balanced);
+            assert_eq!(best, brute(&stars, 0), "{stars:?}");
+            assert!(best <= balanced);
+            if best.0 < balanced.0 {
+                improved[0] += 1
+            } else if best.1 < balanced.1 {
+                improved[1] += 1
+            } else if best.2 < balanced.2 {
+                improved[2] += 1
+            }
+        }
+        assert_eq!(improved, [834, 108, 0]);
+    }
+
+    #[test]
+    fn tied_token_and_head_counts_prefer_shorter_active_paths() {
+        // For these labels two trees both attain five tokens in four
+        // nonempty productions. Their active path sums are seven and eight.
+        let mut rows = Vec::new();
+        let stars = [1u8, 1, 3, 7, 6];
+        for (i, set) in stars.iter().enumerate() {
+            for k in 0..3 {
+                if set & (1 << k) != 0 {
+                    rows.push([i as u64, k, 0]);
+                }
+            }
+        }
+        assert_eq!(brute(&stars, 0), (5, 4, 7));
+        assert_eq!(score(&rows, Shape::Local), (5, 4, 7));
+    }
+
+    #[test]
+    fn alternating_repetition_is_a_lower_bound_for_every_ordered_tree() {
+        let rows: Vec<_> = (0..4097)
+            .flat_map(|s| (0..7).map(move |p| [s, p, s % 2]))
+            .collect();
+        for shape in [Shape::Flat, Shape::Balanced, Shape::Local] {
+            assert_eq!(score(&rows, shape), (rows.len(), 4097, 4097))
+        }
+    }
 }

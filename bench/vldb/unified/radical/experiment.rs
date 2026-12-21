@@ -8,7 +8,7 @@ mod permutations;
 mod radical;
 use contract::{Index, Order, Triple, Work, ORDERS};
 use permutations::Copies;
-use radical::Relation;
+use radical::{Relation, Shape};
 use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::io::{self, Read};
@@ -198,10 +198,11 @@ fn query<T: Index>(
 
 fn run<T: Index>(
     mut rows: Vec<Triple>,
+    build: impl FnOnce(&[Triple]) -> T,
     aggregate: fn(&T, [u64; 2], &mut Work) -> u128,
 ) -> io::Result<()> {
     let begin = Instant::now();
-    let model = T::build(&rows);
+    let model = build(&rows);
     let build = begin.elapsed().as_nanos();
     let size = model.size();
     let mut image = Vec::new();
@@ -272,9 +273,20 @@ fn main() -> io::Result<()> {
         synthetic(shape, input.parse().map_err(io::Error::other)?)
     };
     match index.as_str() {
-        "six" => run::<Copies<6>>(rows, fold),
-        "three" => run::<Copies<3>>(rows, fold),
-        "balanced" => run::<Relation>(rows, |db, keys, w| db.witness_count(&keys, w).unwrap()),
+        "six" => run::<Copies<6>>(rows, Copies::<6>::build, fold),
+        "three" => run::<Copies<3>>(rows, Copies::<3>::build, fold),
+        "balanced" | "local" | "flat" => {
+            let shape = match index.as_str() {
+                "local" => Shape::Local,
+                "flat" => Shape::Flat,
+                _ => Shape::Balanced,
+            };
+            run::<Relation>(
+                rows,
+                |rows| Relation::build_with(rows, shape),
+                |db, keys, w| db.witness_count(&keys, w).unwrap(),
+            )
+        }
         _ => Err(io::Error::other("unknown index")),
     }
 }

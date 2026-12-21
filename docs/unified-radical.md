@@ -303,3 +303,74 @@ python3 -B ledger.py "$OUT/study.gz" > "$OUT/study.json"
 
 Omit the sources flag for synthetic-only runs. A small run with
 `--rows 1600` exercises the driver and both reference encodings.
+
+## Intervention on grammar shape
+
+The first [balanced-tree study](../bench/vldb/unified/radical/results/README.md)
+found little actual factoring on the two non-synthetic inputs. To isolate
+this effect the second study changes only the grammar, preserving subject
+order, catalog rules, packing, navigation, complete build accounting and
+all query paths. The flat version stores one production per live subject
+with C = N. The balanced version uses midpoint splits. The local version
+fixes the balanced splits above windows of at most 32 subjects and chooses
+an optimal alphabetic tree independently within each window. No window
+may reorder IDs. All grouping, scoring and incidence sorts run inside
+the measured build call.
+
+**Objective.** Minimize the lexicographically ordered triple (C,H,A),
+where A is the sum of the lengths of active intervals. A is exactly the
+number of active production visits across one ancestor-chain enumeration
+per subject, excluding predecessor search. H and A are tie breakers.
+C determines the number of canonical and transposed incidence positions.
+These criteria do not optimize encoded bytes, CPU time or cache misses.
+A tree with fewer positions can widen another packed column.
+
+**Interval statistics.** For a closed interval [i,j], let W(i,j) be
+the number of labels present at every leaf from i through j. Merge
+successive sorted leaf lists once, carrying each label's consecutive
+run start from the previous leaf. At j, collect a histogram of those
+starts. Its cumulative count through i gives W(i,j). This requires
+O(M+b²) time for M input rows and b subjects in one window. Duplicate
+triples are collapsed before counting. Comparing run starts uses only
+the previous and current leaf. If every adjacent intersection has
+the same size as the full-window intersection, they must all equal it
+by inclusion, so the midpoint tree is already optimal.
+
+**Recurrence and exactness.** Each subproblem stores its maximum savings
+and, conditional on those savings, its minimum number of active descendants
+and minimum descendant coverage. The node itself is excluded from those
+last two quantities. A leaf has three zeroes. For a split of I into L,R,
+write a(X) = 1 if W(X) > W(I), else zero. Common sets only grow toward a
+child. Thus a(X) determines exactly whether the child has any owned labels,
+independently of deeper splits. The candidate tuple is
+
+    savings = W(I) + savings(L) + savings(R)
+    heads   = heads(L) + heads(R) + a(L) + a(R)
+    area    = area(L) + area(R) + |L| a(L) + |R| a(R).
+
+Select the smallest tuple (−savings,heads,area) over every split,
+breaking remaining ties by imbalance and then the left split position.
+Common sets depend only on the interval. The child optimum for a fixed
+interval cannot change any ancestor's statistics. Induction gives the
+optimum for each interval and hence for all trees respecting the fixed
+upper hierarchy. It also establishes that the local result cannot lose
+to the midpoint tree under this objective. The optimum among unrestricted
+trees can be better. Dynamic programming costs O(b³) time and O(b²)
+cells per window, giving O(N + S b²) additional work before encoding,
+with b bounded by 32. The path height can increase by up to b−1 levels
+inside one window.
+
+An independent enumeration over all five ordered trees and all 7⁴
+sequences of four nonempty stars on a three-label alphabet agreed with
+the recurrence. Of these, 834 used fewer tokens than midpoint splits and
+another 108 used fewer active productions at the same token count. The
+five leaf masks (1,1,3,7,6) have optima with C = 5 and H = 4 at either
+A = 7 or A = 8. The final tie breaker on area selected seven.
+
+The second protocol repeats the original synthetic controls and real
+structural observations, restricting layouts to flat, balanced and local.
+Use `--layouts flat balanced local` with the experiment command. The
+matched image removes any advantage due solely to the front-coded
+reference format. Keep all cases even where fewer tokens cost more bytes.
+The standalone build commands are `flat`, `build` and `local`, respectively.
+Production and shared-harness defaults remain unchanged.
