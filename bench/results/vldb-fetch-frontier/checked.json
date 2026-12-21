@@ -1,0 +1,182 @@
+{
+  "control_sha256": "1c93e5a9246dc14bd2cd97b393ff74e4d0bd32b213a0d53f7037d27e2e7ee8e1",
+  "declines": {
+    "configuration": 783,
+    "request": 20
+  },
+  "inputs_sha256": "ea6a8ffb2252c475291cb1755b278b902099ae7b635cf38660f54bb9e12ab9b1",
+  "policies": {
+    "exact": {
+      "baseline": {
+        "calls": 3740,
+        "calls_sha256": "f25ae4f41c1398e1e0e901012bc1d3e6a9f574c0443ed02b5e7428fce37e88ec",
+        "candidate_bytes": 371856,
+        "cases": 261,
+        "fetched": 7035217,
+        "requested": 7747,
+        "retained_frames": 7747,
+        "slots": 7747,
+        "zero_price": 261
+      },
+      "bounded": {
+        "calls": 3740,
+        "calls_sha256": "f25ae4f41c1398e1e0e901012bc1d3e6a9f574c0443ed02b5e7428fce37e88ec",
+        "candidate_bytes": 25056,
+        "cases": 261,
+        "fetched": 7035217,
+        "requested": 7747,
+        "retained_frames": 7747,
+        "slots": 522,
+        "zero_price": 261
+      },
+      "compact": {
+        "calls": 3740,
+        "calls_sha256": "f25ae4f41c1398e1e0e901012bc1d3e6a9f574c0443ed02b5e7428fce37e88ec",
+        "candidate_bytes": 0,
+        "cases": 261,
+        "fetched": 7035217,
+        "requested": 7747,
+        "retained_frames": 0,
+        "slots": 0,
+        "zero_price": 261
+      },
+      "stream": {
+        "calls": 3740,
+        "calls_sha256": "f25ae4f41c1398e1e0e901012bc1d3e6a9f574c0443ed02b5e7428fce37e88ec",
+        "candidate_bytes": 0,
+        "cases": 261,
+        "fetched": 7035217,
+        "requested": 7747,
+        "retained_frames": 0,
+        "slots": 0,
+        "zero_price": 261
+      },
+      "unchanged": {
+        "calls": 3740,
+        "calls_sha256": "f25ae4f41c1398e1e0e901012bc1d3e6a9f574c0443ed02b5e7428fce37e88ec",
+        "candidate_bytes": 371856,
+        "cases": 261,
+        "fetched": 7035217,
+        "requested": 7747,
+        "retained_frames": 7747,
+        "slots": 7747,
+        "zero_price": 261
+      }
+    },
+    "quad": {
+      "baseline": {
+        "calls": 1204,
+        "calls_sha256": "aad586c04d22bd10876bda2107bbd61e04b083fbcc30adf0bb01b3aafae3dfa6",
+        "candidate_bytes": 371856,
+        "cases": 261,
+        "fetched": 8501751,
+        "requested": 7747,
+        "retained_frames": 7747,
+        "slots": 7747,
+        "zero_price": 1
+      },
+      "bounded": {
+        "calls": 1204,
+        "calls_sha256": "aad586c04d22bd10876bda2107bbd61e04b083fbcc30adf0bb01b3aafae3dfa6",
+        "candidate_bytes": 355104,
+        "cases": 261,
+        "fetched": 8501751,
+        "requested": 7747,
+        "retained_frames": 7747,
+        "slots": 7398,
+        "zero_price": 1
+      },
+      "compact": {
+        "calls": 1204,
+        "calls_sha256": "aad586c04d22bd10876bda2107bbd61e04b083fbcc30adf0bb01b3aafae3dfa6",
+        "candidate_bytes": 59168,
+        "cases": 261,
+        "fetched": 8501751,
+        "requested": 7747,
+        "retained_frames": 7743,
+        "slots": 7396,
+        "zero_price": 1
+      },
+      "stream": {
+        "calls": 1204,
+        "calls_sha256": "aad586c04d22bd10876bda2107bbd61e04b083fbcc30adf0bb01b3aafae3dfa6",
+        "candidate_bytes": 355008,
+        "cases": 261,
+        "fetched": 8501751,
+        "requested": 7747,
+        "retained_frames": 7743,
+        "slots": 7396,
+        "zero_price": 1
+      },
+      "unchanged": {
+        "calls": 1204,
+        "calls_sha256": "aad586c04d22bd10876bda2107bbd61e04b083fbcc30adf0bb01b3aafae3dfa6",
+        "candidate_bytes": 371856,
+        "cases": 261,
+        "fetched": 8501751,
+        "requested": 7747,
+        "retained_frames": 7747,
+        "slots": 7747,
+        "zero_price": 1
+      }
+    },
+    "twice": {
+      "baseline": {
+        "calls": 1468,
+        "calls_sha256": "9ccbea66fece87e44caa86602141c228fc325d7f026b510e9596e80dfd17c3ef",
+        "candidate_bytes": 371856,
+        "cases": 261,
+        "fetched": 7531445,
+        "requested": 7747,
+        "retained_frames": 7747,
+        "slots": 7747,
+        "zero_price": 1
+      },
+      "bounded": {
+        "calls": 1468,
+        "calls_sha256": "9ccbea66fece87e44caa86602141c228fc325d7f026b510e9596e80dfd17c3ef",
+        "candidate_bytes": 300720,
+        "cases": 261,
+        "fetched": 7531445,
+        "requested": 7747,
+        "retained_frames": 7747,
+        "slots": 6265,
+        "zero_price": 1
+      },
+      "compact": {
+        "calls": 1468,
+        "calls_sha256": "9ccbea66fece87e44caa86602141c228fc325d7f026b510e9596e80dfd17c3ef",
+        "candidate_bytes": 50104,
+        "cases": 261,
+        "fetched": 7531445,
+        "requested": 7747,
+        "retained_frames": 7743,
+        "slots": 6263,
+        "zero_price": 1
+      },
+      "stream": {
+        "calls": 1468,
+        "calls_sha256": "9ccbea66fece87e44caa86602141c228fc325d7f026b510e9596e80dfd17c3ef",
+        "candidate_bytes": 300624,
+        "cases": 261,
+        "fetched": 7531445,
+        "requested": 7747,
+        "retained_frames": 7743,
+        "slots": 6263,
+        "zero_price": 1
+      },
+      "unchanged": {
+        "calls": 1468,
+        "calls_sha256": "9ccbea66fece87e44caa86602141c228fc325d7f026b510e9596e80dfd17c3ef",
+        "candidate_bytes": 371856,
+        "cases": 261,
+        "fetched": 7531445,
+        "requested": 7747,
+        "retained_frames": 7747,
+        "slots": 7747,
+        "zero_price": 1
+      }
+    }
+  },
+  "source_sha256": "54bc4e35bf89db290c25988ecd194c58478486ab4f40ee3a9601d407d579928b"
+}

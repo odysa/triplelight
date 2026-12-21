@@ -1,0 +1,121 @@
+{
+  "baseline": "daa8d3fa042b7fb478e0250cd345f42f0c2d0ae4702897dc645c9897dfb83e01",
+  "cap": 262144,
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "prices": [
+    {
+      "call": 0,
+      "keys": 723,
+      "maxima": {
+        "bits": 873756,
+        "dropped": 291253,
+        "edges": 291252,
+        "expired": 0,
+        "frames": 291255,
+        "gap_peak": 0,
+        "offered": 291255,
+        "peak": 1,
+        "reserved": 0
+      },
+      "parent_records": 2501710,
+      "rows_sha256": "abc55c44e08b5e4889a1b0aaef09733ad9b1d879df7004ad7054373f409a2d6c",
+      "totals": {
+        "bits": 2930874,
+        "calls": 1321,
+        "checked_calls": 553677622,
+        "dropped": 988386,
+        "dual": 145227013,
+        "edges": 988046,
+        "expired": 0,
+        "fewer_calls": 145,
+        "frames": 989832,
+        "mask_ties": 72,
+        "more_calls": 1,
+        "offered": 989832,
+        "payload": 145227013,
+        "positive_dual": 521246,
+        "price": 145227013,
+        "repeated": 833,
+        "sample": 272,
+        "subjects": 41033,
+        "trace_bytes": 366696
+      }
+    },
+    {
+      "call": 64,
+      "keys": 723,
+      "maxima": {
+        "bits": 873143,
+        "dropped": 290693,
+        "edges": 291252,
+        "expired": 557,
+        "frames": 291255,
+        "gap_peak": 18,
+        "offered": 291255,
+        "peak": 5,
+        "reserved": 700
+      },
+      "parent_records": 3892746,
+      "rows_sha256": "04b1174b6cffa72ff4052ba931414fee3563c4a7fb999ba657761f5437dd9466",
+      "totals": {
+        "bits": 2884068,
+        "calls": 1269,
+        "checked_calls": 553677622,
+        "dropped": 986664,
+        "dual": 145309864,
+        "edges": 988046,
+        "expired": 914,
+        "fewer_calls": 0,
+        "frames": 989832,
+        "mask_ties": 9,
+        "more_calls": 0,
+        "offered": 989832,
+        "payload": 145228648,
+        "positive_dual": 470197,
+        "price": 145309864,
+        "repeated": 307,
+        "sample": 272,
+        "subjects": 41033,
+        "trace_bytes": 360836
+      }
+    },
+    {
+      "call": 256,
+      "keys": 723,
+      "maxima": {
+        "bits": 873143,
+        "dropped": 289305,
+        "edges": 291252,
+        "expired": 1941,
+        "frames": 291255,
+        "gap_peak": 53,
+        "offered": 291255,
+        "peak": 13,
+        "reserved": 2616
+      },
+      "parent_records": 8605067,
+      "rows_sha256": "bb4e93b5319ada3cbf25f4a0dbbef5319cfaba56d048c2ed035acd26a79650ba",
+      "totals": {
+        "bits": 2819722,
+        "calls": 1203,
+        "checked_calls": 553677622,
+        "dropped": 985135,
+        "dual": 145544678,
+        "edges": 988046,
+        "expired": 2326,
+        "fewer_calls": 0,
+        "frames": 989832,
+        "mask_ties": 9,
+        "more_calls": 0,
+        "offered": 989832,
+        "payload": 145236710,
+        "positive_dual": 442349,
+        "price": 145544678,
+        "repeated": 0,
+        "sample": 272,
+        "subjects": 41033,
+        "trace_bytes": 352791
+      }
+    }
+  ]
+}

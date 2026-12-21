@@ -131,9 +131,18 @@ class PrefixOracle(unittest.TestCase):
             path.write_bytes(data)
             self.assertEqual(lookup(path, {b"<a>"})[0], {b"<a>": first})
             self.assertEqual(lookup(path, {first + 1}, reverse=True)[0], {first + 1: b"<b>"})
+            missing = {b"<0>", b"<aa>", b"<z>"}
+            self.assertEqual(lookup(path, missing | {b"<a>"}, allow_absent=True)[0], {b"<a>": first})
+            for word in missing:
+                with self.assertRaises(ValueError):
+                    lookup(path, {word})
+            with self.assertRaises(ValueError):
+                lookup(path, {first}, reverse=True, allow_absent=True)
             for i in [10, len(data) - 1]:
                 broken = bytearray(data)
                 broken[i] ^= 1
                 path.write_bytes(broken)
                 with self.assertRaises(ValueError):
                     lookup(path, {b"<a>"})
+                with self.assertRaises(ValueError):
+                    lookup(path, missing, allow_absent=True)

@@ -1,0 +1,16 @@
+--- a/bench/vldb/wdbench/paired_delta.py
++++ b/bench/vldb/wdbench/paired_delta.py
+@@ -6,2 +6 @@
+-    """Exact maximum varint bytes across at most gaps positive integers summing to at most limit."""
+-    require(0 <= gaps <= limit, "invalid aggregate gap limit")
++    """Reserve one byte per positive gap plus a Jensen bound on continuation bytes."""
+@@ -10,7 +9,2 @@
+-    size, remaining, step = gaps, limit - gaps, 127
+-    while remaining >= step:
+-        extra = min(gaps, remaining // step)
+-        size += extra
+-        remaining -= extra * step
+-        step *= 128
+-    return size
++    average = (limit + gaps - 1) // gaps
++    return gaps * (1 + ((average - 1).bit_length() + 6) // 7)

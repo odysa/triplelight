@@ -1,0 +1,2842 @@
+{
+  "cap": 262144,
+  "cohorts": {
+    "empty": {
+      "assigned": 44,
+      "categories": {
+        "c2rpqs": 2,
+        "multiple_bgps": 10,
+        "opts": 9,
+        "single_bgps": 23
+      },
+      "cohort": "5ef6191cc6c84dcd477366fcfb68b398415772e33e7aabe27eda1768b7883d19",
+      "http": {
+        "ok": 44
+      },
+      "http_jena": {
+        "mismatches": 0,
+        "typed_pairs": 44
+      },
+      "ids": {
+        "ok": 44
+      },
+      "ids_http": {
+        "mismatches": 0,
+        "typed_pairs": 44
+      },
+      "ids_jena": {
+        "mismatches": 0,
+        "typed_pairs": 44
+      },
+      "jena": {
+        "ok": 44
+      },
+      "known_counts": 44,
+      "rows": 0
+    },
+    "missing": {
+      "assigned": 10,
+      "categories": {
+        "multiple_bgps": 6,
+        "opts": 1,
+        "single_bgps": 3
+      },
+      "cohort": "91cb0098553dc305e9c1fa2bcbd4da4cb1e404fece96a6fa31045ac33a625d3b",
+      "http": {
+        "ok": 10
+      },
+      "http_jena": {
+        "mismatches": 0,
+        "typed_pairs": 10
+      },
+      "ids": {
+        "ok": 10
+      },
+      "ids_http": {
+        "mismatches": 0,
+        "typed_pairs": 10
+      },
+      "ids_jena": {
+        "mismatches": 0,
+        "typed_pairs": 10
+      },
+      "jena": {
+        "ok": 10
+      },
+      "known_counts": 10,
+      "rows": 0
+    },
+    "multiple": {
+      "assigned": 470,
+      "categories": {
+        "c2rpqs": 22,
+        "multiple_bgps": 302,
+        "opts": 146
+      },
+      "cohort": "5a102eb4acb16cc55c157346f033e2752b4f4c2525811a80b798d4d0793a60e8",
+      "http": {
+        "memory_limit": 284,
+        "ok": 123,
+        "oversized_bytes": 47,
+        "oversized_rows": 12,
+        "unsupported_bnode": 4
+      },
+      "http_jena": {
+        "mismatches": 0,
+        "typed_pairs": 116
+      },
+      "ids": {
+        "memory_limit": 284,
+        "ok": 123,
+        "oversized_rows": 59,
+        "unsupported_bnode": 4
+      },
+      "ids_http": {
+        "mismatches": 0,
+        "typed_pairs": 123
+      },
+      "ids_jena": {
+        "mismatches": 0,
+        "typed_pairs": 116
+      },
+      "jena": {
+        "client_timeout": 6,
+        "ok": 116,
+        "oversized_bytes": 152,
+        "oversized_rows": 180,
+        "timeout": 12,
+        "unsupported_bnode": 4
+      },
+      "known_counts": 186,
+      "rows": 515452949
+    },
+    "nonempty": {
+      "assigned": 1340,
+      "categories": {
+        "c2rpqs": 176,
+        "multiple_bgps": 580,
+        "opts": 442,
+        "single_bgps": 142
+      },
+      "cohort": "6c5b08a216b7ca5b3d35f37b1cf9d8093a1ce11c2df5f1ee9bcb09c3c7d8a21a",
+      "http": {
+        "memory_limit": 578,
+        "ok": 430,
+        "oversized_bytes": 266,
+        "oversized_rows": 41,
+        "unsupported_bnode": 25
+      },
+      "http_jena": {
+        "mismatches": 0,
+        "typed_pairs": 368
+      },
+      "ids": {
+        "memory_limit": 578,
+        "ok": 430,
+        "oversized_rows": 306,
+        "timeout": 1,
+        "unsupported_bnode": 25
+      },
+      "ids_http": {
+        "mismatches": 0,
+        "typed_pairs": 430
+      },
+      "ids_jena": {
+        "mismatches": 0,
+        "typed_pairs": 368
+      },
+      "jena": {
+        "client_timeout": 34,
+        "ok": 368,
+        "oversized_bytes": 345,
+        "oversized_rows": 493,
+        "timeout": 77,
+        "unsupported_bnode": 23
+      },
+      "known_counts": 761,
+      "rows": 1865509981
+    },
+    "outside": {
+      "assigned": 1264,
+      "categories": {
+        "c2rpqs": 361,
+        "multiple_bgps": 85,
+        "opts": 46,
+        "paths": 660,
+        "single_bgps": 112
+      },
+      "cohort": "1b78345e61c6e7cec4833fe013e92bfc3384ca377336ff13cf6c0ad44b3b2f74",
+      "http": {
+        "memory_limit": 172,
+        "ok": 727,
+        "oversized_bytes": 267,
+        "oversized_rows": 75,
+        "timeout": 4,
+        "unsupported_bnode": 19
+      },
+      "http_jena": {
+        "mismatches": 0,
+        "typed_pairs": 643
+      },
+      "ids": {
+        "memory_limit": 172,
+        "ok": 727,
+        "oversized_bytes": 1,
+        "oversized_rows": 339,
+        "timeout": 6,
+        "unsupported_bnode": 19
+      },
+      "ids_http": {
+        "mismatches": 0,
+        "typed_pairs": 727
+      },
+      "ids_jena": {
+        "mismatches": 0,
+        "typed_pairs": 643
+      },
+      "jena": {
+        "client_timeout": 102,
+        "ok": 643,
+        "oversized_bytes": 84,
+        "oversized_rows": 323,
+        "timeout": 106,
+        "transport_error": 1,
+        "unsupported_bnode": 5
+      },
+      "known_counts": 1086,
+      "rows": 1531537079
+    },
+    "outside_missing": {
+      "assigned": 1,
+      "categories": {
+        "c2rpqs": 1
+      },
+      "cohort": "4f8a9e593b5c86ec2a11903bc0989c49f6c83eef5f88b4eff556ceb1f3742929",
+      "http": {
+        "ok": 1
+      },
+      "http_jena": {
+        "mismatches": 0,
+        "typed_pairs": 1
+      },
+      "ids": {
+        "ok": 1
+      },
+      "ids_http": {
+        "mismatches": 0,
+        "typed_pairs": 1
+      },
+      "ids_jena": {
+        "mismatches": 0,
+        "typed_pairs": 1
+      },
+      "jena": {
+        "ok": 1
+      },
+      "known_counts": 1,
+      "rows": 0
+    },
+    "resolved": {
+      "assigned": 1384,
+      "categories": {
+        "c2rpqs": 178,
+        "multiple_bgps": 590,
+        "opts": 451,
+        "single_bgps": 165
+      },
+      "cohort": "e5a53b8cdb48aa29ef22b92b110e63f457f5f87442ef1d71e94c2cbe9c1d401b",
+      "http": {
+        "memory_limit": 578,
+        "ok": 474,
+        "oversized_bytes": 266,
+        "oversized_rows": 41,
+        "unsupported_bnode": 25
+      },
+      "http_jena": {
+        "mismatches": 0,
+        "typed_pairs": 412
+      },
+      "ids": {
+        "memory_limit": 578,
+        "ok": 474,
+        "oversized_rows": 306,
+        "timeout": 1,
+        "unsupported_bnode": 25
+      },
+      "ids_http": {
+        "mismatches": 0,
+        "typed_pairs": 474
+      },
+      "ids_jena": {
+        "mismatches": 0,
+        "typed_pairs": 412
+      },
+      "jena": {
+        "client_timeout": 34,
+        "ok": 412,
+        "oversized_bytes": 345,
+        "oversized_rows": 493,
+        "timeout": 77,
+        "unsupported_bnode": 23
+      },
+      "known_counts": 805,
+      "rows": 1865509981
+    },
+    "same_subject": {
+      "assigned": 295,
+      "categories": {
+        "c2rpqs": 15,
+        "multiple_bgps": 180,
+        "opts": 100
+      },
+      "cohort": "dbf87eda35033e45ad7b6618f7cff2ba3bc6ba3a8e68ace97bfbe4c5f2eb54ed",
+      "http": {
+        "memory_limit": 141,
+        "ok": 110,
+        "oversized_bytes": 29,
+        "oversized_rows": 11,
+        "unsupported_bnode": 4
+      },
+      "http_jena": {
+        "mismatches": 0,
+        "typed_pairs": 105
+      },
+      "ids": {
+        "memory_limit": 141,
+        "ok": 110,
+        "oversized_rows": 40,
+        "unsupported_bnode": 4
+      },
+      "ids_http": {
+        "mismatches": 0,
+        "typed_pairs": 110
+      },
+      "ids_jena": {
+        "mismatches": 0,
+        "typed_pairs": 105
+      },
+      "jena": {
+        "client_timeout": 5,
+        "ok": 105,
+        "oversized_bytes": 108,
+        "oversized_rows": 66,
+        "timeout": 7,
+        "unsupported_bnode": 4
+      },
+      "known_counts": 154,
+      "rows": 220196827
+    }
+  },
+  "independently_empty": 55,
+  "keys": {
+    "1": 914,
+    "2": 374,
+    "3": 71,
+    "4": 25
+  },
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "prices": [
+    {
+      "call": 0,
+      "groups": {
+        "multiple": {
+          "above_floor": 0,
+          "queries": 470,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 470,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5676,
+            "ties": 457,
+            "wins": 13,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 7810,
+              "ties": 456,
+              "wins": 14,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 7810,
+              "ties": 456,
+              "wins": 14,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1243,
+              "losses": 468,
+              "lost": 1686721685,
+              "saved": 2134,
+              "ties": 0,
+              "wins": 2,
+              "worst": 28676623
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 6567,
+              "ties": 457,
+              "wins": 13,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 1243,
+            "losses": 0,
+            "lost": 0,
+            "saved": 1243,
+            "ties": 469,
+            "wins": 1,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 9833,
+              "payload": 2361455268,
+              "total": 2361455268
+            },
+            "joint": {
+              "calls": 9833,
+              "payload": 2361455268,
+              "total": 2361455268
+            },
+            "osp": {
+              "calls": 16093,
+              "payload": 4048182629,
+              "total": 4048182629
+            },
+            "pos": {
+              "calls": 9834,
+              "payload": 2361463078,
+              "total": 2361463078
+            },
+            "separate": {
+              "calls": 9834,
+              "payload": 2361456511,
+              "total": 2361456511
+            },
+            "uncapped": {
+              "calls": 1061,
+              "payload": 2361455268,
+              "total": 2361455268
+            }
+          }
+        },
+        "nonempty": {
+          "above_floor": 0,
+          "queries": 1340,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1340,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5292,
+            "ties": 1329,
+            "wins": 11,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22322,
+              "ties": 1299,
+              "wins": 41,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22322,
+              "ties": 1299,
+              "wins": 41,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1435,
+              "losses": 1304,
+              "lost": 3262878756,
+              "saved": 17030,
+              "ties": 5,
+              "wins": 31,
+              "worst": 28676623
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22322,
+              "ties": 1299,
+              "wins": 41,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1340,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 22370,
+              "payload": 5462668960,
+              "total": 5462668960
+            },
+            "joint": {
+              "calls": 22370,
+              "payload": 5462668960,
+              "total": 5462668960
+            },
+            "osp": {
+              "calls": 34541,
+              "payload": 8725553008,
+              "total": 8725553008
+            },
+            "pos": {
+              "calls": 22370,
+              "payload": 5462691282,
+              "total": 5462691282
+            },
+            "separate": {
+              "calls": 22370,
+              "payload": 5462668960,
+              "total": 5462668960
+            },
+            "uncapped": {
+              "calls": 1924,
+              "payload": 5462668960,
+              "total": 5462668960
+            }
+          }
+        },
+        "resolved": {
+          "above_floor": 0,
+          "queries": 1384,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1384,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5676,
+            "ties": 1371,
+            "wins": 13,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 24813,
+              "ties": 1334,
+              "wins": 50,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 24813,
+              "ties": 1334,
+              "wins": 50,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1435,
+              "losses": 1338,
+              "lost": 3287464904,
+              "saved": 19137,
+              "ties": 8,
+              "wins": 38,
+              "worst": 28676623
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 23570,
+              "ties": 1335,
+              "wins": 49,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 1243,
+            "losses": 0,
+            "lost": 0,
+            "saved": 1243,
+            "ties": 1383,
+            "wins": 1,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 22531,
+              "payload": 5490825247,
+              "total": 5490825247
+            },
+            "joint": {
+              "calls": 22531,
+              "payload": 5490825247,
+              "total": 5490825247
+            },
+            "osp": {
+              "calls": 34793,
+              "payload": 8778295827,
+              "total": 8778295827
+            },
+            "pos": {
+              "calls": 22532,
+              "payload": 5490850060,
+              "total": 5490850060
+            },
+            "separate": {
+              "calls": 22532,
+              "payload": 5490826490,
+              "total": 5490826490
+            },
+            "uncapped": {
+              "calls": 1980,
+              "payload": 5490825247,
+              "total": 5490825247
+            }
+          }
+        },
+        "same_subject": {
+          "above_floor": 0,
+          "queries": 295,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 295,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1179,
+            "losses": 0,
+            "lost": 0,
+            "saved": 3222,
+            "ties": 287,
+            "wins": 8,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 4113,
+              "ties": 287,
+              "wins": 8,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 4113,
+              "ties": 287,
+              "wins": 8,
+              "worst": 0
+            },
+            "osp": {
+              "best": 891,
+              "losses": 294,
+              "lost": 1138084445,
+              "saved": 891,
+              "ties": 0,
+              "wins": 1,
+              "worst": 28676623
+            },
+            "separate": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 4113,
+              "ties": 287,
+              "wins": 8,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 295,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 7169,
+              "payload": 1740352177,
+              "total": 1740352177
+            },
+            "joint": {
+              "calls": 7169,
+              "payload": 1740352177,
+              "total": 1740352177
+            },
+            "osp": {
+              "calls": 11374,
+              "payload": 2878439844,
+              "total": 2878439844
+            },
+            "pos": {
+              "calls": 7169,
+              "payload": 1740356290,
+              "total": 1740356290
+            },
+            "separate": {
+              "calls": 7169,
+              "payload": 1740352177,
+              "total": 1740352177
+            },
+            "uncapped": {
+              "calls": 688,
+              "payload": 1740352177,
+              "total": 1740352177
+            }
+          }
+        }
+      },
+      "records_sha256": "992855cce1ab89b5738ee4264ea8222c21b0ba348afa63ac2c92fc40bdf9b1ac",
+      "trimmed": false
+    },
+    {
+      "call": 64,
+      "groups": {
+        "multiple": {
+          "above_floor": 561408,
+          "queries": 470,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 470,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5676,
+            "ties": 457,
+            "wins": 13,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 7874,
+              "ties": 456,
+              "wins": 14,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 7874,
+              "ties": 456,
+              "wins": 14,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1307,
+              "losses": 468,
+              "lost": 1687122325,
+              "saved": 2198,
+              "ties": 0,
+              "wins": 2,
+              "worst": 28683535
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 6567,
+              "ties": 457,
+              "wins": 13,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 1307,
+            "losses": 0,
+            "lost": 0,
+            "saved": 1307,
+            "ties": 469,
+            "wins": 1,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 9833,
+              "payload": 2361455268,
+              "total": 2362084580
+            },
+            "joint": {
+              "calls": 9833,
+              "payload": 2361455268,
+              "total": 2362084580
+            },
+            "osp": {
+              "calls": 16093,
+              "payload": 4048182629,
+              "total": 4049212581
+            },
+            "pos": {
+              "calls": 9834,
+              "payload": 2361463078,
+              "total": 2362092454
+            },
+            "separate": {
+              "calls": 9834,
+              "payload": 2361456511,
+              "total": 2362085887
+            },
+            "uncapped": {
+              "calls": 1061,
+              "payload": 2361455268,
+              "total": 2361523172
+            }
+          }
+        },
+        "nonempty": {
+          "above_floor": 1308544,
+          "queries": 1340,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1340,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5292,
+            "ties": 1329,
+            "wins": 11,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22322,
+              "ties": 1299,
+              "wins": 41,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22322,
+              "ties": 1299,
+              "wins": 41,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1435,
+              "losses": 1304,
+              "lost": 3263657700,
+              "saved": 17030,
+              "ties": 5,
+              "wins": 31,
+              "worst": 28683535
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22322,
+              "ties": 1299,
+              "wins": 41,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1340,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 22370,
+              "payload": 5462668960,
+              "total": 5464100640
+            },
+            "joint": {
+              "calls": 22370,
+              "payload": 5462668960,
+              "total": 5464100640
+            },
+            "osp": {
+              "calls": 34541,
+              "payload": 8725553008,
+              "total": 8727763632
+            },
+            "pos": {
+              "calls": 22370,
+              "payload": 5462691282,
+              "total": 5464122962
+            },
+            "separate": {
+              "calls": 22370,
+              "payload": 5462668960,
+              "total": 5464100640
+            },
+            "uncapped": {
+              "calls": 1924,
+              "payload": 5462668960,
+              "total": 5462792096
+            }
+          }
+        },
+        "resolved": {
+          "above_floor": 1315264,
+          "queries": 1384,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1384,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5676,
+            "ties": 1371,
+            "wins": 13,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 24877,
+              "ties": 1334,
+              "wins": 50,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 24877,
+              "ties": 1334,
+              "wins": 50,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1435,
+              "losses": 1338,
+              "lost": 3288249672,
+              "saved": 19201,
+              "ties": 8,
+              "wins": 38,
+              "worst": 28683535
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 23570,
+              "ties": 1335,
+              "wins": 49,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 1307,
+            "losses": 0,
+            "lost": 0,
+            "saved": 1307,
+            "ties": 1383,
+            "wins": 1,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 22531,
+              "payload": 5490825247,
+              "total": 5492267231
+            },
+            "joint": {
+              "calls": 22531,
+              "payload": 5490825247,
+              "total": 5492267231
+            },
+            "osp": {
+              "calls": 34793,
+              "payload": 8778295827,
+              "total": 8780522579
+            },
+            "pos": {
+              "calls": 22532,
+              "payload": 5490850060,
+              "total": 5492292108
+            },
+            "separate": {
+              "calls": 22532,
+              "payload": 5490826490,
+              "total": 5492268538
+            },
+            "uncapped": {
+              "calls": 1980,
+              "payload": 5490825247,
+              "total": 5490951967
+            }
+          }
+        },
+        "same_subject": {
+          "above_floor": 414784,
+          "queries": 295,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 295,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1179,
+            "losses": 0,
+            "lost": 0,
+            "saved": 3222,
+            "ties": 287,
+            "wins": 8,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 4113,
+              "ties": 287,
+              "wins": 8,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 4113,
+              "ties": 287,
+              "wins": 8,
+              "worst": 0
+            },
+            "osp": {
+              "best": 891,
+              "losses": 294,
+              "lost": 1138353565,
+              "saved": 891,
+              "ties": 0,
+              "wins": 1,
+              "worst": 28683535
+            },
+            "separate": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 4113,
+              "ties": 287,
+              "wins": 8,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 295,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 7169,
+              "payload": 1740352177,
+              "total": 1740810993
+            },
+            "joint": {
+              "calls": 7169,
+              "payload": 1740352177,
+              "total": 1740810993
+            },
+            "osp": {
+              "calls": 11374,
+              "payload": 2878439844,
+              "total": 2879167780
+            },
+            "pos": {
+              "calls": 7169,
+              "payload": 1740356290,
+              "total": 1740815106
+            },
+            "separate": {
+              "calls": 7169,
+              "payload": 1740352177,
+              "total": 1740810993
+            },
+            "uncapped": {
+              "calls": 688,
+              "payload": 1740352177,
+              "total": 1740396209
+            }
+          }
+        }
+      },
+      "records_sha256": "9916b8544ff40b36a9cdda65da4f28bf67a76d666eef4e45f777b2b7e76f9a32",
+      "trimmed": false
+    },
+    {
+      "call": 256,
+      "groups": {
+        "multiple": {
+          "above_floor": 2245632,
+          "queries": 470,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 470,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5676,
+            "ties": 457,
+            "wins": 13,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1499,
+              "losses": 0,
+              "lost": 0,
+              "saved": 8066,
+              "ties": 456,
+              "wins": 14,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1499,
+              "losses": 0,
+              "lost": 0,
+              "saved": 8066,
+              "ties": 456,
+              "wins": 14,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1499,
+              "losses": 468,
+              "lost": 1688324245,
+              "saved": 2390,
+              "ties": 0,
+              "wins": 2,
+              "worst": 28704271
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 6567,
+              "ties": 457,
+              "wins": 13,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 1499,
+            "losses": 0,
+            "lost": 0,
+            "saved": 1499,
+            "ties": 469,
+            "wins": 1,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 9833,
+              "payload": 2361455268,
+              "total": 2363972516
+            },
+            "joint": {
+              "calls": 9833,
+              "payload": 2361455268,
+              "total": 2363972516
+            },
+            "osp": {
+              "calls": 16093,
+              "payload": 4048182629,
+              "total": 4052302437
+            },
+            "pos": {
+              "calls": 9834,
+              "payload": 2361463078,
+              "total": 2363980582
+            },
+            "separate": {
+              "calls": 9834,
+              "payload": 2361456511,
+              "total": 2363974015
+            },
+            "uncapped": {
+              "calls": 1061,
+              "payload": 2361455268,
+              "total": 2361726884
+            }
+          }
+        },
+        "nonempty": {
+          "above_floor": 5234176,
+          "queries": 1340,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1340,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5292,
+            "ties": 1329,
+            "wins": 11,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22322,
+              "ties": 1299,
+              "wins": 41,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22322,
+              "ties": 1299,
+              "wins": 41,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1435,
+              "losses": 1304,
+              "lost": 3265994532,
+              "saved": 17030,
+              "ties": 5,
+              "wins": 31,
+              "worst": 28704271
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22322,
+              "ties": 1299,
+              "wins": 41,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1340,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 22370,
+              "payload": 5462668960,
+              "total": 5468395680
+            },
+            "joint": {
+              "calls": 22370,
+              "payload": 5462668960,
+              "total": 5468395680
+            },
+            "osp": {
+              "calls": 34541,
+              "payload": 8725553008,
+              "total": 8734395504
+            },
+            "pos": {
+              "calls": 22370,
+              "payload": 5462691282,
+              "total": 5468418002
+            },
+            "separate": {
+              "calls": 22370,
+              "payload": 5462668960,
+              "total": 5468395680
+            },
+            "uncapped": {
+              "calls": 1924,
+              "payload": 5462668960,
+              "total": 5463161504
+            }
+          }
+        },
+        "resolved": {
+          "above_floor": 5261056,
+          "queries": 1384,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1384,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5676,
+            "ties": 1371,
+            "wins": 13,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1499,
+              "losses": 0,
+              "lost": 0,
+              "saved": 25069,
+              "ties": 1334,
+              "wins": 50,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1499,
+              "losses": 0,
+              "lost": 0,
+              "saved": 25069,
+              "ties": 1334,
+              "wins": 50,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1499,
+              "losses": 1338,
+              "lost": 3290603976,
+              "saved": 19393,
+              "ties": 8,
+              "wins": 38,
+              "worst": 28704271
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 23570,
+              "ties": 1335,
+              "wins": 49,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 1499,
+            "losses": 0,
+            "lost": 0,
+            "saved": 1499,
+            "ties": 1383,
+            "wins": 1,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 22531,
+              "payload": 5490825247,
+              "total": 5496593183
+            },
+            "joint": {
+              "calls": 22531,
+              "payload": 5490825247,
+              "total": 5496593183
+            },
+            "osp": {
+              "calls": 34793,
+              "payload": 8778295827,
+              "total": 8787202835
+            },
+            "pos": {
+              "calls": 22532,
+              "payload": 5490850060,
+              "total": 5496618252
+            },
+            "separate": {
+              "calls": 22532,
+              "payload": 5490826490,
+              "total": 5496594682
+            },
+            "uncapped": {
+              "calls": 1980,
+              "payload": 5490825247,
+              "total": 5491332127
+            }
+          }
+        },
+        "same_subject": {
+          "above_floor": 1659136,
+          "queries": 295,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 295,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1179,
+            "losses": 0,
+            "lost": 0,
+            "saved": 3222,
+            "ties": 287,
+            "wins": 8,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 4113,
+              "ties": 287,
+              "wins": 8,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 4113,
+              "ties": 287,
+              "wins": 8,
+              "worst": 0
+            },
+            "osp": {
+              "best": 891,
+              "losses": 294,
+              "lost": 1139160925,
+              "saved": 891,
+              "ties": 0,
+              "wins": 1,
+              "worst": 28704271
+            },
+            "separate": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 4113,
+              "ties": 287,
+              "wins": 8,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 295,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 7169,
+              "payload": 1740352177,
+              "total": 1742187441
+            },
+            "joint": {
+              "calls": 7169,
+              "payload": 1740352177,
+              "total": 1742187441
+            },
+            "osp": {
+              "calls": 11374,
+              "payload": 2878439844,
+              "total": 2881351588
+            },
+            "pos": {
+              "calls": 7169,
+              "payload": 1740356290,
+              "total": 1742191554
+            },
+            "separate": {
+              "calls": 7169,
+              "payload": 1740352177,
+              "total": 1742187441
+            },
+            "uncapped": {
+              "calls": 688,
+              "payload": 1740352177,
+              "total": 1740528305
+            }
+          }
+        }
+      },
+      "records_sha256": "810a8286384e533b8d2df90c73470355bb09e45a557408fe408d5c074a84eeb4",
+      "trimmed": false
+    },
+    {
+      "call": 0,
+      "groups": {
+        "multiple": {
+          "above_floor": 0,
+          "queries": 470,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 470,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5292,
+            "ties": 459,
+            "wins": 11,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 6183,
+              "ties": 459,
+              "wins": 11,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 6183,
+              "ties": 459,
+              "wins": 11,
+              "worst": 0
+            },
+            "osp": {
+              "best": 891,
+              "losses": 469,
+              "lost": 1686728737,
+              "saved": 891,
+              "ties": 0,
+              "wins": 1,
+              "worst": 28676623
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 6183,
+              "ties": 459,
+              "wins": 11,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 470,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 9823,
+              "payload": 2361436288,
+              "total": 2361436288
+            },
+            "joint": {
+              "calls": 9823,
+              "payload": 2361436288,
+              "total": 2361436288
+            },
+            "osp": {
+              "calls": 16092,
+              "payload": 4048170317,
+              "total": 4048170317
+            },
+            "pos": {
+              "calls": 9823,
+              "payload": 2361442471,
+              "total": 2361442471
+            },
+            "separate": {
+              "calls": 9823,
+              "payload": 2361436288,
+              "total": 2361436288
+            },
+            "uncapped": {
+              "calls": 1051,
+              "payload": 2361436288,
+              "total": 2361436288
+            }
+          }
+        },
+        "nonempty": {
+          "above_floor": 0,
+          "queries": 1340,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1340,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5292,
+            "ties": 1329,
+            "wins": 11,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1300,
+              "wins": 40,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1300,
+              "wins": 40,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1435,
+              "losses": 1305,
+              "lost": 3262865649,
+              "saved": 16715,
+              "ties": 5,
+              "wins": 30,
+              "worst": 28676623
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1300,
+              "wins": 40,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1340,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 22370,
+              "payload": 5462663951,
+              "total": 5462663951
+            },
+            "joint": {
+              "calls": 22370,
+              "payload": 5462663951,
+              "total": 5462663951
+            },
+            "osp": {
+              "calls": 34541,
+              "payload": 8725534892,
+              "total": 8725534892
+            },
+            "pos": {
+              "calls": 22370,
+              "payload": 5462685958,
+              "total": 5462685958
+            },
+            "separate": {
+              "calls": 22370,
+              "payload": 5462663951,
+              "total": 5462663951
+            },
+            "uncapped": {
+              "calls": 1924,
+              "payload": 5462663951,
+              "total": 5462663951
+            }
+          }
+        },
+        "resolved": {
+          "above_floor": 0,
+          "queries": 1384,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1384,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5292,
+            "ties": 1373,
+            "wins": 11,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1344,
+              "wins": 40,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1344,
+              "wins": 40,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1435,
+              "losses": 1337,
+              "lost": 3287496351,
+              "saved": 16715,
+              "ties": 17,
+              "wins": 30,
+              "worst": 28676623
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1344,
+              "wins": 40,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1384,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 22488,
+              "payload": 5490756677,
+              "total": 5490756677
+            },
+            "joint": {
+              "calls": 22488,
+              "payload": 5490756677,
+              "total": 5490756677
+            },
+            "osp": {
+              "calls": 34780,
+              "payload": 8778258320,
+              "total": 8778258320
+            },
+            "pos": {
+              "calls": 22488,
+              "payload": 5490778684,
+              "total": 5490778684
+            },
+            "separate": {
+              "calls": 22488,
+              "payload": 5490756677,
+              "total": 5490756677
+            },
+            "uncapped": {
+              "calls": 1937,
+              "payload": 5490756677,
+              "total": 5490756677
+            }
+          }
+        },
+        "same_subject": {
+          "above_floor": 0,
+          "queries": 295,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 295,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1179,
+            "losses": 0,
+            "lost": 0,
+            "saved": 2966,
+            "ties": 288,
+            "wins": 7,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 3857,
+              "ties": 288,
+              "wins": 7,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 3857,
+              "ties": 288,
+              "wins": 7,
+              "worst": 0
+            },
+            "osp": {
+              "best": 891,
+              "losses": 294,
+              "lost": 1138094687,
+              "saved": 891,
+              "ties": 0,
+              "wins": 1,
+              "worst": 28676623
+            },
+            "separate": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 3857,
+              "ties": 288,
+              "wins": 7,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 295,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 7160,
+              "payload": 1740336003,
+              "total": 1740336003
+            },
+            "joint": {
+              "calls": 7160,
+              "payload": 1740336003,
+              "total": 1740336003
+            },
+            "osp": {
+              "calls": 11373,
+              "payload": 2878433656,
+              "total": 2878433656
+            },
+            "pos": {
+              "calls": 7160,
+              "payload": 1740339860,
+              "total": 1740339860
+            },
+            "separate": {
+              "calls": 7160,
+              "payload": 1740336003,
+              "total": 1740336003
+            },
+            "uncapped": {
+              "calls": 679,
+              "payload": 1740336003,
+              "total": 1740336003
+            }
+          }
+        }
+      },
+      "records_sha256": "ee1ffe6b61a07bdb6d6db06d7bcdd963cae9392eb8d7068668fa741a107935eb",
+      "trimmed": true
+    },
+    {
+      "call": 64,
+      "groups": {
+        "multiple": {
+          "above_floor": 561408,
+          "queries": 470,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 470,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5292,
+            "ties": 459,
+            "wins": 11,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 6183,
+              "ties": 459,
+              "wins": 11,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 6183,
+              "ties": 459,
+              "wins": 11,
+              "worst": 0
+            },
+            "osp": {
+              "best": 891,
+              "losses": 469,
+              "lost": 1687129953,
+              "saved": 891,
+              "ties": 0,
+              "wins": 1,
+              "worst": 28683535
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 6183,
+              "ties": 459,
+              "wins": 11,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 470,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 9823,
+              "payload": 2361436288,
+              "total": 2362064960
+            },
+            "joint": {
+              "calls": 9823,
+              "payload": 2361436288,
+              "total": 2362064960
+            },
+            "osp": {
+              "calls": 16092,
+              "payload": 4048170317,
+              "total": 4049200205
+            },
+            "pos": {
+              "calls": 9823,
+              "payload": 2361442471,
+              "total": 2362071143
+            },
+            "separate": {
+              "calls": 9823,
+              "payload": 2361436288,
+              "total": 2362064960
+            },
+            "uncapped": {
+              "calls": 1051,
+              "payload": 2361436288,
+              "total": 2361503552
+            }
+          }
+        },
+        "nonempty": {
+          "above_floor": 1308544,
+          "queries": 1340,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1340,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5292,
+            "ties": 1329,
+            "wins": 11,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1300,
+              "wins": 40,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1300,
+              "wins": 40,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1435,
+              "losses": 1305,
+              "lost": 3263644593,
+              "saved": 16715,
+              "ties": 5,
+              "wins": 30,
+              "worst": 28683535
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1300,
+              "wins": 40,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1340,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 22370,
+              "payload": 5462663951,
+              "total": 5464095631
+            },
+            "joint": {
+              "calls": 22370,
+              "payload": 5462663951,
+              "total": 5464095631
+            },
+            "osp": {
+              "calls": 34541,
+              "payload": 8725534892,
+              "total": 8727745516
+            },
+            "pos": {
+              "calls": 22370,
+              "payload": 5462685958,
+              "total": 5464117638
+            },
+            "separate": {
+              "calls": 22370,
+              "payload": 5462663951,
+              "total": 5464095631
+            },
+            "uncapped": {
+              "calls": 1924,
+              "payload": 5462663951,
+              "total": 5462787087
+            }
+          }
+        },
+        "resolved": {
+          "above_floor": 1315264,
+          "queries": 1384,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1384,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5292,
+            "ties": 1373,
+            "wins": 11,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1344,
+              "wins": 40,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1344,
+              "wins": 40,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1435,
+              "losses": 1337,
+              "lost": 3288283039,
+              "saved": 16715,
+              "ties": 17,
+              "wins": 30,
+              "worst": 28683535
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1344,
+              "wins": 40,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1384,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 22488,
+              "payload": 5490756677,
+              "total": 5492195909
+            },
+            "joint": {
+              "calls": 22488,
+              "payload": 5490756677,
+              "total": 5492195909
+            },
+            "osp": {
+              "calls": 34780,
+              "payload": 8778258320,
+              "total": 8780484240
+            },
+            "pos": {
+              "calls": 22488,
+              "payload": 5490778684,
+              "total": 5492217916
+            },
+            "separate": {
+              "calls": 22488,
+              "payload": 5490756677,
+              "total": 5492195909
+            },
+            "uncapped": {
+              "calls": 1937,
+              "payload": 5490756677,
+              "total": 5490880645
+            }
+          }
+        },
+        "same_subject": {
+          "above_floor": 414784,
+          "queries": 295,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 295,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1179,
+            "losses": 0,
+            "lost": 0,
+            "saved": 2966,
+            "ties": 288,
+            "wins": 7,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 3857,
+              "ties": 288,
+              "wins": 7,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 3857,
+              "ties": 288,
+              "wins": 7,
+              "worst": 0
+            },
+            "osp": {
+              "best": 891,
+              "losses": 294,
+              "lost": 1138364319,
+              "saved": 891,
+              "ties": 0,
+              "wins": 1,
+              "worst": 28683535
+            },
+            "separate": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 3857,
+              "ties": 288,
+              "wins": 7,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 295,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 7160,
+              "payload": 1740336003,
+              "total": 1740794243
+            },
+            "joint": {
+              "calls": 7160,
+              "payload": 1740336003,
+              "total": 1740794243
+            },
+            "osp": {
+              "calls": 11373,
+              "payload": 2878433656,
+              "total": 2879161528
+            },
+            "pos": {
+              "calls": 7160,
+              "payload": 1740339860,
+              "total": 1740798100
+            },
+            "separate": {
+              "calls": 7160,
+              "payload": 1740336003,
+              "total": 1740794243
+            },
+            "uncapped": {
+              "calls": 679,
+              "payload": 1740336003,
+              "total": 1740379459
+            }
+          }
+        }
+      },
+      "records_sha256": "1649ff89797eaccd64224c39bfbf3b567bbb6f4ee59031356367ce670fb43432",
+      "trimmed": true
+    },
+    {
+      "call": 256,
+      "groups": {
+        "multiple": {
+          "above_floor": 2245632,
+          "queries": 470,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 470,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5292,
+            "ties": 459,
+            "wins": 11,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 6183,
+              "ties": 459,
+              "wins": 11,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 6183,
+              "ties": 459,
+              "wins": 11,
+              "worst": 0
+            },
+            "osp": {
+              "best": 891,
+              "losses": 469,
+              "lost": 1688333601,
+              "saved": 891,
+              "ties": 0,
+              "wins": 1,
+              "worst": 28704271
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 6183,
+              "ties": 459,
+              "wins": 11,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 470,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 9823,
+              "payload": 2361436288,
+              "total": 2363950976
+            },
+            "joint": {
+              "calls": 9823,
+              "payload": 2361436288,
+              "total": 2363950976
+            },
+            "osp": {
+              "calls": 16092,
+              "payload": 4048170317,
+              "total": 4052289869
+            },
+            "pos": {
+              "calls": 9823,
+              "payload": 2361442471,
+              "total": 2363957159
+            },
+            "separate": {
+              "calls": 9823,
+              "payload": 2361436288,
+              "total": 2363950976
+            },
+            "uncapped": {
+              "calls": 1051,
+              "payload": 2361436288,
+              "total": 2361705344
+            }
+          }
+        },
+        "nonempty": {
+          "above_floor": 5234176,
+          "queries": 1340,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1340,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5292,
+            "ties": 1329,
+            "wins": 11,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1300,
+              "wins": 40,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1300,
+              "wins": 40,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1435,
+              "losses": 1305,
+              "lost": 3265981425,
+              "saved": 16715,
+              "ties": 5,
+              "wins": 30,
+              "worst": 28704271
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1300,
+              "wins": 40,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1340,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 22370,
+              "payload": 5462663951,
+              "total": 5468390671
+            },
+            "joint": {
+              "calls": 22370,
+              "payload": 5462663951,
+              "total": 5468390671
+            },
+            "osp": {
+              "calls": 34541,
+              "payload": 8725534892,
+              "total": 8734377388
+            },
+            "pos": {
+              "calls": 22370,
+              "payload": 5462685958,
+              "total": 5468412678
+            },
+            "separate": {
+              "calls": 22370,
+              "payload": 5462663951,
+              "total": 5468390671
+            },
+            "uncapped": {
+              "calls": 1924,
+              "payload": 5462663951,
+              "total": 5463156495
+            }
+          }
+        },
+        "resolved": {
+          "above_floor": 5261056,
+          "queries": 1384,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1384,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1435,
+            "losses": 0,
+            "lost": 0,
+            "saved": 5292,
+            "ties": 1373,
+            "wins": 11,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1344,
+              "wins": 40,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1344,
+              "wins": 40,
+              "worst": 0
+            },
+            "osp": {
+              "best": 1435,
+              "losses": 1337,
+              "lost": 3290643103,
+              "saved": 16715,
+              "ties": 17,
+              "wins": 30,
+              "worst": 28704271
+            },
+            "separate": {
+              "best": 1435,
+              "losses": 0,
+              "lost": 0,
+              "saved": 22007,
+              "ties": 1344,
+              "wins": 40,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 1384,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 22488,
+              "payload": 5490756677,
+              "total": 5496513605
+            },
+            "joint": {
+              "calls": 22488,
+              "payload": 5490756677,
+              "total": 5496513605
+            },
+            "osp": {
+              "calls": 34780,
+              "payload": 8778258320,
+              "total": 8787162000
+            },
+            "pos": {
+              "calls": 22488,
+              "payload": 5490778684,
+              "total": 5496535612
+            },
+            "separate": {
+              "calls": 22488,
+              "payload": 5490756677,
+              "total": 5496513605
+            },
+            "uncapped": {
+              "calls": 1937,
+              "payload": 5490756677,
+              "total": 5491252549
+            }
+          }
+        },
+        "same_subject": {
+          "above_floor": 1659136,
+          "queries": 295,
+          "versus_grouped": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 295,
+            "wins": 0,
+            "worst": 0
+          },
+          "versus_one_role": {
+            "best": 1179,
+            "losses": 0,
+            "lost": 0,
+            "saved": 2966,
+            "ties": 288,
+            "wins": 7,
+            "worst": 0
+          },
+          "versus_pos": {
+            "grouped": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 3857,
+              "ties": 288,
+              "wins": 7,
+              "worst": 0
+            },
+            "joint": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 3857,
+              "ties": 288,
+              "wins": 7,
+              "worst": 0
+            },
+            "osp": {
+              "best": 891,
+              "losses": 294,
+              "lost": 1139173215,
+              "saved": 891,
+              "ties": 0,
+              "wins": 1,
+              "worst": 28704271
+            },
+            "separate": {
+              "best": 1403,
+              "losses": 0,
+              "lost": 0,
+              "saved": 3857,
+              "ties": 288,
+              "wins": 7,
+              "worst": 0
+            }
+          },
+          "versus_separate": {
+            "best": 0,
+            "losses": 0,
+            "lost": 0,
+            "saved": 0,
+            "ties": 295,
+            "wins": 0,
+            "worst": 0
+          },
+          "work": {
+            "grouped": {
+              "calls": 7160,
+              "payload": 1740336003,
+              "total": 1742168963
+            },
+            "joint": {
+              "calls": 7160,
+              "payload": 1740336003,
+              "total": 1742168963
+            },
+            "osp": {
+              "calls": 11373,
+              "payload": 2878433656,
+              "total": 2881345144
+            },
+            "pos": {
+              "calls": 7160,
+              "payload": 1740339860,
+              "total": 1742172820
+            },
+            "separate": {
+              "calls": 7160,
+              "payload": 1740336003,
+              "total": 1742168963
+            },
+            "uncapped": {
+              "calls": 679,
+              "payload": 1740336003,
+              "total": 1740509827
+            }
+          }
+        }
+      },
+      "records_sha256": "1e117d454d1572f7150659f5b9e1918a8c16c10589b04004970f7ace929c58cd",
+      "trimmed": true
+    }
+  ],
+  "proof": {
+    "dictionary": "419c395069bb4f27e6bff1f86f61f1852a1fd18834cf5044d92cd2e0e976d9e7",
+    "iris": 758,
+    "osp": {
+      "crc_frames": 1191,
+      "crc_reads": 1200,
+      "empty": 12,
+      "frames": 4896750,
+      "identity": "7dcd4a64688ed4336179df707787c1f47824db99f19e1e10be43ef50af51de25",
+      "prefix_count": 662,
+      "proof_frame": 14,
+      "ranks_sha256": "eca96ae6df74e1b7878061224b9a0d35e29181d79180cc7b5a6739b76b5c5bd9",
+      "resolved": 655,
+      "triples": 1253567798
+    },
+    "pos": {
+      "crc_frames": 1224,
+      "crc_reads": 1252,
+      "empty": 44,
+      "frames": 4896750,
+      "identity": "3dc7a054b15a491a77953713f6b6330e8af1f0d4cfb5dd48eee2c63b024b1a61",
+      "prefix_count": 731,
+      "proof_frame": 48,
+      "ranks_sha256": "ae109de217a123cc3f78133c82ceabd3dd640cf3f1393322e1c09205cba7600a",
+      "resolved": 723,
+      "triples": 1253567798
+    },
+    "resolved": 749,
+    "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202"
+  },
+  "receipts": {
+    "derived.json": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+    "sweep7-http.json": "9e058f60dd314a0711e5440d3b65c548cc6a64b4c94dff52963cd889cc90c881",
+    "sweep7-ids-counts.json": "0fc0540154e0636361a5cd5caf0dcc1e6588ce0175181df8d6f809094c4f4245",
+    "sweep7-ids.json": "e94e18de5e54574ff9538835a9b4904e7aa6aef91023b6009576c5caa356967c"
+  }
+}
