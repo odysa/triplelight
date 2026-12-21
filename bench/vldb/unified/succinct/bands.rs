@@ -6,6 +6,7 @@ mod excess;
 mod forks;
 pub(super) use forks::Pull;
 mod isolate;
+pub(super) use isolate::Mode as Moved;
 mod object;
 mod paired;
 pub(super) use object::Orientation;

@@ -3,6 +3,7 @@
 //! object. Logical row intervals are addressed by their ordinals alone,
 //! with no second PS delimiter stream.
 use super::super::bits::Span;
+use super::Moved;
 use super::{malformed, offsets, Bands, Bits, Code, Decoder, Head, Matrix, Work};
 use std::io;
 
@@ -18,6 +19,10 @@ pub(in super::super) enum Orientation {
     BranchPrice,
     BranchDepth(usize),
     Ternary(Option<usize>),
+    Lanes {
+        toll: u32,
+        guard: bool,
+    },
     Local {
         toll: u32,
         guard: bool,
@@ -40,7 +45,12 @@ impl Orientation {
                     return Self::Rows;
                 };
                 let guard = policy == "closure";
-                if let Some(amount) = price.strip_prefix("local-") {
+                if let Some(amount) = price.strip_prefix("lanes-") {
+                    amount
+                        .parse()
+                        .ok()
+                        .map_or(Self::Rows, |toll| Self::Lanes { toll, guard })
+                } else if let Some(amount) = price.strip_prefix("local-") {
                     amount
                         .parse()
                         .ok()
@@ -89,10 +99,13 @@ impl Orientation {
         }
         match self {
             Self::Detached { toll, guard } => {
-                Bands::detach(input, positions, objects, toll, guard, false)
+                Bands::detach(input, positions, objects, toll, guard, Moved::Global)
             }
             Self::Local { toll, guard } => {
-                Bands::detach(input, positions, objects, toll, guard, true)
+                Bands::detach(input, positions, objects, toll, guard, Moved::Local)
+            }
+            Self::Lanes { toll, guard } => {
+                Bands::detach(input, positions, objects, toll, guard, Moved::Lanes)
             }
             Self::Paired(d) => {
                 let shift = d.unwrap_or_else(|| super::width(n).div_ceil(2).clamp(1, 15));

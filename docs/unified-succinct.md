@@ -2859,3 +2859,105 @@ Coordinate projection and grouping have direct precedents in
 The experiment tests whether the complement available from A49's
 arbitrary full-column split and a common intersection domain repay
 their extra navigation. These ingredients alone give no priority claim.
+
+## A53. Certified partitions into total functions
+
+A52 can reject all moved columns at once when a PS row is outside
+their common support. An active row can still probe every column.
+A53 asks whether the row carries an exact, much shorter witness of
+all its direct labels. The opt-in policies are `closure-lanes-λ` and
+`detach-lanes-λ`. The latter still requires the new encoding to cost
+strictly fewer bytes than A52 on the same column set.
+
+```text
+A52 moved coordinate i → k independent membership tests
+
+A53 moved coordinate i ┬→ F₀(i) → selected index g · F₀(i) + 0
+                       ├→ F₁(i) → selected index g · F₁(i) + 1
+                       └→ …     → selected index g · Fᵦ(i) + b
+       inverse lookup  ← one lane and one local symbol per selected index
+```
+
+Number the selected labels in increasing object order from 0 to `k−1`.
+Let `t` be their total cardinality, `d` the cardinality of their union
+and `g=t/d`. Require an integer `1≤g≤min(k,32)`. The cap
+bounds the candidate set for an active-row seek in this prototype.
+Assign column `j` to lane `j mod g`. For each lane check its exact
+sum of cardinalities against `d` and check that no coordinate appears
+twice, using one reusable bit per original PS row. The checks cost
+`O(t+g⌈m/64⌉+k)` word operations. If either check fails, retain A52.
+
+Price the support and lane representation together. A preliminary
+version priced support first on the assumption of independent masks.
+A regression fixture with 1,034 PS rows, 17 moved columns and three
+functions over 775 active rows defeated that sequence. The independent
+masks favored global coordinates, leaving a noninteger `t/m`. Evaluating
+the function certificate before ruling out local ranks recovered a
+cheaper joint image. Each direct comparison below charges the shared
+support itself, including when A52 would have declined it.
+
+**Certificate.** Each lane is a family of disjoint subsets of
+`[0,d)` whose cardinalities sum to `d`. Its union must therefore be
+all of `[0,d)`. There is exactly one label for each coordinate and
+lane. Write its quotient `⌊j/g⌋` in the corresponding function
+`F_{j mod g}` at that coordinate. Conversely any sequence of legal
+symbols in the functions determines unique labels by the displayed
+formula, and different lanes cannot duplicate a label. Recover the
+external PS ordinal through A52. The residual still excludes these
+whole columns. This is a lossless factorization of the moved relation
+and gives exact exclusion of any two distinct labels in one lane.
+Equal cardinalities alone do not certify the assignment.
+
+**Space.** For `q_b=⌈(k−b)/g⌉` the serialized direct section costs
+
+```text
+8⌈k/2⌉ + V(d) Σ_b ⌈log₂(q_b)⌉  bytes.
+```
+
+`TLSUCC16` places `g` above bit 36 of A52's tag. The direct section
+stores the sorted column codes as packed u32 pairs and one stable MSD
+matrix per lane in lane order. No per-edge occurrence address, color
+or secondary letter sequence is stored. Each matrix is built with one
+`d`-element source and one same-size partition scratch at a time.
+Opening reconstructs the column interval directory in
+`O(Σ_b q_b⌈log₂(q_b)⌉)` ranks after reading the bitvectors. It checks
+nonempty intervals and total coverage. In memory the per-column
+record includes a shared reference, quotient, run and column base.
+All columns in a lane reference one matrix. The image excludes those
+derived records, which contribute to open time and resident memory.
+
+Given the label set and assignments, ignoring the nonempty-column
+constraint gives `Π_b q_b^d` legal function tuples. Requiring all
+labels to occur replaces each factor by the number of surjections
+`Σ_i (−1)^i binom(q_b,i) (q_b−i)^d`. This describes the conditional
+encoding family. It gives no bound on compressibility of an arbitrary
+RDF relation. Sampling, byte alignment and whole-bit symbol widths add
+redundancy.
+
+**Queries.** Rank in one label is its matrix boundary minus the start
+of its terminal interval. Select inverts that matrix at the interval
+start plus the local occurrence number. Add the original column base
+to obtain the same logical terminal numbering as A52. For one active
+row, evaluate the `g` functions and sort at most `g` candidates before
+merging with the residual. This costs `O(Σ_b log q_b + g log g + g)`
+rank and comparison operations. Forward direct intersection COUNT
+only compares corresponding function values, with no candidate sort
+or list. For two active rows `i,j` the direct contribution is exactly
+`Σ_b [F_b(i)=F_b(j)]`. This is the Hamming agreement of their function
+vectors. An inactive endpoint contributes zero. Same-predicate reverse
+COUNT for two different labels in one lane is zero, and for the
+same label it is the interval length. For two different lanes A53
+uses the ordinary reverse search. A long direct posting now needs
+inverse matrix traversal per hit. The A51 scatter also inherits that
+cost unless accelerated separately.
+
+Grouping structurally disjoint columns has a substantial history,
+including [Curtis, Powell and Reid](https://doi.org/10.1093/imamat/13.1.117)
+and [Coleman and Moré](https://doi.org/10.1137/0720013) on sparse
+Jacobian estimation. Wavelet matrices and multiway support projection
+are established. Our hypothesis is that a cheaply certified quotient
+assignment inside an arbitrary RDF column cut can reduce storage *and*
+produce useful exact join certificates. A deterministic assignment
+may reject a colorable instance. An irregular domain can reject the
+entire family, and a synthetic generator can confer the relevant
+regularity by construction. Those limitations require explicit controls.

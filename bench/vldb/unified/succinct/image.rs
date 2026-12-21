@@ -1,11 +1,13 @@
 //! The research image is little-endian. A final checksum detects accidental
 //! truncation/corruption. Images from untrusted sources are outside this API.
 use super::alphabet::Alphabet;
+use super::bands::Moved;
 use super::bits::{Bits, Matrix};
 use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Terminals};
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const LANES: &[u8; 8] = b"TLSUCC16";
 const LOCAL: &[u8; 8] = b"TLSUCC15";
 const DETACHED: &[u8; 8] = b"TLSUCC14";
 const FORKS: &[u8; 8] = b"TLSUCC13";
@@ -111,10 +113,13 @@ impl Relation {
             check: SEED,
             size: Size::default(),
         };
-        if self.bands.is_local() {
-            writer.header(&[u64::from_le_bytes(*LOCAL)])?;
-        } else if self.bands.is_detached() {
-            writer.header(&[u64::from_le_bytes(*DETACHED)])?;
+        if let Some(mode) = self.bands.moved() {
+            let tag = match mode {
+                Moved::Global => DETACHED,
+                Moved::Local => LOCAL,
+                Moved::Lanes => LANES,
+            };
+            writer.header(&[u64::from_le_bytes(*tag)])?;
         } else if self.bands.is_forked() {
             writer.header(&[u64::from_le_bytes(*FORKS)])?;
         } else if self.bands.is_paired() {
@@ -178,8 +183,13 @@ impl Relation {
         let objects = &magic == OBJECTS;
         let paired = &magic == PAIRED;
         let forks = &magic == FORKS;
-        let local = &magic == LOCAL;
-        let detached = local || &magic == DETACHED;
+        let moved = match &magic {
+            LOCAL => Some(Moved::Local),
+            DETACHED => Some(Moved::Global),
+            LANES => Some(Moved::Lanes),
+            _ => None,
+        };
+        let detached = moved.is_some();
         if objects || paired || forks || detached {
             magic = reader.word()?.to_le_bytes();
             if !matches!(&magic, MAGIC | FOREST) {
@@ -234,8 +244,8 @@ impl Relation {
             let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
             (subjects, predicates, None)
         };
-        let bands = if detached {
-            Bands::decode_isolated(&mut reader, n, m, domain[2].len(), local)?
+        let bands = if let Some(mode) = moved {
+            Bands::decode_isolated(&mut reader, n, m, domain[2].len(), mode)?
         } else if forks {
             Bands::decode_tree(&mut reader, n, m, domain[2].len())?
         } else if paired {
@@ -392,7 +402,7 @@ mod signed_tests {
             guard: false,
         };
         let bands = axis.build(labels, starts, 525, "off");
-        assert!(bands.is_local());
+        assert!(matches!(bands.moved(), Some(Moved::Local)));
         let mut data = vec![];
         bands
             .encode(&mut Encoder {
@@ -403,7 +413,15 @@ mod signed_tests {
             .unwrap();
         let valid = |buf: &[u8], local| {
             let mut input = Decoder(buf);
-            Bands::decode_isolated(&mut input, n, 517, 525, local).is_ok() && input.0.is_empty()
+            Bands::decode_isolated(
+                &mut input,
+                n,
+                517,
+                525,
+                if local { Moved::Local } else { Moved::Global },
+            )
+            .is_ok()
+                && input.0.is_empty()
         };
         assert!(valid(&data, true));
         assert!(!valid(&data, false));
@@ -424,6 +442,57 @@ mod signed_tests {
         }
         for i in (0..data.len()).step_by(8) {
             assert!(!valid(&data[..i], true));
+        }
+    }
+    #[test]
+    fn packed_lane_keys_and_generation_are_checked_before_navigation() {
+        let mut starts = vec![];
+        let mut labels = vec![];
+        for _ in 0..517 {
+            starts.push(labels.len());
+            labels.extend(0..3u32);
+        }
+        let n = labels.len();
+        let axis = super::super::Orientation::Lanes {
+            toll: 0,
+            guard: false,
+        };
+        let bands = axis.build(labels, starts, 3, "off");
+        assert!(matches!(bands.moved(), Some(Moved::Lanes)));
+        let mut data = vec![];
+        bands
+            .encode(&mut Encoder {
+                out: Some(&mut data),
+                check: SEED,
+                size: Size::default(),
+            })
+            .unwrap();
+        let valid = |buf: &[u8], mode| {
+            let mut input = Decoder(buf);
+            Bands::decode_isolated(&mut input, n, 517, 3, mode).is_ok() && input.0.is_empty()
+        };
+        assert!(valid(&data, Moved::Lanes));
+        assert!(!valid(&data, Moved::Global));
+        assert!(!valid(&data, Moved::Local));
+        let tag = u64::from_le_bytes(data[..8].try_into().unwrap());
+        let fields = tag & ((1 << 37) - 1);
+        assert_eq!(tag >> 37, 3);
+        for (index, value) in [
+            (0, fields),
+            (0, fields | (33 << 37)),
+            (0, fields | (2 << 37)),
+            (1, 0),
+            (1, (3 << 32) | 1),
+            (2, u64::MAX),
+            (2, 1),
+            (2, (1 << 32) | 2),
+        ] {
+            let mut bad = data.clone();
+            bad[index * 8..index * 8 + 8].copy_from_slice(&value.to_le_bytes());
+            assert!(!valid(&bad, Moved::Lanes));
+        }
+        for i in (0..data.len()).step_by(8) {
+            assert!(!valid(&data[..i], Moved::Lanes));
         }
     }
 }

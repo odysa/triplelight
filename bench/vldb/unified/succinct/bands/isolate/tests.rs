@@ -1,5 +1,5 @@
 use super::super::super::{
-    tests::{check_intersections, check_lookups, sorted},
+    tests::{check_intersections, check_intersections_with_budget, check_lookups, sorted},
     Relation, Shape,
 };
 use super::*;
@@ -345,7 +345,8 @@ fn sparse_support_and_hole_complement_use_identical_local_ordinals() {
             .collect();
         let live = Rows::build(m, &keep);
         let mut columns = vec![owners.map(|x| x as u32).to_vec(); 16];
-        let (support, saved) = Support::plan(m, keep.len(), &mut columns);
+        let (support, saved, g) = Support::plan(m, keep.len(), &mut columns, false);
+        assert_eq!(g, 0);
         assert!(saved > 0);
         assert_eq!(support.tag(), if overlap { 3 } else { 1 });
         assert!(columns.iter().all(|v| v.iter().copied().eq(0..8)));
@@ -356,6 +357,118 @@ fn sparse_support_and_hole_complement_use_identical_local_ordinals() {
             if owners.contains(&row) {
                 assert_eq!(support.owner(j, &live, &mut w), row);
             }
+        }
+    }
+}
+
+fn lane_fixture() -> Vec<Triple> {
+    let mut data = Vec::new();
+    for row in 0..517u64 {
+        let s = if row == 516 { u64::MAX } else { 17 * row };
+        for p in [0, u64::MAX] {
+            if (row + u64::from(p > 0)) % 4 != 1 {
+                for lane in 0..3u64 {
+                    let size = if lane == 2 { 5 } else { 6 };
+                    let symbol = (row * (1 + lane) + u64::from(p > 0)) % size;
+                    let code = 3 * symbol + lane;
+                    data.extend([[s, p, 100 * code]; 2]);
+                }
+            }
+            data.push([
+                s,
+                p,
+                if row == 516 {
+                    u64::MAX
+                } else {
+                    10001 + row * 2 + u64::from(p > 0)
+                },
+            ]);
+        }
+    }
+    data.sort_unstable();
+    data
+}
+
+#[test]
+fn colored_columns_preserve_both_axis_orders_and_same_lane_exclusion() {
+    let rows = lane_fixture();
+    for forest in [None, Some("cover")] {
+        let base = image(
+            &rows,
+            Orientation::Local {
+                toll: 0,
+                guard: false,
+            },
+            forest,
+        );
+        let raw = image(
+            &rows,
+            Orientation::Lanes {
+                toll: 0,
+                guard: false,
+            },
+            forest,
+        );
+        // The old two-step decision rejected this noncontiguous
+        // support when each column had to keep its own mask.
+        assert_eq!(&base[..8], b"TLSUCC14");
+        assert_eq!(&raw[..8], b"TLSUCC16");
+        assert!(raw.len() < base.len());
+        let relation = Relation::open(&raw).unwrap().with_alignment("fork-merge");
+        assert_eq!(relation.bands.detached().unwrap().lanes.count(), 3);
+        let probes = [
+            [0, 0, 0],
+            [0, 0, 100],
+            [0, 0, 300],
+            [17, 0, 10003],
+            [34, 0, 600],
+            [51, u64::MAX, 300],
+            [102, u64::MAX, 1200],
+            [u64::MAX, u64::MAX, u64::MAX],
+        ];
+        for order in ORDERS {
+            let oracle = sorted(&rows, order);
+            let mut got = vec![];
+            let mut w = Work::default();
+            relation.visit(order, &[], 0, None, &mut w, &mut |r| {
+                got.push(r);
+                true
+            });
+            assert_eq!(got, oracle);
+            for q in probes {
+                check_lookups(&relation, &oracle, order, q);
+            }
+        }
+        // COUNT needs no buffer. Each ordered emit merges at most
+        // one candidate per function with the retained stream.
+        check_intersections_with_budget(&relation, &rows, &probes, 3);
+        let mut w = Work::default();
+        let pos = ORDERS[3];
+        assert_eq!(
+            relation.intersect_count((pos, [0, 0]), (pos, [0, 300]), &mut w),
+            0
+        );
+        assert_eq!((w.decoded, w.buffered, w.sorted), (0, 0, 0));
+        let mut w = Work::default();
+        let first = relation.intersect_count((ORDERS[0], [0, 0]), (ORDERS[0], [34, 0]), &mut w);
+        let mut hits = vec![];
+        assert_eq!((w.decoded, w.buffered, w.sorted), (0, 0, 0));
+        relation.intersect(
+            (ORDERS[0], [0, 0]),
+            (ORDERS[0], [34, 0]),
+            &mut w,
+            &mut |x| {
+                hits.push(x);
+                true
+            },
+        );
+        assert_eq!(first, hits.len() as u64);
+        let mut w = Work::default();
+        let (values, _, _) = relation.bands.restore_forks(1 << 20, &mut w).unwrap();
+        let expected = sorted(&rows, ORDERS[2]);
+        assert_eq!(values.len(), expected.len());
+        for (&o, t) in values.iter().zip(expected) {
+            assert_eq!(relation.domain[2].get(o as usize, &mut w), t[2]);
         }
     }
 }

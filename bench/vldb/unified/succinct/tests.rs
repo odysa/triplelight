@@ -106,6 +106,15 @@ fn intersections(rows: &[Triple], queries: &[Triple]) {
 }
 
 pub(super) fn check_intersections(index: &Relation, rows: &[Triple], queries: &[Triple]) {
+    check_intersections_with_budget(index, rows, queries, 0);
+}
+
+pub(super) fn check_intersections_with_budget(
+    index: &Relation,
+    rows: &[Triple],
+    queries: &[Triple],
+    per_emit: u64,
+) {
     let mut prefixes = BTreeSet::new();
     for order in ORDERS {
         for &q in queries {
@@ -131,12 +140,19 @@ pub(super) fn check_intersections(index: &Relation, rows: &[Triple], queries: &[
             let expected: Vec<_> = l.intersection(r).copied().collect();
             let mut w = Work::default();
             assert_eq!(index.intersect_count(a, b, &mut w), expected.len() as u64);
+            if a.0[2] == 2 && b.0[2] == 2 {
+                assert_eq!((w.sorted, w.buffered), (0, 0));
+            }
             let mut values = Vec::new();
             index.intersect(a, b, &mut w, &mut |id| {
                 values.push(id);
                 true
             });
             assert_eq!(values, expected, "{a:?} {b:?}");
+            let first = w.buffered;
+            if a.0[2] == 2 && b.0[2] == 2 {
+                assert!(w.sorted <= first && first <= per_emit);
+            }
             values.clear();
             index.intersect(a, b, &mut w, &mut |id| {
                 values.push(id);
@@ -145,7 +161,7 @@ pub(super) fn check_intersections(index: &Relation, rows: &[Triple], queries: &[
             assert_eq!(values, expected[..expected.len().min(1)]);
             assert_eq!(w.decoded, 0);
             if a.0[2] == 2 && b.0[2] == 2 {
-                assert_eq!((w.sorted, w.buffered), (0, 0));
+                assert!(w.sorted <= w.buffered && w.buffered - first <= per_emit);
             }
         }
     }

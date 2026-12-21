@@ -1,7 +1,7 @@
 //! Local ranks in the union of all moved columns. A PS row missing
 //! from the residual must occur in that union. Equal cardinality then
 //! proves the union is the exact complement, with no stored directory.
-use super::{malformed, price, Bits, Decoder, Encoder, Mask, Rows, Span, Work};
+use super::{malformed, price, Bits, Decoder, Encoder, Lanes, Mask, Rows, Span, Work};
 use std::io;
 
 pub(super) enum Support {
@@ -16,17 +16,25 @@ pub(super) enum Support {
 }
 
 impl Support {
-    pub(super) fn plan(rows: usize, live: usize, columns: &mut [Vec<u32>]) -> (Self, usize) {
+    /// Price the support and its representation jointly. A directory
+    /// too expensive for independent masks can still pay for total
+    /// functions over exactly the same local coordinates.
+    pub(super) fn plan(
+        rows: usize,
+        live: usize,
+        columns: &mut [Vec<u32>],
+        lanes: bool,
+    ) -> (Self, usize, usize) {
         let union = Bits::starts(rows, columns.iter().flatten().map(|&x| x as usize));
         let n = union.ones();
-        if n == rows {
-            return (Self::Global, 0);
+        if !lanes && n == rows {
+            return (Self::Global, 0, 0);
         }
         let mut w = Work::default();
         let start = union.select(true, 0, &mut w);
         let interval = union.select(true, n - 1, &mut w) + 1 == start + n;
         let implied = n == rows - live;
-        let extra = if implied {
+        let extra = if implied || n == rows {
             0
         } else if interval {
             8
@@ -39,9 +47,17 @@ impl Support {
                 .map(|hits| price(u, hits.len()))
                 .sum::<usize>()
         };
-        let saved = total(rows).saturating_sub(total(n) + extra);
+        let (g, discount) = if lanes {
+            Lanes::plan(rows, n, columns).unwrap_or((0, 0))
+        } else {
+            (0, 0)
+        };
+        let saved = total(rows).saturating_sub(total(n) + extra - discount);
         if saved == 0 {
-            return (Self::Global, 0);
+            return (Self::Global, 0, 0);
+        }
+        if n == rows {
+            return (Self::Global, saved, g);
         }
         let support = if interval {
             Self::Window {
@@ -62,7 +78,7 @@ impl Support {
                 union.rank(*row as usize, &mut w) as u32
             };
         }
-        (support, saved)
+        (support, saved, g)
     }
 
     pub(super) fn tag(&self) -> u64 {

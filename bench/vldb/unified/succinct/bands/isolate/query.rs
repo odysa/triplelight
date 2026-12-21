@@ -84,6 +84,9 @@ impl Detached {
         if rows.is_empty() {
             return count;
         }
+        if self.lanes.count() != 0 {
+            return count + rows.len() * self.lanes.count();
+        }
         for c in &self.columns {
             w.read_bytes += 8;
             count += if rows.len() == 1 {
@@ -106,12 +109,28 @@ impl Detached {
             return true;
         }
         let direct = self.direct(&rows, w);
-        let mut i = if direct.is_empty() {
+        let one = direct.len() == 1 && self.lanes.count() > 0;
+        let single = if one {
+            self.single(direct.start, w)
+        } else {
+            Vec::new()
+        };
+        let mut at = single.partition_point(|&(o, _)| o < band.start);
+        let mut i = if direct.is_empty() || one {
             self.columns.len()
         } else {
             self.lower(band.start, w)
         };
         let mut advance = |stop: usize, w: &mut Work, visit: &mut Occurrences| {
+            while let Some(&(code, pos)) = single.get(at) {
+                if code >= stop {
+                    break;
+                }
+                at += 1;
+                if !visit(code, pos..pos + 1, w) {
+                    return false;
+                }
+            }
             while let Some(c) = self.columns.get(i) {
                 w.read_bytes += 8;
                 if c.code >= stop {
@@ -147,13 +166,30 @@ impl Detached {
         let (x, y) = (self.internal(&a, w), self.internal(&b, w));
         let a = self.direct(&a, w);
         let b = self.direct(&b, w);
-        let mut i = if a.is_empty() || b.is_empty() {
+        let striped = self.lanes.count() > 0;
+        let (total, codes) = if striped && !a.is_empty() && !b.is_empty() {
+            self.common(a.start, b.start, emit.is_some(), w)
+        } else {
+            (0, Vec::new())
+        };
+        let mut at = 0;
+        let mut i = if a.is_empty() || b.is_empty() || striped {
             self.columns.len()
         } else {
             0
         };
-        let mut count = 0;
+        let mut count = if emit.is_none() { total } else { 0 };
         let mut advance = |stop: usize, w: &mut Work, visit: &mut Option<&mut Sink>| {
+            while let Some(&code) = codes.get(at) {
+                if code >= stop {
+                    break;
+                }
+                at += 1;
+                count += 1;
+                if visit.as_mut().is_some_and(|f| !f(code, w)) {
+                    return false;
+                }
+            }
             while let Some(c) = self.columns.get(i) {
                 w.read_bytes += 8;
                 if c.code >= stop {
@@ -211,7 +247,7 @@ impl Detached {
         let y = self.owner_column(b.start, w)?;
         let left = a.start - x.base..a.end - x.base;
         let right = b.start - y.base..b.end - y.base;
-        Some(if let Some(sink) = emit {
+        if let Some(sink) = emit {
             x.hits.intersect(
                 left,
                 &y.hits,
@@ -221,7 +257,7 @@ impl Detached {
             )
         } else {
             x.hits.intersect(left, &y.hits, right, w, None)
-        })
+        }
     }
 
     pub(in super::super) fn fork_count(

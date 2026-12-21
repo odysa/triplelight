@@ -8,7 +8,9 @@ use super::{
 use std::io;
 mod choose;
 mod cut;
+mod lanes;
 mod live;
+use lanes::{Hits, Lanes};
 mod mask;
 mod query;
 mod support;
@@ -21,16 +23,24 @@ use mask::{price, Mask};
 
 type Sink<'a> = dyn FnMut(usize, &mut Work) -> bool + 'a;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in super::super) enum Mode {
+    Global,
+    Local,
+    Lanes,
+}
+
 struct Column {
     code: usize,
     base: usize,
-    hits: Mask,
+    hits: Hits,
 }
 
 pub(super) struct Detached {
     rows: usize,
     edges: usize,
     columns: Vec<Column>,
+    lanes: Lanes,
     live: Rows,
     support: Support,
     inner: Bands,
@@ -47,13 +57,14 @@ impl Detached {
     pub(super) fn encode(&self, out: &mut Encoder) -> io::Result<()> {
         let k = self.columns.len() as u64;
         let fork = u64::from(self.inner.is_forked());
-        out.header(&[k | (fork << 32) | (self.live.tag() << 33) | (self.support.tag() << 35)])?;
+        out.header(&[k
+            | (fork << 32)
+            | (self.live.tag() << 33)
+            | (self.support.tag() << 35)
+            | ((self.lanes.count() as u64) << 37)])?;
         self.live.encode(out)?;
         self.support.encode(out)?;
-        for column in &self.columns {
-            out.header(&[column.code as u64 | ((column.hits.len() as u64) << 32)])?;
-            column.hits.encode(out)?;
-        }
+        self.lanes.encode(&self.columns, out)?;
         self.inner.encode(out)
     }
 }
@@ -83,8 +94,15 @@ impl Bands {
         self.detached().is_some()
     }
 
-    pub(in super::super) fn is_local(&self) -> bool {
-        self.detached().is_some_and(|d| d.support.tag() != 0)
+    pub(in super::super) fn moved(&self) -> Option<Mode> {
+        let split = self.detached()?;
+        Some(if split.lanes.count() > 0 {
+            Mode::Lanes
+        } else if split.support.tag() != 0 {
+            Mode::Local
+        } else {
+            Mode::Global
+        })
     }
 
     pub(super) fn detach<C: Code>(
@@ -93,7 +111,7 @@ impl Bands {
         objects: usize,
         toll: u32,
         guard: bool,
-        local: bool,
+        mode: Mode,
     ) -> Self {
         // The scatter emits delimiter locations in SP processing order.
         // Bits::starts accepts them directly. The Patricia walk and
@@ -143,13 +161,13 @@ impl Bands {
         }
         drop(slot);
         fee += live::price(rows, live.len());
-        let support = if local {
-            let (support, saved) = Support::plan(rows, live.len(), &mut batches);
-            fee -= saved;
-            support
+        let (support, saved, g) = if mode != Mode::Global {
+            Support::plan(rows, live.len(), &mut batches, mode == Mode::Lanes)
         } else {
-            Support::Global
+            (Support::Global, 0, 0)
         };
+        fee -= saved;
+        let d = support.universe(rows);
         let (suffix, h) = Self::projected_price(&kept, &begins, objects);
         fee += suffix - 8 * usize::from(h > 0);
         assert!(fee <= plan.bytes && plan.depth <= width(objects));
@@ -160,15 +178,18 @@ impl Bands {
         drop((input, positions));
         let map = Rows::build(rows, &live);
         drop(live);
+        let lanes = Lanes::build(g, d, &batches);
         let mut columns = Vec::with_capacity(plan.selected.len());
         let mut base = residual;
         for ((code, count), hits) in plan.selected.into_iter().zip(batches) {
             debug_assert_eq!(count, hits.len());
-            columns.push(Column {
-                code,
-                base,
-                hits: Mask::build(support.universe(rows), &hits),
-            });
+            let hits = if g == 0 {
+                Hits::Mask(Mask::build(d, &hits))
+            } else {
+                lanes.column(columns.len(), d)
+            };
+            debug_assert_eq!(hits.len(), count);
+            columns.push(Column { code, base, hits });
             base += count;
         }
         let inner = Self::forks(kept, begins, objects, Orientation::Ternary(Some(h)));
@@ -176,6 +197,7 @@ impl Bands {
             rows,
             edges,
             columns,
+            lanes,
             live: map,
             support,
             inner,
@@ -187,7 +209,7 @@ impl Bands {
         n: usize,
         m: usize,
         objects: usize,
-        local: bool,
+        mode: Mode,
     ) -> io::Result<Self> {
         let tag = input.word()?;
         let k = tag as u32 as usize;
@@ -195,33 +217,43 @@ impl Bands {
         if k == 0 || k > objects || n > u32::MAX as usize || m == 0 {
             return Err(malformed());
         }
-        if local != (tag >> 35 != 0) {
+        let g = (tag >> 37) as usize;
+        let kind = (tag >> 35) & 3;
+        if (g != 0) != (mode == Mode::Lanes) || (g == 0 && (kind != 0) != (mode == Mode::Local)) {
             return Err(malformed());
         }
         let live = Rows::decode(input, m, (tag >> 33) & 3)?;
         let retained = live.rank(m, &mut Work::default());
-        let support = Support::decode(input, m, &live, retained, tag >> 35)?;
-        let mut columns: Vec<Column> = Vec::new();
-        let mut residual = n;
-        for _ in 0..k {
-            let header = input.word()?;
-            let code = header as u32 as usize;
-            let t = (header >> 32) as usize;
-            if code >= objects
-                || columns.last().is_some_and(|prev| prev.code >= code)
-                || t > residual
-            {
-                return Err(malformed());
+        let support = Support::decode(input, m, &live, retained, kind)?;
+        let d = support.universe(m);
+        let (lanes, mut columns, residual) = if g > 0 {
+            let count = g.checked_mul(d).filter(|&z| z <= n).ok_or_else(malformed)?;
+            let (lanes, columns) = Lanes::decode(input, g, d, k, objects)?;
+            (lanes, columns, n - count)
+        } else {
+            let mut columns: Vec<Column> = Vec::new();
+            let mut residual = n;
+            for _ in 0..k {
+                let header = input.word()?;
+                let code = header as u32 as usize;
+                let t = (header >> 32) as usize;
+                if code >= objects
+                    || columns.last().is_some_and(|prev| prev.code >= code)
+                    || t > residual
+                {
+                    return Err(malformed());
+                }
+                let hits = Hits::Mask(Mask::decode(input, d, t)?);
+                columns.push(Column {
+                    code,
+                    base: n - residual,
+                    hits,
+                });
+                residual -= t;
             }
-            let hits = Mask::decode(input, support.universe(m), t)?;
-            columns.push(Column {
-                code,
-                base: n - residual,
-                hits,
-            });
-            residual -= t;
-        }
-        if local && support.universe(m) > n - residual {
+            (Lanes::default(), columns, residual)
+        };
+        if kind != 0 && d > n - residual {
             return Err(malformed());
         }
         if retained > residual
@@ -242,6 +274,7 @@ impl Bands {
             rows: m,
             edges: n,
             columns,
+            lanes,
             live,
             support,
             inner,

@@ -1,4 +1,4 @@
-use super::super::{Mask, Orientation, Rows};
+use super::super::{Hits, Lanes, Mask, Orientation, Rows};
 use super::*;
 
 /// Partition by hand to exercise every live-row encoding regardless of
@@ -50,7 +50,7 @@ fn sample(mode: usize, depth: usize) -> (Bands, Vec<Vec<u32>>) {
         columns.push(Column {
             code: o as usize,
             base,
-            hits: Mask::build(rows, &mask),
+            hits: Hits::Mask(Mask::build(rows, &mask)),
         });
     }
     let inner = Bands::forks(retained, starts, 131, Orientation::Ternary(Some(depth)));
@@ -59,6 +59,7 @@ fn sample(mode: usize, depth: usize) -> (Bands, Vec<Vec<u32>>) {
         edges,
         inner,
         columns,
+        lanes: Lanes::default(),
         live: map,
         support: super::super::Support::Global,
     };
