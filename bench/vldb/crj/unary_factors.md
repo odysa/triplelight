@@ -223,3 +223,113 @@ python3 -B -m bench.vldb.crj.unary_factors verify \
 The private directory must be new. Only the validated aggregate
 JSONL can be used for reporting. Logs, stderr and temporary bodies
 remain private. Worker phase times are excluded from the receipt.
+
+## Local results
+
+The [38-attempt receipt](../../results/vldb-bound-selection/unary.jsonl)
+records the optimized runtime-probe worker built from
+`407d531f657b768fb696d8e4075e2d76d00027ec`. All 23 complete results
+matched the independent typed references. Every completed replicate
+had the same ordered response hash as every other completion for that
+query. Ten attempts hit a memory limit, four exceeded the row cap
+and one timed out. Every worker exited cleanly with zero reservations,
+live spill bytes and scratch files left over. These are training
+diagnostics. They do not predict a speedup or a corpus-wide win.
+
+The table gives peak admitted query reservations in bytes for
+completed attempts. Each entry represents two agreeing replicates
+unless a split is stated. The capped rows have the indicated ID counts
+and no result body. All comparisons hold guarded selection enabled.
+
+| Case | MiB | Unset | Both |
+| --- | ---: | ---: | ---: |
+| c2rpqs/464 | 1,024 | memory limit | 1,158,992 |
+| c2rpqs/526 | 1,024 | capped at 1,193,507 observed | capped at 1,193,507 observed |
+| c2rpqs/526 wide | 1,024 | 156,119,600 | 176,159,704 |
+| c2rpqs/272 | 1,024 | 57,901,136 | 4,265,680 |
+| c2rpqs/272 | 16 | memory limit | 4,265,680 |
+| c2rpqs/272 | 4 | memory limit | 4,148,056 |
+| paths/213 | 1,024 | 1,863,192 | 1,572,864 |
+| paths/213 | 1 | memory limit | memory limit |
+| paths/510 | 1,024 | 56,320,464 | 56,320,464 |
+
+The only extra arm, point evaluation on 464, completed at 2,750,800
+bytes on its first attempt and timed out on the other.
+
+### Storage and multiplicity in c2rpqs/464
+
+The unary side has exactly one value. In the successful point run
+there were 95,768,771 weight calls. Removing the one replay call for
+each of 15,917 surviving bindings leaves 95,752,854 candidate edge
+rows. An unfiltered complete relation with three ID columns would
+alone require 2,298,068,496 bytes, above the 1 GiB query budget.
+The baseline failed at a budget guard in both attempts. A zero
+reservation peak on that route records no admitted reservation.
+The BGP in this revision also has checks before a reservation is
+attempted. Its counters cannot establish actual process memory use.
+
+The point arm finished once and timed out once. The completed point
+arm observed 5,362,555 memo hits and 186,174,987 terminal tests.
+The sparse arm instead visited 14,040 source occurrences grouped
+into 14,027 distinct sources. Both arms retained 15,917 matching
+BGP rows before replay. After replay both yielded 15,953 complete
+rows. Each extra path witness is repeated for every compatible BGP
+row. Treating the path as Boolean would drop 36 copies.
+
+The sparse peak equals 16,384 hit slots of 24 bytes, one eight-byte
+side value, a 24-byte template and 15,953 result rows of 48 bytes.
+The sum is 1,158,992 bytes. The successful point peak equals 16,384
+three-ID slots, a 2,048-entry memo with 32 bytes per slot, and
+the old and new answer capacities of 15,917 and 31,834 rows.
+That sum is 2,750,800 bytes. The timed-out attempt cannot be used
+as a completed memory observation.
+
+### Growth on c2rpqs/526
+
+Under the standard cap both arms produce an oversized status. The
+observed count of 1,193,507 does not certify any cells. The wide
+panel checks the entire bag, including the blank. The factor used
+8,074 interior keys including the target and 115,858 logical support
+probes. It kept 1,187,285 bindings and added 6,222 path copies.
+
+The original arm reserved a peak of 156,119,600 bytes. The unary arm
+reserved 176,159,704 bytes. The latter equals a 2,097,152-row
+two-column buffer, 65,536 bytes each of sorted support and memo, and
+three times 1,187,285 rows of 40 bytes. A single enlargement of the
+answer vector holds both the old and twice-sized new capacities.
+Thus a small nonunit fraction can cause a large peak. Reserving for
+the exact final multiplicity is a separate optimization.
+
+### Repeated keys and controls
+
+On 272 the operator retained seven support keys after 26,965 logical
+support probes. The predicate was called 90,386 times. There were
+only seven memo hits at 1,024 MiB and two at 4 MiB. The proof set
+is small even with little source reuse. At every budget the result
+had exactly 8,533 rows.
+
+On 213 the same proof representation required 11,849 keys. The
+2,048-slot memo served 21,135,211 of 21,137,170 weight calls. All
+9,786 private witnesses survived projection with the original bag.
+At 1 MiB the support attempt declined. Ordinary execution reached
+the same memory limit as in the unset arm. On 510 the operator
+did not activate. All four runs returned 7,431 rows and the same
+reservation ledger.
+
+A synthetic control tests the cost of the opposite workload. A
+single disconnected source facing a reverse chain of 128 edges
+requires only 768 bytes of ordinary membership state. Reverse
+discovery makes 384 logical seeks and peaks at 12,288 bytes before
+answering the same negative query. The option stays disabled by
+default.
+
+### Scope of the historical comparison
+
+The [frozen ID sweep](../../results/vldb-wave75/sweep7-ids.json)
+contains 1,199 paths and c2rpqs queries. Of these, 147 hit the memory
+limit and five timed out. In the [matching Jena archive](../../results/vldb-wave75/derived.json)
+those 152 cases divide into 62 row caps, 11 byte caps, 53 client
+timeouts and 26 query timeouts. The fixed independent HDT reference
+intersects this set in just 464 and 526. Of these two, only 464 fits
+the standard cap. This screen supplies no answer or impossibility
+claim for the remaining failures.

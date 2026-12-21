@@ -1,3 +1,4 @@
+from collections import Counter
 import copy
 import io
 import json
@@ -11,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from ..run_queries import canonical
+from ..wdbench.prepare import digest
 from .unary_factors import (
     COLUMNS, CONTROLS, MIXED, SHORT, attempt, check_trace, panel, physical_order, read_reply, schedule, verify, wide_bag,
 )
@@ -143,3 +145,44 @@ class UnaryFactors(unittest.TestCase):
                         [rows[0] | dict(elapsed_ns=1), *rows[1:]]):
                 with self.assertRaises(ValueError):
                     check(bad)
+
+    def test_published_path_panel_preserves_failed_and_wide_attempts(self):
+        receipt = Path(__file__).resolve().parents[2] / "results/vldb-bound-selection/unary.jsonl"
+        self.assertEqual(digest(receipt.read_bytes()),
+                         "61c5267b07b09cc1e50efbd19a08ad528229933e0e84f5996b8acb5b58625b9d")
+        rows = verify(receipt)
+        self.assertEqual(Counter(r["status"] for r in rows),
+                         dict(ok=23, memory_limit=10, oversized_rows=4, timeout=1))
+        self.assertEqual([r["status"] for r in rows if r["arm"] == "point"], ["ok", "timeout"])
+        peaks = COLUMNS.index("peak_reserved_bytes")
+        for r in rows:
+            if r["case"] == SHORT and r["arm"] == "both":
+                self.assertEqual(r["ledger"][peaks], 16384*24 + 8 + 24 + 15953*48)
+                event, = r["trace"]
+                self.assertEqual((event["preimage"], event["source_keys"], event["rows"]-event["survivors"]),
+                                 (14040, 14027, 36))
+            if r["case"] == MIXED and r["arm"] == "both":
+                self.assertEqual(r["ledger"][peaks], 2097152*16 + 2*65536 + 3*1187285*40)
+                event, = r["trace"]
+                self.assertEqual(event["rows"]-event["survivors"], 6222)
+            if r["case"] == "c2rpqs/272" and r["budget_mib"] in (4, 16):
+                self.assertEqual(r["status"], "ok" if r["arm"] == "both" else "memory_limit")
+            if r["case"] == "paths/510":
+                self.assertEqual(r["trace"], [])
+
+    def test_historical_denominator_includes_timeout_and_oversized_oracles(self):
+        folder = Path(__file__).resolve().parents[2] / "results/vldb-wave75"
+        raw = (folder/"sweep7-ids.json").read_bytes()
+        self.assertEqual(digest(raw), "e94e18de5e54574ff9538835a9b4904e7aa6aef91023b6009576c5caa356967c")
+        ids = json.loads(raw)
+        jena = json.loads((folder/"derived.json").read_bytes())
+        for field in ("graph", "manifest_sha256", "hdt_sha256", "mapping_sha256", "limits"):
+            self.assertEqual(ids[field], jena[field])
+        trials = {k: v for k, v in ids["modes"]["ids"]["outcomes"].items()
+                  if k.startswith(("paths/", "c2rpqs/"))}
+        self.assertEqual(len(trials), 1199)
+        failed = {k: v for k, v in trials.items() if v in ("memory_limit", "timeout")}
+        self.assertEqual(Counter(failed.values()), dict(memory_limit=147, timeout=5))
+        self.assertEqual(Counter(jena["modes"]["jena"]["outcomes"][k] for k in failed),
+                         dict(oversized_rows=62, oversized_bytes=11, client_timeout=53, timeout=26))
+        self.assertEqual(failed.keys() & panel()["answers"].keys(), {SHORT, MIXED})
