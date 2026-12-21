@@ -595,6 +595,13 @@ fn main() {
         scan_meter::join::probe(&data, &arm, batch, &trace).unwrap();
         return;
     }
+    if arm == "native" {
+        let action = args.next().unwrap();
+        let count = args.next().unwrap().parse().unwrap();
+        assert!(args.next().is_none());
+        stream_meter::native(&data, &action, count).unwrap();
+        return;
+    }
     if arm == "stream" {
         let cap = args.next().unwrap();
         let scratch = args.next().unwrap();
