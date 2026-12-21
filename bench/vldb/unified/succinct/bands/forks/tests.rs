@@ -55,10 +55,13 @@ fn every_depth_has_the_same_ordered_set_semantics() {
         [19, 3, 9],
         [u64::MAX, 1, u64::MAX],
     ];
-    for policy in (1..=6)
-        .map(Orientation::BranchDepth)
-        .chain([Orientation::Binary, Orientation::BranchPrice])
-    {
+    for policy in (1..=6).map(Orientation::BranchDepth).chain([
+        Orientation::Binary,
+        Orientation::BranchPrice,
+        Orientation::Ternary(None),
+        Orientation::Ternary(Some(3)),
+        Orientation::Ternary(Some(6)),
+    ]) {
         let bytes = image(&rows, policy, Some("cover"));
         let rel = Relation::open(&bytes).unwrap().with_alignment("direct");
         for order in ORDERS {
@@ -100,6 +103,15 @@ fn histogram_price_matches_all_forced_serializations() {
             }
             let actual = image(&data, Orientation::BranchPrice, None);
             assert!(best == actual, "failed at size {r}×{o} density 1/{density}");
+            let mut nested = image(&data, Orientation::Rows, None);
+            for depth in 1..=width(o as usize) {
+                let bytes = image(&data, Orientation::Ternary(Some(depth)), None);
+                if bytes.len() < nested.len() {
+                    nested = bytes;
+                }
+            }
+            let chosen = image(&data, Orientation::Ternary(None), None);
+            assert!(nested == chosen && chosen.len() <= actual.len());
         }
     }
 }

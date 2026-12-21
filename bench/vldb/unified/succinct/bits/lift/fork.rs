@@ -51,17 +51,15 @@ impl Mask {
     pub(in super::super::super) fn meet(
         &self,
         other: &Self,
-        l: &Bits,
-        r: &Bits,
         rows: Span,
         w: &mut Work,
+        mut planes: impl FnMut(usize, usize, &mut Work) -> [u64; 2],
     ) -> u64 {
         let mut pos = [0usize; 2];
         let mut sum = 0;
         for start in rows.clone().step_by(64) {
             let width = (rows.end - start).min(64);
-            let a = l.slice(start, width, w);
-            let b = r.slice(start, width, w);
+            let [a, b] = planes(start, width, w);
             let counts = [a.count_ones() as usize, b.count_ones() as usize];
             if a & b != 0 {
                 let x = self.at(pos[0]) & low(counts[0]);

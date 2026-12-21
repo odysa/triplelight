@@ -63,7 +63,37 @@ def check_suffix(tags, blob, start, n, rem, expected):
             "decoded incidence matrix differs from SPO source")
 
 
-def inspect(blob, expected=None):
+def conditional(blob, start, n, fmt, expand):
+    exceptions = marker(blob, start, n)
+    e = int.from_bytes(exceptions, "little").bit_count()
+    start += 8 * words(n)
+    residual = marker(blob, start, e) if fmt < 6 else b""
+    k = int.from_bytes(residual, "little").bit_count()
+    start += 8 * words(e) if fmt < 6 else 0
+    a, b = {3: (n - e + k, e), 4: (e, n - e + k), 5: (n - k, n - e + k),
+            6: (n, e), 7: (e, n)}[fmt]
+    require(0 < a <= n and 0 < b <= n and n < a + b < 2*n, "invalid ternary level")
+    if not expand:
+        return start, a, b, None, None
+    table = {3: (1, 2, 3), 4: (2, 1, 3), 5: (3, 1, 2), 6: (1, 3, 3), 7: (2, 3, 3)}[fmt]
+    left = bytearray(ceiling(n, 8))
+    right = bytearray(len(left))
+    at = 0
+    for i in range(n):
+        category = 0
+        if bit(exceptions, i):
+            category = 1 + (bit(residual, at) if fmt < 6 else 0)
+            at += 1
+        state = table[category]
+        left[i//8] |= (state & 1) << (i%8)
+        right[i//8] |= (state >> 1) << (i%8)
+    require(at == e, "residual positions")
+    require(int.from_bytes(left, "little").bit_count() == a, "left projection")
+    require(int.from_bytes(right, "little").bit_count() == b, "right projection")
+    return start, a, b, left, right
+
+
+def inspect(blob, expected=None, *, profile=False):
     wrapped = blob[:8] == b"TLSUCC13"
     base = 8 if wrapped else 0
     tag, n, m = struct.unpack_from("<8sQQ", blob, base)
@@ -82,25 +112,32 @@ def inspect(blob, expected=None):
     tags = array("Q", (i << d for i in range(m))) if expected is not None else None
     active = [m]
     formats = []
+    rights = []
     for level in range(depth):
         fmt, = struct.unpack_from("<Q", blob, start)
-        require(fmt in (0, 1, 2), fmt)
+        require(0 <= fmt <= 7, fmt)
         start += 8
         count = active[-1]
-        stride = 8 * words(count)
-        left = marker(blob, start, count) if fmt == 2 else None
-        right = marker(blob, start + (fmt - 1) * stride, count) if fmt else None
-        start += fmt * stride
-        if fmt == 2:
-            a, b = (int.from_bytes(x, "little") for x in (left, right))
-            require((a | b).bit_count() == count, "missing active parent")
-            forks = (a & b).bit_count()
+        if fmt >= 3:
+            start, l, r, left, right = conditional(blob, start, count, fmt, tags is not None)
+            forks = l + r - count
         else:
-            forks = 0 if fmt == 1 else count
+            stride = 8 * words(count)
+            left = marker(blob, start, count) if fmt == 2 else None
+            right = marker(blob, start + (fmt - 1) * stride, count) if fmt else None
+            start += fmt * stride
+            r = int.from_bytes(right, "little").bit_count() if fmt else count
+            if fmt == 2:
+                a, b = (int.from_bytes(x, "little") for x in (left, right))
+                require((a | b).bit_count() == count, "missing active parent")
+                forks = (a & b).bit_count()
+            else:
+                forks = 0 if fmt == 1 else count
+        rights.append(r)
         active.append(count + forks)
         formats.append(fmt)
         if tags is not None:
-            tags = propagate(tags, fmt, left, right, d - level - 1)
+            tags = propagate(tags, min(fmt, 2), left, right, d - level - 1)
             require(len(tags) == active[-1], "active count")
     rem = d - depth
     if depth == d and wrapped:
@@ -109,7 +146,8 @@ def inspect(blob, expected=None):
         require(start + 8 * (1 + rem) * words(n) + 8 == len(blob), "suffix extent")
     if tags is not None:
         check_suffix(tags, blob, start, n, rem, expected)
-    return (n, m, o, depth, "/".join(map(str, active)), "".join(map(str, formats)), tape_sha256)
+    result = (n, m, o, depth, "/".join(map(str, active)), "".join(map(str, formats)), tape_sha256)
+    return result + (("/".join(map(str, rights)),) if profile else ())
 
 
 def price(n, o, active, *, binary=False):

@@ -191,6 +191,8 @@ mod tests {
             Orientation::BranchDepth(1),
             Orientation::BranchDepth(5),
             Orientation::Branch,
+            Orientation::Ternary(Some(2)),
+            Orientation::Ternary(Some(8)),
             Orientation::Binary,
         ] {
             for forest in [None, Some("cover")] {
@@ -297,6 +299,8 @@ mod tests {
             Orientation::BranchDepth(1),
             Orientation::BranchDepth(5),
             Orientation::Branch,
+            Orientation::Ternary(Some(2)),
+            Orientation::Ternary(Some(8)),
         ] {
             for forest in [None, Some("cover")] {
                 let index = build(&rows, axis, forest);

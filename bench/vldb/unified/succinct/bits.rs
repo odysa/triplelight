@@ -4,7 +4,7 @@ use super::image::{malformed, Decoder, Encoder};
 mod build;
 pub(super) use build::Code;
 mod lift;
-pub(super) use lift::Mask;
+pub(super) use lift::{scatter, Mask};
 mod transport;
 mod windows;
 use crate::contract::Work;

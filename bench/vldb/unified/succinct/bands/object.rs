@@ -17,6 +17,7 @@ pub(in super::super) enum Orientation {
     Branch,
     BranchPrice,
     BranchDepth(usize),
+    Ternary(Option<usize>),
 }
 
 impl Orientation {
@@ -24,6 +25,12 @@ impl Orientation {
         match std::env::var("TL_SUCCINCT_AXIS").as_deref() {
             Ok("object") => Self::Objects,
             Ok("price") => Self::Price,
+            Ok("ternary") => Self::Ternary(Some(usize::MAX)),
+            Ok("ternary-price") => Self::Ternary(None),
+            Ok(v) if v.starts_with("ternary-") => v[8..]
+                .parse()
+                .ok()
+                .map_or(Self::Rows, |h| Self::Ternary(Some(h))),
             Ok("binary") => Self::Binary,
             Ok("branch") => Self::Branch,
             Ok("branch-price") => Self::BranchPrice,
@@ -63,9 +70,11 @@ impl Orientation {
             {
                 Bands::transpose(input, positions, objects)
             }
-            Self::Branch | Self::BranchPrice | Self::BranchDepth(_) | Self::Binary => {
-                Bands::forks(input, positions, objects, self)
-            }
+            Self::Branch
+            | Self::BranchPrice
+            | Self::BranchDepth(_)
+            | Self::Binary
+            | Self::Ternary(_) => Bands::forks(input, positions, objects, self),
             _ => Bands::build(input, positions, objects, chain),
         }
     }

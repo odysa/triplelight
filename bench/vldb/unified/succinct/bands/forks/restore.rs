@@ -73,6 +73,7 @@ impl<'a> Packets<'a> {
 impl Level {
     fn shape(&self) -> (usize, usize) {
         match self {
+            Self::Ternary(t) => t.shape(),
             Self::Both(n) => (*n, *n),
             Self::Choice(r) => (r.len(), r.len() - r.ones()),
             Self::Branch(l, _) => (l.len(), l.ones()),

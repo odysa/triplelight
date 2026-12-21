@@ -11,6 +11,8 @@ mod join;
 pub(in super::super) use join::Pull;
 mod query;
 mod restore;
+mod ternary;
+use ternary::Ternary;
 #[cfg(test)]
 mod tests;
 
@@ -25,11 +27,13 @@ enum Level {
     Both(usize),
     Choice(Bits),
     Branch(Bits, Bits),
+    Ternary(Box<Ternary>),
 }
 
 impl Level {
     fn cut(&self, i: usize, right: bool, w: &mut Work) -> usize {
         match self {
+            Self::Ternary(t) => t.cut(i, right, w),
             Self::Both(n) => i + if right { *n } else { 0 },
             Self::Choice(bits) => {
                 let r = bits.rank(i, w);
@@ -55,6 +59,7 @@ impl Level {
 
     fn parent(&self, slot: usize, w: &mut Work) -> usize {
         match self {
+            Self::Ternary(t) => t.parent(slot, w),
             Self::Both(n) => {
                 if slot >= *n {
                     slot - n
@@ -82,6 +87,7 @@ impl Level {
 
     fn encode(&self, out: &mut Encoder) -> io::Result<()> {
         match self {
+            Self::Ternary(t) => t.encode(out),
             Self::Both(_) => out.header(&[0]),
             Self::Choice(r) => {
                 out.header(&[1])?;
@@ -111,6 +117,7 @@ impl Level {
                 let live = l.ones() + r.ones();
                 Ok((Self::Branch(l, r), live))
             }
+            tag @ 3..=7 => Ternary::decode(input, count, tag),
             _ => Err(malformed()),
         }
     }

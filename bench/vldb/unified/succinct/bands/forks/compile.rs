@@ -2,7 +2,7 @@
 //! exactly one binary fork, at their first different bit. Thus one
 //! histogram prices all prefix depths, including byte-aligned metadata.
 use super::super::{plan, Code, Orientation};
-use super::{width, Bands, Bits, Level, Tree, Work};
+use super::{ternary, width, Bands, Bits, Level, Ternary, Tree, Work};
 
 fn planes(active: usize, next: usize, raw: bool) -> u8 {
     if raw {
@@ -16,7 +16,7 @@ fn planes(active: usize, next: usize, raw: bool) -> u8 {
     }
 }
 
-fn quote(sizes: &[usize]) -> (u128, usize) {
+fn quote(sizes: &[usize], rights: &[usize]) -> (u128, usize) {
     let d = sizes.len() - 1;
     let component = Bits::stream_bytes(sizes[0]);
     let mut best = (component * (d + 1) as u128, 0);
@@ -24,7 +24,12 @@ fn quote(sizes: &[usize]) -> (u128, usize) {
     for level in 1..=d {
         let rem = d - level;
         let active = sizes[rem + 1];
-        prefix += 8 + Bits::stream_bytes(active) * u128::from(planes(active, sizes[rem], false));
+        let code = planes(active, sizes[rem], false);
+        prefix += 8 + if code == 2 && !rights.is_empty() {
+            Ternary::bytes(active, sizes[rem], rights[rem])
+        } else {
+            Bits::stream_bytes(active) * u128::from(code)
+        };
         let suffix = if rem == 0 {
             0
         } else {
@@ -97,10 +102,15 @@ impl Bands {
         let bits = width(objects);
         let rows = positions.len();
         let starts = Bits::starts(n, positions.into_iter());
-        let sizes = plan::sizes(&input, &starts, bits);
+        let nested = matches!(policy, Orientation::Ternary(_));
+        let (sizes, rights) = if nested {
+            ternary::profile(&input, &starts, bits)
+        } else {
+            (plan::sizes(&input, &starts, bits), Vec::new())
+        };
         let depth = match policy {
-            Orientation::BranchPrice => quote(&sizes).1,
-            Orientation::BranchDepth(d) => d.min(bits),
+            Orientation::BranchPrice | Orientation::Ternary(None) => quote(&sizes, &rights).1,
+            Orientation::BranchDepth(d) | Orientation::Ternary(Some(d)) => d.min(bits),
             _ => bits,
         };
         if depth == 0 {
@@ -116,7 +126,14 @@ impl Bands {
         let mut levels = Vec::with_capacity(depth);
         for rem in (suffix..bits).rev() {
             let code = planes(sizes[rem + 1], sizes[rem], raw);
-            levels.push(split.partition(rem, code, &mut scratch));
+            let level = split.partition(rem, code, &mut scratch);
+            levels.push(match level {
+                Level::Branch(l, r) if nested => {
+                    debug_assert_eq!(r.ones(), rights[rem]);
+                    Ternary::pack(l, r)
+                }
+                _ => level,
+            });
             assert_eq!(split.starts.ones(), sizes[rem]);
         }
         drop(scratch);

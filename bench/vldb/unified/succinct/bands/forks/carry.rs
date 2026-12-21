@@ -20,6 +20,7 @@ impl Level {
             };
             let base = rows.start + first;
             let (l, r) = match self {
+                Self::Ternary(t) => t.words(base, n, w).into(),
                 Self::Both(_) => (u64::MAX, u64::MAX),
                 Self::Choice(bits) => {
                     let r = bits.slice(base, n, w);

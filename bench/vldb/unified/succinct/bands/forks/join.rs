@@ -111,7 +111,10 @@ impl Projection<'_> {
         match split {
             Level::Choice(_) => unreachable!("a one-child level contains no forks"),
             Level::Both(_) => Some(x.common(&y)),
-            Level::Branch(l, r) => Some(x.meet(&y, l, r, rows, w)),
+            Level::Branch(l, r) => Some(x.meet(&y, rows, w, |at, n, w| {
+                [l.slice(at, n, w), r.slice(at, n, w)]
+            })),
+            Level::Ternary(t) => Some(x.meet(&y, rows, w, |at, n, w| t.words(at, n, w))),
         }
     }
 
@@ -136,6 +139,7 @@ impl Projection<'_> {
         let child = level.child(&rows, right, w);
         let hits = self.mask(depth + 1, child, target, limit, w)?;
         Some(match level {
+            Level::Ternary(t) => hits.pull(rows, w, |at, n, w| t.words(at, n, w)[right as usize]),
             Level::Both(_) => hits,
             Level::Choice(bits) => hits.parent(bits, rows, right, w),
             Level::Branch(l, r) => hits.parent(if right { r } else { l }, rows, true, w),
@@ -172,10 +176,11 @@ mod tests {
 
     #[test]
     fn pair_counts_match_sets_at_every_cut_and_unaligned_interval() {
-        for policy in (1..=6)
-            .map(Orientation::BranchDepth)
-            .chain([Orientation::Binary])
-        {
+        for policy in (1..=6).map(Orientation::BranchDepth).chain([
+            Orientation::Binary,
+            Orientation::Ternary(Some(2)),
+            Orientation::Ternary(Some(6)),
+        ]) {
             let (bands, oracle) = relation(261, 37, policy);
             for rows in [0..261, 13..77, 63..128, 79..210, 128..259] {
                 for (i, left) in oracle.iter().enumerate() {

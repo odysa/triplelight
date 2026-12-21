@@ -190,7 +190,17 @@ fn workload(rows: &[Triple], count: usize, ranked: bool, forward: bool) -> Vec<G
 }
 
 #[derive(Clone, Copy, Debug)]
+enum Projection {
+    OldRank,
+    OldPlan,
+    FixedPlan,
+    NewRank,
+    NewPlan,
+}
+
+#[derive(Clone, Copy, Debug)]
 enum Strategy {
+    Prefix(Projection),
     Native,
     Succinct,
     Array,
@@ -349,6 +359,9 @@ fn main() {
         (10, Some("envelope")) => &[Pruned, Shared, All],
         (8, Some("chain-spo" | "chain-pos")) => &[Optimal, Near, Route, Fused],
         (8, Some("forkjoin-pos")) => &[ForkRank, ForkFull, ForkLocal, ForkMerge, ForkPlan],
+        (12, Some("ternary-pos"|"ternary-spo"))=> &[
+            Prefix(Projection::OldRank),Prefix(Projection::OldPlan),Prefix(Projection::FixedPlan),
+            Prefix(Projection::NewRank),Prefix(Projection::NewPlan)],
         (11, Some("quotient-pos")) => &[Greedy, PackedOne, LiftedOne, LiftedThree],
         (12, Some("aligned-pos")) => &[Ordinal, Signed, SignedOrdinal, SharedRanks, Lattice],
         (12, Some("objects-pos"|"objects-spo"))=>&[Ordinal,Objects,ObjectRanks,ObjectDirect,SignedDirect],
@@ -359,6 +372,7 @@ fn main() {
             " | pruned off pruned uniform adaptive | envelope off pruned shared all",
             " | chain-spo flat optimal | chain-pos flat optimal",
             " | forkjoin-pos flat branch",
+            " | ternary-pos/ternary-spo flat branch branch fixed priced priced",
             " | quotient-pos stable greedy packed1 lifted1 lifted3",
             " | aligned-pos flat flat signed signed signed signed",
             " | objects-pos/objects-spo flat flat objects objects objects signed-objects",

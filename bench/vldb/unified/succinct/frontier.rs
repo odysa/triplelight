@@ -1,5 +1,5 @@
 //! Rank strata and specialized bitmap control for reverse_bench.
-use super::{Index, Order, Pair, Postings, Query, Relation, Strategy, Triple, Work};
+use super::{Index, Order, Pair, Postings, Projection, Query, Relation, Strategy, Triple, Work};
 
 pub(super) fn strata(
     ranks: &[Pair],
@@ -159,6 +159,10 @@ impl Study {
             let bytes = std::fs::read(&paths[i % paths.len()]).unwrap();
             let index = Relation::open(&bytes).unwrap();
             let index = match strategy {
+                Strategy::Prefix(policy) => index.with_alignment(match policy {
+                    Projection::OldRank | Projection::NewRank => "direct",
+                    _ => "fork-plan",
+                }),
                 Strategy::Shared => index.with_envelopes("shared"),
                 Strategy::All => index.with_envelopes("all"),
                 Strategy::Optimal => index.with_routing("off"),
@@ -230,6 +234,7 @@ impl Study {
                     | Strategy::ForkLocal
                     | Strategy::ForkMerge
                     | Strategy::ForkPlan
+                    | Strategy::Prefix(_)
             ) {
                 assert_eq!(reference.band_mask(), 0);
                 assert_eq!(index.band_mask(), 0);
@@ -276,6 +281,7 @@ impl Study {
         w: &mut Work,
     ) -> Option<u64> {
         match arm {
+            Strategy::Prefix(policy) => q.index(&self.indices[policy as usize], order, w),
             Strategy::Dense => self.dense.answer(q),
             Strategy::Leaves16
             | Strategy::Degree

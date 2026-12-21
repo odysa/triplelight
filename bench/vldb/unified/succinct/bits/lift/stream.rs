@@ -30,7 +30,7 @@ const fn build_table() -> ([u16; 256], [u8; 6561]) {
 static TABLE: ([u16; 256], [u8; 6561]) = build_table();
 
 #[inline]
-fn lane_deposit(mut packed: u64, mut available: u64) -> u64 {
+pub(super) fn lane_deposit(mut packed: u64, mut available: u64) -> u64 {
     let mut word = 0;
     let mut shift = 0;
     while packed != 0 {
