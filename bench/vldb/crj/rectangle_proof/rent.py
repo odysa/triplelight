@@ -9,7 +9,7 @@ ADAPTIVE = ("forecast", "rent")
 
 
 def replay(job, rows, columns, closure, policy, *, denied=False, history=None,
-           history_audit=None, original=True, **limits):
+           history_audit=None, original=True, history_limit=None, declined=False, **limits):
     """Given prelude events, recover the guard and partition a full-grid replay."""
     if policy not in ("retire", "switch", *ADAPTIVE):
         raise ValueError("unknown transition policy")
@@ -61,9 +61,36 @@ def replay(job, rows, columns, closure, policy, *, denied=False, history=None,
         guard.update(upper=upper, state="forecast" if upper > m + n + len(job.events) else "small")
     elif policy == "rent":
         guard["state"] = "retained"
+    if history_limit == -1:
+        guard["state"] = "denied"
 
     expired = set()
     credits = Counter()
+
+    def interrupted(start):
+        bound = limits.get("refusal")
+        if bound is None or len(job.events) < bound:
+            return False
+        if bound <= start:
+            raise ArithmeticError("refusal must end on a fresh purchase")
+        # The event is metered before the attempt to retain its result.
+        del job.events[bound:]
+        job.rounds = job.events[-1][0]
+        return True
+
+    if declined:
+        for s in rows:
+            for t in columns:
+                key = pair(s, t)
+                start = len(job.events)
+                result = job.resolve(key)
+                if interrupted(start):
+                    return finish()
+                if result[-1] != (key[1] in closure[key[0]]):
+                    raise ArithmeticError("streaming sign disagrees with closure")
+                visits.append(key)
+                decisions.append(result)
+        return finish()
 
     def suffix(i):
         offset = len(visits)
@@ -102,14 +129,20 @@ def replay(job, rows, columns, closure, policy, *, denied=False, history=None,
                 if answer is None or answer[1] != expected:
                     raise ArithmeticError("retired an unresolved or wrong cell")
                 continue
-            visits.append(key)
             start = len(job.events)
             decision = job.resolve(key)
+            if history_limit is not None and start <= history_limit < len(job.events):
+                if job.events[history_limit][3] != "fr"[job.anchor]:
+                    raise ArithmeticError("history release outside a round boundary")
+                guard["state"] = "denied"
+            if interrupted(start):
+                return finish()
+            visits.append(key)
             decisions.append(decision)
             if decision[-1] != expected:
                 raise ArithmeticError("linked sign disagrees with closure")
             seen.feed(job.events)
-            if history is not None:
+            if history is not None and (guard["state"] == "retained" or history_audit is not None):
                 history.visit(s, t, seen, len(job.events) > start, expected)
             if not expected:
                 totals["negative_pairs"] += 1
