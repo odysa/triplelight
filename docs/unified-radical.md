@@ -3992,3 +3992,19 @@ shows why replacing charge by cache misses needs a separate argument.
 The [original endpoint study](../bench/vldb/unified/radical/results/spans/heads/README.md)
 preserves its pre-funded revisions. A [separately registered transfer](../bench/vldb/unified/radical/study/fixtures/head_pairs/transfer.md)
 changes both endpoint populations and, where available, the predicate.
+
+## Compact first discoveries
+
+Two reverse searches refused the original 256 MiB workspace. Their
+completion under a higher allowance gives an independent witness
+sequence for [the paged replay](../bench/vldb/unified/radical/study/fixtures/head_pairs/paged.md).
+A bounded image head ordinal is sufficient for a queued head,
+its transition depth and its predecessor. The raw crossing ID
+retains all 64 bits. Page tails, directory growth and visited
+positions remain chargeable. A single visited head can now cost more.
+
+```text
+Before   FIFO and predecessor arrays → replace both on growth
+After    pointer directories → stable 256-record pages
+                            ↳ depth and predecessor use head bounds
+```

@@ -4,6 +4,7 @@ mod cursor;
 mod links;
 mod positions;
 
+pub use super::budget::Ledger;
 use super::{support::Demand, Budget, Endpoint, Exploration, Failure, Relation};
 use crate::contract::Work;
 use cursor::{Cursor, Meeting, Schedule, Search, Trace};
@@ -58,6 +59,7 @@ pub struct Stats {
     pub reused: u64,
     pub rectangles: usize,
     pub reserved: usize,
+    pub paging: Option<Ledger>,
 }
 
 #[derive(Default)]
@@ -172,6 +174,7 @@ struct Request<'a> {
     right: &'a [Endpoint],
     schedule: Schedule,
     trace: bool,
+    paged: bool,
 }
 impl Request<'_> {
     fn evaluate(
@@ -280,11 +283,37 @@ impl Request<'_> {
     }
 
     fn run(&self, db: &Relation, limit: usize, w: &mut Work) -> Result<Product, Failure> {
-        let mut budget = Budget::new(limit);
+        let mut budget = if self.paged {
+            if db.heads() > u32::MAX as usize {
+                return Err(Failure::Overflow);
+            }
+            let mut budget = Budget::paged(limit)?;
+            budget.inputs(
+                std::mem::size_of_val(self.left),
+                std::mem::size_of_val(self.right),
+            )?;
+            budget
+        } else {
+            Budget::new(limit)
+        };
         let result = self.evaluate(db, &mut budget, w);
+        let result = result.and_then(|product| {
+            if self.paged && self.trace {
+                let longest = product
+                    .hits
+                    .iter()
+                    .map(|h| h.meeting.edges() + 1)
+                    .max()
+                    .unwrap_or(0);
+                budget.output(longest)?;
+            }
+            Ok(product)
+        });
+        let paging = budget.ledger();
         let bound = budget.finish(w);
         let mut product = result?;
         product.stats.reserved = bound;
+        product.stats.paging = paging;
         Ok(product)
     }
 }
@@ -298,9 +327,50 @@ impl Policy {
             _ => Schedule::Fixed([self != Self::Reverse, self != Self::Forward]),
         }
     }
+    /// Change physical discovery and trace storage independently of
+    /// head traversal, meeting order or packed-read policy.
+    pub fn plan(self, paged: bool) -> Plan {
+        Plan {
+            schedule: self.schedule(),
+            paged,
+        }
+    }
+    pub fn product(
+        self,
+        db: &Relation,
+        predicate: u64,
+        left: &[Endpoint],
+        right: &[Endpoint],
+        limit: usize,
+        w: &mut Work,
+    ) -> Result<Product, Failure> {
+        self.plan(false)
+            .product(db, predicate, left, right, limit, w)
+    }
+    pub fn total(
+        self,
+        db: &Relation,
+        predicate: u64,
+        left: &[Endpoint],
+        right: &[Endpoint],
+        limit: usize,
+        w: &mut Work,
+    ) -> Result<(u128, Stats), Failure> {
+        self.plan(false).total(db, predicate, left, right, limit, w)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Plan {
+    schedule: Schedule,
+    paged: bool,
+}
+
+impl Plan {
     /// Compute the checked count and one shortest chain per positive
     /// rectangle. The limit charges requested capacities, including
-    /// superseded arrays. Caller-owned inputs and path buffers are separate.
+    /// superseded arrays. In paged mode the occupied input slices and
+    /// one exact longest-path output allocation are included.
     pub fn product(
         self,
         db: &Relation,
@@ -314,7 +384,8 @@ impl Policy {
             predicate,
             left,
             right,
-            schedule: self.schedule(),
+            schedule: self.schedule,
+            paged: self.paged,
             trace: true,
         }
         .run(db, limit, w)
@@ -335,7 +406,8 @@ impl Policy {
             predicate,
             left,
             right,
-            schedule: self.schedule(),
+            schedule: self.schedule,
+            paged: self.paged,
             trace: false,
         }
         .run(db, limit, w)?;
