@@ -156,6 +156,7 @@ impl Lane {
                 data[offset..end].copy_from_slice(body);
                 (base, last[2].0, BLOCK_ROWS as u16, width, end)
             }
+            TailFrame::Column(ids) => Self::repack(data, offset, ids.len(), |i| ids[i].0)?,
             TailFrame::Rows(rows) => Self::repack(data, offset, rows.len(), |i| rows[i][2].0)?,
         };
         let relative = |id: u64| {
