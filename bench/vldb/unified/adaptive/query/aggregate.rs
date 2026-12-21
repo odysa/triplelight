@@ -12,6 +12,25 @@ use crate::contract::{Triple, Work};
 pub(crate) struct Rectangle<'a>(&'a [super::Part]);
 
 impl Rectangle<'_> {
+    /// Marginals in local ID order within each predicate fragment.
+    /// A legal page body has exactly one fragment per predicate.
+    pub(crate) fn degrees(&self, reverse: bool, w: &mut Work, mut emit: impl FnMut(u64, u64)) {
+        let side = usize::from(reverse);
+        for part in self.0 {
+            let axis = &part.axes[side];
+            let end = part.axes[1 - side].len();
+            w.read_bytes += 8;
+            for (rank, label) in axis.sweep(w).enumerate() {
+                let mass = if axis.len() == part.count {
+                    1
+                } else {
+                    part.grid.stripe(side, rank, 0..end, w).count(w)
+                };
+                emit(label, mass);
+            }
+        }
+    }
+
     pub(crate) fn add(&self, xs: &[u64], ys: &[u64], counts: &mut [u64], w: &mut Work) {
         assert_eq!(ys.len(), counts.len());
         for part in self.0 {

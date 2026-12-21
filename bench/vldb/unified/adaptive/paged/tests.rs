@@ -1,3 +1,4 @@
+mod degree;
 mod join;
 #[path = "tests/paths.rs"]
 mod paths;

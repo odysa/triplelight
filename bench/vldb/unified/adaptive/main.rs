@@ -34,6 +34,9 @@ fn main() {
         &mut work,
     );
     let view = loaded.rectangle(0, &mut work).unwrap();
+    let mut marginal = Vec::new();
+    view.degrees(true, &mut work, |label, n| marginal.push((label, n)));
+    assert_eq!(marginal, [(3, 1), (u64::MAX, 1)]);
     let mut found = 0;
     let projected = owners.project(&view, true, view.can_sweep(), &mut work, |_, mask, n| {
         assert_eq!(mask, 1);

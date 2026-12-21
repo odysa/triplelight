@@ -1,7 +1,10 @@
 mod batch;
 pub(crate) use batch::{batch, Batch, Sharing};
 mod deferred;
+mod degree;
+mod directory;
 pub(crate) use deferred::Join;
+pub(crate) use degree::{degree_join, DegreePlan, DegreeStats};
 mod join;
 mod merge;
 mod projection;
@@ -38,6 +41,7 @@ pub(crate) struct Schedule {
     pub(crate) pushes: u64,
     pub(crate) peak_heads: usize,
     pub(crate) peak_rows: usize,
+    pub(crate) peak_marginal_pairs: usize,
     pub(crate) peak_queue_bytes: usize,
 }
 

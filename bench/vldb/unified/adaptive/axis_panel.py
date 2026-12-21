@@ -173,7 +173,7 @@ def verify_build(header,row,builds):
         if row["layout"]=="late":
             require(row["body_sha256"]==builds["pooled"]["body_sha256"],"changed eager body")
         if row["layout"] in ("strict","priced"):
-            lower="late" if row["layout"]=="strict" else "strict"
+            lower=("late" if "late" in builds else "pooled") if row["layout"]=="strict" else "strict"
             require(builds[lower]["length"]<=row["length"]<=base["length"],"nested policies")
     else:
         require(row["baseline"]["nodes"]==info["directories"] and info["groups"]==0,"old tree")
