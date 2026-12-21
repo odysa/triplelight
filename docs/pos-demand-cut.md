@@ -77,7 +77,9 @@ two full 256-row, positive-skip descriptors of one key. Their OSP
 pairs overlap by exactly one donor. Both complete donor pairs must
 be uniform in that key with strictly increasing subjects. Every batch
 fits $K=16$ ranks and 12,342 distinct donor bytes fetched by this call.
-A single isolated reference uses the ordinary whole-donor read.
+Each planned batch must fit one logical and physical primary
+extent even before imposing the primary byte cap. A single isolated
+reference uses the ordinary whole-donor read.
 Across batches on one uninterrupted chain either reread the common
 donor or retain it. We test both. The latter matches the ability to
 carry a checked lane in [the staged reader](https://github.com/odysa/triplelight/blob/277d036aadda85b91f7982d08c1be358a22bfc94/crates/triplelight-storage/src/disk_index/shared/seam.rs).
@@ -110,8 +112,9 @@ $$
 $$
 
 lower-bounds donor bytes per displaced byte for **every** active
-subset. The payload ratio is attained by choosing only its witnessing
-interval and reading shared donors once. On a bounded chain this
+subset. To attain this ratio, take a request containing the witness
+interval, choose only its offers and read the shared donors once.
+A fixed workload need not contain such a request. On a bounded chain this
 attainment assumes carry. The same argument applies to free descriptors
 by replacing $s_i$ with $L_i$. Even this extreme change leaves
 $\rho>1$ in the bounded model on all three measured graphs.
@@ -146,8 +149,9 @@ to joint batches.
 
 Consequently if $\rho>1$, any request using even one descriptor
 costs strictly more to read at **every nonnegative call price** under
-bounded service. This holds for any nonnegative workload, separately
-for each fixed physical order. An idle descriptor can tie read cost.
+bounded service. For each fixed physical order the inequality is
+strict on a workload if a positive-weight request uses a descriptor.
+An idle descriptor can tie read cost.
 
 ### A stronger result on the two YAGO projections
 
@@ -313,7 +317,8 @@ $U$ be the peak sum of weights on a rank that is not the last rank of
 its primary extent. Every group ending in an overflow holds at least
 $C-M'+1$ bytes that can pay for its following call. Their weighted sum
 is at most both $U$ times stored POS bytes and all weighted primary
-bytes. The smaller bound is at most $U/(1000+U)$ times the storage
+bytes. Every rank in a group closed by capacity precedes a later
+rank in that same extent. The smaller bound is at most $U/(1000+U)$ times the storage
 and primary term in $F$. Since all other charges are nonnegative,
 the aligned schedule has ratio at most
 
