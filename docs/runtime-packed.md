@@ -121,6 +121,9 @@ and 16,384 for the inline variant. Rejecting a later ordinal that would
 overflow its field still accounts for the preceding two-byte record.
 The interrupted writers release their workspace and remove the files.
 
+A [separate retained-index ablation](runtime-retained.md) runs compatibility
+checks on the encoded records and measures exact file admission.
+
 ## Reproduction
 
 The diagnostics were collected on a shared local ARM64 host with a debug
