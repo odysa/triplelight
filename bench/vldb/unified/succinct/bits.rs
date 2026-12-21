@@ -81,6 +81,10 @@ impl Bits {
         Self::from_words(n, words)
     }
 
+    pub(super) fn stream_bytes(n: usize) -> u128 {
+        8 * (n.div_ceil(64) as u128 + n.div_ceil(STEP) as u128)
+    }
+
     pub fn len(&self) -> usize {
         self.n
     }
@@ -327,7 +331,7 @@ impl Bits {
     }
 }
 
-fn width(sigma: usize) -> usize {
+pub(super) fn width(sigma: usize) -> usize {
     (usize::BITS - sigma.saturating_sub(1).leading_zeros()) as usize
 }
 
@@ -502,6 +506,41 @@ impl Matrix {
             }
         }
         descend(&self.layers, r, 0, codes, w, emit)
+    }
+
+    /// Equal labels in two strictly increasing groups. The two distinct
+    /// terminal positions address different variable-weight child groups.
+    /// A full high-digit range does not prove anything about its suffixes.
+    pub(super) fn paired(
+        &self,
+        a: Span,
+        b: Span,
+        w: &mut Work,
+        emit: &mut dyn FnMut(usize, usize, usize, &mut Work) -> bool,
+    ) -> bool {
+        fn visit(
+            layers: &[Bits],
+            a: Span,
+            b: Span,
+            base: usize,
+            w: &mut Work,
+            emit: &mut dyn FnMut(usize, usize, usize, &mut Work) -> bool,
+        ) -> bool {
+            if a.is_empty() || b.is_empty() {
+                return true;
+            }
+            if let Some((head, tail)) = layers.split_first() {
+                let [az, ao] = head.split(a, w);
+                let [bz, bo] = head.split(b, w);
+                visit(tail, az, bz, base, w, emit)
+                    && visit(tail, ao, bo, base + (1 << tail.len()), w, emit)
+            } else {
+                debug_assert_eq!((a.len(), b.len()), (1, 1));
+                emit(base, a.start, b.start, w)
+            }
+        }
+        debug_assert!(!self.lsd);
+        visit(&self.layers, a, b, 0, w, emit)
     }
 
     /// The source intervals must each contain distinct labels. A full child

@@ -25,8 +25,8 @@ impl Reverse {
     fn boundary(&self, index: &Relation, s: usize, w: &mut Work) -> usize {
         let group = index.subjects.cut(s, w);
         let row = index.predicates.boundary(group, self.p, w);
-        let edge = index.edges.cut(row, w);
-        index.objects.boundary(edge, self.o, w)
+        let edge = index.bands.starts().cut(row, w);
+        index.bands.boundary(edge, self.o, w)
     }
 
     fn bisect(&self, index: &Relation, mid: usize, w: &mut Work) -> [Self; 2] {

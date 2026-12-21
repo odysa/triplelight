@@ -2,10 +2,11 @@
 //! truncation/corruption. Images from untrusted sources are outside this API.
 use super::alphabet::Alphabet;
 use super::bits::{Bits, Matrix};
-use super::{terminals::Layout, Relation, Terminals};
+use super::{terminals::Layout, Bands, Relation, Terminals};
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const CHAIN: &[u8; 8] = b"TLSUCC08";
 const PRUNED: &[u8; 8] = b"TLSUCC07";
 const INDEXED: &[u8; 8] = b"TLSUCC06";
 const SIGNED: &[u8; 8] = b"TLSUCC05";
@@ -99,6 +100,10 @@ impl Relation {
             check: SEED,
             size: Size::default(),
         };
+        let cuts = self.bands.cuts();
+        if cuts != 0 {
+            writer.header(&[u64::from_le_bytes(*CHAIN), cuts])?;
+        }
         writer.header(&[
             u64::from_le_bytes(match self.terminals.as_ref().map(Terminals::layout) {
                 Some(Layout::Pruned) => *PRUNED,
@@ -107,7 +112,7 @@ impl Relation {
                 Some(Layout::Dense) => *LEAVES,
                 None => *MAGIC,
             }),
-            self.edges.len() as u64,
+            self.bands.edges() as u64,
             self.subjects.len() as u64,
         ])?;
         for d in &self.domain {
@@ -115,8 +120,7 @@ impl Relation {
         }
         self.subjects.encode(&mut writer)?;
         self.predicates.encode(&mut writer)?;
-        self.edges.encode(&mut writer)?;
-        self.objects.encode(&mut writer)?;
+        self.bands.encode(&mut writer)?;
         if let Some(leaf) = &self.terminals {
             leaf.encode(&mut writer)?;
         }
@@ -138,7 +142,15 @@ impl Relation {
             return Err(malformed());
         }
         let mut reader = Decoder(payload);
-        let magic = reader.word()?.to_le_bytes();
+        let mut magic = reader.word()?.to_le_bytes();
+        let mut cuts = 0;
+        if &magic == CHAIN {
+            cuts = reader.word()?;
+            if cuts == 0 {
+                return Err(malformed());
+            }
+            magic = reader.word()?.to_le_bytes();
+        }
         let layout = match &magic {
             MAGIC => None,
             LEAVES => Some(Layout::Dense),
@@ -159,21 +171,18 @@ impl Relation {
         ];
         let subjects = Bits::decode(&mut reader, m)?;
         let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
-        let edges = Bits::decode(&mut reader, n)?;
-        let objects = Matrix::decode(&mut reader, n, domain[2].len(), false)?;
+        let bands = Bands::decode(&mut reader, n, m, domain[2].len(), cuts)?;
         let terminals = layout
             .map(|layout| Terminals::decode(&mut reader, bytes.len().saturating_mul(8), layout))
             .transpose()?;
-        if !reader.0.is_empty() || !subjects.valid_starts(domain[0].len()) || !edges.valid_starts(m)
-        {
+        if !reader.0.is_empty() || !subjects.valid_starts(domain[0].len()) {
             return Err(malformed());
         }
         Ok(Self {
             domain,
             subjects,
             predicates,
-            edges,
-            objects,
+            bands,
             terminals,
         })
     }

@@ -2,6 +2,7 @@
 //! An LSD matrix induces the physical order of the object matrix. No edge
 //! permutation, reverse adjacency payload, or expanded SP row is retained.
 mod alphabet;
+mod bands;
 mod bits;
 mod columns;
 mod image;
@@ -13,6 +14,7 @@ mod tests;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use alphabet::Alphabet;
+use bands::Bands;
 use bits::{Bits, Code, Matrix};
 use scan::Tail;
 use std::io;
@@ -22,8 +24,7 @@ pub struct Relation {
     domain: [Alphabet; 3],
     subjects: Bits,
     predicates: Matrix,
-    edges: Bits,
-    objects: Matrix,
+    bands: Bands,
     terminals: Option<Terminals>,
 }
 
@@ -38,16 +39,20 @@ impl Relation {
     /// Collect local alphabets and route the second pass with predicate
     /// counters. The staging array has only object ordinals, never triples.
     pub(super) fn construct(input: &[Triple], budget: usize) -> Self {
+        Self::assemble(input, budget, "off")
+    }
+
+    fn assemble(input: &[Triple], budget: usize, chain: &str) -> Self {
         let mode = std::env::var("TL_SUCCINCT_BUILD").unwrap_or_default();
         let ranked = matches!(mode.as_str(), "ranked" | "fused");
         if matches!(mode.as_str(), "packed" | "fused") && u32::try_from(input.len()).is_ok() {
-            Self::compile::<u32>(input, budget, ranked)
+            Self::compile::<u32>(input, budget, ranked, chain)
         } else {
-            Self::compile::<usize>(input, budget, ranked)
+            Self::compile::<usize>(input, budget, ranked, chain)
         }
     }
 
-    fn compile<C: Code>(input: &[Triple], budget: usize, ranked: bool) -> Self {
+    fn compile<C: Code>(input: &[Triple], budget: usize, ranked: bool, chain: &str) -> Self {
         let preordered = ranked && budget != 0;
         let mut objects = Vec::new();
         if preordered {
@@ -122,14 +127,12 @@ impl Relation {
             stream[*cursor] = C::ordinal(by_id(2, o));
             *cursor += 1;
         }
-        let edges = Bits::starts(n, positions.into_iter());
-        let objects = C::finish(stream, domain[2].len(), false);
+        let bands = Bands::build(stream, positions, domain[2].len(), chain);
         Self {
             domain: domain.map(Alphabet::compact),
             subjects,
             predicates,
-            edges,
-            objects,
+            bands,
             terminals,
         }
     }
@@ -183,8 +186,8 @@ impl Relation {
         };
         if let (Tail::Objects(l), Tail::Objects(r)) = (&a, &b) {
             return match emit {
-                None => self.objects.intersect(l.clone(), r.clone(), w, None),
-                Some(out) => self.objects.intersect(
+                None => self.bands.intersect(l.clone(), r.clone(), w, None),
+                Some(out) => self.bands.intersect(
                     l.clone(),
                     r.clone(),
                     w,
@@ -239,7 +242,11 @@ impl Index for Relation {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
-        Self::construct(sorted, budget).configure()
+        let index = match std::env::var("TL_SUCCINCT_CHAIN") {
+            Ok(policy) => Self::assemble(sorted, budget, &policy),
+            Err(_) => Self::construct(sorted, budget),
+        };
+        index.configure()
     }
 
     fn size(&self) -> Size {
@@ -279,7 +286,7 @@ impl Index for Relation {
 
     fn count(&self, order: Order, prefix: &[u64], w: &mut Work) -> u64 {
         if prefix.is_empty() {
-            return (self.edges.len() + self.decomposition()[2]) as u64;
+            return (self.bands.edges() + self.decomposition()[2]) as u64;
         }
         self.base_count(order, prefix, w)
             + self
@@ -407,7 +414,7 @@ impl Relation {
             return 0;
         };
         match prefix.len() {
-            0 => self.edges.len() as u64,
+            0 => self.bands.edges() as u64,
             1 => self.degree(order[0], row[order[0]], w) as u64,
             2 => self
                 .tail(order[2], row, w)

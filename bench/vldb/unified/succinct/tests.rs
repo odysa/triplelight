@@ -677,7 +677,7 @@ fn promoted_alphabet_can_leave_an_empty_matrix() {
         .collect();
     let index = Relation::construct(&rows, 1);
     assert!(index.terminals.is_some());
-    assert_eq!(index.edges.len(), 0);
+    assert_eq!(index.bands.edges(), 0);
     let mut bytes = Vec::new();
     index.write(&mut bytes).unwrap();
     let restored = Relation::open(&bytes).unwrap();
@@ -758,18 +758,18 @@ fn ranked_alphabet_assembly_matches_every_byte_of_streaming_selection() {
             relation.write(&mut bytes).unwrap();
             (relation.decomposition()[..3].to_vec(), bytes)
         };
-        let control = compile(Relation::compile::<usize>(rows, budget, false));
+        let control = compile(Relation::compile::<usize>(rows, budget, false, "off"));
         assert_eq!(
             control,
-            compile(Relation::compile::<usize>(rows, budget, true))
+            compile(Relation::compile::<usize>(rows, budget, true, "off"))
         );
         assert_eq!(
             control,
-            compile(Relation::compile::<u32>(rows, budget, false))
+            compile(Relation::compile::<u32>(rows, budget, false, "off"))
         );
         assert_eq!(
             control,
-            compile(Relation::compile::<u32>(rows, budget, true))
+            compile(Relation::compile::<u32>(rows, budget, true, "off"))
         );
         control.0
     };
