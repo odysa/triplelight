@@ -1,8 +1,7 @@
 //! A unary selection belongs to the producer as soon as its order is
 //! fixed. A key bound by a previous pattern can filter an entire group
 //! of future extensions. The final flat buffer is always a fallback.
-use super::{Bgp, CHECK_ROWS, Consumer, Perm, Slot, Snapshot, TermId, Trace, storage_failure};
-use std::time::Instant;
+use super::{Bgp, CHECK_ROWS, Perm, Slot, Snapshot, TermId, storage_failure};
 use crate::{MemoryBudget, OverBudget, Reservation, limits::over_budget};
 use std::collections::HashSet;
 
@@ -40,7 +39,7 @@ pub(super) fn retain_selected(
 /// Shared by single-step and two-step producers. Keep the live input and
 /// the entire growing output charged while the independent membership
 /// proof is live. A refused initial charge consumes no predicate.
-struct Selected<'a, 'q> {
+pub(super) struct Selected<'a, 'q> {
     test: Selection<'a>,
     input: u64,
     live: Option<(&'q MemoryBudget, Reservation<'q>)>,
@@ -48,7 +47,7 @@ struct Selected<'a, 'q> {
 }
 
 impl<'a, 'q> Selected<'a, 'q> {
-    fn open(
+    pub(super) fn open(
         selection: &mut Option<Selection<'a>>,
         budget: Option<&'q MemoryBudget>,
         input: u64,
@@ -65,7 +64,7 @@ impl<'a, 'q> Selected<'a, 'q> {
         })
     }
 
-    fn emit(&mut self, row: &[TermId], value: TermId, extra: Option<(usize, TermId)>) {
+    pub(super) fn emit(&mut self, row: &[TermId], value: TermId, extra: Option<(usize, TermId)>) {
         let (key, keep) = &mut self.test;
         if !keep(value) {
             return;
@@ -90,7 +89,7 @@ impl<'a, 'q> Selected<'a, 'q> {
         }
     }
 
-    fn finish(self) -> Vec<TermId> {
+    pub(super) fn finish(self) -> Vec<TermId> {
         self.rows
     }
 }
@@ -129,106 +128,6 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                 .expect("shrinking an existing reservation");
         }
         held
-    }
-
-    /// Stream two fixed-predicate edges with a single binding. Keep the
-    /// original mapping and predicate untouched until all shape
-    /// checks and the template charge succeed. Once the scan starts, an
-    /// error discards the whole result, even after successful emissions.
-    pub(super) fn select_pair(
-        &self,
-        pats: &[[Slot; 3]],
-        order: [usize; 2],
-        row: &mut Vec<TermId>,
-        post: &Consumer<'_>,
-        selection: &mut Option<Selection<'_>>,
-        trace: Option<&mut Trace>,
-    ) -> Option<Vec<TermId>> {
-        if pats.len() != 2
-            || self.w < 3
-            || !bound_enabled()
-            || self.ranges.is_some()
-            || post.filter.is_some()
-            || post.distinct.is_some()
-            || row.len() != self.w
-            || row.iter().any(|&v| v != crate::UNBOUND)
-        {
-            return None;
-        }
-        let key = selection.as_ref()?.0;
-        let [Slot::Var(s), Slot::Const(Some(p)), Slot::Var(o)] = pats[order[0]] else {
-            return None;
-        };
-        if s == o || key == s || key == o {
-            return None;
-        }
-        let [Slot::Var(x), Slot::Const(Some(q)), Slot::Var(y)] = pats[order[1]] else {
-            return None;
-        };
-        let (join, perm) = if key == y {
-            (x, Perm::Pso)
-        } else if key == x {
-            (y, Perm::Pos)
-        } else {
-            return None;
-        };
-        if join != s && join != o {
-            return None;
-        }
-
-        let start = trace.is_some().then(Instant::now);
-        let template = row.capacity() as u64 * size_of::<TermId>() as u64;
-        let mut writer = Selected::open(selection, self.budget, template).ok()?;
-        self.check();
-        let mut inner = self.snap.probe(perm);
-        let (mut prefixes, mut tests, mut largest) = (0usize, 0usize, 0u64);
-        // Only the predicate is bound on the first step. Use the same
-        // subject-major PSO encounter order as an ordinary extension.
-        for batch in self.snap.scan(Perm::Pso, &[p]) {
-            self.check();
-            let batch = batch.unwrap_or_else(|e| storage_failure(e));
-            // Storage owns scan creation. Hold the full returned column
-            // capacities, including slack, through every nested callback.
-            let bytes = batch.cols.iter().fold(0u64, |n, col| {
-                n.saturating_add(col.capacity() as u64 * size_of::<TermId>() as u64)
-            });
-            let _scan = self
-                .budget
-                .map(|b| b.try_charge(bytes).unwrap_or_else(|e| over_budget(e)));
-            largest = largest.max(bytes);
-            for i in 0..batch.len() {
-                if prefixes.is_multiple_of(CHECK_ROWS) {
-                    self.check()
-                }
-                prefixes = prefixes.saturating_add(1);
-                row[s] = batch.cols[1][i];
-                row[o] = batch.cols[2][i];
-                inner
-                    .visit(&[q, row[join]], &mut |value| {
-                        if tests.is_multiple_of(CHECK_ROWS) {
-                            self.check()
-                        }
-                        tests = tests.saturating_add(1);
-                        writer.emit(row, value, None);
-                    })
-                    .unwrap_or_else(|e| storage_failure(e));
-            }
-        }
-        self.check();
-        let out = writer.finish();
-        if let (Some(tr), Some(start)) = (trace, start) {
-            tr.note("path_selection", "pair");
-            tr.note("selection_prefixes", prefixes);
-            tr.note("selection_tests", tests);
-            tr.note("selection_template_bytes", template);
-            tr.note("selection_batch_bytes", largest);
-            // A fused step has one duration and two original pattern
-            // indices. A joint estimate is unavailable.
-            tr.planned(&order, None);
-            let count = out.len() / self.w;
-            tr.step(None, "path-pair", 1, count, count, start);
-        }
-        Some(out)
     }
 
     /// Stream a fixed-predicate producer through a unary selection. A

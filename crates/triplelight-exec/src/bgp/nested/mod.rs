@@ -4,6 +4,7 @@
 //! operators continue to see the same evaluation entry points.
 mod anchor;
 mod lookahead;
+mod pair;
 mod seed;
 
 use super::{Bgp, Consumer, FilterRows, HashSet, Selection, Slot, Snapshot, TermId, Trace};
