@@ -6,7 +6,7 @@ use crate::sparql::TermPattern;
 use crate::sparql::{Expression, GraphPattern, NamedNodePattern};
 #[cfg(feature = "rdf-12")]
 use crate::triple_term;
-use crate::{expr_vars, walk_vars};
+use crate::{expr_vars, impure, memo_safe, walk_vars};
 use std::collections::HashSet;
 
 /// Does joining the input into this group early preserve its answer bag?
@@ -46,28 +46,34 @@ pub(crate) fn accepts_bindings(pattern: &GraphPattern, bound: &impl Fn(&str) -> 
             } = pattern
             {
                 let other = certainly_bound(right);
-                return expr_vars(expr)
-                    .iter()
-                    .all(|name| mandatory.contains(name) || other.contains(name));
+                return !impure(expr)
+                    && expr_vars(expr)
+                        .iter()
+                        .all(|name| mandatory.contains(name) || other.contains(name));
             }
             true
         }
         // These operators must see the subquery's own bag. In particular
         // DISTINCT after joining back would collapse duplicate outer rows.
         GraphPattern::Slice { .. }
+        | GraphPattern::OrderBy { .. }
         | GraphPattern::Distinct { .. }
         | GraphPattern::Reduced { .. }
         | GraphPattern::Group { .. } => false,
-        // Project evaluates its input from an empty row and joins back
-        // after hiding local variables, so it is a scope boundary already.
-        GraphPattern::Project { .. } => true,
-        GraphPattern::OrderBy { inner, .. }
-        | GraphPattern::Graph { inner, .. }
-        | GraphPattern::Service { inner, .. } => safe(inner),
+        // Project starts with an empty row, hiding the outer bindings,
+        // but an OPTIONAL probe may invoke it once per left row. A fresh
+        // term in the projected group would then be generated repeatedly.
+        GraphPattern::Project { inner, .. } => memo_safe(inner),
+        GraphPattern::Graph { inner, .. } | GraphPattern::Service { inner, .. } => safe(inner),
     }
 }
 
 fn local(expr: &Expression, inner: &GraphPattern) -> bool {
+    // Scope includes the number of evaluations. An expression can have
+    // no free variables yet still depend on its particular invocation.
+    if impure(expr) {
+        return false;
+    }
     let bound = certainly_bound(inner);
     expr_vars(expr).iter().all(|name| bound.contains(name))
 }

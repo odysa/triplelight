@@ -230,3 +230,42 @@ fn inner_bind_joins_with_outer_binding() {
         1
     );
 }
+
+/// A nested group is evaluated independently. An Extend there generates
+/// one term per *inner* row, even when several outer rows use that term.
+#[test]
+fn an_outer_join_does_not_repeat_a_fresh_term_expression() {
+    let graph = MemorySnapshot::from_ntriples(&b""[..]).unwrap();
+    for fun in [
+        "UUID()",
+        "STRUUID()",
+        "BNODE()",
+        "BNODE('key')",
+        "STR(UUID())",
+    ] {
+        for outer in [":a :a", ":a :b"] {
+            for join in ["", "OPTIONAL"] {
+                for nested in [
+                    format!("BIND({fun} AS ?u)"),
+                    format!("SELECT ?u WHERE {{ BIND({fun} AS ?u) }}"),
+                    format!("SELECT ({fun} AS ?u) WHERE {{}}"),
+                ] {
+                    let q = format!(
+                        "SELECT ?u WHERE {{ VALUES ?x {{ {outer} }} {join} {{ {nested} }} }}"
+                    );
+                    let rows = evaluate(&graph, &q);
+                    assert_eq!(rows.len(), 2, "{q}");
+                    assert!(rows[0][0].is_some(), "{q}");
+                    assert_eq!(rows[0], rows[1], "{q}");
+                }
+            }
+        }
+        // Moving BIND up to the outer group changes the invocation domain.
+        // The fresh expressions are now evaluated on two distinct solutions.
+        let q = format!("SELECT ?u {{ VALUES ?x {{ :a :b }} BIND({fun} AS ?u) }}");
+        let rows = evaluate(&graph, &q);
+        assert_eq!(rows.len(), 2, "{q}");
+        assert!(rows.iter().all(|row| row[0].is_some()), "{q}");
+        assert_ne!(rows[0], rows[1], "{q}");
+    }
+}

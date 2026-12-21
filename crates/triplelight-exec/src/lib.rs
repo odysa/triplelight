@@ -1308,8 +1308,11 @@ fn memo_safe(p: &GraphPattern) -> bool {
         GraphPattern::LeftJoin { left, right, expression } => memo_safe(left) && memo_safe(right) && !expression.as_ref().is_some_and(impure),
         GraphPattern::Filter { inner, expr } => memo_safe(inner) && !impure(expr),
         GraphPattern::Extend { inner, expression, .. } => memo_safe(inner) && !impure(expression),
-        GraphPattern::OrderBy { inner, .. }
-        | GraphPattern::Distinct { inner } | GraphPattern::Reduced { inner } | GraphPattern::Slice { inner, .. }
+        GraphPattern::OrderBy { inner, expression } => memo_safe(inner) && expression.iter().all(|key| {
+            let (OrderExpression::Asc(e) | OrderExpression::Desc(e)) = key;
+            !impure(e)
+        }),
+        GraphPattern::Distinct { inner } | GraphPattern::Reduced { inner } | GraphPattern::Slice { inner, .. }
         | GraphPattern::Project { inner, .. } => memo_safe(inner),
         GraphPattern::Group { inner, aggregates, .. } => memo_safe(inner) && aggregates.iter().all(|(_, aggregate)| match aggregate {
             AggregateExpression::CountSolutions { .. } => true,
