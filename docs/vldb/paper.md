@@ -108,7 +108,7 @@ flowchart LR
     S3["s3 · filtered"] --> T1
 ```
 
-The two rows of the contribution matrix are $(6,2)$ and $(3,0)$.
+In target order $t_1,t_2$ the rows of the contribution matrix are $(6,2)$ and $(3,0)$.
 The answer is 11. Replacing the aggregate by `SELECT ?s ?t` returns
 eleven rows, with repetitions. Omitting the two local witness patterns
 gives a count of three. Dropping the second and third restrictions as
@@ -549,7 +549,102 @@ to handle equal event capacities. Their unit estimates exclude the
 metadata, output, input relation, cache and CPU time for undoing
 events. They are simulations. They supply no native process-memory bound.
 
-### 5.5 Independent oracle
+### 5.5 Trading a small capacity increase for less replay
+
+Proposition 3 requires at least twice the comparison capacity. We next give a
+direct integer controller for $h<K$. A token names a role, root and
+event position. Give every token a height $z_i$, initially zero,
+and write
+
+$$
+  m=1+\left\lfloor\frac{2h}{K+1-h}\right\rfloor,\quad
+  L=m+2,\quad B=hL,\quad b=1+\lfloor B/m\rfloor .
+$$
+
+A threshold $t\in\{1,\ldots,m\}$ selects forward tokens of height at
+least $t$ and reverse tokens of height at least $m+1-t$. These sets
+are prefixes. Each token belongs to $z_i$ thresholds. When the total
+height $M$ is at most $B$, average occupancy is at most $B/m<K+1$,
+so some threshold fits.
+
+Start at $t=1$ and scan upward. On failure, raise the two next tokens
+by one. Their old heights sum to at most $m-1$. Since each is the
+first excluded token of its root, the increase preserves prefix
+order. If $M>B$, lower every positive height by one and reverse the
+scan, restarting at the new extreme. Since each height is at most
+$m$, at least $b$ tokens must be positive then. The decrease therefore
+covers the overflow of at most two. Otherwise continue from the same
+threshold. Between lowerings every rejected threshold stays too
+large. Move to the first fitting set, truncating before extending.
+Only this set is materialized.
+
+**Proposition 4 (threshold sweep).** If $D_h$ is finite, the controller
+uses $O(hL)$ additional words excluding output and buys at most
+
+$$
+  W\le\left(1+\frac{2(K-2)}{b+2}\right)m(m+2)D_h .
+$$
+
+**Proof.** Let $a_i$ indicate the offline tokens live for this request.
+Hold them fixed across all retries. Use the nonnegative potential
+
+$$
+  \Phi=\sum_i[z_i(z_i+1)-2La_i z_i+L(L-1)a_i].
+$$
+
+For $a_i=1$ the summand is $(L-z_i)(L-1-z_i)$. Raising the two tokens
+changes $\Phi$ by at most $2(m+1)-2L=-2$ since offline holds at least
+one. A lowering changes it by at most $-2M+2Lh\le-2$ using pre-lowering
+mass. Thus no feasible request can fail forever. Offline insertion
+costs at most $L(L-1)$ potential and deletion adds at most $L(L-3)$.
+There are at most as many deletions as insertions. Each final live
+token contributes at least two. For $T$ repairs, $F$ lowerings and
+$Q$ final live tokens,
+
+$$
+  T+F+Q\le A=m(m+2)D_h,\qquad bF\le2T .
+$$
+
+During an upward scan the forward cutoff never falls. At most
+one forward event enters per repair, zero on a lowering. Reverse
+tokens accumulate. At a lowering the old threshold still fits.
+The new largest fitting threshold either equals it, adding no
+reverse tokens, or rises by at least one, retaining all old reverse
+tokens despite the height decrease. Therefore at most $K$ reverse
+purchases occur in a completed scan and at most $Q$ in the last
+unfinished one. Reverse the roles on downward scans. It follows that
+$W\le T-F+KF+Q\le A+(K-2)F$. Since $(b+2)F\le 2A$, the stated
+bound follows. At most $B+2$ positive heights exist even during a
+repair.
+
+Against a fixed feasible service vector for one request, the initial
+potential is at most $(m+1)B+hL(L-1)=2hL(L-1)$. A test still failing
+after $hL(L-1)$ repairs would allow another drop of two below zero.
+At that point the controller may refuse and discard its speculative
+output. This proves infeasibility at $h$ even if $K$ slots would have
+sufficed.
+
+For $K=\lceil(1+\epsilon)h\rceil$ and $0<\epsilon\le1$, this gives
+$O(\epsilon^{-2})D_h$ events and $O(h/\epsilon)$ words. The direct
+integer controller avoids the additional logarithm in the fractional
+comparison in §7. Its updates can still cost more CPU than replay.
+For the [classical paging lower bound](https://doi.org/10.1145/2786.2793),
+take $K+1$ disjoint directed arcs and repeatedly ask about an arc for
+which neither first event is resident. A deterministic online
+controller pays at least once per request. Offline, initialize
+at cost $h$ with the first forward event for the requested arc and a
+uniform subset of $h-1$ others. A miss replaces the event of the last
+request with the event of the new request.
+For distinct consecutive arcs the old arc stays precisely when the new
+one was resident, with probability $(h-1)/K$. The other arcs remain
+exchangeable, preserving uniformity. The miss probability after
+initialization is at most $(K-h+1)/K$.
+Some offline path costs no more than the expectation. On long streams
+this gives a lower bound of $K/(K-h+1)$ and leaves a linear factor
+in $1/\epsilon$ open. The bound depends on requiring live proof for
+every occurrence.
+
+### 5.6 Independent oracle
 
 Each monotone decision predicate has finitely many maximal false
 cells. The cell $(i,j)$ excludes all allocations with
@@ -802,6 +897,18 @@ including all 2,076 with finite $D_2$. Its 45,192 successful and
 12,776 abandoned events describe a different population. These small
 exact checks test the accounting. Process memory and latency need
 separate experiments.
+
+The separate integer sweep check (`docs/crj-heights.md`) covers
+six capacity pairs across the same 5,392 instances. Of the 32,352
+assignments, 22,846 had finite offline cost at the comparison capacity.
+On 3,866 graph streams with finite $D_4$ the five-slot sweep bought 76,378 events
+against 30,978 offline and 81,550 for `near` with five slots. The
+worst per-stream ratio was 4.3 against the bound of 61.25. Across
+all 4,096 graph streams at these capacities, 76 refusals discarded
+12,002 purchases. At four slots against $D_2$ the aggregate comparison
+reversed. On 2,076 feasible graph streams the sweep used 32,940
+events against 29,030 for `near`. These finite checks do not estimate
+how often a production workload would favor each policy.
 
 ### 6.6 What reaches the operator on WDBench?
 
@@ -1056,7 +1163,10 @@ remaining cost a new representation would have to remove.
 Run `python3 -B -m docs.vldb.example.check` from the repository root
 to reproduce the example and small optima. Run
 `python3 -B -m docs.vldb.evidence` to check the seven tables against
-the archived summaries. The cited reports give the measured revisions,
+the archived summaries. The fractional comparison has a separate
+`python3 -B -m docs.vldb.chasing` check. The integer comparison uses
+`bench/results/crj-eviction/heights/checks.json` and its event ledger.
+The cited reports give the measured revisions,
 raw receipt directories, clocks, failure ledgers and replay instructions. The [frozen corpus protocol](../../bench/vldb/wdbench/README.md)
 describes graph acquisition, the mapping and answer contract. The
 [static](../crj-theory.md), [bounded](../crj-eviction.md)

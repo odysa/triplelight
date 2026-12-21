@@ -73,7 +73,11 @@ trajectory. Our comparison also needs predecessor clauses, sorting,
 an integer rounding band and a threshold scan that controls movement.
 A direct integer rule should be compared on its dependence on the
 slack, its metadata and the information it requests. Existence of a
-constant at fixed slack alone is too weak a distinction.
+constant at fixed slack alone is too weak a distinction. The direct
+integer controller in §5.5 avoids the logarithm of the fractional bound,
+updates only the two frontier heights on ordinary steps and uses a
+global decrement to reverse direction. It still leaves a factor linear
+in inverse slack between the lower and upper bounds.
 
 The [independent trace checker](../crj-prefix-inspection.md) obtained
 exact optima for both families on the ten observed batches after increasing
