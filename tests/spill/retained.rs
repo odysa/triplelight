@@ -151,3 +151,78 @@ fn exact_file_gate_and_every_tight_budget_preserve_typed_answers_or_refuse() {
     }
     assert!(failed.is_empty(), "{failed:?}");
 }
+
+#[test]
+fn both_length_encodings_preserve_owned_and_raw_answers_for_real_partitioned_queries() {
+    let scratch = Scratch::new("file-lengths");
+    let snapshot =
+        MemorySnapshot::from_ntriples(r#"<urn:s> <urn:p> "abcdefg" ."#.as_bytes()).unwrap();
+    let (mut left, mut right) = (String::new(), String::new());
+    let mut terms = Vec::new();
+    for i in 0..32 {
+        let key = format!("<urn:key-{i}>");
+        let value = format!("<urn:object-{i}>");
+        for _ in 0..2 {
+            left.push_str(&format!("({key} UNDEF <urn:x>) "));
+            for term in [&value[..], r#""small"@en"#, r#""abcdefg""#] {
+                terms.push([key.clone(), term.to_string(), "<urn:x>".to_string()]);
+            }
+        }
+        left.push_str(&format!("({key} <urn:miss> UNDEF) "));
+        right.push_str(&format!(
+            r#"({key} {value} <urn:x>) ({key} "small"@en <urn:x>)
+            ({key} "abcdefg" <urn:x>) ({key} <urn:other> <urn:y>) "#
+        ));
+    }
+    let expected: Vec<Vec<_>> = terms
+        .iter()
+        .map(|row| row.iter().map(String::as_str).collect())
+        .collect();
+    let query = format!(
+        "SELECT ?k ?v ?z WHERE {{ VALUES (?k ?v ?z) {{ {left} }}
+        {{ SELECT ?k ?v ?z WHERE {{ VALUES (?k ?v ?z) {{ {right} }} }} }} }}"
+    );
+    let mut failures = Vec::new();
+    for codec in 0..3 {
+        for dense in [false, true] {
+            for raw_ids in [false, true] {
+                let budget = MemoryBudget::new(1 << 20)
+                    .with_scratch_dir(&scratch.0)
+                    .with_spill_rows(1)
+                    .with_streaming_join_scratch(true, true)
+                    .with_packed_join_index()
+                    .with_spill_length_growth(dense)
+                    .with_accounting();
+                let budget = match codec {
+                    0 => budget,
+                    1 => budget.with_packed_spills(),
+                    _ => budget.with_inline_packed_spills(),
+                };
+                let opts = Options {
+                    raw_ids,
+                    memory_budget: Some(&budget),
+                    ..Options::default()
+                };
+                let answer = query_with(&snapshot, &query, &opts);
+                let ok = answer.is_ok_and(|a| matches(&snapshot, a, raw_ids, &expected));
+                let r = budget.report().unwrap();
+                let valid = ok
+                    && r.spill_bytes > 0
+                    && r.packed_index_selections + r.packed_index_fallbacks > 0
+                    && r.peak_reserved_bytes <= budget.limit()
+                    && r.refusals == 0
+                    && r.reserved_bytes == 0
+                    && r.live_spill_bytes == 0
+                    && r.cleanup_failures == 0
+                    && r.aborted_spill_bytes == 0
+                    && scratch.entries() == 0;
+                let line = format!("{codec} {dense} {raw_ids} {} {valid}", expected.len());
+                eprintln!("length-sparql {line}");
+                if !valid {
+                    failures.push(line)
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:?}");
+}

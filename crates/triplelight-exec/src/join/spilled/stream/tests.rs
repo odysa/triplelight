@@ -494,3 +494,87 @@ fn interruption_and_short_reads_abandon_the_packed_index_and_allow_retry() {
         scratch.clean(&budget);
     }
 }
+
+#[test]
+fn truncated_or_enlarged_build_is_rejected_before_the_length_gate_and_worker_recovers() {
+    let scratch = Scratch::new("length-mismatch");
+    for dense in [false, true] {
+        for size in [0, 4000] {
+            let budget = scratch
+                .budget(1 << 20)
+                .with_inline_packed_spills()
+                .with_packed_join_index()
+                .with_spill_length_growth(dense);
+            let touched = Cell::new(false);
+            let error = catch_unwind(AssertUnwindSafe(|| {
+                join(
+                    &budget,
+                    2,
+                    &[0],
+                    vec![pair(1, 0); 17],
+                    vec![pair(1, 2); 19],
+                    || {
+                        if !touched.get() && budget.report().unwrap().spill_bytes == 108 {
+                            for dir in fs::read_dir(&scratch.0).unwrap() {
+                                for file in fs::read_dir(dir.unwrap().path()).unwrap() {
+                                    let path = file.unwrap().path();
+                                    if fs::metadata(&path).unwrap().len() > 0 {
+                                        fs::write(path, vec![0; size]).unwrap();
+                                    }
+                                }
+                            }
+                            touched.set(true);
+                        }
+                    },
+                )
+            }))
+            .unwrap_err();
+            assert!(touched.get() && error.is::<StorageFailure>());
+            let r = budget.report().unwrap();
+            assert_eq!(
+                (r.packed_index_selections, r.packed_index_fallbacks),
+                (0, 0)
+            );
+            assert_eq!(r.aborted_spill_bytes, 108);
+            scratch.clean(&budget);
+            recover(&budget);
+            scratch.clean(&budget);
+        }
+    }
+}
+
+#[test]
+fn cancelled_length_writer_drops_every_run_and_retries() {
+    let scratch = Scratch::new("length-abort");
+    for dense in [false, true] {
+        let budget = scratch
+            .budget(1 << 20)
+            .with_inline_packed_spills()
+            .with_packed_join_index()
+            .with_spill_length_growth(dense);
+        let interrupt = Interrupt::new();
+        let error = catch_unwind(AssertUnwindSafe(|| {
+            join(
+                &budget,
+                2,
+                &[0],
+                vec![pair(1, 0); 8193],
+                vec![pair(1, 2); 3],
+                || {
+                    if budget.report().unwrap().spill_bytes > 0 {
+                        interrupt.cancel();
+                    }
+                    interrupt.check()
+                },
+            )
+        }))
+        .unwrap_err();
+        assert!(error.is::<Interrupted>());
+        let r = budget.report().unwrap();
+        assert!(r.aborted_spill_bytes > 0);
+        assert_eq!(r.aborted_spill_bytes, r.spill_bytes);
+        scratch.clean(&budget);
+        recover(&budget);
+        scratch.clean(&budget);
+    }
+}

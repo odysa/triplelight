@@ -231,7 +231,7 @@ pub(super) fn join(
         (2 * parts * size_of::<u64>() + std::mem::size_of_val(key)) as u128,
     );
     let (l, r) = {
-        let _writer = charge(budget, Spill::write_workspace(width, parts, buffer));
+        let _writer = charge(budget, Spill::write_workspace(budget, width, parts, buffer));
         let seed = std::hash::RandomState::new();
         let write = |rows: Vec<Row>| {
             let records = rows.iter().enumerate().map(|(seq, row)| {
@@ -241,7 +241,7 @@ pub(super) fn join(
                     row.as_slice(),
                 )
             });
-            Spill::write(budget, width, (parts, buffer), records, &check)
+            Spill::write_join(budget, width, (parts, buffer), records, &check)
                 .unwrap_or_else(|e| storage_failure(e))
         };
         (write(left), write(right))
@@ -280,7 +280,14 @@ fn probe_pairs(
         let flipped = l.rows(p) < r.rows(p);
         let (build, probe) = if flipped { (l, r) } else { (r, l) };
         let protect = protect_prefix && Some(p) != last;
-        output.begin_pair(width, (p + 1..parts).map(|f| l.rows(f).min(r.rows(f))));
+        output.begin_pair(
+            width,
+            (p + 1..parts).map(|f| {
+                let left = l.extent(f);
+                let right = r.extent(f);
+                if left.0 < right.0 { left } else { right }
+            }),
+        );
         if budget.try_packed_index() {
             let plan = spill::packed::Plan::measure(build, probe, p)
                 .unwrap_or_else(|e| storage_failure(e));

@@ -37,6 +37,9 @@ fn attempt(
         "staged_packed" => (packed().with_staged_spill_growth(), true),
         "staged_packed_open" => (packed().with_staged_spill_growth(), false),
         "terminal" => (packed().with_certified_spill_growth(false), true),
+        "bits" => (packed().with_spill_length_growth(false), true),
+        "dense" => (packed().with_spill_length_growth(true), true),
+        "smaller" => (packed().test_spill_growth(SpillGrowth::Smaller), true),
         "certified" => (packed().with_certified_spill_growth(true), true),
         "eager" => (packed().test_spill_growth(SpillGrowth::Eager), true),
         "fits" => (packed().test_spill_growth(SpillGrowth::FitsOnly), true),
@@ -49,7 +52,7 @@ fn attempt(
         let _metadata = charge(&budget, 40);
         let (a, b) = {
             let buffer = (CAP / 8) as usize;
-            let _writer = charge(&budget, Spill::write_workspace(3, 2, buffer));
+            let _writer = charge(&budget, Spill::write_workspace(&budget, 3, 2, buffer));
             let write = |rows: &[Triplet]| {
                 let records = rows.iter().enumerate().map(|(i, row)| {
                     let second = match first {
@@ -60,7 +63,7 @@ fn attempt(
                     };
                     (usize::from(second), i as u64, row.as_slice())
                 });
-                Spill::write(&budget, 3, (2, buffer), records, || {}).unwrap()
+                Spill::write_join(&budget, 3, (2, buffer), records, || {}).unwrap()
             };
             (write(left), write(right))
         };
@@ -92,7 +95,12 @@ fn attempt(
         u8::from(valid)
     );
     scratch.clean(&budget);
-    if status == "limit" && matches!(mode, "certified" | "terminal") {
+    if status == "limit"
+        && matches!(
+            mode,
+            "certified" | "terminal" | "bits" | "dense" | "smaller"
+        )
+    {
         super::recover(&budget);
         scratch.clean(&budget);
     }

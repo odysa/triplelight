@@ -73,7 +73,7 @@ fn file_counts_protect_both_extremes_and_ignore_empty_pairs() {
     let _metadata = budget.try_charge(40).unwrap();
     let layout = Layout::new(3);
     let choose = |counts: &[u64]| {
-        let next = Future::plan(&budget, 0, 3, counts.iter().copied());
+        let next = Future::plan(&budget, 0, 3, counts.iter().map(|&n| (n, None)));
         next.target(&layout, 257, 38086, Some(7294))
     };
     assert_eq!(choose(&[0, 0]), 528);
@@ -94,11 +94,30 @@ fn certifying_only_the_final_pair_never_evaluates_the_rest_of_the_iterator() {
         .with_certified_spill_growth(false)
         .with_staged_spill_growth();
     assert_eq!(budget.spill_growth(), SpillGrowth::Terminal);
-    let counts = [0, 1]
+    let counts = [(0, None), (1, None)]
         .into_iter()
         .chain(std::iter::from_fn(|| panic!("other pair inspected")));
     assert!(matches!(Future::plan(&budget, 0, 3, counts), Future::Keep));
     let budget = MemoryBudget::new(65536);
     let counts = std::iter::from_fn(|| panic!("legacy policy inspected future files"));
     assert!(matches!(Future::plan(&budget, 0, 3, counts), Future::Keep));
+}
+
+#[test]
+fn exact_costs_and_count_only_fallbacks_bound_the_same_remaining_files() {
+    let budget = MemoryBudget::new(64089)
+        .with_spill_length_growth(false)
+        .with_packed_join_index();
+    let _metadata = budget.try_charge(40).unwrap();
+    let layout = Layout::new(3);
+    let choose = |files: &[(u64, Option<u64>)]| {
+        let plan = Future::plan(&budget, 0, 3, files.iter().copied());
+        plan.target(&layout, 257, 38086, Some(7294))
+    };
+    assert_eq!(choose(&[(256, None)]), 514);
+    assert_eq!(choose(&[(256, Some(8192))]), 528);
+    assert_eq!(choose(&[(256, Some(3616))]), 514);
+    assert_eq!(choose(&[(256, Some(8192)), (445, None)]), 526);
+    assert_eq!(choose(&[(445, None), (256, Some(8192))]), 526);
+    assert_eq!(choose(&[(412, Some(13184)), (256, None)]), 514);
 }
