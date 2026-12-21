@@ -1502,3 +1502,101 @@ and all five independent signed modes passed. Regenerate using the A40
 A25 adapter (`a0a97a7a`). Pass those binaries as `--builder` and `--driver`
 to `python3 "$U/alignment_panel.py" --data "$D" --output NEW_DIRECTORY`.
 Running the script without arguments audits the committed receipts.
+
+## A41. Changing the physical axis without an edge replica
+
+The A40 result motivates removing inverse Y select from the reverse
+join. Keep the same logical PS ranks r in a universe of size m. In
+`TLSUCC11` (`9db4586020f59c62cf977f9e444a23d8e26bd450`), replace B
+and Y by a delimiter D marking the first edge of each object and one MSD
+matrix T of PS ranks grouped by object. Use a stable counting scatter
+over O object labels from the PSO stream. Distinct triples imply strictly
+increasing PS ranks within each object. This is an ordinary binary
+relation transpose. [Barbay, Claude and Navarro](https://arxiv.org/abs/1201.3602)
+already discuss the asymmetric costs of interchanging labels and objects.
+The range intersection operation on wavelet trees also has
+[prior work](https://arxiv.org/abs/1011.4532).
+
+```mermaid
+flowchart LR
+  subgraph Before
+    R[PS rows] --> B[Edge delimiters B] --> Y[Object labels Y]
+  end
+  subgraph After
+    O[Object rows] --> D[Edge delimiters D] --> T[PS ordinal labels T]
+    C[Predicate rank bounds] --> H[Two rank cuts]
+    T --> H --> J[Shared PS interval intersection]
+    T --> V[Inverse selects for forward enumeration]
+  end
+```
+
+Let `I = D.group(o)`. The edges for PS rows `[a,b)` touching o are
+exactly the physical slice of I with offsets `T.less(I,a)` to
+`T.less(I,b)`. This follows from the strict order and gives reverse
+ranges in two rank walks. Two slices for the same predicate may be
+intersected directly on T because PS rank equality within that predicate
+is equivalent to subject equality. COUNT needs no inverse selects or X
+access after the cuts. Output visits accepted PS ranks in order and
+translates them to subjects. Different predicates still need A40 or the
+ordinary subject recursion. Forward seek maps the allowed object interval
+to occurrences of r, then uses one inverse T walk per returned object.
+A forward intersection visits the shorter list and tests the other row
+by rank membership. Full POS enumeration may inspect P times O distinct
+pairs even on a sparse graph. This prototype also declines A3 column
+expansion and A26–36 transports for the new framing.
+
+The extra construction pass costs `O(n + O)` work, a temporary n-bit
+row delimiter with rank samples, n ordinals and O counters, before T
+construction. Let `V(n) = 8(ceil(n/64) + ceil(n/512))` bytes and
+`w(x) = ceil(log2 x)` for positive x. Every delimiter has length n.
+Both encodings have the same alphabets and PS support bytes. The exact
+image difference in bytes is therefore `8 + V(n)(w(m) - w(O))`.
+The 8 bytes wrap either `TLSUCC03` or `TLSUCC10`. No PS delimiter,
+fallback edge sequence or reverse copy survives.
+
+[All 24 build receipts](../bench/vldb/unified/succinct/results/object-a41/costs.csv)
+include process RSS, builder time, image costs and hashes. The strict
+byte rule rejected transposition on all eight inputs. Its extra cost
+was 10,072 bytes for ontology, 8 for citations, 281,272 for uniform,
+421,904 for skew and 8 each for repeated, tagged and sparse. At 10M
+the change was 32,695,584 to 36,914,360 bytes. The single builds took
+1.35 and 1.47 s and peaked at 817.1 and 827.0 MB including driver
+inputs. The [all-order smoke runs](../bench/vldb/unified/succinct/results/object-a41/)
+expose severe synthesis penalties. On citations, SPO rose from 47.2
+to 554.6 ms and OPS rose from 48.6 to 142.7 ms. Every one of 24
+operation groups per pilot and orientation checked against independently
+sorted rows. Timings from these single scans are diagnostic.
+
+[Separate POS and SPO rotations](../bench/vldb/unified/succinct/results/forest-a41/)
+use the A40 native adapter and one cycle with 128 probes per cell after
+a recorded primer. The table gives median per-round p50 in microseconds.
+Rank uses the same-predicate A40 rule on T. Direct enables the common
+ordinal intersection. Signed uses the direct algorithm with A37 cover.
+
+| Input and COUNT sample | A1 | A40 same P | T | Rank | Direct | Signed | Native | Array | Dense |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ontology POS edge | 7.00 | 6.25 | 4.00 | 2.96 | 2.10 | 1.92 | 2.60 | 0.79 | 1.15 |
+| Ontology POS heavy | 103.69 | 79.46 | 55.35 | 32.04 | 6.17 | 6.38 | 4.81 | 0.96 | 0.38 |
+| Citations POS edge | 31.44 | 30.85 | 12.42 | 12.02 | 3.50 | 3.46 | 4.65 | 0.98 | 0.83 |
+| Citations POS heavy | 517.42 | 503.42 | 204.81 | 202.02 | 42.29 | 42.02 | 16.58 | 4.65 | 0.29 |
+| Ontology SPO heavy | 1.54 | 1.46 | 10.50 | 10.50 | 10.12 | 9.65 | 1.48 | 0.29 | 0.29 |
+| Citations SPO heavy | 15.38 | 15.44 | 251.38 | 251.73 | 253.19 | 251.12 | 6.88 | 1.79 | 0.29 |
+
+The narrow POS edge COUNT win over native does not extend to heavy
+COUNT, seek or the opposite direction. The single-direction array
+controls are also faster. Forced T with signed PS support used 187,792
+and 801,976 bytes on the two pilot inputs, compared to 195,624 and
+805,456 for flat A1. All T tape hashes are identical across support
+variants. The verifier independently reconstructed every transposed
+label and object cut. The 92 Rust tests and the five 262-case signed
+verification runs passed. All changes are opt-in via `TL_SUCCINCT_AXIS=object`
+or `price` and `TL_SUCCINCT_ALIGN=direct`. The two panels use separate
+processes on a shared local machine. No cross-panel speedup is inferred.
+
+```sh
+python3 "$U/object_score.py" --driver "$BUILDER" --data "$D" --output NEW_COSTS
+python3 "$U/object_panel.py" --builder "$BUILDER" --driver "$REVERSE" --data "$D" --output NEW_ROTATIONS
+```
+
+Build both binaries from A41 following A40. Each script without
+arguments checks the associated archive.

@@ -61,7 +61,7 @@ DICTIONARIES = {
 
 
 def plan(cycles, study):
-    forward = study in FORWARD or study in CHAINS and study.endswith('-spo')
+    forward = study in FORWARD or study in CHAINS and study.endswith('-spo') or study == 'objects-spo'
     count = {"edge", "overlap", "skew", "heavy"}
     seek = {"hit", "bound", "heavy"}
     arms = {"Native", "Succinct", "Array"}
@@ -70,7 +70,9 @@ def plan(cycles, study):
         seek.update(ranks)
         count.update(ranks | {"r1_16_rest"})
         arms.add("Dense")
-        if study == "aligned-pos":
+        if study in ("objects-pos", "objects-spo"):
+            arms.update({"Ordinal", "Objects", "ObjectRanks", "ObjectDirect", "SignedDirect"})
+        elif study == "aligned-pos":
             arms.update({"Ordinal", "Signed", "SignedOrdinal", "SharedRanks", "Lattice"})
         elif study == QUOTIENT:
             arms.update(GUIDES)
