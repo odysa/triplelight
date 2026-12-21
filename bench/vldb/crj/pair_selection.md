@@ -135,3 +135,68 @@ accepted row. The earlier route peaks at 48 B of reservations and
 also has a direct size check during row conversion. This adverse native example is
 separate from WDBench. The `singleton_budget`
 test reproduces both boundaries in fresh processes.
+
+## Measured two-step results
+
+The [120-attempt ledger](../../results/vldb-bound-selection/pair.jsonl)
+uses `53fe38ffc949f64822a998598e211419968b2357` as the fused worker.
+It contains 78 verified replies, 42 memory limits and no timeouts.
+Every successful reply matches the independent typed answer and
+the earlier serialized reply. The pattern order agrees with the
+earlier panel throughout. No attempt reported spill bytes or leftover
+reservations or scratch files.
+
+At 1,024 MiB all four arms produced 9,786 rows for `paths/213` on
+both passes. The fused producer visited 21,092,481 prefixes, equal
+to the first-step output of the original plan. It invoked the
+membership predicate 21,137,170 times. The charged template occupied
+24 B and the largest returned batch occupied 98,304 B. The peak
+fell by 99.63% while cumulative admissions increased by exactly
+24 B. Cumulative admissions count repeated use of budget space.
+The peak is the largest amount held simultaneously. This comparison
+measures neither process RSS nor allocator traffic.
+
+| Worker | Peak B for 213 | Admitted B for 213 | Largest peak among all seven cases | Sum of seven separate peaks B |
+|---|---:|---:|---|---:|
+| Baseline | 507,985,944 | 508,379,160 | paths/213, 507,985,944 B | 1,076,825,032 |
+| Preview | 507,985,944 | 508,379,160 | paths/213, 507,985,944 B | 657,019,464 |
+| Candidate unset | 507,985,944 | 508,379,160 | paths/213, 507,985,944 B | 1,076,825,032 |
+| Candidate enabled | 1,863,192 | 508,379,184 | c2rpqs/272, 57,901,136 B | 150,896,712 |
+
+Both enabled attempts answered `paths/213` at 256, 8 and 2 MiB.
+The other arms hit the query memory limit at all three budgets.
+At 1 MiB every arm hit the limit. The enabled worker refused an
+additional 192 B in both attempts and unwound 1,048,552 B. At
+96 MiB on the other four training cases, the preview and new
+enabled worker each produced eight correct replies. The baseline
+and unset worker each hit eight memory limits. The saved control
+plans and peak counts agree on all comparable successful attempts.
+The training set includes the motivating case and supports no
+claim about the distribution of memory savings on unseen queries.
+
+## Reproduction
+
+Use the [same build and graph setup](bound_selection.md#reproduction).
+Use the baseline, preview and fused worker paths in `BASE`, `PREVIEW`
+and `PAIR`, respectively. Use a fresh private directory at `RUN`.
+The comparison checks the exact earlier binaries, so supply the
+preview panel captured with your own baseline and preview builds in
+`PRIOR`. The stock and preview versions and all query and graph hashes
+are recorded in the worker ledger.
+
+```sh
+tool=bench.vldb.crj.bound_selection
+python3 -B -m "$tool" capture "$SOURCE" "$STORE" "$BASE" "$PAIR" "$RUN" \
+  --revision 53fe38ffc949f64822a998598e211419968b2357 \
+  --preview "$PREVIEW" --preview-revision e9b40e014037f33e36c71f8eff04278861b25b82
+python3 -B -m "$tool" verify "$RUN/runs.jsonl"
+python3 -B -m "$tool" pair "$PRIOR/runs.jsonl" "$RUN/runs.jsonl"
+```
+
+For an offline check of the published records, run the following from
+the repository root.
+
+```sh
+D=bench/results/vldb-bound-selection
+python3 -B -m bench.vldb.crj.bound_selection pair "$D/preview.jsonl" "$D/pair.jsonl"
+```
