@@ -10,6 +10,22 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_two_partial_projections(self):
+        results = panel.replay(ROOT / "margins-v3.jsonl")
+        self.assertEqual(sum(r["n"] for r in results), 48)
+        by_case = {(r["data"], r["arm"]): r for r in results}
+        for graph in ["ontology", "citations", *panel.GENERATED]:
+            candidate = by_case[graph, "margins"]
+            self.assertLess(candidate["bytes"], by_case[graph, "matched"]["bytes"])
+            self.assertEqual(candidate["replicas"], 0)
+        self.assertEqual(by_case["ontology", "margins"]["bytes"], 448549)
+        self.assertEqual(by_case["citations", "margins"]["bytes"], 1429041)
+        self.assertEqual(by_case["citations", "margins"]["navigation"], 4224)
+        for axis in ["fwd", "rev"]:
+            def charge(arm):
+                return by_case["citations", arm]["operations"][axis]["bytes"]
+            self.assertGreater(charge("margins"), charge("matched"))
+
     def test_paired_reverse_traffic_and_unchanged_forward_payload(self):
         results = panel.replay(ROOT / "pairs-v2.jsonl")
         self.assertEqual(sum(r["n"] for r in results), 72)

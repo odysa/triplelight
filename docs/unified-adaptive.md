@@ -558,3 +558,105 @@ nice -n 15 python3 -B "$d/panel.py" "$new_pairs" --binary /tmp/tl-panel \
   --arms six sparse adjacent matched trained_pairs complete
 python3 -B "$d/panel.py" "$d/evidence/pairs-v2.jsonl" --replay
 ```
+
+## Third design using two partial projections
+
+Can we remove a bit from **both** directions while avoiding the cost
+of a full inverse slot address? Matrix kind 3 divides each sorted axis
+into consecutive pairs, padding the final one with an empty endpoint.
+For an edge with local ranks (i,j), append j div 2 to row i and
+i div 2 to column j. Keep the two degree columns. One counting scatter
+still suffices. Repeated pair labels stay in place. The two lists now
+supply the row and column sums of each binary 2×2 cell.
+
+```mermaid
+flowchart LR
+  A[Before, full row and paired column] --> B[Direct or probe]
+  D[After, two partial projections] --> E{Label multiplicity}
+  E -->|Two| F[Emit both]
+  E -->|One| G{Shared correction}
+  G -->|Present| H[XOR with origin low bit]
+  G -->|Absent| I[One probe in other projection]
+  F --> J[Ordered local mask]
+  H --> J
+  I --> J
+```
+
+### Conditional uncertainty and one-probe decoding
+
+Number cells by the four-bit mask whose bit 2a+b denotes local
+position (a,b). Enumerating the sixteen possibilities gives fifteen
+different signatures of row and column sums. Only 6 and 9 have the
+same signature, two copies of (1,1). This is the classic binary
+matrix interchange of [Ryser](https://www.cambridge.org/core/journals/canadian-journal-of-mathematics/article/combinatorial-properties-of-matrices-of-zeros-and-ones/4BE766CCFDF1704C196AA182C0C5EC88).
+Given both projections and k such ambiguous cells, the choices are
+independent. Each flip preserves both sorted projections, and every
+other cell is forced. There are exactly 2ᵏ possible relations, so a
+fixed-size supplementary code requires at least k bits. In a shared
+canonical enumeration, one bit per ambiguous cell suffices. This
+argument excludes the price of locating that bit during random access.
+
+A singleton ordinarily tests for the origin's pair label in the
+lower opposite endpoint list. A hit predicts the lower member and a
+miss the upper. Exactly five shapes fail this rule for at least one
+singleton direction. In 6 and 14 return the origin's low bit XOR 1.
+In 9, 11 and 13 return the origin's low bit. The same correction works
+in either direction. The
+[exhaustive test](../bench/vldb/unified/adaptive/matrix/margins.rs)
+checks every singleton in both directions in every cell. Recording
+three additional shapes trades extra space for a single existence
+probe on unrecorded singletons. If a pair label occurs twice, both
+members match and no probe or correction is needed.
+
+A two-list merge of each paired row creates the exceptional keys
+in order in O(E) time. For R rows, C columns and K corrections, the
+extra bytes for a nonempty table are
+
+```text
+B(K, width of largest flattened cell key)
++ B(K, width of largest flip)
++ 8 (ceil(R/128) + ceil(C/128)).
+```
+
+A cell key is (i div 2) ceil(C/2) + (j div 2). The final two bitsets
+say which endpoint pairs have any exceptional cell. If either test
+fails, skip the O(log(K+1)) key search. A zero-length table takes
+only five bytes. The ordinary existence probe costs O(log(d+1)) for
+opposite degree d. The ledger charges both partial projections and
+their degree columns as payload because neither alone suffices in
+general. Keys and bitsets are navigation, flips are payload. The two
+streams overlap substantially in information. Zero explicit replicas
+does **not** establish a single information-theoretic copy. Every
+comparison below uses the full image price.
+
+### Third training panel
+
+The [third ledger](../bench/vldb/unified/adaptive/evidence/margins-v3.jsonl)
+uses `19e17cf6e0adb320cdb5d6a9f05582aab1243780`. All 48 process starts
+finished with matching operation counts and digests. Medians pool two
+starts, and the logical byte charges cover 96 requests each per start.
+
+| Input | Arm | Image bytes | Forward bytes | Reverse bytes | Forward p50 µs | Reverse p50 µs | Build ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Ontology | Matched | 464,880 | 65,057 | 229,179 | 0.21 | 0.54 | 8.32 |
+| Ontology | Margins | 448,549 | 76,143 | 263,912 | 0.29 | 0.83 | 4.48 |
+| Citations | Matched | 1,478,272 | 188,706 | 1,439,734 | 0.50 | 3.71 | 25.23 |
+| Citations | Margins | 1,429,041 | 481,178 | 1,744,333 | 2.56 | 3.96 | 18.04 |
+
+The two projections cost 9.344 and 4.490 bytes per triple including
+the corresponding shared dictionaries. The improvement over pairing
+was small. Forward traffic on citations rose 2.55 times, and both
+directions slowed down. Low conditional uncertainty alone provided
+little practical benefit here. The random case moved from 5,421,132
+to 5,233,520 image bytes but its forward median rose from 0.17 to
+0.83 µs. Complete, hub and repeated graphs had no corrections and
+improved both directions over paired reverse. Their images still
+occupied 2,255,100, 4,608,092 and 3,348,700 bytes respectively, much
+larger than the first tiled images.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_margins" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six sparse matched margins
+python3 -B "$d/panel.py" "$d/evidence/margins-v3.jsonl" --replay
+```
