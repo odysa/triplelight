@@ -1,0 +1,20 @@
+Shared ARM64 Darwin host, toolchain 1.100.0, before publication.
+
+3a771d97afb5c57d3b8fc5618d9e86a938ba68d1
+Storage unit tests and clippy passed. The structural gate rejected a
+cycle (initial-cycle.txt). No optimized benchmark used that revision.
+
+7089b339db8e7ff73c6514383270344372c74eb8
+Storage library 314 passed, 7 ignored.
+Forced adaptive + automatic buffered transpose suite 14 passed, 2 ignored.
+Clippy all storage targets and ci/deslop.sh passed.
+Optimized storage test executable SHA-256
+df9c1e5f70198e18bfd5cf923cb90cc809ce7d6e28a08be4c326ea3b57dd5745
+
+6319d61996cf53eda3c9049c0dca58093789398d
+All 192 workers exited successfully, 168 files matched old controls,
+24 policy vetoes left empty directories. No timing claim.
+
+Evidence test
+A zsh wrapper attempted to assign the read-only variable status after the
+initial Python suite printed 40 passed. The suite reran with ret_code.

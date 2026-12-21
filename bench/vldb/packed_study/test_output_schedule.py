@@ -1,11 +1,25 @@
 """Independent cut enumeration and counterexamples for bounded output buffering."""
+import gzip
+from hashlib import sha256
 from itertools import permutations, product
 import unittest
 
+from check_output import RESULTS, check
 from output_schedule import Trace, brute
 
 
 class Output(unittest.TestCase):
+    def test_bounded_output_receipt(self):
+        raw = RESULTS / "vldb-pos-buffers-v1/events.jsonl.gz"
+        self.assertEqual(sha256(gzip.decompress(raw.read_bytes())).hexdigest(),
+                         "32e5266e6fd4ad44016cb5f021b74bbc63c288dc01e1637109a0c80bdd6c492e")
+        report = check(raw)
+        self.assertEqual(report["summary"], dict(original_runs=33916, automatic_runs=1035,
+                         no_improvement=2, vetoed_cases=3, outputs=168, vetoes=24))
+        for mode, total in (("recent", 1164), ("fixed", 1039), ("dynamic", 1035), ("lower", 786)):
+            self.assertEqual(sum(min(v[mode] for v in cell["schedules"].values())
+                                 for cell in report["cases"].values() if cell["admitted"]), total)
+
     def test_independent_enumeration(self):
         cases = 0
         for n in (3, 4, 5, 6):
