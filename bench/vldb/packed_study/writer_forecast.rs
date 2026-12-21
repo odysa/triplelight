@@ -220,6 +220,25 @@ pub(super) fn admission(journal: &Journal, inline_only: bool) {
     }
 }
 
+pub(super) fn page_prices(journal: &Journal, inline_only: bool) {
+    // The 64 possible joint decisions form an exact equivalence relation.
+    // Identical arms share the expensive price search, preserving all rows.
+    let seen = journal.ranks.iter().fold(0u64, |s, f| s | (1 << f.mask));
+    let mut cache = BTreeMap::new();
+    for (name, mask, _, _) in arms().take(if inline_only { 1 } else { SCENARIOS.len() + 1 }) {
+        let signature = (0u8..64)
+            .filter(|d| d & mask != 0)
+            .fold(0u64, |s, d| s | (1 << d))
+            & seen;
+        let report = cache
+            .entry(signature)
+            .or_insert_with(|| price::rounded::summary(journal, &journal.widths(mask)));
+        for line in report.iter() {
+            println!("page_price scenario={name} {line}");
+        }
+    }
+}
+
 pub(super) fn report(journal: &Journal) {
     let base = journal.price(0, false);
     for (name, mask, q, c) in arms() {

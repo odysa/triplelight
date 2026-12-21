@@ -1,6 +1,7 @@
 //! Uniform prices for compulsory retention. Each positive-price
 //! envelope has a bounded useful age, even on a single enormous chain.
 pub(super) mod departure;
+pub(super) mod rounded;
 
 use super::{ENTRY, Journal, PAGE};
 use std::collections::VecDeque;
