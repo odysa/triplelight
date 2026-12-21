@@ -272,9 +272,10 @@ $$
  8k+25-(j-1).
 $$
 
-Earlier rounds of this column cost less. After $r$, each
-reverse list end releases a record. The last round can restore
-at most three, and the forward list also ends. Thus these
+Earlier rounds of this column cost less. After $r$, the reverse
+cursor releases $k+2$ pending lists before the last round can
+restore at most three records. The forward cost stays constant
+from depth $r$ through $h$ of each such column. Thus these
 maxima on columns $2,\ldots,k$ occur at $k,k,2$. The first
 column peaks instead at $h$, costing $10k+32$ or $7k+26$.
 Before $h$ the additional forward records pay for each reverse
@@ -454,4 +455,19 @@ the independently simulated peak, events and mass.
 python3 -B -m docs.vldb.role_support --rebuild /tmp/role-support "$SNAPSHOTS" \
   | cmp - bench/results/role-prefix-panels/support.json
 python3 -B -m docs.vldb.role_support_family /tmp/role-support "$GR_BINARY"
+```
+
+### Larger stress inputs
+
+Use an empty output location to derive the $k=128$ inputs
+and all 90 trial forecasts. [The registered hashes](../../bench/results/role-prefix-panels/support-stress.json)
+pin a sorted binary graph, a weighted request with distances
+from a separate breadth-first traversal, and a table with one
+price per projection and schedule. The `support` case requests
+one of 128 sinks. The `early` and `end` cases request all 128
+targets, with respective masses 256 and 128.
+
+```sh
+python3 -B -m docs.vldb.role_support_stress /tmp/role-support "$NEW_DIR" \
+  | cmp - bench/results/role-prefix-panels/support-stress.json
 ```

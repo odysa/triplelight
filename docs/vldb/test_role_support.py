@@ -9,6 +9,7 @@ import unittest
 from .role_support import LEDGER, SOURCES, digest, parse, verify
 from .role_support_checks import check_information, check_tiny
 from .role_support_family import sample
+from .role_support_stress import freeze
 
 
 class TerminalSupport(unittest.TestCase):
@@ -47,6 +48,8 @@ class TerminalSupport(unittest.TestCase):
             subprocess.run(["rustc", "--edition=2021", "-Dwarnings", "-C", "overflow-checks=yes",
                             "-O", SOURCES[0], "-o", binary], check=True)
             runs = sample(binary)
+            stamps = freeze(binary, Path(out) / "stress")
+            self.assertEqual(stamps, json.loads(LEDGER.with_name("support-stress.json").read_text()))
         self.assertEqual(len(runs), 21)
         cases = {(kind, n): data for kind, n, data in runs}
         self.assertEqual(cases["support", 128]["either"], 8)
