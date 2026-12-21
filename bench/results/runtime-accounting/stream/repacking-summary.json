@@ -1,0 +1,567 @@
+{
+  "arms": [
+    "prior",
+    "single",
+    "single_credit",
+    "double",
+    "double_credit"
+  ],
+  "cohorts": {
+    "boundaries": {
+      "cases": 20,
+      "committed_headers": 519264,
+      "completed": [
+        15,
+        16,
+        16,
+        16,
+        16
+      ],
+      "failed": [
+        [
+          "wide",
+          412,
+          257,
+          289
+        ],
+        [
+          "wide",
+          445,
+          513,
+          14
+        ],
+        [
+          "wide",
+          468,
+          513,
+          2
+        ],
+        [
+          "wide",
+          469,
+          513,
+          1
+        ]
+      ],
+      "gained": [
+        [
+          "wide",
+          256,
+          513,
+          16
+        ]
+      ],
+      "higher_peak": 6,
+      "lost": [],
+      "lower_peak": 6,
+      "max_peak_decrease": 40,
+      "max_peak_increase": 29,
+      "requested_headers": 519264,
+      "transactions": 20,
+      "two_moves": 6
+    },
+    "edge": {
+      "cases": 3,
+      "committed_headers": 49392,
+      "completed": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "failed": [
+        [
+          "edge",
+          412,
+          258,
+          288
+        ]
+      ],
+      "gained": [],
+      "higher_peak": 0,
+      "lost": [],
+      "lower_peak": 0,
+      "max_peak_decrease": 0,
+      "max_peak_increase": 0,
+      "requested_headers": 49392,
+      "transactions": 3,
+      "two_moves": 0
+    },
+    "exact": {
+      "cases": 2,
+      "committed_headers": 78720,
+      "completed": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "failed": [],
+      "gained": [],
+      "higher_peak": 1,
+      "lost": [],
+      "lower_peak": 1,
+      "max_peak_decrease": 16,
+      "max_peak_increase": 1061,
+      "requested_headers": 78720,
+      "transactions": 3,
+      "two_moves": 1
+    },
+    "fan": {
+      "cases": 7,
+      "committed_headers": 100176,
+      "completed": [
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "failed": [
+        [
+          "fan",
+          185,
+          258,
+          444
+        ],
+        [
+          "fan",
+          185,
+          298,
+          402
+        ]
+      ],
+      "gained": [],
+      "higher_peak": 0,
+      "lost": [],
+      "lower_peak": 0,
+      "max_peak_decrease": 0,
+      "max_peak_increase": 0,
+      "requested_headers": 100176,
+      "transactions": 7,
+      "two_moves": 0
+    },
+    "jump": {
+      "cases": 6,
+      "committed_headers": 312192,
+      "completed": [
+        0,
+        1,
+        3,
+        5,
+        5
+      ],
+      "failed": [
+        [
+          "jump",
+          185,
+          500,
+          85
+        ]
+      ],
+      "gained": [
+        [
+          "jump",
+          185,
+          500,
+          63
+        ],
+        [
+          "jump",
+          185,
+          500,
+          64
+        ],
+        [
+          "jump",
+          185,
+          500,
+          70
+        ],
+        [
+          "jump",
+          185,
+          500,
+          71
+        ],
+        [
+          "jump",
+          185,
+          500,
+          84
+        ]
+      ],
+      "higher_peak": 0,
+      "lost": [],
+      "lower_peak": 0,
+      "max_peak_decrease": 0,
+      "max_peak_increase": 0,
+      "requested_headers": 312192,
+      "transactions": 12,
+      "two_moves": 6
+    },
+    "price": {
+      "cases": 6,
+      "committed_headers": 146448,
+      "completed": [
+        3,
+        3,
+        5,
+        3,
+        5
+      ],
+      "failed": [
+        [
+          "price",
+          64,
+          507,
+          171
+        ]
+      ],
+      "gained": [
+        [
+          "price",
+          64,
+          510,
+          123
+        ],
+        [
+          "price",
+          64,
+          510,
+          162
+        ]
+      ],
+      "higher_peak": 0,
+      "lost": [],
+      "lower_peak": 0,
+      "max_peak_decrease": 0,
+      "max_peak_increase": 0,
+      "requested_headers": 146448,
+      "transactions": 6,
+      "two_moves": 0
+    },
+    "primary": {
+      "cases": 20,
+      "committed_headers": 260208,
+      "completed": [
+        19,
+        19,
+        19,
+        19,
+        19
+      ],
+      "failed": [
+        [
+          "wide",
+          412,
+          257,
+          290
+        ]
+      ],
+      "gained": [],
+      "higher_peak": 9,
+      "lost": [],
+      "lower_peak": 0,
+      "max_peak_decrease": 0,
+      "max_peak_increase": 61,
+      "requested_headers": 260208,
+      "transactions": 11,
+      "two_moves": 0
+    },
+    "risk": {
+      "cases": 9,
+      "committed_headers": 237168,
+      "completed": [
+        2,
+        4,
+        6,
+        4,
+        6
+      ],
+      "failed": [
+        [
+          "risk",
+          256,
+          513,
+          37
+        ],
+        [
+          "risk",
+          256,
+          513,
+          51
+        ],
+        [
+          "risk",
+          256,
+          513,
+          52
+        ]
+      ],
+      "gained": [
+        [
+          "risk",
+          256,
+          513,
+          16
+        ],
+        [
+          "risk",
+          256,
+          513,
+          29
+        ],
+        [
+          "risk",
+          256,
+          513,
+          30
+        ],
+        [
+          "risk",
+          256,
+          513,
+          36
+        ]
+      ],
+      "higher_peak": 2,
+      "lost": [],
+      "lower_peak": 0,
+      "max_peak_decrease": 0,
+      "max_peak_increase": 29,
+      "requested_headers": 237168,
+      "transactions": 9,
+      "two_moves": 0
+    },
+    "small": {
+      "cases": 5,
+      "committed_headers": 0,
+      "completed": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "failed": [
+        [
+          "small",
+          185,
+          2,
+          664
+        ],
+        [
+          "small",
+          185,
+          2,
+          696
+        ],
+        [
+          "small",
+          185,
+          2,
+          700
+        ]
+      ],
+      "gained": [],
+      "higher_peak": 0,
+      "lost": [],
+      "lower_peak": 0,
+      "max_peak_decrease": 0,
+      "max_peak_increase": 0,
+      "requested_headers": 0,
+      "transactions": 0,
+      "two_moves": 0
+    },
+    "tiny": {
+      "cases": 1,
+      "committed_headers": 0,
+      "completed": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "failed": [],
+      "gained": [],
+      "higher_peak": 0,
+      "lost": [],
+      "lower_peak": 0,
+      "max_peak_decrease": 0,
+      "max_peak_increase": 0,
+      "requested_headers": 0,
+      "transactions": 0,
+      "two_moves": 0
+    },
+    "via": {
+      "cases": 5,
+      "committed_headers": 263520,
+      "completed": [
+        2,
+        2,
+        2,
+        4,
+        4
+      ],
+      "failed": [
+        [
+          "via",
+          185,
+          399,
+          303
+        ]
+      ],
+      "gained": [
+        [
+          "via",
+          185,
+          399,
+          252
+        ],
+        [
+          "via",
+          185,
+          399,
+          300
+        ]
+      ],
+      "higher_peak": 1,
+      "lost": [],
+      "lower_peak": 1,
+      "max_peak_decrease": 24,
+      "max_peak_increase": 1029,
+      "requested_headers": 263520,
+      "transactions": 10,
+      "two_moves": 5
+    }
+  },
+  "controls": {
+    "fail_rows_first": 1,
+    "fail_rows_second": 2,
+    "fail_tags_first": 1,
+    "fail_tags_second": 2,
+    "uncapped": 4,
+    "unguarded": 8,
+    "unguarded_fail": 0
+  },
+  "curve": {
+    "charges": [
+      0,
+      19152,
+      50400,
+      52704
+    ],
+    "goals": [
+      399,
+      648,
+      651,
+      699
+    ],
+    "increments": [
+      19152,
+      31248,
+      2304
+    ],
+    "mixtures": 969
+  },
+  "graph": {
+    "matrices": 350,
+    "reachable": 49342,
+    "starts": 22666,
+    "two": 4710,
+    "unreachable": 17256
+  },
+  "grid": 3784,
+  "public": 24,
+  "witnesses": {
+    "jump": {
+      "double": [
+        500,
+        584
+      ],
+      "double_credit": [
+        500,
+        584
+      ],
+      "prior": [
+        500
+      ],
+      "single": [
+        563
+      ],
+      "single_credit": [
+        570
+      ]
+    },
+    "risk": {
+      "double": [
+        542
+      ],
+      "double_credit": [
+        549
+      ],
+      "prior": [],
+      "single": [
+        542
+      ],
+      "single_credit": [
+        549
+      ],
+      "unguarded": [
+        513,
+        564
+      ],
+      "unguarded_fail": [
+        513,
+        564
+      ]
+    },
+    "small": {
+      "double": [],
+      "double_credit": [],
+      "prior": [],
+      "single": [],
+      "single_credit": [],
+      "uncapped": [
+        298
+      ]
+    },
+    "via": {
+      "double": [
+        399,
+        699
+      ],
+      "double_credit": [
+        399,
+        699
+      ],
+      "fail_rows_first": [
+        399
+      ],
+      "fail_rows_second": [
+        399,
+        699
+      ],
+      "fail_tags_first": [
+        399
+      ],
+      "fail_tags_second": [
+        399,
+        699
+      ],
+      "prior": [
+        399
+      ],
+      "single": [
+        399
+      ],
+      "single_credit": [
+        399
+      ]
+    }
+  }
+}
