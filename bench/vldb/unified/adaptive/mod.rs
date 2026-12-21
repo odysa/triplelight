@@ -10,12 +10,13 @@ mod query;
 pub(crate) use query::{Access, Owners, Registry, Residency, Stored};
 mod routing;
 mod streamed;
+pub(crate) use packed::Synthesis;
 mod tiles;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use image::{guard, Field, Input, Sink};
 use matrix::Matrix;
-use packed::Axis;
+use packed::{Axis, Endpoints};
 use std::io;
 pub use tiles::Prices;
 
@@ -38,6 +39,7 @@ pub enum Strategy {
     Products,
     Aligned,
     Repaired,
+    Occurrences,
 }
 
 impl Strategy {
@@ -70,7 +72,7 @@ impl Default for Policy {
 struct Part {
     predicate: u64,
     count: usize,
-    axes: [Axis; 2],
+    axes: Endpoints,
     grid: Matrix,
 }
 
@@ -99,6 +101,16 @@ impl Part {
             pairs.push([(rows.len() - 1) as u32, j as u32]);
         }
         let labels = [rows, columns];
+        if policy.strategy == Strategy::Occurrences {
+            if let Some((axes, grid)) = Matrix::owned(&labels, &pairs) {
+                return Self {
+                    predicate,
+                    count,
+                    axes,
+                    grid,
+                };
+            }
+        }
         let grid = Matrix::build(
             labels.each_ref().map(Vec::len),
             pairs,
@@ -108,7 +120,7 @@ impl Part {
         Self {
             predicate,
             count,
-            axes: labels.each_ref().map(|v| Axis::new(v)),
+            axes: Endpoints::new(&labels, None),
             grid,
         }
     }
@@ -116,19 +128,16 @@ impl Part {
     fn save(&self, sink: &mut Sink) -> io::Result<()> {
         sink.put(&self.predicate.to_le_bytes(), Field::Data)?;
         sink.u32(self.count)?;
-        for axis in &self.axes {
-            axis.save(sink)?;
-        }
+        self.axes.save(sink)?;
         self.grid.save(sink)
     }
 
-    fn open(src: &mut Input) -> io::Result<Self> {
+    fn open(src: &mut Input, usage: &mut Synthesis) -> io::Result<Self> {
         let predicate = src.u64()?;
         let count = src.u32()?;
-        let axes = [Axis::open(src)?, Axis::open(src)?];
-        let dims = axes.each_ref().map(Axis::len);
-        guard(dims[0] <= count && dims[1] <= count)?;
-        let grid = Matrix::open(src, dims, count)?;
+        let (axes, recovered) = Endpoints::open(src, count, usage)?;
+        let dims = axes.both().each_ref().map(Axis::len);
+        let grid = Matrix::open(src, dims, count, recovered)?;
         Ok(Self {
             predicate,
             count,
@@ -146,6 +155,48 @@ pub struct Relation {
 }
 
 impl Relation {
+    pub(crate) fn restore(
+        image: &[u8],
+        work: &mut Work,
+        usage: &mut Synthesis,
+    ) -> io::Result<Self> {
+        let (mut src, fragmented, routed) = Input::new(image)?;
+        let n = src.u32()?;
+        let count = src.u64()?;
+        guard(n as u64 <= count && n <= image.len() / 12)?;
+        let mut local = Synthesis::default();
+        let mut parts = Vec::<Part>::new();
+        let mut observed = 0;
+        let mut repeated = false;
+        for _ in 0..n {
+            let part = Part::open(&mut src, &mut local)?;
+            if let Some(prior) = parts.last() {
+                if prior.predicate == part.predicate {
+                    guard(fragmented && prior.strictly_precedes(&part))?;
+                    repeated = true;
+                } else {
+                    guard(prior.predicate < part.predicate)?;
+                }
+            }
+            observed += part.count as u64;
+            parts.push(part);
+        }
+        guard(observed == count && repeated == fragmented)?;
+        let routes = if routed {
+            Some(routing::Routes::open(&mut src, &parts)?)
+        } else {
+            None
+        };
+        src.finish()?;
+        usage.charge(local, work);
+        Ok(Self {
+            routes,
+            parts,
+            count,
+            fragmented,
+        })
+    }
+
     /// Use only training demands. The callback takes the predicate, the
     /// reverse direction flag and the ID from that direction's fixed axis.
     pub fn with_policy(
@@ -188,39 +239,7 @@ impl Index for Relation {
     }
 
     fn open(image: &[u8]) -> io::Result<Self> {
-        let (mut src, fragmented, routed) = Input::new(image)?;
-        let n = src.u32()?;
-        let count = src.u64()?;
-        guard(n as u64 <= count && n <= image.len() / 12)?;
-        let mut parts = Vec::<Part>::new();
-        let mut observed = 0;
-        let mut repeated = false;
-        for _ in 0..n {
-            let part = Part::open(&mut src)?;
-            if let Some(prior) = parts.last() {
-                if prior.predicate == part.predicate {
-                    guard(fragmented && prior.strictly_precedes(&part))?;
-                    repeated = true;
-                } else {
-                    guard(prior.predicate < part.predicate)?;
-                }
-            }
-            observed += part.count as u64;
-            parts.push(part);
-        }
-        guard(observed == count && repeated == fragmented)?;
-        let routes = if routed {
-            Some(routing::Routes::open(&mut src, &parts)?)
-        } else {
-            None
-        };
-        src.finish()?;
-        Ok(Self {
-            routes,
-            parts,
-            count,
-            fragmented,
-        })
+        Self::restore(image, &mut Work::default(), &mut Synthesis::default())
     }
 
     fn visit(

@@ -24,8 +24,8 @@ impl Probes {
         if a == b {
             return 0;
         }
-        let first = axis.probe_floor(keys[a], true);
-        let rest = axis.probe_floor(hi, true);
+        let first = axis.header().probe_floor(keys[a], true);
+        let rest = axis.header().probe_floor(hi, true);
         // Reserve one head and one link even on misses.
         first - 12 + (b - a - 1) as u64 * (rest - 12)
     }
@@ -60,9 +60,9 @@ impl Trial<'_> {
         let mut credit = 0;
         let mut scan = leaf.registration_cost();
         let mut slots = 0;
-        for (d, axis) in part.axes.iter().enumerate() {
+        for (d, axis) in part.axes.both().iter().enumerate() {
             credit += self.keys.credit(d, axis, bounds[d]);
-            scan += axis.sweep_bytes();
+            scan += axis.header().sweep_bytes();
             slots += axis.len() as u64;
         }
         stats.considered += 1;

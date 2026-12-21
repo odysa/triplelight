@@ -63,7 +63,7 @@ impl Relation {
         let Matrix::Bands(grid) = &part.grid else {
             return self.local_aggregate(s, predicates, w);
         };
-        let [subjects, objects] = &part.axes;
+        let [subjects, objects] = part.axes.both();
         let anchor = if q == r {
             let Some(row) = subjects.rank(s, w) else {
                 return 0;

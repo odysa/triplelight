@@ -78,6 +78,7 @@ impl Relation {
             if let (true, Matrix::Bands(bands)) = (mode != Expansion::Neighbors, &part.grid) {
                 let ids = part
                     .axes
+                    .both()
                     .each_ref()
                     .map(|axis| axis.sweep(w).collect::<Vec<_>>());
                 let requests: [Vec<u64>; 2] = std::array::from_fn(|side| {

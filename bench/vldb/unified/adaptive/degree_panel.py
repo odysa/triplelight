@@ -15,12 +15,14 @@ import disk_panel as disk
 import page_check
 import panel
 import position_check as position
+import occurrence_check as occurrence
 from panel import require
 
 ROOT=Path(__file__).resolve().parent
 VERSION="tl-degree-join-1"
 POSITION="tl-degree-join-2"
 REPAIR="tl-degree-join-3"
+DIRECT="tl-degree-join-4"
 LAYOUTS=("auto","pooled","strict")
 PROBES=("gap","diagonal","rectangle")
 
@@ -71,12 +73,12 @@ def measure(args):
         files=[*ROOT.rglob("*.rs"),*ROOT.glob("*.py"),
                *(ROOT.parent/(f+".rs") for f in ["contract","operations","permutations"])]
         k=args.cap
-        head=dict(format=REPAIR if args.repaired else POSITION if args.positions else VERSION,binary=disk.sha(exe),cap=k,data=meta,
+        head=dict(format=DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else VERSION,binary=disk.sha(exe),cap=k,data=meta,
                   boot=panel.boot(),os=platform.system(),kernel=platform.release(),machine=platform.machine(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
                   code={str(p.relative_to(ROOT.parent)):disk.sha(p) for p in sorted(files)},
-                  arms=axis_panel.PATCH if args.repaired else axis_panel.MAP if args.positions else LAYOUTS,modes=degree_check.MODES,deadline=args.deadline,reserve_gib=args.reserve_gib)
+                  arms=axis_panel.OWN if args.occurrences else axis_panel.PATCH if args.repaired else axis_panel.MAP if args.positions else LAYOUTS,modes=degree_check.MODES,deadline=args.deadline,reserve_gib=args.reserve_gib)
         save(head)
         image,spill,trace=(tmp/name for name in ("image","spill","queries"))
         for case,arm,task in packet(head):
@@ -147,7 +149,7 @@ def compare(modes):
 
 def replay(path):
     head,*rows,footer=map(json.loads,Path(path).read_text().splitlines())
-    arms={VERSION:list(LAYOUTS),POSITION:axis_panel.MAP,REPAIR:axis_panel.PATCH}
+    arms={VERSION:list(LAYOUTS),POSITION:axis_panel.MAP,REPAIR:axis_panel.PATCH,DIRECT:axis_panel.OWN}
     require(footer["complete"] and head["arms"]==arms[head["format"]] and
             tuple(head["modes"])==degree_check.MODES,"panel")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and
@@ -158,7 +160,7 @@ def replay(path):
                 row["k"]==head["cap"],"order")
         require(row["status"]==0 and not row["timeout"] and "error" not in row and row["rss"]>0,"process")
         if task=="build":
-            if arm=="auto":
+            if arm==head["arms"][0]:
                 builds={}
                 baseline={}
             builds[arm]=row
@@ -173,6 +175,9 @@ def replay(path):
             baseline[task]=samples
         for i,(e,q,plan) in enumerate(zip(samples,truth,build["plans"],strict=True)):
             check(e,i,q,task,plan)
+            if arm==position.DIRECT:
+                occurrence.verify(e)
+                occurrence.compare(e,baseline[task][i])
             if arm in ("strict","mapstrict","fixstrict"):
                 require(e["bytes"]<=baseline[task][i]["bytes"],"matched transfer price")
         if task==degree_check.MODES[-1]:
@@ -199,13 +204,14 @@ def main():
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument("--positions",action="store_true")
     mode.add_argument("--repaired",action="store_true")
+    mode.add_argument("--occurrences",action="store_true")
     parser.add_argument("--deadline",type=int,default=120)
     parser.add_argument("--reserve-gib",type=int,default=15)
     args=parser.parse_args()
     if not args.replay:
         require(args.input and args.binary and args.cap>0 and
                 len(args.cases)==len(set(args.cases)),"binary, input, positive cap, unique cases")
-        require(not (args.positions or args.repaired) or args.cap<=256,"position audit limit")
+        require(not (args.positions or args.repaired or args.occurrences) or args.cap<=256,"position audit limit")
         measure(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))
 

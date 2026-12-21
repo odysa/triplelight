@@ -1,6 +1,7 @@
 //! One ordered position per edge in a small predicate fragment.
 //! The opposite endpoint is either implicit from its own ordered
 //! occurrence partition, or named by a set of vertical bit lanes.
+mod authority;
 mod cycles;
 mod fit;
 mod mask;
@@ -26,6 +27,7 @@ pub(crate) struct Positions {
     n: usize,
     shape: Shape,
     data: Box<[u8]>,
+    stored: usize,
 }
 
 fn ends(pairs: &[[u32; 2]], side: usize, labels: usize) -> Vec<usize> {
@@ -125,6 +127,7 @@ impl Positions {
             dims,
             n,
             shape,
+            stored: data.len(),
             data: data.into_boxed_slice(),
         }
     }
@@ -291,7 +294,7 @@ impl Positions {
 
     pub(super) fn save(&self, sink: &mut Sink) -> io::Result<()> {
         sink.put(&[self.shape.tag()], Field::Frame)?;
-        sink.put(&self.data, Field::Data)
+        sink.put(&self.data[..self.stored], Field::Data)
     }
 
     pub(super) fn open(src: &mut Input, dims: [usize; 2], n: usize, tag: u8) -> io::Result<Self> {
@@ -315,6 +318,7 @@ impl Positions {
             dims,
             n,
             shape,
+            stored: data.len(),
             data,
         };
         guard(grid.valid())?;

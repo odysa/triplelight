@@ -62,6 +62,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         "maplate",
         "mapstrict",
         "repaired",
+        "occurrences",
         "fixlate",
         "fixstrict",
     ]
@@ -95,16 +96,16 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
             "products" => Strategy::Products,
             "aligned" | "maplate" | "mapstrict" => Strategy::Aligned,
             "repaired" | "fixlate" | "fixstrict" => Strategy::Repaired,
+            "occurrences" => Strategy::Occurrences,
             _ => Strategy::Anchors,
         },
         ..Policy::default()
     };
     let n = bytes / 24;
     let plan = match mode {
-        "auto" | "solo" | "pooled" | "late" | "strict" | "priced" | "positions" | "products"
-        | "aligned" | "maplate" | "mapstrict" | "repaired" | "fixlate" | "fixstrict" => {
-            Some(Plan::Known(n))
-        }
+        "occurrences" | "auto" | "solo" | "pooled" | "late" | "strict" | "priced" | "positions"
+        | "products" | "aligned" | "maplate" | "mapstrict" | "repaired" | "fixlate"
+        | "fixstrict" => Some(Plan::Known(n)),
         "online" | "streamed" => Some(Plan::Online),
         "monge" => Some(Plan::Bounded(Some(n))),
         "rolling" => Some(Plan::Bounded(None)),

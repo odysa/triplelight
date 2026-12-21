@@ -9,6 +9,7 @@ mod position;
 use super::{
     bands::{BandStripe, Bands, LocalSink},
     image::{guard, Input, Sink},
+    packed::{Endpoints, SlotRanks},
     tiles, Policy, Strategy,
 };
 use crate::contract::Work;
@@ -238,6 +239,14 @@ pub(super) enum Matrix {
 }
 
 impl Matrix {
+    pub(super) fn owned(labels: &[Vec<u64>; 2], pairs: &[[u32; 2]]) -> Option<(Endpoints, Self)> {
+        if pairs.len() > position::LIMIT {
+            return None;
+        }
+        let (axes, grid) = position::Positions::owned(labels, pairs);
+        Some((axes, Self::Positions(grid)))
+    }
+
     pub(super) fn build(
         dims: [usize; 2],
         pairs: Vec<[u32; 2]>,
@@ -245,6 +254,7 @@ impl Matrix {
         demand: impl Fn(usize, usize) -> u16,
     ) -> Self {
         if [
+            Strategy::Occurrences,
             Strategy::Positions,
             Strategy::Products,
             Strategy::Aligned,
@@ -303,9 +313,19 @@ impl Matrix {
         }
     }
 
-    pub(super) fn open(src: &mut Input, dims: [usize; 2], count: usize) -> io::Result<Self> {
+    pub(super) fn open(
+        src: &mut Input,
+        dims: [usize; 2],
+        count: usize,
+        recovered: Option<SlotRanks>,
+    ) -> io::Result<Self> {
         let kind = src.u8()?;
-        if kind >= 8 {
+        if let Some((minor, ranks)) = recovered {
+            guard(ranks.len() == count)?;
+            Ok(Self::Positions(position::Positions::recover(
+                src, dims, kind, minor, &ranks,
+            )?))
+        } else if kind >= 8 {
             Ok(Self::Positions(position::Positions::open(
                 src, dims, count, kind,
             )?))
