@@ -23,7 +23,12 @@ SLICES = {
        for policy in ("signed-64", "priced-256", "priced-4096")},
 }
 A15 = "f79b7dc148f9ab30d3780e617d6b92788dd666fc"
-DIRECTORIES = {f"a15-{policy}": A15 for policy in ("off", "degree", "uniform", "adaptive")}
+A16 = "abe48e11dddc3b607f967ed790d6a94cad11df6c"
+DIRECTORIES = {
+    **{f"a15-{policy}": A15 for policy in ("off", "degree", "uniform", "adaptive")},
+    "a16-adaptive": A16,
+    "a16-pruned": A16,
+}
 REVISIONS = {
     "a1": "2f54243570f4301b9beadb9ac18659e2ab93a4aa",
     "a2": "c4e246349cb642d75965cc6687d12b4d992bd9a4",
@@ -140,11 +145,14 @@ def audit_all():
                 expected = outputs
             require(outputs == expected, (fixture, version, "result divergence"))
             if version in DIRECTORIES:
-                target = "a15-off" if version == "a15-off" else "a15-degree"
+                target = "a14-priced-256" if version == "a15-off" else "a15-degree"
                 expected_image, _ = read(RESULTS / target / path.name)
                 meta, _ = read(path)
-                require(all(meta[k] == expected_image[k] for k in ("image", "payload", "navigation", "framing")),
-                        (fixture, version, "code plan changed the byte budget"))
+                if version == "a16-pruned":
+                    require(int(meta["image"]) <= int(expected_image["image"]), path)
+                else:
+                    require(all(meta[k] == expected_image[k] for k in ("image", "payload", "navigation", "framing")),
+                            (fixture, version, "code plan changed the byte budget"))
                 original, _ = read(RESULTS / "a14-priced-256" / path.name)
                 require(meta["payload"] == original["payload"], (fixture, version, "payload changed"))
             if version.startswith("a14"):
