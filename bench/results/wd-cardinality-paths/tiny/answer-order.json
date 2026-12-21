@@ -1,0 +1,17 @@
+{
+  "native01": {
+    "initial_sha256": "3b3208cfe1d7c7a9779ad2cba2c7057bebf044204b11f7e2828f8ebe242c4970",
+    "manifest": "89dc2427532f8cec60f3b59cdd50dac1c57b07b7dac3d23e6321e73d102a4256",
+    "replay_sha256": "a85fd398fb66e7d325fc0509cbda48be17d78a61c6432f3886f7f4f5c786d08b"
+  },
+  "native02": {
+    "initial_sha256": "a50e36c96ccdc3a43e0de119a290f8a07a4b679964044741b5c0739b0b315c5d",
+    "manifest": "0644d11e1a11aeb96293195dafb03ed5a63b0c3d836af08fb674bc3884546c9f",
+    "replay_sha256": "a85fd398fb66e7d325fc0509cbda48be17d78a61c6432f3886f7f4f5c786d08b"
+  },
+  "oxprobe01": {
+    "initial_sha256": "c138653fd1a148f77de42c9cd65bbad4b75960923f0355bbe1e9807e8e39b2b9",
+    "manifest": "52cd95f2f6e5f6ac61d363dac8cef3af4cbe061f98567b8dbfd82155b0f8d193",
+    "replay_sha256": "55350c1c0a45cdd42db7708d77f4ed7668eabe9d0881641332cae17582cd3b46"
+  }
+}
