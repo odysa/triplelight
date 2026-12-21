@@ -10,7 +10,6 @@ mod exec;
 mod functions;
 mod optimizer;
 mod optional;
-mod scope;
 mod distinct;
 mod paths;
 mod range_pushdown;

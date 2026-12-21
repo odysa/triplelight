@@ -218,7 +218,7 @@ fn unique_on(p: &GraphPattern) -> Option<Vec<(&str, &GraphPattern)>> {
         // Each key must be bound in every group: an unbound key joins with any value, so two groups (UNBOUND and
         // <x>) could meet one <x> group on the other side and give two rows with the same final key.
         GraphPattern::Group { inner, variables, .. } => {
-            let bound = crate::certainly_bound(inner);
+            let bound = super::scope::certainly_bound(inner);
             variables.iter().all(|v| bound.contains(v.as_str())).then(|| variables.iter().map(|v| (v.as_str(), &**inner)).collect())
         }
         GraphPattern::Filter { inner, .. } | GraphPattern::Extend { inner, .. } | GraphPattern::Distinct { inner }

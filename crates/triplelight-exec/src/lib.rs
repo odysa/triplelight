@@ -27,8 +27,6 @@ mod agg;
 mod bgp;
 mod id_hash;
 mod join;
-mod scope;
-use scope::certainly_bound;
 mod limits;
 mod views;
 use views::{dataset, Views};
