@@ -8,6 +8,7 @@
 mod exceptions;
 mod frontier;
 mod history;
+mod ledger;
 mod reclaim;
 mod rent;
 mod retire;
@@ -37,6 +38,9 @@ pub(in crate::path::crj) enum Plan {
     Stream,
     Trim,
     Saturate,
+    Points,
+    Labels,
+    Mixed,
     Recover,
     Frontier,
     Pivot,
@@ -53,12 +57,20 @@ pub(in crate::path::crj) enum Plan {
 }
 
 impl Plan {
+    fn grouped_suffix(self) -> bool {
+        matches!(self, Self::Points | Self::Labels | Self::Mixed)
+    }
+
+    fn suffix(self) -> bool {
+        self == Self::Saturate || self.grouped_suffix()
+    }
+
     fn streamed(self) -> bool {
-        matches!(self, Self::Stream | Self::Trim | Self::Saturate)
+        matches!(self, Self::Stream | Self::Trim) || self.suffix()
     }
 
     fn collects(self) -> bool {
-        matches!(self, Self::Reclaim | Self::Trim | Self::Saturate)
+        matches!(self, Self::Reclaim | Self::Trim) || self.suffix()
     }
 
     fn windowed(self) -> bool {
@@ -119,6 +131,9 @@ impl Plan {
             Self::Stream => "stream",
             Self::Trim => "trim",
             Self::Saturate => "saturate",
+            Self::Points => "points",
+            Self::Labels => "labels",
+            Self::Mixed => "mixed",
             Self::Recover => "recover",
             Self::Frontier => "frontier",
             Self::Pivot => "pivot",
@@ -412,7 +427,7 @@ impl Trial {
             }
             if plan.windowed() {self.window.record(s);}
             if plan.collects() {self.reclamation.record(s);}
-            if plan == Plan::Saturate {self.suffix.record(s);}
+            if plan.suffix() {self.suffix.record(s, plan);}
             if plan.linked() || adaptive || plan.dynamic() {
                 self.retired.record(s);
             }
@@ -977,9 +992,6 @@ impl<'a> Product<'a> {
             self.trial
                 .window
                 .freeze(self.rows, self.reverse, walks, space)?;
-        }
-        if self.plan == Plan::Saturate {
-            self.trial.suffix.prepare(self.columns.len(), self.rows.len(), space);
         }
         loop {
             match self.linked(&mut active, progress, walks, calls, meter, space)? {

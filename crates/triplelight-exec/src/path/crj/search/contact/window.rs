@@ -2,7 +2,7 @@
 //! factor order. Every future row is either empty, settled entirely by
 //! reverse certificates, or resumable from one actual first arrival.
 //! Column tapes, prepaid discoveries and completed-row totals stay live.
-use super::{Searches, Shore, Space, TermId, UNBOUND};
+use super::{Searches, Shore, Space, TermId, UNBOUND, ledger};
 use std::fmt::Write;
 
 impl Searches<'_> {
@@ -57,6 +57,32 @@ pub(super) struct Frozen {
 }
 
 impl Frozen {
+    /// Only non-empty suspended rows can receive credits for future
+    /// requests. The ledger borrows the opening once to order them.
+    pub(super) fn arrange(
+        &self,
+        credits: &mut [ledger::Credit],
+        space: &Space<'_>,
+    ) -> Option<usize> {
+        Some(ledger::arrange(credits, self.first.as_deref()?, || {
+            space.check()
+        }))
+    }
+
+    /// A frozen first edge can meet a known reverse arrival or be
+    /// the complete positive-length path on its own.
+    pub(super) fn connects(
+        &self,
+        index: usize,
+        target: TermId,
+        reached: impl FnOnce(TermId) -> bool,
+    ) -> bool {
+        self.first.as_ref().is_some_and(|first| {
+            let f = first[index];
+            f != UNBOUND && (f == target || reached(f))
+        })
+    }
+
     fn reserve(&mut self, n: usize, space: &mut Space<'_>) -> Option<Vec<TermId>> {
         let bytes = (n * size_of::<TermId>()) as u64;
         if space.input(bytes).is_none() {

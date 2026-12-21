@@ -470,7 +470,7 @@ impl Product<'_> {
                 cursor: walks.retained(self.reverse, key)?,
             };
             let mut mass =
-                order.begin(row, ledger[i].mass, walks, &mut self.trial.frontier, space)?;
+                order.begin(row, ledger[i].mass(), walks, &mut self.trial.frontier, space)?;
             let mut start = 0;
             while let Some(k) = order.next(start, row, walks, &mut self.trial.frontier, space) {
                 let slot = order.slots[k as usize];

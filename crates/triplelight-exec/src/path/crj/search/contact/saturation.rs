@@ -1,11 +1,12 @@
-//! Saturation only uses positive arrivals on a private reverse tape.
-//! The last missing index is an upper bound on a column's unproven
-//! suffix. Future rows below the completed suffix still need a proof.
-//! A successful decrement consumes a distinct (column, arrival). At
-//! most one unsuccessful lookup is made per explicit visit.
-use super::{Product, Searches, Shore, Space, TermId};
+//! A column may settle its unserved suffix by reaching individual
+//! source IDs or by witnessing first edges shared across many rows.
+//! Each column remembers where its previous proof first fell short.
+use super::{
+    Plan, Product, Searches, Shore, Space, TermId,
+    ledger::{Credit, Order},
+    window::Frozen,
+};
 use std::fmt::Write;
-use std::ops::Range;
 
 #[derive(Default)]
 pub(super) struct Suffix {
@@ -14,35 +15,127 @@ pub(super) struct Suffix {
     misses: u64,
     columns: u64,
     declined: bool,
+    groups: Option<Groups>,
+}
+
+/// A column covers all still active rows once the scan passes
+/// the final open first-label group. Closed columns contribute their
+/// combined weight to each subsequent active row. They need no replay
+/// of reverse arrivals and cannot enter any active group again.
+#[derive(Default)]
+struct Groups {
+    opened: usize,
+    remaining: usize,
+    labels: u64,
+    expired: u64,
+    future: u64,
+    closed: Credit,
+}
+
+impl Groups {
+    fn record(&self, out: &mut String) {
+        write!(
+            out,
+            r#","saturation_opened":{},"saturation_labels":{},"saturation_expired":{},"saturation_prepaid":{}"#,
+            self.opened, self.labels, self.expired, self.future
+        )
+        .unwrap();
+    }
+}
+
+struct Pending<'a> {
+    ledger: &'a [Credit],
+    opening: &'a Frozen,
+    from: usize,
+    plan: Plan,
 }
 
 impl Searches<'_> {
-    fn missing_end(
-        &self,
-        reverse: bool,
-        column: TermId,
-        rows: Shore<'_>,
-        mut due: Range<usize>,
-        space: &Space<'_>,
-    ) -> Option<usize> {
+    /// Bind one tape without exposing its directory or cursor ID.
+    /// Both suffix checks use positive arrivals only.
+    fn membership(&self, reverse: bool, column: TermId) -> Option<impl Fn(TermId) -> bool + '_> {
         let side = self.side(reverse);
         let id = side.lookup(column)?;
-        while due.end > due.start {
-            if due.end.is_multiple_of(4096) {
-                space.check()
+        Some(move |v| side.has(id, v))
+    }
+}
+
+impl Pending<'_> {
+    /// A false result leaves the first unresolved ordinal in place.
+    /// The next check can resume there since discoveries only grow
+    /// and deadlines only advance. An expired group head also bounds
+    /// every later row, while an expired interior skips just its group.
+    fn cover(
+        &self,
+        groups: &mut Groups,
+        next: &mut u32,
+        column: TermId,
+        has: impl Fn(TermId) -> bool,
+        rows: Shore<'_>,
+        space: &Space<'_>,
+    ) -> (bool, u64) {
+        let order = Order::new(self.ledger, groups.opened);
+        let mut at = *next as usize;
+        let mut direct = 0;
+        let mut steps = 0usize;
+        while at < groups.opened {
+            steps += 1;
+            if steps.is_multiple_of(4096) {
+                space.check();
             }
-            if !side.has(id, rows.key(due.end - 1)) {
+            let i = order.row(at);
+            if i < self.from {
+                if order.head(at) {
+                    at = groups.opened;
+                    break;
+                }
+                groups.expired += 1;
+                at = order.next_group(at);
+            } else if self.plan != Plan::Points && self.opening.connects(i, column, &has) {
+                groups.labels += 1;
+                at = order.next_group(at);
+            } else if self.plan != Plan::Labels && has(rows.key(i)) {
+                direct += 1;
+                at += 1;
+            } else {
                 break;
             }
-            due.end -= 1;
         }
-        Some(due.end)
+        *next = at as u32;
+        (at == groups.opened, direct)
+    }
+
+    fn direct(
+        &self,
+        next: &mut u32,
+        rows: Shore<'_>,
+        has: impl Fn(TermId) -> bool,
+        space: &Space<'_>,
+    ) -> (bool, u64) {
+        let start = *next;
+        while *next as usize > self.from {
+            if next.is_multiple_of(4096) {
+                space.check()
+            }
+            if !has(rows.key(*next as usize - 1)) {
+                break;
+            }
+            *next -= 1;
+        }
+        (*next as usize <= self.from, u64::from(start - *next))
     }
 }
 
 impl Suffix {
-    pub(super) fn prepare(&mut self, n: usize, m: usize, space: &mut Space<'_>) {
-        let Ok(m) = u32::try_from(m) else {
+    pub(super) fn prepare(
+        &mut self,
+        plan: Plan,
+        n: usize,
+        ledger: &mut [Credit],
+        opening: &Frozen,
+        space: &mut Space<'_>,
+    ) {
+        let Ok(m) = u32::try_from(ledger.len()) else {
             self.declined = true;
             return;
         };
@@ -56,27 +149,68 @@ impl Suffix {
             self.declined = true;
             return;
         }
+        let start = if plan.grouped_suffix() {
+            let Some(opened) = opening.arrange(ledger, space) else {
+                space.release(std::mem::take(&mut self.last), bytes);
+                self.declined = true;
+                return;
+            };
+            self.groups = Some(Groups {
+                opened,
+                remaining: opened,
+                ..Groups::default()
+            });
+            0
+        } else {
+            m
+        };
         while self.last.len() < n {
             space.check();
-            self.last.resize((self.last.len() + 4096).min(n), m);
+            self.last.resize((self.last.len() + 4096).min(n), start);
         }
     }
 
-    pub(super) fn record(&self, out: &mut String) {
+    /// Call after resume and before the first visit, so columns
+    /// settled in this row can only pay later rows.
+    pub(super) fn enter(&mut self, row: &mut Credit) -> Option<()> {
+        if let Some(groups) = &mut self.groups {
+            groups.remaining = groups.remaining.checked_sub(1)?;
+            row.merge(&groups.closed)?;
+        }
+        Some(())
+    }
+
+    pub(super) fn prepay(&mut self, weight: u64) -> Option<u64> {
+        let groups = self.groups.as_mut()?;
+        let count = groups.remaining as u64;
+        if count > 0 {
+            groups.closed.add(weight)?;
+            groups.future += count;
+        }
+        Some(count)
+    }
+
+    pub(super) fn record(&self, out: &mut String, plan: Plan) {
+        if plan.grouped_suffix() {
+            self.groups
+                .as_ref()
+                .unwrap_or(&Groups::default())
+                .record(out);
+        }
         let bytes = size_of_val(self.last.as_slice());
         write!(out,r#","saturation_bytes":{bytes},"saturation_declined":{},"saturation_columns":{},"saturation_hits":{},"saturation_misses":{}"#,self.declined,self.columns,self.hits,self.misses).unwrap();
     }
 }
 
 impl Product<'_> {
-    /// Even a non-exhausted column may retire if it has already
-    /// discovered every remaining row ID. The normal column ledger
-    /// handles skipped rows and whole-row replacement exactly once.
+    /// A non-exhausted column can retire on direct evidence alone,
+    /// or on grouped evidence for every remaining open row.
     pub(super) fn saturated(
         &mut self,
         walks: &Searches<'_>,
         from: usize,
         j: usize,
+        ledger: &[Credit],
         space: &Space<'_>,
     ) -> Option<bool> {
         let coverage = &mut self.trial.suffix;
@@ -84,20 +218,25 @@ impl Product<'_> {
             return Some(false);
         }
         let last = &mut coverage.last[j];
-        let missing = walks.missing_end(
-            !self.reverse,
-            self.columns.key(j),
-            self.rows,
-            from..*last as usize,
-            space,
-        )?;
-        coverage.hits += (*last as usize - missing) as u64;
-        *last = missing as u32;
-        if missing <= from {
+        let column = self.columns.key(j);
+        let has = walks.membership(!self.reverse, column)?;
+        let pending = Pending {
+            ledger,
+            opening: &self.trial.window,
+            from,
+            plan: self.plan,
+        };
+        let (done, hits) = if let Some(groups) = &mut coverage.groups {
+            pending.cover(groups, last, column, has, self.rows, space)
+        } else {
+            pending.direct(last, self.rows, has, space)
+        };
+        coverage.hits += hits;
+        if done {
             coverage.columns += 1;
         } else {
             coverage.misses += 1;
         }
-        Some(missing <= from)
+        Some(done)
     }
 }
