@@ -15,7 +15,7 @@ POLICIES = ("Meeting", "Paired", "Early", "Forward", "Reverse")
 SCHEDULE = tuple(product(POLICIES, MODES[:5]))
 
 
-def predict(policy, certs):
+def predict(policy, certs, schedule=None):
     """No image, graph, timing or back-end counters are inputs to this computation."""
     require(policy in POLICIES, "unknown search order")
     x, y = Counter(), Counter()
@@ -23,6 +23,9 @@ def predict(policy, certs):
     meets = reused = 0
     for (s, t), c in sorted(certs.items()):
         a, b = c.points[-1][0], c.points[0][1]
+        f0, r0 = x[s], y[t]
+        open_f = policy != "Reverse"
+        open_r = policy == "Reverse" or (policy != "Forward" and f0 < a)
         if policy == "Forward":
             reused += x[s] >= a
             x[s] = max(x[s], a)
@@ -43,6 +46,8 @@ def predict(policy, certs):
             if x[s] < a and y[t] < b:
                 require(policy == "Meeting" and c.decided(x[s], y[t]), "undecided pair")
                 meets += 1
+        if schedule is not None:
+            schedule.extend((int(open_f) + 2 * int(open_r), x[s] - f0, y[t] - r0))
 
     f, r = sum(x.values()), sum(y.values())
     starts = [0 if policy == "Reverse" else len({s for s, _ in certs}), len(reverse_starts)]
@@ -70,17 +75,19 @@ def matrices(yago, joint):
         yield key, q, checksum, attempts
 
 
-def check(folder, arm, q, checksum, expected):
+def check(folder, arm, q, checksum, expected, *, schedule=SCHEDULE, positions=None, detail=None):
     """One pinned campaign. Budget refusals are separate from completed results."""
     plan = json.loads((folder / "plan.json").read_bytes())
     require(plan["schema"] == "fiber-campaign-v1" and plan["arm"] == "G-" + arm,
             "unexpected campaign")
     require(plan["pins"]["packet"]["sha256"] == checksum, "different demand packet")
-    require(plan["jobs"] == [list(job) for job in SCHEDULE], "wrong schedule")
+    require(plan["jobs"] == [list(job) for job in schedule], "wrong schedule")
     require(plan["flags"]["star"] is False, "positive demand only")
+    require(plan["flags"].get("positions") is positions, "wrong navigation")
+    version = "fiber-reach-v1" if positions is None else "fiber-reach-v2"
     base = {key: q[key] for key in ("left", "right", "predicate")}
     verified, refused, counts = [], [], Counter()
-    for i, (policy, projection) in enumerate(SCHEDULE):
+    for i, (policy, projection) in enumerate(schedule):
         item = folder / str(i)
         job = json.loads((item / "request.json").read_bytes())
         require(job == dict(base, **plan["flags"], policy=policy, projection=projection),
@@ -90,17 +97,20 @@ def check(folder, arm, q, checksum, expected):
         resources = json.loads((item / "resources.json").read_bytes())
         verdict = json.loads((item / "verdict.json").read_bytes())
         require(resources["exit_code"] == 0 and resources["status"] == "ok", "run failed")
-        require(row["schema"] == "fiber-reach-v1" and row["arm"] == arm + "-fibers",
+        require(row["schema"] == version and row["arm"] == arm + "-fibers",
                 "wrong reader")
+        require(row.get("positions") is positions, "actual navigation differs")
         require((row["policy"], row["projection"]) == (policy, projection), "wrong mode")
         require(row["search"]["peak_records"] <= job["records"], "record budget exceeded")
+        if detail is not None:
+            detail[policy, projection] = row
         if "failure" in row:
             require(row["failure"] == verdict == "query-Budget" and "mass" not in row,
                     "unrecognized refusal or partial answer")
             refused.append(i)
             continue
         require(verdict == "ok" and row["mass"] == str(q["positive"]), "wrong weight")
-        fields = expected[policy, projection]
+        fields = expected[policy, "Marks" if projection == "Stream" else projection]
         for k, v in fields.items():
             require(row["search"][k] == v, f"{folder.name} attempt {i}, counter {k}")
         counts["forward"] += fields["events"][0]

@@ -1,0 +1,2797 @@
+{
+  "panels": {
+    "10m-adaptive": {
+      "joint": {
+        "policies": {
+          "Early": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 574143,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 574143
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 574143,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 574143
+            },
+            "ends": 42803,
+            "forward": 223541,
+            "intervals": 42830,
+            "max_gap": 0,
+            "positions": 404231,
+            "reverse": 223493,
+            "seek_calls": 447034
+          },
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 119514,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 119514
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 119514,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 119514
+            },
+            "ends": 24835,
+            "forward": 223541,
+            "intervals": 24851,
+            "max_gap": 0,
+            "positions": 198706,
+            "reverse": 0,
+            "seek_calls": 223541
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 149129,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 149129
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 149129,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 149129
+            },
+            "ends": 2861,
+            "forward": 24801,
+            "intervals": 2893,
+            "max_gap": 0,
+            "positions": 46741,
+            "reverse": 24801,
+            "seek_calls": 49602
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 574249,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 574249
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 574249,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 574249
+            },
+            "ends": 42807,
+            "forward": 223541,
+            "intervals": 42833,
+            "max_gap": 0,
+            "positions": 404275,
+            "reverse": 223541,
+            "seek_calls": 447082
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 17145455,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 17145455
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 17145455,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 17145455
+            },
+            "ends": 2677067,
+            "forward": 0,
+            "intervals": 2677083,
+            "max_gap": 0,
+            "positions": 26171840,
+            "reverse": 28848907,
+            "seek_calls": 28848907
+          }
+        },
+        "schedule_sha256": "7dd5e6e79035a8ff586d118fa3d313af3645465d7095c1c13370a51c8dc159c8"
+      },
+      "role": {
+        "policies": {
+          "Early": {
+            "Marks": {
+              "alias_reads": 74511,
+              "peak_records": 566648,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 566648
+            },
+            "Stream": {
+              "alias_reads": 74511,
+              "peak_records": 566648,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 566648
+            },
+            "ends": 43350,
+            "forward": 223541,
+            "intervals": 43376,
+            "max_gap": 0,
+            "positions": 329173,
+            "reverse": 223493,
+            "seek_calls": 372523
+          },
+          "Forward": {
+            "Marks": {
+              "alias_reads": 74511,
+              "peak_records": 101814,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 101814
+            },
+            "Stream": {
+              "alias_reads": 74511,
+              "peak_records": 101814,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 101814
+            },
+            "ends": 24835,
+            "forward": 223541,
+            "intervals": 24851,
+            "max_gap": 0,
+            "positions": 124195,
+            "reverse": 0,
+            "seek_calls": 149030
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 8270,
+              "peak_records": 144405,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 144405
+            },
+            "Stream": {
+              "alias_reads": 8270,
+              "peak_records": 144405,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 144405
+            },
+            "ends": 2858,
+            "forward": 24801,
+            "intervals": 2890,
+            "max_gap": 0,
+            "positions": 38477,
+            "reverse": 24801,
+            "seek_calls": 41335
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 74511,
+              "peak_records": 566748,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 566748
+            },
+            "Stream": {
+              "alias_reads": 74511,
+              "peak_records": 566748,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 566748
+            },
+            "ends": 43354,
+            "forward": 223541,
+            "intervals": 43381,
+            "max_gap": 0,
+            "positions": 329217,
+            "reverse": 223541,
+            "seek_calls": 372571
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 15275567,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 15275567
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 15275567,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 15275567
+            },
+            "ends": 2336766,
+            "forward": 0,
+            "intervals": 2336782,
+            "max_gap": 0,
+            "positions": 19365820,
+            "reverse": 21702586,
+            "seek_calls": 21702586
+          }
+        },
+        "schedule_sha256": "a8ce3fa5d782d325ad686d81cdf165ea9961be2d75496674c632696a970a8db1"
+      },
+      "rows_sha256": "6b78433760f3a1c8aa79f958fe34fc5f1925a1bfa1629299a4f57c17e5c56a8d"
+    },
+    "compact-label": {
+      "joint": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 112,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 112
+            },
+            "Stream": {
+              "alias_reads": 34,
+              "peak_records": 113,
+              "pending": 0,
+              "suppressed": 34,
+              "visible_peak": 112
+            },
+            "ends": 16,
+            "forward": 33,
+            "intervals": 16,
+            "max_gap": 0,
+            "positions": 17,
+            "reverse": 0,
+            "seek_calls": 33
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 262,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 262
+            },
+            "Stream": {
+              "alias_reads": 34,
+              "peak_records": 262,
+              "pending": 0,
+              "suppressed": 34,
+              "visible_peak": 262
+            },
+            "ends": 22,
+            "forward": 33,
+            "intervals": 23,
+            "max_gap": 0,
+            "positions": 44,
+            "reverse": 33,
+            "seek_calls": 66
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 218,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 218
+            },
+            "Stream": {
+              "alias_reads": 34,
+              "peak_records": 218,
+              "pending": 0,
+              "suppressed": 34,
+              "visible_peak": 218
+            },
+            "ends": 22,
+            "forward": 33,
+            "intervals": 23,
+            "max_gap": 0,
+            "positions": 44,
+            "reverse": 33,
+            "seek_calls": 66
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 3515,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 3515
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 3515,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 3515
+            },
+            "ends": 877,
+            "forward": 0,
+            "intervals": 877,
+            "max_gap": 0,
+            "positions": 880,
+            "reverse": 1757,
+            "seek_calls": 1757
+          }
+        },
+        "schedule_sha256": "236b4f95916a10fdfee529a774a93af7e72b237c2800f254d382681c895f4341"
+      },
+      "role": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 112,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 112
+            },
+            "Stream": {
+              "alias_reads": 34,
+              "peak_records": 113,
+              "pending": 0,
+              "suppressed": 34,
+              "visible_peak": 112
+            },
+            "ends": 16,
+            "forward": 33,
+            "intervals": 16,
+            "max_gap": 0,
+            "positions": 17,
+            "reverse": 0,
+            "seek_calls": 33
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 253,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 253
+            },
+            "Stream": {
+              "alias_reads": 34,
+              "peak_records": 253,
+              "pending": 0,
+              "suppressed": 34,
+              "visible_peak": 253
+            },
+            "ends": 22,
+            "forward": 33,
+            "intervals": 23,
+            "max_gap": 0,
+            "positions": 44,
+            "reverse": 33,
+            "seek_calls": 66
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 209,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 209
+            },
+            "Stream": {
+              "alias_reads": 34,
+              "peak_records": 209,
+              "pending": 0,
+              "suppressed": 34,
+              "visible_peak": 209
+            },
+            "ends": 22,
+            "forward": 33,
+            "intervals": 23,
+            "max_gap": 0,
+            "positions": 44,
+            "reverse": 33,
+            "seek_calls": 66
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 3023,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 3023
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 3023,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 3023
+            },
+            "ends": 713,
+            "forward": 0,
+            "intervals": 713,
+            "max_gap": 0,
+            "positions": 880,
+            "reverse": 1593,
+            "seek_calls": 1593
+          }
+        },
+        "schedule_sha256": "604c74fe39309e371f8020eab4ba52fad7e01bee5d1e7c1c0e9df0b8bb53138e"
+      },
+      "rows_sha256": "16715ad538bc4eb29eeffb3373fc9146d1801c5f441c1ddf280464f176a89380"
+    },
+    "compact-location": {
+      "joint": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 133,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 133
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 133,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 133
+            },
+            "ends": 19,
+            "forward": 57,
+            "intervals": 19,
+            "max_gap": 0,
+            "positions": 38,
+            "reverse": 0,
+            "seek_calls": 57
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 296,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 296
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 296,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 296
+            },
+            "ends": 33,
+            "forward": 57,
+            "intervals": 34,
+            "max_gap": 0,
+            "positions": 81,
+            "reverse": 57,
+            "seek_calls": 114
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 216,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 216
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 216,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 216
+            },
+            "ends": 33,
+            "forward": 57,
+            "intervals": 34,
+            "max_gap": 0,
+            "positions": 81,
+            "reverse": 57,
+            "seek_calls": 114
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 2294,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2294
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 2294,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2294
+            },
+            "ends": 558,
+            "forward": 0,
+            "intervals": 558,
+            "max_gap": 0,
+            "positions": 1822,
+            "reverse": 2380,
+            "seek_calls": 2380
+          }
+        },
+        "schedule_sha256": "5fbc28c3c4fdec091cfac52bd70712c0ebb1d04cfd6711ecc379ff080cd90033"
+      },
+      "role": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 133,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 133
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 133,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 133
+            },
+            "ends": 19,
+            "forward": 57,
+            "intervals": 19,
+            "max_gap": 0,
+            "positions": 38,
+            "reverse": 0,
+            "seek_calls": 57
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 296,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 296
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 296,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 296
+            },
+            "ends": 33,
+            "forward": 57,
+            "intervals": 34,
+            "max_gap": 0,
+            "positions": 81,
+            "reverse": 57,
+            "seek_calls": 114
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 216,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 216
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 216,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 216
+            },
+            "ends": 33,
+            "forward": 57,
+            "intervals": 34,
+            "max_gap": 0,
+            "positions": 81,
+            "reverse": 57,
+            "seek_calls": 114
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 2254,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2254
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 2254,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2254
+            },
+            "ends": 524,
+            "forward": 0,
+            "intervals": 524,
+            "max_gap": 0,
+            "positions": 1822,
+            "reverse": 2346,
+            "seek_calls": 2346
+          }
+        },
+        "schedule_sha256": "4176022ce05fa5bc45031d1e8d1ac483094d0768b7931b7cf775d83a30033305"
+      },
+      "rows_sha256": "16715ad538bc4eb29eeffb3373fc9146d1801c5f441c1ddf280464f176a89380"
+    },
+    "compact-neighbors": {
+      "joint": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 266,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 266
+            },
+            "Stream": {
+              "alias_reads": 77,
+              "peak_records": 266,
+              "pending": 0,
+              "suppressed": 77,
+              "visible_peak": 266
+            },
+            "ends": 46,
+            "forward": 270,
+            "intervals": 46,
+            "max_gap": 4,
+            "positions": 224,
+            "reverse": 0,
+            "seek_calls": 270
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 563,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 563
+            },
+            "Stream": {
+              "alias_reads": 73,
+              "peak_records": 564,
+              "pending": 1,
+              "suppressed": 72,
+              "visible_peak": 564
+            },
+            "ends": 101,
+            "forward": 196,
+            "intervals": 103,
+            "max_gap": 4,
+            "positions": 291,
+            "reverse": 196,
+            "seek_calls": 392
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 389,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 389
+            },
+            "Stream": {
+              "alias_reads": 73,
+              "peak_records": 390,
+              "pending": 1,
+              "suppressed": 72,
+              "visible_peak": 390
+            },
+            "ends": 101,
+            "forward": 196,
+            "intervals": 103,
+            "max_gap": 4,
+            "positions": 291,
+            "reverse": 196,
+            "seek_calls": 392
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 221,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 221
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 221,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 221
+            },
+            "ends": 67,
+            "forward": 0,
+            "intervals": 67,
+            "max_gap": 0,
+            "positions": 129,
+            "reverse": 196,
+            "seek_calls": 196
+          }
+        },
+        "schedule_sha256": "7182179a968933e9f3682d68c690954e8814eecf39975f254590b86ca973b108"
+      },
+      "role": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 16,
+              "peak_records": 250,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 250
+            },
+            "Stream": {
+              "alias_reads": 96,
+              "peak_records": 250,
+              "pending": 0,
+              "suppressed": 80,
+              "visible_peak": 250
+            },
+            "ends": 46,
+            "forward": 267,
+            "intervals": 46,
+            "max_gap": 3,
+            "positions": 205,
+            "reverse": 0,
+            "seek_calls": 251
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 13,
+              "peak_records": 488,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 488
+            },
+            "Stream": {
+              "alias_reads": 84,
+              "peak_records": 489,
+              "pending": 0,
+              "suppressed": 71,
+              "visible_peak": 489
+            },
+            "ends": 88,
+            "forward": 172,
+            "intervals": 88,
+            "max_gap": 3,
+            "positions": 243,
+            "reverse": 172,
+            "seek_calls": 331
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 13,
+              "peak_records": 333,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 333
+            },
+            "Stream": {
+              "alias_reads": 84,
+              "peak_records": 334,
+              "pending": 0,
+              "suppressed": 71,
+              "visible_peak": 334
+            },
+            "ends": 88,
+            "forward": 172,
+            "intervals": 88,
+            "max_gap": 3,
+            "positions": 243,
+            "reverse": 172,
+            "seek_calls": 331
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 208,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 208
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 208,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 208
+            },
+            "ends": 56,
+            "forward": 0,
+            "intervals": 56,
+            "max_gap": 0,
+            "positions": 116,
+            "reverse": 172,
+            "seek_calls": 172
+          }
+        },
+        "schedule_sha256": "de1a2041a2e40055b2ad8eb7c2b9f022a777c6053ba3a17386eb0f50eb8d8a3d"
+      },
+      "rows_sha256": "16715ad538bc4eb29eeffb3373fc9146d1801c5f441c1ddf280464f176a89380"
+    },
+    "compact-subClassOf": {
+      "joint": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 407,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 407
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 407,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 407
+            },
+            "ends": 170,
+            "forward": 348,
+            "intervals": 170,
+            "max_gap": 0,
+            "positions": 178,
+            "reverse": 0,
+            "seek_calls": 348
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 1837,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 1837
+            },
+            "Stream": {
+              "alias_reads": 1423,
+              "peak_records": 1838,
+              "pending": 1,
+              "suppressed": 1422,
+              "visible_peak": 1838
+            },
+            "ends": 182,
+            "forward": 348,
+            "intervals": 184,
+            "max_gap": 7,
+            "positions": 514,
+            "reverse": 348,
+            "seek_calls": 696
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 1377,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 1377
+            },
+            "Stream": {
+              "alias_reads": 1435,
+              "peak_records": 1378,
+              "pending": 1,
+              "suppressed": 1434,
+              "visible_peak": 1378
+            },
+            "ends": 177,
+            "forward": 348,
+            "intervals": 178,
+            "max_gap": 7,
+            "positions": 519,
+            "reverse": 348,
+            "seek_calls": 696
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 15537,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 15537
+            },
+            "Stream": {
+              "alias_reads": 9154,
+              "peak_records": 15537,
+              "pending": 0,
+              "suppressed": 9154,
+              "visible_peak": 15537
+            },
+            "ends": 4861,
+            "forward": 0,
+            "intervals": 4861,
+            "max_gap": 6,
+            "positions": 14775,
+            "reverse": 19636,
+            "seek_calls": 19636
+          }
+        },
+        "schedule_sha256": "c304d4e2f1f78f9b12475c23041225cfef6447554e1eedb83052ce4c12975891"
+      },
+      "role": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 394,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 394
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 394,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 394
+            },
+            "ends": 157,
+            "forward": 322,
+            "intervals": 157,
+            "max_gap": 0,
+            "positions": 165,
+            "reverse": 0,
+            "seek_calls": 322
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 236,
+              "peak_records": 1492,
+              "pending": 2,
+              "suppressed": 0,
+              "visible_peak": 1492
+            },
+            "Stream": {
+              "alias_reads": 1654,
+              "peak_records": 1492,
+              "pending": 2,
+              "suppressed": 1418,
+              "visible_peak": 1492
+            },
+            "ends": 167,
+            "forward": 322,
+            "intervals": 168,
+            "max_gap": 5,
+            "positions": 244,
+            "reverse": 322,
+            "seek_calls": 411
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 241,
+              "peak_records": 1049,
+              "pending": 2,
+              "suppressed": 0,
+              "visible_peak": 1049
+            },
+            "Stream": {
+              "alias_reads": 1649,
+              "peak_records": 1049,
+              "pending": 2,
+              "suppressed": 1408,
+              "visible_peak": 1049
+            },
+            "ends": 163,
+            "forward": 322,
+            "intervals": 164,
+            "max_gap": 5,
+            "positions": 243,
+            "reverse": 322,
+            "seek_calls": 406
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 2912,
+              "peak_records": 12323,
+              "pending": 0,
+              "suppressed": 1,
+              "visible_peak": 12323
+            },
+            "Stream": {
+              "alias_reads": 12449,
+              "peak_records": 12324,
+              "pending": 0,
+              "suppressed": 9538,
+              "visible_peak": 12323
+            },
+            "ends": 4800,
+            "forward": 0,
+            "intervals": 4800,
+            "max_gap": 7,
+            "positions": 11435,
+            "reverse": 19146,
+            "seek_calls": 16235
+          }
+        },
+        "schedule_sha256": "d4a3b8bb618b64ab3b2fc8a889526ee7f8781ca6510858762a77e381d4bfcb6c"
+      },
+      "rows_sha256": "16715ad538bc4eb29eeffb3373fc9146d1801c5f441c1ddf280464f176a89380"
+    },
+    "expanded-label": {
+      "joint": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 113,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 113
+            },
+            "Stream": {
+              "alias_reads": 1102,
+              "peak_records": 114,
+              "pending": 0,
+              "suppressed": 1102,
+              "visible_peak": 113
+            },
+            "ends": 16,
+            "forward": 32,
+            "intervals": 16,
+            "max_gap": 0,
+            "positions": 16,
+            "reverse": 0,
+            "seek_calls": 32
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 192,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 192
+            },
+            "Stream": {
+              "alias_reads": 1102,
+              "peak_records": 193,
+              "pending": 0,
+              "suppressed": 1102,
+              "visible_peak": 192
+            },
+            "ends": 33,
+            "forward": 32,
+            "intervals": 33,
+            "max_gap": 0,
+            "positions": 31,
+            "reverse": 32,
+            "seek_calls": 64
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 161,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 161
+            },
+            "Stream": {
+              "alias_reads": 1102,
+              "peak_records": 162,
+              "pending": 0,
+              "suppressed": 1102,
+              "visible_peak": 161
+            },
+            "ends": 33,
+            "forward": 32,
+            "intervals": 33,
+            "max_gap": 0,
+            "positions": 31,
+            "reverse": 32,
+            "seek_calls": 64
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 116,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 116
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 116,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 116
+            },
+            "ends": 18,
+            "forward": 0,
+            "intervals": 18,
+            "max_gap": 0,
+            "positions": 16,
+            "reverse": 34,
+            "seek_calls": 34
+          }
+        },
+        "schedule_sha256": "c18d4f1e806937a9744c5f60b1376ee8b3200795244dd461132b6e8d70335f11"
+      },
+      "role": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 113,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 113
+            },
+            "Stream": {
+              "alias_reads": 1102,
+              "peak_records": 114,
+              "pending": 0,
+              "suppressed": 1102,
+              "visible_peak": 113
+            },
+            "ends": 16,
+            "forward": 32,
+            "intervals": 16,
+            "max_gap": 0,
+            "positions": 16,
+            "reverse": 0,
+            "seek_calls": 32
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 192,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 192
+            },
+            "Stream": {
+              "alias_reads": 1102,
+              "peak_records": 193,
+              "pending": 0,
+              "suppressed": 1102,
+              "visible_peak": 192
+            },
+            "ends": 33,
+            "forward": 32,
+            "intervals": 33,
+            "max_gap": 0,
+            "positions": 31,
+            "reverse": 32,
+            "seek_calls": 64
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 161,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 161
+            },
+            "Stream": {
+              "alias_reads": 1102,
+              "peak_records": 162,
+              "pending": 0,
+              "suppressed": 1102,
+              "visible_peak": 161
+            },
+            "ends": 33,
+            "forward": 32,
+            "intervals": 33,
+            "max_gap": 0,
+            "positions": 31,
+            "reverse": 32,
+            "seek_calls": 64
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 116,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 116
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 116,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 116
+            },
+            "ends": 18,
+            "forward": 0,
+            "intervals": 18,
+            "max_gap": 0,
+            "positions": 16,
+            "reverse": 34,
+            "seek_calls": 34
+          }
+        },
+        "schedule_sha256": "4b8abcdb4350561b46b73f91e835f2f1db3c3d6145a49ada1dbf508bac34dc4d"
+      },
+      "rows_sha256": "4282041365cd7aa9dab378f66ec1f6e9712346ae47cb741abfdacb648ec091ac"
+    },
+    "expanded-location": {
+      "joint": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 133,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 133
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 133,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 133
+            },
+            "ends": 19,
+            "forward": 57,
+            "intervals": 19,
+            "max_gap": 0,
+            "positions": 38,
+            "reverse": 0,
+            "seek_calls": 57
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 296,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 296
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 296,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 296
+            },
+            "ends": 33,
+            "forward": 57,
+            "intervals": 34,
+            "max_gap": 0,
+            "positions": 81,
+            "reverse": 57,
+            "seek_calls": 114
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 216,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 216
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 216,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 216
+            },
+            "ends": 33,
+            "forward": 57,
+            "intervals": 34,
+            "max_gap": 0,
+            "positions": 81,
+            "reverse": 57,
+            "seek_calls": 114
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 2294,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2294
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 2294,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2294
+            },
+            "ends": 558,
+            "forward": 0,
+            "intervals": 558,
+            "max_gap": 0,
+            "positions": 1822,
+            "reverse": 2380,
+            "seek_calls": 2380
+          }
+        },
+        "schedule_sha256": "e36657200bc80ffedd8dfb52a5d904c7d6b50e8f3365997f2e21a209f7d750c1"
+      },
+      "role": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 133,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 133
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 133,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 133
+            },
+            "ends": 19,
+            "forward": 57,
+            "intervals": 19,
+            "max_gap": 0,
+            "positions": 38,
+            "reverse": 0,
+            "seek_calls": 57
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 296,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 296
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 296,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 296
+            },
+            "ends": 33,
+            "forward": 57,
+            "intervals": 34,
+            "max_gap": 0,
+            "positions": 81,
+            "reverse": 57,
+            "seek_calls": 114
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 216,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 216
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 216,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 216
+            },
+            "ends": 33,
+            "forward": 57,
+            "intervals": 34,
+            "max_gap": 0,
+            "positions": 81,
+            "reverse": 57,
+            "seek_calls": 114
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 2254,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2254
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 2254,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2254
+            },
+            "ends": 524,
+            "forward": 0,
+            "intervals": 524,
+            "max_gap": 0,
+            "positions": 1822,
+            "reverse": 2346,
+            "seek_calls": 2346
+          }
+        },
+        "schedule_sha256": "cef29c051703ded2e1a3b26a2065c2218b5c94846ac259eacfe191567f434416"
+      },
+      "rows_sha256": "4282041365cd7aa9dab378f66ec1f6e9712346ae47cb741abfdacb648ec091ac"
+    },
+    "expanded-neighbors": {
+      "joint": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 266,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 266
+            },
+            "Stream": {
+              "alias_reads": 77,
+              "peak_records": 266,
+              "pending": 0,
+              "suppressed": 77,
+              "visible_peak": 266
+            },
+            "ends": 46,
+            "forward": 270,
+            "intervals": 46,
+            "max_gap": 4,
+            "positions": 224,
+            "reverse": 0,
+            "seek_calls": 270
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 563,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 563
+            },
+            "Stream": {
+              "alias_reads": 73,
+              "peak_records": 564,
+              "pending": 1,
+              "suppressed": 72,
+              "visible_peak": 564
+            },
+            "ends": 101,
+            "forward": 196,
+            "intervals": 103,
+            "max_gap": 4,
+            "positions": 291,
+            "reverse": 196,
+            "seek_calls": 392
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 389,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 389
+            },
+            "Stream": {
+              "alias_reads": 73,
+              "peak_records": 390,
+              "pending": 1,
+              "suppressed": 72,
+              "visible_peak": 390
+            },
+            "ends": 101,
+            "forward": 196,
+            "intervals": 103,
+            "max_gap": 4,
+            "positions": 291,
+            "reverse": 196,
+            "seek_calls": 392
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 221,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 221
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 221,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 221
+            },
+            "ends": 67,
+            "forward": 0,
+            "intervals": 67,
+            "max_gap": 0,
+            "positions": 129,
+            "reverse": 196,
+            "seek_calls": 196
+          }
+        },
+        "schedule_sha256": "cd0056f5d1dbc15ae85ac33ecb4e91b7f4997f807385aeb40827a664666a9896"
+      },
+      "role": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 16,
+              "peak_records": 250,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 250
+            },
+            "Stream": {
+              "alias_reads": 96,
+              "peak_records": 250,
+              "pending": 0,
+              "suppressed": 80,
+              "visible_peak": 250
+            },
+            "ends": 46,
+            "forward": 267,
+            "intervals": 46,
+            "max_gap": 3,
+            "positions": 205,
+            "reverse": 0,
+            "seek_calls": 251
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 13,
+              "peak_records": 488,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 488
+            },
+            "Stream": {
+              "alias_reads": 84,
+              "peak_records": 489,
+              "pending": 0,
+              "suppressed": 71,
+              "visible_peak": 489
+            },
+            "ends": 88,
+            "forward": 172,
+            "intervals": 88,
+            "max_gap": 3,
+            "positions": 243,
+            "reverse": 172,
+            "seek_calls": 331
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 13,
+              "peak_records": 333,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 333
+            },
+            "Stream": {
+              "alias_reads": 84,
+              "peak_records": 334,
+              "pending": 0,
+              "suppressed": 71,
+              "visible_peak": 334
+            },
+            "ends": 88,
+            "forward": 172,
+            "intervals": 88,
+            "max_gap": 3,
+            "positions": 243,
+            "reverse": 172,
+            "seek_calls": 331
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 208,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 208
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 208,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 208
+            },
+            "ends": 56,
+            "forward": 0,
+            "intervals": 56,
+            "max_gap": 0,
+            "positions": 116,
+            "reverse": 172,
+            "seek_calls": 172
+          }
+        },
+        "schedule_sha256": "c6609dd66da54ea84e1a7dfce63496648dfc911af94f4a7b51e8387139bbf03b"
+      },
+      "rows_sha256": "4282041365cd7aa9dab378f66ec1f6e9712346ae47cb741abfdacb648ec091ac"
+    },
+    "expanded-subClassOf": {
+      "joint": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 407,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 407
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 407,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 407
+            },
+            "ends": 170,
+            "forward": 348,
+            "intervals": 170,
+            "max_gap": 0,
+            "positions": 178,
+            "reverse": 0,
+            "seek_calls": 348
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 1837,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 1837
+            },
+            "Stream": {
+              "alias_reads": 1423,
+              "peak_records": 1838,
+              "pending": 1,
+              "suppressed": 1422,
+              "visible_peak": 1838
+            },
+            "ends": 182,
+            "forward": 348,
+            "intervals": 184,
+            "max_gap": 7,
+            "positions": 514,
+            "reverse": 348,
+            "seek_calls": 696
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 1377,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 1377
+            },
+            "Stream": {
+              "alias_reads": 1435,
+              "peak_records": 1378,
+              "pending": 1,
+              "suppressed": 1434,
+              "visible_peak": 1378
+            },
+            "ends": 177,
+            "forward": 348,
+            "intervals": 178,
+            "max_gap": 7,
+            "positions": 519,
+            "reverse": 348,
+            "seek_calls": 696
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 15537,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 15537
+            },
+            "Stream": {
+              "alias_reads": 9154,
+              "peak_records": 15537,
+              "pending": 0,
+              "suppressed": 9154,
+              "visible_peak": 15537
+            },
+            "ends": 4861,
+            "forward": 0,
+            "intervals": 4861,
+            "max_gap": 6,
+            "positions": 14775,
+            "reverse": 19636,
+            "seek_calls": 19636
+          }
+        },
+        "schedule_sha256": "9f404c94736c076f123a9f97ae0a7b3a1899a27e7f848c18f7a4de5140993fdd"
+      },
+      "role": {
+        "policies": {
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 394,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 394
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 394,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 394
+            },
+            "ends": 157,
+            "forward": 322,
+            "intervals": 157,
+            "max_gap": 0,
+            "positions": 165,
+            "reverse": 0,
+            "seek_calls": 322
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 236,
+              "peak_records": 1492,
+              "pending": 2,
+              "suppressed": 0,
+              "visible_peak": 1492
+            },
+            "Stream": {
+              "alias_reads": 1654,
+              "peak_records": 1492,
+              "pending": 2,
+              "suppressed": 1418,
+              "visible_peak": 1492
+            },
+            "ends": 167,
+            "forward": 322,
+            "intervals": 168,
+            "max_gap": 5,
+            "positions": 244,
+            "reverse": 322,
+            "seek_calls": 411
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 241,
+              "peak_records": 1049,
+              "pending": 2,
+              "suppressed": 0,
+              "visible_peak": 1049
+            },
+            "Stream": {
+              "alias_reads": 1649,
+              "peak_records": 1049,
+              "pending": 2,
+              "suppressed": 1408,
+              "visible_peak": 1049
+            },
+            "ends": 163,
+            "forward": 322,
+            "intervals": 164,
+            "max_gap": 5,
+            "positions": 243,
+            "reverse": 322,
+            "seek_calls": 406
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 2912,
+              "peak_records": 12323,
+              "pending": 0,
+              "suppressed": 1,
+              "visible_peak": 12323
+            },
+            "Stream": {
+              "alias_reads": 12449,
+              "peak_records": 12324,
+              "pending": 0,
+              "suppressed": 9538,
+              "visible_peak": 12323
+            },
+            "ends": 4800,
+            "forward": 0,
+            "intervals": 4800,
+            "max_gap": 7,
+            "positions": 11435,
+            "reverse": 19146,
+            "seek_calls": 16235
+          }
+        },
+        "schedule_sha256": "ac02a8ca285e3bdcfad805f94f24d59f849368002d1943002965bf03b8a682a1"
+      },
+      "rows_sha256": "4282041365cd7aa9dab378f66ec1f6e9712346ae47cb741abfdacb648ec091ac"
+    },
+    "pilot-citations": {
+      "joint": {
+        "policies": {
+          "Early": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 503342,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 503342
+            },
+            "Stream": {
+              "alias_reads": 307,
+              "peak_records": 503342,
+              "pending": 0,
+              "suppressed": 307,
+              "visible_peak": 503342
+            },
+            "ends": 144391,
+            "forward": 1264171,
+            "intervals": 144420,
+            "max_gap": 2,
+            "positions": 2383927,
+            "reverse": 1264147,
+            "seek_calls": 2528318
+          },
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 363534,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 363534
+            },
+            "Stream": {
+              "alias_reads": 264,
+              "peak_records": 363534,
+              "pending": 0,
+              "suppressed": 264,
+              "visible_peak": 363534
+            },
+            "ends": 148379,
+            "forward": 2634725,
+            "intervals": 148392,
+            "max_gap": 2,
+            "positions": 2486346,
+            "reverse": 0,
+            "seek_calls": 2634725
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 233901,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 233901
+            },
+            "Stream": {
+              "alias_reads": 67,
+              "peak_records": 233901,
+              "pending": 0,
+              "suppressed": 67,
+              "visible_peak": 233901
+            },
+            "ends": 39514,
+            "forward": 293831,
+            "intervals": 39542,
+            "max_gap": 2,
+            "positions": 548148,
+            "reverse": 293831,
+            "seek_calls": 587662
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 503355,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 503355
+            },
+            "Stream": {
+              "alias_reads": 307,
+              "peak_records": 503355,
+              "pending": 0,
+              "suppressed": 307,
+              "visible_peak": 503355
+            },
+            "ends": 144391,
+            "forward": 1264165,
+            "intervals": 144419,
+            "max_gap": 2,
+            "positions": 2383939,
+            "reverse": 1264165,
+            "seek_calls": 2528330
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 405323,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 405323
+            },
+            "Stream": {
+              "alias_reads": 685,
+              "peak_records": 405323,
+              "pending": 0,
+              "suppressed": 685,
+              "visible_peak": 405323
+            },
+            "ends": 184895,
+            "forward": 0,
+            "intervals": 184895,
+            "max_gap": 1,
+            "positions": 3092808,
+            "reverse": 3277703,
+            "seek_calls": 3277703
+          }
+        },
+        "schedule_sha256": "9f766c680723e00402c3872d2f74736dca20f61ec13aa5cb770391cfd78018cd"
+      },
+      "role": {
+        "policies": {
+          "Early": {
+            "Marks": {
+              "alias_reads": 1124,
+              "peak_records": 496727,
+              "pending": 1,
+              "suppressed": 19,
+              "visible_peak": 496727
+            },
+            "Stream": {
+              "alias_reads": 1535,
+              "peak_records": 496727,
+              "pending": 1,
+              "suppressed": 430,
+              "visible_peak": 496727
+            },
+            "ends": 141040,
+            "forward": 1259595,
+            "intervals": 141068,
+            "max_gap": 2,
+            "positions": 2377022,
+            "reverse": 1259571,
+            "seek_calls": 2518062
+          },
+          "Forward": {
+            "Marks": {
+              "alias_reads": 1449,
+              "peak_records": 357490,
+              "pending": 0,
+              "suppressed": 19,
+              "visible_peak": 357490
+            },
+            "Stream": {
+              "alias_reads": 1837,
+              "peak_records": 357490,
+              "pending": 0,
+              "suppressed": 407,
+              "visible_peak": 357490
+            },
+            "ends": 144681,
+            "forward": 2625664,
+            "intervals": 144694,
+            "max_gap": 1,
+            "positions": 2479553,
+            "reverse": 0,
+            "seek_calls": 2624234
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 174,
+              "peak_records": 231465,
+              "pending": 1,
+              "suppressed": 1,
+              "visible_peak": 231465
+            },
+            "Stream": {
+              "alias_reads": 265,
+              "peak_records": 231465,
+              "pending": 1,
+              "suppressed": 92,
+              "visible_peak": 231465
+            },
+            "ends": 38354,
+            "forward": 292024,
+            "intervals": 38382,
+            "max_gap": 1,
+            "positions": 545522,
+            "reverse": 292024,
+            "seek_calls": 583877
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 1124,
+              "peak_records": 496728,
+              "pending": 1,
+              "suppressed": 19,
+              "visible_peak": 496728
+            },
+            "Stream": {
+              "alias_reads": 1535,
+              "peak_records": 496728,
+              "pending": 1,
+              "suppressed": 430,
+              "visible_peak": 496728
+            },
+            "ends": 141042,
+            "forward": 1259589,
+            "intervals": 141071,
+            "max_gap": 2,
+            "positions": 2377032,
+            "reverse": 1259589,
+            "seek_calls": 2518074
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 1674,
+              "peak_records": 400417,
+              "pending": 0,
+              "suppressed": 66,
+              "visible_peak": 400417
+            },
+            "Stream": {
+              "alias_reads": 2585,
+              "peak_records": 400417,
+              "pending": 0,
+              "suppressed": 977,
+              "visible_peak": 400417
+            },
+            "ends": 180591,
+            "forward": 0,
+            "intervals": 180591,
+            "max_gap": 1,
+            "positions": 3084894,
+            "reverse": 3267093,
+            "seek_calls": 3265485
+          }
+        },
+        "schedule_sha256": "510995eb52a38bb83d47921a3dee14100ac7d99aafa581f8da4472b2f695dce9"
+      },
+      "rows_sha256": "b6f7c27db363f9d190d9a806a1bc421b60b206ca18c9f036b4ee601786014e4a"
+    },
+    "pilot-compact": {
+      "joint": {
+        "policies": {
+          "Early": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 502,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 502
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 502,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 502
+            },
+            "ends": 61,
+            "forward": 121,
+            "intervals": 63,
+            "max_gap": 0,
+            "positions": 159,
+            "reverse": 99,
+            "seek_calls": 220
+          },
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 197,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 197
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 197,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 197
+            },
+            "ends": 61,
+            "forward": 121,
+            "intervals": 61,
+            "max_gap": 0,
+            "positions": 60,
+            "reverse": 0,
+            "seek_calls": 121
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 725,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 725
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 725,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 725
+            },
+            "ends": 61,
+            "forward": 121,
+            "intervals": 63,
+            "max_gap": 0,
+            "positions": 181,
+            "reverse": 121,
+            "seek_calls": 242
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 553,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 553
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 553,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 553
+            },
+            "ends": 61,
+            "forward": 121,
+            "intervals": 63,
+            "max_gap": 0,
+            "positions": 181,
+            "reverse": 121,
+            "seek_calls": 242
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 2338,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2338
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 2338,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2338
+            },
+            "ends": 381,
+            "forward": 0,
+            "intervals": 381,
+            "max_gap": 0,
+            "positions": 1822,
+            "reverse": 2203,
+            "seek_calls": 2203
+          }
+        },
+        "schedule_sha256": "0638095f67a3ac318e88d9aa276fefd6e0e0729b34b05760a2624725dc2167aa"
+      },
+      "role": {
+        "policies": {
+          "Early": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 492,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 492
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 492,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 492
+            },
+            "ends": 59,
+            "forward": 119,
+            "intervals": 61,
+            "max_gap": 0,
+            "positions": 157,
+            "reverse": 97,
+            "seek_calls": 216
+          },
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 195,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 195
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 195,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 195
+            },
+            "ends": 59,
+            "forward": 119,
+            "intervals": 59,
+            "max_gap": 0,
+            "positions": 60,
+            "reverse": 0,
+            "seek_calls": 119
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 713,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 713
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 713,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 713
+            },
+            "ends": 59,
+            "forward": 119,
+            "intervals": 61,
+            "max_gap": 0,
+            "positions": 179,
+            "reverse": 119,
+            "seek_calls": 238
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 543,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 543
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 543,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 543
+            },
+            "ends": 59,
+            "forward": 119,
+            "intervals": 61,
+            "max_gap": 0,
+            "positions": 179,
+            "reverse": 119,
+            "seek_calls": 238
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 2338,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2338
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 2338,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2338
+            },
+            "ends": 381,
+            "forward": 0,
+            "intervals": 381,
+            "max_gap": 0,
+            "positions": 1822,
+            "reverse": 2203,
+            "seek_calls": 2203
+          }
+        },
+        "schedule_sha256": "c127c9ab014d42a7e87107b7ca7fc1325e4e3d93ee8c98bd43ea64dade78b0d0"
+      },
+      "rows_sha256": "16715ad538bc4eb29eeffb3373fc9146d1801c5f441c1ddf280464f176a89380"
+    },
+    "pilot-expanded": {
+      "joint": {
+        "policies": {
+          "Early": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 502,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 502
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 502,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 502
+            },
+            "ends": 61,
+            "forward": 121,
+            "intervals": 63,
+            "max_gap": 0,
+            "positions": 159,
+            "reverse": 99,
+            "seek_calls": 220
+          },
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 197,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 197
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 197,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 197
+            },
+            "ends": 61,
+            "forward": 121,
+            "intervals": 61,
+            "max_gap": 0,
+            "positions": 60,
+            "reverse": 0,
+            "seek_calls": 121
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 725,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 725
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 725,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 725
+            },
+            "ends": 61,
+            "forward": 121,
+            "intervals": 63,
+            "max_gap": 0,
+            "positions": 181,
+            "reverse": 121,
+            "seek_calls": 242
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 553,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 553
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 553,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 553
+            },
+            "ends": 61,
+            "forward": 121,
+            "intervals": 63,
+            "max_gap": 0,
+            "positions": 181,
+            "reverse": 121,
+            "seek_calls": 242
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 2338,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2338
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 2338,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2338
+            },
+            "ends": 381,
+            "forward": 0,
+            "intervals": 381,
+            "max_gap": 0,
+            "positions": 1822,
+            "reverse": 2203,
+            "seek_calls": 2203
+          }
+        },
+        "schedule_sha256": "5760494376929faecf199436de4842fa8cb7db22ec30a8f6822a98290031a5cc"
+      },
+      "role": {
+        "policies": {
+          "Early": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 492,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 492
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 492,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 492
+            },
+            "ends": 59,
+            "forward": 119,
+            "intervals": 61,
+            "max_gap": 0,
+            "positions": 157,
+            "reverse": 97,
+            "seek_calls": 216
+          },
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 195,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 195
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 195,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 195
+            },
+            "ends": 59,
+            "forward": 119,
+            "intervals": 59,
+            "max_gap": 0,
+            "positions": 60,
+            "reverse": 0,
+            "seek_calls": 119
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 713,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 713
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 713,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 713
+            },
+            "ends": 59,
+            "forward": 119,
+            "intervals": 61,
+            "max_gap": 0,
+            "positions": 179,
+            "reverse": 119,
+            "seek_calls": 238
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 543,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 543
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 543,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 543
+            },
+            "ends": 59,
+            "forward": 119,
+            "intervals": 61,
+            "max_gap": 0,
+            "positions": 179,
+            "reverse": 119,
+            "seek_calls": 238
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 2338,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2338
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 2338,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 2338
+            },
+            "ends": 381,
+            "forward": 0,
+            "intervals": 381,
+            "max_gap": 0,
+            "positions": 1822,
+            "reverse": 2203,
+            "seek_calls": 2203
+          }
+        },
+        "schedule_sha256": "284f65d169d4250f6e12fb89887b102bf6e7aae5d7ca6666c56d7568ec663bc7"
+      },
+      "rows_sha256": "4282041365cd7aa9dab378f66ec1f6e9712346ae47cb741abfdacb648ec091ac"
+    },
+    "pilot-ontology": {
+      "joint": {
+        "policies": {
+          "Early": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 874,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 874
+            },
+            "Stream": {
+              "alias_reads": 480,
+              "peak_records": 874,
+              "pending": 0,
+              "suppressed": 480,
+              "visible_peak": 874
+            },
+            "ends": 270,
+            "forward": 400,
+            "intervals": 270,
+            "max_gap": 4,
+            "positions": 514,
+            "reverse": 384,
+            "seek_calls": 784
+          },
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 420,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 420
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 420,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 420
+            },
+            "ends": 169,
+            "forward": 400,
+            "intervals": 169,
+            "max_gap": 0,
+            "positions": 231,
+            "reverse": 0,
+            "seek_calls": 400
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 1324,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 1324
+            },
+            "Stream": {
+              "alias_reads": 480,
+              "peak_records": 1324,
+              "pending": 0,
+              "suppressed": 480,
+              "visible_peak": 1324
+            },
+            "ends": 277,
+            "forward": 400,
+            "intervals": 278,
+            "max_gap": 4,
+            "positions": 523,
+            "reverse": 400,
+            "seek_calls": 800
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 879,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 879
+            },
+            "Stream": {
+              "alias_reads": 480,
+              "peak_records": 879,
+              "pending": 0,
+              "suppressed": 480,
+              "visible_peak": 879
+            },
+            "ends": 277,
+            "forward": 400,
+            "intervals": 278,
+            "max_gap": 4,
+            "positions": 523,
+            "reverse": 400,
+            "seek_calls": 800
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 1365,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 1365
+            },
+            "Stream": {
+              "alias_reads": 493,
+              "peak_records": 1365,
+              "pending": 0,
+              "suppressed": 493,
+              "visible_peak": 1365
+            },
+            "ends": 431,
+            "forward": 0,
+            "intervals": 431,
+            "max_gap": 4,
+            "positions": 1181,
+            "reverse": 1612,
+            "seek_calls": 1612
+          }
+        },
+        "schedule_sha256": "cb9b8564940c08cc3bf026a9eb16e0ec702700a3f729d98d9997dbd48174d217"
+      },
+      "role": {
+        "policies": {
+          "Early": {
+            "Marks": {
+              "alias_reads": 41,
+              "peak_records": 819,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 819
+            },
+            "Stream": {
+              "alias_reads": 528,
+              "peak_records": 819,
+              "pending": 0,
+              "suppressed": 487,
+              "visible_peak": 819
+            },
+            "ends": 258,
+            "forward": 384,
+            "intervals": 259,
+            "max_gap": 4,
+            "positions": 453,
+            "reverse": 368,
+            "seek_calls": 711
+          },
+          "Forward": {
+            "Marks": {
+              "alias_reads": 0,
+              "peak_records": 412,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 412
+            },
+            "Stream": {
+              "alias_reads": 0,
+              "peak_records": 412,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 412
+            },
+            "ends": 161,
+            "forward": 384,
+            "intervals": 161,
+            "max_gap": 0,
+            "positions": 223,
+            "reverse": 0,
+            "seek_calls": 384
+          },
+          "Meeting": {
+            "Marks": {
+              "alias_reads": 41,
+              "peak_records": 1252,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 1252
+            },
+            "Stream": {
+              "alias_reads": 528,
+              "peak_records": 1252,
+              "pending": 0,
+              "suppressed": 487,
+              "visible_peak": 1252
+            },
+            "ends": 267,
+            "forward": 384,
+            "intervals": 267,
+            "max_gap": 4,
+            "positions": 460,
+            "reverse": 384,
+            "seek_calls": 727
+          },
+          "Paired": {
+            "Marks": {
+              "alias_reads": 41,
+              "peak_records": 819,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 819
+            },
+            "Stream": {
+              "alias_reads": 528,
+              "peak_records": 819,
+              "pending": 0,
+              "suppressed": 487,
+              "visible_peak": 819
+            },
+            "ends": 267,
+            "forward": 384,
+            "intervals": 267,
+            "max_gap": 4,
+            "positions": 460,
+            "reverse": 384,
+            "seek_calls": 727
+          },
+          "Reverse": {
+            "Marks": {
+              "alias_reads": 58,
+              "peak_records": 1291,
+              "pending": 0,
+              "suppressed": 0,
+              "visible_peak": 1291
+            },
+            "Stream": {
+              "alias_reads": 563,
+              "peak_records": 1291,
+              "pending": 0,
+              "suppressed": 505,
+              "visible_peak": 1291
+            },
+            "ends": 427,
+            "forward": 0,
+            "intervals": 427,
+            "max_gap": 4,
+            "positions": 1107,
+            "reverse": 1592,
+            "seek_calls": 1534
+          }
+        },
+        "schedule_sha256": "638ba31e3ae013e16ff9406510ceaeffffb5dd35793444e3992c228b544b4cfb"
+      },
+      "rows_sha256": "14de55904eca82e8a19ae33e36ebccad2ed065ad2cd2486c8a8ee0a61699b5b2"
+    }
+  },
+  "profiler": "01c2b1d90f3141eab0ee6e6cdbbc7f365d9956c6d2dd5a25311e994afee295d3",
+  "single": "d04c7879844f5d7a29ccff944fda33a112e2a614b38cfe9d6d15ceee21bbee45"
+}
