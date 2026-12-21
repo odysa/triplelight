@@ -6,7 +6,9 @@ use crate::contract::{Order, Triple, Work};
 use std::sync::OnceLock;
 
 mod pos;
+mod selection;
 mod source;
+use selection::Selection;
 #[cfg(test)]
 mod tests;
 mod tile;
@@ -99,8 +101,9 @@ impl Relation {
             w.decoded += 1;
             out(ids)
         };
-        sweep.try_tile(order, prefix, threshold, w, &mut send)
+        sweep.try_tile(order, prefix, threshold, false, w, &mut send)
             || sweep.scan(order, prefix, threshold, w, &mut send)
+            || sweep.try_tile(order, prefix, threshold, true, w, &mut send)
     }
 }
 
@@ -131,22 +134,17 @@ impl Sweep<'_> {
             if edges.len() < threshold {
                 return false;
             }
-            // Two packed masks plus path guards. The masks die before
-            // expansion or object traversal begins.
-            let masks = if rows.len() == self.index.domain[0].len() {
-                0
-            } else {
-                m.div_ceil(64) * 4
-            };
+            let selected = Selection::new(self, p, rows);
+            let masks = selected.masks(m);
             let needed = if order[1] == 2 {
                 footprint(edges.len()).max(edges.len() + masks)
             } else {
-                rows.len() + masks.max(2 * edges.len())
+                selected.count() + masks.max(2 * edges.len())
             };
             if needed > self.budget {
                 return false;
             }
-            self.single(p, rows.len(), edges, order[1] == 2, w, emit);
+            self.single(selected, edges, order[1] == 2, w, emit);
             return true;
         }
         // P groups are enumerated once, so avoid a rank walk for every
@@ -176,25 +174,12 @@ impl Sweep<'_> {
         true
     }
 
-    fn single(&self, p: usize, m: usize, edges: Span, pos: bool, w: &mut Work, emit: &mut Sink) {
+    fn single(&self, selected: Selection, edges: Span, pos: bool, w: &mut Work, emit: &mut Sink) {
+        let p = selected.predicate();
+        let m = selected.count();
         let mut tags = vec![0; if pos { edges.len() } else { m }];
         let tail = tags.len() - m;
-        if m == self.index.domain[0].len() {
-            // Every S has this P at most once, hence exactly once.
-            for (i, tag) in tags.iter_mut().skip(tail).enumerate() {
-                *tag = i as u32;
-            }
-        } else {
-            let mut next = tail;
-            self.index
-                .predicates
-                .selected_positions(self.index.subjects.len(), p, w, |g, w| {
-                    tags[next] = self.index.subjects.owner(g, w) as u32;
-                    next += 1;
-                });
-            debug_assert_eq!(next, tags.len());
-        }
-        w.buffered += m as u64;
+        selected.fill(self, &mut tags[tail..], w);
         if pos {
             self.expand(edges.clone(), &mut tags, m, w);
             let mut tmp = vec![0; tags.len().min(self.budget - tags.len())];
