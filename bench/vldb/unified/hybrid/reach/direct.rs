@@ -2,7 +2,8 @@
 //! arrival, or one epoch in the opposite factor. The discovery case
 //! must keep terminal hits with no live continuation separately.
 use super::{
-    axis::Endpoint, row::Hit, witness::Discovery, Budget, Failure, Key, Projection, Reuse, Stats,
+    axis::Endpoint, row::Hit, witness::Discovery, Budget, Failure, Key, Navigator, Projection,
+    Reuse, Stats,
 };
 use std::collections::HashSet;
 
@@ -20,13 +21,39 @@ pub(super) struct Direct {
     active: usize,
 }
 
-impl Direct {
-    pub(super) fn new<const J: bool>(
-        reuse: Reuse,
-        mode: Projection,
+/// The cursor can use immediate credit or a cut-preserving test.
+/// Only immediate credit supports expiry and prepayment.
+pub(super) trait Evidence: Sized {
+    fn open<const J: bool>(
+        nav: &Navigator<J>,
         meet: bool,
         stamp: Option<usize>,
+        stats: &mut Stats,
+    ) -> Self;
+    fn slots(&self) -> usize;
+    fn bytes(&self, discovery: &Discovery) -> [usize; 4];
+    fn has(&self, goal: Endpoint<'_>, discovery: &Discovery, stats: &mut Stats) -> bool;
+    fn register(
+        &mut self,
+        hit: &Hit,
+        goal: Endpoint<'_>,
+        discovery: &Discovery,
+        budget: &mut Budget,
+        stats: &mut Stats,
+    ) -> Result<(), Failure>;
+    fn end(&mut self) {}
+    fn release(&self, _stats: &mut Stats) {}
+}
+
+impl Evidence for Direct {
+    fn open<const J: bool>(
+        nav: &Navigator<J>,
+        meet: bool,
+        stamp: Option<usize>,
+        _: &mut Stats,
     ) -> Self {
+        let mode = nav.mode;
+        let reuse = nav.reuse.direct();
         let raw = mode == Projection::Raw;
         let source = match reuse {
             Reuse::Epoch if stamp.is_some() => Source::Stamp(stamp.unwrap()),
@@ -43,34 +70,22 @@ impl Direct {
         }
     }
 
-    pub(super) fn slots(&self) -> usize {
+    fn slots(&self) -> usize {
         self.keys.len()
     }
 
-    pub(super) fn bytes(&self, discovery: &Discovery) -> [usize; 4] {
-        discovery.bytes(&self.keys)
+    fn bytes(&self, discovery: &Discovery) -> [usize; 4] {
+        discovery
+            .bytes([self.keys.len(), self.keys.capacity()].map(|n| n * std::mem::size_of::<Key>()))
     }
 
-    pub(super) fn pending(&self) -> usize {
-        self.active
-    }
-
-    pub(super) fn has(&self, goal: Endpoint<'_>, discovery: &Discovery) -> bool {
+    fn has(&self, goal: Endpoint<'_>, discovery: &Discovery, _: &mut Stats) -> bool {
         self.has_key(goal.key(), goal, discovery)
-    }
-
-    fn has_key(&self, key: Key, axis: Endpoint<'_>, discovery: &Discovery) -> bool {
-        match self.source {
-            Source::Explicit => self.keys.contains(&key),
-            Source::Leaders => discovery.literal(key),
-            Source::Discovered => discovery.positive(key) || self.keys.contains(&key),
-            Source::Stamp(epoch) => axis.marked(key, epoch),
-        }
     }
 
     /// Called before updating discovery, so first credit is distinguishable
     /// even on a return to the seeded root.
-    pub(super) fn register(
+    fn register(
         &mut self,
         hit: &Hit,
         goal: Endpoint<'_>,
@@ -95,6 +110,21 @@ impl Direct {
         }
         Ok(())
     }
+}
+
+impl Direct {
+    pub(super) fn pending(&self) -> usize {
+        self.active
+    }
+
+    fn has_key(&self, key: Key, axis: Endpoint<'_>, discovery: &Discovery) -> bool {
+        match self.source {
+            Source::Explicit => self.keys.contains(&key),
+            Source::Leaders => discovery.literal(key),
+            Source::Discovered => discovery.positive(key) || self.keys.contains(&key),
+            Source::Stamp(epoch) => axis.marked(key, epoch),
+        }
+    }
 
     pub(super) fn expire(
         &mut self,
@@ -103,7 +133,7 @@ impl Direct {
         budget: &mut Budget,
         stats: &mut Stats,
     ) {
-        if self.has(goal, discovery) {
+        if self.has(goal, discovery, stats) {
             if self.keys.remove(&goal.key()) {
                 budget.used -= 1;
             }

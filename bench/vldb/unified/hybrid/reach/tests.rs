@@ -211,6 +211,8 @@ fn exhaustive_weighted_role_bags() {
         }
         check::<false>(&rows, answer);
         check::<true>(&rows, answer);
+        guarded::exhaustive::<false>(&rows, answer);
+        guarded::exhaustive::<true>(&rows, answer);
     }
 }
 
@@ -392,3 +394,5 @@ fn every_release_policy_consumes_the_current_pivot_before_prepayment() {
         }
     }
 }
+
+mod guarded;

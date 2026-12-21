@@ -4,6 +4,8 @@
 mod axis;
 mod direct;
 mod factors;
+mod guard;
+pub use guard::{Guard, Selection};
 mod support;
 mod witness;
 pub use support::Support;
@@ -59,6 +61,7 @@ pub enum Schedule {
 pub enum Failure {
     Overflow,
     Budget,
+    Incompatible,
 }
 
 #[derive(Default, Debug)]
@@ -87,6 +90,7 @@ pub struct Stats {
     pub diagonal: u128,
     pub peak_records: usize,
     pub tables: Tables,
+    pub selection: Selection,
     pub expired_hits: u64,
     pub skipped_hits: u64,
     pub prepaid_pairs: u64,
@@ -118,6 +122,7 @@ pub struct Navigator<'a, const JOINT: bool> {
     defer: bool,
     support: Support,
     reuse: Reuse,
+    guard: Option<Guard>,
 }
 
 impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
@@ -148,6 +153,7 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
             defer: false,
             support: Support::All,
             reuse: Reuse::Separate,
+            guard: None,
         })
     }
 
@@ -188,6 +194,13 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
                 self.support = Support::Pending;
             }
         }
+        self
+    }
+
+    /// Use first-occurrence representatives and hold direct proofs until
+    /// the selected endpoint could have arrived in the raw FIFO.
+    pub fn guard(mut self, policy: Guard) -> Self {
+        self.guard = Some(policy);
         self
     }
 
