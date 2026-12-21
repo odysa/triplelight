@@ -23,6 +23,7 @@ CAPTURES = {
     "shared-layout-v2": ("2d92be657740998c306d45bde188a536a72d84de42481f81f026746ef9c1d4f1", True),
     "shared-layout-v3": ("ad9c2bfe44aa4e89820724c5907093e1abafc3f6dbb21ab3642ae6ac39a248ef", True),
     "shared-layout-v4": ("414bc0c1753260f238faf800766bd25b5b595fc1072d3573ef1b8ec45b807ac3", True),
+    "shared-layout-v5": ("aea3fa48ddbc0f846ebd952210a38f79a5c71601be4abfe4083090cb02849d6a", False),
 }
 
 
@@ -36,6 +37,13 @@ CONTRASTS = {
     "shared-layout-v4": (
         ("cap1000", "cap500"), ("profile1000", "profile500"),
         ("cap500", "profile500"), ("cap1000", "profile1000"),
+    ),
+    "shared-layout-v5": (
+        ("main", "packing_control"), ("packing_control", "packing"),
+        ("packing_control", "gap"), ("packing_control", "dictionary"),
+        ("packing_control", "adaptive"), ("packing", "gap"), ("packing", "dictionary"),
+        ("packing", "adaptive"), ("gap", "adaptive"), ("dictionary", "adaptive"),
+        ("adaptive", "combined"),
     ),
 }
 
@@ -210,6 +218,27 @@ def contrasts(pairs, meta, summary, totals, cases):
     return result
 
 
+def lane_savings(records):
+    """Decompose exact physical savings. Both lane policies compete with V5."""
+    builds = {r["arm"]: r["files"] for r in records if r["kind"] == "build"}
+    require(builds["main"] == builds["packing_control"] == builds["packing"], "V5 file drift")
+    for name in FILES[:2]:
+        require(len({files[name]["bytes"] for files in builds.values()}) == 1, "changed metadata size")
+    rows = {}
+    for name in FILES[2:]:
+        size = {arm: files[name]["bytes"] for arm, files in builds.items()}
+        total = size["packing"] - size["adaptive"]
+        gap = size["packing"] - size["gap"]
+        dictionary = size["packing"] - size["dictionary"]
+        overlap = gap + dictionary - total
+        require(0 <= overlap <= min(gap, dictionary), "inconsistent lane savings")
+        delta = size["adaptive"] - size["combined"]
+        require(name == "pos" or delta == 0, "unexpected projection savings")
+        rows[name] = dict(v5_bytes=size["packing"], gap=gap, dictionary=dictionary,
+                          adaptive=total, overlap=overlap, extra_shared=delta)
+    return rows
+
+
 def separate_caps(before, after):
     """Compare disjoint launch ranges with the larger same-store spread, in nanoseconds."""
     require(len(before) == len(after) == 4, "need four launches for each call limit")
@@ -279,6 +308,8 @@ def replay(root, oracle):
                         if r["kind"] == "build" and r["arm"] in compared), "cross-panel store drift")
             summary["same_files_as_v3"] = list(compared)
             summary["cap_replicates"] = cap_replicates(cases, quantities, meta)
+        if root.name == "shared-layout-v5":
+            summary["permutation_savings"] = lane_savings(records)
         builds = summary["builds"]
         summary["joint_median_wins"] = [arm for arm, cost in builds.items()
             if cost["store_bytes"] < builds["main"]["store_bytes"]

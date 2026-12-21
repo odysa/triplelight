@@ -1,0 +1,264 @@
+{
+  "format": "layout-ablation-v1",
+  "boot": "9384d36d-f88a-4864-9529-5b2fd12be749",
+  "kernel": "7.0.0-1021-gcp",
+  "timestamp": "2026-12-21T12:14:31Z",
+  "source_sha256": "187cb2a6f89ff54fcc97b4ab50f66459c8f86ec54f23e9b7806cea1b5ac1749b",
+  "triples": 4291667,
+  "releases": {
+    "main": {
+      "triplelight": "7f59c2d62de9745357b095b5f1affe5eda805a6611d009d868d2318d73bb3e2c",
+      "wdbench-ids": "355cb60113f7a220283683b8a2169c41a421eb49751d0a5bfad9b997bc38990a"
+    },
+    "packing_control": {
+      "triplelight": "8789accb1bae7708c1c9c96c2287e5e75c02553a232197eaf1ff32c65c8726d5",
+      "wdbench-ids": "73c5203db26a65eeb8b4cae90ad20a6ac04383acfd6ec776be9536a6d6b00007"
+    },
+    "packing": {
+      "triplelight": "8789accb1bae7708c1c9c96c2287e5e75c02553a232197eaf1ff32c65c8726d5",
+      "wdbench-ids": "73c5203db26a65eeb8b4cae90ad20a6ac04383acfd6ec776be9536a6d6b00007"
+    },
+    "gap": {
+      "triplelight": "8789accb1bae7708c1c9c96c2287e5e75c02553a232197eaf1ff32c65c8726d5",
+      "wdbench-ids": "73c5203db26a65eeb8b4cae90ad20a6ac04383acfd6ec776be9536a6d6b00007"
+    },
+    "dictionary": {
+      "triplelight": "8789accb1bae7708c1c9c96c2287e5e75c02553a232197eaf1ff32c65c8726d5",
+      "wdbench-ids": "73c5203db26a65eeb8b4cae90ad20a6ac04383acfd6ec776be9536a6d6b00007"
+    },
+    "adaptive": {
+      "triplelight": "8789accb1bae7708c1c9c96c2287e5e75c02553a232197eaf1ff32c65c8726d5",
+      "wdbench-ids": "73c5203db26a65eeb8b4cae90ad20a6ac04383acfd6ec776be9536a6d6b00007"
+    },
+    "combined": {
+      "triplelight": "8789accb1bae7708c1c9c96c2287e5e75c02553a232197eaf1ff32c65c8726d5",
+      "wdbench-ids": "73c5203db26a65eeb8b4cae90ad20a6ac04383acfd6ec776be9536a6d6b00007"
+    }
+  },
+  "policies": {
+    "main": [
+      "main",
+      "off",
+      "off"
+    ],
+    "packing_control": [
+      "fast",
+      "off",
+      "off"
+    ],
+    "packing": [
+      "fast",
+      "off",
+      "off"
+    ],
+    "gap": [
+      "adaptive",
+      "off",
+      "gap"
+    ],
+    "dictionary": [
+      "adaptive",
+      "off",
+      "dict"
+    ],
+    "adaptive": [
+      "adaptive",
+      "off",
+      "all"
+    ],
+    "combined": [
+      "adaptive",
+      "share",
+      "all"
+    ]
+  },
+  "settings": {
+    "main": {
+      "build": {
+        "TL_FAST_V5": "0"
+      },
+      "query": {
+        "TL_FAST_V5": "0"
+      }
+    },
+    "packing_control": {
+      "build": {
+        "TL_FAST_V5": "0"
+      },
+      "query": {
+        "TL_FAST_V5": "0"
+      }
+    },
+    "packing": {
+      "build": {
+        "TL_FAST_V5": "1"
+      },
+      "query": {
+        "TL_FAST_V5": "1"
+      }
+    },
+    "gap": {
+      "build": {
+        "TL_FAST_V5": "0"
+      },
+      "query": {
+        "TL_FAST_V5": "0"
+      }
+    },
+    "dictionary": {
+      "build": {
+        "TL_FAST_V5": "0"
+      },
+      "query": {
+        "TL_FAST_V5": "0"
+      }
+    },
+    "adaptive": {
+      "build": {
+        "TL_FAST_V5": "0"
+      },
+      "query": {
+        "TL_FAST_V5": "0"
+      }
+    },
+    "combined": {
+      "build": {
+        "TL_FAST_V5": "0"
+      },
+      "query": {
+        "TL_FAST_V5": "0"
+      }
+    }
+  },
+  "frame_windows": 1024,
+  "builds": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "packing_control"
+    ],
+    [
+      0,
+      "packing"
+    ],
+    [
+      0,
+      "gap"
+    ],
+    [
+      0,
+      "dictionary"
+    ],
+    [
+      0,
+      "adaptive"
+    ],
+    [
+      0,
+      "combined"
+    ],
+    [
+      0,
+      "combined"
+    ],
+    [
+      0,
+      "adaptive"
+    ],
+    [
+      0,
+      "dictionary"
+    ],
+    [
+      0,
+      "gap"
+    ],
+    [
+      0,
+      "packing"
+    ],
+    [
+      0,
+      "packing_control"
+    ],
+    [
+      0,
+      "main"
+    ],
+    [
+      1,
+      "packing_control"
+    ],
+    [
+      1,
+      "packing"
+    ],
+    [
+      1,
+      "gap"
+    ],
+    [
+      1,
+      "dictionary"
+    ],
+    [
+      1,
+      "adaptive"
+    ],
+    [
+      1,
+      "combined"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "combined"
+    ],
+    [
+      1,
+      "adaptive"
+    ],
+    [
+      1,
+      "dictionary"
+    ],
+    [
+      1,
+      "gap"
+    ],
+    [
+      1,
+      "packing"
+    ],
+    [
+      1,
+      "packing_control"
+    ]
+  ],
+  "query_blocks": 1,
+  "runs": 5,
+  "threads": 4,
+  "builders": 4,
+  "cache_mib": 6144,
+  "memory_mib": 2048,
+  "build_mib": 256,
+  "stats": false,
+  "max_bytes": 536870912,
+  "max_rows": 2000000,
+  "timeout_s": 120,
+  "grace_s": 2,
+  "suite": "synthetic:watdiv",
+  "query_sha256": {
+    "watdiv_c3_star_center": "30c6c742f9ebcc8de2095cc81e97da58c6053cc6aa39a5003be590decd0fd85a"
+  }
+}
