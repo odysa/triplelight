@@ -146,3 +146,31 @@ control and keep a default run. No recipe changes production defaults.
 ## Weighted reachability
 
 [Run the compressed reachability join and replay all 1,318 launches](roles.md).
+
+### Compressed one-step path diagnostic on E
+
+Use `relation-trial E layer IMAGE BATCH.json` after building an E image.
+The first Linux integration at 5217ef18 failed Clippy because the standalone
+query operators had no caller in the common executable. This operation
+exposes the same owner and frontier kernels through a cross-check.
+
+```json
+{"predicate":1,"lanes":[[[2,3],[4]],[[2],[4,5]]],"bounded":true,"access":"local","expansion":"exact"}
+```
+
+Each of 1–64 lanes specifies two endpoint **sets**. Project the number of
+distinct edges in each rectangle, then transfer the lane masks through the
+same immutable relation in both directions. A nonzero count must agree with
+the existence of a reachable endpoint on each side. This checks a single
+predicate hop. It deliberately does not count SPARQL bags or compute a
+transitive closure. Tests use an independent set of input triples and
+also check absent predicates, repeated IDs and a full 64-lane mask.
+
+Use `bounded` for the axis budget instead of the fused projection.
+Local strips support neighbors, split, density and exact transfer. Handles
+support neighbors and exact. Incidence links use neighbors. Decode,
+registration and layer times are separate. The count always runs first,
+so this check alone cannot compare cold latency. A moved handle registry
+contains only the selected predicate. Its retained count covers the edges
+there, while local access owns the original image and retains no extra
+handle records. Reported counters are logical work, separate from RSS.
