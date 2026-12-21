@@ -1,0 +1,422 @@
+# Competitive replay under a hard limit on live traversal events
+
+A bound on resident roots still lets one cursor retain a large frontier.
+A bound conditional on the eviction schedule can also allow that schedule
+to be arbitrarily bad. Here an ordered stream competes against **every
+offline eviction schedule** with at most $h$ live event records. The
+online algorithm has $k$ slots. The two limits include the current proof.
+
+With the same number of slots on each side, a failed membership test
+can expose one missing edge in an implicit bipartite graph. Keep a
+matching and a small alternating forest. Use them to change which
+prefixes are resident, paying again for every reloaded event. The
+`near` algorithm below has a tight worst-case work ratio for this policy,
+including when $h=k$. Its worst-case factor grows quadratically at equal
+capacity. With twice the space the much simpler `flush` policy has the
+better guarantee.
+
+These are [executable reference algorithms](../bench/vldb/crj/eviction/).
+No production path or default changes here. Their sharpness examples use
+distinct RDF endpoint pairs and empty adjacency lists.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    E[Evict between finished tests] --> C[Clone roots by residency]
+    C --> P[Price one fixed residency history]
+  end
+  subgraph After
+    S[Ordered request] --> T{Current proof}
+    T -->|complete| O[Return Boolean]
+    T -->|missing| M[Insert one necessary edge]
+    M --> R{Cover fits}
+    R -->|yes| A[Truncate tails then refill]
+    R -->|no| F[Reset or report infeasibility]
+    F -->|reset| T
+    A --> T
+    S --> B[Offline profiles]
+    B --> D[Optimize service states]
+    B --> K[Enumerate witness calendars]
+    K --> V[Cross-check optimum]
+    D --> V
+  end
+```
+
+## Comparator and physical meaning
+
+Fix a deterministic sequence of adjacency events per role and root.
+A returned neighbor and an end-of-list each consume one event. A token
+$(v,i)$ means the $i$th event of role-root $v$. The two roles of one ID
+are independent. A state $x$ retains precisely tokens $1,\ldots,x_v$ for
+each $v$. State zero is empty. Discarding a suffix is free in this work
+metric. Reloading it costs its full length.
+
+At position $t$ a request supplies two role-roots. Its unknown monotone
+predicate says whether the two current prefixes suffice for a Boolean
+answer. A proved negative counts as decided. A free answer needs no
+tokens. The [walk adapter](../bench/vldb/crj/eviction/traversal.py)
+uses discoveries, exhaustion and optional interior meetings. Its star
+identity checks active-graph membership. For plus, coincident unexpanded
+seeds cannot certify a cycle. It logs first arrivals, repeated edges
+and list ends so that rolling back also restores queue order and the
+position inside a list. All non-free prefixes are contiguous from zero.
+
+A legal service vector $x^t$ certifies request $t$ and satisfies
+$\sum_v x^t_v\le h$. The offline optimum is
+
+$$
+D_h=\min_{x^1,\ldots,x^n}\sum_{t=1}^n\sum_v
+          \max(0,x^t_v-x^{t-1}_v),\qquad x^0=0.
+$$
+
+The minimization knows the full sequence and every predicate, including
+future requests at a phase reset. It may prefetch and discard arbitrarily.
+Between services, truncate to the componentwise minimum of the adjacent
+vectors, then grow to the next vector. This stays within capacity and
+attains the transition cost. No other transition can load fewer new tokens.
+The optimum is finite exactly when each request individually has a
+certificate of cost at most $h$. The [unbounded static optimum](crj-theory.md)
+lower-bounds $D_h$ by taking each coordinate's maximum over time.
+
+Both sides must present a valid live certificate for each occurrence.
+There is no reusable table of old pair verdicts. Repeated bindings are
+served in order. The output is speculative until the final request. A
+refusal discards it and keeps the event charge. Candidate production,
+answer storage, immutable graph storage, the adjacency cache, allocator
+overheads, CPU to undo events and scheduling are all separate. An event
+cap plus $O(k)$ words of metadata is a structural bound. It gives
+neither a byte-for-byte process cap nor a latency guarantee. For example,
+a highly compressible cursor could retain more evidence per byte.
+
+## From a failed test to a small maintained cut
+
+If the current pair $(s,t)$ fails at lengths $(i,j)$, every service
+of this request must contain token $(s,i+1)$ on the left **or** token
+$(t,j+1)$ on the right. This follows by contraposition of monotonicity.
+These next events exist because exhaustion is decisive. The implication
+is necessary even when neither event by itself would settle the request.
+A hidden meeting staircase can expose many successive implications.
+
+Insert an edge between those two tokens. Its implicit rectangle includes
+all edges between left positions through $i+1$ and right positions through
+$j+1$ for those roots. Each weaker edge is also necessary. Rectangles can
+be combined. Any minimum vertex cover of the resulting bipartite graph
+is already a prefix allocation. If it selects a later token while missing
+an earlier one of the same role-root, all neighbors of the later token
+are selected and that token can be removed.
+
+Let $r$ denote maximum matching size. The standard alternating search from
+unmatched left tokens reaches a set $Z$. The cover consisting of
+unreached left tokens and reached right tokens has size $r$. Indeed every
+edge is covered, no unmatched right is reached, and each matched edge
+contributes exactly one token. Call this the forward extreme. Every
+minimum cover selects one endpoint per matching edge and no free token.
+Following alternating paths from unmatched left tokens forces every
+reached right token into every minimum cover. Consequently the forward
+extreme contains the largest left set and the smallest right set, by
+inclusion. Exchanging roles gives the reverse extreme.
+
+**Sparse maintenance.** Retain the matching plus one predecessor edge per
+reached token on the opposite side, interpreted again as rectangles.
+This is at most $2r$ edges. All retained edges descend from genuine failed
+tests. Their rectangles lie inside the previous graph. The matching still
+certifies rank $r$ and its edges plus the predecessors still realize
+every needed alternating path. Thus the chosen extreme is unchanged by
+pruning. Future extrema can differ from those of a full-history algorithm.
+For example, add the four unit edges $(1,1),(2,1),(2,2),(3,2)$ in that
+order with the forward tie-break. After three edges two matching edges
+suffice. After the fourth, the sparse cover takes left 1 and right 2,
+while the full graph forces both right tokens. Old obligations can be
+forgotten because the corresponding requests have been served or will
+be retested before output. The next purchase still depends on a real
+failed test.
+
+The [implementation](../bench/vldb/crj/eviction/frontier.py) keeps the
+matching across insertions. At a minimum cover, adding either missing
+next token suffices for the newly inserted rectangle. Hence the new rank
+is unchanged or one larger, requiring at most one augmentation.
+Alternating search needs only the earliest unmatched left token per
+root, which subsumes every later unmatched token's neighbors. As earlier
+left positions are reached, pop newly usable rectangles in descending
+left endpoint order. Each right root exposes only its previously unseen
+neighbor suffix. At most $r$ matched right tokens and one free right
+token enter a search. Sorting plus a constant number of such searches
+uses $O((k+1)\log(k+2))$ expected time per repair and $O(k+1)$ auxiliary
+words, assuming usual expected constant-time hash access. This includes
+the transient rank $k+1$ obstruction. No complete rectangle is built.
+
+## Online policies and guarantees
+
+Write $p=\lfloor k/2\rfloor$. Each policy starts empty and retests the
+current request after every change. `flush` requires $k\ge2$. All other
+policies work for every positive integer $k$.
+
+* `flush` pays both next events unconditionally on every failed test.
+  If $p$ rounds are resident and another test fails, drop all state
+  before retrying that request.
+* `cut` starts with the empty matching. On failure insert the next edge
+  and replace the current state with the forward extreme.
+* `hybrid` starts like `flush`. After $p$ pairs, hand the matching of
+  these pairs plus the next missing edge to `cut` without first flushing.
+* `alternate` makes the same handoff. Begin with the forward extreme.
+  Whenever rank increases again choose the opposite extreme. Maintain
+  that preference while rank stays fixed.
+* `near` also begins with the forward extreme. On each later rank
+  increase choose the extreme requiring fewer new tokens, breaking ties
+  toward forward. Keep this orientation at the same rank.
+
+For cut-based policies, reaching rank $k+1$ triggers a reset before
+moving any cursors. If a fresh phase containing only the current request
+overflows, report refusal. A phase is the work from an empty state until
+the next reset or the end. A reset may interrupt an unresolved request.
+It never erases the work already charged.
+
+**Theorem.** For the row's rank cap $q$ and phase bound $B$ below, on
+every stream with finite $D_h$ and $1\le h\le q$ the policy terminates
+successfully, keeps at most $k$ live records, and spends
+
+$$
+                     W\le {B\over q+1-h}\ D_h .
+$$
+
+| Policy | $q$ | $B$ |
+|---|---:|---:|
+| `flush` | $p$ | $2p$ |
+| `cut` | $k$ | $k(k+1)$ |
+| `hybrid` | $k$ | $k(k+1)-p^2$ |
+| `alternate` and `near` | $k$ | $\big(k(k+3)-p(p-1)\big)/2$ |
+
+The constant in each row is tight for that particular policy, as a
+supremum over finite streams. This does not establish optimality among
+online algorithms.
+
+### Proof of phase costs
+
+In a paired prefix, each failure gives two fresh endpoints, disjoint
+from every earlier pair of that phase. The edges form a matching and
+the actual allocation contains both ends of every edge. The handoff
+failure adds a $(p+1)$st disjoint edge. Taking all left endpoints of
+the matching is a feasible prefix cover of size $p+1$, so the handoff
+buys exactly one token after discarding the unneeded side.
+
+While rank stays $r$ and the current preference is forward, the next
+minimum cover also minimizes the old sparse graph. By extremality it
+can only lose forward tokens and gain reverse tokens. At least one
+change is required by the failed test. The symmetric statement holds
+for reverse preference. This strict progress permits only finitely many
+repairs per rank. Truncation on both sides precedes growth, so the peak
+never exceeds the larger of the two adjacent sizes.
+
+For `cut` each new rank $r$ costs at most $r$ to enter and at most
+$r$ more until it ends. Summing through the phase's final rank $d$
+gives $d(d+1)$. For `hybrid` use $2d$ through the paired prefix.
+For $d>p$ the handoff saves $p$ compared to charging a full $p+1$
+on entry, giving
+
+$$
+2p+1+(p+1)+\sum_{r=p+2}^{d}2r=d(d+1)-p^2 .
+$$
+
+For the two changing orientations, consider a forward-preferred rank
+$r$ that ends with $x$ reverse tokens. At most $x$ reverse tokens
+were bought since entry. When rank increases, the old cover plus the
+new right token is optimal. Hence the reverse extreme contains **every**
+old right token and only a subset of the old left tokens. Its transition
+costs at most $r+1-x$. Both `alternate` and `near` spend at most that.
+Thus an entire rank after entry, **including the next transition**,
+costs at most $r+1$. Exchange roles at a reverse-preferred rank. At
+the last rank $d$, charge at most $d$ after entry. For $d>p$ this gives
+
+$$
+2p+1+\sum_{r=p+2}^{d}r+d=\big(d(d+3)-p(p-1)\big)/2 .
+$$
+
+Let $B_d$ denote these partial bills, including $2d$ in a paired prefix.
+In each row $B_d/d$ is nondecreasing for positive $d$, by the formulas.
+Thus $B_d\le dB/q$.
+
+### Proof across the boundary request
+
+Let $b_i$ be the index of the unresolved request causing reset $i$.
+The previous phase up to **and including** that failure contains a
+matching of $q+1$ edges, each necessary for some service in the closed
+interval $[b_{i-1},b_i]$, with the initial interval starting at request
+one. This also holds for `flush` by disjointness of its paired rounds.
+At service times throughout that interval OPT must therefore have held
+at least $q+1$ distinct tokens in total. A phase containing only one
+request could not force such a matching under the feasibility promise.
+Thus a retry cannot reset again on that request.
+
+Charge the first phase to all OPT purchases through service $b_1$.
+For the next phase count only purchases **strictly after** service
+$b_1$ through service $b_2$, and similarly thereafter. Everything OPT
+used for the shared request $b_1$ is already accounted for by its
+at most $h$ live tokens at that service. New purchases in this interval
+must number at least $q+1-h$. These charged time intervals are disjoint
+even if the algorithm reset in the middle of a test and OPT knows the
+entire future.
+
+With $m>0$ resets and final rank $d$, the final partial matching needs
+at least $\max(0,d-h)$ further purchases. Consequently
+
+$$
+D_h\ge q+1+(m-1)(q+1-h)+\max(0,d-h)
+   =m(q+1-h)+\max(d,h).
+$$
+
+With no reset, $D_h\ge d$ directly. Either way,
+$W\le mB+B_d\le BD_h/(q+1-h)$. The zero-work case needs no division.
+
+### Sharpness on distinct empty-list requests
+
+The [generator](../bench/vldb/crj/eviction/witness.py) uses a known
+predicate and no incident edges at the tested roots. Other triples
+can establish the terms and predicate. The test is plus, so either empty
+probe settles a request. In one cut phase name fresh positions
+$L_1,\ldots,L_{k+1}$ and $R_1,\ldots,R_{k+1}$.
+
+1. Issue diagonal pairs through $p+1$, using $p=0$ here for `cut`.
+   The first cut takes all left positions.
+2. At rank $r$ with all left positions selected, issue
+   $(L_{r+1},R_j)$ for $1\le j\le r$. The matching and this star
+   force a full move to the right. If the rank begins with all right
+   positions, use the transposed star.
+3. Unless $r=k$, append $(L_{r+1},R_{r+1})$. This adds a matched
+   position. With the forward tie-break every entry takes all left
+   positions. With the changing rules entry preserves the side just
+   acquired, at cost one. After entry every active vertex is matched,
+   so pruning leaves only the diagonal matching. Repeat the star step.
+
+Consequently each fixed-preference rank spends $r$ after entry and
+every later transition costs the new rank. Both changing rules spend
+$r$ after each entry but each transition costs one. The total is exactly
+$B$. The last star's center is exposed. Reuse it as the first position
+on that side of the next phase, with a fresh opposite endpoint. This
+forces rank $k+1$ and starts the next phase with the same request.
+
+For `flush` use $p$ disjoint diagonal requests per phase. Its boundary
+is the next disjoint request. In all constructions designate the last
+star's side as the side to carry, transposing the labeling when necessary.
+For `flush` choose the left and regard position $p+1$ as the next
+boundary. All opposite labels are fresh across phases. On the carry
+side use the boundary root first, then the first $h-1$ carry labels
+of the preceding phase, then fresh labels. No pair repeats.
+
+OPT keeps the first $h$ carry labels of a phase. They cover every
+request involving only the first $h$ positions. For each later index
+buy a single token. In the initial diagonal run take the carry-side
+token. During star steps take the new center, which also covers the
+following diagonal. Retain the first $h-1$ carry labels, recycling the
+last slot. The terminal center is on the carry side by construction.
+For `flush` simply buy the next carry token throughout. At the boundary
+OPT now has precisely the next phase's first $h$ carry labels. Through
+$m$ boundaries this costs $h+m(q+1-h)$, matching the lower bound.
+Online spends $mB$ plus the first step or pair of the next phase.
+The ratio approaches the claimed constant.
+
+## Two independent exact offline solvers
+
+The [state solver](../bench/vldb/crj/eviction/offline.py) keeps every
+vector of total length at most $h$, omitting only levels past all
+useful thresholds for that root. Retaining intermediate lengths matters.
+For example, with $h=3$ and forced lengths 3, 2, 3 on roots A, B, A,
+one A token survives the middle request and the optimum costs seven.
+At each service propagate costs down the vector lattice for free, then
+up for one per arc, then discard uncertified vectors. This is the exact
+transition via coordinatewise minima proved above. The state space can
+be exponential.
+
+The calendar solver chooses one minimal true point of total length at
+most $h$ per occurrence. Each point mandates a bundle of unit tokens.
+Every feasible service dominates such a choice. For a fixed sequence,
+keep optional tokens needed soonest, truncating at capacity. A later
+needed optional token can be exchanged for an earlier one until the
+earlier next use. At that use the saved load can pay for restoring the
+later token if necessary. Neither is mandatory in between. Repeating
+this exchange proves optimality. All earlier levels of one role are
+needed no later than a deeper one. Favor shallower levels on ties to
+preserve prefixes. The solver processes ranges of levels together,
+allowing very large event counts on short sequences. Partial assignments
+are pruned only when their distinct mandatory tokens already cost at
+least the incumbent. The number of possible calendars can be exponential.
+Both solvers distinguish a state-space limit from an infeasible request.
+
+## Checks and evidence boundaries
+
+```sh
+python3 -B -m unittest discover -s bench/vldb/crj/eviction -t .
+python3 -B -m bench.vldb.crj.eviction.checks
+```
+
+The [report](../bench/results/crj-eviction/checks.json) pins the uncompressed
+SHA-256 of the [ledger](../bench/results/crj-eviction/checks.jsonl.gz).
+Use `--output` with a new directory to regenerate both. Columns and
+per-run fields are in the report. A null optimum denotes impossibility.
+All failed runs record served positions, abandoned events and the peak.
+No runtime measurements are included.
+
+The grid check takes each of the six monotone staircases on levels
+0 through 2 independently on four cells, including the free function.
+It tests a fixed order with one repeat on all 1,296 assignments. The
+graph check uses all 512 directed graphs on three active vertices
+including loops, both orientations, both closure types and both proof
+models. Each of those 4,096 streams has 11 requests including two
+repeats. The offline answers agree with direct transitive closure.
+The online BFS results and all event counters match hidden-predicate
+replay. Both dynamic solvers agree for capacities 1, 2 and 4 throughout,
+16,176 checks. A further 348 rotating tight streams cover capacities
+through 12 and every eligible comparator size.
+
+### What the graph cases show at four slots
+
+| Rule | Completed of 4,096 | Events on completions | Events abandoned | Worst ratio to the row's $D_q$ |
+|---|---:|---:|---:|---:|
+| `flush` | 2,632 | 45,192 | 12,776 | 3 |
+| `cut` | 3,866 | 108,288 | 8,006 | 79/11 |
+| `hybrid` | 3,866 | 89,250 | 6,846 | 23/4 |
+| `alternate` | 3,866 | 92,732 | 6,126 | 58/11 |
+| `near` | 3,866 | 83,006 | 5,836 | 57/11 |
+
+All four cut policies complete exactly the 3,866 streams with finite
+$D_4$. Their summed $D_4$ is 30,978. For `flush`, only the 2,076
+instances with finite $D_2$ enter the worst-ratio comparison. It also
+completes 556 instances outside that guarantee. Among all 2,632
+shared completions, `near` buys 42,286 events against 45,192 for
+`flush`, with 1,522 wins, 724 losses and 386 ties. Against `hybrid`
+it loses 186 of 3,866 comparisons. Always alternating improves the
+worst-case bound but spends 3,482 more events in aggregate than
+`hybrid` here. These cases include correlated orientations and closure
+families. Treat the counts as finite enumerations.
+
+## Relationship to prior work
+
+* The retained-prefix argument specializes [Koufogiannakis and Young,
+  Algorithmica 2013](https://www.cs.ucr.edu/~neal/publication/Koufogiannakis13Greedy.pdf).
+  The [earlier root-slot theorem](crj-theory.md) charges replay against
+  the online algorithm's own residency episodes. Here the comparator
+  chooses its own evictions.
+* [Sleator and Tarjan, 1985](https://www.cs.cmu.edu/~sleator/papers/amortized-efficiency.pdf)
+  compare paging capacities. [Epstein, van Stee and Tamir, 2009,
+  Section 5](https://cs.idc.ac.il/~tami/Papers/tocsReqSet.pdf#page=12)
+  already load both options on disjoint two-page requests under resource
+  augmentation. Our `flush` analysis counts the shared boundary service,
+  yielding $2p/(p+1-h)$ even at $h=p$. Requests here can reveal several
+  necessary pairs successively, with hidden thresholds and prefix closure.
+* [Chiplunkar and Vishwanathan, 2012](https://arxiv.org/abs/1206.5392)
+  analyze arbitrary set requests on uniform metrics. Their deterministic
+  bound specializes to $k(\binom{k+2}{2}-1)$ for two choices. Our smaller
+  bound exploits separate forward and reverse roles. Their unrestricted
+  lower bound does not transfer directly.
+* Maximum matching and the alternating-path cover are classical
+  [Kőnig–Egerváry duality](https://iuuk.mff.cuni.cz/~ipenev/KGLectureNotes.pdf#page=82).
+  See also [Picard and Queyranne on minimum cuts](https://publications.polymtl.ca/5993/).
+  The fixed-calendar exchange is the tool-loading rule of
+  [Tang and Denardo, 1988](https://doi.org/10.1287/opre.36.5.767), extending
+  [Bélády's page replacement algorithm](https://doi.org/10.1147/sj.52.0078).
+
+The candidate contribution is the bounded online repair rule on hidden
+prefix certificates, its sparse maintained evidence and the tight charge
+across evictions. The literature search does not establish priority.
+The main remaining questions are how close any online policy can come to
+the dynamic optimum and whether the extra bookkeeping pays for itself
+on actual executor traces.
