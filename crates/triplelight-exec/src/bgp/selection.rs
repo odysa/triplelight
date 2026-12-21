@@ -2,6 +2,7 @@
 //! fixed. A key bound by a previous pattern can filter an entire group
 //! of future extensions. The final flat buffer is always a fallback.
 use super::{Bgp, CHECK_ROWS, Perm, Slot, Snapshot, TermId, storage_failure};
+use crate::{MemoryBudget, OverBudget, Reservation, limits::over_budget};
 use std::collections::HashSet;
 
 pub(super) type Selection<'a> = (usize, Box<dyn FnMut(TermId) -> bool + 'a>);
@@ -33,6 +34,64 @@ pub(super) fn retain_selected(
         }
     }
     rows.truncate(end);
+}
+
+/// Shared by single-step and two-step producers. Keep the live input and
+/// the entire growing output charged while the independent membership
+/// proof is live. A refused initial charge consumes no predicate.
+pub(super) struct Selected<'a, 'q> {
+    test: Selection<'a>,
+    input: u64,
+    live: Option<(&'q MemoryBudget, Reservation<'q>)>,
+    rows: Vec<TermId>,
+}
+
+impl<'a, 'q> Selected<'a, 'q> {
+    pub(super) fn open(
+        selection: &mut Option<Selection<'a>>,
+        budget: Option<&'q MemoryBudget>,
+        input: u64,
+    ) -> Result<Self, OverBudget> {
+        let live = match budget {
+            Some(b) => Some((b, b.try_charge(input)?)),
+            None => None,
+        };
+        Ok(Self {
+            test: selection.take().expect("admitted unary selection"),
+            input,
+            live,
+            rows: Vec::new(),
+        })
+    }
+
+    pub(super) fn emit(&mut self, row: &[TermId], value: TermId, extra: Option<(usize, TermId)>) {
+        let (key, keep) = &mut self.test;
+        if !keep(value) {
+            return;
+        }
+        let dest = self.rows.len();
+        let needed = dest + row.len();
+        if let Some((budget, held)) = &mut self.live
+            && needed > self.rows.capacity()
+        {
+            // Leave room for membership to grow even on a selective scan.
+            let cap = self.rows.capacity();
+            let growth = usize::try_from(budget.available() / 16).unwrap_or(usize::MAX);
+            let next = cap.saturating_add(cap.min(growth)).max(needed);
+            let total = self.input.saturating_add((next as u64).saturating_mul(8));
+            held.try_resize(total).unwrap_or_else(|e| over_budget(e));
+            self.rows.reserve_exact(next - dest);
+        }
+        self.rows.extend_from_slice(row);
+        self.rows[dest + *key] = value;
+        if let Some((v, id)) = extra {
+            self.rows[dest + v] = id;
+        }
+    }
+
+    pub(super) fn finish(self) -> Vec<TermId> {
+        self.rows
+    }
 }
 
 impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
@@ -87,32 +146,11 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         } else if o == Slot::Var(key) {
             (s, Perm::Pso, 2)
         } else { return None };
-        let (_, mut keep) = selection.take().unwrap();
         let w = self.w;
-        let mut out = Vec::new();
         let mut slots = [key; 2];
         let mut free = 1;
-        let input_bytes = rows.len() as u64 * 8;
-        let mut live = self.budget.map(|b| b.try_charge(input_bytes).unwrap_or_else(|e| crate::limits::over_budget(e)));
-        let mut emit = |row: &[TermId], value, extra: Option<(usize, TermId)>| {
-            if !keep(value) { return }
-            let dest = out.len();
-            if let (Some(live), Some(b)) = (&mut live, self.budget)
-                && dest + w > out.capacity()
-            {
-                // Limit speculative growth to half the remaining bytes.
-                // The selection's own state can still grow as we scan.
-                let cap = out.capacity();
-                let growth = usize::try_from(b.available() / 16).unwrap_or(usize::MAX);
-                let next = cap.saturating_add(cap.min(growth)).max(dest + w);
-                live.try_resize(input_bytes.saturating_add((next as u64).saturating_mul(8)))
-                    .unwrap_or_else(|e| crate::limits::over_budget(e));
-                out.reserve_exact(next - dest);
-            }
-            out.extend_from_slice(row);
-            out[dest + key] = value;
-            if let Some((v, id)) = extra { out[dest + v] = id }
-        };
+        let mut writer = Selected::open(selection, self.budget, std::mem::size_of_val(rows) as u64)
+            .unwrap_or_else(|e| over_budget(e));
         let mut product = true;
         match other {
             Slot::Var(v) if !bound.contains(&v) => {
@@ -122,7 +160,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                     self.check();
                     let b = batch.unwrap_or_else(|e| storage_failure(e));
                     for i in 0..b.len() {
-                        emit(&rows[..w], b.cols[col][i], Some((v, b.cols[3 - col][i])));
+                        writer.emit(&rows[..w], b.cols[col][i], Some((v, b.cols[3 - col][i])));
                     }
                 }
             }
@@ -137,15 +175,14 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                         Slot::Var(v) => row[v],
                         Slot::Const(x) => x.unwrap(),
                     };
-                    cursor.visit(&[p,id], &mut |value| emit(row, value, None))
+                    cursor.visit(&[p,id], &mut |value| writer.emit(row, value, None))
                         .unwrap_or_else(|e| storage_failure(e));
                 }
             }
         }
         self.check();
         // The proof state can be released before sizing the product.
-        drop(keep);
-        drop(live);
+        let out = writer.finish();
         Some(if product { self.repeat_group(rows, out, &slots[..free]) } else { out })
     }
 }

@@ -1,8 +1,9 @@
+import json
 from pathlib import Path
 import unittest
 
 from .bound_selection import (
-    CONTROLS, PRIMARY, compare, design, logical_tests, plan_check, plan_summary,
+    CONTROLS, PRIMARY, compare, design, logical_tests, pair_comparison, plan_check, plan_summary,
 )
 
 
@@ -100,3 +101,63 @@ class BoundSelection(unittest.TestCase):
             compare(compaction, compaction, ladder)
         with self.assertRaises(ValueError):
             compare(compaction, ladder, preview)
+
+    def test_replay_two_step_panel(self):
+        panels = list(design(pair=True))
+        self.assertEqual(len(panels), 120)
+        for cap in (1024, 96, 256, 8, 2, 1):
+            keys = [r["case"] for r in panels if r["budget_mib"] == cap and r["mirror"] == 0]
+            cases = PRIMARY + CONTROLS if cap == 1024 else PRIMARY if cap == 96 else ("paths/213",)
+            self.assertEqual(keys, [k for k in cases for _ in range(4)])
+            grouped = [(r["case"], r["arm"]) for r in panels if r["budget_mib"] == cap]
+            self.assertEqual(grouped, grouped[::-1])
+        with self.assertRaises(ValueError):
+            list(design(ladder=True, pair=True))
+
+    def test_fusion_is_one_step_with_two_pattern_indices(self):
+        line = ("plan_trace strategy=greedy patterns=2 in=1 out=7 us=100 "
+                "path_selection=pair selection_prefixes=10 selection_tests=60 "
+                "selection_template_bytes=24 selection_batch_bytes=384 order=1,0 "
+                "| [private] access=path-pair in=1 out=7 us=92")
+        plan, = plan_summary([line])
+        plan_check(plan, True)
+        self.assertEqual(plan["steps"], [[1, 7]])
+        self.assertEqual(plan["order"], [1, 0])
+        plan_check(plan | dict(selection_resumed=4), True)
+        plan_check(plan | dict(selection_resumed=10, selection_batch_bytes=0), True)
+        with self.assertRaises(ValueError):
+            plan_check(plan, False)
+        for change in (dict(selection_prefixes=0), dict(selection_tests=2), dict(selection_template_bytes=16),
+                       dict(selection_resumed=11), dict(selection_resumed=10), dict(selection_resumed=-1),
+                       dict(selection_batch_bytes=10), dict(steps=[[1, 10], [10, 7]]), dict(order=[1])):
+            with self.assertRaises(ValueError):
+                plan_check(plan | change, True)
+
+    def test_published_two_step_panel_keeps_the_preview_controls(self):
+        folder = Path(__file__).resolve().parents[2] / "results" / "vldb-bound-selection"
+        counts = pair_comparison(folder / "preview.jsonl", folder / "pair.jsonl")
+        self.assertEqual(sum(counts.values()), 40)
+        self.assertEqual(sum(n for (_, arm, status, _), n in counts.items()
+                             if arm == "bound" and status == "ok"), 8)
+        self.assertEqual(sum(n for (_, _, status, _), n in counts.items()
+                             if status == "memory_limit"), 26)
+
+    def test_guarded_replay_reproduces_the_measured_two_step_panel(self):
+        folder = Path(__file__).resolve().parents[2] / "results" / "vldb-bound-selection"
+        old = folder / "pair.jsonl"
+        new = folder / "guarded.jsonl"
+        reference = folder / "preview.jsonl"
+        self.assertEqual(pair_comparison(reference, old), pair_comparison(reference, new))
+        first, *a = map(json.loads, old.read_bytes().splitlines())
+        second, *b = map(json.loads, new.read_bytes().splitlines())
+        for field in ("candidate_worker", "revision"):
+            self.assertNotEqual(first.pop(field), second.pop(field))
+        self.assertEqual(first, second)
+        streams = 0
+        for left, right in zip(a, b, strict=True):
+            for plan in right["plans"]:
+                if plan["position"] == "pair":
+                    self.assertEqual(plan.pop("selection_resumed"), 0)
+                    streams += 1
+            self.assertEqual(left, right)
+        self.assertEqual(streams, 8)
