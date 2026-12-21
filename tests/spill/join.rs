@@ -161,7 +161,7 @@ fn dense_results_remain_subject_to_the_byte_cap() {
                     assert_eq!(rows, vec![["<urn:k>", "<urn:value>"]; 48 * 48]);
                 }
                 Err(error) => {
-                    assert_ne!(limit, 512);
+                    assert_eq!(limit, 64);
                     assert_eq!(error, QueryErrorKind::ResourceLimit);
                     assert_eq!(budget.report().unwrap().aborted_spill_bytes, 96 * 24);
                 }

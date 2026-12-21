@@ -34,7 +34,7 @@ const END: usize = usize::MAX;
 struct Index<'a> {
     keys: &'a [usize],
     seed: IdState,
-    heads: Vec<usize>,
+    tails: Vec<usize>,
     links: Vec<(u64, usize)>,
     ids: Vec<TermId>,
     _held: Reservation<'a>,
@@ -58,7 +58,7 @@ impl<'a> Index<'a> {
         Self {
             keys,
             seed: IdState::default(),
-            heads: vec![END; buckets],
+            tails: vec![END; buckets],
             links: Vec::with_capacity(n),
             ids: Vec::with_capacity(cells),
             _held: held,
@@ -70,13 +70,21 @@ impl<'a> Index<'a> {
         for &i in self.keys {
             h.write_u64(row[i].0);
         }
-        h.finish() as usize & (self.heads.len() - 1)
+        h.finish() as usize & (self.tails.len() - 1)
     }
 
     fn insert(&mut self, seq: u64, row: &[TermId]) {
         let slot = self.bucket(row);
-        let next = std::mem::replace(&mut self.heads[slot], self.links.len());
-        self.links.push((seq, next));
+        // One tail pointer per bucket. Insert after the tail in a ring
+        // so a matching probe visits build rows in original file order.
+        let i = self.links.len();
+        let tail = std::mem::replace(&mut self.tails[slot], i);
+        let first = if tail == END {
+            i
+        } else {
+            std::mem::replace(&mut self.links[tail].1, i)
+        };
+        self.links.push((seq, first));
         self.ids.extend_from_slice(row);
     }
 
@@ -84,14 +92,15 @@ impl<'a> Index<'a> {
     /// poll for cancellation even on a long chain without a single match.
     fn chain(&self, row: &[TermId]) -> impl Iterator<Item = (u64, &[TermId])> {
         let width = row.len();
-        let mut i = self.heads[self.bucket(row)];
+        let last = self.tails[self.bucket(row)];
+        let mut i = if last == END { END } else { self.links[last].1 };
         std::iter::from_fn(move || {
             if i == END {
                 return None;
             }
             let begin = i * width;
             let (seq, next) = self.links[i];
-            i = next;
+            i = if i == last { END } else { next };
             Some((seq, &self.ids[begin..begin + width]))
         })
     }
@@ -149,7 +158,14 @@ pub(super) fn join(
         };
         (write(left), write(right))
     };
-    let mut output = Ordered::new(budget);
+    // If just one pair can contribute and the left side is probed,
+    // the ring order already yields lexicographic sequence pairs.
+    let mut common = (0..parts).filter(|&p| l.rows(p) != 0 && r.rows(p) != 0);
+    let direct = match (common.next(), common.next()) {
+        (Some(p), None) if l.rows(p) >= r.rows(p) => Some(l.rows(p) as u128 * r.rows(p) as u128),
+        _ => None,
+    };
+    let mut output = Ordered::new(budget, direct);
     for p in 0..parts {
         check();
         if l.rows(p) == 0 || r.rows(p) == 0 {
