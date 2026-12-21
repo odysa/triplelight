@@ -28,6 +28,11 @@ def contract(setup):
             "packed-donor-pairs-v1", "packed-donor-pairs-v2", VERSION, BOUNDARIES, CERTIFICATES) and
             setup["rayon_threads"] == 1 and setup["limits"] == LIMITS and
             setup["arms"] == {k: list(v) for k, v in arms.items()}, "wrong campaign")
+    return validate_pairs(setup), arms
+
+
+def validate_pairs(setup):
+    """Check every pair in the supplied ordered degree population."""
     compare(setup["files"]["A"], setup["files"]["AS"])
     require(all(digest(setup["binaries"][exe]) for exe in ("triplelight", "wdbench-ids",
                                                             "packed-donors")), "missing binaries")
@@ -41,7 +46,7 @@ def contract(setup):
                 digest(case["query_sha256"]), "bad typed oracle")
         hashes.add(case["query_sha256"])
     require(2 <= len(degrees) <= 64 and len(hashes) == len(cases), "invalid pair set")
-    return cases, arms
+    return cases
 
 
 def contrasts(arms):

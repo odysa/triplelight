@@ -1,7 +1,11 @@
 //! Successful projection work, separate from whole-query physical I/O.
 //! Preserve the cost of shared frames even when a speculative projection
 //! declines a mixed donor and the checked decoder must read both again.
-use super::{super::shared, TailSource, donor::Credit};
+use super::{
+    super::{certified::Proof, shared},
+    TailSource,
+    donor::Credit,
+};
 use std::sync::OnceLock;
 
 pub(super) enum Delivery {
@@ -41,6 +45,8 @@ pub(super) struct Work {
     boundary_references: u64,
     published: u64,
     reused_ranks: u64,
+    patched: u64,
+    reused_patches: u64,
 }
 
 impl Work {
@@ -130,15 +136,22 @@ impl Work {
         self.boundary_references += u64::from(bytes == shared::REFERENCE);
     }
 
-    pub(super) fn certified(&mut self, reused: bool) {
-        if reused {
-            self.reused_ranks += 1;
-        } else {
-            self.published += 1;
+    pub(super) fn certified(&mut self, proof: Proof, reused: bool) {
+        match (proof, reused) {
+            (Proof::Dense, true) => self.reused_ranks += 1,
+            (Proof::Dense, false) => self.published += 1,
+            (Proof::Patched, true) => self.reused_patches += 1,
+            (Proof::Patched, false) => self.patched += 1,
         }
     }
 
     pub(super) fn report(self) {
+        if self.patched != 0 || self.reused_patches != 0 {
+            eprintln!(
+                "packed_patches published={} reused={}",
+                self.patched, self.reused_patches,
+            );
+        }
         if self.published != 0 || self.reused_ranks != 0 {
             eprintln!(
                 "packed_certificate published={} reused={}",
@@ -148,8 +161,11 @@ impl Work {
         if self.boundary_frames != 0 {
             eprintln!(
                 "packed_boundary frames={} payload_bytes={} matched_rows={} frame_rows={} references={}",
-                self.boundary_frames, self.boundary_payload, self.boundary_matches,
-                self.boundary_rows, self.boundary_references,
+                self.boundary_frames,
+                self.boundary_payload,
+                self.boundary_matches,
+                self.boundary_rows,
+                self.boundary_references,
             );
         }
         if self.grouped_calls != 0 {

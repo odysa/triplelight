@@ -46,6 +46,10 @@ def tasks(root, stores):
     # projectable key. No query spelling, key ID or RDF term enters a receipt.
     ids, ref = describe(stores["A"], stores["AS"])
     keys = [k for k, case in zip(ids, ref["cases"], strict=True) if case["predicted"]["shared_frames"]]
+    return pair_tasks(root, stores, ids, keys, ref)
+
+
+def pair_tasks(root, stores, ids, keys, ref):
     require(2 <= len(keys) <= 64, "this pair study requires 2 to 64 projectable keys")
     with reader(root / "packed-donors", stores["A"], ref["triples"], {}) as ask:
         terms = [ask("terms", k) for k in keys]
@@ -103,15 +107,19 @@ def diagnose(args, release, queries, cases, emit):
 
 
 def run(root, stores, scratch, emit, boundaries=False, certificates=False):
-    def binaries():
-        return {exe: digest(root / exe) for exe in ("packed-donors", "wdbench-ids", "triplelight")}
-
-    boot, files = boot_id(), binaries()
     arms = add_boundaries(ARMS) if boundaries else ARMS
     if certificates:
         arms = ranked(ARMS)
     queries, ref = tasks(root, stores)
     version = CERTIFICATES if certificates else BOUNDARIES if boundaries else VERSION
+    measure(root, stores, scratch, emit, arms, version, queries, ref)
+
+
+def measure(root, stores, scratch, emit, arms, version, queries, ref):
+    def binaries():
+        return {exe: digest(root / exe) for exe in ("packed-donors", "wdbench-ids", "triplelight")}
+
+    boot, files = boot_id(), binaries()
     emit(dict(kind="setup", version=version,
               revision=(root / "revision").read_text().strip(), boot=boot, binaries=files,
               rayon_threads=1, arms=arms, limits=LIMITS, **ref))

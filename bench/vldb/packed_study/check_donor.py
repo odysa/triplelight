@@ -39,8 +39,9 @@ def traffic(lines, osp):
 
 
 def work(lines, arm, physical):
-    ranked = arm.endswith("-rank")
-    arm = arm.removesuffix("-rank")
+    patches = arm.endswith("-patch")
+    ranked = patches or arm.endswith("-rank")
+    arm = arm.removesuffix("-rank").removesuffix("-patch")
     variant = arm.removesuffix("-edge")
     base = variant.removesuffix("-carry").removesuffix("-run")
     has_donors = plan.KERNELS[base][0] in ("shared", "combined")
@@ -49,6 +50,8 @@ def work(lines, arm, physical):
     for line in lines:
         if line.startswith("packed_certificate"):
             rank_checks.parse(line, stats, ranked and has_donors)
+        if line.startswith("packed_patch"):
+            rank_checks.parse_patch(line, stats, patches and has_donors)
         if line.startswith("packed_boundary"):
             match = BOUNDARY.fullmatch(line)
             require(match and arm != variant, "unexpected boundary reuse")
@@ -83,7 +86,7 @@ def work(lines, arm, physical):
                                 match.groups(), strict=True):
                 stats["osp." + field] = int(n)
     require(records == int(physical), "missing or duplicate OSP counters")
-    require(stats["certificate.published"] <= stats["access.references"],
+    require(stats["certificate.published"] + stats["patch.published"] <= stats["access.references"],
             "more ranks published than checked references")
     require(stats["reuse.donors"] <= stats["access.shared_frames"] and
             stats["reuse.rows"] <= stats["access.donor_rows"], "reuse exceeds verified inputs")

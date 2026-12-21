@@ -1,0 +1,1 @@
+{"stage": "patch-opt-cli-preflight", "diagnostic": "Short on local space", "source": "terminal transcription", "available_kib": 20745204, "required_kib": 20971520, "action": "Retry CLI after adjusting the local working-space guard for the remaining build only.", "retry_available_kib": 20409324, "retry_required_kib": 15728640}

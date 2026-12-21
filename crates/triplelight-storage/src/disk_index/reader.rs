@@ -300,7 +300,7 @@ pub(super) enum TailFrame<'a> {
     Packed { bytes: &'a [u8], prev: Option<[TermId;3]>, last: [TermId;3] },
     Gaps(block_codec::GapMask<'a>),
     Column(&'a [TermId]),
-    Consecutive(TermId),
+    Replayed(certified::Interval<'a>),
     Rows(&'a [[TermId;3]]),
 }
 
@@ -311,7 +311,7 @@ impl TailFrame<'_> {
                 block_codec::tail_words(bytes, prev, last, &mut add)?;
             }
             Self::Gaps(gaps) => gaps.words(&mut add)?,
-            Self::Consecutive(first) => certified::words(first, add)?,
+            Self::Replayed(interval) => interval.words(add)?,
             Self::Column(ids) => {
                 let (mut word, mut bits) = (0, 0);
                 for &TermId(x) in ids {
@@ -345,7 +345,7 @@ pub(super) enum TailRange<'a> {
 enum Input<'a> {
     Encoded(&'a [u8], &'a [u8]),
     Boundary(Arc<Vec<[TermId; 3]>>),
-    Consecutive(TermId),
+    Replayed(certified::Interval<'a>),
 }
 
 impl From<Range<u64>> for TailRange<'_> {
@@ -390,11 +390,12 @@ impl DiskIndex<3> {
         }
         let end = span.end;
         let residual = proof.map_or_else(|| span.clone(), |p| p.trim(span.clone()));
-        let consecutive = |rank: usize| {
-            Input::Consecutive(TermId(self.last_keys[rank][2].0 - (BLOCK_ROWS - 1)))
+        let replay = |rank: usize| {
+            proof.and_then(|p| p.recover(rank)).map(Input::Replayed)
+                .ok_or_else(|| invalid("lost checked rank"))
         };
         for rank in span.start..residual.start {
-            visit(rank, BLOCK_ROWS as usize, consecutive(rank))?;
+            visit(rank, BLOCK_ROWS as usize, replay(rank)?)?;
         }
         if !residual.is_empty() {
             self.visit_frames(residual.clone(), read_limit, |i, n, bytes, raw| {
@@ -402,7 +403,7 @@ impl DiskIndex<3> {
             })?;
         }
         for rank in residual.end..span.end {
-            visit(rank, BLOCK_ROWS as usize, consecutive(rank))?;
+            visit(rank, BLOCK_ROWS as usize, replay(rank)?)?;
         }
         if trailing {
             if let Some(saved) = memo(end) {
@@ -524,10 +525,10 @@ impl DiskIndex<3> {
             timed_read(READ_INDEX, || {
                 let (bytes, raw) = match input {
                     Input::Encoded(bytes, raw) => (bytes, raw),
-                    Input::Consecutive(first) => {
-                        accept(TailFrame::Consecutive(first))?;
+                    Input::Replayed(interval) => {
+                        accept(TailFrame::Replayed(interval))?;
                         if let Some(work) = &mut work {
-                            work.certified(true);
+                            work.certified(interval.source(), true);
                         }
                         return Ok(());
                     }
@@ -591,12 +592,16 @@ impl DiskIndex<3> {
                     accept(TailFrame::Rows(slice))?;
                     access::Delivery::Rows
                 };
-                if bytes.len() == super::shared::REFERENCE
-                    && matches!(&delivered, access::Delivery::Rows | access::Delivery::Lane(TailSource::Shared))
-                    && proof.as_ref().is_some_and(|p| p.publish(i))
+                if bytes.len() == super::shared::REFERENCE && n == BLOCK_ROWS as usize
+                    && let Some(proof) = &proof
+                    && let Some(source) = (match &delivered {
+                        access::Delivery::Rows => proof.publish(i, |j| decoded[j][2]),
+                        access::Delivery::Lane(TailSource::Shared) => proof.publish(i, |j| lane[j]),
+                        _ => None,
+                    })
                     && let Some(work) = work.as_mut()
                 {
-                    work.certified(false);
+                    work.certified(source, false);
                 }
                 if let Some(work) = work.as_mut() {
                     work.add(bytes, n, hi - lo, attempted, delivered, credit);

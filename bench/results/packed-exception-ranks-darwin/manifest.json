@@ -1,0 +1,42 @@
+{
+  "audit": "eb11b3f03b679150f4810ebc0d94aa2b50e99933",
+  "binaries": {
+    "packed-donors": "144bfa47750d0653e5bd2a9317bdcf3c788bc3abb3592ae937c00177d3cb8594",
+    "triplelight": "5abcee385798df7f84443105b229e67f37a37f27318bdabc6908cc45436e352e",
+    "wdbench-ids": "e541e4396cd398b2804f0b6813a7f4c5447db6ccd366fe1c412d6907382b2e4f"
+  },
+  "boot_policy": "pseudonymous common UUID",
+  "exceptions": {},
+  "failures": [
+    "patch-opt-cli-preflight"
+  ],
+  "host": "Darwin shared host",
+  "ingestion": "55fd50c1e349afde8d337f4d089cff0f5493d42e",
+  "os_cache": "uncontrolled",
+  "preregistered": "f49926e806c521f72dfd9cb67600360636b0d700",
+  "protocol": "0d4f8815acddc927bfef7d6babd9a1583d8d4efa",
+  "run_reader": "ff9b6564f0183d4df159e46d5198c9f823f9eb0a",
+  "sha256": {
+    "checks/failures.jsonl": "6f9389777bb6133a3a1acfdad02484cde94aa0981f89539fb09fceb54bd13125",
+    "checks/passed.jsonl.gz": "5f7a0933dcdafa63cc81df6a7a346b93688f940b7151db32f586876a67ad995f",
+    "holdouts.jsonl": "dc87e088a545f027b2a6e8fd5d941a0ea6e727b30537e40a4c7b3bb495cf3bc2",
+    "pairs/citations-AS.jsonl.xz": "81ba951a7fcad96cde001ee6423cd37adfbe6a0a4476bf0515fa0ece23436fb7",
+    "pairs/citations-AS0.jsonl.xz": "b28a4efce52e18919575ed08c8cbcca1df6ca16d0ea7c29d5a8043ce8f7d4b17",
+    "pairs/compact-AS.jsonl.xz": "eccf0755193c8ffd993fba7d472ab44c9a894d83ab1d51bf8f8ccdcab5b99981",
+    "pairs/compact-AS0.jsonl.xz": "2a4dfb47f01c32657bbb131c02842a33eedbb103d2a02ee69cb9da12f4cdc926",
+    "pairs/ontology-AS.jsonl.xz": "e8e5dc0dd984a6874640102d91ab4c16c476e137ff2310f0e528be4b5550d0fb",
+    "pairs/ontology-AS0.jsonl.xz": "b745454210060889d8a76f0abc7d6e69249c8b62370be44a476373435fd5b40f",
+    "pairs/sp2-AS.jsonl.xz": "95cfbfa8678f37b1918b95fb20b688912fd9d3eb215b6e79171e665b6e86197a",
+    "prefixes/citations-AS.jsonl.xz": "7be205a4fe31a9c85e7356c25ea3adc1e114262c4c6676146c39bddb3afa4645",
+    "prefixes/citations-AS0.jsonl.xz": "18958e4bc89c85694bcad9f4f40aa5fb5790493d29593353d3efb60052cbbc45",
+    "prefixes/compact-AS.jsonl.xz": "06b7feced946c43e9d02d59b0a62c9d52d3ca688305b030a7bd7c2d596b86530",
+    "prefixes/compact-AS0.jsonl.xz": "15fd586211acb9b1fcf2006440f577e743ef07be6dea83fd2a9df1ad2b58e95c",
+    "prefixes/ontology-AS.jsonl.xz": "f77ba2ff150e3d203cf6a7b5782da9282cd52dc4d7a8982bf768feb1e2d6b1ee",
+    "prefixes/ontology-AS0.jsonl.xz": "cd969e952f07c9b461fe0da641d47fd5f43368037975f71b5fc2552d11353423",
+    "prefixes/sp2-AS.jsonl.xz": "3e1f3cfded27e1b6d95a2ece98bafef5d1d858bfe64a3a6bd492e0935d5513a5",
+    "sp2/build.jsonl": "a22d9bac45bfabe00870c26598302e1815cc0cc45e846c5cf28dd6662f4117e8",
+    "sp2/chains.json": "b88799b21180648b25a717fc769f2a7efa3ee8e4ec444a878daf242db66ad317"
+  },
+  "timing_claims": false,
+  "version": "packed-exception-ranks-darwin-v1"
+}

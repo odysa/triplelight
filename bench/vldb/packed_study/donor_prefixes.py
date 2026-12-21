@@ -47,8 +47,9 @@ def sessions(policies=POLICIES):
             yield mode, name
 
 
-def config(mode, name):
-    arms = ranked(POLICIES) if name.endswith("-rank") else add_boundaries(POLICIES)
+def config(mode, name, arms=None):
+    if arms is None:
+        arms = ranked(POLICIES) if name.endswith("-rank") else add_boundaries(POLICIES)
     return {} if mode == "cursor" else dict(KERNELS["words"], **arms[name][1])
 
 
@@ -98,23 +99,28 @@ def reader(binary, store, triples, flags):
 
 
 def run(release, stores, emit, boundaries=False, certificates=False):
-    exe = release / "packed-donors"
-    binary, boot = digest(exe), boot_id()
     policies = add_boundaries(POLICIES) if boundaries else POLICIES
     if certificates:
         policies = ranked(POLICIES)
     answers, reference = describe(stores["A"], stores["AS"], boundaries=boundaries or certificates,
                                   certificates=certificates)
     version = CERTIFICATES if certificates else BOUNDARIES if boundaries else VERSION
+    measure(release, stores, emit, policies, version, answers, reference)
+
+
+def measure(release, stores, emit, policies, version, answers, reference):
+    exe = release / "packed-donors"
+    binary, boot = digest(exe), boot_id()
     emit(dict(kind="setup", version=version,
               cache_mb=CACHE, binary_sha256=binary,
               revision=(release / "revision").read_text().strip(), boot=boot,
-              controls={f"{m}/{n}": config(m, n) for m, n in sessions(policies)}, **reference))
+              controls={f"{m}/{n}": config(m, n, policies) for m, n in sessions(policies)}, **reference))
     failures = 0
     for mode, arm in sessions(policies):
         require(boot_id() == boot and digest(exe) == binary, "host or reader changed")
         print(mode, arm, len(answers), flush=True)
-        with reader(exe, stores[policies[arm][0]], reference["triples"], config(mode, arm)) as query:
+        flags = config(mode, arm, policies)
+        with reader(exe, stores[policies[arm][0]], reference["triples"], flags) as query:
             for cycle in (0, 1):
                 for i, (key, expected) in enumerate(answers.items()):
                     tag = dict(kind="probe", mode=mode, arm=arm, cycle=cycle, key=i)
