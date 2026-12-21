@@ -186,28 +186,44 @@ def disk_usage(folder, store, pid):
 
 
 def io_counters(pid):
-    items = (line.split(": ") for line in Path(f"/proc/{pid}/io").read_text().splitlines())
-    return {name: int(value) for name, value in items}
+    # Some Linux workers deny ptrace-class access even to a direct child.
+    # The lifecycle and disk ledger still have to survive the denial.
+    try:
+        lines = Path(f"/proc/{pid}/io").read_text().splitlines()
+    except (PermissionError, FileNotFoundError, ProcessLookupError):
+        return None
+    return {name: int(value) for name, value in (line.split(": ") for line in lines)}
+
+
+def measured_io(io):
+    required = ("read_bytes", "write_bytes", "rchar", "wchar", "syscr", "syscw")
+    return isinstance(io, dict) and all(type(io.get(k)) is int and io[k] >= 0 for k in required)
 
 
 def counters(pid):
     try:
         resident = int(Path(f"/proc/{pid}/statm").read_text().split()[1]) * mmap.PAGESIZE
         io = io_counters(pid)
+        if io is None:
+            return resident, None, None
         return resident, io["read_bytes"], io["write_bytes"]
     except (FileNotFoundError, ProcessLookupError):
-        return 0, 0, 0
+        return 0, None, None
 
 
 class Peaks:
     def __init__(self):
         self.maxima = dict.fromkeys(COLUMNS[1:], 0)
+        self.maxima.update(io_read=None, io_write=None)
         self.scratch = self.count = self.last = self.gap = 0
         self.minimum_free = None
         self.final = None
 
     def observe(self, row):
-        require(len(row) == len(COLUMNS) and all(type(x) is int and x >= 0 for x in row), "sample")
+        require(len(row) == len(COLUMNS), "sample width")
+        absent = row[-2] is None and row[-1] is None
+        values = row[:-2] if absent else row
+        require(all(type(x) is int and x >= 0 for x in values), "sample")
         now, output, temp, gone, total, free = row[:6]
         require(now >= self.last and total == output + temp + gone, "sample accounting")
         self.count += 1
@@ -216,8 +232,9 @@ class Peaks:
         self.gap = max(self.gap, now - self.last)
         self.last = now
         self.final = output, temp + gone
-        for label, value in zip(COLUMNS[1:], row[1:]):
-            self.maxima[label] = max(self.maxima[label], value)
+        for label, value in zip(COLUMNS[1:], values[1:]):
+            previous = self.maxima[label]
+            self.maxima[label] = value if previous is None else max(previous, value)
 
     def report(self):
         require(self.count, "empty ledger")
@@ -255,7 +272,7 @@ def measure(command, env, folder, store, output, phase, interval=0.1, low=LOW_SP
                     pid = None if last else child.pid
                     sizes = disk_usage(folder, store, pid)
                     free = shutil.disk_usage(folder).free
-                    usage = (0, 0, 0) if last else counters(pid)
+                    usage = (0, None, None) if last else counters(pid)
                     row = [time.monotonic_ns() - start, *sizes, sum(sizes), free, *usage]
                     peaks.observe(row)
                     stream.write(json.dumps(row, separators=(",", ":")) + "\n")
@@ -450,6 +467,7 @@ def run(args, report):
         [build, args.source, store, "1", str(TRIPLES), "--wdbench-13741626"],
         env | settings, folder, store, output, "build", timeout=TIMEOUT["build"])
     save(receipt, report)
+    require(measured_io(report["build"]["process_io"]), "missing build process IO")
     require(report["build"]["status"] == 0 and not report["build"]["timed_out"]
             and not report["build"]["low_space"], "import failed")
     report["trace"] = build_trace(output / "build.log")
@@ -467,6 +485,7 @@ def run(args, report):
     report["verify"] = measure([verify, "verify", store, f"--scratch={scratch}", "--cache-mb=128"],
                                env, folder, store, output, "verify", timeout=TIMEOUT["verify"])
     save(receipt, report)
+    require(measured_io(report["verify"]["process_io"]), "missing verify process IO")
     require(report["verify"]["status"] == 0 and not report["verify"]["timed_out"]
             and not report["verify"]["low_space"] and
             b"snapshot verified" in (output / "verify.log").read_bytes().splitlines(), "deep check failed")
