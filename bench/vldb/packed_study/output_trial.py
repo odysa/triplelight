@@ -22,10 +22,10 @@ SETTINGS = {"local-ordered": ("transpose", None), "ordered": ("share", None),
 MODES = ("off", *map(str, SLOTS), "auto")
 
 
-def cases():
+def cases(modes=MODES):
     for graph in CONTROLS:
         for case in SETTINGS:
-            for mode in MODES:
+            for mode in modes:
                 yield dict(graph=graph, case=case, mode=mode)
 
 
@@ -34,7 +34,7 @@ def identify(binary, stores):
                 snapshots={graph: inventory(path) for graph, path in stores.items()})
 
 
-def run(binary, source, scratch, system, graph, case, mode):
+def run(binary, source, scratch, system, graph, case, mode, copies=False):
     target = scratch / f"{graph}-{case}-{mode}"
     share, price = SETTINGS[case]
     env = dict(PATH=os.defpath, LC_ALL="C", RUST_TEST_THREADS="1", TL_SHARED_POS=share,
@@ -43,6 +43,8 @@ def run(binary, source, scratch, system, graph, case, mode):
         env.update(TL_POS_WEIGHT=str(price[0]), TL_POS_CALL_BYTES=str(price[1]))
     if graph.endswith("-v6"):
         env["TL_ADAPTIVE"] = "all"
+    if copies:
+        env["TL_POS_COPY_TRACE"] = "1"
     start = time.monotonic_ns()
     with subprocess.Popen([binary, "--exact", ENTRY, "--ignored", "--nocapture"], env=env,
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -52,7 +54,8 @@ def run(binary, source, scratch, system, graph, case, mode):
         child.returncode = os.waitstatus_to_exitcode(status)
     elapsed = time.monotonic_ns() - start
     scale = 1024 if system == "Linux" else 1
-    lines = re.findall(r"\bpos_(?:stream|cost|placement|price|buffers|choice|writes) .+", raw)
+    lines = re.findall(r"\bpos_(?:stream|cost|placement|price|buffers|choice|writes"
+                       r"|pool|baseline|copies|emitted) .+", raw)
     files = {}
     for path in sorted(target.iterdir()) if target.exists() else []:
         files[path.name] = dict(bytes=path.stat().st_size, sha256=sha256(path.read_bytes()).hexdigest())
@@ -64,7 +67,7 @@ def run(binary, source, scratch, system, graph, case, mode):
     return record
 
 
-def trial(args):
+def trial(args, *, pin=REVISION, version=VERSION, modes=MODES, copies=False):
     directory = args.stores.resolve(strict=True)
     stores = {k: directory / k / "independent/db" for k in CONTROLS}
     require(not args.scratch.resolve().is_relative_to(directory) and
@@ -72,7 +75,7 @@ def trial(args):
     release = args.release.resolve(strict=True)
     binary = release / "pos_buffer_test"
     revision = (release / "revision").read_text().strip()
-    require(revision == REVISION, "wrong measured source")
+    require(revision == pin, "wrong measured source")
     args.scratch.mkdir()
     before = identify(binary, stores)
     with args.output.open("xb") as raw, gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as log:
@@ -80,12 +83,12 @@ def trial(args):
             log.write((json.dumps(data, separators=(",", ":")) + "\n").encode())
             log.flush()
 
-        emit(dict(kind="setup", version=VERSION, revision=revision, **before))
+        emit(dict(kind="setup", version=version, revision=revision, **before))
         failed = 0
-        for tags in cases():
+        for tags in cases(modes):
             try:
                 result = run(binary, stores[tags["graph"]], args.scratch,
-                             before["hardware"]["system"], **tags)
+                             before["hardware"]["system"], **tags, copies=copies)
                 failed += int("failure" in result)
                 emit(dict(kind="output", **tags, **result))
             except Exception as exc:
