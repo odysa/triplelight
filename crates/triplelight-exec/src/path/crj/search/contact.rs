@@ -101,10 +101,17 @@ impl<'a> Shore<'a> {
     }
 }
 
+/// The product caps both axes together at 2^24 IDs. The label order
+/// and frequency therefore fit in the previous eight-byte value slot.
+struct Frequency {
+    ordinal: u32,
+    count: u32,
+}
+
 #[derive(Default)]
 struct Groups {
     first: Vec<TermId>,
-    frequency: IdMap<usize>,
+    frequency: IdMap<Frequency>,
     representatives: [Option<usize>; 2],
     live: usize,
     weight: u64,
@@ -121,11 +128,14 @@ impl Groups {
         self.first.push(first.unwrap_or(UNBOUND));
         if let Some(v) = first {
             let index = self.frequency.len();
-            let size = self.frequency.entry(v).or_default();
-            if *size == 0 && index < 2 {
+            let label = self.frequency.entry(v).or_insert(Frequency {
+                ordinal: index as u32,
+                count: 0,
+            });
+            if label.count == 0 && index < 2 {
                 self.representatives[index] = Some(i);
             }
-            *size += 1;
+            label.count += 1;
             self.live += 1;
             self.weight = self.weight.checked_add(weight)?;
         }
@@ -146,15 +156,12 @@ impl Groups {
     /// A self-loop at the source collapses the first two buckets.
     /// The singleton contributes only if live and outside both.
     fn incidence(&self, s: TermId, first: Option<TermId>, columns: Shore<'_>) -> [usize; 3] {
-        let direct = self.frequency.get(&s).copied().unwrap_or(0);
+        let count = |id| self.frequency.get(&id).map_or(0, |v| v.count as usize);
+        let direct = count(s);
         let Some(f) = first else {
             return [direct, 0, 0];
         };
-        let meet = if f == s {
-            0
-        } else {
-            self.frequency.get(&f).copied().unwrap_or(0)
-        };
+        let meet = if f == s { 0 } else { count(f) };
         let single = columns.rank.get(&f).is_some_and(|&i| {
             let r = self.first[i];
             r != UNBOUND && r != s && r != f
@@ -170,8 +177,27 @@ impl Groups {
         incidence.iter().sum::<usize>() == self.live
     }
 
-    fn exceptions(&self, weights: &[u64], space: &Space<'_>) -> Option<exceptions::Index> {
-        exceptions::Index::build(&self.first, weights, space)
+    fn exceptions(
+        self,
+        weights: &[u64],
+        space: &mut Space<'_>,
+    ) -> Option<Option<(exceptions::Index, u64)>> {
+        let layout = exceptions::Layout::choose(&self.first, self.frequency.len(), space);
+        let bytes = layout.charge();
+        // prepare reserved one first ID and at least one directory
+        // slot per column. Reuse only that payload, never spare capacity,
+        // hashing metadata, prepaid commitments or the retained searches.
+        let per = size_of::<TermId>() + size_of::<(TermId, Frequency)>();
+        let retired = (self.first.len() * per) as u64;
+        space.exchange(self, retired, bytes, |old, space| {
+            let index = layout.build(
+                &old.first,
+                weights,
+                |v| old.frequency.get(&v).map(|entry| entry.ordinal as usize),
+                space,
+            )?;
+            Some((index, bytes))
+        })
     }
 
     fn scalar(&self, weight: u64) -> Option<u64> {
@@ -203,7 +229,7 @@ impl Trial {
         meter: &mut Meter,
         plan: Plan,
         reverse: bool,
-        groups: &Groups,
+        cardinalities: [usize; 2],
         result: Option<[u64; 3]>,
     ) {
         let [events, edges] = self.prelude.unwrap_or_else(|| meter.contact_work());
@@ -215,7 +241,7 @@ impl Trial {
             };
             let bulk = result.map_or(0, |out| out[1]);
             let [direct, meet, single] = self.incidence;
-            let [buckets, live] = groups.cardinalities();
+            let [buckets, live] = cardinalities;
             let [visits, retired] = self.candidate_work;
             write!(s, r#","contact_index_bytes":{},"contact_index_declined":{}"#, self.index_bytes, self.index_declined).unwrap();
             write!(s, r#","contact_policy":"{}","contact_visits":{visits},"contact_retired":{retired},"contact_unopened":{},"contact_reverse_pairs":{}"#, plan.name(), self.unopened, self.reverse_pairs).unwrap();
@@ -558,13 +584,13 @@ impl<'a> Product<'a> {
     /// first-contact test, even when later progress has settled them.
     fn grouped(
         &mut self,
+        index: exceptions::Index,
         walks: &mut Searches<'_>,
         calls: &mut usize,
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<u64> {
         let (rows, columns) = (self.rows, self.columns);
-        let index = self.groups.exceptions(columns.mass, space)?;
         let mut sum = self.reverse_count(walks, space)?;
         for (i, &s) in rows.keys.iter().enumerate() {
             if i.is_multiple_of(4096) {
@@ -595,10 +621,10 @@ impl<'a> Product<'a> {
         space: &mut Space<'_>,
     ) -> Option<u64> {
         if self.plan == Plan::Groups {
-            let bytes = exceptions::Index::charge(self.columns.keys.len());
-            if space.input(bytes).is_some() {
+            let labels = std::mem::take(&mut self.groups);
+            if let Some((index, bytes)) = labels.exceptions(self.columns.mass, space)? {
                 self.trial.index_bytes = bytes;
-                return self.grouped(walks, calls, meter, space);
+                return self.grouped(index, walks, calls, meter, space);
             }
             self.trial.index_declined = true;
         }
@@ -627,6 +653,7 @@ impl Product<'_> {
         let accepted = product
             .open(walks, meter, space)
             .map(|_| product.certificate(walks, space));
+        let cardinalities = product.groups.cardinalities();
         product.trial.candidate_work = product.candidates.work();
         product.trial.prelude = Some(meter.contact_work());
         if let Some(t) = start {
@@ -645,7 +672,7 @@ impl Product<'_> {
         });
         product
             .trial
-            .report(meter, plan, product.reverse, &product.groups, result);
+            .report(meter, plan, product.reverse, cardinalities, result);
         result
     }
 }
