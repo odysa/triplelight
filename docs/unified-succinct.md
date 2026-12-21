@@ -375,3 +375,37 @@ Run `python3 bench/vldb/unified/succinct/build_panel.py` to check the [294 indiv
 | Sparse 1M | 331.74 | 225.28 | 429.82 | 309.78 | 327.46 | 231.33 |
 
 The packed core has the lowest construction median in all seven cases. Its median uniform process RSS fell from 54.6 to 49.7 MiB, while sparse rose from 93.0 to 93.6 MiB. Sorting and alphabet storage can dominate peak memory. One [10M uniform run](../bench/vldb/unified/succinct/results/scale/a11.csv) checked all six scans, retained the 27,422,136-byte core and built in 0.698 s vs 1.574 s for the earlier A6 run. Whole-process user CPU was 34.52 s and RSS 733.3 MiB. The runs include independent references, occupy different time windows and cannot establish end-to-end ingestion speedups over a production RDF loader.
+
+## A12 signed subject sets and support-sensitive admission
+
+A12 (`cf80d0ff`) keeps the disjoint whole-object decomposition. A row over the shared support H is a sampled bitmap or a sorted packed list with an explicit sign. A negative list represents all of H except its entries. Selected edges leave the residual matrices entirely. `TL_SUCCINCT_SLICES=signed` holds A8 admissions fixed. `TL_SUCCINCT_SLICES=priced` changes admission using the new costs. Both require a nonzero row budget. The research image `TLSUCC05` adds an eight-byte tag per row, with zero for the dense case, a length for inclusions and the top bit set for exclusions. A full row has no payload words. The decoder validates ordinal order, bounds, truncation and zero padding. Older images remain readable.
+
+```mermaid
+flowchart LR
+    X["Sorted SPO"] --> D["Before<br/>whole-O admission priced as dense"]
+    D --> B["Aligned row bitmaps"]
+    D --> R["Residual weighted matrices"]
+    X --> E["After<br/>ordered whole-O candidates"]
+    E --> S["Shared subject support H"]
+    E --> Q["Remaining edges only<br/>weighted matrices"]
+    S --> P["Positive ranks"]
+    S --> N["Excluded ranks"]
+    S --> M["Dense masks"]
+    P --> J["Exact COUNT by set algebra"]
+    N --> J
+    M --> J
+```
+
+**Space and monotonicity.** Write `u=|H|`, let `d` be the fixed cardinality of an OP row and select the smallest lane width `b∈{8,16,32,64}` that represents `u−1`. The charged words for this row, including its tag, are
+
+`1 + min(⌈u/64⌉ + ⌈u/512⌉, ⌈min(d,u−d)/(64/b)⌉)`.
+
+Its key, H, external dictionary and the rest of the store are additional costs. The priced policy caps the sum at `⌊n/8⌋` words and imposes a separate row limit of 4,096. For each admitted label, adding more labels can only increase u. Neither `min(d,u−d)` nor b decreases. Both alternatives in the minimum are nondecreasing. New rows have positive prices. Feasible *frequency prefixes* form an initial interval. Binary search therefore finds the longest affordable prefix in that family. This gives no optimality over arbitrary subsets, query mixes or complete store bytes.
+
+During an SPO pass count each pair degree once per distinct triple and record each subject's earliest incident candidate. A suffix that already exceeds the row cap is permanently infeasible because distinct pair counts can only grow. Drop its keys immediately. At most the row cap plus one live pair counter is needed. A discarded suffix cannot invalidate an earlier subject's minimum incidence in any remaining prefix. The builder knows each selected row’s degree and support size before allocating words. Filling a negative row uses gaps in its ascending ranks.
+
+**Direct operations.** For stored lists A and B, put `h=|A∩B|`. The four positive/negative combinations have cardinalities `h`, `|A|−h`, `|B|−h` and `u−|A|−|B|+h` by inclusion–exclusion. A dense operand can test each entry of the other list and subtract that count from its popcount for a negative list. No query-side complement is materialized. Bitmap and list hybridization are established techniques, including [Chambi et al.](https://arxiv.org/abs/1402.6407) and [Pibiri](https://arxiv.org/abs/1907.01032). The set identities are elementary. The research hypothesis concerns support-dependent pricing, reversible whole-label extraction and the residual weighted ranks.
+
+**Failures and gains.** Use `reverse_panel.py --study frontier-a12-signed` and `--study frontier-a12-priced` for the [fixed admission](../bench/vldb/unified/succinct/results/frontier/a12-signed/) and [repriced](../bench/vldb/unified/succinct/results/frontier/a12-priced/) panels. Both use A11 fused construction and A9 pair seek. Each includes 2,252,800 checked calls plus separate smoke runs. At budget 256, citations went from 225 dense rows at 1,061,808 B to 10 dense and 215 positive rows at 788,952 B. Repricing admitted 31 more positive rows at 788,936 B. None used exclusions. On GO, 79 rows became one dense and 78 positive at 202,872 B, still above the 195,624-byte core.
+
+On citations ranks 65–256, repricing reduced p99 from 165.2 µs with dense rows to 1.92 µs while p50 rose from 333 to 1,375 ns. In the same repriced panel the array, gallop, dense and native p50s were 1,333, 1,250, 209 and 5,187 ns. On ranks 17–64, p50 rose from 84 to 2,666 ns. Dense bitmaps avoid scalar list merging. On GO ranks 1–16 p50 rose from 42 to 1,146 ns. The [4,096-row standalone](../bench/vldb/unified/succinct/results/a12-priced-4096/) shows a different weakness. The repeated synthetic 1M graph fell from 1,547,200 B in the core to 28,280 B. Its 977 subjects and 1,024 objects induce almost full rectangles favorable to exclusions. Reverse common COUNT p50 was 42 ns but forward common COUNT p50 was 47.3 µs. Larger cohorts increase the work of checking rows along the opposite axis. On citations that configuration took 15.96 µs for an SP prefix count, versus 0.29 µs for A11 at 64 rows. All four standalone variants are included in the evidence audit.

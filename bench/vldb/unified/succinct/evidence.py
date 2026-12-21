@@ -11,6 +11,13 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
+A12 = "cf80d0ff52162db3c066bb58c07ac4a44ed69d44"
+SLICES = {
+    "a12-signed-64": A12,
+    "a12-signed-256": A12,
+    "a12-priced-256": A12,
+    "a12-priced-4096": A12,
+}
 REVISIONS = {
     "a1": "2f54243570f4301b9beadb9ac18659e2ab93a4aa",
     "a2": "c4e246349cb642d75965cc6687d12b4d992bd9a4",
@@ -21,6 +28,7 @@ REVISIONS = {
     "a9-64": "daa6cb109b72861e7cc06a902819386108acc42d",
     "a10-64": "1fc1cd87d0b5fc69c51a25627ce35dda5f14c3a4",
     "a11-64": "349dd13b2895d15116029e258f2b22baff6d887b",
+    **SLICES,
 }
 SCALE = {
     "a5-10m": REVISIONS["a5"],
@@ -73,10 +81,11 @@ def audit(path, fixture, version):
     for op, r in rows.items():
         require(0 <= r["p50_ns"] <= r["p95_ns"] <= r["p99_ns"] <= r["ns"], (path, op))
         require(all(value >= 0 for value in r.values()), (path, op))
+    leaves = version.endswith("-64") or version in SLICES
     for order in ("spo", "sop", "pso", "pos", "osp", "ops"):
         r = rows[f"scan_{order}"]
         require(r["calls"] == 1 and r["decoded"] == r["matched"] == n, path)
-        if version.endswith("-64"):
+        if leaves:
             require(r["buffered"] >= n, path)
         elif version in ("a6-10m", "a11-10m"):
             require(r["buffered"] >= n and (r["sorted"] > 0) == (order != "pso"), path)
@@ -89,15 +98,15 @@ def audit(path, fixture, version):
             r = rows[f"{name}_{label}"]
             require(r["calls"] == q, (path, name, label))
             materialized = name in ("adjacency", "seek")
-            if version.endswith("-64") and name == "seek":
+            if leaves and name == "seek":
                 require(r["decoded"] >= r["matched"], path)
-            elif version.endswith("-64") and label == "so" and name in ("intersect", "common"):
+            elif leaves and label == "so" and name in ("intersect", "common"):
                 require(r["decoded"] == 0 or r["decoded"] >= r["matched"], path)
             else:
                 require(r["decoded"] == (r["matched"] if materialized else 0), path)
             if name in ("seek", "contains"):
                 require(r["matched"] == q, path)
-            if version.endswith("-64"):
+            if leaves:
                 if label in ("sp", "po") and name == "common":
                     require(r["sorted"] == 0 and r["buffered"] == 0, path)
             elif label == "sp" or (label == "po" and version != "a1"):
@@ -197,7 +206,11 @@ def replay(version, fixture, source, output):
         timing = "-l" if platform.system() == "Darwin" else "-v"
         with path.open("xb") as out, path.with_suffix(".time").open("xb") as err:
             env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
-            if version.endswith("-64"):
+            if version in SLICES:
+                _, variant, budget = version.split("-")
+                env.update(TL_SUCCINCT_LEAVES=budget, TL_SUCCINCT_SLICES=variant,
+                           TL_SUCCINCT_SEEK="pair", TL_SUCCINCT_BUILD="fused")
+            elif version.endswith("-64"):
                 env["TL_SUCCINCT_LEAVES"] = "64"
             if version == "a11-10m":
                 env["TL_SUCCINCT_BUILD"] = "packed"

@@ -15,7 +15,10 @@ from evidence import DUMPS, HERE, RESULTS, require
 
 NATIVE = "a0a97a7ac4f015b44cf0211fc72bf8ec2d7877ba"
 LIFT = "0a47a2abe4d57a216e6e5a6fcefb093befa17e47"
+SIGNED = "cf80d0ff52162db3c066bb58c07ac4a44ed69d44"
 FRONTIERS = {
+    "frontier-a12-signed": SIGNED,
+    "frontier-a12-priced": SIGNED,
     "frontier-a9": "daa6cb109b72861e7cc06a902819386108acc42d",
     "frontier-a8": "e2382cfa99d6b76aac3fe20b29aa623418597057",
 }
@@ -90,7 +93,7 @@ def inspect(path, probes, cycles=None):
     return by_arm, answers
 
 
-def check_budgets(path, graph, probes, cycles):
+def check_budgets(path, graph, probes, cycles, study):
     lines = path.read_text().splitlines()[:5]
     meta = [dict((k, int(v)) for k, v in (t.split("=") for t in line.split()[1:])) for line in lines]
     n = DUMPS[graph][0]
@@ -99,11 +102,18 @@ def check_budgets(path, graph, probes, cycles):
     for limit, r in zip((16, 64, 256), meta):
         require(r["budget"] == limit and 0 <= r["masks"] <= limit, path)
         require(r["image"] > 0 and 0 <= r["support"] <= r["edges"] <= n, path)
-        require(r["masks"] * 8 * ((r["support"] + 63) // 64) <= n, path)
+        if study.startswith("frontier-a12-"):
+            require(r["dense"] + r["included"] + r["excluded"] == r["masks"], path)
+            require(8 * r["masks"] <= r["slice_bytes"] <= r["image"], path)
+        if study == "frontier-a12-priced":
+            require(r["slice_bytes"] <= n, path)
+        else:
+            require(r["masks"] * 8 * ((r["support"] + 63) // 64) <= n, path)
     return meta[:4]
 
 
-def summarize(directory, out, frontier):
+def summarize(directory, out, study):
+    frontier = study in FRONTIERS
     table = csv.writer(out, lineterminator="\n")
     table.writerow((
         "policy", "fixture", "group", "arm", "calls_per_round", "nonempty", "matched",
@@ -118,7 +128,7 @@ def summarize(directory, out, frontier):
             if frontier:
                 smoke = directory / "smoke" / f"{name}.csv"
                 inspect(smoke, 32, 1)
-                require(check_budgets(smoke, name, 32, 1) == check_budgets(path, name, 512, 2), name)
+                require(check_budgets(smoke, name, 32, 1, study) == check_budgets(path, name, 512, 2, study), name)
             if reference is None:
                 reference = answers
             require(reference == answers, (name, policy, "answer mismatch"))
@@ -189,7 +199,10 @@ def replay(output, data, study):
                 path.mkdir(exist_ok=True)
                 timing = "-l" if platform.system() == "Darwin" else "-v"
                 env = {"RAYON_NUM_THREADS": "1", "TMPDIR": temp}
-                if study == "frontier-a9":
+                if study.startswith("frontier-a12-"):
+                    env["TL_SUCCINCT_SLICES"] = study.rsplit("-", 1)[-1]
+                    env["TL_SUCCINCT_BUILD"] = "fused"
+                if study == "frontier-a9" or study.startswith("frontier-a12-"):
                     env["TL_SUCCINCT_SEEK"] = "pair"
                 if study == "a8-64":
                     env["TL_SUCCINCT_LEAVES"] = "64"
@@ -221,4 +234,4 @@ if __name__ == "__main__":
             parser.error("replay needs both --data and --output")
         replay(args.output, args.data, args.study)
         folder = args.output
-    summarize(folder, sys.stdout, args.study in FRONTIERS)
+    summarize(folder, sys.stdout, args.study)
