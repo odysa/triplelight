@@ -5,6 +5,7 @@ use crate::QueryErrorKind;
 mod accounting;
 mod record;
 pub use accounting::MemoryReport;
+pub(crate) use accounting::Replacement;
 pub(crate) mod spill;
 #[cfg(test)]
 mod tests;
@@ -62,6 +63,13 @@ pub(crate) enum SpillGrowth {
     Certified,
     LengthBits,
     LengthRank,
+    Contract,
+    #[cfg(test)]
+    Shrink,
+    #[cfg(test)]
+    DenyRows,
+    #[cfg(test)]
+    DenyTags,
     #[cfg(test)]
     Smaller,
     #[cfg(test)]
@@ -74,6 +82,14 @@ pub(crate) enum SpillGrowth {
     RingOnly,
     #[cfg(test)]
     NoGrowth,
+}
+
+impl SpillGrowth {
+    pub(crate) fn contracts(self) -> bool {
+        #[cfg(test)]
+        if matches!(self, Self::Shrink | Self::DenyRows | Self::DenyTags) { return true; }
+        self == Self::Contract
+    }
 }
 
 /// A byte budget for one query's working memory (#110). Operators charge it for the structures they build (BGP
@@ -179,6 +195,16 @@ impl MemoryBudget {
     #[must_use]
     pub fn with_spill_length_growth(mut self, enumerative: bool) -> Self {
         self.spill_growth = if enumerative { SpillGrowth::LengthRank } else { SpillGrowth::LengthBits };
+        self
+    }
+    /// Experimental. Before opening the last contributing partition,
+    /// replace the two tagged header arrays only when doing so admits
+    /// a longer result. Includes staged growth and residual lengths
+    /// where supported. Does not enable spilling, streaming or a codec.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_contracting_spill_growth(mut self) -> Self {
+        self.spill_growth = SpillGrowth::Contract;
         self
     }
     pub(crate) fn spill_growth(&self) -> SpillGrowth { self.spill_growth }

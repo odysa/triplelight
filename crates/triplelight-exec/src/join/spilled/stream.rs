@@ -280,32 +280,37 @@ fn probe_pairs(
         let flipped = l.rows(p) < r.rows(p);
         let (build, probe) = if flipped { (l, r) } else { (r, l) };
         let protect = protect_prefix && Some(p) != last;
+        let packed = if budget.try_packed_index() {
+            let plan = spill::packed::Plan::measure(build, probe, p)
+                .unwrap_or_else(|e| storage_failure(e));
+            budget.index_decision(plan.is_some());
+            plan
+        } else {
+            None
+        };
         output.begin_pair(
             width,
+            (build.rows(p), packed.as_ref().map(|plan| plan.bytes())),
             (p + 1..parts).map(|f| {
                 let left = l.extent(f);
                 let right = r.extent(f);
                 if left.0 < right.0 { left } else { right }
             }),
+            &check,
         );
-        if budget.try_packed_index() {
-            let plan = spill::packed::Plan::measure(build, probe, p)
-                .unwrap_or_else(|e| storage_failure(e));
-            budget.index_decision(plan.is_some());
-            if let Some(plan) = plan {
-                retained::join(
-                    budget,
-                    key,
-                    width,
-                    build.rows(p),
-                    plan,
-                    flipped,
-                    protect,
-                    &mut output,
-                    &check,
-                );
-                continue;
-            }
+        if let Some(plan) = packed {
+            retained::join(
+                budget,
+                key,
+                width,
+                build.rows(p),
+                plan,
+                flipped,
+                protect,
+                &mut output,
+                &check,
+            );
+            continue;
         }
         let mut index = Index::new(budget, key, build.rows(p), width);
         // One buffered reader + record bytes, one decoded row, one
