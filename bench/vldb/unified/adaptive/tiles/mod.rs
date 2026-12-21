@@ -1,6 +1,5 @@
 //! Nonempty 64 by 64 local submatrices. Each masked tile is serialized
 //! directly, including optional copies and exact opposite-group summaries.
-mod cut;
 mod plan;
 use super::{
     image::{guard, Field, Input, Sink},

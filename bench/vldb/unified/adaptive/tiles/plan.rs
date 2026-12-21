@@ -2,8 +2,8 @@
 //! endpoint either probes only relevant groups of eight owner masks or
 //! reads an explicit copy of its missing neighbors. All three decisions
 //! share one capacitated cut, with no vertex per edge.
+use super::super::cut::{Network, HARD};
 use super::super::packed::ones;
-use super::cut::{Network, HARD};
 
 pub(super) type Masks = [[u64; 64]; 2];
 pub(super) type Demand = [[u16; 64]; 2];

@@ -1,5 +1,6 @@
 //! Experimental predicate-local, bidirectional edge ownership. The only
 //! dependency is the shared ID relation contract.
+mod cut;
 mod image;
 mod matrix;
 mod packed;
@@ -23,6 +24,8 @@ pub enum Strategy {
     Adjacent,
     Matched,
     Margins,
+    Cover,
+    Dual,
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -9,7 +9,31 @@ use super::super::{
 use crate::contract::Work;
 use std::io;
 
-fn correction(shape: u8) -> Option<u64> {
+pub(super) fn cells(edges: &[[u32; 2]], mut visit: impl FnMut(usize, usize, u8)) {
+    for band in edges.chunk_by(|a, b| a[0] >> 1 == b[0] >> 1) {
+        let row = band[0][0] as usize >> 1;
+        let split = band.partition_point(|edge| edge[0] & 1 == 0);
+        let mut a = band[..split].iter().peekable();
+        let mut b = band[split..].iter().peekable();
+        loop {
+            let lower = a.peek().map_or(u32::MAX, |r| r[1] >> 1);
+            let upper = b.peek().map_or(u32::MAX, |r| r[1] >> 1);
+            let col = lower.min(upper);
+            if col == u32::MAX {
+                break;
+            }
+            let mut shape = 0;
+            for it in [&mut a, &mut b] {
+                while let Some(&[i, j]) = it.next_if(|r| r[1] >> 1 == col) {
+                    shape |= 1 << ((i & 1) * 2 + (j & 1));
+                }
+            }
+            visit(row, col as usize, shape);
+        }
+    }
+}
+
+pub(super) fn correction(shape: u8) -> Option<u64> {
     match shape {
         6 | 14 => Some(1),
         9 | 11 | 13 => Some(0),
@@ -34,33 +58,14 @@ impl Corrections {
         let mut active = dims.map(|n| vec![0; n.div_ceil(128)]);
         let mut keys = Vec::new();
         let mut flips = Vec::new();
-        for band in edges.chunk_by(|a, b| a[0] >> 1 == b[0] >> 1) {
-            let row = band[0][0] as usize >> 1;
-            let split = band.partition_point(|edge| edge[0] & 1 == 0);
-            let mut a = band[..split].iter().peekable();
-            let mut b = band[split..].iter().peekable();
-            loop {
-                let lower = a.peek().map_or(u32::MAX, |r| r[1] >> 1);
-                let upper = b.peek().map_or(u32::MAX, |r| r[1] >> 1);
-                let col = lower.min(upper);
-                if col == u32::MAX {
-                    break;
-                }
-                let mut shape = 0;
-                for it in [&mut a, &mut b] {
-                    while let Some(&[i, j]) = it.next_if(|r| r[1] >> 1 == col) {
-                        shape |= 1 << ((i & 1) * 2 + (j & 1));
-                    }
-                }
-                if let Some(flip) = correction(shape) {
-                    let col = col as usize;
-                    mark(&mut active[0], row);
-                    mark(&mut active[1], col);
-                    keys.push((row * columns + col) as u64);
-                    flips.push(flip);
-                }
+        cells(edges, |row, col, shape| {
+            if let Some(flip) = correction(shape) {
+                mark(&mut active[0], row);
+                mark(&mut active[1], col);
+                keys.push((row * columns + col) as u64);
+                flips.push(flip);
             }
-        }
+        });
         if keys.is_empty() {
             active = [vec![], vec![]];
         }

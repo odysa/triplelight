@@ -1,5 +1,6 @@
 //! One physical stream of slots. A slot is either a single sparse edge
 //! or a local tile. The reverse directory points to those same slots.
+mod cover;
 mod directory;
 mod margins;
 mod pairing;
@@ -9,8 +10,17 @@ use super::{
 };
 use crate::contract::Work;
 use directory::Directory;
-use pairing::Completion;
+
 use std::{io, ops::Range};
+
+#[derive(Clone, Copy)]
+struct Completion(isize);
+
+impl Completion {
+    fn at(self, slot: usize) -> usize {
+        slot.checked_add_signed(self.0).unwrap()
+    }
+}
 
 pub(super) struct Matrix {
     directory: Directory,
@@ -73,7 +83,7 @@ impl Matrix {
         } else {
             None
         };
-        let directory = Directory::build(dims, &pairs, policy, |j| demand(1, j));
+        let directory = Directory::build(dims, &pairs, policy, demand);
         Self { directory, tiles }
     }
 
@@ -110,7 +120,7 @@ impl Matrix {
 
     pub(super) fn open(src: &mut Input, dims: [usize; 2], count: usize) -> io::Result<Self> {
         let tiled = src.u8()?;
-        guard(tiled <= 3)?;
+        guard(tiled <= 4)?;
         let dims = if tiled == 1 { block_counts(dims) } else { dims };
         let directory = Directory::open(src, dims, tiled)?;
         let len = directory.len();
@@ -140,10 +150,10 @@ pub(super) struct Stripe<'a> {
 impl Stripe<'_> {
     pub(super) fn word(&mut self, work: &mut Work) -> Option<(usize, u64)> {
         while self.slots.start < self.slots.end {
-            let (slot, target) = self
-                .matrix
-                .directory
-                .target(self.side, self.slots.start, work);
+            let (slot, target) =
+                self.matrix
+                    .directory
+                    .target(self.side, self.slots.start, self.copy, work);
             self.slots.start += 1;
             let (base, mut bits) = if self.blocks {
                 let base = target * 64;
@@ -177,7 +187,7 @@ impl Stripe<'_> {
                     let n = self
                         .matrix
                         .directory
-                        .target(self.side, self.slots.start, work)
+                        .target(self.side, self.slots.start, self.copy, work)
                         .1;
                     if n >= base + 64 {
                         break;
@@ -203,7 +213,11 @@ impl Stripe<'_> {
     pub(super) fn next(&mut self, work: &mut Work) -> Option<usize> {
         if self.matrix.tiles.is_none() && !self.blocks {
             let i = self.slots.next()?;
-            let rank = self.matrix.directory.target(self.side, i, work).1;
+            let rank = self
+                .matrix
+                .directory
+                .target(self.side, i, self.copy, work)
+                .1;
             return (rank < self.limits.end).then_some(rank);
         }
         if self.bits == 0 {

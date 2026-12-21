@@ -7,6 +7,7 @@ use super::super::{
     packed::{lower, Packed},
     Prices,
 };
+use super::Completion;
 use crate::contract::Work;
 use std::io;
 
@@ -175,10 +176,7 @@ impl Pairing {
         });
         let &entry = self.copies.get(i)?;
         work.read_bytes += 8;
-        (entry >> 32 == col as u64).then_some(Completion {
-            start,
-            bit: (entry as u32) as usize,
-        })
+        (entry >> 32 == col as u64).then_some(Completion((entry as u32) as isize - start as isize))
     }
 
     pub(super) fn lanes(&self, tag: usize, work: &mut Work) -> [usize; 2] {
@@ -191,7 +189,7 @@ impl Pairing {
     }
 
     pub(super) fn low(&self, c: Completion, slot: usize, work: &mut Work) -> usize {
-        self.bits.get(c.bit + (slot - c.start), work) as usize
+        self.bits.get(c.at(slot), work) as usize
     }
 
     pub(super) fn save(&self, sink: &mut Sink) -> io::Result<()> {
@@ -236,12 +234,6 @@ impl Pairing {
             bits,
         })
     }
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct Completion {
-    start: usize,
-    bit: usize,
 }
 
 #[cfg(test)]

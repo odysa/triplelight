@@ -1,5 +1,5 @@
 //! A capacitated directed graph. Node 0 is the source, node 1 the sink.
-//! The input is bounded by one tile. Capacities are integral.
+//! The graph can contain a full relation. Augment on a heap stack.
 use std::collections::VecDeque;
 
 pub(super) const HARD: u64 = 1 << 61;
@@ -87,40 +87,49 @@ impl Network {
         self.0[1].distance != usize::MAX
     }
 
-    fn push(&mut self, v: usize, limit: u64) -> u64 {
-        if v == 1 {
-            return limit;
-        }
-        while self.0[v].next < self.0[v].edges.len() {
-            let i = self.0[v].next;
-            let Arc {
-                to,
-                reverse,
-                remaining,
-            } = self.0[v].edges[i];
-            if remaining != 0 && self.0[to].distance == self.0[v].distance + 1 {
-                let sent = self.push(to, limit.min(remaining));
-                if sent > 0 {
-                    self.0[v].edges[i].remaining -= sent;
-                    self.0[to].edges[reverse].remaining += sent;
-                    return sent;
+    fn push(&mut self, path: &mut Vec<(usize, usize, u64)>) -> u64 {
+        path.clear();
+        let mut v = 0;
+        let mut limit = HARD;
+        loop {
+            if v == 1 {
+                for &(from, edge, _) in path.iter() {
+                    let Arc { to, reverse, .. } = self.0[from].edges[edge];
+                    self.0[from].edges[edge].remaining -= limit;
+                    self.0[to].edges[reverse].remaining += limit;
                 }
+                return limit;
             }
-            self.0[v].next += 1;
+            let i = self.0[v].next;
+            if let Some(&Arc { to, remaining, .. }) = self.0[v].edges.get(i) {
+                if remaining != 0 && self.0[to].distance == self.0[v].distance + 1 {
+                    path.push((v, i, limit));
+                    v = to;
+                    limit = limit.min(remaining);
+                } else {
+                    self.0[v].next += 1;
+                }
+            } else if let Some((parent, index, prior)) = path.pop() {
+                self.0[parent].next = index + 1;
+                v = parent;
+                limit = prior;
+            } else {
+                return 0;
+            }
         }
-        0
     }
 
     pub(super) fn solve(mut self) -> (u64, Vec<bool>) {
         let mut price = 0;
+        let mut path = vec![];
         while self.levels() {
             loop {
-                let sent = self.push(0, HARD);
+                let sent = self.push(&mut path);
                 if sent == 0 {
                     break;
                 }
                 price += sent;
-                assert!(price < HARD, "no feasible tile plan");
+                assert!(price < HARD, "no feasible plan");
             }
         }
         (
@@ -131,4 +140,17 @@ impl Network {
                 .collect(),
         )
     }
+}
+
+#[test]
+fn long_transition_path_has_no_recursive_depth_limit() {
+    let mut net = Network::new();
+    let mut old = 0;
+    for _ in 0..65536 {
+        let next = net.node();
+        net.arc(old, next, 7);
+        old = next;
+    }
+    net.arc(old, 1, 9);
+    assert_eq!(net.solve().0, 7);
 }

@@ -253,34 +253,45 @@ fn main() {
         "six" => panel::<Copies<6>>(&rows, q, Copies::build),
         "auto" => panel::<Relation>(&rows, q, Relation::build),
         "sparse" | "tiled" | "trained" | "copy" | "adjacent" | "matched" | "trained_pairs"
-        | "complete" | "margins" => panel::<Relation>(&rows, q, |rows| {
-            let strategy = match arm.as_str() {
-                "sparse" => Strategy::Sparse,
-                "adjacent" => Strategy::Adjacent,
-                "margins" => Strategy::Margins,
-                "matched" | "trained_pairs" | "complete" => Strategy::Matched,
-                _ => Strategy::Tiled,
-            };
-            let options = Policy {
-                strategy,
-                replicas: matches!(arm.as_str(), "copy" | "complete"),
-                ..Policy::default()
-            };
-            if matches!(
-                arm.as_str(),
-                "sparse" | "tiled" | "adjacent" | "matched" | "margins"
-            ) {
-                return Relation::with_policy(rows, options, |_, _, _| 1);
-            }
-            let mut heat = BTreeMap::<_, u16>::new();
-            for [s, p, o] in trace(rows, 4096, 0x154837) {
-                *heat.entry((p, false, s)).or_default() += 1;
-                *heat.entry((p, true, o)).or_default() += 1;
-            }
-            Relation::with_policy(rows, options, |p, r, id| {
-                heat.get(&(p, r, id)).copied().unwrap_or(0)
+        | "complete" | "margins" | "cover" | "trained_cover" | "dual" => {
+            panel::<Relation>(&rows, q, |rows| {
+                let strategy = match arm.as_str() {
+                    "sparse" => Strategy::Sparse,
+                    "adjacent" => Strategy::Adjacent,
+                    "margins" => Strategy::Margins,
+                    "cover" | "trained_cover" => Strategy::Cover,
+                    "dual" => Strategy::Dual,
+                    "matched" | "trained_pairs" | "complete" => Strategy::Matched,
+                    _ => Strategy::Tiled,
+                };
+                let mut options = Policy {
+                    strategy,
+                    replicas: matches!(
+                        arm.as_str(),
+                        "copy" | "complete" | "cover" | "trained_cover" | "dual"
+                    ),
+                    ..Policy::default()
+                };
+                if matches!(arm.as_str(), "cover" | "dual") {
+                    options.prices.build_record = 0;
+                    return Relation::with_policy(rows, options, |_, _, _| 0);
+                }
+                if matches!(
+                    arm.as_str(),
+                    "sparse" | "tiled" | "adjacent" | "matched" | "margins"
+                ) {
+                    return Relation::with_policy(rows, options, |_, _, _| 1);
+                }
+                let mut heat = BTreeMap::<_, u16>::new();
+                for [s, p, o] in trace(rows, 4096, 0x154837) {
+                    *heat.entry((p, false, s)).or_default() += 1;
+                    *heat.entry((p, true, o)).or_default() += 1;
+                }
+                Relation::with_policy(rows, options, |p, r, id| {
+                    heat.get(&(p, r, id)).copied().unwrap_or(0)
+                })
             })
-        }),
+        }
         _ => panic!("unknown arm"),
     }
 }

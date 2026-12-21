@@ -22,7 +22,7 @@ fn checked(rows: &[Triple], mode: Strategy, copies: bool) -> Relation {
         size.payload + size.navigation + size.replicas + size.framing,
         bytes.len() as u64
     );
-    if !copies {
+    if !copies && !matches!(mode, Strategy::Cover | Strategy::Dual) {
         assert_eq!(size.replicas, 0);
     }
     let loaded = Relation::open(&bytes).unwrap();
@@ -151,6 +151,8 @@ fn all_binary_relations_orders_prefixes_ranges_and_mixed_tail_pairs() {
             (Strategy::Matched, false),
             (Strategy::Matched, true),
             (Strategy::Margins, false),
+            (Strategy::Cover, true),
+            (Strategy::Dual, true),
         ] {
             let r = checked(&rows, mode, replicas);
             for order in ORDERS {
@@ -213,6 +215,8 @@ fn multi_tile_boundaries_and_disjoint_global_coordinates() {
         Strategy::Adjacent,
         Strategy::Matched,
         Strategy::Margins,
+        Strategy::Cover,
+        Strategy::Dual,
     ] {
         for copies in [false, true] {
             let r = checked(&rows, mode, copies);
