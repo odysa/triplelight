@@ -64,9 +64,17 @@ pub(super) fn start<T: Index + Send + Sync + 'static>(
     let start = Instant::now();
     let snapshot = Bridge::open(index, params.terms, &receipt)?;
     let verify_ns = start.elapsed().as_nanos();
+    let windows = std::env::var_os("TL_RELATION_WINDOW");
+    let snapshot = match windows.as_deref() {
+        None => snapshot,
+        Some(policy) if policy == "tiny" => snapshot.with_windows(bridge::Windows::Tiny),
+        Some(policy) if policy == "wide" => snapshot.with_windows(bridge::Windows::Wide),
+        Some(policy) if policy == "adaptive" => snapshot.with_windows(bridge::Windows::Adaptive),
+        _ => return Err(invalid("unknown retained window")),
+    };
     let work = snapshot.startup();
     let record = json!({
-        "format":"relation-worker-v1", "engine":snapshot.name(), "size":size,
+        "format":"relation-worker-v1", "window":windows.as_deref().and_then(|s| s.to_str()), "engine":snapshot.name(), "size":size,
         "open_ns":open_ns, "verify_ns":verify_ns, "rows":snapshot.rows(),
         "metered":snapshot.metered(), "startup":{"decoded":work.decoded, "read_bytes":work.read_bytes,
         "buffered":work.buffered, "sorted":work.sorted}

@@ -1,9 +1,11 @@
 //! Adapt an infallible ordered relation to bounded, pull-based TripleBatch
 //! scans. Each page resumes at at most three disjoint successor intervals.
+mod window;
 use crate::meter::{Action, Call, Meter};
 use production::contract::{Index, Order, Triple, Work};
 use std::io;
 use triplelight::model::{Perm, TermId, TripleBatch};
+pub use window::Windows;
 
 const PAGE: usize = 4096;
 

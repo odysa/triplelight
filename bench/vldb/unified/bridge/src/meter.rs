@@ -42,6 +42,7 @@ pub(crate) enum Action {
     Seek,
     Visit,
     Resume,
+    Window,
 }
 
 fn add(counter: &AtomicU64, n: u64) {
@@ -55,10 +56,13 @@ impl Meter {
         match call.kind {
             Action::Count => add(&self.counts, 1),
             Action::Seek => add(&self.seeks, 1),
-            Action::Visit | Action::Resume => add(&self.visits, 1),
+            Action::Visit | Action::Resume | Action::Window => add(&self.visits, 1),
         }
         if matches!(call.kind, Action::Resume) {
             add(&self.resumes, 1);
+        }
+        if matches!(call.kind, Action::Window) {
+            add(&self.buffered, call.streamed);
         }
         add(&self.streamed, call.streamed);
         add(&self.read_bytes, call.work.read_bytes);

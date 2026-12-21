@@ -11,6 +11,7 @@ pub use http::serve;
 use http::{entailment_arg, load};
 use meter::Meter;
 pub use meter::Totals;
+pub use ordered::Windows;
 use ordered::{Read, Relation};
 use production::{
     Terms,
@@ -20,7 +21,7 @@ use std::{io, path::Path};
 use triplelight::{
     model::{Perm, TermId, TripleBatch},
     rdf::{Term, TermRef},
-    storage::{Dictionary, Probe, Snapshot},
+    storage::{Dictionary, FrameAccess, Probe, Snapshot},
 };
 
 pub struct Bridge {
@@ -30,6 +31,7 @@ pub struct Bridge {
     metered: bool,
     startup: Work,
     meter: Option<Meter>,
+    windows: Option<Windows>,
 }
 
 impl Bridge {
@@ -49,7 +51,14 @@ impl Bridge {
             metered: T::METERED,
             startup,
             meter: None,
+            windows: None,
         })
+    }
+
+    /// Allow a path probe to retain bounded successor intervals after admission.
+    pub fn with_windows(mut self, policy: Windows) -> Self {
+        self.windows = Some(policy);
+        self
     }
 
     pub fn name(&self) -> &'static str {
@@ -133,6 +142,18 @@ impl Snapshot for Bridge {
     }
     fn probe(&self, p: Perm) -> Box<dyn Probe + '_> {
         Box::new(self.read(p))
+    }
+
+    fn frame_probe(
+        &self,
+        order: Perm,
+        _: FrameAccess,
+        reserve: &mut dyn FnMut(usize) -> bool,
+    ) -> Box<dyn Probe + '_> {
+        match self.windows {
+            Some(policy) => policy.probe(self.read(order), reserve),
+            None => self.probe(order),
+        }
     }
 
     // Index::intersect may allocate the whole left input. With no
