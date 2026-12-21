@@ -49,9 +49,8 @@ def worker_data(checkout, receipts, directory):
     return observed, digest(encoded(hashes))
 
 
-def comparisons(records, controls, reference, engine):
+def reference_details(records, controls, reference):
     detail, counts, counters = Counter(), Counter(), Counter()
-    modes = {m: Counter() for m in MODES}
     for target in controls:
         row = records[target.query]
         counts[row["status"]] += 1
@@ -69,6 +68,16 @@ def comparisons(records, controls, reference, engine):
             if target.tier == "blank":
                 detail["blank_responses"] += int(row.get("bag", {}).get("status") == "unsupported_bnode"
                                                   or bool(row.get("bag", {}).get("blank_nodes")))
+    require(sum(counts.values()) == len(controls))
+    return dict(assigned=len(controls), outcomes=counts, checks=detail,
+                work={k: counters[k] for k in COUNTERS})
+
+
+def comparisons(records, controls, reference, engine):
+    details = reference_details(records, controls, reference)
+    modes = {m: Counter() for m in MODES}
+    for target in controls:
+        row = records[target.query]
         for mode in MODES:
             previous = engine[mirror(target.query), mode]
             if row["status"] != "ok":
@@ -80,10 +89,8 @@ def comparisons(records, controls, reference, engine):
             else:
                 status = "mismatch"
             modes[mode][status] += 1
-    require(sum(counts.values()) == len(controls))
     require(all(sum(row.values()) == len(controls) for row in modes.values()))
-    return dict(assigned=len(controls), outcomes=counts, checks=detail, workers=modes,
-                work={k: counters[k] for k in COUNTERS})
+    return dict(details, workers=modes)
 
 
 def reduce(checkout, receipts, directory, workers, expected):

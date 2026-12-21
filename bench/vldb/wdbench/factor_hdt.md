@@ -30,6 +30,82 @@ flowchart LR
     end
 ```
 
+## Results on the mapped graph
+
+The independent source worker completed all 47 counts. Every
+one of the [423 earlier native COUNT results](../../results/optional-hdt/report.json)
+matches its reference, across all nine settings. The benchmark
+questions were SELECT * queries. The comparison counts answers
+to their scalar mirrors separately and adds **no** original
+SELECT completions for an oversized bag.
+
+| Prior evidence | Queries | Independent scalar | Complete SELECT bag | SELECT over 100,000 rows | Native COUNT matches |
+|---|---:|---:|---:|---:|---:|
+| Matched typed bags | 26 | 26 | 26 | 0 | 234 |
+| Blank-node length controls | 3 | 3 | 3 | 0 | 27 |
+| Native lengths only | 11 | 11 | 0 | 11 | 99 |
+| Earlier memory refusals | 7 | 7 | 0 | 7 | 63 |
+
+All 26 comparable typed bags matched the prior Jena answers.
+The three complete bags containing blank nodes retain only
+length credit. All eleven previously native-only lengths matched.
+There were no missing, malformed, timed out, unsupported or
+overflowing independent counts. All 47 fit in unsigned 64 bits.
+
+The [component audit](../../results/optional-hdt/products.json)
+found that the seven earlier memory refusals each have two
+disjoint components. Their counts sum to 744,927,942,087
+SELECT occurrences from 82,508,043 independently enumerated
+component occurrences. The ratio of those sums is 9,028.55.
+It describes output expansion. No speedup, peak memory
+ratio or total work ratio follows from it. For one query both component counts fit the 100,000-row
+limit while the product exceeds it. For the other six, at
+least one component already exceeds that limit.
+
+The [output audit](../../results/optional-hdt/bounds.json)
+also excludes each of those seven under the 32 MiB JSON limit
+and under a conditional one-buffer 1 GiB model described below.
+Summing separately across the seven outputs gives at least
+71,049,297,674,964 bytes of uncompressed JSON and a modeled
+41,803,600,394,216 bytes for whole fixed-width row buffers.
+The sums cover separate outputs with independent budgets. Of the eleven native-length cases, three exceed
+the relaxed JSON limit as well as the row limit. The remaining
+eight are excluded by rows alone under these tests.
+
+### Required and optional bindings
+
+In the [29 complete bags](../../results/optional-hdt/summary.json)
+the verifier inspected all 122,293 rows. All contained every
+mandatory variable. Each of these 29 queries has one distinct
+mandatory variable. Of 486,781 optional-only slots, 272,581
+contained a term and 214,200 were unbound. In total 67,646
+rows lacked at least one optional value. The byte floor uses
+only mandatory names. For the 18 oversized results, mandatory
+presence follows from the accepted algebra. The verifier did
+not materialize their full rows to measure optional presence.
+
+### Mapping controls and observed exposure
+
+The run applied the full `derived-55-v1` dictionary view to
+the published HDT. At startup [HdtVariant](jena/HdtVariant.java)
+checked 55 object-only replacements, their uniqueness, absence
+of alias collisions in every dictionary role and 56 distinct
+reverse-index triples against the forward index. These startup
+checks are separate from query observations. Across the 47
+queries no object constant requested a hidden spelling or
+replacement spelling, and none of the 119,934,079 returned
+search hits used a mapped object. The 36,716,605 searches
+include estimates used for ordering. A repeated hit counts
+each time it is visited. Internal reads inside an index and
+startup verification are outside the visit counter.
+
+Thus the mapping was active and these query visits never
+encountered a changed object. This observation concerns
+these queries and this traversal. It does not establish
+equivalence of the original and derived graphs. The separate
+generated replacement test exercises both hidden and visible
+values.
+
 ## Reference semantics
 
 Use [ARQ syntax traversal](https://jena.apache.org/documentation/query/manipulating_sparql_using_arq.html)
@@ -187,14 +263,156 @@ cmp "$P/schedule.json" "$OUT/schedule.json"
 python3 -B -m unittest discover -s "$B" -p test_factor_hdt.py
 ```
 
+### Reproduce the independent answer and limit checks
+
+Follow the [query and graph preparation](README.md) for the
+[pinned WDBench checkout](https://github.com/MillenniumDB/WDBench/tree/6767ee2612ad0cde510c3e2791f4ad7acf7794ab),
+the [published HDT](https://zenodo.org/records/13741626) and
+the [Jena runtime](README.md#independent-answers-from-apache-jena).
+Keep the 32 locked runtime jars under `$TOOL/lib`. If the
+private reverse index is missing, create it once in an empty
+directory on a filesystem with sufficient scratch space.
+
+```sh
+python3 -B "$B/hdt.py" "$HDT" "$INDEX" --tool "$TOOL" --heap-mb 1536 \
+  --chunk-kib 65536 --build-timeout 21600
+```
+
+Retain the index and receipt together. The registration
+pins the HDT SHA-256 and published MD5, the reverse index
+SHA-256 and the [mapping](variant.json) SHA-256. Collection
+requires 1,253,567,798 triples and 92,498,623 subjects. The
+recorded run used OpenJDK 21.0.1.
+
 Use a dedicated read-only window with `STOP` formatted as
-`YYYY-MM-DDTHH:MM:SS` in UTC. Set `WORKERS` to the preceding
-private 423-attempt capture and `COMPARISON` to its own
-reduced report. The comparison revalidates that capture.
+`YYYY-MM-DDTHH:MM:SS` in UTC. The following commands after
+registration need no TripleLight binary or historical private
+worker files. They use the checked-in receipt summaries to
+identify the query set and score prior controls.
 
 ```sh
 nice -n 10 python3 -B "$S" capture "$CHECKOUT" "$R" "$OUT/schedule.json" \
   --private "$OUT/private" --hdt "$HDT" --index "$INDEX" --tool "$TOOL" --stop "$STOP"
+python3 -B "$B/factor_hdt_summary.py" "$CHECKOUT" "$R" "$OUT/private" "$OUT/summary.json"
+cmp "$P/summary.json" "$OUT/summary.json"
+python3 -B -m unittest discover -s "$B" -p 'test_factor_hdt*.py'
+```
+
+The [standalone summary](factor_hdt_summary.py) includes the
+product and bound tables, the required-binding audit and the
+original controls. It omits compiler hashes and process-specific
+metadata. Its `outcomes` digest commits to the registered
+order, query digests, statuses, canonical typed scalar digests,
+bag decisions and available typed bag digests. It excludes
+blank-node labels and traversal counters. For this run that
+digest is
+`b5fa165d8a7c67be85204dc8978efb2d8915224a97c78e3fa4d874a849f8ed0d`.
+The full summary also includes the visit and search counts.
+Report a different status or count explicitly if a replay
+cannot complete in its window.
+
+### Compare the nine native controls separately
+
+To compare all 423 native trials, follow the
+[previous replay](factor_compressed_verified.md). Set
+`WORKERS` to its private capture and `COMPARISON` to the
+matching aggregate produced from that capture. The checker
+replays each worker response and its accounting records.
+A new run can change memory samples, archive hashes and
+compiler metadata. Compare its grouped outcomes and the
+standalone answer digest separately.
+
+```sh
 python3 -B "$S" reduce "$CHECKOUT" "$R" "$OUT/report.json" \
   --private "$OUT/private" --workers "$WORKERS" --comparison "$COMPARISON"
+```
+
+## Cross-checking Cartesian multiplicity
+
+The [component audit](factor_hdt_products.py) compares the
+original text classifier against independently compiled ARQ
+components. All seven requests previously refused for memory
+have disconnected components. The remaining forty are
+connected. This is a syntax observation on the fixed scope.
+It cannot by itself identify the cause of a memory refusal.
+
+For each successful connected evaluation, the number of
+complete component witnesses equals the answer length. For
+two components with respective sizes a and b, the reference
+reports S = a+b complete component witnesses and the output
+count P = ab. Thus S²−4P must be a nonnegative exact square,
+the square root must have the same parity as S and both
+recovered component sizes must be nonnegative integers.
+Reconstruct them privately and check both identities.
+No individual cardinalities enter the public comparison.
+
+The sum and product come from the same reference execution.
+The arithmetic check can detect inconsistent counters. It
+cannot detect every mistaken enumeration. Independent support
+for the counts comes from evaluating the pinned graph under
+the separate access and mapping rules above. The aggregate
+classification compares the full product and the larger
+component against the same 100,000-row limit as the earlier
+SELECT receipts. Fitting the row limit alone says nothing
+about fitting the byte or memory limit.
+
+After reducing the reference, regenerate this aggregate from
+the same private archive without reopening the graph. The two
+separate tables record the digest of `report.json`. Their
+content apart from that link is also in `summary.json`.
+
+```sh
+python3 -B "$B/factor_hdt_products.py" "$CHECKOUT" "$R" "$OUT/private" \
+  "$OUT/report.json" "$OUT/products.json"
+python3 -B -m unittest discover -s "$B" -p test_factor_hdt_products.py
+```
+
+## Limits on a complete SELECT
+
+The [output audit](factor_hdt_bounds.py) uses the independent
+multiplicity N and the original SELECT * syntax. Separate three
+questions.
+
+1. Would N exceed the protocol's 100,000 rows?
+2. Must its uncompressed JSON exceed 32 MiB even under a
+   deliberately relaxed syntax?
+3. Would one full fixed-width ID-row buffer exceed the 1 GiB
+   query budget under this executor's pricing convention?
+
+Every successful mandatory triple binds its variables. No
+accepted optional group can remove those bindings. Check
+this invariant on the complete bags as well. For the second
+question write M for the **distinct** mandatory variable names,
+without the question mark. They are all of the form x followed
+by ASCII digits. In the [SPARQL 1.1 JSON bindings array](https://www.w3.org/TR/sparql11-results-json/),
+relax each term to the shortest type tag and an empty string
+value. Its fields still need at least the 25 UTF-8 bytes in
+`{"type":"uri","value":""}`. The relaxation need not denote
+a valid IRI. Use two more quotes around each variable name,
+a colon, commas between members and braces around each row.
+Include the array brackets and comma separators between rows.
+For N > 0 the resulting byte floor is
+
+```text
+1 + N × (2 + sum over v in M of (29 + length(v)))
+```
+
+An empty array needs two bytes. This omits other fields, the
+result header, optional-only bindings, escapes and whitespace.
+It is a lower bound on UTF-8 JSON before any HTTP compression.
+It says nothing about the size of another result format.
+
+The third question prices the full projected width, including
+slots for unbound variables. Under [Row and row_bytes](../../../crates/triplelight-exec/src/lib.rs)
+that costs N × (24 + 8 × projected width) bytes on this
+64-bit target. This is conditional on materializing one such
+buffer. A streaming consumer can avoid it. Neither test
+identifies which allocation caused a particular refusal.
+A result classified `no_exclusion` may still exceed another
+limit or require more space than the relaxed tests predict.
+
+```sh
+python3 -B "$B/factor_hdt_bounds.py" "$CHECKOUT" "$R" "$OUT/private" \
+  "$OUT/report.json" "$OUT/bounds.json"
+python3 -B -m unittest discover -s "$B" -p test_factor_hdt_bounds.py
 ```
