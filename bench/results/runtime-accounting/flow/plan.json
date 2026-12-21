@@ -1,0 +1,61 @@
+{
+  "comparators": [
+    "clipped",
+    "whole"
+  ],
+  "controls": [
+    "source-order scalar",
+    "source-order first miss",
+    "persistent scalar",
+    "persistent aligned"
+  ],
+  "inputs_sha256": "b19fb9aceaf10bde5d95e2302b5dfc2408774273b046ba8ac5795174b1ca44f1",
+  "instances": {
+    "alternating": 310,
+    "dense": 96,
+    "exhaustive": 47424,
+    "mixed": 96,
+    "serial": 189,
+    "sparse": 96,
+    "static": 5,
+    "support": 96
+  },
+  "matched_cyclic_pairs": {
+    "alternating": 310,
+    "dense": 264,
+    "exhaustive": 175936,
+    "mixed": 264,
+    "serial": 189,
+    "sparse": 264,
+    "static": 5,
+    "support": 264
+  },
+  "raw_schema": [
+    "first_support",
+    "reset_scalar",
+    "reset_aligned",
+    "clipped",
+    "whole",
+    "expected_cost_strings",
+    "matched_cyclic_pairs"
+  ],
+  "schema": 1,
+  "skip_p": [
+    "0",
+    "1",
+    "1/(k+1)",
+    "theorem"
+  ],
+  "sources": {
+    "cases.py": "75f161b7a5adf22ef6224c0feed86a59c8046aa38ef93b48262e8848033a2909",
+    "experiment.py": "9d0554d06d88e2f45c2a3701d29d9eb2a5b542c5074c72cd3520d5e7e7ddc831",
+    "model.py": "8522c8d618243c544e32fed98a680e620a72c7d77c1d5bbe7b4f35615b12b71d",
+    "oracle.py": "014ad47fbaf39e9a0a9d325afaf8b5925181b02361e12b6e669a26eb683b54e5",
+    "validate.py": "7bbc00a35e7ef80e426b815ac6a6694a7a193861ad6129beffeea5886a7b4805"
+  },
+  "trace_schema": [
+    "primary_seeks",
+    "spoke_requests",
+    "centers"
+  ]
+}
