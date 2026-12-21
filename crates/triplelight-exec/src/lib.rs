@@ -863,7 +863,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         }
     }
 
-    fn eval_filter(&self, expr: &Expression, inner: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
+    fn eval_filter(&self, expr: &Expression, inner: &GraphPattern, mut input: Vec<Row>) -> Vec<Row> {
+        if matches!(inner, GraphPattern::LeftJoin { .. })
+            && let Some(rows) = self.try_extrema_filter(expr, inner, &mut input)
+        {
+            return rows;
+        }
         // Filter pushdown: conjuncts over variables the BGP binds are applied inside it, right after the
         // join step that binds their last variable, so failing rows are never extended further.
         if let GraphPattern::Bgp { patterns } = inner {

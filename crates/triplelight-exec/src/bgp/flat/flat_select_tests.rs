@@ -1,10 +1,8 @@
-//! The SELECT and grounded-path suites share only the test dictionary
-//! and reader. Their query fixtures and answer oracles are independent.
-mod fixture;
+//! The SELECT and grounded-path suites share the executor test dictionary.
 mod grounded;
 mod weighted_path;
 use super::*;
-use fixture::{MemSnap, int, iri};
+use crate::views::fixture::{MemSnap, int, iri};
 
 fn fixture_snap() -> MemSnap {
     let mut triples = Vec::new();

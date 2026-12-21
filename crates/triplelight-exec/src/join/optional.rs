@@ -1,5 +1,6 @@
 //! Left joins over the active graph. A single predicate can reuse a
 //! probe across the whole left bag, even when bindings vary by row.
+mod extrema;
 mod replay;
 mod star;
 use super::merge_compatible;
@@ -53,7 +54,11 @@ impl<'a> ExpansionBudget<'a> {
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     pub(crate) fn eval_left_join(&self, left: &GraphPattern, right: &GraphPattern, expression: &Option<Expression>, input: Vec<Row>) -> Vec<Row> {
-        let l = self.eval(left, input);
+        self.extend_optional(self.eval(left, input), right, expression)
+    }
+
+    // Also resumes a declined anti-join after its left side has been read.
+    fn extend_optional(&self, l: Vec<Row>, right: &GraphPattern, expression: &Option<Expression>) -> Vec<Row> {
         if l.is_empty() { return l }
         self.check();
         if expression.is_none()

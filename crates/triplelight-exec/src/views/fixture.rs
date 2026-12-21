@@ -1,17 +1,17 @@
-//! Flat producer tests share one dictionary and sorted six-index reader.
+//! Query tests share one dictionary and sorted six-index reader.
 use crate::model::{Perm, TermId, TripleBatch};
 use crate::storage::{Dictionary, Snapshot, StorageError};
 use std::collections::HashMap;
 use triplelight_rdf::{Literal, NamedNode, Term, TermRef};
 
-pub(super) struct MemSnap {
+pub(crate) struct MemSnap {
     terms: Vec<Term>,
     ids: HashMap<Term, TermId>,
     by_perm: Vec<(Perm, Vec<[TermId; 3]>)>,
 }
 
 impl MemSnap {
-    pub(super) fn new(triples: &[(Term, Term, Term)]) -> Self {
+    pub(crate) fn new(triples: &[(Term, Term, Term)]) -> Self {
         let mut terms = Vec::new();
         let mut ids = HashMap::new();
         let mut intern = |t: &Term| -> TermId {
@@ -117,9 +117,9 @@ impl Snapshot for MemSnap {
     }
 }
 
-pub(super) fn iri(s: &str) -> Term {
+pub(crate) fn iri(s: &str) -> Term {
     Term::NamedNode(NamedNode::new_unchecked(s))
 }
-pub(super) fn int(n: i64) -> Term {
+pub(crate) fn int(n: i64) -> Term {
     Term::Literal(Literal::from(n))
 }

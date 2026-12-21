@@ -1,9 +1,9 @@
 //! Bound unary tests preserve the BGP's bag, encounter order and memory contract.
 mod pair;
-use super::fixture::{MemSnap, int, iri};
 use super::*;
 use crate::bgp::{Bgp, Consumer, Selection, sorted_probe_tests::Triples};
 use crate::storage::{Dictionary, StorageError};
+use crate::views::fixture::{MemSnap, int, iri};
 use Slot::{Const, Var};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
