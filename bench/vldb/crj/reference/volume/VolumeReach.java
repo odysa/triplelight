@@ -1,0 +1,125 @@
+import static java.lang.Math.addExact;
+
+/** Compute one endpoint set at a time. A stack of completed queues permits
+ * nested subtrees, but only the current expansion needs the visited bitmap. */
+final class VolumeReach {
+    private static final int SHIFT = 16, PAGE = 1 << SHIFT, MAX_LIVE = 1 << 26;
+    private final VolumeGraph graph;
+    private final VolumeMeter meter;
+    private final long[] seen;
+    private final int[][] pages = new int[MAX_LIVE / PAGE][];
+    private int size;
+    private int root;
+    private boolean loop;
+
+    VolumeReach(VolumeGraph graph, VolumeMeter meter) {
+        this.graph = graph;
+        this.meter = meter;
+        seen = new long[(graph.limit() >>> 6) + 1];
+    }
+
+    private int at(int i) { return pages[i >> SHIFT][i & (PAGE - 1)]; }
+
+    private boolean marked(int code) { return (seen[code >>> 6] & (1L << (code & 63))) != 0; }
+
+    private void enqueue(int code) {
+        if (marked(code)) return;
+        if (size == MAX_LIVE) throw new VolumeMeter.Refused("frontier");
+        meter.discover(size + 1);
+        if (pages[size >> SHIFT] == null) pages[size >> SHIFT] = new int[PAGE];
+        pages[size >> SHIFT][size & (PAGE - 1)] = code;
+        size++;
+        seen[code >>> 6] |= 1L << (code & 63);
+    }
+
+    private long append(int a, int b) {
+        if (b == root) loop = true;
+        enqueue(b);
+        return 0;
+    }
+
+    private void unmark(int first) {
+        for (int i = first; i < size; i++) {
+            int code = at(i);
+            seen[code >>> 6] &= ~(1L << (code & 63));
+        }
+    }
+
+    /** The active-domain guard matters if a variable was bound to an absent
+     * constant by an earlier anchored star. It remains syntactically a variable. */
+    long walk(VolumeGraph.Route route, int x, int y, boolean anchored, VolumeGraph.Weight weight) {
+        if (y != 0 && weight != null) throw new IllegalArgumentException("unexpected pair weight");
+        if (route.direct()) return graph.scan(route.links()[0], x, y, weight);
+        if (x <= 0) throw new IllegalArgumentException("unbound traversal");
+        int first = size;
+        try {
+            root = x;
+            loop = route.kind() != PathBlock.Operation.PLUS && (anchored || graph.active(x));
+            meter.traverse();
+            int start;
+            try {
+                enqueue(x);
+                for (int i = first; i < size; i++) {
+                    int node = at(i);
+                    for (var link : route.links()) graph.scan(link, node, 0, this::append);
+                    if (route.kind() == PathBlock.Operation.MAYBE) break;
+                }
+                if (y != 0) return (x == y ? loop : marked(y)) ? 1 : 0;
+                start = loop ? first : first + 1;
+            } finally {
+                unmark(first);
+            }
+            if (weight == null) return size - start;
+            long total = 0;
+            int stop = size;
+            for (int i = start; i < stop; i++) total = addExact(total, weight.value(x, at(i)));
+            return total;
+        } finally {
+            size = first;
+        }
+    }
+
+    /** All free endpoints. Pay the whole active diagonal once for * and ?.
+     * For +, even a diagonal pair requires a positive walk. */
+    long open(VolumeGraph.Route route, boolean diagonal, VolumeGraph.Weight weight) {
+        if (!diagonal && weight != null) throw new IllegalArgumentException("unexpected weighted pair");
+        if (route.direct()) {
+            if (!diagonal) return graph.scan(route.links()[0], 0, 0, null);
+            return graph.scan(route.links()[0], 0, 0, (x, y) ->
+                    x != y ? 0 : weight == null ? 1 : weight.value(x, y));
+        }
+        boolean identities = route.kind() != PathBlock.Operation.PLUS;
+        if (identities && diagonal) {
+            if (weight == null) return graph.activeCount();
+            long total = 0;
+            for (int x = 1; x < graph.limit(); x++) {
+                if ((x & 4095) == 0) meter.check();
+                if (graph.active(x)) total = addExact(total, weight.value(x, x));
+            }
+            return total;
+        }
+        int first = size;
+        try {
+            try {
+                for (var link : route.links()) graph.scan(link, 0, 0, (x, y) -> {
+                    enqueue(x);
+                    return 0;
+                });
+            } finally {
+                unmark(first);
+            }
+            int stop = size;
+            long total = identities ? graph.activeCount() : 0;
+            for (int i = first; i < stop; i++) {
+                int x = at(i);
+                long count = walk(route, x, diagonal ? x : 0, false, null);
+                if (identities) count--;
+                if (diagonal && count > 0 && weight != null) count = weight.value(x, x);
+                total = addExact(total, count);
+            }
+            return total;
+        } finally {
+            size = first;
+        }
+    }
+}
