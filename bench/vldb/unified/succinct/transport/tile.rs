@@ -83,8 +83,17 @@ impl Tile {
         };
         let matrix = index.objects;
         let cap = self.tags.len();
-        matrix.partitions(edges, cap, w, &mut |r, remaining, base, w| {
-            let mut edge_at = matrix.back_cursor(remaining, self.reuse, w);
+        static PULL: OnceLock<Option<bool>> = OnceLock::new();
+        let pull = *PULL.get_or_init(|| match std::env::var("TL_SUCCINCT_STEP").as_deref() {
+            Ok("pull") => Some(false),
+            Ok("table") => Some(true),
+            _ => None,
+        });
+        matrix.partitions(edges.clone(), cap, w, &mut |r, remaining, base, w| {
+            let project = pull.filter(|_| r.len() <= cap && remaining < matrix.remaining());
+            let mut edge_at = project
+                .is_none()
+                .then(|| matrix.back_cursor(remaining, self.reuse, w));
             let mut owner_at = self.owners.as_ref().map(|map| map.walk(first));
             let mut sp_at = owner_at
                 .is_none()
@@ -95,34 +104,51 @@ impl Tile {
             let mut p = first;
             let mut groups = rows.clone();
             let mut tag = 0;
+            let mut resolve = |edge: usize, w: &mut Work| {
+                let g = group_at(edge, w);
+                if g != previous {
+                    let s = if let Some(walk) = &mut owner_at {
+                        let (which, s) = walk(g);
+                        p = which;
+                        s
+                    } else if groups.contains(&g) && groups.len() == index.index.domain[0].len() {
+                        g - groups.start
+                    } else {
+                        let (label, sp) = sp_at.as_mut().unwrap()(g, w);
+                        if !groups.contains(&g) {
+                            p = label;
+                            groups = index.index.p_rows(p, w);
+                        }
+                        debug_assert_eq!(p, label);
+                        subject_at(sp, w)
+                    };
+                    previous = g;
+                    tag = layout.pack(s, p);
+                }
+                tag
+            };
             let mut start = r.start;
             while start < r.end {
                 let end = (start + cap).min(r.end);
                 let labels = &mut self.tags[..end - start];
-                for (value, position) in labels.iter_mut().zip(start..end) {
-                    let (_, edge) = edge_at(position, w);
-                    let g = group_at(edge, w);
-                    if g != previous {
-                        let s = if let Some(walk) = &mut owner_at {
-                            let (which, s) = walk(g);
-                            p = which;
-                            s
-                        } else if groups.contains(&g) && groups.len() == index.index.domain[0].len()
-                        {
-                            g - groups.start
-                        } else {
-                            let (label, sp) = sp_at.as_mut().unwrap()(g, w);
-                            if !groups.contains(&g) {
-                                p = label;
-                                groups = index.index.p_rows(p, w);
-                            }
-                            debug_assert_eq!(p, label);
-                            subject_at(sp, w)
-                        };
-                        previous = g;
-                        tag = layout.pack(s, p);
+                if let Some(tables) = project {
+                    let mut slot = 0;
+                    matrix.project_prefix(
+                        edges.clone(),
+                        (remaining, base),
+                        tables,
+                        w,
+                        |edge, w| {
+                            labels[slot] = resolve(edge, w);
+                            slot += 1;
+                        },
+                    );
+                    debug_assert_eq!(slot, labels.len());
+                } else {
+                    for (value, position) in labels.iter_mut().zip(start..end) {
+                        let (_, edge) = edge_at.as_mut().unwrap()(position, w);
+                        *value = resolve(edge, w);
                     }
-                    *value = tag;
                 }
                 w.buffered += labels.len() as u64;
                 if !matrix.carry_suffix(
