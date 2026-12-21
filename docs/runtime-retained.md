@@ -80,7 +80,9 @@ raises this amount by at most `d`. Thus the room available for output
 in this partition cannot decrease at the same starting output capacity.
 This is a **per-partition** statement. A larger output array carried
 into the next partition can change admission there. The byte gate alone
-is insufficient to claim whole-query dominance.
+is insufficient to claim whole-query dominance. A [two-file witness and
+repair](runtime-growth.md) establish when preserving output growth recovers
+the stronger guarantee.
 
 ## Registered controls
 
