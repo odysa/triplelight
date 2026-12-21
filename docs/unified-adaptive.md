@@ -4152,3 +4152,106 @@ will be necessary.
 python3 -B "$d/reach_panel.py" "$new_known" --blocks --binary /tmp/tl-panel --input "$registered_dumps"
 python3 -B "$d/reach_panel.py" "$new_online" --blocks --mode online --binary /tmp/tl-panel --input "$registered_dumps"
 ```
+
+## Revision 27. Leave funded blocks unread
+
+### A certificate for deferral
+
+The dual proof in revision 26 only requires that each opened
+block is fully funded. A fully funded block can wait until
+it is useful. Delayed spending resembles the deletion phase of
+[primal-dual algorithms](https://davidpwilliamson.net/work/publication/goemans-w-96/goemans-w-96.pdf#page=12).
+Here a deletion concerns a currently visible block and its
+credit persists across future search depths.
+
+```text
+Before
+  price conflicts → open every saturated block → advance available roots
+After
+  price conflicts → find roots covered by saturated blocks
+                 → remove blocks while retaining coverage
+                 → open remaining subset → advance available roots
+                             ↓
+                credits on deferred blocks survive
+```
+
+At a payment step all currently unresolved endpoints have
+visible misses. A root is eligible when every one of its visible
+misses is saturated. After pricing, each unresolved pair has
+at least one eligible endpoint. This follows because the
+pairing loop stops only when one side has no remaining capacity.
+Subsequent price increases preserve eligibility.
+
+To test removals, maintain masks of ineligible sources and
+targets. Considering a block for deferral adds every one of
+its users to the corresponding mask. Accept this change if
+the two resulting masks contain no unresolved pair. Testing a
+candidate needs at most 64 intersections with the unresolved
+demand rows. Try saturated blocks in decreasing byte cost with
+ties in file order. At completion every remaining block is
+necessary for this local choice. A failed deletion cannot
+become legal after further deletions, since the masks only grow.
+The result is inclusion-minimal. It need not have minimum cost.
+For example, the alternatives of one 9-byte block or two
+5-byte blocks can leave both 5-byte blocks.
+
+The second rule also considers all eligible sources plus any
+targets required by ineligible sources, and symmetrically for
+targets. Choose the cheapest actual union of the three candidates.
+The third rule first opens only common mandatory blocks whenever
+at least one is visible. It then repeats the survey. If none are
+visible it uses the second rule. The first two rules preserve
+a covered endpoint per pair. The third may make only partial
+progress through directories. All three open at least one new
+block on a payment step. Unread credits, including full ones,
+stay in R. No block can be charged twice and B+R=2D−F still
+holds.
+
+The [independent check](../bench/vldb/unified/adaptive/block_model.py)
+tries literal block-set deletions against all demand clauses.
+It verifies local minimality before the two directional
+alternatives and incorporates every selected end offset into
+the order-sensitive receipt. The existing three-node exhaustive
+subset test now exercises the three schedules, including an
+exact compressed transfer on the comparison policy.
+
+### Where delay matters
+
+[Known length](../bench/vldb/unified/adaptive/evidence/delay-auto-v27.jsonl)
+and [online](../bench/vldb/unified/adaptive/evidence/delay-online-v27.jsonl)
+use `59d7f6003f0b552b54d439f75515d530e5c45b40`. All 180 queries
+passed independent replay. The table gives total archive bytes
+including the footer. Each cell lists immediate shared credit,
+deletion, then mandatory-only priority. The two directional
+alternatives did not improve on deletion for these packets, and
+changing that policy to the compressed transfer left its file
+and layer charges unchanged.
+
+| Input | Known length | Online |
+|---|---:|---:|
+| Chain | 380 / 380 / 380 | 380 / 380 / 380 |
+| Complete | 6,116 / 6,116 / 6,116 | 9,412 / 8,468 / 8,468 |
+| Four fifths | 13,772 / 13,772 / 13,772 | 16,716 / 15,340 / 15,340 |
+| Hub | 15,588 / 15,588 / 15,588 | 17,164 / 17,164 / 17,164 |
+| Ontology | 267,916 / 267,916 / 267,916 | 300,956 / 295,764 / 300,956 |
+| Citations | 1,320,492 / 1,320,492 / 1,319,628 | 1,372,468 / 1,372,468 / 1,372,468 |
+| Equal | 96,612 / 62,884 / 62,884 | 99,012 / 62,564 / 62,564 |
+| Unequal | 38,052 / 33,700 / 33,700 | 40,452 / 33,380 / 33,380 |
+| Varying | 100,916 / 65,012 / 65,012 | 101,380 / 64,932 / 64,932 |
+
+Deletion achieves the physical optimum on eight of nine
+known-length and seven of nine online cases, including all
+three adverse groups. On known-length equal groups, 34,048
+bytes remain credited and unopened. Peak RSS falls from
+6,782,976 to 5,521,408 bytes. The mandatory-only rule helps
+known-length citations by 864 bytes while costing 5,192 more
+bytes on online ontology than deletion. Known-length citations
+still uses 336 layers with that rule, more than twice the 132
+layer optimum. Local timings remain diagnostic. The direct
+mandatory-only reader took 388.21 ms there whereas cached
+matching in revision 26 took 223.52 ms in a separate run.
+
+```sh
+python3 -B "$d/reach_panel.py" "$new_known" --delayed --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/reach_panel.py" "$new_online" --delayed --mode online --binary /tmp/tl-panel --input "$registered_dumps"
+```
