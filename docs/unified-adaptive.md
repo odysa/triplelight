@@ -8377,3 +8377,376 @@ do
     done
 done
 ```
+
+## Revision 44. Recover the optimal jumps during validation
+
+Revision 43 rereads both sides of most boundaries to
+plan the reverse merge. On the million-edge wide-ID
+case at K = 128 this alone costs over 97 million logical
+packed bytes across the six orders, with no jump to
+remove. Can we recover **the same optimal plan** from the original validation
+pass? The reader must still reread each non-head
+displacement while actually draining the merge.
+
+```text
+Before
+  validate → store selected peer spans
+           → reread packed lists from adjacent spans
+           → suffix scores → reload heads → merge
+
+After
+  validate ┬→ one provisional head per natural run
+           └→ increasing thresholds → prefix decisions
+  trace decisions → compact heads in place → same merge
+```
+
+### Propagate possible repairs, discarding dominated starts
+
+The [weighted interval recurrence](https://www.cs.princeton.edu/~wayne/kleinberg-tardos/pdf/06DynamicProgrammingI-2x2.pdf#page=2)
+is standard. Intervals here are implicit. We cannot
+look up the last compatible interval until we know
+which repairs are feasible. The following construction
+uses their threshold order to combine discovery,
+dominance and scoring.
+
+At a selected peer boundary keep every still-possible
+start with its propagated threshold z, origin natural
+run number, last prefix slot and the optimal pair
+(saved descents, jumps) through that origin. Save
+the immediately preceding list's last value separately.
+It is the threshold for starting a fresh repair. Any
+older, propagated threshold is a **strict predecessor**
+of some value in that list and hence smaller.
+
+Thresholds are nondecreasing by start. Propagation at
+the next list maps z to the largest element below z,
+a nondecreasing map wherever it is defined. Equal
+thresholds need only the latest start. The optimum
+through a later start already has at least as many
+saved descents. At equal savings its previous jumps
+are no higher and the new chain is strictly shorter.
+The same argument selects the latest start among
+those able to close at the current peer. Every
+crossed boundary of a profitable chain was bad,
+so differences in natural run numbers count exactly
+the chain's jumps. A good boundary clears all starts.
+
+On a bad boundary visit the sorted values x₀,…,xₐ of
+the next list once during validation.
+
+1. Thresholds ≤ x₀ can close. Compare the latest such
+   candidate to the previous prefix optimum. Prefer
+   closing on an exact tie.
+2. For every successive value xᵢ, consume the
+   thresholds xᵢ₋₁ < z ≤ xᵢ. If nonempty, emit the
+   latest start at threshold xᵢ₋₁. Its token is the
+   physical position of xᵢ₋₁, immediately before
+   the cut.
+3. Thresholds above the maximum fail. Form the new
+   terminal from xₐ and the current optimal prefix.
+
+The [implementation](../bench/vldb/unified/adaptive/packed/margins/merge/planner/forward.rs)
+alternates two increasing queues. The terminal stays
+in fixed state. A token representing a second or
+later consecutive cut links to the earlier token.
+One byte per physical slot suffices, allocated only
+upon such a continuation. A closure retained at run
+j records (start run, token) in a separate array,
+allocated at the first closure. Token zero is
+impossible because some selected position precedes
+the first interior peer. A token may never be 255
+because the higher suffix is nonempty. Endpoints,
+run numbers, jumps and links all fit in a byte on a
+256-edge part. The **number** of runs can be 256
+and is kept wider.
+
+### Why the tie break reconstructs the same cuts
+
+For feasible starts i < h, Jᵢ ≤ Jₕ. If the earlier
+repair has not closed by h, its threshold leaving h
+is smaller than the new threshold there. Subsequent
+propagation preserves that inequality weakly. On
+a common boundary the earlier repair will close no
+later than the later one. Only feasible starts matter
+to this statement.
+
+Take two optimal schedules, listed in increasing
+order of starts. The coordinatewise maximum schedule
+is feasible. Each chosen start can still finish by
+the greater of the two next starts. The coordinatewise
+minimum schedule is also feasible because J is
+nondecreasing. These two schedules together reuse
+all the original intervals, so their total cost is
+unchanged and both remain optimal. There is therefore
+a unique componentwise latest optimum. The suffix
+algorithm skips on ties, producing the latest first
+start and then the latest optimal suffix. The prefix
+algorithm closes on ties, producing the latest last
+start and then the latest optimal prefix. A strictly
+earlier closing time cannot have a later last start
+by monotonicity of J. Both choices recover that
+same coordinatewise latest schedule. The greedy cuts
+within each chosen interval were fixed by its start.
+
+### Reconstruct without a packed probe
+
+Validation initially builds one head for each of R
+natural runs on the selected positions. Backtracking
+a retained interval marks its last head for removal
+and its interior heads for splitting. Those interior
+peers were bounded by bad boundaries and therefore
+constituted whole natural runs. The next action can
+overwrite its decision slot since no visited decision
+will be needed again. The preceding start is still
+available as a possible earlier closure.
+
+Compact the heads in place with one pending head.
+A split extends the pending head to include the
+higher suffix, then starts the next head on the
+lower prefix, retaining its original minimum. A
+removal extends the pending head to include the
+whole closing run. It can include a following
+sequence of already good boundaries. A shared
+endpoint can receive one jump on each side. No
+other head changes its initial value. This yields
+the same heads, order, spans, tournament and access
+sequence as the earlier optimum.
+
+### Width and logical read bounds
+
+Let n be the part size, k the selected slot count
+and m the number of surviving lists. If d propagated
+thresholds are active after a list, it contained
+at least d+1 selected slots. The preceding list
+had at least d thresholds including its terminal.
+A list contributes at most one new origin so
+induction gives
+
+```text
+(d+1)(d+2)/2 ≤ k ≤ n.
+```
+
+Thus d ≤ 21 on a 256-row part. This is tight.
+For i = 0,…,21 let the i-th list be
+(21−i, 23−i, …, 21+i). Every preceding threshold
+falls strictly between two adjacent values. All
+starts survive at distinct propagated values, using
+253 selected positions. Appending a singleton 41
+then closes all 21 choices together. Appending 0
+instead selects the earliest repair of length 22.
+
+Let P be the number of nonterminal states **read**
+from the queues, s the number of chosen interior
+splits and a = R−r the number of saved descents.
+A state holds 12 logical bytes and occupies 16 in
+memory. A state is loaded at most once. There are
+at most k−m emitted states, one per noninitial
+position of a selected list. The extra planning
+reads F in the new algorithm are
+
+```text
+F = 12P                                           if a = 0
+F = 12P + 2(R−1−s) + (s−a) + 18R                otherwise.
+```
+
+The terms charge the loaded frontiers, visited
+two-byte decisions, links between consecutive
+splits and a full head plus two action bytes per
+original run during compaction. F ≤ 20k since
+P ≤ k−m and R ≤ m.
+
+For a nonempty reverse selection the previous
+planning cost B always exceeds F under this logical
+read model. Its left-list probes include at least
+m−1 first items plus every propagated token read
+at the following boundary. Its right-list probes
+include at least m−1 first items plus every token
+emission. Indeed each emission occurs at a distinct
+noninitial position no later than the first item at
+least as large as the previous maximum. Every probe
+and every reloaded final head costs at least nine
+bytes. The old table work adds at least 10 bytes
+per boundary and four per list. Hence
+
+```text
+B ≥ 9(2P + 2(m−1) + r) + 10(m−1) + 4m.
+```
+
+For a = 0 the inequality B > F follows directly.
+For a > 0 use m ≥ 3 and F ≤ 12P + 20m−2.
+This proof compares only the two minimum-jump
+planners on the same immutable input. Emitted rows
+and earlier termination select the same drains.
+Total work remains O(n + k log(r+1)).
+
+Memory can increase. The old cursor reserved capacity for r
+heads, whereas compaction retains the capacity for
+R heads. Two frontier buffers have independent
+capacity rounding. The path and links consume 2n
+and n allocated bytes when active, respectively.
+Actual dynamic capacities are charged separately
+for transient planning and retained cursor state.
+The two scratch peaks need not occur simultaneously.
+The model prices logical reads. Writes, allocator
+work, fixed control state and the cost of branch
+decisions are not byte traffic in this model. This
+does not imply a latency or hardware cache bound.
+
+### Verification boundary
+
+The combined standalone package now checks the
+example program, measurement driver and common
+conformance executable together. Adding the third
+target to the audit exposed an overly wide root
+module. The local tile implementation serves only
+the matrix representation. Placing the common
+price definition inside it at first exposed a cycle
+with the band representation. The common prices
+now live with the ownership policy. Tile-specific
+charges stay in the matrix implementation. The
+example's relation-wide oracle checks are grouped
+with the other diagnostics. All existing entry
+points are preserved.
+
+```text
+Before
+  root → local tiles with price definition
+       → matrix → local tiles and bands
+       → bands → tile prices
+       → relation tests, diagnostics
+  audit → standalone, panel
+
+After
+  root → common policy and prices
+       → matrix → private tiles, bands
+       → diagnostics including relation tests
+  audit → standalone, panel, conformance
+```
+
+The [Rust tests](../bench/vldb/unified/adaptive/query/scan/ordered/tests.rs)
+compare both optima and the greedy rule against
+the same sorted rows. In addition to the prior
+exhaustive graph set, they cover 1,500 wide-ID
+graphs with filtered and whole selections, every
+possible isolated repair length, 256 descending
+singletons and the tight 21-threshold example.
+The [Python checker](../bench/vldb/unified/adaptive/route_check.py)
+computes independent frontiers from threshold sets
+and binary searches on the raw lists. It verifies
+the exact two-buffer capacities, path allocation,
+links, buffered positions, read bound and unchanged
+drain counters. Early seeks again have a complete
+drain upper bound.
+
+### Matched controls
+
+The [retained panel](../bench/vldb/unified/adaptive/evidence/)
+uses all ten `forward-*-v44.jsonl.gz` ledgers.
+The independent build source was
+`4736bbf9c8f122b246d7c3b84e50b50613fe9e74`.
+Its local optimized executable has SHA-256
+`67d4f57cfd94876bfa6be9ed0a68cb08ac88fb893705044a1a575f609dad743a`.
+Keep the source, input and compile settings together
+when reproducing a measurement. The integration
+also retains the merged package's public check
+script and two preexisting Python driver corrections.
+
+All 132 archive digests match revision 43 on the
+same registered inputs. The [paired regression](../bench/vldb/unified/adaptive/test_routes.py)
+verifies the same earlier structural summaries.
+Across 792 complete scans and 15,840 short requests
+there are 246 and 2,715 with at least one selected
+reverse run, respectively. The new minimum-jump
+planner beats the earlier one on every one of
+these active requests. It ties on the rest.
+
+Logical local bytes summed over the panel follow.
+Each comparison uses the identical request within
+each matched layout. The two right columns count
+requests on which the forward planner reads less
+or more than the named reader. The total weights
+these cases by the supplied panel, without claiming
+to reflect production frequencies.
+
+| Request | Other reader | Other bytes | Forward bytes | Less | More |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Scan | Stored | 15,020,859,180 | 15,210,254,979 | 0 | 126 |
+| Scan | Greedy | 15,040,070,286 | 15,210,254,979 | 6 | 126 |
+| Scan | Earlier optimum | 16,775,809,434 | 15,210,254,979 | 246 | 0 |
+| Short | Stored | 54,668,075 | 54,711,204 | 118 | 177 |
+| Short | Greedy | 54,399,732 | 54,711,204 | 12 | 86 |
+| Short | Earlier optimum | 58,903,768 | 54,711,204 | 2,715 | 0 |
+
+The earlier planner reread 1,401,933,117 packed
+bytes to set up the complete scans and 3,684,797
+for short requests. That component is now zero.
+Table reads on scans fall from 340,751,982 to
+177,130,644 bytes. On short requests they fall
+from 831,249 to 323,482. The new table requires
+no reads on 120 active complete scans and 2,627
+active short requests. On complete scans this
+saves exactly 1,565,554,455 bytes relative to the
+earlier optimum, yet still costs 189,395,799 more
+than stored order.
+
+Peak dynamic planning memory falls on every active
+scan. Across short requests it falls on 2,708 and
+rises on seven. Retained cursor capacity rises
+on 21 scans and 28 short requests. Combined
+dynamic control capacity rises on 30 and 28
+respectively. The largest observed combined
+capacities, 54,336 and 35,904 bytes in the two
+panels, are unchanged.
+
+On the strict shared placement at K = 128, the
+six citation scans needed 178,321,200 local bytes
+in stored order, 179,266,872 using greedy rotation,
+209,061,759 using the earlier optimum and
+187,128,471 using this planner. Both optimum
+plans used 75,396 jumps. Planning capacity fell
+from 1,012 to 512 bytes. Retained cursor capacity
+rose from 2,064 to 2,336 bytes.
+
+The million-edge wide-ID control at K = 128 has
+no repair to make. On that placement the new
+optimum, greedy and stored orders all read
+532,770,240 logical bytes, compared with 640,957,230
+for the earlier optimum. On the skew control at
+the same cap, forward planning reduces 425,100,669
+to 379,570,074, still above the 365,624,334 of
+stored order. This result justifies replacing
+the earlier planner for the stated logical objective.
+It gives no blanket reason to plan every traversal.
+
+The three-program structure check and Clippy passed.
+The panel, standalone and conformance test binaries
+passed 90, 63 and 50 overlapping tests and the common
+executable passed its 262 checks. The repository
+gate retained one preexisting finding. The Python
+suite, including replay, passed 102 tests.
+Each compressed ledger expands to the exact original
+bytes and produces the same replay summary.
+Use a fresh output directory with the revision 43
+inputs and the following commands.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel45"
+for tag in wide skew real runs toy defects splits
+do
+    packet=("$tag")
+    if [ "$tag" = real ]; then packet=(ontology citations); fi
+    if [ "$tag" = runs ]; then packet=(runs1 runs2 runs4 runs8 runs16 runs32); fi
+    if [ "$tag" = toy ]; then packet=(cycle switch shuffle); fi
+    if [ "$tag" = defects ]; then packet=(sweep parallel); fi
+    if [ "$tag" = splits ]; then packet=(split idle chain); fi
+    caps=(128)
+    case "$tag" in real|skew|wide) caps+=(256);; esac
+    for k in "${caps[@]}"
+    do
+        name="$new/forward-$tag-$k-v44.jsonl"
+        nice -n 15 python3 -B "$d/axis_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel45" --forward --caps "$k" --cases "${packet[@]}"
+        python3 -B "$d/axis_panel.py" "$name" --replay
+    done
+done
+```

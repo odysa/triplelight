@@ -155,6 +155,65 @@ class Routes(unittest.TestCase):
         self.assertGreater(citation["minimum"]["scan"]["comparisons"],
                            citation["rotated"]["scan"]["comparisons"])
 
+    def test_retained_one_pass_routes(self):
+        from collections import Counter, defaultdict
+        from pathlib import Path
+        import axis_panel
+
+        def archives(path):
+            header,*events=axis_panel.records(path)
+            return [(r["case"],r["k"],r["layout"],r["image_sha256"],header["data"][r["case"]]["dump_sha256"])
+                    for r in events if r.get("task")=="build"]
+
+        def structural(data):
+            return {k:v for k,v in data.items() if not k.endswith("_ns")}
+
+        def pairwise(path):
+            reference=None
+            for rec in axis_panel.records(path):
+                _,_,mode=rec.get("task","").partition("_")
+                if mode=="minimum":
+                    reference=rec["events"]
+                if mode!="forward":
+                    continue
+                for old,new in zip(reference,rec["events"],strict=True):
+                    for k in ("chosen","intervals","refills","comparisons","updates",
+                              "natural","splits","jumps","followed","span","steps"):
+                        self.assertEqual(old["walk_"+k],new["walk_"+k])
+                    setup=old["walk_setup_reads"]
+                    self.assertEqual(new["walk_setup_reads"],0)
+                    self.assertEqual(old["walk_packed_reads"],setup+new["walk_packed_reads"])
+                    self.assertLessEqual(new["walk_table_reads"],20*new["walk_chosen"])
+                    delta=old["local_read_bytes"]-new["local_read_bytes"]
+                    self.assertEqual(delta,setup+old["walk_table_reads"]-new["walk_table_reads"])
+                    self.assertEqual(delta>0,new["walk_natural"]>0)
+                reference=None
+
+        root=Path(__file__).resolve().parent/"evidence"
+        builds=0
+        counts=defaultdict(Counter)
+        for path in sorted(root.glob("forward-*-v44.jsonl.gz")):
+            old=root/path.name.replace("forward-","routes-").replace("v44","v43")
+            self.assertEqual(archives(path),archives(old))
+            pairwise(path)
+            for arm,values in routes.compare(axis_panel.records(path),"minimum",("forward",)).items():
+                counts[arm[0]].update(values)
+            for r,prior in zip(axis_panel.replay(path),axis_panel.replay(old),strict=True):
+                builds+=1
+                for task in ("scan","peek"):
+                    self.assertEqual(structural(r[task]),structural(prior[task]))
+                    for mode in routes.MODES:
+                        self.assertEqual(structural(r[mode][task]),structural(prior[mode][task]))
+                    fast,reference=(r[m][task] for m in ("forward","minimum"))
+                    self.assertEqual(fast["setup_reads"],0)
+                    self.assertLessEqual(fast["table_reads"],20*fast["chosen"])
+                    self.assertLessEqual(fast["after_local_read_bytes"],reference["after_local_read_bytes"])
+        self.assertEqual(builds,132)
+        for task,calls,active in (("scan",792,246),("peek",15_840,2_715)):
+            totals=counts[task]
+            self.assertEqual((totals["calls"],totals["active"],totals["less"],totals["more"]),
+                             (calls,active,active,0))
+
 
 if __name__=="__main__":
     unittest.main()
