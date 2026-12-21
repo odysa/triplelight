@@ -1,0 +1,116 @@
+{
+  "format": "crj-frame-probes-v1",
+  "builds": {
+    "candidate2": {
+      "commit": "3e6ca8ed9f4dc5352d185951c10fc366a53906d5",
+      "binary_sha256": "9694f7207be35d2f2d73aae968fdefb8e98e66fdb9cd36ba52ba9b862dc3348a"
+    }
+  },
+  "files": {
+    "candidate2-control.jsonl": {
+      "build": "candidate2",
+      "policy": "control",
+      "frontier": null,
+      "ordered": true,
+      "sha256": "65c3ed31a7972840892b5a1fcd348586e0d52f40775b941181be8ba2b7de738d"
+    },
+    "candidate2-carry+adaptive.jsonl": {
+      "build": "candidate2",
+      "policy": "carry",
+      "frontier": "adaptive",
+      "ordered": true,
+      "sha256": "d7cc91372949c3a2f8566171e8ef445304f2f9b5ddaa179a59de8c8e0b475c46"
+    },
+    "candidate2-carry+both.jsonl": {
+      "build": "candidate2",
+      "policy": "carry",
+      "frontier": "both",
+      "ordered": true,
+      "sha256": "ff7da09eea75c4d469b2268e665d9e20a7b5cb54b1ed72707593be6527da8ef6"
+    },
+    "candidate2-carry+bracket.jsonl": {
+      "build": "candidate2",
+      "policy": "carry",
+      "frontier": "bracket",
+      "ordered": true,
+      "sha256": "5b1548d57e0e805bced46ab1e481c813e9430172c76e9f7d16e059b9ab25c004"
+    },
+    "candidate2-carry+limited.jsonl": {
+      "build": "candidate2",
+      "policy": "carry",
+      "frontier": "limited",
+      "ordered": true,
+      "sha256": "1bcbe681eb154bdd2f152fcc664a1c08659b0b831c099c5541ded17ca3e2a1dc"
+    },
+    "candidate2-carry+ordered.jsonl": {
+      "build": "candidate2",
+      "policy": "carry",
+      "frontier": "ordered",
+      "ordered": true,
+      "sha256": "923e8474cda8785c9c5b98b2376e3bc08d19f074d24754b6f774b9fc0d97a335"
+    },
+    "candidate2-carry+rank.jsonl": {
+      "build": "candidate2",
+      "policy": "carry",
+      "frontier": "rank",
+      "ordered": true,
+      "sha256": "f25efb43b716cdcb8a923e6373eaa693b753c6b293a79e21eb40b13e85f40925"
+    },
+    "candidate2-carry.jsonl": {
+      "build": "candidate2",
+      "policy": "carry",
+      "frontier": null,
+      "ordered": true,
+      "sha256": "8dc75f1542697039967bc8fc4c12ea080f2f4507714aaf6a207420d5b9286e0b"
+    },
+    "candidate2-meeting+adaptive.jsonl": {
+      "build": "candidate2",
+      "policy": "meeting",
+      "frontier": "adaptive",
+      "ordered": true,
+      "sha256": "d95c15e71ede6cf1e0b14371839ad8559410a31e76de0b47dfca4c9918009ea1"
+    },
+    "candidate2-meeting+both.jsonl": {
+      "build": "candidate2",
+      "policy": "meeting",
+      "frontier": "both",
+      "ordered": true,
+      "sha256": "b542ee23f1e1a1ef2bf56abbb6d71dcfc643eebb1f8840b17d4a2575aba704e9"
+    },
+    "candidate2-meeting+bracket.jsonl": {
+      "build": "candidate2",
+      "policy": "meeting",
+      "frontier": "bracket",
+      "ordered": true,
+      "sha256": "fbb4fe57e35c4a6b6657e43632e1e565b35de605d093ab0734557c86889de52c"
+    },
+    "candidate2-meeting+limited.jsonl": {
+      "build": "candidate2",
+      "policy": "meeting",
+      "frontier": "limited",
+      "ordered": true,
+      "sha256": "ee04bed5b345ab7f92031bbf5872fed1a4d695b23bb51ba97ed51de3075ab806"
+    },
+    "candidate2-meeting+ordered.jsonl": {
+      "build": "candidate2",
+      "policy": "meeting",
+      "frontier": "ordered",
+      "ordered": true,
+      "sha256": "da39b85da73257b486233ecb700d9861b3138707e758354e534c2b5bc79ec038"
+    },
+    "candidate2-meeting+rank.jsonl": {
+      "build": "candidate2",
+      "policy": "meeting",
+      "frontier": "rank",
+      "ordered": true,
+      "sha256": "24941c47f4159d237afe0f8b039c5cd62fe00c14d0f5616017b3733de0a966fa"
+    },
+    "candidate2-meeting.jsonl": {
+      "build": "candidate2",
+      "policy": "meeting",
+      "frontier": null,
+      "ordered": true,
+      "sha256": "73f671ff303a8aa5cfad72945212a228d42c7876b763430d8bf6011b70bbb33b"
+    }
+  }
+}

@@ -8,7 +8,7 @@ import sys
 
 import fans
 import rectangle
-from frame_cases import frame_cases
+from frame_cases import frame_cases, frontier_cases
 from posting_cases import assistance, cycles, dependencies, posting_cases, residuals, spokes, tradeoff
 from families import ABSENT, EDGE, SIZES, Graph, families, node
 
@@ -95,6 +95,8 @@ def generate(folder, split, sizes):
             tests = [case for n in sizes for case in residuals(g, n)]
         elif split == "frames":
             tests = [case for n in sizes for case in frame_cases(g, n)]
+        elif split == "frontiers":
+            tests = [case for n in sizes for case in frontier_cases(g, n)]
         elif split == "tradeoff":
             tests = [case for n in sizes for case in tradeoff(g, n)]
         elif split in ("postings", "tails"):

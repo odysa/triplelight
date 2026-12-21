@@ -54,3 +54,53 @@ def frame_cases(g, n):
     for root in pair:
         g.edges.update((root, v) for v in g.fresh(n))
     yield Batch("span-interleaved", n, [(pair[i % 2], targets[i]) for i in order])
+
+
+def frontier_cases(g, n):
+    # Advance A for part of its first list, answer an unrelated direct
+    # demand, then return to A. Resumption lies before the intervening
+    # root in ordinal order, regardless of dictionary allocation.
+    a, b, witness, short, long = g.fresh(5)
+    g.edges.update((a, v) for v in g.fresh(n))
+    g.edges.update((v, short) for v in g.fresh(n // 4))
+    g.edges.update((v, long) for v in g.fresh(n))
+    g.edges.add((b, witness))
+    restart = [(a, short), (b, witness), (a, long)]
+    yield Batch("resume-root", n, restart * 8)
+    yield Batch("resume-inverse", n, [(y, x) for x, y in restart] * 8, inverse=True)
+    yield Batch("resume-grouped", n, [restart[i] for i in (0, 2, 1)] * 8)
+
+    # A long first layer followed by a permutation of a disjoint second
+    # layer, then many duplicates and one late cycle to the source.
+    s, t = g.fresh(2)
+    p, q = g.fresh(n), g.fresh(n)
+    g.edges.update((s, x) for x in p)
+    g.edges.update((x, q[(i * 127) % n]) for i, x in enumerate(p))
+    g.edges.update((x, p[i]) for i, x in enumerate(q))
+    g.edges.add((q[-1], s))
+    g.edges.update((y, t) for y in g.fresh(3 * n))
+    yield Batch("scrambled-tail", n, [(s, t)] * 16)
+    yield Batch("scrambled-cycle", n, [(s, t), (s, s)] * 8)
+
+    # Interleave lexical ranks at a 3:1 ratio. A lagging query can lie in
+    # the interior of a gappy posting, outside the most recent frame.
+    start, reject, hit = g.fresh(3)
+    values = g.fresh(4 * n)
+    dense = [x for i, x in enumerate(values) if i % 4]
+    sparse = values[::4]
+    g.edges.update((start, x) for x in dense)
+    g.edges.update((x, reject) for x in sparse)
+    g.edges.update((x, hit) for x in sparse[:-1])
+    g.edges.add((dense[n // 2], hit))
+    yield Batch("lagging-miss", n, [(start, reject)] * 16)
+    yield Batch("lagging-hit", n, [(start, hit)] * 16)
+
+    # At n=2^14 the star grows past a vector capacity as roughly n/2
+    # vertices of the reverse chain have been discovered. Both chains
+    # have the same disjoint graph shape but different lexical directions.
+    root, ascending, descending = g.fresh(3)
+    g.edges.update((root, x) for x in g.fresh(n + 1))
+    g.path([*reversed(g.fresh(n)), ascending])
+    g.path([*g.fresh(n), descending])
+    yield Batch("growth-up", n, [(root, ascending)] * 16)
+    yield Batch("growth-down", n, [(root, descending)] * 16)

@@ -1,5 +1,6 @@
 //! Physical access experiments. None may look ahead in a logical
 //! adjacency stream. A proof must be identical to one from ordinary seeks.
+use super::index::Layout;
 use super::protocol::{Pair, Proof};
 use crate::{
     model::TermId,
@@ -21,8 +22,34 @@ enum Policy {
     Carry,
 }
 
-fn selected() -> (Policy, bool) {
-    static MODE: OnceLock<(Policy, bool)> = OnceLock::new();
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Frontier {
+    #[default]
+    Hash,
+    Ordered,
+    Bracket,
+    Both,
+    Limited,
+    Rank,
+    Adaptive,
+}
+
+impl Frontier {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Hash => "hash",
+            Self::Ordered => "ordered",
+            Self::Bracket => "bracket",
+            Self::Both => "both",
+            Self::Limited => "limited",
+            Self::Rank => "rank",
+            Self::Adaptive => "adaptive",
+        }
+    }
+}
+
+fn selected() -> (Policy, bool, Frontier) {
+    static MODE: OnceLock<(Policy, bool, Frontier)> = OnceLock::new();
     *MODE.get_or_init(|| {
         let policy = match std::env::var("TL_CRJ_FRAME").as_deref() {
             Ok("control") => Policy::Control,
@@ -34,8 +61,33 @@ fn selected() -> (Policy, bool) {
             Ok("carry") => Policy::Carry,
             _ => Policy::Off,
         };
-        (policy, std::env::var_os("TL_CRJ_FRAME_ORDER").is_some())
+        let options = if matches!(policy, Policy::Meeting | Policy::Carry) {
+            match std::env::var("TL_CRJ_FRONTIER").as_deref() {
+                Ok("ordered") => Frontier::Ordered,
+                Ok("bracket") => Frontier::Bracket,
+                Ok("both") => Frontier::Both,
+                Ok("limited") => Frontier::Limited,
+                Ok("rank") => Frontier::Rank,
+                Ok("adaptive") => Frontier::Adaptive,
+                _ => Frontier::Hash,
+            }
+        } else {
+            Frontier::Hash
+        };
+        (
+            policy,
+            std::env::var_os("TL_CRJ_FRAME_ORDER").is_some(),
+            options,
+        )
     })
+}
+
+pub(super) fn layout() -> Layout {
+    match selected().2 {
+        Frontier::Ordered | Frontier::Both | Frontier::Rank => Layout::Ordered,
+        Frontier::Limited | Frontier::Adaptive => Layout::Limited,
+        _ => Layout::Hash,
+    }
 }
 
 pub(super) fn compressed() -> Option<FrameAccess> {
@@ -49,6 +101,10 @@ pub(super) fn compressed() -> Option<FrameAccess> {
 #[derive(Default)]
 pub(super) struct Trial {
     policy: Policy,
+    frontier: Frontier,
+    bracket: [u64; 2],
+    rank: [u64; 3],
+    residency: [u64; 4],
     resumes: u64,
     advances: u64,
     ends: u64,
@@ -62,9 +118,10 @@ pub(super) struct Trial {
 
 impl Trial {
     pub(super) fn new(log: bool) -> Self {
-        let (policy, verify) = selected();
+        let (policy, verify, frontier) = selected();
         Self {
             policy,
+            frontier,
             order: (log && verify && policy != Policy::Off).then(Sha256::new),
             ..Self::default()
         }
@@ -112,6 +169,8 @@ impl Trial {
         predicate: TermId,
         key: TermId,
         root_prefix: impl FnOnce() -> Option<(TermId, TermId)>,
+        bracket: impl FnOnce() -> Option<bool>,
+        rank: impl FnOnce() -> Option<bool>,
     ) -> Option<bool> {
         if !matches!(
             self.policy,
@@ -124,6 +183,25 @@ impl Trial {
         if key >= last {
             self.bounds += 1;
             return Some(key == last && last.0 != 0);
+        }
+        if matches!(
+            self.frontier,
+            Frontier::Bracket
+                | Frontier::Both
+                | Frontier::Limited
+                | Frontier::Rank
+                | Frontier::Adaptive
+        ) && let Some(hit) = bracket()
+        {
+            self.bracket[usize::from(hit)] += 1;
+            return Some(hit);
+        }
+        if matches!(self.frontier, Frontier::Rank | Frontier::Adaptive) {
+            self.rank[0] += 1;
+            if let Some(hit) = rank() {
+                self.rank[1 + usize::from(hit)] += 1;
+                return Some(hit);
+            }
         }
         let result = probe.in_frame(&[predicate, root], key)?;
         self.members += 1;
@@ -163,6 +241,12 @@ impl Trial {
         }
     }
 
+    pub(super) fn residency(&mut self, counters: [u64; 4]) {
+        for (sum, value) in self.residency.iter_mut().zip(counters) {
+            *sum += value
+        }
+    }
+
     pub(super) fn lane_work(&mut self, work: FrameWork) {
         self.lane.reads += work.reads;
         self.lane.seeks += work.seeks;
@@ -177,6 +261,17 @@ impl Trial {
         }
         write!(out, ",\"frame_resumes\":{},\"frame_advances\":{},\"frame_ends\":{},\"direct_rounds\":{},\"root_questions\":{},\"root_bounds\":{},\"root_members\":{}",
                self.resumes, self.advances, self.ends, self.direct, self.questions, self.bounds, self.members).unwrap();
+        let [sorted, hashed, slots, capacity] = self.residency;
+        let [misses, hits] = self.bracket;
+        write!(out, ",\"frontier\":\"{}\",\"frontier_sorted\":{sorted},\"frontier_hashed\":{hashed},\"frontier_slots\":{slots},\"frontier_capacity\":{capacity},\"bracket_misses\":{misses},\"bracket_hits\":{hits}",self.frontier.name()).unwrap();
+        if matches!(self.frontier, Frontier::Rank | Frontier::Adaptive) {
+            let [checks, misses, hits] = self.rank;
+            write!(
+                out,
+                ",\"rank_checks\":{checks},\"rank_hits\":{hits},\"rank_misses\":{misses}"
+            )
+            .unwrap();
+        }
         if matches!(self.policy, Policy::Packed | Policy::Carry) {
             let lane = self.lane;
             write!(

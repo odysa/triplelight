@@ -48,6 +48,42 @@ class FrameAudit(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_fixture(dict(diagnostics=False), rows)
 
+    def test_frontier_counters_preserve_cardinality_and_charge(self):
+        control = dict(record(), frontier="hash", frontier_sorted=0, frontier_hashed=8,
+                       frontier_slots=16, bracket_hits=0, bracket_misses=0)
+        candidate = dict(fast(), frontier="both", frontier_sorted=6, frontier_hashed=2,
+                         frontier_slots=8, bracket_hits=1, bracket_misses=0)
+        check_work(control, "control", ordered=True)
+        check_work(candidate, "carry", ordered=True, frontier="both")
+        compare(control, candidate, "carry")
+        for field, value in (("frontier", "ordered"), ("frontier_sorted", 8), ("frontier_slots", 0),
+                             ("bracket_misses", 1), ("bracket_hits", True)):
+            with self.assertRaises(ValueError, msg=field):
+                check_work(dict(candidate, **{field: value}), "carry", ordered=True, frontier="both")
+        for field, value in (("frontier_hashed", 1), ("frontier_slots", 32), ("peak_bytes", 100),
+                             ("peak_bytes", 9_000)):
+            with self.assertRaises(ValueError, msg=field):
+                compare(control, dict(candidate, **{field: value}), "carry")
+        with self.assertRaises(ValueError):
+            check_work(fast(), "carry", ordered=True, frontier="both")
+
+    def test_interpolation_has_to_discharge_a_real_outstanding_question(self):
+        ranked = dict(fast(), frontier="adaptive", frontier_sorted=6, frontier_hashed=2,
+                      frontier_capacity=12, frontier_slots=8, bracket_hits=0, bracket_misses=0,
+                      rank_checks=3, rank_hits=0, rank_misses=1)
+        check_work(ranked, "carry", ordered=True, frontier="adaptive")
+        for field, value in (("rank_checks", 2), ("rank_hits", 1), ("rank_misses", -1),
+                             ("frontier_capacity", 7), ("rank_hits", True), ("bracket_hits", 1)):
+            with self.assertRaises(ValueError, msg=field):
+                check_work(dict(ranked, **{field: value}), "carry", ordered=True, frontier="adaptive")
+        with self.assertRaises(ValueError):
+            check_work(dict(ranked, frontier="limited"), "carry", ordered=True, frontier="limited")
+        control = dict(record(), frontier="hash", frontier_sorted=0, frontier_hashed=8, frontier_slots=16,
+                       frontier_capacity=16, bracket_hits=0, bracket_misses=0)
+        compare(control, ranked, "carry")
+        with self.assertRaises(ValueError):
+            compare(control, dict(ranked, frontier="rank"), "carry")
+
 
 class MirroredTails(unittest.TestCase):
     @staticmethod

@@ -1,0 +1,3878 @@
+{
+  "scalars": {
+    "statuses": {
+      "ok": 60
+    },
+    "verified_orders": {
+      "c2rpqs/124": 15,
+      "c2rpqs/127": 15,
+      "c2rpqs/234": 15,
+      "c2rpqs/143": 15
+    },
+    "counts": {
+      "c2rpqs/124": 0,
+      "c2rpqs/127": 10,
+      "c2rpqs/234": 9,
+      "c2rpqs/143": 709993
+    }
+  },
+  "smoke": {
+    "candidate1-frames-ids-32": {
+      "main": {
+        "counts": {
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {}
+      },
+      "disabled": {
+        "counts": {
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {}
+      },
+      "frame-control": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14812168,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 0,
+          "root_bounds": 0,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14812168,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 50961,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+ordered": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12053992,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 50961,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+bracket": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14812168,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-meeting+both": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12053992,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-carry": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14976328,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 51119,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+ordered": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12218152,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 51119,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+bracket": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14976328,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-carry+both": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12218152,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      }
+    },
+    "candidate1-frames-ids-1": {
+      "main": {
+        "counts": {
+          "ok": 30,
+          "memory_limit": 6
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-meet-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit",
+          "woven-hit-16384": "memory_limit"
+        },
+        "completed_totals": {}
+      },
+      "disabled": {
+        "counts": {
+          "ok": 30,
+          "memory_limit": 6
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-meet-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit",
+          "woven-hit-16384": "memory_limit"
+        },
+        "completed_totals": {}
+      },
+      "frame-control": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7196904,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 0,
+          "root_bounds": 0,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7196904,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 34641,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+ordered": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6011432,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 34641,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+bracket": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7196904,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674
+        }
+      },
+      "frame-meeting+both": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6011432,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674
+        }
+      },
+      "frame-carry": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7338264,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 34736,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+ordered": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6152792,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 34736,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+bracket": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7338264,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674
+        }
+      },
+      "frame-carry+both": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6152792,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674
+        }
+      }
+    },
+    "candidate2-frames-ids-32": {
+      "main": {
+        "counts": {
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {}
+      },
+      "disabled": {
+        "counts": {
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {}
+      },
+      "frame-control": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14812168,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 0,
+          "root_bounds": 0,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14812168,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 50961,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+ordered": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12053992,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 50961,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+bracket": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14812168,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-meeting+both": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12053992,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-meeting+rank": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12053992,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      },
+      "frame-meeting+limited": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12053992,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-meeting+adaptive": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12053992,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      },
+      "frame-carry": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14976328,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 51119,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+ordered": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12218152,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 51119,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+bracket": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14976328,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-carry+both": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12218152,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-carry+rank": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12218152,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      },
+      "frame-carry+limited": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12218152,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-carry+adaptive": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12218152,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      }
+    },
+    "candidate2-frames-ids-1": {
+      "main": {
+        "counts": {
+          "ok": 30,
+          "memory_limit": 6
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-meet-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit",
+          "woven-hit-16384": "memory_limit"
+        },
+        "completed_totals": {}
+      },
+      "disabled": {
+        "counts": {
+          "ok": 30,
+          "memory_limit": 6
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-meet-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit",
+          "woven-hit-16384": "memory_limit"
+        },
+        "completed_totals": {}
+      },
+      "frame-control": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7196904,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 0,
+          "root_bounds": 0,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7196904,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 34641,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+ordered": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6011432,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 34641,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+bracket": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7196904,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674
+        }
+      },
+      "frame-meeting+both": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6011432,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674
+        }
+      },
+      "frame-meeting+rank": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6011432,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      },
+      "frame-meeting+limited": {
+        "counts": {
+          "ordered": 33,
+          "ok": 33,
+          "memory_limit": 2,
+          "fallback": 1
+        },
+        "issues": {
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7849208,
+          "frontier_sorted": 232510,
+          "frontier_hashed": 11246,
+          "frontier_slots": 18528,
+          "root_questions": 222896,
+          "root_bounds": 111447,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 111442
+        }
+      },
+      "frame-meeting+adaptive": {
+        "counts": {
+          "ordered": 33,
+          "ok": 33,
+          "memory_limit": 2,
+          "fallback": 1
+        },
+        "issues": {
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7849208,
+          "frontier_sorted": 232510,
+          "frontier_hashed": 11246,
+          "frontier_slots": 18528,
+          "root_questions": 222896,
+          "root_bounds": 111447,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 111442,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      },
+      "frame-carry": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7338264,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 34736,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+ordered": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6152792,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 34736,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+bracket": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7338264,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674
+        }
+      },
+      "frame-carry+both": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6152792,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674
+        }
+      },
+      "frame-carry+rank": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6152792,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      },
+      "frame-carry+limited": {
+        "counts": {
+          "ordered": 33,
+          "ok": 33,
+          "memory_limit": 2,
+          "fallback": 1
+        },
+        "issues": {
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7999688,
+          "frontier_sorted": 232510,
+          "frontier_hashed": 11246,
+          "frontier_slots": 18528,
+          "root_questions": 222896,
+          "root_bounds": 111447,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 111442
+        }
+      },
+      "frame-carry+adaptive": {
+        "counts": {
+          "ordered": 33,
+          "ok": 33,
+          "memory_limit": 2,
+          "fallback": 1
+        },
+        "issues": {
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7999688,
+          "frontier_sorted": 232510,
+          "frontier_hashed": 11246,
+          "frontier_slots": 18528,
+          "root_questions": 222896,
+          "root_bounds": 111447,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 111442,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      }
+    },
+    "candidate2-frames-http-32": {
+      "main": {
+        "counts": {
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {}
+      },
+      "disabled": {
+        "counts": {
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {}
+      },
+      "frame-control": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14812168,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 0,
+          "root_bounds": 0,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14812168,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 50961,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+ordered": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12053992,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 50961,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+bracket": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14812168,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-meeting+both": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12053992,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-meeting+rank": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12053992,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      },
+      "frame-meeting+limited": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12053992,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-meeting+adaptive": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12053992,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      },
+      "frame-carry": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14976328,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 51119,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+ordered": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12218152,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 51119,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+bracket": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 14976328,
+          "frontier_sorted": 0,
+          "frontier_hashed": 374847,
+          "frontier_slots": 745472,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-carry+both": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12218152,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-carry+rank": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12218152,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      },
+      "frame-carry+limited": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12218152,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560
+        }
+      },
+      "frame-carry+adaptive": {
+        "counts": {
+          "ordered": 36,
+          "ok": 36
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 12218152,
+          "frontier_sorted": 363598,
+          "frontier_hashed": 11249,
+          "frontier_slots": 18552,
+          "root_questions": 321135,
+          "root_bounds": 160566,
+          "root_members": 0,
+          "bracket_hits": 9,
+          "bracket_misses": 160560,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      }
+    },
+    "candidate2-frames-http-1": {
+      "main": {
+        "counts": {
+          "ok": 30,
+          "memory_limit": 6
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-meet-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit",
+          "woven-hit-16384": "memory_limit"
+        },
+        "completed_totals": {}
+      },
+      "disabled": {
+        "counts": {
+          "ok": 30,
+          "memory_limit": 6
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-meet-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit",
+          "woven-hit-16384": "memory_limit"
+        },
+        "completed_totals": {}
+      },
+      "frame-control": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7196904,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 0,
+          "root_bounds": 0,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7196904,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 34641,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+ordered": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6011432,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 34641,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+bracket": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7196904,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674
+        }
+      },
+      "frame-meeting+both": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6011432,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674
+        }
+      },
+      "frame-meeting+rank": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6011432,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      },
+      "frame-meeting+limited": {
+        "counts": {
+          "ordered": 33,
+          "ok": 33,
+          "memory_limit": 2,
+          "fallback": 1
+        },
+        "issues": {
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7849208,
+          "frontier_sorted": 232510,
+          "frontier_hashed": 11246,
+          "frontier_slots": 18528,
+          "root_questions": 222896,
+          "root_bounds": 111447,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 111442
+        }
+      },
+      "frame-meeting+adaptive": {
+        "counts": {
+          "ordered": 33,
+          "ok": 33,
+          "memory_limit": 2,
+          "fallback": 1
+        },
+        "issues": {
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7849208,
+          "frontier_sorted": 232510,
+          "frontier_hashed": 11246,
+          "frontier_slots": 18528,
+          "root_questions": 222896,
+          "root_bounds": 111447,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 111442,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      },
+      "frame-carry": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7338264,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 34736,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+ordered": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6152792,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 34736,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+bracket": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7338264,
+          "frontier_sorted": 0,
+          "frontier_hashed": 178218,
+          "frontier_slots": 352256,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674
+        }
+      },
+      "frame-carry+both": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6152792,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674
+        }
+      },
+      "frame-carry+rank": {
+        "counts": {
+          "ordered": 31,
+          "ok": 31,
+          "memory_limit": 4,
+          "fallback": 1
+        },
+        "issues": {
+          "span-miss-16384": "memory_limit",
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit",
+          "woven-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6152792,
+          "frontier_sorted": 166974,
+          "frontier_hashed": 11244,
+          "frontier_slots": 18512,
+          "root_questions": 157360,
+          "root_bounds": 78679,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 78674,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      },
+      "frame-carry+limited": {
+        "counts": {
+          "ordered": 33,
+          "ok": 33,
+          "memory_limit": 2,
+          "fallback": 1
+        },
+        "issues": {
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7999688,
+          "frontier_sorted": 232510,
+          "frontier_hashed": 11246,
+          "frontier_slots": 18528,
+          "root_questions": 222896,
+          "root_bounds": 111447,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 111442
+        }
+      },
+      "frame-carry+adaptive": {
+        "counts": {
+          "ordered": 33,
+          "ok": 33,
+          "memory_limit": 2,
+          "fallback": 1
+        },
+        "issues": {
+          "span-inverse-16384": "memory_limit",
+          "span-mixed-16384": "fallback",
+          "span-star-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 7999688,
+          "frontier_sorted": 232510,
+          "frontier_hashed": 11246,
+          "frontier_slots": 18528,
+          "root_questions": 222896,
+          "root_bounds": 111447,
+          "root_members": 0,
+          "bracket_hits": 7,
+          "bracket_misses": 111442,
+          "rank_checks": 0,
+          "rank_hits": 0,
+          "rank_misses": 0
+        }
+      }
+    },
+    "candidate1-frontiers-ids-32": {
+      "main": {
+        "counts": {
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {}
+      },
+      "disabled": {
+        "counts": {
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {}
+      },
+      "frame-control": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20865752,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 0,
+          "root_bounds": 0,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20865752,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 3773,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+ordered": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 17926872,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 3773,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+bracket": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20865752,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 782,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-meeting+both": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 17926872,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 782,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-carry": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20988872,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 3788,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+ordered": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 18049992,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 3788,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+bracket": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20988872,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 797,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-carry+both": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 18049992,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 797,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      }
+    },
+    "candidate1-frontiers-ids-1": {
+      "main": {
+        "counts": {
+          "ok": 23,
+          "memory_limit": 4
+        },
+        "issues": {
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "lagging-hit-16384": "memory_limit"
+        },
+        "completed_totals": {}
+      },
+      "disabled": {
+        "counts": {
+          "ok": 23,
+          "memory_limit": 4
+        },
+        "issues": {
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "lagging-hit-16384": "memory_limit"
+        },
+        "completed_totals": {}
+      },
+      "frame-control": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5386712,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 0,
+          "root_bounds": 0,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5386712,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 83199,
+          "root_bounds": 39294,
+          "root_members": 2669,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+ordered": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6513768,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 2671,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+bracket": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5386712,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 83199,
+          "root_bounds": 39294,
+          "root_members": 648,
+          "bracket_hits": 0,
+          "bracket_misses": 28808
+        }
+      },
+      "frame-meeting+both": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6513768,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 648,
+          "bracket_hits": 0,
+          "bracket_misses": 28810
+        }
+      },
+      "frame-carry": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5473352,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 83199,
+          "root_bounds": 39294,
+          "root_members": 2681,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+ordered": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6609528,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 2683,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+bracket": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5473352,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 83199,
+          "root_bounds": 39294,
+          "root_members": 660,
+          "bracket_hits": 0,
+          "bracket_misses": 28808
+        }
+      },
+      "frame-carry+both": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6609528,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 660,
+          "bracket_hits": 0,
+          "bracket_misses": 28810
+        }
+      }
+    },
+    "candidate2-frontiers-ids-32": {
+      "main": {
+        "counts": {
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {}
+      },
+      "disabled": {
+        "counts": {
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {}
+      },
+      "frame-control": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20865752,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 0,
+          "root_bounds": 0,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20865752,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 3773,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+ordered": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 17926872,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 3773,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+bracket": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20865752,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 782,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-meeting+both": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 17926872,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 782,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-meeting+rank": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 17926872,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 131209,
+          "rank_checks": 31479,
+          "rank_hits": 3,
+          "rank_misses": 31476
+        }
+      },
+      "frame-meeting+limited": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 17926872,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 782,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-meeting+adaptive": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 17926872,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 131209,
+          "rank_checks": 31479,
+          "rank_hits": 3,
+          "rank_misses": 31476
+        }
+      },
+      "frame-carry": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20988872,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 3788,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+ordered": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 18049992,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 3788,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+bracket": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20988872,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 797,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-carry+both": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 18049992,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 797,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-carry+rank": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 18049992,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 131209,
+          "rank_checks": 31479,
+          "rank_hits": 3,
+          "rank_misses": 31476
+        }
+      },
+      "frame-carry+limited": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 18049992,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 797,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-carry+adaptive": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 18049992,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 131209,
+          "rank_checks": 31479,
+          "rank_hits": 3,
+          "rank_misses": 31476
+        }
+      }
+    },
+    "candidate2-frontiers-ids-1": {
+      "main": {
+        "counts": {
+          "ok": 23,
+          "memory_limit": 4
+        },
+        "issues": {
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "lagging-hit-16384": "memory_limit"
+        },
+        "completed_totals": {}
+      },
+      "disabled": {
+        "counts": {
+          "ok": 23,
+          "memory_limit": 4
+        },
+        "issues": {
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "lagging-hit-16384": "memory_limit"
+        },
+        "completed_totals": {}
+      },
+      "frame-control": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5386712,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 0,
+          "root_bounds": 0,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5386712,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 83199,
+          "root_bounds": 39294,
+          "root_members": 2669,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+ordered": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6513768,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 2671,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+bracket": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5386712,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 83199,
+          "root_bounds": 39294,
+          "root_members": 648,
+          "bracket_hits": 0,
+          "bracket_misses": 28808
+        }
+      },
+      "frame-meeting+both": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6513768,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 648,
+          "bracket_hits": 0,
+          "bracket_misses": 28810
+        }
+      },
+      "frame-meeting+rank": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6513768,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 28810,
+          "rank_checks": 15097,
+          "rank_hits": 3,
+          "rank_misses": 15094
+        }
+      },
+      "frame-meeting+limited": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6513768,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 648,
+          "bracket_hits": 0,
+          "bracket_misses": 28810
+        }
+      },
+      "frame-meeting+adaptive": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6513768,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 28810,
+          "rank_checks": 15097,
+          "rank_hits": 3,
+          "rank_misses": 15094
+        }
+      },
+      "frame-carry": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5473352,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 83199,
+          "root_bounds": 39294,
+          "root_members": 2681,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+ordered": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6609528,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 2683,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+bracket": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5473352,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 83199,
+          "root_bounds": 39294,
+          "root_members": 660,
+          "bracket_hits": 0,
+          "bracket_misses": 28808
+        }
+      },
+      "frame-carry+both": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6609528,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 660,
+          "bracket_hits": 0,
+          "bracket_misses": 28810
+        }
+      },
+      "frame-carry+rank": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6609528,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 28810,
+          "rank_checks": 15097,
+          "rank_hits": 3,
+          "rank_misses": 15094
+        }
+      },
+      "frame-carry+limited": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6609528,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 660,
+          "bracket_hits": 0,
+          "bracket_misses": 28810
+        }
+      },
+      "frame-carry+adaptive": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6609528,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 28810,
+          "rank_checks": 15097,
+          "rank_hits": 3,
+          "rank_misses": 15094
+        }
+      }
+    },
+    "candidate2-frontiers-http-32": {
+      "main": {
+        "counts": {
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {}
+      },
+      "disabled": {
+        "counts": {
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {}
+      },
+      "frame-control": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20865752,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 0,
+          "root_bounds": 0,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20865752,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 3773,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+ordered": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 17926872,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 3773,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+bracket": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20865752,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 782,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-meeting+both": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 17926872,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 782,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-meeting+rank": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 17926872,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 131209,
+          "rank_checks": 31479,
+          "rank_hits": 3,
+          "rank_misses": 31476
+        }
+      },
+      "frame-meeting+limited": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 17926872,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 782,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-meeting+adaptive": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 17926872,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 131209,
+          "rank_checks": 31479,
+          "rank_hits": 3,
+          "rank_misses": 31476
+        }
+      },
+      "frame-carry": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20988872,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 3788,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+ordered": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 18049992,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 3788,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+bracket": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 20988872,
+          "frontier_sorted": 0,
+          "frontier_hashed": 519591,
+          "frontier_slots": 923648,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 797,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-carry+both": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 18049992,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 797,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-carry+rank": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 18049992,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 131209,
+          "rank_checks": 31479,
+          "rank_hits": 3,
+          "rank_misses": 31476
+        }
+      },
+      "frame-carry+limited": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 18049992,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 797,
+          "bracket_hits": 0,
+          "bracket_misses": 131209
+        }
+      },
+      "frame-carry+adaptive": {
+        "counts": {
+          "ordered": 27,
+          "ok": 27
+        },
+        "issues": {},
+        "completed_totals": {
+          "peak_bytes": 18049992,
+          "frontier_sorted": 435962,
+          "frontier_hashed": 83629,
+          "frontier_slots": 167936,
+          "root_questions": 304381,
+          "root_bounds": 141693,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 131209,
+          "rank_checks": 31479,
+          "rank_hits": 3,
+          "rank_misses": 31476
+        }
+      }
+    },
+    "candidate2-frontiers-http-1": {
+      "main": {
+        "counts": {
+          "ok": 23,
+          "memory_limit": 4
+        },
+        "issues": {
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "lagging-hit-16384": "memory_limit"
+        },
+        "completed_totals": {}
+      },
+      "disabled": {
+        "counts": {
+          "ok": 23,
+          "memory_limit": 4
+        },
+        "issues": {
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "lagging-hit-16384": "memory_limit"
+        },
+        "completed_totals": {}
+      },
+      "frame-control": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5386712,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 0,
+          "root_bounds": 0,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5386712,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 83199,
+          "root_bounds": 39294,
+          "root_members": 2669,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+ordered": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6513768,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 2671,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-meeting+bracket": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5386712,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 83199,
+          "root_bounds": 39294,
+          "root_members": 648,
+          "bracket_hits": 0,
+          "bracket_misses": 28808
+        }
+      },
+      "frame-meeting+both": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6513768,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 648,
+          "bracket_hits": 0,
+          "bracket_misses": 28810
+        }
+      },
+      "frame-meeting+rank": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6513768,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 28810,
+          "rank_checks": 15097,
+          "rank_hits": 3,
+          "rank_misses": 15094
+        }
+      },
+      "frame-meeting+limited": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6513768,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 648,
+          "bracket_hits": 0,
+          "bracket_misses": 28810
+        }
+      },
+      "frame-meeting+adaptive": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6513768,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 28810,
+          "rank_checks": 15097,
+          "rank_hits": 3,
+          "rank_misses": 15094
+        }
+      },
+      "frame-carry": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5473352,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 83199,
+          "root_bounds": 39294,
+          "root_members": 2681,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+ordered": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6609528,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 2683,
+          "bracket_hits": 0,
+          "bracket_misses": 0
+        }
+      },
+      "frame-carry+bracket": {
+        "counts": {
+          "ordered": 19,
+          "ok": 19,
+          "fallback": 5,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit",
+          "growth-up-16384": "fallback",
+          "growth-down-16384": "fallback"
+        },
+        "completed_totals": {
+          "peak_bytes": 5473352,
+          "frontier_sorted": 0,
+          "frontier_hashed": 130460,
+          "frontier_slots": 235520,
+          "root_questions": 83199,
+          "root_bounds": 39294,
+          "root_members": 660,
+          "bracket_hits": 0,
+          "bracket_misses": 28808
+        }
+      },
+      "frame-carry+both": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6609528,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 660,
+          "bracket_hits": 0,
+          "bracket_misses": 28810
+        }
+      },
+      "frame-carry+rank": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6609528,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 28810,
+          "rank_checks": 15097,
+          "rank_hits": 3,
+          "rank_misses": 15094
+        }
+      },
+      "frame-carry+limited": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6609528,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 660,
+          "bracket_hits": 0,
+          "bracket_misses": 28810
+        }
+      },
+      "frame-carry+adaptive": {
+        "counts": {
+          "ordered": 21,
+          "ok": 21,
+          "fallback": 3,
+          "memory_limit": 3
+        },
+        "issues": {
+          "resume-root-16384": "fallback",
+          "resume-inverse-16384": "fallback",
+          "resume-grouped-16384": "fallback",
+          "scrambled-tail-16384": "memory_limit",
+          "scrambled-cycle-16384": "memory_limit",
+          "lagging-miss-16384": "memory_limit"
+        },
+        "completed_totals": {
+          "peak_bytes": 6609528,
+          "frontier_sorted": 161261,
+          "frontier_hashed": 34737,
+          "frontier_slots": 69632,
+          "root_questions": 99587,
+          "root_bounds": 55680,
+          "root_members": 0,
+          "bracket_hits": 0,
+          "bracket_misses": 28810,
+          "rank_checks": 15097,
+          "rank_hits": 3,
+          "rank_misses": 15094
+        }
+      }
+    }
+  }
+}
