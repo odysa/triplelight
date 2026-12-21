@@ -511,10 +511,9 @@ impl DiskIndex<3> {
                 next = window.end;
             }
             let grouped = self.supports_lanes()
-                && fetch::read(
+                && fetch::grouped(
                     &self.blocks,
                     selected,
-                    fetch::configured(),
                     |offset, bytes| timed_read(READ_INDEX, || {
                         read_exact_at_traced(&self.file, bytes, offset, self.trace_slot)
                     }),

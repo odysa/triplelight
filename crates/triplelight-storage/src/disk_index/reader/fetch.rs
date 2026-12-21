@@ -12,12 +12,12 @@ const MAX_FRAMES: usize = 2_048;
 const MAX_PRICE: u64 = 4096;
 
 #[derive(Clone, Copy)]
-pub(super) struct Policy {
+struct Policy {
     multiple: u64,
     trace: bool,
 }
 
-pub(super) fn configured() -> Option<Policy> {
+fn configured() -> Option<Policy> {
     static SETTING: OnceLock<Option<Policy>> = OnceLock::new();
     *SETTING.get_or_init(|| {
         let multiple = match std::env::var("TL_PACKED_FETCH").as_deref() {
@@ -146,16 +146,26 @@ impl Plan {
 
 /// Return false before the first callback when this batch should
 /// follow the ordinary reader. The caller owns files and integrity.
-pub(super) fn read(
+pub(super) fn grouped(
     blocks: &[BlockMeta],
     windows: &[Range<usize>],
-    policy: Option<Policy>,
+    load: impl FnMut(u64, &mut [u8]) -> io::Result<()>,
+    visit: impl FnMut(usize, &[u8]) -> io::Result<()>,
+) -> io::Result<bool> {
+    // The same policy owns the estimate and the grouping decision.
+    let Some(policy) = configured().filter(|_| windows.len() > 1) else {
+        return Ok(false);
+    };
+    read(blocks, windows, policy, load, visit)
+}
+
+fn read(
+    blocks: &[BlockMeta],
+    windows: &[Range<usize>],
+    policy: Policy,
     mut load: impl FnMut(u64, &mut [u8]) -> io::Result<()>,
     mut visit: impl FnMut(usize, &[u8]) -> io::Result<()>,
 ) -> io::Result<bool> {
-    let Some(policy) = policy.filter(|_| windows.len() > 1) else {
-        return Ok(false);
-    };
     let Some(mut plan) = Plan::collect(blocks, windows, READ_BYTES as u64) else {
         return Ok(false);
     };
@@ -313,10 +323,10 @@ mod tests {
         let index = DiskIndex::<3>::open(&path).unwrap();
         let load = |offset, buf: &mut [u8]| index.file.read_exact_at(buf, offset);
         for multiple in [1, 2, 4] {
-            let policy = Some(Policy {
+            let policy = Policy {
                 multiple,
                 trace: false,
-            });
+            };
             for bad in 0..5 {
                 let mut bytes = original.clone();
                 bytes[index.blocks[bad].offset as usize + 5] ^= 1;
