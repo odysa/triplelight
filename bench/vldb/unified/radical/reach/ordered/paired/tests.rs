@@ -48,7 +48,13 @@ fn checked(db: Relation, data: &[Triple], left: &[Endpoint], right: &[Endpoint])
             }
         }
     }
-    for policy in [Policy::Forward, Policy::Reverse, Policy::Paired] {
+    for policy in [
+        Policy::Forward,
+        Policy::Reverse,
+        Policy::Paired,
+        Policy::Credit,
+        Policy::Sliced,
+    ] {
         let mut w = Work::default();
         let product = policy.product(&db, P, left, right, LIMIT, &mut w).unwrap();
         assert_eq!(w.decoded, 0);
@@ -248,7 +254,13 @@ fn allocation_refusal_at_the_boundary_never_publishes_partial_counts() {
     let db = Relation::routed(&rows, Shape::Runs, Routing::Reverse);
     let left = [(0, 5), (311, 2), (310, 7)];
     let right = [(0, 5), (0, 1), (128, 11), (290, 9)];
-    for plan in [Policy::Forward, Policy::Reverse, Policy::Paired] {
+    for plan in [
+        Policy::Forward,
+        Policy::Reverse,
+        Policy::Paired,
+        Policy::Credit,
+        Policy::Sliced,
+    ] {
         let full = |lim| plan.product(&db, P, &left, &right, lim, &mut Work::default());
         let total = |lim| plan.total(&db, P, &left, &right, lim, &mut Work::default());
         let proof = full(LIMIT).unwrap();
@@ -274,7 +286,13 @@ fn zero_absent_and_both_overflow_modes() {
     let m = u64::MAX;
     let rows = [[1, P, 1], [2, P, 2]];
     let db = Relation::routed(&rows, Shape::Runs, Routing::Reverse);
-    for plan in [Policy::Forward, Policy::Reverse, Policy::Paired] {
+    for plan in [
+        Policy::Forward,
+        Policy::Reverse,
+        Policy::Paired,
+        Policy::Credit,
+        Policy::Sliced,
+    ] {
         let scalar = |left: &[Endpoint], right: &[Endpoint]| {
             plan.total(&db, P, left, right, LIMIT, &mut Work::default())
                 .map(|x| x.0)
@@ -411,3 +429,5 @@ fn all_live_head_links_and_first_bridge_ids_transpose() {
         }
     }
 }
+
+mod credits;

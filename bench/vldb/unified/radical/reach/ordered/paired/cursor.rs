@@ -1,5 +1,6 @@
 //! A retained FIFO for one endpoint signature. All visits through the
 //! depth of the next unexpanded head have already been discovered.
+use super::super::steps::Stream;
 use super::positions::{Positions, NIL};
 use super::{links::Graph, Budget, Failure, Stats};
 use crate::contract::Work;
@@ -39,6 +40,9 @@ pub(super) struct Cursor {
     trace: Option<Trace>,
     position: Option<Positions>,
     next: usize,
+    residual: u64,
+    largest: u64,
+    partial: Vec<Stream>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -75,6 +79,9 @@ impl Cursor {
             trace: trace.then(Trace::default),
             position: None,
             next: 0,
+            residual: 0,
+            largest: 0,
+            partial: Vec::new(),
         };
         for &h in heads {
             cursor.insert(
@@ -158,26 +165,58 @@ impl Cursor {
         let mark = self.queue.len();
         let parent = self.next;
         let node = self.queue[parent];
-        self.next += 1;
         let side = usize::from(self.backward);
-        search.stats.expanded[side] += 1;
-        let mut status = Ok(());
         let before = search.work.read_bytes;
-        search.graph.expand(
-            node.head,
-            self.backward,
-            &mut |head, via| {
-                let v = Visit {
-                    head,
-                    depth: node.depth + 1,
-                };
-                status = self.insert(v, Step { parent, via }, search.budget);
-                status.is_ok()
-            },
-            &mut search.stats.explored[side],
-            search.work,
-        );
-        search.stats.expansion_bytes[side] += search.work.read_bytes - before;
+        let mut status = Ok(());
+        let v = |head| Visit {
+            head,
+            depth: node.depth + 1,
+        };
+        let complete = if search.stats.sliced {
+            if self.partial.is_empty() {
+                self.partial = search.budget.blank(1, Stream::default())?;
+            }
+            let st = &mut self.partial[0];
+            search.stats.expanded[side] += u64::from(st.idle());
+            let found = search.graph.step(
+                st,
+                node.head,
+                self.backward,
+                &mut search.stats.explored[side],
+                search.work,
+            );
+            let done = st.idle();
+            if let Some((head, via)) = found {
+                status = self.insert(v(head), Step { parent, via }, search.budget);
+            }
+            done
+        } else {
+            search.stats.expanded[side] += 1;
+            search.graph.expand(
+                node.head,
+                self.backward,
+                &mut |head, via| {
+                    status = self.insert(v(head), Step { parent, via }, search.budget);
+                    status.is_ok()
+                },
+                &mut search.stats.explored[side],
+                search.work,
+            );
+            true
+        };
+        if complete {
+            self.next += 1;
+            search.stats.completed[side] += 1;
+        }
+        let charged = search.work.read_bytes - before;
+        debug_assert!(!search.stats.sliced || charged <= 3168);
+        search.stats.expansion_bytes[side] += charged;
+        self.largest = self.largest.max(charged);
+        if matches!(search.schedule, Schedule::Charge { .. }) {
+            debug_assert_eq!(self.residual, 0);
+            self.residual = charged;
+        }
+        search.stats.units[side] += 1;
         status?;
         search.stats.contacts[1] += (self.queue.len() - mark) as u64;
         for i in mark..self.queue.len() {
@@ -188,6 +227,11 @@ impl Cursor {
 
     fn depth(&self) -> Option<usize> {
         self.queue.get(self.next).map(|v| v.depth)
+    }
+    pub fn account(&self, side: usize, stats: &mut Stats) {
+        stats.residual[side] += self.residual;
+        stats.allowance[side] += self.largest;
+        stats.maximum[side] = stats.maximum[side].max(self.largest);
     }
     pub fn visits(&self) -> u64 {
         self.queue.len() as u64
@@ -213,9 +257,15 @@ impl Contacts {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Schedule {
+    Fixed([bool; 2]),
+    Charge { sliced: bool },
+}
+
 pub(super) struct Search<'a> {
     graph: &'a Graph<'a>,
-    lanes: [bool; 2],
+    schedule: Schedule,
     stats: &'a mut Stats,
     budget: &'a mut Budget,
     work: &'a mut Work,
@@ -223,14 +273,14 @@ pub(super) struct Search<'a> {
 impl<'a> Search<'a> {
     pub fn new(
         graph: &'a Graph,
-        lanes: [bool; 2],
+        schedule: Schedule,
         stats: &'a mut Stats,
         budget: &'a mut Budget,
         work: &'a mut Work,
     ) -> Self {
         Self {
             graph,
-            lanes,
+            schedule,
             stats,
             budget,
             work,
@@ -247,7 +297,7 @@ impl<'a> Search<'a> {
         } else {
             (&*right, &*left)
         };
-        let expanded = self.stats.expanded;
+        let expanded = self.stats.units;
         for (i, visit) in short.queue.iter().enumerate() {
             if hit
                 .best
@@ -264,14 +314,31 @@ impl<'a> Search<'a> {
             if hit.best.is_some_and(|m| m.transitions <= f + r + 1) {
                 break;
             }
-            if self.lanes[0] {
-                left.advance(right, self, &mut hit)?;
-            }
-            if self.lanes[1] {
-                right.advance(left, self, &mut hit)?;
+            match self.schedule {
+                Schedule::Fixed(active) => {
+                    if active[0] {
+                        left.advance(right, self, &mut hit)?;
+                    }
+                    if active[1] {
+                        right.advance(left, self, &mut hit)?;
+                    }
+                }
+                Schedule::Charge { .. } => {
+                    // The pair is still unresolved. Equal depletion fits
+                    // an offline deficit on at least one coordinate.
+                    let common = left.residual.min(right.residual);
+                    self.stats.service += common;
+                    left.residual -= common;
+                    right.residual -= common;
+                    if left.residual == 0 {
+                        left.advance(right, self, &mut hit)?;
+                    } else {
+                        right.advance(left, self, &mut hit)?;
+                    }
+                }
             }
         }
-        self.stats.reused += u64::from(expanded == self.stats.expanded);
+        self.stats.reused += u64::from(expanded == self.stats.units);
         self.stats.improved += u64::from(hit.improved);
         Ok(hit.best)
     }

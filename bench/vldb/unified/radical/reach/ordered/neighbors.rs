@@ -66,7 +66,7 @@ impl Relation {
         x
     }
 
-    fn next_start(&self, s: usize, w: &mut Work) -> usize {
+    pub(super) fn next_start(&self, s: usize, w: &mut Work) -> usize {
         let k = partition(0..self.heads(), |h| self.ranges.span(h, w).start <= s);
         if k == self.heads() {
             self.subjects.len()
