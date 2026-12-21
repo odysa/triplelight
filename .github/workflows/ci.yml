@@ -169,6 +169,7 @@ jobs:
       - name: Check YAGO subset, typed votes and logical path bounds offline
         run: |
           python3 -B -m unittest discover -s bench/vldb/yago
+          python3 -B -m unittest discover -s bench/vldb/yago_demand
           bash -n bench/vldb/yago/replay.sh
       - name: Verify paired layout receipts and projected graph storage
         run: |
