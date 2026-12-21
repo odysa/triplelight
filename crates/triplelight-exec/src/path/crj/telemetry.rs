@@ -155,6 +155,7 @@ pub(super) struct Meter {
     input_bytes: u64,
     masks: Option<[u64; 5]>,
     fan: Option<[usize; 4]>,
+    selection: Option<(bool, usize, u64)>,
     factor_request: u64,
 }
 
@@ -193,6 +194,12 @@ impl Meter {
         self.replayed(replay);
         self.filter_elapsed(started);
         self.fan = Some(stats);
+    }
+
+    pub(super) fn rescanned(&mut self, started: Option<Instant>, replay: Option<Instant>,
+        stats: [usize; 4], keep: (bool, usize, u64)) {
+        self.fan(started, replay, stats);
+        self.selection = Some(keep);
     }
 
     pub(super) fn masked(&mut self, started: Option<Instant>, cache: Option<&super::masks::Masks<'_>>) {
@@ -487,6 +494,10 @@ impl Meter {
             if let Some([centers, nodes, tape, skipped]) = self.fan {
                 use std::fmt::Write;
                 write!(&mut product, ",\"fan_centers\":{centers},\"prefix_nodes\":{nodes},\"tape_bytes\":{tape},\"prefix_skipped\":{skipped}").unwrap();
+            }
+            if let Some((default, count, bytes)) = self.selection {
+                use std::fmt::Write;
+                write!(&mut product, ",\"rescan_default\":{default},\"rescan_exceptions\":{count},\"rescan_bytes\":{bytes}").unwrap();
             }
             if let Some([bytes, fills, hits, restricted, skipped]) = self.masks {
                 use std::fmt::Write;

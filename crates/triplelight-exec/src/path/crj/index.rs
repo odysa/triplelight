@@ -24,6 +24,13 @@ impl<'a> Space<'a> {
 
     pub(super) fn input(&mut self, bytes: u64) -> Option<()> { self.resize(self.bytes.checked_add(bytes)?) }
 
+    /// The previous phase has ended. Do not allow this hand-off
+    /// to grow the reservation or reset the observed high-water mark.
+    pub(super) fn keep(&mut self, bytes: u64) {
+        assert!(bytes <= self.bytes);
+        self.resize(bytes).expect("a smaller reservation always fits")
+    }
+
     fn resize(&mut self, bytes: u64) -> Option<()> {
         if let Some(r) = &mut self.held { r.try_resize(bytes).ok()? }
         self.bytes = bytes;
@@ -173,6 +180,16 @@ impl<T: Record> Table<T> {
         }
     }
 
+    pub(super) fn bytes(&self) -> u64 {
+        (self.records.capacity() * size_of::<T>() + self.slots.capacity() * size_of::<u32>()) as u64
+    }
+
+    pub(super) fn discard(self, space: &mut Space<'_>) {
+        let bytes = self.bytes();
+        drop(self);
+        space.keep(space.bytes - bytes);
+    }
+
     /// Clear a finished row or strip. Keep small buffers hot, but release
     /// oversized ones and return their charges before the next residency.
     /// Otherwise one large frontier can force all later, tiny rows to
@@ -183,11 +200,10 @@ impl<T: Record> Table<T> {
         if self.slots.len() <= 256 && self.records.capacity() <= 256 {
             self.clear_tail(first, space);
         } else {
-            let bytes = self.records.capacity() * size_of::<T>()
-                + self.slots.capacity() * size_of::<u32>();
+            let bytes = self.bytes();
             self.records = Vec::new();
             self.slots = Vec::new();
-            space.resize(space.bytes - bytes as u64).expect("a smaller reservation always fits");
+            space.keep(space.bytes - bytes);
         }
     }
 }
