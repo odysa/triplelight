@@ -2089,3 +2089,90 @@ nice -n 16 python3 "$U/fork_scan_panel.py" --data "$D" --builder "$BUILDER" \
 
 Without arguments the script audits the receipts. With `--data`
 alone it also reconstructs every pilot oracle from the input tapes.
+
+## A46. Inverse projection of entire runs
+
+The complementary direction restores the PS row payload directly.
+A45 made this possible by exposing a sequential, reversible iterator
+over the logical pair of child-presence bits. No additional offsets
+are stored. Older images and the A1 control share one row consumer.
+
+```text
+Before   PS row → two-way rank descent → packet → individual labels
+
+After    low digits in packet order
+             → interleave child runs and mark parent cuts
+             → repeat to PS order
+             → PSO, SP transpose or compact POS scatter
+```
+
+At a reverse step let the left projection contain l active cells.
+The first l packet runs occupy a prefix of the current values by the
+stable L-then-R layout. A single delimiter select gives its total
+edge length x. The rest contain n−x edges. Evacuate the shorter part.
+If the left fits, replay parents forwards in source order, consuming
+the next indicated left packet then the next indicated right packet.
+Every right value receives the current high digit. At any step, the
+number of left values already emitted is at most x. The next
+destination therefore cannot overwrite a right value before it is
+read. The symmetric backward pass handles a shorter right part.
+Mark exactly one start per parent. All low digits in the left packet
+sort before all in the right, so induction restores increasing object
+order and the correct PS cuts. At h=D all initial packets are
+singletons. The last restoration step now directly supplies A31
+and A39's source and predicate operators.
+
+Work is `O(nD)`, including `O(n)` moves per restored prefix level
+in the worst case. Required allocation during packet merging is
+`4(n + floor(n/2)) + 2V(n)` bytes, with both delimiter streams
+charged. The old boundary plane is freed after each step and the
+half-plane is released before downstream admission. An optional
+object-ID map deducts a further four bytes per distinct object from
+the budget. The implementation retains the 64 MiB scratch ceiling
+and falls back before emission on a failed check. Buffered counts
+include writes of all n logical delimiter positions and the rank
+samples per step. The inverse charges stored boundary reads once,
+excluding internal passes over generated boundaries. Downstream
+consumers conservatively charge their ordinary cuts as nominal reads
+even when they are temporary.
+
+[Measured rotations and proofs](../bench/vldb/unified/succinct/results/fork-scan-a46/)
+reuse A45's checks and images. Map adds the object-ID mapping to
+Carry. Merge replaces the scalar or carry path with packet inversion
+and the compact PS scatter. All adds the map to Merge. Combined also
+uses the A37 support price rule. The citations prefix has h=6.
+Numbers are median milliseconds from seven pilot rotations and six
+split rotations. Slot assignments rotate across arms, with different
+query subsets as listed. The samples are local and uncontrolled.
+
+| Case | Matrix | Carry | Map | Merge | All | Combined |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology SPO | 2.85 | 42.79 | — | 9.40 | 3.94 | 3.18 |
+| Citations SPO | 10.93 | 173.73 | — | 47.13 | 19.43 | 20.04 |
+| Citations SOP | 12.75 | 190.10 | — | 47.94 | 20.87 | 20.82 |
+| Citations PSO | 11.54 | 179.54 | — | 47.41 | 19.79 | 19.58 |
+| Citations POS | 40.56 | 41.76 | 39.05 | 46.55 | 47.16 | 45.11 |
+| Split 10M POS | 538.23 | 1071.40 | 839.63 | 813.15 | 660.30 | 641.16 |
+| Split 10M PSO | 407.04 | — | — | 1535.96 | 604.63 | 528.61 |
+| Split 10M SPO | 444.55 | — | — | 1866.31 | 601.89 | 559.33 |
+
+On split POS the map and compact inverse each help independently.
+Their combination brings nominal reads from 337.9 MB to 32.3 MB
+while increasing cumulative buffered positions from 212.4M to 352.0M.
+Combined reduces the latter to 288.1M with 128.3 MB peak process RSS
+versus 171.1 MB for Matrix. Elapsed time still loses by 19%. Citations
+POS actually deteriorates with inversion. The fully implicit-capable
+h=15 arm takes 47.59 ms for citations SPO and 76.85 ms for POS.
+Inversion is a substantial improvement over individual PS lookups,
+but high h and repeated packet moves remain liabilities. Independent
+ordered hashes passed for all six split orders and the four-million
+edge fixed predicate on Matrix, Merge, All and Combined. The isolated
+Carry and Map split arms checked POS only. All 110 Rust tests and
+five 262-case signed configurations passed.
+
+Set `TL_SUCCINCT_FORK_SCAN=map|merge|all` with the A45 sweep flag.
+The compact POS path also requires `TL_SUCCINCT_POS=compact`.
+Use the A45 reconstruction command with `--study a46`, a fresh
+output path and the `4ebe77d9` binaries. The immutable cache can be
+shared. `python3 "$U/fork_scan_panel.py" --study a46` audits the
+rotations and the per-query charges.
