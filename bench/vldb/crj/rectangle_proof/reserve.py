@@ -1,20 +1,19 @@
 """Matching probes plus one-sided reservations on an implicit weighted product.
 
-This is a small-input verifier. It obtains individual revealed events from
-immutable tapes and never consults a future location to choose an advance.
+Advances use lazy BFS streams. The online scheduler never reads a future
+posting to choose its next root.
 """
+from collections import Counter
 from dataclasses import dataclass
 
+from . import contacts
 from .walks import term
 
 
 MAX = (1 << 64) - 1
 
 
-def _credit(total, weight, mass):
-    if mass > (MAX - total) // weight:
-        raise OverflowError
-    return total + weight * mass
+_UNOPENED = object()
 
 
 def _factor(entries):
@@ -56,19 +55,18 @@ def matching(left, right, plus):
 
 
 class _Visible:
-    def __init__(self, path, domain):
-        self._tape = iter(path.events)
-        self._length = len(path.events)
+    def __init__(self, stream, domain):
+        self._stream = stream
+        self.first = _UNOPENED
         self._domain = domain
-        self._paid = 0
         self.done = False
         self.label = None
         self.reached = set()
 
     def take(self):
-        _, vertex = next(self._tape)
-        self._paid += 1
-        self.done = self._paid == self._length
+        vertex, self.done = next(self._stream)
+        if self.first is _UNOPENED:
+            self.first = vertex
         if vertex is not None:
             self.reached.add(vertex)
             if self.label is None and vertex not in self._domain:
@@ -91,6 +89,11 @@ class Result:
     bulk: int = 0
 
 
+@dataclass
+class ContactResult(Result):
+    certified: bool = False
+
+
 class _Limit(Exception):
     pass
 
@@ -102,10 +105,11 @@ class _Product:
         self._model = model
         self._result = result
         self._budget = budget
-        domain = rows.keys() | columns.keys()
-        self._left = {s: _Visible(graph.route(int(inverse), s), domain) for s in rows}
-        self._right = {t: _Visible(graph.route(int(not inverse), t), domain) for t in columns}
+        domain = self._domain = rows.keys() | columns.keys()
+        self._left = {s: _Visible(graph.stream(int(inverse), s), domain) for s in rows}
+        self._right = {t: _Visible(graph.stream(int(not inverse), t), domain) for t in columns}
         self._reservations = set()
+        self._sample = None
 
     def _answer(self, s, t):
         free = self._graph.free(s, t, self._plus)
@@ -148,18 +152,27 @@ class _Product:
         self._result.matched = len(pivots)
         if policy == "matched":
             return
+        if policy == "contact" and all(
+                cursor.first is not _UNOPENED or (not self._plus and len(rows) == 1 and t in rows)
+                for t, cursor in self._right.items()):
+            live = {t: cursor.first for t, cursor in self._right.items()
+                    if cursor.first is not _UNOPENED and cursor.first is not None}
+            self._sample = contacts.representatives(live)
         anchors = [t for _, t in pivots[:2]]
         touched = {s for s, _ in pivots}
         for s in rows:
             if s in touched:
                 continue
-            t = next((t for t in anchors if self._plus or s != t), None)
+            if self._sample is None:
+                t = next((t for t in anchors if self._plus or s != t), None)
+            else:
+                t = contacts.anchor(self._sample, s, self._plus)
             if t is None or self._answer(s, t) is not None:
                 continue
             self._advance(self._left[s])
             self._result.probes += 1
             if self._answer(s, t) is True:
-                if policy == "reserve":
+                if policy != "unreserved":
                     self._reservations.add((t, s))
                     self._result.reserved += 1
             else:
@@ -174,7 +187,38 @@ class _Product:
                 self._advance(self._left[s])
         return answer
 
+    def _certificate(self, rows, columns):
+        if self._sample is None:
+            return None
+        known = {}
+        included = set()
+        for s, cursor in self._left.items():
+            if cursor.first is _UNOPENED:
+                # With no eligible anchor every live target has a direct
+                # first hit or is the row's free identity. A pivot that
+                # became known later has no such guarantee.
+                if contacts.anchor(self._sample, s, self._plus) is not None:
+                    return None
+                included.add(s)
+            elif cursor.first is not None:
+                known[s] = cursor.first
+                included.add(s)
+        right = {t: cursor.first for t, cursor in self._right.items()
+                 if cursor.first is not _UNOPENED and cursor.first is not None}
+        if not contacts.covered(known, right, Counter(right.values()),
+                                self._plus, self._model, self._domain):
+            return None
+        return contacts.scalar(self._graph, rows, columns, included, right, self._plus)
+
     def count(self, rows, columns):
+        if isinstance(self._result, ContactResult):
+            early = (self._certificate(rows, columns) if self._graph.known
+                     else contacts.scalar(self._graph, rows, columns, set(), {}, self._plus))
+            if early is not None:
+                self._result.certified = True
+                self._result.bulk = len(rows) * len(columns)
+                return early
+
         # Freeze contiguous label runs once. Later progress can introduce
         # new witnesses, but never invalidates a previously known label.
         ordered = list(columns)
@@ -189,14 +233,14 @@ class _Product:
         for s, weight in rows.items():
             for label, first, size, mass in groups:
                 if label is not None and self._left[s].label == label:
-                    total = _credit(total, weight, mass)
+                    total = contacts.credit(total, weight, mass)
                     self._result.runs += 1
                     self._result.bulk += size
                 else:
                     for index in range(first, first + size):
                         t = ordered[index]
                         if self._decide(s, t):
-                            total = _credit(total, weight, columns[t])
+                            total = contacts.credit(total, weight, columns[t])
                         self._result.explicit += 1
         return total
 
@@ -204,14 +248,15 @@ class _Product:
 def evaluate(graph, sources, targets, *, model="first", policy="reserve",
              plus=True, inverse=False, transpose=False, budget=None):
     """No partial scalar survives either overflow or event-budget exhaustion."""
-    if model not in ("first", "meeting", "direct") or policy not in ("plain", "matched", "reserve", "unreserved"):
+    if model not in ("first", "meeting", "direct") or policy not in (
+            "plain", "matched", "reserve", "unreserved", "contact"):
         raise ValueError("unknown proof model or scheduling policy")
     if budget is not None and (type(budget) is not int or budget < 0):
         raise ValueError("invalid event budget")
     rows, columns = _factor(sources), _factor(targets)
     if transpose:
         rows, columns, inverse = columns, rows, not inverse
-    result = Result()
+    result = ContactResult() if policy == "contact" else Result()
     if not rows or not columns:
         result.count = 0
         return result

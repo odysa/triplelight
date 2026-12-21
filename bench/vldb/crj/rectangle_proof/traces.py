@@ -123,7 +123,7 @@ def check(graph, batch, trace, strategy, log):
                 matches=sum(t in truth[s] for s, t in batch["pairs"]), zero=len(free))
 
 
-def validate(directory):
+def validate(directory, *, strategies=STRATEGIES, checker=check):
     def load(name):
         return list(map(json.loads, (directory / name).read_bytes().splitlines()))
 
@@ -131,16 +131,16 @@ def validate(directory):
     graph = Snapshot(data["nodes"], data["edges"], known=data["predicate_known"])
     batches = load("batches.jsonl")
     results = []
-    for strategy in STRATEGIES:
+    for strategy in strategies:
         traces = load(strategy + ".trace")
         logs = [row for row in load(strategy + ".dispatch") if row["eligible"]]
         for i, (batch, trace, log) in enumerate(zip(batches, traces, logs, strict=True)):
             try:
-                result = check(graph, batch, trace, strategy, log)
+                result = checker(graph, batch, trace, strategy, log)
             except (ValueError, ArithmeticError) as error:
                 raise ValueError(f"batch {i} in {strategy}: {error}") from error
             results.append(dict(batch=i, **result))
-    names = ["graph.json", "batches.jsonl", *(s + ".trace" for s in STRATEGIES)]
+    names = ["graph.json", "batches.jsonl", *(s + ".trace" for s in strategies)]
     return dict(sha256={name: hashlib.sha256((directory / name).read_bytes()).hexdigest()
                         for name in names}, results=results)
 

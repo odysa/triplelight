@@ -64,6 +64,44 @@ class Snapshot:
             return s in self.nodes
         return None if self.known else False
 
+    def stream(self, side, root):
+        """A lazy BFS for online tests, separate from the complete prefix tables."""
+        pending = deque([root])
+        reached = {root}
+        while pending:
+            u = pending.popleft()
+            for v in self._edges[side].get(u, ()):
+                if v not in reached:
+                    pending.append(v)
+                    reached.add(v)
+                yield v, False
+            yield None, not pending
+
+    def first(self, side, root):
+        values = self._edges[side].get(root)
+        return values[0] if values else None
+
+    def exhaustion(self, side, root, cap):
+        """Length if complete within cap, with no inspection past that cap."""
+        current = deque([root])
+        seen = {root}
+        consumed = 0
+        while current:
+            u = current.popleft()
+            values = iter(self._edges[side].get(u, ()))
+            while consumed < cap:
+                v = next(values, None)
+                if v is None:
+                    break
+                consumed += 1
+                if v not in seen:
+                    current.append(v)
+                    seen.add(v)
+            if consumed == cap:
+                return None
+            consumed += 1
+        return consumed
+
     def route(self, side, root):
         key = side, root
         if key not in self._routes:
