@@ -16,24 +16,81 @@ use std::{io, iter, ops::Range, sync::OnceLock};
 // 72 bytes, with the frontier dropped before the target read buffer.
 const BYTES: usize = 1 << 20;
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Sizing {
+    Fixed,
+    Roles,
+    Single,
+}
+
+fn sizing() -> Sizing {
+    static CHOICE: OnceLock<Sizing> = OnceLock::new();
+    *CHOICE.get_or_init(|| match std::env::var("TL_PACKED_SCRATCH").as_deref() {
+        Ok("roles") => Sizing::Roles,
+        Ok("single") => Sizing::Single,
+        _ => Sizing::Fixed,
+    })
+}
+
 pub(super) fn by_role() -> bool {
-    static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var("TL_PACKED_SCRATCH").as_deref() == Ok("roles"))
+    sizing() != Sizing::Fixed
+}
+
+/// Exact positive source cardinality bounds the number of nonempty words.
+/// A single batch never invokes its targets until the source reader returns.
+#[derive(Clone, Copy)]
+pub(super) enum Batching {
+    Rolling,
+    Single(usize),
+}
+
+impl Batching {
+    fn for_source(rows: u64, targets: usize) -> Self {
+        if sizing() == Sizing::Single && targets != 0 && (1..=BATCH_WORDS as u64).contains(&rows) {
+            Self::Single(rows as usize)
+        } else {
+            Self::Rolling
+        }
+    }
+
+    pub(super) fn slots(self) -> usize {
+        match self {
+            Self::Rolling => BATCH_WORDS,
+            Self::Single(n) => n,
+        }
+    }
 }
 
 /// A batch keeps one mask, survivor and target range per candidate
 /// word. Targets execute sequentially, so only their largest read is
 /// simultaneous with the source. Carry keeps up to one frame per
 /// target. Progressive instead stages one frame and the missing runs.
-fn target_bytes(reads: impl ExactSizeIterator<Item = usize>) -> usize {
+fn filter_bytes(
+    batching: Batching,
+    source: usize,
+    reads: impl ExactSizeIterator<Item = usize>,
+) -> usize {
     let count = reads.len();
-    let Some(read) = reads.max() else {
-        return 0;
+    let Some(target) = reads.max() else {
+        return source;
     };
-    let runs = BATCH_WORDS * size_of::<Range<usize>>();
-    let masks = BATCH_WORDS * (size_of::<(u64, u64)>() + size_of::<u64>());
+    let runs = batching.slots() * size_of::<Range<usize>>();
+    let masks = batching.slots() * (size_of::<(u64, u64)>() + size_of::<u64>());
     let frame = BLOCK_ROWS as usize * size_of::<(u64, u64)>();
-    read + runs + masks + (count * frame).max(runs + frame)
+    match batching {
+        Batching::Rolling => source + target + runs + masks + (count * frame).max(runs + frame),
+        Batching::Single(words) => {
+            // A final batch has no seam to carry. Progressive coverage may
+            // still hold a checked frame and one missing run per word.
+            let fixed = runs + masks + runs + frame;
+            if tracing() {
+                eprintln!(
+                    "packed_batch words={words} source={source} target={target} fixed={fixed}"
+                );
+            }
+            source.max(target) + fixed
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -95,14 +152,20 @@ impl DiskIndex<3> {
         owner: &Pool,
         indexes: &[Option<Self>],
         targets: impl ExactSizeIterator<Item = (&'a Self, &'a Range<u64>)>,
-    ) -> io::Result<Option<(Workspace, TailRange<'static>)>> {
+    ) -> io::Result<Option<(Workspace, TailRange<'static>, Batching)>> {
+        let batching = Batching::for_source(rows.end - rows.start, targets.len());
         let (span, bytes) = if by_role() {
             let (span, source) = self.posting_span(rows, usize::MAX)?;
-            let other = target_bytes(targets.map(|(index, rows)| index.filtered_workspace(rows)));
-            if tracing() {
+            let bytes = filter_bytes(
+                batching,
+                source,
+                targets.map(|(index, rows)| index.filtered_workspace(rows)),
+            );
+            if tracing() && matches!(batching, Batching::Rolling) {
+                let other = bytes - source;
                 eprintln!("packed_roles source={source} targets={other}");
             }
-            (span, source + other)
+            (span, bytes)
         } else {
             (rows.into(), BYTES)
         };
@@ -116,7 +179,7 @@ impl DiskIndex<3> {
             !indexes.is_empty() && policy() == Policy::Split,
             bytes,
         )?;
-        Ok(granted.map(|guard| (guard, span)))
+        Ok(granted.map(|guard| (guard, span, batching)))
     }
 }
 
