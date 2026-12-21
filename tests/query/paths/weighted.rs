@@ -62,9 +62,15 @@ fn receipts(log: &Path, key: &str) -> Vec<String> {
         .collect()
 }
 
-fn cover_examples(log: &Path, sweep: &str, mode: &str) {
+fn product_examples(log: &Path, sweep: &str, mode: &str) {
     let dispatch = log.with_extension("dispatch");
-    let planned = || receipts(&dispatch, r#""rectangle_cover""#);
+    let contact = mode == "meeting";
+    let tag = if contact {
+        r#""contact""#
+    } else {
+        r#""rectangle_cover""#
+    };
+    let planned = || receipts(&dispatch, tag);
     let representation = || receipts(log, r#""shape":"rectangle""#);
     let tie = mode == "cover-reverse";
     let column = sweep == "column";
@@ -72,6 +78,17 @@ fn cover_examples(log: &Path, sweep: &str, mode: &str) {
         for line in &lines[start..] {
             let selected = if reverse { "reverse" } else { "forward" };
             let size = roots[0].min(roots[1]);
+            if contact {
+                let transposed = roots[0] < roots[1];
+                for key in [
+                    format!(r#""contact_matched":{size},"#),
+                    format!(r#""contact_transposed":{transposed},"#),
+                    r#""fallback":false"#.to_owned(),
+                ] {
+                    assert!(line.contains(&key), "missing {key} in {line}");
+                }
+                continue;
+            }
             let opened = if reverse { [0, size] } else { [size, 0] };
             for tag in [
                 format!(r#""rectangle_cover":"{selected}""#),
@@ -138,6 +155,39 @@ fn cover_examples(log: &Path, sweep: &str, mode: &str) {
     count(&graph, &overlap("^(<urn:edge>*)"), 2);
     assert_eq!(planned(), lines);
     assert_eq!(representation(), accepted);
+    if contact {
+        // The original example has one live negative. The all-positive
+        // hub instead closes six distinct demands without a pair scan.
+        assert!(first.iter().all(|s| s.contains(r#""contact":"meeting""#)));
+        let mut data = std::str::from_utf8(GRAPH)
+            .unwrap()
+            .split("<urn:s1> <urn:edge>")
+            .next()
+            .unwrap()
+            .to_owned();
+        data.push_str("<urn:s3> <urn:b> <urn:B> .\n");
+        for s in ["s1", "s2", "s3"] {
+            data.push_str(&format!("<urn:{s}> <urn:edge> <urn:h> .\n"));
+        }
+        for t in ["t1", "t2"] {
+            data.push_str(&format!("<urn:h> <urn:edge> <urn:{t}> .\n"));
+        }
+        let hub = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+        count(&hub, QUERY, 16);
+        let all = planned();
+        assert_eq!(all.len(), lines.len() + 2);
+        for line in &all[lines.len()..] {
+            for key in [
+                r#""contact":"certified""#,
+                r#""contact_reserved":1,"#,
+                r#""contact_bulk":6"#,
+                r#""pairs":0,"#,
+                r#""events":5,"#,
+            ] {
+                assert!(line.contains(key), "missing {key} in {line}");
+            }
+        }
+    }
 }
 
 fn count(graph: &MemorySnapshot, query: &str, expected: u64) {
@@ -197,11 +247,17 @@ fn arm(log: &Path, sweep: &str) {
                 "{line}"
             );
         }
-        let declined = receipts(&log.with_extension("dispatch"), r#""rectangle_cover""#);
+        let contact = mode == "meeting";
+        let key = if contact {
+            r#""contact":"refused""#
+        } else {
+            r#""rectangle_cover""#
+        };
+        let declined = receipts(&log.with_extension("dispatch"), key);
         assert_eq!(declined.len(), 4, "{declined:?}");
         for line in declined {
             assert!(
-                line.contains(&format!(r#""rectangle_cover":"{side}""#)),
+                contact || line.contains(&format!(r#""rectangle_cover":"{side}""#)),
                 "{line}"
             );
             assert!(
@@ -213,7 +269,11 @@ fn arm(log: &Path, sweep: &str) {
                 "{line}"
             );
             assert!(
-                line.contains(r#""opened_forward":0,"opened_reverse":0"#),
+                line.contains(if contact {
+                    r#""sources":0,"targets":0"#
+                } else {
+                    r#""opened_forward":0,"opened_reverse":0"#
+                }),
                 "{line}"
             );
         }
@@ -247,8 +307,8 @@ fn arm(log: &Path, sweep: &str) {
     );
     assert_eq!(records(), accepted);
     let mode = env::var("TL_CRJ").unwrap();
-    if mode.starts_with("cover") {
-        cover_examples(log, sweep, &mode);
+    if mode.starts_with("cover") || env::var("TL_CRJ_FACTOR").as_deref() == Ok("contact") {
+        product_examples(log, sweep, &mode);
     }
 }
 
@@ -275,6 +335,10 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
         ("heuristic", "cells", "row"),
         ("independent", "cells", "row"),
         ("meeting", "cells", "row"),
+        ("meeting", "contact", "row"),
+        ("meeting", "contact", "column"),
+        ("meeting", "contact", "row-refuse"),
+        ("meeting", "contact", "column-refuse"),
         ("cover", "cells", "row"),
         ("cover", "cells", "column"),
         ("cover-reverse", "cells", "row"),
@@ -299,7 +363,7 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
                 root.join(format!("{mode}-{policy}-{sweep}.factors")),
             );
         }
-        if mode.starts_with("cover") {
+        if mode.starts_with("cover") || policy == "contact" {
             command.env(
                 "TL_CRJ_LOG",
                 root.join(format!("{mode}-{policy}-{sweep}.dispatch")),

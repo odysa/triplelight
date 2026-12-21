@@ -112,6 +112,7 @@ struct Matching {
 #[derive(Default)]
 pub(super) struct Meter {
     matching: Option<Matching>,
+    contact: Option<String>,
     frames: super::frames::Trial,
     timed: bool,
     return_reuses: [u64; 2],
@@ -202,8 +203,18 @@ impl Meter {
         });
     }
 
-    pub(super) fn is_rectangle_cover(&self) -> bool {
-        self.matching.as_ref().is_some_and(|m| m.rectangle.is_some())
+    pub(super) fn request_contact(&mut self) {
+        self.contact = Some(String::new());
+    }
+
+    pub(super) fn contact_work(&self) -> [u64; 2] { [self.events, self.edges] }
+
+    pub(super) fn contact_report(&mut self, write: impl FnOnce(&mut String)) {
+        if self.timed && let Some(output) = &mut self.contact { write(output) }
+    }
+
+    pub(super) fn implicit_product(&self) -> bool {
+        self.contact.is_some() || self.matching.as_ref().is_some_and(|m| m.rectangle.is_some())
     }
 
     pub(super) fn end(&mut self, started: Option<Instant>) {
@@ -532,6 +543,13 @@ impl Meter {
                 write!(&mut product, ",\"matched_pairs\":{size},\"matching_probes\":{probes},\"matching_passes\":{passes},\
                     \"matching_ns\":{ns},\"opened_forward\":{sources},\"opened_reverse\":{targets}").unwrap();
                 [sources, targets] = *roles;
+            }
+            if let Some(data) = &self.contact {
+                if data.is_empty() {
+                    product.push_str(r#","contact":"refused","contact_events":0,"contact_edges":0"#);
+                } else {
+                    product.push_str(data);
+                }
             }
             if let Some([bytes, fills, hits, restricted, skipped]) = self.masks {
                 use std::fmt::Write;

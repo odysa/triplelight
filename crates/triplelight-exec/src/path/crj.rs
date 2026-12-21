@@ -18,7 +18,7 @@ use super::{Ctx, Endpoint, P, Ppe, Row, Snapshot, TermId, UNBOUND, Walk};
 use crate::{Interrupt, MemoryBudget};
 use index::{Record, Space, Table};
 use protocol::{Config, Counts, Mode, Pair, config};
-use search::{Hub, Mark, Searches};
+use search::{Hub, Mark, Searches, Shore};
 use telemetry::Meter;
 
 pub(super) fn adaptive() -> bool {
@@ -193,6 +193,17 @@ impl<'g> Crj<'g> {
         }
         if self.cfg.mode == Mode::Auto { self.mode = Mode::Paired }
         (self.mode == Mode::Paired).then_some(Cells::Ordinary)
+    }
+
+    fn start_contact(&mut self) -> Option<Cells> {
+        self.product_orders()?;
+        if self.cfg.mode != Mode::Meeting { return None }
+        self.meter.request_contact();
+        Some(Cells::Ordinary)
+    }
+
+    fn contact(&mut self, axes: [Shore<'_>; 2]) -> Option<[u64; 3]> {
+        self.searches.contact(axes, &mut self.calls, &mut self.meter, &mut self.space)
     }
 
     fn test_cell(&mut self, s: TermId, t: TermId, cells: Cells) -> Option<bool> {
@@ -547,7 +558,7 @@ impl<'g> Crj<'g> {
     pub(crate) fn finish(mut self, rows: usize) {
         self.space.check();
         let (sources, targets) = self.searches.finish(&mut self.meter);
-        let pairs = if self.meter.is_rectangle_cover() { self.calls } else { self.verdicts.len() };
+        let pairs = if self.meter.implicit_product() { self.calls } else { self.verdicts.len() };
         let counts = self.meter.strip_counts().unwrap_or(Counts { sources, targets, pairs });
         let reason = self.failure.unwrap_or("eligible");
         self.meter.report((self.cfg, self.mode), Some(&self.walk), rows, counts, reason, self.space.peak());
