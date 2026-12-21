@@ -1011,7 +1011,14 @@ Further alternatives emerge as prefixes extend. Comparisons with
 [positive body chasing](https://arxiv.org/pdf/2304.01889) require care.
 Fractional covering with slack can move mass among constraints. A
 cursor state must be integral, prefix closed and resident when the
-request is served. The [novelty matrix](novelty.md) records further
+request is served. A [separate reduction](chasing.md) exposes all
+predecessor clauses on a failed test, sorts the fractional values along
+each chain and rounds them with opposite thresholds on the two sides.
+For $h\le K<2h$ it yields
+$O(\delta^{-2}\log(8/\delta))D_h$ purchases with
+$\delta=(K+1-h)/h$. Thus one can already obtain a constant for fixed
+positive augmentation by combining that fractional theorem with a
+rounding argument. The [novelty matrix](novelty.md) records further
 precedents, comparison requirements and counterexamples.
 
 ## 8. Limitations and conclusion
@@ -1050,8 +1057,7 @@ Run `python3 -B -m docs.vldb.example.check` from the repository root
 to reproduce the example and small optima. Run
 `python3 -B -m docs.vldb.evidence` to check the seven tables against
 the archived summaries. The cited reports give the measured revisions,
-raw receipt directories, clocks,
-failure ledgers and replay instructions. The [frozen corpus protocol](../../bench/vldb/wdbench/README.md)
+raw receipt directories, clocks, failure ledgers and replay instructions. The [frozen corpus protocol](../../bench/vldb/wdbench/README.md)
 describes graph acquisition, the mapping and answer contract. The
 [static](../crj-theory.md), [bounded](../crj-eviction.md)
 and [trace](../crj-prefix-inspection.md) checkers are untimed.

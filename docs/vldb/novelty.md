@@ -65,6 +65,16 @@ and fewer edges are different claims.
 | [Bannach et al., Algorithmica 2022, §4.2](https://link.springer.com/article/10.1007/s00453-022-00986-0) | Small hitting-set kernels give the forced-label idea behind disjointness search. | The residual column index needs an actual unresolved representative or the exact mass of *all* surviving columns. Maintain both through label changes, retirements and matching probes. | Show the operation bound as well as the event bound. Private decoys can hide every useful common witness from a fixed-length summary. |
 | [Epstein, van Stee and Tamir, Theory Comput. Syst. 2009, §5](https://cs.idc.ac.il/~tami/Papers/tocsReqSet.pdf), [Chiplunkar and Vishwanathan, Algorithmica 2015](https://link.springer.com/article/10.1007/s00453-014-9903-7) and [Bhattacharya et al., FOCS 2023, Theorem 1.1](https://arxiv.org/pdf/2304.01889) | Any one of two explicit pages can satisfy a request. More generally, a fractional covering trajectory can move competitively with packing slack. | A failed prefix test exposes a necessary pair of next tokens. The oracle can move between integral prefix-closed states. Account for every replay, the information accessible online and the live records required to prove an answer. | A fractional solution need not be a legal cursor state. Conversely, rounding or paging may explain a proposed bound. Compare those reductions explicitly. Separate a root cap, an event cap, metadata, allocator charges and RSS. |
 
+**A stronger prior-art test.** The [positive-body reduction](chasing.md)
+shows how a rounded fractional trajectory can serve hidden prefix
+requests under an exact live cap. It gives a constant for every fixed
+positive augmentation. The published theorem supplies the fractional
+trajectory. Our comparison also needs predecessor clauses, sorting,
+an integer rounding band and a threshold scan that controls movement.
+A direct integer rule should be compared on its dependence on the
+slack, its metadata and the information it requests. Existence of a
+constant at fixed slack alone is too weak a distinction.
+
 The [independent trace checker](../crj-prefix-inspection.md) obtained
 exact optima for both families on the ten observed batches after increasing
 the trace allowance for one query. The [mirrored timing study](../crj-corpus-mirror-results.md)
