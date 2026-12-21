@@ -1,0 +1,641 @@
+{
+  "data": {
+    "10m-adaptive": {
+      "n": 500000,
+      "rows": "6b78433760f3a1c8aa79f958fe34fc5f1925a1bfa1629299a4f57c17e5c56a8d",
+      "trials": {
+        "echo": [
+          499999,
+          57,
+          19,
+          null
+        ],
+        "last": [
+          1,
+          20,
+          20,
+          null
+        ],
+        "native": [
+          0,
+          19,
+          19,
+          null
+        ],
+        "unit": [
+          499999,
+          51,
+          51,
+          34
+        ],
+        "upper": [
+          250000,
+          20,
+          20,
+          null
+        ],
+        "wide": [
+          500000,
+          19,
+          19,
+          null
+        ]
+      }
+    },
+    "collision": {
+      "n": 258,
+      "rows": "d8c4677146c4699916b55a66507ce23653ceed79f5f7602a24a2ae18c61ddc29",
+      "trials": {
+        "echo": [
+          257,
+          27,
+          9,
+          null
+        ],
+        "last": [
+          1,
+          10,
+          10,
+          null
+        ],
+        "native": [
+          0,
+          9,
+          9,
+          null
+        ],
+        "unit": [
+          257,
+          41,
+          41,
+          34
+        ],
+        "upper": [
+          129,
+          10,
+          10,
+          null
+        ],
+        "wide": [
+          258,
+          9,
+          9,
+          null
+        ]
+      }
+    },
+    "dead": {
+      "n": 2,
+      "rows": "85526ba79728a470972be92942ef4de212630c9368703cb4ab3cb42dece95912",
+      "trials": {
+        "echo": [
+          1,
+          3,
+          1,
+          null
+        ],
+        "last": [
+          1,
+          2,
+          1,
+          null
+        ],
+        "native": [
+          0,
+          1,
+          1,
+          null
+        ],
+        "unit": [
+          1,
+          3,
+          1,
+          null
+        ],
+        "upper": [
+          1,
+          2,
+          1,
+          null
+        ],
+        "wide": [
+          2,
+          1,
+          1,
+          null
+        ]
+      }
+    },
+    "early": {
+      "n": 519,
+      "rows": "43b7cf186fa01edd80c805e092dc183fb60b272464d5a7fe3243785b429542d5",
+      "trials": {
+        "echo": [
+          518,
+          30,
+          10,
+          null
+        ],
+        "last": [
+          1,
+          11,
+          11,
+          null
+        ],
+        "native": [
+          0,
+          10,
+          10,
+          null
+        ],
+        "unit": [
+          518,
+          42,
+          42,
+          34
+        ],
+        "upper": [
+          260,
+          11,
+          11,
+          null
+        ],
+        "wide": [
+          519,
+          10,
+          10,
+          null
+        ]
+      }
+    },
+    "end": {
+      "n": 519,
+      "rows": "c2e537d91cd9c764e64ffec122506c1eda12d5679d1b8ef21e310ba56d924f62",
+      "trials": {
+        "echo": [
+          518,
+          30,
+          10,
+          null
+        ],
+        "last": [
+          1,
+          11,
+          11,
+          null
+        ],
+        "native": [
+          0,
+          10,
+          10,
+          null
+        ],
+        "unit": [
+          518,
+          42,
+          42,
+          34
+        ],
+        "upper": [
+          260,
+          11,
+          11,
+          null
+        ],
+        "wide": [
+          519,
+          10,
+          10,
+          null
+        ]
+      }
+    },
+    "incoming": {
+      "n": 2,
+      "rows": "2e71bf705585903a08988651d6e553e25caa326c0615960f54b39d203b5be0aa",
+      "trials": {
+        "echo": [
+          1,
+          3,
+          1,
+          null
+        ],
+        "last": [
+          1,
+          2,
+          1,
+          null
+        ],
+        "native": [
+          0,
+          1,
+          1,
+          null
+        ],
+        "unit": [
+          1,
+          3,
+          1,
+          null
+        ],
+        "upper": [
+          1,
+          2,
+          1,
+          null
+        ],
+        "wide": [
+          2,
+          1,
+          1,
+          null
+        ]
+      }
+    },
+    "lag": {
+      "n": 513,
+      "rows": "c8ee066c3482787718fc0263d3a103358e63cd390ba610c9a75fb53cc24153ac",
+      "trials": {
+        "echo": [
+          512,
+          30,
+          10,
+          null
+        ],
+        "last": [
+          1,
+          11,
+          10,
+          null
+        ],
+        "native": [
+          0,
+          10,
+          10,
+          null
+        ],
+        "unit": [
+          512,
+          42,
+          42,
+          34
+        ],
+        "upper": [
+          257,
+          11,
+          10,
+          null
+        ],
+        "wide": [
+          513,
+          10,
+          10,
+          null
+        ]
+      }
+    },
+    "loop": {
+      "n": 1,
+      "rows": "9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0",
+      "trials": {
+        "echo": [
+          0,
+          0,
+          0,
+          null
+        ],
+        "last": [
+          1,
+          0,
+          0,
+          null
+        ],
+        "native": [
+          0,
+          0,
+          0,
+          null
+        ],
+        "unit": [
+          0,
+          0,
+          0,
+          null
+        ],
+        "upper": [
+          1,
+          0,
+          0,
+          null
+        ],
+        "wide": [
+          1,
+          0,
+          0,
+          null
+        ]
+      }
+    },
+    "outgoing": {
+      "n": 2,
+      "rows": "cf1f96cc666a1f3edacbf0194235b19bca0acd6ba8150548039765354e105bfc",
+      "trials": {
+        "echo": [
+          1,
+          3,
+          1,
+          null
+        ],
+        "last": [
+          1,
+          2,
+          1,
+          null
+        ],
+        "native": [
+          0,
+          1,
+          1,
+          null
+        ],
+        "unit": [
+          1,
+          3,
+          1,
+          null
+        ],
+        "upper": [
+          1,
+          2,
+          1,
+          null
+        ],
+        "wide": [
+          2,
+          1,
+          1,
+          null
+        ]
+      }
+    },
+    "pilot-citations": {
+      "n": 27770,
+      "rows": "b6f7c27db363f9d190d9a806a1bc421b60b206ca18c9f036b4ee601786014e4a",
+      "trials": {
+        "echo": [
+          27769,
+          45,
+          15,
+          null
+        ],
+        "last": [
+          1,
+          16,
+          16,
+          null
+        ],
+        "native": [
+          0,
+          15,
+          15,
+          null
+        ],
+        "unit": [
+          27769,
+          47,
+          47,
+          34
+        ],
+        "upper": [
+          13885,
+          16,
+          16,
+          null
+        ],
+        "wide": [
+          27770,
+          15,
+          15,
+          null
+        ]
+      }
+    },
+    "pilot-compact": {
+      "n": 235941,
+      "rows": "16715ad538bc4eb29eeffb3373fc9146d1801c5f441c1ddf280464f176a89380",
+      "trials": {
+        "echo": [
+          235940,
+          54,
+          18,
+          null
+        ],
+        "last": [
+          1,
+          20,
+          20,
+          null
+        ],
+        "native": [
+          0,
+          19,
+          19,
+          null
+        ],
+        "unit": [
+          235940,
+          50,
+          50,
+          34
+        ],
+        "upper": [
+          117971,
+          20,
+          20,
+          null
+        ],
+        "wide": [
+          235941,
+          19,
+          19,
+          null
+        ]
+      }
+    },
+    "pilot-expanded": {
+      "n": 937254,
+      "rows": "4282041365cd7aa9dab378f66ec1f6e9712346ae47cb741abfdacb648ec091ac",
+      "trials": {
+        "echo": [
+          937253,
+          60,
+          20,
+          null
+        ],
+        "last": [
+          1,
+          22,
+          22,
+          null
+        ],
+        "native": [
+          0,
+          21,
+          21,
+          null
+        ],
+        "unit": [
+          937253,
+          52,
+          52,
+          34
+        ],
+        "upper": [
+          468627,
+          22,
+          22,
+          null
+        ],
+        "wide": [
+          937254,
+          21,
+          21,
+          null
+        ]
+      }
+    },
+    "pilot-ontology": {
+      "n": 38092,
+      "rows": "14de55904eca82e8a19ae33e36ebccad2ed065ad2cd2486c8a8ee0a61699b5b2",
+      "trials": {
+        "echo": [
+          38091,
+          48,
+          16,
+          null
+        ],
+        "last": [
+          1,
+          17,
+          17,
+          null
+        ],
+        "native": [
+          0,
+          16,
+          16,
+          null
+        ],
+        "unit": [
+          38091,
+          48,
+          48,
+          34
+        ],
+        "upper": [
+          19046,
+          17,
+          17,
+          null
+        ],
+        "wide": [
+          38092,
+          16,
+          16,
+          null
+        ]
+      }
+    },
+    "separation": {
+      "n": 389,
+      "rows": "cdec40b6ad47b602748ef4df752eb635fdeed5e4d654817fd3d66c5b1558abdc",
+      "trials": {
+        "echo": [
+          388,
+          27,
+          9,
+          null
+        ],
+        "last": [
+          1,
+          10,
+          10,
+          null
+        ],
+        "native": [
+          0,
+          9,
+          9,
+          null
+        ],
+        "unit": [
+          388,
+          41,
+          41,
+          34
+        ],
+        "upper": [
+          195,
+          10,
+          10,
+          null
+        ],
+        "wide": [
+          389,
+          9,
+          9,
+          null
+        ]
+      }
+    },
+    "support": {
+      "n": 257,
+      "rows": "8a7e1771ffdbff4ecf74671d1143ed433844466507bd2c3a4f48b8a489d0b9ff",
+      "trials": {
+        "echo": [
+          256,
+          27,
+          9,
+          null
+        ],
+        "last": [
+          1,
+          11,
+          11,
+          null
+        ],
+        "native": [
+          0,
+          10,
+          10,
+          null
+        ],
+        "unit": [
+          256,
+          41,
+          41,
+          34
+        ],
+        "upper": [
+          129,
+          11,
+          11,
+          null
+        ],
+        "wide": [
+          257,
+          10,
+          10,
+          null
+        ]
+      }
+    }
+  },
+  "fields": [
+    "outside",
+    "positions",
+    "rank",
+    "first_miss"
+  ],
+  "packed": "9f8dbeeff4d35b44f00bc78e43a7f2d11fb48527f330e4bfe28fe56b47fa3ff4"
+}
