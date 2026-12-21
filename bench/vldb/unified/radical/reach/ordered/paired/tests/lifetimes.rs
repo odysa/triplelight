@@ -1,3 +1,4 @@
+mod completion;
 use super::*;
 use crate::radical::reach::ordered::paired::lifetime::{Order, Replay};
 

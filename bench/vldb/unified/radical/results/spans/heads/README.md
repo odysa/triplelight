@@ -142,3 +142,9 @@ ordering nor modeled miss ordering implies a wall-time ranking.
 [The 256 MiB follow-up](paged.md) verified all ten 10M calls against the
 higher allowance and the raw source. The reverse proof admitted under
 the query cap, with a slightly larger physical process peak.
+
+## Ordered clock lifetimes
+
+[The profile examples](completion.md) compare five partner-preserving
+orders with a charged advance-information comparator. They use
+synthetic matching complements separately from this panel.
