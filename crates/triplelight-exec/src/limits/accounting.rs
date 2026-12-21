@@ -42,10 +42,36 @@ pub struct MemoryReport {
     pub peak_spill_bytes: u64,
     /// Bytes in runs dropped before finalization or during unwinding.
     pub aborted_spill_bytes: u64,
+    /// Build files passing the byte gate before workspace reservation.
+    pub packed_index_selections: u64,
+    /// Build files examined but ineligible for packed retention.
+    pub packed_index_fallbacks: u64,
+    /// Cumulative bytes of fully loaded, validated packed build files.
+    pub packed_index_bytes: u64,
+    /// Bytes requested for replacement spill output headers. An
+    /// interrupted move can leave its request without an outcome.
+    pub spill_replacement_requested_bytes: u64,
+    /// Replacement header bytes successfully installed.
+    pub spill_replacement_committed_bytes: u64,
+    /// Replacement requests refused by the query's byte budget.
+    /// These also contribute to `refused_bytes`.
+    pub spill_replacement_denied_bytes: u64,
+    /// Admitted replacement requests abandoned because a vector
+    /// allocation failed or yielded excess capacity.
+    pub spill_replacement_failed_bytes: u64,
     /// Scratch directories whose cleanup failed.
     pub cleanup_failures: u64,
     /// At least one cumulative counter overflowed and was clamped.
     pub saturated: bool,
+}
+
+/// Optional tagged output replacement. Byte counts refer to the
+/// two new header arrays together. Existing payloads stay in place.
+pub(crate) enum Replacement {
+    Requested,
+    Committed,
+    Denied,
+    Failed,
 }
 
 #[derive(Debug, Default)]
@@ -63,6 +89,13 @@ pub(super) struct Ledger {
     live: AtomicU64,
     peak: AtomicU64,
     aborted: AtomicU64,
+    selected: AtomicU64,
+    fallback: AtomicU64,
+    retained: AtomicU64,
+    replacement_requested: AtomicU64,
+    replacement_committed: AtomicU64,
+    replacement_denied: AtomicU64,
+    replacement_failed: AtomicU64,
     cleanup_failures: AtomicU64,
     saturated: AtomicBool,
 }
@@ -122,6 +155,13 @@ impl MemoryBudget {
             live_spill_bytes: log.live.load(Relaxed),
             peak_spill_bytes: log.peak.load(Relaxed),
             aborted_spill_bytes: log.aborted.load(Relaxed),
+            packed_index_selections: log.selected.load(Relaxed),
+            packed_index_fallbacks: log.fallback.load(Relaxed),
+            packed_index_bytes: log.retained.load(Relaxed),
+            spill_replacement_requested_bytes: log.replacement_requested.load(Relaxed),
+            spill_replacement_committed_bytes: log.replacement_committed.load(Relaxed),
+            spill_replacement_denied_bytes: log.replacement_denied.load(Relaxed),
+            spill_replacement_failed_bytes: log.replacement_failed.load(Relaxed),
             cleanup_failures: log.cleanup_failures.load(Relaxed),
             saturated: log.saturated.load(Relaxed),
         })
@@ -144,6 +184,37 @@ impl MemoryBudget {
                 &log.flat_bytes,
                 (ids * size_of::<crate::model::TermId>()) as u64,
             );
+        }
+    }
+
+    pub(crate) fn index_decision(&self, selected: bool) {
+        if let Some(log) = &self.ledger {
+            log.add(
+                if selected {
+                    &log.selected
+                } else {
+                    &log.fallback
+                },
+                1,
+            );
+        }
+    }
+
+    pub(crate) fn retained_index(&self, bytes: u64) {
+        if let Some(log) = &self.ledger {
+            log.add(&log.retained, bytes);
+        }
+    }
+
+    pub(crate) fn replacement(&self, event: Replacement, bytes: u64) {
+        if let Some(log) = &self.ledger {
+            let counter = match event {
+                Replacement::Requested => &log.replacement_requested,
+                Replacement::Committed => &log.replacement_committed,
+                Replacement::Denied => &log.replacement_denied,
+                Replacement::Failed => &log.replacement_failed,
+            };
+            log.add(counter, bytes);
         }
     }
 

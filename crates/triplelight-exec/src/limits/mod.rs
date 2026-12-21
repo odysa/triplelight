@@ -3,7 +3,9 @@
 use crate::QueryErrorKind;
 
 mod accounting;
+mod record;
 pub use accounting::MemoryReport;
+pub(crate) use accounting::Replacement;
 pub(crate) mod spill;
 #[cfg(test)]
 mod tests;
@@ -52,6 +54,44 @@ impl Interrupt {
 /// The panic payload of a stopped query (`Interrupt::check`).
 pub(crate) struct Interrupted(pub(crate) QueryErrorKind);
 
+/// Growth rules for the experimental tagged spill output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SpillGrowth {
+    Together,
+    Staged,
+    Terminal,
+    Certified,
+    LengthBits,
+    LengthRank,
+    Contract,
+    #[cfg(test)]
+    Shrink,
+    #[cfg(test)]
+    DenyRows,
+    #[cfg(test)]
+    DenyTags,
+    #[cfg(test)]
+    Smaller,
+    #[cfg(test)]
+    Eager,
+    #[cfg(test)]
+    FitsOnly,
+    #[cfg(test)]
+    CoverageOnly,
+    #[cfg(test)]
+    RingOnly,
+    #[cfg(test)]
+    NoGrowth,
+}
+
+impl SpillGrowth {
+    pub(crate) fn contracts(self) -> bool {
+        #[cfg(test)]
+        if matches!(self, Self::Shrink | Self::DenyRows | Self::DenyTags) { return true; }
+        self == Self::Contract
+    }
+}
+
 /// A byte budget for one query's working memory (#110). Operators charge it for the structures they build (BGP
 /// intermediate rows, GROUP BY tables, sort keys, join tables, path pair lists) and release on drop; a charge that
 /// would exceed the limit ends the query with `QueryErrorKind::ResourceLimit` instead of running the process out of
@@ -64,6 +104,10 @@ pub struct MemoryBudget {
     used: std::sync::atomic::AtomicU64,
     scratch_dir: Option<std::path::PathBuf>,
     spill_rows: Option<usize>,
+    stream_join_spill: Option<(bool, bool)>,
+    spill_encoding: record::Encoding,
+    packed_join_index: bool,
+    spill_growth: SpillGrowth,
     ledger: Option<std::sync::Arc<accounting::Ledger>>,
 }
 
@@ -73,7 +117,7 @@ pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
-        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, ledger: None }
+        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, stream_join_spill: None, spill_encoding: record::Encoding::Raw, packed_join_index: false, spill_growth: SpillGrowth::Together, ledger: None }
     }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
@@ -90,6 +134,88 @@ impl MemoryBudget {
     /// the in-memory one on the same data.
     #[doc(hidden)]
     pub fn with_spill_rows(mut self, rows: usize) -> Self { self.spill_rows = Some(rows); self }
+    /// Experimental: in a spilled compatible-mapping join, index the smaller
+    /// partition and stream the other input. Does not force or enable spilling.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_streaming_join_spill(mut self) -> Self {
+        self.stream_join_spill.get_or_insert((false, false));
+        self
+    }
+    /// Experimental streaming join with independently reusable reader and
+    /// merge workspaces. Neither option changes the charged row capacities.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_streaming_join_scratch(mut self, reader: bool, merge: bool) -> Self {
+        self.stream_join_spill = Some((reader, merge));
+        self
+    }
+    pub(crate) fn streams_join_spill(&self) -> bool { self.stream_join_spill.is_some() }
+    pub(crate) fn join_scratch(&self) -> (bool, bool) { self.stream_join_spill.unwrap_or_default() }
+    /// Experimental: store temporary run records in the shortest common
+    /// whole-byte width after rotating each term's tag to the low bits.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_packed_spills(mut self) -> Self { self.spill_encoding = record::Encoding::Tagged; self }
+    /// As above, rotating the inline string length together with the tag.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_inline_packed_spills(mut self) -> Self { self.spill_encoding = record::Encoding::Inline; self }
+    /// Experimental. For a streaming join with a packed run codec, retain
+    /// the build file verbatim only if it fits the flat ID array's charge.
+    /// This switch alone neither requests a spill nor changes its encoding.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_packed_join_index(mut self) -> Self { self.packed_join_index = true; self }
+    pub(crate) fn try_packed_index(&self) -> bool { self.packed_join_index }
+    /// Experimental. Charge tagged output moves in their actual sequence
+    /// in a streaming spilled join. Other operators and direct-order
+    /// output keep their original reservation policies.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_staged_spill_growth(mut self) -> Self {
+        if self.spill_growth == SpillGrowth::Together { self.spill_growth = SpillGrowth::Staged; }
+        self
+    }
+    /// Experimental. Choose the largest reachable capacity before the
+    /// last opportunity to reserve it. Set `future_pairs` to also allow
+    /// a larger step when the remaining file counts certify safety.
+    /// Includes staged output accounting, without enabling spilling.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_certified_spill_growth(mut self, future_pairs: bool) -> Self {
+        self.spill_growth = if future_pairs { SpillGrowth::Certified } else { SpillGrowth::Terminal };
+        self
+    }
+    /// Experimental. Tighten future table bounds with the lengths of
+    /// packed join runs. Select either a running residual (false) or
+    /// an enumerative rank (true). Requires streaming and packed
+    /// retention to be enabled independently.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_spill_length_growth(mut self, enumerative: bool) -> Self {
+        self.spill_growth = if enumerative { SpillGrowth::LengthRank } else { SpillGrowth::LengthBits };
+        self
+    }
+    /// Experimental. Before opening the last contributing partition,
+    /// replace the two tagged header arrays only when doing so admits
+    /// a longer result. Includes staged growth and residual lengths
+    /// where supported. Does not enable spilling, streaming or a codec.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_contracting_spill_growth(mut self) -> Self {
+        self.spill_growth = SpillGrowth::Contract;
+        self
+    }
+    pub(crate) fn spill_growth(&self) -> SpillGrowth { self.spill_growth }
+    #[cfg(test)]
+    pub(crate) fn test_spill_growth(mut self, policy: SpillGrowth) -> Self { self.spill_growth = policy; self }
+    /// A workspace could not be represented by the allocator or byte ledger.
+    /// Record one sentinel refusal even if the nominal budget is u64::MAX.
+    pub(crate) fn oversized_workspace(&self) -> ! {
+        if let Some(log) = &self.ledger { log.refuse(u64::MAX) }
+        over_budget(OverBudget { requested: u64::MAX, available: self.available() })
+    }
     /// Whether a blocking input of `rows` rows must spill whatever it needs (`with_spill_rows`, with a scratch directory).
     pub(crate) fn forces_spill(&self, rows: usize) -> bool { self.scratch_dir.is_some() && self.spill_rows.is_some_and(|n| rows > n) }
     /// Where a blocking input of `rows` rows whose working set needs `bytes` should spill, if it should: when the budget

@@ -1,0 +1,136 @@
+{
+  "cohorts": {
+    "boundaries": {
+      "count_only": 13,
+      "failed": [
+        [
+          "wide",
+          185,
+          513,
+          23
+        ],
+        [
+          "wide",
+          256,
+          513,
+          16
+        ],
+        [
+          "wide",
+          412,
+          257,
+          289
+        ],
+        [
+          "wide",
+          445,
+          513,
+          14
+        ],
+        [
+          "wide",
+          468,
+          513,
+          2
+        ],
+        [
+          "wide",
+          469,
+          513,
+          1
+        ]
+      ],
+      "gained": [
+        [
+          "wide",
+          256,
+          513,
+          2
+        ]
+      ],
+      "lengths": 14,
+      "lost": [],
+      "peak_changes_on_common_successes": 0
+    },
+    "original": {
+      "count_only": 19,
+      "failed": [
+        [
+          "wide",
+          412,
+          257,
+          290
+        ]
+      ],
+      "gained": [],
+      "lengths": 19,
+      "lost": [],
+      "peak_changes_on_common_successes": 0
+    }
+  },
+  "exact_lengths": {
+    "early": [
+      514,
+      515,
+      516,
+      517,
+      518,
+      519,
+      520,
+      521,
+      522,
+      523,
+      524,
+      525,
+      526,
+      527,
+      528
+    ],
+    "late": [
+      513
+    ],
+    "per_file_bytes": [
+      3976,
+      3976,
+      1480,
+      5920
+    ]
+  },
+  "exact_word_checks": {
+    "bits": 51,
+    "dense": 60
+  },
+  "initial_mismatches": [
+    [
+      "exact",
+      185,
+      514,
+      0,
+      "bits"
+    ],
+    [
+      "exact",
+      185,
+      514,
+      0,
+      "dense"
+    ]
+  ],
+  "layout": {
+    "file_word": 8,
+    "plain_writer": 48,
+    "rank_state": 4,
+    "rank_writer": 48,
+    "residual_writer": 48,
+    "spill_struct": 88
+  },
+  "maximums": {
+    "bits": 2147483647,
+    "dense": 3120183087,
+    "dense_labels": 16140901063650194904,
+    "no_fallback": 3345420655,
+    "shortfall_even_without_small_fallbacks": 5933679705,
+    "unused": 845662760
+  },
+  "public": 12
+}

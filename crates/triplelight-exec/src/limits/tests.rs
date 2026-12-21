@@ -101,3 +101,126 @@ fn cancellation_accounts_partial_spill_next_to_a_live_run() {
     assert_eq!(r.cleanup_failures, 0);
     std::fs::remove_dir(dir).unwrap();
 }
+
+#[test]
+fn cancelled_packed_writes_count_the_encoded_prefix_and_remove_both_files() {
+    let dir = std::env::temp_dir().join(format!("tl-packed-stop-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let row = [TermId(0xf100000000000078)];
+    for typed in [false, true] {
+        let budget = MemoryBudget::new(1024)
+            .with_scratch_dir(&dir)
+            .with_accounting();
+        let budget = if typed {
+            budget.with_inline_packed_spills()
+        } else {
+            budget.with_packed_spills()
+        };
+        let interrupt = Interrupt::new();
+        let stopped = std::panic::catch_unwind(|| {
+            let _buffers = budget.try_charge(1000).unwrap();
+            let mut polls = 0;
+            let rows = (0..4097).map(|i| (i % 2, i as u64, row.as_slice()));
+            let _run = Spill::write(&budget, 1, (2, 500), rows, || {
+                polls += 1;
+                if polls == 2 {
+                    interrupt.cancel()
+                }
+                interrupt.check();
+            })
+            .unwrap();
+        });
+        assert!(stopped.unwrap_err().is::<Interrupted>());
+        let r = budget.report().unwrap();
+        assert_eq!(r.spill_bytes, 4096 * if typed { 4 } else { 16 });
+        assert_eq!(r.aborted_spill_bytes, r.spill_bytes);
+        assert_eq!(r.unwound_bytes, 1000);
+        assert_eq!(r.reserved_bytes, 0);
+        assert_eq!(r.live_spill_bytes, 0);
+        assert_eq!(r.cleanup_failures, 0);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+    }
+    std::fs::remove_dir(dir).unwrap();
+}
+
+#[test]
+fn packed_rejection_preserves_prior_writes_and_does_not_publish_a_short_record() {
+    let dir = std::env::temp_dir().join(format!("tl-packed-bad-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let budget = MemoryBudget::new(4096)
+        .with_scratch_dir(&dir)
+        .with_packed_spills()
+        .with_accounting();
+    let row = [TermId(0xe000000000000001)];
+    for (width, seq) in [(usize::MAX, 0), (2, 0), (1, 1 << 61)] {
+        let entries = [(0, 0, row.as_slice()), (0, seq, row.as_slice())];
+        let error = Spill::write(&budget, width, (1, 256), entries, || {})
+            .err()
+            .unwrap();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    }
+    let r = budget.report().unwrap();
+    assert_eq!(r.spill_bytes, 2);
+    assert_eq!(r.aborted_spill_bytes, 2);
+    assert_eq!(r.live_spill_bytes, 0);
+    assert_eq!(r.cleanup_failures, 0);
+    std::fs::remove_dir(dir).unwrap();
+}
+
+#[test]
+fn the_scan_keeps_one_row_and_never_publishes_a_truncated_record() {
+    let dir = std::env::temp_dir().join(format!("tl-reuse-read-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let budget = MemoryBudget::new(4096)
+        .with_scratch_dir(&dir)
+        .with_inline_packed_spills()
+        .with_accounting();
+    let records = [
+        [TermId(0), TermId(0)],
+        [TermId(u64::MAX), TermId(3)],
+        [TermId(7), TermId(5)],
+    ];
+    let rows = records
+        .iter()
+        .enumerate()
+        .map(|(i, row)| (0, i as u64, row.as_slice()));
+    let run = Spill::write(&budget, 2, (1, 8), rows, || {}).unwrap();
+    let mut first = None;
+    let mut count = 0;
+    run.scan(
+        0,
+        1,
+        || {},
+        |i, row| {
+            assert_eq!(i, count);
+            assert_eq!(row, records[i as usize]);
+            assert_eq!(*first.get_or_insert(row.as_ptr()), row.as_ptr());
+            count += 1;
+        },
+    )
+    .unwrap();
+    assert_eq!(count, 3);
+    let directory = std::fs::read_dir(&dir)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let path = directory.join("file-0");
+    let size = std::fs::metadata(&path).unwrap().len();
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_len(size - 1)
+        .unwrap();
+    let mut accepted = 0;
+    let error = run.scan(0, 1, || {}, |_, _| accepted += 1).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::UnexpectedEof);
+    assert_eq!(accepted, 2);
+    drop(run);
+    let report = budget.report().unwrap();
+    assert_eq!(report.live_spill_bytes, 0);
+    assert_eq!(report.cleanup_failures, 0);
+    std::fs::remove_dir(dir).unwrap();
+}

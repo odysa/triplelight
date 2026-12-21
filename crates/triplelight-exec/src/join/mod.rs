@@ -63,13 +63,20 @@ fn join_one_bound_column(left: &[Row], right: &[Row], column: usize) -> Vec<Row>
 
 /// Merge two mappings: `a` extended with every binding of `b`, or `None` when they disagree on a variable both bind.
 #[inline(always)]
-pub(crate) fn merge_compatible(a: &Row, b: &Row) -> Option<Row> {
-    let mut r = a.clone();
+pub(crate) fn merge_compatible(a: &[TermId], b: &[TermId]) -> Option<Row> {
+    let mut r = a.to_vec();
+    extend_compatible(&mut r, b).then_some(r)
+}
+
+/// On conflict the destination may be partially filled. Only consume
+/// it after success, or reset it completely before another merge.
+#[inline(always)]
+fn extend_compatible(r: &mut [TermId], b: &[TermId]) -> bool {
     for (i, &y) in b.iter().enumerate() {
         if y == UNBOUND { continue }
-        if r[i] == UNBOUND { r[i] = y } else if r[i] != y { return None }
+        if r[i] == UNBOUND { r[i] = y } else if r[i] != y { return false }
     }
-    Some(r)
+    true
 }
 
 #[cfg(test)]
