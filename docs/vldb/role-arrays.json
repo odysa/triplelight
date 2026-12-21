@@ -1,0 +1,397 @@
+{
+  "format": "role-mask-study-v1",
+  "graphs": {
+    "citations": {
+      "forward": {
+        "cells": {
+          "charge": 351142,
+          "global": 351084,
+          "predicate": 351084
+        },
+        "expanded": 351264,
+        "lists": 24090,
+        "long_lists": 14019,
+        "long_owners": 313722,
+        "long_runs": 309796,
+        "marks": {
+          "charge": 351096,
+          "global": 351072,
+          "predicate": 351072
+        },
+        "planes": {
+          "charge": {
+            "bits": 746,
+            "ef_low_width": 0,
+            "ef_word_and_sample_bytes": 200,
+            "ones": 663,
+            "packed_bytes": 94,
+            "sha256": "3ac9cef4b7d251aa5c144f6b25dbb3830a0040c3b4ef59359eb8b86aab4e2f5f",
+            "word_and_sample_bytes": 112
+          },
+          "global": {
+            "bits": 746,
+            "ef_low_width": 0,
+            "ef_word_and_sample_bytes": 200,
+            "ones": 614,
+            "packed_bytes": 94,
+            "sha256": "afa1c8c4b93f3c2f6b9ddd8b8848e8a62b8e9fd4766ba0657408d43f360b0324",
+            "word_and_sample_bytes": 112
+          },
+          "predicate": {
+            "bits": 746,
+            "ef_low_width": 0,
+            "ef_word_and_sample_bytes": 200,
+            "ones": 614,
+            "packed_bytes": 94,
+            "sha256": "afa1c8c4b93f3c2f6b9ddd8b8848e8a62b8e9fd4766ba0657408d43f360b0324",
+            "word_and_sample_bytes": 112
+          }
+        },
+        "quotient": 350257
+      },
+      "reverse": {
+        "cells": {
+          "charge": 351501,
+          "global": 351300,
+          "predicate": 351300
+        },
+        "expanded": 351788,
+        "lists": 22434,
+        "long_lists": 9638,
+        "long_owners": 309675,
+        "long_runs": 303678,
+        "marks": {
+          "charge": 351352,
+          "global": 351286,
+          "predicate": 351286
+        },
+        "planes": {
+          "charge": {
+            "bits": 969,
+            "ef_low_width": 0,
+            "ef_word_and_sample_bytes": 256,
+            "ones": 805,
+            "packed_bytes": 122,
+            "sha256": "3816eae0aa3a38b8e13b05e457d9dc9b67478b15e872e04fa3628a25afa2bc5a",
+            "word_and_sample_bytes": 144
+          },
+          "global": {
+            "bits": 969,
+            "ef_low_width": 0,
+            "ef_word_and_sample_bytes": 240,
+            "ones": 666,
+            "packed_bytes": 122,
+            "sha256": "0f22778b0b0ef49b18d24d8dabfc89acbfb3ce571f5fb4e7ea0f8ded785b167a",
+            "word_and_sample_bytes": 144
+          },
+          "predicate": {
+            "bits": 969,
+            "ef_low_width": 0,
+            "ef_word_and_sample_bytes": 240,
+            "ones": 666,
+            "packed_bytes": 122,
+            "sha256": "0f22778b0b0ef49b18d24d8dabfc89acbfb3ce571f5fb4e7ea0f8ded785b167a",
+            "word_and_sample_bytes": 144
+          }
+        },
+        "quotient": 350257
+      },
+      "sha256": "b6f7c27db363f9d190d9a806a1bc421b60b206ca18c9f036b4ee601786014e4a",
+      "triples": 352807
+    },
+    "compact": {
+      "forward": {
+        "cells": {
+          "charge": 176193,
+          "global": 175969,
+          "predicate": 175540
+        },
+        "expanded": 217971,
+        "lists": 128669,
+        "long_lists": 246,
+        "long_owners": 2783,
+        "long_runs": 2692,
+        "marks": {
+          "charge": 176019,
+          "global": 175945,
+          "predicate": 175518
+        },
+        "planes": {
+          "charge": {
+            "bits": 43216,
+            "ef_low_width": 4,
+            "ef_word_and_sample_bytes": 1704,
+            "ones": 2043,
+            "packed_bytes": 5402,
+            "sha256": "dea2ed5601682d8ab582c567efedf52dff8fa9b511cd22a6e1c053fa94736772",
+            "word_and_sample_bytes": 6088
+          },
+          "global": {
+            "bits": 43216,
+            "ef_low_width": 4,
+            "ef_word_and_sample_bytes": 1568,
+            "ones": 1843,
+            "packed_bytes": 5402,
+            "sha256": "c780bc1d34ee0565124f939efd52df91c5c284e60bb6a1cad76a22c9d12e2d97",
+            "word_and_sample_bytes": 6088
+          },
+          "predicate": {
+            "bits": 43233,
+            "ef_low_width": 4,
+            "ef_word_and_sample_bytes": 1312,
+            "ones": 1433,
+            "packed_bytes": 5405,
+            "sha256": "32a8b7eba1aeb1b5fbb7e00011e1e2b789665fb6851e5e30b1dc72a71dc7f963",
+            "word_and_sample_bytes": 6088
+          }
+        },
+        "quotient": 174043
+      },
+      "reverse": {
+        "cells": {
+          "charge": 200571,
+          "global": 197185,
+          "predicate": 196130
+        },
+        "expanded": 255731,
+        "lists": 100523,
+        "long_lists": 1923,
+        "long_owners": 39109,
+        "long_runs": 34532,
+        "marks": {
+          "charge": 199364,
+          "global": 197124,
+          "predicate": 196079
+        },
+        "planes": {
+          "charge": {
+            "bits": 79449,
+            "ef_low_width": 1,
+            "ef_word_and_sample_bytes": 12392,
+            "ones": 25580,
+            "packed_bytes": 9932,
+            "sha256": "ffc797af753f0426c7e6dd038c61d5286e8f26d8f4dc09c7e8137dd445afa0e4",
+            "word_and_sample_bytes": 11184
+          },
+          "global": {
+            "bits": 79449,
+            "ef_low_width": 1,
+            "ef_word_and_sample_bytes": 11552,
+            "ones": 22415,
+            "packed_bytes": 9932,
+            "sha256": "b2ff65b6d32769124b0518d3236006724a1a38824c84587104d7d9649dd15d4e",
+            "word_and_sample_bytes": 11184
+          },
+          "predicate": {
+            "bits": 79485,
+            "ef_low_width": 1,
+            "ef_word_and_sample_bytes": 11288,
+            "ones": 21427,
+            "packed_bytes": 9936,
+            "sha256": "73f18d317c33cb7a9719d6654787f17df6d758333ab456095943ef6ee0aed0f0",
+            "word_and_sample_bytes": 11184
+          }
+        },
+        "quotient": 174043
+      },
+      "sha256": "16715ad538bc4eb29eeffb3373fc9146d1801c5f441c1ddf280464f176a89380",
+      "triples": 299694
+    },
+    "expanded": {
+      "forward": {
+        "cells": {
+          "charge": 184559,
+          "global": 184335,
+          "predicate": 183906
+        },
+        "expanded": 920067,
+        "lists": 136655,
+        "long_lists": 246,
+        "long_owners": 2783,
+        "long_runs": 2692,
+        "marks": {
+          "charge": 184385,
+          "global": 184311,
+          "predicate": 183884
+        },
+        "planes": {
+          "charge": {
+            "bits": 736353,
+            "ef_low_width": 8,
+            "ef_word_and_sample_bytes": 2744,
+            "ones": 2043,
+            "packed_bytes": 92045,
+            "sha256": "ce3f5a0714b3a47a59c0c99f448360ebbacd41b85faacf8c3a606463a112acf1",
+            "word_and_sample_bytes": 103560
+          },
+          "global": {
+            "bits": 736353,
+            "ef_low_width": 8,
+            "ef_word_and_sample_bytes": 2520,
+            "ones": 1843,
+            "packed_bytes": 92045,
+            "sha256": "bb03a6128b769e9f396da39436ed06cf6aa9d98f4e42c8974fdd63157e205a3a",
+            "word_and_sample_bytes": 103560
+          },
+          "predicate": {
+            "bits": 736407,
+            "ef_low_width": 9,
+            "ef_word_and_sample_bytes": 2024,
+            "ones": 1433,
+            "packed_bytes": 92051,
+            "sha256": "95ffba3970e4ae3302f629122635e4092a3e4dfcc67e73e283849557d3edaa5a",
+            "word_and_sample_bytes": 103568
+          }
+        },
+        "quotient": 182409
+      },
+      "reverse": {
+        "cells": {
+          "charge": 208937,
+          "global": 205551,
+          "predicate": 204496
+        },
+        "expanded": 264097,
+        "lists": 108764,
+        "long_lists": 1923,
+        "long_owners": 39109,
+        "long_runs": 34532,
+        "marks": {
+          "charge": 207730,
+          "global": 205490,
+          "predicate": 204445
+        },
+        "planes": {
+          "charge": {
+            "bits": 79449,
+            "ef_low_width": 1,
+            "ef_word_and_sample_bytes": 12392,
+            "ones": 25580,
+            "packed_bytes": 9932,
+            "sha256": "ffc797af753f0426c7e6dd038c61d5286e8f26d8f4dc09c7e8137dd445afa0e4",
+            "word_and_sample_bytes": 11184
+          },
+          "global": {
+            "bits": 79449,
+            "ef_low_width": 1,
+            "ef_word_and_sample_bytes": 11552,
+            "ones": 22415,
+            "packed_bytes": 9932,
+            "sha256": "b2ff65b6d32769124b0518d3236006724a1a38824c84587104d7d9649dd15d4e",
+            "word_and_sample_bytes": 11184
+          },
+          "predicate": {
+            "bits": 79485,
+            "ef_low_width": 1,
+            "ef_word_and_sample_bytes": 11288,
+            "ones": 21427,
+            "packed_bytes": 9936,
+            "sha256": "73f18d317c33cb7a9719d6654787f17df6d758333ab456095943ef6ee0aed0f0",
+            "word_and_sample_bytes": 11184
+          }
+        },
+        "quotient": 182409
+      },
+      "sha256": "4282041365cd7aa9dab378f66ec1f6e9712346ae47cb741abfdacb648ec091ac",
+      "triples": 1001790
+    },
+    "ontology": {
+      "forward": {
+        "cells": {
+          "charge": 55401,
+          "global": 55401,
+          "predicate": 55397
+        },
+        "expanded": 55412,
+        "lists": 36907,
+        "long_lists": 3,
+        "long_owners": 25,
+        "long_runs": 25,
+        "marks": {
+          "charge": 55401,
+          "global": 55401,
+          "predicate": 55397
+        },
+        "planes": {
+          "charge": {
+            "bits": 175,
+            "ef_low_width": 0,
+            "ef_word_and_sample_bytes": 56,
+            "ones": 165,
+            "packed_bytes": 22,
+            "sha256": "8690d40fbc1b910c6449efec4b5d18206cfdd85936098d794ba58922ee66a64c",
+            "word_and_sample_bytes": 32
+          },
+          "global": {
+            "bits": 175,
+            "ef_low_width": 0,
+            "ef_word_and_sample_bytes": 56,
+            "ones": 165,
+            "packed_bytes": 22,
+            "sha256": "8690d40fbc1b910c6449efec4b5d18206cfdd85936098d794ba58922ee66a64c",
+            "word_and_sample_bytes": 32
+          },
+          "predicate": {
+            "bits": 175,
+            "ef_low_width": 0,
+            "ef_word_and_sample_bytes": 56,
+            "ones": 161,
+            "packed_bytes": 22,
+            "sha256": "b6eb5287da51e9c4e5833f9096f6b2d6e68d492e16b1e092eac3c4137b23a5c0",
+            "word_and_sample_bytes": 32
+          }
+        },
+        "quotient": 55232
+      },
+      "reverse": {
+        "cells": {
+          "charge": 61541,
+          "global": 60609,
+          "predicate": 59563
+        },
+        "expanded": 71312,
+        "lists": 24077,
+        "long_lists": 897,
+        "long_owners": 15437,
+        "long_runs": 14127,
+        "marks": {
+          "charge": 61123,
+          "global": 60608,
+          "predicate": 59562
+        },
+        "planes": {
+          "charge": {
+            "bits": 14043,
+            "ef_low_width": 1,
+            "ef_word_and_sample_bytes": 2440,
+            "ones": 5410,
+            "packed_bytes": 1756,
+            "sha256": "10e641b4604bcbb680dfbf9939e8815a778bcc4c0abe34bb416a394342b54481",
+            "word_and_sample_bytes": 1984
+          },
+          "global": {
+            "bits": 14043,
+            "ef_low_width": 1,
+            "ef_word_and_sample_bytes": 2224,
+            "ones": 4625,
+            "packed_bytes": 1756,
+            "sha256": "3cdd1519a0b85906f4f42c6514d173b8b569bed13605d2c71195e9c1887eedc2",
+            "word_and_sample_bytes": 1984
+          },
+          "predicate": {
+            "bits": 14787,
+            "ef_low_width": 1,
+            "ef_word_and_sample_bytes": 2096,
+            "ones": 3917,
+            "packed_bytes": 1849,
+            "sha256": "05aaca436d747ac859750000df2078be793dc3644ff88dc108cde019e47097d2",
+            "word_and_sample_bytes": 2088
+          }
+        },
+        "quotient": 55232
+      },
+      "sha256": "14de55904eca82e8a19ae33e36ebccad2ed065ad2cd2486c8a8ee0a61699b5b2",
+      "triples": 71496
+    }
+  }
+}
