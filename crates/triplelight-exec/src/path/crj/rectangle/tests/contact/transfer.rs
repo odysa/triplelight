@@ -186,6 +186,18 @@ fn profile(name: &str, n: u64) {
                 );
             }
         }
+        if n == 192 {
+            let line = run(
+                Strategy::ContactRecover,
+                &graph,
+                axes,
+                sweep,
+                8 << 20,
+                Some(count),
+            );
+            println!("contact_recover {name} {n} {sweep:?} {line}");
+            super::window::recovered(&lines[6], &line);
+        }
         if matches!(sweep, Sweep::Row) {
             known(name, n, &lines)
         }

@@ -9,7 +9,7 @@ const CONTROLS: [Strategy; 4] = [
     Strategy::ContactCompact,
 ];
 
-fn equivalent(control: &str, candidate: &str) {
+pub(super) fn equivalent(control: &str, candidate: &str) {
     for metric in [
         "events",
         "edges",
@@ -36,6 +36,27 @@ fn equivalent(control: &str, candidate: &str) {
         s.split_once(r#""demand_sha256":""#)?.1.split('"').next()
     }
     assert_eq!(digest(control), digest(candidate));
+}
+
+pub(super) fn recovered(control: &str, candidate: &str) {
+    equivalent(control, candidate);
+    for key in [
+        "history_nominations",
+        "history_promotions",
+        "history_assignments",
+        "history_retired",
+        "rent_rows",
+        "rent_calls",
+        "rent_events",
+        "rent_request",
+        "rent_refund",
+        "contact_promotions",
+        "rank_assignments",
+    ] {
+        assert_eq!(field(control, key), field(candidate, key), "{key}");
+    }
+    assert!(field(candidate, "window_resumed") > 0);
+    assert!(field(candidate, "factor_bytes") < field(control, "factor_bytes"));
 }
 
 #[test]
