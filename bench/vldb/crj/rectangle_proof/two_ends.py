@@ -59,9 +59,9 @@ class _Axis:
 
 
 class _Run:
-    def __init__(self, graph, left, right, inverse, width, layout, cap, compressed):
+    def __init__(self, graph, left, right, inverse, width, layout, cap, join):
         self.stats = Counter(calls=0, paused=0, omitted=0, closed_pairs=0, stripe_pairs=0)
-        self.meet = Meetings(width, self.stats) if compressed else None
+        self.meet = join(width, self.stats) if join else None
 
         def tape(side, rank, key):
             stream = graph.stream(side ^ int(inverse), key)
@@ -244,13 +244,18 @@ class _Run:
 def solve(graph, left, right, *, guard=(1, 4), width=2, layout="links", suffix=False,
           inverse=False, cap=None, compressed=False):
     """Only a known single predicate plus on ascending positive-weight bags."""
+    return _play(graph, left, right, guard, width, layout, suffix, inverse, cap,
+                 _Run, Meetings if compressed else None)
+
+
+def _play(graph, left, right, guard, width, layout, suffix, inverse, cap, runner, join):
     a, b = guard
     if b <= 0 or not 0 <= a <= b or not graph.known:
         raise ValueError("invalid guard or predicate")
     if layout not in ("links", "packed") or not 0 <= width <= (2 if layout == "links" else 6):
         raise ValueError("unsupported directory layout")
     left, right = _factor(left.items()), _factor(right.items())
-    job = _Run(graph, left, right, inverse, width, layout, cap, compressed)
+    job = runner(graph, left, right, inverse, width, layout, cap, join)
     n, m = len(left), len(right)
     tail = min(n, m) - 1
     if tail < 0:
