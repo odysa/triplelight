@@ -1,0 +1,314 @@
+{
+  "assets": {
+    "baseline": {
+      "compile": "ca7a421e8d52c9ac54f4a2c3f02dff17404c88d1eb07184c20a4c6ca75055685",
+      "compiler": "be69adad9137eaa0bdac1dd07e2fe286b1831fc8bad193ea27806ca0c7c8e7c6",
+      "source": "ea04c17b35394c90673ae0bca1d6780b083ce6a0e35c87b5e059d3cf2cc5f333",
+      "tests": "66925c4eb343ca55229209a4af0c398d526b6f7e8f543650cbdecd409f520203"
+    },
+    "grammar": {
+      "compile": "9349470c8ca6e19eb046bc271309a76e678b47affbafbb7a1d2673afedc00dd5",
+      "compiler": "be69adad9137eaa0bdac1dd07e2fe286b1831fc8bad193ea27806ca0c7c8e7c6",
+      "source": "6edf8aed3d9ccf052be08fc8c821e132fd9ebd9edaca40758a87af2b89304b0d",
+      "tests": "982c6c874d7f03f90290272cbe920099b7d16a573a3138ec15385d61caaedc0c"
+    },
+    "tile": {
+      "compile": "398403a51f350dfb626779b60ee2f0d9e47093dcdb269423053dbcff959e59f8",
+      "compiler": "be69adad9137eaa0bdac1dd07e2fe286b1831fc8bad193ea27806ca0c7c8e7c6",
+      "source": "78ddbda32296c721fd9d8dfeb75e55ff7b8eb13e4a9c7c2713ff45f37b5ec58d",
+      "tests": "5cc4b8d88975d40ffe7dbfd34ff39bf31abad1e361ca965609b6d009a338c370"
+    }
+  },
+  "boot": "0f8526e0-ba36-4f90-80e2-2f842399fff2",
+  "design": {
+    "address": 25769803776,
+    "anchors": 4,
+    "driver": {
+      "field.py": {
+        "bytes": 10076,
+        "sha256": "da0f52cc5ce1f7353d7f1825ae9f646ede001d4dc69b2d0ae2f8f0c67136cd6f"
+      },
+      "flow_checks.py": {
+        "bytes": 5532,
+        "sha256": "90b59b5c4232dd1a6d92c78988528e4bce9144a99369d91f4cf2115d8af0dbac"
+      },
+      "flow_meter.py": {
+        "bytes": 5582,
+        "sha256": "2d96ea815be78334e04bef6d3f4c7a02073e30712dcee0ba63a95feadf744814"
+      },
+      "flow_replay.py": {
+        "bytes": 5443,
+        "sha256": "3843c1fd0a9a831dd33c8519a17db6a89d7c6cba464d1f410ae205e74ad4944c"
+      },
+      "matrix.py": {
+        "bytes": 10333,
+        "sha256": "6a87a62d6de7ab4395ac3f9161d1fbafb66467bab0ae80e5ea186ac9f695617d"
+      },
+      "native_flow.py": {
+        "bytes": 10419,
+        "sha256": "eb3f9f353bbc49d1db4f086288bc9a4984f035c7cdf3f09675e5579584e998a7"
+      },
+      "questions.py": {
+        "bytes": 9107,
+        "sha256": "e8d310d4226713d868623e158f96ace20aa8a2f7efdc5c225df846d13a2e58ad"
+      },
+      "resources.py": {
+        "bytes": 4684,
+        "sha256": "6577595c546cbdf92565be1b6d1c66997bd2c3eb83a2253f0a657955a6d94bc6"
+      },
+      "scale_feed.py": {
+        "bytes": 6532,
+        "sha256": "6a5f81914db12505ce17915824df536cd49f0c7e51191aae65e6aa795a3209af"
+      },
+      "scale_policy.py": {
+        "bytes": 3978,
+        "sha256": "cbb1207595572e6d10ec60be57e906ba067877ee505dd81262dc1799e370710d"
+      }
+    },
+    "launches": [
+      {
+        "action": "truth",
+        "arm": "reference",
+        "cache_files": [
+          "spo"
+        ],
+        "deadline": 2700,
+        "name": "truth",
+        "orders": [
+          "spo"
+        ],
+        "state": "cold"
+      },
+      {
+        "action": "build",
+        "arm": "E",
+        "cache_files": [
+          "spo"
+        ],
+        "deadline": 2700,
+        "name": "E-build",
+        "orders": [
+          "spo"
+        ],
+        "state": "cold"
+      },
+      {
+        "action": "spo",
+        "arm": "E",
+        "cache_files": [
+          "spo",
+          "image"
+        ],
+        "deadline": 2700,
+        "name": "E-spo",
+        "orders": [
+          "spo"
+        ],
+        "state": "cold"
+      },
+      {
+        "action": "probe",
+        "arm": "A",
+        "cache_files": [
+          "dictionary.unified",
+          "MANIFEST",
+          "spo",
+          "pos",
+          "pso",
+          "osp"
+        ],
+        "deadline": 600,
+        "name": "0-A-cold",
+        "orders": [],
+        "state": "cold"
+      },
+      {
+        "action": "probe",
+        "arm": "E",
+        "cache_files": [
+          "image"
+        ],
+        "deadline": 600,
+        "name": "0-E-cold",
+        "orders": [],
+        "state": "cold"
+      },
+      {
+        "action": "probe",
+        "arm": "E",
+        "cache_files": [
+          "image"
+        ],
+        "deadline": 600,
+        "name": "1-E-warm",
+        "orders": [],
+        "state": "warm"
+      },
+      {
+        "action": "probe",
+        "arm": "A",
+        "cache_files": [
+          "dictionary.unified",
+          "MANIFEST",
+          "spo",
+          "pos",
+          "pso",
+          "osp"
+        ],
+        "deadline": 600,
+        "name": "1-A-warm",
+        "orders": [],
+        "state": "warm"
+      },
+      {
+        "action": "probe",
+        "arm": "A",
+        "cache_files": [
+          "dictionary.unified",
+          "MANIFEST",
+          "spo",
+          "pos",
+          "pso",
+          "osp"
+        ],
+        "deadline": 600,
+        "name": "2-A-warm",
+        "orders": [],
+        "state": "warm"
+      },
+      {
+        "action": "probe",
+        "arm": "E",
+        "cache_files": [
+          "image"
+        ],
+        "deadline": 600,
+        "name": "2-E-warm",
+        "orders": [],
+        "state": "warm"
+      },
+      {
+        "action": "probe",
+        "arm": "E",
+        "cache_files": [
+          "image"
+        ],
+        "deadline": 600,
+        "name": "3-E-cold",
+        "orders": [],
+        "state": "cold"
+      },
+      {
+        "action": "probe",
+        "arm": "A",
+        "cache_files": [
+          "dictionary.unified",
+          "MANIFEST",
+          "spo",
+          "pos",
+          "pso",
+          "osp"
+        ],
+        "deadline": 600,
+        "name": "3-A-cold",
+        "orders": [],
+        "state": "cold"
+      },
+      {
+        "action": "build",
+        "arm": "F",
+        "cache_files": [
+          "spo",
+          "pos"
+        ],
+        "deadline": 2700,
+        "name": "F-build",
+        "orders": [
+          "spo",
+          "pos"
+        ],
+        "state": "cold"
+      },
+      {
+        "action": "spo",
+        "arm": "F",
+        "cache_files": [
+          "spo",
+          "image"
+        ],
+        "deadline": 2700,
+        "name": "F-spo",
+        "orders": [
+          "spo"
+        ],
+        "state": "cold"
+      },
+      {
+        "action": "pos",
+        "arm": "E",
+        "cache_files": [
+          "pos",
+          "image"
+        ],
+        "deadline": 2700,
+        "name": "E-pos",
+        "orders": [
+          "pos"
+        ],
+        "state": "cold"
+      }
+    ],
+    "reserve": 4294967296,
+    "rows": 1253567798,
+    "sample": 100000000,
+    "sampled_rss": 25769803776,
+    "schema": "native-migration-v1",
+    "seed": 21764,
+    "store": {
+      "MANIFEST": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+      "dictionary.unified": "6730756e37e9a648661c884413ff0d24a26ef4805c12797bf3922105c1ab9d5b",
+      "osp": "fce6e216f16ec708d72de68d4411ee4aef69851e62a4b54a51d245cd0a9fd721",
+      "pos": "9273b825aad517ac5a0a81d9a6d2d7c41f305d1ec2f0d27ad802a14117fce476",
+      "pso": "b6c0e858f4df29fcf4a2f0e84b11cc853936e1ad10a2f449a261de5fcbd4de95",
+      "spo": "1036247d079fa818b128cc45df0f753b096a3927790d35acd4428f385b41ffe1"
+    },
+    "sweep": 6442450944,
+    "tools": [
+      "production-feed",
+      "native-probes",
+      "tile",
+      "grammar"
+    ]
+  },
+  "driver": "fd42906f50f139f1d26d413df39ff5c7f39510ff",
+  "name": "l4-native-01",
+  "offline": "bac00686b8cab530d932276fbb0239cdb9717c9937249b9a6e5c747a61adfa73",
+  "page": 4096,
+  "platform": "Linux x86_64",
+  "projection": "unified-scale-01",
+  "projection_protocol": "5555a25627d0ac37a133aec8041d21ace3dd713bc645d9348b574b7323144c04",
+  "schema": "level4-migration-v1",
+  "sources": {
+    "baseline": "a2577cd77c8f468a55d6651c8edcc500993947de",
+    "grammar": "2ca877866317c8d62280748166ac6866f996dc54",
+    "tile": "9e5818156c2b768364fa2c262abe0f03fe1172fc"
+  },
+  "tools": {
+    "grammar": {
+      "bytes": 5035776,
+      "sha256": "e248f2a35e94c23ada7e1e65d87cc5c935c4151722a0d303cf64d07854a7108d"
+    },
+    "native-probes": {
+      "bytes": 1279128,
+      "sha256": "18c84f294f802f944ba2306d0a280a24874244ded7092cbf2a22a723057e32ee"
+    },
+    "production-feed": {
+      "bytes": 1284488,
+      "sha256": "9eaf822800c1280c029eafd150d6109685b3851563f7d0f60ae844f562563308"
+    },
+    "tile": {
+      "bytes": 6195176,
+      "sha256": "5173a592f77f8098ed6b3bf1e795aed082ffbf2f060ebd7c39e93b54e31d9661"
+    }
+  }
+}
