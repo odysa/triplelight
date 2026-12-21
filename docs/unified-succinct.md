@@ -355,3 +355,23 @@ The [same balanced study](../bench/vldb/unified/succinct/results/frontier/a9/) w
 The [A10 runs](../bench/vldb/unified/succinct/results/a10-64/) at `1fc1cd87` use `TL_SUCCINCT_BUILD=ranked` with the A9 seek and a 64-mask budget. Collect O once per distinct SPO edge, sort it, and compute candidate frequencies by run length. Discard duplicates and merge out all admitted labels before building the residual O alphabet. For a threshold strictly above `n/4097` there are at most 4,096 survivors. Every such label was guaranteed to be a candidate in A8. Ties still favor smaller O. Therefore selection, pricing and the final image are unchanged. This skips two graph-wide hash passes. It may sort more IDs because selected objects are now included initially. Temporary storage for the initial O column is 8 bytes per source row including duplicate capacity. The implementation still relies on a memory-resident input.
 
 Tests compare every byte across both constructions, including a 262,208-row fixture just at the selection threshold and one just above it. All recorded query work and image sizes agree with A9. Uniform 1M construction fell from 202 to 134 ms, repeated from 106 to 78 ms, skew from 237 to 171 ms, tagged from 289 to 212 ms, sparse from 394 to 342 ms and citations from 69 to 52 ms. GO rose from 16.4 to 17.2 ms. These are single local timings, sensitive to host activity and initial allocation.
+
+## A11 compact stable partitioning with lookahead
+
+At `349dd13b`, `TL_SUCCINCT_BUILD=packed` changes only matrix construction. `fused` combines it with A10. With at most `2^32−1` source rows each local ordinal fits in 32 bits regardless of the width of raw RDF IDs. Larger sources retain the original word-width path. A matrix of length `m` uses two temporary symbol columns totaling at most `8m` bytes, down from `16m` on 64-bit systems. Other construction vectors and the resident SPO input remain. A one-layer matrix needs one column.
+
+First count the ones of the initial bit. For each nonfinal layer, write packed words and scatter symbols into stable runs starting at 0 and `m−ones`. In the same pass count ones of the *next* layer in the current input. Every permutation preserves this count. Thus every scatter has its exact boundary before reading its input. The final layer writes only its packed words. For `b≥1` layers this visits `(b+1)m` symbol entries and writes `(b−1)m` scattered symbols, compared with `(2b−1)m` visits and the same scatter count in the original. At one layer the lookahead path has an unnecessary initial count. No improved asymptotic bound is claimed. The algorithm and width reduction are engineering techniques.
+
+Run `python3 bench/vldb/unified/succinct/build_panel.py` to check the [294 individual build records](../bench/vldb/unified/succinct/results/build-a11.csv). Add `--data DIR --output NEW.csv` for source-pinned replay. Each instruction starts a fresh process, generates or loads sorted IDs outside the timed build and writes the image for independent SHA-256 verification after timing. One recorded primer and six rounds balance every arm across all starting slots on each input. All images were byte-identical by digest for each fixture and budget. The process measurements cover input preparation, serialization, reopening and writing the image in addition to construction. The [full operation runs](../bench/vldb/unified/succinct/results/a11-64/) verify A9–A11 have identical answers, work counters and image sizes with the same seek policy and 64-mask budget.
+
+| Median build ms | Core | Packed core | Leaves | Ranked leaves | Packed leaves | Fused leaves |
+|---|---:|---:|---:|---:|---:|---:|
+| GO | 9.03 | 6.70 | 17.43 | 13.98 | 14.74 | 9.30 |
+| Citations | 40.69 | 37.09 | 74.45 | 48.76 | 63.10 | 44.35 |
+| Uniform 1M | 141.29 | 71.67 | 217.76 | 147.82 | 168.54 | 77.31 |
+| Repeated 1M | 64.03 | 49.93 | 130.33 | 86.21 | 104.74 | 79.67 |
+| Skew 1M | 157.36 | 107.08 | 272.98 | 186.86 | 202.53 | 131.91 |
+| Tagged 1M | 231.23 | 150.98 | 325.84 | 238.98 | 232.39 | 177.20 |
+| Sparse 1M | 331.74 | 225.28 | 429.82 | 309.78 | 327.46 | 231.33 |
+
+The packed core has the lowest construction median in all seven cases. Its median uniform process RSS fell from 54.6 to 49.7 MiB, while sparse rose from 93.0 to 93.6 MiB. Sorting and alphabet storage can dominate peak memory. One [10M uniform run](../bench/vldb/unified/succinct/results/scale/a11.csv) checked all six scans, retained the 27,422,136-byte core and built in 0.698 s vs 1.574 s for the earlier A6 run. Whole-process user CPU was 34.52 s and RSS 733.3 MiB. The runs include independent references, occupy different time windows and cannot establish end-to-end ingestion speedups over a production RDF loader.

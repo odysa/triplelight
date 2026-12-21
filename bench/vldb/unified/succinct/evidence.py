@@ -20,8 +20,13 @@ REVISIONS = {
     "a8-64": "00dba0d9a6d860ee14be9206b89efece55dca859",
     "a9-64": "daa6cb109b72861e7cc06a902819386108acc42d",
     "a10-64": "1fc1cd87d0b5fc69c51a25627ce35dda5f14c3a4",
+    "a11-64": "349dd13b2895d15116029e258f2b22baff6d887b",
 }
-SCALE = {"a5-10m": REVISIONS["a5"], "a6-10m": "f36e769789e85b4d49515c55234ba60192b6a650"}
+SCALE = {
+    "a5-10m": REVISIONS["a5"],
+    "a6-10m": "f36e769789e85b4d49515c55234ba60192b6a650",
+    "a11-10m": REVISIONS["a11-64"],
+}
 DUMP_DRIVER = "7751863f5ffbec62007f1aacb4762764bdfb79bf"
 DUMPS = {
     "ontology": (
@@ -73,7 +78,7 @@ def audit(path, fixture, version):
         require(r["calls"] == 1 and r["decoded"] == r["matched"] == n, path)
         if version.endswith("-64"):
             require(r["buffered"] >= n, path)
-        elif version == "a6-10m":
+        elif version in ("a6-10m", "a11-10m"):
             require(r["buffered"] >= n and (r["sorted"] > 0) == (order != "pso"), path)
         elif version == "a5":
             require(r["buffered"] >= n and (r["sorted"] > 0) == (order != "spo"), path)
@@ -118,7 +123,7 @@ def audit_all():
             if expected is None:
                 expected = outputs
             require(outputs == expected, (fixture, version, "result divergence"))
-            if version in ("a9-64", "a10-64"):
+            if version in ("a9-64", "a10-64", "a11-64"):
                 meta, _ = read(path)
                 facts = counters, tuple(meta[k] for k in ("image", "payload", "navigation", "framing"))
                 if ranked_reference is None:
@@ -130,10 +135,10 @@ def audit_all():
         require(audit(replay_path, fixture, version) == audit(original, fixture, version), replay_path)
     scale = []
     for version in SCALE:
-        path = RESULTS / "scale" / f"{version[:2]}.csv"
+        path = RESULTS / "scale" / f"{version.partition('-')[0]}.csv"
         counters = audit(path, "uniform", version)
         scale.append({op: values[:2] for op, values in counters.items()})
-    require(scale[0] == scale[1], "10M output mismatch")
+    require(all(result == scale[0] for result in scale), "10M output mismatch")
     total = (len(SYNTHETIC) + len(DUMPS)) * len(REVISIONS) + len(SCALE)
     print(f"Audited {total} original runs, {total * 24} operation records and 4 replays.")
 
@@ -177,7 +182,7 @@ def replay(version, fixture, source, output):
     expected = RESULTS / version / f"{stem(fixture)}.csv"
     if version in SCALE:
         require(fixture == "uniform", "10M case requires uniform")
-        expected = RESULTS / "scale" / f"{version[:2]}.csv"
+        expected = RESULTS / "scale" / f"{version.partition('-')[0]}.csv"
         params = ["uniform", "10000000", "128"]
     elif fixture in DUMPS:
         n, digest = DUMPS[fixture]
@@ -194,9 +199,11 @@ def replay(version, fixture, source, output):
             env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
             if version.endswith("-64"):
                 env["TL_SUCCINCT_LEAVES"] = "64"
-            if version == "a10-64":
-                env["TL_SUCCINCT_BUILD"] = "ranked"
-            if version in ("a9-64", "a10-64"):
+            if version == "a11-10m":
+                env["TL_SUCCINCT_BUILD"] = "packed"
+            if version in ("a10-64", "a11-64"):
+                env["TL_SUCCINCT_BUILD"] = "ranked" if version == "a10-64" else "fused"
+            if version in ("a9-64", "a10-64", "a11-64"):
                 env["TL_SUCCINCT_SEEK"] = "pair"
             subprocess.run(
                 ["/usr/bin/time", timing, "nice", "-n", "16", exe, *params],
