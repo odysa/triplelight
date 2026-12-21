@@ -240,3 +240,66 @@ The repository structure gate indexes the Cargo workspace. For a separate
 structure check, copy contract.rs and the radical folder into a temporary
 Cargo package with binary path radical/main.rs, then run deslop-please
 without an allow file.
+
+## Diagnostic study design
+
+The [process driver](../bench/vldb/unified/radical/ledger.py) records
+individual samples, metered work and every failed attempt. Each process
+uses one relation on one graph. The independent three- and six-order
+compressed controls come from b8429a0d. The primary intervention is
+subject order. Compare groups of 250 consecutive subjects with a stripe
+permutation that retains the same degree sequences and shared target
+frequencies. Each subject has sixteen labels, fourteen shared and two
+private. At exactly one million edges, the 62,500 subjects form a
+250 by 250 grid, so swapping the two grid coordinates converts one
+assignment into the other, modulo private target renaming.
+
+Other deterministic controls use globally identical stars, groups of
+five identical stars, two global hubs with periodic and private labels,
+an injective mixed permutation of object IDs and the same last graph
+with alternating high bits. The multiplier is odd modulo a power of two.
+The graph named random therefore has a deterministic scattering of
+unique objects, with no statistical claim of independence. Each graph
+has four predicates. Fresh process starts use an initial order and its
+reverse. This is a shared-host diagnostic, with uncontrolled CPU
+frequency and OS pages. No process claims a cold OS cache.
+
+Benchmarks separate in-memory build on sorted IDs, serialization to a
+byte vector and reopening from that vector. There is no temporary disk
+or external sort in this stage. The time tool measures CPU and peak
+resident memory over the whole process, including generation, query
+execution and the independent verification pass. It cannot isolate
+ingestion CPU or peak memory. Build times exclude initial sorting, term
+assignment, storage writes and dictionary construction.
+
+Each layout serves the same 127 deterministic subject and label probes.
+The fixed reverse intersection compares one sampled triple with the
+first triple for its subject. Membership alternates original predicates
+and their complements. Report p95 and p99 only for at least 100 samples.
+Full scans, three evaluations of a two-arm aggregate per process, and
+build metrics have descriptive medians. The aggregate uses the two
+most frequent predicates with ties broken by ID, repeating the sole
+predicate on a one-predicate graph. The control scans SPO and accumulates
+per-subject counts. The grammar uses the weighted formula. An independent
+scan of the input gives the expected multiplicity. Each of six complete
+ordered scans of every reopened index is then checked row for row
+against a separately sorted input copy. A schedule or sum disagreement
+invalidates the comparison.
+
+The optional real inputs are approved training subsets only. The driver
+checks their dump hashes and preserves the corresponding native summary
+including dictionary size. It withholds timing, CPU and RSS from these
+structural observations. The native baseline is the reported production
+store size including its own framing. A hypothetical grammar total adds
+the exact source dictionary to the grammar image. The grammar has no
+production manifest, HTTP service or integrated SPARQL evaluator.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings experiment.rs -o "$OUT/study"
+python3 -B ledger.py "$OUT/study.gz" --exe "$OUT/study" --sources "$SOURCE"
+python3 -B ledger.py "$OUT/study.gz" > "$OUT/study.json"
+```
+
+Omit the sources flag for synthetic-only runs. A small run with
+`--rows 1600` exercises the driver and both reference encodings.
