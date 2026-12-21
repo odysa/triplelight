@@ -1,7 +1,9 @@
 //! Stable passage of compact payloads through a matrix. A window denotes
 //! positions at the current level, independently of the payload offsets.
+mod routes;
 use super::{inspect, Bits, Matrix, Span};
 use crate::contract::Work;
+use routes::Route;
 
 type Leaf<'a> = dyn FnMut(u32, &mut [u32], &mut Work) -> bool + 'a;
 
@@ -94,6 +96,19 @@ impl Bits {
         }
         w.buffered += n as u64;
         if tmp.len() >= n {
+            if n >= 64 {
+                match Route::configured() {
+                    Route::Twin | Route::Both => {
+                        self.direct_scatter(r, zeros, tags, tmp, w);
+                        return true;
+                    }
+                    Route::Byte => {
+                        self.byte_scatter(r, zeros, tags, tmp, w);
+                        return true;
+                    }
+                    _ => {}
+                }
+            }
             let mut next = [0, zeros];
             self.digits::<false>(r, w, |i, b| {
                 tmp[next[b]] = tags[i];
@@ -192,9 +207,16 @@ impl Matrix {
 
     /// Space-bounded inverse for subject- and predicate-first scans.
     pub(in super::super) fn restore(&self, n: usize, budget: usize, w: &mut Work) -> Vec<u32> {
+        if matches!(Route::configured(), Route::Narrow | Route::Both) {
+            return self.narrow(n, w);
+        }
         if 2 * n <= budget {
             return self.unpack(n, w);
         }
+        self.restore_unpacked(n, w)
+    }
+
+    fn restore_unpacked(&self, n: usize, w: &mut Work) -> Vec<u32> {
         let mut values = vec![0; n];
         let mut tmp = vec![0; n / 2];
         w.buffered += n as u64;
