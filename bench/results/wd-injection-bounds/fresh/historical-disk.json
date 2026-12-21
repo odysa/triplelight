@@ -1,0 +1,2193 @@
+{
+  "engine": {
+    "binaries": {
+      "revision": "92570ffdfee3dfcebfcad57a3893a2397410a0d5698d75a3eda576e1e1dd60cf",
+      "triplelight": "3c0990ebc4b63d1e9ae0fd407e9b875d874724e9e98f6138a7a6866ebaa50532",
+      "wdbench-ids": "d3a5a8bd5b69f0b8ef197589d5d76b6d62ecbb746f9586b338e38478f9eb38fa",
+      "wdbench-owned": "f3f600e2884e7aee627408d693b7bc13f90ea2b6c82db51cd26cf5ed9ef89b14"
+    },
+    "limits": {
+      "cache_mb": 8,
+      "grace": 3,
+      "max_bytes": 8388608,
+      "max_rows": 100000,
+      "memory_mb": 128,
+      "startup_timeout": 30,
+      "timeout": 5
+    },
+    "revision": "6970eab1b94a4c56be38da709698a2d6f0930c3f"
+  },
+  "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+  "queries_sha256": "d28499585033c0d0694c3d7c62cdaf8ce10afb145778d326eafdef556bc2a734",
+  "results": {
+    "http": {
+      "calls": 48,
+      "failed_operations": {
+        "join": 12,
+        "optional": 16
+      },
+      "failed_projections": {
+        "count": 28
+      },
+      "failed_shapes": {
+        "distinct": 8,
+        "duplicate": 8,
+        "project": 4,
+        "two": 8
+      },
+      "failures": {
+        "blank/join/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/join/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/join/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/optional/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/optional/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/optional/project/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/optional/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/join/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/join/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/join/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/optional/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/optional/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/optional/project/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/optional/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/join/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/join/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/join/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/optional/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/optional/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/optional/project/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/optional/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/join/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/join/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/join/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/optional/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/optional/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/optional/project/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/optional/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "sequence_sha256": "65ebd7163523dd42bec6622a456726ca0401a27024a1d4492b83a221f23e57c1",
+      "statuses": {
+        "different": 28,
+        "match": 20
+      }
+    },
+    "ids": {
+      "calls": 48,
+      "failed_operations": {
+        "join": 12,
+        "optional": 16
+      },
+      "failed_projections": {
+        "count": 28
+      },
+      "failed_shapes": {
+        "distinct": 8,
+        "duplicate": 8,
+        "project": 4,
+        "two": 8
+      },
+      "failures": {
+        "blank/join/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/join/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/join/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/optional/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/optional/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/optional/project/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/optional/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/join/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/join/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/join/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/optional/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/optional/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/optional/project/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/optional/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/join/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/join/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/join/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/optional/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/optional/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/optional/project/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/optional/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/join/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/join/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/join/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/optional/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/optional/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/optional/project/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/optional/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "sequence_sha256": "65ebd7163523dd42bec6622a456726ca0401a27024a1d4492b83a221f23e57c1",
+      "statuses": {
+        "different": 28,
+        "match": 20
+      }
+    },
+    "owned": {
+      "calls": 48,
+      "failed_operations": {
+        "join": 12,
+        "optional": 16
+      },
+      "failed_projections": {
+        "count": 28
+      },
+      "failed_shapes": {
+        "distinct": 8,
+        "duplicate": 8,
+        "project": 4,
+        "two": 8
+      },
+      "failures": {
+        "blank/join/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/join/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/join/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/optional/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/optional/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/optional/project/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "blank/optional/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/join/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/join/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/join/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/optional/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/optional/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/optional/project/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "label/optional/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/join/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/join/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/join/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/optional/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/optional/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/optional/project/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "string/optional/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/join/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/join/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/join/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/optional/distinct/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/optional/duplicate/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/optional/project/count": [
+          "different",
+          [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "uuid/optional/two/count": [
+          "different",
+          [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "sequence_sha256": "65ebd7163523dd42bec6622a456726ca0401a27024a1d4492b83a221f23e57c1",
+      "statuses": {
+        "different": 28,
+        "match": 20
+      }
+    }
+  }
+}

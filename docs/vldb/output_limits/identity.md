@@ -139,3 +139,5 @@ cmp "$P/identity.json" "$OUT/identity.json"
 python3 -B -m docs.vldb.output_limits.identity_check "$CHECKOUT" "$TOOL" "$OUT/identity-check.json"
 cmp "$P/identity-check.json" "$OUT/identity-check.json"
 ```
+
+The [joint audit](injection.md) checks overlap with the 122 branch witnesses and preserves these original totals.

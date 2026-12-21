@@ -1,0 +1,56 @@
+{
+  "controls": {
+    "binaries": {
+      "revision": "351098fe6ea27e59faf82f05f3efc841b639ee134eeafa00863a72474a89ce66",
+      "triplelight": "09ef154dabc2986dae10f753e9f0fb9dc15f1b249f4f334f6d71d4e86290e08a",
+      "wdbench-ids": "f1a5125c749c78748deecf34e8daf5f064d526fe7868073462c81dad7495a2ff",
+      "wdbench-owned": "fdcdbb2faed22e23f7c6ebc9ecde290e8239f6193657c1c69d8644b14df328bc"
+    },
+    "limits": {
+      "cache_mb": 8,
+      "grace": 3,
+      "max_bytes": 8388608,
+      "max_rows": 100000,
+      "memory_mb": 128,
+      "startup_timeout": 30,
+      "timeout": 5
+    },
+    "revision": "21b20ce9b388f4c7cdcbf27126a7e0c0274c3597"
+  },
+  "modes": {
+    "http": {
+      "calls": 1092,
+      "failed_operations": {},
+      "failed_projections": {},
+      "failed_shapes": {},
+      "failures": {},
+      "sequence_sha256": "16cb66e42517721bbd90fd3f120c3fd63b4b1db1552aca9a40f98d14399c4889",
+      "statuses": {
+        "match": 1092
+      }
+    },
+    "ids": {
+      "calls": 1092,
+      "failed_operations": {},
+      "failed_projections": {},
+      "failed_shapes": {},
+      "failures": {},
+      "sequence_sha256": "16cb66e42517721bbd90fd3f120c3fd63b4b1db1552aca9a40f98d14399c4889",
+      "statuses": {
+        "match": 1092
+      }
+    },
+    "owned": {
+      "calls": 1092,
+      "failed_operations": {},
+      "failed_projections": {},
+      "failed_shapes": {},
+      "failures": {},
+      "sequence_sha256": "16cb66e42517721bbd90fd3f120c3fd63b4b1db1552aca9a40f98d14399c4889",
+      "statuses": {
+        "match": 1092
+      }
+    }
+  },
+  "plan": "1ba554af4de31a43a29faa5a82ecaa1e2d04a703f8bc7ee292e2cc354f3bff24"
+}

@@ -1,0 +1,467 @@
+{
+  "agreement": {
+    "cases": 2658,
+    "conflicts": {},
+    "evidence": "1f9ca75efacccdd42c4a7af86e327ff0348cb95fb6c5fee638bf1e381243c6d4",
+    "exact_inputs": {
+      "blank_526": 1,
+      "earlier_path": 10,
+      "jena_blank": 28,
+      "typed": 1219
+    },
+    "overlap": {
+      "also_above_threshold": 3,
+      "earlier_path": 5
+    },
+    "retained": {
+      "blank_526": 1,
+      "earlier_path": 5,
+      "independent_threshold": 948,
+      "jena_blank": 28,
+      "typed": 1219,
+      "unknown": 457
+    },
+    "thresholds": 951
+  },
+  "alignment": {
+    "control": {
+      "both_over": 94,
+      "consistent": 381,
+      "probe_only": 35,
+      "threshold_only": 78
+    },
+    "refusal": {
+      "both_over": 299,
+      "consistent": 12,
+      "probe_only": 325,
+      "threshold_only": 116
+    }
+  },
+  "attempts": {
+    "full-crj1-http-meeting": {
+      "archive_sha256": "1065596cb7d2f21d9c04057df87aa2dd6aef8a2e4a63403345c1ac77c334520e",
+      "assigned": 2658,
+      "disputes": {},
+      "native": {
+        "agree": 1211,
+        "no_size": 1447
+      },
+      "statuses": {
+        "memory_limit": {
+          "blank": 1,
+          "independent_update": 75,
+          "prior": 344,
+          "refusal": 108,
+          "unresolved": 217,
+          "within_rows": 7
+        },
+        "ok": {
+          "within_rows": 1211
+        },
+        "oversized_bytes": {
+          "control": 2,
+          "independent_update": 45,
+          "prior": 387,
+          "unresolved": 98
+        },
+        "oversized_rows": {
+          "independent_update": 2,
+          "prior": 101,
+          "unresolved": 13
+        },
+        "timeout": {
+          "unresolved": 3
+        },
+        "unsupported_bnode": {
+          "blank": 28,
+          "unresolved": 16
+        }
+      },
+      "unconfirmed": {},
+      "wall_ns": {
+        "memory_limit": {
+          "blank": 13386118051,
+          "independent_update": 366320958322,
+          "prior": 196271119625,
+          "refusal": 74023781087,
+          "unresolved": 115158859091,
+          "within_rows": 2745613852
+        },
+        "ok": {
+          "within_rows": 307522843690
+        },
+        "oversized_bytes": {
+          "control": 810862219,
+          "independent_update": 118768559914,
+          "prior": 789025092620,
+          "unresolved": 242375335781
+        },
+        "oversized_rows": {
+          "independent_update": 4924918258,
+          "prior": 130213166567,
+          "unresolved": 23323373035
+        },
+        "timeout": {
+          "unresolved": 180006318407
+        },
+        "unsupported_bnode": {
+          "blank": 8060109432,
+          "unresolved": 31704712707
+        }
+      }
+    },
+    "full-crj1-ids-meeting": {
+      "archive_sha256": "c060d7cdbe6bd98bc4a860bee7546a63b76d1ee9121dcb1ebd2006839526113a",
+      "assigned": 2658,
+      "disputes": {},
+      "native": {
+        "above_threshold": 532,
+        "agree": 1241,
+        "no_size": 756,
+        "unverified": 129
+      },
+      "statuses": {
+        "memory_limit": {
+          "blank": 1,
+          "independent_update": 75,
+          "prior": 344,
+          "refusal": 108,
+          "unresolved": 217,
+          "within_rows": 7
+        },
+        "ok": {
+          "within_rows": 1211
+        },
+        "oversized_bytes": {
+          "unresolved": 1
+        },
+        "oversized_rows": {
+          "control": 2,
+          "independent_update": 47,
+          "prior": 487,
+          "unresolved": 110
+        },
+        "timeout": {
+          "prior": 1,
+          "unresolved": 3
+        },
+        "unsupported_bnode": {
+          "blank": 28,
+          "unresolved": 16
+        }
+      },
+      "unconfirmed": {
+        "above_cap": 110,
+        "available": 127
+      },
+      "wall_ns": {
+        "memory_limit": {
+          "blank": 14995222275,
+          "independent_update": 411786828635,
+          "prior": 209439061889,
+          "refusal": 71391693201,
+          "unresolved": 123291709463,
+          "within_rows": 2771242034
+        },
+        "ok": {
+          "within_rows": 316416064253
+        },
+        "oversized_bytes": {
+          "unresolved": 7819327572
+        },
+        "oversized_rows": {
+          "control": 101019795,
+          "independent_update": 117762996599,
+          "prior": 572174808681,
+          "unresolved": 218402582378
+        },
+        "timeout": {
+          "prior": 60068435596,
+          "unresolved": 180009820398
+        },
+        "unsupported_bnode": {
+          "blank": 6923037867,
+          "unresolved": 37205508939
+        }
+      }
+    },
+    "full-crjmain-http-base": {
+      "archive_sha256": "93f4ab854949bda227d941a871f1850fe150c45180324e2d771d2ee87948b599",
+      "assigned": 2658,
+      "disputes": {},
+      "native": {
+        "agree": 1211,
+        "no_size": 1447
+      },
+      "statuses": {
+        "memory_limit": {
+          "blank": 1,
+          "independent_update": 75,
+          "prior": 344,
+          "refusal": 108,
+          "unresolved": 217,
+          "within_rows": 7
+        },
+        "ok": {
+          "within_rows": 1211
+        },
+        "oversized_bytes": {
+          "control": 2,
+          "independent_update": 45,
+          "prior": 386,
+          "unresolved": 98
+        },
+        "oversized_rows": {
+          "independent_update": 2,
+          "prior": 101,
+          "unresolved": 13
+        },
+        "timeout": {
+          "prior": 1,
+          "unresolved": 3
+        },
+        "unsupported_bnode": {
+          "blank": 28,
+          "unresolved": 16
+        }
+      },
+      "unconfirmed": {},
+      "wall_ns": {
+        "memory_limit": {
+          "blank": 13599890879,
+          "independent_update": 376814568595,
+          "prior": 199046178292,
+          "refusal": 66074343404,
+          "unresolved": 118211499104,
+          "within_rows": 2724888867
+        },
+        "ok": {
+          "within_rows": 353251908772
+        },
+        "oversized_bytes": {
+          "control": 803134956,
+          "independent_update": 119507350457,
+          "prior": 784747479924,
+          "unresolved": 245020933974
+        },
+        "oversized_rows": {
+          "independent_update": 4536734656,
+          "prior": 122385181368,
+          "unresolved": 23179202817
+        },
+        "timeout": {
+          "prior": 60067457804,
+          "unresolved": 180020429630
+        },
+        "unsupported_bnode": {
+          "blank": 7870247025,
+          "unresolved": 32921163109
+        }
+      }
+    },
+    "full-crjmain-ids-base": {
+      "archive_sha256": "7c744e60efb661604ba7ce6fca897e63419004a38e1c1a08e5014c90dd544e9e",
+      "assigned": 2658,
+      "disputes": {},
+      "native": {
+        "above_threshold": 532,
+        "agree": 1240,
+        "no_size": 757,
+        "unverified": 129
+      },
+      "statuses": {
+        "memory_limit": {
+          "blank": 1,
+          "independent_update": 75,
+          "prior": 344,
+          "refusal": 107,
+          "unresolved": 217,
+          "within_rows": 7
+        },
+        "ok": {
+          "within_rows": 1211
+        },
+        "oversized_bytes": {
+          "unresolved": 1
+        },
+        "oversized_rows": {
+          "control": 2,
+          "independent_update": 47,
+          "prior": 486,
+          "unresolved": 110
+        },
+        "timeout": {
+          "prior": 2,
+          "refusal": 1,
+          "unresolved": 3
+        },
+        "unsupported_bnode": {
+          "blank": 28,
+          "unresolved": 16
+        }
+      },
+      "unconfirmed": {
+        "above_cap": 110,
+        "available": 127
+      },
+      "wall_ns": {
+        "memory_limit": {
+          "blank": 18554763254,
+          "independent_update": 467119717267,
+          "prior": 224221508448,
+          "refusal": 20147355835,
+          "unresolved": 130108837313,
+          "within_rows": 2662399543
+        },
+        "ok": {
+          "within_rows": 420495733726
+        },
+        "oversized_bytes": {
+          "unresolved": 7074013519
+        },
+        "oversized_rows": {
+          "control": 104569447,
+          "independent_update": 138570578471,
+          "prior": 597911264306,
+          "unresolved": 255399350914
+        },
+        "timeout": {
+          "prior": 120131539878,
+          "refusal": 60004373949,
+          "unresolved": 180003667649
+        },
+        "unsupported_bnode": {
+          "blank": 11680980886,
+          "unresolved": 45893517037
+        }
+      }
+    }
+  },
+  "classifications": "3080434a236f697556350518b164492a41c4c44b7c6a965de349a4da1c4f1c42",
+  "corpus": {
+    "assigned": 2658,
+    "combined_comparison_ceiling": 1565,
+    "combined_delivery_ceiling": 1594,
+    "combined_excluded": 1064,
+    "independent_comparison_ceiling": 1675,
+    "independent_delivery_ceiling": 1704,
+    "independent_excluded": 954,
+    "reasons": {
+      "blank": 29,
+      "control": 2,
+      "independent_update": 122,
+      "prior": 832,
+      "refusal": 108,
+      "unresolved": 347,
+      "within_rows": 1218
+    }
+  },
+  "evidence": {
+    "controls": 588,
+    "identity": {
+      "considered": {
+        "c2rpqs": 539,
+        "paths": 660
+      },
+      "domain": 364795285,
+      "eligible": {
+        "paths": 17
+      },
+      "fingerprint": "2321bc0064db9d405fe8e679e3192d29e8b28b29e6d2464afed43ea9f60e0199",
+      "floors": {
+        "buffer_bytes": 271407692040,
+        "buffer_cap": 17,
+        "buffer_only": 0,
+        "checked": 17,
+        "delivery": 17,
+        "json_bytes": 420973759798,
+        "json_cap": 17,
+        "json_only": 0,
+        "row_cap": 17,
+        "rows": 6931110415
+      },
+      "graph": "0dc60bdc40bcc7704da14c91b6785f44336c76ad2f3dbdc20115e29863e0d9d5",
+      "prior": {
+        "independent_update": 1,
+        "refusal": 16
+      },
+      "syntax": "126c1ff7dd0d2ef606f249fae0330359e451adef43a7e4d7587a85f1a6677b3f",
+      "weights": [
+        [
+          1,
+          15
+        ],
+        [
+          2,
+          2
+        ]
+      ]
+    },
+    "injection": {
+      "assignment": "bb0aa4451cd8961c62e25d3249c9b43a1040ee19921ae528ebedc13014d81b34",
+      "eligible": 594,
+      "floors": "fbdf6b3e7c94ef1a60ee2f01e34a43910a506f8e9bfa9b32a60e9ed8f704b379",
+      "over": 122,
+      "overlap": 17,
+      "overlap_sha256": "3704ff5e82655a521aaa2e203377d4232d1ffff09bebf4dfc7850a1f9ca42439",
+      "prior": {
+        "independent_update": 19,
+        "prior": 1,
+        "refusal": 36,
+        "unresolved": 66
+      },
+      "source": "b5d59d1d42fa29115da708a0968cb1331282a89b993d6bccbe6350930a566861",
+      "witnesses": "07016f44dbfacc13f6f76a07b9aafd1fb950eafd9c9501ce605c71974ac555a3"
+    },
+    "prior_over": 411,
+    "refusals": 752,
+    "source": "7fb2e236844025e08d584137d75969c49fe5f5bfec0239b90312e12462cc219b",
+    "summary": "a67d737407528d43c6cebd5d597bd09796bee21684acd4b7f2b2ec6a6ad701dc",
+    "threshold_transfer": {
+      "confirmed": 18,
+      "new": 14,
+      "repeated": 4
+    }
+  },
+  "families": {
+    "c2rpqs": {
+      "independent_update": 20,
+      "prior": 78,
+      "refusal": 4,
+      "unresolved": 98,
+      "within_rows": 339
+    },
+    "multiple_bgps": {
+      "blank": 12,
+      "control": 2,
+      "independent_update": 18,
+      "prior": 300,
+      "refusal": 64,
+      "unresolved": 119,
+      "within_rows": 166
+    },
+    "opts": {
+      "blank": 11,
+      "independent_update": 43,
+      "prior": 191,
+      "refusal": 39,
+      "unresolved": 113,
+      "within_rows": 101
+    },
+    "paths": {
+      "blank": 5,
+      "independent_update": 41,
+      "prior": 187,
+      "refusal": 1,
+      "unresolved": 17,
+      "within_rows": 409
+    },
+    "single_bgps": {
+      "blank": 1,
+      "prior": 76,
+      "within_rows": 203
+    }
+  },
+  "format": "wd-output-union-v1",
+  "row_limit": 100000
+}
