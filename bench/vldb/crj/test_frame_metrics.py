@@ -35,6 +35,22 @@ class FrameAudit(unittest.TestCase):
             with self.assertRaises(ValueError, msg=field):
                 check_work(dict(fast(), **{field: value}), "packed", ordered=True)
 
+    def test_projections_account_for_donor_attempts_and_mixed_storage(self):
+        both = dict(fast(), project_probes=2, project_plain=0, project_gap=0, project_shared=1,
+                    project_fallback=1, peak_bytes=24576)
+        check_work(both, "project", ordered=True)
+        mixed = dict(both, project_probes=1, project_fallback=0)
+        check_work(mixed, "project-carry", ordered=True)
+        compare(record(), mixed, "project-carry")
+        for key, value in (("project_probes", 0), ("project_probes", 3), ("project_plain", 1),
+                           ("project_gap", True), ("project_fallback", 0)):
+            with self.assertRaises(ValueError, msg=key):
+                check_work(dict(both, **{key: value}), "project", ordered=True)
+        with self.assertRaises(ValueError):
+            check_work(both, "carry", ordered=True)
+        with self.assertRaises(ValueError):
+            compare(record(), dict(mixed, peak_bytes=65536), "project")
+
     def test_rejections_are_never_speedups(self):
         old = dict(status="ok", id="x", batches=[record()])
         rows = {"main": [dict(old, status="memory_limit", batches=[])], "frame-control": [old],

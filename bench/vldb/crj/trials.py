@@ -255,7 +255,7 @@ def main(argv=None):
     p.add_argument("--wd", type=Path, help="WDBench checkout when suite contains frozen IDs")
     p.add_argument("--mode", choices=FILES, required=True)
     p.add_argument("--policies", nargs="+", default=list(DEFAULT_POLICIES),
-                   help="Standard policies, guard-star, guard-shared, frame-{control,advance,range,direct,meeting,packed,carry}, auto, integrated, extended, domain-{scalar,bits}, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
+                   help="Standard policies, guard-star, guard-shared, frame-{control,advance,range,direct,meeting,packed,carry,project,project-carry}, auto, integrated, extended, domain-{scalar,bits}, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
                         "retire, hub or two followed by @K for K slots, +@K for row retirement. "
                         "Ordered fan inputs fan-{bag,prefix,online,rescan,rescan-all} or {bag,prefix,rescan,rescan-all}-STAGED. Open-star ablations open-{witness,overlap,count,pivot,lazy,compact,chain,cover,recover,reciprocal,orbit}.")
     for field, default in (("blocks", 2), ("warmups", 2), ("runs", 7), ("cache-mb", 6144), ("memory-mb", 1024),

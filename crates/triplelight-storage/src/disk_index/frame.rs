@@ -1,5 +1,7 @@
-//! One checked V5 predicate frame per direction. No posting allocation
+//! One checked predicate frame or projected tail per direction. No posting allocation
 //! or graph-wide directory beyond the existing index fences.
+mod projected;
+
 use super::{
     BLOCK_ROWS, Cursor, DiskIndex, Hint, READ_INDEX, invalid, read_exact_at_traced, timed_read,
 };
@@ -156,6 +158,18 @@ pub(crate) fn frame_probe<'g>(
     access: FrameAccess,
     reserve: &mut dyn FnMut(usize) -> bool,
 ) -> Box<dyn Probe + 'g> {
+    if matches!(
+        access,
+        FrameAccess::Projected | FrameAccess::ProjectedContinuation
+    ) && let Some(scratch) = index.projection_scratch()
+    {
+        return projected::open(
+            index,
+            access == FrameAccess::ProjectedContinuation,
+            scratch,
+            reserve,
+        );
+    }
     if !index.supports_lanes() || !reserve(size_of::<Packed>() - size_of::<Cursor<3>>()) {
         return Box::new(index.cursor());
     }
@@ -227,8 +241,10 @@ impl DiskIndex<3> {
         work: &mut FrameWork,
     ) -> io::Result<Option<(usize, Lane)>> {
         let block = match access {
-            FrameAccess::Predicate => self.last_keys.partition_point(|row| row < &key),
-            FrameAccess::Continuation => {
+            FrameAccess::Predicate | FrameAccess::Projected => {
+                self.last_keys.partition_point(|row| row < &key)
+            }
+            FrameAccess::Continuation | FrameAccess::ProjectedContinuation => {
                 let Some(i) = after.and_then(|i| self.continuation(i, key)) else {
                     return Ok(None);
                 };
@@ -244,7 +260,11 @@ impl DiskIndex<3> {
 impl Packed<'_> {
     /// A displaced root, short list or new prefix keeps the cached path.
     fn after(&self, key: Row) -> Option<usize> {
-        if self.access != FrameAccess::Continuation || key[2].0 < 2 {
+        if !matches!(
+            self.access,
+            FrameAccess::Continuation | FrameAccess::ProjectedContinuation
+        ) || key[2].0 < 2
+        {
             return None;
         }
         match self.lane {

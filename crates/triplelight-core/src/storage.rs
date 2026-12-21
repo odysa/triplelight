@@ -81,13 +81,28 @@ pub fn scan_from_by_scan<'a>(snap: &'a (impl Snapshot + ?Sized), perm: Perm, pre
 }
 
 /// Which blocks a probe may read directly from column-packed data.
-/// Neither policy may change the order or the values it returns.
+/// Every policy must return the same values in the same order.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum FrameAccess {
     /// Permit mixed postings within a single-predicate frame.
     Predicate,
     /// Only cross an observed fence within the current posting.
     Continuation,
+    /// Allow one checked tail column from adaptive or shared frames.
+    /// On pure V5 stores, use the predicate frame reader.
+    Projected,
+    /// As Projected, only crossing an observed posting fence.
+    ProjectedContinuation,
+}
+
+/// Counts for a retained adaptive or shared cursor. One successful
+/// projection names its logical block even when two donors supplied it.
+#[derive(Clone, Copy, Default)]
+pub struct ProjectionWork {
+    pub plain: u64,
+    pub gap: u64,
+    pub shared: u64,
+    pub fallback: u64,
 }
 
 /// Physical work on a single retained compressed frame. Reads include
@@ -106,6 +121,8 @@ pub struct FrameWork {
 /// sorted candidates) pays about a merge step per probe instead of a full index search.
 pub trait Probe {
     fn frame_work(&self) -> FrameWork { FrameWork::default() }
+    /// None for ordinary cursors and directly accessed V5 lanes.
+    fn projection_work(&self) -> Option<ProjectionWork> { None }
     /// The immediate strict successor of an exact row in a checked frame.
     /// Return None if the frame cannot prove the answer. Some(None)
     /// certifies the end of the prefix. This operation must never read
