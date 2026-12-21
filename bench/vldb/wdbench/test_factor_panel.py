@@ -121,3 +121,37 @@ class Panel(unittest.TestCase):
                 checked_rows("off", jobs, [{**first, key: value}])
         with self.assertRaises(ValueError):
             checked_rows("auto", jobs, [])
+
+    def test_public_status_projection_rejects_inconsistent_transitions(self):
+        from check_factor_panel import totals
+        from factor_panel import MODES
+
+        jobs = [("kind", b"query", 123)]
+        baseline = dict(status="ok", memory=dict.fromkeys(MEMORY, 0), plan=None)
+        failed = dict(status="transport_error", plan=None)
+        group = mirror_group(jobs, {k: [baseline if k == "off" else failed] for k in MODES})
+        totals(group)
+        group["transitions"]["direct"]["transport_error to ok"] += 1
+        with self.assertRaises(ValueError):
+            totals(group)
+
+    def test_native_synthetic_work_and_input_hashes(self):
+        from check_factor_panel import synthetic
+
+        root = Path(__file__).resolve().parents[2] / "results/optional-mass"
+        data = json.loads((root / "fixtures.json").read_bytes())
+        synthetic(data)
+        data["cases"]["spike"]["modes"]["exceptions"]["plan"]["seeks"] += 1
+        with self.assertRaises(ValueError):
+            synthetic(data)
+
+    def test_public_receipts_and_negative_work(self):
+        from check_factor_panel import check_work, verify
+
+        root = Path(__file__).resolve().parents[2] / "results/optional-mass"
+        verify(root)
+        comparison = json.loads((root / "work.json").read_bytes())
+        selected = json.loads((root / "mirrors.json").read_bytes())
+        comparison["compared_to_direct"]["auto"]["added"] -= 1
+        with self.assertRaises(ValueError):
+            check_work(comparison, selected)
