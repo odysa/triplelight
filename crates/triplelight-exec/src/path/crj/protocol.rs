@@ -388,6 +388,7 @@ fn replay_controls_round_trip_only_staged_schedules() {
         ("slot", Layout::Slot(SlotMode::Direct)), ("slotbits", Layout::Slot(SlotMode::Bits)),
         ("linked", Layout::Slot(SlotMode::Linked)), ("minority", Layout::Slot(SlotMode::Minority))] {
         for (suffix, schedule) in [("1","solo1"), ("4","solo4"), ("-sink1","sink1"), ("-sink4","sink4"),
+            ("-cover","cover"), ("-cover-reverse","cover-reverse"), ("-matched","matched"),
             ("-cycle-reserve1","cycle-reserve1"), ("-cycle-priced4","cycle-priced4"), ("-bid4-4","bid4-4")] {
             let name = format!("{prefix}{suffix}");
             let cfg = Config::parse(&name).unwrap();

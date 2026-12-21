@@ -29,6 +29,7 @@ impl<'a> Loan<'a> {
         (source, target): (usize, usize),
         table: &'a mut Table<Verdict>,
         space: &mut Space<'_>,
+        meter: &mut Meter,
         mode: SlotMode,
     ) -> Option<Self> {
         let mut loan = Self {
@@ -40,7 +41,7 @@ impl<'a> Loan<'a> {
             table,
         };
         if mode.linked() {
-            loan.link(space)?;
+            loan.link(space, meter)?;
             return Some(loan);
         }
         for (i, row) in loan.rows.iter_mut().enumerate() {
@@ -48,7 +49,7 @@ impl<'a> Loan<'a> {
                 space.check()
             }
             let pair = (row[source], row[target]);
-            let id = loan.table.register(pair, space)?;
+            let id = loan.table.register(pair, space, meter)?;
             row[source] = TermId(u64::from(id));
             loan.pending.end += 1;
         }
@@ -60,7 +61,7 @@ impl<'a> Loan<'a> {
     /// target at row d holds the head of ordinal d, again one-based.
     /// First-occurrence numbering guarantees d <= i. A head update can
     /// never overwrite a target that we still need to read for grouping.
-    fn link(&mut self, space: &mut Space<'_>) -> Option<()> {
+    fn link(&mut self, space: &mut Space<'_>, meter: &mut Meter) -> Option<()> {
         u32::try_from(self.rows.len()).ok()?;
         for i in 0..self.rows.len() {
             if i.is_multiple_of(4096) {
@@ -68,7 +69,7 @@ impl<'a> Loan<'a> {
             }
             let pair = (self.rows[i][self.source], self.rows[i][self.target]);
             let next = self.table.len();
-            let id = self.table.register(pair, space)? as usize;
+            let id = self.table.register(pair, space, meter)? as usize;
             let previous = if id == next {
                 0
             } else {
@@ -296,7 +297,16 @@ mod tests {
             {
                 let mut table = Table::new();
                 let mut space = Space::new(Some(&budget), 0, None).unwrap();
-                if Loan::group(&mut rows, (2, 1), &mut table, &mut space, mode).is_none() {
+                if Loan::group(
+                    &mut rows,
+                    (2, 1),
+                    &mut table,
+                    &mut space,
+                    &mut Meter::default(),
+                    mode,
+                )
+                .is_none()
+                {
                     refusals += 1;
                 } else {
                     accepted += 1;
@@ -317,8 +327,15 @@ mod tests {
         let error = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let mut table = Table::new();
             let mut space = Space::new(Some(&budget), 0, Some(&interrupt)).unwrap();
-            let loan =
-                Loan::group(&mut rows, (2, 1), &mut table, &mut space, SlotMode::Direct).unwrap();
+            let loan = Loan::group(
+                &mut rows,
+                (2, 1),
+                &mut table,
+                &mut space,
+                &mut Meter::default(),
+                SlotMode::Direct,
+            )
+            .unwrap();
             interrupt.cancel();
             space.check();
             drop(loan);
@@ -369,8 +386,15 @@ mod tests {
             let mut rows = input.clone();
             let mut table = Table::new();
             let mut space = Space::new(None, 0, None).unwrap();
-            let loan =
-                Loan::group(&mut rows, (2, 1), &mut table, &mut space, SlotMode::Direct).unwrap();
+            let loan = Loan::group(
+                &mut rows,
+                (2, 1),
+                &mut table,
+                &mut space,
+                &mut Meter::default(),
+                SlotMode::Direct,
+            )
+            .unwrap();
             for id in 0..loan.table.len() as u32 {
                 loan.table.commit(id, id % 3 == 1);
             }
@@ -403,8 +427,15 @@ mod tests {
                     let mut table = Table::new();
                     let mut space = Space::new(None, 0, None).unwrap();
                     {
-                        let mut loan =
-                            Loan::group(&mut rows, (2, 1), &mut table, &mut space, mode).unwrap();
+                        let mut loan = Loan::group(
+                            &mut rows,
+                            (2, 1),
+                            &mut table,
+                            &mut space,
+                            &mut Meter::default(),
+                            mode,
+                        )
+                        .unwrap();
                         for id in 0..loan.table.len() as u32 {
                             loan.table.commit(id, u64::from(id) % 3 < residue);
                         }
@@ -437,8 +468,15 @@ mod tests {
         let mut table = Table::new();
         let mut space = Space::new(None, 0, None).unwrap();
         {
-            let mut loan =
-                Loan::group(&mut rows, (2, 1), &mut table, &mut space, SlotMode::Linked).unwrap();
+            let mut loan = Loan::group(
+                &mut rows,
+                (2, 1),
+                &mut table,
+                &mut space,
+                &mut Meter::default(),
+                SlotMode::Linked,
+            )
+            .unwrap();
             for id in 0..loan.table.len() as u32 - 1 {
                 loan.table.commit(id, true);
             }

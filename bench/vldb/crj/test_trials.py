@@ -49,7 +49,8 @@ class CheckTrials(unittest.TestCase):
 
     def test_ordinal_replay_selects_only_a_staged_scheduler(self):
         for layout in ("plain", "suffix", "slot", "slotbits", "linked", "minority"):
-            for name in ("1", "4", "-sink1", "-bid1-events", "-bid4-4", "-cycle-priced4"):
+            for name in ("1", "4", "-sink1", "-bid1-events", "-bid4-4", "-cycle-priced4",
+                         "-cover", "-cover-reverse", "-matched"):
                 arm = layout+name
                 self.assertEqual(controls(arm)["crj"], arm)
                 self.assertNotIn(arm, DEFAULT_POLICIES)
