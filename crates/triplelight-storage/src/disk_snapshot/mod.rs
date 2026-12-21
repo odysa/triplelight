@@ -2,6 +2,8 @@
 //! Snapshot files must remain immutable while open.
 mod columns;
 mod membership;
+#[cfg(test)]
+mod packed_guard;
 mod partitioned;
 mod text_index;
 
@@ -847,14 +849,15 @@ impl Snapshot for DiskSnapshot {
         &self, lists: &[(Perm, [TermId; 2])], check: &dyn Fn(),
         emit: Option<&mut dyn FnMut(TermId)>,
     ) -> io::Result<Option<u64>> {
-        if !self.index(Perm::Pso).has_packed_tails() { return Ok(None) }
-        super::disk_index::intersect_tails(&self.indexes, lists.iter().map(|&(perm, [x, y])| {
+        let inputs = lists.iter().map(|&(perm, [x, y])| {
             if let Some(index) = self.kept(perm) { return (index, [x, y]) }
             // A two-key tail on a derived order has the same sorted
             // values as its first-two-columns-swapped twin.
             let twin = super::derived_order::route(perm).0;
             (self.index(twin), [y, x])
-        }), check, emit)
+        });
+        if !self.index(Perm::Pso).allows_packed_tails(inputs.clone()) { return Ok(None) }
+        super::disk_index::intersect_tails(&self.indexes, inputs, check, emit)
     }
     /// A kept order resumes each search from the previous probe's block; a derived order answers as `count` / `seek`.
     fn probe(&self, perm: Perm) -> Box<dyn triplelight_core::storage::Probe + '_> {
