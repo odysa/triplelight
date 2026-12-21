@@ -46,6 +46,21 @@ impl<'a> Space<'a> {
         self.resize(before)
     }
 
+    /// Both stages coexist during construction. Once the earlier stage
+    /// drops, transfer at most its reserved payload to the replacement.
+    /// The outer None aborts the batch. A denied charge before construction
+    /// returns Some(None), so an optional index can still fall back.
+    pub(super) fn exchange<T, U>(
+        &mut self, prior: T, retired: u64, bytes: u64,
+        build: impl FnOnce(&T, &Self) -> Option<U>,
+    ) -> Option<Option<U>> {
+        if self.input(bytes).is_none() { return Some(None) }
+        let replacement = build(&prior, self)?;
+        drop(prior);
+        self.keep(self.bytes - retired.min(bytes));
+        Some(Some(replacement))
+    }
+
     /// Allocation and copying can coexist with the previous buffer.
     /// A failure abandons the whole speculation, including all charges.
     pub(super) fn grow<T>(&mut self, buf: &mut Vec<T>, capacity: usize) -> Option<()> {
