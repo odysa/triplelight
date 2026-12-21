@@ -8,6 +8,7 @@
 mod exceptions;
 mod frontier;
 mod history;
+mod reclaim;
 mod rent;
 mod retire;
 mod window;
@@ -31,6 +32,7 @@ pub(in crate::path::crj) enum Plan {
     Sorted,
     Window,
     Compact,
+    Reclaim,
     Recover,
     Frontier,
     Pivot,
@@ -48,7 +50,7 @@ pub(in crate::path::crj) enum Plan {
 
 impl Plan {
     fn windowed(self) -> bool {
-        matches!(self, Self::Window | Self::Compact | Self::Recover)
+        matches!(self, Self::Window | Self::Compact | Self::Reclaim | Self::Recover)
     }
 
     fn linked(self) -> bool {
@@ -101,6 +103,7 @@ impl Plan {
             Self::Sorted => "sorted",
             Self::Window => "window",
             Self::Compact => "compact",
+            Self::Reclaim => "reclaim",
             Self::Recover => "recover",
             Self::Frontier => "frontier",
             Self::Pivot => "pivot",
@@ -354,6 +357,7 @@ struct Trial {
     guard: rent::Decision,
     history: history::Ledger,
     window: window::Frozen,
+    reclamation: reclaim::Garbage,
     frontier: frontier::Stats,
     prelude: Option<[u64; 2]>,
     prelude_ns: u128,
@@ -391,6 +395,7 @@ impl Trial {
                 self.frontier.record(s);
             }
             if plan.windowed() {self.window.record(s);}
+            if plan == Plan::Reclaim {self.reclamation.record(s);}
             if plan.linked() || adaptive || plan.dynamic() {
                 self.retired.record(s);
             }

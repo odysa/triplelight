@@ -1,6 +1,7 @@
 mod activation;
 mod masks;
 mod ranks;
+mod reclaim;
 mod rent;
 mod transfer;
 mod window;
@@ -288,6 +289,7 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
                 Strategy::ContactSorted,
                 Strategy::ContactWindow,
                 Strategy::ContactCompact,
+                Strategy::ContactReclaim,
                 Strategy::ContactRecover,
                 Strategy::ContactFrontier,
                 Strategy::ContactPivot,
