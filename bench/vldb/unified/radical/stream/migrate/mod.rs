@@ -8,6 +8,8 @@ mod pages;
 pub use pages::PageWork;
 mod record;
 mod serial;
+mod wire;
+pub use wire::{WirePlan, WireWork};
 
 use super::super::{
     incidence::PostingOrder,
@@ -134,7 +136,8 @@ impl Relation {
     ) -> io::Result<(Self, MigrationWork)> {
         let mut report = MigrationWork::default();
         let (mut outline, bounds) = serial::outline(spo, cap, &mut report, &mut serial::Counts)?;
-        let catalog = catalog::fill(pos, &mut outline, bounds, &mut report, labels)?;
+        let mut catalog = catalog::Catalog::sized(bounds, report.counts.tokens, labels)?;
+        catalog::fill(pos, &mut outline, &mut report, &mut catalog)?;
         let columns = outline.finish();
         let db = Self::compose(
             columns,
@@ -169,8 +172,7 @@ impl Relation {
         counts: &mut BuildWork,
     ) -> Self {
         let catalog::Encoded {
-            p,
-            o,
+            keys: [p, o],
             by_label,
             mapping,
         } = catalog;

@@ -78,8 +78,7 @@ impl<'a> Journal<'a> {
         offsets.push(last);
         let slots = replay(file, heads, postings, work)?;
         Ok(Encoded {
-            p: p.finish(),
-            o: o.finish(),
+            keys: [p.finish(), o.finish()],
             by_label: offsets.finish(),
             mapping: Map::reverse(slots.finish())?,
         })

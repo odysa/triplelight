@@ -3915,3 +3915,25 @@ reads at seven lengths.
 python3 -B study/fixtures/scans/walk.py "$OUT/walk-panel.jsonl" --exe "$OUT/open"
 python3 -B study/fixtures/scans/walk.py "$OUT/walk-large.jsonl" --exe "$OUT/open" --large --image "$IMAGE" --rows "$SPO"
 ```
+
+## A native construction path without resident label columns
+
+[The direct writer](../bench/vldb/unified/radical/study/fixtures/wire.md)
+keeps the canonical reverse representation. One SPO scan supplies the
+owner intervals. A same-snapshot POS scan provides already sorted object
+runs. The writer stages packed object values in the final private file
+and regenerates predicate IDs from run lengths. A bounded merge writes
+the opposite order with one cursor per predicate.
+
+```text
+Before   paired streams → resident P, O, OP and posting map → image
+
+After    paired streams → owner intervals and posting map
+                      └→ object words in private output plus run starts
+                             └→ relocate O, stream P, merge OP → same image
+```
+
+The new modes use declared input bounds and charge vector growth,
+overlapping relocation and run-boundary reloads. They need no exact
+label count. The [counted variant](../bench/vldb/unified/radical/study/fixtures/census.md)
+remains useful for a machine that can retain all three columns.
