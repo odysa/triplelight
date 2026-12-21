@@ -108,13 +108,15 @@ def check(config, row, references):
     require(row["rss"] > 0 and row["user_s"] >= 0, "missing process metrics")
 
 
-def attempt(binary, source, arm, q, deadline, extra=()):
+def attempt(binary, source, arm, q, deadline, extra=(), guard=None):
     with tempfile.TemporaryFile() as log:
         start = time.monotonic()
         with subprocess.Popen([binary, source, arm, str(q), *extra], stdout=log, stderr=log) as child:
             timeout = False
             try:
                 while True:
+                    if guard:
+                        guard()
                     got, status, usage = os.wait4(child.pid, os.WNOHANG)
                     if got:
                         break

@@ -508,9 +508,17 @@ fn main() {
     }
     if arm == "truth" {
         let rows = args.next().unwrap().parse::<u64>().unwrap();
+        let trace = args.next();
         assert!(args.next().is_none());
         assert_eq!(fs::metadata(&data).unwrap().len(), 24 * rows);
-        scan_meter::truth(source(&data));
+        scan_meter::truth(source(&data), trace.as_deref());
+        return;
+    }
+    if arm == "peek" {
+        let batch = args.next().unwrap().parse().unwrap();
+        let trace = args.next().unwrap();
+        assert!(args.next().is_none());
+        scan_meter::prefix::probe(&data, batch, &trace).unwrap();
         return;
     }
     if arm == "stream" {
