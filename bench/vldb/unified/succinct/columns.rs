@@ -151,8 +151,7 @@ impl Relation {
         // one u32 pair per group, and a growing vector of u32 pairs.
         // The bound includes capacity growth (2x) and guard space.
         let n = self.bands.edges();
-        !self.bands.is_transposed()
-            && !self.bands.is_paired()
+        self.bands.rows_first()
             && (256..=u32::MAX as usize).contains(&n)
             && (n <= FULL || self.bands.flat().is_some())
     }

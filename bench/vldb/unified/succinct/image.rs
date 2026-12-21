@@ -6,6 +6,7 @@ use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Ter
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const FORKS: &[u8; 8] = b"TLSUCC13";
 const PAIRED: &[u8; 8] = b"TLSUCC12";
 const OBJECTS: &[u8; 8] = b"TLSUCC11";
 const FOREST: &[u8; 8] = b"TLSUCC10";
@@ -108,7 +109,9 @@ impl Relation {
             check: SEED,
             size: Size::default(),
         };
-        if self.bands.is_paired() {
+        if self.bands.is_forked() {
+            writer.header(&[u64::from_le_bytes(*FORKS)])?;
+        } else if self.bands.is_paired() {
             writer.header(&[u64::from_le_bytes(*PAIRED)])?;
         } else if self.bands.is_transposed() {
             writer.header(&[u64::from_le_bytes(*OBJECTS)])?;
@@ -168,7 +171,8 @@ impl Relation {
         let mut magic = reader.word()?.to_le_bytes();
         let objects = &magic == OBJECTS;
         let paired = &magic == PAIRED;
-        if objects || paired {
+        let forks = &magic == FORKS;
+        if objects || paired || forks {
             magic = reader.word()?.to_le_bytes();
             if !matches!(&magic, MAGIC | FOREST) {
                 return Err(malformed());
@@ -198,7 +202,11 @@ impl Relation {
         };
         let n = reader.number()?;
         let m = reader.number()?;
-        if m > n || (m == 0) != (n == 0) || n > bytes.len().saturating_mul(8) {
+        if n > (isize::MAX as usize) / std::mem::size_of::<crate::contract::Triple>()
+            || m > n
+            || (m == 0) != (n == 0)
+            || (!forks && n > bytes.len().saturating_mul(8))
+        {
             return Err(malformed());
         }
         let domain = [
@@ -218,7 +226,9 @@ impl Relation {
             let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
             (subjects, predicates, None)
         };
-        let bands = if paired {
+        let bands = if forks {
+            Bands::decode_tree(&mut reader, n, m, domain[2].len())?
+        } else if paired {
             Bands::decode_pair(&mut reader, n, m, domain[2].len())?
         } else if objects {
             Bands::decode_objects(&mut reader, n, m, domain[2].len())?

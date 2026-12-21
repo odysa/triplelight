@@ -3,7 +3,7 @@
 //! object. Logical row intervals are addressed by their ordinals alone,
 //! with no second PS delimiter stream.
 use super::super::bits::Span;
-use super::{malformed, offsets, Bands, Bits, Code, Decoder, Matrix, Work};
+use super::{malformed, offsets, Bands, Bits, Code, Decoder, Head, Matrix, Work};
 use std::io;
 
 #[derive(Default, Clone, Copy)]
@@ -13,6 +13,10 @@ pub(in super::super) enum Orientation {
     Objects,
     Price,
     Paired(Option<usize>),
+    Binary,
+    Branch,
+    BranchPrice,
+    BranchDepth(usize),
 }
 
 impl Orientation {
@@ -20,6 +24,12 @@ impl Orientation {
         match std::env::var("TL_SUCCINCT_AXIS").as_deref() {
             Ok("object") => Self::Objects,
             Ok("price") => Self::Price,
+            Ok("binary") => Self::Binary,
+            Ok("branch") => Self::Branch,
+            Ok("branch-price") => Self::BranchPrice,
+            Ok(v) if v.starts_with("branch-") => {
+                v[7..].parse().ok().map_or(Self::Rows, Self::BranchDepth)
+            }
             Ok("paired") => Self::Paired(None),
             Ok(v) if v.starts_with("paired-") => v[7..]
                 .parse()
@@ -30,16 +40,34 @@ impl Orientation {
         }
     }
 
-    pub(in super::super) fn use_objects(self, n: usize, m: usize, objects: usize) -> bool {
-        n > 0
-            && match self {
-                Self::Rows | Self::Paired(_) => false,
-                Self::Objects => true,
-                Self::Price => {
-                    8 + super::width(m) as u128 * Bits::stream_bytes(n)
-                        < super::width(objects) as u128 * Bits::stream_bytes(n)
-                }
+    pub(in super::super) fn build<C: Code>(
+        self,
+        input: Vec<C>,
+        positions: Vec<usize>,
+        objects: usize,
+        chain: &str,
+    ) -> Bands {
+        let n = input.len();
+        if n == 0 {
+            return Bands::build(input, positions, objects, chain);
+        }
+        match self {
+            Self::Paired(d) => {
+                let shift = d.unwrap_or_else(|| super::width(n).div_ceil(2).clamp(1, 15));
+                Bands::pair(input, positions, objects, shift)
             }
+            Self::Objects => Bands::transpose(input, positions, objects),
+            Self::Price
+                if 8 + super::width(positions.len()) as u128 * Bits::stream_bytes(n)
+                    < super::width(objects) as u128 * Bits::stream_bytes(n) =>
+            {
+                Bands::transpose(input, positions, objects)
+            }
+            Self::Branch | Self::BranchPrice | Self::BranchDepth(_) | Self::Binary => {
+                Bands::forks(input, positions, objects, self)
+            }
+            _ => Bands::build(input, positions, objects, chain),
+        }
     }
 }
 
@@ -119,8 +147,7 @@ impl Bands {
             child: None,
             excess: None,
             navigation: Default::default(),
-            object_rows: Some(m),
-            paired: None,
+            head: Head::Objects(m),
         }
     }
 
@@ -139,12 +166,18 @@ impl Bands {
     }
 
     pub(in super::super) fn axis(&self) -> Axis<'_> {
-        self.object_rows
-            .map_or(Axis::Physical(&self.starts), Axis::Logical)
+        match &self.head {
+            Head::Objects(n) => Axis::Logical(*n),
+            Head::Forks(tree) => Axis::Logical(tree.rows()),
+            _ => Axis::Physical(&self.starts),
+        }
     }
 
     pub(super) fn transposed(&self) -> Option<Objects<'_>> {
-        self.object_rows.map(|m| Objects {
+        let Head::Objects(m) = self.head else {
+            return None;
+        };
+        Some(Objects {
             objects: &self.starts,
             labels: &self.labels,
             m,
@@ -152,7 +185,7 @@ impl Bands {
     }
 
     pub(in super::super) fn is_transposed(&self) -> bool {
-        self.object_rows.is_some()
+        matches!(self.head, Head::Objects(_))
     }
 }
 

@@ -75,7 +75,7 @@ fn edge_block_cuts_preserve_order_in_both_directions() {
             assert_eq!(a.owner(i, w), o);
             assert_eq!(b.owner(j, w), r);
             let x = bands.starts.group(r, w);
-            let y = bands.paired.as_ref().unwrap().objects.group(o, w);
+            let y = bands.pair_data().unwrap().objects.group(o, w);
             for bound in [
                 0,
                 1,

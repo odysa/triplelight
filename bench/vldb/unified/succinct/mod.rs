@@ -217,14 +217,7 @@ impl Relation {
         let quotients = quotient.and_then(|shift| {
             Quotients::build(shift, &stream, &positions, &subjects, domain[2].len())
         });
-        let bands = if let (Orientation::Paired(d), false) = (shape.axis, n == 0) {
-            let shift = d.unwrap_or_else(|| bits::width(n).div_ceil(2).clamp(1, 15));
-            Bands::pair(stream, positions, domain[2].len(), shift)
-        } else if shape.axis.use_objects(n, m, domain[2].len()) {
-            Bands::transpose(stream, positions, domain[2].len())
-        } else {
-            Bands::build(stream, positions, domain[2].len(), chain)
-        };
+        let bands = shape.axis.build(stream, positions, domain[2].len(), chain);
         Self {
             domain: domain.map(Alphabet::compact),
             subjects,

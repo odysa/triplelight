@@ -174,6 +174,10 @@ impl Study {
                 | Strategy::Pair6
                 | Strategy::PairBalanced
                 | Strategy::Pair12
+                | Strategy::Binary
+                | Strategy::Branch
+                | Strategy::BranchPrice
+                | Strategy::BranchCombined
                 | Strategy::Pair15 => index.with_alignment("direct"),
                 Strategy::SharedRanks => index.with_alignment("shared"),
                 Strategy::Lattice => index.with_alignment("arithmetic"),
@@ -210,6 +214,22 @@ impl Study {
                 assert_eq!(index.decomposition(), reference.decomposition());
                 assert_eq!(&bytes[..16], b"TLSUCC12TLSUCC03");
                 assert!(index.size().replicas > 0);
+            } else if matches!(
+                strategy,
+                Strategy::Binary
+                    | Strategy::Branch
+                    | Strategy::BranchPrice
+                    | Strategy::BranchCombined
+            ) {
+                assert_eq!(reference.band_mask(), 0);
+                assert_eq!(index.band_mask(), 0);
+                assert_eq!(index.decomposition(), reference.decomposition());
+                assert_eq!(index.size().replicas, 0);
+                if matches!(strategy, Strategy::Binary | Strategy::Branch) {
+                    assert_eq!(&bytes[..16], b"TLSUCC13TLSUCC03");
+                } else if matches!(strategy, Strategy::BranchPrice) {
+                    assert!(&bytes[..16] == b"TLSUCC13TLSUCC03" || &bytes[..8] == b"TLSUCC03");
+                }
             } else if !matches!(strategy, Strategy::Greedy) {
                 assert_eq!(index.decomposition()[..7], reference.decomposition()[..7]);
                 if paths.len() == 1 {
@@ -252,6 +272,7 @@ impl Study {
             | Strategy::Pruned
             | Strategy::Optimal
             | Strategy::Ordinal
+            | Strategy::Binary
             | Strategy::Pair6
             | Strategy::Greedy => q.index(&self.indices[0], order, w),
             Strategy::Leaves64
@@ -260,6 +281,7 @@ impl Study {
             | Strategy::Near
             | Strategy::Signed
             | Strategy::Objects
+            | Strategy::Branch
             | Strategy::PairBalanced
             | Strategy::PackedOne => q.index(&self.indices[1], order, w),
             Strategy::Leaves256
@@ -268,15 +290,17 @@ impl Study {
             | Strategy::Route
             | Strategy::SignedOrdinal
             | Strategy::ObjectRanks
+            | Strategy::BranchPrice
             | Strategy::Pair12
             | Strategy::LiftedOne => q.index(&self.indices[2], order, w),
             Strategy::Fused
             | Strategy::LiftedThree
             | Strategy::SharedRanks
             | Strategy::ObjectDirect => q.index(&self.indices[3], order, w),
-            Strategy::Lattice | Strategy::SignedDirect | Strategy::Pair15 => {
-                q.index(&self.indices[4], order, w)
-            }
+            Strategy::Lattice
+            | Strategy::SignedDirect
+            | Strategy::Pair15
+            | Strategy::BranchCombined => q.index(&self.indices[4], order, w),
             _ => unreachable!(),
         }
     }

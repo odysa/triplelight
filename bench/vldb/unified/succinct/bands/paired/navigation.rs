@@ -17,7 +17,7 @@ pub(in super::super) struct View<'a> {
 
 impl Bands {
     pub(in super::super) fn forward_pair(&self) -> Option<View<'_>> {
-        self.paired.as_ref().map(|pair| View {
+        self.pair_data().map(|pair| View {
             source: &self.labels,
             target: &pair.columns,
             starts: &self.starts,
@@ -28,7 +28,7 @@ impl Bands {
     }
 
     pub(in super::super) fn reverse_pair(&self) -> Option<View<'_>> {
-        self.paired.as_ref().map(|pair| View {
+        self.pair_data().map(|pair| View {
             source: &pair.columns,
             target: &self.labels,
             starts: &pair.objects,

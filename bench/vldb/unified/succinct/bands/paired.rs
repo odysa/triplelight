@@ -2,7 +2,7 @@
 //! contributes two opposing block labels. Their common block pair
 //! determines a tile. One permutation inside that tile carries the
 //! residual pairing of the two physical ordinals.
-use super::{malformed, Bands, Bits, Decoder, Encoder, Matrix, Work};
+use super::{malformed, Bands, Bits, Decoder, Encoder, Head, Matrix, Work};
 use std::io;
 mod compile;
 mod navigation;
@@ -24,21 +24,27 @@ impl Bands {
         Self {
             starts,
             labels,
-            paired: Some(Box::new(paired)),
+            head: Head::Paired(Box::new(paired)),
             shift: 0,
             child: None,
             excess: None,
             navigation: Default::default(),
-            object_rows: None,
+        }
+    }
+
+    fn pair_data(&self) -> Option<&Paired> {
+        match &self.head {
+            Head::Paired(p) => Some(p),
+            _ => None,
         }
     }
 
     pub(in super::super) fn is_paired(&self) -> bool {
-        self.paired.is_some()
+        self.pair_data().is_some()
     }
 
     pub(super) fn encode_pair(&self, out: &mut Encoder) -> io::Result<()> {
-        let paired = self.paired.as_ref().unwrap();
+        let paired = self.pair_data().unwrap();
         out.header(&[paired.shift as u64])?;
         self.starts.encode(out)?;
         self.labels.encode(out)?;
