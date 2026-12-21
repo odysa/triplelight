@@ -2,6 +2,8 @@
 //! owns its least original ID. Only nonidentity mappings occupy alias slots.
 mod directory;
 mod expand;
+mod leaders;
+use leaders::Walk;
 #[cfg(test)]
 mod tests;
 use super::{
@@ -18,6 +20,7 @@ const MAGIC: u64 = u64::from_le_bytes(*b"TLFIBR01");
 /// JOINT shares class membership across S and O. Predicates always keep
 /// their original IDs, even if an IRI also appears as an endpoint.
 pub struct Fibers<const JOINT: bool> {
+    walk: Walk,
     core: Relation,
     subjects: Directory,
     objects: Option<Directory>,
@@ -143,6 +146,7 @@ impl<const JOINT: bool> Index for Fibers<JOINT> {
             }
         }
         Self {
+            walk: Walk::current(),
             core: Relation::build(&reduced),
             subjects: Directory::build(&s),
             objects: o.map(|v| Directory::build(&v)),
@@ -187,6 +191,7 @@ impl<const JOINT: bool> Index for Fibers<JOINT> {
         }
         let core = Relation::open(core)?;
         Ok(Self {
+            walk: Walk::current(),
             core,
             subjects,
             objects,
@@ -205,6 +210,12 @@ impl<const JOINT: bool> Index for Fibers<JOINT> {
     ) {
         if hi.is_some_and(|h| lo >= h) {
             return;
+        }
+        if prefix.is_empty()
+            && self.core.terminals.is_none()
+            && matches!(self.walk, Walk::Page | Walk::Both)
+        {
+            return self.groups(order, lo, hi, w, emit);
         }
         let key = self.prefix(order, prefix, w);
         if prefix.len() == 3 || (prefix.len() == 2 && order[2] == 1) {
@@ -227,6 +238,23 @@ impl<const JOINT: bool> Index for Fibers<JOINT> {
         } else {
             self.expanded(order, prefix, &key[..prefix.len()], (lo, hi), w, emit);
         }
+    }
+
+    fn seek(&self, order: Order, prefix: &[u64], lo: u64, w: &mut Work) -> Option<Triple> {
+        if matches!(self.walk, Walk::Step | Walk::Both) && prefix.len() < 3 {
+            if lo == 0 || order[prefix.len()] == 1 {
+                return self.minimum(order, prefix, lo, w);
+            }
+            if prefix.is_empty() && self.core.terminals.is_none() {
+                return self.first_group(order, lo, w);
+            }
+        }
+        let mut first = None;
+        self.visit(order, prefix, lo, None, w, &mut |row| {
+            first = Some(row);
+            false
+        });
+        first
     }
 
     fn count(&self, order: Order, prefix: &[u64], w: &mut Work) -> u64 {

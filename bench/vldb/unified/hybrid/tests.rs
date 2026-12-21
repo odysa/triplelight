@@ -149,3 +149,59 @@ fn isolated_empty_and_fully_dense_endpoints() {
     );
     assert!(w.decoded < 10);
 }
+
+#[test]
+fn leaders_skip_joint_aliases_absent_in_the_requested_role() {
+    // 1 and 9 are twins only as objects, 2 and 10 only as subjects.
+    let rows = [
+        [2, 7, 1],
+        [2, 7, 9],
+        [10, 7, 1],
+        [10, 7, 9],
+        [u64::MAX, 7, u64::MAX],
+    ];
+    let mut graph = reopen::<true>(&rows);
+    for recipe in [Walk::Expand, Walk::Step, Walk::Page, Walk::Both] {
+        graph.walk = recipe;
+        for order in ORDERS {
+            for lo in [0, 1, 2, 3, 7, 8, 9, 10, 11, u64::MAX] {
+                let mut expected: Vec<_> = rows.into_iter().filter(|t| t[order[0]] >= lo).collect();
+                expected.sort_unstable_by_key(|row| order.map(|i| row[i]));
+                for prefix in [vec![], vec![lo]] {
+                    let first = if prefix.is_empty() {
+                        expected.first().copied()
+                    } else {
+                        expected.iter().find(|t| t[order[0]] == lo).copied()
+                    };
+                    let start = if prefix.is_empty() { lo } else { 0 };
+                    assert_eq!(
+                        graph.seek(order, &prefix, start, &mut Work::default()),
+                        first
+                    );
+                }
+                let mut got = Vec::new();
+                graph.visit(order, &[], lo, None, &mut Work::default(), &mut |r| {
+                    got.push(r);
+                    true
+                });
+                assert_eq!(got, expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn predicate_successor_does_not_sort_the_suffix() {
+    let rows: Vec<_> = (0..900).map(|i| [i, i % 17, i % 2]).collect();
+    let mut graph = reopen::<false>(&rows);
+    let mut total = Work::default();
+    graph.walk = Walk::Step;
+    for i in 0..17 {
+        assert_eq!(
+            graph.seek([1, 0, 2], &[], i, &mut total),
+            Some(rows[i as usize])
+        );
+    }
+    assert_eq!(total.sorted, 0);
+    assert!(total.decoded < rows.len() as u64);
+}
