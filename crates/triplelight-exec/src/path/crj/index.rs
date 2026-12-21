@@ -69,11 +69,21 @@ impl<'a> Space<'a> {
         &mut self, prior: T, retired: u64, bytes: u64,
         build: impl FnOnce(&T, &Self) -> Option<U>,
     ) -> Option<Option<U>> {
-        if self.input(bytes).is_none() { return Some(None) }
+        self.upgrade(prior, retired.min(bytes), bytes, build).map(Result::ok)
+    }
+
+    /// An optional replacement may be denied after the old structure
+    /// has already processed rows. Preserve it in that case. Otherwise
+    /// charge both until the old one is dropped, then refund its payload.
+    pub(super) fn upgrade<T, U>(
+        &mut self, prior: T, retired: u64, bytes: u64,
+        build: impl FnOnce(&T, &Self) -> Option<U>,
+    ) -> Option<Result<U, T>> {
+        if self.input(bytes).is_none() { return Some(Err(prior)) }
         let replacement = build(&prior, self)?;
         drop(prior);
-        self.keep(self.bytes - retired.min(bytes));
-        Some(Some(replacement))
+        self.keep(self.bytes - retired);
+        Some(Ok(replacement))
     }
 
     /// Allocation and copying can coexist with the previous buffer.

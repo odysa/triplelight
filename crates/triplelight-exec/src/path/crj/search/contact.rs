@@ -7,6 +7,7 @@
 //! that row, so that discovery cannot fund a second row event.
 mod exceptions;
 mod frontier;
+mod rent;
 mod retire;
 
 use super::{END, Meter, Pair, Proof, Searches, Space, TermId, UNBOUND};
@@ -19,6 +20,8 @@ pub(in crate::path::crj) enum Plan {
     Live,
     Groups,
     Retire,
+    Forecast,
+    Rent,
     Frontier,
     Pivot,
     Double,
@@ -60,6 +63,8 @@ impl Plan {
             Self::Live => "live",
             Self::Groups => "groups",
             Self::Retire => "retire",
+            Self::Forecast => "forecast",
+            Self::Rent => "rent",
             Self::Frontier => "frontier",
             Self::Pivot => "pivot",
             Self::Double => "double",
@@ -281,6 +286,7 @@ struct Trial {
     index_bytes: u64,
     index_declined: bool,
     retired: retire::Totals,
+    guard: rent::Decision,
     frontier: frontier::Stats,
     prelude: Option<[u64; 2]>,
     prelude_ns: u128,
@@ -306,10 +312,14 @@ impl Trial {
             let [direct, meet, single] = self.incidence;
             let [buckets, live] = cardinalities;
             let [visits, retired] = self.candidate_work;
-            if plan.dynamic() {
+            let adaptive=matches!(plan,Plan::Forecast|Plan::Rent);
+            if adaptive {
+                self.guard.record(s);
+            }
+            if plan.dynamic() || self.guard.ranked() {
                 self.frontier.record(s);
             }
-            if plan==Plan::Retire || plan.dynamic() {
+            if plan==Plan::Retire || adaptive || plan.dynamic() {
                 self.retired.record(s);
             }
             write!(s, r#","contact_index_bytes":{},"contact_index_declined":{}"#, self.index_bytes, self.index_declined).unwrap();
@@ -590,6 +600,11 @@ impl<'a> Product<'a> {
             };
             let incidence = self.groups.incidence(s, first, self.columns);
             if !self.groups.covered(incidence) {
+                if self.plan == Plan::Forecast {
+                    self.trial
+                        .guard
+                        .exposure(self.groups.live - incidence.iter().sum::<usize>());
+                }
                 complete = false;
                 continue;
             }
@@ -679,6 +694,37 @@ impl<'a> Product<'a> {
         Some(sum)
     }
 
+    /// Only the coordinator selects a new representation. A denied
+    /// upgrade resumes the same linked roster from the same credit cut.
+    fn retire(
+        &mut self,
+        index: exceptions::Index,
+        walks: &mut Searches<'_>,
+        calls: &mut usize,
+        meter: &mut Meter,
+        space: &mut Space<'_>,
+    ) -> Option<u64> {
+        let mut active = index.activate(space)?;
+        let mut progress = self.account(walks, space)?;
+        loop {
+            match self.linked(&mut active, progress, walks, calls, meter, space)? {
+                retire::Linked::Complete(sum) => return Some(sum),
+                retire::Linked::Boundary {
+                    live,
+                    progress: cut,
+                } => match self.upgrade(active, live, walks, space)? {
+                    Ok(order) => {
+                        return self.finish_frontier(order, cut, walks, calls, meter, space);
+                    }
+                    Err(links) => {
+                        active = links;
+                        progress = cut;
+                    }
+                },
+            }
+        }
+    }
+
     /// An optional index competes with retained traversals for memory.
     /// A denied charge continues directly with streaming decisions. Both
     /// paths retain the same cursor prefixes and outstanding reservations.
@@ -744,6 +790,15 @@ impl Product<'_> {
                 Some([total, bulk, 0])
             }
             None => {
+                if matches!(plan, Plan::Forecast | Plan::Rent) {
+                    product.plan = product.trial.guard.start(
+                        plan,
+                        product.rows.keys.len(),
+                        product.columns.keys.len(),
+                        cardinalities[1],
+                        meter.contact_work()[0],
+                    );
+                }
                 let total = product.resume(walks, calls, meter, space)?;
                 let cells = product.rows.keys.len() as u64 * product.columns.keys.len() as u64;
                 Some([total, cells.checked_sub(*calls as u64)?, *calls as u64])

@@ -52,6 +52,8 @@ fn policy() -> Option<Policy> {
         Ok("contact-fold") => Some(Policy::Count(rectangle::Strategy::ContactFold)),
         Ok("contact-switch") => Some(Policy::Count(rectangle::Strategy::ContactSwitch)),
         Ok("contact-retire") => Some(Policy::Count(rectangle::Strategy::ContactRetire)),
+        Ok("contact-forecast") => Some(Policy::Count(rectangle::Strategy::ContactForecast)),
+        Ok("contact-rent") => Some(Policy::Count(rectangle::Strategy::ContactRent)),
         Ok("contact-groups") => Some(Policy::Count(rectangle::Strategy::ContactGroups)),
         Ok("contact-live") => Some(Policy::Count(rectangle::Strategy::ContactLive)),
         Ok("contact") => Some(Policy::Count(rectangle::Strategy::Contact)),

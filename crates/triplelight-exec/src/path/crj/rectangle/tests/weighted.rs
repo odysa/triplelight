@@ -50,6 +50,8 @@ fn every_directed_three_node_graph_matches_the_bag_join_in_both_orders() {
                     Strategy::ContactLive,
                     Strategy::ContactGroups,
                     Strategy::ContactRetire,
+                    Strategy::ContactForecast,
+                    Strategy::ContactRent,
                     Strategy::ContactFrontier,
                     Strategy::ContactPivot,
                     Strategy::ContactDouble,
