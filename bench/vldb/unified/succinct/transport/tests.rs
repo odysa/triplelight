@@ -231,3 +231,38 @@ fn monotone_tiles_cover_large_ties_small_ranges_and_early_stop() {
         }
     }
 }
+
+#[test]
+fn wide_tags_when_combined_role_width_exceeds_a_word() {
+    let n = 65_537;
+    let rows = (0..n)
+        .map(|i| [u64::MAX - (n - 1 - i), (i * 257) % n, i % 257])
+        .collect::<Vec<_>>();
+    let index = Relation::construct(&rows, 0);
+    let sweep = index.sweep(2048).unwrap();
+    for order in [ORDERS[4], ORDERS[5]] {
+        let mut expected = rows.clone();
+        expected.sort_unstable_by_key(|t| order.map(|j| t[j]));
+        let mut seen = Vec::new();
+        assert!(sweep.tiled(
+            order,
+            &[],
+            (2048, 1, true),
+            &mut Work::default(),
+            &mut |row, w| {
+                seen.push(std::array::from_fn(|j| {
+                    index.domain[j].get(row[j] as usize, w)
+                }));
+                true
+            }
+        ));
+        assert_eq!(seen, expected);
+    }
+    assert!(!index.sweep(3).unwrap().tiled(
+        ORDERS[5],
+        &[],
+        (64, 1, true),
+        &mut Work::default(),
+        &mut |_, _| panic!("u64 tags exceed budget")
+    ));
+}
