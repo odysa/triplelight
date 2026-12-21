@@ -77,12 +77,34 @@ def events(raw):
             rb"packed_tail action=(build|hit) shape=(dense|sparse) rows=\d+ bytes=\d+ "
             rb"direct_frames=(\d+) osp_frames=(\d+) gap_frames=(\d+)", line)
         filtered = re.fullmatch(
-            rb"packed_filter mode=(sweep|fence|target) input_rows=\d+ target_blocks=(\d+) visits=(\d+) "
+            rb"packed_filter mode=(sweep|fence|carry|target) input_rows=\d+ target_blocks=(\d+) visits=(\d+) "
             rb"direct_frames=(\d+)", line)
         multi = re.fullmatch(
-            rb"packed_multi policy=(window|feedback|adaptive) input_rows=\d+ rounds=(\d+) changes=(\d+) "
+            rb"packed_multi policy=(window|feedback|carry|adaptive) input_rows=\d+ rounds=(\d+) changes=(\d+) "
             rb"resident=(\d+) target_blocks=(\d+) visits=(\d+) direct_frames=(\d+)", line)
         scratch = re.fullmatch(rb"packed_scratch source=(local|borrowed|declined) requested=1048576", line)
+        directory = re.fullmatch(rb"packed_directory method=(restart|resume|gallop) words=(\d+) comparisons=(\d+)", line)
+        fetch = re.fullmatch(
+            rb"packed_fetch multiple=([124]) requested=(\d+) payload=(\d+) contiguous=(\d+) "
+            rb"calls=(\d+) fetched=(\d+) price=(\d+)", line)
+        if fetch:
+            factor, requested, payload, exact, calls, size, price = map(int, fetch.groups())
+            want = min(4096, (factor - 1) * payload // (exact - 1)) if exact > 1 else 0
+            allowance = price * (exact - calls)
+            if not (1 <= calls <= exact <= requested <= 2048 and price == want
+                    and 0 < payload <= size <= payload + allowance <= factor * payload):
+                raise ValueError("invalid byte or call budget")
+            counts["fetch." + {1: "exact", 2: "twice", 4: "quad"}[factor]] += 1
+            for name, n in (("requested", requested), ("payload", payload), ("contiguous", exact),
+                            ("calls", calls), ("fetched", size), ("allowance", allowance)):
+                counts["fetch." + name] += n
+        if directory:
+            counts["directory." + directory[1].decode()] += 1
+            counts["directory.words"] += int(directory[2])
+            counts["directory.comparisons"] += int(directory[3])
+        replay = re.fullmatch(rb"packed_carry replays=(\d+)", line)
+        if replay and int(replay[1]):
+            counts["frames.replays"] += int(replay[1])
         if scratch:
             counts["scratch." + scratch[1].decode()] += 1
         if multi:
@@ -107,7 +129,7 @@ def events(raw):
 
 
 @contextmanager
-def instrument(binary, arm, filter_mode, order="off", multi="off", borrow=False):
+def instrument(binary, arm, filter_mode, order="off", multi="off", borrow=False, search="restart", fetch="off"):
     seed, tail = ARMS[arm]
     with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
         wrapper = Path(tmp) / "worker"
@@ -119,6 +141,8 @@ def instrument(binary, arm, filter_mode, order="off", multi="off", borrow=False)
             f"export TL_PACKED_BGP={seed} TL_PACKED_TAIL={tail}\n"
             f"export TL_PACKED_ORDER={order if arm != 'off' else 'off'}\n"
             f"export TL_PACKED_BORROW={int(borrow and tail != 'off')}\n"
+            f"export TL_PACKED_SEARCH={search if tail != 'off' else 'restart'}\n"
+            f"export TL_PACKED_FETCH={fetch if tail != 'off' else 'off'}\n"
             f"export TL_PACKED_MULTI={multi if tail != 'off' else 'off'}\n"
             f"export TL_PACKED_FILTER={filter_mode if tail != 'off' else 'off'}\n"
             f'exec {shlex.quote(str(binary.resolve()))} "$@" 2>>{shlex.quote(str(log))}\n')
@@ -159,7 +183,7 @@ def run(args):
                    binaries={k: digest(v.read_bytes()) for k, v in binaries.items()},
                    flags={arm: dict(seed=ARMS[arm][0], tail=ARMS[arm][1]) for arm in args.arms},
                    layout="adaptive", source="all", filter_mode=args.filter, order=args.order,
-                   multi=args.multi, borrow=args.borrow, stats=False, rayon_num_threads=2,
+                   multi=args.multi, borrow=args.borrow, search=args.search, fetch=args.fetch, stats=False, rayon_num_threads=2,
                    cache_mib=args.cache_mb, memory_mib=args.memory_mb, timeout_s=args.timeout,
                    grace_s=args.grace, max_rows=args.max_rows, max_bytes=args.max_bytes,
                    blank_node_check=ISOLATED_BNODES)
@@ -174,7 +198,7 @@ def run(args):
             for arm in args.arms:
                 key = f"{mode}.{arm}"
                 counts = total[key] = Counter(unattempted=len(selected))
-                with instrument(binary, arm, args.filter, args.order, args.multi, args.borrow) as (wrapper, log), session(mode, wrapper, args) as worker:
+                with instrument(binary, arm, args.filter, args.order, args.multi, args.borrow, args.search, args.fetch) as (wrapper, log), session(mode, wrapper, args) as worker:
                     for case in selected:
                         row = sample(worker, case, log, args)
                         row.update(arm=arm, mode=mode, reference=compare(row, expected.get(case.key)))
@@ -210,9 +234,11 @@ def main():
     parser.add_argument("--ids", type=Path)
     parser.add_argument("--http", type=Path)
     parser.add_argument("--reference", type=Path)
-    parser.add_argument("--filter", choices=("off", "sweep", "fence", "target", "adaptive", "hybrid"), default="off")
+    parser.add_argument("--filter", choices=("off", "sweep", "fence", "carry", "target", "adaptive", "hybrid"), default="off")
     parser.add_argument("--order", choices=("off", "guarded", "pair"), default="off")
-    parser.add_argument("--multi", choices=("off", "window", "feedback", "adaptive"), default="off")
+    parser.add_argument("--multi", choices=("off", "window", "feedback", "carry", "adaptive"), default="off")
+    parser.add_argument("--search", choices=("restart", "resume", "gallop"), default="restart")
+    parser.add_argument("--fetch", choices=("off", "exact", "twice", "quad"), default="off")
     parser.add_argument("--borrow", action="store_true", help="allow one scratch loan from a sibling index")
     parser.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
     parser.add_argument("--cohort", choices=("single", "multi", "pairs", "all"), default="pairs")
