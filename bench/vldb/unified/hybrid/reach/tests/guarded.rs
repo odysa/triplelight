@@ -49,6 +49,18 @@ pub(super) fn exhaustive<const J: bool>(rows: &[Triple], expected: [u128; 2]) {
                 }
                 if c.collisions > 0 {
                     assert!(star);
+                    if policy == Schedule::Reverse {
+                        let mut explicit = Stats::default();
+                        let mut original = select(&db, mode).guard(Guard::Selected);
+                        original.retire = false;
+                        assert_eq!(
+                            original.count(bags, 7, star, policy, usize::MAX, &mut explicit),
+                            result
+                        );
+                        assert_eq!(explicit.events, stats.events);
+                        assert_eq!(explicit.reused, stats.reused);
+                        assert_eq!(explicit.starts, stats.starts);
+                    }
                     let mut other = Stats::default();
                     let fallback = select(&db, mode).guard(Guard::Fallback);
                     assert_eq!(
@@ -147,6 +159,26 @@ fn selected_star_runs_every_pivot_and_only_pays_once() {
         assert_eq!(stats.selection.collisions, 3);
         assert_eq!(stats.selection.cells, 9);
         assert_eq!(stats.class_pairs, 17);
+        if policy == Schedule::Reverse {
+            let mut explicit = Stats::default();
+            let rows = Navigator::prepare(
+                &db,
+                Projection::Marks,
+                usize::MAX,
+                usize::MAX,
+                &mut Preparation::default(),
+            )
+            .unwrap()
+            .positions()
+            .guard(Guard::Selected);
+            assert_eq!(
+                rows.count(bags, 0, true, policy, usize::MAX, &mut explicit),
+                expected
+            );
+            assert_eq!(stats.events, explicit.events);
+            assert_eq!(stats.starts, explicit.starts);
+            assert_eq!(stats.reused, explicit.reused);
+        }
         let peak = stats.peak_records;
         for cap in [0, 1, peak - 1] {
             assert_eq!(

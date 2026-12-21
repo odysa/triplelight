@@ -72,6 +72,22 @@ impl Picks {
             .filter(|c| self.groups[c.rank].both || self.first(c.rank) == c.id)
     }
 
+    /// A retiring reverse-only cursor belongs to a class, not to one
+    /// representative. Restrict the original row-major product to this
+    /// class: for each source visit both selected targets in factor order.
+    /// Grouping by target ID instead can move a later nonidentity request
+    /// before a skipped identity and change the first pivot of the cursor.
+    fn blocks(&self, by_class: bool) -> impl Iterator<Item = (Candidate, Option<Candidate>)> + '_ {
+        self.choices().filter_map(move |c| {
+            let group = &self.groups[c.rank];
+            if by_class && self.first(c.rank) != c.id {
+                return None;
+            }
+            let sibling = (by_class && group.both).then(|| self.terms[group.next]);
+            Some((c, sibling))
+        })
+    }
+
     fn last(&self, item: Candidate) -> bool {
         let g = &self.groups[item.rank];
         !g.both || item.id == self.terms[g.next].id
@@ -142,30 +158,32 @@ impl Product {
         } else {
             (&self.left, &self.right, &demand.left)
         };
-        for x in outer.choices() {
+        for (first, sibling) in outer.blocks(reverse) {
             for y in inner.choices() {
-                let (s, t) = if reverse { (y, x) } else { (x, y) };
-                if self.star && s.id == t.id {
-                    continue;
+                for x in std::iter::once(first).chain(sibling) {
+                    let (s, t) = if reverse { (y, x) } else { (x, y) };
+                    if self.star && s.id == t.id {
+                        continue;
+                    }
+                    let left = s.endpoint(&demand.left);
+                    let right = t.endpoint(&demand.right);
+                    let due = if self.pays(s, t) {
+                        stats.selection.cells += 1;
+                        demand.due(left.key(), right.key())?
+                    } else {
+                        0
+                    };
+                    stats.class_pairs += 1;
+                    let before = stats.events;
+                    // Visits after payment still advance the shared clocks.
+                    if searches.positive(nav, [left, right], budget, stats)? {
+                        total = total.checked_add(due).ok_or(Failure::Overflow)?;
+                    }
+                    stats.reused += u64::from(before == stats.events);
                 }
-                let left = s.endpoint(&demand.left);
-                let right = t.endpoint(&demand.right);
-                let due = if self.pays(s, t) {
-                    stats.selection.cells += 1;
-                    demand.due(left.key(), right.key())?
-                } else {
-                    0
-                };
-                stats.class_pairs += 1;
-                let before = stats.events;
-                // Visits after payment still advance the shared clocks.
-                if searches.positive(nav, [left, right], budget, stats)? {
-                    total = total.checked_add(due).ok_or(Failure::Overflow)?;
-                }
-                stats.reused += u64::from(before == stats.events);
             }
-            if nav.retire && outer.last(x) {
-                searches.retire(axis.at(x.rank).key(), budget, stats);
+            if nav.retire && (reverse || outer.last(first)) {
+                searches.retire(axis.at(first.rank).key(), budget, stats);
             }
         }
         Ok(total)
