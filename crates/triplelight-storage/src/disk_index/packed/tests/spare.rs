@@ -1,4 +1,5 @@
 //! Check the voluntary source charge separately from target persistence.
+mod commit;
 use super::*;
 use std::{process::Command, sync::mpsc::channel, thread, time::Duration};
 
@@ -69,7 +70,16 @@ fn pinned_source_can_block_a_peer_until_the_consumer_takes_over() {
             "{spare}"
         );
         assert!(spare.contains("packed_scratch source=declined"), "{spare}");
-        for log in [baseline, spare] {
+        let commit = child(name, "commit");
+        assert!(
+            commit.contains("packed_source_cache state=released"),
+            "{commit}"
+        );
+        assert!(
+            !commit.contains("packed_scratch source=declined"),
+            "{commit}"
+        );
+        for log in [baseline, spare, commit] {
             let witness = log
                 .lines()
                 .find(|s| s.starts_with("spare_contender "))
@@ -154,7 +164,7 @@ fn pinned_source_can_block_a_peer_until_the_consumer_takes_over() {
         outer.join().unwrap();
         assert_eq!(attempt, if spare { None } else { Some(32) });
         eprintln!(
-            "spare_contender need={need} pinned={debit} declined={}",
+            "spare_contender mode={mode} need={need} pinned={debit} declined={}",
             usize::from(attempt.is_none())
         );
     });
@@ -281,10 +291,13 @@ fn broader_masks_recover_clipped_bits_and_promote_only_on_target_demand() {
         }
         return;
     }
-    let log = child(
-        "broader_masks_recover_clipped_bits_and_promote_only_on_target_demand",
-        "spare",
-    );
+    let name = "broader_masks_recover_clipped_bits_and_promote_only_on_target_demand";
+    for mode in ["spare", "commit"] {
+        verify_transfer(&child(name, mode));
+    }
+}
+
+fn verify_transfer(log: &str) {
     assert_eq!(
         log.matches("packed_source_cache state=promoted").count(),
         2,
@@ -395,11 +408,13 @@ fn decoder_failure_cancellation_and_epoch_reset_never_publish_a_false_owner() {
 #[test]
 fn retire_only_idle_sources_and_preserve_failed_requests() {
     if std::env::var_os(CHILD).is_none() {
-        let log = child(
-            "retire_only_idle_sources_and_preserve_failed_requests",
-            "spare",
-        );
-        assert!(log.contains("packed_source_cache state=refused"), "{log}");
+        for mode in ["spare", "commit"] {
+            let log = child(
+                "retire_only_idle_sources_and_preserve_failed_requests",
+                mode,
+            );
+            assert!(log.contains("packed_source_cache state=refused"), "{log}");
+        }
         return;
     }
     let data = (1..=34).flat_map(|i| rows(i, 1..=512)).collect::<Vec<_>>();
@@ -460,15 +475,17 @@ fn retire_only_idle_sources_and_preserve_failed_requests() {
 #[test]
 fn density_width_and_unsigned_extremes_guard_the_replay_path() {
     if std::env::var_os(CHILD).is_none() {
-        let log = child(
-            "density_width_and_unsigned_extremes_guard_the_replay_path",
-            "spare",
-        );
-        assert_eq!(
-            log.matches("packed_source_owners state=replay").count(),
-            2,
-            "{log}"
-        );
+        for mode in ["spare", "commit"] {
+            let log = child(
+                "density_width_and_unsigned_extremes_guard_the_replay_path",
+                mode,
+            );
+            assert_eq!(
+                log.matches("packed_source_owners state=replay").count(),
+                2,
+                "{log}"
+            );
+        }
         return;
     }
     let (wide, _) = index(
@@ -522,9 +539,20 @@ fn density_width_and_unsigned_extremes_guard_the_replay_path() {
                 &span.into(),
                 [TermId(u64::MAX - 511), TermId(u64::MAX)],
                 &|| panic!("unexpected read"),
-                |_, _| panic!("unproved candidates"),
+                &mut Forbidden,
             )
             .unwrap_err();
         assert_eq!(err.kind(), ErrorKind::InvalidData);
+    }
+}
+
+struct Forbidden;
+
+impl progressive::SourceWords for Forbidden {
+    fn include(&mut self, _: u64, _: u64) -> io::Result<u64> {
+        panic!("unproved candidates")
+    }
+    fn selected(&self) -> &[(u64, u64)] {
+        panic!("unproved publication")
     }
 }

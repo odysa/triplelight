@@ -10,7 +10,7 @@ use crate::disk_index::{
     BLOCK_ROWS, invalid,
     reader::{TailFrame, TailRange},
 };
-pub(super) use source::{Source, spare_enabled};
+pub(super) use source::{Source, SourceWords, spare_enabled};
 use std::{
     io,
     ops::Range,
@@ -40,18 +40,22 @@ enum Policy {
 #[derive(Clone, Copy)]
 enum Demand<'a> {
     Target(Policy, &'a [Range<usize>]),
-    Capture([TermId; 2]),
+    Capture([TermId; 2], Option<u64>),
 }
 
 impl Demand<'_> {
     fn spare(self) -> bool {
-        matches!(self, Self::Capture(_))
+        matches!(self, Self::Capture(..))
+    }
+
+    fn current(self, generation: u64) -> bool {
+        !matches!(self, Self::Capture(_, Some(g)) if g != generation)
     }
 
     fn trace(self, state: &str, bytes: usize) {
         match self {
             Self::Target(policy, _) => policy.trace(state, bytes),
-            Self::Capture(_) => source::trace(state, bytes),
+            Self::Capture(..) => source::trace(state, bytes),
         }
     }
 }
@@ -127,6 +131,9 @@ impl Residents {
     }
 
     fn request(&mut self, key: Key, rows: &Range<u64>, demand: Demand<'_>) -> io::Result<Space> {
+        if !demand.current(self.generation()) {
+            return Ok(Space::Full);
+        }
         if let Some(hit) = self.pin(key, rows, demand.spare())? {
             return Ok(Space::Cached(hit));
         }
@@ -193,12 +200,12 @@ impl Coverage {
     /// A clipped read may start or end in the middle of a frame only
     /// at the original prefix boundary. Every read rank then contributes
     /// all of its prefix rows, including bits outside the current request.
-    fn validate(&self, rows: &Range<u64>, windows: &[Range<usize>]) -> io::Result<()> {
+    fn validate(full: &Range<u64>, rows: &Range<u64>, windows: &[Range<usize>]) -> io::Result<()> {
         if rows.is_empty()
-            || rows.start < self.rows.start
-            || rows.end > self.rows.end
-            || (rows.start != self.rows.start && !rows.start.is_multiple_of(BLOCK_ROWS))
-            || (rows.end != self.rows.end && !rows.end.is_multiple_of(BLOCK_ROWS))
+            || rows.start < full.start
+            || rows.end > full.end
+            || (rows.start != full.start && !rows.start.is_multiple_of(BLOCK_ROWS))
+            || (rows.end != full.end && !rows.end.is_multiple_of(BLOCK_ROWS))
         {
             return Err(invalid("incomplete prefix owner"));
         }
@@ -260,6 +267,17 @@ pub(super) struct Target<'a> {
 }
 
 impl DiskIndex<3> {
+    fn coverage_pool(&self, count: u64, demand: Demand<'_>) -> Option<&super::Pool> {
+        let pool = self.packed.as_deref()?;
+        let projected =
+            !matches!(demand, Demand::Target(Policy::V5, _)) && self.supports_projected_tail();
+        (count >= MIN_ROWS
+            && (self.supports_lanes() || projected)
+            && !matches!(pool.shape, Shape::Sparse)
+            && matches!(pool.mode, Mode::Reuse | Mode::Full))
+        .then_some(pool)
+    }
+
     /// Never allocate while holding the directory lock or displace a
     /// complete posting to start a speculative partial projection.
     fn admit_coverage(
@@ -268,19 +286,10 @@ impl DiskIndex<3> {
         rows: &Range<u64>,
         demand: Demand<'_>,
     ) -> io::Result<Option<Arc<Coverage>>> {
-        let Some(pool) = &self.packed else {
+        let count = rows.end - rows.start;
+        let Some(pool) = self.coverage_pool(count, demand) else {
             return Ok(None);
         };
-        let count = rows.end - rows.start;
-        if count < MIN_ROWS
-            || !(self.supports_lanes()
-                || (!matches!(demand, Demand::Target(Policy::V5, _))
-                    && self.supports_projected_tail()))
-            || matches!(pool.shape, Shape::Sparse)
-            || !matches!(pool.mode, Mode::Reuse | Mode::Full)
-        {
-            return Ok(None);
-        }
         let space = pool.resident()?.request(key, rows, demand)?;
         match space {
             Space::Cached(coverage) => {
@@ -295,7 +304,7 @@ impl DiskIndex<3> {
             Space::Available => {}
         }
         let [lo, hi] = match demand {
-            Demand::Capture(bounds) => bounds,
+            Demand::Capture(bounds, _) => bounds,
             Demand::Target(_, _) => [self.get(rows.start)?[2], self.get(rows.end - 1)?[2]],
         };
         let Some((base, words)) = words::dense_span(lo, hi, count) else {
@@ -318,6 +327,9 @@ impl DiskIndex<3> {
         let Some((charge, generation)) = pool.reserve(bytes, purpose)? else {
             return Ok(None);
         };
+        if !demand.current(generation) {
+            return Ok(None);
+        }
         let (Some(covered), Some(masks)) = (zeros(flags), zeros(words)) else {
             return Ok(None);
         };
@@ -376,7 +388,7 @@ impl<'a> Target<'a> {
         check: &dyn Fn(),
     ) -> io::Result<(usize, usize)> {
         let data = &self.coverage;
-        data.validate(rows, windows)?;
+        Coverage::validate(&data.rows, rows, windows)?;
         let mut missing: Vec<Range<usize>> = Vec::new();
         let mut reads = 0;
         for interval in windows {

@@ -8,7 +8,9 @@ mod overlap;
 
 use super::{
     BATCH_WORDS as WORDS, DiskIndex, Key, LISTS, Layout, MIN_ROWS, Mode as Retention, Plan, Pool,
-    Posting, Tail, TermId, progressive::Target, scratch, tracing,
+    Posting, Tail, TermId,
+    progressive::{SourceWords, Target},
+    scratch, tracing,
 };
 use crate::disk_index::{
     BLOCK_ROWS, invalid,
@@ -55,6 +57,21 @@ struct Batch {
     batching: scratch::Batching,
 }
 
+struct Selected<'a> {
+    batch: &'a mut Batch,
+    domain: Domain,
+}
+
+impl SourceWords for Selected<'_> {
+    fn include(&mut self, word: u64, bits: u64) -> io::Result<u64> {
+        self.batch.clipped(self.domain, word, bits)
+    }
+
+    fn selected(&self) -> &[(u64, u64)] {
+        &self.batch.candidates
+    }
+}
+
 impl Batch {
     fn new(batching: scratch::Batching) -> Self {
         Self {
@@ -96,12 +113,12 @@ impl Batch {
         }
     }
 
-    fn clipped(&mut self, domain: Domain, word: u64, bits: u64) -> io::Result<()> {
+    fn clipped(&mut self, domain: Domain, word: u64, bits: u64) -> io::Result<u64> {
         let kept = domain.mask(word, bits)?;
         if kept != 0 {
             self.push(word, kept)?;
         }
-        Ok(())
+        Ok(kept)
     }
 
     /// Flush only between complete source frames. A rolling buffer must
@@ -115,7 +132,7 @@ impl Batch {
         flush: &mut impl FnMut(&mut Self, bool) -> io::Result<()>,
     ) -> io::Result<()> {
         if domain.clipping() {
-            frame.words(|word, bits| self.clipped(domain, word, bits))?;
+            frame.words(|word, bits| self.clipped(domain, word, bits).map(drop))?;
         } else {
             frame.words(|word, bits| self.push(word, bits))?;
         }
@@ -571,7 +588,10 @@ impl<'a> Interval<'a> {
                 &span,
                 [lo, hi],
                 check,
-                |word, bits| batch.clipped(domain, word, bits),
+                &mut Selected {
+                    batch: &mut batch,
+                    domain,
+                },
             )?
         {
             batch.drain(check, flush)?;
