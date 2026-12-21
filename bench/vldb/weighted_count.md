@@ -91,6 +91,38 @@ speculative output before normal execution. Cancellation, timeout and
 storage exceptions must end the query. No attempt is made to turn one into
 a zero count.
 
+## OPTIONAL probes at a bound root
+
+The mandatory side supplies one root at a time. If the right arm consists
+of one private edge, the edge degree itself distinguishes zero from one
+or more matches. For a longer unguarded arm a sparse incident predicate
+can still reject a root before the operator evaluates a costly subtree.
+For an arm with fixed guards, any miss at the supplied root is final.
+Seeking a later common value cannot change this binding.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    U[Single private edge] --> S[Choose predicate seed]
+    S --> L[Seek supplied root]
+    L --> D[Count witnesses]
+    G[Fixed guards] --> N[Seek next common root and compare]
+  end
+  subgraph After
+    V[Single private edge] --> C[Count witnesses at supplied root]
+    H[Fixed guards] --> M[Test membership until first miss]
+    W[Longer unguarded arm] --> T[Keep sparse seed before descendants]
+  end
+```
+
+The fan-out test rejects any predicate-only count on the forced factor
+route and checks that two independent single-edge arms issue exactly two
+degree probes and zero extra seeks after direct root admission. A second
+case tests two fixed guards at two roots. Both guards succeed at the first
+root. The first guard skips over the second root, so the entire check uses
+three seeks. A bound degree lookup may still cost more than a seek for
+empty inputs on some readers. These are work counts on the test reader.
+
 ## Automatic choice
 
 `TL_FACTOR_COUNT=auto` considers a narrower class than forced execution.

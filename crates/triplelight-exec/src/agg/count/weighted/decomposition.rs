@@ -45,6 +45,13 @@ pub(super) struct Relation {
     atoms: Vec<Atom>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Position {
+    Enumerate,
+    Bound,
+    Descendant,
+}
+
 impl Relation {
     pub(super) fn new(patterns: impl Iterator<Item = [Slot; 3]>) -> Option<Self> {
         let mut vars = 0;
@@ -163,14 +170,26 @@ impl Relation {
         self.independent(roots).then_some(roots)
     }
 
-    pub(super) fn compile<'a>(
+    pub(super) fn enumerate<'a>(
         &self,
         graph: &'a (impl Snapshot + ?Sized),
         root: usize,
         budget: Option<&'a MemoryBudget>,
     ) -> Program<'a> {
         let region = self.component(root, self.vars);
-        self.build(graph, root, region, true, budget)
+        self.build(graph, root, region, Position::Enumerate, budget)
+    }
+
+    /// An OPTIONAL arm is already connected and receives the shared
+    /// variable from its left input. The compiled program tests just
+    /// that binding, never a later key.
+    pub(super) fn bound<'a>(
+        &self,
+        graph: &'a (impl Snapshot + ?Sized),
+        root: usize,
+        budget: Option<&'a MemoryBudget>,
+    ) -> Program<'a> {
+        self.build(graph, root, self.vars, Position::Bound, budget)
     }
 
     fn build<'a>(
@@ -178,13 +197,22 @@ impl Relation {
         graph: &'a (impl Snapshot + ?Sized),
         slot: usize,
         region: u64,
-        root: bool,
+        position: Position,
         budget: Option<&'a MemoryBudget>,
     ) -> Program<'a> {
         let remaining = region ^ (1 << slot);
         let mut lanes = Vec::new();
         let mut seed = None;
-        let needs_seed = root && !self.atoms.iter().any(|a| a.vars == (1 << slot));
+        // A supplied root with one private edge already has to issue
+        // a degree count. That count subsumes its own membership test.
+        // Keep the sparse seed for longer unguarded arms, where it can
+        // reject an expensive branch before enumerating descendants.
+        let seed_root = match position {
+            Position::Enumerate => true,
+            Position::Bound => self.atoms.len() > 1,
+            Position::Descendant => false,
+        };
+        let needs_seed = seed_root && !self.atoms.iter().any(|a| a.vars == (1 << slot));
         for atom in self.atoms.iter().filter(|a| a.vars & (1 << slot) != 0) {
             let Some(p) = atom.predicate else {
                 return Program::empty(slot);
@@ -223,8 +251,8 @@ impl Relation {
             });
         }
 
-        let prefix_len = if lanes.is_empty() {
-            let (_, perm, p) = seed.expect("component connected to its ancestor");
+        let prefix_len = if needs_seed {
+            let (_, perm, p) = seed.expect("a free root has an incident edge");
             lanes.push(Lane {
                 perm,
                 key: [p, UNBOUND],
@@ -239,7 +267,7 @@ impl Relation {
         let mut free = remaining;
         while free != 0 {
             let part = self.component(free.trailing_zeros() as usize, free);
-            children.push(self.build(graph, self.root(part), part, false, budget));
+            children.push(self.build(graph, self.root(part), part, Position::Descendant, budget));
             free ^= part;
         }
 
@@ -250,7 +278,7 @@ impl Relation {
             .atoms
             .iter()
             .any(|a| a.vars & remaining != 0 && a.vars & !region != 0);
-        let memo = if !root && !children.is_empty() && independent {
+        let memo = if position == Position::Descendant && !children.is_empty() && independent {
             Memo::new(budget)
         } else {
             None
@@ -378,6 +406,21 @@ impl Evaluation<'_> {
         }
     }
 
+    fn seek(&mut self, lane: &mut Lane<'_>, prefix_len: usize, lower: TermId) -> Option<TermId> {
+        if self.seeks.is_multiple_of(1024) {
+            self.poll();
+        }
+        self.seeks += 1;
+        let found = lane
+            .probe
+            .seek(&lane.key[..prefix_len], lower)
+            .unwrap_or_else(|e| storage_failure(e))?;
+        if found < lower {
+            storage_failure(std::io::Error::other("non-monotone factor seek"));
+        }
+        Some(found)
+    }
+
     /// Each next key is a common value of all incident bound prefixes.
     /// Restart from the first lane when a seek raises the common lower bound.
     fn next(&mut self, node: &mut Program<'_>, mut lower: TermId) -> Option<TermId> {
@@ -386,18 +429,7 @@ impl Evaluation<'_> {
         }
         let mut used = 0;
         while used < node.lanes.len() {
-            if self.seeks.is_multiple_of(1024) {
-                self.poll();
-            }
-            self.seeks += 1;
-            let lane = &mut node.lanes[used];
-            let found = lane
-                .probe
-                .seek(&lane.key[..node.prefix_len], lower)
-                .unwrap_or_else(|e| storage_failure(e))?;
-            if found < lower {
-                storage_failure(std::io::Error::other("non-monotone factor seek"));
-            }
+            let found = self.seek(&mut node.lanes[used], node.prefix_len, lower)?;
             if found > lower && used != 0 {
                 used = 0;
             } else {
@@ -456,12 +488,18 @@ impl Evaluation<'_> {
     /// An independent OPTIONAL arm is evaluated at the mandatory key. A
     /// missing key has zero witnesses, handled by the left join consumer.
     pub(super) fn at(&mut self, node: &mut Program<'_>, key: TermId) -> u128 {
-        self.bind(node);
-        if self.next(node, key) == Some(key) {
-            self.weight(node, key)
-        } else {
-            0
+        if node.prefix_len == 0 {
+            return 0;
         }
+        // Testing a supplied ID is a membership query. Do not chase a
+        // later common ID after a miss. With one unguarded private
+        // edge its degree proves absence without an extra seed probe.
+        for lane in &mut node.lanes {
+            if self.seek(lane, node.prefix_len, key) != Some(key) {
+                return 0;
+            }
+        }
+        self.weight(node, key)
     }
 
     /// Only the outermost static predicates are submitted as a single
