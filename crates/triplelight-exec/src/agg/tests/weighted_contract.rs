@@ -199,6 +199,12 @@ fn count_arms() {
             8,
         ),
         (format!("{SOURCE} OPTIONAL {{ ?s <urn:absent> ?x }}"), 3),
+        (
+            format!(
+                "{SOURCE} OPTIONAL {{ ?s <urn:k> <urn:B> . ?s <urn:q> <urn:yes> . ?s <urn:tag> ?x }}"
+            ),
+            5,
+        ),
         ("?s <urn:owner> [] . ?s <urn:also> ?u .".to_owned(), 4),
         ("?s <urn:owner> ?x . ?s <urn:absent> ?r .".to_owned(), 0),
     ] {
@@ -556,6 +562,7 @@ fn endpoint_weights_reservations_and_refusal() {
 // the same worker to execute another query with the original budget.
 #[derive(Clone, Copy, PartialEq)]
 enum Access {
+    RejectSeed,
     WideBounds,
     BadSeek,
     Duplicate,
@@ -595,6 +602,9 @@ impl Snapshot for Reader<'_> {
         self.graph.scan(perm, prefix)
     }
     fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
+        if self.access == Access::RejectSeed && prefix.len() == 1 {
+            return Err(StorageError::other("unexpected root seed count"));
+        }
         self.graph.count(perm, prefix)
     }
     fn prefix_profile(&self, perm: Perm, prefix: &[TermId]) -> Option<PrefixProfile> {
@@ -733,7 +743,11 @@ fn fanout(arm: &str) {
         let graph = MemSnap::new(triples);
         let n = degree * degree;
         let mut reader = Reader {
-            access: Access::Ordered,
+            access: if arm == "factor" {
+                Access::RejectSeed
+            } else {
+                Access::Ordered
+            },
             graph: &graph,
             calls: std::sync::atomic::AtomicUsize::new(0),
             cancel: None,
@@ -772,6 +786,7 @@ fn fanout(arm: &str) {
                     "{stage}"
                 );
             } else if stage.contains("strategy=weighted-count ") {
+                assert!(stage.contains("factor_seeks=0 degree_probes=2 "), "{stage}");
                 assert!(
                     stage.contains(&format!("materialized_rows=0 implicit_rows={n} ")),
                     "{stage}"
@@ -876,6 +891,24 @@ fn ordered_kernel(snap: &MemSnap, direct: bool) {
             reader.calls.load(std::sync::atomic::Ordering::Relaxed),
             if direct { 2 } else { 0 }
         );
+        if accepted {
+            // Both guards hit for a. The first guard for b skips to d.
+            // That miss must end the lookup without testing d anywhere.
+            let guarded = format!(
+                "SELECT (COUNT(*) AS ?n) WHERE {{
+                {SOURCE} OPTIONAL {{ ?s <urn:k> <urn:B> . ?s <urn:q> <urn:yes> . ?s <urn:tag> ?x }}
+            }}"
+            );
+            let (out, trace) =
+                plan_trace::capture(|| query_with(&reader, &guarded, &opts).unwrap());
+            assert_eq!(sorted_rows(out), vec![vec![number(5)]]);
+            assert!(
+                trace
+                    .iter()
+                    .any(|t| t.contains("factor_seeks=3 degree_probes=3 ")),
+                "{trace:#?}"
+            );
+        }
         assert_eq!(budget.used(), 0);
     }
 }

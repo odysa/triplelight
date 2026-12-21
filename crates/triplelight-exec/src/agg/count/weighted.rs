@@ -359,7 +359,7 @@ impl<'a, S: Snapshot + ?Sized> Execution<'a, S> {
     fn factor(&mut self, relation: &Relation, root: usize) -> Option<WeightedFactor<'a>> {
         let mut values = Buffer::new(self.budget)?;
         let mut mass = 0;
-        let mut tree = relation.compile(self.graph, root, self.budget);
+        let mut tree = relation.enumerate(self.graph, root, self.budget);
         self.run.roots(self.graph, &mut tree, &mut |_, key, n| {
             values.push((key, u64::try_from(n).ok()?))?;
             mass += n;
@@ -401,11 +401,11 @@ impl<'a, S: Snapshot + ?Sized> Execution<'a, S> {
     }
 
     fn groups(&mut self, plan: &Plan, visit: &mut dyn FnMut(Group) -> Option<()>) -> Option<()> {
-        let mut tree = plan.mandatory.compile(self.graph, plan.root, self.budget);
+        let mut tree = plan.mandatory.enumerate(self.graph, plan.root, self.budget);
         let mut arms: Vec<_> = plan
             .optional
             .iter()
-            .map(|arm| arm.compile(self.graph, plan.root, self.budget))
+            .map(|arm| arm.bound(self.graph, plan.root, self.budget))
             .collect();
         self.run
             .roots(self.graph, &mut tree, &mut |state, id, mut weight| {
