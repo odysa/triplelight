@@ -652,3 +652,61 @@ The [core SP](../bench/vldb/unified/succinct/results/frontier/a19-core-spo/), [c
 | Shared PO common heavy | 18.33 | 5.13 | 0.33 | 1.21 | 1.21 | 1.21 | 1.21 | 1.21 |
 
 Core SP seek hits charged 822,936 B before both improvements and 507,432 B after, compared with flat's 468,680 B. Core SP edge COUNT p99 remained worse at 20.00 µs vs flat 12.63 and native 17.52. Generic reverse heavy intersection remained very slow and p99 rose from optimal 3.81 to fused 5.19 ms in this run. Routing only changes SP seeks, so differences between near and fused on this group are noise. Shared heavy PO queries bypass these changes entirely, reading identical bytes in all five experimental arms. Shared PO edge COUNT p99 remained 239 µs vs native 48. The extracted-rows choice is critical, and neither routing trick by itself closes the cost gap.
+
+## A20 joint extraction and digit selection
+
+The A18 citation regression asks a precise question. Which whole objects should leave the matrix if the matrix can *also* change its digit boundaries? The first tractable family keeps the A12 candidate order fixed and admits only prefixes passing A12’s row and signed-membership budgets. It retains the original O alphabet in any nonempty residual, so removing objects leaves unused codes. This buys stable digit boundaries and makes joint pricing possible in one sweep. Empty residuals drop all three maps. Current image validation requires at most as many O codes as residual edges, so we skip prefixes violating this limit even when another wire format might encode them.
+
+`5cbb8bcd` implements this policy. Use `TL_SUCCINCT_BUILD=fused TL_SUCCINCT_SEEK=pair TL_SUCCINCT_LEAVES=256 TL_SUCCINCT_SLICES=priced TL_SUCCINCT_INTERSECT=word TL_SUCCINCT_CERTIFICATES=rows TL_SUCCINCT_DIRECTORY=pruned TL_SUCCINCT_ENVELOPE=shared TL_SUCCINCT_ROUTING=fused TL_SUCCINCT_CHAIN=optimal`. With `TL_SUCCINCT_JOINT=off` the reference fully extracts the admitted set, compacts O and then prices digits. A nonnegative integer `e` selects the **longest** eligible prefix within `e` percent of the minimum stable-alphabet image, rounded down to whole bytes. Zero thus minimizes bytes with longer prefixes breaking ties. `TL_SUCCINCT_TRACE_CHOICE=1` emits every candidate and the chosen one. All switches are research-only.
+
+```mermaid
+flowchart LR
+  subgraph old["A18"]
+    F["Frequency budget"] --> E["Extract all admitted labels"]
+    E --> R["Renumber O"]
+    R --> D["Select digit cuts"]
+  end
+  subgraph joint["A20"]
+    G["Frequency budget"] --> K["Whole-object removal order"]
+    K --> L["Per-row nearest surviving labels"]
+    L --> M["Packet counts for every prefix"]
+    K --> H["Role supports and signed row costs"]
+    M --> J["Exact total for each prefix and its best cuts"]
+    H --> J
+    J --> P["Select one and materialize once"]
+  end
+```
+
+### Removing a label and all of its prefixes
+
+Fix an SP row, its sorted distinct original object codes, and their extraction ranks `0…K−1`. All other codes have rank `K` and survive forever. Write `D` for the code width. For a code `x` deleted at rank `r`, let `L,R` be its nearest left and right codes of **strictly larger** rank. Let `b(x,y)` be the bit length of `x xor y` and define `b(x,missing)=D+1`. Set `h=min(b(x,L),b(x,R))`.
+
+**Loss lemma.** Deleting `x` reduces the number of distinct `q`-shifted codes in the row by exactly one for `0 ≤ q < h` and by zero for `h ≤ q ≤ D`. At deletion, larger-rank neighbors are the remaining row after removing `x`. A shared right-shift prefix occupies a consecutive interval. Any surviving copy of `x >> q` therefore occurs at its nearest remaining neighbor on that side. Two codes have equal shifted prefixes exactly when `q ≥ b(x,y)`. Taking the better side proves the claim, including loss of the whole SP group when both neighbors are absent.
+
+A strictly decreasing stack of pending extraction ranks implements the neighbor test. An arrival pops all smaller ranks. For each pop, the arrival is the first surviving code on its right and the new stack top is its surviving predecessor. An unremoved code empties the stack and serves as the next left anchor. End of row flushes without a right neighbor. Each removable occurrence is pushed and popped once. Unique triples ensure distinct finite ranks within a row. This use of nearest neighbors for the longest common prefix has close precedents in text compression, including [Kärkkäinen, Kempa and Puglisi’s LZ77 factorization](https://arxiv.org/abs/1212.2952). The proposed storage contribution combines all rank-indexed losses with the weighted transposition recurrence and disjoint role support pricing. There is no priority claim for the stack, longest-prefix argument or shortest path.
+
+Initially count each row’s first code at bin `D+1` and each later code at the bit length of its XOR with the previous code. For any shift `q`, the sum of bins above `q` counts exactly the runs of distinct shifted codes. Record one loss in bin `h` at each occurrence’s extraction rank. By the lemma, subtracting those losses preserves the run-count invariant for **every** shift. Suffix sums after each rank supply the entire A18 packet histogram. Changes are local even if deletions split off very many whole rows.
+
+For S and P, the last incident rank determines how long the label survives. For the selected side the first incident rank determines when a subject enters support. Combine disjoint buckets by cardinality, minimum, maximum and gcd of pairwise differences. On union, the gcd becomes the gcd of both component gcds and the distance between their minima. For `k>1` distinct values, the set is an arithmetic progression precisely when `(k−1) gcd = max−min`. Necessity is immediate, and sufficiency follows because there are exactly `k` admissible lattice points. Otherwise cardinality and span determine the A3 representation cost. These statistics suffice to price all maps without building a copy for each prefix.
+
+The price adds 32 header/checksum bytes, the three residual maps, A and X at their surviving widths, the least feasible A18 cost, and any selected section. A nonempty selected section costs 16 header bytes, its support map, 24 bytes per PO key and tag plus signed membership words and any pruned directory. One predicate and 4–256 rows guarantee a degree partition with at most 256 classes, so its padded code bytes are fixed. More general directory choices are outside the priced family.
+
+Given the ranked codes, the loss computation takes `O(n + KD)` time and `O(KD + K + D)` words. Actual A20 uses a binary search on the object alphabet per edge, an expected constant-time label map and `O(p)` temporary predicate records. Pricing all digit schedules costs `O(KD²)` or less, and direct repricing of `B` signed PO rows costs `O(KB)`. Add initial sorting, A12 candidate selection and one ordinary materialization. The proof concerns the **least serialized byte count in this family**. It cannot certify the best arbitrary subset, a reordering of codes, server latency, or a trade-off between CPU and bytes. Packed posting controls and earlier compact renumbering remain valid competitors.
+
+### Verification and negative outcomes
+
+For seven codes across five permanent-neighbor patterns, [the loss tests](../bench/vldb/unified/succinct/terminals/joint/loss.rs) examine all 5,040 rank permutations and every prefix and shift against explicit sets. Additional [image tests](../bench/vldb/unified/succinct/terminals/joint/tests.rs) remove complete roles, include duplicates and extreme IDs, and reopen every admitted prefix in all six orders. [The independent price check](../bench/vldb/unified/succinct/joint_check.py) uses `67489e2e`, whose `TL_SUCCINCT_JOINT=rows:N` diagnostic forces each eligible descriptor count. Each separate process writes an actual image and reopens it. Python obtains the split mask, residual size, support and descriptor count directly from bytes, locating sections by popcount on stored delimiter bits. It also checks all seven zero-extraction digests against A18. Replay with `python3 "$U/joint_check.py" --data DATA --output NEW.csv`, or omit both arguments to audit the retained [physical prices](../bench/vldb/unified/succinct/results/bands/price-check.csv). Open and size checks on all candidates complement the full operation checks on the four selected policies.
+
+| Training fixture | Eligible prefixes | A18 core bytes | Greedy compact bytes | Minimum stable bytes (PO rows) | +1% bytes (rows) | +5% bytes (rows) |
+|---|---:|---:|---:|---:|---:|---:|
+| GO | 56 | 195,624 | 202,872 | 195,432 (1) | 197,248 (2) | 202,872 (79) |
+| Citations | 257 | 672,512 | 709,832 | 665,640 (3) | 672,128 (15) | 698,920 (148) |
+| Repeated 1M | 257 | 563,872 | 430,416 | 430,416 (256) | same | same |
+| Skew 1M | 2 | 2,820,776 | 2,521,912 | 2,521,912 (1) | same | same |
+| Uniform 1M | 1 | 2,742,528 | 2,742,528 | 2,742,528 (0) | same | same |
+| Tagged 1M | 1 | 3,515,912 | 3,515,912 | 3,515,912 (0) | same | same |
+| Sparse 1M | 1 | 15,899,696 | 15,899,696 | 15,899,696 (0) | same | same |
+
+The 575 predictions exhibit sharply nonmonotone costs. On citations 240 successive changes increased bytes, 13 decreased them and three tied. Three extracted descriptors reduced image bytes 6.2% vs greedy and 1.0% vs the A18 core. The next marginal benefit from removing more data need not repay either a support expansion or another directory. GO alternated the sign of strictly consecutive nonzero changes 25 times.
+
+The [greedy](../bench/vldb/unified/succinct/results/a20-off/), [minimum](../bench/vldb/unified/succinct/results/a20-0/), [one percent](../bench/vldb/unified/succinct/results/a20-1/) and [five percent](../bench/vldb/unified/succinct/results/a20-5/) single-process runs each check 24 operations per graph. These timings were unbalanced diagnostics, including choice logging during joint builds. Citation PO common COUNT p99 rose from 187 µs to 741 µs at minimum size, 611 µs at one percent and 253 µs at five percent. Forward common COUNT p99 fell from 23.5 µs to 15.8 µs at minimum. The minimum policy added substantial build work even on sparse, with no admissible extraction. The repeated graph exposed a more serious regression. Equal image size hid an increase from 46,048 to 4,298,984 nominal bytes for 128 SP COUNT intersections and a p50 rise from 0.625 µs to 35.8 µs. Its full-row shortcut compared the residual degree to the unchanged alphabet cardinality, which includes absent labels. Retaining those labels changes what completeness means.

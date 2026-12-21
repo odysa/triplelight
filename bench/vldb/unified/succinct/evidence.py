@@ -37,6 +37,9 @@ BANDS = {
     for arm in ("core", "shared")
     for policy in ("off", "one", "optimal")
 }
+A20 = "5cbb8bcd18a96d5a01a8aef81246e2b7d7e93e2e"
+JOINT = {f"a20-{extra}": A20 for extra in ("off", "0", "1", "5")}
+PRICE_DRIVER = "67489e2e0e6105bb9d662ea5e718a291c2caff70"
 REVISIONS = {
     "a1": "2f54243570f4301b9beadb9ac18659e2ab93a4aa",
     "a2": "c4e246349cb642d75965cc6687d12b4d992bd9a4",
@@ -51,6 +54,7 @@ REVISIONS = {
     **DIRECTORIES,
     **ENVELOPES,
     **BANDS,
+    **JOINT,
 }
 SCALE = {
     "a5-10m": REVISIONS["a5"],
@@ -103,7 +107,7 @@ def audit(path, fixture, version):
     for op, r in rows.items():
         require(0 <= r["p50_ns"] <= r["p95_ns"] <= r["p99_ns"] <= r["ns"], (path, op))
         require(all(value >= 0 for value in r.values()), (path, op))
-    leaves = version.endswith("-64") or version in SLICES or version in DIRECTORIES or version in ENVELOPES or version in BANDS
+    leaves = version.endswith("-64") or version in SLICES or version in DIRECTORIES or version in ENVELOPES or version in BANDS or version in JOINT
     for order in ("spo", "sop", "pso", "pos", "osp", "ops"):
         r = rows[f"scan_{order}"]
         require(r["calls"] == 1 and r["decoded"] == r["matched"] == n, path)
@@ -142,6 +146,43 @@ def stem(fixture):
     return fixture if fixture in DUMPS else f"{fixture}-1000000"
 
 
+def choices(path):
+    options = []
+    for line in path.with_suffix(".time").read_text().splitlines():
+        if line.startswith("choice "):
+            record = {k: int(v) for k, v in (item.split("=") for item in line.split()[1:])}
+            require(list(record) == ["rows", "support", "residual", "mask", "bytes", "selected"], path)
+            require(all(v >= 0 for v in record.values()) and record["selected"] in (0, 1), path)
+            options.append(record)
+    return options
+
+
+def audit_joint(path, policy):
+    options = choices(path)
+    meta, _ = read(path)
+    if policy == "off":
+        expected, _ = read(RESULTS / "a18-shared-optimal" / path.name)
+        require(not options and all(meta[k] == expected[k] for k in
+                                    ("image", "payload", "navigation", "framing", "band_mask")), path)
+        return
+    core, _ = read(RESULTS / "a18-core-optimal" / path.name)
+    require(options and options[0]["rows"] == options[0]["support"] == 0, path)
+    root = options[0]
+    require(root["bytes"] == int(core["image"]) and root["mask"] == int(core["band_mask"]), path)
+    require(root["residual"] == int(meta["n"]) and options[-1]["rows"] <= 256, path)
+    for previous, item in zip(options, options[1:]):
+        require(previous["rows"] < item["rows"] and previous["support"] <= item["support"] and
+                previous["residual"] > item["residual"], path)
+        require(item["support"] <= root["residual"] - item["residual"], path)
+    minimum = min(r["bytes"] for r in options)
+    expected = max((r for r in options if r["bytes"] * 100 <= minimum * (100 + int(policy))),
+                   key=lambda r: r["rows"])
+    require([r for r in options if r["selected"]] == [expected], path)
+    require(expected["bytes"] == int(meta["image"]) and expected["mask"] == int(meta["band_mask"]), path)
+    original = choices(RESULTS / "a20-0" / path.name)
+    require([r | {"selected": 0} for r in original] == [r | {"selected": 0} for r in options], path)
+
+
 def audit_all():
     for fixture in (*SYNTHETIC, *DUMPS):
         expected = None
@@ -154,6 +195,8 @@ def audit_all():
             if expected is None:
                 expected = outputs
             require(outputs == expected, (fixture, version, "result divergence"))
+            if version in JOINT:
+                audit_joint(path, version.split("-")[1])
             if version in BANDS:
                 release, base, plan = version.split("-")
                 meta, _ = read(path)
@@ -231,7 +274,7 @@ def assemble(directory, version, fixture):
     # Recompile the archived module, leaving the checkout untouched. Only
     # the standalone driver changed to support reading native dumps.
     (directory / "succinct").mkdir()
-    src = (REVISIONS | SCALE)[version]
+    src = (REVISIONS | SCALE | {"joint-proof": PRICE_DRIVER})[version]
     base = "bench/vldb/unified"
     paths = git("ls-tree", "-r", "--name-only", src, "--", f":/{base}")
     root = Path(git("rev-parse", "--show-toplevel").decode().strip())
@@ -268,6 +311,14 @@ def band_env(version):
     return env
 
 
+def joint_env(goal, trace=True):
+    env = band_env("a18-shared-optimal")
+    env.update(TL_SUCCINCT_ROUTING="fused", TL_SUCCINCT_JOINT=goal)
+    if trace:
+        env["TL_SUCCINCT_TRACE_CHOICE"] = "1"
+    return env
+
+
 def replay(version, fixture, source, output):
     expected = RESULTS / version / f"{stem(fixture)}.csv"
     if version in SCALE:
@@ -287,7 +338,9 @@ def replay(version, fixture, source, output):
         timing = "-l" if platform.system() == "Darwin" else "-v"
         with path.open("xb") as out, path.with_suffix(".time").open("xb") as err:
             env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
-            if version in BANDS:
+            if version in JOINT:
+                env.update(joint_env(version.split("-")[1]))
+            elif version in BANDS:
                 env.update(band_env(version))
             elif version in DIRECTORIES or version in ENVELOPES:
                 env.update(TL_SUCCINCT_LEAVES="256", TL_SUCCINCT_SLICES="priced",
@@ -323,6 +376,8 @@ def replay(version, fixture, source, output):
         require(m[k] == original[k], f"image mismatch {k}")
     if version in BANDS:
         require(m["band_mask"] == original["band_mask"], "different split")
+    if version in JOINT:
+        audit_joint(path, version.split("-")[1])
     print(f"Replayed {version} {fixture} with identical work counts and image size.")
 
 
