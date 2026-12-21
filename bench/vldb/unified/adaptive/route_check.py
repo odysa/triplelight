@@ -9,7 +9,35 @@ from panel import require
 MODES=("rotated","minimum")
 FIELDS=("peers","natural","splits","jumps","followed","jump_reads","span","steps",
         "table_reads","table_entries","setup_reads","peak_table_bytes")
+
+
+def endpoint_fixture(shape):
+    """Disjoint endpoint witnesses plus nonmonotone singleton lists.
+    At K=128 each independent block occupies exactly one part.
+    """
+    three=((2,),(0,1,2),(0,))
+    four=((1,),(0,1,2,3),(2,))
+    if shape=="three":
+        gadgets=(three,)*8
+    elif shape=="four":
+        gadgets=(four,)*8
+    else:
+        gadgets=(three,four)*4
+    out=[]
+    base=0
+    for pattern in gadgets:
+        out.extend(tuple(base+x for x in row) for row in pattern)
+        base+=len(pattern[1])
+    left=128-sum(map(len,out))
+    out.extend((base+67*x%left,) for x in range(left))
+    return tuple(out)
+
+
 PATTERNS={
+    "threepiece":endpoint_fixture("three"),
+    "fourpiece":endpoint_fixture("four"),
+    "pieces":endpoint_fixture("both"),
+    "transposed":endpoint_fixture("both"),
     # The two four-edge gadgets have equal degrees and alphabets.
     "split":((2,),(0,3),(1,)),
     "idle":((1,),(0,2),(3,)),
@@ -25,6 +53,15 @@ PATTERNS={
 def write(out,name):
     pattern=PATTERNS[name]
     width=sum(map(len,pattern))
+    if name in ("threepiece","fourpiece","pieces","transposed"):
+        for block in range(32768//width):
+            pairs=[((block*len(pattern)+i)*65537,(block*width+j)*257)
+                   for i,row in enumerate(pattern) for j in row]
+            if name=="transposed":
+                pairs=sorted((y,x) for x,y in pairs)
+            for s,o in pairs:
+                out.write(struct.pack("<3Q",s,13,o))
+        return
     for block in range(32768//width):
         for i,values in enumerate(pattern):
             for j in values:

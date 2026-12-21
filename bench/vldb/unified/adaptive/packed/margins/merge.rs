@@ -1,6 +1,7 @@
 //! Select the smallest head of each maximal nondecreasing stretch.
 //! Only one offset per live stretch is cached. No position permutation.
-use super::{guard, Occurrences, Work};
+use super::{guard, Work};
+use crate::adaptive::packed::axis::Occurrences;
 use std::io;
 
 const EMPTY: u16 = u16::MAX;

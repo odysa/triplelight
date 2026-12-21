@@ -14,6 +14,7 @@ import axis_check
 import ordered_check
 import route_check
 import turn_check
+import prefix_check
 import natural_check
 import disk_panel as disk
 import page_check
@@ -40,8 +41,9 @@ ORDERED="tl-axis-placement-7"
 ROUTES="tl-axis-placement-8"
 FORWARD="tl-axis-placement-9"
 TURN="tl-axis-placement-10"
+PREFIX="tl-axis-placement-11"
 TURN_ARMS=["repaired",position.DIRECT,"occurlate","occurstrict"]
-READERS={ORDERED:("direct",),ROUTES:("direct",*route_check.MODES),FORWARD:("direct",*route_check.MODES,"forward"),TURN:("physical",)}
+READERS={ORDERED:("direct",),ROUTES:("direct",*route_check.MODES),FORWARD:("direct",*route_check.MODES,"forward"),TURN:("physical",),PREFIX:("physical",)}
 PAIRED=[*OWN,*position.JOINT]
 FEES={"late":None,"strict":0,"priced":64}
 LATE=[*list(LAYOUTS)[:3],*FEES]
@@ -134,16 +136,20 @@ def measure(args):
             d["samples"]=trace(case,paths[case],d["rows"])
         files=[*ROOT.rglob("*.rs"),*ROOT.glob("*.py"),
                *(ROOT.parent/(f+".rs") for f in ["contract","operations","permutations"])]
-        turning=args.turn_price is not None
+        prefixing=args.prefix_prices is not None
+        turning=args.turn_price is not None or prefixing
         ordered=args.ordered or args.routes or args.forward or turning
-        head=dict(format=TURN if turning else FORWARD if args.forward else ROUTES if args.routes else ORDERED if args.ordered else JOINT if args.joint else DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
+        head=dict(format=PREFIX if prefixing else TURN if turning else FORWARD if args.forward else ROUTES if args.routes else ORDERED if args.ordered else JOINT if args.joint else DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
                   boot=panel.boot(),os=platform.system(),kernel=platform.release(),machine=platform.machine(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
                   code={str(p.relative_to(ROOT.parent)):disk.sha(p) for p in sorted(files)},
                   arms=TURN_ARMS if turning else PAIRED if args.joint or ordered else OWN if args.occurrences else PATCH if args.repaired else MAP if args.positions else LATE if args.deferred else list(LAYOUTS) if args.online else list(LAYOUTS)[:3],
                   deadline=args.deadline,reserve_gib=args.reserve_gib)
-        if turning:
+        if prefixing:
+            head["prefix_prices"]=args.prefix_prices
+            head["cyclic_only"]=args.cyclic_only
+        elif turning:
             head["turn_price"]=args.turn_price
         save(head)
         image,spill,queries=(temp/name for name in ("image","spill","queries"))
@@ -158,7 +164,12 @@ def measure(args):
                     row.update(attempt(url,"truth",n,queries))
                 elif task=="build":
                     print(case,k,arm,flush=True)
-                    price=f"{args.turn_price}@" if turning and arm!="repaired" else ""
+                    price=""
+                    if turning and arm!="repaired":
+                        if prefixing:
+                            price=("c" if args.cyclic_only else "")+"+".join(map(str,args.prefix_prices))+"@"
+                        else:
+                            price=f"{args.turn_price}@"
                     row.update(attempt(url,"stream",f"{price}{arm}{k}",spill,image))
                     require(row["status"]==0,"build failed")
                     parent,limit=context(arm)
@@ -173,7 +184,9 @@ def measure(args):
                             reference=[]
                         paired=(args.joint or ordered) and (arm==position.DIRECT or arm in position.JOINT)
                         walk=None
-                        if turning:
+                        if prefixing:
+                            walk=prefix_check.Forecast(samples,(args.prefix_prices,args.cyclic_only))
+                        elif turning:
                             walk=turn_check.Forecast(samples,args.turn_price)
                         elif args.routes or args.forward:
                             walk=ordered_check.Family(samples,READERS[head["format"]][1:])
@@ -291,7 +304,7 @@ def records(path):
 
 def replay(path):
     head,*rows,footer=records(path)
-    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH],DIRECT:[OWN],JOINT:[PAIRED],ORDERED:[PAIRED],ROUTES:[PAIRED],FORWARD:[PAIRED],TURN:[TURN_ARMS]}
+    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH],DIRECT:[OWN],JOINT:[PAIRED],ORDERED:[PAIRED],ROUTES:[PAIRED],FORWARD:[PAIRED],TURN:[TURN_ARMS],PREFIX:[TURN_ARMS]}
     require(footer["complete"] and head["arms"] in arms[head["format"]],"panel")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and
             all(head[k]==footer[k] for k in ("boot","binary")),"identity")
@@ -317,7 +330,7 @@ def replay(path):
             event,=build["events"]
             peak=peak_axis=queued=scan_ns=0
             if head["format"] in READERS:
-                physical=head["format"]==TURN
+                physical=head["format"] in (TURN,PREFIX)
                 key="physical" if physical else "direct"
                 plans=build["walk"] if head["format"] in (ROUTES,FORWARD) else {key:build["walk"]}
                 pair={name:ordered_check.Pair(plans[name],name!=key,physical) for name in READERS[head["format"]]}
@@ -344,6 +357,8 @@ def replay(path):
                     route_check.reconcile(rec)
                 if head["format"]==TURN:
                     turn_check.report(rec,head,build)
+                elif head["format"]==PREFIX:
+                    prefix_check.report(rec,head,build)
                 pending_peek=None
                 yield rec
             continue
@@ -403,7 +418,7 @@ def replay(path):
                 rec.update({f:name.get(f,0) for f in ("generated_parts","generated_slots",
                           "carrier_s","carrier_o","representatives","rank_planes","peak_rank_bytes","event_bytes")})
                 rec["rank_reads"]=event["rank_reads"]
-                if head["format"] in (JOINT,ORDERED,ROUTES,FORWARD,TURN):
+                if head["format"] in (JOINT,ORDERED,ROUTES,FORWARD,TURN,PREFIX):
                     rec.update({f:name.get(f,0) for f in ("offered","overpriced","underpriced",
                                "reassigned","reassigned_rows","activated","retired","rotated","naive_removed")})
                     rec["net_removed"]=build["audit"]["removed"]
@@ -422,7 +437,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("ledger",type=Path)
     p.add_argument("--replay",action="store_true")
-    p.add_argument("--against",type=Path,help="paired zero-price ledger for --replay")
+    p.add_argument("--against",type=Path,help="paired zero-price or cyclic-control ledger for --replay")
     p.add_argument("--input",type=Path)
     p.add_argument("--binary",type=Path)
     mode=p.add_mutually_exclusive_group()
@@ -436,22 +451,29 @@ def main():
     mode.add_argument("--routes",action="store_true")
     mode.add_argument("--forward",action="store_true")
     mode.add_argument("--turn-price",type=int,choices=(0,4,6,8,256))
+    mode.add_argument("--prefix-prices",nargs=4,type=int,metavar=("S","O","BY_S","BY_O"))
+    p.add_argument("--cyclic-only",action="store_true")
     p.add_argument("--cases",nargs="+",choices=(*CASES,*position.SHAPED,*natural_check.RUNS,*route_check.PATTERNS),default=list(CASES))
     p.add_argument("--caps",type=int,nargs="+",default=[128])
     p.add_argument("--deadline",type=int,default=120)
     p.add_argument("--reserve-gib",type=int,default=15)
     args=p.parse_args()
+    if args.prefix_prices is not None:
+        require(all(0<=p<65536 for p in args.prefix_prices),"price outside u16")
+    require(not args.cyclic_only or args.prefix_prices is not None,"cyclic constraint requires prefix prices")
     if args.against:
         require(args.replay,"paired comparison runs on completed ledgers only")
         for path in (args.against,args.ledger):
             for _ in replay(path):
                 pass
         summary=turn_check.compare(records(args.against),records(args.ledger))
+        if next(records(args.ledger))["format"]==PREFIX:
+            summary["workload"]=prefix_check.compare(records(args.against),records(args.ledger))
         print(json.dumps(summary,indent=2))
         return
     if not args.replay:
         require(args.input and args.binary and min(args.caps)>0,"binary, input and caps required")
-        require(not (args.positions or args.repaired or args.occurrences or args.joint or args.ordered or args.routes or args.forward or args.turn_price is not None) or max(args.caps)<=256,"position audit limit")
+        require(not (args.positions or args.repaired or args.occurrences or args.joint or args.ordered or args.routes or args.forward or args.turn_price is not None or args.prefix_prices is not None) or max(args.caps)<=256,"position audit limit")
         measure(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))
 

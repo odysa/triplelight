@@ -30,7 +30,7 @@ impl Strip {
         for &row in rows {
             entry.extend(row)
         }
-        if strategy.turn_price().is_some() {
+        if strategy.occurrence_order().is_some() {
             if let Some(plan) = Projection::prepare(rows) {
                 return Self {
                     entry,
@@ -67,8 +67,8 @@ impl Strip {
         let leaf = match self.source {
             Source::Ranked(plan) => {
                 let side = axis.map(|x| x / 2);
-                match strategy {
-                    Strategy::Turned(price) => plan.priced(side, price),
+                match strategy.occurrence_order() {
+                    Some(order) => plan.arranged(side, order),
                     _ => plan.finish(side),
                 }
             }

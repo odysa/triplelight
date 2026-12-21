@@ -4,8 +4,8 @@
 mod merge;
 mod select;
 use super::{
-    axis::{Column, Occurrences},
-    guard, Axis, Endpoints, Input, Work,
+    axis::{Bound, Columns},
+    guard, Endpoints, Input, Work,
 };
 use merge::Merge;
 pub(crate) use merge::RunOrder;
@@ -32,41 +32,6 @@ pub(crate) struct Natural {
     pub(crate) peak_bytes: u64,
 }
 
-struct Bound {
-    major: usize,
-    peer: Axis,
-    values: Occurrences,
-}
-
-enum Columns {
-    Labels([Axis; 2]),
-    Bound(Bound),
-}
-
-impl Columns {
-    fn read(src: &mut Input, n: usize) -> io::Result<Self> {
-        Ok(match [Column::read(src, n)?, Column::read(src, n)?] {
-            [Column::Labels(a), Column::Labels(b)] => Self::Labels([a, b]),
-            [Column::Labels(peer), Column::Events(values)] => Self::Bound(Bound {
-                major: 0,
-                peer,
-                values,
-            }),
-            [Column::Events(values), Column::Labels(peer)] => Self::Bound(Bound {
-                major: 1,
-                peer,
-                values,
-            }),
-            _ => {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "two occurrence axes",
-                ))
-            }
-        })
-    }
-}
-
 impl Endpoints {
     /// Read both axes together. The supplied parser consumes the matrix
     /// tag and run boundaries only when occurrences carry the relation.
@@ -79,9 +44,9 @@ impl Endpoints {
         work: &mut Work,
         stats: &mut Natural,
         boundaries: impl FnOnce(&mut Input<'a>, usize, usize, &mut Work) -> io::Result<I>,
-    ) -> io::Result<Option<[Axis; 2]>> {
+    ) -> io::Result<Option<Endpoints>> {
         let view = match Columns::read(src, n)? {
-            Columns::Labels(axes) => return Ok(Some(axes)),
+            Columns::Labels(axes) => return Ok(Some(Self::ranked(axes))),
             Columns::Bound(view) => view,
         };
         let ends = boundaries(src, view.major, view.peer.len(), work)?;

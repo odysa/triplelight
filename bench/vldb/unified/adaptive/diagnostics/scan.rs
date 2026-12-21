@@ -98,12 +98,13 @@ fn traversal(s: &Schedule) -> String {
         return String::new();
     };
     format!(
-        r#","walk_parts":{},"walk_slots":{},"walk_runs":{},"walk_chosen":{},"walk_intervals":{},"walk_trees":{},"walk_native":{},"walk_reverse":{},"walk_refills":{},"walk_comparisons":{},"walk_updates":{},"walk_packed_reads":{},"walk_cache_reads":{},"walk_cursor_bytes":{},"walk_peak_cursor_bytes":{},"walk_peak_parts_bytes":{},"walk_peak_stream_bytes":{},"walk_peak_control_bytes":{}"#,
+        r#","walk_parts":{},"walk_slots":{},"walk_runs":{},"walk_chosen":{},"walk_intervals":{},"walk_prefix_intervals":{},"walk_trees":{},"walk_native":{},"walk_reverse":{},"walk_refills":{},"walk_comparisons":{},"walk_updates":{},"walk_packed_reads":{},"walk_cache_reads":{},"walk_cursor_bytes":{},"walk_peak_cursor_bytes":{},"walk_peak_parts_bytes":{},"walk_peak_stream_bytes":{},"walk_peak_control_bytes":{}"#,
         t.parts,
         t.slots,
         t.runs,
         t.chosen,
         t.intervals,
+        t.prefix_intervals,
         t.trees,
         t.native,
         t.reverse,

@@ -26,7 +26,8 @@ fn rank_floor_includes_successors_missing_ids_and_endpoint_extremes() {
         for dense in [false, true] {
             let step = if dense { 1 } else { 97 };
             let labels: Vec<_> = (0..n as u64).map(|i| 3 + step * i).collect();
-            let axis = Axis::new(&labels);
+            let axes = Endpoints::new(&[labels.clone(), vec![0]], None);
+            let axis = &axes[0];
             let mut w = Work::default();
             assert!(axis.sweep(&mut w).eq(labels.iter().copied()));
             assert_eq!(w.read_bytes, axis.header().sweep_bytes());
@@ -67,15 +68,19 @@ fn repeated_symbols_roundtrip_every_displacement_width() {
         let ranks: Vec<_> = (0..256)
             .map(|i| ((i * 31 + 3) % labels.len()) as u8)
             .collect();
-        let column = Axis::occurrences(&labels, &ranks, false);
+        let column = Endpoints::new(
+            &[(0..256).collect(), labels.clone()],
+            Some((1, &ranks, Layout::Ascending)),
+        );
         let mut bytes = Vec::new();
         let mut sink = Sink::new(Some(&mut bytes)).unwrap();
         column.save(&mut sink).unwrap();
         let size = sink.finish().unwrap();
-        assert_eq!(size.payload, 8 + (32 * width) as u64);
+        assert_eq!(size.payload, 16 + (32 * width) as u64);
         let (mut src, _, _) = Input::new(&bytes).unwrap();
         let mut bill = Synthesis::default();
-        let (opened, derived) = Axis::open(&mut src, 256, 0, &mut bill).unwrap();
+        let (axes, derived) = Endpoints::open(&mut src, 256, &mut bill).unwrap();
+        let opened = &axes[1];
         src.finish().unwrap();
         assert_eq!(
             derived
@@ -104,6 +109,8 @@ fn invalid_occurrence_columns_and_dual_ownership() {
     for (first, count, bits, body) in [
         (0u64, 2, 0u8, 0u64),
         (0, 2, 65, 0),
+        (0, (1 << 31) | 2, 65, 1),
+        (0, (1 << 31) | 2, 0, 1),
         (u64::MAX, 2, 1, 2),
         (0, 1, 1, 1),
         (0, 2, 2, 4),
@@ -111,19 +118,27 @@ fn invalid_occurrence_columns_and_dual_ownership() {
     ] {
         let mut bytes = Vec::new();
         let mut sink = Sink::new(Some(&mut bytes)).unwrap();
+        // A dense dictionary on the owner side, then an invalid event side.
+        sink.put(&0u64.to_le_bytes(), Field::Data).unwrap();
+        sink.u32(2).unwrap();
+        sink.put(&[0], Field::Frame).unwrap();
         sink.put(&first.to_le_bytes(), Field::Data).unwrap();
         sink.u32(count).unwrap();
         sink.put(&[bits | 128], Field::Frame).unwrap();
         sink.put(&body.to_le_bytes(), Field::Data).unwrap();
         sink.finish().unwrap();
         let (mut src, _, _) = Input::new(&bytes).unwrap();
-        assert!(Axis::open(&mut src, 2, 0, &mut Synthesis::default()).is_err());
+        assert!(Endpoints::open(&mut src, 2, &mut Synthesis::default()).is_err());
     }
     let mut bytes = Vec::new();
     let mut sink = Sink::new(Some(&mut bytes)).unwrap();
-    let a = Axis::occurrences(&[7, 19], &[0, 1], false);
-    a.save(&mut sink).unwrap();
-    a.save(&mut sink).unwrap();
+    // Each column is legal alone, but both try to carry the relation.
+    for _ in 0..2 {
+        sink.put(&7u64.to_le_bytes(), Field::Data).unwrap();
+        sink.u32(2).unwrap();
+        sink.put(&[132], Field::Frame).unwrap();
+        sink.put(&(12u64 << 4).to_le_bytes(), Field::Data).unwrap();
+    }
     sink.finish().unwrap();
     let (mut src, _, _) = Input::new(&bytes).unwrap();
     assert!(Endpoints::open(&mut src, 2, &mut Synthesis::default()).is_err());
