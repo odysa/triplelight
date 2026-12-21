@@ -33,6 +33,7 @@ fn bounded_deterministic_round_trip_for_all_block_lengths() {
                 })
                 .collect();
             let plain = encode(&rows, true, Packing::Standard).unwrap();
+            assert_eq!(crate::block_codec::v5_len(&rows).unwrap(), plain.len());
             assert_eq!(decode(&plain, n).unwrap(), rows);
             let [gap, dict, all] = [Policy::Gap, Policy::Dictionary, Policy::All].map(|codec| {
                 let frame = codec.encode(&rows).unwrap();
@@ -55,6 +56,9 @@ fn bounded_deterministic_round_trip_for_all_block_lengths() {
             .is_err()
     );
     assert!(Policy::All.encode(&[[TermId(2); 4]]).is_err());
+    assert!(crate::block_codec::v5_len::<3>(&[]).is_err());
+    assert!(crate::block_codec::v5_len(&[[TermId(1); 3]; 257]).is_err());
+    assert!(crate::block_codec::v5_len(&[[TermId(2); 3], [TermId(1); 3]]).is_err());
 }
 
 #[test]

@@ -26,7 +26,7 @@ fn packed_len(count: usize, width: u8) -> usize {
 }
 
 /// V5 cost model. If all tags agree, rotation only shifts the span left.
-fn baseline(values: &[u64], first: bool) -> io::Result<(u64, u8)> {
+pub(super) fn baseline(values: &[u64], first: bool) -> io::Result<(u64, u8)> {
     if first {
         // Accumulate the order check alongside the width reduction. A
         // wrapped difference is discarded before it can reach a frame.
@@ -235,6 +235,7 @@ impl Policy {
             out[col * 8..col * 8 + 8].copy_from_slice(&base.to_le_bytes());
             out[N * 8 + col] = flag;
         }
+        debug_assert!(out.len() <= super::v5_len(rows)?);
         Ok(out)
     }
 

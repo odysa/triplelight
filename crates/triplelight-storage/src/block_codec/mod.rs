@@ -36,6 +36,25 @@ pub(super) enum Packing {
     Fast,
 }
 
+/// Exact rotated V5 frame cost, including the header and independent lane
+/// padding. A projection writer can compare costs without packing a loser.
+pub(super) fn v5_len<const N: usize>(rows: &[[TermId; N]]) -> io::Result<usize> {
+    if rows.is_empty() || rows.len() > 256 {
+        return Err(invalid("invalid block row count"));
+    }
+    let mut bytes = header_len(N);
+    let mut buffer = [0; 256];
+    for col in 0..N {
+        let values = &mut buffer[..rows.len()];
+        for (v, row) in values.iter_mut().zip(rows) {
+            *v = row[col].0;
+        }
+        let (_, flag) = adaptive::baseline(values, col == 0)?;
+        bytes += (rows.len() * usize::from(flag & !ROTATED)).div_ceil(8);
+    }
+    Ok(bytes)
+}
+
 /// `N` 64-bit bases, `N` bit widths, then `N` tightly packed columns (`N` = 3 for triples, 4 for quads; the 3-column
 /// layout is unchanged). First column is delta-coded from the preceding row; the others use block minima, of the IDs
 /// or, if `rotate` allows and it is narrower, of the tag-rotated IDs (flag `ROTATED` in that column's width byte).
@@ -727,6 +746,7 @@ mod tests {
                 for rotate in [false, true] {
                     let encoded = encode(&rows, rotate, Packing::Standard).unwrap();
                     if rotate {
+                        assert_eq!(v5_len(&rows).unwrap(), encoded.len());
                         assert_eq!(encode(&rows, true, Packing::Fast).unwrap(), encoded);
                         Format::Rotated(Packing::Fast)
                             .decode_into(&encoded, count, &mut reusable)
