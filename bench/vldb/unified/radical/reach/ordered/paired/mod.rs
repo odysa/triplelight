@@ -1,0 +1,310 @@
+//! Exact p+ products over independent weighted endpoint bags. Keep one
+//! FIFO per endpoint class, and no materialized query graph.
+mod cursor;
+mod links;
+mod positions;
+
+use super::{support::Demand, Budget, Endpoint, Exploration, Failure, Relation};
+use crate::contract::Work;
+use cursor::{Cursor, Meeting, Search, Trace};
+use links::Graph;
+use std::{mem::size_of, ops::Range};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Policy {
+    Forward,
+    Reverse,
+    Paired,
+}
+
+#[derive(Debug, Default)]
+pub struct Stats {
+    /// Positive distinct IDs and contiguous classes, in input side order.
+    pub distinct: [usize; 2],
+    pub classes: [usize; 2],
+    pub seeded: [u64; 2],
+    /// Packed reads for predicate bounds and both endpoint signatures.
+    pub setup_bytes: [u64; 3],
+    /// Packed reads during successive forward and reverse expansions.
+    pub expansion_bytes: [u64; 2],
+    pub expanded: [u64; 2],
+    pub reached: [u64; 2],
+    pub explored: [Exploration; 2],
+    /// Lookup attempts on existing frontier pairs and on fresh arrivals.
+    pub contacts: [u64; 2],
+    /// Initial contacts replaced by a shorter candidate in the same search.
+    pub improved: u64,
+    /// Class pairs decided without any additional expansion.
+    pub reused: u64,
+    pub rectangles: usize,
+    pub reserved: usize,
+}
+
+#[derive(Default)]
+pub struct Product {
+    count: u128,
+    stats: Stats,
+    left: Vec<Endpoint>,
+    right: Vec<Endpoint>,
+    forward: Vec<Trace>,
+    reverse: Vec<Trace>,
+    hits: Vec<Hit>,
+}
+struct Hit {
+    left: Range<usize>,
+    right: Range<usize>,
+    a: usize,
+    b: usize,
+    meeting: Meeting,
+}
+pub struct Witness<'a> {
+    db: &'a Product,
+    hit: &'a Hit,
+}
+impl Product {
+    pub fn count(&self) -> u128 {
+        self.count
+    }
+    pub fn stats(&self) -> &Stats {
+        &self.stats
+    }
+    /// Returned vector capacities, excluding this object and the
+    /// caller's separate path buffer.
+    pub fn storage(&self) -> usize {
+        let vectors = self.left.capacity() + self.right.capacity();
+        let lists = self.forward.capacity() + self.reverse.capacity();
+        vectors * size_of::<Endpoint>()
+            + lists * size_of::<Trace>()
+            + self.hits.capacity() * size_of::<Hit>()
+            + self
+                .forward
+                .iter()
+                .chain(&self.reverse)
+                .map(Trace::bytes)
+                .sum::<usize>()
+    }
+    pub fn sources(&self) -> &[Endpoint] {
+        &self.left
+    }
+    pub fn targets(&self) -> &[Endpoint] {
+        &self.right
+    }
+    pub fn witnesses(&self) -> impl ExactSizeIterator<Item = Witness<'_>> {
+        self.hits.iter().map(|hit| Witness { db: self, hit })
+    }
+    /// Expand in sorted source-major occurrence order only on demand.
+    pub fn pairs(&self) -> impl Iterator<Item = (usize, usize, Witness<'_>)> {
+        self.hits
+            .chunk_by(|a, b| a.left == b.left)
+            .flat_map(move |strip| {
+                strip[0].left.clone().flat_map(move |i| {
+                    strip.iter().flat_map(move |hit| {
+                        hit.right
+                            .clone()
+                            .map(move |j| (i, j, Witness { db: self, hit }))
+                    })
+                })
+            })
+    }
+}
+
+impl Witness<'_> {
+    pub fn rectangle(&self) -> (Range<usize>, Range<usize>) {
+        (self.hit.left.clone(), self.hit.right.clone())
+    }
+    pub fn edges(&self) -> usize {
+        self.hit.meeting.edges()
+    }
+    /// Number of interior IDs before and after the meeting head.
+    pub fn sides(&self) -> [usize; 2] {
+        self.hit.meeting.sides()
+    }
+    pub fn path(&self, i: usize, j: usize, out: &mut Vec<u64>) -> bool {
+        let h = self.hit;
+        if !h.left.contains(&i) || !h.right.contains(&j) {
+            return false;
+        }
+        out.push(self.db.left[i].0);
+        h.meeting
+            .interior(&self.db.forward[h.a], &self.db.reverse[h.b], out);
+        out.push(self.db.right[j].0);
+        true
+    }
+}
+
+fn bank(
+    trace: bool,
+    demand: &Demand,
+    backward: bool,
+    budget: &mut Budget,
+) -> Result<Vec<Cursor>, Failure> {
+    let mut out = Vec::new();
+    for i in 0..demand.len() {
+        let cursor = Cursor::seed(demand.heads(i), backward, trace, budget)?;
+        budget.push(&mut out, cursor)?;
+    }
+    Ok(out)
+}
+
+struct Request<'a> {
+    predicate: u64,
+    left: &'a [Endpoint],
+    right: &'a [Endpoint],
+    lanes: [bool; 2],
+    trace: bool,
+}
+impl Request<'_> {
+    fn evaluate(
+        &self,
+        db: &Relation,
+        budget: &mut Budget,
+        w: &mut Work,
+    ) -> Result<Product, Failure> {
+        if !self.trace
+            && (!self.left.iter().any(|e| e.1 != 0) || !self.right.iter().any(|e| e.1 != 0))
+        {
+            return Ok(Product::default());
+        }
+        let mut product = Product::default();
+        let p = self.predicate;
+        let start = w.read_bytes;
+        let terms = db.predicate_terms(p, w);
+        product.stats.setup_bytes[0] = w.read_bytes - start;
+        if !self.trace && terms.is_empty() {
+            return Ok(product);
+        }
+        let before = w.read_bytes;
+        let left = Demand::group(
+            self.left,
+            |s, emit, w| {
+                product.stats.distinct[0] += 1;
+                db.source_signature(&terms, s, emit, w)
+            },
+            budget,
+            w,
+        )?;
+        product.stats.setup_bytes[1] = w.read_bytes - before;
+        let before = w.read_bytes;
+        let right = Demand::group(
+            self.right,
+            |t, emit, w| {
+                product.stats.distinct[1] += 1;
+                db.object_signature(p, t, emit, w)
+            },
+            budget,
+            w,
+        )?;
+        product.stats.setup_bytes[2] = w.read_bytes - before;
+        let graph = Graph::new(db, terms);
+        product.stats.classes = [left.len(), right.len()];
+        if (0..left.len()).any(|i| !left.heads(i).is_empty())
+            && (0..right.len()).any(|j| !right.heads(j).is_empty())
+        {
+            let mut forward = bank(self.trace, &left, false, budget)?;
+            let mut reverse = bank(self.trace, &right, true, budget)?;
+            product.stats.seeded =
+                [&forward, &reverse].map(|side| side.iter().map(Cursor::visits).sum());
+            for (a, x) in forward.iter_mut().enumerate() {
+                let (l, source) = left.block(a);
+                for (b, y) in reverse.iter_mut().enumerate() {
+                    let mut search = Search::new(&graph, self.lanes, &mut product.stats, budget, w);
+                    let Some(meeting) = search.meet(x, y)? else {
+                        continue;
+                    };
+                    let (r, target) = right.block(b);
+                    let mass = source.checked_mul(target).ok_or(Failure::Overflow)?;
+                    product.count = product.count.checked_add(mass).ok_or(Failure::Overflow)?;
+                    product.stats.rectangles += 1;
+                    if self.trace {
+                        budget.push(
+                            &mut product.hits,
+                            Hit {
+                                left: l.clone(),
+                                right: r,
+                                a,
+                                b,
+                                meeting,
+                            },
+                        )?;
+                    }
+                }
+            }
+            product.stats.reached =
+                [&forward, &reverse].map(|side| side.iter().map(Cursor::visits).sum());
+            if self.trace {
+                for cursor in forward {
+                    budget.push(&mut product.forward, cursor.trace())?;
+                }
+                for cursor in reverse {
+                    budget.push(&mut product.reverse, cursor.trace())?;
+                }
+            }
+        }
+        if self.trace {
+            product.left = left.take();
+            product.right = right.take();
+        }
+        Ok(product)
+    }
+
+    fn run(&self, db: &Relation, limit: usize, w: &mut Work) -> Result<Product, Failure> {
+        let mut budget = Budget::new(limit);
+        let result = self.evaluate(db, &mut budget, w);
+        let bound = budget.finish(w);
+        let mut product = result?;
+        product.stats.reserved = bound;
+        Ok(product)
+    }
+}
+
+impl Policy {
+    fn lanes(self) -> [bool; 2] {
+        [self != Self::Reverse, self != Self::Forward]
+    }
+    /// Compute the checked count and one shortest chain per positive
+    /// rectangle. The limit charges requested capacities, including
+    /// superseded arrays. Caller-owned inputs and path buffers are separate.
+    pub fn product(
+        self,
+        db: &Relation,
+        predicate: u64,
+        left: &[Endpoint],
+        right: &[Endpoint],
+        limit: usize,
+        w: &mut Work,
+    ) -> Result<Product, Failure> {
+        Request {
+            predicate,
+            left,
+            right,
+            lanes: self.lanes(),
+            trace: true,
+        }
+        .run(db, limit, w)
+    }
+
+    /// The same search without parent links, witness storage or
+    /// expanding the endpoint product into individual bindings.
+    pub fn total(
+        self,
+        db: &Relation,
+        predicate: u64,
+        left: &[Endpoint],
+        right: &[Endpoint],
+        limit: usize,
+        w: &mut Work,
+    ) -> Result<(u128, Stats), Failure> {
+        let result = Request {
+            predicate,
+            left,
+            right,
+            lanes: self.lanes(),
+            trace: false,
+        }
+        .run(db, limit, w)?;
+        Ok((result.count, result.stats))
+    }
+}
+
+#[cfg(test)]
+mod tests;

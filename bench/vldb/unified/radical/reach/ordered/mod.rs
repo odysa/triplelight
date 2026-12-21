@@ -4,6 +4,7 @@
 mod budget;
 mod frontier;
 mod neighbors;
+pub mod paired;
 mod shared;
 mod support;
 
