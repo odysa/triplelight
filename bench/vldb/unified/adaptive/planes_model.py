@@ -15,6 +15,10 @@ def packed(n,max_value):
     return 5+8*words(n*max_value.bit_length())
 
 
+def axis_cost(labels):
+    return 8+packed(len(labels),max(labels)-min(labels)+1-len(labels))
+
+
 def band_width(pairs,rows,columns):
     """Recompute serialized width for every admissible band height."""
     n = len(pairs)
@@ -39,8 +43,11 @@ def scan(edges,rows,columns,ranks,planes):
     codomain = {y:columns.get(y,0) for y in objects}
     selected = reduce(or_,codomain.values(),0)
     active = {m&selected for m in domain}-{0}
+    charged = 1+axis_cost(labels)
+    if any(domain):
+        charged += axis_cost(objects)
     if not active:
-        return
+        return charged
     pairs = [(xrank[x],y) for x,y in edges]
     b = band_width(pairs,len(labels),len(objects))
     ranks.update(projected=len(active),
@@ -51,6 +58,9 @@ def scan(edges,rows,columns,ranks,planes):
     planes.update(projected=1,row_labels=sum(map(bool,domain)),column_labels=sum(map(bool,codomain.values())),
                   terminals=words(len(pairs)),budget=b*words(len(pairs)))
     order = sorted(pairs,key=lambda p:(p[0]>>b,p[1],p[0]))
+    groups = 1+((len(labels)-1)>>b)
+    tags = len({(x>>b,y) for x,y in pairs})
+    charged += 1+packed(groups,len(edges)-groups)+packed(tags,len(objects)-1)
     for start in range(0,len(order),64):
         chunk = order[start:start+64]
         union = reduce(or_,(codomain[y] for _,y in chunk),0)
@@ -70,22 +80,31 @@ def scan(edges,rows,columns,ranks,planes):
                     lowest = min(lowest,k)
             deliveries.add((lowest,x>>lowest,y,domain[x]&codomain[y]))
         planes.update(planes=len(loaded),route_writes=sum(m.bit_count() for _,_,_,m in deliveries))
+        charged += 8*(1+len(loaded))
+    return charged
 
 
-def forecast(source,queries,n,cap,mode):
+def registry(source,queries):
     stars = {(s,a):[] for s,p,_,r in queries for a in (p,r)}
     for s,p,o in join_model.triples(source):
         if (s,p) in stars:
             stars[s,p].append(o)
     rows = defaultdict(Counter)
     columns = defaultdict(Counter)
+    tasks = defaultdict(list)
     for i,(s,p,q,r) in enumerate(queries):
         xs = [x for x in stars[s,p] if (x,q) not in stars]
         if xs and stars[s,r]:
+            tasks[q].append((xs,stars[s,r]))
             for x in xs:
                 rows[q][x] |= 1<<i
             for y in stars[s,r]:
                 columns[q][y] |= 1<<i
+    return rows,columns,tasks
+
+
+def forecast(source,queries,n,cap,mode):
+    rows,columns,_ = registry(source,queries)
     ranks = Counter(projected=0,row_labels=0,column_labels=0,terminals=0,planes=0,budget=0,route_writes=0)
     planes = ranks.copy()
     with source.open("rb") as data:

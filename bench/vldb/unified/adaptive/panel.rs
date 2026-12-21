@@ -508,6 +508,9 @@ fn main() {
             | "many_cut"
             | "many_ranks"
             | "many_planes"
+            | "many_sweep"
+            | "many_proof"
+            | "many_admit"
     ) {
         let trace = args.next().unwrap();
         assert!(args.next().is_none());

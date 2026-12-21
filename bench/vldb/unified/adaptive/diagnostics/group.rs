@@ -74,6 +74,9 @@ pub(crate) fn probe(image: &str, method: &str, trace: &str) -> io::Result<()> {
         "many_cut" => batch(&mut archive, &queries, Sharing::Cut, &mut t, &mut emit)?,
         "many_ranks" => batch(&mut archive, &queries, Sharing::Ranks, &mut t, &mut emit)?,
         "many_planes" => batch(&mut archive, &queries, Sharing::Planes, &mut t, &mut emit)?,
+        "many_sweep" => batch(&mut archive, &queries, Sharing::Sweep, &mut t, &mut emit)?,
+        "many_proof" => batch(&mut archive, &queries, Sharing::Proof, &mut t, &mut emit)?,
+        "many_admit" => batch(&mut archive, &queries, Sharing::Admit, &mut t, &mut emit)?,
         _ => unreachable!(),
     };
     let ns = clock.elapsed().as_nanos();
@@ -108,6 +111,11 @@ pub(crate) fn probe(image: &str, method: &str, trace: &str) -> io::Result<()> {
         terminals,
         planes,
         budget,
+        considered,
+        qualified,
+        floor,
+        cap,
+        measured,
     } = stats;
     let Join {
         anchor_leaves,
@@ -120,7 +128,7 @@ pub(crate) fn probe(image: &str, method: &str, trace: &str) -> io::Result<()> {
         self_hits,
     } = join;
     println!(
-        r#"{{"ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"images":{images},"directory":{directory},"leaves":{leaves},"anchor_leaves":{anchor_leaves},"saved_leaves":{saved_leaves},"saved_bytes":{saved_bytes},"deferred":{deferred},"reused":{reused},"projected":{projected},"axis_checks":{axis_checks},"self_hits":{self_hits},"unique_stars":{unique_stars},"known_rows":{known_rows},"cross_hits":{cross_hits},"row_labels":{row_labels},"column_labels":{column_labels},"baseline":{baseline},"shared_classes":{shared_classes},"route_writes":{route_writes},"vertices":{vertices},"arcs":{arcs},"terminals":{terminals},"planes":{planes},"budget":{budget},"decoded":{},"sorted":{},"buffered":{},"local_read_bytes":{}}}"#,
+        r#"{{"ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"images":{images},"directory":{directory},"leaves":{leaves},"anchor_leaves":{anchor_leaves},"saved_leaves":{saved_leaves},"saved_bytes":{saved_bytes},"deferred":{deferred},"reused":{reused},"projected":{projected},"axis_checks":{axis_checks},"self_hits":{self_hits},"unique_stars":{unique_stars},"known_rows":{known_rows},"cross_hits":{cross_hits},"row_labels":{row_labels},"column_labels":{column_labels},"baseline":{baseline},"shared_classes":{shared_classes},"route_writes":{route_writes},"vertices":{vertices},"arcs":{arcs},"terminals":{terminals},"planes":{planes},"budget":{budget},"considered":{considered},"qualified":{qualified},"floor":{floor},"cap":{cap},"measured":{measured},"decoded":{},"sorted":{},"buffered":{},"local_read_bytes":{}}}"#,
         w.decoded, w.sorted, w.buffered, w.read_bytes
     );
     for (i, (d, witnesses)) in records.into_iter().enumerate() {

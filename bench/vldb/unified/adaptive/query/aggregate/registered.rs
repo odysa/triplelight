@@ -32,8 +32,7 @@ struct Local {
 }
 
 impl Local {
-    fn lookup(axis: &Axis, owners: &[(u64, u64)], labels: bool, w: &mut Work) -> Self {
-        w.read_bytes += 4;
+    fn lookup(axis: &Axis, owners: &[(u64, u64)], labels: bool, sweep: bool, w: &mut Work) -> Self {
         let n = axis.len();
         let mut result = Self {
             union: 0,
@@ -42,11 +41,6 @@ impl Local {
             hits: 0,
         };
         w.buffered += (result.masks.len() + result.ids.len()) as u64;
-        let low = axis.id(0, w);
-        let high = axis.id(n - 1, w);
-        let first = owners.partition_point(|&(k, _)| k < low);
-        let last = owners.partition_point(|&(k, _)| k <= high);
-        let slice = &owners[first..last];
         let mut add = |rank: usize, id: u64, mask: u64| {
             result.union |= mask;
             result.masks[rank] = mask;
@@ -55,6 +49,25 @@ impl Local {
             }
             result.hits += 1;
         };
+        if sweep {
+            let mut next = 0;
+            for (rank, id) in axis.sweep(w).enumerate() {
+                next += owners[next..].partition_point(|&(k, _)| k < id);
+                let Some(&(k, mask)) = owners.get(next) else {
+                    break;
+                };
+                if id == k {
+                    add(rank, id, mask);
+                }
+            }
+            return result;
+        }
+        w.read_bytes += 4;
+        let low = axis.id(0, w);
+        let high = axis.id(n - 1, w);
+        let first = owners.partition_point(|&(k, _)| k < low);
+        let last = owners.partition_point(|&(k, _)| k <= high);
+        let slice = &owners[first..last];
         if high - low == n as u64 - 1 {
             for &(id, mask) in slice {
                 add((id - low) as usize, id, mask);
@@ -92,6 +105,12 @@ pub(crate) struct Projection {
     pub(crate) budget: u64,
 }
 
+impl Rectangle<'_> {
+    pub(crate) fn can_sweep(&self) -> bool {
+        self.0.len() == 1 && matches!(self.0[0].grid, Matrix::Bands(_))
+    }
+}
+
 impl Owners {
     pub(crate) fn new<'a>(
         requests: impl Iterator<Item = (usize, &'a [u64], &'a [u64])>,
@@ -115,16 +134,18 @@ impl Owners {
         &self,
         view: &Rectangle<'_>,
         fused: bool,
+        sweep: bool,
         w: &mut Work,
         mut emit: impl FnMut(u64, u64, u64),
     ) -> Projection {
         let mut stats = Projection::default();
         for part in view.0 {
-            let xs = Local::lookup(&part.axes[0], &self.rows, false, w);
+            w.read_bytes += u64::from(sweep);
+            let xs = Local::lookup(&part.axes[0], &self.rows, false, sweep, w);
             if xs.union == 0 {
                 continue;
             }
-            let ys = Local::lookup(&part.axes[1], &self.columns, true, w);
+            let ys = Local::lookup(&part.axes[1], &self.columns, true, sweep, w);
             if xs.union & ys.union == 0 {
                 continue;
             }
@@ -133,7 +154,7 @@ impl Owners {
                 stats.rows += xs.hits;
                 stats.columns += ys.hits;
                 let (terminals, planes, budget) =
-                    bands.owned(&xs.masks, &ys.masks, w, |target, owners, n| {
+                    bands.owned(&xs.masks, &ys.masks, sweep, w, |target, owners, n| {
                         emit(ys.ids[target], owners, n)
                     });
                 stats.terminals += terminals;
@@ -229,9 +250,11 @@ fn masks_cover_zero_widths_unaligned_bands_and_multiword_targets() {
         index.write(&mut image).unwrap();
         let loaded = Relation::open(&image).unwrap();
         let rect = loaded.rectangle(17, &mut w).unwrap();
-        for fused in [true, false] {
+        assert_eq!(rect.can_sweep(), bits.is_some());
+        for (fused, sweep) in [(true, true), (true, false), (false, false)] {
+            let before = w.read_bytes;
             let mut observed = BTreeMap::<(usize, u64), u64>::new();
-            let stats = registry.project(&rect, fused, &mut w, |y, mut lanes, n| {
+            let stats = registry.project(&rect, fused, sweep, &mut w, |y, mut lanes, n| {
                 assert!(lanes != 0 && n > 0);
                 while lanes != 0 {
                     let i = lanes.trailing_zeros() as usize;
@@ -239,6 +262,9 @@ fn masks_cover_zero_widths_unaligned_bands_and_multiword_targets() {
                     lanes &= lanes - 1;
                 }
             });
+            if sweep && bits.is_some() {
+                assert!(w.read_bytes - before <= image.len() as u64);
+            }
             assert_eq!(observed, truth, "bits={bits:?} fused={fused}");
             let terminals = if fused && bits.is_some() {
                 rows.len().div_ceil(64)
@@ -250,7 +276,7 @@ fn masks_cover_zero_widths_unaligned_bands_and_multiword_targets() {
             assert!(stats.planes <= stats.budget);
         }
         let mut total = 0;
-        let result = all.project(&rect, true, &mut w, |_, m, n| {
+        let result = all.project(&rect, true, rect.can_sweep(), &mut w, |_, m, n| {
             assert_eq!(m, 1 << 63);
             total += n;
         });
