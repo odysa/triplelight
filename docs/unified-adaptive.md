@@ -5138,3 +5138,298 @@ done
 
 All 53 Rust panel tests and 56 Python tests passed, including the
 shared-host ledger replay. Both code structure checks passed.
+
+## Revision 34. Move endpoint ownership out of individual matrices
+
+The external grid often opens many matrices to answer a narrow
+SP request. The bounding box says which subjects might occur
+but only a local label array can prove absence. Move this array
+into an endpoint-major relation over neighboring strips. A
+matrix remains at its original physical position in the ordering
+of strips. Its edges now refer to local ranks on the selected
+coordinate. A single grouped page can reject many matrices before
+the first payload read.
+
+```text
+Before   64-way parent → global corners of each strip
+                     ↘ S labels + O labels + edge matrix per P
+
+After    64-way parent → same global corners + optional group extent
+                     ↘ (global label, owner strip) ordered by label
+                         → select surviving rank domains
+                         → ordinal S + global O + unchanged matrix
+                           or global S + ordinal O + unchanged matrix
+                         → restore global IDs before heap comparisons
+Fallback                → unchanged independent strip
+```
+
+Shared physical groups and logical scan units have separate
+boundaries. The latter still contain K triples except at the
+end. A group can include different predicates provided each
+strip has exactly one. Each strip can lend S, lend O, or keep
+both arrays. The prototype lends at most one axis at a time.
+The uppercase term *owner* below refers to a strip with at
+least one edge incident on an endpoint. Repeated labels in
+different strips remain separate incidences.
+
+### Precedents and boundary of the experiment
+
+[Grabowski and Bieniecki, Algorithm 2](https://arxiv.org/pdf/1006.0809#page=7)
+merge graph neighbor lists, store a sorted distinct union and
+encode list membership using masks or gaps between bits.
+[Ottaviano and Venturini, §§2–4](https://pages.di.unipi.it/rossano/assets/pdf/papers/SIGIR14.pdf#page=2)
+study partitioning an ordered sequence for Elias–Fano storage,
+including variable block sizes and minimizing encoded size.
+These are precedents for the membership representation and
+partition objective. Neither primitive is a novelty claim.
+
+The experiment tests a particular physical invariant. Within a
+fixed radix parent, the original descriptor extrema and two
+per-strip counts suffice to price every possible transfer before
+constructing any incidence list. A transfer exchanges local
+labels for an exact access path, leaves the original edge
+matrix bytes intact and preserves all six logical orders.
+The one-owner control measures how much of the outcome is
+already available through a different local label encoding.
+
+### Physical specification
+
+The [writer](../bench/vldb/unified/adaptive/paged/build/group.rs)
+uses the same strict SPO input and rank windows as revision 17,
+with equal demands and the anchored matrix policy. Modes `solo`
+and `pooled` use the declared count, with maximum group widths
+one and 64 respectively. Mode `streamed` uses doubling epochs
+and maximum width 64. Controls `auto` and `online` use the
+same strip schedules with both coordinates stored locally.
+
+The footer magic is `TLAXIS01`. Upper directories retain
+their old layout. In a first-level child descriptor the low
+32 bits of the length word give the byte count of that strip's
+`TLTILE01` body, which must fit in a nonzero u32. The high
+32 bits are zero unless a grouped page immediately precedes
+that body. In the high word, bits 0–5 give h−1 for h owners,
+bit 6 chooses O when set and S otherwise, and bits 7–31 give
+the additional page length. A group uses h consecutive sibling
+strips from that starting position. No group crosses a radix
+parent. A file with one strip has no parent, so it keeps
+both original coordinates. The group field adds no bytes.
+All parent subtree lengths count the actual stored bytes.
+The high word is protected by the parent checksum.
+
+Let m be the least endpoint on the selected axis across those
+h strips. For owner a in [0,h) insert one position
+
+```text
+x = (label − m) h + a
+```
+
+for each distinct selected label in that strip. There are Q
+positions with h ≤ Q ≤ 2²⁰. Sort only within the selected group,
+using u128 for positions. In ascending order define yᵢ = xᵢ−i.
+This is a nondecreasing sequence with last value
+
+```text
+D = maxₐ ((highₐ − m) h + a) + 1 − Q.
+```
+
+The [incidence page](../bench/vldb/unified/adaptive/paged/atlas.rs)
+contains Q as little-endian u32, all low b bits of yᵢ in order,
+then a bit vector with ones at i + ⌊yᵢ/2ᵇ⌋. Fields use low bits
+first without intermediate padding. Zero-pad the last byte
+and append the same eight-byte checksum used for directories.
+The byte count is exactly
+
+```text
+P = 12 + ⌈(Q (1+b) + ⌊D/2ᵇ⌋) / 8⌉
+b = ⌊log₂ max(1, ⌊D/Q⌋)⌋.
+```
+
+Increasing b by one changes the bit count by
+Q−⌈⌊D/2ᵇ⌋/2⌉. This is nondecreasing and crosses zero at the
+stated width, allowing ties. Q and the old directory determine
+the width and both field lengths. Recover yᵢ from the ith one
+and the low bits, then xᵢ. Division by h restores the offset
+from m and the remainder identifies the owner. For each owner,
+labels emerge in strictly increasing original order. The reader
+checks checksums, lengths, extrema, bounds and monotonicity.
+This is a local experimental image with corruption checks.
+The checksums provide no authentication.
+
+For a pure strip with d distinct labels the original field held
+13 header bytes and
+
+```text
+W = 8 ⌈d · bit_length(high − low + 1 − d) / 64⌉
+```
+
+gap bytes. After the exchange the coordinate is [0,d), so W
+becomes zero. The 13 bytes remain, including a zero first ID.
+The companion coordinate, predicate, matrix and framing sizes
+are unchanged. The strictly increasing remapping preserves
+all row and column ranks and every local matrix decision under
+the constant demand used here. Each group therefore saves
+Σ W − P bytes. The experiment charges all incidence bits to
+navigation, including their endpoint information. It charges
+the 12-byte count and check to framing. There are no extra
+edge payloads.
+
+### Placement, execution and bounds
+
+For a parent with m′ ≤ 64 strips, let B(i) maximize savings on
+the suffix from i. Set B(m′)=0. Choose the best of skipping
+strip i at B(i+1) and every admissible interval [i,j) with
+one axis at Σ W − P + B(j). Every disjoint placement has
+exactly one of these first steps. A strict improvement is
+required to replace an existing choice. The direct layout is
+always feasible, so the chosen file cannot exceed the direct
+file length within the stated representable dimensions.
+
+For each start and side, maintain the minimum ID, the maximum
+pair (ID, owner), Q and Σ W while extending the right boundary.
+These quantities suffice to calculate the exact price in
+constant time per candidate. This takes O(m′²) work and O(m′)
+planner words per parent. Sorting labels and mapping ranks
+cost O(m′ K log(K+1)) in the prototype. Only winning groups
+build the endpoint-major sequence, with O(Q log(Q+1)) work
+per group. The extra builder buffer is one parent of at most
+64 K rows with both endpoint lists and one selected incidence
+page. The source window and directory carry chain are separate.
+There is no global endpoint sort or spill.
+
+The [projected cursor](../bench/vldb/unified/adaptive/paged/read/projection.rs)
+first applies the ordinary global corner test. If any candidate
+in a group survives, it reads that group's page once and
+decodes its endpoint arrays. For a fixed endpoint, binary
+search its local array and reject the leaf if absent. For an
+interval, use lower bounds on both ends, respecting an open
+upper endpoint. A seek can stop at the first response. Every
+ordinal comparison is order preserving within a strip.
+Resumption keys remain local. Staged triples and heap keys
+use restored global IDs, so comparisons between different
+owners are valid. Consumers of a bare ordinal tile must keep
+its enclosing directory context. Bypassing the projected cursor
+would reinterpret ranks as global IDs. Direct page-cache,
+compressed star and deferred-join paths do not support this
+new format. The prototype rejects direct first-level selection.
+
+For a complete query let C be the candidate strips from the
+old corner test, A the surviving subset, and G(C) the touched
+groups. Let Lᵢ be the original strip bytes and Wᵢ zero for
+an independent strip. At batch ≥ K the file read is
+
+```text
+directory bytes + Σ over G(C) of P + Σ over A of (Lᵢ − Wᵢ).
+```
+
+Seeks count the directory calls, touched groups and surviving
+strips. These are upper bounds under early cancellation. Full
+scans read every file byte once. Every group decode costs
+O(Q) word work at fixed ID width. Local searches cost O(log d)
+and each returned rank takes O(1) to restore. This implementation
+keeps decoded ID arrays until their strip has been consumed.
+The heap therefore holds additional array capacities of up
+to O(K) per queued strip without increasing the row count.
+A directory expansion also needs up to a parent's temporary
+arrays. The meter reports queue capacity including the
+retained projections. RSS includes temporary allocations.
+The comparison uses the same executable with one optional
+projection pointer per heap entry in both arms.
+
+### Matched observations
+
+The [driver](../bench/vldb/unified/adaptive/axis_panel.py)
+used source `1d7db74271bddcde5e40131b22ea4431c0b5eb71`.
+The [independent decoder](../bench/vldb/unified/adaptive/axis_check.py)
+restored global coordinate fields, rebuilt directory offsets,
+recomputed all checksums and matched the original file SHA-256
+for every transfer arm. It also recomputed the optimal price by
+a prefix recurrence using the opposite traversal direction.
+The [ledgers](../bench/vldb/unified/adaptive/evidence/) are
+named `axes-{case}-{K}-v34.jsonl`. The two real training dumps
+share the case label `real`. Input vocabulary bytes, where
+available, are unchanged and recorded in each header. File
+bytes below are for the relation alone.
+
+Each SP or PO read total covers four sampled pair queries in
+one logical order with fresh handles. The same queries run on
+each arm. These totals illustrate the direction of an effect
+on this particular packet. They cannot estimate a tail latency
+or a general workload distribution.
+
+| Dataset | K | Placement | File bytes | SP bytes | SP seeks | PO bytes | Peak queue bytes |
+|---|---:|---|---:|---:|---:|---:|---:|
+| Ontology | 128 | Local | 397,608 | 104,424 | 153 | 182,484 | 365,568 |
+| Ontology | 128 | One owner | 356,936 | 38,973 | 160 | 179,375 | 836,448 |
+| Ontology | 128 | Pooled | 351,853 | 38,444 | 30 | 301,692 | 836,448 |
+| Citations | 128 | Local | 1,604,860 | 159,000 | 268 | 628,864 | 728,064 |
+| Citations | 128 | One owner | 1,462,523 | 87,482 | 386 | 613,732 | 3,175,072 |
+| Citations | 128 | Pooled | 1,432,329 | 78,108 | 126 | 981,854 | 3,174,560 |
+| Skew | 128 | Local | 8,018,188 | 264,036 | 239 | 686,944 | 2,067,456 |
+| Skew | 128 | One owner | 7,622,354 | 194,541 | 250 | 681,099 | 6,370,208 |
+| Skew | 128 | Pooled | 7,562,454 | 192,563 | 77 | 956,713 | 6,438,080 |
+| Citations | 256 | Local | 1,329,300 | 200,280 | 205 | 382,920 | 479,232 |
+| Citations | 256 | One owner | 1,158,566 | 111,515 | 300 | 363,722 | 2,868,672 |
+| Citations | 256 | Pooled | 1,144,079 | 102,947 | 118 | 582,367 | 2,868,672 |
+
+The one-owner control explains most of the absolute file
+savings. Pooling adds a 5,083-byte gain on ontology and 30,194
+on citations at K = 128. Its larger effect is reducing calls
+when disjoint skips share a single proof of membership. On
+ontology the SP packet went from 141 strip reads to 11 under
+both transfer policies. The pooled arm could answer with 30
+total seeks while the single-owner arm needed 160. The same
+aggressive grouping increased PO bytes 65% relative to local
+axes, SO bytes from 36,548 to 50,718, and four complete SPO
+hits from 22,664 to 36,320. At K = 256 the known-length skew
+file fell from 5,777,056 to 5,233,147 bytes but the build
+took 571 ms versus 255 ms for local axes.
+
+The declared-length cube, thin and interleaved graphs admitted
+no transfer at K = 128. Wide labels admitted 7,812 pages but
+every page had just one owner. SP calls almost doubled, from
+246 to 476, with zero additional strip rejections. Wide
+labels also had the largest retained array charge, 8,120,128
+bytes. The online citations result ran counter to the
+declared-length PO regression. Its PO packet fell from 784,328
+to 761,592 bytes at K = 128 while SP seeks increased from 122
+to 148. The full scan row counts and maximum pending rows
+were identical to their matched controls throughout.
+
+Shared-host build time on ontology rose from 14.77 to 16.91
+ms, with process peak RSS from 4,521,984 to 5,226,496 bytes.
+On citations these went from 70.39 to 91.30 ms and 4,571,136
+to 5,423,104 bytes. Summed times across its six scans rose
+from 408 to 534 ms. All timings are diagnostics, including
+those favoring a new arm. The process peak includes the
+verification pass. These runs provide no cold-cache or
+production server claim.
+
+All 55 builds compared their SPO results to raw rows on disk.
+The 330 full scans matched independently sorted hashes. All
+6,600 complete, absent, pair, unit and early-stop probes
+agreed with raw answers. The non-stopping probes exactly
+matched the file byte and seek forecasts. Early stops stayed
+within them. The queue and opposite-direction regressions
+motivate an admission rule based on the cost to an individual
+request in addition to the size of a complete file.
+
+```sh
+for k in 128 256
+do
+    cases=(real skew braid)
+    if [ "$k" = 128 ]; then cases=(real skew cube braid thin wide); fi
+    for tag in "${cases[@]}"
+    do
+        packet=("$tag")
+        if [ "$tag" = real ]; then packet=(ontology citations); fi
+        name="$new/axes-$tag-$k-v34.jsonl"
+        python3 -B "$d/axis_panel.py" "$name" --input "$registered_dumps" --binary /tmp/tl-panel --online --caps "$k" --cases "${packet[@]}"
+        python3 -B "$d/axis_panel.py" "$name" --replay
+    done
+done
+```
+
+The panel passed 56 Rust tests. All 59 Python tests passed, including
+the 55-archive replay and independent width and placement checks.
+Clippy, the standalone structure check and repository structure
+check passed.
