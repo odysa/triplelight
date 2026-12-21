@@ -17,7 +17,7 @@ class Stats:
     clauses: int = 0
 
 
-class _Prefixes:
+class Prefixes:
     def __init__(self, resize, stats):
         self._resize = resize
         self._stats = stats
@@ -83,7 +83,7 @@ def serve(rows, capacity, policy, test, resize):
     limit, _ = limits(capacity, policy)
     pairs = 0 if policy == "cut" else capacity // 2
     stats = Stats()
-    live = _Prefixes(resize, stats)
+    live = Prefixes(resize, stats)
     frontier = Frontier(policy)
     first = 0
     answers = []

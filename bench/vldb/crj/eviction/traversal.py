@@ -48,7 +48,7 @@ class _Cursor:
             self._advance()
 
 
-def execute(graph, rows, capacity, policy, *, plus=True, inverse=False, meeting=True):
+def execute(graph, rows, capacity, policy, *, plus=True, inverse=False, meeting=True, scheduler=serve):
     """Return one Boolean per binding and the full event charge, including replay."""
     edges = graph.orient(inverse)
     active = {}, {}
@@ -76,4 +76,4 @@ def execute(graph, rows, capacity, policy, *, plus=True, inverse=False, meeting=
             return False
         return None
 
-    return serve(rows, capacity, policy, test, resize)
+    return scheduler(rows, capacity, policy, test, resize)
