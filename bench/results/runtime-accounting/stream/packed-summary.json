@@ -1,0 +1,47 @@
+{
+  "raw": {
+    "aborted": 398208,
+    "limit": 6,
+    "ok": 16,
+    "per_case": {
+      "dense": 2304,
+      "full": 49272,
+      "group": 82120,
+      "left": 98400,
+      "right": 98400,
+      "short": 49272,
+      "sort": 49272
+    },
+    "spill": 1260896
+  },
+  "tag": {
+    "aborted": 98748,
+    "limit": 6,
+    "ok": 16,
+    "per_case": {
+      "dense": 384,
+      "full": 49272,
+      "group": 20370,
+      "left": 24495,
+      "right": 24495,
+      "short": 49272,
+      "sort": 12222
+    },
+    "spill": 460536
+  },
+  "typed": {
+    "aborted": 98748,
+    "limit": 6,
+    "ok": 16,
+    "per_case": {
+      "dense": 384,
+      "full": 49272,
+      "group": 20370,
+      "left": 24495,
+      "right": 24495,
+      "short": 12318,
+      "sort": 12222
+    },
+    "spill": 386628
+  }
+}

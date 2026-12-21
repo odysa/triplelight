@@ -209,6 +209,9 @@ model](../bench/vldb/spill/verify.py) recomputes the status, peak,
 bytes and row counters for every recorded attempt. Its fixed writer
 descriptor size applies to the measured toolchain and host.
 
+A [separate spill codec experiment](runtime-packed.md) crosses the two join paths
+with packed ordinal records, including both dense refusals at 64 KiB.
+
 ## Reproduction
 
 Verify both frozen ledgers from a checkout containing this document.
