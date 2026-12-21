@@ -213,3 +213,39 @@ class UnaryFactors(unittest.TestCase):
         self.assertGreater(78 << 20, PREDICTED_PEAK)
         with self.assertRaises(ValueError):
             list(schedule(compact=True, boundary=True))
+
+    def test_compact_release_and_boundary_share_one_binary_and_the_old_physical_order(self):
+        folder = Path(__file__).resolve().parents[2] / "results/vldb-bound-selection"
+        first = folder/"compact.jsonl"
+        tight = folder/"boundary.jsonl"
+        self.assertEqual(digest(first.read_bytes()),
+                         "12cb8a3b873d9782f44c747bd6da7db23283952f63735c382d3ede58ca1c48bc")
+        self.assertEqual(digest(tight.read_bytes()),
+                         "b99fde387447da3c6ac5b2633e379bc5dbd8a75e246326957809ef642ac5d3d1")
+        starts = [json.loads(p.read_bytes().splitlines()[0]) for p in (first, tight)]
+        self.assertEqual(starts[0], {k: v for k, v in starts[1].items() if k != "predicted_peak"})
+        previous = [r for r in verify(folder/"unary.jsonl") if r["case"] == MIXED
+                    and r["arm"] == "both" and r["limits"] == "wide"]
+        full, boundary = verify(first), verify(tight)
+        self.assertEqual([r for r in full if r["arm"] == "both" and r["budget_mib"] == 1024], previous)
+        self.assertEqual([r["status"] for r in boundary], ["ok", "memory_limit", "memory_limit", "ok"])
+        self.assertEqual([r["status"] for r in full[4:]], ["memory_limit", "ok", "ok", "memory_limit"])
+        success = []
+        for r in full+boundary:
+            ledger = dict(zip(COLUMNS, r["ledger"]))
+            self.assertEqual(ledger["spill_bytes"], 0)
+            event, = r["trace"]
+            if r["status"] == "memory_limit":
+                self.assertEqual(event, dict(v=1, strategy="path-factor-decline", rows=0))
+                self.assertEqual(ledger["peak_reserved_bytes"], ledger["limit_bytes"])
+                self.assertNotIn("typed", r)
+            elif r["arm"] == "compact":
+                self.assertEqual((event["support"], event["support_probes"], event["exception_keys"]),
+                                 (8074, 115858, 4715))
+                self.assertEqual((event["calls"], event["terminal_tests"]), (1805530, 3548452))
+                self.assertEqual((event["survivors"], event["rows"]), (1187285, 1193507))
+                self.assertEqual(ledger.pop("limit_bytes"), r["budget_mib"] << 20)
+                self.assertEqual(ledger["peak_reserved_bytes"], PREDICTED_PEAK)
+                success.append((event, ledger))
+        self.assertEqual(len(success), 6)
+        self.assertTrue(all(item == success[0] for item in success))

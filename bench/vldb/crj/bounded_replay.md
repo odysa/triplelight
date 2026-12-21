@@ -153,3 +153,74 @@ Use a new private destination and replace the capture flag
 `--revision`. Run in order 78, 77, 77, 78 MiB and retain all outcomes.
 This check is conditional on having at least seven minutes left in
 the assigned read window at launch. It is a separate training panel.
+
+## Results
+
+The [eight paired attempts](../../results/vldb-bound-selection/compact.jsonl)
+use the worker built from `25d21bad`. The [four boundary
+attempts](../../results/vldb-bound-selection/boundary.jsonl) add the
+driver registration from `3c36b07d`. Both records carry the same
+worker SHA-256 and original panel checksum. The boundary panel
+started at 15:24:41 UTC on 21 December 2026, more than ten minutes
+before the assigned window closed.
+
+The ordinary weighted arm and the bounded arm each completed both
+1,024 MiB attempts. Every compact completion uses the same 8,074
+support keys and 115,858 logical support probes. Only 4,715 keys need
+a weight above one. The table avoids 1,187,285 recomputed weights
+and 2,332,352 terminal tests. The answer still includes every one
+of the 6,222 extra copies. Each completed run records 2,387,014 rows
+at materialized graph-pattern boundaries, two observations of the
+same 1,193,507-row result.
+
+| Quantity on a 1,024 MiB completion | Ordinary weighted | Compact |
+| --- | ---: | ---: |
+| Weight calls | 2,992,815 | 1,805,530 |
+| Terminal tests | 5,880,804 | 3,548,452 |
+| Surviving bindings | 1,187,285 | 1,187,285 |
+| Final rows | 1,193,507 | 1,193,507 |
+| Peak query reservations in bytes | 176,159,704 | 81,425,784 |
+
+The decrease of 94,733,920 bytes is 53.8% of the ordinary weighted
+peak. At 96 MiB both ordinary weighted attempts declined and then
+hit the query limit. Both compact attempts completed. Lowering the
+query limit left the successful compact ledger unchanged except
+for the limit field.
+
+Both 78 MiB attempts returned the full answer at exactly the
+predicted 81,425,784-byte peak. Both 77 MiB attempts declined and
+then hit the memory limit. The six compact completions across the
+two panels have identical ledger fields except for the limit, and
+identical operator counters. All eight successful responses across
+the two panels agree with the independent single-blank bag check
+and the original physical body hash. The reference comparison
+checks typed multiset equality after normalizing the sole blank
+label. The order comparison separately checks the SHA-256 of the
+complete original worker bytes, before label normalization. There
+is no external order oracle. All four failed attempts expose
+no partial answer. No attempt spilled, leaked scratch or retained
+a query reservation after return.
+
+This check locates an adjacent integer-MiB boundary for the tested
+implementation, input and representation. It does not locate an
+exact single-byte admission threshold on the real graph. The local
+triples, worker and results are the same between the two panels.
+The query was selected in light of the previous measurements.
+These observations cannot support a workload-wide success rate or
+an elapsed-time claim.
+
+### Checking the archived panels
+
+```sh
+python3 -B -m unittest bench.vldb.crj.test_unary_factors
+for panel in unary compact boundary
+do
+    python3 -B -m bench.vldb.crj.unary_factors verify \
+        "bench/results/vldb-bound-selection/$panel.jsonl" --hdt-answers "$HDT_ANSWERS"
+done
+```
+
+Set `HDT_ANSWERS` to the independent full reference described in
+[the original experiment](unary_factors.md). The tests also pin
+both public receipt checksums and check all successful typed
+answers against the recorded projection.
