@@ -89,7 +89,19 @@ pub(super) struct Roots<'a> {
 
 impl Roots<'_> {
     pub(super) fn next(&mut self, work: &mut Work, check: &dyn Fn()) -> Option<(TermId, u64)> {
-        let target = self.target?;
+        let root = self.seek(self.target?, work, check)?;
+        Some((root, self.degree(root, work)))
+    }
+
+    /// Seek distinct increasing roots. A common target lets the two
+    /// candidate streams skip intervals already known to be empty.
+    pub(super) fn seek(
+        &mut self,
+        target: TermId,
+        work: &mut Work,
+        check: &dyn Fn(),
+    ) -> Option<TermId> {
+        let target = target.max(self.target?);
         check();
         work.seeks += 1;
         let root = self
@@ -99,6 +111,12 @@ impl Roots<'_> {
         if root < target || root == UNBOUND {
             storage_failure(std::io::Error::other("invalid root seek"))
         }
+        self.target = root.0.checked_add(1).map(TermId);
+        Some(root)
+    }
+
+    /// Read a degree only if the selected schedule needs this key.
+    pub(super) fn degree(&mut self, root: TermId, work: &mut Work) -> u64 {
         let degree = if let [p] = self.keys {
             work.counts += 1;
             self.cursor
@@ -110,7 +128,6 @@ impl Roots<'_> {
         if degree == 0 {
             storage_failure(std::io::Error::other("empty source after root seek"))
         }
-        self.target = root.0.checked_add(1).map(TermId);
-        Some((root, degree))
+        degree
     }
 }
