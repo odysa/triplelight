@@ -69,7 +69,7 @@ def observed(samples):
     return data
 
 
-def replay_plan(folder, row, mode, job):
+def replay_plan(folder, row, mode, job, project=projection):
     mass, policy = mode.split("/")
     planned = policy != "scalar"
     raw = (folder / "trace").read_bytes()
@@ -80,12 +80,12 @@ def replay_plan(folder, row, mode, job):
         denied, = refusal
         require(not choices and int(denied[1]) > 0)
         require(row["memory"] is None or row["memory"]["refusals"] > 0)
-        row.update(selection="descriptor_refused", physical=projection(events))
+        row.update(selection="descriptor_refused", physical=project(events))
         return
     plan = inspect(raw, mass, planned, decisions)
     if plan is None:
         # A timeout can occur before the reader returns to the planner.
-        row.update(selection="unconfirmed", physical=projection(events),
+        row.update(selection="unconfirmed", physical=project(events),
                    provisional=Counter(choice["outcome"] for choice in choices))
         return
     log = plan["logical"]
@@ -106,7 +106,7 @@ def replay_plan(folder, row, mode, job):
     if log.get("heads_refused"):
         require(log["heads_refused"] == 1 and log["heads_bytes"] == 0 and not choices)
         require(row["memory"] is None or row["memory"]["refusals"] > 0)
-        row.update(selection="heads_refused", physical=projection(events), fallback=log)
+        row.update(selection="heads_refused", physical=project(events), fallback=log)
         return
     require(log.get("joined", 0) <= 1 and log.get("races", 0) == 0)
     width = job.width if log.get("joined") else 0
@@ -119,13 +119,13 @@ def replay_plan(folder, row, mode, job):
         row.update(decision=choices[0]["reason"], minimum=low)
     else:
         bounds = None
-    physical = projection(events, status, width, live, bounds)
+    physical = project(events, status, width, live, bounds)
     if status == "accepted":
         require(log["base_probes"] == width)
     row.update(logical=log, selection="direct" if mode == "direct/scalar" else status, physical=physical)
 
 
-def replay(folder, packet, mode, job):
+def replay(folder, packet, mode, job, *, route=None, project=projection):
     require(packet["query"] == digest(job.query) and packet["mode"] == mode)
     reply = packet["reply"]
     status = reply["status"]
@@ -147,7 +147,7 @@ def replay(folder, packet, mode, job):
             row.update(number=number)
             if job.expected is not None and number != job.expected:
                 row.update(status="mismatch")
-    replay_plan(folder, row, mode, job)
+    replay_plan(folder, row, route or mode, job, project)
     return row
 
 

@@ -1,0 +1,2028 @@
+{
+  "earlier": {
+    "checks": [
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "a84893903f6366a96c58693c61be067fca59c9fffa33b17fafead0f71fa9a94f"
+          },
+          "fence64": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "476c767d3c8611bcf8e8cd7425b8fb98fe317b8ec96637c1d822fe075bdb4373"
+          },
+          "full256": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "a84893903f6366a96c58693c61be067fca59c9fffa33b17fafead0f71fa9a94f"
+          },
+          "full64": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "476c767d3c8611bcf8e8cd7425b8fb98fe317b8ec96637c1d822fe075bdb4373"
+          },
+          "hybrid256": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "a84893903f6366a96c58693c61be067fca59c9fffa33b17fafead0f71fa9a94f"
+          },
+          "hybrid64": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "476c767d3c8611bcf8e8cd7425b8fb98fe317b8ec96637c1d822fe075bdb4373"
+          }
+        },
+        "count": 10241,
+        "inputs": [
+          8193,
+          4097
+        ],
+        "live": 4097,
+        "query": "d499324196d1447cdbfcb9a34db3a500f88b43fe278efd2b48532e6e47ca072f"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "734441768d12e1ea9069c2885ad1a620d05cfe61ca28fe2c5f4960cabdb6adb9"
+          },
+          "fence64": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7872701441d49f2ffea791450adba2f9b18f3c8f044f7258dca3120a44347454"
+          },
+          "full256": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "734441768d12e1ea9069c2885ad1a620d05cfe61ca28fe2c5f4960cabdb6adb9"
+          },
+          "full64": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7872701441d49f2ffea791450adba2f9b18f3c8f044f7258dca3120a44347454"
+          },
+          "hybrid256": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "734441768d12e1ea9069c2885ad1a620d05cfe61ca28fe2c5f4960cabdb6adb9"
+          },
+          "hybrid64": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7872701441d49f2ffea791450adba2f9b18f3c8f044f7258dca3120a44347454"
+          }
+        },
+        "count": 111,
+        "inputs": [
+          8193,
+          31
+        ],
+        "live": 31,
+        "query": "40cc19287c83695496acec2acfed8bfbbdda5c5f4094893434ee8d7de50e3c6c"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 58,
+            "reader": "fence",
+            "status": "ok",
+            "work": "eda4bb8a7b1420d5f809e006de2f73104bc8990c75391b9fd8440daed85e2db9"
+          },
+          "fence64": {
+            "probes": 123,
+            "reader": "declined",
+            "status": "ok",
+            "work": "ffedfb671ab4a035d31f960a59dde731aa20cf94ffb332052e278e48dc9e2fd9"
+          },
+          "full256": {
+            "probes": 123,
+            "reader": "declined",
+            "status": "ok",
+            "work": "84b6b043d83ae7acf40b92d8dbc2993bad6008fcf0052c703186794c772d49bc"
+          },
+          "full64": {
+            "probes": 123,
+            "reader": "declined",
+            "status": "ok",
+            "work": "2eac1eb46d74f2a52433c8588bbbb5935a2676b101a668cf213d31fc7395fcbd"
+          },
+          "hybrid256": {
+            "probes": 58,
+            "reader": "target",
+            "status": "ok",
+            "work": "e4b130ddcc82a7cae9ff8bf7836ca955b0af87ef0b434a0a9ca9c0f55e363a47"
+          },
+          "hybrid64": {
+            "probes": 58,
+            "reader": "target",
+            "status": "ok",
+            "work": "7e416c808d07b2eaf7318bae59d33bd35c5e28dbcb28bda01e20da692d7eccfd"
+          }
+        },
+        "count": 120,
+        "inputs": [
+          8193,
+          32
+        ],
+        "live": 32,
+        "query": "d214fe96b49f3db7641112652b30ec3314d13d3c7531481484d35daa9ab37296"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 258,
+            "reader": "fence",
+            "status": "ok",
+            "work": "a1d8262f8ac876b36426158201726cb4b175682dfda4d51408720af2574c6421"
+          },
+          "fence64": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "c3a17afbfc720167273586e1cd41df66b62a9c33b086c6c61724349225f9d6c9"
+          },
+          "full256": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7f7ae151e75fe85114c7f9f11d60ef301a16288833c803b5580eb9ab18174709"
+          },
+          "full64": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "82d5d15dda72f5f45944778ded8a89cabbf98076678a65f3adaba3df99e69fc8"
+          },
+          "hybrid256": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "f14ef67c061ecf6b797f2e1449400267ada022d36a2bde3d0540c15526899c5a"
+          },
+          "hybrid64": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "b4a53acfbff60697419266687f1e7691af29c62fe4ba2d772a967238cda5dc90"
+          }
+        },
+        "count": 256,
+        "inputs": [
+          8193,
+          256
+        ],
+        "live": 256,
+        "query": "3b2b1d436630ea1ea490030b2f4af7bdb01211c147af768c180db052ac4d2f9e"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 258,
+            "reader": "fence",
+            "status": "ok",
+            "work": "a1d8262f8ac876b36426158201726cb4b175682dfda4d51408720af2574c6421"
+          },
+          "fence64": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "c3a17afbfc720167273586e1cd41df66b62a9c33b086c6c61724349225f9d6c9"
+          },
+          "full256": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7f7ae151e75fe85114c7f9f11d60ef301a16288833c803b5580eb9ab18174709"
+          },
+          "full64": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "82d5d15dda72f5f45944778ded8a89cabbf98076678a65f3adaba3df99e69fc8"
+          },
+          "hybrid256": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "f14ef67c061ecf6b797f2e1449400267ada022d36a2bde3d0540c15526899c5a"
+          },
+          "hybrid64": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "b4a53acfbff60697419266687f1e7691af29c62fe4ba2d772a967238cda5dc90"
+          }
+        },
+        "count": 256,
+        "inputs": [
+          256,
+          8193
+        ],
+        "live": 256,
+        "query": "e8e3c529f73cdafac9c7642cac5b9cb29b6cce3e359fcc50db26db7b80be524b"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "247be97324b6c13194de9024c72eca9d8f785db50e3a49cf4c6e88f93a2daf53"
+          },
+          "fence64": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "1e29820365d4582ded9fe639d2aa4ee4bdf76cc404ca8b86c66f77342f92daf6"
+          },
+          "full256": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "247be97324b6c13194de9024c72eca9d8f785db50e3a49cf4c6e88f93a2daf53"
+          },
+          "full64": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "1e29820365d4582ded9fe639d2aa4ee4bdf76cc404ca8b86c66f77342f92daf6"
+          },
+          "hybrid256": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "247be97324b6c13194de9024c72eca9d8f785db50e3a49cf4c6e88f93a2daf53"
+          },
+          "hybrid64": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "1e29820365d4582ded9fe639d2aa4ee4bdf76cc404ca8b86c66f77342f92daf6"
+          }
+        },
+        "count": 1920,
+        "inputs": [
+          512,
+          8192
+        ],
+        "live": 512,
+        "query": "234fedf1aa995705e38b62e0b60515ce212978ca2535ff4e922725e0dc3893ce"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 898,
+            "reader": "fence",
+            "status": "ok",
+            "work": "a165afe4dc360ecc378a4cf9584445f615ece14164e52417cd1c9186b06796ac"
+          },
+          "fence64": {
+            "probes": 1923,
+            "reader": "declined",
+            "status": "ok",
+            "work": "b6d144e303d71fdd1d36e969191cd9d73d58e01991da2f83498246a46aa9cc6b"
+          },
+          "full256": {
+            "probes": 1923,
+            "reader": "declined",
+            "status": "ok",
+            "work": "fc582aa038613f22e8dc4ca1eb0f7dec3fb6517dc1ffac4433305fff01eed514"
+          },
+          "full64": {
+            "probes": 1923,
+            "reader": "declined",
+            "status": "ok",
+            "work": "263c4ff209c831341da5b20843fef6829f0ed562d6427289f8319d501f689efd"
+          },
+          "hybrid256": {
+            "probes": 898,
+            "reader": "target",
+            "status": "ok",
+            "work": "1c4745e8c94e710b34df8a2d123e55f3a7a1d4d1d9cd850e7b67ba3030fe7de3"
+          },
+          "hybrid64": {
+            "probes": 898,
+            "reader": "target",
+            "status": "ok",
+            "work": "57ff2458ded8a6c07646aed79f57a6ba7ce76776d017fa82aece350ebaf81d95"
+          }
+        },
+        "count": 1920,
+        "inputs": [
+          512,
+          8193
+        ],
+        "live": 512,
+        "query": "7003dec4024d3c5b722a8a34fb2b1c579acffbcc1d5339d12ad3c91b2b5ae3a1"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 2,
+            "reader": "fence",
+            "status": "ok",
+            "work": "d7d1340f0927b5d9c5df566b9d010fe6252530904210adffe1796d1ed5a9b391"
+          },
+          "fence64": {
+            "probes": 67,
+            "reader": "declined",
+            "status": "ok",
+            "work": "05ac470b771c7793acf94fe488794014da3778adbb52d45d65913a9f342b8555"
+          },
+          "full256": {
+            "probes": 67,
+            "reader": "declined",
+            "status": "ok",
+            "work": "24820c1000a0a7786dd38ce66d32fcebe8a3c69a594ef4242b49d2f621510904"
+          },
+          "full64": {
+            "probes": 67,
+            "reader": "declined",
+            "status": "ok",
+            "work": "07f99cdbd8e6625c3dfc0f1d4a31ddea562685fc9b8ad852487de90f1ff69a61"
+          },
+          "hybrid256": {
+            "probes": 2,
+            "reader": "fence",
+            "status": "ok",
+            "work": "d7d1340f0927b5d9c5df566b9d010fe6252530904210adffe1796d1ed5a9b391"
+          },
+          "hybrid64": {
+            "probes": 67,
+            "reader": "declined",
+            "status": "ok",
+            "work": "05ac470b771c7793acf94fe488794014da3778adbb52d45d65913a9f342b8555"
+          }
+        },
+        "count": 0,
+        "inputs": [
+          8193,
+          32
+        ],
+        "live": 0,
+        "query": "93b5f95db14d24e754fcae51b4b600abf83151d154c77db2bba197a312d85d78"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 258,
+            "reader": "fence",
+            "status": "ok",
+            "work": "11d39946cad2b49e7b13ec8c77950fad032c9687547b3d503ace6bd7b19142ca"
+          },
+          "fence64": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "c3a17afbfc720167273586e1cd41df66b62a9c33b086c6c61724349225f9d6c9"
+          },
+          "full256": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7f7ae151e75fe85114c7f9f11d60ef301a16288833c803b5580eb9ab18174709"
+          },
+          "full64": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "82d5d15dda72f5f45944778ded8a89cabbf98076678a65f3adaba3df99e69fc8"
+          },
+          "hybrid256": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "241b37ccfbf9983a94ee9b61fc79fba485a35c5cb025d089685286ebdc87ebd4"
+          },
+          "hybrid64": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "7c38570cc8d2bdb5a2dd282409bafd0e4dcff09b2b3de2b9fa537352586a3890"
+          }
+        },
+        "count": 256,
+        "inputs": [
+          256,
+          8193
+        ],
+        "live": 256,
+        "query": "6218f0969374343c37c2a1f5cd112f2bfd55bc07c77486a58ab28f95d7e1648c"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 3,
+            "reader": "window",
+            "status": "ok",
+            "work": "b38e9ab8adfd3d3c5c52dfd63f58b78f30d9c57244b267cd1140acff19d168cf"
+          },
+          "fence64": {
+            "probes": 772,
+            "reader": "declined",
+            "status": "ok",
+            "work": "deb8f5045cdc9f556d9ae2cf5c71bbf97a62b3eb83a19642b88511225fcda7e7"
+          },
+          "full256": {
+            "probes": 772,
+            "reader": "declined",
+            "status": "ok",
+            "work": "b3f832eacd0ec7e879c18b96ba959725bd78b15fbe6fc7ed48395897e9fd13ce"
+          },
+          "full64": {
+            "probes": 772,
+            "reader": "declined",
+            "status": "ok",
+            "work": "bb68b19a503b1fc14da6b6109ebf43670585631aac0535332eac580563f67461"
+          },
+          "hybrid256": {
+            "probes": 3,
+            "reader": "adaptive",
+            "status": "ok",
+            "work": "2524ca99bed9a3e0d29e98be233a55a363fb22c493d9f117538ba7b9bd7ec3b2"
+          },
+          "hybrid64": {
+            "probes": 772,
+            "reader": "declined",
+            "status": "ok",
+            "work": "deb8f5045cdc9f556d9ae2cf5c71bbf97a62b3eb83a19642b88511225fcda7e7"
+          }
+        },
+        "count": 0,
+        "inputs": [
+          256,
+          8193,
+          4096
+        ],
+        "live": 0,
+        "query": "90f94eca3d1b92708655a17939a67e4d8f7764076d6821e5673d65cb4ba0357a"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 259,
+            "reader": "window",
+            "status": "ok",
+            "work": "9cb08e8a82a7df4ce4812cb083e4de30cc1c41a1930b93a0d97f7224c9719c4e"
+          },
+          "fence64": {
+            "probes": 1028,
+            "reader": "declined",
+            "status": "ok",
+            "work": "0dd77acdcdf21f4e8c2f1ecd6c4891f955d80959ed2603ea2d7b01d65644e655"
+          },
+          "full256": {
+            "probes": 1028,
+            "reader": "declined",
+            "status": "ok",
+            "work": "39dcbf982264495dd298cd26e85d419d8bb76cc4d84adfa8b7ff0caa40ff048e"
+          },
+          "full64": {
+            "probes": 1028,
+            "reader": "declined",
+            "status": "ok",
+            "work": "4cdc6766ac0cd784287ae8b83ac18eee87f0883bae8300125b10c6bbf200dbfe"
+          },
+          "hybrid256": {
+            "probes": 259,
+            "reader": "adaptive",
+            "status": "ok",
+            "work": "df248c4419b4cbe010700f7d5c95ad435407f791e20ef067fe0d32e647547f9e"
+          },
+          "hybrid64": {
+            "probes": 1028,
+            "reader": "declined",
+            "status": "ok",
+            "work": "0dd77acdcdf21f4e8c2f1ecd6c4891f955d80959ed2603ea2d7b01d65644e655"
+          }
+        },
+        "count": 256,
+        "inputs": [
+          256,
+          8193,
+          4097
+        ],
+        "live": 256,
+        "query": "9800740a796bec989675973c6bff33b9b7c980a6f8b5db37d69dcd473175d1a5"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 3,
+            "reader": "window",
+            "status": "ok",
+            "work": "aa140dde18fed44ab56f003ef44beef4bd95b84bb62f47783fcdd12ca57ed0a3"
+          },
+          "fence64": {
+            "probes": 68,
+            "reader": "declined",
+            "status": "ok",
+            "work": "c80dbc529ed5a3affb12cc9d4ecfdcb0c7d5e0b20ff8129c6033c58573289f00"
+          },
+          "full256": {
+            "probes": 68,
+            "reader": "declined",
+            "status": "ok",
+            "work": "ea0596bf5cc8b7c42397dbc071859d9ca1f803241a7ecdf1ecec051e49b06c90"
+          },
+          "full64": {
+            "probes": 68,
+            "reader": "declined",
+            "status": "ok",
+            "work": "e2609102c55312ab4a2510780c33eb90b45c07a8b13063323c5dd80ebba60fe6"
+          },
+          "hybrid256": {
+            "probes": 3,
+            "reader": "adaptive",
+            "status": "ok",
+            "work": "9fa788f4c3389a0773b48a8b38bc1f5e2fd2c314bc5fcf8491a43ed6fd40989b"
+          },
+          "hybrid64": {
+            "probes": 68,
+            "reader": "declined",
+            "status": "ok",
+            "work": "c80dbc529ed5a3affb12cc9d4ecfdcb0c7d5e0b20ff8129c6033c58573289f00"
+          }
+        },
+        "count": 0,
+        "inputs": [
+          512,
+          32,
+          8193
+        ],
+        "live": 0,
+        "query": "4236a73613476ef03134a1ad85b05cf35e939ddffd071161898de5172d4b8747"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "619ed1a1cd4e89543fc4e8803a41209e9d2a00f2285139c9953925958f1fb11a"
+          },
+          "fence64": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "53bc18ed6771d066a620eb6e26302529b20cf9a6f994ef45e2f570ed02cac776"
+          },
+          "full256": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "619ed1a1cd4e89543fc4e8803a41209e9d2a00f2285139c9953925958f1fb11a"
+          },
+          "full64": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "53bc18ed6771d066a620eb6e26302529b20cf9a6f994ef45e2f570ed02cac776"
+          },
+          "hybrid256": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "619ed1a1cd4e89543fc4e8803a41209e9d2a00f2285139c9953925958f1fb11a"
+          },
+          "hybrid64": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "53bc18ed6771d066a620eb6e26302529b20cf9a6f994ef45e2f570ed02cac776"
+          }
+        },
+        "count": 640,
+        "inputs": [
+          512,
+          8192,
+          4097
+        ],
+        "live": 256,
+        "query": "12a980dc5dd1262abd95ef99f159657bf296a804f7add3676b6253c1e70e9589"
+      }
+    ],
+    "graph": "a5e307cc10fe663f005bdc2cd04c9e24e25f2fb5e8c10e1276eb7e9ee638c9d2",
+    "ledger": "8834b30c49f18b62d925dd6e53bc89d6530e33b5b5048952442b6276768da839",
+    "outcomes": {
+      "ok": 78
+    },
+    "totals": {
+      "fence256": {
+        "admitted": 7,
+        "build": 7,
+        "built_bytes": 8512,
+        "built_rows": 33795,
+        "changes": 0,
+        "decoded_rows": 8386,
+        "dense": 7,
+        "direct_frames": 126,
+        "directory_comparisons": 2749,
+        "directory_words": 914,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 6433,
+        "empty": 3,
+        "filter_direct_frames": 208,
+        "frame_rows": 93890,
+        "frames": 368,
+        "gap_frames": 0,
+        "input_rows": 1888,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 69745,
+        "mask_rows": 85504,
+        "matched_rows": 89190,
+        "ok": 13,
+        "payload_bytes": 117524,
+        "pool_bytes": 118849536,
+        "posting_rows": 33795,
+        "probes": 9343,
+        "reader_declined": 1,
+        "reader_fence": 6,
+        "reader_posting": 3,
+        "reader_window": 3,
+        "references": 0,
+        "rounds": 3,
+        "scratch_admitted": 9437184,
+        "scratch_local": 9,
+        "scratch_requested": 9437184,
+        "shared_frames": 0,
+        "target_blocks": 334,
+        "via_fence": 6,
+        "via_posting": 3,
+        "via_window": 3,
+        "visits": 213
+      },
+      "fence64": {
+        "admitted": 7,
+        "build": 7,
+        "built_bytes": 8512,
+        "built_rows": 33795,
+        "cold_capacity_changed": 0,
+        "decoded_rows": 3328,
+        "dense": 7,
+        "direct_frames": 126,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 4865,
+        "empty": 0,
+        "frame_rows": 35584,
+        "frames": 139,
+        "gap_frames": 0,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 69745,
+        "mask_rows": 32256,
+        "matched_rows": 33795,
+        "ok": 13,
+        "payload_bytes": 44329,
+        "pool_bytes": 29392896,
+        "posting_rows": 33795,
+        "probes": 13640,
+        "reader_declined": 10,
+        "reader_posting": 3,
+        "references": 0,
+        "scratch_declined": 9,
+        "scratch_requested": 9437184,
+        "shared_frames": 0,
+        "via_posting": 3
+      },
+      "full256": {
+        "admitted": 7,
+        "build": 7,
+        "built_bytes": 8512,
+        "built_rows": 33795,
+        "decoded_rows": 3328,
+        "dense": 7,
+        "direct_frames": 126,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 4865,
+        "empty": 0,
+        "frame_rows": 35584,
+        "frames": 139,
+        "gap_frames": 0,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 69745,
+        "mask_rows": 32256,
+        "matched_rows": 33795,
+        "ok": 13,
+        "payload_bytes": 44329,
+        "pool_bytes": 118849536,
+        "posting_rows": 33795,
+        "probes": 13640,
+        "reader_declined": 10,
+        "reader_posting": 3,
+        "references": 0,
+        "shared_frames": 0,
+        "via_posting": 3
+      },
+      "full64": {
+        "admitted": 7,
+        "build": 7,
+        "built_bytes": 8512,
+        "built_rows": 33795,
+        "cold_capacity_changed": 0,
+        "decoded_rows": 3328,
+        "dense": 7,
+        "direct_frames": 126,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 4865,
+        "empty": 0,
+        "frame_rows": 35584,
+        "frames": 139,
+        "gap_frames": 0,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 69745,
+        "mask_rows": 32256,
+        "matched_rows": 33795,
+        "ok": 13,
+        "payload_bytes": 44329,
+        "pool_bytes": 29392896,
+        "posting_rows": 33795,
+        "probes": 13640,
+        "reader_declined": 10,
+        "reader_posting": 3,
+        "references": 0,
+        "shared_frames": 0,
+        "via_posting": 3
+      },
+      "hybrid256": {
+        "admitted": 12,
+        "build": 12,
+        "built_bytes": 14592,
+        "built_rows": 74760,
+        "changes": 0,
+        "decoded_rows": 9154,
+        "dense": 12,
+        "direct_frames": 286,
+        "directory_comparisons": 1062,
+        "directory_words": 391,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 6433,
+        "empty": 3,
+        "filter_direct_frames": 64,
+        "frame_rows": 98754,
+        "frames": 387,
+        "gap_frames": 0,
+        "input_rows": 1888,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 185240,
+        "mask_rows": 89600,
+        "matched_rows": 93289,
+        "ok": 13,
+        "payload_bytes": 123573,
+        "pool_bytes": 118849536,
+        "posting_rows": 74760,
+        "probes": 9343,
+        "reader_adaptive": 3,
+        "reader_declined": 1,
+        "reader_fence": 1,
+        "reader_posting": 3,
+        "reader_target": 5,
+        "references": 0,
+        "rounds": 3,
+        "scratch_admitted": 4194304,
+        "scratch_local": 4,
+        "scratch_requested": 4194304,
+        "separate_target_source_folds": 5,
+        "shared_frames": 0,
+        "target_blocks": 334,
+        "via_adaptive": 3,
+        "via_fence": 1,
+        "via_posting": 3,
+        "via_target": 5,
+        "visits": 232
+      },
+      "hybrid64": {
+        "admitted": 12,
+        "build": 12,
+        "built_bytes": 14592,
+        "built_rows": 74760,
+        "cold_capacity_changed": 0,
+        "decoded_rows": 6753,
+        "dense": 12,
+        "direct_frames": 286,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 6177,
+        "empty": 0,
+        "filter_direct_frames": 1,
+        "frame_rows": 80225,
+        "frames": 314,
+        "gap_frames": 0,
+        "input_rows": 1312,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 185240,
+        "mask_rows": 73472,
+        "matched_rows": 76072,
+        "ok": 13,
+        "payload_bytes": 98224,
+        "pool_bytes": 29392896,
+        "posting_rows": 74760,
+        "probes": 11011,
+        "reader_declined": 5,
+        "reader_posting": 3,
+        "reader_target": 5,
+        "references": 0,
+        "scratch_declined": 4,
+        "scratch_requested": 4194304,
+        "separate_target_source_folds": 5,
+        "shared_frames": 0,
+        "target_blocks": 165,
+        "via_posting": 3,
+        "via_target": 5,
+        "visits": 165
+      }
+    },
+    "worker": {
+      "revision": "09689f67fdbb7281f0d06e391067beb90e9215e9",
+      "sha256": "fc385aee4b001f16648c0d95e6114798558a9b44fe11a0b2daf336bb90ef7aa5"
+    }
+  },
+  "matched": {
+    "checks": [
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "a84893903f6366a96c58693c61be067fca59c9fffa33b17fafead0f71fa9a94f"
+          },
+          "fence64": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "476c767d3c8611bcf8e8cd7425b8fb98fe317b8ec96637c1d822fe075bdb4373"
+          },
+          "fence64_split": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "476c767d3c8611bcf8e8cd7425b8fb98fe317b8ec96637c1d822fe075bdb4373"
+          },
+          "full256": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "a84893903f6366a96c58693c61be067fca59c9fffa33b17fafead0f71fa9a94f"
+          },
+          "full64": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "476c767d3c8611bcf8e8cd7425b8fb98fe317b8ec96637c1d822fe075bdb4373"
+          },
+          "hybrid256": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "a84893903f6366a96c58693c61be067fca59c9fffa33b17fafead0f71fa9a94f"
+          },
+          "hybrid64": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "476c767d3c8611bcf8e8cd7425b8fb98fe317b8ec96637c1d822fe075bdb4373"
+          },
+          "hybrid64_split": {
+            "probes": 5942,
+            "reader": "posting",
+            "status": "ok",
+            "work": "476c767d3c8611bcf8e8cd7425b8fb98fe317b8ec96637c1d822fe075bdb4373"
+          }
+        },
+        "count": 10241,
+        "inputs": [
+          8193,
+          4097
+        ],
+        "live": 4097,
+        "query": "d499324196d1447cdbfcb9a34db3a500f88b43fe278efd2b48532e6e47ca072f"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "734441768d12e1ea9069c2885ad1a620d05cfe61ca28fe2c5f4960cabdb6adb9"
+          },
+          "fence64": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7872701441d49f2ffea791450adba2f9b18f3c8f044f7258dca3120a44347454"
+          },
+          "fence64_split": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7872701441d49f2ffea791450adba2f9b18f3c8f044f7258dca3120a44347454"
+          },
+          "full256": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "734441768d12e1ea9069c2885ad1a620d05cfe61ca28fe2c5f4960cabdb6adb9"
+          },
+          "full64": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7872701441d49f2ffea791450adba2f9b18f3c8f044f7258dca3120a44347454"
+          },
+          "hybrid256": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "734441768d12e1ea9069c2885ad1a620d05cfe61ca28fe2c5f4960cabdb6adb9"
+          },
+          "hybrid64": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7872701441d49f2ffea791450adba2f9b18f3c8f044f7258dca3120a44347454"
+          },
+          "hybrid64_split": {
+            "probes": 119,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7872701441d49f2ffea791450adba2f9b18f3c8f044f7258dca3120a44347454"
+          }
+        },
+        "count": 111,
+        "inputs": [
+          8193,
+          31
+        ],
+        "live": 31,
+        "query": "40cc19287c83695496acec2acfed8bfbbdda5c5f4094893434ee8d7de50e3c6c"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 58,
+            "reader": "fence",
+            "status": "ok",
+            "work": "eda4bb8a7b1420d5f809e006de2f73104bc8990c75391b9fd8440daed85e2db9"
+          },
+          "fence64": {
+            "probes": 123,
+            "reader": "declined",
+            "status": "ok",
+            "work": "ffedfb671ab4a035d31f960a59dde731aa20cf94ffb332052e278e48dc9e2fd9"
+          },
+          "fence64_split": {
+            "probes": 58,
+            "reader": "fence",
+            "status": "ok",
+            "work": "697c5619649da33c0d123029dcdd5b4ecf478082150d6833f6f5db01cba21d1c"
+          },
+          "full256": {
+            "probes": 123,
+            "reader": "declined",
+            "status": "ok",
+            "work": "84b6b043d83ae7acf40b92d8dbc2993bad6008fcf0052c703186794c772d49bc"
+          },
+          "full64": {
+            "probes": 123,
+            "reader": "declined",
+            "status": "ok",
+            "work": "2eac1eb46d74f2a52433c8588bbbb5935a2676b101a668cf213d31fc7395fcbd"
+          },
+          "hybrid256": {
+            "probes": 58,
+            "reader": "target",
+            "status": "ok",
+            "work": "e4b130ddcc82a7cae9ff8bf7836ca955b0af87ef0b434a0a9ca9c0f55e363a47"
+          },
+          "hybrid64": {
+            "probes": 58,
+            "reader": "target",
+            "status": "ok",
+            "work": "7e416c808d07b2eaf7318bae59d33bd35c5e28dbcb28bda01e20da692d7eccfd"
+          },
+          "hybrid64_split": {
+            "probes": 58,
+            "reader": "target",
+            "status": "ok",
+            "work": "7e416c808d07b2eaf7318bae59d33bd35c5e28dbcb28bda01e20da692d7eccfd"
+          }
+        },
+        "count": 120,
+        "inputs": [
+          8193,
+          32
+        ],
+        "live": 32,
+        "query": "d214fe96b49f3db7641112652b30ec3314d13d3c7531481484d35daa9ab37296"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 258,
+            "reader": "fence",
+            "status": "ok",
+            "work": "a1d8262f8ac876b36426158201726cb4b175682dfda4d51408720af2574c6421"
+          },
+          "fence64": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "c3a17afbfc720167273586e1cd41df66b62a9c33b086c6c61724349225f9d6c9"
+          },
+          "fence64_split": {
+            "probes": 258,
+            "reader": "fence",
+            "status": "ok",
+            "work": "030f5e37c2bb64ce7ffd8076809f8181852f5c0035618a06bc7d34448aa1d59e"
+          },
+          "full256": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7f7ae151e75fe85114c7f9f11d60ef301a16288833c803b5580eb9ab18174709"
+          },
+          "full64": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "82d5d15dda72f5f45944778ded8a89cabbf98076678a65f3adaba3df99e69fc8"
+          },
+          "hybrid256": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "f14ef67c061ecf6b797f2e1449400267ada022d36a2bde3d0540c15526899c5a"
+          },
+          "hybrid64": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "b4a53acfbff60697419266687f1e7691af29c62fe4ba2d772a967238cda5dc90"
+          },
+          "hybrid64_split": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "b4a53acfbff60697419266687f1e7691af29c62fe4ba2d772a967238cda5dc90"
+          }
+        },
+        "count": 256,
+        "inputs": [
+          8193,
+          256
+        ],
+        "live": 256,
+        "query": "3b2b1d436630ea1ea490030b2f4af7bdb01211c147af768c180db052ac4d2f9e"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 258,
+            "reader": "fence",
+            "status": "ok",
+            "work": "a1d8262f8ac876b36426158201726cb4b175682dfda4d51408720af2574c6421"
+          },
+          "fence64": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "c3a17afbfc720167273586e1cd41df66b62a9c33b086c6c61724349225f9d6c9"
+          },
+          "fence64_split": {
+            "probes": 258,
+            "reader": "fence",
+            "status": "ok",
+            "work": "030f5e37c2bb64ce7ffd8076809f8181852f5c0035618a06bc7d34448aa1d59e"
+          },
+          "full256": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7f7ae151e75fe85114c7f9f11d60ef301a16288833c803b5580eb9ab18174709"
+          },
+          "full64": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "82d5d15dda72f5f45944778ded8a89cabbf98076678a65f3adaba3df99e69fc8"
+          },
+          "hybrid256": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "f14ef67c061ecf6b797f2e1449400267ada022d36a2bde3d0540c15526899c5a"
+          },
+          "hybrid64": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "b4a53acfbff60697419266687f1e7691af29c62fe4ba2d772a967238cda5dc90"
+          },
+          "hybrid64_split": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "b4a53acfbff60697419266687f1e7691af29c62fe4ba2d772a967238cda5dc90"
+          }
+        },
+        "count": 256,
+        "inputs": [
+          256,
+          8193
+        ],
+        "live": 256,
+        "query": "e8e3c529f73cdafac9c7642cac5b9cb29b6cce3e359fcc50db26db7b80be524b"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "247be97324b6c13194de9024c72eca9d8f785db50e3a49cf4c6e88f93a2daf53"
+          },
+          "fence64": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "1e29820365d4582ded9fe639d2aa4ee4bdf76cc404ca8b86c66f77342f92daf6"
+          },
+          "fence64_split": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "1e29820365d4582ded9fe639d2aa4ee4bdf76cc404ca8b86c66f77342f92daf6"
+          },
+          "full256": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "247be97324b6c13194de9024c72eca9d8f785db50e3a49cf4c6e88f93a2daf53"
+          },
+          "full64": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "1e29820365d4582ded9fe639d2aa4ee4bdf76cc404ca8b86c66f77342f92daf6"
+          },
+          "hybrid256": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "247be97324b6c13194de9024c72eca9d8f785db50e3a49cf4c6e88f93a2daf53"
+          },
+          "hybrid64": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "1e29820365d4582ded9fe639d2aa4ee4bdf76cc404ca8b86c66f77342f92daf6"
+          },
+          "hybrid64_split": {
+            "probes": 898,
+            "reader": "posting",
+            "status": "ok",
+            "work": "1e29820365d4582ded9fe639d2aa4ee4bdf76cc404ca8b86c66f77342f92daf6"
+          }
+        },
+        "count": 1920,
+        "inputs": [
+          512,
+          8192
+        ],
+        "live": 512,
+        "query": "234fedf1aa995705e38b62e0b60515ce212978ca2535ff4e922725e0dc3893ce"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 898,
+            "reader": "fence",
+            "status": "ok",
+            "work": "a165afe4dc360ecc378a4cf9584445f615ece14164e52417cd1c9186b06796ac"
+          },
+          "fence64": {
+            "probes": 1923,
+            "reader": "declined",
+            "status": "ok",
+            "work": "b6d144e303d71fdd1d36e969191cd9d73d58e01991da2f83498246a46aa9cc6b"
+          },
+          "fence64_split": {
+            "probes": 898,
+            "reader": "fence",
+            "status": "ok",
+            "work": "3b8c0e6dd2c99317dc37308c0701d87663a6cece96e9cec13dcf3bd795f2c261"
+          },
+          "full256": {
+            "probes": 1923,
+            "reader": "declined",
+            "status": "ok",
+            "work": "fc582aa038613f22e8dc4ca1eb0f7dec3fb6517dc1ffac4433305fff01eed514"
+          },
+          "full64": {
+            "probes": 1923,
+            "reader": "declined",
+            "status": "ok",
+            "work": "263c4ff209c831341da5b20843fef6829f0ed562d6427289f8319d501f689efd"
+          },
+          "hybrid256": {
+            "probes": 898,
+            "reader": "target",
+            "status": "ok",
+            "work": "1c4745e8c94e710b34df8a2d123e55f3a7a1d4d1d9cd850e7b67ba3030fe7de3"
+          },
+          "hybrid64": {
+            "probes": 898,
+            "reader": "target",
+            "status": "ok",
+            "work": "57ff2458ded8a6c07646aed79f57a6ba7ce76776d017fa82aece350ebaf81d95"
+          },
+          "hybrid64_split": {
+            "probes": 898,
+            "reader": "target",
+            "status": "ok",
+            "work": "57ff2458ded8a6c07646aed79f57a6ba7ce76776d017fa82aece350ebaf81d95"
+          }
+        },
+        "count": 1920,
+        "inputs": [
+          512,
+          8193
+        ],
+        "live": 512,
+        "query": "7003dec4024d3c5b722a8a34fb2b1c579acffbcc1d5339d12ad3c91b2b5ae3a1"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 2,
+            "reader": "fence",
+            "status": "ok",
+            "work": "d7d1340f0927b5d9c5df566b9d010fe6252530904210adffe1796d1ed5a9b391"
+          },
+          "fence64": {
+            "probes": 67,
+            "reader": "declined",
+            "status": "ok",
+            "work": "05ac470b771c7793acf94fe488794014da3778adbb52d45d65913a9f342b8555"
+          },
+          "fence64_split": {
+            "probes": 2,
+            "reader": "fence",
+            "status": "ok",
+            "work": "ddae95a2d744209997b78477198b99bf2e9f856376ecbb4cb37e4ade9ceed31e"
+          },
+          "full256": {
+            "probes": 67,
+            "reader": "declined",
+            "status": "ok",
+            "work": "24820c1000a0a7786dd38ce66d32fcebe8a3c69a594ef4242b49d2f621510904"
+          },
+          "full64": {
+            "probes": 67,
+            "reader": "declined",
+            "status": "ok",
+            "work": "07f99cdbd8e6625c3dfc0f1d4a31ddea562685fc9b8ad852487de90f1ff69a61"
+          },
+          "hybrid256": {
+            "probes": 2,
+            "reader": "fence",
+            "status": "ok",
+            "work": "d7d1340f0927b5d9c5df566b9d010fe6252530904210adffe1796d1ed5a9b391"
+          },
+          "hybrid64": {
+            "probes": 67,
+            "reader": "declined",
+            "status": "ok",
+            "work": "05ac470b771c7793acf94fe488794014da3778adbb52d45d65913a9f342b8555"
+          },
+          "hybrid64_split": {
+            "probes": 2,
+            "reader": "fence",
+            "status": "ok",
+            "work": "ddae95a2d744209997b78477198b99bf2e9f856376ecbb4cb37e4ade9ceed31e"
+          }
+        },
+        "count": 0,
+        "inputs": [
+          8193,
+          32
+        ],
+        "live": 0,
+        "query": "93b5f95db14d24e754fcae51b4b600abf83151d154c77db2bba197a312d85d78"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 258,
+            "reader": "fence",
+            "status": "ok",
+            "work": "11d39946cad2b49e7b13ec8c77950fad032c9687547b3d503ace6bd7b19142ca"
+          },
+          "fence64": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "c3a17afbfc720167273586e1cd41df66b62a9c33b086c6c61724349225f9d6c9"
+          },
+          "fence64_split": {
+            "probes": 258,
+            "reader": "fence",
+            "status": "ok",
+            "work": "e16bd37b6d1eaf7ce46a5a2cc0b1164befe9fb4d9aa24109d4457389e4201cb5"
+          },
+          "full256": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "7f7ae151e75fe85114c7f9f11d60ef301a16288833c803b5580eb9ab18174709"
+          },
+          "full64": {
+            "probes": 771,
+            "reader": "declined",
+            "status": "ok",
+            "work": "82d5d15dda72f5f45944778ded8a89cabbf98076678a65f3adaba3df99e69fc8"
+          },
+          "hybrid256": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "241b37ccfbf9983a94ee9b61fc79fba485a35c5cb025d089685286ebdc87ebd4"
+          },
+          "hybrid64": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "7c38570cc8d2bdb5a2dd282409bafd0e4dcff09b2b3de2b9fa537352586a3890"
+          },
+          "hybrid64_split": {
+            "probes": 258,
+            "reader": "target",
+            "status": "ok",
+            "work": "7c38570cc8d2bdb5a2dd282409bafd0e4dcff09b2b3de2b9fa537352586a3890"
+          }
+        },
+        "count": 256,
+        "inputs": [
+          256,
+          8193
+        ],
+        "live": 256,
+        "query": "6218f0969374343c37c2a1f5cd112f2bfd55bc07c77486a58ab28f95d7e1648c"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 3,
+            "reader": "window",
+            "status": "ok",
+            "work": "b38e9ab8adfd3d3c5c52dfd63f58b78f30d9c57244b267cd1140acff19d168cf"
+          },
+          "fence64": {
+            "probes": 772,
+            "reader": "declined",
+            "status": "ok",
+            "work": "deb8f5045cdc9f556d9ae2cf5c71bbf97a62b3eb83a19642b88511225fcda7e7"
+          },
+          "fence64_split": {
+            "probes": 3,
+            "reader": "window",
+            "status": "ok",
+            "work": "3c0c172182423ca2c8f4db7d045a778d6475e2b3ea0130e0a0c2d027f367f36f"
+          },
+          "full256": {
+            "probes": 772,
+            "reader": "declined",
+            "status": "ok",
+            "work": "b3f832eacd0ec7e879c18b96ba959725bd78b15fbe6fc7ed48395897e9fd13ce"
+          },
+          "full64": {
+            "probes": 772,
+            "reader": "declined",
+            "status": "ok",
+            "work": "bb68b19a503b1fc14da6b6109ebf43670585631aac0535332eac580563f67461"
+          },
+          "hybrid256": {
+            "probes": 3,
+            "reader": "adaptive",
+            "status": "ok",
+            "work": "2524ca99bed9a3e0d29e98be233a55a363fb22c493d9f117538ba7b9bd7ec3b2"
+          },
+          "hybrid64": {
+            "probes": 772,
+            "reader": "declined",
+            "status": "ok",
+            "work": "deb8f5045cdc9f556d9ae2cf5c71bbf97a62b3eb83a19642b88511225fcda7e7"
+          },
+          "hybrid64_split": {
+            "probes": 3,
+            "reader": "adaptive",
+            "status": "ok",
+            "work": "22545c2f56bbf02f87953e8d56c31c4c0e1a5db8fb2abc0c9b3626f69a939647"
+          }
+        },
+        "count": 0,
+        "inputs": [
+          256,
+          8193,
+          4096
+        ],
+        "live": 0,
+        "query": "90f94eca3d1b92708655a17939a67e4d8f7764076d6821e5673d65cb4ba0357a"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 259,
+            "reader": "window",
+            "status": "ok",
+            "work": "9cb08e8a82a7df4ce4812cb083e4de30cc1c41a1930b93a0d97f7224c9719c4e"
+          },
+          "fence64": {
+            "probes": 1028,
+            "reader": "declined",
+            "status": "ok",
+            "work": "0dd77acdcdf21f4e8c2f1ecd6c4891f955d80959ed2603ea2d7b01d65644e655"
+          },
+          "fence64_split": {
+            "probes": 259,
+            "reader": "window",
+            "status": "ok",
+            "work": "1afc0602122aa0c2740ab98ed3cca5fb2f105c58f2440474b7d7f08e8df0d973"
+          },
+          "full256": {
+            "probes": 1028,
+            "reader": "declined",
+            "status": "ok",
+            "work": "39dcbf982264495dd298cd26e85d419d8bb76cc4d84adfa8b7ff0caa40ff048e"
+          },
+          "full64": {
+            "probes": 1028,
+            "reader": "declined",
+            "status": "ok",
+            "work": "4cdc6766ac0cd784287ae8b83ac18eee87f0883bae8300125b10c6bbf200dbfe"
+          },
+          "hybrid256": {
+            "probes": 259,
+            "reader": "adaptive",
+            "status": "ok",
+            "work": "df248c4419b4cbe010700f7d5c95ad435407f791e20ef067fe0d32e647547f9e"
+          },
+          "hybrid64": {
+            "probes": 1028,
+            "reader": "declined",
+            "status": "ok",
+            "work": "0dd77acdcdf21f4e8c2f1ecd6c4891f955d80959ed2603ea2d7b01d65644e655"
+          },
+          "hybrid64_split": {
+            "probes": 259,
+            "reader": "adaptive",
+            "status": "ok",
+            "work": "61fa0fe436aff98988b46ef647882cbca259532717a6c3366832dd6059ebefbb"
+          }
+        },
+        "count": 256,
+        "inputs": [
+          256,
+          8193,
+          4097
+        ],
+        "live": 256,
+        "query": "9800740a796bec989675973c6bff33b9b7c980a6f8b5db37d69dcd473175d1a5"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 3,
+            "reader": "window",
+            "status": "ok",
+            "work": "aa140dde18fed44ab56f003ef44beef4bd95b84bb62f47783fcdd12ca57ed0a3"
+          },
+          "fence64": {
+            "probes": 68,
+            "reader": "declined",
+            "status": "ok",
+            "work": "c80dbc529ed5a3affb12cc9d4ecfdcb0c7d5e0b20ff8129c6033c58573289f00"
+          },
+          "fence64_split": {
+            "probes": 3,
+            "reader": "window",
+            "status": "ok",
+            "work": "1382d88d0176b0f7aade9444a0575f59b612bdf469be3bbd20244843c0d0b6a5"
+          },
+          "full256": {
+            "probes": 68,
+            "reader": "declined",
+            "status": "ok",
+            "work": "ea0596bf5cc8b7c42397dbc071859d9ca1f803241a7ecdf1ecec051e49b06c90"
+          },
+          "full64": {
+            "probes": 68,
+            "reader": "declined",
+            "status": "ok",
+            "work": "e2609102c55312ab4a2510780c33eb90b45c07a8b13063323c5dd80ebba60fe6"
+          },
+          "hybrid256": {
+            "probes": 3,
+            "reader": "adaptive",
+            "status": "ok",
+            "work": "9fa788f4c3389a0773b48a8b38bc1f5e2fd2c314bc5fcf8491a43ed6fd40989b"
+          },
+          "hybrid64": {
+            "probes": 68,
+            "reader": "declined",
+            "status": "ok",
+            "work": "c80dbc529ed5a3affb12cc9d4ecfdcb0c7d5e0b20ff8129c6033c58573289f00"
+          },
+          "hybrid64_split": {
+            "probes": 3,
+            "reader": "adaptive",
+            "status": "ok",
+            "work": "adec32d1b89aae0b99cf3e0316dd5cb5f97a0ce366beccac3342746c0cbd9ddb"
+          }
+        },
+        "count": 0,
+        "inputs": [
+          512,
+          32,
+          8193
+        ],
+        "live": 0,
+        "query": "4236a73613476ef03134a1ad85b05cf35e939ddffd071161898de5172d4b8747"
+      },
+      {
+        "attempts": {
+          "fence256": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "619ed1a1cd4e89543fc4e8803a41209e9d2a00f2285139c9953925958f1fb11a"
+          },
+          "fence64": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "53bc18ed6771d066a620eb6e26302529b20cf9a6f994ef45e2f570ed02cac776"
+          },
+          "fence64_split": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "53bc18ed6771d066a620eb6e26302529b20cf9a6f994ef45e2f570ed02cac776"
+          },
+          "full256": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "619ed1a1cd4e89543fc4e8803a41209e9d2a00f2285139c9953925958f1fb11a"
+          },
+          "full64": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "53bc18ed6771d066a620eb6e26302529b20cf9a6f994ef45e2f570ed02cac776"
+          },
+          "hybrid256": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "619ed1a1cd4e89543fc4e8803a41209e9d2a00f2285139c9953925958f1fb11a"
+          },
+          "hybrid64": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "53bc18ed6771d066a620eb6e26302529b20cf9a6f994ef45e2f570ed02cac776"
+          },
+          "hybrid64_split": {
+            "probes": 387,
+            "reader": "posting",
+            "status": "ok",
+            "work": "53bc18ed6771d066a620eb6e26302529b20cf9a6f994ef45e2f570ed02cac776"
+          }
+        },
+        "count": 640,
+        "inputs": [
+          512,
+          8192,
+          4097
+        ],
+        "live": 256,
+        "query": "12a980dc5dd1262abd95ef99f159657bf296a804f7add3676b6253c1e70e9589"
+      }
+    ],
+    "graph": "a5e307cc10fe663f005bdc2cd04c9e24e25f2fb5e8c10e1276eb7e9ee638c9d2",
+    "ledger": "71b8364e7b48c62d9037c4f381721506e61f6a1b0a6522bef879b60c1f08fd53",
+    "outcomes": {
+      "ok": 104
+    },
+    "totals": {
+      "fence256": {
+        "admitted": 7,
+        "build": 7,
+        "built_bytes": 8512,
+        "built_rows": 33795,
+        "changes": 0,
+        "decoded_rows": 8386,
+        "dense": 7,
+        "direct_frames": 126,
+        "directory_comparisons": 2749,
+        "directory_words": 914,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 6433,
+        "empty": 3,
+        "filter_direct_frames": 208,
+        "frame_rows": 93890,
+        "frames": 368,
+        "gap_frames": 0,
+        "input_rows": 1888,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 69745,
+        "mask_rows": 85504,
+        "matched_rows": 89190,
+        "ok": 13,
+        "payload_bytes": 117524,
+        "pool_bytes": 118849536,
+        "posting_rows": 33795,
+        "probes": 9343,
+        "reader_declined": 1,
+        "reader_fence": 6,
+        "reader_posting": 3,
+        "reader_window": 3,
+        "references": 0,
+        "rounds": 3,
+        "scratch_admitted": 9437184,
+        "scratch_local": 9,
+        "scratch_requested": 9437184,
+        "shared_frames": 0,
+        "target_blocks": 334,
+        "via_fence": 6,
+        "via_posting": 3,
+        "via_window": 3,
+        "visits": 213
+      },
+      "fence64": {
+        "admitted": 7,
+        "build": 7,
+        "built_bytes": 8512,
+        "built_rows": 33795,
+        "cold_capacity_changed": 0,
+        "decoded_rows": 3328,
+        "dense": 7,
+        "direct_frames": 126,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 4865,
+        "empty": 0,
+        "frame_rows": 35584,
+        "frames": 139,
+        "gap_frames": 0,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 69745,
+        "mask_rows": 32256,
+        "matched_rows": 33795,
+        "ok": 13,
+        "payload_bytes": 44329,
+        "pool_bytes": 29392896,
+        "posting_rows": 33795,
+        "probes": 13640,
+        "reader_declined": 10,
+        "reader_posting": 3,
+        "references": 0,
+        "scratch_declined": 9,
+        "scratch_requested": 9437184,
+        "shared_frames": 0,
+        "via_posting": 3
+      },
+      "fence64_split": {
+        "admitted": 7,
+        "build": 7,
+        "built_bytes": 8512,
+        "built_rows": 33795,
+        "changes": 0,
+        "cold_capacity_changed": 0,
+        "decoded_rows": 8386,
+        "dense": 7,
+        "direct_frames": 126,
+        "directory_comparisons": 2749,
+        "directory_words": 914,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 6433,
+        "empty": 3,
+        "filter_direct_frames": 208,
+        "frame_rows": 93890,
+        "frames": 368,
+        "gap_frames": 0,
+        "input_rows": 1888,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 69745,
+        "mask_rows": 85504,
+        "matched_rows": 89190,
+        "ok": 13,
+        "parts_2": 9,
+        "payload_bytes": 117524,
+        "pool_bytes": 29392896,
+        "posting_rows": 33795,
+        "probes": 9343,
+        "reader_declined": 1,
+        "reader_fence": 6,
+        "reader_posting": 3,
+        "reader_window": 3,
+        "references": 0,
+        "rounds": 3,
+        "scratch_admitted": 9437184,
+        "scratch_requested": 9437184,
+        "scratch_split": 9,
+        "shared_frames": 0,
+        "split_attempts": 9,
+        "split_borrowed": 4134528,
+        "split_charged": 9437184,
+        "split_owner": 5302656,
+        "split_parts": 18,
+        "split_requested": 9437184,
+        "split_rollback": 0,
+        "target_blocks": 334,
+        "via_fence": 6,
+        "via_posting": 3,
+        "via_window": 3,
+        "visits": 213
+      },
+      "full256": {
+        "admitted": 7,
+        "build": 7,
+        "built_bytes": 8512,
+        "built_rows": 33795,
+        "decoded_rows": 3328,
+        "dense": 7,
+        "direct_frames": 126,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 4865,
+        "empty": 0,
+        "frame_rows": 35584,
+        "frames": 139,
+        "gap_frames": 0,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 69745,
+        "mask_rows": 32256,
+        "matched_rows": 33795,
+        "ok": 13,
+        "payload_bytes": 44329,
+        "pool_bytes": 118849536,
+        "posting_rows": 33795,
+        "probes": 13640,
+        "reader_declined": 10,
+        "reader_posting": 3,
+        "references": 0,
+        "shared_frames": 0,
+        "via_posting": 3
+      },
+      "full64": {
+        "admitted": 7,
+        "build": 7,
+        "built_bytes": 8512,
+        "built_rows": 33795,
+        "cold_capacity_changed": 0,
+        "decoded_rows": 3328,
+        "dense": 7,
+        "direct_frames": 126,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 4865,
+        "empty": 0,
+        "frame_rows": 35584,
+        "frames": 139,
+        "gap_frames": 0,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 69745,
+        "mask_rows": 32256,
+        "matched_rows": 33795,
+        "ok": 13,
+        "payload_bytes": 44329,
+        "pool_bytes": 29392896,
+        "posting_rows": 33795,
+        "probes": 13640,
+        "reader_declined": 10,
+        "reader_posting": 3,
+        "references": 0,
+        "shared_frames": 0,
+        "via_posting": 3
+      },
+      "hybrid256": {
+        "admitted": 12,
+        "build": 12,
+        "built_bytes": 14592,
+        "built_rows": 74760,
+        "changes": 0,
+        "decoded_rows": 9154,
+        "dense": 12,
+        "direct_frames": 286,
+        "directory_comparisons": 1062,
+        "directory_words": 391,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 6433,
+        "empty": 3,
+        "filter_direct_frames": 64,
+        "frame_rows": 98754,
+        "frames": 387,
+        "gap_frames": 0,
+        "input_rows": 1888,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 185240,
+        "mask_rows": 89600,
+        "matched_rows": 93289,
+        "ok": 13,
+        "payload_bytes": 123573,
+        "pool_bytes": 118849536,
+        "posting_rows": 74760,
+        "probes": 9343,
+        "reader_adaptive": 3,
+        "reader_declined": 1,
+        "reader_fence": 1,
+        "reader_posting": 3,
+        "reader_target": 5,
+        "references": 0,
+        "rounds": 3,
+        "scratch_admitted": 4194304,
+        "scratch_local": 4,
+        "scratch_requested": 4194304,
+        "separate_target_source_folds": 5,
+        "shared_frames": 0,
+        "target_blocks": 334,
+        "via_adaptive": 3,
+        "via_fence": 1,
+        "via_posting": 3,
+        "via_target": 5,
+        "visits": 232
+      },
+      "hybrid64": {
+        "admitted": 12,
+        "build": 12,
+        "built_bytes": 14592,
+        "built_rows": 74760,
+        "cold_capacity_changed": 0,
+        "decoded_rows": 6753,
+        "dense": 12,
+        "direct_frames": 286,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 6177,
+        "empty": 0,
+        "filter_direct_frames": 1,
+        "frame_rows": 80225,
+        "frames": 314,
+        "gap_frames": 0,
+        "input_rows": 1312,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 185240,
+        "mask_rows": 73472,
+        "matched_rows": 76072,
+        "ok": 13,
+        "payload_bytes": 98224,
+        "pool_bytes": 29392896,
+        "posting_rows": 74760,
+        "probes": 11011,
+        "reader_declined": 5,
+        "reader_posting": 3,
+        "reader_target": 5,
+        "references": 0,
+        "scratch_declined": 4,
+        "scratch_requested": 4194304,
+        "separate_target_source_folds": 5,
+        "shared_frames": 0,
+        "target_blocks": 165,
+        "via_posting": 3,
+        "via_target": 5,
+        "visits": 165
+      },
+      "hybrid64_split": {
+        "admitted": 12,
+        "build": 12,
+        "built_bytes": 14592,
+        "built_rows": 74760,
+        "changes": 0,
+        "cold_capacity_changed": 0,
+        "decoded_rows": 9154,
+        "dense": 12,
+        "direct_frames": 286,
+        "directory_comparisons": 1062,
+        "directory_words": 391,
+        "donor_bytes": 0,
+        "donor_decoded_rows": 0,
+        "donor_retries": 0,
+        "donor_rows": 0,
+        "emitted": 6433,
+        "empty": 3,
+        "filter_direct_frames": 64,
+        "frame_rows": 98754,
+        "frames": 387,
+        "gap_frames": 0,
+        "input_rows": 1888,
+        "intersections": 3,
+        "lane_rows": 0,
+        "largest_request": 185240,
+        "mask_rows": 89600,
+        "matched_rows": 93289,
+        "ok": 13,
+        "parts_2": 4,
+        "payload_bytes": 123573,
+        "pool_bytes": 29392896,
+        "posting_rows": 74760,
+        "probes": 9343,
+        "reader_adaptive": 3,
+        "reader_declined": 1,
+        "reader_fence": 1,
+        "reader_posting": 3,
+        "reader_target": 5,
+        "references": 0,
+        "rounds": 3,
+        "scratch_admitted": 4194304,
+        "scratch_requested": 4194304,
+        "scratch_split": 4,
+        "separate_target_source_folds": 5,
+        "shared_frames": 0,
+        "split_attempts": 4,
+        "split_borrowed": 1837568,
+        "split_charged": 4194304,
+        "split_owner": 2356736,
+        "split_parts": 8,
+        "split_requested": 4194304,
+        "split_rollback": 0,
+        "target_blocks": 334,
+        "via_adaptive": 3,
+        "via_fence": 1,
+        "via_posting": 3,
+        "via_target": 5,
+        "visits": 232
+      }
+    },
+    "worker": {
+      "revision": "de2e669a73a813d9850237d33f84e4fdd2108fd9",
+      "sha256": "e4d334eaa1de37457ba2bf81a4781ef6998a59b207f2642df58bed62291178f5"
+    }
+  },
+  "repeated": {
+    "identical": 78
+  }
+}

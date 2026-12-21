@@ -101,12 +101,17 @@ class Resident:
         self.samples.append(measurement if proc.poll() is None else None)
 
 
-def attempt(binary, graph, folder, mode, job, meter, pool, count=TRIPLES):
+def settings(mode, folder):
+    flags, _ = configure(dict(route=mode, traced=True), folder)
+    return flags, LIMITS
+
+
+def attempt(binary, graph, folder, mode, job, meter, pool, count=TRIPLES, configure_worker=settings):
     folder.mkdir(mode=0o700)
     trace = folder / "trace"
     trace.touch(exist_ok=False)
-    flags, _ = configure(dict(route=mode, traced=True), folder)
-    args = SimpleNamespace(**LIMITS, folder=folder, trace=trace, flags=flags, arm=mode,
+    flags, limits = configure_worker(mode, folder)
+    args = SimpleNamespace(**limits, folder=folder, trace=trace, flags=flags, arm=mode,
                            store=graph, expected_triples=count)
     sample = Resident(meter)
     shutdown = "complete"
@@ -130,6 +135,13 @@ def attempt(binary, graph, folder, mode, job, meter, pool, count=TRIPLES):
 
 def capture(folder, jobs, frozen, store, worker, stop, modes=MODES, revision=REVISION):
     require(frozen == register(jobs, modes, revision))
+    collect(folder, jobs, frozen, store, worker, stop, settings)
+
+
+def collect(folder, jobs, frozen, store, worker, stop, configure_worker):
+    """One new process for each member of the supplied, validated schedule."""
+    modes, revision = tuple(frozen["controls"]), frozen["worker"]
+    require(len(jobs) * len(modes) == frozen["attempts"])
     folder.mkdir(mode=0o700)
     tool = release(worker, "wdbench-ids", revision)
     write(folder / "schedule.json", frozen)
@@ -144,7 +156,8 @@ def capture(folder, jobs, frozen, store, worker, stop, modes=MODES, revision=REV
                 packet = dict(query=digest(job.query), mode=mode, reply=dict(status=stopped))
             else:
                 require(release(worker, "wdbench-ids", revision) == tool)
-                packet = attempt(worker / "wdbench-ids", graph, location, mode, job, meter, pool)
+                packet = attempt(worker / "wdbench-ids", graph, location, mode, job, meter, pool,
+                                 configure_worker=configure_worker)
             write(location.with_suffix(".json"), packet)
             statuses[packet["reply"]["status"]] += 1
             if (i + 1) % len(modes) == 0:
