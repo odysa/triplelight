@@ -239,3 +239,7 @@ python3 -B -m bench.vldb.spill.staged_report --extract "$tmp/suite.log" | cmp - 
 python3 -B -m bench.vldb.spill.staged_report --capacities "$tmp/suite.log" | cmp - "$root/staged-capacities.tsv"
 python3 -B -m bench.vldb.spill.guarded_report --extract "$tmp/suite.log" | cmp - "$root/guarded.tsv"
 ```
+
+The [next experiment](runtime-certified.md) uses the same move formula
+to identify the last opportunity for a larger reservation and tests
+when future file counts certify that it preserves old completions.
