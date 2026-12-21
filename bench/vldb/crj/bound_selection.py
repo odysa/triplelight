@@ -26,6 +26,10 @@ CONTROLS = tuple(CONTROL_HASHES)
 LADDER = (64, 32, 16, 8, 4, 2, 1)
 HISTORY = REFERENCE.parent.parent / "vldb-wave75"
 ARM = ("baseline", "unset", "bound")
+PAIR_ARMS = ("baseline", "preview", "unset", "bound")
+PAIR_FIELDS = ("selection_prefixes", "selection_tests", "selection_template_bytes", "selection_batch_bytes")
+PAIR_PRIMARY = "paths/213"
+PAIR_CAPS = (256, 8, 2, 1)
 MAX_ROWS, MAX_BYTES = 1_000_000, 512 << 20
 COLUMNS = (*FIELDS, "force_rows", "saturated")
 PROTOCOL = dict(version=1, cache_mib=1024, rayon=2, timeout=60, supervisor=75,
@@ -37,15 +41,20 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def design(ladder=False):
+def design(ladder=False, pair=False):
     cells = [
         (1024, "default", PRIMARY + CONTROLS), (1024, "meeting", PRIMARY),
         (128, "default", PRIMARY), (96, "default", PRIMARY),
     ]
+    require(not (ladder and pair), "incompatible schedules")
+    arms = PAIR_ARMS if pair else ARM
+    if pair:
+        cells = [(1024, "default", PRIMARY + CONTROLS), (96, "default", PRIMARY)]
+        cells.extend((cap, "default", (PAIR_PRIMARY,)) for cap in PAIR_CAPS)
     if ladder:
         cells = [(cap, "default", PRIMARY) for cap in LADDER]
     for cap, scheduler, keys in cells:
-        forward = [(key, arm) for key in keys for arm in ARM]
+        forward = [(key, arm) for key in keys for arm in arms]
         for mirror, order in enumerate((forward, reversed(forward))):
             for key, arm in order:
                 yield dict(case=key, arm=arm, budget_mib=cap, scheduler=scheduler, mirror=mirror)
@@ -81,13 +90,16 @@ def plan_summary(lines):
         header, *steps = line.split(" | ")
         fields = dict(kv.split("=", 1) for kv in header.split()[1:])
         where = fields.get("path_selection", "stream")
-        require(where in ("late", "bound", "stream", "lookahead"), "unknown selection position")
+        require(where in ("late", "bound", "stream", "lookahead", "pair"), "unknown selection position")
         summary = dict(position=where, out=int(fields["out"]),
                        order=[int(x) for x in fields.get("order", "").split(",") if x], steps=[])
         for step in steps:
             counts = re.search(r" in=(\d+) out=(\d+)(?: kept=\d+)? us=\d+$", step)
             require(counts, "missing plan counters")
             summary["steps"].append(list(map(int, counts.groups())))
+        if where == "pair":
+            for item in PAIR_FIELDS:
+                summary[item] = int(fields[item])
         if where == "lookahead":
             for item in ("selection_probes", "selection_choices"):
                 summary[item] = int(fields[item])
@@ -126,7 +138,7 @@ def attempt(binary, store, case, folder, trial, triples):
     log = folder / "budget"
     log.touch(exist_ok=False)
     env = worker_env(argparse.Namespace(
-        trace_plan=True, memory_log=log, crj_select="bound" if trial["arm"] == "bound" else None,
+        trace_plan=True, memory_log=log, crj_select="bound" if trial["arm"] in ("preview", "bound") else None,
         crj="meeting" if trial["scheduler"] == "meeting" else None))
     env["RAYON_NUM_THREADS"] = "2"
     path = folder / "plan"
@@ -175,14 +187,19 @@ def capture(args):
                 candidate_worker=digest(args.candidate.read_bytes()))
     if args.ladder:
         meta["memory_ladder"] = list(LADDER)
+    require(bool(args.preview) == bool(args.preview_revision), "missing preview worker or revision")
+    if args.preview:
+        require(re.fullmatch("[0-9a-f]{40}", args.preview_revision), "preview revision")
+        meta.update(preview_worker=digest(args.preview.read_bytes()), preview_revision=args.preview_revision)
     args.private.mkdir(mode=0o700)
+    workers = {"baseline": args.baseline, "preview": args.preview}
     with (args.private / "runs.jsonl").open("x") as sink:
         print(json.dumps(meta, sort_keys=True, separators=(",", ":")), file=sink, flush=True)
-        for n, trial in enumerate(design(args.ladder), 1):
+        for n, trial in enumerate(design(args.ladder, bool(args.preview)), 1):
             if args.stop_before and time.time() >= args.stop_before:
                 print("end of assigned window", file=sys.stderr)
                 break
-            worker = args.baseline if trial["arm"] == "baseline" else args.candidate
+            worker = workers.get(trial["arm"], args.candidate)
             case = selected[trial["case"]]
             row = attempt(worker, args.store, case, args.private / str(n), trial, meta["expected_triples"])
             print(json.dumps(row, sort_keys=True, separators=(",", ":")), file=sink, flush=True)
@@ -194,6 +211,20 @@ def plan_check(plan, bound):
     position = plan["position"]
     early = position == "bound"
     fields = {"position", "order", "steps", "out"}
+    if position == "pair":
+        require(bound and set(plan) == fields | set(PAIR_FIELDS), "unrequested fusion")
+        require(sorted(plan["order"]) == [0, 1] and plan["steps"] == [[1, plan["out"]]],
+                "incomplete fused order")
+        require(all(type(plan[k]) is int and plan[k] >= 0 for k in (*PAIR_FIELDS, "out"))
+                and plan["selection_tests"] >= plan["out"]
+                and plan["selection_template_bytes"] >= 24
+                and plan["selection_template_bytes"] % 8 == 0
+                and plan["selection_batch_bytes"] % 8 == 0, "invalid fused counters")
+        if plan["selection_prefixes"]:
+            require(plan["selection_batch_bytes"] >= 24, "missing batch capacity")
+        else:
+            require(plan["selection_tests"] == 0, "tests on empty prefix")
+        return
     if early:
         fields |= {"selection_in", "selection_kept", "selection_bytes"}
     if position == "lookahead":
@@ -226,6 +257,11 @@ def plan_check(plan, bound):
 def verify(path):
     answers, meta = oracle()
     head, *rows = [json.loads(line) for line in path.read_bytes().splitlines()]
+    pair = "preview_worker" in head
+    if pair:
+        require(re.fullmatch("[0-9a-f]{40}", head["preview_revision"])
+                and re.fullmatch("[0-9a-f]{64}", head["preview_worker"]), "invalid preview provenance")
+        meta.update(preview_worker=head["preview_worker"], preview_revision=head["preview_revision"])
     ladder = "memory_ladder" in head
     if ladder:
         meta["memory_ladder"] = list(LADDER)
@@ -235,7 +271,7 @@ def verify(path):
             and all(re.fullmatch("[0-9a-f]{64}", value) for value in
                     (*head["queries"].values(), head["baseline_worker"], head["candidate_worker"])),
             "invalid provenance")
-    expected = list(design(ladder))
+    expected = list(design(ladder, pair))
     require(len(rows) == len(expected), "missing attempts")
     ordered, plans, outcomes = {}, {}, Counter()
     for row, trial in zip(rows, expected):
@@ -251,7 +287,9 @@ def verify(path):
         ledger = dict(zip(COLUMNS, row["ledger"], strict=True))
         validate(ledger, 1, cap)
         for plan in row["plans"]:
-            plan_check(plan, arm == "bound")
+            plan_check(plan, arm in ("preview", "bound"))
+            require(plan["position"] != "pair" or (pair and arm == "bound" and key == PAIR_PRIMARY),
+                    "unexpected fusion")
         if complete:
             require(row["typed"] == answers[key], f"{key} wrong bag")
             require(re.fullmatch("[0-9a-f]{64}", row["ordered"])
@@ -260,10 +298,14 @@ def verify(path):
             require(len(row["plans"]) == 1, f"{key} missing selection")
             plan = row["plans"][0]
             require(plans.setdefault(key, plan["order"]) == plan["order"], f"{key} changed BGP order")
-            if key in CONTROLS:
+            if pair and key == PAIR_PRIMARY and arm == "bound":
+                require(plan["position"] == "pair", "missing fused selection")
+            elif key in CONTROLS:
                 require(plan["position"] == "stream", f"{key} changed existing selection")
-            elif arm != "bound":
+            elif arm not in ("bound", "preview"):
                 require(plan["position"] == "late", f"{key} baseline selection")
+            elif pair:
+                require(plan["position"] == "lookahead", f"{key} changed preview route")
         outcomes[trial["scheduler"], cap, arm, row["status"]] += 1
     return outcomes
 
@@ -334,6 +376,40 @@ def report(first, second, ladder):
             print(key, arm, *(complete[key, m, arm] for m in (1024, 128, 96, *LADDER)))
 
 
+def pair_comparison(reference_panel, paired_panel):
+    """Check both workers and the previous physical plans, including the consumed prefix."""
+    verify(reference_panel)
+    verify(paired_panel)
+    reference_head, *reference_rows = map(json.loads, reference_panel.read_bytes().splitlines())
+    head, *rows = map(json.loads, paired_panel.read_bytes().splitlines())
+    require(head["baseline_worker"] == reference_head["baseline_worker"]
+            and head["preview_revision"] == reference_head["revision"]
+            and head["preview_worker"] == reference_head["candidate_worker"]
+            and head["candidate_worker"] != head["preview_worker"], "unmatched controls")
+    reference_plans, observations = {}, Counter()
+    for row in reference_rows:
+        if row["status"] == "ok" and row["budget_mib"] == 1024 and row["scheduler"] == "default":
+            reference_plans[row["case"], row["arm"]] = row
+    for row in rows:
+        key, arm, cap = row["case"], row["arm"], row["budget_mib"]
+        budget = dict(zip(COLUMNS, row["ledger"], strict=True))
+        if key == PAIR_PRIMARY:
+            observations[cap, arm, row["status"], budget["peak_reserved_bytes"]] += 1
+        if row["status"] != "ok":
+            continue
+        old = reference_plans[key, "bound" if arm in ("preview", "bound") else "baseline"]
+        prior, = old["plans"]
+        plan, = row["plans"]
+        require(row["ordered"] == old["ordered"] and plan["order"] == prior["order"],
+                f"{key} changed ordered reply or join order")
+        if key == PAIR_PRIMARY and arm == "bound":
+            require(plan["selection_prefixes"] == prior["steps"][0][1]
+                    and plan["out"] == prior["out"], "changed fused counts")
+        else:
+            require(plan == prior, f"{key} unexpected plan change")
+    return observations
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -341,15 +417,25 @@ if __name__ == "__main__":
     for name in ("source", "store", "baseline", "candidate", "private"):
         run.add_argument(name, type=Path)
     run.add_argument("--revision", required=True)
-    run.add_argument("--ladder", action="store_true", help="lower-memory follow-up on the four primaries")
+    variant = run.add_mutually_exclusive_group()
+    variant.add_argument("--ladder", action="store_true", help="lower-memory follow-up on the four primaries")
+    variant.add_argument("--preview", type=Path, help="additional enabled preview worker for the two-step panel")
+    run.add_argument("--preview-revision")
     run.add_argument("--stop-before", type=float, help="latest launch in Unix seconds")
     commands.add_parser("verify").add_argument("file", type=Path)
     pair = commands.add_parser("compare")
     for name in ("first", "second", "ladder"):
         pair.add_argument(name, type=Path)
+    fused = commands.add_parser("pair")
+    fused.add_argument("reference", type=Path)
+    fused.add_argument("file", type=Path)
     args = parser.parse_args()
     if args.command == "capture":
         capture(args)
+    elif args.command == "pair":
+        print("budget_mib arm status peak_bytes trials")
+        for condition, count in sorted(pair_comparison(args.reference, args.file).items()):
+            print(*condition, count)
     elif args.command == "compare":
         report(args.first, args.second, args.ladder)
     else:
