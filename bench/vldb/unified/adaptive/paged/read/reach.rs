@@ -1,11 +1,13 @@
 //! Demand graph matching in deterministic breadth-first layers.
 //! A matched pair always advances both endpoints. The two roles of
 //! an ID are independent. Every row retains its input position.
+mod cache;
 use super::{Archive, Entry, Span, Traffic};
 use crate::{
     adaptive::{Expansion, Flow},
     contract::Work,
 };
+pub(crate) use cache::{retained, Account, Billing, Epoch};
 use std::{
     collections::BTreeMap,
     io::{self, Read, Seek},
@@ -60,6 +62,19 @@ impl Direction {
             pending,
             exhausted: 0,
         }
+    }
+
+    fn pending_in(&self, entry: Entry, axis: usize, active: u64) -> u64 {
+        let mut found = 0;
+        if active != 0 {
+            for (_, mask) in self.pending.range(entry.low[axis]..=entry.high[axis]) {
+                found |= active & mask;
+                if found == active {
+                    break;
+                }
+            }
+        }
+        found
     }
 
     fn take(&mut self, selected: u64, w: &mut Work) -> Frontier {
@@ -160,14 +175,24 @@ impl Demands {
         })
     }
 
+    /// Which still-selected lanes need the next subtree?
+    fn pending(&self, entry: Entry, users: [u64; 2]) -> [u64; 2] {
+        std::array::from_fn(|i| self.directions[i].pending_in(entry, 2 * i, users[i]))
+    }
+
+    fn unresolved(&self) -> impl Iterator<Item = [usize; 2]> + '_ {
+        self.positions.iter().copied().filter(|&[i, j]| {
+            self.directions[0].exhausted & (1u64 << i) == 0
+                && (self.directions[1].exhausted | self.certified[i]) & (1u64 << j) == 0
+        })
+    }
+
     fn choose(&self, serial: bool, round: &mut Round, w: &mut Work) -> [u64; 2] {
         let mut used = [0u64; 2];
-        for &[i, j] in &self.positions {
+        for [i, j] in self.unresolved() {
             let a = 1u64 << i;
             let b = 1u64 << j;
-            if (used[0] | self.directions[0].exhausted) & a == 0
-                && (used[1] | self.directions[1].exhausted | self.certified[i]) & b == 0
-            {
+            if used[0] & a == 0 && used[1] & b == 0 {
                 used[0] |= a;
                 used[1] |= b;
                 round.selected.push([i, j]);

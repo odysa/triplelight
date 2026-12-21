@@ -162,12 +162,7 @@ impl<R: Read + Seek> Archive<R> {
         })
     }
 
-    fn select<T>(
-        &mut self,
-        span: Span,
-        t: &mut Traffic,
-        mut keep: impl FnMut(Entry, Span) -> Option<T>,
-    ) -> io::Result<Vec<T>> {
+    fn directory(&self, span: Span) -> io::Result<(u64, u64)> {
         // This height spans at most 64 children and all but the last
         // child contain a complete power of 64 windows.
         let height = span.height - 1;
@@ -175,6 +170,17 @@ impl<R: Read + Seek> Archive<R> {
         let n = span.rows.div_ceil(width);
         let len = n * DESCRIPTOR as u64 + CHECK as u64;
         guard(n > 0 && n <= ARITY as u64 && len < span.bytes)?;
+        Ok((width, len))
+    }
+
+    fn select<T>(
+        &mut self,
+        span: Span,
+        t: &mut Traffic,
+        mut keep: impl FnMut(Entry, Span) -> Option<T>,
+    ) -> io::Result<Vec<T>> {
+        let (width, len) = self.directory(span)?;
+        let height = span.height - 1;
         let at = span.start + (span.bytes - len);
         self.source.seek(SeekFrom::Start(at))?;
         let mut data = vec![0u8; len as usize];

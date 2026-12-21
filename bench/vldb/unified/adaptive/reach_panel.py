@@ -8,6 +8,7 @@ import struct
 import subprocess
 import tempfile
 
+import block_model
 import disk_panel as disk
 import join_panel
 import page_check
@@ -20,6 +21,9 @@ HERE = Path(__file__).resolve().parent
 VERSION = "tl-adaptive-reach-1"
 METHODS = ("reach_neighbors","reach_split","reach_exact","reach_density","reach_serial")
 CASES = ("chain","dense","almost","hub","ontology","citations")
+BLOCKS = "tl-adaptive-reach-2"
+BLOCK_METHODS = ("reach_cache","reach_pair","reach_shared","reach_packed")
+BLOCK_CASES = (*CASES,"equal","unequal","varying")
 
 
 def fixture(case,root,folder):
@@ -28,7 +32,16 @@ def fixture(case,root,folder):
         return source,data
     source = folder/"rows.bin"
     with source.open("xb") as raw:
-        if case=="chain":
+        if case in ("equal","unequal","varying"):
+            for group in range(16):
+                s = group * 8192
+                y = s + 1048576
+                outer = {"equal":2048,"unequal":3584,"varying":256*(group%15+1)}[case]
+                for j in range(outer):
+                    raw.write(page_check.TRIPLE.pack(s,1,y+j))
+                for i in range(1,4097-outer):
+                    raw.write(page_check.TRIPLE.pack(s+i,1,y))
+        elif case=="chain":
             for i in range(96):
                 raw.write(page_check.TRIPLE.pack(i,1,i+1))
         else:
@@ -40,6 +53,33 @@ def fixture(case,root,folder):
     return source,dict(rows=source.stat().st_size//24,dump_sha256=disk.sha(source))
 
 
+def verify_blocks(plan,cost,rounds,forecast):
+    arm = "shared" if plan=="reach_packed" else plan.removeprefix("reach_")
+    ref = forecast[arm]
+    require(rounds==ref["rounds"],"credit or advancement disagreement")
+    measured = cost["bytes"]-28
+    oracle = forecast["oracle"]
+    best = oracle["optimum"]
+    require(oracle["forced"]<=best<=measured and len(rounds)==cost["rounds"],"physical optimum")
+    require(sum(r["paid"] for r in rounds)==measured and
+            sum(r["opened"] for r in rounds)+1==cost["seeks"],"unpaid file reads")
+    require(cost["ns"]>0 and cost["reads"]>=cost["seeks"] and
+            cost["bytes"]==cost["images"]+cost["directory"],"file accounting")
+    if arm!="cache":
+        dual = sum(r["dual"] for r in rounds)
+        forced = sum(r["forced"] for r in rounds)
+        require(measured+rounds[-1]["residual"]==2*dual-forced and
+                measured<=2*dual<=2*best,"invalid block lower bound")
+        require(forced<=oracle["forced"],"impossible forced purchases")
+    metrics = ref["metrics"]
+    direct = plan!="reach_packed"
+    for k,value in metrics.items():
+        expected=0 if (k=="decoded" and not direct) or (k in ("entries","budget","terminals") and direct) else value
+        require(cost[k]==expected,f"{k} {cost[k]} versus {expected}")
+    require(cost["entries"]==cost["direct"]+cost["complete"]+cost["pruned"] and
+            cost["words"]<=cost["budget"]<=10*cost["terminals"],"coordinate charges")
+
+
 def verify(row,build):
     require(row.get("status")==0 and not row["timeout"] and row["rss"]>0 and not row.get("error"),"child")
     case = build["case"]
@@ -47,10 +87,13 @@ def verify(row,build):
     plan = row["task"]
     cost,*rounds = row["events"]
     forecast = build["forecast"]
-    ref = forecast["serial" if plan=="reach_serial" else "matching"]
-    metrics = ref["metrics"]
     require(cost["accepted"]==forecast["accepted"] and len(cost["accepted"])==packet["pairs"] and
             cost["mass"]==packet["positive"],"ordered acceptance")
+    if plan in BLOCK_METHODS:
+        verify_blocks(plan,cost,rounds,forecast)
+        return
+    ref = forecast["serial" if plan=="reach_serial" else "matching"]
+    metrics = ref["metrics"]
     require(cost["rounds"]==len(rounds)==len(ref["rounds"]),"round count")
     for i,(got,want) in enumerate(zip(rounds,ref["rounds"],strict=True)):
         require(got==want,f"{case} {plan} round {i}: {got} vs {want}")
@@ -80,7 +123,8 @@ def run(args):
     binary = args.binary.resolve(strict=True)
     files = [*HERE.rglob("*.rs"),*HERE.glob("*.py"),HERE.parent/"contract.rs",
              HERE.parent/"operations.rs",HERE.parent/"permutations.rs"]
-    head = dict(format=VERSION,cases=args.cases,cap=args.cap,mode=args.mode,deadline=args.deadline,
+    methods = BLOCK_METHODS if args.blocks else METHODS
+    head = dict(format=BLOCKS if args.blocks else VERSION,cases=args.cases,cap=args.cap,mode=args.mode,deadline=args.deadline,
                 machine=platform.machine(),os=platform.system(),kernel=platform.release(),boot=panel.boot(),
                 revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=HERE).strip(),
                 compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
@@ -107,11 +151,14 @@ def run(args):
                     trace.write_bytes(struct.pack("<QQ",trial[0]["predicate"],0)+
                                       b"".join(struct.pack("<3Q",*d) for d in trial[1]))
                     row["trace_sha256"] = disk.sha(trace)
-                    row["forecast"] = reach_model.forecast(source,leaves,args.cap,args.mode,trial,serial=True)
+                    if args.blocks:
+                        row["forecast"] = block_model.forecast(source,leaves,args.cap,args.mode,trial)
+                    else:
+                        row["forecast"] = reach_model.forecast(source,leaves,args.cap,args.mode,trial,serial=True)
                     del trial
                     build = row
                     append(row)
-                    for pos,plan in enumerate(METHODS+METHODS[::-1]):
+                    for pos,plan in enumerate(methods+methods[::-1]):
                         row = dict(case=case,task=plan,position=pos)
                         row.update(panel.attempt(binary,image,plan,trace,args.deadline))
                         verify(row,build)
@@ -127,9 +174,10 @@ def run(args):
 
 def replay(path):
     head,*rows,tail = map(json.loads,path.read_text().splitlines())
-    require(head["format"]==VERSION and tail.get("success") and head["binary"]==tail["binary"]
+    require(head["format"] in (VERSION,BLOCKS) and tail.get("success") and head["binary"]==tail["binary"]
             and head["boot"]==tail["boot"],"ledger")
-    plan = METHODS+METHODS[::-1]
+    methods = BLOCK_METHODS if head["format"]==BLOCKS else METHODS
+    plan = methods+methods[::-1]
     require(len(rows)==len(head["cases"])*(1+len(plan)),"schedule")
     for case in head["cases"]:
         build,*plans = rows[:1+len(plan)]
@@ -146,16 +194,24 @@ def replay(path):
         for i,(r,arm) in enumerate(zip(plans,plan,strict=True)):
             require(r["position"]==i and r["task"]==arm and r["case"]==case,"trace")
             verify(r,build)
-        _,split,exact,density,_ = [r["events"][0]["words"] for r in plans[:len(METHODS)]]
-        require(density<=exact<=split,"plane monotonicity")
-        for arm in METHODS:
+        if head["format"]==VERSION:
+            _,split,exact,density,_ = [r["events"][0]["words"] for r in plans[:len(METHODS)]]
+            require(density<=exact<=split,"plane monotonicity")
+        for arm in methods:
             pair = [r for r in plans if r["task"]==arm]
             costs = [r["events"][0] for r in pair]
             fixed = {k:v for k,v in costs[0].items() if k not in ("ns","reads")}
             require(all(costs[1][k]==v for k,v in fixed.items()),"changed work")
-            ref = build["forecast"]["serial" if arm=="reach_serial" else "matching"]["metrics"]
+            if head["format"]==VERSION:
+                ref = build["forecast"]["serial" if arm=="reach_serial" else "matching"]["metrics"]
+                fixed.update(separate=ref["separate"],per_label=ref["per_label"])
+            else:
+                epochs = pair[0]["events"][1:]
+                fixed.update(dual=sum(e["dual"] for e in epochs),forced=sum(e["forced"] for e in epochs),
+                             residual=epochs[-1]["residual"],minimum=build["forecast"]["oracle"]["forced"],
+                             visited=sum(e["visited"] for e in epochs),executed=sum(e["executed"] for e in epochs))
             yield dict(case=case,plan=arm,optimum=build["forecast"]["oracle"]["optimum"],
-                       separate=ref["separate"],per_label=ref["per_label"],pairs=len(fixed.pop("accepted")),
+                       pairs=len(fixed.pop("accepted")),
                        ms=statistics.mean(c["ns"] for c in costs)/1e6,peak=max(r["rss"] for r in pair),**fixed)
 
 
@@ -166,10 +222,13 @@ def main():
     p.add_argument("--input",type=Path)
     p.add_argument("--cap",type=int,default=256)
     p.add_argument("--mode",choices=["online","auto"],default="auto")
-    p.add_argument("--cases",nargs="+",choices=CASES,default=CASES)
+    p.add_argument("--cases",nargs="+",choices=BLOCK_CASES)
+    p.add_argument("--blocks",action="store_true")
     p.add_argument("--deadline",type=float,default=180)
     p.add_argument("--replay",action="store_true")
     args = p.parse_args()
+    if not args.cases:
+        args.cases = BLOCK_CASES if args.blocks else CASES
     if not args.replay:
         run(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))

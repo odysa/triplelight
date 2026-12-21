@@ -32,3 +32,36 @@ class Certificates(TestCase):
         self.assertEqual(cost["optimum"],9)
         selective = optimum([[1,20],[2,3,4]],negative,edges[:4])
         self.assertEqual(selective["optimum"],3)
+
+    def test_block_cover_is_the_cheapest_union_of_complete_prefixes(self):
+        import block_model as model
+        class Costs:
+            @staticmethod
+            def cost(m):
+                return sum((2,7,4,5)[k] for k in model.bits(m))
+        archive=Costs()
+        layers=[[[1,3],[6,8]],[[9,12],[2,4]]]
+        edges=[(0,0,1),(0,1,1),(1,0,1),(1,1,1)]
+        for a,b,c,d in product(range(3),repeat=4):
+            distance=[[a,b],[c,d]]
+            def valid(u,v,i,j):
+                step=distance[i][j]
+                return u+v>=step if step else max(u,v)==2
+            best=min(archive.cost(model.union(
+                mask for side in range(2) for i in range(2)
+                for mask in layers[side][i][:x[2*side+i]]
+            )) for x in product(range(3),repeat=4)
+                if all(valid(x[i],x[2+j],i,j) for i,j,_ in edges))
+            computed=model.exact(archive,*model.constraints(layers,edges,distance))
+            self.assertEqual(computed["optimum"],best)
+
+    def test_frozen_distance_packets_and_matching_receipts(self):
+        from pathlib import Path
+        import reach_panel
+        records=Path(__file__).parent/"evidence"/"reach-v25.jsonl"
+        rows=list(reach_panel.replay(records))
+        self.assertEqual(len(rows),30)
+        for row in rows:
+            self.assertLessEqual(row["layers"],2*row["optimum"])
+            if row["case"] in ("ontology","citations"):
+                self.assertEqual(row["mass"],{"ontology":97,"citations":1306}[row["case"]])

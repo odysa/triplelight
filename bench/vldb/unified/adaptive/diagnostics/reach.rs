@@ -2,7 +2,7 @@
 use super::{Archive, Meter, Traffic};
 use crate::{
     adaptive::{Expansion, Flow},
-    paged::{reach, Proofs, Round, Search},
+    paged::{reach, retained, Account, Billing, Epoch, Proofs, Round, Search},
 };
 use std::{
     fs::{self, File},
@@ -27,9 +27,9 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
     assert!(tail.is_empty());
     let pairs: Vec<_> = rows.iter().map(|r| [number(r), number(&r[8..])]).collect();
     let expansion = match method {
-        "reach_neighbors" => Expansion::Neighbors,
+        "reach_neighbors" | "reach_cache" | "reach_pair" | "reach_shared" => Expansion::Neighbors,
         "reach_split" => Expansion::Split,
-        "reach_exact" => Expansion::Exact,
+        "reach_exact" | "reach_packed" => Expansion::Exact,
         "reach_density" | "reach_serial" => Expansion::Density,
         _ => unreachable!(),
     };
@@ -48,11 +48,27 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
     let mut t = Traffic::default();
     let started = Instant::now();
     let mut archive = Archive::open(&mut meter, &mut t)?;
-    let Proofs {
-        accepted,
-        rounds,
-        flow,
-    } = reach(&mut archive, search, &pairs, &mut t)?;
+    let billing = match method {
+        "reach_cache" => Some(Billing::Matched),
+        "reach_pair" => Some(Billing::Paired),
+        "reach_shared" | "reach_packed" => Some(Billing::Shared),
+        _ => None,
+    };
+    let (accepted, flow, rounds, epochs) = if let Some(plan) = billing {
+        let Account {
+            accepted,
+            epochs,
+            flow,
+        } = retained(&mut archive, search, &pairs, plan, &mut t)?;
+        (accepted, flow, Vec::new(), epochs)
+    } else {
+        let Proofs {
+            accepted,
+            rounds,
+            flow,
+        } = reach(&mut archive, search, &pairs, &mut t)?;
+        (accepted, flow, rounds, Vec::new())
+    };
     let mass: u128 = accepted
         .iter()
         .map(|&i| u128::from(number(&rows[i][16..])))
@@ -85,8 +101,13 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
         thresholds,
         entries,
     } = flow;
-    let layers: usize = rounds.iter().map(|r| 2 * r.selected.len()).sum();
-    let count = rounds.len();
+    let layers: usize = rounds.iter().map(|r| 2 * r.selected.len()).sum::<usize>()
+        + epochs
+            .iter()
+            .flat_map(|e| e.advance)
+            .map(|v| v.count_ones() as usize)
+            .sum::<usize>();
+    let count = rounds.len() + epochs.len();
     println!(
         r#"{{"ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"images":{images},"directory":{directory},"leaves":{leaves},"layers":{layers},"rounds":{count},"mass":{mass},"accepted":{accepted:?},"words":{words},"budget":{budget},"terminals":{terminals},"tested":{tested},"direct":{direct},"complete":{complete},"pruned":{pruned},"thresholds":{thresholds},"entries":{entries},"decoded":{},"sorted":{},"buffered":{},"local_read_bytes":{}}}"#,
         w.decoded, w.sorted, w.buffered, w.read_bytes
@@ -105,6 +126,24 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
     {
         println!(
             r#"{{"selected":{selected:?},"frontier":{frontier:?},"positions":{positions:?},"reached":{reached:?},"inserted":{inserted:?},"exhausted":{exhausted:?},"bytes":{bytes},"leaves":{leaves},"blocks":{blocks}}}"#
+        );
+    }
+    for Epoch {
+        active,
+        advance,
+        missing,
+        opened,
+        paid,
+        dual,
+        forced,
+        residual,
+        digest,
+        visited,
+        executed,
+    } in epochs
+    {
+        println!(
+            r#"{{"active":{active:?},"advance":{advance:?},"missing":{missing},"opened":{opened},"paid":{paid},"dual":{dual},"forced":{forced},"residual":{residual},"digest":{digest},"visited":{visited},"executed":{executed}}}"#
         );
     }
     Ok(())
