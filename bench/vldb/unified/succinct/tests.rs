@@ -478,6 +478,35 @@ fn directory_select_matches_expanded_bits_under_severe_skew() {
     }
 }
 
+// Exercise internal kernels only on their declared representation. Also
+// test configured public dispatch on the exact same data before narrowing.
+fn matrix_fixture(rows: &[Triple]) -> Relation {
+    let full = Relation::open(&image(rows)).unwrap();
+    for order in ORDERS {
+        let expected = sorted(rows, order);
+        let mut got = Vec::new();
+        full.visit(order, &[], 0, None, &mut Work::default(), &mut |t| {
+            got.push(t);
+            true
+        });
+        assert_eq!(got, expected);
+    }
+    let flat = Relation::residual::<u32>(
+        rows,
+        None,
+        vec![],
+        None,
+        "off",
+        None,
+        super::Shape::default(),
+    );
+    let mut bytes = vec![];
+    flat.write(&mut bytes).unwrap();
+    let index = Relation::open(&bytes).unwrap();
+    assert!(index.bands.flat().is_some() && index.forest.is_none());
+    index
+}
+
 #[test]
 fn column_sweeps_are_ordered_and_charged_under_early_stop() {
     for n in [255, 256, 257, 6171] {
@@ -485,7 +514,7 @@ fn column_sweeps_are_ordered_and_charged_under_early_stop() {
             .map(|i| [u64::MAX - (i % 127) * 71, 11 + (i % 19), i * 3])
             .collect();
         rows.sort_unstable();
-        let index = Relation::open(&image(&rows)).unwrap();
+        let index = matrix_fixture(&rows);
         assert_eq!(index.use_columns(), n >= 256);
         for order in ORDERS {
             let expected = sorted(&rows, order);
@@ -520,19 +549,7 @@ fn arbitrary_window_cuts_and_oversized_leading_keys() {
     }
     rows.sort();
     rows.dedup();
-    // This test calls a matrix-internal operator directly. Exercise
-    // public dispatch with extracted leaves against the same rows too.
-    let full = Relation::open(&image(&rows)).unwrap();
-    for order in ORDERS {
-        let expected = sorted(&rows, order);
-        let mut got = Vec::new();
-        full.visit(order, &[], 0, None, &mut Work::default(), &mut |t| {
-            got.push(t);
-            true
-        });
-        assert_eq!(got, expected);
-    }
-    let index = Relation::construct(&rows, 0);
+    let index = matrix_fixture(&rows);
     for order in ORDERS {
         let expected = sorted(&rows, order);
         for cap in [1, 3, 13, 31, 64, 128, 193, 512, 1024] {
@@ -567,19 +584,7 @@ fn wordwise_lifts_preserve_weighted_membership_and_cross_predicate_joins() {
         }
     }
     rows.sort();
-    // This test calls a matrix-internal operator directly. Exercise
-    // public dispatch with extracted leaves against the same rows too.
-    let full = Relation::open(&image(&rows)).unwrap();
-    for order in ORDERS {
-        let expected = sorted(&rows, order);
-        let mut got = Vec::new();
-        full.visit(order, &[], 0, None, &mut Work::default(), &mut |t| {
-            got.push(t);
-            true
-        });
-        assert_eq!(got, expected);
-    }
-    let index = Relation::construct(&rows, 0);
+    let index = matrix_fixture(&rows);
     let mut w = Work::default();
     for i in 0..211 {
         let a = (i % 7, i % 41);

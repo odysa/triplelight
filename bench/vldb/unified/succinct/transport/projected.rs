@@ -5,6 +5,8 @@ use super::{
     Values, Work,
 };
 
+mod window;
+
 impl Relation {
     pub(super) fn try_fork_sweep(
         &self,
@@ -39,6 +41,13 @@ impl Relation {
             }
         }
         let mut send = self.translator(bitmap, out);
+        if let ([1, 0, 2], [id]) = (order, prefix) {
+            if std::env::var("TL_SUCCINCT_PREFIX").as_deref() == Ok("window")
+                && self.predicate_window(*id, threshold, budget, w, &mut send)
+            {
+                return true;
+            }
+        }
         if merge
             && (order != [1, 2, 0] || !super::source::limited())
             && prefix.is_empty()
@@ -152,7 +161,7 @@ mod tests {
     use super::*;
     use crate::contract::{Index, ORDERS};
 
-    fn fixture() -> Vec<Triple> {
+    pub(super) fn fixture() -> Vec<Triple> {
         let mut rows = vec![];
         for s in 0..173u64 {
             let sid = if s == 172 { u64::MAX } else { s * 97 };
@@ -177,7 +186,7 @@ mod tests {
         rows
     }
 
-    fn build(rows: &[Triple], axis: Orientation, forest: Option<&str>) -> Relation {
+    pub(super) fn build(rows: &[Triple], axis: Orientation, forest: Option<&str>) -> Relation {
         let original = Relation::residual::<u32>(
             rows,
             None,

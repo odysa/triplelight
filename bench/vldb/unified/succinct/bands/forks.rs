@@ -12,6 +12,7 @@ pub(in super::super) use join::Pull;
 mod query;
 mod restore;
 mod ternary;
+mod window;
 use ternary::Ternary;
 #[cfg(test)]
 mod tests;

@@ -4139,3 +4139,67 @@ alphabet dimensions before applying this tighter bound to a run.
 python3 -B stream_census.py
 python3 -B -m unittest test_stream_census
 ```
+
+## A64 · Invert only a bound predicate's source rows
+
+A63 covers complete PSO. With P fixed it falls back to scalar source
+recovery. `TL_SUCCINCT_PREFIX=window` adds a separate opt-in PSO
+operator to the existing fork sweep. It accepts a single P value and
+an unbounded S interval. Use `TL_SUCCINCT_SWEEP=carry` and
+`TL_SUCCINCT_FORK_SCAN=merge` for the A63 controls. A missing predicate
+needs no allocation. A nonprojected or detached image, a smaller
+predicate than the sweep threshold, a role with over `2³¹` objects or
+an oversized workspace falls back before any output.
+
+```text
+Previous   P -> increasing owners -> repeated single-group searches
+Window     P -> contiguous PS interval -> overlapping projected subintervals
+                                          -> inverse low symbols, mark starts
+                              owners + ordered packet merge -> PSO
+```
+
+**Why two arrays suffice.** Child projections preserve the increasing
+order of their active PS rows. At a complete leaf, one marked code
+stands for each row. With a low suffix, expand only the selected packet
+interval and mark its first edge per active row. The object ordinal
+fits in 31 bits. Bit 31 marks packet starts in scratch, even when the
+RDF ID is `u64::MAX`. For a parent receiving both children, concatenate
+the left packet before the right packet and clear the second start.
+All left labels precede all right labels by the split bit. With only
+one child, retain its marks. This reconstructs each sorted PS packet
+and its boundary by induction. At the root, pairing with the increasing
+S owners gives exactly the fixed-P PSO stream. The fill index for each
+subtree advances by the actual number of reconstructed edges. A
+pending right subtree uses disjoint suffixes of both scratch planes.
+
+For `q` edges, `r` groups and support-selection cost `H` in u32 slots,
+admit `max(2q, q+r+H)` slots. The recursion uses two `q`-slot planes.
+After inversion the alternate plane is reused as owner storage or
+released before a masked support is expanded. Overlapping projected
+rows pay for both copies on their way down and for the parent copy
+on the way up. The work counters count all writes of decoded symbols,
+markers and merged positions, each immutable read and each emitted
+triple. No query-time sort is required. The upper time cost is
+`O(q·w(o))` plus owner selection and rank/select overhead. The
+initial edge-mass pass and full prefix reconstruction still precede
+the first callback. This leaves a potentially severe latency penalty
+for an interrupted prefix.
+
+The first refusal test used `Orientation::Binary` as a flat image.
+That layout is a valid two-plane projection and emitted rows as it
+should. The corrected test includes it in the positive set and uses
+`Orientation::Rows` for the flat decline. Tests cover exact and one
+word short budgets, early termination, sparse and extreme IDs, mixed
+trits, constant planes, full branches, residual labels and both
+signed and unsigned owners. These are correctness controls. A speed
+benefit requires separate measurements.
+
+One forced `closure-planes-0` run of the broader window test set
+also found a pre-existing test-only assumption. An older matrix test
+called `windowed` directly on a configured nonflat index. The preceding
+public dispatch returned the correct six ordered answers, then the
+private matrix kernel panicked at `columns/windows.rs:264`. The
+corrected fixture verifies public dispatch first and reconstructs a
+separate unsigned flat image for matrix-only calls. This changes no
+query routing. The two initial failures are preserved in the
+[diagnostic logs](../bench/vldb/unified/succinct/results/window-a64/).

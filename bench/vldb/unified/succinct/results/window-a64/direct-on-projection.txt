@@ -1,0 +1,44 @@
+
+running 28 tests
+test compare_independent_orders ... ok
+test independent ... ok
+test succinct::bands::forks::ternary::tests::mixed_trit_bases_preserve_each_rank_select_and_word_window ... ok
+test succinct::bands::forks::window::tests::boundary_bit_keeps_the_largest_object_ordinal ... ok
+test succinct::bands::isolate::tests::shifted_columns_cover_variable_degrees_and_cross_predicate_ranges ... ok
+test succinct::bits::lift::stream::tests::recursive_pull_matches_direct_window_filter ... ok
+test succinct::feed::tests::each_rank_mode_validates_holes_and_offsets_across_tags ... ok
+test succinct::feed::tests::field_limits_and_low_grant_refuse_before_allocations ... ok
+test succinct::feed::tests::fragmented_duplicate_streams_match_classic_bytes_and_all_orders ... ok
+test succinct::feed::tests::recycled_low_plane_is_exact_across_word_boundaries ... ok
+test succinct::feed::tests::reject_order_truncation_count_coverage_and_same_histogram_disagreement ... ok
+test succinct::forest::tests::every_cut_and_inverse_match_independent_memberships ... ok
+test succinct::image::streamed::reject_all_truncations_bad_checksums_and_trailing_bytes ... ok
+test succinct::image::streamed::reject_unsupported_dimensions_and_grant_before_first_read ... ok
+test succinct::image::streamed::single_pass_close_over_short_reads_and_large_multi_chunk_planes ... ok
+test succinct::image::streamed::validate_malformed_headers_and_samples_with_recomputed_checksum ... ok
+test succinct::tests::arbitrary_window_cuts_and_oversized_leading_keys ... FAILED
+test succinct::transport::projected::window::tests::full_shared_and_disjoint_planes_keep_each_window_aligned ... ok
+test succinct::transport::projected::window::tests::selective_packets_match_each_predicate_under_exact_budget ... ok
+test succinct::transport::scale::tests::bounded_source_charges_the_active_front_even_for_a_giant_star ... ok
+test succinct::transport::scale::tests::bounded_source_restores_sparse_high_halves_and_merges_tied_lists ... ok
+test succinct::transport::scale::tests::grants_never_wrap_or_replace_invalid_values_with_a_larger_grant ... ok
+test succinct::transport::scale::tests::mixed_pages_cross_predicate_and_subject_boundaries_at_full_width ... ok
+test succinct::transport::scale::tests::ordinal_and_wide_subject_orders_obey_true_33_bit_domains ... ok
+test succinct::transport::scale::tests::page_bounds_charge_uniform_mixed_and_declined_cases ... ok
+test succinct::transport::scale::tests::six_orders_with_stream_configuration_do_not_need_a_scalar_fallback ... ok
+test succinct::transport::scale::tests::wide_dispatch_runs_all_orders_when_selected ... ok
+test succinct::transport::scale::tests::wide_owner_carry_is_stable_across_flat_projected_and_split_images ... ok
+
+failures:
+
+---- succinct::tests::arbitrary_window_cuts_and_oversized_leading_keys stdout ----
+
+thread 'succinct::tests::arbitrary_window_cuts_and_oversized_leading_keys' (1076039039) panicked at /tmp/tl-vldb12/succinct-runs/cross-a64/succinct/columns/windows.rs:264:51:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    succinct::tests::arbitrary_window_cuts_and_oversized_leading_keys
+
+test result: FAILED. 27 passed; 1 failed; 0 ignored; 0 measured; 142 filtered out; finished in 4.38s
