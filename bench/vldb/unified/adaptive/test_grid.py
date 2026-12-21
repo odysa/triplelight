@@ -36,6 +36,54 @@ def cut_peak(blocks,q):
 
 
 class Grid(unittest.TestCase):
+    def test_weighted_thresholds_on_mixed_shapes(self):
+        rng = random.Random(913)
+        for q,t,k,w in [(4,1,4,2),(4,2,8,2),(5,3,15,4),(8,2,16,4)]:
+            entries = list(product(range(q),range(t),range(q)))
+            bound = grid_model.weighted_bound(q,t,k,w)
+            for _ in range(100):
+                rng.shuffle(entries)
+                blocks = [entries[i:i+k] for i in range(0,len(entries),k)]
+                self.assertGreaterEqual(cut_peak(blocks,q),bound)
+
+    def test_online_and_known_window_census(self):
+        rng = random.Random(110)
+        for n,k in [(1,1),(7,3),(3589,3),(4097,1),(20741,5)]:
+            for cardinality in [1,2,32]:
+                rows = sorted((i//127, rng.randrange(cardinality), i) for i in range(n))
+                raw = b"".join(page_check.TRIPLE.pack(*row) for row in rows)
+                for mode in ["auto","online"]:
+                    cuts = dict(epochs=0, windows=0, largest=0, groups=0, mixed=0, extra=0, fallback=0, ops_rows=0)
+                    strips = list(page_check.adaptive(BytesIO(raw),n,k,mode,cuts))
+                    self.assertEqual(rows,sorted(row for strip in strips for row in strip))
+                    self.assertTrue(all(len(strip) == k for strip in strips[:-1]))
+                    leaves = list(map(describe,strips))
+                    estimate = grid_model.adaptive_dimensions(n,k,k,mode,cardinality)
+                    self.assertLessEqual(cuts["largest"],estimate["largest"])
+                    self.assertLessEqual(cuts["groups"],estimate["groups"])
+                    for order in range(6):
+                        stats = grid_model.fences(leaves,k,order)
+                        bound = grid_model.adaptive_limits(n,k,k,order,cuts)
+                        self.assertLessEqual(stats["fence_active"],bound["active_bound"])
+                        self.assertLessEqual(stats["fence_pending"],bound["pending_bound"])
+                        self.assertLessEqual(24*bound["pending_bound"],estimate["live_bytes"])
+
+    def test_recorded_resizing(self):
+        auto = list(disk_panel.replay(ROOT / "auto-v17.jsonl"))
+        online = list(disk_panel.replay(ROOT / "online-v17.jsonl"))
+        self.assertEqual(sum(r["n"] for r in auto+online),120)
+        for a,b in zip(auto,online,strict=True):
+            for field in ("case","batch","order","file_reads","hash","rows","directory_bytes"):
+                self.assertEqual(a[field],b[field])
+            for r in (a,b):
+                self.assertEqual(r["file_read_bytes"],r["file_bytes"])
+                self.assertTrue(r["oracle"])
+            if a["case"] == "cube":
+                self.assertLess(a["file_bytes"],b["file_bytes"])
+        for factor in [0,16]:
+            scans = list(disk_panel.replay(ROOT / f"thin-{factor}-v17.jsonl"))
+            self.assertEqual([s["hash"] for s in scans],[s["hash"] for s in auto if s["case"]=="thin"])
+
     def test_lower_bound_on_all_two_cube_partitions_and_random_partitions(self):
         rng = random.Random(42)
         for q,k in [(2,2),(2,4),(2,8),(3,3),(3,9),(4,4),(4,8),(4,16)]:
