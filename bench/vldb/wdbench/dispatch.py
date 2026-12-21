@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 
+FRAME_POLICIES = ("control", "advance", "range", "direct", "meeting", "packed", "carry")
 STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "paired", "meeting",
               "defer-forward", "defer-reverse", "defer-reuse", "defer-degree", "defer-direct",
               "fence-free-forward", "fence-free-reverse", "fence-degree-forward", "fence-degree-reverse",

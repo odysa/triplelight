@@ -15,7 +15,7 @@ from open_metrics import PLANS as OPEN_PLANS
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "wdbench"))
-from dispatch import STRATEGIES, batches, checksum
+from dispatch import FRAME_POLICIES, STRATEGIES, batches, checksum
 from run import Budget, TRIPLES, check_body, graph, session
 from prepare import cases, digest
 from run_queries import canonical
@@ -39,6 +39,10 @@ DIAGONALS = ("base", "walk", "cut", "both", "prune")
 
 def controls(arm):
     """Derive a full fresh worker configuration. No policy inherits another's flags."""
+    if arm.startswith("frame-"):
+        policy = arm.removeprefix("frame-")
+        require(policy in FRAME_POLICIES, "unknown frame policy")
+        return controls("meeting") | dict(frame=policy)
     strip = re.fullmatch(r"(retire|hub|two)(\+)?@([1-9][0-9]{0,8})", arm)
     diagonal = arm.removeprefix("diagonal-") if arm.startswith("diagonal-") else None
     support = arm.removeprefix("support-") if arm.startswith("support-") else None
@@ -189,6 +193,9 @@ def run(args):
             print(start, block, arm, flush=True)
             exe = variants["main" if arm == "main" else "release"]
             args.disjoint = None
+            # Optional controls are absent from pre-frame manifests.
+            args.frame = settings[arm].get("frame")
+            args.frame_order = bool(args.frame and args.diagnostics)
             vars(args).update(settings[arm])
             modes = {"hub": ("hub",), "matching": ("hub",), "two": ("two",), "two_matched": ("two",)}
             with ExitStack() as stack:
@@ -245,7 +252,7 @@ def main(argv=None):
     p.add_argument("--wd", type=Path, help="WDBench checkout when suite contains frozen IDs")
     p.add_argument("--mode", choices=FILES, required=True)
     p.add_argument("--policies", nargs="+", default=list(DEFAULT_POLICIES),
-                   help="Standard policies, guard-star, guard-shared, auto, integrated, extended, domain-{scalar,bits}, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
+                   help="Standard policies, guard-star, guard-shared, frame-{control,advance,range,direct,meeting,packed,carry}, auto, integrated, extended, domain-{scalar,bits}, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
                         "retire, hub or two followed by @K for K slots, +@K for row retirement. "
                         "Open-star ablations open-{witness,overlap,count,pivot,lazy,compact,chain,cover,recover,reciprocal,orbit}.")
     for field, default in (("blocks", 2), ("warmups", 2), ("runs", 7), ("cache-mb", 6144), ("memory-mb", 1024),

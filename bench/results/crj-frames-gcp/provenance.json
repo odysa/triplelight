@@ -1,0 +1,21 @@
+{
+  "worker_builds": {
+    "main": {
+      "commit": "b1cd61742410ef7091eccb44d303fef59f0ec731",
+      "worker_archive_sha256": "aec5653b886a3d4f4b706afc32bf2d1111138cc61b6fa344e7a7c20244503eb9"
+    },
+    "release": {
+      "commit": "f036c2c3f05fa53712a07513bda12cd031414a6b",
+      "worker_archive_sha256": "7bb7ba23cbe70ff345e57dbc7c3496ea1cc5e81491c592099b71e4063dae764e"
+    }
+  },
+  "operator_blobs": {
+    "crates/triplelight-storage/src/disk_index/frame.rs": "0907a69fcdbd2782a2864bab4451c0baaeb1d89a",
+    "crates/triplelight-exec/src/path/crj/frames.rs": "2160a2e87c19dccad940cee8acc3ea9be7e70d25"
+  },
+  "driver_commit": "f036c2c3f05fa53712a07513bda12cd031414a6b",
+  "driver_archive_sha256": "ad238968676956eef25a245ef2ade9957fe807645d08ff78241e9c78f1405111",
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "results_archive_sha256": "d17213e74460770d0621f423150d3564b20b1b79e5561f478bac18772048db9b",
+  "campaign_sha256": "0b5129669603626d3a780bf41984f39acff4ed12c619a2f42ca731fcd8a135fd"
+}

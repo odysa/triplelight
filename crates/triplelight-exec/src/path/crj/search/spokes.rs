@@ -248,7 +248,7 @@ impl Searches<'_> {
                 cut.left.advance(x.map(|v| (v, self.forward.lookup(v).is_some())), width);
                 cut.right.advance(y.map(|v| (v, self.reverse.lookup(v).is_some())), width);
             }
-            if let Some(proof) = self.known(pair, f, r, &mut None, space) { return Some(Outcome::Proven(proof)) }
+            if let Some(proof) = self.known(pair, (f, r), None, &mut None, space) { return Some(Outcome::Proven(proof)) }
             if x.is_some_and(|v| self.reverse.has(r, v)) || y.is_some_and(|v| self.forward.has(f, v)) {
                 return Some(Outcome::Proven(Proof::Meet))
             }
