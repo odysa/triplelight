@@ -5,7 +5,7 @@ mod contract;
 #[path = "../permutations.rs"]
 mod permutations;
 #[path = "mod.rs"]
-mod radical;
+pub mod radical;
 mod selection;
 use contract::{Index, Order, Triple, Work, ORDERS};
 use permutations::Copies;

@@ -652,3 +652,170 @@ python3 -B ledger.py "$OUT/runs.gz" --exe "$OUT/study" --sources "$SOURCE" \
 No ordering, shape or orientation is chosen from a query outcome.
 The prior timing limitations still apply. The standalone form accepts
 `runs`, `runs-forward` and `runs-reverse` as build modes.
+
+## Weighted positive reachability over the grammar
+
+The index accepts a fixed predicate p and two independent lists of
+(term ID, unsigned weight). It evaluates
+
+    sum over s,t of L(s) R(t) [there is a nonempty directed p path from s to t].
+
+Duplicate endpoint IDs add weight. Duplicate RDF triples collapse.
+The number of paths never multiplies the answer. An empty or all-zero
+arm returns zero without probing the index. A missing predicate, no
+matching target labels or no possible subjects also permits a zero
+answer before reading the posting lists. Negation, `p*`, correlated
+endpoint pairs, arbitrary path expressions and a binding-producing
+interface are outside this adapter.
+
+```mermaid
+flowchart LR
+    subgraph Conventional
+      A[Source terms] --> B[Repeated adjacency searches]
+      B --> C[Visited term sets]
+    end
+    subgraph Grammar
+      X[Predicate postings] --> Y[Receiver classes]
+      X --> Z[Subject span boundaries]
+      Z --> U[Subject slabs]
+      U --> T[Upward segment tree]
+      T --> H[Active grammar heads]
+      H --> V[Object classes]
+      Y --> V
+      V -->|same actual term| U
+    end
+    H --> D[Strongly connected components]
+    D --> G[Keep paths from sources to targets]
+    G --> M[Propagate up to 64 component bits]
+    M --> W[Checked weighted sum]
+```
+
+### Relation to earlier work
+
+Factoring bipartite subgraphs is established in [Feder and
+Motwani](https://web.eecs.umich.edu/~pettie/matching/Feder-Motwani-clique-partitions-graph-compression.pdf).
+[Speeding Up Algorithms on Compressed Web
+Graphs](https://www.internetmathematicsjournal.com/article/1489-speeding-up-algorithms-on-compressed-web-graphs/attachment/4433.pdf)
+uses virtual vertices to replace many edges.
+[Query Preserving Graph Compression](https://www.pure.ed.ac.uk/ws/files/17753436/Fan_Li_ET_AL_2012_Query_Preserving_Graph_Compression.pdf)
+studies equivalence classes for reachability.
+[Then et al.](https://www.vldb.org/pvldb/vol8/p449-then.pdf) share
+work across searches with bit-parallel traversal. Interval decomposition,
+strong component contraction and mask propagation are established
+techniques. The experiment asks whether the grammar's stored ownership
+can directly generate a small exact positive-path instance without
+materializing RDF adjacencies or a table of all endpoint pairs.
+
+### Construction and proof
+
+Separate the outgoing and incoming roles of every term. Let H be the
+number of heads owning a p label, C the number of p tokens, and D the
+number of distinct (p,o) labels.
+
+1. Collect and sort the endpoints of the H head intervals. Consecutive
+   distinct boundaries define U ≤ 2H−1 subject slabs. All ranks within
+   a slab are covered by exactly the same p heads. Empty gaps are
+   harmless. Subjects outside the boundaries have no outgoing p edge.
+2. Scan p labels in increasing object order. Consecutive objects with
+   exactly the same ordered list of owner IDs form one receiver class.
+   Equality compares the entire list. This gives V ≤ D classes. A class
+   can include terms with entirely different outgoing neighborhoods.
+3. Put slabs at leaves of a complete binary tree, with edges from each
+   node to its parent. For each head, partition its slab range into
+   canonical tree nodes. Add an arc from each such node to the head.
+   Each slab reaches exactly the heads that cover it before any object
+   class is visited. Add one arc from each head to every receiver class
+   listing it as an owner.
+4. For each object that is also an actual subject, add a bridge from
+   its class to its subject slab, if in bounds. Deduplicate equal bridges.
+   Only this last transition changes from the receiving role to the
+   sending role. It requires an identical term ID on both sides.
+
+A single step from a slab through an owner to a receiver class witnesses
+a complete Cartesian product of RDF edges. Conversely every RDF edge
+chooses one owner, hence such a step. Every positive RDF path therefore
+lifts into this graph. To project a walk back, choose an actual shared
+term for every bridge. Completeness of each Cartesian product permits
+these choices independently, including the specified original source
+and target. A sending vertex and a receiving vertex are always distinct
+before condensation. Thus a path from a source slab to a receiver
+requires at least one RDF edge, even if both belong to the same strongly
+connected component. A self-pair counts exactly when a positive cycle
+exists. No empty path is introduced.
+
+Compute components by two iterative depth-first passes, then keep
+the directed acyclic graph of components, including parallel arcs.
+Aggregate the endpoint weights onto their respective components. A
+forward and reverse scan marks exactly the components both reachable
+from a positive source and leading to a positive target. If none exist
+the algorithm spends zero mask work after setup. It still paid for the
+predicate graph and its components.
+
+Choose the side with fewer weighted live components as seeds, preferring
+sources at ties. Assign one bit to each seed in batches of at most 64.
+Forward OR in topological order, or pull from successors in reverse
+order for target seeds. Induction on this order gives precisely the
+reachable seed set for each component. Repeated edges are idempotent.
+For each opposite endpoint component multiply its total weight by the
+sum of seed weights at its set bits and add once. A full mask uses the
+batch total. All products and totals are checked in u128. The two
+input weight sums separately fit u128 because each element is u64 and
+the slice length fits usize on this 64-bit platform.
+
+### Space, work and limitations
+
+Writing B for the next power of two at least U, the graph allocates
+n = 2B + H + V positions including padding and an unused index zero.
+There are m = O(U + H log(U+1) + C + D) arcs. No H by U table is
+constructed. An object class stores its owner list once after consecutive
+coalescing. The implementation still inspects all C postings, sorts
+their retained owner IDs for dense numbering and sorts 2H boundaries.
+It looks up each of D object IDs and each positive source in the sorted
+subject column. Target weights are sorted by term before the merge.
+Add the slot navigation cost of the selected orientation. In the
+worst case C is the entire p relation and H can be large. This method
+has a setup penalty even if a selective frontier would have stopped at
+one edge.
+
+Component discovery and liveness take O(n+m) time. Let a and b count
+nonzero source and target components in the live subgraph. There are
+ceil(min(a,b)/64) propagation rounds, each scanning O(n+m) positions
+plus at most 64 additions per opposite-side component. Only one mask
+per component is retained. `mask_arcs` counts only applied live-edge
+ORs. The SCC, liveness and graph construction costs are additional and
+included in end-to-end timing. Logical `read_bytes` records index loads,
+not temporary array traffic. `buffered` includes target copies, incidence
+and boundary positions, bridge candidates, graph and transpose CSR
+offsets and edges, traversal positions, weights and masks. `sorted`
+charges the target copy, retained owners and boundary inputs. No full
+RDF rows are reconstructed by the direct kernel.
+
+For T target rows the first admission bound in bytes is
+
+    A = 48C + 64D + 16T + 256.
+
+The posting array, retained ID copy, ranges and boundaries fit 48C.
+The receiver offsets, weights and bridges fit 64D plus framing. After
+counting graph arcs, the total admission bound is A + 128n + 24m + 256.
+Three CSR graphs cost at most 24(n + m + 1). Iterative traversals,
+assignment, endpoint masses, liveness, seeds and masks together fit
+90n even counting non-overlapping lifetimes. The bound covers requested
+array storage on a 64-bit machine. The loaded index, borrowed inputs,
+allocator overhead and process stack are outside it. This is a scratch
+estimate and admission policy, not an RSS guarantee.
+
+The standalone `reach IMAGE P LEFT.tsv RIGHT.tsv` mode reads one
+unsigned term ID and one weight per line. The Rust `reach_count`
+adapter returns `Option<Reach>` with a 256 MiB default admission limit.
+`reach_bounded` accepts an explicit limit and returns a typed budget or
+overflow failure. An unsupported call must never become a negative
+witness. Nothing is cached across calls.
+
+The independent adjacency oracle covers every directed graph on three
+vertices under all twelve layout combinations. Additional cases cover
+coalesced receivers with different successors, isolated roots, self
+cycles, duplicate endpoints, three batches, reversed propagation,
+budget refusal and overflow. A complete 1,024 by 1,024 product with
+one shared neighborhood reads 1,024 tokens and uses one slab, one
+head, one receiver class, one bridge and three graph arcs. That
+extreme sanity check is separate from timing evidence.

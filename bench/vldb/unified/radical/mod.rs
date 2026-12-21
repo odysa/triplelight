@@ -8,6 +8,7 @@ mod incidence;
 pub use grammar::Shape;
 pub use incidence::Routing;
 mod packed;
+pub mod reach;
 mod spans;
 
 use crate::contract::{Index, Order, Size, Triple, Work};

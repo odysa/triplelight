@@ -3,7 +3,7 @@
 #[path = "../contract.rs"]
 mod contract;
 #[path = "mod.rs"]
-mod radical;
+pub mod radical;
 mod selection;
 
 use contract::{Index, Triple, Work, ORDERS};
@@ -70,6 +70,14 @@ fn main() -> io::Result<()> {
             let db = Relation::open(&std::fs::read(path)?)?;
             verify(load(input)?, &db);
         }
+        [task,path,p,l,r] if task=="reach" => {
+            let db=Relation::open(&std::fs::read(path)?)?;
+            let mut w=Work::default();
+            let p=p.parse::<u64>().map_err(io::Error::other)?;
+            let results=db.reach_bounded(p,&weighted(l)?,&weighted(r)?,radical::reach::DEFAULT_BUDGET,&mut w)
+                .map_err(|e|io::Error::other(format!("{e:?}")))?;
+            println!("count={} {results:?} {w:?}",results.count);
+        }
         [task, path, rest @ ..] if task == "count" => {
             let db = Relation::open(&std::fs::read(path)?)?;
             let keys = rest
@@ -103,9 +111,29 @@ fn main() -> io::Result<()> {
         }
         _ => {
             return Err(io::Error::other(
-                "(build|flat|local|runs)[-forward|-reverse] SPO.bin IMAGE | verify SPO.bin IMAGE | count IMAGE P...",
+                "(build|flat|local|runs)[-forward|-reverse] SPO.bin IMAGE | verify SPO.bin IMAGE | count IMAGE P... | reach IMAGE P LEFT.tsv RIGHT.tsv",
             ))
         }
     }
     Ok(())
+}
+
+fn weighted(input: &str) -> io::Result<Vec<(u64, u64)>> {
+    std::fs::read_to_string(input)?
+        .lines()
+        .map(|line| {
+            let mut fields = line.split_ascii_whitespace();
+            let parse = |value: Option<&str>| {
+                value
+                    .ok_or_else(|| io::Error::other("expected ID and weight"))?
+                    .parse::<u64>()
+                    .map_err(io::Error::other)
+            };
+            let pair = (parse(fields.next())?, parse(fields.next())?);
+            if fields.next().is_some() {
+                return Err(io::Error::other("extra weight column"));
+            }
+            Ok(pair)
+        })
+        .collect()
 }

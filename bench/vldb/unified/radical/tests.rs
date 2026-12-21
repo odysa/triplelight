@@ -325,3 +325,189 @@ fn adjacent_events_do_not_charge_transient_overflow() {
     keys.push(1);
     assert_eq!(db.witness_count(&keys, &mut Work::default()), Some(0));
 }
+
+fn positive_bfs(rows: &[Triple], p: u64, left: &[(u64, u64)], right: &[(u64, u64)]) -> u128 {
+    let mut total = 0;
+    for &(s, source) in left {
+        let mut work = vec![s];
+        let mut reached = BTreeSet::new();
+        while let Some(x) = work.pop() {
+            for &[u, r, v] in rows {
+                if r == p && u == x && reached.insert(v) {
+                    work.push(v);
+                }
+            }
+        }
+        for &(t, target) in right {
+            if reached.contains(&t) {
+                total += u128::from(source) * u128::from(target);
+            }
+        }
+    }
+    total
+}
+
+#[test]
+fn every_three_vertex_digraph_has_exact_weighted_positive_closure() {
+    let ids = [0, 7, u64::MAX];
+    let left = [(0, 1), (0, 2), (7, 4), (99, 16), (u64::MAX, 8)];
+    let right = [(0, 1), (7, 16), (7, 16), (99, 100), (u64::MAX, 1024)];
+    for mask in 0..512 {
+        let mut triples = vec![[99, 4, 0], [7, 4, u64::MAX]];
+        for i in 0..9 {
+            if mask & (1 << i) != 0 {
+                let row = [ids[i / 3], u64::MAX, ids[i % 3]];
+                triples.extend([row, row]);
+            }
+        }
+        triples.sort_unstable();
+        let answer = positive_bfs(&triples, u64::MAX, &left, &right);
+        for shape in [Shape::Flat, Shape::Balanced, Shape::Local, Shape::Runs] {
+            for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
+                let db = reopened(&triples, shape, route);
+                let mut w = Work::default();
+                let result = db.reach_count(u64::MAX, &left, &right, &mut w).unwrap();
+                assert_eq!(result.count, answer, "mask={mask} {shape:?} {route:?}");
+                assert_eq!(w.decoded, 0);
+            }
+        }
+    }
+}
+
+#[test]
+fn grouped_receivers_still_cross_roles_by_term_identity() {
+    let rows = [
+        [0, 1, 4],
+        [0, 1, 5],
+        [2, 1, 4],
+        [2, 1, 5],
+        [4, 1, 6],
+        [5, 1, 7],
+        [7, 1, 7],
+    ];
+    let db = open_with(&rows, Shape::Runs);
+    let mut w = Work::default();
+    let r = db
+        .reach_count(1, &[(0, 3), (2, 2)], &[(6, 7), (7, 11)], &mut w)
+        .unwrap();
+    assert_eq!(r.count, 5 * 18);
+    assert_eq!(r.classes, 3);
+    assert_eq!(
+        db.reach_count(1, &[(4, 1)], &[(7, 1)], &mut w)
+            .unwrap()
+            .count,
+        0
+    );
+    assert_eq!(
+        db.reach_count(1, &[(7, 3)], &[(7, 4)], &mut w)
+            .unwrap()
+            .count,
+        12
+    );
+    let absent = db.reach_count(1, &[(4, 1)], &[(4, 1)], &mut w).unwrap();
+    assert_eq!(absent.count, 0);
+    assert_eq!(absent.flow.live_components, 0);
+    assert_eq!(absent.flow.batches, 0);
+    assert_eq!(absent.flow.mask_arcs, 0);
+    assert_eq!(w.decoded, 0);
+}
+
+#[test]
+fn many_batches_reverse_pruning_and_zero_cost_empty_arms() {
+    let rows = (0..131).map(|s| [s, 3, s]).collect::<Vec<_>>();
+    let db = open(&rows);
+    let endpoints = (0..131).map(|s| (s, 1)).collect::<Vec<_>>();
+    let mut w = Work::default();
+    let result = db.reach_count(3, &endpoints, &endpoints, &mut w).unwrap();
+    assert_eq!(result.count, 131);
+    assert_eq!(result.flow.batches, 3);
+    let only = db.reach_count(3, &endpoints, &[(99, 4)], &mut w).unwrap();
+    assert_eq!(only.count, 4);
+    assert_eq!(only.flow.source_components, 1);
+    let before = w;
+    for empty in [&[][..], &[(9, 0)][..]] {
+        assert_eq!(
+            db.reach_bounded(3, empty, &endpoints, 0, &mut w)
+                .unwrap()
+                .count,
+            0
+        );
+        assert_eq!(
+            db.reach_bounded(3, &endpoints, empty, 0, &mut w)
+                .unwrap()
+                .count,
+            0
+        );
+    }
+    assert_eq!(before, w);
+    let rows = (1..=131).map(|i| [i, 1, i - 1]).collect::<Vec<_>>();
+    let chain = open(&rows);
+    let proof = chain.reach_count(1, &endpoints, &[(0, 2)], &mut w).unwrap();
+    assert!(proof.flow.reverse);
+    assert_eq!(proof.flow.batches, 1);
+    assert_eq!(proof.count, 260);
+    let mixed = chain
+        .reach_count(1, &endpoints, &endpoints, &mut w)
+        .unwrap();
+    assert_eq!(mixed.count, 130 * 131 / 2);
+    assert_eq!(mixed.flow.batches, 3);
+}
+
+#[test]
+fn scratch_refusal_and_arithmetic_failure_are_distinct() {
+    use super::reach::Failure;
+    let db = open(&[[0, 1, 0], [1, 1, 1]]);
+    let full = &[(0, u64::MAX)];
+    let double = &[(0, u64::MAX), (0, u64::MAX)];
+    let mut w = Work::default();
+    let ok = db.reach_count(1, full, full, &mut w).unwrap();
+    assert_eq!(ok.count, u128::from(u64::MAX).pow(2));
+    let limit = ok.flow.scratch_bound;
+    assert!(matches!(
+        db.reach_bounded(1, full, full, limit - 1, &mut w),
+        Err(Failure::Budget { .. })
+    ));
+    assert_eq!(
+        db.reach_bounded(1, full, full, limit, &mut w)
+            .unwrap()
+            .count,
+        ok.count
+    );
+    assert!(matches!(
+        db.reach_bounded(1, double, full, usize::MAX, &mut w),
+        Err(Failure::Overflow)
+    ));
+    assert_eq!(
+        db.reach_count(1, double, &[(1, u64::MAX)], &mut w)
+            .unwrap()
+            .count,
+        0
+    );
+    assert!(matches!(
+        db.reach_bounded(1, full, full, 0, &mut w),
+        Err(Failure::Budget { .. })
+    ));
+    assert_eq!(db.reach_bounded(6, full, full, 0, &mut w).unwrap().count, 0);
+}
+
+#[test]
+fn a_complete_rectangle_collapses_before_reachability() {
+    let n = 1024;
+    let rows = (0..n)
+        .flat_map(|s| (0..n).map(move |t| [s, 2, t]))
+        .collect::<Vec<_>>();
+    let all = (0..n).map(|v| (v, 1)).collect::<Vec<_>>();
+    let db = open_with(&rows, Shape::Runs);
+    let mut w = Work::default();
+    let proof = db.reach_count(2, &all, &all, &mut w).unwrap();
+    assert_eq!(proof.count, u128::from(n * n));
+    assert_eq!(
+        (proof.heads, proof.slabs, proof.classes, proof.bridges),
+        (1, 1, 1, 1)
+    );
+    assert_eq!(proof.tokens, n as usize);
+    assert_eq!(proof.flow.live_components, 1);
+    assert_eq!(proof.flow.arcs, 3);
+    assert_eq!(proof.flow.mask_arcs, 0);
+    assert_eq!(w.decoded, 0);
+}
