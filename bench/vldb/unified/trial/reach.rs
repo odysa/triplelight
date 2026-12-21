@@ -16,6 +16,8 @@ struct Request {
     projection: String,
     policy: String,
     mask_words: usize,
+    #[serde(default)]
+    positions: bool,
     owner_keys: usize,
     records: usize,
 }
@@ -31,6 +33,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         "Group" => Projection::Group,
         "Coalesced" => Projection::Coalesced,
         "Cells" => Projection::Cells,
+        "Stream" => Projection::Stream,
         "Marks" => Projection::Marks,
         _ => return Err(invalid("unknown projection")),
     };
@@ -50,7 +53,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
     let nav = Navigator::prepare(&db, mode, request.mask_words, request.owner_keys, &mut prep);
     let prepare = now.elapsed().as_nanos();
     let mut out = json!({
-        "schema":"fiber-reach-v1", "arm":Fibers::<J>::NAME, "size":stats(&db),
+        "positions":request.positions, "schema":"fiber-reach-v2", "arm":Fibers::<J>::NAME, "size":stats(&db),
         "projection":request.projection,"policy":request.policy,"open_ns":open,
         "prepare":{"ns":prepare,"work":work(prep.work),"mask_bytes":prep.mask_bytes,
             "retained":prep.retained_aliases,"positions":prep.positions,
@@ -59,6 +62,11 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
     match nav {
         Err(e) => out["failure"] = json!(format!("prepare-{e:?}")),
         Ok(nav) => {
+            let nav = if request.positions {
+                nav.positions()
+            } else {
+                nav
+            };
             let mut counters = Stats::default();
             let now = Instant::now();
             let result = nav.count(
@@ -73,7 +81,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
             out["search"] = json!({
                 "work":work(counters.work),"events":counters.events,"ends":counters.ends,
                 "alias_reads":counters.alias_reads,"suppressed":counters.suppressed,
-                "seeks":counters.seeks,"rounds":counters.steps,"reuse":counters.reused,
+                "positions":counters.positions,"seeks":counters.seeks,"rounds":counters.steps,"reuse":counters.reused,
                 "meetings":counters.meetings,"pairs":counters.class_pairs,"starts":counters.starts,
                 "diagonal":counters.diagonal.to_string(),"peak_records":counters.peak_records,
             });

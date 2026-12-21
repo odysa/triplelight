@@ -1,12 +1,13 @@
 use super::*;
 use crate::contract::Triple;
 
-const PROJECTIONS: [Projection; 5] = [
+const PROJECTIONS: [Projection; 6] = [
     Projection::Raw,
     Projection::Group,
     Projection::Coalesced,
     Projection::Cells,
     Projection::Marks,
+    Projection::Stream,
 ];
 const SCHEDULES: [Schedule; 5] = [
     Schedule::Forward,
@@ -23,7 +24,10 @@ fn check<const JOINT: bool>(input: &[Triple], expected: [u128; 2]) {
     let db = Fibers::<JOINT>::open(&data).unwrap();
     let a = [(0, 2), (1, 7), (u64::MAX, 5), (0, 3), (7, 3), (9, 0)];
     let b = [(1, 3), (0, 1), (u64::MAX, 13), (1, 5), (7, 2)];
-    for mode in PROJECTIONS {
+    for (mode, positions) in PROJECTIONS
+        .into_iter()
+        .flat_map(|p| [(p, false), (p, true)])
+    {
         let nav = Navigator::prepare(
             &db,
             mode,
@@ -32,6 +36,7 @@ fn check<const JOINT: bool>(input: &[Triple], expected: [u128; 2]) {
             &mut Preparation::default(),
         )
         .unwrap();
+        let nav = if positions { nav.positions() } else { nav };
         for policy in SCHEDULES {
             for star in [false, true] {
                 let mut stats = Stats::default();

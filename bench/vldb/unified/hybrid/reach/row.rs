@@ -1,6 +1,6 @@
 //! Merge the next owner with one pending alias per opened interval. Delay
 //! opening an alias interval until the caller actually resumes the list.
-use super::{Budget, Failure, Index, Key, Navigator, Order, Projection, Stats};
+use super::{heads::Heads, Budget, Failure, Key, Navigator, Order, Projection, Stats};
 use std::{
     cmp::Reverse,
     collections::{BinaryHeap, HashSet},
@@ -20,8 +20,7 @@ pub(super) struct Hit {
 type Tails = BinaryHeap<Reverse<(u64, u64, usize, usize)>>;
 
 pub(super) struct Row {
-    prefix: Option<[u64; 2]>,
-    lo: Key,
+    heads: Heads,
     next: Key,
     pending: Option<Pending>,
     tails: Tails,
@@ -48,8 +47,7 @@ impl Row {
             [owner, p]
         });
         Self {
-            prefix,
-            lo: prefix.map(|_| 0),
+            heads: Heads::open(nav, order, prefix, stats),
             next: None,
             pending: None,
             tails: Tails::new(),
@@ -82,13 +80,7 @@ impl Row {
             }
         }
         if self.next.is_none() {
-            if let (Some(prefix), Some(lo)) = (self.prefix, self.lo.take()) {
-                stats.seeks += 1;
-                self.next = db
-                    .core
-                    .seek(order, &prefix, lo, &mut stats.work)
-                    .map(|r| r[order[2]]);
-            }
+            self.next = self.heads.next(nav, order, stats);
         }
         Ok(())
     }
@@ -105,7 +97,6 @@ impl Row {
             }
         }
         let head = self.next.take()?;
-        self.lo = head.checked_add(1);
         self.pending = Some(Pending::Head(head));
         Some((head, head))
     }
@@ -124,7 +115,13 @@ impl Row {
                 return Ok(None);
             };
             let continuation = nav.key(order[0], id, &mut stats.work);
-            if nav.mode == Projection::Marks {
+            if matches!(nav.mode, Projection::Marks | Projection::Stream) {
+                // A terminal that introduces no incoming class needs no
+                // expansion. A new incoming leader always survives.
+                if continuation.is_none() && id != head {
+                    stats.suppressed += 1;
+                    continue;
+                }
                 if let Some(key) = continuation {
                     if self.marked.contains(&key) {
                         if head != id {
