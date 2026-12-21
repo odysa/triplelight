@@ -95,10 +95,25 @@ impl<'g> Crj<'g> {
         Some(Self { cfg, mode, walk, searches, verdicts: Table::new(), space, meter: Meter::new(cfg), calls: 0, failure: None })
     }
 
+    /// A product may be turned exactly once before the first demand.
+    /// Orient the physical cursors and the logged predicate as a unit.
+    fn product_orders(&self) -> Option<(TermId, [crate::model::Perm; 2])> {
+        use crate::model::Perm::{Pos, Pso};
+        if self.calls != 0 || self.walk.zero || self.walk.once { return None }
+        Some((self.walk.predicate?, if self.walk.reverse { [Pos,Pso] } else { [Pso,Pos] }))
+    }
+
+    fn transpose_product(&mut self) {
+        debug_assert_eq!(self.calls, 0);
+        self.searches.transpose();
+        self.walk.reverse = !self.walk.reverse;
+    }
+
     /// Retirement requires exact positive-length arrivals on each side.
     /// An ordinary row plan handles zero-length identities separately.
-    fn start_product(&mut self) -> bool {
-        if self.calls != 0 || self.walk.zero || self.walk.predicate.is_none() { return false }
+    fn start_product(&mut self, explicit: bool) -> bool {
+        if self.product_orders().is_none() { return false }
+        if explicit { return !self.mode.staged() }
         if self.cfg.mode == Mode::Auto { self.mode = Mode::Paired }
         self.mode == Mode::Paired
     }
@@ -248,16 +263,16 @@ impl<'g> Crj<'g> {
     /// Keep staging and traversal under one charge. The closure gets
     /// immutable staged arrays and cannot publish any partial answer.
     /// Factor logging happens after this interval, on a complete result.
-    fn staged<T>(
-        &mut self, lengths: [u64; 2], charge: Result<u64, &'static str>, slots: Option<usize>,
-        load: impl FnOnce() -> Option<[Vec<TermId>; 2]>,
-        run: impl FnOnce(&mut Self, &[TermId], &[TermId]) -> Option<T>,
+    fn staged<I, T>(
+        &mut self, charge: Result<u64, &'static str>, slots: Option<usize>,
+        load: impl FnOnce() -> Option<I>,
+        run: impl FnOnce(&mut Self, I) -> Option<T>,
     ) -> Option<T> {
         let attempt = || {
             self.meter.reserve_factors(&mut self.space, charge?, slots).ok_or("capacity")?;
-            let [left, right] = load().filter(|[a,b]| [a.len() as u64, b.len() as u64] == lengths).ok_or("staging")?;
+            let input = load().ok_or("staging")?;
             let started = self.meter.begin();
-            let result = run(self, &left, &right);
+            let result = run(self, input);
             self.meter.product_elapsed(started);
             result.ok_or("capacity")
         };
