@@ -1419,3 +1419,12 @@ The corrected grid also reports zero passive positions explicitly
 for the other restart policies. All answers, graph events, explicit
 visits and ordinal checks stay the same. The unit regression uses
 a 16-column instance with four passive positions.
+
+### Randomized admission
+
+The [randomized extension](crj-witness-lottery.md) proves a sharp
+finite price for one randomized rule, an asymptotically tight game
+bound, a separation for unknown future support and a graph trap
+for the deterministic tie order. It includes complete negative
+results for the six shapes above. Its cost unit remains singleton
+fallback work.

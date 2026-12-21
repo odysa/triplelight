@@ -67,14 +67,20 @@ class Slots:
             self.builds += 1
         return list(self.bits)[old:]
 
+    def validate(self):
+        for rank, count in self.total.items():
+            if count > self.threshold and rank not in self.bits:
+                raise ArithmeticError("large owner lacks exact bit")
+
 
 class Remap:
     """Full-grid model. Reconstruct a fresh folded epoch exactly once."""
 
-    def __init__(self, n, policy, *, width=31, deny=False, labels=()):
+    def __init__(self, n, policy, *, width=31, deny=False, labels=(), election=None):
         self._n = n
         self._width = width
         self._policy = policy
+        self._election = election
         self._deny = deny
         self._started = False
         self._slots = None
@@ -137,7 +143,11 @@ class Remap:
             support = Counter(j for f in self._labels for j in self._facts[f])
             self._passive = {j for j, r in enumerate(self._leaves)
                              if r is not None and support[j] == len(self._labels)}
-        self._slots = Slots(self._n - len(self._passive) - self._retired, self._policy, self._width)
+        size = self._n - len(self._passive) - self._retired
+        if self._election is None:
+            self._slots = Slots(size, self._policy, self._width)
+        else:
+            self._slots = self._election.begin(size, self._width)
         self._memo = Masks(self._n, "fold")
         for j, rank in enumerate(self._leaves):
             if j in self._passive:
@@ -169,9 +179,7 @@ class Remap:
     def validate(self):
         self._memo.validate()
         if self._slots:
-            for rank, count in self._slots.total.items():
-                if count > self._slots.threshold and rank not in self._slots.bits:
-                    raise ArithmeticError("large owner lacks exact bit")
+            self._slots.validate()
             if self._slots.remaining != sum(r == 0 and j not in self._passive
                                             for j, r in enumerate(self._leaves)):
                 raise ArithmeticError("unassigned roster mismatch")
