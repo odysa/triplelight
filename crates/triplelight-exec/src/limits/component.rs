@@ -3,6 +3,22 @@
 use super::MemoryBudget;
 use std::sync::Mutex;
 
+/// Opt-in batching for the leading step of an eligible sequence.
+/// Widths are clamped to the nonempty fixed-spoke range at execution.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+#[doc(hidden)]
+pub enum ComponentFlow {
+    /// Charge every count in each visited cyclic group.
+    Scalar { width: usize },
+    /// Seek every posting in the group and take its farthest gap.
+    Aligned { width: usize },
+    /// Expose all postings except the prior winner when eligible.
+    Omit,
+    /// Reproducible seeded realization of the conditional exposure rule.
+    Calibrated { seed: u64 },
+}
+
 /// Outcome of the most recently finished component check on a budget.
 /// Only `Empty` may bypass the ordinary SELECT evaluator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +44,9 @@ pub struct ComponentReport {
     pub outcome: ComponentOutcome,
     pub vertices: u64,
     pub frontier_bytes: u64,
+    pub flow_bytes: u64,
+    pub batches: u64,
+    pub omissions: u64,
     pub work: u64,
     pub lookups: u64,
     pub closure_seeks: u64,
@@ -43,6 +62,7 @@ pub(super) struct Policy {
     vertices: usize,
     work: u64,
     align: bool,
+    flow: Option<(usize, ComponentFlow)>,
     last: Mutex<Option<ComponentReport>>,
 }
 
@@ -54,11 +74,37 @@ impl MemoryBudget {
     /// Any incomplete proof leaves the original evaluation in charge.
     #[doc(hidden)]
     #[must_use]
-    pub fn with_component_guard(mut self, vertices: usize, work: u64, align: bool) -> Self {
+    pub fn with_component_guard(self, vertices: usize, work: u64, align: bool) -> Self {
+        self.component_policy(vertices, work, align, None)
+    }
+
+    /// Batch up to 16 known closure vertices on a leading-edge sequence.
+    /// A non-sequence still uses the scalar component check. The gate
+    /// and the fallback contract are the same as [Self::with_component_guard].
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_component_flow(
+        self,
+        vertices: usize,
+        work: u64,
+        batch: usize,
+        mode: ComponentFlow,
+    ) -> Self {
+        self.component_policy(vertices, work, false, Some((batch.clamp(1, 16), mode)))
+    }
+
+    fn component_policy(
+        mut self,
+        vertices: usize,
+        work: u64,
+        align: bool,
+        flow: Option<(usize, ComponentFlow)>,
+    ) -> Self {
         self.component = Some(Box::new(Policy {
             vertices: vertices.min(1 << 20),
             work,
             align,
+            flow,
             last: Mutex::new(None),
         }));
         self
@@ -86,6 +132,9 @@ impl MemoryBudget {
                 outcome: ComponentOutcome::Aborted,
                 vertices: 0,
                 frontier_bytes: 0,
+                flow_bytes: 0,
+                batches: 0,
+                omissions: 0,
                 work: 0,
                 lookups: 0,
                 closure_seeks: 0,
@@ -115,6 +164,24 @@ pub(crate) struct Attempt<'a> {
 }
 
 impl Attempt<'_> {
+    pub(crate) fn flow(&self) -> Option<(usize, ComponentFlow)> {
+        self.policy.flow
+    }
+
+    pub(crate) fn allocated_flow(&mut self, bytes: u64) {
+        self.report.flow_bytes = bytes;
+    }
+
+    pub(crate) fn batch(&mut self) {
+        // At most one nonempty batch per discovered vertex.
+        self.report.batches += 1;
+    }
+
+    pub(crate) fn omit(&mut self) {
+        // Each omission follows at least one distinct paid spoke seek.
+        self.report.omissions += 1;
+    }
+
     pub(crate) fn aligned(&self) -> bool {
         self.policy.align
     }

@@ -208,3 +208,105 @@ fn maximum_id_does_not_restart_a_seek_at_zero() {
         assert_eq!(b.used(), 0);
     }
 }
+
+#[test]
+fn every_flow_lookup_seek_and_count_remains_a_checked_boundary() {
+    use triplelight::exec::{ComponentFlow as Flow, MemoryBudget};
+    // Support only the two high keys individually, never both at once.
+    let (graph, text) =
+        super::flow::fixture(&[vec![1, 7], vec![2, 4]], &[vec![3, 4, 8], vec![1, 6, 7]]);
+    for mode in [
+        Flow::Scalar { width: 2 },
+        Flow::Aligned { width: 2 },
+        Flow::Omit,
+        Flow::Calibrated { seed: 0 },
+    ] {
+        let make = || {
+            MemoryBudget::new(1 << 20)
+                .with_accounting()
+                .with_component_flow(32, 1000, 2, mode)
+        };
+        let b = make();
+        let opts = Options {
+            memory_budget: Some(&b),
+            range_pushdown: false,
+            ..Options::default()
+        };
+        query_with(&graph, &text, &opts).unwrap();
+        let full = report(&b);
+        assert_eq!(full.outcome, ComponentOutcome::Empty);
+        for (op, count) in [
+            ("lookup", full.lookups),
+            (
+                "seek",
+                full.closure_seeks + full.leading_seeks + full.spoke_seeks,
+            ),
+            ("count", full.counts),
+        ] {
+            for point in 1..=count as usize {
+                for failure in ["cancel", "storage", "invalid"] {
+                    if failure == "invalid" && op == "count" {
+                        continue;
+                    }
+                    let token = Interrupt::new();
+                    let (fault, reason) = match failure {
+                        "cancel" => (Fault::Cancel(&token), QueryErrorKind::Cancelled),
+                        "storage" => (Fault::Storage, QueryErrorKind::Storage),
+                        _ => (Fault::Regression, QueryErrorKind::Storage),
+                    };
+                    let db = Probe {
+                        graph: &graph,
+                        selected: op,
+                        point,
+                        fault,
+                        counter: AtomicUsize::new(0),
+                    };
+                    let limit = make();
+                    let opts = Options {
+                        memory_budget: Some(&limit),
+                        interrupt: Some(&token),
+                        raw_ids: point % 2 == 0,
+                        range_pushdown: false,
+                        ..Options::default()
+                    };
+                    assert_eq!(query_with(&db, &text, &opts).unwrap_err().kind, reason);
+                    let r = report(&limit);
+                    assert_eq!(r.outcome, ComponentOutcome::Aborted);
+                    let ledger = limit.report().unwrap();
+                    assert_eq!(limit.used(), 0);
+                    assert_eq!(ledger.reserved_bytes, 0);
+                    if op != "lookup" {
+                        assert_eq!(r.flow_bytes, 32);
+                        assert_eq!(ledger.unwound_bytes, r.flow_bytes + r.frontier_bytes);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn exhausted_primary_maximum_is_not_confused_with_the_empty_lane() {
+    use triplelight::exec::{ComponentFlow, MemoryBudget};
+    let graph = store(&chain(1, false));
+    let db = Probe {
+        graph: &graph,
+        selected: "seek",
+        point: 1,
+        fault: Fault::Maximum,
+        counter: AtomicUsize::new(0),
+    };
+    let b = MemoryBudget::new(1 << 20).with_component_flow(1, 1000, 16, ComponentFlow::Omit);
+    let opts = Options {
+        memory_budget: Some(&b),
+        range_pushdown: false,
+        ..Options::default()
+    };
+    query_with(&db, &query(BODY), &opts).unwrap();
+    let r = report(&b);
+    assert_eq!(
+        (r.outcome, r.flow_bytes, r.leading_seeks, r.counts),
+        (ComponentOutcome::Empty, 16, 1, 1)
+    );
+    assert_eq!(b.used(), 0);
+}

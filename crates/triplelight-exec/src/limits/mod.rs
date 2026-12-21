@@ -4,7 +4,7 @@ use crate::QueryErrorKind;
 
 mod accounting;
 pub(crate) mod component;
-pub use component::{ComponentOutcome, ComponentReport};
+pub use component::{ComponentFlow, ComponentOutcome, ComponentReport};
 mod record;
 pub use accounting::MemoryReport;
 pub(crate) use accounting::Replacement;
