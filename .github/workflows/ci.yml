@@ -88,10 +88,12 @@ jobs:
       - name: Verify reachability workloads, trial receipts and reference framing
         run: |
           TL_CRJ=paired TL_CRJ_FACTOR=matching cargo test --locked --features server,async --test query reachability::
-          for policy in fan-single fan-exact fan-restrict fan-bag fan-prefix fan-online; do
+          for policy in fan-single fan-exact fan-restrict fan-bag fan-prefix fan-online fan-rescan fan-rescan-all; do
             TL_CRJ=meeting TL_CRJ_FACTOR="$policy" cargo test --locked --features server,async --test query reachability::repeated_pairs
           done
-          TL_CRJ=sink4 TL_CRJ_FACTOR=fan-prefix cargo test --locked --features server,async --test query reachability::repeated_pairs
+          for policy in fan-prefix fan-rescan fan-rescan-all; do
+            TL_CRJ=sink4 TL_CRJ_FACTOR="$policy" cargo test --locked --features server,async --test query reachability::repeated_pairs
+          done
           python3 -B -m unittest discover -s bench/vldb/crj -p 'test_fan_prefix*.py'
           for build in depot1 depot2; do
             python3 -B -m bench.vldb.crj.fan_prefix_ledger "$build" > "$RUNNER_TEMP/crj-$build.json"
