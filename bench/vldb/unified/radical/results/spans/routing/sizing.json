@@ -1,0 +1,278 @@
+{
+  "100m-disjoint": {
+    "image_ceiling": 510011253,
+    "input_bytes": 2400000000,
+    "inputs": {
+      "cap": 65536,
+      "extensions": 30520,
+      "heads": 5302190,
+      "labels": 13906320,
+      "o_range": 4999999,
+      "p_range": 127,
+      "patches": 30520,
+      "predicates": 128,
+      "provisional": 5302189,
+      "rows": 100000000,
+      "s_range": 4999999,
+      "span": 20,
+      "subjects": 5000000,
+      "tokens": 80947460
+    },
+    "merge_refills": 287793,
+    "per_run_window": 6768,
+    "phase_bytes": {
+      "capacity": {
+        "batches": 315425088,
+        "catalog": 541752488,
+        "cycles": 596452152,
+        "label_offsets": 588193400,
+        "merge": 552569888,
+        "patching": 460570048,
+        "span_links": 353881632,
+        "subject_ids": 285016384
+      },
+      "length": {
+        "batches": 201315064,
+        "catalog": 510015112,
+        "cycles": 564714776,
+        "label_offsets": 533488864,
+        "merge": 497793416,
+        "patching": 259135568,
+        "span_links": 226557176,
+        "subject_ids": 170906360
+      }
+    },
+    "runs": 1236,
+    "scratch_bytes": 1942739040
+  },
+  "10m-control": {
+    "image_ceiling": 43947277,
+    "input_bytes": 240000000,
+    "inputs": {
+      "cap": 65536,
+      "extensions": 489,
+      "heads": 530219,
+      "labels": 1390632,
+      "o_range": 499999,
+      "p_range": 127,
+      "patches": 489,
+      "predicates": 128,
+      "provisional": 530218,
+      "rows": 10000000,
+      "s_range": 499999,
+      "span": 20,
+      "subjects": 500000,
+      "tokens": 8094746
+    },
+    "merge_refills": 3953,
+    "per_run_window": 49152,
+    "phase_bytes": {
+      "capacity": {
+        "batches": 66730432,
+        "catalog": 45723032,
+        "cycles": 51710800,
+        "label_offsets": 54779744,
+        "merge": 56908776,
+        "patching": 53788592,
+        "span_links": 38345504,
+        "subject_ids": 36321728
+      },
+      "length": {
+        "batches": 50289472,
+        "catalog": 43951136,
+        "cycles": 49938904,
+        "label_offsets": 47355696,
+        "merge": 49483992,
+        "patching": 28621680,
+        "span_links": 25619552,
+        "subject_ids": 19880768
+      }
+    },
+    "runs": 124,
+    "scratch_bytes": 194273904
+  },
+  "wd-singleton-d1253567798": {
+    "image_ceiling": 25621649965,
+    "input_bytes": 30085627152,
+    "inputs": {
+      "cap": 65536,
+      "extensions": 0,
+      "heads": 92498623,
+      "labels": 1253567798,
+      "o_range": 9223372036854775807,
+      "p_range": 536870911,
+      "patches": 0,
+      "predicates": 8604,
+      "provisional": 92498623,
+      "rows": 1253567798,
+      "s_range": 536870911,
+      "span": 1,
+      "subjects": 92498623,
+      "tokens": 1253567798
+    },
+    "merge_refills": 69644781,
+    "per_run_window": 432,
+    "phase_bytes": {
+      "capacity": {
+        "batches": 4735063920,
+        "catalog": 36975948104,
+        "cycles": 33611069056,
+        "label_offsets": 48500987864,
+        "merge": 48511699544,
+        "patching": 5779951720,
+        "span_links": 3658195976,
+        "subject_ids": 5039962728
+      },
+      "length": {
+        "batches": 2993816416,
+        "catalog": 25621925056,
+        "cycles": 22257294968,
+        "label_offsets": 29995886984,
+        "merge": 30006598664,
+        "patching": 4778693200,
+        "span_links": 3658195976,
+        "subject_ids": 3298715224
+      }
+    },
+    "runs": 19128,
+    "scratch_bytes": 30085627152
+  },
+  "wd-singleton-d400000000": {
+    "image_ceiling": 13898045061,
+    "input_bytes": 30085627152,
+    "inputs": {
+      "cap": 65536,
+      "extensions": 0,
+      "heads": 92498623,
+      "labels": 400000000,
+      "o_range": 9223372036854775807,
+      "p_range": 536870911,
+      "patches": 0,
+      "predicates": 8604,
+      "provisional": 92498623,
+      "rows": 1253567798,
+      "s_range": 536870911,
+      "span": 1,
+      "subjects": 92498623,
+      "tokens": 1253567798
+    },
+    "merge_refills": 69644781,
+    "per_run_window": 432,
+    "phase_bytes": {
+      "capacity": {
+        "batches": 4735063920,
+        "catalog": 15741020056,
+        "cycles": 15783716232,
+        "label_offsets": 17788733152,
+        "merge": 16299444824,
+        "patching": 5779951720,
+        "span_links": 3658195976,
+        "subject_ids": 5039962728
+      },
+      "length": {
+        "batches": 2993816416,
+        "catalog": 13898320152,
+        "cycles": 13941265288,
+        "label_offsets": 14851314920,
+        "merge": 13362026592,
+        "patching": 4778693200,
+        "span_links": 3658195976,
+        "subject_ids": 3298715224
+      }
+    },
+    "runs": 19128,
+    "scratch_bytes": 30085627152
+  },
+  "wd-singleton-d700000000": {
+    "image_ceiling": 19648045061,
+    "input_bytes": 30085627152,
+    "inputs": {
+      "cap": 65536,
+      "extensions": 0,
+      "heads": 92498623,
+      "labels": 700000000,
+      "o_range": 9223372036854775807,
+      "p_range": 536870911,
+      "patches": 0,
+      "predicates": 8604,
+      "provisional": 92498623,
+      "rows": 1253567798,
+      "s_range": 536870911,
+      "span": 1,
+      "subjects": 92498623,
+      "tokens": 1253567798
+    },
+    "merge_refills": 69644781,
+    "per_run_window": 432,
+    "phase_bytes": {
+      "capacity": {
+        "batches": 4735063920,
+        "catalog": 24483471000,
+        "cycles": 23351167176,
+        "label_offsets": 29651151392,
+        "merge": 27036863064,
+        "patching": 5779951720,
+        "span_links": 3658195976,
+        "subject_ids": 5039962728
+      },
+      "length": {
+        "batches": 2993816416,
+        "catalog": 19648320152,
+        "cycles": 18516265288,
+        "label_offsets": 21826314920,
+        "merge": 19212026592,
+        "patching": 4778693200,
+        "span_links": 3658195976,
+        "subject_ids": 3298715224
+      }
+    },
+    "runs": 19128,
+    "scratch_bytes": 30085627152
+  },
+  "wd-split": {
+    "image_ceiling": 15111111789,
+    "input_bytes": 30085627152,
+    "inputs": {
+      "cap": 65536,
+      "extensions": 19200,
+      "heads": 184997245,
+      "labels": 400000000,
+      "o_range": 9223372036854775807,
+      "p_range": 536870911,
+      "patches": 19200,
+      "predicates": 8604,
+      "provisional": 184978045,
+      "rows": 1253567798,
+      "s_range": 536870911,
+      "span": 2,
+      "subjects": 92498623,
+      "tokens": 1161069175
+    },
+    "merge_refills": 61121958,
+    "per_run_window": 456,
+    "phase_bytes": {
+      "capacity": {
+        "batches": 7956791104,
+        "catalog": 16954086784,
+        "cycles": 16886600776,
+        "label_offsets": 19060589216,
+        "merge": 17571984512,
+        "patching": 15661706696,
+        "span_links": 12688478400,
+        "subject_ids": 8261689912
+      },
+      "length": {
+        "batches": 5213607168,
+        "catalog": 15111386880,
+        "cycles": 15044149832,
+        "label_offsets": 16123170984,
+        "merge": 14634132104,
+        "patching": 9219065280,
+        "span_links": 8249031936,
+        "subject_ids": 5518505976
+      }
+    },
+    "runs": 17717,
+    "scratch_bytes": 27865660200
+  }
+}

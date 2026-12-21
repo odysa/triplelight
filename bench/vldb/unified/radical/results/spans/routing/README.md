@@ -69,3 +69,95 @@ python3 -B study/fixtures/locality.py results/spans/routing/large.jsonl
 
 The last command also accepts `--rows` and `--image` to rehash the
 sorted SPO dump and archived monolithic build when present.
+
+## Sizing the reverse build at larger scales
+
+[The phase model](../../../study/fixtures/sizing.py) takes independent
+[SPO and POS counts](../../../study/fixtures/census.md). Recreate the
+[synthetic sizing table](sizing.json) from the radical directory with
+
+```sh
+python3 -B study/fixtures/sizing.py --scenarios results/spans/routing/large.jsonl | cmp results/spans/routing/sizing.json -
+python3 -B study/fixtures/sizing.py spo-census.txt pos-census.txt
+```
+
+These are projections, except for the measured 10M input counts. No WDBench
+query or full WDBench graph has been opened for this analysis. File sizes
+below exclude dictionary and filesystem overhead. Retaining the distinct
+SPO dump costs another 24N bytes. Temporary run data are exactly 24C bytes.
+A destination image and the temporary data can coexist during persistence.
+
+| Scenario | Input GiB | Scratch GiB | Image ceiling GiB | Largest phase by length GiB | Largest phase by capacity GiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Observed 10M counts | 0.224 | 0.181 | 0.041 | 0.047 | 0.062 |
+| Ten disjoint copies | 2.235 | 1.809 | 0.475 | 0.526 | 0.555 |
+| WD-size, singleton heads, 400M labels | 28.019 | 28.019 | 12.944 | 13.831 | 16.567 |
+| WD-size, singleton heads, 700M labels | 28.019 | 28.019 | 18.299 | 20.327 | 27.615 |
+| WD-size, singleton heads, N labels | 28.019 | 28.019 | 23.862 | 27.946 | 45.180 |
+| WD-size, split heads, 400M labels | 28.019 | 25.952 | 14.073 | 15.016 | 17.752 |
+
+The disjoint 100M construction shifts both subject and object IDs by
+500,000 per copy of the observed 10M graph while retaining predicate IDs.
+No label crosses a copy boundary. S, H, D and C therefore scale by ten.
+Every subject has degree 20. With b=65,536 each full batch holds 3,276
+stars. Budget 20 extensions per possible seam, a separate patch for
+each, and use H−1 provisional heads for the head-array growth scenario.
+The actual number of extensions can be smaller. Other graph distributions
+at the same N need their own census. Scratch cannot exceed 2.4 GB at 100M.
+
+The WD-size cases take N=1,253,567,798, S=92,498,623 and P=8,604 from
+the import domain report as scenario inputs. The source has 305,877,616
+object codes and 33,580,954 shared codes, potentially including aliases.
+These counts do not determine D, the number of distinct (p,o) values, or
+C, the number of distinct maximal label runs. The 29-bit predicate and
+subject ranges and 63-bit object range are *assumptions*. The
+[frame measurements](../../../../../../../docs/adaptive-frames-v1/README.md)
+do not give the full census. The singleton cases set C=N and H=S.
+The split case sets C=N−S, H=2S−1, a maximum span of two, and budgets
+19,200 changes. These sensitivity examples are not estimates of frequencies
+on the real graph. With a 31 GiB host even the 700M-label capacity scenario
+leaves little room for transient buffers. Count before launching.
+
+**Bounds independent of degree estimates.** A head of length l owns at
+least l triples and there are at most S distinct intervals of each length.
+Thus N≥5H−(4+3+2+1)S, giving H≤435,710,805 at these scenario counts.
+Every nonsingleton head also consumes at least one extra triple relative
+to the token count, so H≤S+N−C. Every continuation adds an incidence
+beyond its original token and each changed slot needs a continuation.
+Consequently K≤min(C,J) and J≤N−C. These inequalities allow large
+changes on adversarial inputs. A laminar active stack is bounded by b
+because every covering interval contributes a separate label and giants
+always have one isolated head.
+
+**Inventory.** The image ceiling uses the measured column ranges where
+available, the maximum possible endpoint or parent delta, at most 2C/17
+cycle samples, 64-bit rounding for each column and 237 bytes of framing.
+For H0 provisional heads, the correction pass can simultaneously hold
+24H0 bytes of heads, 16J bytes of extensions, 32K bytes of moves and
+three eight-byte arrays over H while retaining the subject column.
+Later the merge can retain the complete subject catalog, move records,
+packed (p,o) labels, packed posting slots and 8(D+1) bytes of label
+boundaries. At cycle construction the label boundaries are packed but
+temporary cycle masks, ranks and sample lists coexist with them.
+
+The length column uses logical lengths. Capacity models doubling from
+four entries on append, or from the preallocated H0 and H0+1 for
+head vectors. It allows twice the subject count for bulk ID copies.
+Both include 512b bytes as the local-batch allowance, including rule
+records, labels, input buffers and local sorting. The merge model adds
+128 bytes per run for descriptors and heap entries beyond the sliding
+windows. These planning allowances do not bound the allocator.
+Neither column includes temporary old-plus-new copies on reallocation,
+fragmentation, retained pages, stack, libraries, page cache, the input
+producer or a validation process. Actual 10M construction peak was
+86,638,592 bytes against 66,730,432 modeled by capacity. Scaling that
+ratio to another graph or allocator is unjustified.
+
+**Disk access.** With R=⌈C/b⌉ sorted runs, the current implementation
+fills at most min(2048,max(1,⌊8 MiB/(24R)⌋)) records at a time from
+each. Count a refill for each partial final window too. The model predicts
+3,953 refills at 10M and 287,793 on the disjoint 100M example. At C=N
+in the WD-size cases 19,128 runs get only 432 bytes each, for 69,644,781
+refills and the same number of explicit logical seeks. Filesystem caching
+can alter device traffic. This is a separate scalability risk even where
+the memory estimate fits.
