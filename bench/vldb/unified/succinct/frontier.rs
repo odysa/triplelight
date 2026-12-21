@@ -179,6 +179,11 @@ impl Study {
                 | Strategy::BranchPrice
                 | Strategy::BranchCombined
                 | Strategy::Pair15 => index.with_alignment("direct"),
+                Strategy::ForkRank => index.with_alignment("direct"),
+                Strategy::ForkFull => index.with_alignment("fork-full"),
+                Strategy::ForkLocal => index.with_alignment("fork-local"),
+                Strategy::ForkMerge => index.with_alignment("fork-merge"),
+                Strategy::ForkPlan => index.with_alignment("fork-plan"),
                 Strategy::SharedRanks => index.with_alignment("shared"),
                 Strategy::Lattice => index.with_alignment("arithmetic"),
                 _ => index,
@@ -220,12 +225,17 @@ impl Study {
                     | Strategy::Branch
                     | Strategy::BranchPrice
                     | Strategy::BranchCombined
+                    | Strategy::ForkRank
+                    | Strategy::ForkFull
+                    | Strategy::ForkLocal
+                    | Strategy::ForkMerge
+                    | Strategy::ForkPlan
             ) {
                 assert_eq!(reference.band_mask(), 0);
                 assert_eq!(index.band_mask(), 0);
                 assert_eq!(index.decomposition(), reference.decomposition());
                 assert_eq!(index.size().replicas, 0);
-                if matches!(strategy, Strategy::Binary | Strategy::Branch) {
+                if paths.len() == 1 || matches!(strategy, Strategy::Binary | Strategy::Branch) {
                     assert_eq!(&bytes[..16], b"TLSUCC13TLSUCC03");
                 } else if matches!(strategy, Strategy::BranchPrice) {
                     assert!(&bytes[..16] == b"TLSUCC13TLSUCC03" || &bytes[..8] == b"TLSUCC03");
@@ -274,6 +284,7 @@ impl Study {
             | Strategy::Ordinal
             | Strategy::Binary
             | Strategy::Pair6
+            | Strategy::ForkRank
             | Strategy::Greedy => q.index(&self.indices[0], order, w),
             Strategy::Leaves64
             | Strategy::Uniform
@@ -283,6 +294,7 @@ impl Study {
             | Strategy::Objects
             | Strategy::Branch
             | Strategy::PairBalanced
+            | Strategy::ForkFull
             | Strategy::PackedOne => q.index(&self.indices[1], order, w),
             Strategy::Leaves256
             | Strategy::Adaptive
@@ -292,14 +304,17 @@ impl Study {
             | Strategy::ObjectRanks
             | Strategy::BranchPrice
             | Strategy::Pair12
+            | Strategy::ForkLocal
             | Strategy::LiftedOne => q.index(&self.indices[2], order, w),
             Strategy::Fused
             | Strategy::LiftedThree
             | Strategy::SharedRanks
+            | Strategy::ForkMerge
             | Strategy::ObjectDirect => q.index(&self.indices[3], order, w),
             Strategy::Lattice
             | Strategy::SignedDirect
             | Strategy::Pair15
+            | Strategy::ForkPlan
             | Strategy::BranchCombined => q.index(&self.indices[4], order, w),
             _ => unreachable!(),
         }

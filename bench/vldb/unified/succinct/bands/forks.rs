@@ -6,6 +6,8 @@ use super::super::bits::Span;
 use super::{malformed, width, Bands, Bits, Decoder, Encoder, Head, Matrix, Work};
 use std::io;
 mod compile;
+mod join;
+pub(in super::super) use join::Pull;
 mod query;
 #[cfg(test)]
 mod tests;

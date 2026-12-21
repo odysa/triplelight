@@ -114,7 +114,24 @@ impl Relation {
         w: &mut Work,
         mut sink: Option<&mut dyn FnMut(u64) -> bool>,
     ) -> u64 {
-        if a.p == b.p && self.alignment == Alignment::Direct {
+        if a.p == b.p && matches!(self.alignment, Alignment::Direct | Alignment::Fork(_)) {
+            if let Alignment::Fork(policy) = self.alignment {
+                if self.bands.is_forked()
+                    && sink.is_none()
+                    && a.o != b.o
+                    && a.len().min(b.len()) > 0
+                {
+                    if let Some(n) = self.bands.fork_count(
+                        policy,
+                        self.p_rows(a.p, w),
+                        [a.o, b.o],
+                        [a.len(), b.len()],
+                        w,
+                    ) {
+                        return n;
+                    }
+                }
+            }
             let count = match sink.as_mut() {
                 Some(out) => self.bands.intersect_reverse(
                     a.span.clone(),

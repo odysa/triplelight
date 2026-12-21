@@ -2,7 +2,7 @@
 //! their entire overlap. Keep a PS row coordinate on each side, even
 //! when those rows have different degrees or different absolute offsets.
 //! COUNT then needs B and Y only, after the entry certificate.
-use super::super::forest::Certificate;
+use super::super::{bands::Pull, forest::Certificate};
 use super::{Matches, Relation, Reverse, Span, Work};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -13,6 +13,7 @@ pub(in super::super) enum Alignment {
     Shared,
     Arithmetic,
     Direct,
+    Fork(Pull),
 }
 
 impl From<&str> for Alignment {
@@ -22,6 +23,10 @@ impl From<&str> for Alignment {
             "shared" => Self::Shared,
             "arithmetic" => Self::Arithmetic,
             "direct" => Self::Direct,
+            "fork-full" => Self::Fork(Pull::Full),
+            "fork-local" => Self::Fork(Pull::Local),
+            "fork-merge" => Self::Fork(Pull::Merge),
+            "fork-plan" => Self::Fork(Pull::Plan),
             _ => Self::Off,
         }
     }
@@ -90,7 +95,10 @@ impl Relation {
                 f.certificate(
                     a.p,
                     b.p,
-                    matches!(self.alignment, Alignment::Arithmetic | Alignment::Direct),
+                    matches!(
+                        self.alignment,
+                        Alignment::Arithmetic | Alignment::Direct | Alignment::Fork(_)
+                    ),
                     w,
                 )
             }) else {

@@ -70,7 +70,9 @@ def plan(cycles, study):
         seek.update(ranks)
         count.update(ranks | {"r1_16_rest"})
         arms.add("Dense")
-        if study in ("fork-pos", "fork-spo"):
+        if study == "forkjoin-pos":
+            arms.update({"ForkRank", "ForkFull", "ForkLocal", "ForkMerge", "ForkPlan"})
+        elif study in ("fork-pos", "fork-spo"):
             arms.update({"Binary", "Branch", "BranchPrice", "ObjectDirect", "BranchCombined"})
         elif study in ("paired-pos", "paired-spo"):
             arms.update({"Pair6", "PairBalanced", "Pair12", "ObjectDirect", "Pair15"})

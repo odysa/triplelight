@@ -4,6 +4,7 @@
 //! stable terminal order of those digits, not their source order.
 mod excess;
 mod forks;
+pub(super) use forks::Pull;
 mod object;
 mod paired;
 pub(super) use object::Orientation;
