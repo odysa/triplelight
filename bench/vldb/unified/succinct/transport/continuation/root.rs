@@ -23,6 +23,7 @@ impl Relation {
         let source = match policy.0 {
             "scalar" => Source::Scalar,
             "stream" => Source::Stream,
+            "rank" => Source::Rank,
             _ => return None,
         };
         let window = match policy.1 {
@@ -85,6 +86,20 @@ impl Relation {
                         break;
                     }
                 }
+            } else if plan.source == Source::Rank {
+                let mut cut = self.subjects.strict_cuts(w);
+                let mut route = self.predicates.strict_route(w);
+                let mut low = cut(first.start, w);
+                'subjects: for s in first.clone() {
+                    let high = cut(s + 1, w);
+                    for g in low..high {
+                        let (p, row) = route(g, w);
+                        if !visit(s, p, row, w) {
+                            break 'subjects;
+                        }
+                    }
+                    low = high;
+                }
             } else {
                 let mut owner = self.subjects.owner_cursor(w);
                 for g in self.subjects.expand(first.clone(), w) {
@@ -100,6 +115,9 @@ impl Relation {
             let stream = plan.source == Source::Stream;
             let mut back = stream.then(|| self.predicates.back_cursor(0, true, w));
             let mut owner = stream.then(|| self.subjects.owner_cursor(w));
+            let ranked = plan.source == Source::Rank;
+            let mut strict = ranked.then(|| self.predicates.strict_back(w));
+            let mut current = ranked.then(|| self.subjects.strict_owners(w));
             'outer: for p in first {
                 let span = self
                     .predicates
@@ -108,6 +126,10 @@ impl Relation {
                 for row in span {
                     groups += 1;
                     let s = if let (Some(back), Some(owner)) = (&mut back, &mut owner) {
+                        let (label, g) = back(row, w);
+                        debug_assert_eq!(p, label);
+                        owner(g, w)
+                    } else if let (Some(back), Some(owner)) = (&mut strict, &mut current) {
                         let (label, g) = back(row, w);
                         debug_assert_eq!(p, label);
                         owner(g, w)

@@ -21,13 +21,19 @@ use std::fs::File;
 use std::io::{self, BufReader};
 use succinct::Relation;
 
-const ARMS: [(&str, &str); 6] = [
+const ARMS: &[(&str, &str)] = &[
     ("scalar", "off"),
     ("scalar", "prepaid"),
     ("scalar", "refund"),
     ("stream", "off"),
     ("stream", "prepaid"),
     ("stream", "refund"),
+    #[cfg(feature = "rank_trace")]
+    ("rank", "off"),
+    #[cfg(feature = "rank_trace")]
+    ("rank", "prepaid"),
+    #[cfg(feature = "rank_trace")]
+    ("rank", "refund"),
 ];
 
 fn invalid(why: impl Into<String>) -> io::Error {
@@ -83,7 +89,7 @@ impl Panel<'_> {
         Ok((Receipt { w, trace }, elapsed))
     }
 
-    fn verify(&self, limit: usize, records: &[Receipt; 6]) -> io::Result<(u64, u64)> {
+    fn verify(&self, limit: usize, records: &[Receipt; ARMS.len()]) -> io::Result<(u64, u64)> {
         let (groups, predicates) = census(self.request.order, self.oracle.page(limit));
         let exhaustive = self.request.full && self.oracle.matches <= limit;
         for (arm, receipt) in records.iter().enumerate() {
@@ -93,6 +99,19 @@ impl Panel<'_> {
             let recovered = t[25];
             let floor = t[21];
             let ordinary = base.w.read_bytes;
+            if ARMS[arm].0 == "rank" {
+                let scalar = &records[arm % 3];
+                if t[9] > scalar.trace[9]
+                    || w.read_bytes > scalar.w.read_bytes
+                    || w.read_bytes - t[9] != scalar.w.read_bytes - scalar.trace[9]
+                    || w.read_bytes * 4 > records[0].w.read_bytes * 5
+                {
+                    return Err(invalid(format!(
+                        "rank ledger {:?} limit {limit}: {receipt:?}, scalar {scalar:?}",
+                        ARMS[arm]
+                    )));
+                }
+            }
             if t[0] > predicates
                 || t[7] > self.scratch as u64
                 || t[8] != groups
@@ -126,10 +145,10 @@ impl Panel<'_> {
         Ok((groups, predicates))
     }
 
-    fn round(&self, slot: usize, pass: usize) -> io::Result<[Receipt; 6]> {
+    fn round(&self, slot: usize, pass: usize) -> io::Result<[Receipt; ARMS.len()]> {
         let limit = self.request.limits[slot];
-        let mut records = [Receipt::default(); 6];
-        let mut times = [[0; 2]; 6];
+        let mut records = [Receipt::default(); ARMS.len()];
+        let mut times = [[0; 2]; ARMS.len()];
         let rotation = |i| (slot + if pass == 0 { i } else { ARMS.len() - i - 1 }) % ARMS.len();
         for i in 0..ARMS.len() {
             let arm = rotation(i);

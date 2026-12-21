@@ -4880,3 +4880,80 @@ rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
 python3 -B root_check.py --data "$DATA" --builder "$OUT/stream" \
   --driver "$OUT/prefix-compare" --output "$OUT/a70"
 ```
+
+## A71 · Prefix dominance through a monotone source cursor
+
+The A70 streaming source can pay more than scalar navigation on a
+short page. Some first probes load the selected payload word twice.
+A new opt-in `TL_SUCCINCT_FRONTIER_SOURCE=rank` on the unsigned
+`root` path retains bits already bought by a scalar operation.
+It makes the read guarantee relative to scalar source and
+scalar object lookup together. This is a nominal immutable-index
+traffic result. Dynamic packet storage, CPU and controller memory
+are accounted separately. A71 changes no stored bytes.
+
+```text
+SPO scalar   two cuts per subject -> predicate route -> PS row
+SPO rank     reuse preceding cut -> low-prefix cursors -> same PS row
+PSO scalar   PS row -> inverse selects -> subject rank
+PSO rank     PS row -> retained word suffixes -> guarded owner rank
+Both         PS row -> independent scalar or A69 object controller
+```
+
+**Forward direction.** A stable partition preserves the consecutive
+ranks of a parent's visits to either of its children. At level `d`,
+SPO navigation knows the first `d` low predicate bits. A bank
+indexed by those bits modulo 16 holds the expected next physical
+position, cumulative number of ones up to that position and the
+unconsumed suffix of its payload word. A matching position within
+the same word needs no index read. At the next word boundary
+only the new payload word is read. At any other position the
+operation uses the scalar forward rank directly and replaces
+the cell. The initial position zero has known rank zero.
+Cells belong to a single matrix layer. A matching position
+uniquely determines the required state even after a collision.
+
+For the first five layers there are at most 16 distinct low
+prefixes per layer. Consequently each visited prefix visits a
+contiguous interval without collisions. With `g` consecutive
+source groups and `b ≤ 5` layers, predicate navigation costs
+at most `8bg/64 + 32·(2^b−1)` nominal bytes. Each prefix
+starts with at most a 24-byte rank and needs at most the
+length divided by 64 plus one additional word. Later layers
+can lose this stronger bound to collisions. They retain the
+pointwise scalar bound. The bank reserves 256 cells of 16 bytes
+on the query stack. Subject cuts reuse the preceding end when
+there is one. The final subject cut is never bought in advance.
+
+**Inverse direction.** The ordinary select returns its final
+word along with the hit. The cursor saves its unused suffix.
+A hit of the same polarity with a rank known to be present
+in the suffix needs no extra word. A polarity switch, backward
+jump or unrepresented rank goes back to the ordinary select
+without sampling the next word. The same rule handles subject
+cuts. PSO's owner rank can reuse the current subject word or
+carry its population to the next word. A terminal rank or
+exact word boundary uses ordinary rank, since it can cost less
+than fetching the payload. The 32 inverse selectors occupy
+1,024 bytes on this 64-bit target. Both cursor arrays fit the
+existing fixed stack allowance.
+
+**Guarantee.** Denote scalar/off traffic by `R₀`. Every new
+source request either uses part of an already read word,
+performs at most its ordinary rank or select, or omits a
+redundant cut. All group ordinals and externally visible
+IDs agree. For any interruption, source traffic cannot exceed
+that of the corresponding scalar source request sequence.
+Packet grants and retained label credit are independent of
+source choice. Thus rank/off costs at most `R₀`, and rank
+with either guarded packet policy costs at most `1.25 R₀`.
+The proof applies separately to each fixed image. It gives
+no bound across changes to the physical rank directory.
+
+The underlying stable-partition technique is established in
+[the wavelet matrix](https://www.sciencedirect.com/science/article/pii/S0306437914000945).
+The experiment isolates the interaction of bounded cursor reuse,
+strict interruption and speculative reconstruction for the two
+RDF source orders. The comparator adds three arms when compiled
+with `--cfg 'feature="rank_trace"'` alongside the A70 flags.
+The A70 six-arm build remains available independently.

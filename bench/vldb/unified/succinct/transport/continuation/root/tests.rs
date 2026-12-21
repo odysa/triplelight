@@ -97,6 +97,22 @@ fn check(
     let mut accepted = 0;
     for window in [WindowMode::Prepaid, WindowMode::Refund] {
         let (trace, w) = query(relation, Plan { window, ..plan }, prefix, reference, stop);
+        if plan.source == Source::Rank {
+            let (baseline, scalar) = query(
+                relation,
+                Plan {
+                    source: Source::Scalar,
+                    window,
+                    ..plan
+                },
+                prefix,
+                reference,
+                stop,
+            );
+            assert!(trace[9] <= baseline[9]);
+            assert!(w.read_bytes <= scalar.read_bytes);
+            assert_eq!(w.read_bytes - trace[9], scalar.read_bytes - baseline[9]);
+        }
         assert_eq!(&trace[8..10], &base[8..10]);
         assert!(trace[21] <= original.read_bytes);
         assert!(w.read_bytes + trace[25] <= original.read_bytes + trace[14] + trace[23]);
@@ -144,7 +160,7 @@ fn independent_ordered_prefixes_cover_both_sources_limits_and_mixed_projections(
                         })
                         .copied()
                         .collect::<Vec<_>>();
-                    for source in [Source::Scalar, Source::Stream] {
+                    for source in [Source::Scalar, Source::Stream, Source::Rank] {
                         let plan = Plan {
                             order,
                             bounds,

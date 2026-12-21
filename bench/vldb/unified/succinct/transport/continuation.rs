@@ -28,6 +28,7 @@ enum Source {
     Scalar,
     Stream,
     Staged,
+    Rank,
 }
 
 #[derive(Clone, Copy)]
@@ -49,6 +50,7 @@ fn enabled() -> Option<(Route, Source, WindowMode)> {
         let source = match std::env::var("TL_SUCCINCT_FRONTIER_SOURCE").as_deref() {
             Ok("stream") => Source::Stream,
             Ok("staged") => Source::Staged,
+            Ok("rank") => Source::Rank,
             _ => Source::Scalar,
         };
         let window = match std::env::var("TL_SUCCINCT_FRONTIER_WINDOW").as_deref() {
@@ -99,7 +101,7 @@ impl Relation {
         };
         let counts = match route {
             Route::Root => self.root_scan(plan, prefix, w, emit),
-            Route::Detached(_) if self.bands.is_detached() => {
+            Route::Detached(_) if self.bands.is_detached() && source != Source::Rank => {
                 self.frontier_scan(plan, prefix, w, emit)
             }
             Route::Detached(_) => return false,

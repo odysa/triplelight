@@ -119,7 +119,7 @@ fn independent_comparison_detects_incorrect_keys_and_all_guarded_ledgers() {
                 }
                 continue;
             }
-            let mut entries = [Receipt::default(); 6];
+            let mut entries = [Receipt::default(); ARMS.len()];
             for (arm, entry) in entries.iter_mut().enumerate() {
                 let (r, timer) = panel.run(limit, arm).unwrap();
                 assert_eq!(timer, [0, 0]);
