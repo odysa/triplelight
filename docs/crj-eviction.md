@@ -629,6 +629,7 @@ raise that to 9,103. The 47 surviving intervals all contain the exact
 answer. The example above is grid case 1,147. Tests also compare
 temporal cut values with explicit token charges, enumerate all splits
 on short calendars, and check large coordinates through one billion.
+
 ## Materializing a virtual prefix schedule
 
 A change of minimum cover can refill cursors whose next use is distant.
@@ -755,3 +756,184 @@ corresponding private `paired.trace` and `meeting.trace` files. Set
 `--flow "$flow"` argument to `ranges` accepts the prefix flow accelerator,
 which is checked in Python. The final command checks public aggregate
 consistency. Reproducing the actual counts requires the private files.
+
+### Piecewise dynamic bounds
+
+Pricing all 413,014 keys of `c2rpqs/143` in one temporal network
+would require storing all its time layers at once. Instead,
+[partition](../bench/vldb/crj/eviction/segments.py) the ordered stream
+into consecutive pieces of 8,192, with a possibly shorter last piece.
+Run at most eight temporal cuts on each piece independently from empty.
+Let $L_i,U_i$ be bounds for piece $i$. For each role $v$ let $H_i(v)$
+be its largest level among feasible **minimal** witnesses in that piece.
+Define $H_{<i}(v)=\max_{j<i}H_j(v)$, using zero for unseen roles, and
+$C_i=\min(h,\sum_v \min(H_{<i}(v),H_i(v)))$. Then
+
+$$
+ \sum_i \max(0,L_i-C_i)\ \le\ D_h\ \le\ \sum_i U_i .
+$$
+
+Fix the witness calendar of an optimum, choosing a dominated minimal
+point at every service. Defer any purchases in advance of first need
+until that need, keeping no more tokens at any instant. This is feasible
+because first needs are prefix closed within each role. Split the
+calendar at the piece boundaries. To replay a piece from empty, buy
+missing inherited tokens when first required. This adds at most one
+purchase per inherited token used in that piece. There are at most $h$
+at the boundary. Such tokens occur in both the prior and current level
+ranges, giving the other term in $C_i$. Each extra load is charged at
+its destination, even if its previous use was many pieces earlier. This
+proves the lower bound. Concatenate feasible piece solutions with free
+discards for the upper bound. A blocked piece implies infeasibility.
+
+### What was measured
+
+The [ranges](../bench/results/crj-eviction/ranges.jsonl) cover 416,443
+distinct keys summed across ten eligible batches. A shared inspection
+of the two proof families checked 508,516 captured events, examined
+1,209,359 events in all and issued 147,699 page requests. All minimum
+capacities are exact within the capture. Both proof families require
+424 slots on `/143`, 179 on `/234`, and between 68 and 75 elsewhere.
+At 256 slots `/143` has 172 obstructions, starting at index 3,926 in
+both models. Every stream is impossible at 64. Among 360 six-key
+windows, 32 were blocked. All 328 feasible windows had exact calendar
+costs. Temporal bounds closed on 322 and contained the true answer
+with a nonzero gap on six.
+
+The full batch `/143` dominates the total. At 512 slots the initial
+single-request estimates for this batch were [424, 8,237,220] without
+meetings and [424, 8,233,886] with meetings. The following intervals
+use 51 pieces per model and capacity. Each lower bound uses checked
+flows. Each upper bound uses the returned calendars.
+
+| Proof model | [448 slots](../bench/results/crj-eviction/segments-448.jsonl) | [512 slots](../bench/results/crj-eviction/segments-512.jsonl) |
+|---|---:|---:|
+| Direct | [5,397,773, 5,571,792] | [5,323,534, 5,492,467] |
+| Meetings | [5,394,240, 5,568,544] | [5,320,190, 5,489,741] |
+
+The [phase ledger](../bench/results/crj-eviction/schedules.jsonl)
+counts each batch twice, once under each allowed proof family.
+Totals in the next table include only completed comparisons. The ledger
+retains the refused prefixes and their costs. A win means fewer
+purchases for `bypass` than for `retain`.
+
+| Policy | $k$ | Complete / tried | Eager | Defer | Retain | Bypass | Wins / losses / ties |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Flush | 128 | 0 / 20 | — | — | — | — | — |
+| Near | 128 | 16 / 20 | 2,728,544 | 2,526,544 | 723,694 | 722,261 | 8 / 7 / 1 |
+| Flush | 256 | 16 / 20 | 232,912 | 230,416 | 181,078 | 178,426 | 12 / 2 / 2 |
+| Near | 256 | 18 / 20 | 2,700,296 | 2,451,148 | 432,087 | 435,054 | 5 / 9 / 4 |
+
+The [height trials](../bench/results/crj-eviction/height-cache.jsonl)
+apply the same retention rule to the integer threshold sweep. The
+frozen scheduler came from `44fbe3381f049430d8f30e84f78787bfed48f467`.
+All 38 strict virtual traces agreed in every aggregate counter with a
+separate eager replay. Each adapter test also checked every served
+verdict. At $(k,h)=(128,96)$ the smaller nine batches were attempted.
+Both model runs on `/234` refused. At $(512,448)$ all ten were tried
+and completed, including `/143`. The [summary](../bench/results/crj-eviction/study.json)
+sums costs over common completions, with an independent empty start
+per batch. The ratios use the sum of comparator costs under the same
+proof family. They describe these batches only.
+
+| Model | $k,h$ | Complete / tried | Eager | Retain | Bypass | Bypass losses vs retain | Comparator lower | Comparator upper |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Direct | 128, 96 | 8 / 9 | 256,912 | 100,933 | 100,354 | 1 | 42,316 | 44,288 |
+| Meetings | 128, 96 | 8 / 9 | 250,582 | 99,118 | 99,050 | 4 | 41,563 | 43,511 |
+| Direct | 512, 448 | 10 / 10 | 39,110,975 | 13,225,298 | 13,064,084 | 3 | 5,420,182 | 5,595,193 |
+| Meetings | 512, 448 | 10 / 10 | 39,053,187 | 13,188,127 | 13,029,386 | 4 | 5,416,083 | 5,591,259 |
+
+At the larger budget, bypass cost between 2.33 and 2.42 times the
+dynamic optimum in both models. Retaining suffixes already removed
+about two thirds of eager purchases. Bypass saved a further 1.2%
+in aggregate but sometimes increased work. On `/143` with meetings
+it reduced event loads from 13,112,152 to 12,954,906 while the largest
+antichain of failed tests grew from 28 to 374 cells. Its 38,679,359
+repairs remain a reason to measure scheduler time separately.
+
+```sh
+python3 -B -m bench.vldb.crj.eviction.segments "$private" --flow "$flow" \
+  > "$out/segments-512.jsonl"
+python3 -B -m bench.vldb.crj.eviction.segments "$private" --flow "$flow" --all --slots 448 \
+  > "$out/segments-448.jsonl"
+python3 -B -m bench.vldb.crj.eviction.cache_checks "$private" --subset small \
+  > "$out/height-cache.jsonl"
+python3 -B -m bench.vldb.crj.eviction.cache_checks "$private" --subset large \
+  >> "$out/height-cache.jsonl"
+python3 -B -m bench.vldb.crj.eviction.study | cmp - "$out/study.json"
+```
+
+The cache replay requires the height modules from the frozen scheduler
+or their compatible integrated versions. The last command needs only
+the public ledgers. It checks provenance, dimensions, costs, completion,
+accounting, and the capacity and antichain limits. It cannot reconstruct
+the private graph.
+
+## Replacing time layers by an envelope of intervals
+
+An alternative [priced network](../bench/vldb/crj/eviction/envelope.py)
+computes the same relaxation while avoiding copies of every global
+level at every occurrence.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    T[Occurrence] --> G[All global levels of its role]
+    G --> N[Next occurrence levels]
+  end
+  subgraph After
+    Q[Occurrence] --> L[Local candidate levels]
+    L --> S[Overlapping price strips]
+    S --> B[Bill largest selected level per strip]
+  end
+```
+
+Use integral prices $0\le p_i\le d$ with denominator $d>0$, and
+$P_i=\sum_{j<i}p_j$. For each role, represent a witness of level $x_i$
+by a rectangle
+
+$$
+ [P_i,P_i+p_i+d)\times[0,x_i).
+$$
+
+The sum of their union areas, computed **separately per role**, is
+exactly the fixed-calendar priced cost before subtracting $h\sum_i p_i$.
+To see this, fix one token height. The starts and ends of its intervals
+are both nondecreasing. Each occurrence adds its own length minus
+overlap with the previous occurrence requiring that token. This overlap
+is $\max(0,d-\sum_{i<j<i'}p_j)$ between uses $i,i'$, exactly the
+saving from retaining the token instead of buying it again. Prefix
+feasibility follows from the same gap nesting as for the temporal cut.
+
+Sweep elementary strips between consecutive distinct interval endpoints.
+Each strip has a contiguous range of active occurrences in the role's
+list. Connect each local selected level to the same level of a shared
+prefix chain for that strip. Bill the largest implied level times the
+strip width by incremental unary arcs. For a singleton strip the local
+variables already suffice. The original clipped pair clauses operate on
+the local variables. Any cut projects to a feasible calendar with cost
+at most that cut's bill. Conversely each calendar has a cut of exactly
+its area. This proves equality of minima. The implementation checks the
+projected calendar by independently charging its next-use gaps.
+
+For role $v$, let $n_v$ count its occurrences and $\ell_v$ sum the
+numbers of local candidate levels. A local interval has integral width
+at most $2d$ and intersects at most $2n_v$ nonempty elementary strips.
+Thus extra nodes and arcs total
+$O(\sum_v\min(d,n_v)\ell_v)$, plus the original demand constraints.
+This counts network size. Sorting and solving the flow are separate.
+
+The [comparison](../bench/results/crj-eviction/envelopes.json) agrees
+on all 9,150 feasible prices and retains 7,026 blocked cases. The
+strip network has fewer arcs on 7,594 instances and more on 1,397.
+Each size regression records the family index, slots, temporal and
+strip vertex counts, then temporal and strip arc counts. At 256
+successive increasing levels and zero prices the arc count fell from
+131,072 to 1,023. At a constant level with fee one and denominator
+256 it rose from 767 to 66,301. The construction therefore remains a
+separate ablation. The WDBench intervals above used time layers.
+
+```sh
+python3 -B -m unittest discover -s bench/vldb/crj/eviction -t .
+python3 -B -m bench.vldb.crj.eviction.envelope_checks | cmp - "$out/envelopes.json"
+```
