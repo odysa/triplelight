@@ -2,6 +2,8 @@
 
 The [primary protocol](packed-payload-protocol.md) and
 [transfer](packed-payload-transfer.md) define the prospective controls.
+The [paired measurements](packed-payload-evaluation.md) report every
+route and the two failed call predictions.
 The [model-only census](packed-payload-census.md) is a separate calculation.
 The worker diagnostics run strictly serially. Every pair begins after
 startup in a clean process, with an immediate second request and no
