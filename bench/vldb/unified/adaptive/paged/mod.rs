@@ -6,7 +6,7 @@ mod read;
 #[cfg(test)]
 mod tests;
 pub(super) use build::write;
-pub(super) use read::{Archive, Query, Traffic};
+pub(super) use read::{Archive, Query, Schedule, Traffic};
 
 use crate::contract::Triple;
 use std::io;
