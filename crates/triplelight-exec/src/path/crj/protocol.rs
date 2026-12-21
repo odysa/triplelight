@@ -300,7 +300,7 @@ impl Mode {
 /// Row replay is orthogonal to the search schedule. The short names
 /// keep the two original continuation controls available unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Layout { Plain, Suffix }
+pub(super) enum Layout { Plain, Suffix, Slot { mask: bool } }
 
 pub(super) struct Config {
     pub(super) mode: Mode,
@@ -318,8 +318,12 @@ impl Config {
         if let Some(mode) = Mode::parse(name) { return Some(Self::new(mode)) }
         let (layout, tail) = if let Some(tail) = name.strip_prefix("plain") {
             (Layout::Plain, tail)
+        } else if let Some(tail) = name.strip_prefix("suffix") {
+            (Layout::Suffix, tail)
+        } else if let Some(tail) = name.strip_prefix("slotbits") {
+            (Layout::Slot { mask: true }, tail)
         } else {
-            (Layout::Suffix, name.strip_prefix("suffix")?)
+            (Layout::Slot { mask: false }, name.strip_prefix("slot")?)
         };
         let mode = match tail {
             "1" | "4" => Mode::Sink { wide: tail == "4", solo: true },
@@ -336,6 +340,8 @@ impl Config {
         let layout = match self.replay {
             Some(Layout::Plain) => "plain",
             Some(Layout::Suffix) => "suffix",
+            Some(Layout::Slot { mask: true }) => "slotbits",
+            Some(Layout::Slot { mask: false }) => "slot",
             None => return mode.name().into(),
         };
         if let Mode::Sink { wide, solo: true } = mode {
@@ -358,7 +364,8 @@ pub(super) fn config() -> Option<&'static Config> {
 #[cfg(test)]
 #[test]
 fn replay_controls_round_trip_only_staged_schedules() {
-    for (prefix, layout) in [("plain", Layout::Plain), ("suffix", Layout::Suffix)] {
+    for (prefix, layout) in [("plain", Layout::Plain), ("suffix", Layout::Suffix),
+        ("slot", Layout::Slot { mask: false }), ("slotbits", Layout::Slot { mask: true })] {
         for (suffix, schedule) in [("1","solo1"), ("4","solo4"), ("-sink1","sink1"), ("-sink4","sink4"),
             ("-cycle-reserve1","cycle-reserve1"), ("-cycle-priced4","cycle-priced4"), ("-bid4-4","bid4-4")] {
             let name = format!("{prefix}{suffix}");

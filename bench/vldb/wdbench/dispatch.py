@@ -26,7 +26,8 @@ STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "pair
 # Keep the trailing auto sentinel used by the campaign selector.
 STAGED = tuple(s for s in STRATEGIES if s.startswith(("sink", "bid", "cycle-")))
 STRATEGIES = (*STRATEGIES[:-1], "observe-order", "plain1", "plain4", "suffix1", "suffix4",
-              *(f"{layout}-{s}" for layout in ("plain", "suffix") for s in STAGED), "auto")
+              "slot1", "slot4", "slotbits1", "slotbits4",
+              *(f"{layout}-{s}" for layout in ("plain", "suffix", "slot", "slotbits") for s in STAGED), "auto")
 COUNTERS = ("rows", "sources", "targets", "pairs", "events", "edges", "seeks", "rounds", "scheduler_ns")
 
 

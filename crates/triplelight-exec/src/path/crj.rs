@@ -7,6 +7,7 @@ mod protocol;
 pub(super) mod rectangle;
 mod returns;
 mod replay;
+mod slot;
 mod search;
 mod telemetry;
 
@@ -100,6 +101,11 @@ impl Table<Verdict> {
     fn demand(&self, id: u32) -> Pair { self.get(id).pair }
 
     fn answer(&self, id: u32) -> Option<bool> { self.get(id).yes }
+
+    fn register(&mut self, pair: Pair, space: &mut Space<'_>) -> Option<u32> {
+        let (id, _) = self.intern(Verdict { pair, yes: None }, space)?;
+        Some(id)
+    }
 
     /// A compact acceptance mask doubles as a completion check. A missing
     /// proof refuses replay before the first binding can be changed.
@@ -320,7 +326,7 @@ impl<'g> Crj<'g> {
     fn group(&mut self, rows: &[Row], (a,b): (usize,usize), mut index: Option<&mut replay::Replay>) -> Option<()> {
         for (i, row) in rows.iter().enumerate() {
             if i.is_multiple_of(4096) { self.check() }
-            let (id, _) = self.verdicts.intern(Verdict { pair: (row[a], row[b]), yes: None }, &mut self.space)?;
+            let id = self.verdicts.register((row[a], row[b]), &mut self.space)?;
             if let Some(tape) = &mut index { tape.append(id, &mut self.space)? }
         }
         Some(())
@@ -335,6 +341,11 @@ impl<'g> Crj<'g> {
 
     fn indexed(&mut self, rows: &mut Vec<Row>, slots: (usize, usize), layout: Layout) -> Option<()> {
         let started = self.meter.begin();
+        if let Layout::Slot { mask } = layout {
+            let loan = slot::Loan::group(rows, slots, &mut self.verdicts, &mut self.space)?;
+            self.meter.indexed(started, 0);
+            return loan.finish(&mut self.searches, self.mode, &mut self.meter, &mut self.space, mask)
+        }
         let mut index = replay::Replay::new(rows.len(), layout, &mut self.space)?;
         self.group(rows, slots, Some(&mut index))?;
         self.meter.indexed(started, index.bytes());
@@ -483,6 +494,9 @@ mod tests {
 
     fn options(mode: Mode) -> Config { Config::new(mode) }
 
+    const LAYOUTS: [Option<Layout>; 5] = [None, Some(Layout::Plain), Some(Layout::Suffix),
+        Some(Layout::Slot { mask: false }), Some(Layout::Slot { mask: true })];
+
     #[test]
     fn all_three_node_graphs_and_schedulers_match_positive_and_nullable_closures() {
         let vertices = [1, 1 << 56, u64::MAX];
@@ -518,7 +532,7 @@ mod tests {
                         Mode::Cycle { wide, rule: Cycle::Anchor },
                         Mode::Cycle { wide, rule: Cycle::Reserve },
                     ]);
-                    for (mode, replay) in staged.flat_map(|m| [None, Some(Layout::Plain), Some(Layout::Suffix)].map(|r| (m,r))) {
+                    for (mode, replay) in staged.flat_map(|m| LAYOUTS.map(|r| (m,r))) {
                         let cfg = Config { replay, ..options(mode) };
                         let budget = MemoryBudget::new(64 << 10);
                         let mut batch = Crj::new(&graph, link(inverse, zero), &cfg, Some(&budget), 0, None).unwrap();
@@ -773,7 +787,7 @@ mod tests {
         let graph = Triples::new(&edges);
         let plans = [(false,false),(true,false),(false,true),(true,true)];
         for (mode, replay) in plans.into_iter().flat_map(|(wide, solo)| {
-            [None, Some(Layout::Plain), Some(Layout::Suffix)].map(|r| (Mode::Sink { wide, solo }, r))
+            LAYOUTS.map(|r| (Mode::Sink { wide, solo }, r))
         }) {
             let cfg = Config { replay, ..options(mode) };
             let input: Vec<_> = [10,11,12,11].map(|v| vec![TermId(v), TermId(16)]).into();
