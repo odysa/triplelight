@@ -27,6 +27,7 @@ enum Mode {
     Race,
     Intersect,
     Union,
+    Joined,
 }
 impl Mode {
     fn configured() -> Option<Self> {
@@ -37,6 +38,7 @@ impl Mode {
             Ok("race") => Some(Self::Race),
             Ok("intersect") => Some(Self::Intersect),
             Ok("union") => Some(Self::Union),
+            Ok("joined") => Some(Self::Joined),
             _ => None,
         }
     }
@@ -58,6 +60,9 @@ struct Work {
     unions: usize,
     sources: usize,
     aliases: usize,
+    joined: usize,
+    live: u128,
+    base_probes: u128,
 }
 
 impl Work {
@@ -72,19 +77,27 @@ impl Work {
         t.note("counts", self.counts);
         t.note("repeated", self.repeated);
         t.note("corrections", self.corrections);
-        if matches!(mode, Mode::Race | Mode::Intersect | Mode::Union) {
+        if matches!(
+            mode,
+            Mode::Race | Mode::Intersect | Mode::Union | Mode::Joined
+        ) {
             t.note("races", self.races);
             t.note("abandoned", self.abandoned);
         }
-        if matches!(mode, Mode::Intersect | Mode::Union) {
+        if matches!(mode, Mode::Intersect | Mode::Union | Mode::Joined) {
             t.note("intersections", self.intersections);
             t.note("meetings", self.meetings);
             t.note("last_candidates", self.last_candidates);
         }
-        if matches!(mode, Mode::Union) {
+        if matches!(mode, Mode::Union | Mode::Joined) {
             t.note("unions", self.unions);
             t.note("sources", self.sources);
             t.note("aliases", self.aliases);
+        }
+        if matches!(mode, Mode::Joined) {
+            t.note("joined", self.joined);
+            t.note("live", self.live);
+            t.note("base_probes", self.base_probes);
         }
     }
 }
@@ -196,8 +209,8 @@ fn execute<S: Snapshot + ?Sized>(
     }
     let _held = budget.map(|b| b.try_charge(bytes)).transpose().ok()?;
     let mut selected = mode;
-    let heads = if matches!(mode, Mode::Union) {
-        intersect::workspace(proof.union_width())
+    let heads = if matches!(mode, Mode::Union | Mode::Joined) {
+        intersect::workspace(proof.union_width(matches!(mode, Mode::Joined)))
     } else {
         0
     };
@@ -215,7 +228,7 @@ fn execute<S: Snapshot + ?Sized>(
     } else {
         None
     };
-    if matches!(mode, Mode::Union)
+    if matches!(mode, Mode::Union | Mode::Joined)
         && let Some(t) = trace
     {
         let refused = matches!(selected, Mode::Intersect);

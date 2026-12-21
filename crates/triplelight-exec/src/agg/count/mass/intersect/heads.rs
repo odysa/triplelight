@@ -69,7 +69,7 @@ impl Heads {
         &mut self,
         star: &Star<'_, S>,
         key: TermId,
-        known: Option<(usize, u64)>,
+        weight: Option<Mass>,
         work: &mut Work,
     ) -> Mass {
         let mut repeated = false;
@@ -89,7 +89,7 @@ impl Heads {
         if !repeated {
             return Mass::ZERO;
         }
-        let weight = star.weight(key, known, work);
+        let weight = weight.unwrap_or_else(|| star.weight(key, None, work));
         let multiplier = star.groups(|i, spoke| {
             let head = match self.0[i] {
                 Head::Alias(j) => &self.0[j],
