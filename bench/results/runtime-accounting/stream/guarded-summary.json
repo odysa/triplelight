@@ -1,0 +1,66 @@
+{
+  "before": 42,
+  "changes": {
+    "guarded": {
+      "gained": [
+        [
+          "wide",
+          258
+        ],
+        [
+          "wide",
+          357
+        ],
+        [
+          "wide",
+          358
+        ]
+      ],
+      "lost": []
+    },
+    "packed": {
+      "gained": [
+        [
+          "wide",
+          258
+        ],
+        [
+          "wide",
+          357
+        ],
+        [
+          "wide",
+          358
+        ]
+      ],
+      "lost": [
+        [
+          "narrow",
+          257
+        ]
+      ]
+    }
+  },
+  "counts": {
+    "flat": {
+      "limit": 15,
+      "ok": 6
+    },
+    "guarded": {
+      "limit": 12,
+      "ok": 9
+    },
+    "packed": {
+      "limit": 13,
+      "ok": 8
+    }
+  },
+  "final": 63,
+  "grid": {
+    "cases": 388350,
+    "flat_completes": 198025,
+    "guarded_extra_completions": 21690,
+    "guarded_lost_to_unguarded": 11728,
+    "larger_unguarded_capacity": 35115
+  }
+}
