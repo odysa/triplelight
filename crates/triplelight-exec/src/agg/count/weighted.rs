@@ -8,6 +8,7 @@ use super::Count;
 use crate::{
     Ctx, MemoryBudget, Reservation, Row,
     model::TermId,
+    opt::representation::{Decision, Operator, Outcome, Policy, Star},
     plan_trace,
     sparql::{AggregateExpression, GraphPattern, TriplePattern},
     storage::Snapshot,
@@ -17,19 +18,13 @@ use decomposition::{Evaluation, MAX_SLOTS, Relation};
 use std::sync::OnceLock;
 use triplelight_rdf::Variable;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Policy {
-    Off,
-    Rows,
-    Factor,
-}
-
 fn policy() -> Policy {
     static POLICY: OnceLock<Policy> = OnceLock::new();
-    *POLICY.get_or_init(|| match std::env::var("TL_FACTOR_COUNT").as_deref() {
-        Ok("rows") => Policy::Rows,
-        Ok("factor") => Policy::Factor,
-        _ => Policy::Off,
+    *POLICY.get_or_init(|| {
+        std::env::var("TL_FACTOR_COUNT")
+            .ok()
+            .and_then(|v| Policy::parse(&v))
+            .unwrap_or(Policy::Off)
     })
 }
 
@@ -210,6 +205,98 @@ impl Plan {
             product,
         })
     }
+
+    /// A directory-only heuristic for independent stars. Estimate the
+    /// common domain by the smallest mandatory prefix, then spread each
+    /// private witness over this domain. Neither independence nor uniformity
+    /// is guaranteed. No estimate is used to compute an answer.
+    fn estimate(
+        &self,
+        graph: &(impl Snapshot + ?Sized),
+        grouped: bool,
+        row_bytes: u64,
+    ) -> Option<Star> {
+        let mut arms = Vec::new();
+        let mut roots = u64::MAX;
+        for (i, rel) in std::iter::once(&self.mandatory)
+            .chain(&self.optional)
+            .enumerate()
+        {
+            rel.star_profiles(self.root, graph, |binary, profile| {
+                let rows = profile.map_or(0, |p| {
+                    let (lo, hi) = p.row_bounds();
+                    lo.midpoint(hi)
+                });
+                if i == 0 {
+                    roots = roots.min(rows);
+                }
+                arms.push((binary, rows, profile));
+            })?;
+        }
+        let mut unfolded = roots;
+        for &(binary, rows, _) in &arms {
+            if binary {
+                unfolded = unfolded.saturating_mul((rows / roots.max(1)).max(1));
+            }
+        }
+        let scratch = if grouped {
+            // Output plus a conservative allowance for overlapping the old
+            // and new group buffers on growth. Check every real allocation.
+            roots
+                .saturating_mul(row_bytes)
+                .saturating_add(roots.max(8).saturating_mul(3 * size_of::<Group>() as u64))
+        } else {
+            row_bytes
+        };
+        let mut star = Star::new(roots, unfolded, scratch);
+        for (_, rows, profile) in arms {
+            star = star.arm(rows, profile);
+        }
+        Some(star)
+    }
+}
+
+/// Distinguish a model decision from the operator that ran. The executor
+/// unwinds on cancellation or a storage failure, so finalize in Drop too.
+struct Selection {
+    decision: Decision<Operator>,
+    outcome: Outcome,
+}
+
+impl Selection {
+    fn new(star: Star, budget: Option<&MemoryBudget>) -> Self {
+        Self {
+            decision: star.choose(Policy::Auto, budget.map(MemoryBudget::available)),
+            outcome: Outcome::Error,
+        }
+    }
+
+    fn current(&self) -> bool {
+        self.decision.operator() == Operator::Current
+    }
+
+    fn finish(&mut self, accepted: bool, trace: Option<&mut plan_trace::Trace>) {
+        self.outcome = if self.current() {
+            Outcome::Planned
+        } else if accepted {
+            Outcome::Accepted
+        } else {
+            Outcome::Declined
+        };
+        if let Some(tr) = trace {
+            tr.note(
+                "factor_reason",
+                format_args!("{:?}", self.decision.reason()),
+            );
+            tr.note("estimated_rows", self.decision.rows());
+        }
+    }
+}
+
+impl Drop for Selection {
+    fn drop(&mut self) {
+        self.decision.record_outcome(self.outcome);
+    }
 }
 
 /// All solutions at this key bind exactly the same slots. Each independent
@@ -259,6 +346,7 @@ struct Execution<'a, S: Snapshot + ?Sized> {
     graph: &'a S,
     budget: Option<&'a MemoryBudget>,
     width: usize,
+    row_bytes: u64,
     run: Evaluation<'a>,
 }
 
@@ -347,7 +435,7 @@ impl<'a, S: Snapshot + ?Sized> Execution<'a, S> {
     ) -> Option<Vec<Row>> {
         self.run.poll();
         let rows = if key.is_some() { groups.len() } else { 1 };
-        let output_bytes = (rows as u64).checked_mul(24 + 8 * self.width as u64)?;
+        let output_bytes = (rows as u64).checked_mul(self.row_bytes)?;
         let _output = self
             .budget
             .map(|b| b.try_charge(output_bytes))
@@ -392,12 +480,22 @@ impl<'a, S: Snapshot + ?Sized> Execution<'a, S> {
             requests,
         } = query;
         let (base, patterns) = required(body)?;
-        let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(base, 1));
+        let mut trace = plan_trace::enabled().then(|| plan_trace::Trace::new(base, 1));
+        let mut selection = None;
         let mut materialized = 0;
         let mut implicit = 0u128;
         let result = (|| {
             let held = self.reserve_plan(patterns)?;
             let plan = Plan::compile(body, base, key, requests, relation)?;
+            if mode == Policy::Auto {
+                let star = plan.estimate(self.graph, key.is_some(), self.row_bytes)?;
+                if selection
+                    .insert(Selection::new(star, self.budget))
+                    .current()
+                {
+                    return None;
+                }
+            }
             if mode == Policy::Rows {
                 drop((plan, held));
                 let (out, n) = rows();
@@ -432,12 +530,18 @@ impl<'a, S: Snapshot + ?Sized> Execution<'a, S> {
             }
             self.output(groups.iter(), key, requests, &totals, literal)
         })();
+        if let Some(choice) = &mut selection {
+            choice.finish(result.is_some(), trace.as_mut());
+        }
         if let Some(mut tr) = trace {
             self.run.report(&mut tr);
+            tr.note("factor_policy", format_args!("{mode:?}"));
             tr.note("materialized_rows", materialized);
             tr.note("implicit_rows", implicit);
             tr.note("factor_patterns", patterns);
-            let strategy = if result.is_none() {
+            let strategy = if selection.as_ref().is_some_and(Selection::current) {
+                "weighted-current"
+            } else if result.is_none() {
                 "weighted-fallback"
             } else if mode == Policy::Rows {
                 "count-rows"
@@ -470,6 +574,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             graph,
             budget: self.budget,
             width: self.vars.len(),
+            row_bytes: self.row_bytes(),
             run: Evaluation::new(self.interrupt),
         }
     }
@@ -507,6 +612,20 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return None;
         }
         let (base, _) = required(inner)?;
+        // A plain global BGP already has count pushdown. A grouped BGP
+        // with three or more patterns and identical non-distinct requests
+        // may already have the existing tree operator. Do not price either
+        // shortcut as though it needed to materialize all member rows.
+        if mode == Policy::Auto
+            && matches!(inner, GraphPattern::Bgp { .. })
+            && (keys.is_empty()
+                || base.len() == 1
+                || (base.len() >= 3
+                    && !matches!(requests[0].1, Count::Variable { distinct: true, .. })
+                    && aggs.iter().all(|(_, agg)| *agg == aggs[0].1)))
+        {
+            return None;
+        }
         // Preserve physical encounter order when a surrounding slice or a
         // noncommutative aggregate can observe it.
         if !keys.is_empty() && !self.range_reorderable.contains(&(base.as_ptr() as usize)) {

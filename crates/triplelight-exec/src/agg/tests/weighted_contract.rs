@@ -4,6 +4,7 @@ use super::*;
 use crate::{
     MemoryBudget, Views, plan_trace,
     sparql::{GraphPattern, Query, parse_query_with_aggregates},
+    storage::{Encoding, PrefixProfile},
 };
 use std::process::Command;
 
@@ -94,7 +95,7 @@ fn number(n: u64) -> Option<Term> {
 fn count_arms() {
     let Ok(arm) = std::env::var("TL_TEST_FACTOR_CHILD") else {
         let test = std::thread::current().name().unwrap().to_owned();
-        for arm in ["off", "invalid", "rows", "factor", "cursor"] {
+        for arm in ["off", "invalid", "rows", "factor", "cursor", "auto"] {
             let output = Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", &test, "--nocapture"])
                 .env("TL_TEST_FACTOR_CHILD", arm)
@@ -223,7 +224,11 @@ fn count_arms() {
     ] {
         compare(&snap, q, None);
     }
+    if matches!(arm.as_str(), "auto" | "rows" | "factor") {
+        fanout(&arm);
+    }
     if arm == "factor" {
+        invalid_stream(&snap);
         overflow_and_zero();
         budget_fallback(&snap);
         abort_and_recover(&snap);
@@ -449,6 +454,11 @@ fn endpoint_weights_reservations_and_refusal() {
 // the same worker to execute another query with the original budget.
 #[derive(Clone, Copy, PartialEq)]
 enum Access {
+    WideBounds,
+    BadSeek,
+    Duplicate,
+    WrongCount,
+    PartialRefusal,
     FailingSeek,
     FailingTail,
     Refused,
@@ -485,12 +495,33 @@ impl Snapshot for Reader<'_> {
     fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
         self.graph.count(perm, prefix)
     }
+    fn prefix_profile(&self, perm: Perm, prefix: &[TermId]) -> Option<PrefixProfile> {
+        let n = self.graph.range(perm, prefix).len() as u64;
+        let bounds = if self.access == Access::WideBounds {
+            (0, u64::MAX)
+        } else {
+            (n, n)
+        };
+        Some(PrefixProfile::new(
+            Encoding::Packed,
+            bounds,
+            1,
+            n,
+            n * 2,
+            0,
+            false,
+            false,
+        ))
+    }
     fn seek(
         &self,
         perm: Perm,
         prefix: &[TermId],
         target: TermId,
     ) -> Result<Option<TermId>, StorageError> {
+        if self.access == Access::BadSeek {
+            return Ok(Some(crate::UNBOUND));
+        }
         if self.access == Access::FailingSeek
             && self
                 .calls
@@ -512,7 +543,7 @@ impl Snapshot for Reader<'_> {
         check: &dyn Fn(),
         mut emit: Option<&mut dyn FnMut(TermId)>,
     ) -> Result<Option<u64>, StorageError> {
-        if self.access == Access::FailingSeek {
+        if matches!(self.access, Access::FailingSeek | Access::BadSeek) {
             return Ok(None);
         }
         self.calls
@@ -533,6 +564,12 @@ impl Snapshot for Reader<'_> {
             {
                 if let Some(f) = &mut emit {
                     f(id);
+                    if self.access == Access::Duplicate {
+                        f(id);
+                    }
+                }
+                if self.access == Access::PartialRefusal {
+                    return Ok(None);
                 }
                 delivered += 1;
                 if self.access == Access::FailingTail {
@@ -544,7 +581,118 @@ impl Snapshot for Reader<'_> {
                 }
             }
         }
-        Ok(Some(delivered))
+        Ok(Some(
+            delivered + u64::from(self.access == Access::WrongCount),
+        ))
+    }
+}
+
+fn invalid_stream(snap: &MemSnap) {
+    let budget = MemoryBudget::new(1 << 20);
+    let text = format!("SELECT (COUNT(*) AS ?n) WHERE {{ {SOURCE} {TARGET} }}");
+    for (access, message) in [
+        (Access::BadSeek, "non-monotone factor seek"),
+        (Access::Duplicate, "non-monotone tail intersection"),
+        (Access::WrongCount, "inconsistent tail intersection"),
+        (Access::PartialRefusal, "inconsistent tail intersection"),
+    ] {
+        let reader = Reader {
+            access,
+            graph: snap,
+            calls: std::sync::atomic::AtomicUsize::new(0),
+            cancel: None,
+        };
+        let opts = Options {
+            memory_budget: Some(&budget),
+            ..Options::default()
+        };
+        let error = query_with(&reader, &text, &opts).unwrap_err();
+        assert_eq!(error.kind, crate::QueryErrorKind::Storage);
+        assert!(error.message.contains(message), "{error}");
+        assert_eq!(budget.used(), 0);
+    }
+}
+
+fn fanout(arm: &str) {
+    let budget = MemoryBudget::new(1 << 23);
+    let optional = "SELECT (COUNT(*) AS ?n) WHERE {
+        <urn:root> <urn:k> ?s . OPTIONAL { ?s <urn:left> ?u } OPTIONAL { ?v <urn:right> ?s }
+    }";
+    let grouped = "SELECT ?s (COUNT(*) AS ?n) (COUNT(?v) AS ?b) WHERE {
+        <urn:root> <urn:k> ?s . ?s <urn:left> ?u . ?v <urn:right> ?s
+    } GROUP BY ?s";
+    for degree in [1, 128] {
+        let mut triples = vec![(iri("urn:root"), iri("urn:k"), iri("urn:s"))];
+        for i in 0..degree {
+            let witness = iri(&format!("urn:w{i}"));
+            triples.push((iri("urn:s"), iri("urn:left"), witness.clone()));
+            triples.push((witness, iri("urn:right"), iri("urn:s")));
+        }
+        let graph = MemSnap::new(triples);
+        let n = degree * degree;
+        let mut reader = Reader {
+            access: Access::Ordered,
+            graph: &graph,
+            calls: std::sync::atomic::AtomicUsize::new(0),
+            cancel: None,
+        };
+        let opts = Options {
+            memory_budget: Some(&budget),
+            ..Options::default()
+        };
+        for (q, answer) in [
+            (optional, vec![vec![number(n)]]),
+            (
+                grouped,
+                vec![vec![Some(iri("urn:s")), number(n), number(n)]],
+            ),
+        ] {
+            let (out, trace) = plan_trace::capture(|| query_with(&reader, q, &opts).unwrap());
+            assert_eq!(sorted_rows(out), answer);
+            let expected = match arm {
+                "rows" => "strategy=count-rows ",
+                "auto" if degree == 1 => "strategy=weighted-current ",
+                _ => "strategy=weighted-count ",
+            };
+            let stage = trace
+                .iter()
+                .find(|t| t.contains(expected))
+                .unwrap_or_else(|| panic!("{trace:#?}"));
+            if arm == "auto" {
+                assert!(
+                    stage.contains(&format!("factor_reason=Cost estimated_rows={n} ")),
+                    "{stage}"
+                );
+            }
+            if arm == "rows" {
+                assert!(
+                    stage.contains(&format!("materialized_rows={n} ")),
+                    "{stage}"
+                );
+            } else if stage.contains("strategy=weighted-count ") {
+                assert!(
+                    stage.contains(&format!("materialized_rows=0 implicit_rows={n} ")),
+                    "{stage}"
+                );
+            }
+            assert_eq!(budget.used(), 0);
+        }
+        if arm == "auto" && degree == 1 {
+            let (_, missing) = plan_trace::capture(|| query_with(&graph, grouped, &opts).unwrap());
+            assert!(
+                missing
+                    .iter()
+                    .any(|t| t.contains("factor_reason=MissingProfile ")),
+                "{missing:#?}"
+            );
+            reader.access = Access::WideBounds;
+            let (_, limited) = plan_trace::capture(|| query_with(&reader, grouped, &opts).unwrap());
+            assert!(
+                limited.iter().any(|t| t.contains("factor_reason=Budget ")),
+                "{limited:#?}"
+            );
+            assert_eq!(budget.used(), 0);
+        }
     }
 }
 
