@@ -54,8 +54,8 @@ def real(doc, reference):
 
 def operations(record, method):
     calls = sum(record.get(name, 0) for name in (
-        "filter.sweep", "filter.fence", "filter.carry",
-        "multi.window", "multi.feedback", "multi.adaptive", "multi.carry"))
+        "filter.sweep", "filter.fence", "filter.carry", "filter.progressive",
+        "multi.window", "multi.feedback", "multi.adaptive", "multi.carry", "multi.progressive"))
     work = {k: n for k, n in record.items() if k.startswith("directory.")}
     if not calls:
         require(not work, "unexpected directory events")
