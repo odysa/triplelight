@@ -1,5 +1,6 @@
 //! Packed O words land at the start of the fresh output. A list of
 //! predicate starts suffices to regenerate P once the length is known.
+use super::output::Output;
 use super::{
     catalog::Keys,
     exceeded, merge, mismatch,
@@ -7,11 +8,10 @@ use super::{
     Bounds, Label, WireWork, SECTION,
 };
 use crate::radical::packed::HEADER;
-use std::fs::File;
-use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
+use std::io::{self, BufWriter, SeekFrom, Write};
 
-pub(super) struct Stream<'a> {
-    area: BufWriter<&'a mut File>,
+pub(super) struct Stream<'a, W: Output> {
+    area: BufWriter<&'a mut W>,
     words: Packed,
     labels: Labels,
     limit: usize,
@@ -23,8 +23,8 @@ pub(super) struct Labels {
     len: usize,
 }
 
-impl<'a> Stream<'a> {
-    pub fn new(output: &'a mut File, bounds: Bounds, limit: usize) -> Self {
+impl<'a, W: Output> Stream<'a, W> {
+    pub fn new(output: &'a mut W, bounds: Bounds, limit: usize) -> Self {
         let format = [0, 1].map(|i| Format::new(bounds.low[i], bounds.high[i]));
         Self {
             area: BufWriter::with_capacity(SECTION, output),
@@ -39,7 +39,7 @@ impl<'a> Stream<'a> {
     }
 }
 
-impl Keys for Stream<'_> {
+impl<W: Output> Keys for Stream<'_, W> {
     type Output = Labels;
     fn push(&mut self, [p, o]: Label) -> io::Result<()> {
         let labels = &mut self.labels;
@@ -61,8 +61,8 @@ impl Keys for Stream<'_> {
     }
 }
 
-fn shift(file: &mut File, bytes: u64, start: u64) -> io::Result<()> {
-    if file.metadata()?.len() != bytes {
+fn shift(file: &mut impl Output, bytes: u64, start: u64) -> io::Result<()> {
+    if file.length()? != bytes {
         return Err(mismatch());
     }
     let mut buffer = vec![0u8; SECTION];
@@ -80,13 +80,20 @@ fn shift(file: &mut File, bytes: u64, start: u64) -> io::Result<()> {
 }
 
 impl Labels {
+    pub fn predicates(&self) -> usize {
+        self.runs.len()
+    }
     // Insert the final prefix, P and both headers before O. Copy from
     // the end so overlap cannot destroy a lower, unread source byte.
-    pub fn relocate(&self, file: &mut File, prefix: u64, work: &mut WireWork) -> io::Result<u64> {
+    pub fn relocate(
+        &self,
+        file: &mut impl Output,
+        prefix: u64,
+        work: &mut WireWork,
+    ) -> io::Result<u64> {
         let [p, o] = self.format;
         let start = prefix + 2 * HEADER + p.bytes(self.len);
         work.moved = o.bytes(self.len);
-        work.build.counts.predicates = self.runs.len();
         shift(file, work.moved, start)?;
         Ok(start)
     }
@@ -103,7 +110,12 @@ impl Labels {
         keys.finish(out)?;
         o.header(self.len, out)
     }
-    pub fn opposite(self, file: &mut File, start: u64, work: &mut WireWork) -> io::Result<()> {
+    pub fn opposite(
+        self,
+        file: &mut impl Output,
+        start: u64,
+        work: &mut WireWork,
+    ) -> io::Result<()> {
         merge::opposite(file, start, self.len, &self.runs, self.format[1], work)
     }
 }

@@ -47,7 +47,7 @@ pub(super) struct Catalog<K = [Writer; 2]> {
 
 impl Catalog {
     pub(super) fn new(bounds: Bounds, tokens: usize) -> Self {
-        Self::with_keys(bounds, tokens, bounds.writers())
+        Self::with_keys(bounds, tokens, bounds.writers(), None)
     }
     pub(super) fn sized(
         bounds: Bounds,
@@ -69,7 +69,12 @@ impl Catalog {
 }
 
 impl<K: Keys> Catalog<K> {
-    pub(super) fn with_keys(bounds: Bounds, tokens: usize, keys: K) -> Self {
+    pub(super) fn with_keys(
+        bounds: Bounds,
+        tokens: usize,
+        keys: K,
+        expected: Option<usize>,
+    ) -> Self {
         Self {
             bounds,
             observed: Bounds::default(),
@@ -78,7 +83,7 @@ impl<K: Keys> Catalog<K> {
             slots: PostingOrder::new(tokens, false),
             keys,
             labels: 0,
-            expected: None,
+            expected,
             posted: 0,
             tokens,
         }
