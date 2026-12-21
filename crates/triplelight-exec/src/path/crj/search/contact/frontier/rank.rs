@@ -1,9 +1,11 @@
 //! Each reverse root may sponsor one new witness. Its permanent rank
 //! provides a sufficient proof at every later forward root holding the
 //! same witness. All secondary structures are optional accelerators.
+mod cache;
 mod maxima;
 mod support;
 use super::{END, Layer, Plan, Role, Row, Searches, Slot, Space, Stats, TermId, Visit};
+use cache::Memo;
 use maxima::Maxima;
 use std::fmt::Write;
 use support::Directory;
@@ -23,9 +25,11 @@ pub(super) struct Work {
     postings: u64,
     layers: u64,
     bytes: u64,
+    exposures: u64,
     limited: bool,
-    released: bool,
+    released: Option<[u64; 2]>,
     started: bool,
+    mask: cache::Work,
 }
 
 impl Work {
@@ -33,7 +37,18 @@ impl Work {
         if !self.started {
             return;
         }
-        write!(out, r#","rank_released":{}"#, self.released).unwrap();
+        self.mask.record(out);
+        if self.limited {
+            write!(out, r#","rank_limited_at":{}"#, self.exposures).unwrap();
+        }
+        write!(out, r#","rank_released":{}"#, self.released.is_some()).unwrap();
+        if let Some([events, calls]) = self.released {
+            write!(
+                out,
+                r#","rank_released_after":{events},"rank_released_calls":{calls}"#
+            )
+            .unwrap();
+        }
         write!(
             out,
             r#","rank_assignments":{},"rank_cached_new":{},"rank_conflicts":{},"rank_order":{}"#,
@@ -41,7 +56,7 @@ impl Work {
         )
         .unwrap();
         write!(out,r#","rank_jumps":{},"rank_alternations":{},"rank_full":{},"rank_locks":{},"rank_dense_jumps":{}"#,self.jumps,self.alternations,self.full,self.locks,self.dense_jumps).unwrap();
-        write!(out,r#","rank_labels":{},"rank_postings":{},"rank_layers":{},"rank_bytes":{},"rank_limited":{}"#,self.labels,self.postings,self.layers,self.bytes,self.limited).unwrap();
+        write!(out,r#","rank_labels":{},"rank_postings":{},"rank_layers":{},"rank_bytes":{},"rank_limited":{}"#,self.labels,self.postings,self.layers,self.bytes,self.limited || self.released.is_some()).unwrap();
     }
 }
 
@@ -91,6 +106,7 @@ pub(super) struct Ranked {
     promoted: Vec<TermId>,
     intervals: Option<Intervals>,
     packed: bool,
+    memo: Option<Memo>,
     row: Progress,
 }
 
@@ -100,12 +116,14 @@ impl Ranked {
     pub(super) fn protect(
         index: &mut Option<Self>,
         pages: u64,
+        checkpoint: [u64; 2],
         stats: &mut Work,
         space: &mut Space<'_>,
     ) {
-        if space.yield_index(pages, index, |r| stats.bytes + r.reserved) {
-            stats.released = true;
-            stats.limited = true;
+        if space.yield_index(pages, index, |r| {
+            stats.bytes + r.reserved + r.memo.as_ref().map_or(0, Memo::bytes)
+        }) {
+            stats.released = Some(checkpoint);
         }
     }
 
@@ -115,6 +133,7 @@ impl Ranked {
         }
         let runs = plan == Plan::Runs;
         Maxima::charge(n, runs)
+            + if plan.masked() { 256 } else { 0 }
             + n * size_of::<TermId>()
             + if runs {
                 Layer::charge(n) + n * size_of::<u32>()
@@ -129,8 +148,9 @@ impl Ranked {
         promoted.try_reserve_exact(n).ok()?;
         Some(Self {
             reserved: Self::charge(plan, n) as u64,
-            maxima: Maxima::new(n, runs, plan == Plan::Bits, space)?,
-            packed: plan == Plan::Bits,
+            maxima: Maxima::new(n, runs, plan.packed(), space)?,
+            packed: plan.packed(),
+            memo: plan.masked().then(|| Memo::new(plan)),
             promoted,
             directory: Directory::new(plan, n),
             intervals: if runs {
@@ -180,6 +200,7 @@ impl Ranked {
         if stats.limited {
             return;
         }
+        stats.exposures += 1;
         let unowned = self.maxima.at(k) == END;
         let Some(rank) = self.directory.add((k, v), unowned, slots, walks, space) else {
             stats.limited = true;
@@ -299,6 +320,27 @@ impl Ranked {
         stats.promotions += 1;
         work.unowned += u64::from(!visit.paid);
         Some(())
+    }
+
+    pub(super) fn candidate(
+        &mut self,
+        start: u32,
+        first: TermId,
+        local: impl Fn(u32) -> bool,
+        stats: &mut Work,
+        space: &mut Space<'_>,
+    ) -> Option<u32> {
+        let memo = self.memo.as_mut()?;
+        if !memo.active(stats.alternations) {
+            return None;
+        }
+        Some(memo.first(
+            &self.maxima,
+            (first, start, self.row.reached),
+            local,
+            &mut stats.mask,
+            space,
+        ))
     }
 
     pub(super) fn complete(&self) -> bool {

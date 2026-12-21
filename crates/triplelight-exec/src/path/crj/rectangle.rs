@@ -34,6 +34,10 @@ pub(in crate::path) enum Strategy {
     ContactDense,
     ContactRuns,
     ContactBits,
+    ContactCache,
+    ContactBranch,
+    ContactFold,
+    ContactSwitch,
     Retire,
     Hub,
     Matching,
@@ -57,6 +61,10 @@ impl Strategy {
             Self::ContactDense => Some(ContactPlan::Dense),
             Self::ContactRuns => Some(ContactPlan::Runs),
             Self::ContactBits => Some(ContactPlan::Bits),
+            Self::ContactCache => Some(ContactPlan::Cache),
+            Self::ContactBranch => Some(ContactPlan::Branch),
+            Self::ContactFold => Some(ContactPlan::Fold),
+            Self::ContactSwitch => Some(ContactPlan::Switch),
             _ => None,
         }
     }
