@@ -140,3 +140,147 @@ fn all_three_node_graphs_and_every_physical_block_subset() {
     }
     assert!(strict > 0 && fractional > 0);
 }
+
+fn joint_oracle(columns: &Columns, truth: &Truth, labels: &[[usize; 2]]) -> [u64; 3] {
+    let mut best = [u64::MAX; 3];
+    let mut positions = [[0; 3]; 6];
+    for (lane, levels) in positions.iter_mut().enumerate() {
+        levels[0] = 1;
+        for j in 0..3 {
+            let distance = if lane < 3 {
+                truth.distance[lane][j]
+            } else {
+                truth.distance[j][lane % 3]
+            };
+            if lane % 3 != j && distance < ABSENT {
+                levels[distance] += 1;
+            }
+        }
+    }
+    for state in 0..4096usize {
+        let depth = std::array::from_fn(|i| (state >> (2 * i)) & 3);
+        if (0..6).any(|i| depth[i] > truth.stop[i])
+            || !labels.iter().all(|&[i, j]| truth.decided(&depth, i, j))
+        {
+            continue;
+        }
+        let mut selected = 0;
+        let mut count = 0;
+        let mut steps = 0;
+        for (i, &stop) in depth.iter().enumerate() {
+            steps += stop as u64;
+            for (k, &mask) in columns.masks[i][..stop].iter().enumerate() {
+                selected |= mask;
+                count += positions[i][k];
+            }
+        }
+        let base = if steps == 0 { 0 } else { columns.directory };
+        let cost = base
+            + columns
+                .prices
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| selected & (1 << i) != 0)
+                .map(|(_, p)| p)
+                .sum::<u64>();
+        for (opt, work) in best.iter_mut().zip([4096 * steps, 8 * count, 64 * count]) {
+            *opt = (*opt).min(cost + work);
+        }
+    }
+    best
+}
+
+#[test]
+fn combined_prefix_charges_bound_files_and_root_actions() {
+    use crate::paged::Tariff;
+    for mask in 0..512usize {
+        let rows: Vec<_> = (0..9)
+            .filter_map(|k| (mask & (1 << k) != 0).then_some([IDS[k / 3], 7, IDS[k % 3]]))
+            .collect();
+        let (image, _) = super::super::image(&rows, 2);
+        for star in [false, true] {
+            let truth = Truth::new(mask, star);
+            let columns = Columns::new(&rows, &truth);
+            for labels in [
+                &[[0, 0], [1, 2], [2, 1], [2, 1]][..],
+                &[[0, 1], [0, 2], [1, 2], [1, 1], [2, 2]][..],
+            ] {
+                let opts = joint_oracle(&columns, &truth, labels);
+                let pairs: Vec<_> = labels.iter().map(|&[i, j]| [IDS[i], IDS[j]]).collect();
+                let accepted: Vec<_> = labels
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(k, &[i, j])| (truth.distance[i][j] < ABSENT).then_some(k))
+                    .collect();
+                for (tariff, opt) in [
+                    Tariff::Layer(4096),
+                    Tariff::Position(8),
+                    Tariff::Position(64),
+                ]
+                .into_iter()
+                .zip(opts)
+                {
+                    let mut t = Traffic::default();
+                    let mut reader = Archive::open(Cursor::new(&image), &mut t).unwrap();
+                    let search = Search {
+                        predicate: 7,
+                        star,
+                        serial: false,
+                        expansion: Expansion::Neighbors,
+                    };
+                    let account = retained(
+                        &mut reader,
+                        search,
+                        &pairs,
+                        Billing::Combined(tariff),
+                        &mut t,
+                    )
+                    .unwrap();
+                    assert_eq!(account.accepted, accepted);
+                    let mut cost = t.images + t.directory - 28;
+                    let mut dual = 0;
+                    for event in account.epochs {
+                        let actual = match tariff {
+                            Tariff::Layer(c) => {
+                                c * event
+                                    .advance
+                                    .into_iter()
+                                    .map(|m| u64::from(m.count_ones()))
+                                    .sum::<u64>()
+                            }
+                            Tariff::Position(c) => c * event.positions,
+                        };
+                        assert_eq!(event.work, actual);
+                        cost += actual;
+                        dual += event.dual;
+                    }
+                    assert!(opt <= cost && cost <= 2 * dual && dual <= opt);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn combined_rejects_zero_and_excessive_prices() {
+    use crate::paged::Tariff;
+    let (data, _) = super::super::image(&[[0, 7, 1]], 1);
+    for tariff in [Tariff::Layer(0), Tariff::Position(u64::MAX)] {
+        let mut t = Traffic::default();
+        let mut reader = Archive::open(Cursor::new(&data), &mut t).unwrap();
+        let search = Search {
+            predicate: 7,
+            star: false,
+            serial: false,
+            expansion: Expansion::Exact,
+        };
+        assert!(retained(
+            &mut reader,
+            search,
+            &[[0, 1]],
+            Billing::Combined(tariff),
+            &mut t
+        )
+        .is_err());
+    }
+}

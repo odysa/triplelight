@@ -7,7 +7,7 @@ use crate::{
     adaptive::{Expansion, Flow},
     contract::Work,
 };
-pub(crate) use cache::{retained, Account, Billing, Epoch};
+pub(crate) use cache::{retained, Account, Billing, Epoch, Tariff};
 use std::{
     collections::BTreeMap,
     io::{self, Read, Seek},
@@ -62,6 +62,18 @@ impl Direction {
             pending,
             exhausted: 0,
         }
+    }
+
+    fn counts(&self, active: u64) -> [u64; 64] {
+        let mut counts = [0u64; 64];
+        for &entries in self.pending.values() {
+            let mut lanes = entries & active;
+            while lanes != 0 {
+                counts[lanes.trailing_zeros() as usize] += 1;
+                lanes &= lanes - 1;
+            }
+        }
+        counts
     }
 
     fn pending_in(&self, entry: Entry, axis: usize, active: u64) -> u64 {
@@ -173,6 +185,10 @@ impl Demands {
             certified,
             directions: axes.each_ref().map(|ids| Direction::new(ids, w)),
         })
+    }
+
+    fn counts(&self, active: [u64; 2]) -> [[u64; 64]; 2] {
+        std::array::from_fn(|d| self.directions[d].counts(active[d]))
     }
 
     /// Which still-selected lanes need the next subtree?

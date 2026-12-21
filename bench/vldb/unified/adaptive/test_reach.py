@@ -113,3 +113,26 @@ class Certificates(TestCase):
                 if layout=="online" and prune["case"]=="ontology":
                     self.assertGreater(forced["bytes"],prune["bytes"])
             self.assertEqual(exact_count,8 if layout=="auto" else 7)
+
+    def test_combined_cut_handles_cross_role_blocks_and_depth_prices(self):
+        import joint_model as joint
+        from block_model import bits
+        class Costs:
+            @staticmethod
+            def cost(mask):
+                return sum((2,7,4,5,3)[i] for i in bits(mask))
+        required = [[[1,6],[6,24]],[[9,16],[2,20]]]
+        fees = [[[1,4],[3,2]],[[8,7],[2,3]]]
+        branched=0
+        for matrix in product(range(3),repeat=4):
+            d=[matrix[:2],matrix[2:]]
+            for edges in [[(0,0,1),(0,1,2),(1,1,1)],[(i,j,1) for i in range(2) for j in range(2)]]:
+                trial=joint.Cut(Costs(),required,edges,d)
+                actual=trial.optimum(fees)
+                branched+=int(actual["visited"]>1)
+                best=min(sum(trial.bill((x[:2],x[2:]),fees))
+                         for x in product(range(3),repeat=4)
+                         if all((x[i]+x[2+j]>=d[i][j] if d[i][j] else max(x[i],x[2+j])==2)
+                                for i,j,_ in edges))
+                self.assertEqual(actual["total"],best)
+        self.assertGreater(branched,0)

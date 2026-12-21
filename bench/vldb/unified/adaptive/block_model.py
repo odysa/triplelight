@@ -138,7 +138,7 @@ def delay(archive,offered,tight,front,pairs,compare):
     return chosen
 
 
-def credit(archive,offered,paid,front,pairs,method,stage):
+def credit(archive,offered,paid,front,pairs,method,stage,physical=None):
     available = sum(1<<x for x in bits(offered) if paid[x]<archive.tree[x].length)
     def fingerprint(v):
         h=stage["digest"]^v
@@ -170,6 +170,8 @@ def credit(archive,offered,paid,front,pairs,method,stage):
         chosen=offered^available
         if method in ("prune","choose","forced"):
             chosen=delay(archive,offered,chosen,front,pairs,method!="prune")
+    if physical is not None and chosen&physical:
+        chosen&=physical
     if method in ("prune","choose","forced"):
         for i in bits(chosen):
             fingerprint(archive.offsets[i])
@@ -178,7 +180,7 @@ def credit(archive,offered,paid,front,pairs,method,stage):
     return chosen
 
 
-def schedule(archive,trial,required,physical,method):
+def schedule(archive,trial,required,physical,method,action=None,details=False):
     _,_,pairs,distance,layers,graph = trial
     stops = [[len(s) for s in side] for side in layers]
     depth = [[0]*len(side) for side in layers]
@@ -209,16 +211,24 @@ def schedule(archive,trial,required,physical,method):
         row = dict(active=active,advance=advance,missing=offered.bit_count(),opened=0,
                    paid=0,dual=0,forced=0,residual=sum(credits.values()),digest=0,
                    visited=considered.bit_count(),executed=0)
+        if details:
+            row.update(work=0,positions=0)
+        if action is not None:
+            selected=action.select(front,depth,offered,credits,requests,row)
+            advance=row["advance"]
         if any(advance):
             frontier=[set(),set()]
             needed=0
             for d in range(2):
                 for i in bits(advance[d]):
                     frontier[d].update(layers[d][i][depth[d][i]])
+                    if details:
+                        row["positions"]+=len(layers[d][i][depth[d][i]])
                     needed |= front[d][i]
                     depth[d][i]+=1
                     metrics.update(layers=1)
                 metrics.update(decoded=sum(len(graph[d].get(x,())) for x in frontier[d]))
+            require(needed&~cache==0,"advancing without a block")
             row["executed"]=(needed&archive.leaves).bit_count()
             for k in bits(needed&archive.leaves):
                 if physical[k]:
@@ -226,8 +236,9 @@ def schedule(archive,trial,required,physical,method):
                     if not xs.isdisjoint(frontier[0]) or not ys.isdisjoint(frontier[1]):
                         metrics.update(entries=n,budget=b*words,terminals=words)
         else:
-            selected = offered if method=="cache" else credit(
-                archive,offered,credits,front,requests,method,row)
+            if action is None:
+                selected = offered if method=="cache" else credit(
+                    archive,offered,credits,front,requests,method,row)
             require(selected>0 and selected&cache==0,"invalid opening")
             row.update(opened=selected.bit_count(),paid=archive.cost(selected),residual=sum(credits.values()))
             visible |= union(archive.children[i] for i in bits(selected))
