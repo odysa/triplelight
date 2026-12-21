@@ -111,14 +111,18 @@ def evidence(cases, outcomes):
                 ids_http=comparison(ids, http))
 
 
-def census(source, receipts):
-    pool = pinned(source)
+def observations(pool, receipts):
     filename, expected = HTTP
     raw = (receipts / filename).read_bytes()
     require(digest(raw) == expected)
     http = json.loads(raw)["modes"]["http"]["outcomes"]
     require(set(http) == {c.key for c in pool})
-    outcomes = (*observations_for(pool, receipts), http)
+    return (*observations_for(pool, receipts), http)
+
+
+def census(source, receipts):
+    pool = pinned(source)
+    outcomes = observations(pool, receipts)
     parsed = [(c, *direct(c)) for c in pool]
 
     def group(which):
@@ -139,7 +143,7 @@ def census(source, receipts):
     for c, _, _, n in parsed:
         paths[c.category] += n
     return dict(revision=REVISION, files={k: sha for k, (_, sha) in FILES.items()},
-                manifest=MANIFEST, receipts={**RECEIPTS, filename: expected}, all_queries=evidence(pool, outcomes),
+                manifest=MANIFEST, receipts={**RECEIPTS, HTTP[0]: HTTP[1]}, all_queries=evidence(pool, outcomes),
                 opaque=paths, mandatory=group(0), anywhere=group(1))
 
 

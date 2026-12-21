@@ -61,8 +61,9 @@ def term_block(payload, kind):
     return entries
 
 
-def lookup(path, words, reverse=False):
+def lookup(path, words, reverse=False, *, allow_absent=False):
     """Check the directory hash and the selected block hashes, never expose terms."""
+    require(type(allow_absent) is bool and not (allow_absent and reverse), "absence requires IRI lookup")
     todo = sorted(words, reverse=True)
     if reverse:
         require(all(i >> 60 in (1, 2, 3) for i in todo), "non-dictionary ID")
@@ -88,6 +89,8 @@ def lookup(path, words, reverse=False):
             require(width == 8 and address == offset and length >= 3 and offset + length <= start
                     and high > last_id and pos + n + 32 <= len(data) - 40, "invalid dictionary entry")
             kind = high >> 60
+            if allow_absent:
+                require(kind in (1, 2, 3), "unexpected dictionary kind")
             if kind != last_id >> 60:
                 last_text = b""
             if kind == 1 or reverse and kind in (2, 3):
@@ -104,13 +107,16 @@ def lookup(path, words, reverse=False):
                         block = {i: text for text, i in block.items()}
                     while todo and todo[-1] <= fence:
                         term = todo.pop()
-                        require(term in block, "missing constant")
-                        resolved[term] = block[term]
+                        if term in block:
+                            resolved[term] = block[term]
+                        else:
+                            require(allow_absent, "missing constant")
                 last_text = text
             pos += n + 32
             offset += length
             last_id = high
-        require(not todo and pos == len(data) - 40 and offset == start, "incomplete dictionary")
+        # Any outstanding IRI sorts above the last directory fence.
+        require((not todo or allow_absent) and pos == len(data) - 40 and offset == start, "incomplete dictionary")
         return resolved, identity.hex()
 
 

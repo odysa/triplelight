@@ -1,0 +1,426 @@
+{
+  "cap": 262144,
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "prices": [
+    {
+      "call": 0,
+      "distinct": {
+        "activity": {
+          "calls": 1465,
+          "double_cover": 175,
+          "edges": 988046,
+          "mixed": 131,
+          "osp_candidates": 615697,
+          "osp_frames": 31948,
+          "payload": 145227013,
+          "pos_candidates": 374135,
+          "pos_frames": 342195,
+          "states": 2501710
+        },
+        "price": {
+          "best": 145245255,
+          "exact": 145227013,
+          "feasible": 145227013,
+          "osp": 346988779,
+          "pos": 145264653,
+          "striped": 145227013,
+          "uncapped": 145227013
+        },
+        "uses": 723,
+        "versus_feasible": {
+          "best": 0,
+          "losses": 0,
+          "lost": 0,
+          "saved": 0,
+          "ties": 723,
+          "wins": 0,
+          "worst": 0
+        },
+        "versus_fixed": {
+          "best": 0,
+          "losses": 0,
+          "lost": 0,
+          "saved": 0,
+          "ties": 723,
+          "wins": 0,
+          "worst": 0
+        },
+        "versus_whole": {
+          "best": 4949,
+          "losses": 0,
+          "lost": 0,
+          "saved": 18242,
+          "ties": 626,
+          "wins": 97,
+          "worst": 0
+        }
+      },
+      "frequency": {
+        "activity": {
+          "calls": 29545,
+          "double_cover": 1153,
+          "edges": 30844476,
+          "mixed": 876,
+          "osp_candidates": 16176203,
+          "osp_frames": 584309,
+          "payload": 5484884183,
+          "pos_candidates": 14719123,
+          "pos_frames": 14135168,
+          "states": 79819284
+        },
+        "price": {
+          "best": 5485032879,
+          "exact": 5484884183,
+          "feasible": 5484884183,
+          "osp": 8795579369,
+          "pos": 5485056449,
+          "striped": 5484884183,
+          "uncapped": 5484884183
+        },
+        "uses": 1975,
+        "versus_feasible": {
+          "best": 0,
+          "losses": 0,
+          "lost": 0,
+          "saved": 0,
+          "ties": 1975,
+          "wins": 0,
+          "worst": 0
+        },
+        "versus_fixed": {
+          "best": 0,
+          "losses": 0,
+          "lost": 0,
+          "saved": 0,
+          "ties": 1975,
+          "wins": 0,
+          "worst": 0
+        },
+        "versus_whole": {
+          "best": 4949,
+          "losses": 0,
+          "lost": 0,
+          "saved": 148696,
+          "ties": 1607,
+          "wins": 368,
+          "worst": 0
+        }
+      },
+      "peak_frontier": {
+        "3": 610,
+        "4": 113
+      },
+      "records_sha256": "f1c5a3b58515ddadfa52efdc36fc8f6d3e26be09b6a896b2db91856a12299f69",
+      "sample": {
+        "double_read_subjects": 810,
+        "keys": 272,
+        "masks": 9364,
+        "mixed": 15,
+        "subjects": 41033,
+        "wins": 11
+      }
+    },
+    {
+      "call": 64,
+      "distinct": {
+        "activity": {
+          "calls": 1269,
+          "double_cover": 106,
+          "edges": 988046,
+          "mixed": 63,
+          "osp_candidates": 615697,
+          "osp_frames": 28710,
+          "payload": 145228648,
+          "pos_candidates": 374135,
+          "pos_frames": 345426,
+          "states": 3892746
+        },
+        "price": {
+          "best": 145321223,
+          "exact": 145309864,
+          "feasible": 145310246,
+          "osp": 347111403,
+          "pos": 145340621,
+          "striped": 145310689,
+          "uncapped": 145281382
+        },
+        "uses": 723,
+        "versus_feasible": {
+          "best": 340,
+          "losses": 0,
+          "lost": 0,
+          "saved": 382,
+          "ties": 720,
+          "wins": 3,
+          "worst": 0
+        },
+        "versus_fixed": {
+          "best": 655,
+          "losses": 0,
+          "lost": 0,
+          "saved": 825,
+          "ties": 719,
+          "wins": 4,
+          "worst": 0
+        },
+        "versus_whole": {
+          "best": 4257,
+          "losses": 0,
+          "lost": 0,
+          "saved": 11359,
+          "ties": 669,
+          "wins": 54,
+          "worst": 0
+        }
+      },
+      "frequency": {
+        "activity": {
+          "calls": 22955,
+          "double_cover": 843,
+          "edges": 30844476,
+          "mixed": 259,
+          "osp_candidates": 16176203,
+          "osp_frames": 520014,
+          "payload": 5484891651,
+          "pos_candidates": 14719123,
+          "pos_frames": 14199371,
+          "states": 106092293
+        },
+        "price": {
+          "best": 5486473263,
+          "exact": 5486360771,
+          "feasible": 5486367435,
+          "osp": 8797810473,
+          "pos": 5486496833,
+          "striped": 5486373612,
+          "uncapped": 5485065931
+        },
+        "uses": 1975,
+        "versus_feasible": {
+          "best": 340,
+          "losses": 0,
+          "lost": 0,
+          "saved": 6664,
+          "ties": 1928,
+          "wins": 47,
+          "worst": 0
+        },
+        "versus_fixed": {
+          "best": 655,
+          "losses": 0,
+          "lost": 0,
+          "saved": 12841,
+          "ties": 1927,
+          "wins": 48,
+          "worst": 0
+        },
+        "versus_whole": {
+          "best": 4257,
+          "losses": 0,
+          "lost": 0,
+          "saved": 112492,
+          "ties": 1739,
+          "wins": 236,
+          "worst": 0
+        }
+      },
+      "peak_frontier": {
+        "3": 434,
+        "4": 72,
+        "5": 107,
+        "6": 92,
+        "7": 5,
+        "8": 9,
+        "10": 2,
+        "11": 1,
+        "12": 1
+      },
+      "records_sha256": "a5a9162a0dcff696692f69bb3d9575b626368e04ffb483cbc6a16be2ef0a5cbf",
+      "sample": {
+        "double_read_subjects": 307,
+        "keys": 272,
+        "masks": 9364,
+        "mixed": 5,
+        "subjects": 41033,
+        "wins": 4
+      }
+    },
+    {
+      "call": 256,
+      "distinct": {
+        "activity": {
+          "calls": 1203,
+          "double_cover": 39,
+          "edges": 988046,
+          "mixed": 14,
+          "osp_candidates": 615697,
+          "osp_frames": 29311,
+          "payload": 145236710,
+          "pos_candidates": 374135,
+          "pos_frames": 344819,
+          "states": 8605067
+        },
+        "price": {
+          "best": 145549127,
+          "exact": 145544678,
+          "feasible": 145545912,
+          "osp": 347479275,
+          "pos": 145568525,
+          "striped": 145546505,
+          "uncapped": 145428408
+        },
+        "uses": 723,
+        "versus_feasible": {
+          "best": 1101,
+          "losses": 0,
+          "lost": 0,
+          "saved": 1234,
+          "ties": 720,
+          "wins": 3,
+          "worst": 0
+        },
+        "versus_fixed": {
+          "best": 1694,
+          "losses": 0,
+          "lost": 0,
+          "saved": 1827,
+          "ties": 720,
+          "wins": 3,
+          "worst": 0
+        },
+        "versus_whole": {
+          "best": 3356,
+          "losses": 0,
+          "lost": 0,
+          "saved": 4449,
+          "ties": 710,
+          "wins": 13,
+          "worst": 0
+        }
+      },
+      "frequency": {
+        "activity": {
+          "calls": 22648,
+          "double_cover": 544,
+          "edges": 30844476,
+          "mixed": 87,
+          "osp_candidates": 16176203,
+          "osp_frames": 508164,
+          "payload": 5484924726,
+          "pos_candidates": 14719123,
+          "pos_frames": 14211166,
+          "states": 193888784
+        },
+        "price": {
+          "best": 5490794415,
+          "exact": 5490722614,
+          "feasible": 5490743698,
+          "osp": 8804503785,
+          "pos": 5490817985,
+          "striped": 5490754965,
+          "uncapped": 5485512082
+        },
+        "uses": 1975,
+        "versus_feasible": {
+          "best": 1101,
+          "losses": 0,
+          "lost": 0,
+          "saved": 21084,
+          "ties": 1953,
+          "wins": 22,
+          "worst": 0
+        },
+        "versus_fixed": {
+          "best": 1694,
+          "losses": 0,
+          "lost": 0,
+          "saved": 32351,
+          "ties": 1953,
+          "wins": 22,
+          "worst": 0
+        },
+        "versus_whole": {
+          "best": 3356,
+          "losses": 0,
+          "lost": 0,
+          "saved": 71801,
+          "ties": 1911,
+          "wins": 64,
+          "worst": 0
+        }
+      },
+      "peak_frontier": {
+        "3": 311,
+        "4": 88,
+        "5": 170,
+        "6": 9,
+        "7": 61,
+        "8": 3,
+        "9": 24,
+        "10": 5,
+        "11": 20,
+        "12": 2,
+        "13": 14,
+        "14": 3,
+        "15": 3,
+        "17": 1,
+        "18": 4,
+        "20": 2,
+        "22": 1,
+        "23": 1,
+        "41": 1
+      },
+      "records_sha256": "de0ea8101ec89735d74f14e90c58477855f0d33e24e41f3a1b7405ca9716f14e",
+      "sample": {
+        "double_read_subjects": 0,
+        "keys": 272,
+        "masks": 9364,
+        "mixed": 0,
+        "subjects": 41033,
+        "wins": 0
+      }
+    }
+  ],
+  "proof": {
+    "dictionary": "419c395069bb4f27e6bff1f86f61f1852a1fd18834cf5044d92cd2e0e976d9e7",
+    "iris": 758,
+    "osp": {
+      "crc_frames": 1191,
+      "crc_reads": 1200,
+      "empty": 12,
+      "frames": 4896750,
+      "identity": "7dcd4a64688ed4336179df707787c1f47824db99f19e1e10be43ef50af51de25",
+      "prefix_count": 662,
+      "proof_frame": 14,
+      "ranks_sha256": "eca96ae6df74e1b7878061224b9a0d35e29181d79180cc7b5a6739b76b5c5bd9",
+      "resolved": 655,
+      "triples": 1253567798
+    },
+    "pos": {
+      "crc_frames": 1224,
+      "crc_reads": 1252,
+      "empty": 44,
+      "frames": 4896750,
+      "identity": "3dc7a054b15a491a77953713f6b6330e8af1f0d4cfb5dd48eee2c63b024b1a61",
+      "prefix_count": 731,
+      "proof_frame": 48,
+      "ranks_sha256": "ae109de217a123cc3f78133c82ceabd3dd640cf3f1393322e1c09205cba7600a",
+      "resolved": 723,
+      "triples": 1253567798
+    },
+    "resolved": 749,
+    "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202"
+  },
+  "sample": {
+    "distinct_frames": [
+      434,
+      551
+    ],
+    "limit": 8,
+    "requested_frames": [
+      437,
+      568
+    ],
+    "subjects_sha256": "b93a4b4e40c9eb20b348ae97bc424f20025ceb43ed92c90f4415cf453c8852f4"
+  }
+}
