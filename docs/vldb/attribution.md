@@ -470,6 +470,12 @@ five, attained by $(0,1,1,5)$ with three changes. A statement
 that both lower bounds hold is weaker than a claim that one
 reconstruction attains both.
 
+The [joint audit](quantile-joint.md) checks attainability directly.
+On all ID attempts, 89 outside changes require 55.493 seconds
+of movement. Reaching the minimum movement of 13.960 seconds
+requires at least 94 changes. For the other three Meeting
+comparisons a single reconstruction attains both minima.
+
 The change objective is a version of the
 [inverse sensitivity distance](https://proceedings.neurips.cc/paper_files/paper/2020/file/a267f936e54d7c10a2bb70dbe6ad7a89-Paper.pdf#page=2)
 with a designated set of free coordinates. The matching step
