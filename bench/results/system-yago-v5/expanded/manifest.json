@@ -1,0 +1,1547 @@
+{
+  "cases": [
+    {
+      "family": "positive-forward",
+      "label": "id-000",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "645ee17bb7264299576bbe0100a6b018a738b6d20c384c641647f668d513fb31",
+      "status": "ok",
+      "typed": [
+        1,
+        "3be57a7f3f055ec27963ea9e64d1b5300139192e49064cf39cb6f3bf054b904f"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-001",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "85db75be1c552d0c1ea27054f380ddc4efc3449d87b445a475c88e71c84ef607",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-002",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "5e2b773bfe520001b9ecf4430d9fb70d621c0f3ffccfe565e9f0caab1acfff19",
+      "status": "ok",
+      "typed": [
+        1,
+        "6e68e6965bd3cded526fdb51ec5f6d899808cb557ae15a39b35dc6eb989f6526"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-003",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "f4644ff17a03af3627f5b0ed5de69d364aa891394a001a06a6c5aeaca546a389",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-004",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "c566929940ffa630dbbfa1cdb32af97e1a62e979c964085f5b83a037bb51851a",
+      "status": "ok",
+      "typed": [
+        4,
+        "51f7124bfcf756c13d0097d3c105dad24c7cfc099d8d6d22a024bb077651786b"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-005",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "0429914d1abc98473b508a2aa372f0082abc40bf95c7fa595474c1e8c72ce462",
+      "status": "ok",
+      "typed": [
+        1,
+        "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-006",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "c4e97f2e8dfdbc0dd57959d411e700f77330e15b4f4e604adcb37399f8494c2c",
+      "status": "ok",
+      "typed": [
+        1,
+        "d8fa1b71807abaf3c37b3fe4aaccecf7d7bcd2594d4073fa99b48249fa4cf187"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-007",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "760d62e67d96915869fe948a712a3ac330512700217299644d1d72633e840779",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-008",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "03c493815735cfb2f967e60a226e4e469372b911c3fde3bb11eba8660217d306",
+      "status": "ok",
+      "typed": [
+        29,
+        "daa22e592496664ca4a4110f87459856b3ae2ae720ae3ac7cf8a69b63ae89685"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-009",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "326387d0444e582728d0ff2a7ee3820d649ecd9fe6267d313b3bc11372da5d0a",
+      "status": "ok",
+      "typed": [
+        1,
+        "697049c82bec58a409d70103dd50cdf8a38ceff6e7b97c75ca9eaa04d561fb1d"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-010",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "962f2b89ae4a5aaea53af032849e78c3a1e90f3eb2170ed6c4a60b300257a79e",
+      "status": "ok",
+      "typed": [
+        2,
+        "426acc3bfb72783ae29dff44723b8bb6c7a2771f3373469382f3837e2204853b"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-011",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "7c3d14ba3a0b4a685555e45db3057638a6628790998f1875576e40d6954c7663",
+      "status": "ok",
+      "typed": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-012",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "f3e09243aa98c35bf4501078c87e9f4aea4185ecd5b20f62eedf3271bd87f837",
+      "status": "ok",
+      "typed": [
+        2,
+        "cf875863cceb1f67496ae74a8bf77eb0944bcc3d05535a2a3dd480e3d1a871bb"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-013",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "8ea7a58ea4ee4071aa2dda1a0f7f3df9ae989a0b03eb63b40cb1a10a76b73874",
+      "status": "ok",
+      "typed": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-014",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "87b5030a938d65adf49a96344e121d4ae6d83c8dd9c75100e225813e1fe32b45",
+      "status": "ok",
+      "typed": [
+        1,
+        "3d7761bffb8ecde30669f8e59a47b35d4064daaf2e7bb475c343292b62790422"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-015",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "f8a3846b6f7438b94b29a79e07a6068e6e73702754ad7fd39409979c8b1318a4",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-016",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "5eab628508d3581849d2f3cc0a50e4cb609138355c21450ac29d931c7ee57bf6",
+      "status": "ok",
+      "typed": [
+        1,
+        "61236c82079741d516cfef3128b4a7f345736d0b9470d3ba48419f6a54546a02"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-017",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "ca890275eb37b5b00761d84a2b8ee6fafa47ea266d88b0d0c51a03b97ae63eb2",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-018",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "5f61b279b0d73e1abf6ff68c5c9e6f1a74956e41b196e38a5580e9353093e9e0",
+      "status": "ok",
+      "typed": [
+        1,
+        "2ce9a26c911cf2b67f352131d3932a315576cc123a44349b7a375f36461337bb"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-019",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "efcdf7e81831ec7edeec487bfaaa7cc664d917fb2d6ddce24135bc0f636be894",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-020",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "49be688099ad7264d92df5837eb6ffe58b3b3aa56793487e5fc64a7590f2696f",
+      "status": "ok",
+      "typed": [
+        1,
+        "4e2bdc48305714ba82ff77ece3edc97903bbdff2ef0f35e9cbba72f3a3089635"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-021",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "1665cb2cf3303e6ac3c1bb05af10a03a840a60530dabd3988841b8620fdbcbc3",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-022",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "4533011d30773328ad8f5863f8a639dd97e43f8fba5acc146d34fe11b81cce46",
+      "status": "ok",
+      "typed": [
+        1,
+        "d8fa1b71807abaf3c37b3fe4aaccecf7d7bcd2594d4073fa99b48249fa4cf187"
+      ]
+    },
+    {
+      "family": "positive-forward",
+      "label": "id-023",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "2c32d3bfc4a37179aac53e3b0c9fb6932c93886476af69410aee756dd069a2cc",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-024",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "1e17a85c370aac33787bc07ec05ade04a1ab607344458b2703cd93a9e9836f06",
+      "status": "ok",
+      "typed": [
+        1,
+        "39583f715ba91ce8c736674d426168009256a16945ae22c22f3067a915b3eee1"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-025",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "c0621245cd87264ee317b7b28d78c659ef04f2b1335a959fb22e7270cd923b40",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-026",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "0d52668fd24bba222efaaaafbaa27c799244f68ac3f693564475a1357911d7e6",
+      "status": "ok",
+      "typed": [
+        1,
+        "01251acd966478f30910047f96744cdd4c01fc8cc669d197c71abfb99ab1a179"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-027",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "325de6e802da1fe2cd08f1fa13079ea3686133f1818bcb38fee08d6b10d0f532",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-028",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "0984fc86f7762dae5ac1d8c4ab05b2d0f233afc4942b84c87fbd4ebe599ae726",
+      "status": "ok",
+      "typed": [
+        4,
+        "adf5118a5df1be6d04cd194989948296fe2c595ce0337c7ce3a12ac1d74465db"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-029",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "267e93d8b6e6de8020c7fbab3036f6689e36a67eb732a80423231d9996b4ce9e",
+      "status": "ok",
+      "typed": [
+        1,
+        "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-030",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "03bc7aa09b4c2487b7686d7484d794c03c5a0980c0ded57a6e839d456f0d1a85",
+      "status": "ok",
+      "typed": [
+        1,
+        "27f8e7d7037638792ae27cb9238b74be61d52eb4c9351247e9fb429d1f88847e"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-031",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "4923f6ff028037423a84fdca548f577ed36cba137e69c45c643e38054130135f",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-032",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "7ade423cc54fae82ff2aa63d9b8a468c8a2ea43c38bcf21209c3f32004a8e3d1",
+      "status": "ok",
+      "typed": [
+        36,
+        "b74d57ba4f7596db184cb443eb01250351c0c55076c816ddba62fef53965b83e"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-033",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "e84e645d80cb7597294c587c310e1446c50ccac00f23a5c7917768007e17234a",
+      "status": "ok",
+      "typed": [
+        1,
+        "89b243810e6dd530a31094beaf3f4dbf9a9f25b6226060a4ebf3314be3bfe253"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-034",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "12e57549b63c3fd4fd89ac273cbdfa68a875c40caa6fdd39a245494ae2caae39",
+      "status": "ok",
+      "typed": [
+        2,
+        "80c64fd6087d97dba1f1bd79cbe47afc09372b8fa0e2ba16d1f62abd26fbab87"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-035",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "c874ddbfbfd72f1f6dbb0095b9509bc896422df0b4f3f69c2b8b4dd8b848979b",
+      "status": "ok",
+      "typed": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-036",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "96650cca3dc3c8bf18a7da985ea8ffc4af8a6a1f6a162f256564f57ec0b57921",
+      "status": "ok",
+      "typed": [
+        50,
+        "ff31566e621d14c8344928577709c4648cc3247c6b15ceb1965dbe880822444b"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-037",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "1ec36d7280dc7ff57932358242ef2a95d26bf7de49d6ee904ceab8382c3ae366",
+      "status": "ok",
+      "typed": [
+        1,
+        "a7f0e5b05bdfd9b051b349e9c23dbcb532d2b515264f30e19855aa0bd1381800"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-038",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "152635b28f7bc9c0f709d622c4916bcaf6fad0389c5c34b4706fdf18f2c6f889",
+      "status": "ok",
+      "typed": [
+        1,
+        "f3f561a86ab76fab140a013694118522cee38b8a74298afdba92e1380f1a9f04"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-039",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "9e4c9254ed2f2dd3cdc6f6a362bba3c2da60b99653b4eec2dc002f236e08aa44",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-040",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "0df166194d761f106681177dde4bf11640c670621a06ce79bf6ee34a0497f1a1",
+      "status": "ok",
+      "typed": [
+        1,
+        "ec04b63a57fdacf068e9508a0652d11a579121207dbf4374d3dfd0a8dc56d2c1"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-041",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "6ecbee38d8b279e8f8298fef8f5d1464c31702b62b1be43ecc2c028a10b252fe",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-042",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "6e0cbd85dcc67d957456c3bab02a39ef3dbbba4d907e6e1fe3293a3c033b7ec1",
+      "status": "ok",
+      "typed": [
+        1,
+        "ec04b63a57fdacf068e9508a0652d11a579121207dbf4374d3dfd0a8dc56d2c1"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-043",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "523f5375da363f215eb5cb4f8dc0b81096af8faf3f7352cc15c4469605751d09",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-044",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "3d9e380c7eb50df9418b56630a74a93083eda7a53c66c384d174d979f4a4082d",
+      "status": "ok",
+      "typed": [
+        1,
+        "32051a8a8c6af4f09e4bc7e186cb2d2069c9e337b731cee0dc7bfb8683fcde93"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-045",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "df4a4de06481fa9ad7d396efed34df977f797e4e8a82dc50346950d1d6ce4fb8",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-046",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "c8720d318efdda4b99b8a740e2bbee90b326adaff56c99fafb7950049f3be1dd",
+      "status": "ok",
+      "typed": [
+        1,
+        "938bcb71fd02c6bc58931369f4283e4a9a244a411f77213b0126afd024bb1d5d"
+      ]
+    },
+    {
+      "family": "positive-reverse",
+      "label": "id-047",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "483a760e588bc2f553358de6cccd77ae315168eebd3c3176cd871d3624871e3a",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-048",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "21840e8b4e9a8d1aa0518ab11fb6af675f56b1d306fef2eeaf45d6273d40bb28",
+      "status": "ok",
+      "typed": [
+        1,
+        "0839479ab9f45ddc2b5e6a24fbfbfedef9618e9865a085040fcc0d3de0f284d3"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-049",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "1d1a8d40981c08a081797a92eb378612620cac571e1def661c911e916b86fe64",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-050",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "115980c54cb1f8aa9eb0cb5be17fda90a0bb92187acf8080099240c80f03e267",
+      "status": "ok",
+      "typed": [
+        1,
+        "f18e6b39501b9d5a7e46384b5a71942db5c294213f2d7cef9949b6367eb4701a"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-051",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "4d8433f5ae898c75580ca5e30698c9f1709532a7fbdef4310bc44049adf99eb4",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-052",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "d4d59f400f5befaa217ffb0312c51b8384bafc9e1c13594f6fb2de3489cfee80",
+      "status": "ok",
+      "typed": [
+        2,
+        "5d5338ec215fdc588e195b9f829084663698e5a9f9b0d2b026718c3255ade102"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-053",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "daafb0d5ce6d90d166f604a171937ee6dcb744a3142983066964940d5864f11d",
+      "status": "ok",
+      "typed": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-054",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "c190c71fc1a66d16852fb4f27faf092151f597486d55f88e3b732dade2413277",
+      "status": "ok",
+      "typed": [
+        2,
+        "8a94adf4ced73326a706bf8d08b93cf000aa261095688eca949d66fdc931fee4"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-055",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "610704f7b800e71ca08bd2bfc6774d601d5b05206cc1d9d9bae1634dea017290",
+      "status": "ok",
+      "typed": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-056",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "67e1d758548408a49782a6c94ad48653b4facc3ffaa527c1a49cb6a6c8cd6c85",
+      "status": "ok",
+      "typed": [
+        1,
+        "f9c44d43e9eb6efddca61757e7019c19ac390211b3d62a6d56bd00633944e740"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-057",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "f692d74154ea605821f080ab96488eb748e156a00ec2cbef6c89b01f10bf5bb2",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-058",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "78af0c77bce1810d5a4c8d07c397fa5e72740187c850785cb034cdde7e616943",
+      "status": "ok",
+      "typed": [
+        1,
+        "8e8aca4748f5764fcf9d1bfb8abea8aa35625f201c6af9c3f3b96bc0ed82e6a9"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-059",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "f0ebf40f89929b5b704db0cc4b9fda390afd36cb8cf9ad3bf5294410359c21ab",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-060",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "374ae2ad21fcdf1147eb7b42614e09ec7e135eb91a6d132afb006aac8e0d2ae9",
+      "status": "ok",
+      "typed": [
+        1,
+        "6f585b71f51bf1db0f67da01ca281cc019473ff26edeb7da56f3bcb2e6db1800"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-061",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "7d7fe3568f9a83abcba9fb3d8b8ea77d5e0f0c52608d44a9843b4f9da0a270d8",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-062",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "5ba7e4a18caf74918ccbc5a448812fd164af2255382607addab125cc745d1b54",
+      "status": "ok",
+      "typed": [
+        1,
+        "f392220fa5521926f829f635ea78b016a75706fa547fda300871a721b931e831"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-063",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "9b5412912d35df027a34bc57c50b3253ad50d0a4664c6775ffeb266711eb373f",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-064",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "f11aaa2ae8e764061fbe8afb138cd80997a2b3c8958346cf58808588271d4fae",
+      "status": "ok",
+      "typed": [
+        1,
+        "254b2dcee2c4900c60912602190dd11fabdbcdefd7b528c9ed79ad11d9b77637"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-065",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "915656d27faf0044e1cee4c3f3090455ca8c22d730561e267c106baa492c9720",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-066",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "4083760f143828a9e8ff6432202d887635581b3f920b20071b8994c89361799e",
+      "status": "ok",
+      "typed": [
+        1,
+        "0839479ab9f45ddc2b5e6a24fbfbfedef9618e9865a085040fcc0d3de0f284d3"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-067",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "750daa7594d75f7d4c2251ffe01c3fecc3293ffd63d6901973036edaf31ccdc6",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-068",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "93e3d851afac385341143b9520af0c87ab6e334c22d5df7972c80dd72e57c255",
+      "status": "ok",
+      "typed": [
+        1,
+        "9238b6664f66ed0aae769b1bca8d38dabdb05db2ab21b5f9bf9503c5bdda09a7"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-069",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "c2917a9ada38518c86f81aa0c51eb420f9d628ee5557053f6090f17ce57f28ea",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-070",
+      "op": "intersect",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "25d3a78d2a5ba107bc4b236273e57ad6a6d009702bffd8e0d0be426c94e1677f",
+      "status": "ok",
+      "typed": [
+        1,
+        "ac92082c938433ae3d7a0e7c7fb8372054693da35ff8df816c506cb5dcb23cbd"
+      ]
+    },
+    {
+      "family": "positive-predicates",
+      "label": "id-071",
+      "op": "intersect_count",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "5cc0f018be51b647ca76a239524a794c5508b94da7ff724939443aca6da6ab17",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-072",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "ecb1bf8474c613895151fa16530eec3f982a7b1843ae88c69a2d7cf1c9791fbc",
+      "status": "ok",
+      "typed": [
+        1,
+        "791833e512446c86acf9cc232d0a14cb4808adb4b101c196a878c7ad3dafb48f"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-073",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "e87cba6804e00d801f2c21f9ff0657abfa4db3b5f83ed559111bc23d57fd6656",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-074",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "2c993ef65136efc1cc6e26a577dbe32868b31e37589e348c6353c6b68d7e5697",
+      "status": "ok",
+      "typed": [
+        1,
+        "3cddeb8d86c590ae1dd0cd860011df8935f5fa8f0891b41d515203a7fed7a7e0"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-075",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "de9db36917f23497a4bfc5b7e8c24af284f0e8b049003c307c06c99d2a1d6e15",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-076",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "13528a646e5b32f35da44ff8bdde4921621ba5f87f2fd9f9c9e508b1219ac2f8",
+      "status": "ok",
+      "typed": [
+        1,
+        "7ada31920591c3e2049e2751d49a1fd327b892b6f3b62463728ab9c99b261a2e"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-077",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "5bc506c6198ee4c4dfc4e2e6835429a772177e6d48f99f023e52694f4c011ead",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-078",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "dda3b53084b00bd2e111e19e8759379e2debff9cdf34730b281320a96a4858d4",
+      "status": "ok",
+      "typed": [
+        1,
+        "50868975900ec9539bf6be2d8dd7f9ee0289f2e4ad92c6327a1883edd9a64ab5"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-079",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "618372056fd9371ffad9651b9948c35f6b4d014b8634aee2845c575bb6c8d098",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-080",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "57a5e89bc70abe569c35bb3615eabee64d447fe3eb749d879e4a858090c4959b",
+      "status": "ok",
+      "typed": [
+        1,
+        "c4b32e739fa594e7e60b60bfd3b761d6bbb1f186bdff11ec49608648a880beb8"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-081",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "d48e120e964b007b14d7f5b8c4dcbdf0320adb628b952bf479fc7ea11e0456e9",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-082",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "e27344a2bfe1b03cdf1c2accc94776644d29164c00057dbe62d8cd5dc6118c7f",
+      "status": "ok",
+      "typed": [
+        1,
+        "97c821617bda1ce3a545137a4d6504c1d9a1e66ebbf5e6fdcd76367564b791b8"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-083",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "3fe700822dcaeefd7c1e206b089eb2409ec2c26075520c48f7efe05392d6babb",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-084",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "973cb03108d58be88ba7c2b72130c450cff6168b30fe08bfe951fa5a1f23b8b0",
+      "status": "ok",
+      "typed": [
+        1,
+        "e10b7ede0dc93e20e9dcb56fa85292f73680b3f6f567db94da342ddb4fbfc5f4"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-085",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "9123e8cebe3703960e4b7d9c901759723c9b62ae64c2bc0e8a6cd0b4d0543a2a",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-086",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "b295351243f2bae2c88895724c4b2d568e005919164bc393a080f9c87dcbbc58",
+      "status": "ok",
+      "typed": [
+        1,
+        "3b08c0c6945e8bef805a297f7cc107eac7f6644d088755e1065a062d68f34af0"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-087",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "ae189894e7680cf36612105a245316452bb89ed0a47f7a899cef13115752ce13",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-088",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "2fd26253f9d5471f7b7fd321b2e29ba6e133577c055600e1169ba2c6b8454562",
+      "status": "ok",
+      "typed": [
+        1,
+        "df1ab8dc0b13f030cdd4b282e07007e9638a2576b8987407ab4fcd14a742a0da"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-089",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "30e4d7d4bb4571fa37fab90d38cd4ee217a728fcd30bbb091163d5666ab1befe",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-090",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "d4d9a312f71c4d26ed6e95e9888fcf7c779b3fc3e4620171f170f21176b4b8d0",
+      "status": "ok",
+      "typed": [
+        1,
+        "32f7da28e762ca317ea3b79a9edb642b17f7cf18635e6153b7fe6eca01f3842b"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-091",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "d633d32292d17bb4a22d391216b7a277a5feffc3eee52b1d383c21bfd957f589",
+      "status": "ok",
+      "typed": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-092",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "ca80406caa64e8589416dd5a21ffc629f87c951b87d92eb4d164e6193e6e7b10",
+      "status": "ok",
+      "typed": [
+        2,
+        "103243e47e58edb7eb8df74e4900b34fb243a8ed1e767c4b3c66c6d85c13aa83"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-093",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "48b0433f99fad8e2cfa4bee5a31b12023819b57b1f8158a2679f73f3c8f5f9d5",
+      "status": "ok",
+      "typed": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-094",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "0efbd79f15accc58e57618089eaf0b84a3b3338fef1eed894882cc79a61cfde2",
+      "status": "ok",
+      "typed": [
+        2,
+        "6154e5b48937f6fa60309bc719c0086e8bfb6483069808c516aa669ed73988b0"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-095",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "cb8dc766886af7762ec1065391d96199d7d3f388806e7627216c078eebc3df7d",
+      "status": "ok",
+      "typed": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-096",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "ff9fb394ad57cf7e84b46c25fdab2ee0d896bdc2055479a12439da0905565e2d",
+      "status": "ok",
+      "typed": [
+        2,
+        "a2ce9f5b6539fa4393a118b9160e3701ec7d4bc8cfdab519f2bdbb442277eab0"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-097",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "9a36e5e6f29d007258969c73b3a315eb014c1f2178112c1fa6f6c625e7762c4c",
+      "status": "ok",
+      "typed": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-098",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "9b4840934df8a97d589a877186465c2da08bf4bfa8b268628fcd0fd6000f61a8",
+      "status": "ok",
+      "typed": [
+        2,
+        "408f7ead94eb39b7b446001cc4a8951d3917dbb9e560bca599d374a560069b9c"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-099",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "dcfd8755e8fd7887844e05174238d340894885121b9ba07b930698c1bfe11cd9",
+      "status": "ok",
+      "typed": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-100",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "61bf1c12d8d3b05a92e052decf62034cf6dc2f695c06e0c066b008fd563d7baa",
+      "status": "ok",
+      "typed": [
+        3,
+        "9b321c8f57ff4a89514836f9b32ac9e9a6b0bb49539f8b2550e91d9783a27350"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-101",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "247f7eaff7bddaf3cc94aaf18b0656568e3216719be9338698aee7d71988a8ce",
+      "status": "ok",
+      "typed": [
+        1,
+        "2cb70ea973bae228cc06878f06bbfbd679c2a0dfa3638eb8fd51ea1d6e02ccba"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-102",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "474e893017466362f455b349d9e857eb3594fe6988d9116d70cb07b580cd6f8a",
+      "status": "ok",
+      "typed": [
+        4,
+        "5c8357edce0637d4caf956d06990ea2d224b824f81d2ff5c46589622362c79cb"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-103",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "40eab804a203263b27e0969c264b8e67f5ebd89457b52275f52c8e2130b1d84b",
+      "status": "ok",
+      "typed": [
+        1,
+        "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-104",
+      "op": "join",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "3b1d5013615cc162e68b4ed5015627fc0462ea16eef1ec95aa79aab62e0466d1",
+      "status": "ok",
+      "typed": [
+        40,
+        "c0e916de2bf6df19b5e2c9b2893354e6fa30eee1880d0e49fddd7ad9c1517d64"
+      ]
+    },
+    {
+      "family": "positive-triangle",
+      "label": "id-105",
+      "op": "aggregate",
+      "ordered": false,
+      "scalar": true,
+      "sha256": "71b5ff3a75decaca1f652f6fcf6bb8b8497c35e07bcfa13f3efb4e5d12ed11c9",
+      "status": "ok",
+      "typed": [
+        1,
+        "f216b49810e62ac8024ff4e97023512d08234ac3915585929a2f56310458d5d6"
+      ]
+    },
+    {
+      "family": "control",
+      "label": "predicates",
+      "op": "select",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "b36d489a228bd780e72d5fbec0ac443165718b8bb9eb2efa4d36626dbb549ffe",
+      "status": "ok",
+      "typed": [
+        116,
+        "417e54d34db9cbad463fb430dc5868a17dc102d2d087ede3e4d75caec62afaed"
+      ]
+    },
+    {
+      "family": "control",
+      "label": "descendants",
+      "op": "select",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "bb52d44e942370065e6f06703256418c6809daa31b7a87138656230c41b53374",
+      "status": "ok",
+      "typed": [
+        17,
+        "0fb53f17f381ac316d50f168a206bc751114aa6897501bbb92c550a207e77eb4"
+      ]
+    },
+    {
+      "family": "control",
+      "label": "located",
+      "op": "select",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "1bd0baf19dead5f1b0bffa0c329174df66c142f5dd7084892e2e7e7c9f887a8c",
+      "status": "ok",
+      "typed": [
+        561,
+        "5aff2faf4e813eb3362d329669c70904a3660cfec6a4ff796081053f32c24b53"
+      ]
+    },
+    {
+      "family": "control",
+      "label": "duplicates",
+      "op": "select",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "8d903d6b5e1828b9e1bc6f1d88b4f860f52dacd04e13a7bf3343d439af49f0a8",
+      "status": "ok",
+      "typed": [
+        12,
+        "dbcb0f4e1a3637caf1b1721b2b8f37cc427da0e9613bb20dfe78226fc59cf843"
+      ]
+    },
+    {
+      "family": "control",
+      "label": "duplicates-inverse",
+      "op": "select",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "8db82cdd6d1f4f93772a80d84b43739a44202e746eebf09b13dc825296001a92",
+      "status": "ok",
+      "typed": [
+        12,
+        "dbcb0f4e1a3637caf1b1721b2b8f37cc427da0e9613bb20dfe78226fc59cf843"
+      ]
+    },
+    {
+      "family": "control",
+      "label": "cycles",
+      "op": "select",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "18aa22af2f1b17ea1b0d48f351231817e0f9c61afd6d6feea83094cb544a31a6",
+      "status": "ok",
+      "typed": [
+        3,
+        "35ccdb15f47531cd9bf82b24d74837ef020ffa896b42c45b5c8216647d49844d"
+      ]
+    },
+    {
+      "family": "control",
+      "label": "labels",
+      "op": "select",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "f6e304a92234af82233f3ea35ab091fc0af401994c9747f4e4d1f814636861cb",
+      "status": "ok",
+      "typed": [
+        314,
+        "38d67212df096186c0aa6a2667c7149cf7b534c5832209a62c65e814f5fe4753"
+      ]
+    },
+    {
+      "family": "control",
+      "label": "label-targets",
+      "op": "select",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "8b8962ec3f741983a417c4f53672c214c9d17a83123ca768e884ec765398710c",
+      "status": "ok",
+      "typed": [
+        4,
+        "caaae95e392b9f2ccc30ec4883604f592420a690631644952cb5d97e2da34db3"
+      ]
+    },
+    {
+      "family": "control",
+      "label": "literal-identity",
+      "op": "select",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "a4b8174e6af39b618b91e8cc04808e66a359ac44bc918eb4aa981478bb76d1dd",
+      "status": "ok",
+      "typed": [
+        4,
+        "d9cd120c3317f1073a4f19dd9fc3c12981a7c8623486856cd99dd21389622166"
+      ]
+    },
+    {
+      "family": "control",
+      "label": "population",
+      "op": "select",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "83a284af0b7761d4a199b9ac687168bd1488aae39031fb4ff117fcde5ff68c16",
+      "status": "ok",
+      "typed": [
+        1,
+        "5f0f010e88b7d008b5e5647f0499d44876ae2fd0c72a905ac6adac4430e7cb98"
+      ]
+    },
+    {
+      "family": "control",
+      "label": "creation-date",
+      "op": "select",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "de2f96813ef9330daaf1aeebf9a0bb7d48bd858a85171d0317d31308f316dcba",
+      "status": "ok",
+      "typed": [
+        1,
+        "ec6db42d61e3022fec91f88e80cb4d990aa7f25ce5e16cf1ca26b175621fe694"
+      ]
+    },
+    {
+      "family": "control",
+      "label": "page-literals",
+      "op": "select",
+      "ordered": false,
+      "scalar": false,
+      "sha256": "6157f657bedd47622e842805b01c41e3300433654357ce8a889c24a7ab254a13",
+      "status": "ok",
+      "typed": [
+        348,
+        "4c0d5bfd59d6d3a44c245c5ccddd9a9ee551e215b93962a32a6416cbdcefa715"
+      ]
+    }
+  ],
+  "format": "yago-id-sparql-v1",
+  "input_sha256": "4282041365cd7aa9dab378f66ec1f6e9712346ae47cb741abfdacb648ec091ac",
+  "nt": "d89dd7a676bd6633c1788822d3a0401e3e60e3090eb065ae1d4da669f1f8a45a",
+  "packet": "4bb057ed65bf8dbac65c098955728593436588500957bb163bddf02b35eeb181",
+  "queries_sha256": "58e30d04d64d8157eecfbbe45afa874cf9de1fe290a47da83361dc2df5bea870",
+  "reference_method": "direct projected ID answers plus pinned YAGO graph equations",
+  "reference_version": "eb1ddff2ed296c3f36eed0e2a2fcb300b2926926 + system-yago-v1/v2/v3",
+  "terms": 937271,
+  "triples": 1001790
+}

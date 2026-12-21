@@ -1,0 +1,17 @@
+{'native': {'revision': '6970eab1b94a4c56be38da709698a2d6f0930c3f', 'sha256': '3c0990ebc4b63d1e9ae0fd407e9b875d874724e9e98f6138a7a6866ebaa50532'}, 'candidate': {'revision': 'b936ea84ab187a3485b9511a9ea9c31664bff52d', 'sha256': '05cce5ba5ca7c529352d64bd4f85eb735cf867b01502d82cef94321b3a4de36b'}, 'fuseki': {'jars': 'e3c270a054d9db64094fb480fca9764696cffae518fea8718ce1ad03ee7f3213', 'java': 'openjdk version "21.0.1" 2023-10-17'}, 'qlever': {'image': 'adfreiburg/qlever@sha256:d7ecda47b4d0132c190b4a73279761fd1c614f24cba4e894ca1ba8117cef6727', 'config': 'sha256:e5555bafa0d0ba40260309fd7773948408ec68aea6fff8133cb169b98b0136ec arm64 linux'}}
+native {'logical': 1188, 'allocated': 24576, 'files': 6} {'exit': 0, 'peak_rss': 4177920, 'user_us': 2973, 'system_us': 10896, 'elapsed_ns': 95586667}
+native {'cache': None, 'code': 200, 'ns': 2303041, 'status': 'ok', 'bytes': 140, 'wire_sha256': '47807ef5a29a9de212008af326d3f84fda138442e12ddcaaa0abe829424abe44', 'typed': [1, 'f216b49810e62ac8024ff4e97023512d08234ac3915585929a2f56310458d5d6']}
+native {'startup_ns': 23787375, 'exit': -15, 'peak_rss': 5685248, 'user_us': 2262, 'system_us': 5712, 'elapsed_ns': 12998042}
+fuseki {'logical': 201327605, 'allocated': 201400320, 'files': 44} {'exit': 0, 'peak_rss': 148930560, 'user_us': 1638898, 'system_us': 180143, 'elapsed_ns': 2077280834}
+fuseki {'cache': None, 'code': 200, 'status': 'transport_error', 'ns': 250947125}
+fuseki {'startup_ns': 1281925209, 'exit': 143, 'peak_rss': 211451904, 'user_us': 2357873, 'system_us': 173837, 'elapsed_ns': 1986373667}
+candidate {'logical': 1018, 'allocated': 24576, 'files': 6} {'exit': 0, 'peak_rss': 4702208, 'user_us': 3427, 'system_us': 11343, 'elapsed_ns': 509926208}
+default {'cache': None, 'code': 200, 'ns': 2109000, 'status': 'ok', 'bytes': 140, 'wire_sha256': '47807ef5a29a9de212008af326d3f84fda138442e12ddcaaa0abe829424abe44', 'typed': [1, 'f216b49810e62ac8024ff4e97023512d08234ac3915585929a2f56310458d5d6']}
+default {'startup_ns': 50922166, 'exit': -15, 'peak_rss': 5783552, 'user_us': 2564, 'system_us': 6572, 'elapsed_ns': 37771916}
+auto {'cache': None, 'code': 200, 'ns': 896042, 'status': 'ok', 'bytes': 140, 'wire_sha256': '47807ef5a29a9de212008af326d3f84fda138442e12ddcaaa0abe829424abe44', 'typed': [1, 'f216b49810e62ac8024ff4e97023512d08234ac3915585929a2f56310458d5d6']}
+auto {'startup_ns': 45912083, 'exit': -15, 'peak_rss': 5816320, 'user_us': 2504, 'system_us': 4601, 'elapsed_ns': 51493083}
+packed-product {'cache': None, 'code': 200, 'ns': 891417, 'status': 'ok', 'bytes': 140, 'wire_sha256': '47807ef5a29a9de212008af326d3f84fda138442e12ddcaaa0abe829424abe44', 'typed': [1, 'f216b49810e62ac8024ff4e97023512d08234ac3915585929a2f56310458d5d6']}
+packed-product {'startup_ns': 49595792, 'exit': -15, 'peak_rss': 5799936, 'user_us': 2497, 'system_us': 3594, 'elapsed_ns': 26499417}
+qlever {'logical': 11732, 'allocated': 102400, 'files': 24} {'exit': 0, 'peak_rss': 47316992, 'user_us': 23239, 'system_us': 18307, 'elapsed_ns': 430435959, 'cgroup_peak': 71802880}
+qlever {'cache': {'cache-size-pinned': 0, 'cache-size-unpinned': 0, 'num-results-pinned-named': 0, 'num-results-pinned-unnamed': 0, 'num-results-unpinned': 0}, 'code': 200, 'ns': 12599458, 'status': 'count_representation', 'bytes': 199, 'wire_sha256': '9bd815a79465758cb10a3cd31d670b289f8897d8d653431e8552eed4c2780250', 'typed': [1, 'afe2b3069e31741179a40bdbeccbff044ecf0b5ac480ed7de0d866d627f1561f']}
+qlever {'startup_ns': 806108334, 'cgroup_peak': 39178240, 'elapsed_ns': 899740750}

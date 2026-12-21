@@ -27,7 +27,7 @@ def questions(root, graph):
     return queries
 
 
-def exchange(target, payload, clear):
+def exchange(target, payload, clear, *, send_close=True):
     """Fully drain into a bounded buffer. The counter excludes cache invalidation and parsing."""
     require(target.scheme == "http" and target.hostname == "127.0.0.1" and target.port, "loopback only")
     state = None
@@ -39,6 +39,10 @@ def exchange(target, payload, clear):
             return dict(status="cache_error"), None
     options = {"Accept": "application/sparql-results+json",
                "Content-Type": "application/x-www-form-urlencoded", "Connection": "close"}
+    # Some servers send a close-delimited response if asked to close. Let
+    # them frame the body explicitly. The client still closes each socket.
+    if not send_close:
+        del options["Connection"]
     path = target.path + ("?" + target.query if target.query else "")
     metrics = dict(cache=state)
     with closing(http.client.HTTPConnection(target.hostname, target.port, timeout=REQUEST_SECONDS)) as conn:
