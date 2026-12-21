@@ -352,6 +352,8 @@ jobs:
           cmp bench/results/crj-contact/memory/report.md "$RUNNER_TEMP/contact-memory.md"
           python3 -B bench/vldb/crj/contact_mixed_report.py bench/results/crj-contact/mixed > "$RUNNER_TEMP/contact-mixed.md"
           cmp bench/results/crj-contact/mixed/report.md "$RUNNER_TEMP/contact-mixed.md"
+          python3 -B bench/vldb/crj/contact_park_report.py bench/results/crj-contact/park > "$RUNNER_TEMP/contact-park.md"
+          cmp bench/results/crj-contact/park/report.md "$RUNNER_TEMP/contact-park.md"
       - name: Verify competitive bounds and exact offline eviction schedules
         run: |
           python3 -B -m unittest discover -s bench/vldb/crj/eviction -t .

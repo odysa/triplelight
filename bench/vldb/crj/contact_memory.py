@@ -135,7 +135,7 @@ def accounting(d, cap):
     require(
         "paid_sha256" in d and len(bytes.fromhex(d["paid_sha256"])) == 32, "missing event digest"
     )
-    grouped = "contact-" + plan in demo.SUFFIX
+    grouped = "contact-" + plan in demo.SUFFIX or plan == "park"
     if grouped or plan in ("trim", "reclaim", "saturate"):
         removed = d["reclaim_marked"] - d["reclaim_pending"]
         require(0 <= removed <= d["reclaim_marked"] <= d["edges"], "impossible release")

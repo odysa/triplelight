@@ -9,6 +9,7 @@ mod exceptions;
 mod frontier;
 mod history;
 mod ledger;
+mod parking;
 mod reclaim;
 mod rent;
 mod retire;
@@ -41,6 +42,7 @@ pub(in crate::path::crj) enum Plan {
     Points,
     Labels,
     Mixed,
+    Park,
     Recover,
     Frontier,
     Pivot,
@@ -58,7 +60,7 @@ pub(in crate::path::crj) enum Plan {
 
 impl Plan {
     fn grouped_suffix(self) -> bool {
-        matches!(self, Self::Points | Self::Labels | Self::Mixed)
+        matches!(self, Self::Points | Self::Labels | Self::Mixed | Self::Park)
     }
 
     fn suffix(self) -> bool {
@@ -134,6 +136,7 @@ impl Plan {
             Self::Points => "points",
             Self::Labels => "labels",
             Self::Mixed => "mixed",
+            Self::Park => "park",
             Self::Recover => "recover",
             Self::Frontier => "frontier",
             Self::Pivot => "pivot",
@@ -389,6 +392,7 @@ struct Trial {
     window: window::Frozen,
     reclamation: reclaim::Garbage,
     suffix: saturation::Suffix,
+    parking: parking::Parking,
     frontier: frontier::Stats,
     prelude: Option<[u64; 2]>,
     prelude_ns: u128,
@@ -428,6 +432,7 @@ impl Trial {
             if plan.windowed() {self.window.record(s);}
             if plan.collects() {self.reclamation.record(s);}
             if plan.suffix() {self.suffix.record(s, plan);}
+            if plan == Plan::Park {self.parking.record(s);}
             if plan.linked() || adaptive || plan.dynamic() {
                 self.retired.record(s);
             }

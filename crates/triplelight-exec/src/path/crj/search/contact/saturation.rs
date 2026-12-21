@@ -1,6 +1,7 @@
 //! A column may settle its unserved suffix by reaching individual
 //! source IDs or by witnessing first edges shared across many rows.
 //! Each column remembers where its previous proof first fell short.
+use super::parking::{Coverage, Parking, Position};
 use super::{
     Plan, Product, Searches, Shore, Space, TermId,
     ledger::{Credit, Order},
@@ -48,6 +49,8 @@ struct Pending<'a> {
     opening: &'a Frozen,
     from: usize,
     plan: Plan,
+    at: Position,
+    column: TermId,
 }
 
 impl Searches<'_> {
@@ -69,12 +72,17 @@ impl Pending<'_> {
         &self,
         groups: &mut Groups,
         next: &mut u32,
-        column: TermId,
+        parking: &mut Parking,
         has: impl Fn(TermId) -> bool,
         rows: Shore<'_>,
         space: &Space<'_>,
     ) -> (bool, u64) {
         let order = Order::new(self.ledger, groups.opened);
+        if self.plan == Plan::Park {
+            parking.reconsider(self.at.1, self.from, |i| {
+                self.opening.connects(i, self.column, &has) || has(rows.key(i))
+            });
+        }
         let mut at = *next as usize;
         let mut direct = 0;
         let mut steps = 0usize;
@@ -91,11 +99,13 @@ impl Pending<'_> {
                 }
                 groups.expired += 1;
                 at = order.next_group(at);
-            } else if self.plan != Plan::Points && self.opening.connects(i, column, &has) {
+            } else if self.plan != Plan::Points && self.opening.connects(i, self.column, &has) {
                 groups.labels += 1;
                 at = order.next_group(at);
             } else if self.plan != Plan::Labels && has(rows.key(i)) {
                 direct += 1;
+                at += 1;
+            } else if self.plan == Plan::Park && parking.skip_first(self.at.1, i) {
                 at += 1;
             } else {
                 break;
@@ -180,9 +190,13 @@ impl Suffix {
         Some(())
     }
 
-    pub(super) fn prepay(&mut self, weight: u64) -> Option<u64> {
+    pub(super) fn available(&self) -> bool {
+        self.groups.is_some()
+    }
+
+    pub(super) fn prepay(&mut self, weight: u64, parked: bool) -> Option<u64> {
         let groups = self.groups.as_mut()?;
-        let count = groups.remaining as u64;
+        let count = groups.remaining.checked_sub(usize::from(parked))? as u64;
         if count > 0 {
             groups.closed.add(weight)?;
             groups.future += count;
@@ -209,13 +223,14 @@ impl Product<'_> {
         &mut self,
         walks: &Searches<'_>,
         from: usize,
-        j: usize,
+        at: Position,
         ledger: &[Credit],
         space: &Space<'_>,
-    ) -> Option<bool> {
+    ) -> Option<Coverage> {
+        let (_, j) = at;
         let coverage = &mut self.trial.suffix;
         if from == self.rows.len() || coverage.declined {
-            return Some(false);
+            return Some(Coverage::Open);
         }
         let last = &mut coverage.last[j];
         let column = self.columns.key(j);
@@ -225,18 +240,29 @@ impl Product<'_> {
             opening: &self.trial.window,
             from,
             plan: self.plan,
+            at,
+            column,
         };
         let (done, hits) = if let Some(groups) = &mut coverage.groups {
-            pending.cover(groups, last, column, has, self.rows, space)
+            pending.cover(groups, last, &mut self.trial.parking, has, self.rows, space)
         } else {
             pending.direct(last, self.rows, has, space)
         };
         coverage.hits += hits;
-        if done {
-            coverage.columns += 1;
+        let result = if !done {
+            Coverage::Open
+        } else if self.plan == Plan::Park {
+            self.trial
+                .parking
+                .settle(at, coverage.groups.as_ref()?.remaining)
         } else {
-            coverage.misses += 1;
+            Coverage::Complete
+        };
+        match result {
+            Coverage::Open => coverage.misses += 1,
+            Coverage::Complete => coverage.columns += 1,
+            Coverage::Parked => (),
         }
-        Some(done)
+        Some(result)
     }
 }

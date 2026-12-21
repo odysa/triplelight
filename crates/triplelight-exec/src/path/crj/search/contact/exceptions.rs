@@ -327,7 +327,7 @@ impl Active {
         first: TermId,
         weights: Shore<'_>,
         prepaid: u64,
-        mut visit: impl FnMut(usize) -> Option<(Value, bool)>,
+        mut visit: impl FnMut(Option<(usize, usize)>) -> Option<(Value, bool)>,
     ) -> Option<u64> {
         let mut sum = prepaid;
         let mut prior = self.groups.len();
@@ -338,7 +338,9 @@ impl Active {
                 sum = sum.checked_add(group.mass)?;
                 false
             } else {
-                group.residual(&mut self.columns, weights, &mut sum, &mut visit)?
+                group.residual(&mut self.columns, weights, &mut sum, &mut |j| {
+                    visit(Some((i, j)))
+                })?
             };
             if group.head == END {
                 self.labels[prior] = self.labels[i];
@@ -346,9 +348,14 @@ impl Active {
                 prior = i;
             }
             if closed {
-                break;
+                return Some(sum);
             }
         }
-        Some(sum)
+        // Deferred keys after the last surviving member still belong
+        // to this row. They can also settle the entire row by exhaustion.
+        match visit(None)?.0 {
+            Value::Cell(extra) => sum.checked_add(extra),
+            Value::Row(exact) => Some(exact),
+        }
     }
 }
