@@ -3190,3 +3190,95 @@ panel unsuitable for throughput comparisons.
 ```sh
 python3 -B "$d/join_panel.py" "$new_isolation" --binary /tmp/tl-panel --input "$registered_dumps" --cases star complete hub ontology citations seeded --peel
 ```
+
+## Revision 20. Share blocks and complete witness rows across requests
+
+### Batch semantics and related work
+
+The [operator](../bench/vldb/unified/adaptive/paged/read/batch.rs)
+takes up to 64 fixed-subject endpoint requests. Position is the
+request identity, including for duplicates. For each position it
+emits positive endpoint multiplicities in ascending ID order.
+These are independent triangle requests. CRJ reachability and
+dynamic frontier certificates remain separate research questions.
+
+Shared operators and tuple-to-query bitmaps are established
+[database techniques](https://www.vldb.org/pvldb/vol6/p637-psaroudakis.pdf#page=4).
+Bit fields for simultaneous independent graph searches also have
+direct [precedent in MS-BFS](https://db.in.tum.de/~kaufmann/papers/msbfs.pdf#page=4).
+Here the specific observation is that an extracted anchor row
+provides *all* middle witnesses for that row in any other request.
+This gives an exact union-of-reads proof even after removing the
+overlapping computations.
+
+```text
+Before    each request -> traverse its own covers -> local counts
+After     register distinct (subject,predicate) anchors
+              -> one traversal -> sorted neighborhoods
+              -> count all known middle rows from those neighborhoods
+              -> project only remaining rows on saved and deferred blocks
+              -> emit independently by request position
+```
+
+The [shared traversal](../bench/vldb/unified/adaptive/paged/read/deferred.rs)
+owns archive reads and consumes its pending state once. Single and
+batched join plans supply anchor and middle tests. A registry
+interns the at most 2B distinct anchors of B requests. For request
+i the known middle rows are exactly x ∈ Xᵢ with (x,qᵢ) in the
+registry. For each such x, intersect that registered neighborhood
+with Yᵢ and increment its matching counters. Remove x from the
+local matrix requests. Each original witness is counted either in
+this intersection or in one compressed owner strip. Position
+indices prevent pairs from different requests combining.
+
+Every descriptor covering a removed middle row also spans its
+registered anchor. Removing the row can only affect blocks already
+read by the first phase. Hence the full read set equals the union
+of the individual read sets. Each block is opened once in the
+batch. A single-subject strip can be discarded after extraction
+when all its possible q rows for that subject are registered.
+Otherwise a retained strip can be charged to an anchor (s,p) in
+its box. It either lies in one of two mixed-S windows covering s,
+or its source window has constant s and mixes p with at least one
+unregistered q, so lies in one of two mixed-P windows covering p.
+There are at most 4U saved strips per distinct anchor. This
+bound can exceed the whole archive and is separately capped by L.
+Endpoint vectors, output counters, filtered source vectors and
+the registry itself still require memory.
+
+### Independent read and result checks
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/shared-v20.jsonl)
+at `999b7fffe9399d8f6587d6e9af07600045cee078` compares independent
+revision 19 requests on a shared open file, batched page access
+without known-row elimination, and the batch reusing complete
+anchor rows. The [model](../bench/vldb/unified/adaptive/batch_model.py)
+checks the exact block union and the counts contributed by other
+queries' anchor rows. The Rust byte guard checks the union of
+individual *positions* for batches of size 1, 5 and 64, including
+early output stops. All 118 requests matched across the three plans
+and two process starts per plan.
+
+| Input | Requests | Witnesses | Single bytes | Batch bytes | Full triples decoded, single / batch | Contributions from other subjects | Remaining projections |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | 10 | 0 | 355,664 | 267,692 | 14 / 14 | 0 | 32 |
+| Citations | 10 | 3,453 | 2,926,012 | 1,269,988 | 481 / 481 | 0 | 2,431 |
+| Seeded | 12 | 68 | 842,372 | 405,972 | 102 / 45 | 0 | 107 |
+| Complete | 10 | 131,072 | 314,172 | 64,548 | 2,048 / 1,024 | 1,024 | 512 |
+| Hub | 12 | 27,044 | 124,268 | 27,148 | 3,216 / 1,072 | 108 | 134 |
+| Overlapping roots | 64 | 241,292 | 1,718,956 | 41,728 | 13,376 / 13,376 | 0 | 2,816 |
+
+The final case uses 64 roots. Each selects the same first 64
+sources, 16 sources shared with seven other requests and one
+private source. All select the same 128 targets. A modular predicate
+defines the middle edges. No requested middle row is a registered
+anchor, so eliminating known rows gives no improvement. In the
+complete case additional projection work can even outweigh sharing
+when a previously contiguous set becomes fragmented. On citations
+all ten queries had distinct anchors and gained only from sharing
+file access. The three resource dimensions need separate accounting.
+
+```sh
+python3 -B "$d/batch_panel.py" "$new_batch" --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/batch_panel.py" --replay "$d/evidence/shared-v20.jsonl"
+```
