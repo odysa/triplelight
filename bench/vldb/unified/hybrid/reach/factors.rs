@@ -139,21 +139,28 @@ impl<const J: bool> Navigator<'_, J> {
                 // Expire even star-only pivots. A direct key can have been
                 // reached much earlier through a different pivot.
                 if self.support.trims() {
-                    if let Some(hits) =
-                        searches.finish(self.support, [left, right], &mut budget, stats)
-                    {
-                        for key in hits {
+                    let mut prepaid = 0;
+                    let settled = searches.finish(
+                        self.support,
+                        [left, right],
+                        &mut budget,
+                        stats,
+                        |key| {
                             let amount = demand.due(key, t)?;
                             total = total.checked_add(amount).ok_or(Failure::Overflow)?;
-                            stats.prepaid_pairs += u64::from(amount != 0);
-                        }
+                            prepaid += u64::from(amount != 0);
+                            Ok(())
+                        },
+                    )?;
+                    stats.prepaid_pairs += prepaid;
+                    if settled {
                         demand.right.settle(t);
                     }
                 }
             }
             if self.retire {
                 let factor = if reverse { &demand.right } else { &demand.left };
-                searches.retire(factor.at(outer).key(), &mut budget);
+                searches.retire(factor.at(outer).key(), &mut budget, stats);
                 if matches!(schedule, Schedule::Forward | Schedule::Reverse) {
                     debug_assert_eq!(budget.used, fixed);
                 }

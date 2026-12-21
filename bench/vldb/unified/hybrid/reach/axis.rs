@@ -2,13 +2,18 @@
 //! insertion rank is the deadline of that class in each opposite search.
 //! The aggregate can settle a whole reverse column in the same record.
 use super::{Budget, Failure, Key, Stats};
+use std::cell::Cell;
 use std::collections::{hash_map::Entry, HashMap};
 
 struct Member {
     rank: usize,
     mass: u128,
-    settled: bool,
+    stamp: Cell<usize>,
 }
+
+// The nonempty Vec<Key> cannot contain more than isize::MAX elements.
+// This leaves one independent bit for the prepaid-column flag.
+const SETTLED: usize = 1usize << (usize::BITS - 1);
 
 #[derive(Default)]
 pub(super) struct Factor {
@@ -22,7 +27,7 @@ pub(super) struct Endpoint<'a> {
     rank: usize,
 }
 
-impl Endpoint<'_> {
+impl<'a> Endpoint<'a> {
     pub(super) fn key(self) -> Key {
         self.axis.order[self.rank]
     }
@@ -38,8 +43,25 @@ impl Endpoint<'_> {
             .is_some_and(|m| m.rank >= self.rank)
     }
 
+    pub(super) fn epoch(self) -> usize {
+        self.rank + 1
+    }
+
+    pub(super) fn mark(self, key: Key, epoch: usize) {
+        let member = &self.axis.by_class[&key];
+        member.stamp.set((member.stamp.get() & SETTLED) | epoch);
+    }
+
+    pub(super) fn marked(self, key: Key, epoch: usize) -> bool {
+        self.axis.by_class[&key].stamp.get() & !SETTLED == epoch
+    }
+
+    pub(super) fn future(self) -> impl Iterator<Item = Key> + 'a {
+        self.axis.order[self.rank + 1..].iter().copied()
+    }
+
     pub(super) fn settled(self) -> bool {
-        self.axis.by_class[&self.key()].settled
+        self.axis.by_class[&self.key()].stamp.get() & SETTLED != 0
     }
 }
 
@@ -59,7 +81,7 @@ impl Factor {
                 slot.insert(Member {
                     rank,
                     mass: 0,
-                    settled: false,
+                    stamp: Cell::new(0),
                 })
             }
             Entry::Occupied(slot) => slot.into_mut(),
@@ -73,8 +95,8 @@ impl Factor {
 
     pub(super) fn settle(&mut self, key: Key) {
         let member = self.by_class.get_mut(&key).expect("key in factor");
-        debug_assert!(!member.settled);
-        member.settled = true;
+        debug_assert_eq!(member.stamp.get() & SETTLED, 0);
+        member.stamp.set(member.stamp.get() | SETTLED);
     }
 
     pub(super) fn len(&self) -> usize {

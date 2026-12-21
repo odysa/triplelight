@@ -1,0 +1,148 @@
+//! Recover a direct positive hit from a discovery, a terminal leader
+//! arrival, or one epoch in the opposite factor. The discovery case
+//! must keep terminal hits with no live continuation separately.
+use super::{
+    axis::Endpoint, row::Hit, witness::Discovery, Budget, Failure, Key, Projection, Reuse, Stats,
+};
+use std::collections::HashSet;
+
+#[derive(Clone, Copy)]
+enum Source {
+    Explicit,
+    Leaders,
+    Discovered,
+    Stamp(usize),
+}
+
+pub(super) struct Direct {
+    source: Source,
+    keys: HashSet<Key>,
+    active: usize,
+}
+
+impl Direct {
+    pub(super) fn new<const J: bool>(
+        reuse: Reuse,
+        mode: Projection,
+        meet: bool,
+        stamp: Option<usize>,
+    ) -> Self {
+        let raw = mode == Projection::Raw;
+        let source = match reuse {
+            Reuse::Epoch if stamp.is_some() => Source::Stamp(stamp.unwrap()),
+            Reuse::Leader if raw => Source::Discovered,
+            Reuse::Leader if meet => Source::Leaders,
+            Reuse::Raw | Reuse::Joint | Reuse::Epoch if raw => Source::Discovered,
+            Reuse::Joint | Reuse::Epoch if J => Source::Discovered,
+            _ => Source::Explicit,
+        };
+        Self {
+            source,
+            keys: HashSet::new(),
+            active: 0,
+        }
+    }
+
+    pub(super) fn slots(&self) -> usize {
+        self.keys.len()
+    }
+
+    pub(super) fn bytes(&self, discovery: &Discovery) -> [usize; 2] {
+        discovery.bytes(&self.keys)
+    }
+
+    pub(super) fn pending(&self) -> usize {
+        self.active
+    }
+
+    pub(super) fn has(&self, goal: Endpoint<'_>, discovery: &Discovery) -> bool {
+        self.has_key(goal.key(), goal, discovery)
+    }
+
+    fn has_key(&self, key: Key, axis: Endpoint<'_>, discovery: &Discovery) -> bool {
+        match self.source {
+            Source::Explicit => self.keys.contains(&key),
+            Source::Leaders => discovery.literal(key),
+            Source::Discovered => discovery.positive(key) || self.keys.contains(&key),
+            Source::Stamp(epoch) => axis.marked(key, epoch),
+        }
+    }
+
+    /// Called before updating discovery, so first credit is distinguishable
+    /// even on a return to the seeded root.
+    pub(super) fn register(
+        &mut self,
+        hit: &Hit,
+        goal: Endpoint<'_>,
+        discovery: &Discovery,
+        budget: &mut Budget,
+        stats: &mut Stats,
+    ) -> Result<(), Failure> {
+        let key = hit.reached;
+        if !self.has_key(key, goal, discovery) {
+            match self.source {
+                Source::Leaders => debug_assert_eq!(key, Some(hit.id)),
+                Source::Discovered if hit.continuation.is_some() => {
+                    debug_assert_eq!(key, hit.continuation)
+                }
+                Source::Stamp(epoch) => goal.mark(key, epoch),
+                _ => {
+                    budget.add(1, stats)?;
+                    self.keys.insert(key);
+                }
+            }
+            self.active += 1;
+        }
+        Ok(())
+    }
+
+    pub(super) fn expire(
+        &mut self,
+        goal: Endpoint<'_>,
+        discovery: &Discovery,
+        budget: &mut Budget,
+        stats: &mut Stats,
+    ) {
+        if self.has(goal, discovery) {
+            if self.keys.remove(&goal.key()) {
+                budget.used -= 1;
+            }
+            self.active -= 1;
+            stats.expired_hits += 1;
+        }
+    }
+
+    /// No materialized payment list. An empty release is constant time.
+    /// With inferred ownership, a nonempty release may visit the suffix.
+    pub(super) fn pay(
+        &self,
+        goal: Endpoint<'_>,
+        discovery: &Discovery,
+        stats: &mut Stats,
+        mut credit: impl FnMut(Key) -> Result<(), Failure>,
+    ) -> Result<(), Failure> {
+        if self.active == 0 {
+            return Ok(());
+        }
+        if matches!(self.source, Source::Explicit) {
+            for &key in &self.keys {
+                stats.payment_probes += 1;
+                credit(key)?;
+            }
+        } else {
+            let mut owed = self.active;
+            for key in goal.future() {
+                stats.payment_probes += 1;
+                if self.has_key(key, goal, discovery) {
+                    credit(key)?;
+                    owed -= 1;
+                    if owed == 0 {
+                        break;
+                    }
+                }
+            }
+            assert_eq!(owed, 0);
+        }
+        Ok(())
+    }
+}
