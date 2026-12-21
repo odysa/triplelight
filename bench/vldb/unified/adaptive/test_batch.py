@@ -9,6 +9,20 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Batch(unittest.TestCase):
+    def test_plane_model_and_sparse_losses(self):
+        rows = list(batch_panel.replay(ROOT / "planes-v22.jsonl"))
+        self.assertEqual(len(rows),28)
+        for direct,cut,ranks,planes in zip(*(rows[i::4] for i in range(4)),strict=True):
+            self.assertEqual(len({r["bytes"] for r in (direct,cut,ranks,planes)}),1)
+            self.assertEqual(len({r["witnesses"] for r in (direct,cut,ranks,planes)}),1)
+            self.assertLessEqual(planes["planes"],planes["budget"])
+            if planes["case"]=="fan":
+                self.assertEqual((planes["planes"],planes["budget"]),(297,745))
+                self.assertLess(planes["local_read_bytes"],ranks["local_read_bytes"])
+                self.assertGreater(planes["route_writes"],ranks["route_writes"])
+            if planes["case"] in ("citations","seeded","ontology"):
+                self.assertGreater(planes["local_read_bytes"],direct["local_read_bytes"])
+
     def test_dual_charges_cover_every_owner_activation(self):
         groups = [tuple(i for i in range(3) if mask >> i & 1) for mask in range(1,8)]
         for bits in range(128):
