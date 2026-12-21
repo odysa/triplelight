@@ -4851,3 +4851,102 @@ do
     done
 done
 ```
+
+## Revision 32. Spend the width limit only when the order changes
+
+A full window of R² strips forced every revision 31 band to
+have length R. In the skew test this placed few boundaries
+where the many rare predicates needed them. A long POS range
+that is already sorted by OPS can remain intact.
+
+```text
+Before     POS window → all links at most R strips → optimize → OPS
+After      POS window → mark strict object descents
+                         → admissible cuts at width R or inside a common run
+                         → optimize → visit only required transpositions
+Reader     unchanged matrix ownership, descriptors and ordered frontiers
+```
+
+### Feasibility and proof
+
+In POS order a tie in O is ordered by P and then S. Thus a
+range agrees with OPS exactly when its objects never decrease.
+Store the number of object descents at the first and last
+position of each provisional strip. The
+[extended solver](../bench/vldb/unified/adaptive/paged/build/partition/bands.rs)
+permits [i,j) if j−i ≤ R or those outer descent counts agree.
+It uses the same W, band count t, row limit K and source
+windows. Every old partition stays feasible.
+
+A direct long band is simultaneously sorted by POS and OPS.
+For a given P it has at most two mixed-P strips spanning P.
+Long bands require R ≥ 2, so this lies within the earlier R
+allowance for each mixed band. Their pure-P strips inherit
+OS separation. OPS separation also holds by construction.
+This is the only place where the length ceiling matters
+in the revision 17 leaf argument. The same reasoning works
+inside a band for consecutive subtrees, with inter-band nodes
+still charged separately. All six scan bounds and both point
+and pair arguments continue to apply.
+
+Every subinterval of an admissible interval remains admissible.
+The first feasible predecessor of j is the smaller of the
+width-limited start and the first whole strip still in the
+same object run as the final row. This minimum is nondecreasing
+with j. The maximum feasible endpoint also moves right with
+the start. After h bands the reachable endpoints form a
+contiguous interval starting at h. To extend that interval,
+take the furthest permitted endpoint from the previous maximum,
+capped at the window end. Every start can take at least one
+strip unless already at the end, so there is no gap. The same
+facts apply in reverse. Binary search these monotone endpoints
+for the midpoint recurrence in revision 31. The extra two
+ranks per strip and O(log(M+1)) search per midpoint preserve
+its overall space and work orders.
+
+The [independent verifier](../bench/vldb/unified/adaptive/band_model.py)
+computes admissibility by keeping the position of the last raw
+object inversion. It checks candidate costs using explicit
+strip vocabularies. For a pure suffix it only needs the first
+feasible predecessor. Removing a final strip reduces a fixed
+partition's charge by at least one. If it removes a singleton
+band, split a remaining band to restore the band count whenever
+the shorter prefix is feasible. Thus the optimal charge minus
+prefix length is nondecreasing for a fixed number of bands.
+The price of adding a pure suffix grows by exactly one per
+strip. Exhaustive comparisons with all legal partitions also
+include tied objects and accepted long mixed-predicate bands.
+
+### Measurements
+
+The known-length [128](../bench/vldb/unified/adaptive/evidence/bands-elastic-128-v32.jsonl)
+and [256](../bench/vldb/unified/adaptive/evidence/bands-elastic-256-v32.jsonl)
+and online [128](../bench/vldb/unified/adaptive/evidence/bands-dynamic-128-v32.jsonl)
+and [256](../bench/vldb/unified/adaptive/evidence/bands-dynamic-256-v32.jsonl)
+reports use `2a866c744b4b9d3079972a51abe15c321f07d586`. The
+same sources as revision 31 were used. The following changes
+are relative to its optimized bands on one million skewed rows.
+
+| K | Length | Long bands | OPS rows | Parts | File bytes | Peak queue |
+|---|---|---:|---:|---:|---:|---:|
+| 128 | Known | 24 | 189,632 → 127,552 | 13,284 → 11,802 | 5,398,816 → 5,269,688 | 50,548 → 50,456 |
+| 128 | Online | 53 | 216,384 → 139,200 | 36,424 → 18,779 | 7,985,440 → 6,103,020 | 59,118 → 75,374 |
+| 256 | Known | 24 | 205,376 → 128,064 | 18,431 → 9,271 | 5,669,972 → 4,736,108 | 51,902 → 51,857 |
+| 256 | Online | 36 | 260,416 → 155,200 | 12,485 → 9,692 | 5,185,948 → 4,931,008 | 93,670 → 105,190 |
+
+Every long band selected on the measured inputs was pure.
+Online ontology went from 411,016 to 408,260 bytes while
+queued rows rose from 9,618 to 10,258. Every other nonskew
+case produced the exact revision 31 image. These results
+leave the mixed-predicate generalization unproven as a source
+of empirical benefit. Fewer reordered rows also did not
+guarantee faster construction. The known-length 256-row skew
+build took 319 ms versus the prior 222 ms. Even runs giving
+identical images varied widely on this shared host. Timings
+have diagnostic value only.
+
+All 192 scans matched independent raw sorts with no repeated
+strip reads. Both audit passes and repository checks succeeded.
+The Rust panel passed 48 tests and the Python suite 53.
+Use the revision 31 commands with `elastic` and `dynamic`
+as the respective modes.

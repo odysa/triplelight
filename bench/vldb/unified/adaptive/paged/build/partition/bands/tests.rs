@@ -125,11 +125,12 @@ fn object_ordered_runs_reach_exactly_the_unrestricted_feasible_cuts() {
 fn ordered_mixed_band_is_longer_than_the_normal_width() {
     let rows: Vec<_> = (0..16u64)
         .map(|i| {
-            let p = if i < 10 { i / 5 } else { i };
+            let p = if i < 12 { i / 3 } else { i };
             [i, p, p]
         })
         .collect();
     let bands = lengths(&rows, 1, 4, true);
-    assert!(bands.iter().any(|&len| len > 4));
+    assert_eq!(bands, [3, 6, 4, 3]);
+    assert_ne!(rows[3][1], rows[8][1]);
     assert_eq!(bands, reference(&rows, 1, 4, true));
 }

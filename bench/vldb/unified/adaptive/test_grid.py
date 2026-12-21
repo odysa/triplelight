@@ -152,6 +152,29 @@ class Grid(unittest.TestCase):
                     self.assertLess(after["skew"]["length"],before["skew"]["length"])
         self.assertEqual(count,384)
 
+    def test_already_ordered_bands_leave_extra_predicate_cuts(self):
+        count=0
+        for width in (128,256):
+            for old,new in (("monge","elastic"),("rolling","dynamic")):
+                before,baseline=observations(old,width,31)
+                after,chosen=observations(new,width,32)
+                count+=sum(s["n"] for s in chosen)
+                for case,row in after.items():
+                    cuts=row["audit"]["cuts"]
+                    old_cuts=before[case]["audit"]["cuts"]
+                    self.assertEqual(cuts["uniform"],old_cuts["uniform"])
+                    self.assertLessEqual(cuts["bound"],old_cuts["bound"])
+                    if not cuts["extended"]:
+                        self.assertEqual(row["image_sha256"],before[case]["image_sha256"])
+                for a,b in zip(baseline,chosen,strict=True):
+                    for field in ("case","hash","order","rows","directory_bytes","file_seeks"):
+                        self.assertEqual(a[field],b[field])
+                self.assertLess(after["skew"]["length"],before["skew"]["length"])
+                if new=="dynamic":
+                    peak=lambda scans:max(s["peak_pending_rows"] for s in scans if s["case"]=="skew")
+                    self.assertGreater(peak(chosen),peak(baseline))
+        self.assertEqual(count,192)
+
     def test_recorded_resizing(self):
         auto = list(disk_panel.replay(ROOT / "auto-v17.jsonl"))
         online = list(disk_panel.replay(ROOT / "online-v17.jsonl"))
