@@ -49,7 +49,7 @@ def build_summary(results):
                 obs = end["build"]
                 for field in ("store_bytes", "bytes_per_triple", "triples_per_s", "wall_s", "cpu_s",
                               "peak_rss_bytes", "peak_allocated_bytes", "peak_temporary_bytes",
-                              "read_bytes", "write_bytes", "input_blocks", "output_blocks"):
+                              "in_blocks", "out_blocks", "minor_faults", "major_faults"):
                     if field in obs:
                         row[field] = obs[field]
                 row["dictionary_bytes"] = obs["files"]["dictionary.unified"]["bytes"]

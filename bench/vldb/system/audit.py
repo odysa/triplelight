@@ -157,6 +157,24 @@ def validate_build(build, layout, triples):
         require(build["formats"][name] in choices, f"wrong {name} format")
 
 
+def verify_components(builds):
+    """Require byte parity across repetitions and all unaffected components."""
+    components = {}
+    for (_, layout), build in builds.items():
+        flags = BUILD[layout]
+        # Run encoding is temporary. Shared lanes affect POS only. The
+        # dictionary codec preserves IDs and all four permutation sequences.
+        dictionary = flags.get("TL_TERM_PACK")
+        ordinary = flags.get("TL_ADAPTIVE"), flags.get("TL_PACK_FENCES")
+        pos = ordinary, flags.get("TL_SHARED_POS"), flags.get("TL_POS_CALL_BYTES")
+        keys = dict(spo=ordinary, pso=ordinary, osp=ordinary, pos=pos,
+                    MANIFEST=(pos, dictionary))
+        keys["dictionary.unified"] = dictionary
+        for name, file in build["files"].items():
+            key = (name, keys[name])
+            require(components.setdefault(key, file) == file, f"{layout} altered {name}")
+
+
 def read_segment(directory, row, name):
     start, end = row["start_bytes"][name], row["end_bytes"][name]
     path = directory / name
@@ -235,4 +253,5 @@ def audit(root):
                         row["evidence"] = diagnostic(root, row, replay.cases[row["query"]],
                                                      reports[row["slot"] + 1])
         audited.append(dict(index=i, launch=launch, receipt=end, requests=calls))
+    verify_components(builds)
     return dict(contract=contract, boot=schedule["boot"], workload=manifest, results=audited)

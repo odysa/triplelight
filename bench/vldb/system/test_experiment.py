@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase, mock
 
-from audit import Replay, grouped, memory_by_request
+from audit import Replay, grouped, memory_by_request, verify_components
 from bursts import frames
 from experiment import freeze
 from observation import condition, signature
@@ -43,6 +43,15 @@ class Registration(TestCase):
                 expected = job["queries"][::-1] if job["half"] else job["queries"]
                 self.assertEqual([s["query"] for s in slots[1:]], expected * 2)
         self.assertEqual(probes, treatments)
+
+    def test_unused_components_are_identical_across_layouts_and_halves(self):
+        builds = {(0, "main"): dict(files={"osp": 10, "pos": 12}),
+                  (1, "runs"): dict(files={"osp": 10, "pos": 12}),
+                  (0, "shared"): dict(files={"osp": 10, "pos": 9})}
+        verify_components(builds)
+        for name, column in (("runs", "pos"), ("shared", "osp"), ("main", "pos")):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, column):
+                verify_components(builds | {(1 if name != "runs" else 0, name): dict(files={column: 11})})
 
     def test_held_registration_precedes_generation(self):
         with TemporaryDirectory() as d:
