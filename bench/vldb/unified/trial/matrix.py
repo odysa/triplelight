@@ -18,7 +18,15 @@ SUCCINCT = {
     "D-word": dict(SLICES, SEEK="pair", INTERSECT="word"),
     "D-rows": dict(SLICES, SEEK="pair", INTERSECT="word", CERTIFICATES="rows"),
 }
+CUTS = {
+    "D-span": "D",
+    "G-role-span": "G-role",
+    "G-joint-span": "G-joint",
+    "G-role-fold-span": "G-role-fold",
+    "G-joint-fold-span": "G-joint-fold",
+}
 ABLATIONS = (
+    *CUTS,
     *SUCCINCT,
     "G-role",
     "G-joint",
@@ -40,10 +48,12 @@ ABLATIONS = (
 def engine(arm):
     if arm == "native":
         return "A"
-    return "D" if arm in SUCCINCT else arm
+    return "D" if arm in SUCCINCT else CUTS.get(arm, arm)
 
 
 def options(arm):
+    if arm in CUTS:
+        return {"TL_SUCCINCT_CUTS": "span"}
     return {("TL_SUCCINCT_" + k): v for k, v in SUCCINCT.get(arm, {}).items()}
 
 

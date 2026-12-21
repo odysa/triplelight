@@ -7,7 +7,10 @@ use super::{
 use crate::contract::Work;
 use std::io;
 
+mod cuts;
+
 pub(super) enum Alphabet {
+    Reduced(Box<Alphabet>, cuts::Map),
     List(Vec<u64>),
     Progression {
         base: u64,
@@ -87,6 +90,15 @@ impl Alphabet {
     }
 
     pub fn compact(self) -> Self {
+        match self {
+            Self::List(ids) if std::env::var("TL_SUCCINCT_CUTS").as_deref() == Ok("span") => {
+                cuts::Map::collapse(ids)
+            }
+            a => a.plain(),
+        }
+    }
+
+    fn plain(self) -> Self {
         let Self::List(ids) = self else {
             return self;
         };
@@ -147,6 +159,7 @@ impl Alphabet {
 
     pub fn len(&self) -> usize {
         match self {
+            Self::Reduced(body, _) => body.len(),
             Self::List(ids) => ids.len(),
             Self::Progression { len, .. } | Self::Holes { len, .. } => *len,
             Self::Bitmap { bits, .. } => bits.ones(),
@@ -156,6 +169,7 @@ impl Alphabet {
 
     pub fn get(&self, i: usize, w: &mut Work) -> u64 {
         match self {
+            Self::Reduced(body, cuts) => cuts.original(body.get(i, w), w),
             Self::List(ids) => inspect(ids, i, w),
             Self::Progression { base, step, .. } => *base + *step * i as u64,
             Self::Bitmap { base, bits } => *base + bits.select(true, i, w) as u64,
@@ -180,6 +194,7 @@ impl Alphabet {
 
     pub fn lower(&self, id: u64, w: &mut Work) -> usize {
         match self {
+            Self::Reduced(body, cuts) => body.lower(cuts.lower(id, w), w),
             Self::List(ids) => ids.partition_point(|&x| {
                 w.read_bytes += 8;
                 x < id
@@ -247,6 +262,11 @@ impl Alphabet {
     pub fn encode(&self, out: &mut Encoder) -> io::Result<()> {
         let n = self.len() as u64;
         match self {
+            Self::Reduced(body, cuts) => {
+                out.header(&[6, n])?;
+                cuts.write(out)?;
+                body.encode(out)
+            }
             Self::List(ids) => {
                 out.header(&[0, n])?;
                 out.directory(ids)
@@ -285,12 +305,17 @@ impl Alphabet {
     }
 
     pub fn decode(r: &mut Decoder, limit: usize) -> io::Result<Self> {
+        Self::read(r, limit, true)
+    }
+
+    fn read(r: &mut Decoder, limit: usize, nest: bool) -> io::Result<Self> {
         let mode = r.word()?;
         let len = r.number()?;
         if len > limit || (len == 0) != (limit == 0) || (len == 0 && mode != 0) {
             return Err(malformed());
         }
         match mode {
+            6 if nest => cuts::Map::decode(r, len),
             0 => {
                 let ids = r.words(len)?;
                 if ids.windows(2).any(|pair| pair[0] >= pair[1]) {
