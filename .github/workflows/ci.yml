@@ -1,6 +1,7 @@
 name: CI
 
-# Light per-push check: one Linux job. The full matrix is `ci-full.yml` (nightly and on demand).
+# Replay CPU-intensive proofs alongside the Linux build. The full matrix
+# remains in `ci-full.yml` for nightly and on-demand runs.
 on:
   push:
     branches: [main]
@@ -102,6 +103,140 @@ jobs:
           python3 -B "$w/latency.py" report --run "$r/sweep7-ids.json" "$r/sweep7-ids-time.json" --run "$r/sweep7-http.json" "$r/sweep7-http-time.json" | cmp - "$r/latencies.md"
           python3 -B "$w/report.py" "$RUNNER_TEMP/wdbench-full.md" --scope "$s/scope.json" --original "$r/original.json" --derived "$r/derived.json" --candidate wdoptional "$s/full/wdoptional-ids.json" --candidate sweep7 "$r/sweep7-ids.json" --candidate sweep7 "$r/sweep7-http.json" --baseline wdoptional
           cmp "$RUNNER_TEMP/wdbench-full.md" "$r/coverage.md"
+      - name: Check native reachability schedules and classifiers
+        run: |
+          TL_CRJ=paired TL_CRJ_FACTOR=matching cargo test --locked --features server,async --test query reachability::
+          for policy in fan-single fan-exact fan-restrict fan-bag fan-prefix fan-online fan-rescan fan-rescan-all; do
+            TL_CRJ=meeting TL_CRJ_FACTOR="$policy" cargo test --locked --features server,async --test query reachability::repeated_pairs
+          done
+          for policy in fan-prefix fan-rescan fan-rescan-all; do
+            TL_CRJ=sink4 TL_CRJ_FACTOR="$policy" cargo test --locked --features server,async --test query reachability::repeated_pairs
+          done
+          python3 -B -m unittest discover -s bench/vldb/crj -p 'test_fan_prefix*.py'
+          for build in depot1 depot2 rescan1; do
+            python3 -B -m bench.vldb.crj.fan_prefix_ledger "$build" > "$RUNNER_TEMP/crj-$build.json"
+          done
+          TL_CRJ=paired TL_CRJ_FACTOR=two_matched cargo test --locked --features server,async --test query reachability::
+          TL_CRJ=paired TL_CRJ_FACTOR=two TL_CRJ_STRIP=2 TL_CRJ_STRIP_RETIRE=1 cargo test --locked --features server,async --test query reachability::
+          cargo test --locked --manifest-path bench/vldb/crj/classification/Cargo.toml
+          cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --example path_counts
+      - name: Verify native minimum-cover and matching-first schedules
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/crj -p test_cover_ledger.py
+          python3 -B bench/vldb/crj/cover_ledger.py bench/results/crj-native-cover > "$RUNNER_TEMP/native-cover.json"
+          cmp bench/results/crj-native-cover/review.json "$RUNNER_TEMP/native-cover.json"
+      - name: Verify compressed frame observations and physical work
+        run: |
+          TL_CRJ=meeting TL_CRJ_FRAME=carry TL_ADAPTIVE=all cargo test --locked --features server,async --test query reachability::
+          python3 -B -m unittest discover -s bench/vldb/crj -p test_frame_metrics.py
+          bash -n bench/vldb/crj/frame_trial.sh
+          python3 -B bench/vldb/crj/frame_ledger.py bench/results/crj-frames > "$RUNNER_TEMP/crj-frames.json"
+          cmp bench/results/crj-frames/review.json "$RUNNER_TEMP/crj-frames.json"
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-frames-gcp > "$RUNNER_TEMP/frame-replay.json"
+          cmp bench/results/crj-frames-gcp/summary.json "$RUNNER_TEMP/frame-replay.json"
+          python3 -B bench/vldb/crj/frame_effects.py bench/results/crj-frames-gcp > "$RUNNER_TEMP/frame-effects.json"
+          cmp bench/results/crj-frames-gcp/effects.json "$RUNNER_TEMP/frame-effects.json"
+          python3 -B bench/vldb/crj/frontier_ledger.py bench/results/crj-frontiers > "$RUNNER_TEMP/crj-frontiers.json"
+          cmp bench/results/crj-frontiers/review.json "$RUNNER_TEMP/crj-frontiers.json"
+          TL_CRJ_FRAME=carry TL_CRJ_FRONTIER=adaptive cargo test --locked -p triplelight-exec --lib path::crj::
+      - name: Verify open sequences and independent HDT receipts
+        run: |
+          for policy in witness overlap count pivot lazy compact chain cover recover reciprocal orbit; do
+            TL_CRJ=meeting TL_CRJ_OPEN="$policy" cargo test --locked --features server,async --test query paths::open::
+          done
+          python3 -B -m unittest discover -s bench/vldb/crj/reference/open
+          python3 -B -m unittest discover -s bench/vldb/crj -p test_open_ablation.py
+      - name: Verify weighted orbit comparisons and failure ledgers
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/crj -p test_orbit_effects.py
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-orbits > "$RUNNER_TEMP/orbit-summary.json"
+          cmp bench/results/crj-orbits/summary.json "$RUNNER_TEMP/orbit-summary.json"
+          python3 -B bench/vldb/crj/orbit_effects.py bench/results/crj-orbits > "$RUNNER_TEMP/orbit-effects.json"
+          cmp bench/results/crj-orbits/effects.json "$RUNNER_TEMP/orbit-effects.json"
+      - name: Reproduce cross-campaign evidence and failure denominators
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/system -p test_ledger.py
+          python3 -B bench/vldb/system/ledger.py | cmp - docs/vldb/experiments.md
+          python3 -B -m docs.vldb.example.check
+          python3 -B -m docs.vldb.evidence
+          python3 -B -m docs.vldb.chasing
+          python3 -B -m docs.vldb.sweep
+          python3 -B -m docs.vldb.navigation
+      - name: Check SP2Bench references, isolated ASK and storage factorial
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/sp2
+          bash -n bench/vldb/sp2/replay.sh
+      - name: Check YAGO subset, typed votes and logical path bounds offline
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/yago
+          bash -n bench/vldb/yago/replay.sh
+      - name: Verify paired layout receipts and projected graph storage
+        run: |
+          python3 -B -m unittest discover -s bench/vldb -p test_layout_report.py
+          for panel in shared-layout-v2 shared-layout-v3 shared-layout-v4 shared-layout-v5; do
+            python3 -B bench/vldb/layout_study.py "$panel" > "$RUNNER_TEMP/paired-layout.json"
+            cmp "bench/results/$panel/summary.json" "$RUNNER_TEMP/paired-layout.json"
+          done
+          python3 -B -m unittest discover -s bench/vldb/packed_study
+          bash -n bench/vldb/packed_study/run.sh
+          for suite in watdiv bsbm lubm; do
+            root="bench/results/shared-layout-v1/$suite"
+            python3 -B bench/vldb/layout_report.py "$root" > "$RUNNER_TEMP/layout.json"
+            cmp "$root/summary.json" "$RUNNER_TEMP/layout.json"
+          done
+          TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
+      - name: Check POS regret certificates and replay hot-frame witnesses
+        run: |
+          python3 -B -m unittest discover -s bench/vldb -p test_pos_regret.py
+          python3 -B bench/vldb/pos_regret_study.py > "$RUNNER_TEMP/pos-regret.json"
+          cmp bench/results/pos-regret-v1/summary.json "$RUNNER_TEMP/pos-regret.json"
+          python3 -B bench/vldb/pos_regret_audit.py > "$RUNNER_TEMP/pos-regret-audit.json"
+          cmp bench/results/pos-regret-v1/audit.json "$RUNNER_TEMP/pos-regret-audit.json"
+      - name: Replay V5 intersections and typed WDBench controls
+        run: |
+          python3 -B -m unittest discover -s bench/vldb -p 'test_packed*.py'
+          python3 -B -m unittest discover -s bench/vldb/wdbench -p 'test_packed*.py'
+          python3 -B bench/vldb/packed_bound.py | cmp - bench/results/vldb-packed-v5/bound.json
+          root=bench/results/vldb-packed-v5
+          python3 -B bench/vldb/wdbench/packed_matrix.py "$root" "$RUNNER_TEMP/v5-matrix.json" --reference "$root/reference.json"
+          cmp "$root/matrix.json" "$RUNNER_TEMP/v5-matrix.json"
+          controls=bench/results/vldb-packed-controls
+          python3 -B bench/vldb/packed_controls.py "$controls" "$root/reference.json" "$RUNNER_TEMP/packed-controls.json"
+          cmp "$controls/checked.json" "$RUNNER_TEMP/packed-controls.json"
+          export TL_PACKED_BGP=adaptive TL_PACKED_LAYOUT=adaptive TL_PACKED_ORDER=pair
+          export TL_PACKED_TAIL=full TL_PACKED_FILTER=hybrid TL_PACKED_MULTI=adaptive TL_PACKED_BORROW=1
+          set -o pipefail
+          (
+            export TL_PACKED_SOURCE=all TL_PACKED_GAPS=words TL_PACKED_TRACE=1
+            TL_ADAPTIVE=all cargo test --locked --features server,async --test query packed_unary -- --nocapture 2>&1 | tee "$RUNNER_TEMP/packed-v6.log"
+            grep -E 'packed_gap_mask rows=[1-9]' "$RUNNER_TEMP/packed-v6.log"
+            cargo test --locked -p triplelight-storage --lib shared_pos_handles_mixed -- --nocapture 2>&1 | tee "$RUNNER_TEMP/packed-osp.log"
+            grep -E 'packed_access .*shared_frames=[1-9].*donor_retries=[1-9]' "$RUNNER_TEMP/packed-osp.log"
+          )
+          TL_PACKED_TRACE=1 cargo test --locked --features server,async --test query packed_unary -- --nocapture 2>&1 | tee "$RUNNER_TEMP/packed-v5.log"
+          grep -F 'packed_seed access=packed-seed rows=513' "$RUNNER_TEMP/packed-v5.log"
+          grep -E 'packed_tail action=build .*direct_frames=[1-9]' "$RUNNER_TEMP/packed-v5.log"
+          TL_ADAPTIVE=all cargo test --locked --features server,async --test query packed_unary
+      - name: Check adaptive frames, unchanged V5 bytes and projected OSP coverage
+        run: |
+          python3 -B -m unittest discover -s bench/vldb -p test_verify_frames.py
+          python3 -B -m unittest discover -s bench/vldb -p test_v5_replay.py
+          python3 -B -m unittest discover -s bench/vldb -p test_adaptive_builds.py
+          data=docs/adaptive-frames-v1
+          python3 -B bench/vldb/adaptive_report.py "$data" > "$RUNNER_TEMP/adaptive-frames.json"
+          cmp "$data/summary.json" "$RUNNER_TEMP/adaptive-frames.json"
+          python3 -B "$data/crossread/verify.py" > "$RUNNER_TEMP/adaptive-crossread.json"
+          cmp "$data/crossread/summary.json" "$RUNNER_TEMP/adaptive-crossread.json"
+          TL_FAST_V5=1 TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_index::
+          TL_ADAPTIVE=all TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
+      - name: Structure-gate wrapper fixture
+        run: bash ci/test_deslop.sh
+  evidence:
+    name: Reachability proofs and benchmark receipts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
       - name: Check sparse product cuts, first contact and physical bypass
         run: |
           python3 -B -m unittest discover -s bench/vldb/crj/rectangle_proof -t .
@@ -136,19 +271,6 @@ jobs:
           python3 -B -m bench.vldb.crj.eviction.price_checks | cmp - bench/results/crj-eviction/intervals.json
       - name: Verify reachability workloads, trial receipts and reference framing
         run: |
-          TL_CRJ=paired TL_CRJ_FACTOR=matching cargo test --locked --features server,async --test query reachability::
-          for policy in fan-single fan-exact fan-restrict fan-bag fan-prefix fan-online fan-rescan fan-rescan-all; do
-            TL_CRJ=meeting TL_CRJ_FACTOR="$policy" cargo test --locked --features server,async --test query reachability::repeated_pairs
-          done
-          for policy in fan-prefix fan-rescan fan-rescan-all; do
-            TL_CRJ=sink4 TL_CRJ_FACTOR="$policy" cargo test --locked --features server,async --test query reachability::repeated_pairs
-          done
-          python3 -B -m unittest discover -s bench/vldb/crj -p 'test_fan_prefix*.py'
-          for build in depot1 depot2 rescan1; do
-            python3 -B -m bench.vldb.crj.fan_prefix_ledger "$build" > "$RUNNER_TEMP/crj-$build.json"
-          done
-          TL_CRJ=paired TL_CRJ_FACTOR=two_matched cargo test --locked --features server,async --test query reachability::
-          TL_CRJ=paired TL_CRJ_FACTOR=two TL_CRJ_STRIP=2 TL_CRJ_STRIP_RETIRE=1 cargo test --locked --features server,async --test query reachability::
           python3 -B -m unittest discover -s bench/vldb/crj -p test_trials.py
           python3 -B -m unittest discover -s bench/vldb/crj -p test_cache_pairs.py
           python3 -B -m unittest discover -s bench/vldb/crj -p test_project_ledger.py
@@ -323,116 +445,3 @@ jobs:
           python3 -B bench/vldb/wdbench/http_drain_estimate.py report bench/results/crj-http-drain/observed.json.gz --verify bench/results/crj-http-drain/estimate.json
           python3 -B bench/vldb/wdbench/http_recycle_report.py bench/results/crj-http-recycle/ledger.json.gz --verify bench/results/crj-http-recycle/report.json
           python3 -B bench/vldb/wdbench/http_stream_audit.py verify bench/results/crj-http-stream/verified.json
-          cargo test --locked --manifest-path bench/vldb/crj/classification/Cargo.toml
-          cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --example path_counts
-      - name: Verify native minimum-cover and matching-first schedules
-        run: |
-          python3 -B -m unittest discover -s bench/vldb/crj -p test_cover_ledger.py
-          python3 -B bench/vldb/crj/cover_ledger.py bench/results/crj-native-cover > "$RUNNER_TEMP/native-cover.json"
-          cmp bench/results/crj-native-cover/review.json "$RUNNER_TEMP/native-cover.json"
-      - name: Verify compressed frame observations and physical work
-        run: |
-          TL_CRJ=meeting TL_CRJ_FRAME=carry TL_ADAPTIVE=all cargo test --locked --features server,async --test query reachability::
-          python3 -B -m unittest discover -s bench/vldb/crj -p test_frame_metrics.py
-          bash -n bench/vldb/crj/frame_trial.sh
-          python3 -B bench/vldb/crj/frame_ledger.py bench/results/crj-frames > "$RUNNER_TEMP/crj-frames.json"
-          cmp bench/results/crj-frames/review.json "$RUNNER_TEMP/crj-frames.json"
-          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-frames-gcp > "$RUNNER_TEMP/frame-replay.json"
-          cmp bench/results/crj-frames-gcp/summary.json "$RUNNER_TEMP/frame-replay.json"
-          python3 -B bench/vldb/crj/frame_effects.py bench/results/crj-frames-gcp > "$RUNNER_TEMP/frame-effects.json"
-          cmp bench/results/crj-frames-gcp/effects.json "$RUNNER_TEMP/frame-effects.json"
-          python3 -B bench/vldb/crj/frontier_ledger.py bench/results/crj-frontiers > "$RUNNER_TEMP/crj-frontiers.json"
-          cmp bench/results/crj-frontiers/review.json "$RUNNER_TEMP/crj-frontiers.json"
-          TL_CRJ_FRAME=carry TL_CRJ_FRONTIER=adaptive cargo test --locked -p triplelight-exec --lib path::crj::
-      - name: Verify open sequences and independent HDT receipts
-        run: |
-          for policy in witness overlap count pivot lazy compact chain cover recover reciprocal orbit; do
-            TL_CRJ=meeting TL_CRJ_OPEN="$policy" cargo test --locked --features server,async --test query paths::open::
-          done
-          python3 -B -m unittest discover -s bench/vldb/crj/reference/open
-          python3 -B -m unittest discover -s bench/vldb/crj -p test_open_ablation.py
-      - name: Verify weighted orbit comparisons and failure ledgers
-        run: |
-          python3 -B -m unittest discover -s bench/vldb/crj -p test_orbit_effects.py
-          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-orbits > "$RUNNER_TEMP/orbit-summary.json"
-          cmp bench/results/crj-orbits/summary.json "$RUNNER_TEMP/orbit-summary.json"
-          python3 -B bench/vldb/crj/orbit_effects.py bench/results/crj-orbits > "$RUNNER_TEMP/orbit-effects.json"
-          cmp bench/results/crj-orbits/effects.json "$RUNNER_TEMP/orbit-effects.json"
-      - name: Reproduce cross-campaign evidence and failure denominators
-        run: |
-          python3 -B -m unittest discover -s bench/vldb/system -p test_ledger.py
-          python3 -B bench/vldb/system/ledger.py | cmp - docs/vldb/experiments.md
-          python3 -B -m docs.vldb.example.check
-          python3 -B -m docs.vldb.evidence
-          python3 -B -m docs.vldb.chasing
-          python3 -B -m docs.vldb.sweep
-          python3 -B -m docs.vldb.navigation
-      - name: Check SP2Bench references, isolated ASK and storage factorial
-        run: |
-          python3 -B -m unittest discover -s bench/vldb/sp2
-          bash -n bench/vldb/sp2/replay.sh
-      - name: Check YAGO subset, typed votes and logical path bounds offline
-        run: |
-          python3 -B -m unittest discover -s bench/vldb/yago
-          bash -n bench/vldb/yago/replay.sh
-      - name: Verify paired layout receipts and projected graph storage
-        run: |
-          python3 -B -m unittest discover -s bench/vldb -p test_layout_report.py
-          for panel in shared-layout-v2 shared-layout-v3 shared-layout-v4 shared-layout-v5; do
-            python3 -B bench/vldb/layout_study.py "$panel" > "$RUNNER_TEMP/paired-layout.json"
-            cmp "bench/results/$panel/summary.json" "$RUNNER_TEMP/paired-layout.json"
-          done
-          python3 -B -m unittest discover -s bench/vldb/packed_study
-          bash -n bench/vldb/packed_study/run.sh
-          for suite in watdiv bsbm lubm; do
-            root="bench/results/shared-layout-v1/$suite"
-            python3 -B bench/vldb/layout_report.py "$root" > "$RUNNER_TEMP/layout.json"
-            cmp "$root/summary.json" "$RUNNER_TEMP/layout.json"
-          done
-          TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
-      - name: Check POS regret certificates and replay hot-frame witnesses
-        run: |
-          python3 -B -m unittest discover -s bench/vldb -p test_pos_regret.py
-          python3 -B bench/vldb/pos_regret_study.py > "$RUNNER_TEMP/pos-regret.json"
-          cmp bench/results/pos-regret-v1/summary.json "$RUNNER_TEMP/pos-regret.json"
-          python3 -B bench/vldb/pos_regret_audit.py > "$RUNNER_TEMP/pos-regret-audit.json"
-          cmp bench/results/pos-regret-v1/audit.json "$RUNNER_TEMP/pos-regret-audit.json"
-      - name: Replay V5 intersections and typed WDBench controls
-        run: |
-          python3 -B -m unittest discover -s bench/vldb -p 'test_packed*.py'
-          python3 -B -m unittest discover -s bench/vldb/wdbench -p 'test_packed*.py'
-          python3 -B bench/vldb/packed_bound.py | cmp - bench/results/vldb-packed-v5/bound.json
-          root=bench/results/vldb-packed-v5
-          python3 -B bench/vldb/wdbench/packed_matrix.py "$root" "$RUNNER_TEMP/v5-matrix.json" --reference "$root/reference.json"
-          cmp "$root/matrix.json" "$RUNNER_TEMP/v5-matrix.json"
-          controls=bench/results/vldb-packed-controls
-          python3 -B bench/vldb/packed_controls.py "$controls" "$root/reference.json" "$RUNNER_TEMP/packed-controls.json"
-          cmp "$controls/checked.json" "$RUNNER_TEMP/packed-controls.json"
-          export TL_PACKED_BGP=adaptive TL_PACKED_LAYOUT=adaptive TL_PACKED_ORDER=pair
-          export TL_PACKED_TAIL=full TL_PACKED_FILTER=hybrid TL_PACKED_MULTI=adaptive TL_PACKED_BORROW=1
-          set -o pipefail
-          (
-            export TL_PACKED_SOURCE=all TL_PACKED_GAPS=words TL_PACKED_TRACE=1
-            TL_ADAPTIVE=all cargo test --locked --features server,async --test query packed_unary -- --nocapture 2>&1 | tee "$RUNNER_TEMP/packed-v6.log"
-            grep -E 'packed_gap_mask rows=[1-9]' "$RUNNER_TEMP/packed-v6.log"
-            cargo test --locked -p triplelight-storage --lib shared_pos_handles_mixed -- --nocapture 2>&1 | tee "$RUNNER_TEMP/packed-osp.log"
-            grep -E 'packed_access .*shared_frames=[1-9].*donor_retries=[1-9]' "$RUNNER_TEMP/packed-osp.log"
-          )
-          TL_PACKED_TRACE=1 cargo test --locked --features server,async --test query packed_unary -- --nocapture 2>&1 | tee "$RUNNER_TEMP/packed-v5.log"
-          grep -F 'packed_seed access=packed-seed rows=513' "$RUNNER_TEMP/packed-v5.log"
-          grep -E 'packed_tail action=build .*direct_frames=[1-9]' "$RUNNER_TEMP/packed-v5.log"
-          TL_ADAPTIVE=all cargo test --locked --features server,async --test query packed_unary
-      - name: Check adaptive frames, unchanged V5 bytes and projected OSP coverage
-        run: |
-          python3 -B -m unittest discover -s bench/vldb -p test_verify_frames.py
-          python3 -B -m unittest discover -s bench/vldb -p test_v5_replay.py
-          python3 -B -m unittest discover -s bench/vldb -p test_adaptive_builds.py
-          data=docs/adaptive-frames-v1
-          python3 -B bench/vldb/adaptive_report.py "$data" > "$RUNNER_TEMP/adaptive-frames.json"
-          cmp "$data/summary.json" "$RUNNER_TEMP/adaptive-frames.json"
-          python3 -B "$data/crossread/verify.py" > "$RUNNER_TEMP/adaptive-crossread.json"
-          cmp "$data/crossread/summary.json" "$RUNNER_TEMP/adaptive-crossread.json"
-          TL_FAST_V5=1 TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_index::
-          TL_ADAPTIVE=all TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
-      - name: Structure-gate wrapper fixture
-        run: bash ci/test_deslop.sh
