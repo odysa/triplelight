@@ -12,6 +12,24 @@ use std::mem::size_of;
 pub enum Guard {
     Selected,
     Fallback,
+    Narrow,
+    Fold,
+    Combined,
+}
+
+/// Diagnostics for demand filtering and final suffix aggregation. The
+/// register tests count *arrivals*, including repeated owners in one list.
+#[derive(Debug, Default)]
+pub struct Fold {
+    pub rows: u64,
+    pub slots: u64,
+    pub credited: u64,
+    pub hits: u64,
+    pub capacity: u64,
+    pub checks: u64,
+    pub tested: u64,
+    pub rejected: u64,
+    pub overflow_fallback: bool,
 }
 
 /// Extra vector payload retained by the selected product. This excludes
@@ -29,6 +47,7 @@ pub struct Selection {
     pub cursor_extra: usize,
     pub extra_peak: usize,
     pub comparisons: u64,
+    pub fold: Fold,
     live: usize,
 }
 
@@ -48,13 +67,24 @@ impl Selection {
 
 type Generation = u64;
 
-pub(super) struct Horizon {
+pub(super) struct Horizon<const NARROW: bool> {
     first: HashMap<u64, Generation>,
     current: Generation,
     last: u64,
 }
 
-impl Evidence for Horizon {
+impl<const NARROW: bool> Horizon<NARROW> {
+    pub(super) fn capacity(&self) -> usize {
+        self.first.capacity()
+    }
+
+    /// Only a completed forward search may use this as a terminal set.
+    pub(super) fn owners(&self) -> impl Iterator<Item = u64> + '_ {
+        self.first.keys().copied()
+    }
+}
+
+impl<const NARROW: bool> Evidence for Horizon<NARROW> {
     fn open<const J: bool>(_: &Navigator<J>, _: bool, _: Option<usize>, stats: &mut Stats) -> Self {
         let s = &mut stats.selection;
         s.cursor_extra = size_of::<Generation>() + size_of::<u64>();
@@ -96,12 +126,21 @@ impl Evidence for Horizon {
     fn register(
         &mut self,
         hit: &Hit,
-        _: Endpoint<'_>,
+        goal: Endpoint<'_>,
         _: &Discovery,
         budget: &mut Budget,
         stats: &mut Stats,
     ) -> Result<(), Failure> {
+        // A discarded owner can still advance the raw cut for a different
+        // owner. Never filter the traversal, discovery or list-end events.
         self.last = hit.id;
+        if NARROW {
+            stats.selection.fold.tested += 1;
+            if !goal.demanded(hit.reached) {
+                stats.selection.fold.rejected += 1;
+                return Ok(());
+            }
+        }
         let owner = hit.reached.expect("positive arrival has a role");
         if let Entry::Vacant(slot) = self.first.entry(owner) {
             budget.add(1, stats)?;

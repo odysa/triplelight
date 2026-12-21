@@ -85,6 +85,46 @@ class GuardTrials(unittest.TestCase):
             with self.subTest(weight=invalid), self.assertRaises(ValueError):
                 roles.validate(q, guard="fallback")
 
+    def test_suffix_charges(self):
+        fold = dict(
+            rows=1,
+            slots=5,
+            hits=2,
+            capacity=3,
+            checks=1,
+            credited=1,
+            tested=3,
+            rejected=1,
+            overflow_fallback=False,
+        )
+        search = dict(events=[3, 3], ends=3)
+
+        def check(entry, mode="combined", policy="Meeting"):
+            return roles.check_fold(entry, mode, policy, search)
+
+        self.assertEqual(check(fold), 5)
+        for change in (
+            dict(tested=2),
+            dict(rows=2),
+            dict(credited=3),
+            dict(checks=0),
+            dict(overflow_fallback=True),
+            dict(rejected=True),
+            dict(extra=1),
+            dict(hits=4),
+            dict(capacity=4),
+            dict(slots=4),
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check(dict(fold, **change))
+        for mode in ("fold", "narrow"):
+            with self.assertRaises(ValueError):
+                check(fold, mode)
+        with self.assertRaises(ValueError):
+            check(fold, policy="Reverse")
+        with self.assertRaises(ValueError):
+            check(None)
+
     def test_selection(self):
         request = dict(star=True, guard="fallback")
         roles.check_selection(selection(True), request, 2)

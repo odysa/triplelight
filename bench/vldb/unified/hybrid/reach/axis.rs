@@ -37,6 +37,10 @@ impl<'a> Endpoint<'a> {
         self.axis.len() - self.rank - 1
     }
 
+    pub(super) fn demanded(&self, key: Key) -> bool {
+        self.axis.by_class.contains_key(&key)
+    }
+
     pub(super) fn pending(self, key: Key) -> bool {
         self.axis
             .by_class
@@ -110,6 +114,14 @@ impl Factor {
             rank,
             literal: 0,
         }
+    }
+
+    pub(super) fn lookup(&self, key: Key) -> Option<usize> {
+        self.by_class.get(&key).map(|m| m.rank)
+    }
+
+    pub(super) fn max_mass(&self) -> u128 {
+        self.by_class.values().map(|m| m.mass).max().unwrap_or(0)
     }
 
     pub(super) fn rank(&self, key: Key) -> usize {
