@@ -1,6 +1,8 @@
 //! Pack the same reverse-oriented image from one sorted input pass.
 //! Only local slots, not triples, accompany labels through the global sort.
 mod boundary;
+mod migrate;
+pub use migrate::MigrationWork;
 mod spool;
 use super::{
     grammar, incidence,

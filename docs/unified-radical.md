@@ -2942,3 +2942,159 @@ python3 -B study/fixtures/locality.py "$OUT/small.jsonl" --exe "$OUT/probe" --ba
 python3 -B study/fixtures/locality.py "$OUT/panel.jsonl" --exe "$OUT/probe" --baseline results/spans/periodic.jsonl --sources "$SOURCE"
 python3 -B study/fixtures/locality.py "$OUT/large.jsonl" --exe "$OUT/probe" --builder "$OUT/ingest" --census "$OUT/census" --rows "$INPUT" --image "$RUNS"
 ```
+
+## Migrating a pair of existing ordered scans
+
+A store with native SPO and POS can exchange a second ordered read for
+the sort of C token records. The migration accepts two streams of
+canonical [S,P,O] records ordered respectively by SPO and POS. Both
+may have duplicates. All u64 identifiers remain valid, including 0
+and the maximum. This implementation limits each distinct row count
+to 2³²−1 and rejects the next distinct record. A nonzero cap controls
+the largest ordinary subject neighborhood.
+
+**Before**
+
+```text
+SPO → local grammar → provisional slots → C sorted disk records
+                           ↓                     ↓
+                     boundary patches → external merge → incidence
+```
+
+**After**
+
+```text
+SPO → adjacent-star merge → starts grouped at expiration
+                                      ↓
+                          one stack per first rank
+                                      ↓
+                      sorted heads and local capacities
+                                      ↓
+POS → consecutive subject ranks → exact head → consume next slot
+       └──────────────────────────────────→ packed reverse permutation
+```
+
+Counting and ordered scatter have a long history in sparse matrices,
+including [Gustavson's permuted
+transposition](https://research.ibm.com/publications/two-fast-algorithms-for-sparse-matrices-multiplication-and-permuted-transposition)
+and the [CSR-to-CSC conversion studied by Wang et
+al.](https://synergy.cs.vt.edu/pubs/papers/wang-transposition-ics16.pdf).
+This experiment asks whether the *same grouping of equal owner
+intervals* can be recovered independently from the two available RDF
+orders. The first pass does not construct or preserve a token list.
+It computes the geometry needed to name every token in the second pass.
+The final permutation is written in posting order with no scattered
+writes to its payload words.
+
+**Owner geometry.** At a transition to subject rank t, merge the sorted
+(p,o) labels of the preceding and entering stars. A surviving label
+retains its first rank a. Every departing label increments a counter at a.
+Record a once on a touched list whenever its counter goes from zero to
+one. For each touched a, push one (t,degree,older) record onto the stack
+for a and reset the counter. At input end, transition to an empty star.
+A subject of degree above the cap closes all old runs and contributes
+a single isolated head of the full degree. It retains no active labels.
+Only the first cap labels have to be buffered.
+
+Every label starting at a and ending at t contributes to exactly one
+counter at the transition to t. The counter gives precisely the number
+of labels of interval [a,t). For fixed a the observed t values strictly
+increase. Popping in ascending a therefore generates the required
+(start, descending end) order without sorting even the expired labels.
+Pack starts, lengths and cumulative local capacities on this traversal.
+When every length is one the intervals are implicit. Compute parent
+deltas or subtree maxima over the packed columns, once to learn the
+link width and again to write directly into its packed column. This
+saves the full intermediate array of navigation links.
+
+**Incidence proof.** For each (p,o) in POS, map each s to its rank.
+Group maximal consecutive ranks, separating any giant on both sides.
+The resulting [a,t) intervals are exactly those registered for this
+label by the first pass when both inputs are from the same graph.
+A table for each first rank narrows the head search to those starting
+there. A singleton, if present, is last. Other lengths use binary
+search. Let L(h) be the first local ordinal of head h. Upon encountering
+the qth run belonging to that head, starting q at zero, emit L(h)+q.
+The outer POS key increases, so the local label order of each head
+is strictly increasing. Within one label the runs are disjoint and in
+increasing first rank. Hence the emitted ordinals equal the original
+reverse permutation. Strict per-head capacity checks and a global total
+of C prove all slots are used exactly once. The remaining packed
+columns and deterministic cycle shortcuts match the stitched raw-SPO
+builder, including the giant convention. A bitmap on the C posting
+positions marks each first occurrence of a label. With D now known,
+enumerating set positions i at rank j emits i−j and appending C−D
+completes the standard packed label boundaries.
+
+**Two different graphs.** POS is authoritative. On any accepted input,
+every distinct POS record belongs to exactly one emitted interval whose
+label is that of the record. Expanding those products gives exactly the
+POS set because the rank map is injective, the runs contain no gaps and
+every head has exactly its declared number of labels. Decreasing keys,
+absent subjects, invalid spans, overfull heads, unmatched totals,
+different label extrema, truncated records and I/O failures reject.
+Geometry and extrema alone cannot prove equality of SPO and POS. For
+example, at two subjects with different singleton labels, exchanging
+the two objects preserves all those checks while changing the graph.
+A unit test verifies that the result then contains the POS facts. Use
+the same immutable source snapshot for both streams. To check equality
+independently, `verify-spo` reopens the image and compares the complete
+reconstructed SPO stream record by record against the original after
+deduplication. Ordered stream equality plus the POS reconstruction
+argument proves graph equality. That extra read and traversal are
+separate work. If both supplied streams omit the same data, there is
+no outside completeness oracle.
+
+**Costs.** The first scan is linear in the input and the number of
+heads H. A contiguous subject domain maps by subtraction. Domains
+within sixteen IDs per subject use one membership bit per ID in range
+and one 32-bit rank counter per word. Wider domains binary search the
+packed IDs. The second scan costs at most O(N log(S+1) + N log(G+1)
++ C log(U+1)) with S subjects, G isolated giants and U the largest
+number of heads beginning at a rank. Dense lookup removes the first
+logarithm. Checking a singleton run directly removes its head search.
+Label catalog reversal still merges P object lists in O(D log(P+1)).
+Cycle construction, rank tables and link assembly are linear in their
+sizes. This avoids external sorting of tokens. Any missing input order
+must be produced and its full cost included.
+
+During owner discovery the principal live arrays contain 8S bytes of
+IDs, 8S of stack roots and pending counts, 12H of head records and
+O(cap) labels and starts. The ID rank accelerator uses at most
+12⌈16S/64⌉ bytes plus 4G for giant IDs. During posting emission the
+head lookup uses 4(S+1) bytes and 4H cursor bytes. Label boundaries
+use 8⌈C/64⌉ bytes until packed. These logical lengths exclude vector
+slack, reallocation peaks, the resident output, cycle construction,
+the opposite catalog heap and source-reader buffers. No scratch file
+is opened by the conversion. The two scans together read 48N raw
+bytes for distinct headerless input files. Their storage or the
+producer's physical reads are additional to the destination.
+
+**Commands.** From the radical directory, `native` consumes physical
+[P,O,S] records and `pair` consumes canonical [S,P,O] records ordered
+by POS. Either input alone may be `-` for a pipe. The first file is
+always canonical SPO. The two build commands below are alternatives.
+Each output path must be new.
+
+```sh
+rustc +1.100.0 --edition=2021 -O -D warnings study/ingest.rs -o "$OUT/ingest"
+"$OUT/ingest" native file "$SPO" 65536 "$PHYSICAL_POS" "$OUT/native.image"
+"$OUT/ingest" pair file "$SPO" 65536 "$CANONICAL_POS" "$OUT/pair.image"
+"$OUT/ingest" verify-spo file "$SPO" 65536 unused "$OUT/native.image"
+```
+
+**Fixed controls.** Repeat the six synthetic million-row sources, GO
+and citations from the earlier ingest ledger, then the split-skew 10M
+case from the routing ledger. The local controls have no native POS
+reader. In a separate process, `prepare` therefore collects the entire
+input, sorts physical [P,O,S] rows in memory and persists 24N bytes.
+Record preparation, migration and independent validation peaks separately.
+Require image SHA-256 and all disjoint size fields to match the archived
+stitched reverse build. Verify all six orders through one million triples
+and full streaming SPO equality on the ten-million-row case. No timing
+selection or exclusion of failed cases.
+
+```sh
+python3 -B study/fixtures/migration.py "$OUT/panel.jsonl" --exe "$OUT/ingest" --sources "$SOURCE"
+python3 -B study/fixtures/migration.py "$OUT/large.jsonl" --exe "$OUT/ingest" --large --rows "$SPO"
+```
