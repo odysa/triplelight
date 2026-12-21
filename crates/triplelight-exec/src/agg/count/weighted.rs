@@ -272,7 +272,7 @@ impl<'a, S: Snapshot + ?Sized> Execution<'a, S> {
         let mut values = Buffer::new(self.budget)?;
         let mut mass = 0;
         let mut tree = relation.compile(self.graph, root, self.budget);
-        self.run.visit(&mut tree, &mut |_, key, n| {
+        self.run.roots(self.graph, &mut tree, &mut |_, key, n| {
             values.push((key, u64::try_from(n).ok()?))?;
             mass += n;
             Some(())
@@ -319,21 +319,22 @@ impl<'a, S: Snapshot + ?Sized> Execution<'a, S> {
             .iter()
             .map(|arm| arm.compile(self.graph, plan.root, self.budget))
             .collect();
-        self.run.visit(&mut tree, &mut |state, id, mut weight| {
-            let mut bound = plan.mandatory.variables();
-            for (arm, rel) in arms.iter_mut().zip(&plan.optional) {
-                let n = state.at(arm, id);
-                if n != 0 {
-                    bound |= rel.variables();
-                    weight = weight.saturating_mul(n);
+        self.run
+            .roots(self.graph, &mut tree, &mut |state, id, mut weight| {
+                let mut bound = plan.mandatory.variables();
+                for (arm, rel) in arms.iter_mut().zip(&plan.optional) {
+                    let n = state.at(arm, id);
+                    if n != 0 {
+                        bound |= rel.variables();
+                        weight = weight.saturating_mul(n);
+                    }
                 }
-            }
-            visit(Group {
-                key: id,
-                weight,
-                bound,
+                visit(Group {
+                    key: id,
+                    weight,
+                    bound,
+                })
             })
-        })
     }
 
     fn output(

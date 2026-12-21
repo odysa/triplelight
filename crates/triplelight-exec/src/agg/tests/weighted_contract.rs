@@ -94,11 +94,19 @@ fn number(n: u64) -> Option<Term> {
 fn count_arms() {
     let Ok(arm) = std::env::var("TL_TEST_FACTOR_CHILD") else {
         let test = std::thread::current().name().unwrap().to_owned();
-        for arm in ["off", "invalid", "rows", "factor"] {
+        for arm in ["off", "invalid", "rows", "factor", "cursor"] {
             let output = Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", &test, "--nocapture"])
                 .env("TL_TEST_FACTOR_CHILD", arm)
-                .env("TL_FACTOR_COUNT", arm)
+                .env(
+                    "TL_FACTOR_COUNT",
+                    if arm == "cursor" { "factor" } else { arm },
+                )
+                .env(
+                    "TL_REPR_INTERSECT",
+                    if arm == "cursor" { "cursor" } else { "packed" },
+                )
+                .env_remove("TL_REPR_LOG")
                 .output()
                 .unwrap();
             assert!(
@@ -111,6 +119,10 @@ fn count_arms() {
         }
         return;
     };
+    if arm == "cursor" {
+        ordered_kernel(&fixture(), false);
+        return;
+    }
     let expected = match arm.as_str() {
         "factor" => Some("weighted-count"),
         "rows" => Some("count-rows"),
@@ -215,6 +227,7 @@ fn count_arms() {
         overflow_and_zero();
         budget_fallback(&snap);
         abort_and_recover(&snap);
+        ordered_kernel(&snap, true);
         exhaustive();
     }
 }
@@ -434,13 +447,22 @@ fn endpoint_weights_reservations_and_refusal() {
 // Fail only after a positive prefix of the source factor was read. The
 // caller must drop staging buffers, report the interruption, and allow
 // the same worker to execute another query with the original budget.
-struct InterruptedSnapshot<'a> {
+#[derive(Clone, Copy, PartialEq)]
+enum Access {
+    FailingSeek,
+    FailingTail,
+    Refused,
+    Ordered,
+}
+
+struct Reader<'a> {
+    access: Access,
     graph: &'a MemSnap,
     calls: std::sync::atomic::AtomicUsize,
     cancel: Option<&'a crate::Interrupt>,
 }
 
-impl Dictionary for InterruptedSnapshot<'_> {
+impl Dictionary for Reader<'_> {
     fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> {
         self.graph.lookup(term)
     }
@@ -452,7 +474,7 @@ impl Dictionary for InterruptedSnapshot<'_> {
     }
 }
 
-impl Snapshot for InterruptedSnapshot<'_> {
+impl Snapshot for Reader<'_> {
     fn scan<'a>(
         &'a self,
         perm: Perm,
@@ -469,10 +491,11 @@ impl Snapshot for InterruptedSnapshot<'_> {
         prefix: &[TermId],
         target: TermId,
     ) -> Result<Option<TermId>, StorageError> {
-        if self
-            .calls
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-            == 3
+        if self.access == Access::FailingSeek
+            && self
+                .calls
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+                == 3
         {
             if let Some(i) = self.cancel {
                 i.cancel();
@@ -482,14 +505,61 @@ impl Snapshot for InterruptedSnapshot<'_> {
         }
         self.graph.seek(perm, prefix, target)
     }
+
+    fn intersect_tails(
+        &self,
+        lists: &[(Perm, [TermId; 2])],
+        check: &dyn Fn(),
+        mut emit: Option<&mut dyn FnMut(TermId)>,
+    ) -> Result<Option<u64>, StorageError> {
+        if self.access == Access::FailingSeek {
+            return Ok(None);
+        }
+        self.calls
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if self.access == Access::Refused {
+            return Ok(None);
+        }
+        let [(perm, prefix), rest @ ..] = lists else {
+            return Ok(None);
+        };
+        let mut delivered = 0;
+        for row in self.graph.range(*perm, prefix) {
+            check();
+            let id = row[2];
+            if rest
+                .iter()
+                .all(|(p, h)| self.graph.range(*p, h).iter().any(|r| r[2] == id))
+            {
+                if let Some(f) = &mut emit {
+                    f(id);
+                }
+                delivered += 1;
+                if self.access == Access::FailingTail {
+                    if let Some(i) = self.cancel {
+                        i.cancel();
+                        check();
+                    }
+                    return Err(StorageError::other("injected prefix failure"));
+                }
+            }
+        }
+        Ok(Some(delivered))
+    }
 }
 
 fn abort_and_recover(snap: &MemSnap) {
     let budget = MemoryBudget::new(1 << 20);
     let text = format!("SELECT (COUNT(*) AS ?n) WHERE {{ {SOURCE} {TARGET} }}");
-    for cancelled in [false, true] {
+    for (access, cancelled) in [
+        (Access::FailingSeek, false),
+        (Access::FailingSeek, true),
+        (Access::FailingTail, false),
+        (Access::FailingTail, true),
+    ] {
         let interrupt = crate::Interrupt::new();
-        let guarded = InterruptedSnapshot {
+        let guarded = Reader {
+            access,
             graph: snap,
             calls: std::sync::atomic::AtomicUsize::new(0),
             cancel: cancelled.then_some(&interrupt),
@@ -514,6 +584,47 @@ fn abort_and_recover(snap: &MemSnap) {
         assert_eq!(
             sorted_rows(query_with(snap, &text, &clean).unwrap()),
             vec![vec![number(9)]]
+        );
+        assert_eq!(budget.used(), 0);
+    }
+}
+
+fn ordered_kernel(snap: &MemSnap, direct: bool) {
+    let budget = MemoryBudget::new(1 << 20);
+    let text = format!("SELECT (COUNT(*) AS ?n) WHERE {{ {SOURCE} {TARGET} }}");
+    for access in [Access::Ordered, Access::Refused] {
+        let reader = Reader {
+            access,
+            graph: snap,
+            calls: std::sync::atomic::AtomicUsize::new(0),
+            cancel: None,
+        };
+        let opts = Options {
+            memory_budget: Some(&budget),
+            ..Options::default()
+        };
+        let (out, trace) = plan_trace::capture(|| query_with(&reader, &text, &opts).unwrap());
+        assert_eq!(sorted_rows(out), vec![vec![number(9)]]);
+        let accepted = direct && access == Access::Ordered;
+        let stage = trace
+            .iter()
+            .find(|t| t.contains("strategy=weighted-endpoints "))
+            .unwrap();
+        assert!(stage.contains("source_mass=3 target_mass=3"), "{stage}");
+        if accepted {
+            assert!(
+                stage.contains("tail_intersections=2 tail_keys=4 cursor_fallbacks=0"),
+                "{stage}"
+            );
+        } else {
+            assert!(
+                stage.contains("tail_intersections=0 tail_keys=0 cursor_fallbacks=2"),
+                "{stage}"
+            );
+        }
+        assert_eq!(
+            reader.calls.load(std::sync::atomic::Ordering::Relaxed),
+            if direct { 2 } else { 0 }
         );
         assert_eq!(budget.used(), 0);
     }

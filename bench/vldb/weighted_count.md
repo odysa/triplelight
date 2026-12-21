@@ -25,7 +25,11 @@ flowchart LR
   Q[SPARQL Group] --> A{Policy and eligibility}
   A -->|Off or declined| D[Existing dispatch]
   A -->|Rows| E[Enumerate all group members]
-  A -->|Factor| U[Bind one variable by ordered prefix intersection]
+  A -->|Factor| I{Static root prefixes}
+  I -->|Accepted| R[Storage tail intersection]
+  I -->|Declined or dynamic| S[Ordered cursor seeks]
+  R --> U[Distinct root IDs]
+  S --> U
   U --> W[Sum within each component and multiply across components]
   W --> C[Global COUNT or one result per root]
   W --> F[Two independent weighted endpoint domains]
@@ -90,6 +94,19 @@ Run each policy in a new process. The process reads `TL_FACTOR_COUNT` once.
 Absent, unknown and `off` use the original dispatch. `rows` forces actual
 group member rows for supported shapes and `factor` requests weighted
 execution. Existing `Options::count_pushdown = false` disables both.
+The follow-up adapter uses the common `bgp::planned_intersection` helper
+from the planner stack through `14488ebf`. `TL_REPR_INTERSECT=cursor` forces
+ordinary seeks, `packed` asks the reader and `auto` invokes the directory
+cost model. A reader can decline before emitting any key. There is no
+fallback to cursors after partial emission or a storage error. At most eight
+static prefixes are submitted in one call. A singleton requires a reader
+that supports single-list visits. Use `TL_PACKED_TAIL=full` with the disk
+reader. Further reader switches and index format determine its capability.
+`tail_intersections` and `tail_keys` count completed calls and returned IDs.
+`cursor_fallbacks` combines policy skips and reader refusals. None of these
+counters proves a particular byte format was read. Inspect storage counters
+as well. The local contract tests use a deterministic reader substitute.
+
 Use `TRIPLELIGHT_TRACE_PLAN=1` only in separate diagnostic runs.
 `materialized_rows` measures group members passed to aggregation, excluding
 final aggregate rows, cursor batches and weighted entries. `out` gives the
