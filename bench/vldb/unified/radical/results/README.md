@@ -1,0 +1,319 @@
+# Subject grammar, first training run
+
+[The protocol](../../../../../docs/unified-radical.md) and driver were
+committed in 7a591bde54cb198036cb67b7ad0a791ccf6a2644. The original
+[ledger](balanced-1m.gz) retains all process results and samples. The
+[summary](balanced-1m.json) is generated directly from the ledger.
+
+**Shared-host structural diagnostics.** All 48 processes completed and
+each of 288 complete ordered scans on reopened images agreed with a
+separately sorted input. Sampled answer sums also matched across all
+three indexes. There were 42 synthetic processes and six structural-only
+real observations. The synthetic controls use two mirrored starts. Small
+timing samples and contention limit conclusions.
+
+## Synthetic sets with one million triples
+
+Columns give grammar token and production counts, serialized bytes per
+triple for all three layouts, and median time in milliseconds to build
+the balanced grammar from sorted IDs. The last two layouts are restarted
+front-coded independent permutations. No term dictionary is included.
+
+| Graph | Tokens | Productions | Grammar | Three | Six | Grammar build ms |
+|---|---:|---:|---:|---:|---:|---:|
+| identical | 16 | 1 | 0.00024 | 7.992 | 15.985 | 12.6 |
+| cluster | 152,496 | 64,212 | 1.90602 | 9.049 | 18.055 | 31.3 |
+| stripe | 1,000,000 | 62,500 | 5.24523 | 10.770 | 20.636 | 78.6 |
+| five | 504,832 | 31,552 | 3.65358 | 9.542 | 18.845 | 52.2 |
+| hub | 875,002 | 62,501 | 10.09596 | 13.860 | 27.841 | 122.0 |
+| random | 1,000,000 | 62,500 | 9.90646 | 15.392 | 31.035 | 118.1 |
+| wide | 1,000,000 | 62,500 | 15.40646 | 16.898 | 34.426 | 118.5 |
+
+The identical-star case is an extreme. One rule covers 62,500 consecutive
+subjects, giving a 243-byte index. Moving from clusters to stripes changes
+token count by a factor of 6.56 while preserving the shared labels'
+frequencies. No choice of ordered binary grouping can recover the stripes.
+The random case shares no labels. Its space advantage over three front-coded
+copies comes from the packed representation and navigation choices alone.
+Wide IDs cost another 5.5 bytes per triple.
+
+The grammar's costs can outweigh its storage reduction. On random data
+its median build took 118 ms against 91 ms for three orders. Its full
+PSO scan took 269 ms against 8.5 ms for six orders. The heap inserts a
+position per returned row and may need hundreds of thousands of initial
+streams. For clusters, forward access took a median 1,562 ns against
+542 ns for either permutation control. In contrast, counting the
+intersection of two reverse probes took a median 708 ns against 5,354 ns
+for three orders. The largest whole-process peak for the grammar was
+about 225 MiB, including the oracle. See the summary for all counters,
+timing quantiles, first and repeat process outputs and cases that regress.
+
+## Structural observations on training dumps
+
+The supplied GO-basic subset has 71,496 triples. The citation graph has
+352,807. Both use the same term IDs, dictionary bytes and duplicate
+semantics as their supplied native store. Native totals count the
+production manifest. The prototype adds only the unchanged dictionary
+to its own complete image and lacks production transaction facilities.
+Source and dictionary hashes are in the ledger. No real timing comparison
+is made here.
+
+| Graph | Tokens / triples | Grammar image B/t | Charged transpose B/t | Grammar + dictionary B/t | Native total B/t |
+|---|---:|---:|---:|---:|---:|
+| GO-basic subset | 0.92917 | 8.5863 | 2.7407 | 11.6568 | 15.4046 |
+| Citations | 0.99290 | 4.5884 | 2.0349 | 5.0284 | 10.2387 |
+
+Token reduction accounts for at most 7.08% and 0.71% of the original
+edge count respectively. The byte savings cannot be attributed to
+factoring from these comparisons. The next experiment needs a matched
+flat layout with the same packed label catalog and no factoring.
+
+Three two-arm aggregate calls produce total multiplicities 22,635 and
+34,686,525. The grammar reconstructed zero full triples, but its logical
+read meter recorded 17,866,104 and 8,542,776 bytes. The three-order
+control reconstructed 214,488 and 1,058,421 triples and charged 2,946,129
+and 4,336,248 logical bytes. The counters use different physical units
+within each encoding and include repeated accesses. A low row count
+does not imply low byte traffic.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/ledger.py results/balanced-1m.gz | cmp - results/balanced-1m.json
+```
+
+## Matched grouping ablation
+
+The second [ledger](local-1m.gz) and [summary](local-1m.json) cover the
+same 48 processes and 288 ordered scans at revision
+b07065fb0f1e300efeaaf1852676896c540b292b. All finished and agreed.
+All layouts use the same dictionary, ID order, packed label catalog,
+bidirectional posting maps and query code. Flat suppresses sharing.
+Balanced intersects siblings. Local selects ordered trees within fixed
+windows of up to 32 subjects. Selection and grouping are included in
+each build. No layout reorders the triples to improve clustering.
+
+| Graph | Flat B/t | Balanced B/t | Local B/t | Build ms flat / balanced / local |
+|---|---:|---:|---:|---:|
+| identical | 2.65653 | 0.00024 | 0.00024 | 65.5 / 16.5 / 22.8 |
+| cluster | 5.24523 | 1.90602 | 1.84455 | 76.1 / 34.2 / 50.3 |
+| stripe | 5.24523 | 5.24523 | 5.24523 | 75.8 / 86.3 / 97.8 |
+| five | 5.85647 | 3.65358 | 2.29531 | 68.0 / 64.1 / 116.8 |
+| hub | 10.37720 | 10.09596 | 10.09596 | 118.7 / 113.3 / 119.5 |
+| random | 9.90646 | 9.90646 | 9.90646 | 116.7 / 119.5 / 129.6 |
+| wide | 15.40646 | 15.40646 | 15.40646 | 108.4 / 122.2 / 127.7 |
+| GO-basic subset | 7.19698 | 8.58626 | 8.37153 | structural only |
+| Citations | 4.42831 | 4.58844 | 4.57606 | structural only |
+
+Bytes per triple exclude the identical dictionary. Each synthetic build
+time is the median across two process starts on a shared host.
+The short runs of five subjects are the best case for changing grouping.
+Local reduces 504,832 tokens to 226,176 while building 82% more slowly
+than balanced. The random graph pays for grouping with no benefit.
+
+**Both real layouts are smaller with sharing disabled.** Local reduces
+the GO-basic token count from 71,496 to 62,025 and the citation count from
+352,807 to 347,040. Introducing non-singleton groups makes their boundaries
+and parent links explicit. The extra bytes outweigh the drop in token
+count. The flat layout plus dictionary costs 10.26751 and 4.86822 B/t,
+respectively. Minimizing token count alone is a poor storage objective
+on these graphs.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/ledger.py results/local-1m.gz | cmp - results/local-1m.json
+```
+
+## Single incidence mapping
+
+At revision 8b645a5fffced97ff1c4fdc11a8093519c2375fa the third
+[ledger](cycles-1m.gz) and [summary](cycles-1m.json) compare six variants.
+All 96 processes and 576 full reopened scans succeeded. The two single
+directions have identical serialized sizes in this sample. A permutation
+and its inverse have the same cycle lengths. Packed shortcut distributions
+can differ on other instances.
+
+| Graph | Balanced two maps | Balanced single | Flat two maps | Flat single |
+|---|---:|---:|---:|---:|
+| identical | 0.00024 | 0.00028 | 2.65653 | 2.96297 |
+| cluster | 1.90602 | 1.66475 | 5.24523 | 3.93278 |
+| stripe | 5.24523 | 3.93277 | 5.24523 | 3.93277 |
+| five | 3.65358 | 2.92300 | 5.85647 | 4.41902 |
+| hub | 10.09596 | 8.61944 | 10.37720 | 8.68975 |
+| random | 9.90646 | 8.21902 | 9.90646 | 8.21902 |
+| wide | 15.40646 | 13.71900 | 15.40646 | 13.71900 |
+| GO-basic subset | 8.58626 | 7.22408 | 7.19698 | 5.73108 |
+| Citations | 4.58844 | 3.52389 | 4.42831 | 3.35621 |
+
+Index B/t includes all framing and shortcuts. Adding the unchanged
+dictionary to the flat single layout gives 8.80161 B/t for GO-basic
+and 3.79612 for citations. Their sampled predecessor arrays consume
+9,504 and 52,392 bytes, respectively. The flat single layout pays more
+on identical neighborhoods, as predicted for a dense incidence matrix.
+
+**Inverse lookup is expensive.** The following shared-host medians
+use the balanced grammar. F and R indicate the direction of the direct
+slot map. Forward and reverse report complete adjacency calls. The
+intersection column counts common subjects without emitting them.
+
+| Graph | Map | Forward ns | Reverse ns | Intersection ns | Star ms | Open ms |
+|---|---|---:|---:|---:|---:|---:|
+| cluster | both | 1,042 | 1,042 | 417 | 3.55 | 7.99 |
+| cluster | F | 2,792 | 3,459 | 5,020 | 44.54 | 67.71 |
+| cluster | R | 5,250 | 2,000 | 2,292 | 96.79 | 68.94 |
+| stripe | both | 584 | 1,625 | 1,959 | 4.65 | 14.88 |
+| stripe | F | 1,709 | 84,916 | 164,584 | 76.46 | 587.95 |
+| stripe | R | 7,479 | 33,542 | 65,042 | 286.84 | 634.11 |
+| random | both | 792 | 209 | 583 | 4.66 | 55.18 |
+| random | F | 667 | 625 | 2,708 | 4.90 | 693.54 |
+| random | R | 7,312 | 375 | 875 | 165.93 | 640.75 |
+
+On stripes, the F map reduces bytes by 25% but reads 20,999,168
+logical bytes for 127 reverse probes, against 748,200 with two maps.
+Even the R version reads 8,764,392 bytes. Its direct slot lookup still
+has to recover a head by binary search. Random labels each have exactly
+one owner, removing this search for the forward direction. The F version
+then reads exactly the same number of logical bytes as two maps on
+forward probes and star counts, despite timing variation. Opening
+validates every incidence, so the cost of an inverse walk is paid at
+least once per token.
+
+On the flat GO-basic layout, the F map raises logical reads for the
+three two-arm counts from 13,629,552 to 97,040,016. The R map raises
+them to 253,836,504. All three versions emit the same bag count and
+reconstruct zero full triples. The storage reduction fails to guarantee
+an execution benefit.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/ledger.py results/cycles-1m.gz | cmp - results/cycles-1m.json
+```
+
+## Maximal runs and crossing spans
+
+At c6d131051503932d359704755e9eab5ae11330ba the fourth
+[ledger](runs-1m.gz) and [summary](runs-1m.json) add shifted
+neighborhoods and complementary prefix and suffix labels. All 120
+processes and 720 ordered scans of reopened images agreed.
+Index bytes per triple below exclude the unchanged dictionary.
+The single column gives the maximal-run layout with one incidence
+mapping. Both orientations had identical bytes in this sample.
+
+| Graph | Flat | Balanced | Local | Runs | Single |
+|---|---:|---:|---:|---:|---:|
+| identical | 2.65653 | 0.00024 | 0.00024 | 0.00024 | 0.00028 |
+| cluster | 5.24523 | 1.90602 | 1.84455 | 1.55714 | 1.33650 |
+| stripe | 5.24523 | 5.24523 | 5.24523 | 5.24523 | 3.93277 |
+| five | 5.85647 | 3.65358 | 2.29531 | 1.80333 | 1.51262 |
+| hub | 10.37720 | 10.09596 | 10.09596 | 10.09596 | 8.61944 |
+| random | 9.90646 | 9.90646 | 9.90646 | 9.90646 | 8.21902 |
+| wide | 15.40646 | 15.40646 | 15.40646 | 15.40646 | 13.71900 |
+| shift | 4.55363 | 2.00088 | 1.96955 | 0.75042 | 0.64889 |
+| cuts | 2.63871 | 0.04768 | 0.04768 | 0.01923 | 0.01700 |
+| GO-basic subset | 7.19698 | 8.58626 | 8.37153 | 9.07233 | 7.69706 |
+| Citations | 4.42831 | 4.58844 | 4.57606 | 4.67953 | 3.62629 |
+
+For each selected synthetic family, the first value below is balanced
+and the second is maximal runs. Each has two incidence maps. Times are
+medians on a shared machine. Build and complete SPO scans use two
+measurements per cell. The weighted star count uses six.
+
+| Graph | Tokens | Build ms | Star ms | Forward ns | Full SPO ms |
+|---|---:|---:|---:|---:|---:|
+| cluster | 152,496 / 128,500 | 29.58 / 27.36 | 3.48 / 3.24 | 834 / 833 | 25.50 / 25.68 |
+| five | 504,832 / 200,000 | 49.39 / 30.28 | 2.33 / 0.98 | 750 / 583 | 20.63 / 16.45 |
+| shift | 243,039 / 58,838 | 40.72 / 19.28 | 6.15 / 2.24 | 980 / 1,062 | 31.38 / 55.78 |
+| cuts | 9,977 / 1,999 | 7.73 / 5.94 | 0.14 / 0.13 | 6,250 / 27,542 | 24.05 / 59.20 |
+
+Shift and cuts require crossing mode. On the cut construction every
+subject participates in 1,000 runs. Its 127 forward probes inspect
+12,489,336 logical bytes against 1,983,088 for balanced. Reverse
+intersection counts took 167 ns against 250 ns and the weighted sweep
+still uses no reconstructed triples. On wide, the sort of all one
+million runs raises peak process RSS from 222 to 255 MiB.
+
+**Real inputs again favor the flat layout.** On the ontology the run
+count falls from 66,432 to 61,418. Navigation rises from 69,280 to
+117,392 bytes. The citation graph saves only 3,705 tokens and spends
+37,416 more navigation bytes. Three aggregate calls on GO-basic now
+inspect 31,701,360 logical bytes against 17,866,104 for balanced.
+The run token optimum is a poor default on these graphs. Layout
+selection should price both link metadata and the cost of losing the
+ancestor-only execution path.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/ledger.py results/runs-1m.gz | cmp - results/runs-1m.json
+```
+
+## Positive reachability, including setup
+
+The [weighted traversal ledger](path-weighted.gz) and
+[summary](path-weighted.json) use e26bd03b84a26020d9a1d2e15719cc3a9d8151c4.
+All 440 method observations from 70 processes matched independent
+positive DFS. For each paired cell below the first number is indexed
+BFS on the reopened maximal-run grammar, and the second is the
+grammar-derived graph with SCC discovery and weighted propagation.
+Both use two incidence maps. There are two starts per synthetic cell on
+a shared machine. The method ordering reverses on the second start.
+These small-sample medians characterize contrasting cases and cannot
+establish production performance.
+
+| Graph | One edge ms | Both sampled ms | One target ms | BFS rows, both | Direct tokens | Graph arcs |
+|---|---:|---:|---:|---:|---:|---:|
+| complete | 0.009 / 0.048 | 1.742 / 0.050 | 0.058 / 0.044 | 31,776 | 1,024 | 3 |
+| layers | 0.009 / 0.423 | 261.755 / 0.431 | 7.098 / 0.448 | 8,505,345 | 8,192 | 637 |
+| shift | 0.015 / 1.327 | 579.875 / 1.339 | 3.625 / 1.338 | 8,259,521 | 4,159 | 41,085 |
+| islands | 0.009 / 0.211 | 4.876 / 0.203 | 0.056 / 0.213 | 131,072 | 4,096 | 318 |
+| chain | 0.023 / 28.415 | 445.673 / 28.462 | 9.824 / 21.708 | 1,079,297 | 65,536 | 327,677 |
+| sparse | 0.011 / 9.200 | 193.906 / 12.294 | 3.880 / 8.401 | 1,180,488 | 65,524 | 131,070 |
+
+The direct solver reconstructed zero full triples and rebuilt its
+graph for every request. Indexed BFS won every direct-edge query
+above. The largest setup bound here was 48,759,768 bytes for the
+sampled chain. Its segment graph has five times as many arcs as
+original edges. On complete, the direct solver with flat storage
+took **more** time than indexed BFS for the sampled endpoint product.
+The complete source was already a single rule in the grouped layouts.
+
+Disconnected island endpoints yielded zero with both methods. The
+solver used 4,096 tokens and built 318 arcs, then retired all components
+without mask propagation. Its median time was 0.320 ms against 3.823
+ms for indexed BFS. With just one target on the same graph, the indexed
+method answered the negative query faster.
+
+In the real structural cases, sampling both sides produced 2,906
+weighted matches on citations and none on GO-basic. The indexed
+citation traversal reconstructed 3,862,414 triples and charged
+697,258,016 logical bytes. The solver read 346,597 incidence tokens
+and charged 14,593,688 index bytes. It built 460,531 arcs and applied
+92,801 live mask ORs. On GO-basic the indexed traversal reconstructed
+438 triples and charged 815,776 bytes. The direct projection read
+48,312 tokens and charged 6,175,120 bytes. Its 231,823 arcs yielded no
+live component. Logical reads omit temporary graph accesses and
+therefore cannot establish elapsed-time improvements.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/paths.py results/path-weighted.gz | cmp - results/path-weighted.json
+```
+
+## Exact paired citation demand
+
+The [paired citation receipt](citations-demand.json) verifies the entire
+352,807-row dump against 27,771 sorted bracketed IRIs. The two supplied
+VALUES arms include duplicate and absent IDs. The 42 distinct demands
+produce 30 distinct matching pairs with total multiplicity 42. Every
+layout agrees with the independent Python and Rust oracles.
+The balanced direct solver reads 350,302 stored tokens, constructs
+462,347 arcs and propagates over 88,402 live arcs. It charges 14,606,320
+logical index bytes and 44,038,440 bytes of scratch capacity. Indexed
+BFS reconstructs 1,190,675 triples and charges 152,558,760 index bytes.
+The direct route reconstructs no triples. Its substantial setup means
+this comparison alone gives no reason to prefer it over a selective
+bidirectional meet algorithm. No timing or HTTP result is inferred.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/paths.rs -o "$OUT/paths"
+python3 -B study/paired.py "$SOURCE" "$OUT/paths" | cmp - results/citations-demand.json
+```

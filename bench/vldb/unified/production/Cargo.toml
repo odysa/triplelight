@@ -1,0 +1,23 @@
+[package]
+name = "production"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[features]
+# The upstream term parser is also compiled by the RDF 1.2 workspace.
+# The benchmark's relation binding still accepts only RDFSNAP4/6.
+rdf-12 = ["triplelight-core/rdf-12", "triplelight-storage/rdf-12", "triplelight-rdf/rdf-12"]
+
+[dependencies]
+rayon = "1.12"
+sha2 = "0.11"
+triplelight-core = { path = "../../../../crates/triplelight-core" }
+triplelight-storage = { path = "../../../../crates/triplelight-storage" }
+triplelight-rdf = { path = "../../../../crates/triplelight-rdf" }
+serde_json = "1"
+zstd = { version = "0.13", default-features = false }

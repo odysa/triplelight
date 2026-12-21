@@ -1,0 +1,351 @@
+//! Endpoint navigation stays in ordinal space. Only emission translates
+//! selected columns back into external u64 IDs.
+use super::bits::Span;
+use super::{reverse::Reverse, Relation};
+use crate::contract::{Order, Triple, Work};
+
+pub(super) fn want_pair_seek() -> bool {
+    static PAIR: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *PAIR.get_or_init(|| std::env::var("TL_SUCCINCT_SEEK").as_deref() == Ok("pair"))
+}
+
+pub(super) enum Tail {
+    Objects(Span),
+    Subjects(Reverse),
+    Predicates { subject: usize, object: usize },
+}
+
+type RowSink<'a> = dyn FnMut([usize; 3], &mut Work) -> bool + 'a;
+type IdSink<'a> = dyn FnMut(usize, &mut Work) -> bool + 'a;
+
+impl Relation {
+    /// Recover (s,p) without needing either label as a hint.
+    pub(super) fn endpoints(&self, terminal: usize, w: &mut Work) -> (usize, usize) {
+        let (_, e) = self.objects.back(terminal, w);
+        let r = self.edges.owner(e, w);
+        self.label(r, w)
+    }
+
+    pub(super) fn label(&self, r: usize, w: &mut Work) -> (usize, usize) {
+        let (p, g) = self.predicates.back(r, w);
+        (self.subjects.owner(g, w), p)
+    }
+
+    pub(super) fn p_rows(&self, p: usize, w: &mut Work) -> Span {
+        self.predicates.map(0..self.subjects.len(), p, w)
+    }
+
+    fn o_occurrences(&self, o: usize, w: &mut Work) -> Span {
+        self.objects.map(0..self.edges.len(), o, w)
+    }
+
+    fn sp(&self, s: usize, p: usize, w: &mut Work) -> Option<Span> {
+        let groups = self.subjects.group(s, w);
+        let selected = self.predicates.map(groups, p, w);
+        (!selected.is_empty()).then(|| self.edges.group(selected.start, w))
+    }
+
+    /// The two adjacent weighted cuts test the candidate without an
+    /// inverse walk. Only an actual greater successor needs selection.
+    fn subject_successor(&self, s: usize, p: usize, o: usize, w: &mut Work) -> Option<usize> {
+        let groups = self.subjects.group(s, w);
+        let selected = self.predicates.map(groups, p, w);
+        let start = if selected.is_empty() {
+            self.objects
+                .boundary(self.edges.cut(selected.start, w), o, w)
+        } else {
+            let edges = self.edges.group(selected.start, w);
+            let span = self.objects.map(edges, o, w);
+            if !span.is_empty() {
+                return Some(s);
+            }
+            span.start
+        };
+        if s + 1 == self.domain[0].len() {
+            return None;
+        }
+        let end = self.predicates.boundary(self.subjects.len(), p, w);
+        let last = self.objects.boundary(self.edges.cut(end, w), o, w);
+        (start < last).then(|| self.endpoints(start, w).0)
+    }
+
+    fn object_successor(&self, s: usize, p: usize, o: usize, w: &mut Work) -> Option<usize> {
+        let row = self.sp(s, p, w)?;
+        if row.len() == 1 || o == 0 {
+            let first = self.objects.route(row.start, w).0;
+            return (first >= o).then_some(first);
+        }
+        let (rank, hit) = self.objects.lower_rank(row.clone(), o, w);
+        if hit {
+            return Some(o);
+        }
+        let edge = row.start + rank;
+        (edge < row.end).then(|| self.objects.route(edge, w).0)
+    }
+
+    pub(super) fn pair_seek(
+        &self,
+        order: Order,
+        prefix: &[u64],
+        lo: u64,
+        w: &mut Work,
+    ) -> Option<Triple> {
+        let col = order[2];
+        let mut ids = self.fixed(order, prefix, w)?;
+        let start = self.domain[col].lower(lo, w);
+        if start == self.domain[col].len() {
+            return None;
+        }
+        ids[col] = start;
+        let [s, p, o] = ids;
+        let tail = match col {
+            0 => self.subject_successor(s, p, o, w)?,
+            2 => self.object_successor(s, p, o, w)?,
+            _ => unreachable!(),
+        };
+        let mut row = [0; 3];
+        row[order[0]] = prefix[0];
+        row[order[1]] = prefix[1];
+        row[col] = self.domain[col].get(tail, w);
+        w.decoded += 1;
+        Some(row)
+    }
+
+    pub(super) fn contains(&self, [s, p, o]: [usize; 3], w: &mut Work) -> bool {
+        self.sp(s, p, w)
+            .is_some_and(|edges| !self.objects.map(edges, o, w).is_empty())
+    }
+
+    pub(super) fn degree(&self, col: usize, id: usize, w: &mut Work) -> usize {
+        match col {
+            0 => self
+                .subjects
+                .group(id, w)
+                .map(|i| {
+                    let (_, r) = self.predicates.route(i, w);
+                    self.edges.group(r, w).len()
+                })
+                .sum(),
+            1 => self.edges.expand(self.p_rows(id, w), w).len(),
+            2 => self.o_occurrences(id, w).len(),
+            _ => unreachable!(),
+        }
+    }
+
+    pub(super) fn tail(&self, col: usize, [s, p, o]: [usize; 3], w: &mut Work) -> Option<Tail> {
+        match col {
+            0 => {
+                let edges = self.edges.expand(self.p_rows(p, w), w);
+                Some(Tail::Subjects(Reverse::new(
+                    p,
+                    o,
+                    self.objects.map(edges, o, w),
+                )))
+            }
+            1 => Some(Tail::Predicates {
+                subject: s,
+                object: o,
+            }),
+            2 => self.sp(s, p, w).map(Tail::Objects),
+            _ => unreachable!(),
+        }
+    }
+
+    pub(super) fn cardinality(&self, query: Tail, w: &mut Work) -> usize {
+        match query {
+            Tail::Objects(r) => r.len(),
+            Tail::Subjects(r) => r.len(),
+            Tail::Predicates { .. } => {
+                let mut n = 0;
+                self.enumerate(query, 0..self.domain[1].len(), w, &mut |_, _| {
+                    n += 1;
+                    true
+                });
+                n
+            }
+        }
+    }
+
+    /// A (s,o) query can travel from either end. Both sides are monotone
+    /// in p and each matching p occurs exactly once.
+    pub(super) fn predicates_between(
+        &self,
+        s: usize,
+        o: usize,
+        band: Span,
+        w: &mut Work,
+        emit: &mut IdSink,
+    ) -> bool {
+        let groups = self.subjects.group(s, w);
+        let occurrences = self.o_occurrences(o, w);
+        if groups.len() <= occurrences.len() {
+            for g in groups {
+                let (p, r) = self.predicates.route(g, w);
+                if p >= band.end {
+                    break;
+                }
+                if p < band.start {
+                    continue;
+                }
+                let edges = self.edges.group(r, w);
+                if !self.objects.map(edges, o, w).is_empty() && !emit(p, w) {
+                    return false;
+                }
+            }
+        } else {
+            for y in occurrences {
+                let (subject, p) = self.endpoints(y, w);
+                if p >= band.end {
+                    break;
+                }
+                if subject == s && p >= band.start && !emit(p, w) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    fn object_row(&self, r: Span, band: Span, w: &mut Work, emit: &mut IdSink) -> bool {
+        // Every physical row is strictly increasing. A wavelet range count
+        // is therefore also the exact source position of lower_bound.
+        let start = r.start + self.objects.less(r.clone(), band.start, w);
+        let end = if band.end == self.domain[2].len() {
+            r.end
+        } else {
+            r.start + self.objects.less(r.clone(), band.end, w)
+        };
+        for e in start..end {
+            if !emit(self.objects.route(e, w).0, w) {
+                return false;
+            }
+        }
+        true
+    }
+
+    pub(super) fn enumerate(&self, q: Tail, band: Span, w: &mut Work, emit: &mut IdSink) -> bool {
+        match q {
+            Tail::Objects(r) => self.object_row(r, band, w, emit),
+            Tail::Subjects(r) => self.reverse_band(r, band, w, emit),
+            Tail::Predicates { subject, object } => {
+                self.predicates_between(subject, object, band, w, emit)
+            }
+        }
+    }
+
+    /// Produce sorted (outer_key,p) pairs for SOP and OSP. The leading ID
+    /// is fixed and is never stored in the materialization.
+    fn transpose(
+        &self,
+        leading: usize,
+        id: usize,
+        band: Span,
+        w: &mut Work,
+        emit: &mut RowSink,
+    ) -> bool {
+        let mut pairs = Vec::new();
+        if leading == 0 {
+            for g in self.subjects.group(id, w) {
+                let (p, r) = self.predicates.route(g, w);
+                self.object_row(self.edges.group(r, w), band.clone(), w, &mut |o, _| {
+                    pairs.push((o, p));
+                    true
+                });
+            }
+        } else {
+            for y in self.o_occurrences(id, w) {
+                let (s, p) = self.endpoints(y, w);
+                if band.contains(&s) {
+                    pairs.push((s, p));
+                }
+            }
+        }
+        w.buffered += pairs.len() as u64;
+        w.sorted += pairs.len() as u64;
+        pairs.sort_unstable();
+        for (other, p) in pairs {
+            if !emit(
+                if leading == 0 {
+                    [id, p, other]
+                } else {
+                    [other, p, id]
+                },
+                w,
+            ) {
+                return false;
+            }
+        }
+        true
+    }
+
+    pub(super) fn one(
+        &self,
+        order: Order,
+        id: usize,
+        band: Span,
+        w: &mut Work,
+        emit: &mut RowSink,
+    ) -> bool {
+        match order {
+            [0, 1, 2] => {
+                for g in self.subjects.group(id, w) {
+                    let (p, r) = self.predicates.route(g, w);
+                    if p >= band.end {
+                        break;
+                    }
+                    if p < band.start {
+                        continue;
+                    }
+                    for e in self.edges.group(r, w) {
+                        if !emit([id, p, self.objects.route(e, w).0], w) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            [1, 0, 2] => {
+                let groups = self.subjects.expand(band, w);
+                for r in self.predicates.map(groups, id, w) {
+                    let (s, _) = self.label(r, w);
+                    for e in self.edges.group(r, w) {
+                        if !emit([s, id, self.objects.route(e, w).0], w) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            [1, 2, 0] => {
+                let edges = self.edges.expand(self.p_rows(id, w), w);
+                return self.objects.leaves(edges, &band, w, &mut |o, occ, w| {
+                    self.reverse_band(
+                        Reverse::new(id, o, occ),
+                        0..self.domain[0].len(),
+                        w,
+                        &mut |s, w| emit([s, id, o], w),
+                    )
+                });
+            }
+            [2, 1, 0] => {
+                let cut = |p: usize, w: &mut Work| {
+                    if p == 0 {
+                        0
+                    } else if p == self.domain[1].len() {
+                        self.edges.len()
+                    } else {
+                        self.edges.cut(self.p_rows(p, w).start, w)
+                    }
+                };
+                let edges = cut(band.start, w)..cut(band.end, w);
+                for y in self.objects.map(edges, id, w) {
+                    let (s, p) = self.endpoints(y, w);
+                    if !emit([s, p, id], w) {
+                        return false;
+                    }
+                }
+            }
+            [0, 2, 1] | [2, 0, 1] => return self.transpose(order[0], id, band, w, emit),
+            _ => unreachable!(),
+        }
+        true
+    }
+}
