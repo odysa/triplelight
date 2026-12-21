@@ -31,7 +31,7 @@ fn deterministic_partition_order_and_growth_boundaries() {
     for first in ["narrow", "wide", "together"] {
         for hits in [255, 256, 257, 258, 357, 358, 359] {
             let (left, right) = files(hits);
-            for mode in ["flat", "packed"] {
+            for mode in ["flat", "packed", "guarded"] {
                 let budget = scratch
                     .budget(CAP)
                     .with_inline_packed_spills()
@@ -59,7 +59,7 @@ fn deterministic_partition_order_and_growth_boundaries() {
                         };
                         (write(&left), write(&right))
                     };
-                    probe_pairs(&budget, 3, &[0], &a, &b, || {})
+                    probe_pairs(&budget, 3, &[0], &a, &b, mode == "guarded", || {})
                 });
                 let (status, rows, valid) = match result {
                     Ok(rows) => {
@@ -90,7 +90,7 @@ fn deterministic_partition_order_and_growth_boundaries() {
                 let maximum = match (first, mode) {
                     ("together", _) => 0,
                     ("narrow", "packed") => 256,
-                    ("wide", "packed") => 358,
+                    ("wide", "packed" | "guarded") => 358,
                     _ => 257,
                 };
                 if !valid || (status == "ok") != (hits <= maximum) {

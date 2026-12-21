@@ -33,7 +33,7 @@ impl<'a> Ordered<'a> {
         }
     }
 
-    fn grow(&mut self, width: usize) {
+    fn grow(&mut self, width: usize, margin: u64) {
         let old = self.slots as u128;
         let (maximum, tag) = match self.order {
             Order::Direct { maximum } => (maximum, 0),
@@ -45,7 +45,12 @@ impl<'a> Ordered<'a> {
         // coexist during a resize. Double unless the cap forces less.
         let overlap = charge(self.budget, old * headers);
         let free = self.budget.available() as u128;
-        let room = free / per;
+        // A larger capacity can consume the next partition's index
+        // budget. When another pair follows, copy the flat plan's exact
+        // growth step if it could still append. Only spend the savings
+        // once that plan would have refused this required output.
+        let baseline = free.saturating_sub(margin as u128) / per;
+        let room = if baseline == 0 { free / per } else { baseline };
         let remaining = maximum
             .checked_sub(old)
             .filter(|x| *x > 0)
@@ -74,8 +79,12 @@ impl<'a> Ordered<'a> {
 
     /// The caller holds the charge for one transient merged row.
     pub(super) fn push(&mut self, left: u64, right: u64, row: Row) {
+        self.push_preserving(left, right, row, 0);
+    }
+
+    pub(super) fn push_preserving(&mut self, left: u64, right: u64, row: Row, margin: u64) {
         if self.rows.len() == self.slots {
-            self.grow(row.len());
+            self.grow(row.len(), margin);
         }
         if let Order::Tagged(tags) = &mut self.order {
             tags.push((left, right, self.rows.len()));
