@@ -1,8 +1,8 @@
 //! Temporary workspace for compressed filters. Each debit owns its
 //! original pool's refund counter, even when a scan spans multiple pools.
 use super::{Charge, DiskIndex, Pool, Reservation, tracing};
-use crate::model::Perm;
-use std::{io, iter, sync::OnceLock};
+use crate::{disk_index::reader::TailRange, model::Perm};
+use std::{io, iter, ops::Range, sync::OnceLock};
 
 // Includes two nested 256 KiB coalescing buffers, both optional source
 // windows, candidate and survivor masks, target ranges and frame scratch.
@@ -41,6 +41,29 @@ pub(super) fn lenders(indexes: &[Option<DiskIndex<3>>]) -> &[Option<DiskIndex<3>
 pub(super) struct Workspace([Option<Charge>; Perm::ALL.len()]);
 
 impl DiskIndex<3> {
+    /// A resident target pins only its posting. Charge the independent
+    /// source read until the last callback has returned. Keep the normal
+    /// read cap, clipped only by the total payload of small spans.
+    pub(super) fn prepaid_source(
+        &self,
+        rows: Range<u64>,
+    ) -> io::Result<Option<(TailRange<'static>, Charge)>> {
+        let Some(pool) = &self.packed else {
+            return Ok(None);
+        };
+        let (span, bytes) = self.posting_span(rows, usize::MAX)?;
+        let grant = pool.reserve(bytes, Reservation::Scratch)?;
+        if tracing() {
+            let state = if grant.is_some() {
+                "admitted"
+            } else {
+                "declined"
+            };
+            eprintln!("packed_source state={state} scratch={bytes}");
+        }
+        Ok(grant.map(|(charge, _)| (span, charge)))
+    }
+
     /// Resolve the configured immutable orders to their own admission
     /// pools. The allocator below needs no index, codec or file access.
     pub(super) fn filter_workspace(
