@@ -37,7 +37,7 @@ fn distinct<'a>(input: &'a [Triple], removed: &'a [u64]) -> impl Iterator<Item =
 impl Relation {
     /// Collect local alphabets and route the second pass with predicate
     /// counters. The staging array has only object ordinals, never triples.
-    fn construct(input: &[Triple], budget: usize) -> Self {
+    pub(super) fn construct(input: &[Triple], budget: usize) -> Self {
         let (terminals, removed) = Terminals::factor(input, budget);
         let mut subjects = Vec::new();
         let mut starts = Vec::new();
@@ -98,6 +98,10 @@ impl Relation {
             objects,
             terminals,
         }
+    }
+
+    pub(super) fn decomposition(&self) -> [usize; 3] {
+        self.terminals.as_ref().map_or([0; 3], Terminals::shape)
     }
 
     fn fixed(&self, order: Order, prefix: &[u64], w: &mut Work) -> Option<[usize; 3]> {
@@ -225,6 +229,9 @@ impl Index for Relation {
     }
 
     fn count(&self, order: Order, prefix: &[u64], w: &mut Work) -> u64 {
+        if prefix.is_empty() {
+            return (self.edges.len() + self.decomposition()[2]) as u64;
+        }
         self.base_count(order, prefix, w)
             + self
                 .terminals

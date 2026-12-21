@@ -1,6 +1,7 @@
 //! Same-process reverse-access comparison. Link the production adapter as
 //! an external crate. The succinct implementation itself remains std-only.
 use production::{contract, Production};
+mod frontier;
 #[path = "mod.rs"]
 mod succinct;
 
@@ -115,13 +116,14 @@ struct Group {
 
 /// Queries are generated once, outside every measured region. All answers
 /// use independently populated ordered sets, including absent lower bounds.
-fn workload(rows: &[Triple], count: usize) -> Vec<Group> {
+fn workload(rows: &[Triple], count: usize, ranked: bool) -> Vec<Group> {
     let mut reference = BTreeMap::<_, BTreeSet<_>>::new();
     for &[s, p, o] in rows {
         reference.entry([p, o]).or_default().insert(s);
     }
     let mut heavy: Vec<Pair> = reference.keys().copied().collect();
     heavy.sort_unstable_by_key(|k| (std::cmp::Reverse(reference[k].len()), *k));
+    let ranked_rows = ranked.then(|| heavy.clone());
     heavy.truncate(64);
     assert!(heavy.len() > 1);
     let stars: Vec<_> = rows
@@ -162,6 +164,10 @@ fn workload(rows: &[Triple], count: usize) -> Vec<Group> {
             append("count_overlap", Query::Count([p, o], [q, u]));
         }
     }
+    if let Some(ranks) = ranked_rows {
+        frontier::strata(&ranks, rows, count, &mut choose, &mut append);
+        batches.retain(|name, _| !matches!(*name, "seek_after" | "seek_missing" | "count_self"));
+    }
     batches
         .into_iter()
         .map(|(name, queries)| Group {
@@ -180,12 +186,17 @@ enum Strategy {
     Succinct,
     Array,
     Gallop,
+    Dense,
+    Leaves16,
+    Leaves64,
+    Leaves256,
 }
 
 struct Panel {
     native: Production,
     succinct: Relation,
     lists: Postings,
+    expanded: Option<frontier::Study>,
 }
 
 impl Panel {
@@ -195,6 +206,7 @@ impl Panel {
             Strategy::Succinct => q.index(&self.succinct, w),
             Strategy::Array => q.plain(&self.lists, false),
             Strategy::Gallop => q.plain(&self.lists, true),
+            other => self.expanded.as_ref().unwrap().answer(other, q, w),
         }
     }
 
@@ -223,7 +235,10 @@ impl Panel {
         let total = samples.iter().sum::<u128>();
         samples.sort_unstable();
         let q = |p: usize| samples[(n * p).div_ceil(100) - 1];
-        let bytes = if matches!(arm, Strategy::Succinct) {
+        let bytes = if matches!(
+            arm,
+            Strategy::Succinct | Strategy::Leaves16 | Strategy::Leaves64 | Strategy::Leaves256
+        ) {
             work.read_bytes.to_string()
         } else {
             String::new()
@@ -244,11 +259,27 @@ impl Panel {
     /// order and three-arm seek order rotate through all starting slots.
     fn exercise(&self, groups: &[Group], rounds: usize) {
         println!("round,slot,group,strategy,calls,nonempty,matched,ns,p50_ns,p95_ns,p99_ns,max_ns,read_bytes,native_direct,native_fallback");
-        for round in 0..=rounds {
+        let last = if self.expanded.is_some() {
+            8 * rounds
+        } else {
+            rounds
+        };
+        for round in 0..=last {
             for (i, group) in groups.iter().enumerate() {
                 let mut arms = vec![Strategy::Native, Strategy::Succinct, Strategy::Array];
                 if matches!(group.probes[0].0, Query::Count(..)) {
                     arms.push(Strategy::Gallop);
+                }
+                if self.expanded.is_some() {
+                    arms.extend([
+                        Strategy::Dense,
+                        Strategy::Leaves16,
+                        Strategy::Leaves64,
+                        Strategy::Leaves256,
+                    ]);
+                    if round > rounds * arms.len() {
+                        continue;
+                    }
                 }
                 let first = (round + i) % arms.len();
                 arms.rotate_left(first);
@@ -262,10 +293,14 @@ impl Panel {
 
 fn main() {
     let args: Vec<_> = std::env::args().collect();
-    assert_eq!(args.len(), 5, "reverse_bench rows.bin db probes rounds");
+    let frontier = args.get(5).is_some_and(|a| a == "frontier");
+    assert!(
+        args.len() == 5 || (args.len() == 6 && frontier),
+        "reverse_bench rows.bin db probes rounds [frontier]"
+    );
     let q: usize = args[3].parse().unwrap();
     let rounds: usize = args[4].parse().unwrap();
-    assert!(q > 0 && rounds > 0 && rounds.is_multiple_of(12));
+    assert!(q > 0 && rounds > 0 && (frontier || rounds.is_multiple_of(12)));
     production::set_cache_budget_mb(32).unwrap();
     let bytes = std::fs::read(&args[1]).unwrap();
     assert!(bytes.len().is_multiple_of(24));
@@ -279,15 +314,22 @@ fn main() {
         .collect();
     drop(bytes);
     assert!(rows.windows(2).all(|w| w[0] < w[1]) && rows.iter().flatten().all(|&x| x != 0));
-    let groups = workload(&rows, q);
-    let index = Relation::build(&rows);
+    let groups = workload(&rows, q, frontier);
+    let index = if frontier {
+        Relation::construct(&rows, 0)
+    } else {
+        Relation::build(&rows)
+    };
     let mut image = Vec::new();
     index.write(&mut image).unwrap();
     drop(index);
+    let lists = Postings::build(&rows);
+    let expanded = frontier.then(|| frontier::Study::new(&rows, &lists));
     let panel = Panel {
         native: Production::attach(&args[2]).unwrap(),
         succinct: Relation::open(&image).unwrap(),
-        lists: Postings::build(&rows),
+        lists,
+        expanded,
     };
     println!("# triples={} succinct_bytes={} pos_only_allocated={} cache_mib=32 queries={q} rounds={rounds}",rows.len(),image.len(),panel.lists.bytes());
     drop(image);

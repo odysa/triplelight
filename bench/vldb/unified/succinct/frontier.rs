@@ -1,0 +1,171 @@
+//! Rank strata and specialized bitmap control for reverse_bench.
+use super::{Index, Pair, Postings, Query, Relation, Strategy, Triple, Work};
+
+pub(super) fn strata(
+    ranks: &[Pair],
+    rows: &[Triple],
+    count: usize,
+    choose: &mut dyn FnMut(usize) -> usize,
+    append: &mut dyn FnMut(&'static str, Query),
+) {
+    assert!(
+        ranks.len() > 1025,
+        "rank study requires more than 1025 PO keys"
+    );
+    for (lo, hi, seek, common) in [
+        (0, 16, "seek_r1_16", "count_r1_16"),
+        (16, 64, "seek_r17_64", "count_r17_64"),
+        (64, 256, "seek_r65_256", "count_r65_256"),
+        (256, 1024, "seek_r257_1024", "count_r257_1024"),
+        (1024, ranks.len(), "seek_rest", "count_rest"),
+    ] {
+        for _ in 0..count {
+            let n = hi - lo;
+            let k = choose(n);
+            let a = ranks[lo + k];
+            let b = ranks[lo + (k + 1 + choose(n - 1)) % n];
+            append(seek, Query::Seek(a, rows[choose(rows.len())][0]));
+            append(common, Query::Count(a, b));
+        }
+    }
+    for _ in 0..count {
+        let a = ranks[choose(16)];
+        let b = ranks[256 + choose(ranks.len() - 256)];
+        append("count_r1_16_rest", Query::Count(a, b));
+    }
+}
+
+/// One uncompressed bitvector per PO key over all distinct subjects.
+/// Query metadata and raw masks are both charged to this POS-only control.
+struct Dense {
+    ids: Vec<u64>,
+    keys: Vec<Pair>,
+    words: Vec<u64>,
+    stride: usize,
+}
+
+impl Dense {
+    fn new(rows: &[Triple], postings: &Postings) -> Self {
+        let mut ids: Vec<_> = rows
+            .chunk_by(|x, y| x[0] == y[0])
+            .map(|g| g[0][0])
+            .collect();
+        ids.shrink_to_fit();
+        let keys: Vec<_> = postings.keys.iter().map(|x| x.0).collect();
+        let stride = ids.len().div_ceil(64);
+        let n = stride.checked_mul(keys.len()).unwrap();
+        assert!(n <= (256 << 20) / 8, "dense control exceeds 256 MiB");
+        let mut words = vec![0; n];
+        for ((i, &(_, start)), slot) in postings
+            .keys
+            .iter()
+            .enumerate()
+            .zip(words.chunks_exact_mut(stride))
+        {
+            let end = postings
+                .keys
+                .get(i + 1)
+                .map_or(postings.subjects.len(), |x| x.1);
+            for &s in &postings.subjects[start..end] {
+                let pos = ids.binary_search(&s).unwrap();
+                slot[pos / 64] |= 1 << (pos % 64);
+            }
+        }
+        Self {
+            ids,
+            keys,
+            words,
+            stride,
+        }
+    }
+
+    fn bytes(&self) -> usize {
+        std::mem::size_of_val(self)
+            + 8 * (self.ids.capacity() + self.words.capacity())
+            + 16 * self.keys.capacity()
+    }
+
+    fn row(&self, key: Pair) -> &[u64] {
+        let Ok(i) = self.keys.binary_search(&key) else {
+            return &[];
+        };
+        &self.words[i * self.stride..(i + 1) * self.stride]
+    }
+
+    fn answer(&self, q: Query) -> Option<u64> {
+        match q {
+            Query::Count(a, b) => Some(
+                self.row(a)
+                    .iter()
+                    .zip(self.row(b))
+                    .map(|(x, y)| (x & y).count_ones() as u64)
+                    .sum(),
+            ),
+            Query::Seek(k, lo) => {
+                let row = self.row(k);
+                let start = self.ids.partition_point(|&s| s < lo);
+                let mut pos = start / 64;
+                let mut word = *row.get(pos)? & (u64::MAX << (start % 64));
+                while word == 0 {
+                    pos += 1;
+                    word = *row.get(pos)?;
+                }
+                Some(self.ids[pos * 64 + word.trailing_zeros() as usize])
+            }
+        }
+    }
+}
+
+pub(super) struct Study {
+    dense: Dense,
+    indices: [Relation; 3],
+}
+
+impl Study {
+    pub(super) fn new(rows: &[Triple], postings: &Postings) -> Self {
+        let indices = [16, 64, 256].map(|budget| {
+            let built = Relation::construct(rows, budget);
+            let mut bytes = Vec::new();
+            built.write(&mut bytes).unwrap();
+            drop(built);
+            let index = Relation::open(&bytes).unwrap();
+            let [n_rows, subjects, edges] = index.decomposition();
+            println!(
+                "# budget={budget} image={} masks={n_rows} support={subjects} edges={edges}",
+                bytes.len()
+            );
+            index
+        });
+        let dense = Dense::new(rows, postings);
+        println!("# dense_pos_allocated={}", dense.bytes());
+        Self { dense, indices }
+    }
+
+    pub(super) fn answer(&self, arm: Strategy, q: Query, w: &mut Work) -> Option<u64> {
+        match arm {
+            Strategy::Dense => self.dense.answer(q),
+            Strategy::Leaves16 => q.index(&self.indices[0], w),
+            Strategy::Leaves64 => q.index(&self.indices[1], w),
+            Strategy::Leaves256 => q.index(&self.indices[2], w),
+            _ => unreachable!(),
+        }
+    }
+}
+
+#[test]
+fn dense_boundaries_and_intersections_match_the_sorted_index() {
+    let rows: Vec<_> = (0..257).map(|i| [i * 3 + 7, i % 2, i % 3]).collect();
+    let lists = Postings::build(&rows);
+    let dense = Dense::new(&rows, &lists);
+    for j in 0..9 {
+        let a = [j % 3, j % 4];
+        for s in 0..867 {
+            let q = Query::Seek(a, s);
+            assert_eq!(dense.answer(q), q.plain(&lists, false));
+        }
+        for k in 0..9 {
+            let q = Query::Count(a, [k % 2, k % 4]);
+            assert_eq!(dense.answer(q), q.plain(&lists, false));
+        }
+    }
+}

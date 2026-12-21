@@ -96,6 +96,14 @@ fn choose(input: &[Triple], budget: usize) -> Vec<Pair> {
 }
 
 impl Terminals {
+    pub(super) fn shape(&self) -> [usize; 3] {
+        [
+            self.rows.len(),
+            self.subjects.len(),
+            self.rows.iter().map(|row| row.bits.ones()).sum(),
+        ]
+    }
+
     pub(super) fn factor(input: &[Triple], budget: usize) -> (Option<Self>, Vec<u64>) {
         if budget == 0 || input.len() < 64 {
             return (None, Vec::new());
