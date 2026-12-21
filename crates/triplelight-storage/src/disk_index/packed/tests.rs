@@ -1,3 +1,5 @@
+mod split;
+
 use super::*;
 use crate::{
     block_codec,
