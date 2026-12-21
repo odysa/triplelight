@@ -1,0 +1,21 @@
+{
+  "attempts": {
+    "c2rpqs/222": {
+      "log_sha256": "80d2294841173bfa460a0f3dab49beeca228cfbdad7a5a07552a2124661bab28",
+      "status": "iri_guard"
+    },
+    "paths/652": {
+      "log_sha256": "51eb58376bcf14774ec45d3f5fc761ad3cbd539b051adb12b6e0e1a2580b9ae0",
+      "status": "frontier_limit"
+    }
+  },
+  "heap_mib": 3072,
+  "sources": {
+    "HdtClosed.java": "8fdbb60b9e63897fe68ea50991e007b954c536f376c212ede98e0a3f66837b7c",
+    "HdtSupport.java": "694a0c1de63b00cd1067e2adf6a685571da44058ce10044252e1c992559d51bc",
+    "HdtVariant.java": "b1acf855403d5efcbacb69e30e9621ae323733f7631b6740a49000353d3b88ea",
+    "closure_check.py": "71043e3ec57d596b6742dcc04a7103e877cc81e6745eebd96c5a8378cb3f5896",
+    "ordinal_check.py": "05b19687d5778a7aae99529823eef2957d98fac4e9011acd5accfbd42702d43c"
+  },
+  "timeout_s": 120
+}

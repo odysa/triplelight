@@ -1,0 +1,205 @@
+{
+  "runs": 200,
+  "totals": {
+    "bid4-4": {
+      "answers": 732075,
+      "edges": 279964,
+      "events": 490869,
+      "peak": 772878944,
+      "queries": 10,
+      "released": 0,
+      "replay_bytes": 0,
+      "scratch_bytes": 45209900
+    },
+    "cycle-priced4": {
+      "answers": 732075,
+      "edges": 279990,
+      "events": 490922,
+      "peak": 772879104,
+      "queries": 10,
+      "released": 0,
+      "replay_bytes": 0,
+      "scratch_bytes": 45210060
+    },
+    "meeting": {
+      "answers": 732075,
+      "edges": 413589,
+      "events": 666578,
+      "peak": 764115768,
+      "queries": 10,
+      "released": 0,
+      "replay_bytes": 0,
+      "scratch_bytes": 36295952
+    },
+    "plain1": {
+      "answers": 732075,
+      "edges": 339317,
+      "events": 561918,
+      "peak": 824337220,
+      "queries": 10,
+      "released": 0,
+      "replay_bytes": 108908232,
+      "scratch_bytes": 143118916
+    },
+    "plain4": {
+      "answers": 732075,
+      "edges": 323292,
+      "events": 541288,
+      "peak": 824468356,
+      "queries": 10,
+      "released": 0,
+      "replay_bytes": 108908232,
+      "scratch_bytes": 143237412
+    },
+    "sink4": {
+      "answers": 732075,
+      "edges": 323232,
+      "events": 541232,
+      "peak": 765538720,
+      "queries": 10,
+      "released": 0,
+      "replay_bytes": 0,
+      "scratch_bytes": 37733116
+    },
+    "slot-bid4-4": {
+      "answers": 732075,
+      "edges": 279964,
+      "events": 490869,
+      "peak": 770977976,
+      "queries": 10,
+      "released": 3403440,
+      "replay_bytes": 0,
+      "scratch_bytes": 41806460
+    },
+    "slot-cycle-priced4": {
+      "answers": 732075,
+      "edges": 279990,
+      "events": 490922,
+      "peak": 770978136,
+      "queries": 10,
+      "released": 3403440,
+      "replay_bytes": 0,
+      "scratch_bytes": 41806620
+    },
+    "slot-sink4": {
+      "answers": 732075,
+      "edges": 323232,
+      "events": 541232,
+      "peak": 763637752,
+      "queries": 10,
+      "released": 3403440,
+      "replay_bytes": 0,
+      "scratch_bytes": 34329676
+    },
+    "slot1": {
+      "answers": 732075,
+      "edges": 339317,
+      "events": 561918,
+      "peak": 763506296,
+      "queries": 10,
+      "released": 3403440,
+      "replay_bytes": 0,
+      "scratch_bytes": 34210684
+    },
+    "slot4": {
+      "answers": 732075,
+      "edges": 323292,
+      "events": 541288,
+      "peak": 763637432,
+      "queries": 10,
+      "released": 3403440,
+      "replay_bytes": 0,
+      "scratch_bytes": 34329180
+    },
+    "slotbits-bid4-4": {
+      "answers": 732075,
+      "edges": 279964,
+      "events": 490869,
+      "peak": 770977976,
+      "queries": 10,
+      "released": 3403440,
+      "replay_bytes": 0,
+      "scratch_bytes": 41806460
+    },
+    "slotbits-cycle-priced4": {
+      "answers": 732075,
+      "edges": 279990,
+      "events": 490922,
+      "peak": 770978136,
+      "queries": 10,
+      "released": 3403440,
+      "replay_bytes": 0,
+      "scratch_bytes": 41806620
+    },
+    "slotbits-sink4": {
+      "answers": 732075,
+      "edges": 323232,
+      "events": 541232,
+      "peak": 763637752,
+      "queries": 10,
+      "released": 3403440,
+      "replay_bytes": 0,
+      "scratch_bytes": 34329676
+    },
+    "slotbits1": {
+      "answers": 732075,
+      "edges": 339317,
+      "events": 561918,
+      "peak": 763506296,
+      "queries": 10,
+      "released": 3403440,
+      "replay_bytes": 0,
+      "scratch_bytes": 34210684
+    },
+    "slotbits4": {
+      "answers": 732075,
+      "edges": 323292,
+      "events": 541288,
+      "peak": 763637432,
+      "queries": 10,
+      "released": 3403440,
+      "replay_bytes": 0,
+      "scratch_bytes": 34329180
+    },
+    "solo1": {
+      "answers": 732075,
+      "edges": 339317,
+      "events": 561918,
+      "peak": 765407264,
+      "queries": 10,
+      "released": 0,
+      "replay_bytes": 0,
+      "scratch_bytes": 37614124
+    },
+    "solo4": {
+      "answers": 732075,
+      "edges": 323292,
+      "events": 541288,
+      "peak": 765538400,
+      "queries": 10,
+      "released": 0,
+      "replay_bytes": 0,
+      "scratch_bytes": 37732620
+    },
+    "suffix1": {
+      "answers": 732075,
+      "edges": 339317,
+      "events": 561918,
+      "peak": 808475906,
+      "queries": 10,
+      "released": 0,
+      "replay_bytes": 63297703,
+      "scratch_bytes": 97508387
+    },
+    "suffix4": {
+      "answers": 732075,
+      "edges": 323292,
+      "events": 541288,
+      "peak": 808607042,
+      "queries": 10,
+      "released": 0,
+      "replay_bytes": 63297703,
+      "scratch_bytes": 97626883
+    }
+  }
+}
