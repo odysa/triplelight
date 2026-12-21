@@ -1,0 +1,1089 @@
+{
+  "ids_linear_vs_tiered": {
+    "expanded": {
+      "align": {
+        "Empty_vs_Empty": 14,
+        "Witness_vs_Witness": 14,
+        "ok_vs_ok": 28,
+        "peak_less": 22,
+        "peak_same": 6,
+        "work_less": 16,
+        "work_more": 12
+      },
+      "batch": {
+        "Empty_vs_Empty": 14,
+        "Witness_vs_Witness": 14,
+        "ok_vs_ok": 28,
+        "peak_less": 22,
+        "peak_same": 6,
+        "work_less": 16,
+        "work_more": 12
+      },
+      "count": {
+        "Empty_vs_Empty": 14,
+        "Witness_vs_Witness": 14,
+        "ok_vs_ok": 28,
+        "peak_less": 22,
+        "peak_same": 6,
+        "work_less": 16,
+        "work_more": 12
+      }
+    },
+    "links-batch-exact": {
+      "align": {
+        "Empty_vs_Empty": 4,
+        "Empty_vs_Workspace": 10,
+        "Witness_vs_Witness": 4,
+        "Witness_vs_Workspace": 10,
+        "memory_vs_memory": 8,
+        "ok_vs_ok": 20,
+        "peak_less": 28,
+        "work_less": 8,
+        "work_more": 20
+      },
+      "batch": {
+        "Empty_vs_Workspace": 14,
+        "Witness_vs_Workspace": 14,
+        "memory_vs_memory": 8,
+        "ok_vs_memory": 4,
+        "ok_vs_ok": 16,
+        "peak_more": 16,
+        "peak_same": 12,
+        "work_less": 8,
+        "work_more": 20
+      },
+      "count": {
+        "Empty_vs_Empty": 4,
+        "Empty_vs_Workspace": 10,
+        "Witness_vs_Witness": 4,
+        "Witness_vs_Workspace": 10,
+        "memory_vs_memory": 8,
+        "ok_vs_ok": 20,
+        "peak_less": 28,
+        "work_less": 8,
+        "work_more": 20
+      }
+    },
+    "links-batch-short": {
+      "align": {
+        "Empty_vs_Empty": 2,
+        "Empty_vs_Workspace": 12,
+        "Witness_vs_Witness": 2,
+        "Witness_vs_Workspace": 12,
+        "memory_vs_memory": 8,
+        "ok_vs_memory": 2,
+        "ok_vs_ok": 18,
+        "peak_less": 28,
+        "work_less": 8,
+        "work_more": 20
+      },
+      "batch": {
+        "Workspace_vs_Workspace": 28,
+        "memory_vs_memory": 12,
+        "ok_vs_ok": 16,
+        "peak_more": 12,
+        "peak_same": 16,
+        "work_less": 8,
+        "work_more": 20
+      },
+      "count": {
+        "Empty_vs_Empty": 2,
+        "Empty_vs_Workspace": 12,
+        "Witness_vs_Witness": 2,
+        "Witness_vs_Workspace": 12,
+        "memory_vs_memory": 8,
+        "ok_vs_memory": 2,
+        "ok_vs_ok": 18,
+        "peak_less": 28,
+        "work_less": 8,
+        "work_more": 20
+      }
+    },
+    "links-exact": {
+      "align": {
+        "Empty_vs_Workspace": 14,
+        "Witness_vs_Workspace": 14,
+        "memory_vs_memory": 8,
+        "ok_vs_memory": 4,
+        "ok_vs_ok": 16,
+        "peak_more": 15,
+        "peak_same": 13,
+        "work_less": 8,
+        "work_more": 20
+      },
+      "batch": {
+        "Workspace_vs_Workspace": 28,
+        "memory_vs_memory": 12,
+        "ok_vs_ok": 16,
+        "peak_more": 27,
+        "peak_same": 1,
+        "work_less": 8,
+        "work_more": 20
+      },
+      "count": {
+        "Empty_vs_Workspace": 14,
+        "Witness_vs_Workspace": 14,
+        "memory_vs_memory": 8,
+        "ok_vs_memory": 4,
+        "ok_vs_ok": 16,
+        "peak_more": 15,
+        "peak_same": 13,
+        "work_less": 8,
+        "work_more": 20
+      }
+    },
+    "links-short": {
+      "align": {
+        "Workspace_vs_Workspace": 28,
+        "memory_vs_memory": 12,
+        "ok_vs_ok": 16,
+        "peak_more": 12,
+        "peak_same": 16,
+        "work_less": 8,
+        "work_more": 20
+      },
+      "batch": {
+        "Workspace_vs_Workspace": 28,
+        "memory_vs_memory": 12,
+        "ok_vs_ok": 16,
+        "peak_less": 16,
+        "peak_same": 12,
+        "work_less": 8,
+        "work_more": 20
+      },
+      "count": {
+        "Workspace_vs_Workspace": 28,
+        "memory_vs_memory": 12,
+        "ok_vs_ok": 16,
+        "peak_more": 12,
+        "peak_same": 16,
+        "work_less": 8,
+        "work_more": 20
+      }
+    },
+    "normal": {
+      "align": {
+        "Empty_vs_Empty": 8,
+        "Empty_vs_WorkLimit": 2,
+        "VertexLimit_vs_VertexLimit": 2,
+        "VertexLimit_vs_WorkLimit": 2,
+        "Witness_vs_Witness": 8,
+        "Witness_vs_WorkLimit": 2,
+        "WorkLimit_vs_WorkLimit": 4,
+        "ok_vs_ok": 28,
+        "peak_less": 22,
+        "peak_same": 6,
+        "work_less": 12,
+        "work_more": 12,
+        "work_same": 4
+      },
+      "batch": {
+        "Empty_vs_Empty": 8,
+        "Empty_vs_WorkLimit": 2,
+        "VertexLimit_vs_VertexLimit": 2,
+        "VertexLimit_vs_WorkLimit": 2,
+        "Witness_vs_Witness": 8,
+        "Witness_vs_WorkLimit": 2,
+        "WorkLimit_vs_WorkLimit": 4,
+        "ok_vs_ok": 28,
+        "peak_less": 22,
+        "peak_same": 6,
+        "work_less": 12,
+        "work_more": 12,
+        "work_same": 4
+      },
+      "count": {
+        "Empty_vs_Empty": 8,
+        "Empty_vs_WorkLimit": 2,
+        "VertexLimit_vs_VertexLimit": 2,
+        "VertexLimit_vs_WorkLimit": 2,
+        "Witness_vs_Witness": 8,
+        "Witness_vs_WorkLimit": 2,
+        "WorkLimit_vs_WorkLimit": 4,
+        "ok_vs_ok": 28,
+        "peak_less": 22,
+        "peak_same": 6,
+        "work_less": 12,
+        "work_more": 12,
+        "work_same": 4
+      }
+    },
+    "tiers-batch-exact": {
+      "align": {
+        "Empty_vs_Empty": 14,
+        "Witness_vs_Witness": 14,
+        "memory_vs_memory": 6,
+        "ok_vs_ok": 22,
+        "peak_less": 26,
+        "peak_same": 2,
+        "work_less": 16,
+        "work_more": 12
+      },
+      "batch": {
+        "Empty_vs_Empty": 14,
+        "Witness_vs_Witness": 14,
+        "memory_vs_memory": 6,
+        "ok_vs_ok": 22,
+        "peak_less": 28,
+        "work_less": 16,
+        "work_more": 12
+      },
+      "count": {
+        "Empty_vs_Empty": 14,
+        "Witness_vs_Witness": 14,
+        "memory_vs_memory": 6,
+        "ok_vs_ok": 22,
+        "peak_less": 26,
+        "peak_same": 2,
+        "work_less": 16,
+        "work_more": 12
+      }
+    },
+    "tiers-batch-short": {
+      "align": {
+        "Empty_vs_Empty": 14,
+        "Witness_vs_Witness": 14,
+        "memory_vs_memory": 6,
+        "ok_vs_ok": 22,
+        "peak_less": 26,
+        "peak_same": 2,
+        "work_less": 16,
+        "work_more": 12
+      },
+      "batch": {
+        "Empty_vs_Workspace": 14,
+        "Witness_vs_Workspace": 14,
+        "memory_vs_memory": 6,
+        "ok_vs_memory": 4,
+        "ok_vs_ok": 18,
+        "peak_less": 28,
+        "work_less": 8,
+        "work_more": 20
+      },
+      "count": {
+        "Empty_vs_Empty": 14,
+        "Witness_vs_Witness": 14,
+        "memory_vs_memory": 6,
+        "ok_vs_ok": 22,
+        "peak_less": 26,
+        "peak_same": 2,
+        "work_less": 16,
+        "work_more": 12
+      }
+    },
+    "tiers-exact": {
+      "align": {
+        "Empty_vs_Empty": 14,
+        "Witness_vs_Witness": 14,
+        "memory_vs_memory": 6,
+        "ok_vs_ok": 22,
+        "peak_less": 28,
+        "work_less": 16,
+        "work_more": 12
+      },
+      "batch": {
+        "Empty_vs_Workspace": 12,
+        "Witness_vs_Workspace": 12,
+        "Workspace_vs_Workspace": 4,
+        "memory_vs_memory": 8,
+        "ok_vs_memory": 2,
+        "ok_vs_ok": 18,
+        "peak_less": 20,
+        "peak_more": 8,
+        "work_less": 8,
+        "work_more": 20
+      },
+      "count": {
+        "Empty_vs_Empty": 14,
+        "Witness_vs_Witness": 14,
+        "memory_vs_memory": 6,
+        "ok_vs_ok": 22,
+        "peak_less": 28,
+        "work_less": 16,
+        "work_more": 12
+      }
+    },
+    "tiers-short": {
+      "align": {
+        "Empty_vs_Workspace": 14,
+        "Witness_vs_Workspace": 14,
+        "memory_vs_memory": 6,
+        "ok_vs_memory": 4,
+        "ok_vs_ok": 18,
+        "peak_less": 28,
+        "work_less": 8,
+        "work_more": 20
+      },
+      "batch": {
+        "Empty_vs_Workspace": 10,
+        "Witness_vs_Workspace": 10,
+        "Workspace_vs_Workspace": 8,
+        "memory_vs_memory": 10,
+        "ok_vs_ok": 18,
+        "peak_less": 20,
+        "peak_more": 4,
+        "peak_same": 4,
+        "work_less": 8,
+        "work_more": 20
+      },
+      "count": {
+        "Empty_vs_Workspace": 14,
+        "Witness_vs_Workspace": 14,
+        "memory_vs_memory": 6,
+        "ok_vs_memory": 4,
+        "ok_vs_ok": 18,
+        "peak_less": 28,
+        "work_less": 8,
+        "work_more": 20
+      }
+    },
+    "tiny": {
+      "align": {
+        "WorkLimit_vs_VertexLimit": 6,
+        "WorkLimit_vs_WorkLimit": 22,
+        "ok_vs_ok": 28,
+        "peak_same": 28,
+        "work_more": 6,
+        "work_same": 22
+      },
+      "batch": {
+        "WorkLimit_vs_VertexLimit": 6,
+        "WorkLimit_vs_WorkLimit": 22,
+        "ok_vs_ok": 28,
+        "peak_same": 28,
+        "work_more": 6,
+        "work_same": 22
+      },
+      "count": {
+        "WorkLimit_vs_VertexLimit": 6,
+        "WorkLimit_vs_WorkLimit": 22,
+        "ok_vs_ok": 28,
+        "peak_same": 28,
+        "work_more": 6,
+        "work_same": 22
+      }
+    }
+  },
+  "ids_regimes": {
+    "expanded": {
+      "align": {
+        "Empty": 14,
+        "Witness": 14,
+        "ok": 28
+      },
+      "batch": {
+        "Empty": 14,
+        "Witness": 14,
+        "ok": 28
+      },
+      "count": {
+        "Empty": 14,
+        "Witness": 14,
+        "ok": 28
+      },
+      "linear-align": {
+        "Empty": 14,
+        "Witness": 14,
+        "ok": 28
+      },
+      "linear-batch": {
+        "Empty": 14,
+        "Witness": 14,
+        "ok": 28
+      },
+      "linear-count": {
+        "Empty": 14,
+        "Witness": 14,
+        "ok": 28
+      },
+      "off": {
+        "None": 28,
+        "ok": 28
+      }
+    },
+    "links-batch-exact": {
+      "align": {
+        "Empty": 4,
+        "Witness": 4,
+        "Workspace": 20,
+        "memory": 8,
+        "ok": 20
+      },
+      "batch": {
+        "Workspace": 28,
+        "memory": 12,
+        "ok": 16
+      },
+      "count": {
+        "Empty": 4,
+        "Witness": 4,
+        "Workspace": 20,
+        "memory": 8,
+        "ok": 20
+      },
+      "linear-align": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 8,
+        "ok": 20
+      },
+      "linear-batch": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 8,
+        "ok": 20
+      },
+      "linear-count": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 8,
+        "ok": 20
+      },
+      "off": {
+        "None": 28,
+        "memory": 12,
+        "ok": 16
+      }
+    },
+    "links-batch-short": {
+      "align": {
+        "Empty": 2,
+        "Witness": 2,
+        "Workspace": 24,
+        "memory": 10,
+        "ok": 18
+      },
+      "batch": {
+        "Workspace": 28,
+        "memory": 12,
+        "ok": 16
+      },
+      "count": {
+        "Empty": 2,
+        "Witness": 2,
+        "Workspace": 24,
+        "memory": 10,
+        "ok": 18
+      },
+      "linear-align": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 8,
+        "ok": 20
+      },
+      "linear-batch": {
+        "Workspace": 28,
+        "memory": 12,
+        "ok": 16
+      },
+      "linear-count": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 8,
+        "ok": 20
+      },
+      "off": {
+        "None": 28,
+        "memory": 12,
+        "ok": 16
+      }
+    },
+    "links-exact": {
+      "align": {
+        "Workspace": 28,
+        "memory": 12,
+        "ok": 16
+      },
+      "batch": {
+        "Workspace": 28,
+        "memory": 12,
+        "ok": 16
+      },
+      "count": {
+        "Workspace": 28,
+        "memory": 12,
+        "ok": 16
+      },
+      "linear-align": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 8,
+        "ok": 20
+      },
+      "linear-batch": {
+        "Workspace": 28,
+        "memory": 12,
+        "ok": 16
+      },
+      "linear-count": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 8,
+        "ok": 20
+      },
+      "off": {
+        "None": 28,
+        "memory": 12,
+        "ok": 16
+      }
+    },
+    "links-short": {
+      "align": {
+        "Workspace": 28,
+        "memory": 12,
+        "ok": 16
+      },
+      "batch": {
+        "Workspace": 28,
+        "memory": 12,
+        "ok": 16
+      },
+      "count": {
+        "Workspace": 28,
+        "memory": 12,
+        "ok": 16
+      },
+      "linear-align": {
+        "Workspace": 28,
+        "memory": 12,
+        "ok": 16
+      },
+      "linear-batch": {
+        "Workspace": 28,
+        "memory": 12,
+        "ok": 16
+      },
+      "linear-count": {
+        "Workspace": 28,
+        "memory": 12,
+        "ok": 16
+      },
+      "off": {
+        "None": 28,
+        "memory": 12,
+        "ok": 16
+      }
+    },
+    "normal": {
+      "align": {
+        "Empty": 8,
+        "VertexLimit": 2,
+        "Witness": 8,
+        "WorkLimit": 10,
+        "ok": 28
+      },
+      "batch": {
+        "Empty": 8,
+        "VertexLimit": 2,
+        "Witness": 8,
+        "WorkLimit": 10,
+        "ok": 28
+      },
+      "count": {
+        "Empty": 8,
+        "VertexLimit": 2,
+        "Witness": 8,
+        "WorkLimit": 10,
+        "ok": 28
+      },
+      "linear-align": {
+        "Empty": 10,
+        "VertexLimit": 4,
+        "Witness": 10,
+        "WorkLimit": 4,
+        "ok": 28
+      },
+      "linear-batch": {
+        "Empty": 10,
+        "VertexLimit": 4,
+        "Witness": 10,
+        "WorkLimit": 4,
+        "ok": 28
+      },
+      "linear-count": {
+        "Empty": 10,
+        "VertexLimit": 4,
+        "Witness": 10,
+        "WorkLimit": 4,
+        "ok": 28
+      },
+      "off": {
+        "None": 28,
+        "ok": 28
+      }
+    },
+    "tiers-batch-exact": {
+      "align": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "batch": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "count": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "linear-align": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "linear-batch": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "linear-count": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "off": {
+        "None": 28,
+        "memory": 10,
+        "ok": 18
+      }
+    },
+    "tiers-batch-short": {
+      "align": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "batch": {
+        "Workspace": 28,
+        "memory": 10,
+        "ok": 18
+      },
+      "count": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "linear-align": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "linear-batch": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "linear-count": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "off": {
+        "None": 28,
+        "memory": 10,
+        "ok": 18
+      }
+    },
+    "tiers-exact": {
+      "align": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "batch": {
+        "Workspace": 28,
+        "memory": 10,
+        "ok": 18
+      },
+      "count": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "linear-align": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "linear-batch": {
+        "Empty": 12,
+        "Witness": 12,
+        "Workspace": 4,
+        "memory": 8,
+        "ok": 20
+      },
+      "linear-count": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "off": {
+        "None": 28,
+        "memory": 10,
+        "ok": 18
+      }
+    },
+    "tiers-short": {
+      "align": {
+        "Workspace": 28,
+        "memory": 10,
+        "ok": 18
+      },
+      "batch": {
+        "Workspace": 28,
+        "memory": 10,
+        "ok": 18
+      },
+      "count": {
+        "Workspace": 28,
+        "memory": 10,
+        "ok": 18
+      },
+      "linear-align": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "linear-batch": {
+        "Empty": 10,
+        "Witness": 10,
+        "Workspace": 8,
+        "memory": 10,
+        "ok": 18
+      },
+      "linear-count": {
+        "Empty": 14,
+        "Witness": 14,
+        "memory": 6,
+        "ok": 22
+      },
+      "off": {
+        "None": 28,
+        "memory": 10,
+        "ok": 18
+      }
+    },
+    "tiny": {
+      "align": {
+        "VertexLimit": 6,
+        "WorkLimit": 22,
+        "ok": 28
+      },
+      "batch": {
+        "VertexLimit": 6,
+        "WorkLimit": 22,
+        "ok": 28
+      },
+      "count": {
+        "VertexLimit": 6,
+        "WorkLimit": 22,
+        "ok": 28
+      },
+      "linear-align": {
+        "WorkLimit": 28,
+        "ok": 28
+      },
+      "linear-batch": {
+        "WorkLimit": 28,
+        "ok": 28
+      },
+      "linear-count": {
+        "WorkLimit": 28,
+        "ok": 28
+      },
+      "off": {
+        "None": 28,
+        "ok": 28
+      }
+    }
+  },
+  "schema": 1,
+  "tickets": 4312,
+  "totals": {
+    "ids": {
+      "align": {
+        "Empty": 70,
+        "VertexLimit": 8,
+        "Witness": 70,
+        "WorkLimit": 32,
+        "Workspace": 128,
+        "admitted": 13701044,
+        "candidates": 0,
+        "frontier": 7453920,
+        "materialized": 784,
+        "memory": 70,
+        "migrations": 0,
+        "ok": 238,
+        "peak": 11819064,
+        "probes": 7292576,
+        "relinks": 0,
+        "scratch": 0,
+        "work": 8066586
+      },
+      "batch": {
+        "Empty": 36,
+        "VertexLimit": 8,
+        "Witness": 36,
+        "WorkLimit": 32,
+        "Workspace": 196,
+        "admitted": 13734452,
+        "candidates": 0,
+        "frontier": 7431456,
+        "materialized": 784,
+        "memory": 84,
+        "migrations": 0,
+        "ok": 224,
+        "peak": 11830592,
+        "probes": 7217812,
+        "relinks": 0,
+        "scratch": 39424,
+        "work": 7912731
+      },
+      "count": {
+        "Empty": 70,
+        "VertexLimit": 8,
+        "Witness": 70,
+        "WorkLimit": 32,
+        "Workspace": 128,
+        "admitted": 13701044,
+        "candidates": 0,
+        "frontier": 7453920,
+        "materialized": 784,
+        "memory": 70,
+        "migrations": 0,
+        "ok": 238,
+        "peak": 11819064,
+        "probes": 7292576,
+        "relinks": 0,
+        "scratch": 0,
+        "work": 8066586
+      },
+      "linear-align": {
+        "Empty": 122,
+        "VertexLimit": 4,
+        "Witness": 122,
+        "WorkLimit": 32,
+        "Workspace": 28,
+        "admitted": 11938068,
+        "candidates": 4482426,
+        "frontier": 5724864,
+        "materialized": 784,
+        "memory": 60,
+        "migrations": 268632,
+        "ok": 248,
+        "peak": 10492144,
+        "probes": 6084162,
+        "relinks": 530942,
+        "scratch": 0,
+        "work": 7101440
+      },
+      "linear-batch": {
+        "Empty": 88,
+        "VertexLimit": 4,
+        "Witness": 88,
+        "WorkLimit": 32,
+        "Workspace": 96,
+        "admitted": 11986132,
+        "candidates": 4440890,
+        "frontier": 5717056,
+        "materialized": 784,
+        "memory": 74,
+        "migrations": 267156,
+        "ok": 234,
+        "peak": 10515920,
+        "probes": 6039454,
+        "relinks": 529166,
+        "scratch": 39424,
+        "work": 6978106
+      },
+      "linear-count": {
+        "Empty": 122,
+        "VertexLimit": 4,
+        "Witness": 122,
+        "WorkLimit": 32,
+        "Workspace": 28,
+        "admitted": 11938068,
+        "candidates": 4482426,
+        "frontier": 5724864,
+        "materialized": 784,
+        "memory": 60,
+        "migrations": 268632,
+        "ok": 248,
+        "peak": 10492144,
+        "probes": 6084162,
+        "relinks": 530942,
+        "scratch": 0,
+        "work": 7101440
+      },
+      "off": {
+        "None": 308,
+        "admitted": 6276672,
+        "candidates": 0,
+        "frontier": 0,
+        "materialized": 784,
+        "memory": 88,
+        "migrations": 0,
+        "ok": 220,
+        "peak": 6264128,
+        "probes": 0,
+        "relinks": 0,
+        "scratch": 0,
+        "work": 0
+      }
+    },
+    "owned": {
+      "align": {
+        "Empty": 70,
+        "VertexLimit": 8,
+        "Witness": 70,
+        "WorkLimit": 32,
+        "Workspace": 128,
+        "admitted": 13701044,
+        "candidates": 0,
+        "frontier": 7453920,
+        "materialized": 784,
+        "memory": 70,
+        "migrations": 0,
+        "ok": 238,
+        "peak": 11819064,
+        "probes": 7292576,
+        "relinks": 0,
+        "scratch": 0,
+        "work": 8066586
+      },
+      "batch": {
+        "Empty": 36,
+        "VertexLimit": 8,
+        "Witness": 36,
+        "WorkLimit": 32,
+        "Workspace": 196,
+        "admitted": 13734452,
+        "candidates": 0,
+        "frontier": 7431456,
+        "materialized": 784,
+        "memory": 84,
+        "migrations": 0,
+        "ok": 224,
+        "peak": 11830592,
+        "probes": 7217812,
+        "relinks": 0,
+        "scratch": 39424,
+        "work": 7912731
+      },
+      "count": {
+        "Empty": 70,
+        "VertexLimit": 8,
+        "Witness": 70,
+        "WorkLimit": 32,
+        "Workspace": 128,
+        "admitted": 13701044,
+        "candidates": 0,
+        "frontier": 7453920,
+        "materialized": 784,
+        "memory": 70,
+        "migrations": 0,
+        "ok": 238,
+        "peak": 11819064,
+        "probes": 7292576,
+        "relinks": 0,
+        "scratch": 0,
+        "work": 8066586
+      },
+      "linear-align": {
+        "Empty": 122,
+        "VertexLimit": 4,
+        "Witness": 122,
+        "WorkLimit": 32,
+        "Workspace": 28,
+        "admitted": 11938068,
+        "candidates": 4482426,
+        "frontier": 5724864,
+        "materialized": 784,
+        "memory": 60,
+        "migrations": 268632,
+        "ok": 248,
+        "peak": 10492144,
+        "probes": 6084162,
+        "relinks": 530942,
+        "scratch": 0,
+        "work": 7101440
+      },
+      "linear-batch": {
+        "Empty": 88,
+        "VertexLimit": 4,
+        "Witness": 88,
+        "WorkLimit": 32,
+        "Workspace": 96,
+        "admitted": 11986132,
+        "candidates": 4440890,
+        "frontier": 5717056,
+        "materialized": 784,
+        "memory": 74,
+        "migrations": 267156,
+        "ok": 234,
+        "peak": 10515920,
+        "probes": 6039454,
+        "relinks": 529166,
+        "scratch": 39424,
+        "work": 6978106
+      },
+      "linear-count": {
+        "Empty": 122,
+        "VertexLimit": 4,
+        "Witness": 122,
+        "WorkLimit": 32,
+        "Workspace": 28,
+        "admitted": 11938068,
+        "candidates": 4482426,
+        "frontier": 5724864,
+        "materialized": 784,
+        "memory": 60,
+        "migrations": 268632,
+        "ok": 248,
+        "peak": 10492144,
+        "probes": 6084162,
+        "relinks": 530942,
+        "scratch": 0,
+        "work": 7101440
+      },
+      "off": {
+        "None": 308,
+        "admitted": 6276672,
+        "candidates": 0,
+        "frontier": 0,
+        "materialized": 784,
+        "memory": 88,
+        "migrations": 0,
+        "ok": 220,
+        "peak": 6264128,
+        "probes": 0,
+        "relinks": 0,
+        "scratch": 0,
+        "work": 0
+      }
+    }
+  },
+  "uncompressed_sha256": "2ff2249fdd1e89e73b2a79f81d9556c369491e49a156eaf271827f04225de0f6",
+  "worker": {
+    "revision": "f8936d2824cf4bc825842d29706b301e1105a7aa",
+    "sha256": "9e06d910b159043c5ff6034325ea77c4931a6c750aa3f4081e3d5bf4b3cfd748"
+  }
+}

@@ -39,6 +39,8 @@ jobs:
           python3 -B -m unittest bench.vldb.component_flow.test_flow
           python3 -B -m bench.vldb.component_flow.receipts
           python3 -B -m bench.vldb.component_flow.physical replay
+          python3 -B -m bench.vldb.component_flow.linear replay
+          python3 -B -m bench.vldb.component_flow.linear_check | cmp - bench/results/runtime-accounting/flow/linear-tariff.json
           python3 -B bench/vldb/wdbench/runtime_probe.py report bench/results/runtime-accounting/receipt.json > "$RUNNER_TEMP/runtime-report.json"
           cmp bench/results/runtime-accounting/summary.json "$RUNNER_TEMP/runtime-report.json"
           python3 -B -m unittest bench.vldb.spill.test_verify bench.vldb.spill.test_packed bench.vldb.spill.test_reuse bench.vldb.spill.test_retained
