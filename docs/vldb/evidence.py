@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 from statistics import geometric_mean, median
 
+from . import rescore, rescore_full
+
 
 HERE = Path(__file__).resolve().parent
 
@@ -115,18 +117,49 @@ def census():
             for gate, matches in [("gate_jena", 13), ("link_hdt", 9)]:
                 counts = arm["references"][gate]["counts"]
                 require(counts["match"] == matches and counts["mismatch"] == 0, gate)
-            yield display + " " + label, arm
+            yield display + " " + label, arm, name
+
+
+def independent_bags():
+    """Compare Table 4 with timed attempts and the disjoint answer sources."""
+    results = rescore.RESULTS
+    replay = rescore_full.report(results / "crj-corpus", False,
+                                 results / "wdbench-hdt-tail/answers.json")
+    keys = set()
+    for _, arm, name in census():
+        run = replay["logs"][name]
+        complete = run["typed"]
+        keys.add(complete["cases_sha256"])
+        require(run["matched"] == complete and run["attempts"] == 2658, name)
+        require(dict(run["incomplete"], ok=complete["queries"]) == arm["all"]["statuses"],
+                (name, "outcomes"))
+        for quantile in ("p50", "p95", "p99"):
+            require(complete["clock_ns"][quantile] == arm["all"]["typed_clock"][quantile + "_ns"],
+                    (name, quantile))
+        require(run["matched_by_source"] == {
+            "jena": {"queries": 1065, "rows": 8201720},
+            "earlier_hdt_only": {"queries": 8, "rows": 22073},
+            "supplement": {"queries": 138, "rows": 656254},
+            "challenge_464": {"queries": 0, "rows": 0},
+        }, (name, "independent bag coverage"))
+        ids = "-ids-" in name
+        require(run["challenges"][rescore_full.BLANK] == {
+            "status": "oversized_rows" if ids else "oversized_bytes",
+            "counted_rows": 1193507 if ids else None,
+            "reference_rows": 1193507, "bag": "unchecked",
+        }, (name, "single blank"))
+    require(len(keys) == 1, "same completed cases across Table 4")
 
 
 def outcomes():
     keys = ("ok", "memory_limit", "oversized_bytes", "oversized_rows", "unsupported_bnode",
             "timeout")
-    for label, arm in census():
+    for label, arm, _ in census():
         yield [label, *(f"{arm['all']['statuses'][key]:,}" for key in keys)]
 
 
 def clocks():
-    for label, arm in census():
+    for label, arm, _ in census():
         clock = arm["all"]["typed_clock"]
         quantiles = [f"{clock[key] / 1e6:,.3f}" for key in ("p50_ns", "p95_ns", "p99_ns")]
         yield [label, *quantiles, f"{clock['n'] / arm['elapsed_s']:.3f}"]
@@ -194,6 +227,7 @@ def peers():
 
 def check():
     """Require the same named rows, in the same order, in all seven tables."""
+    independent_bags()
     text = (HERE / "paper.md").read_text(encoding="utf-8")
     for number, source in enumerate((space, packed, labels, outcomes, clocks, traversals, peers), 1):
         _, caption, tail = text.partition(f"**Table {number}.")

@@ -134,30 +134,42 @@ and [the protocol](roadmap.md) for the missing integrated controls.
 
 ## Level 4 experiment on one physical relation
 
-Can the same physical edge support both traversal directions and all
-six logical orders? The experiment compares three independent
-hypotheses in isolated implementations. Succinct navigation might
-recover other orders without materializing them, structure-dependent
-layouts might profit from selective replication, and factoring repeated
-neighborhoods might make whole lists reusable. These are candidate
-design spaces. Every candidate needs its own invariant, lossless
-decoder, diagram, construction and access analysis and independent
-test record. The current formats and default plans stay fixed.
+Can one physical edge support both traversal directions and all
+six logical orders? Three prototypes implement the same ID interface.
+The letters below follow the [experiment registration](roadmap.md),
+which uses D for the prototype called A in its own document.
 
-The diagram separates an existing boundary from the proposed one.
-A logical order is a promise about the answers. It may cost a scan,
-a sort, a materialized index or a composition of navigation steps.
+* [D](../unified-succinct.md) groups distinct subject–predicate
+  pairs, transposes the groups and then expands their unequal lengths.
+  Rank and select on a single object sequence support reverse access.
+* [E](../unified-adaptive.md) assigns edge slots by predicate and
+  tile, supports reverse probes and can selectively duplicate missing
+  parts of a neighborhood. Charge the inverse directory in every arm.
+* [F](../unified-radical.md) shares predicate–object stars over
+  subject intervals. A transpose of rule memberships carries redundant
+  information. Changes of role in the [path algorithm](../unified-radical.md#weighted-positive-reachability-over-the-grammar)
+  preserve shared term IDs.
+
+The proposed [G](role-classes.md) merges equal subject rows and equal
+object columns. Cost each ID map separately. At a change of role, two
+classes with the same minimum need not have the same members. The
+number of witnesses at their intersection determines a join weight.
+For a positive path through those classes, only existence matters.
+
+The diagram compares the current controls with the experiment.
+Each logical order may cost a scan, a sort,
+a materialized index or a composition of navigation steps.
 
 ```mermaid
 flowchart TB
-    subgraph Current[Current controls]
+    subgraph Current[Before · current controls]
         ID[Dictionary IDs] --> R[Sorted runs]
         R --> A[Independent SPO PSO OSP POS]
         R --> B[Shared frames including OSP-backed POS]
         A --> C[Production reader]
         B --> C
     end
-    subgraph Experiment[Isolated candidate]
+    subgraph Experiment[After · isolated candidate]
         N[Sorted SPO IDs] --> D[Build and serialize]
         D --> E[Edge payload]
         D --> M[Navigation and framing]
@@ -165,22 +177,34 @@ flowchart TB
         E --> O[Reopen without source]
         M --> O
         P --> O
+        O --> C1[Complete SPO check]
+        C1 --> C2[Executor bridge]
+        Q[Dictionary and manifest] --> C2
         O --> V[Six ordered views]
         V --> K[Prefix range seek count]
         V --> I[Intersection with emission or count]
     end
     K -.-> F[Weighted factors]
+    C2 -.-> F
     I -.-> F
     V -.-> T[Forward and reverse CRJ cursors]
     F -.-> T
     T -.-> W[Weighted count or bag replay]
 ```
 
-Solid arrows inside the experiment describe the required interface.
-Dashed arrows require a separate execution adapter and measured
-dispatch. The original `visit` call can stop an enumeration but cannot
-resume it across calls. CRJ must charge rescans, a saved position
-or a new resumable cursor, including work to find the end of a list.
+Solid arrows inside the experiment describe the ordered access
+interface. Dashed arrows need separate evidence of operator dispatch.
+An [executor bridge](../../bench/vldb/unified/bridge/README.md) opens
+one candidate plus the exact dictionary and manifest, with no native
+index fallback. Its opening SPO scan verifies the exported row count,
+order and digest. This can warm the data and requires separate timing.
+It leaves the other five orders to independent tests.
+
+A `visit` callback can stop a scan. The bridge resumes it with up to
+three successor intervals per 4,096-row batch. An index that sorts a
+whole range before the first row may repeat that sort for every batch.
+Charge all work to find a neighbor or the end of its list. Report
+private batch buffers and sort allocations outside the query budget.
 
 ### Logical operations and cost attribution
 
