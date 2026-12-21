@@ -10,6 +10,7 @@ default-run = "wdbench-ids"
 
 [features]
 owned = []
+burst = []
 runtime-probe = []
 spool = ["dep:sha2"]
 
@@ -17,6 +18,11 @@ spool = ["dep:sha2"]
 name = "wdbench-owned"
 path = "src/bin/wdbench-owned.rs"
 required-features = ["owned"]
+
+[[bin]]
+name = "wdbench-burst"
+path = "src/bin/wdbench-burst.rs"
+required-features = ["burst"]
 
 [[bin]]
 name = "wdbench-export"
