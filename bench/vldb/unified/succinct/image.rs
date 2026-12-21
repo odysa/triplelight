@@ -6,6 +6,7 @@ use super::{Relation, Terminals};
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const INDEXED: &[u8; 8] = b"TLSUCC06";
 const SIGNED: &[u8; 8] = b"TLSUCC05";
 const LEAVES: &[u8; 8] = b"TLSUCC04";
 const MAGIC: &[u8; 8] = b"TLSUCC03";
@@ -99,6 +100,7 @@ impl Relation {
         };
         writer.header(&[
             u64::from_le_bytes(match &self.terminals {
+                Some(leaves) if leaves.indexed() => *INDEXED,
                 Some(leaves) if leaves.signed() => *SIGNED,
                 Some(_) => *LEAVES,
                 None => *MAGIC,
@@ -135,7 +137,7 @@ impl Relation {
         }
         let mut reader = Decoder(payload);
         let magic = reader.word()?.to_le_bytes();
-        if magic != *MAGIC && magic != *LEAVES && magic != *SIGNED {
+        if ![MAGIC, LEAVES, SIGNED, INDEXED].contains(&&magic) {
             return Err(malformed());
         }
         let n = reader.number()?;
@@ -152,11 +154,12 @@ impl Relation {
         let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
         let edges = Bits::decode(&mut reader, n)?;
         let objects = Matrix::decode(&mut reader, n, domain[2].len(), false)?;
-        let terminals = if magic == *LEAVES || magic == *SIGNED {
+        let terminals = if magic != *MAGIC {
             Some(Terminals::decode(
                 &mut reader,
                 bytes.len().saturating_mul(8),
-                magic == *SIGNED,
+                magic == *SIGNED || magic == *INDEXED,
+                magic == *INDEXED,
             )?)
         } else {
             None
@@ -181,6 +184,37 @@ mod signed_tests {
     use super::*;
 
     #[test]
+    fn reject_directory_lies_even_with_valid_framing() {
+        let mut words = vec![4u64, 64, 1, 64, 0];
+        for o in 0..4 {
+            words.extend([o, 7, 1 << 63]);
+        }
+        // Four universal rows, one degree-four class, eight code words.
+        words.extend([1, 48]);
+        words.extend([0; 8]);
+        let valid = |words: &[u64]| {
+            let data: Vec<_> = words.iter().flat_map(|v| v.to_le_bytes()).collect();
+            let mut input = Decoder(&data);
+            Terminals::decode(&mut input, data.len() * 8, true, true).is_ok() && input.0.is_empty()
+        };
+        assert!(valid(&words));
+        for (index, value) in [
+            (17, 0),
+            (17, 257),
+            (18, 16),
+            (18, 49),
+            (18, 1 << 16),
+            (19, 1),
+            (6, 9),
+        ] {
+            let mut bad = words.clone();
+            bad[index] = value;
+            assert!(!valid(&bad), "{index} {value}");
+        }
+        assert!(!valid(&words[..words.len() - 1]));
+    }
+
+    #[test]
     fn reject_corrupt_packed_membership_even_with_valid_framing() {
         // One row on local IDs 0..127. Its base, key, tag and payload are
         // explicit here to exercise validation below the outer checksum.
@@ -188,7 +222,7 @@ mod signed_tests {
             let values = [1u64, 128, 1, 128, 0, 7, 9, tag, word];
             let data: Vec<_> = values.into_iter().flat_map(u64::to_le_bytes).collect();
             let mut d = Decoder(&data);
-            Terminals::decode(&mut d, data.len() * 8, true).is_ok() && d.0.is_empty()
+            Terminals::decode(&mut d, data.len() * 8, true, false).is_ok() && d.0.is_empty()
         };
         assert!(read(2, 1 | (127 << 8)));
         assert!(read((1 << 63) | 2, 1 | (127 << 8)));

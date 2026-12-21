@@ -150,6 +150,16 @@ impl Terminals {
         if r.is_empty() {
             return 0;
         }
+        if let Some(directory) = &self.directory {
+            if filter.fixed[0].is_some() && filter.fixed[2].is_none() {
+                w.read_bytes += 16;
+                return if filter.accepts(1, self.rows[0].key[1]) {
+                    directory.get(r.start, w).0 as u64
+                } else {
+                    0
+                };
+            }
+        }
         if certificates() {
             if let [s, Some(p), Some(o)] = filter.fixed {
                 return self.lookup([o, p], w).map_or(0, |bits| {

@@ -1,5 +1,5 @@
 use super::super::Relation;
-use super::{certificates, probe::charge, Members, Terminals};
+use super::{certificates, directory::candidates, probe::charge, Members, Terminals};
 use crate::contract::{Index, Order, Work};
 
 type Binding = (Order, [u64; 2]);
@@ -103,10 +103,25 @@ impl Terminals {
             };
             return n as u64 + base.meet(a, b, w, None);
         }
-        let reuse = certificates() && p == q;
+        let mut cover = u16::MAX;
+        if let Some(directory) = &self.directory {
+            w.read_bytes += 16;
+            if p != q || p != self.rows[0].key[1] {
+                return base.meet(a, b, w, out);
+            }
+            let (degree, left) = directory.get(s, w);
+            if s == t && out.is_none() {
+                return degree as u64 + base.meet(a, b, w, None);
+            }
+            cover = left & directory.get(t, w).1;
+            if cover == 0 {
+                return base.meet(a, b, w, out);
+            }
+        }
+        let reuse = (certificates() || self.directory.is_some()) && p == q;
         let mut hot = Vec::new();
         let mut matches = 0;
-        for row in &self.rows {
+        for row in candidates(cover, self.rows.len()).flat_map(|r| &self.rows[r]) {
             w.read_bytes += self.row_bytes();
             let [o, prop] = row.key;
             if prop == p

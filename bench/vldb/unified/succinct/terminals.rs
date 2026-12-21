@@ -1,6 +1,7 @@
 //! Factor *all* occurrences of selected object labels out of both matrices.
 //! Each retained object owns one set per predicate over a common, local
 //! subject alphabet. Every edge belongs to exactly one representation.
+mod directory;
 mod join;
 mod members;
 mod probe;
@@ -9,6 +10,7 @@ mod selection;
 use super::image::{malformed, Decoder, Encoder};
 use super::{Alphabet, Bits};
 use crate::contract::{Triple, Work};
+use directory::{Census, Directory};
 use members::{Accumulator, Members};
 use selection::Policy;
 use std::collections::HashMap;
@@ -34,10 +36,11 @@ pub(super) struct Terminals {
     // If nonzero, every support ordinal below this limit is incident to
     // every row and all rows have the same predicate.
     complete_until: usize,
+    directory: Option<Directory>,
 }
 
 impl Terminals {
-    fn new(subjects: Alphabet, rows: Vec<Row>, signed: bool) -> Self {
+    fn new(subjects: Alphabet, rows: Vec<Row>, signed: bool, directory: Option<Directory>) -> Self {
         let mut complete_until = 0;
         if certificates() {
             complete_until = subjects.len();
@@ -57,7 +60,12 @@ impl Terminals {
             rows,
             signed,
             complete_until,
+            directory,
         }
+    }
+
+    pub(super) fn indexed(&self) -> bool {
+        self.directory.is_some()
     }
 
     pub(super) fn signed(&self) -> bool {
@@ -98,6 +106,7 @@ impl Terminals {
             return (None, Vec::new());
         }
         let ids: HashMap<_, _> = keys.iter().enumerate().map(|(i, &(k, _))| (k, i)).collect();
+        let mut census = Census::start(signed, &keys, n);
         let mut support = Vec::with_capacity(n);
         let mut masks: Vec<_> = keys
             .iter()
@@ -116,6 +125,9 @@ impl Terminals {
                 support.push(s);
             }
             masks[j].push(support.len() - 1);
+            if let Some(c) = &mut census {
+                c.add(support.len() - 1, j);
+            }
         }
         assert_eq!(support.len(), n);
         let subjects = Alphabet::sorted(support).compact();
@@ -128,7 +140,15 @@ impl Terminals {
                 Row { key, bits }
             })
             .collect();
-        (Some(Self::new(subjects, rows, signed)), removed)
+        (
+            Some(Self::new(
+                subjects,
+                rows,
+                signed,
+                census.and_then(Census::finish),
+            )),
+            removed,
+        )
     }
 
     /// The extraction unit is an entire O label. Project the remaining
@@ -168,10 +188,18 @@ impl Terminals {
             out.payload(&r.key)?;
             r.bits.encode(out, self.signed)?;
         }
+        if let Some(directory) = &self.directory {
+            directory.encode(out)?;
+        }
         Ok(())
     }
 
-    pub(super) fn decode(input: &mut Decoder, limit: usize, signed: bool) -> io::Result<Self> {
+    pub(super) fn decode(
+        input: &mut Decoder,
+        limit: usize,
+        signed: bool,
+        indexed: bool,
+    ) -> io::Result<Self> {
         let k = input.number()?;
         let n = input.number()?;
         let rows_limit = if signed {
@@ -206,7 +234,10 @@ impl Terminals {
             }
             rows.push(Row { key, bits });
         }
-        Ok(Self::new(subjects, rows, signed))
+        let directory = indexed
+            .then(|| Directory::decode(input, &rows, n))
+            .transpose()?;
+        Ok(Self::new(subjects, rows, signed, directory))
     }
 }
 
