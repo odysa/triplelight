@@ -8,6 +8,8 @@ mod incidence;
 pub use grammar::Shape;
 pub use incidence::Routing;
 mod packed;
+#[cfg(feature = "footprint")]
+pub use packed::footprint::Lines;
 pub mod reach;
 mod rect;
 pub use rect::{Cover, GeometryWork, JointGoal, JointReport, Probe, Workload};
@@ -220,6 +222,23 @@ impl Relation {
         self
     }
 
+    /// Diagnostic only. Trace exactly the same bases and packed words
+    /// as Work::read_bytes, starting cold for each request.
+    #[cfg(feature = "footprint")]
+    pub fn footprint<R>(&self, read: impl FnOnce(&mut Work) -> R) -> (R, Work, Lines) {
+        self.body()
+            .inspect(16 + 8 * u64::from(self.stride().is_some()), read)
+    }
+    /// End at the logical owner or receiver group, including rank lookup.
+    #[cfg(feature = "footprint")]
+    pub fn incidence_probe(&self, post: bool, i: usize, w: &mut Work) -> usize {
+        if post {
+            self.mapping.owner(i, &self.by_subject, w)
+        } else {
+            self.local_label(i, w)
+        }
+    }
+
     /// Logical subject heads, PO heads and their incidence count.
     pub fn incidence_dimensions(&self) -> [usize; 3] {
         [self.heads(), self.by_label.len() - 1, self.mapping.len()]
@@ -258,11 +277,15 @@ impl Relation {
         let [left, right, version, rest @ ..] = image_tail else {
             return Err(invalid());
         };
-        if !(b'1'..=b'6').contains(version) {
+        if !(b'1'..=b'8').contains(version) {
             return Err(invalid());
         }
         let code = *version - b'1';
-        let mode = [Routing::Mirrored, Routing::Forward, Routing::Reverse][(code % 3) as usize];
+        let mode = if code >= 6 {
+            Routing::Grid
+        } else {
+            [Routing::Mirrored, Routing::Forward, Routing::Reverse][(code % 3) as usize]
+        };
         image = rest;
         let total = packed::integer(&mut image)?;
         let stride = if matches!(*kind, b'P' | b'Q') {
@@ -289,7 +312,7 @@ impl Relation {
             p,
             o,
             by_label,
-            ranges: Spans::open(starts, lengths, read()?, code >= 3),
+            ranges: Spans::open(starts, lengths, read()?, matches!(code, 3..=5 | 7)),
             reversed: read()?,
             by_subject: read()?,
             mapping: incidence::Map::read(mode, direct, &mut image)?,
@@ -420,7 +443,10 @@ impl Index for Relation {
         }
         version[5] = self.ranges.code();
         version[6] = self.receivers.code();
-        version[7] += self.mapping.routing() as u8 + 3 * u8::from(self.ranges.crossing());
+        version[7] += match self.mapping.routing() {
+            Routing::Grid => 6 + u8::from(self.ranges.crossing()),
+            other => other as u8 + 3 * u8::from(self.ranges.crossing()),
+        };
         out.write_all(&version)?;
         out.write_all(&self.total.to_le_bytes())?;
         if let Some(step) = self.stride() {

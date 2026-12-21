@@ -195,6 +195,26 @@ impl Relation {
         cap: usize,
         stitch: bool,
     ) -> io::Result<(Self, BuildWork)> {
+        Self::merge_runs(input, scratch, cap, stitch, false)
+    }
+
+    /// The same provisional slots and boundary corrections, with
+    /// column-at-a-time assembly of two block-local permutations.
+    pub fn streamed_grid(
+        input: impl IntoIterator<Item = io::Result<Triple>>,
+        scratch: &mut File,
+        cap: usize,
+        stitch: bool,
+    ) -> io::Result<(Self, BuildWork)> {
+        Self::merge_runs(input, scratch, cap, stitch, true)
+    }
+    fn merge_runs(
+        input: impl IntoIterator<Item = io::Result<Triple>>,
+        scratch: &mut File,
+        cap: usize,
+        stitch: bool,
+        grid: bool,
+    ) -> io::Result<(Self, BuildWork)> {
         let mut batches = Batches {
             registry: Registry::default(),
             subjects: Vec::new(),
@@ -230,8 +250,7 @@ impl Relation {
         }
         let mut p = Writer::new(lo[0], hi[0]);
         let mut o = Writer::new(lo[1], hi[1]);
-        let mut slots = Writer::new(0, report.tokens.saturating_sub(1) as u64);
-        slots.reserve(report.tokens);
+        let mut slots = incidence::PostingOrder::new(report.tokens, grid);
         let mut offsets = Vec::new();
         let mut last = None;
         let mut posted = 0;
@@ -242,7 +261,7 @@ impl Relation {
                 o.push(b);
                 offsets.push(posted);
             }
-            slots.push(positions.translate(i as usize) as u64);
+            slots.push(positions.translate(i as usize));
             posted += 1;
         })?;
         assert_eq!(posted as usize, report.tokens);
@@ -252,7 +271,7 @@ impl Relation {
         report.spill_bytes = bytes;
         let by_label = Column::increasing(&offsets);
         drop(offsets);
-        let mapping = incidence::Map::reverse(slots.finish())?;
+        let mapping = slots.finish()?;
         let (p, o) = (p.finish(), o.finish());
         report.labels = p.len();
         let (reversed, predicates) = opposite(&p, &o);

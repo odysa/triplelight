@@ -57,12 +57,22 @@ fn covers() -> [Cover; 5] {
 
 fn check(source: &[Triple], exhaustive: bool) {
     for shape in [Shape::Balanced, Shape::Flat, Shape::Local, Shape::Runs] {
-        for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
+        for route in [
+            Routing::Mirrored,
+            Routing::Forward,
+            Routing::Reverse,
+            Routing::Grid,
+        ] {
             check_index(source, exhaustive, reopened(source, shape, route));
         }
     }
     for cover in covers() {
-        for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
+        for route in [
+            Routing::Mirrored,
+            Routing::Forward,
+            Routing::Reverse,
+            Routing::Grid,
+        ] {
             check_index(
                 source,
                 exhaustive,
