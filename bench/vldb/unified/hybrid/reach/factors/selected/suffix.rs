@@ -2,7 +2,7 @@
 //! returns before it can open or advance a reverse cursor. Use the closed
 //! horizon as a sparse, exact projection of the unpaid demand.
 use super::super::super::guard::Fold as Charges;
-use super::{Candidate, Demand, Failure, Guard, Horizon, Picks, Product, Schedule, Searches};
+use super::{Candidate, Demand, Failure, Guard, Picks, Product, Schedule, Searches, Terminal};
 
 pub(super) struct Fold<'a> {
     product: &'a Product,
@@ -49,7 +49,12 @@ impl<'a> Fold<'a> {
         schedule: Schedule,
         charges: &mut Charges,
     ) -> Option<Self> {
-        if schedule == Schedule::Reverse || !matches!(guard, Some(Guard::Fold | Guard::Combined)) {
+        if schedule == Schedule::Reverse
+            || !matches!(
+                guard,
+                Some(Guard::Fold | Guard::Combined | Guard::Mask | Guard::Leaders)
+            )
+        {
             return None;
         }
         // The explicit path checks even unreachable cell products.
@@ -66,9 +71,9 @@ impl<'a> Fold<'a> {
         Some(Self { product, demand })
     }
 
-    pub(super) fn remaining<const N: bool>(
+    pub(super) fn remaining<T: Terminal>(
         &self,
-        searches: &Searches<Horizon<N>>,
+        searches: &Searches<T>,
         source: Candidate,
         next: Candidate,
         slots: usize,
@@ -82,7 +87,7 @@ impl<'a> Fold<'a> {
         let Some(row) = searches.closed_row(key) else {
             return Ok(None);
         };
-        let capacity = row.capacity();
+        let capacity = row.cost();
         // At most one remaining slot can be a literal identity. Use
         // capacity rather than length because hashing visits empty space.
         if slots - 1 <= capacity {
@@ -93,12 +98,12 @@ impl<'a> Fold<'a> {
         charges.slots += slots as u64;
         charges.capacity += capacity as u64;
         let mut mass = 0u128;
-        for owner in row.owners() {
+        for hit in row.ranks(&self.demand.right) {
             charges.hits += 1;
-            let target = Some(owner);
-            let Some(rank) = self.demand.right.lookup(target) else {
+            let Some(rank) = hit else {
                 continue;
             };
+            let target = self.demand.right.at(rank).key();
             if self.product.payment(source, rank).is_some_and(|i| i >= cut) {
                 mass = mass
                     .checked_add(self.demand.due(key, target)?)

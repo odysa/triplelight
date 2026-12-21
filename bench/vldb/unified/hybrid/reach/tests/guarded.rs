@@ -39,7 +39,13 @@ pub(super) fn exhaustive<const J: bool>(rows: &[Triple], expected: [u128; 2]) {
                     nav.count(bags, 7, star, policy, usize::MAX, &mut stats),
                     result
                 );
-                for arm in [Guard::Narrow, Guard::Fold, Guard::Combined] {
+                for arm in [
+                    Guard::Narrow,
+                    Guard::Fold,
+                    Guard::Combined,
+                    Guard::Mask,
+                    Guard::Leaders,
+                ] {
                     let trial = select(&db, mode).guard(arm);
                     let mut next = Stats::default();
                     assert_eq!(

@@ -125,6 +125,33 @@ class GuardTrials(unittest.TestCase):
         with self.assertRaises(ValueError):
             check(None)
 
+    def test_eligible_and_fallback_masks(self):
+        disclosure = dict(aliases=2, wide=False)
+        fold = dict(tested=7, rejected=4, hits=2, capacity=2)
+        row = dict(rank_mask=disclosure, fold=fold, selection=dict(left=2, right=129))
+        roles.check_mask(row, "leaders")
+        for key in ("combined", "mask"):
+            with self.assertRaises(ValueError):
+                roles.check_mask(row, key)
+        for change in (
+            dict(aliases=4),
+            dict(aliases=False),
+            dict(wide=True),
+            dict(wide=0),
+        ):
+            with self.assertRaises(ValueError):
+                roles.check_mask(
+                    dict(row, rank_mask=dict(disclosure, **change)), "leaders"
+                )
+        fold["capacity"] = 3
+        with self.assertRaises(ValueError):
+            roles.check_mask(row, "leaders")
+        row["rank_mask"] = dict(aliases=0, wide=True)
+        roles.check_mask(row, "mask")
+        row["selection"]["right"] = 128
+        with self.assertRaises(ValueError):
+            roles.check_mask(row, "mask")
+
     def test_selection(self):
         request = dict(star=True, guard="fallback")
         roles.check_selection(selection(True), request, 2)
