@@ -1,6 +1,7 @@
 //! Lift a selected wavelet leaf into a source mask. Distinct (S,P,O)
 //! implies at most one match per row. A borrow through the row's bits
 //! therefore transfers the mask to its end delimiter without select.
+mod stream;
 use super::super::Relation;
 use super::{inspect, Bits, Matrix, Span};
 use crate::contract::Work;
