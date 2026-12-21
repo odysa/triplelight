@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 from check_comparison import digest, events, layout, require
+from interval_bound import certify
 import pos_files
 import pos_plan as plan
 from pos_oracle import Frame, certificate, charge, greedy, optimum, validate
@@ -120,7 +121,15 @@ def placement(record, rows, setup):
     return frames, output
 
 
-def oracle(frames):
+def intervals(degrees, weight):
+    start = 0
+    for n in degrees:
+        end = start + n
+        yield start // BLOCK, (end + BLOCK - 1) // BLOCK, weight
+        start = end
+
+
+def oracle(frames, degrees):
     result = {}
     for label, (w, c) in plan.PRICES.items():
         for ordered, suffix in ((False, "scatter"), (True, "ordered")):
@@ -135,6 +144,15 @@ def oracle(frames):
                     and proof["fallback_lower"] <= optimum_score <= proof["fallback_upper"]
                     and gap >= 0, "oracle and cost certificate disagree")
             result[arm] = dict(best, best_including_fallback=optimum_score, gap=gap, proof=proof)
+            if ordered:
+                refs = greedy(frames, w, c)
+                lengths = [22 if i in refs else f.local for i, f in enumerate(frames)]
+                cost = costs["ordered"]
+                donor = w * (cost["donor"] + c * cost["requests"])
+                interval = certify(lengths, intervals(degrees, w), c, donor=donor)
+                require(interval["lower"] == proof["lower"] and interval["upper"] == proof["upper"],
+                        "whole-key and interval certificates disagree")
+                result[arm]["interval"] = interval
         require(result[label + "-ordered"]["cost"]["score"] <= result[label + "-scatter"]["cost"]["score"],
                 "ordered optimum cannot lose to another placement")
     return result
@@ -183,7 +201,7 @@ def verify(payload, graph, codec, answers=None):
     require(audit["kind"] == "audit" and next(rows) == {"kind": "complete"} and next(rows, None) is None,
             "incomplete trial")
     frames, arms = placement(audit, builds, setup)
-    return dict(setup=setup, completed=completed, arms=arms, oracle=oracle(frames),
+    return dict(setup=setup, completed=completed, arms=arms, oracle=oracle(frames, audit["prefixes"]),
                 predicates=audit["predicates"], keys=len(audit["prefixes"]),
                 jsonl_sha256=sha256(payload).hexdigest())
 
