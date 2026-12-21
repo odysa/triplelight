@@ -91,3 +91,51 @@ class Verified(unittest.TestCase):
         self.assertEqual(record["scheduled"], 264)
         for key in ("cohorts", "limits", "manifest", "references", "store", "triples"):
             self.assertEqual(record[key], previous[key])
+
+    def test_complete_outcomes_and_probes_add_across_shapes(self):
+        from collections import Counter
+
+        public = (FOLDER / "report.json").read_bytes()
+        self.assertEqual(digest(public), "e0aadc300b19f426f3f614f56fcb66eabd2751d6f07491cc0f6af868c070c081")
+        record = json.loads(public)
+        self.assertEqual(record["frozen"], json.loads((FOLDER / "schedule.json").read_bytes()))
+        attempts = 0
+        for title, summary in record["groups"].items():
+            panel = summary["all"]
+            self.assertEqual(panel["assigned"], record["frozen"]["cohorts"][title]["assigned"])
+            pieces = [summary[key] for key in ("single", "multiple", "joined")]
+            for mode in MODES:
+                plan = panel["modes"][mode]
+                for key in ("outcomes", "memory", "work", "transitions_to_follow"):
+                    added = Counter()
+                    for part in pieces:
+                        added.update(part["modes"][mode][key])
+                    self.assertEqual(added, Counter(plan[key]))
+                self.assertEqual(sum(plan["outcomes"].values()), panel["assigned"])
+                attempts += sum(plan["outcomes"].values())
+            for key, total in panel["pairwise"].items():
+                self.assertEqual(sum(total.get(k, 0) for k in ("fewer", "more", "equal", "incomplete")),
+                                 panel["assigned"])
+                added = Counter()
+                for piece in pieces:
+                    added.update(piece["pairwise"][key])
+                self.assertEqual(added, Counter(total))
+        self.assertEqual(attempts, 264)
+
+    def test_post_hoc_sensitivity_keeps_zero_and_tied_cases(self):
+        from factor_follow_audit import sensitivity
+
+        example = [dict(direct=8, joined=6, follow=5), dict(direct=8, joined=10, follow=12),
+                   dict(direct=0, joined=0, follow=0)]
+        record = sensitivity(example)
+        self.assertEqual(record["without_largest_direct"], example[1])
+        self.assertEqual(record["ratios"]["direct"], dict(minimum=0.625, maximum=1.5, positive_denominators=2))
+        self.assertIsNone(sensitivity(example[2:])["ratios"]["direct"]["maximum"])
+        raw = (FOLDER / "audit.json").read_bytes()
+        self.assertEqual(digest(raw), "ba3d26750187b45dca3fc6cb8ed54779abd46e45035c688dc98067f25e0ca8f4")
+        audit = json.loads(raw)
+        reported = json.loads((FOLDER / "report.json").read_bytes())
+        self.assertEqual(audit["matched"], 88)
+        for group, study in audit["groups"].items():
+            for mode in MODES:
+                self.assertEqual(study["total"][mode], reported["groups"][group]["all"]["complete_work"][mode])
