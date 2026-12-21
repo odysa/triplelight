@@ -17,6 +17,7 @@ REVISIONS = {
     "a4": "b5da5fdc84b0b6d53eb728ef64718bb96bf5719a",
     "a5": "22e82ff2a41d9b832b027abc4d87f5bc6a757dc2",
 }
+SCALE = {"a5-10m": REVISIONS["a5"], "a6-10m": "f36e769789e85b4d49515c55234ba60192b6a650"}
 DUMP_DRIVER = "7751863f5ffbec62007f1aacb4762764bdfb79bf"
 DUMPS = {
     "ontology": (
@@ -53,6 +54,9 @@ def read(path):
 def audit(path, fixture, version):
     meta, rows = read(path)
     n, q = (DUMPS[fixture][0], 512) if fixture in DUMPS else (1_000_000, 128)
+    if version in SCALE:
+        require(fixture == "uniform", path)
+        n = 10_000_000
     require((int(meta["n"]), int(meta["probes"])) == (n, q), path)
     size = sum(int(meta[k]) for k in ("payload", "navigation", "framing", "replicas"))
     require(size == int(meta["image"]) and int(meta["replicas"]) == 0, path)
@@ -63,7 +67,9 @@ def audit(path, fixture, version):
     for order in ("spo", "sop", "pso", "pos", "osp", "ops"):
         r = rows[f"scan_{order}"]
         require(r["calls"] == 1 and r["decoded"] == r["matched"] == n, path)
-        if version == "a5":
+        if version == "a6-10m":
+            require(r["buffered"] >= n and (r["sorted"] > 0) == (order != "pso"), path)
+        elif version == "a5":
             require(r["buffered"] >= n and (r["sorted"] > 0) == (order != "spo"), path)
         else:
             require(r["sorted"] == r["buffered"] == (n if order in ("sop", "osp") else 0), path)
@@ -101,7 +107,13 @@ def audit_all():
         replay_path = RESULTS / "replay" / f"{stem(fixture)}.csv"
         original = RESULTS / version / replay_path.name
         require(audit(replay_path, fixture, version) == audit(original, fixture, version), replay_path)
-    print("Audited 35 original runs, 840 operation records and 3 replays.")
+    scale = []
+    for version in SCALE:
+        path = RESULTS / "scale" / f"{version[:2]}.csv"
+        counters = audit(path, "uniform", version)
+        scale.append({op: values[:2] for op, values in counters.items()})
+    require(scale[0] == scale[1], "10M output mismatch")
+    print("Audited 37 original runs, 888 operation records and 3 replays.")
 
 
 def git(*arguments):
@@ -112,7 +124,7 @@ def assemble(directory, version, fixture):
     # Recompile the archived module, leaving the checkout untouched. Only
     # the standalone driver changed to support reading native dumps.
     (directory / "succinct").mkdir()
-    src = REVISIONS[version]
+    src = (REVISIONS | SCALE)[version]
     base = "bench/vldb/unified"
     paths = git("ls-tree", "-r", "--name-only", src, "--", f":/{base}")
     root = Path(git("rev-parse", "--show-toplevel").decode().strip())
@@ -140,7 +152,11 @@ def assemble(directory, version, fixture):
 
 def replay(version, fixture, source, output):
     expected = RESULTS / version / f"{stem(fixture)}.csv"
-    if fixture in DUMPS:
+    if version in SCALE:
+        require(fixture == "uniform", "10M case requires uniform")
+        expected = RESULTS / "scale" / f"{version[:2]}.csv"
+        params = ["uniform", "10000000", "128"]
+    elif fixture in DUMPS:
         n, digest = DUMPS[fixture]
         require(source and hashlib.sha256(source.read_bytes()).hexdigest() == digest, "dump SHA-256")
         params = [f"@{source}", str(n), "512"]
@@ -166,7 +182,7 @@ def replay(version, fixture, source, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--revision", choices=REVISIONS)
+    parser.add_argument("--revision", choices=REVISIONS | SCALE)
     parser.add_argument("--fixture", choices=(*SYNTHETIC, *DUMPS))
     parser.add_argument("--dump", type=Path)
     parser.add_argument("--output", type=Path)

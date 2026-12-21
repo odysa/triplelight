@@ -239,3 +239,41 @@ Revision `22e82ff2` keeps the A4 image. Complete unbounded scans can invert each
 This revision restricts the sweep to 256–1,398,080 edges using a conservative 48 bytes per edge plus 1 KiB of fixed reserve under a 64 MiB transient budget. Larger relations use the earlier scalar path. This threshold limits the applicability of the experiment. It also avoids projecting a full-column gain onto billion-scale data. Even an early stop on an unbounded visit incurs preparation before its first result.
 
 [All A5 records](../bench/vldb/unified/succinct/results/a5/) retain work and process costs. Citation POS fell from 818.6 to 66.2 ms and OPS from 1,076.7 to 36.9 ms. GO POS fell from 74.0 to 6.5 ms. The million-edge uniform process consumed 6.30 s user CPU with A4 and 0.71 s with A5, while peak RSS grew from 75.6 to 86.9 MiB. Its SPO sweep read 2,437,560 nominal image bytes and wrote 18,550,322 transient ordinal positions. This is repeated workspace traffic, not a count of simultaneously resident positions. The evidence audit includes this fifth revision.
+## A6 segmented scans
+
+Revision `f36e7697` retains the small image sweep and partitions larger relations up to `2³²−1` edges into windows of at most `2¹⁹` edges. Subject windows gather complete leading subjects, reorder requested runs by physical position and restore the requested order within that window. Physical PSO scans simply split the source range. Other reverse scans descend object prefixes until the selected stable interval fits. Inverse selection is necessary only through the prefix. The remaining matrix suffix is decoded in two contiguous ordinal workspaces. Prefix windows are disjoint in the primary order, so concatenating sorted windows requires no final merge.
+
+A single oversized OSP object can trigger a complete forward membership pass over groups. An oversized SOP subject may require scanning the object alphabet. These fallbacks bound workspace but can repeat a large amount of work on adversarial graphs. Above the 32-bit ordinal limit full scans revert to the earlier scalar implementation. Window sorting charges all prepared ordinal triples, including those skipped by a subsequent early stop.
+
+[Ten-million-edge uniform runs](../bench/vldb/unified/succinct/results/scale/) checked all 60 million emitted rows per revision and the existing point probes. A5 triggered its scalar fallback and A6 used windows. Both produced a 27,422,136-byte image. User CPU for the entire process changed from 120.87 to 36.20 seconds and peak RSS from 779.6 to 789.0 MiB including the retained input and independent sorted reference. In the A6 run, construction from sorted IDs took 1.574 s.
+
+| Scan elapsed s | SPO | SOP | PSO | POS | OSP | OPS |
+|---|---:|---:|---:|---:|---:|---:|
+| A5 | 14.14 | 13.47 | 6.37 | 24.76 | 33.01 | 32.25 |
+| A6 | 4.51 | 3.91 | 3.05 | 3.44 | 10.09 | 9.15 |
+
+`evidence.py --revision a6-10m --fixture uniform --output /tmp/succinct-scale` reproduces the segmented trial. Replace `a6-10m` with `a5-10m` for the scalar control. High-prefix inverse selection and repeated sorting still limit reverse throughput. This is an in-memory sorted-input experiment.
+
+## A7 wordwise reverse projection
+
+Revision `0a47a2ab` adds a query-local alternative for reverse COUNT. A selected leaf interval starts as a mask of ones. Inverting a stable binary partition deposits consecutive child bits at positions of the requested bit in the parent. Repeating this step through `Y` gives a PSO edge mask `M`. It contains at most one selected edge per PS row. Let `E` mark the last edge of every row, least significant bit first. Compute
+
+```text
+H = E AND NOT (E − M)
+row_mask = extract(H, E)
+```
+
+Each selected bit subtracts from exactly one end marker. Borrow propagates toward that marker and cannot cross it because every row contains at most one match. Unselected rows retain their marker. Carrying the borrow between consecutive words therefore yields exactly one cleared marker per selected row, even when a row spans many words. Extracting these marker positions gives the PS mask. Deposit through `X` and repeat the same contraction at subject boundaries, where a fixed predicate also gives at most one matching row per subject. Two such masks are aligned in global subject ordinal space, so popcount of their bitwise AND is the exact intersection count.
+
+This experiment generalizes the rank formula to a whole set. Bit extraction and deposit have prior use in [compressed selection pushdown](https://badrish.net/papers/bmi-sigmod2023.pdf). [Bit-parallel wavelet construction](https://www.kurpicz.org/assets/publications/dcc_2023.pdf) also operates on packed branches. The specific two-stage lift and contraction is a research hypothesis. The Rust implementation uses portable software extraction and deposit, including a fixed 2 KiB byte-select table independent of the graph. Any hardware acceleration remains unmeasured. All query-local mask bit slots, including zeros and repeated writes between levels, are charged as transient positions.
+
+The default remains off. `TL_SUCCINCT_LIFT=all` tries every eligible nonequal, nonempty reverse COUNT after retaining the full-domain shortcut. `auto` requires both lengths to reach `max(128, ceil(n/2048))`. Both decline above `2²⁴` edges to bound temporary space. These are diagnostic thresholds. Time depends on cumulative parent span length, which can be linear in the image per layer under extreme skew. The [forced](../bench/vldb/unified/succinct/results/reverse/a7-all/) and [thresholded](../bench/vldb/unified/succinct/results/reverse/a7-auto/) panels replay via `reverse_panel.py --study a7-all` or `--study a7-auto`.
+
+| Default native policy, median of p50s in µs | A4 | A7 forced | A7 thresholded |
+|---|---:|---:|---:|
+| GO edge COUNT | 4.31 | 46.19 | 4.21 |
+| GO heavy COUNT | 63.67 | 70.31 | 64.06 |
+| Citations edge COUNT | 21.33 | 135.50 | 20.73 |
+| Citations heavy COUNT | 340.17 | 227.10 | 228.06 |
+
+The citation heavy median improved, yet the thresholded p99 rose to 1.71 ms from 1.15 ms. Heavy median still trails native by roughly 21×. Scanning many parent words for few survivors is too expensive on sparse relations. Neither mask mode merits activation by default.

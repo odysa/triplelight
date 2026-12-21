@@ -14,7 +14,12 @@ import tempfile
 from evidence import DUMPS, HERE, RESULTS, require
 
 NATIVE = "a0a97a7ac4f015b44cf0211fc72bf8ec2d7877ba"
-STUDIES = {"a4": "7d2fc03b618eddf3fc99f3002e6f12e334f0230d"}
+LIFT = "0a47a2abe4d57a216e6e5a6fcefb093befa17e47"
+STUDIES = {
+    "a4": "7d2fc03b618eddf3fc99f3002e6f12e334f0230d",
+    "a7-auto": LIFT,
+    "a7-all": LIFT,
+}
 DICTIONARIES = {
     "ontology": "536c4456577c3de223598a88dc244f60d66e5cfed1875ac1dea202816a10afe1",
     "citations": "18203730d3ecc548872a10aa40af161ba00a99251aab998066ea221ce9d59ece",
@@ -134,6 +139,8 @@ def replay(output, data, study):
                 path.mkdir(exist_ok=True)
                 timing = "-l" if platform.system() == "Darwin" else "-v"
                 env = {"RAYON_NUM_THREADS": "1", "TMPDIR": temp}
+                if study.startswith("a7-"):
+                    env["TL_SUCCINCT_LIFT"] = study.split("-")[1]
                 if policy == "packed":
                     env.update(TL_PACKED_TAIL="full", TL_PACKED_LAYOUT="adaptive")
                 with (path / f"{name}.csv").open("xb") as out, (path / f"{name}.time").open("xb") as err:
