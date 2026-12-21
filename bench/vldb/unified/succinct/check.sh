@@ -15,7 +15,7 @@ python3 -B evidence.py
 python3 -B build_panel.py
 python3 -B reverse_panel.py --study frontier-a17-forward
 python3 -B -m unittest test_cover_score
-for study in a28; do
+for study in a28 a31; do
     python3 -B transport_panel.py --study "$study"
 done
 python3 -B -m unittest test_transport_panel

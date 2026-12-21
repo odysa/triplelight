@@ -634,3 +634,38 @@ EOF
 cargo +1.100.0 build --release --manifest-path "$T/Cargo.toml" --target-dir "$T/target"
 python3 "$U/transport_panel.py" --replay "$T/target/release/transport-check" "$T/image" --output "$T/panel.jsonl"
 ```
+
+## A29–A31 inverse cursors and recycling support space
+
+A29 `60147a79` combines byte routing with narrow inversion as `TL_SUCCINCT_ROUTE=byte-narrow`. The `fan` variant goes further when O labels need 17 to 24 bits. After the low 16 bits have been restored into a u16 plane, there are `k` leading wavelet levels still to invert. Attach a bit cursor to each prefix shorter than `k` and a suffix cursor to each full `k`-bit prefix. Calculate each child's start by rank at its parent's start. For every source position, follow one root-to-leaf path, consuming a bit from each successive stream and the next suffix at the leaf. The result combines the path's high bits and that suffix.
+
+Induct on path length. A node consumes positions having its prefix in source order. Each child sees precisely its stable subsequence, which by construction has a contiguous interval at the next wavelet level. The leaf's next suffix therefore belongs to the original position that reached it. Widening writes the final u32 value once, replacing `k` full-width inverse passes. This needs `O(2^k)` initial cursor positions and `O(kn)` digit reads. There is no asymptotic speedup. On 10M PSO the high-bit transducer reduced buffered positions from 249,868,655 to 210,361,582 with 112 more nominal image bytes.
+
+A30 `68da03d8` adds `TL_SUCCINCT_SPILL=pair`. In the minority evacuation step only, write the same tag to both next free destinations and advance the chosen one. The unchosen candidate is always a free slot in the visited region or one extra guard slot beyond the minority. If the short plane has no spare slot, keep the earlier conditional implementation. This reduced median OPS time in the local panel but charged 17,211,549 additional transient positions. It can waste work on predictable input.
+
+A31 `ed6be36c` addresses global POS. Repeated traversal of many small P windows amplified the number of ranks needed to order by O. Instead, invert Y just once and use a temporary counting scatter within each P. This can exceed the live-memory budget. Let `S` and `O` denote the role cardinalities, `g_p` the number of groups at P and `e_p` its edge count. Treat a full P support as implicit and an incomplete one as the cheaper of an increasing S list and a dense bitmap. Then
+
+```text
+f(g) = 0 if g=S, otherwise min(g, ceil(S/32))
+R    = sum_p f(g_p)
+H    = O + ceil(O/32)
+M    = max(n + floor(n/2),
+           n + max(m + floor(m/2), R + H + max_p e_p))
+```
+
+`M` is the required u32 slot bound, apart from the optional role-offset map and guards. First materialize the restored O ordinals, then reuse a single arena for owner transposition, support compaction and counting scatter. Each support ends at or before its original end, so the in-place pass cannot destroy later owners. A reused temporary bitvector prevents overwriting the same predicate's input during conversion. The histogram and its occupancy bits only occupy the arena once compaction has freed their slots. For a fixed P the input rows are in S order. The counting scatter preserves those ties exactly. Every nonempty O bucket can now be emitted in numeric O order. `TL_SUCCINCT_POS=lists` uses `f(g)=g` for comparison. `compact` uses the reduced representation. Either path can decline before any emission, with the admission work charged.
+
+On the skewed 10M graph, 500,000 subjects support all first three predicates, five more predicates have dense incomplete support and the last 120 have sparse lists. `R` is 1,278,125 slots. List-only needs 18,414,109 slots before the optional offset map, exceeding the cap. Compaction needs 16,000,000 plus 401,560 offset slots and admits this plan. Nominal bytes for 10M POS fell from 242,926,952 to 29,185,760 at identical 14M sorted positions. Buffered positions rose from 210,246,520 to 306,362,822, including temporary masks and occupancy bits.
+
+The [follow-up panel](../bench/vldb/unified/succinct/results/transport-a31.jsonl) reloads exactly the same image. All six variants passed ten ordered proofs each, followed by six rotations for five timed scans per process. Run `python3 "$U/transport_panel.py" --study a31`. The replay command accepts the same flag. Timings below are medians in ms. Use comparisons within each panel since host contention differed.
+
+| Variant | POS 4M | OPS 10M | PSO 10M | POS 10M | SPO 10M | Process CPU s |
+|---|---:|---:|---:|---:|---:|---:|
+| A28 both | 143 | 474 | 519 | 810 | 513 | 2.394 |
+| Byte + narrow | 136 | 440 | 490 | 680 | 519 | 2.293 |
+| + fan | 128 | 430 | 436 | 707 | 434 | 2.127 |
+| + paired writes | 129 | 394 | 425 | 699 | 450 | 2.098 |
+| + lists | 132 | 401 | 430 | 720 | 430 | 2.076 |
+| + compact | 130 | 394 | 422 | 422 | 428 | 1.833 |
+
+The lists and compact rows are alternatives on top of paired writes. Both use the fan cursors. The compact row peaked at 165,150,720 B process RSS. Selection remains provisional. Changes to POS in the fan and paired variants with no corresponding work change illustrate the noise in these local timings.
