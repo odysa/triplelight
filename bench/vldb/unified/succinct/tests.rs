@@ -478,6 +478,35 @@ fn directory_select_matches_expanded_bits_under_severe_skew() {
     }
 }
 
+// Exercise internal kernels only on their declared representation. Also
+// test configured public dispatch on the exact same data before narrowing.
+fn matrix_fixture(rows: &[Triple]) -> Relation {
+    let full = Relation::open(&image(rows)).unwrap();
+    for order in ORDERS {
+        let expected = sorted(rows, order);
+        let mut got = Vec::new();
+        full.visit(order, &[], 0, None, &mut Work::default(), &mut |t| {
+            got.push(t);
+            true
+        });
+        assert_eq!(got, expected);
+    }
+    let flat = Relation::residual::<u32>(
+        rows,
+        None,
+        vec![],
+        None,
+        "off",
+        None,
+        super::Shape::default(),
+    );
+    let mut bytes = vec![];
+    flat.write(&mut bytes).unwrap();
+    let index = Relation::open(&bytes).unwrap();
+    assert!(index.bands.flat().is_some() && index.forest.is_none());
+    index
+}
+
 #[test]
 fn column_sweeps_are_ordered_and_charged_under_early_stop() {
     for n in [255, 256, 257, 6171] {
@@ -485,7 +514,7 @@ fn column_sweeps_are_ordered_and_charged_under_early_stop() {
             .map(|i| [u64::MAX - (i % 127) * 71, 11 + (i % 19), i * 3])
             .collect();
         rows.sort_unstable();
-        let index = Relation::open(&image(&rows)).unwrap();
+        let index = matrix_fixture(&rows);
         assert_eq!(index.use_columns(), n >= 256);
         for order in ORDERS {
             let expected = sorted(&rows, order);
@@ -520,19 +549,7 @@ fn arbitrary_window_cuts_and_oversized_leading_keys() {
     }
     rows.sort();
     rows.dedup();
-    // This test calls a matrix-internal operator directly. Exercise
-    // public dispatch with extracted leaves against the same rows too.
-    let full = Relation::open(&image(&rows)).unwrap();
-    for order in ORDERS {
-        let expected = sorted(&rows, order);
-        let mut got = Vec::new();
-        full.visit(order, &[], 0, None, &mut Work::default(), &mut |t| {
-            got.push(t);
-            true
-        });
-        assert_eq!(got, expected);
-    }
-    let index = Relation::construct(&rows, 0);
+    let index = matrix_fixture(&rows);
     for order in ORDERS {
         let expected = sorted(&rows, order);
         for cap in [1, 3, 13, 31, 64, 128, 193, 512, 1024] {
@@ -567,19 +584,7 @@ fn wordwise_lifts_preserve_weighted_membership_and_cross_predicate_joins() {
         }
     }
     rows.sort();
-    // This test calls a matrix-internal operator directly. Exercise
-    // public dispatch with extracted leaves against the same rows too.
-    let full = Relation::open(&image(&rows)).unwrap();
-    for order in ORDERS {
-        let expected = sorted(&rows, order);
-        let mut got = Vec::new();
-        full.visit(order, &[], 0, None, &mut Work::default(), &mut |t| {
-            got.push(t);
-            true
-        });
-        assert_eq!(got, expected);
-    }
-    let index = Relation::construct(&rows, 0);
+    let index = matrix_fixture(&rows);
     let mut w = Work::default();
     for i in 0..211 {
         let a = (i % 7, i % 41);
@@ -872,5 +877,60 @@ fn complete_regions_mixed_memberships_and_absent_boundaries() {
         assert_eq!(count(sp(0, 5), sp(32, 5)), 4);
         assert_eq!(count(sp(32, 5), sp(1024, 5)), 3);
         assert_eq!(count(sp(32, 5), sp(1024, 6)), 0);
+    }
+}
+
+#[cfg(feature = "fiber")]
+#[test]
+fn leader_cursor_declines_weighted_forward_but_inverts_every_reverse_occurrence() {
+    use super::{Orientation, Shape};
+    let rows: Vec<_> = (0..169)
+        .flat_map(|s| (0..7).flat_map(move |p| (0..3).map(move |i| [s, p, i * 13 + (s + p) % 13])))
+        .collect();
+    for axis in [
+        Orientation::Rows,
+        Orientation::BranchDepth(2),
+        Orientation::Branch,
+        Orientation::Objects,
+    ] {
+        let db = Relation::residual::<u32>(
+            &rows,
+            None,
+            vec![],
+            None,
+            "off",
+            None,
+            Shape { axis, forest: None },
+        );
+        assert_eq!(db.has_positions(2), matches!(axis, Orientation::Rows));
+        assert!(db.has_positions(0));
+        assert!(!db.has_positions(1));
+        for order in [[1, 0, 2], [1, 2, 0]] {
+            let mut w = Work::default();
+            let col = order[2];
+            for row in rows.iter().step_by(37) {
+                let [a, b, _] = order.map(|j| row[j]);
+                let expected: Vec<_> = rows
+                    .iter()
+                    .filter(|r| r[1] == a && r[order[1]] == b)
+                    .map(|r| r[col])
+                    .collect();
+                let mut got = vec![];
+                if db.has_positions(col) {
+                    let ids = db.fixed(order, &[a, b], &mut w).unwrap();
+                    let mut cursor = db.tail(col, ids, &mut w).unwrap();
+                    while let Some(code) = db.next_position(&mut cursor, &mut w) {
+                        got.push(db.domain[col].get(code, &mut w));
+                    }
+                } else {
+                    let mut next = Some(0);
+                    while let Some(r) = next.and_then(|lo| db.seek(order, &[a, b], lo, &mut w)) {
+                        got.push(r[col]);
+                        next = r[col].checked_add(1);
+                    }
+                }
+                assert_eq!(got, expected);
+            }
+        }
     }
 }

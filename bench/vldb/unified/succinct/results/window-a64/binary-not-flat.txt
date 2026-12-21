@@ -1,0 +1,22 @@
+
+running 6 tests
+test succinct::bands::forks::ternary::tests::mixed_trit_bases_preserve_each_rank_select_and_word_window ... ok
+test succinct::bands::forks::window::tests::boundary_bit_keeps_the_largest_object_ordinal ... ok
+test succinct::bits::lift::stream::tests::recursive_pull_matches_direct_window_filter ... ok
+test succinct::tests::arbitrary_window_cuts_and_oversized_leading_keys ... ok
+test succinct::transport::projected::window::tests::full_shared_and_disjoint_planes_keep_each_window_aligned ... FAILED
+test succinct::transport::projected::window::tests::selective_packets_match_each_predicate_under_exact_budget ... ok
+
+failures:
+
+---- succinct::transport::projected::window::tests::full_shared_and_disjoint_planes_keep_each_window_aligned stdout ----
+
+thread 'succinct::transport::projected::window::tests::full_shared_and_disjoint_planes_keep_each_window_aligned' (1076031833) panicked at bench/vldb/unified/succinct/transport/projected/window.rs:143:25:
+flat
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    succinct::transport::projected::window::tests::full_shared_and_disjoint_planes_keep_each_window_aligned
+
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 160 filtered out; finished in 0.94s

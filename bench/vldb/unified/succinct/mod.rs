@@ -6,6 +6,7 @@ mod bands;
 mod bits;
 mod codes;
 mod columns;
+pub mod feed;
 mod forest;
 #[cfg(feature = "fiber")]
 #[path = "../hybrid/mod.rs"]
@@ -28,6 +29,10 @@ use quotient::Quotients;
 use scan::Tail;
 use std::io;
 use terminals::Terminals;
+
+// Streaming permits one high boundary bit alongside each ordinal.
+const P_LIMIT: usize = 1 << 15;
+const O_LIMIT: usize = 1 << 31;
 
 #[derive(Default)]
 struct Shape<'a> {

@@ -4,7 +4,7 @@
 #[path = "../contract.rs"]
 pub mod contract;
 #[path = "mod.rs"]
-mod succinct;
+pub mod succinct;
 
 use contract::{Index, Work, ORDERS};
 use sha2::{Digest, Sha256};

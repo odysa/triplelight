@@ -3,7 +3,7 @@
 #[path = "../contract.rs"]
 pub mod contract;
 #[path = "mod.rs"]
-mod succinct;
+pub mod succinct;
 use contract::{Index, Work, ORDERS};
 use std::io::{BufWriter, Write};
 use std::time::Instant;

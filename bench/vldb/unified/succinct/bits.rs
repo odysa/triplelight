@@ -399,6 +399,7 @@ impl Bits {
     }
 
     pub fn decode(reader: &mut Decoder, n: usize) -> io::Result<Self> {
+        reader.require(Self::stream_bytes(n))?;
         let bits = Self::from_words(n, reader.words(n.div_ceil(64))?);
         if !n.is_multiple_of(64) && bits.words.last().unwrap() >> (n % 64) != 0 {
             return Err(malformed());
@@ -697,6 +698,7 @@ impl Matrix {
     }
 
     pub fn decode(reader: &mut Decoder, n: usize, sigma: usize, lsd: bool) -> io::Result<Self> {
+        reader.require(Bits::stream_bytes(n) * width(sigma) as u128)?;
         Ok(Self {
             layers: (0..width(sigma))
                 .map(|_| Bits::decode(reader, n))

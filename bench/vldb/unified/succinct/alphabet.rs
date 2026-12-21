@@ -83,6 +83,30 @@ impl Irregular {
     }
 }
 
+// With width < 64, at most one word becomes complete per input.
+// The destination never passes the most recently consumed source.
+fn recycle_words(mut ids: Vec<u64>, base: u64, width: usize, words: usize) -> Vec<u64> {
+    let mask = (1u64 << width) - 1;
+    let (mut pending, mut used, mut at) = (0u128, 0, 0);
+    for i in 0..ids.len() {
+        pending |= u128::from((ids[i] - base) & mask) << used;
+        used += width;
+        if used >= 64 {
+            ids[at] = pending as u64;
+            at += 1;
+            pending >>= 64;
+            used -= 64;
+        }
+    }
+    if used > 0 {
+        ids[at] = pending as u64;
+        at += 1;
+    }
+    debug_assert_eq!(at, words);
+    ids.truncate(words);
+    ids
+}
+
 impl Alphabet {
     /// During construction, rank against the full sorted keys to avoid
     /// paying for select during every pass. Drop them after compilation.
@@ -158,15 +182,25 @@ impl Alphabet {
     }
 
     pub fn compact(self) -> Self {
+        self.reduce(false)
+    }
+
+    /// Both constructors choose the same span cuts. FIFO construction
+    /// reuses the input ID array for packed low words after shifting.
+    pub(super) fn write_sorted(ids: Vec<u64>, writer: &mut Encoder) -> io::Result<()> {
+        Self::sorted(ids).reduce(true).encode(writer)
+    }
+
+    fn reduce(self, recycle: bool) -> Self {
         match self {
             Self::List(ids) if std::env::var("TL_SUCCINCT_CUTS").as_deref() == Ok("span") => {
-                cuts::Map::collapse(ids)
+                cuts::Map::collapse(ids, recycle)
             }
-            a => a.plain(),
+            a => a.compress(recycle),
         }
     }
 
-    fn plain(self) -> Self {
+    fn compress(self, recycle: bool) -> Self {
         let Self::List(ids) = self else {
             return self;
         };
@@ -203,6 +237,14 @@ impl Alphabet {
                 .enumerate()
                 .map(|(i, &x)| i + ((x - base) >> width) as usize),
         );
+        if recycle {
+            return Self::EliasFano {
+                base,
+                width,
+                high,
+                low: recycle_words(ids, base, width, low_words),
+            };
+        }
         let mut low = vec![0; low_words];
         for (i, id) in ids.into_iter().enumerate() {
             let x = (id - base) & ((1 << width) - 1);
@@ -430,8 +472,10 @@ impl Alphabet {
                 {
                     return Err(malformed());
                 }
+                let words = width.checked_mul(len).ok_or_else(malformed)?.div_ceil(64);
+                r.require(Bits::stream_bytes(n) + 8 * words as u128)?;
                 let high = Bits::decode(r, n)?;
-                let low = r.words(width.checked_mul(len).ok_or_else(malformed)?.div_ceil(64))?;
+                let low = r.words(words)?;
                 let last = packed(&low, width * (len - 1), width, &mut Work::default());
                 if !high.valid_starts(len)
                     || base

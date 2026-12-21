@@ -1,0 +1,75 @@
+{
+  "pilot": {
+    "action": "build",
+    "alphabet": [
+      25059,
+      1,
+      23180
+    ],
+    "array_bytes": [
+      13776498,
+      13416276,
+      13096776
+    ],
+    "canonical_sha256": "5751acd3b0d1f9eb3603d55dcc58fab347a3ee194bbf9093d2fc0e3f624e7c75",
+    "canonical_stdin": true,
+    "distinct": 352807,
+    "equal_bytes": true,
+    "fifo_pair": true,
+    "framing": 168,
+    "grant": 23622320128,
+    "groups": 25059,
+    "image_sha256": "965a09407b95122ba493ca32e58ef9da86b19a306e87e0d84cd63935af58cbc4",
+    "navigation": 73592,
+    "payload": 525200,
+    "pos_records": 352807,
+    "pos_sha256": "47eddebe4b4c87ce99c5b6b27ba864b88432c7fa4a5cca940a03d7d1c7a44c50",
+    "projected": true,
+    "replicas": 0,
+    "spo_records": 352807,
+    "spo_sha256": "b6f7c27db363f9d190d9a806a1bc421b60b206ca18c9f036b4ee601786014e4a",
+    "stamp": "7a787811e182955e",
+    "total": 598960
+  },
+  "preflight": [
+    {
+      "array_bytes": [
+        2218690112,
+        1433388672,
+        1342763760
+      ],
+      "diagnostic": "",
+      "eligible": true,
+      "exit": 0,
+      "grant": 23622320128,
+      "n": 100000000,
+      "subjects": 92498623
+    },
+    {
+      "array_bytes": [
+        19179741644,
+        17871729800,
+        16735684080
+      ],
+      "diagnostic": "",
+      "eligible": true,
+      "exit": 0,
+      "grant": 23622320128,
+      "n": 1253567798,
+      "subjects": 92498623
+    },
+    {
+      "array_bytes": [
+        19179741644,
+        17871729800,
+        16735684080
+      ],
+      "diagnostic": "Error: Custom { kind: OutOfMemory, error: \"stream array grant exceeded\" }",
+      "eligible": false,
+      "exit": 1,
+      "grant": 17179869184,
+      "n": 1253567798,
+      "subjects": 92498623
+    }
+  ]
+}

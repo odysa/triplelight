@@ -158,6 +158,14 @@ fn bounded_carry_handles_saved_owners_and_saved_direct_columns() {
 /// Build mixed-coverage lanes without depending on the planner's chosen
 /// cut. Codes interleave with the retained even object codes.
 fn functional(mode: usize, g: usize, vertical: bool) -> (Detached, Vec<Vec<u32>>) {
+    functional_variant(mode, g, vertical, false)
+}
+fn functional_variant(
+    mode: usize,
+    g: usize,
+    vertical: bool,
+    shifted: bool,
+) -> (Detached, Vec<Vec<u32>>) {
     use super::super::Support;
     let m = 1393;
     let local: Vec<u32> = (0..m as u32)
@@ -185,9 +193,15 @@ fn functional(mode: usize, g: usize, vertical: bool) -> (Detached, Vec<Vec<u32>>
     for (i, &r) in local.iter().enumerate() {
         for b in 0..g {
             let q = (k - b).div_ceil(g);
-            let col = ((i + 3 * b) % q) * g + b;
-            all[r as usize].push((2 * col + 1) as u32);
-            labels[col].push(i as u32);
+            if shifted && b == 0 && i == 1 {
+                continue;
+            }
+            let repeats = if shifted && b == 0 && i == 2 { 3 } else { 1 };
+            for extra in 0..repeats {
+                let col = ((i + 3 * b + extra) % q) * g + b;
+                all[r as usize].push((2 * col + 1) as u32);
+                labels[col].push(i as u32);
+            }
         }
     }
     let live: Vec<_> = (0..m).filter(|&r| mode != 1 || all[r].is_empty()).collect();
@@ -207,7 +221,13 @@ fn functional(mode: usize, g: usize, vertical: bool) -> (Detached, Vec<Vec<u32>>
         2 * k,
         Orientation::Ternary(Some(0)),
     );
-    let lanes = Lanes::build(g, d, &labels, vertical);
+    let lanes = if shifted {
+        let plan = super::super::shift::Plan::price(d, &labels).unwrap();
+        assert_eq!(plan.stats().0, g);
+        Lanes::build_shifted(plan, &mut labels)
+    } else {
+        Lanes::build(g, d, &labels, vertical)
+    };
     let mut edges = count;
     let columns = labels
         .iter()
@@ -399,5 +419,54 @@ fn vertical_scatter_reuses_only_directory_and_peak_slots() {
             );
             assert!(out.into_iter().eq(hits.iter().map(|&(_, i)| i)));
         }
+    }
+}
+
+#[test]
+fn shifted_direct_counts_bound_both_orders_with_tight_budgets() {
+    for mode in 0..4 {
+        let (part, rows) = functional_variant(mode, 3, true, true);
+        let expected = rows.iter().flatten().copied().collect::<Vec<_>>();
+        let mut w = Work::default();
+        for fast in [false, true] {
+            assert!(part.restore_with(part.peak() - 1, fast, &mut w).is_none());
+            let (got, cuts, _) = part.restore_with(part.peak(), fast, &mut w).unwrap();
+            assert_eq!(got, expected);
+            assert_eq!(cuts.ones(), rows.len());
+        }
+        for r in [0..rows.len(), 0..2, 1..57, 78..111, 501..1009] {
+            let mut expect = Vec::new();
+            for i in r.clone() {
+                for &x in &rows[i] {
+                    expect.push((x, i as u32));
+                }
+            }
+            expect.sort_unstable();
+            let direct = expect.iter().filter(|(x, _)| x % 2 == 1).count();
+            let inner = part.direct(&r, &mut w);
+            assert_eq!(part.lanes.mass(&inner, &mut w), direct);
+            let n = expect.len();
+            let mut ids = vec![0; n];
+            let cols = part.columns.len();
+            for budget in [r.len().min(direct).max(n / 2), r.len() + cols, n + cols] {
+                for i in r.clone() {
+                    ids[i - r.start] = i as u32;
+                }
+                let mut got = Vec::new();
+                let ok = part.carry(
+                    r.clone(),
+                    &mut ids,
+                    &mut vec![0; budget],
+                    &mut w,
+                    &mut |o, hits, _| {
+                        got.extend(hits.iter().map(|&i| (o, i)));
+                        true
+                    },
+                );
+                assert!(ok);
+                assert_eq!(got, expect);
+            }
+        }
+        assert_eq!(w.decoded, 0);
     }
 }

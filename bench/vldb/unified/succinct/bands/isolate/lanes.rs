@@ -1,14 +1,15 @@
-//! A certified partition of moved labels into total functions of the
-//! local PS ordinal. The lane of label j is j mod g, so there is no
-//! permutation table. Each lane has one function, shared by all its labels.
+//! The lane of label j is j mod g. Regular lanes are total
+//! functions of the owner. A shifted lane stores a bounded
+//! ordered sequence at each owner with sparse changes in degree.
 use super::{
     malformed, price, width, Bits, Column, Decoder, Detached, Encoder, Mask, Matrix, Sink, Span,
     Vertical, Work,
 };
+use super::{shift, shift::Shifted, Mode};
 use std::io;
 use std::sync::{Arc, OnceLock};
 
-const LIMIT: usize = 32;
+pub(super) const LIMIT: usize = 32;
 
 fn pullback() -> Option<bool> {
     static MODE: OnceLock<Option<bool>> = OnceLock::new();
@@ -22,6 +23,7 @@ fn pullback() -> Option<bool> {
 pub(super) enum Function {
     Wavelet(Matrix),
     Vertical(Vertical),
+    Shifted(Shifted),
 }
 
 impl Function {
@@ -29,39 +31,58 @@ impl Function {
         match self {
             Self::Wavelet(m) => m.boundary(row, symbol, w),
             Self::Vertical(v) => v.rank(row, symbol, w),
+            Self::Shifted(v) => v.rank(row, symbol, w),
         }
     }
     fn map(&self, rows: Span, symbol: usize, w: &mut Work) -> Span {
         match self {
             Self::Wavelet(m) => m.map(rows, symbol, w),
             Self::Vertical(v) => v.rank(rows.start, symbol, w)..v.rank(rows.end, symbol, w),
+            Self::Shifted(v) => v.rank(rows.start, symbol, w)..v.rank(rows.end, symbol, w),
         }
     }
-    fn symbol(&self, row: usize, w: &mut Work) -> usize {
+    fn hit(&self, row: usize, digit: usize, w: &mut Work) -> bool {
         match self {
-            Self::Wavelet(m) => m.route(row, w).0,
-            Self::Vertical(v) => v.symbol(row, w),
+            Self::Wavelet(m) => m.route(row, w).0 == digit,
+            Self::Vertical(v) => v.symbol(row, w) == digit,
+            Self::Shifted(v) => v.hit(row, digit, w),
         }
     }
-    fn route(&self, row: usize, w: &mut Work) -> (usize, usize) {
+    fn single(&self, row: usize, w: &mut Work, mut push: impl FnMut(usize, usize)) {
         match self {
-            Self::Wavelet(m) => m.route(row, w),
+            Self::Wavelet(m) => {
+                let (x, p) = m.route(row, w);
+                push(x, p);
+            }
             Self::Vertical(v) => {
                 let x = v.symbol(row, w);
-                (x, v.rank(row, x, w))
+                push(x, v.rank(row, x, w));
             }
+            Self::Shifted(v) => v.single(row, w, push),
+        }
+    }
+    fn common(&self, a: usize, b: usize, w: &mut Work, mut push: impl FnMut(usize)) {
+        let (x, y) = match self {
+            Self::Wavelet(m) => (m.route(a, w).0, m.route(b, w).0),
+            Self::Vertical(v) => (v.symbol(a, w), v.symbol(b, w)),
+            Self::Shifted(v) => return v.common(a, b, w, push),
+        };
+        if x == y {
+            push(x);
         }
     }
     fn owner(&self, symbol: usize, pos: usize, w: &mut Work) -> usize {
         match self {
             Self::Wavelet(m) => m.back(pos, w).1,
             Self::Vertical(v) => v.owner(symbol, pos, w),
+            Self::Shifted(v) => v.owner(symbol, pos, w),
         }
     }
     fn encode(&self, out: &mut Encoder) -> io::Result<()> {
         match self {
             Self::Wavelet(m) => m.encode(out),
             Self::Vertical(v) => v.encode(out),
+            Self::Shifted(v) => v.encode(out),
         }
     }
 }
@@ -103,7 +124,7 @@ impl Hits {
     pub(super) fn hit(&self, row: usize, w: &mut Work) -> bool {
         match self {
             Self::Mask(m) => m.hit(row, w),
-            Self::Lane { index, digit, .. } => index.symbol(row, w) == *digit,
+            Self::Lane { index, digit, .. } => index.hit(row, *digit, w),
         }
     }
 
@@ -126,8 +147,8 @@ impl Hits {
         }
     }
 
-    /// Different labels in one lane cannot share an owner. Distinct
-    /// lanes share a coordinate space, even on partial terminal runs.
+    /// Different labels of a regular lane cannot share an owner.
+    /// Shifted lanes test exceptional rows even for same-lane pairs.
     pub(super) fn intersect(
         &self,
         x: Span,
@@ -145,7 +166,7 @@ impl Hits {
                 Self::Lane {
                     index: b, digit: j, ..
                 },
-            ) if Arc::ptr_eq(a, b) => {
+            ) if Arc::ptr_eq(a, b) && (i == j || !matches!(a.as_ref(), Function::Shifted(_))) => {
                 if i != j {
                     return Some(0);
                 }
@@ -174,8 +195,8 @@ impl Hits {
                 if x.is_empty() || y.is_empty() {
                     return Some(0);
                 }
-                if let (Function::Vertical(l), Function::Vertical(r)) = (a.as_ref(), b.as_ref()) {
-                    let mut range = 0..l.rows();
+                let mut clip = |rows: usize| {
+                    let mut range = 0..rows;
                     for (column, span) in [(self, &x), (other, &y)] {
                         if span.start > 0 {
                             range.start = range.start.max(column.owner(span.start, w));
@@ -184,7 +205,13 @@ impl Hits {
                             range.end = range.end.min(column.owner(span.end - 1, w) + 1);
                         }
                     }
-                    return Some(Vertical::join((l, *i), (r, *j), range, w, emit));
+                    range
+                };
+                if let (Function::Vertical(l), Function::Vertical(r)) = (a.as_ref(), b.as_ref()) {
+                    return Some(Vertical::join((l, *i), (r, *j), clip(l.rows()), w, emit));
+                }
+                if let (Function::Shifted(l), Function::Shifted(r)) = (a.as_ref(), b.as_ref()) {
+                    return Some(Shifted::join((l, *i), (r, *j), clip(l.rows()), w, emit));
                 }
                 let (Function::Wavelet(a), Function::Wavelet(b)) = (a.as_ref(), b.as_ref()) else {
                     return None;
@@ -213,6 +240,47 @@ impl Lanes {
         self.0.iter().map(AsRef::as_ref)
     }
 
+    /// A hole in all lanes must correspond to an existing retained
+    /// row, and is valid only with a global (non-union) domain.
+    pub(super) fn check_holes(&self, kind: u64, live: &super::Rows) -> io::Result<()> {
+        let Some(Function::Shifted(first)) = self.indices().next() else {
+            return Ok(());
+        };
+        let mut valid = true;
+        first.corrections(&mut Work::default(), |row, count, w| {
+            if count == 0 && self.mass(&(row..row + 1), w) == 0 {
+                valid &= kind == 0 && live.rank(row + 1, w) != live.rank(row, w);
+            }
+        });
+        if !valid {
+            return Err(malformed());
+        }
+        Ok(())
+    }
+    pub(super) fn shifted(&self) -> bool {
+        matches!(self.indices().next(), Some(Function::Shifted(_)))
+    }
+    pub(super) fn mass(&self, rows: &Span, w: &mut Work) -> usize {
+        if !self.shifted() {
+            return self.count() * rows.len();
+        }
+        self.indices()
+            .map(|lane| {
+                let Function::Shifted(v) = lane else {
+                    unreachable!()
+                };
+                v.cut(rows.end, w) - v.cut(rows.start, w)
+            })
+            .sum()
+    }
+    pub(super) fn build_shifted(plan: shift::Plan, batches: &mut [Vec<u32>]) -> Self {
+        Self(
+            plan.build(batches)
+                .into_iter()
+                .map(|v| Arc::new(Function::Shifted(v)))
+                .collect(),
+        )
+    }
     pub(super) fn vertical(&self) -> bool {
         matches!(self.indices().next(), Some(Function::Vertical(_)))
     }
@@ -328,7 +396,8 @@ impl Lanes {
         d: usize,
         k: usize,
         objects: usize,
-        vertical: bool,
+        mode: Mode,
+        edges: usize,
     ) -> io::Result<(Self, Vec<Column>)> {
         if g == 0 || g > LIMIT || g > k {
             return Err(malformed());
@@ -338,17 +407,30 @@ impl Lanes {
             return Err(malformed());
         }
         let mut indices = Vec::with_capacity(g);
+        let mut mass = 0;
+        let mut changed = false;
         for i in 0..g {
             let symbols = (k - i).div_ceil(g);
-            if symbols > d {
-                return Err(malformed());
-            }
-            let lane = if vertical {
-                Function::Vertical(Vertical::decode(input, d, symbols)?)
+            let lane = if mode == Mode::Shift {
+                let v = Shifted::decode(input, d, symbols, edges - mass)?;
+                changed |= !v.regular();
+                mass += v.len();
+                Function::Shifted(v)
             } else {
-                Function::Wavelet(Matrix::decode(input, d, symbols, false)?)
+                if symbols > d || d > edges - mass {
+                    return Err(malformed());
+                }
+                mass += d;
+                if mode == Mode::Planes {
+                    Function::Vertical(Vertical::decode(input, d, symbols)?)
+                } else {
+                    Function::Wavelet(Matrix::decode(input, d, symbols, false)?)
+                }
             };
             indices.push(Arc::new(lane));
+        }
+        if mode == Mode::Shift && !changed {
+            return Err(malformed());
         }
         let lanes = Self(indices);
         let mut columns: Vec<Column> = Vec::with_capacity(k);
@@ -366,7 +448,7 @@ impl Lanes {
             columns.push(Column { code, base, hits });
             base += n;
         }
-        if base != g * d {
+        if base != mass {
             return Err(malformed());
         }
         Ok((lanes, columns))
@@ -379,14 +461,15 @@ impl Detached {
     pub(super) fn single(&self, row: usize, w: &mut Work) -> Vec<(usize, usize)> {
         let mut hits = Vec::with_capacity(self.lanes.count());
         for (i, lane) in self.lanes.0.iter().enumerate() {
-            let (symbol, pos) = lane.route(row, w);
-            let c = &self.columns[symbol * self.lanes.count() + i];
-            let Hits::Lane { run, .. } = &c.hits else {
-                unreachable!()
-            };
-            w.read_bytes += 4;
-            hits.push((c.code, c.base + pos - run.start));
+            lane.single(row, w, |symbol, pos| {
+                let c = &self.columns[symbol * self.lanes.count() + i];
+                let Hits::Lane { run, .. } = &c.hits else {
+                    unreachable!()
+                };
+                hits.push((c.code, c.base + pos - run.start));
+            });
         }
+        w.read_bytes += 4 * hits.len() as u64;
         w.buffered += hits.len() as u64;
         if !hits.is_sorted() {
             hits.sort_unstable();
@@ -405,15 +488,14 @@ impl Detached {
         let mut codes = Vec::new();
         let mut count = 0;
         for (i, lane) in self.lanes.0.iter().enumerate() {
-            let x = lane.symbol(a, w);
-            if x == lane.symbol(b, w) {
+            lane.common(a, b, w, |x| {
                 count += 1;
                 if labels {
-                    w.read_bytes += 4;
                     codes.push(self.columns[x * self.lanes.count() + i].code);
                 }
-            }
+            });
         }
+        w.read_bytes += 4 * codes.len() as u64;
         w.buffered += codes.len() as u64;
         if !codes.is_sorted() {
             codes.sort_unstable();

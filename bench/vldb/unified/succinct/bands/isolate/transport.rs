@@ -92,7 +92,7 @@ impl Detached {
             let (owners, free) = tmp.split_at_mut(rows.len());
             self.gather_adaptive((&local, rows.start), owners, tags, free, w)
         } else if self.lanes.count() != 0 {
-            let boundary = tmp.len() - self.lanes.count() * local.len();
+            let boundary = tmp.len() - self.lanes.mass(&local, w);
             let (free, direct) = tmp.split_at_mut(boundary);
             self.gather_adaptive((&local, rows.start), tags, direct, free, w)
         } else {
@@ -196,12 +196,25 @@ impl Detached {
         let d = self.support.universe(self.rows);
         let bulk = bulk
             && (self.lanes.vertical()
+                || self.lanes.shifted()
                 || budget >= n + self.rows + (Bits::stream_bytes(n) / 4) as usize + d + d / 2);
         if bulk {
             for i in 0..d {
                 cursor[self.logical(i, w)] = self.lanes.count() as u32;
             }
             w.buffered += (self.rows + d) as u64;
+            if self.lanes.shifted() {
+                for lane in self.lanes.indices() {
+                    let super::lanes::Function::Shifted(v) = lane else {
+                        unreachable!()
+                    };
+                    v.corrections(w, |i, degree, w| {
+                        let r = self.logical(i, w);
+                        cursor[r] = cursor[r] - 1 + degree as u32;
+                        w.buffered += 1;
+                    });
+                }
+            }
         } else {
             for c in &self.columns {
                 w.read_bytes += 8;
@@ -214,7 +227,7 @@ impl Detached {
         let cuts = self.insert_gaps(&mut values, &mut cursor, old.as_ref(), w);
         drop(old);
         if bulk {
-            self.restore_lanes(&mut values, &mut cursor, w);
+            self.restore_lanes(&mut values, &mut cursor, &cuts, w);
         } else {
             for c in &self.columns {
                 w.read_bytes += 8;

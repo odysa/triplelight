@@ -7,6 +7,7 @@ use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Ter
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const SHIFT: &[u8; 8] = b"TLSUCC18";
 const PLANES: &[u8; 8] = b"TLSUCC17";
 const LANES: &[u8; 8] = b"TLSUCC16";
 const LOCAL: &[u8; 8] = b"TLSUCC15";
@@ -41,7 +42,7 @@ pub(super) struct Encoder<'a> {
 }
 
 impl<'a> Encoder<'a> {
-    pub fn begin(out: Option<&'a mut dyn Write>) -> Self {
+    pub(super) fn begin(out: Option<&'a mut dyn Write>) -> Self {
         Self {
             out,
             check: SEED,
@@ -49,7 +50,21 @@ impl<'a> Encoder<'a> {
         }
     }
 
-    pub fn finish(mut self) -> io::Result<Size> {
+    pub(super) fn basic(
+        out: &'a mut dyn Write,
+        n: usize,
+        m: usize,
+        projected: bool,
+    ) -> io::Result<Self> {
+        let mut writer = Self::begin(Some(out));
+        if projected {
+            writer.header(&[u64::from_le_bytes(*FORKS)])?;
+        }
+        writer.header(&[u64::from_le_bytes(*MAGIC), n as u64, m as u64])?;
+        Ok(writer)
+    }
+
+    pub(super) fn finish(mut self) -> io::Result<Size> {
         self.header(&[self.check])?;
         Ok(self.size)
     }
@@ -89,10 +104,17 @@ impl<'a> Encoder<'a> {
     }
 }
 
-pub(super) struct Decoder<'a>(&'a [u8]);
+mod input;
+pub(super) use input::Decoder;
+#[cfg(test)]
+mod streamed;
+
+// Includes the 64 KiB input buffer, bounded field-conversion buffers,
+// matrix descriptors, rank-vector metadata, headers and stack allowance.
+const OPEN_SLACK: u64 = 1 << 20;
 
 impl<'a> Decoder<'a> {
-    pub fn checked(bytes: &'a [u8]) -> io::Result<Self> {
+    pub(super) fn checked(bytes: &'a [u8]) -> io::Result<Self> {
         if bytes.len() < 32 || !bytes.len().is_multiple_of(8) {
             return Err(malformed());
         }
@@ -105,38 +127,12 @@ impl<'a> Decoder<'a> {
         if tail != check.to_le_bytes() {
             return Err(malformed());
         }
-        Ok(Decoder(payload))
+        Ok(Self::Slice(payload))
     }
 
-    pub fn exhausted(&self) -> bool {
-        self.0.is_empty()
-    }
-
-    fn take(&mut self, n: usize) -> io::Result<&[u8]> {
-        let (bytes, tail) = self
-            .0
-            .split_at_checked(n.checked_mul(8).ok_or_else(malformed)?)
-            .ok_or_else(malformed)?;
-        self.0 = tail;
-        Ok(bytes)
-    }
-
-    pub fn word(&mut self) -> io::Result<u64> {
-        Ok(u64::from_le_bytes(self.take(1)?.try_into().unwrap()))
-    }
-
-    pub fn number(&mut self) -> io::Result<usize> {
-        usize::try_from(self.word()?).map_err(|_| malformed())
-    }
-
-    pub fn words(&mut self, n: usize) -> io::Result<Vec<u64>> {
-        Ok(self
-            .take(n)?
-            .as_chunks::<8>()
-            .0
-            .iter()
-            .map(|v| u64::from_le_bytes(*v))
-            .collect())
+    #[cfg(any(test, feature = "fiber"))]
+    pub(super) fn exhausted(&self) -> bool {
+        self.remaining() == 0
     }
 }
 
@@ -148,6 +144,7 @@ impl Relation {
                 Moved::Global => DETACHED,
                 Moved::Local => LOCAL,
                 Moved::Lanes => LANES,
+                Moved::Shift => SHIFT,
                 Moved::Planes => PLANES,
             };
             writer.header(&[u64::from_le_bytes(*tag)])?;
@@ -196,22 +193,51 @@ impl Relation {
     }
 
     pub(super) fn decode(bytes: &[u8]) -> io::Result<Self> {
-        let mut reader = Decoder::checked(bytes)?;
+        Self::parse(Decoder::checked(bytes)?, bytes.len())
+    }
+
+    /// Read one unsigned flat or projected stream image without a second
+    /// copy. The grant covers bulk arrays plus 1 MiB of parser metadata.
+    /// Both the exact byte declaration and the physical EOF are checked.
+    pub fn open_reader(input: &mut dyn io::Read, bytes: usize, grant: u64) -> io::Result<Self> {
+        if usize::BITS != 64
+            || bytes < 32
+            || !bytes.is_multiple_of(8)
+            || bytes > isize::MAX as usize
+        {
+            return Err(malformed());
+        }
+        if bytes as u64
+            > grant
+                .checked_sub(OPEN_SLACK)
+                .ok_or(io::ErrorKind::OutOfMemory)?
+        {
+            return Err(io::ErrorKind::OutOfMemory.into());
+        }
+        Self::parse(Decoder::stream(input, bytes - 8), bytes).map(Self::configure)
+    }
+
+    fn parse(mut reader: Decoder, bytes: usize) -> io::Result<Self> {
+        let streamed = reader.streamed();
         let mut magic = reader.word()?.to_le_bytes();
         let objects = &magic == OBJECTS;
         let paired = &magic == PAIRED;
         let forks = &magic == FORKS;
+        if streamed && !forks && &magic != MAGIC {
+            return Err(malformed());
+        }
         let moved = match &magic {
             LOCAL => Some(Moved::Local),
             DETACHED => Some(Moved::Global),
             LANES => Some(Moved::Lanes),
+            SHIFT => Some(Moved::Shift),
             PLANES => Some(Moved::Planes),
             _ => None,
         };
         let detached = moved.is_some();
         if objects || paired || forks || detached {
             magic = reader.word()?.to_le_bytes();
-            if !matches!(&magic, MAGIC | FOREST) {
+            if !matches!(&magic, MAGIC | FOREST) || (streamed && &magic != MAGIC) {
                 return Err(malformed());
             }
         }
@@ -239,16 +265,20 @@ impl Relation {
         };
         let n = reader.number()?;
         let m = reader.number()?;
-        if n > (isize::MAX as usize) / std::mem::size_of::<crate::contract::Triple>()
+        if (streamed && n > super::O_LIMIT)
+            || n > (isize::MAX as usize) / std::mem::size_of::<crate::contract::Triple>()
             || m > n
             || (m == 0) != (n == 0)
-            || (!forks && !detached && n > bytes.len().saturating_mul(8))
+            || (!forks && !detached && n > bytes.saturating_mul(8))
         {
             return Err(malformed());
         }
         let domain = [
             Alphabet::decode(&mut reader, m)?,
-            Alphabet::decode(&mut reader, m)?,
+            Alphabet::decode(
+                &mut reader,
+                if streamed { m.min(super::P_LIMIT) } else { m },
+            )?,
             Alphabet::decode(&mut reader, n)?,
         ];
         let (subjects, predicates, forest) = if &magic == FOREST {
@@ -275,14 +305,12 @@ impl Relation {
             Bands::decode(&mut reader, n, m, domain[2].len(), cuts)?
         };
         let terminals = layout
-            .map(|layout| Terminals::decode(&mut reader, bytes.len().saturating_mul(8), layout))
+            .map(|layout| Terminals::decode(&mut reader, bytes.saturating_mul(8), layout))
             .transpose()?;
         let quotients = shift
             .map(|s| Quotients::decode(&mut reader, s, domain[0].len(), n))
             .transpose()?;
-        if !reader.exhausted() {
-            return Err(malformed());
-        }
+        reader.complete()?;
         Ok(Self {
             domain,
             subjects,
@@ -304,8 +332,8 @@ mod signed_tests {
     fn reject_invalid_quotient_shape_padding_and_range() {
         let valid = |shift, words: &[u64]| {
             let data: Vec<_> = words.iter().flat_map(|x| x.to_le_bytes()).collect();
-            let mut reader = Decoder(&data);
-            Quotients::decode(&mut reader, shift, 5, 5).is_ok() && reader.0.is_empty()
+            let mut reader = Decoder::Slice(&data);
+            Quotients::decode(&mut reader, shift, 5, 5).is_ok() && reader.remaining() == 0
         };
         assert!(valid(1, &[0b10_01_01_00_00]));
         for invalid in [0, 3, usize::MAX] {
@@ -323,7 +351,7 @@ mod signed_tests {
             let mut bytes = Vec::new();
             bytes.extend(pair[0].to_le_bytes());
             bytes.extend(pair[1].to_le_bytes());
-            let mut input = Decoder(&bytes);
+            let mut input = Decoder::Slice(&bytes);
             assert!(Quotients::decode(&mut input, 257, 8191, 128).is_err());
         }
     }
@@ -339,9 +367,9 @@ mod signed_tests {
         words.extend([0; 8]);
         let valid = |values: &[u64]| {
             let data: Vec<_> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
-            let mut input = Decoder(&data);
+            let mut input = Decoder::Slice(&data);
             Terminals::decode(&mut input, data.len() * 8, Layout::Pruned).is_ok()
-                && input.0.is_empty()
+                && input.remaining() == 0
         };
         assert!(!valid(&words));
         words[first_code] = 1;
@@ -364,9 +392,9 @@ mod signed_tests {
         words.extend([0; 8]);
         let valid = |words: &[u64]| {
             let data: Vec<_> = words.iter().flat_map(|v| v.to_le_bytes()).collect();
-            let mut input = Decoder(&data);
+            let mut input = Decoder::Slice(&data);
             Terminals::decode(&mut input, data.len() * 8, Layout::Indexed).is_ok()
-                && input.0.is_empty()
+                && input.remaining() == 0
         };
         assert!(valid(&words));
         for (index, value) in [
@@ -392,8 +420,8 @@ mod signed_tests {
         let read = |tag, word| {
             let values = [1u64, 128, 1, 128, 0, 7, 9, tag, word];
             let data: Vec<_> = values.into_iter().flat_map(u64::to_le_bytes).collect();
-            let mut d = Decoder(&data);
-            Terminals::decode(&mut d, data.len() * 8, Layout::Signed).is_ok() && d.0.is_empty()
+            let mut d = Decoder::Slice(&data);
+            Terminals::decode(&mut d, data.len() * 8, Layout::Signed).is_ok() && d.remaining() == 0
         };
         assert!(read(2, 1 | (127 << 8)));
         assert!(read((1 << 63) | 2, 1 | (127 << 8)));
@@ -431,7 +459,7 @@ mod signed_tests {
             })
             .unwrap();
         let valid = |buf: &[u8], local| {
-            let mut input = Decoder(buf);
+            let mut input = Decoder::Slice(buf);
             Bands::decode_isolated(
                 &mut input,
                 n,
@@ -440,7 +468,7 @@ mod signed_tests {
                 if local { Moved::Local } else { Moved::Global },
             )
             .is_ok()
-                && input.0.is_empty()
+                && input.remaining() == 0
         };
         assert!(valid(&data, true));
         assert!(!valid(&data, false));
@@ -487,8 +515,8 @@ mod signed_tests {
             })
             .unwrap();
         let valid = |buf: &[u8], mode| {
-            let mut input = Decoder(buf);
-            Bands::decode_isolated(&mut input, n, 517, 3, mode).is_ok() && input.0.is_empty()
+            let mut input = Decoder::Slice(buf);
+            Bands::decode_isolated(&mut input, n, 517, 3, mode).is_ok() && input.remaining() == 0
         };
         assert!(valid(&data, Moved::Lanes));
         assert!(!valid(&data, Moved::Global));
@@ -513,5 +541,61 @@ mod signed_tests {
         for i in (0..data.len()).step_by(8) {
             assert!(!valid(&data[..i], Moved::Lanes));
         }
+    }
+
+    #[test]
+    fn shifted_images_reject_rank_and_order_corruption_inside_the_frame() {
+        // Three owners, two lanes, four labels. A duplicate and a
+        // hole in lane zero cancel at the second breakpoint.
+        let tag = 4 | (1 << 33) | (2 << 37);
+        let edits = (2 << 32) | 3;
+        let words: [u64; 11] = [
+            tag,
+            1 << 32,
+            (3 << 32) | 2,
+            edits,
+            2 << 32,
+            (2 << 32) | 1,
+            0b010,
+            (1 << 16) | 2,
+            3,
+            0b101,
+            (2 << 16) | 1,
+        ];
+        let valid = |v: &[u64], mode| {
+            let bytes: Vec<_> = v.iter().flat_map(|x| x.to_le_bytes()).collect();
+            let mut d = Decoder::Slice(&bytes);
+            Bands::decode_isolated(&mut d, 6, 3, 4, mode).is_ok() && d.remaining() == 0
+        };
+        assert!(valid(&words, Moved::Shift));
+        assert!(!valid(&words, Moved::Planes));
+        assert!(!valid(&words, Moved::Lanes));
+        for i in 0..words.len() {
+            assert!(!valid(&words[..i], Moved::Shift));
+        }
+        for (i, x) in [
+            (3, 1),
+            (3, u64::MAX),
+            (3, 4 << 32 | 3),
+            (3, edits + 1),
+            (4, 1 << 32),
+            (4, 3 << 32),
+            (5, 2 << 32),
+            (5, 2 << 32 | 3),
+            (5, 1 << 32 | 1),
+            (6, 0b001),
+            (6, 0b100),
+            (7, 2 << 16 | 1),
+            (8, 4),
+            (8, 3 << 32 | 2),
+            (8, 0),
+        ] {
+            let mut v = words;
+            v[i] = x;
+            assert!(!valid(&v, Moved::Shift), "{i} {x}");
+        }
+        let mut twice = words[..8].to_vec();
+        twice.extend_from_slice(&words[3..8]);
+        assert!(!valid(&twice, Moved::Shift));
     }
 }

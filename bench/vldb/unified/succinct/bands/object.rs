@@ -19,6 +19,10 @@ pub(in super::super) enum Orientation {
     BranchPrice,
     BranchDepth(usize),
     Ternary(Option<usize>),
+    Shift {
+        toll: u32,
+        guard: bool,
+    },
     Planes {
         toll: u32,
         guard: bool,
@@ -49,7 +53,12 @@ impl Orientation {
                     return Self::Rows;
                 };
                 let guard = policy == "closure";
-                if let Some(amount) = price.strip_prefix("planes-") {
+                if let Some(amount) = price.strip_prefix("shift-") {
+                    amount
+                        .parse()
+                        .ok()
+                        .map_or(Self::Rows, |toll| Self::Shift { toll, guard })
+                } else if let Some(amount) = price.strip_prefix("planes-") {
                     amount
                         .parse()
                         .ok()
@@ -112,6 +121,9 @@ impl Orientation {
             }
             Self::Local { toll, guard } => {
                 Bands::detach(input, positions, objects, toll, guard, Moved::Local)
+            }
+            Self::Shift { toll, guard } => {
+                Bands::detach(input, positions, objects, toll, guard, Moved::Shift)
             }
             Self::Planes { toll, guard } => {
                 Bands::detach(input, positions, objects, toll, guard, Moved::Planes)

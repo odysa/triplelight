@@ -85,7 +85,7 @@ impl Detached {
             return count;
         }
         if self.lanes.count() != 0 {
-            return count + rows.len() * self.lanes.count();
+            return count + self.lanes.mass(&rows, w);
         }
         for c in &self.columns {
             w.read_bytes += 8;

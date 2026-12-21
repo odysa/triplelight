@@ -1,0 +1,26 @@
+{
+  "address_bytes": 25769803776,
+  "allowance": 1879048192,
+  "auxiliary_bytes": {
+    "hierarchy": 47653831168,
+    "inventory": 46535833232,
+    "labels": 48110736848,
+    "maps": 37307648744,
+    "scatter": 35945138856
+  },
+  "build_bytes": 78196364000,
+  "disk_bytes": 44516601320,
+  "image_bytes": 14430974168,
+  "predicates_bound": 8604,
+  "raw_bytes": 30085627152,
+  "rows": 1253567798,
+  "status": "raw-input-exceeds-address-space",
+  "subjects_bound": 92498623,
+  "sweep_bytes": 21643697052,
+  "sweep_slots": {
+    "object": 4387487293,
+    "predicate": 5410907879,
+    "restore": 2281885134,
+    "subject": 5371742489
+  }
+}

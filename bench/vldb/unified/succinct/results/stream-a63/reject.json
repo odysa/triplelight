@@ -1,0 +1,30 @@
+{
+  "address_bytes": 25769803776,
+  "build_bytes": [
+    19179741644,
+    17871729800,
+    16735684080
+  ],
+  "builder_grant_mib": 22528,
+  "group_bound": 1253567798,
+  "image_bytes": 14430974168,
+  "max_owner_slots": 694966284,
+  "open_bytes": 14432022744,
+  "order_slots": {
+    "ops": 2575317981,
+    "osp": 2575317981,
+    "pos": 2507135596,
+    "pso": 2563363792,
+    "sop": 2551206340,
+    "spo": 2551206340
+  },
+  "predicates": 8604,
+  "query_bytes": 16310022360,
+  "query_headroom": 9459781416,
+  "rows": 1253567798,
+  "status": "insufficient-sweep-grant",
+  "subjects": 92498623,
+  "sweep_bytes": 10301337460,
+  "sweep_grant_mib": 1792,
+  "sweep_mib": 9825
+}
