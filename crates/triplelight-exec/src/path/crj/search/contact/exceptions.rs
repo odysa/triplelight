@@ -295,6 +295,32 @@ impl Group {
 }
 
 impl Active {
+    /// Reconstruct exactly the unretired suffix in stable bucket order.
+    /// An erased column may already have credited a future row, so it
+    /// must never be placed in the successor structure a second time.
+    pub(super) fn remaining(
+        &self,
+        space: &Space<'_>,
+        mut visit: impl FnMut(TermId, u32) -> Option<()>,
+    ) -> Option<()> {
+        let mut steps = 0usize;
+        for (i, group) in self.groups.iter().enumerate() {
+            if i.is_multiple_of(4096) {
+                space.check()
+            }
+            let mut k = group.head;
+            while k != END {
+                if steps.is_multiple_of(4096) {
+                    space.check()
+                }
+                visit(group.label, k)?;
+                k = self.columns[k as usize];
+                steps += 1;
+            }
+        }
+        Some(())
+    }
+
     pub(super) fn row(
         &mut self,
         s: TermId,
