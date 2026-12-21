@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from audit_pack import STORE, sha, uint
 from budget_report import finish, validate
 from factor_diagnostic import checked_rows, encoded, inputs, pairs, write
+from factor_follow_panel import POINT
 from factor_joined import joined
 from factor_panel import LIMITS, MEMORY, SCRATCH, WORK, Trial, release, typed
 from factor_race import JOINED, trace
@@ -31,6 +32,7 @@ GROUPS = ("typed", "blank")
 SHAPES = ("single", "multiple", "joined")
 EXTRA_FIELDS = {"direct": set(), "exceptions": set(), "race": {"races", "abandoned"},
                 "joined": EXTRA | JOINED_FIELDS | UNION_FIELDS | {"races", "abandoned"}}
+EXTRA_FIELDS["follow"] = EXTRA_FIELDS["joined"] | POINT
 MIN_SPACE = 15 << 30
 GUARD = 90
 
@@ -76,11 +78,11 @@ def assignment(root, receipts):
         yield Job(mirror(query), count, source, shape, n, n + sum(len(a) for a, _ in arms))
 
 
-def schedule(jobs):
-    """Each rank stride gets a complete rotated four-arm block."""
-    for rotation in range(4):
-        batch = jobs[rotation::4]
-        for mode in MODES[rotation:] + MODES[:rotation]:
+def schedule(jobs, modes=MODES):
+    """Each rank stride gets one complete rotation of the controls."""
+    for rotation in range(len(modes)):
+        batch = jobs[rotation::len(modes)]
+        for mode in modes[rotation:] + modes[:rotation]:
             yield rotation, mode, batch
 
 
@@ -90,13 +92,13 @@ def cohort(jobs):
                 mirrors=digest(b"".join(sorted(bytes.fromhex(digest(job.query)) for job in jobs))))
 
 
-def registration(jobs):
-    plan = [(r, mode, digest(job.query), job.count) for r, mode, batch in schedule(jobs) for job in batch]
+def registration(jobs, modes=MODES, revision=REVISION):
+    plan = [(r, mode, digest(job.query), job.count) for r, mode, batch in schedule(jobs, modes) for job in batch]
     subsets = {g: cohort([j for j in jobs if j.source == g]) for g in GROUPS}
-    require(len(plan) == 352 and [subsets[g]["assigned"] for g in GROUPS] == [77, 11])
+    require(len(plan) == 88 * len(modes) and [subsets[g]["assigned"] for g in GROUPS] == [77, 11])
     return dict(manifest=MANIFEST, references=dict(RECEIPTS, **{"derived-counts.json": LENGTHS}),
-                store=STORE, triples=TRIPLES, worker=REVISION, schedule=digest(encoded(plan)),
-                controls=list(MODES), limits=dict(LIMITS, scratch=SCRATCH, minimum_free=MIN_SPACE),
+                store=STORE, triples=TRIPLES, worker=revision, schedule=digest(encoded(plan)),
+                controls=list(modes), limits=dict(LIMITS, scratch=SCRATCH, minimum_free=MIN_SPACE),
                 scheduled=len(plan), cohorts=subsets)
 
 
@@ -164,19 +166,18 @@ def execute(binary, store, folder, arm, jobs, stop, count=TRIPLES):
     return rows
 
 
-def capture(jobs, folder, store, worker, stop):
+def capture(jobs, folder, store, worker, stop, frozen):
     folder.mkdir(mode=0o700)
-    frozen = registration(jobs)
-    tool = release(worker, "wdbench-ids", REVISION)
+    tool = release(worker, "wdbench-ids", frozen["worker"])
     write(folder / "schedule.json", frozen)
     with inputs("mirrors", store) as (graph, source):
-        for rotation, mode, batch in schedule(jobs):
-            require(release(worker, "wdbench-ids", REVISION) == tool)
+        for rotation, mode, batch in schedule(jobs, frozen["controls"]):
+            require(release(worker, "wdbench-ids", frozen["worker"]) == tool)
             label = f"{rotation}-{mode}"
             rows = execute(worker / "wdbench-ids", graph, folder / label, mode, batch, stop)
             write(folder / f"{label}.json", rows)
             print(label, Counter(t["status"] for t in rows), flush=True)
-    require(release(worker, "wdbench-ids", REVISION) == tool)
+    require(release(worker, "wdbench-ids", frozen["worker"]) == tool)
     write(folder / "complete.json", dict(source=source, worker=tool))
 
 
@@ -191,10 +192,16 @@ def check(arm, batch, rows):
         if plan is not None:
             require(set(plan) == set(WORK) | EXTRA_FIELDS[arm])
             require(all(uint(x) for x in plan.values()))
-            if arm == "joined":
+            if arm in ("joined", "follow"):
                 require(plan["heads_refused"] <= 1)
                 if row["status"] == "ok":
                     require(plan["descriptor_bytes"] + plan["heads_bytes"] <= row["memory"]["peak_reserved_bytes"])
+            # Both a successful seek and a positive point read can
+            # supply a repeated degree. Restore ordered positioning
+            # for this shared invariant only. Retain actual probes.
+            if arm == "follow":
+                require(plan["point_hits"] <= plan["point_reads"] <= plan["counts"])
+                plan = dict(plan, seeks=plan["seeks"] + plan["point_hits"])
             plan = {key: plan[key] for key in WORK}
         checked = dict(row, plan=plan)
         if "invalid_trace" in checked:
@@ -229,23 +236,23 @@ def work_bound(job, plans):
     return "single"
 
 
-def compare(jobs, rows, arm):
+def compare(jobs, rows, arm, target="joined"):
     counts = Counter()
     for job in jobs:
-        other, candidate = rows[job, arm], rows[job, "joined"]
+        other, candidate = rows[job, arm], rows[job, target]
         if any(r["status"] != "ok" or not r.get("plan") for r in (candidate, other)):
             counts["incomplete"] += 1
             continue
         a, b = probes(candidate["plan"]), probes(other["plan"])
         counts["fewer" if a < b else "more" if a > b else "equal"] += 1
-        counts["joined_probes"] += a
+        counts[f"{target}_probes"] += a
         counts["other_probes"] += b
     return counts
 
 
-def summarize(jobs, rows):
+def arm_totals(jobs, rows, modes):
     result = cohort(jobs)
-    matrix = {m: [rows[j, m] for j in jobs] for m in MODES}
+    matrix = {m: [rows[j, m] for j in jobs] for m in modes}
     result["modes"] = {}
     for mode, data in matrix.items():
         plans = [r["plan"] for r in data if r.get("plan")]
@@ -256,7 +263,12 @@ def summarize(jobs, rows):
             work={k: sum(p[k] for p in plans) for k in set(WORK) | EXTRA_FIELDS[mode]},
             recorded=len(memory), peak=max((r["peak_reserved_bytes"] for r in memory), default=None),
             memory={k: sum(m[k] for m in memory) for k in MEMORY},
-            transitions_to_joined=pairs(data, matrix["joined"]))
+            **{f"transitions_to_{modes[-1]}": pairs(data, matrix[modes[-1]])})
+    return result
+
+
+def summarize(jobs, rows):
+    result = arm_totals(jobs, rows, MODES)
     common = Counter()
     paired = Counter()
     totals = Counter()
@@ -309,16 +321,17 @@ def replay(folder, arm, batch, rows):
             require({key: memory[key] for key in MEMORY} == row["memory"])
 
 
-def reduce(jobs, folder):
+def reduce(jobs, folder, frozen=None, report=summarize):
     def read(name):
         return json.loads((folder / name).read_bytes(), object_pairs_hook=unique_object)
-    frozen = registration(jobs)
+    if frozen is None:
+        frozen = registration(jobs)
     require(read("schedule.json") == frozen)
     meta = read("complete.json")
     require(meta["source"] == dict(triples=TRIPLES, manifest=STORE))
-    require(meta["worker"]["revision"] == REVISION and sha(meta["worker"]["sha256"]))
+    require(meta["worker"]["revision"] == frozen["worker"] and sha(meta["worker"]["sha256"]))
     records, ledger = {}, []
-    for rotation, mode, batch in schedule(jobs):
+    for rotation, mode, batch in schedule(jobs, frozen["controls"]):
         rows = read(f"{rotation}-{mode}.json")
         check(mode, batch, rows)
         replay(folder / f"{rotation}-{mode}", mode, batch, rows)
@@ -330,8 +343,8 @@ def reduce(jobs, folder):
     groups = {}
     for group in GROUPS:
         cohort_jobs = [j for j in jobs if j.source == group]
-        groups[group] = dict(all=summarize(cohort_jobs, records), **{
-            k: summarize([j for j in cohort_jobs if j.shape == k], records) for k in SHAPES})
+        groups[group] = dict(all=report(cohort_jobs, records), **{
+            k: report([j for j in cohort_jobs if j.shape == k], records) for k in SHAPES})
     # The raw ledgers include diagnostic timings and potentially bad
     # scalar answers. Publish one checksum for the entire private set.
     source = [digest(p.read_bytes()) for p in sorted(folder.rglob("*")) if p.is_file()]
@@ -339,8 +352,8 @@ def reduce(jobs, folder):
                 worker=meta["worker"], groups=groups)
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(modes=MODES, revision=REVISION, report=summarize, description=__doc__):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("mode", choices=("register", "capture", "reduce"))
     for name in ("queries", "receipts", "output"):
         parser.add_argument(name, type=Path)
@@ -350,12 +363,17 @@ if __name__ == "__main__":
     parser.add_argument("--stop", help="end of the allocated read-only window in UTC, YYYY-MM-DDTHH:MM:SS")
     args = parser.parse_args()
     jobs = list(assignment(args.queries, args.receipts))
+    frozen = registration(jobs, modes, revision)
     if args.mode == "register":
-        write(args.output, registration(jobs))
+        write(args.output, frozen)
     elif args.mode == "reduce":
-        write(args.output, reduce(jobs, args.private))
+        write(args.output, reduce(jobs, args.private, frozen, report))
     else:
         stop = datetime.fromisoformat(args.stop).replace(tzinfo=timezone.utc).timestamp()
-        require(args.output.read_bytes() == encoded(registration(jobs)))
+        require(args.output.read_bytes() == encoded(frozen))
         require(pressure(args.private.parent, stop) is None)
-        capture(jobs, args.private, args.store, args.worker, stop)
+        capture(jobs, args.private, args.store, args.worker, stop, frozen)
+
+
+if __name__ == "__main__":
+    main()
