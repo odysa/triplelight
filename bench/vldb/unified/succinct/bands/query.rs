@@ -13,6 +13,9 @@ impl Bands {
     }
 
     pub(in super::super) fn boundary(&self, source: usize, code: usize, w: &mut Work) -> usize {
+        if let Some(split) = self.detached() {
+            return split.boundary(source, code, w);
+        }
         if let Some(tree) = self.branch() {
             return tree.boundary(source, code, w);
         }
@@ -30,6 +33,9 @@ impl Bands {
     }
 
     pub(in super::super) fn map(&self, source: Span, code: usize, w: &mut Work) -> Span {
+        if let Some(split) = self.detached() {
+            return split.map(source, code, w);
+        }
         if let Some(tree) = self.branch() {
             return tree.map(source, code, w);
         }
@@ -47,6 +53,9 @@ impl Bands {
     }
 
     pub(in super::super) fn owner(&self, terminal: usize, w: &mut Work) -> usize {
+        if let Some(split) = self.detached() {
+            return split.owner(terminal, w);
+        }
         if let Some(tree) = self.branch() {
             return tree.owner(terminal, w);
         }
@@ -67,6 +76,9 @@ impl Bands {
     /// Root callers provide entire adjacent PS groups. Account only for
     /// excess over the number of stored high digits in those groups.
     pub(in super::super) fn weight(&self, source: Span, w: &mut Work) -> usize {
+        if let Some(split) = self.detached() {
+            return split.weight(source, w);
+        }
         if let Some(tree) = self.branch() {
             return tree.weight(source, w);
         }
@@ -91,6 +103,14 @@ impl Bands {
         sigma: usize,
         w: &mut Work,
     ) -> Option<usize> {
+        if let Some(split) = self.detached() {
+            let mut result = None;
+            split.leaves(row, &(code..sigma), w, &mut |o, _, _| {
+                result = Some(o);
+                false
+            });
+            return result;
+        }
         if let Some(tree) = self.branch() {
             let mut first = None;
             tree.row(row, code..sigma, w, &mut |o, _| {
@@ -134,6 +154,9 @@ impl Bands {
     }
 
     pub(in super::super) fn row(&self, r: Span, band: Span, w: &mut Work, emit: &mut Sink) -> bool {
+        if let Some(split) = self.detached() {
+            return split.leaves(r, &band, w, &mut |o, _, w| emit(o, w));
+        }
         if let Some(tree) = self.branch() {
             return tree.row(r, band, w, emit);
         }
@@ -181,6 +204,9 @@ impl Bands {
         w: &mut Work,
         emit: &mut Occurrences,
     ) -> bool {
+        if let Some(split) = self.detached() {
+            return split.leaves(r, band, w, emit);
+        }
         if let Some(tree) = self.branch() {
             return tree.leaves(r, band, w, emit);
         }
@@ -225,6 +251,9 @@ impl Bands {
         w: &mut Work,
         emit: Option<&mut Sink>,
     ) -> Option<u64> {
+        if let Some(split) = self.detached() {
+            return split.intersect_reverse(a, b, w, emit);
+        }
         if let Some(reverse) = self.reverse_pair() {
             return Some(reverse.intersect(a, b, w, emit));
         }
@@ -240,6 +269,9 @@ impl Bands {
         emit: Option<&mut Sink>,
         coverage: Option<usize>,
     ) -> u64 {
+        if let Some(split) = self.detached() {
+            return split.intersect(a, b, w, emit);
+        }
         if let Some(tree) = self.branch() {
             return tree.intersect(a, b, w, emit);
         }

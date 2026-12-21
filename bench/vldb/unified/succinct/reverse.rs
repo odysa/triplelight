@@ -116,7 +116,7 @@ impl Relation {
     ) -> u64 {
         if a.p == b.p && matches!(self.alignment, Alignment::Direct | Alignment::Fork(_)) {
             if let Alignment::Fork(policy) = self.alignment {
-                if self.bands.is_forked()
+                if (self.bands.is_forked() || self.bands.is_detached())
                     && sink.is_none()
                     && a.o != b.o
                     && a.len().min(b.len()) > 0

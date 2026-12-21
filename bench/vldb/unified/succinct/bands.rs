@@ -5,6 +5,7 @@
 mod excess;
 mod forks;
 pub(super) use forks::Pull;
+mod isolate;
 mod object;
 mod paired;
 pub(super) use object::Orientation;
@@ -22,6 +23,7 @@ use std::io;
 
 enum Head {
     Rows,
+    Detached(Box<isolate::Detached>),
     Objects(usize),
     Paired(Box<paired::Paired>),
     Forks(Box<forks::Tree>),
@@ -171,6 +173,10 @@ impl Bands {
     }
 
     pub(super) fn edges(&self) -> usize {
+        if let Some(split) = self.detached() {
+            return split.edges();
+        }
+
         if let Some(tree) = self.tree() {
             return tree.edges();
         }
@@ -188,6 +194,9 @@ impl Bands {
     /// A child has exactly one group per parent digit. Reading its
     /// delimiter first reveals the length of the parent without a header.
     pub(super) fn encode(&self, out: &mut Encoder) -> io::Result<()> {
+        if let Some(split) = self.detached() {
+            return split.encode(out);
+        }
         if self.is_forked() {
             return self.encode_tree(out);
         }

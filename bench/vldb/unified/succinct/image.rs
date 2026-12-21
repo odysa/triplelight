@@ -6,6 +6,7 @@ use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Ter
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const DETACHED: &[u8; 8] = b"TLSUCC14";
 const FORKS: &[u8; 8] = b"TLSUCC13";
 const PAIRED: &[u8; 8] = b"TLSUCC12";
 const OBJECTS: &[u8; 8] = b"TLSUCC11";
@@ -109,7 +110,9 @@ impl Relation {
             check: SEED,
             size: Size::default(),
         };
-        if self.bands.is_forked() {
+        if self.bands.is_detached() {
+            writer.header(&[u64::from_le_bytes(*DETACHED)])?;
+        } else if self.bands.is_forked() {
             writer.header(&[u64::from_le_bytes(*FORKS)])?;
         } else if self.bands.is_paired() {
             writer.header(&[u64::from_le_bytes(*PAIRED)])?;
@@ -172,7 +175,8 @@ impl Relation {
         let objects = &magic == OBJECTS;
         let paired = &magic == PAIRED;
         let forks = &magic == FORKS;
-        if objects || paired || forks {
+        let detached = &magic == DETACHED;
+        if objects || paired || forks || detached {
             magic = reader.word()?.to_le_bytes();
             if !matches!(&magic, MAGIC | FOREST) {
                 return Err(malformed());
@@ -205,7 +209,7 @@ impl Relation {
         if n > (isize::MAX as usize) / std::mem::size_of::<crate::contract::Triple>()
             || m > n
             || (m == 0) != (n == 0)
-            || (!forks && n > bytes.len().saturating_mul(8))
+            || (!forks && !detached && n > bytes.len().saturating_mul(8))
         {
             return Err(malformed());
         }
@@ -226,7 +230,9 @@ impl Relation {
             let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
             (subjects, predicates, None)
         };
-        let bands = if forks {
+        let bands = if detached {
+            Bands::decode_isolated(&mut reader, n, m, domain[2].len())?
+        } else if forks {
             Bands::decode_tree(&mut reader, n, m, domain[2].len())?
         } else if paired {
             Bands::decode_pair(&mut reader, n, m, domain[2].len())?

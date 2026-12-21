@@ -107,6 +107,17 @@ impl<C: Code> Split<C> {
 }
 
 impl Bands {
+    pub(in super::super) fn projected_price<C: Code>(
+        input: &[C],
+        positions: &[usize],
+        objects: usize,
+    ) -> (usize, usize) {
+        let starts = Bits::starts(input.len(), positions.iter().copied());
+        let (sizes, rights) = ternary::profile(input, &starts, width(objects));
+        let (bytes, h) = quote(&sizes, &rights);
+        (bytes as usize, h)
+    }
+
     pub(in super::super) fn forks<C: Code>(
         input: Vec<C>,
         positions: Vec<usize>,

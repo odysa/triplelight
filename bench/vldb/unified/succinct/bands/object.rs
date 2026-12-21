@@ -18,11 +18,31 @@ pub(in super::super) enum Orientation {
     BranchPrice,
     BranchDepth(usize),
     Ternary(Option<usize>),
+    Detached {
+        toll: u32,
+        guard: bool,
+    },
 }
 
 impl Orientation {
     pub(in super::super) fn requested() -> Self {
         match std::env::var("TL_SUCCINCT_AXIS").as_deref() {
+            Ok("closure") => Self::Detached {
+                toll: 0,
+                guard: true,
+            },
+            Ok(v) if v.starts_with("closure-") || v.starts_with("detach-") => {
+                let Some((policy, price)) = v.split_once('-') else {
+                    return Self::Rows;
+                };
+                price
+                    .parse()
+                    .ok()
+                    .map_or(Self::Rows, |toll| Self::Detached {
+                        toll,
+                        guard: policy == "closure",
+                    })
+            }
             Ok("object") => Self::Objects,
             Ok("price") => Self::Price,
             Ok("ternary") => Self::Ternary(Some(usize::MAX)),
@@ -59,6 +79,7 @@ impl Orientation {
             return Bands::build(input, positions, objects, chain);
         }
         match self {
+            Self::Detached { toll, guard } => Bands::detach(input, positions, objects, toll, guard),
             Self::Paired(d) => {
                 let shift = d.unwrap_or_else(|| super::width(n).div_ceil(2).clamp(1, 15));
                 Bands::pair(input, positions, objects, shift)
@@ -177,6 +198,7 @@ impl Bands {
     pub(in super::super) fn axis(&self) -> Axis<'_> {
         match &self.head {
             Head::Objects(n) => Axis::Logical(*n),
+            Head::Detached(split) => Axis::Logical(split.rows()),
             Head::Forks(tree) => Axis::Logical(tree.rows()),
             _ => Axis::Physical(&self.starts),
         }
