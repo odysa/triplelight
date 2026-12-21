@@ -314,7 +314,25 @@ impl Mode {
 pub(super) enum Layout { Plain, Suffix, Slot(SlotMode) }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum SlotMode { Direct, Bits, Linked, Minority }
+pub(super) enum SlotMode { Direct, Bits, Linked, Minority, Prefix(SignRule) }
+
+/// Which side of the occurrence chains to mark. These rules never change
+/// which pairs must be proved or which answer rows are accepted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SignRule { Exact, Twice, Guard }
+
+impl Layout {
+    // The longer forms precede their prefixes.
+    const CONTROLS: [(&'static str, Self); 9] = [
+        ("plain", Self::Plain), ("suffix", Self::Suffix),
+        ("slotbits", Self::Slot(SlotMode::Bits)), ("slot", Self::Slot(SlotMode::Direct)),
+        ("linked", Self::Slot(SlotMode::Linked)),
+        ("minority-exact", Self::Slot(SlotMode::Prefix(SignRule::Exact))),
+        ("minority-twice", Self::Slot(SlotMode::Prefix(SignRule::Twice))),
+        ("minority-guard", Self::Slot(SlotMode::Prefix(SignRule::Guard))),
+        ("minority", Self::Slot(SlotMode::Minority)),
+    ];
+}
 
 pub(super) struct Config {
     pub(super) mode: Mode,
@@ -330,19 +348,9 @@ impl Config {
 
     fn parse(name: &str) -> Option<Self> {
         if let Some(mode) = Mode::parse(name) { return Some(Self::new(mode)) }
-        let (layout, tail) = if let Some(tail) = name.strip_prefix("plain") {
-            (Layout::Plain, tail)
-        } else if let Some(tail) = name.strip_prefix("suffix") {
-            (Layout::Suffix, tail)
-        } else if let Some(tail) = name.strip_prefix("minority") {
-            (Layout::Slot(SlotMode::Minority), tail)
-        } else if let Some(tail) = name.strip_prefix("linked") {
-            (Layout::Slot(SlotMode::Linked), tail)
-        } else if let Some(tail) = name.strip_prefix("slotbits") {
-            (Layout::Slot(SlotMode::Bits), tail)
-        } else {
-            (Layout::Slot(SlotMode::Direct), name.strip_prefix("slot")?)
-        };
+        let (layout, tail) = Layout::CONTROLS.into_iter().find_map(|(label, layout)| {
+            name.strip_prefix(label).map(|tail| (layout, tail))
+        })?;
         let mode = match tail {
             "1" | "4" => Mode::Sink { wide: tail == "4", solo: true },
             _ => {
@@ -355,15 +363,9 @@ impl Config {
     }
 
     pub(super) fn name(&self, mode: Mode) -> std::borrow::Cow<'static, str> {
-        let layout = match self.replay {
-            Some(Layout::Plain) => "plain",
-            Some(Layout::Suffix) => "suffix",
-            Some(Layout::Slot(SlotMode::Linked)) => "linked",
-            Some(Layout::Slot(SlotMode::Minority)) => "minority",
-            Some(Layout::Slot(SlotMode::Bits)) => "slotbits",
-            Some(Layout::Slot(SlotMode::Direct)) => "slot",
-            None => return mode.name().into(),
-        };
+        let Some(replay) = self.replay else { return mode.name().into() };
+        let (layout, _) = Layout::CONTROLS.into_iter().find(|&(_, layout)| replay == layout)
+            .expect("every replay layout has a worker control");
         if let Mode::Sink { wide, solo: true } = mode {
             format!("{layout}{}", if wide { 4 } else { 1 }).into()
         } else {
@@ -384,9 +386,7 @@ pub(super) fn config() -> Option<&'static Config> {
 #[cfg(test)]
 #[test]
 fn replay_controls_round_trip_only_staged_schedules() {
-    for (prefix, layout) in [("plain", Layout::Plain), ("suffix", Layout::Suffix),
-        ("slot", Layout::Slot(SlotMode::Direct)), ("slotbits", Layout::Slot(SlotMode::Bits)),
-        ("linked", Layout::Slot(SlotMode::Linked)), ("minority", Layout::Slot(SlotMode::Minority))] {
+    for (prefix, layout) in Layout::CONTROLS {
         for (suffix, schedule) in [("1","solo1"), ("4","solo4"), ("-sink1","sink1"), ("-sink4","sink4"),
             ("-cover","cover"), ("-cover-reverse","cover-reverse"), ("-matched","matched"),
             ("-cycle-reserve1","cycle-reserve1"), ("-cycle-priced4","cycle-priced4"), ("-bid4-4","bid4-4")] {
@@ -397,7 +397,8 @@ fn replay_controls_round_trip_only_staged_schedules() {
             assert_eq!(cfg.replay, Some(layout));
         }
     }
-    for invalid in ["plain", "plain2", "plain-auto", "suffix-plain1", "suffix-meeting", "plain-solo4"] {
+    for invalid in ["plain", "plain2", "plain-auto", "suffix-plain1", "suffix-meeting", "plain-solo4", "minority-guard",
+        "minority-exact-solo4", "minority-twice-meeting", "minority-guard-minority4"] {
         assert!(Config::parse(invalid).is_none());
     }
 }

@@ -159,6 +159,7 @@ pub(super) struct Meter {
     replay_bytes: Option<usize>,
     retained: Option<usize>,
     marked: Option<(usize, bool)>,
+    sign_prefix: Option<(usize, [usize; 2], u128)>,
     ordinal_order: Option<([u32; 3], [u32; 3])>,
     total_ns: u128,
     probe_ns: u128,
@@ -243,6 +244,10 @@ impl Meter {
     pub(super) fn indexed(&mut self, started: Option<Instant>, bytes: usize) {
         self.grouped(started);
         self.replay_bytes = Some(bytes);
+    }
+
+    pub(super) fn sign_prefix(&mut self, started: Option<Instant>, labels: usize, mass: [usize; 2]) {
+        if let Some(t) = started { self.sign_prefix = Some((labels, mass, t.elapsed().as_nanos())) }
     }
 
     pub(super) fn marked(&mut self, rows: usize, complement: bool) { self.marked = Some((rows, complement)) }
@@ -559,6 +564,11 @@ impl Meter {
             if let Some(n) = self.retained {
                 use std::fmt::Write;
                 write!(&mut product, ",\"retained_rows\":{n}").unwrap();
+            }
+            if let Some((k, [no, yes], ns)) = self.sign_prefix {
+                use std::fmt::Write;
+                write!(&mut product, ",\"sign_prefix_labels\":{k},\"sign_prefix_no\":{no},\
+                    \"sign_prefix_yes\":{yes},\"sign_prefix_ns\":{ns}").unwrap();
             }
             if let Some((n, complement)) = self.marked {
                 use std::fmt::Write;
