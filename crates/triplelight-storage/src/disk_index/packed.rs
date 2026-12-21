@@ -132,6 +132,12 @@ struct Posting {
     _charge: Charge,
 }
 
+impl Posting {
+    fn trace_hit(&self) {
+        trace("hit", &self.tail, self._charge.bytes, 0);
+    }
+}
+
 // A one-bit negative filter keeps probes on unrelated keys away from
 // the lock. Stale positives after eviction are harmless and cleared
 // at each publish. A stale negative uses the ordinary cursor.
@@ -364,7 +370,7 @@ impl DiskIndex<3> {
         let n = plan.rows();
         let (key, range, layout, cost) = match plan {
             Plan::Reuse(hit) => {
-                trace("hit", &hit.tail, hit._charge.bytes, 0);
+                hit.trace_hit();
                 return Ok(Some(hit));
             }
             Plan::Scan {
@@ -495,6 +501,10 @@ pub(crate) fn intersect_tails<'a>(
     } else {
         &[]
     };
+    if lists.len() == 1 {
+        let (index, key) = lists.next().unwrap();
+        return filter::one(lenders, index, key, check, emit);
+    }
     if (3..=LISTS).contains(&lists.len())
         && let Some(mode) = filter::configured_multi()
     {
