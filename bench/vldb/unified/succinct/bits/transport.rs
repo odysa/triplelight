@@ -117,6 +117,14 @@ impl Bits {
             });
             return true;
         }
+        static PAIR: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if n >= 64
+            && tmp.len() > zeros.min(ones)
+            && *PAIR.get_or_init(|| std::env::var("TL_SUCCINCT_SPILL").as_deref() == Ok("pair"))
+        {
+            self.paired(r, zeros, tags, tmp, w);
+            return false;
+        }
         if ones <= zeros {
             let mut k = 0;
             self.digits::<false>(r, w, |i, b| {
@@ -143,6 +151,35 @@ impl Bits {
             w.buffered += zeros as u64;
         }
         false
+    }
+
+    /// Speculatively copy to both candidate destinations and advance
+    /// only the chosen one. The other remains the first free location.
+    /// One guard slot in the short plane keeps the write valid when
+    /// the minority ends first. Every speculative copy is charged.
+    fn paired(&self, r: Span, zeros: usize, tags: &mut [u32], tmp: &mut [u32], w: &mut Work) {
+        let n = tags.len();
+        let ones = n - zeros;
+        w.buffered += (n + zeros.min(ones)) as u64;
+        if ones <= zeros {
+            let mut count = 0;
+            self.digits::<false>(r, w, |i, b| {
+                let v = tags[i];
+                tags[i - count] = v;
+                tmp[count] = v;
+                count += b;
+            });
+            tags[zeros..].copy_from_slice(&tmp[..ones]);
+        } else {
+            let mut left = zeros;
+            self.digits::<true>(r, w, |i, b| {
+                let v = tags[i];
+                tags[i + zeros - left] = v;
+                tmp[left] = v;
+                left -= 1 - b;
+            });
+            tags[..zeros].copy_from_slice(&tmp[1..=zeros]);
+        }
     }
 
     /// Undo a stable partition while OR-ing the current digit. The
