@@ -1,0 +1,64 @@
+{
+  "candidate_digest": "52ec15536a2b6ce9fa4acdb5b92dc10337628f334e2c765ab5f67702ecbc4532",
+  "candidates": 20,
+  "closure": {
+    "direct": 1,
+    "sequence": 19
+  },
+  "constant_spokes": {
+    "0": 10,
+    "1": 7,
+    "2": 3
+  },
+  "exclusions": {
+    "arity": 513,
+    "candidate": 20,
+    "connected": 27,
+    "direction": 161,
+    "expression": 1,
+    "no_companion": 18,
+    "not_star": 13,
+    "not_static_anchor": 443,
+    "other_expression": 3
+  },
+  "family": {
+    "c2rpqs": 20
+  },
+  "format": "unary-component-syntax-v1",
+  "full_digest": "09acd20c0fd939120a89e89ba8ce5ff507a14ac83683facf6646d566f91abfcf",
+  "historical": {
+    "memory_limit/memory_limit": 17,
+    "oversized_rows/oversized_bytes": 1,
+    "typed/typed": 1,
+    "unsupported_bnode/unsupported_bnode": 1
+  },
+  "independent_atoms": {
+    "1": 18,
+    "2": 2
+  },
+  "inputs": {
+    "c2rpqs": "a3fa446a74c3c05a901708f41616d6d7861ddab7f082ce6107caeba372a7c233",
+    "multiple_bgps": "eda026a5b75018ce0c425d555bf357ddc3af361311ca7d84d9c8fb5ca583d348",
+    "opts": "e6f8d1a24df1af3893f3f7ce4a372c494f5d101133ce5398b59fbd79988f5c7a",
+    "paths": "d2a1aa87a2b256d22b71765648b7136eaa7942a8aa737e0b933e5106d2a81cec",
+    "single_bgps": "9cc37e9fab345adde151f04c3596c26cd716c049f1141cfb232f6cdfee53aa24"
+  },
+  "path_requests": 1199,
+  "pressure": {
+    "index_over": 4,
+    "unresolved": 13
+  },
+  "pressure_large_factor_zero_partner": 7,
+  "repeated_bgp": 20,
+  "source": "6767ee2612ad0cde510c3e2791f4ad7acf7794ab",
+  "spokes": {
+    "1": 11,
+    "2": 6,
+    "3": 1,
+    "4": 2
+  },
+  "unresolved_closure": {
+    "direct": 1,
+    "sequence": 12
+  }
+}
