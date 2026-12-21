@@ -4662,3 +4662,192 @@ python3 -B "$d/reach_panel.py" "$new_known" --selective --binary /tmp/tl-panel -
 python3 -B "$d/reach_panel.py" "$new_online" --selective --mode online --binary /tmp/tl-panel --input "$registered_dumps"
 python3 -B "$d/reach_panel.py" "$d/evidence/select-auto-v30.jsonl" --replay
 ```
+
+## Revision 31. Choose where to transpose without enlarging the scan queue bound
+
+### Motivation and precedents
+
+A mixed strip can cost much more than a pure one. The anchored
+format pays 52 framing bytes per local predicate part and 24
+data bytes for its predicate and two axis bases before accounting
+for any packed arrays. It also spends 28 framing bytes per strip,
+eight per directory node and 28 for the footer. For a fixed row
+count and strip capacity, optimizing part count controls a genuine
+component of the persisted file.
+
+[Achakeev and Seeger, §3.1](https://wcl.cs.rpi.edu/pilots/library/papers/ACM-SIGSPATIAL-GIS02/cleanpdfs/p0103_Achakeev.pdf#page=3)
+describe optimizing contiguous partitions of sorted data in
+R-tree loading. The weighted subsequence formulation and Monge
+inequality are established techniques in
+[Hirschberg and Larmore](https://doi.org/10.1137/0216043).
+[Aggarwal, Schieber and Tokuyama](https://doi.org/10.1007/BF02574380)
+study minimum-weight paths with a prescribed number of links in
+Monge graphs. Our specific question concerns the predicate parts
+created **after** a local change of order and which cuts preserve
+the storage reader's simultaneous bounds.
+
+```text
+Before     source window → POS → R-strip bands → OPS → K-row strips
+After      same window   → POS → first and last predicate ranks per strip
+                                   → choose up to R contiguous bands
+                                   → transpose only mixed multi-strip bands
+                                   → K-row strips → same page tree and reader
+```
+
+### What changes at construction
+
+The experimental `monge` and `rolling` modes retain the declared
+and unknown input lengths of `auto` and `online`, respectively.
+Keep the same stopping rule, half-open POS cuts at multiples of K,
+and direct POS path for at most R predicates. Within each remaining
+window with M ≤ R² strips, allow up to R bands of at most R strips
+apiece. A band contains consecutive POS positions. Reordering it
+by OPS gives the same separation property as in revision 17. A
+pure predicate already lies in OS order. A singleton strip goes
+straight to the local SPO writer because no ordering within it
+can alter its membership.
+
+All proofs in revision 17 carry over. At most two mixed-P bands
+per window span a given P and each has at most min(M,R) strips.
+For a fixed P the pure bands still inherit OS separation. There
+are at most min(M,R) bands needing an OPS separation charge.
+Subtrees crossing band boundaries are counted separately as
+before. This preserves all six prior queue bounds, 41 candidate
+strips per point, the pair bounds and the single-read property
+at a batch size of at least K. Actual queue peaks and probe bytes
+can change. Each edge still belongs to exactly one strip. The
+file stores no cut vector, new order or extra copy.
+
+### Fragment objective and algorithm
+
+Give the distinct predicates in a POS window consecutive ranks
+from zero. Let uᵢ and vᵢ denote the first and last ranks in
+untransposed strip i. For a candidate band [i,j), there are
+exactly 1 + vⱼ₋₁ − uᵢ distinct predicates. Each can appear
+in at most j − i final strips. Price that band by
+
+```text
+W(i,j) = (j − i)(1 + v[j−1] − u[i])
+```
+
+Splitting a band cannot increase the sum of W, since both children
+use subsets of its predicates. It is sufficient to use exactly
+t = min(M,R) bands. The previous fixed boundaries form a feasible
+partition with at most t bands. An optimum is therefore no more
+expensive under this charge. Only the charge is optimized.
+
+For i < a < j < b the difference
+W(i,b) + W(a,j) − W(i,j) − W(a,b) equals
+
+```text
+(a − i)(v[b−1] − v[j−1]) + (b − j)(u[a] − u[i]) ≥ 0.
+```
+
+The [solver](../bench/vldb/unified/adaptive/paged/build/partition/bands.rs)
+uses a row of minimum costs for each band count. For an endpoint j
+and count h, minimize the previous row at i plus W(i,j), with
+h−1 ≤ i ≤ (h−1)R and 1 ≤ j−i ≤ R. If two minimizing predecessors
+crossed, exchanging them would remain feasible since the permitted
+interval moves right. The inequality says that this exchange
+cannot cost more. Taking the first minimizing predecessor therefore
+produces nondecreasing choices. Solve the midpoint of a row and
+restrict each half to its corresponding predecessor interval.
+
+Recover cuts by meeting a forward and a reverse row after half the
+bands, choosing the smallest minimizing boundary. Release these
+rows and recurse on both parts. The componentwise minimum of two
+optimal boundary sequences is optimal. Indeed their pointwise
+minimum and maximum preserve all length bounds and uncrossing
+each pair of links cannot increase their summed cost. This also
+justifies the deterministic tie rule in the independently computed
+full recurrence.
+
+Computing the endpoint ranks takes O(KM) work. Each midpoint
+level inspects O(M) options in total. A row costs O(M log(M+1)).
+During cut recovery, the total of subproblem lengths at a level
+is M and their band counts decrease geometrically. The total
+extra time is O(KM + t M log(M+1)), including reconstruction.
+The solver holds two ranks per strip, at most three cost rows
+of M+1 unsigned 128-bit values, t band lengths and logarithmic
+recursion state. Both M ≤ R and M = R² have forced partitions
+and bypass the solver. Reading the source, POS sorting, final
+strip formation and serialization are still charged.
+
+### A failure of the proxy
+
+With K = R = 2, take these six triples in POS order.
+
+```text
+(2,1,0) (3,2,1) (5,2,1) (1,3,0) (4,3,0) (0,3,1)
+```
+
+Bands of lengths 2 and 1 have charge seven and four actual
+parts. Lengths 1 and 2 have charge six and five actual parts.
+The upper bound omits exact object interleaving and the limited
+population of a rare predicate. This example is a regression
+fixture in the [independent tests](../bench/vldb/unified/adaptive/test_grid.py).
+
+### Observations
+
+Source `c3f2c7695dc0356112540527e99b0a22976bf1c7` produced
+the following paired ledgers. K is also the scan batch size.
+
+| K | Declared length | Unknown length |
+|---|---|---|
+| 128 | [Fixed bands](../bench/vldb/unified/adaptive/evidence/bands-auto-128-v31.jsonl) and [chosen bands](../bench/vldb/unified/adaptive/evidence/bands-monge-128-v31.jsonl) | [Fixed bands](../bench/vldb/unified/adaptive/evidence/bands-online-128-v31.jsonl) and [chosen bands](../bench/vldb/unified/adaptive/evidence/bands-rolling-128-v31.jsonl) |
+| 256 | [Fixed bands](../bench/vldb/unified/adaptive/evidence/bands-auto-256-v31.jsonl) and [chosen bands](../bench/vldb/unified/adaptive/evidence/bands-monge-256-v31.jsonl) | [Fixed bands](../bench/vldb/unified/adaptive/evidence/bands-online-256-v31.jsonl) and [chosen bands](../bench/vldb/unified/adaptive/evidence/bands-rolling-256-v31.jsonl) |
+
+Each pair below shows revision 17 followed by revision 31. Skew
+uses the frozen seed and degree rule from the 10M panel at a
+fresh cardinality of one million. Queue counts are maximum
+pending triples over the six orders. Build times are one local
+diagnostic per configuration, including writes.
+
+| Input | K | Length | Parts | File bytes | Peak queue | Build ms |
+|---|---:|---|---:|---:|---:|---:|
+| Skew | 128 | Known | 38,209 → 13,284 | 8,018,188 → 5,398,816 | 50,331 → 50,548 | 284 → 260 |
+| Skew | 128 | Online | 39,760 → 36,424 | 8,321,536 → 7,985,440 | 55,662 → 59,118 | 296 → 265 |
+| Skew | 256 | Known | 19,436 → 18,431 | 5,777,056 → 5,669,972 | 51,902 → 51,902 | 228 → 222 |
+| Skew | 256 | Online | 26,835 → 12,485 | 6,695,628 → 5,185,948 | 76,262 → 93,670 | 217 → 216 |
+| Cube | 128 | Known | 46,442 → 23,488 | 7,098,028 → 4,138,916 | 53,324 → 56,131 | 375 → 288 |
+| Cube | 128 | Online | 56,719 → 44,445 | 8,195,928 → 6,614,760 | 66,696 → 76,921 | 279 → 237 |
+| Cube | 256 | Known | 23,326 → 21,014 | 3,724,828 → 3,401,396 | 53,327 → 53,112 | 259 → 219 |
+| Cube | 256 | Online | 39,186 → 26,977 | 5,700,652 → 4,152,064 | 96,993 → 105,250 | 208 → 180 |
+
+The 128-row known-length skew case reduced the charge from
+40,231 to 14,543, sorted 189,632 rows by OPS instead of
+508,480 and saved 2,619,372 persisted bytes. Of this, 1,894,300
+bytes came from the 76-byte fields. Build and verification peak
+RSS rose from 7,667,712 to 7,684,096 bytes. On the same data
+with 256-row strips only one window could move boundaries.
+A full R²-strip window has no slack. Unknown length reversed
+the strength of these gains across strip sizes and made the
+256-row peak queue 23% larger.
+
+At K = 128 known-length ontology, citations, wide IDs and thin
+all yielded the same images as before. With unknown length,
+only ontology changed among those four, from 414,316 to 411,016
+bytes with 9,235 to 9,618 queued rows. These cases do not
+establish a general improvement on real data.
+
+The [independent recurrence](../bench/vldb/unified/adaptive/band_model.py)
+uses strip vocabularies and all feasible predecessors. It
+reorders the raw band rows for both policies, checks the
+charged and actual part counts, and predicts every leaf corner.
+All 384 scans matched raw sorts, reading every strip once. Each
+builder also verified SPO row by row without spilling. All 46
+Rust panel and 51 Python tests passed, including an exhaustive
+comparison on every predicate boundary pattern through 12
+rows. Both structure checks passed.
+
+```sh
+for k in 128 256
+do
+    cases=(cube skew)
+    if [ "$k" = 128 ]; then cases=(ontology citations wide cube thin skew); fi
+    for mode in auto monge rolling online
+    do
+        python3 -B "$d/disk_panel.py" "$new/bands-$mode-$k.jsonl" --binary /tmp/tl-panel --input "$registered_dumps" --mode "$mode" --cap "$k" --batches "$k" --cases "${cases[@]}"
+    done
+done
+```
