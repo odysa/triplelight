@@ -7408,3 +7408,266 @@ do
     python3 -B "$d/degree_panel.py" "$name" --replay
 done
 ```
+
+## Revision 41. Count directly from the stored occurrence order
+
+The previous trial found a sharp regression. The operator
+for a two-pattern count requested only endpoint degrees,
+yet an occurrence leaf built a full inverse mapping on
+every open. Even a predicate fragment unrelated to
+either leg paid this cost. This trial changes the
+reader and the count operator. The archive bytes and
+the two-leg scheduler are held fixed.
+
+```text
+Before
+  delayed page → open leaf → order every occurrence column
+                                → distinct labels + rank planes
+                                → read requested margins → count queue
+
+After
+  same page and leaf schedule
+     ├── ordinary matrix → existing degree path
+     └── occurrences → validate values and run boundaries once
+                       ├── peer requested    count by run lengths
+                       ├── other requested   merge after each descent
+                       └── neither requested validate only
+                             → ordered weighted endpoint queue
+```
+
+[RDF-3X](https://cs.uwaterloo.ca/~gweddell/cs848/papers/RDF-3X.pdf#page=7)
+stores aggregated projections and uses merge processing.
+[Barbay and Navarro](https://arxiv.org/abs/1108.4408)
+relate monotone runs of permutations to adaptive sorting
+and compression. Finding natural runs, merging with a
+tournament and summing frequencies are established.
+The narrow experiment concerns a physical invariant.
+When one side owns endpoint occurrences in the order
+of its peer, can the reader validate the immutable
+column, produce either or both exact margins, and
+avoid constructing *any* inverse navigation for this
+operation? Repeated IDs and aliases make the multiset
+semantics important.
+
+### Invariant and algorithm
+
+Consider a predicate fragment of n ≤ 256 edges. Let x
+denote the sequence of n packed displacements from the
+minimum carrier ID. It is partitioned by the m ordinary
+peer labels in increasing order, with one nonempty
+strictly increasing list per peer. Strictness follows
+from distinct RDF triples. Equal values in different
+lists are legal. Define
+
+```text
+r = 1 + |{ i in [1,n) where x[i] < x[i−1] }|.
+```
+
+Every descent must be a peer boundary, so 1 ≤ r ≤ m.
+Splitting only there produces the fewest contiguous
+nondecreasing pieces. Any legal partition must split at
+every such descent and no other split is necessary.
+An equality at a peer boundary stays inside the same
+piece. In particular r does not count all distinct
+labels, all edges, or even all adjacency lists.
+
+The [reader](../bench/vldb/unified/adaptive/packed/margins.rs)
+checks the usual framing, checksums, mask coverage,
+within-list order, exact width, zero minimum displacement,
+padding and maximum-ID arithmetic. It processes every
+column, including an unselected one. When requested,
+each peer ID receives the length of its adjacency
+list. When the opposite side is requested it also
+records the first slot and value of each nondecreasing
+piece during that pass. Adjacent starts and the final
+n give exclusive ends.
+
+The [tournament](../bench/vldb/unified/adaptive/packed/margins/merge.rs)
+uses r leaves at heap positions r through 2r−1.
+Each active leaf remembers one displacement, a slot
+and its exclusive end. Internal entries store just the
+winning run number. Order live heads by (value, run
+number) and use a separate sentinel for retired runs.
+No term ID is reserved. The smallest unconsumed item
+of each piece is its head. Therefore the root holds
+the globally smallest value, with equal IDs broken
+in physical order. Retire or refill the winner and
+repair only its path to the root. Induction shows
+that the output multiset contains each occurrence
+exactly once. Coalescing consecutive equal IDs yields
+the sorted opposite degrees. Summing on the merge
+keys and multiplying the two exact masses per shared
+endpoint gives the same bag count as revision 36.
+When two legs request the same predicate and side
+the resulting margin is produced once and charged
+to both legs.
+
+### Costs and counters
+
+For displacement width b and T = 8⌈nb/64⌉, the validation
+sweep charges 13 + T logical column bytes. Add the
+matrix tag, an optional marker lane, and a peer label
+sweep only if requested. Predicate and edge-count
+headers cost 12 bytes per part in the direct reader.
+The opposite side, if requested, reads the remaining
+n−r slots once each. Each refill charges nine bytes
+plus eight if its packed field crosses a word. The
+first value of every piece was already captured.
+The weighted endpoint outputs are retained and billed
+by the same queue as before.
+
+Let C be the total number of internal-node updates.
+It equals r−1 plus the sum of the initial leaf depths
+over all emitted occurrences, even on final retirements.
+Let V count updates with two live competitors. These
+are the only key comparisons in the tournament.
+Charge an additional 10n + 4C + 16V logical bytes for
+the winner key and root index, both child indices per
+update and both cached keys per comparison. Include
+these in local read bytes, regardless of actual cache
+residency. The counters exclude scalar temporaries,
+writes and hardware cache effects. The merge charges
+n ordered items when r > 1 and zero when r = 1.
+It charges n head insertions or replacements and 2r−1
+tree entries as buffered items. It generates no rank
+representatives, rank planes or reconstructed triples.
+
+Time is O(n) for peer counts or validation alone,
+O(n + n log r) for the opposite margin. The additional
+heap storage for a live tournament is the allocated
+capacity of its head vector times the size of one
+head plus 4r bytes for the u16 tree, including the
+unused slot at zero. On the test host heads are 16
+bytes. It can need more scratch than the inverse
+when r approaches n. The per-fragment maximum is
+reported separately from the endpoint queue, the
+loaded image, the output lists being assembled and
+process RSS. These logical counts are not measurements
+of disk sectors or cache misses.
+
+### Results and limits
+
+At source `e8c59c659d41341f932024cfd360cca8d26e4f59`,
+114 builds and 342 fresh count processes tested 15
+graphs at K = 128 and repeated both training graphs and
+both million-row cases at K = 256. All 1,800 answers
+matched the raw SPO oracle. The 600 materializing
+controls decoded 230,908,224 triples. The 600 inverse-based
+and 600 direct answers each decoded zero complete
+triples. Both readers used identical file bytes, seeks,
+page counts and leaves on each request. All 78
+archives from earlier matching builds had the same
+SHA-256 and input digest. The other 36 builds form a
+separate controlled experiment below.
+
+The table shows the joint strict policy, with the
+columns for logical bytes and scratch reporting the
+old inverse first, then the direct count. Logical
+bytes include cached keys and tree accesses. Each row
+sums one packet of either four or eight requests and
+takes the peak scratch over those requests.
+
+| Input | K | File bytes | Inverse slots avoided | Logical bytes before | Logical bytes after | Scratch B before | Scratch B after |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Ontology](../bench/vldb/unified/adaptive/evidence/natural-real-128-v41.jsonl) | 128 | 1,596,387 | 524,672 | 112,385,043 | 31,946,348 | 496 | 1,268 |
+| Citations | 128 | 4,608,661 | 1,930,986 | 372,912,304 | 121,958,889 | 493 | 2,324 |
+| [Skew](../bench/vldb/unified/adaptive/evidence/natural-skew-128-v41.jsonl) | 128 | 8,056,809 | 801,024 | 186,919,443 | 66,766,389 | 496 | 2,348 |
+| [Wide IDs](../bench/vldb/unified/adaptive/evidence/natural-wide-128-v41.jsonl) | 128 | 59,069,571 | 7,000,576 | 1,783,558,634 | 417,505,173 | 496 | 628 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/natural-real-256-v41.jsonl) | 256 | 1,360,135 | 548,352 | 164,327,631 | 38,479,563 | 1,024 | 2,528 |
+| Citations | 256 | 3,743,483 | 1,898,140 | 456,059,705 | 141,901,627 | 1,002 | 2,556 |
+| [Skew](../bench/vldb/unified/adaptive/evidence/natural-skew-256-v41.jsonl) | 256 | 6,397,261 | 818,176 | 269,218,691 | 89,601,757 | 1,023 | 2,540 |
+| [Wide IDs](../bench/vldb/unified/adaptive/evidence/natural-wide-256-v41.jsonl) | 256 | 57,092,200 | 7,001,344 | 2,045,015,492 | 483,505,811 | 1,024 | 1,256 |
+
+Some costs remain high. Cached heads and tree lookups
+account for 111,276,810 of 121,958,889 logical bytes
+on citations at K = 128. The earlier strict matrix
+layout (`fixstrict`) still spends fewer local bytes
+there, 59,084,478 on this same reader. It spends
+69,664,540 logical bytes on wide IDs at K = 128 and
+reads 31,964,906 file bytes. It can infer certain
+injective margins directly from its selected shared
+axis. On [cycles and switches](../bench/vldb/unified/adaptive/evidence/natural-toy-128-v41.jsonl)
+and [defect controls](../bench/vldb/unified/adaptive/evidence/natural-defects-128-v41.jsonl)
+no occurrence parts activated. Small changes in
+reported local bytes on those runs reflect the new
+header walk. They give no evidence about merging.
+
+The [controlled series](../bench/vldb/unified/adaptive/evidence/natural-runs-128-v41.jsonl)
+has 256 strips per case. Within a strip 64 peers each
+have degree two, and 128 unique carrier labels have
+degree one. For parameter r and c = 64/r, peer i
+owns labels at positions 2j and 2j+1, where
+j = (i mod c)r + ⌊i/c⌋. The labels are spaced by
+65,537. Every strip has r nondecreasing stretches.
+At r = 1 the physical selector stays with an
+ordinary representation. It contributes zero
+occurrence events, and the table retains this case.
+All rows use the local occurrence option and include
+the four-request packet's 747,354 file bytes.
+
+| r | Merged events | Active heads | Key comparisons | Peak scratch B | Local read B |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 0 | 0 | 0 | 0 | 382,440 |
+| 2 | 98,304 | 1,536 | 96,768 | 72 | 4,683,244 |
+| 4 | 98,304 | 3,072 | 190,464 | 80 | 6,567,916 |
+| 8 | 98,304 | 6,144 | 276,480 | 160 | 8,309,740 |
+| 16 | 98,304 | 12,288 | 344,064 | 320 | 9,741,292 |
+| 32 | 98,304 | 24,576 | 368,640 | 640 | 10,429,420 |
+
+For r from two through 32, degree histograms, sizes,
+input event counts and carrier cardinalities are all
+fixed. Relative order alone changes the work. Local
+logical reads more than double. The simple histogram
+is insufficient to forecast this cost. All timings
+are single shared-host diagnostics. No speedup or
+transfer to held-out or billion-edge graphs follows.
+
+### Verification and reproduction
+
+The [independent checker](../bench/vldb/unified/adaptive/natural_check.py)
+sorts raw events by value and run number once. It
+builds static leaf masks. On the last occurrence of
+each run it removes that run from the live mask. Two
+live intersections at each updated ancestor predict
+a key comparison, independently of the tournament
+implementation. The checker also predicts the exact
+packed words, crossing reads, initial and incremental
+tree work, slots, comparison charges and a capacity
+bound. The verifier's sorting is outside the measured
+reader. The requested endpoint masks and page order
+come from an independent archive walk.
+
+Tests exhaust the nonempty subsets on a 3 × 3 graph
+with both orientations, 0 and u64::MAX, non-power-of-two
+trees and the last of 256 positions. They include
+corrupt unrequested data. The first standalone deslop
+check objected to exposing separate raw columns.
+The paired reader now owns the validation and runs.
+Standalone deslop and Clippy, repository deslop, 81
+Rust panel tests, 54 overlapping standalone tests and
+92 Python tests passed. Rust uses the standard library.
+The direct path here is specific to two-leg degree
+counts over unfragmented pages. It does not supply
+an ordered scan, a general join plan or a production
+reader.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel42"
+for tag in real skew wide runs toy defects
+do
+    packet=("$tag")
+    if [ "$tag" = real ]; then packet=(ontology citations); fi
+    if [ "$tag" = runs ]; then packet=(runs1 runs2 runs4 runs8 runs16 runs32); fi
+    if [ "$tag" = toy ]; then packet=(cycle switch shuffle); fi
+    if [ "$tag" = defects ]; then packet=(sweep parallel); fi
+    caps=(128)
+    case "$tag" in real|skew|wide) caps+=(256);; esac
+    for k in "${caps[@]}"
+    do
+        name="$new/natural-$tag-$k-v41.jsonl"
+        nice -n 15 python3 -B "$d/degree_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel42" --natural --cap "$k" --cases "${packet[@]}"
+        python3 -B "$d/degree_panel.py" "$name" --replay
+    done
+done
+```
