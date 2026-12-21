@@ -1606,3 +1606,53 @@ fn repeated_filter_decisions_keep_full_ids_and_row_multiplicities() {
         assert_eq!(run(&pushed, true), expected, "{f}");
     }
 }
+
+#[test]
+fn sparql_value_comparisons_respect_identity_type_errors_and_nan() {
+    let db = store();
+    // Every expression must succeed. In particular a type error in the
+    // comparison with NaN would prevent NOT from returning true.
+    for expression in [
+        r#""true"^^xsd:boolean = "1"^^xsd:boolean"#,
+        r#""false"^^xsd:boolean = "0"^^xsd:boolean"#,
+        r#""0"^^xsd:boolean < "true"^^xsd:boolean"#,
+        r#"!sameTerm("true"^^xsd:boolean, "1"^^xsd:boolean)"#,
+        r#""2020-01-01T00:00:00Z"^^xsd:dateTime = "2019-12-31T19:00:00-05:00"^^xsd:dateTime"#,
+        r#""2019-12-31T19:00:01-05:00"^^xsd:dateTime > "2020-01-01T00:00:00Z"^^xsd:dateTime"#,
+        r#""0"^^xsd:boolean IN (false, true)"#,
+        r#""NaN"^^xsd:double != "NaN"^^xsd:double"#,
+        r#"sameTerm("NaN"^^xsd:double, "NaN"^^xsd:double)"#,
+        r#"!("NaN"^^xsd:float < 4) && !("NaN"^^xsd:float >= 4)"#,
+        r#""x"^^<urn:opaque> = "x"^^<urn:opaque>"#,
+        r#"COALESCE("x"^^<urn:opaque> = "y"^^<urn:opaque>, true)"#,
+        r#"COALESCE("x"^^<urn:opaque> != "y"^^<urn:opaque>, true)"#,
+        r#"!COALESCE("x"^^<urn:opaque> != "y"^^<urn:opaque>, false)"#,
+        r#"!("x"@en = "x"@fr)"#,
+        r#"!("x" = "x"@en)"#,
+        r#"!COALESCE("1" = 1, true)"#,
+        r#"COALESCE("bad"^^xsd:boolean = true, true)"#,
+    ] {
+        let text = format!("PREFIX xsd: <http://www.w3.org/2001/XMLSchema#> ASK {{ FILTER({expression}) }}");
+        assert!(matches!(query(&db, &text).unwrap(), QueryResult::Boolean(true)), "{text}");
+    }
+}
+
+#[test]
+fn value_equality_filter_preserves_bags_without_coalescing_join_keys() {
+    let db = MemorySnapshot::from_ntriples(br#"
+<urn:a> <urn:p> "true"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+<urn:b> <urn:p> "1"^^<http://www.w3.org/2001/XMLSchema#boolean> .
+<urn:c> <urn:p> "NaN"^^<http://www.w3.org/2001/XMLSchema#double> .
+<urn:d> <urn:p> "x"^^<urn:opaque> .
+<urn:e> <urn:p> "y"^^<urn:opaque> .
+"#.as_slice()).unwrap();
+    for (condition, expected) in [("?l = ?r", 6), ("sameTerm(?l, ?r)", 5)] {
+        let text = format!("SELECT ?x ?y WHERE {{ ?x <urn:p> ?l . ?y <urn:p> ?r . FILTER({condition}) }}");
+        let QueryResult::Solutions { rows, .. } = query(&db, &text).unwrap() else { panic!() };
+        assert_eq!(rows.len(), expected, "{condition}");
+    }
+    let text = "SELECT ?x WHERE { ?x <urn:p> ?l . FILTER(!(?l < 0)) }";
+    let QueryResult::Solutions { rows, .. } = query(&db, text).unwrap() else { panic!() };
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0][0].as_ref().unwrap().to_string(), "<urn:c>");
+}
