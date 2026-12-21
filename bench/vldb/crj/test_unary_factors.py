@@ -14,7 +14,8 @@ from unittest.mock import patch
 from ..run_queries import canonical
 from ..wdbench.prepare import digest
 from .unary_factors import (
-    COLUMNS, CONTROLS, MIXED, SHORT, attempt, check_trace, panel, physical_order, read_reply, schedule, verify, wide_bag,
+    COLUMNS, CONTROLS, MIXED, PREDICTED_PEAK, SHORT, attempt, check_trace, panel, physical_order,
+    read_reply, schedule, verify, wide_bag,
 )
 
 
@@ -200,3 +201,15 @@ class UnaryFactors(unittest.TestCase):
                         dict(exception_keys=3, exception_refused=True)):
             with self.assertRaises(ValueError):
                 check_trace([point | invalid])
+
+    def test_adjacent_mib_prediction_is_fixed_before_opening_either_cell(self):
+        rows = list(schedule(boundary=True))
+        self.assertEqual([r["budget_mib"] for r in rows], [78, 77, 77, 78])
+        self.assertEqual([r["mirror"] for r in rows], [0, 0, 1, 1])
+        self.assertTrue(all(r["case"] == MIXED and r["limits"] == "wide"
+                            and r["arm"] == "compact" for r in rows))
+        self.assertEqual(PREDICTED_PEAK, 81425784)
+        self.assertLess(77 << 20, PREDICTED_PEAK)
+        self.assertGreater(78 << 20, PREDICTED_PEAK)
+        with self.assertRaises(ValueError):
+            list(schedule(compact=True, boundary=True))

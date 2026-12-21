@@ -125,3 +125,31 @@ The verifier detects the prior receipt checksum in the metadata.
   keys. Its three branch counts are 1, 11 and 11. The test checks
   all three operator traces and the multiplicities of every projected
   subject in the 23-row bag.
+
+## Separate boundary prediction
+
+After the two 1,024 MiB compact confirmations and before opening
+either tight cell, freeze a four-attempt boundary check. This
+prediction uses three concurrent allocations from the first panel.
+
+| Retained allocation | Slots | Bytes per slot | Bytes |
+| --- | ---: | ---: | ---: |
+| Flat survivor rows | 2,097,152 | 16 | 33,554,432 |
+| Nonunit table | 8,192 | 16 | 131,072 |
+| Complete output | 1,193,507 | 40 | 47,740,280 |
+| Predicted peak | | | 81,425,784 |
+
+At 78 MiB the allowance exceeds the prediction by 363,144 bytes.
+At 77 MiB it falls short by 685,432 bytes. Predict full typed
+and ordered success at 78 MiB, and a speculative decline followed
+by a memory limit at 77 MiB. The latter depends on the fallback
+behavior. Neither prediction follows solely from an output count.
+
+Use the identical worker built from
+`25d21badb6fbb4e7569128acaaca7cccdc5f6903` and the same wide limits.
+Set `TL_FACTOR_PATH=compact` and hold `TL_CRJ_SELECT=bound` fixed.
+Use a new private destination and replace the capture flag
+`--compact` with `--boundary`. Pass the worker source revision as
+`--revision`. Run in order 78, 77, 77, 78 MiB and retain all outcomes.
+This check is conditional on having at least seven minutes left in
+the assigned read window at launch. It is a separate training panel.
