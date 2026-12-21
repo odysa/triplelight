@@ -136,3 +136,111 @@ nice -n 10 python3 -B "$S" capture "$CHECKOUT" "$R" "$OUT/schedule.json" \
 python3 -B "$S" reduce "$CHECKOUT" "$R" "$OUT/report.json" --private "$OUT/private"
 python3 -B -m unittest discover -s "$B" -p test_factor_compressed_verified.py
 ```
+
+## Results at the frozen revision
+
+The [aggregate report](../../results/optional-compressed-verified/report.json)
+covers every assignment. All 423 workers shut down cleanly with a valid
+typed scalar and a complete plan. All nine modes agreed on each of 47
+counts and matched the 40 frozen lengths where available. Of those
+40, the 11 native lengths came from the same engine. At registration
+only the 26 typed originals and three blank lengths supplied independent
+checks. The seven open queries have no prior length in this study.
+These 47 projections are a separate diagnostic from SELECT completion.
+
+The table counts queries with fewer, equal and more scalar probes
+than direct lookup. Cursor reproduced scalar work. Auto reproduced
+the packed totals, including every accepted intersection. Joining
+each row of probes to the same source shows that point reads improve
+on the ordered consumer in 34 cases, tie in eight and lose in five,
+under each of the four source policies.
+
+| Consumer | Root source | Probes | Fewer | Equal | More |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Direct | Scalar | 50,462,414 | 0 | 47 | 0 |
+| Ordered | Scalar or cursor | 52,089,641 | 7 | 7 | 33 |
+| Ordered | Packed or auto | 52,000,965 | 10 | 5 | 32 |
+| Point reads | Scalar or cursor | 46,446,165 | 12 | 7 | 28 |
+| Point reads | Packed or auto | 46,357,489 | 15 | 5 | 27 |
+
+Most queries paid more probes than direct lookup even under point
+reads. The 11 native queries account for 3,948,035 of the 4,016,249
+net scalar savings despite five wins and six losses there. All three
+blank cases lost. The seven open cases saved 984 net probes with
+two wins and five losses. Aggregates and case counts answer different
+questions under this concentration of work.
+
+### Reader outcomes
+
+Each ordered or point consumer activated on 44 cases. Three typed
+cases had no reader request. Forced packed access accepted four typed
+cases and declined 40 before emitting any root. Auto chose the cursor
+seven times and attempted 37 intersections, four accepted and 33
+declined. All four combinations of those consumers and packed or auto
+sources show the same physical counters. In each combination the four
+successful intersections emitted 297 live roots. Eight sparse postings
+containing 295,607 rows took 611,628 bytes to build in total. Readers
+reported 638,943 payload bytes over 298,240 frame rows, of which 294,144
+used masks and 4,096 were decoded. They reported no donor rows.
+These operations replaced 88,676 counted probes. Compressed projection
+itself has a cost outside that scalar count.
+
+A separate [post hoc audit](../../results/optional-compressed-verified/admission.json)
+uses only the existing forced and auto receipts. It checks necessary
+conditions for cold, full posting construction at the frozen worker
+revision. The selective filter and multi-list streaming switches were
+unset. No posting persisted from an earlier request. Use the shortest
+and longest exact input lengths and the most generous admission limit
+over all four indexes. The full reader requires at least 512 rows per
+list and a longest list at most 16 times the shortest. A single payload
+can use at most half the pool after directory overhead, less the posting
+header. The largest possible payload here was 294,424 bytes. Even a dense
+bitmap needs one bit for each distinct ID. A sparse posting charges
+four bytes per boundary ID. An interior lane contains 256 distinct IDs,
+so the difference from the previous upper fence is at least 256.
+The width bound after subtracting one is at least eight bits per value.
+Thus the same one-bit minimum is conservative for either layout.
+
+| Violated necessary conditions among 40 declines | Queries |
+| --- | ---: |
+| Length ratio only | 20 |
+| Length ratio and minimum length | 4 |
+| Length ratio and payload capacity | 5 |
+| All three | 2 |
+| Payload capacity only | 3 |
+| None identified by these bounds | 6 |
+
+The bounds exclude 34 cases, including all seven where auto chose
+the cursor. Six declines remain unexplained by these conditions.
+The receipt does not identify which guard ran first. Removing any
+one guard cannot establish that a posting would fit or be preferable.
+
+### Memory observations
+
+The direct median and maximum query reservations were 128 and 512
+bytes. All eight other controls had median 160 and maximum 720 bytes.
+Each control recorded 141 operator output rows across 47 SELECT COUNT
+requests, counting a row at each enclosing operator boundary. All
+reported zero flat join rows, spill bytes, query reservation refusals
+and remaining reservations. Posting pools summed to 2,260,992 bytes
+per worker. The largest observed single posting workspace request
+was 276,876 bytes including scratch.
+
+The 5,712 paired process samples were all available. Across the nine
+controls, lower medians of sampled maximum RSS ranged from 1,099,628,544
+to 1,103,167,488 bytes. The overall sampled maximum was 1,150,877,696
+bytes. Median sampled growth above the first observation ranged from
+8,486,912 to 8,650,752 bytes, with a maximum of 21,381,120 bytes.
+The largest sampled physical footprint was 1,148,536,176 bytes.
+This whole-process observation and the query reservation ledger have
+different scopes. Neither establishes a peak for the reader alone.
+
+Replay the admission audit with the original private archive and
+the byte-identical aggregate report.
+
+```sh
+python3 -B "$B/factor_compressed_admission.py" "$CHECKOUT" "$R" "$OUT/private" \
+  "$OUT/report.json" "$OUT/admission.json"
+cmp "$P/report.json" "$OUT/report.json"
+cmp "$P/admission.json" "$OUT/admission.json"
+```
