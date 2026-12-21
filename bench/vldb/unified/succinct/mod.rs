@@ -3,6 +3,7 @@
 //! permutation, reverse adjacency payload, or expanded SP row is retained.
 mod bits;
 mod image;
+mod reverse;
 mod scan;
 #[cfg(test)]
 mod tests;
@@ -129,6 +130,9 @@ impl Relation {
                     Some(&mut |o, w| out(self.domain[2].get(o, w))),
                 ),
             };
+        }
+        if let (Tail::Subjects(l), Tail::Subjects(r)) = (&a, &b) {
+            return self.reverse_meet(l, r, w, emit);
         }
         // Established merge fallback, retaining only tail IDs. Row ordinals
         // belong to distinct local alphabets and must be translated first.

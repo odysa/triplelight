@@ -340,6 +340,20 @@ impl Matrix {
         (code, i)
     }
 
+    /// Absolute terminal cut immediately after all matching labels
+    /// in [0, i). Includes the prefix of every other terminal label.
+    pub fn boundary(&self, mut i: usize, code: usize, w: &mut Work) -> usize {
+        for (d, layer) in self.layers.iter().enumerate() {
+            let count = layer.rank(i, w);
+            i = if code >> self.shift(d) & 1 == 0 {
+                i - count
+            } else {
+                layer.n - layer.ones + count
+            };
+        }
+        i
+    }
+
     pub fn map(&self, mut interval: Span, code: usize, w: &mut Work) -> Span {
         for (d, bits) in self.layers.iter().enumerate() {
             interval = bits.split(interval, w)[(code >> self.shift(d)) & 1].clone();
