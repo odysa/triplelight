@@ -2,7 +2,26 @@
 //! physical addresses. Neither link updates nor element copies are
 //! required for unrelated runs when gathering a departing span.
 use super::{PAGE, PAGES, RUNS, invalid};
-use std::io;
+use std::{fs::File, io, os::unix::fs::FileExt};
+
+#[cfg(all(
+    feature = "pos-vectored",
+    target_pointer_width = "64",
+    any(target_os = "linux", target_os = "macos")
+))]
+mod vector;
+#[cfg(all(
+    feature = "pos-vectored",
+    target_pointer_width = "64",
+    any(target_os = "linux", target_os = "macos")
+))]
+pub(super) const SCRATCH: usize = vector::SCRATCH;
+#[cfg(not(all(
+    feature = "pos-vectored",
+    target_pointer_width = "64",
+    any(target_os = "linux", target_os = "macos")
+)))]
+pub(super) const SCRATCH: usize = 0;
 
 const NONE: u16 = u16::MAX;
 const _: () = assert!(PAGES < NONE as usize);
@@ -21,6 +40,12 @@ impl Ends {
 }
 
 pub(super) struct Pages {
+    #[cfg(all(
+        feature = "pos-vectored",
+        target_pointer_width = "64",
+        any(target_os = "linux", target_os = "macos")
+    ))]
+    emitter: Option<vector::Emitter>,
     data: Vec<[u8; PAGE]>,
     streams: [Ends; 2 * RUNS],
     next: [u16; PAGES],
@@ -39,6 +64,12 @@ impl Pages {
     pub(super) fn new() -> Self {
         let positions = std::array::from_fn(|i| i as u16);
         Self {
+            #[cfg(all(
+                feature = "pos-vectored",
+                target_pointer_width = "64",
+                any(target_os = "linux", target_os = "macos")
+            ))]
+            emitter: vector::Emitter::configured(),
             data: vec![[0; PAGE]; PAGES],
             streams: [Ends::EMPTY; 2 * RUNS],
             next: std::array::from_fn(|i| if i + 1 == PAGES { NONE } else { i as u16 + 1 }),
@@ -95,6 +126,57 @@ impl Pages {
             offset = 0;
         }
         Ok(())
+    }
+
+    pub(super) fn write(
+        &mut self,
+        file: &File,
+        stream: usize,
+        bytes: usize,
+        offset: u64,
+    ) -> io::Result<()> {
+        #[cfg(all(
+            feature = "pos-vectored",
+            target_pointer_width = "64",
+            any(target_os = "linux", target_os = "macos")
+        ))]
+        if let Some(emitter) = &mut self.emitter {
+            let ends = self.streams[stream];
+            let count = bytes.div_ceil(PAGE);
+            if count == 0 || count > PAGES || ends.first == NONE {
+                return Err(invalid("invalid POS vector span"));
+            }
+            let mut head = ends.first;
+            let ranges = (0..count).map(|index| {
+                if head == NONE || (head == ends.last) != (index + 1 == count) {
+                    return Err(invalid("invalid POS vector length"));
+                }
+                let start = self.location[head as usize] as usize * PAGE;
+                head = self.next[head as usize];
+                Ok(start..start + (bytes - index * PAGE).min(PAGE))
+            });
+            emitter.write(file, self.data.as_flattened(), offset, ranges)?;
+            if head != NONE {
+                return Err(invalid("extra POS vector pages"));
+            }
+            if emitter.preserve() {
+                self.next[ends.last as usize] = self.free;
+                self.free = ends.first;
+            } else {
+                let mut item = ends.first;
+                while item != NONE {
+                    let next = self.next[item as usize];
+                    self.next[item as usize] = self.free;
+                    self.free = item;
+                    item = next;
+                }
+            }
+            self.streams[stream] = Ends::EMPTY;
+            self.retired += count;
+            self.stationary += 1;
+            return Ok(());
+        }
+        file.write_all_at(self.gather(stream, bytes)?, offset)
     }
 
     /// Each page votes for the unique start keeping its bytes in place.
@@ -188,6 +270,14 @@ impl Pages {
             return Err(invalid("POS free page cycle"));
         }
         if trace {
+            #[cfg(all(
+                feature = "pos-vectored",
+                target_pointer_width = "64",
+                any(target_os = "linux", target_os = "macos")
+            ))]
+            if let Some(emitter) = &self.emitter {
+                emitter.trace();
+            }
             let moved = self.swaps * PAGE * 2;
             eprintln!(
                 "pos_copies inserted={} swaps={} moved={moved} stationary={} total={}",

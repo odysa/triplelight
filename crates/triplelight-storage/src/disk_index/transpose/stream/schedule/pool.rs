@@ -8,13 +8,14 @@ mod tests;
 use super::{ENTRY, Event, HEADER, READ_BYTES, Slot, completion_order, event, invalid, pair};
 use control::{Action, Control};
 use pages::Pages;
-use std::{fs::File, io, os::unix::fs::FileExt};
+use std::{fs::File, io};
 
 const PAGE: usize = 512;
 const PAGES: usize = 496;
 const RUNS: usize = 96;
 const RESERVED: usize = READ_BYTES - PAGES * PAGE;
-const METADATA: usize = size_of::<Writer<'static>>() + size_of::<super::Buffered<'static>>();
+const METADATA: usize =
+    size_of::<Writer<'static>>() + size_of::<super::Buffered<'static>>() + pages::SCRATCH;
 const _: () = assert!(METADATA <= RESERVED);
 const _: () = assert!(RUNS <= u128::BITS as usize && PAGE * (PAGES - 1) >= 6171);
 
@@ -85,12 +86,16 @@ impl<'a> Writer<'a> {
                     body,
                     entries,
                 } => {
-                    self.file.write_all_at(
-                        self.pages.gather(2 * slot, body)?,
+                    self.pages.write(
+                        self.file,
+                        2 * slot,
+                        body,
                         HEADER + self.slots[first as usize].offset(),
                     )?;
-                    self.file.write_all_at(
-                        self.pages.gather(2 * slot + 1, entries)?,
+                    self.pages.write(
+                        self.file,
+                        2 * slot + 1,
+                        entries,
                         self.directory + ENTRY as u64 * u64::from(first),
                     )?;
                     self.writes += 2;
