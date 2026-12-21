@@ -202,6 +202,11 @@ compares each candidate with a V5 inline encoding. An adaptive inline
 comparator can be substantially cheaper. This interaction supports
 testing the price against the *actual* alternative encoding.
 
+The [follow-up study](donors.md) identifies 1,255 distinct OSP donors.
+Perfect donor reuse still leaves 29,998 excess payload bytes on AS.
+The study also finds an adjacent pair where independent selection
+would miss a joint saving under a payload-only model.
+
 ## Targeted counterexamples
 
 A separate equality regression suite found four pre-existing

@@ -100,4 +100,8 @@ done
 python3 -B "$suite/comparison.py" "$raw/windows-exact.jsonl" --release main "$work/exact" --revision "$pin" --windows
 python3 -B "$suite/correction.py" "$work/exact" "$pin" "$work/graphs/10000" "$raw/correction-exact.jsonl"
 python3 -B "$suite/exact_release.py" "$work/output" --seal "$raw"
+python3 -B "$suite/donor_probe.py" "$work/system" "$scale" "$raw/donors.jsonl"
+python3 -B "$suite/donor_probe.py" "$work/system" "$scale" "$raw/unpriced.jsonl" --unpriced
+python3 -B "$suite/donor_probe.py" "$work/system" "$scale" "$raw/lanes.jsonl" --lanes
+python3 -B "$suite/donor_report.py" "$work/output" --seal "$raw"
 echo "Checked summaries in $work/output"

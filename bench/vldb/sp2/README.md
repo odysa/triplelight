@@ -5,7 +5,8 @@
 on generated DBLP-like graphs. The [benchmark paper](https://arxiv.org/abs/0806.4627)
 describes the generator and the motivation for each query. The local
 contribution here is a controlled replay, independent result checks and
-a storage interaction study.
+a storage interaction study. The [exact donor-selection model](donor-selection.md)
+examines limits on projected reads.
 
 ## Verify the published observations offline
 
@@ -14,9 +15,10 @@ From the repository root, Python 3.11+ suffices for the audit.
 ```sh
 python3 -B -m unittest discover -s bench/vldb/sp2
 python3 -B bench/vldb/sp2/exact_release.py bench/results/system-sp2-v1
+python3 -B bench/vldb/sp2/donor_report.py bench/results/system-sp2-v1
 ```
 
-The second command replays the primary receipts and all follow-up checks. It checks assigned
+The commands replay the primary receipts and all follow-up checks. It checks assigned
 order, boot, graph and query identity, release pins, controls, reference
 agreement, typed signatures, visible failures, mirrored snapshots and
 the byte decomposition. It recomputes `summary.json`, `cases.csv`,
