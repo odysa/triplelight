@@ -13,7 +13,7 @@ From the repository root, Python 3.11+ suffices for the audit.
 
 ```sh
 python3 -B -m unittest discover -s bench/vldb/sp2
-python3 -B bench/vldb/sp2/comparison_report.py bench/results/system-sp2-v1
+python3 -B bench/vldb/sp2/exact_release.py bench/results/system-sp2-v1
 ```
 
 The second command replays the primary receipts and all follow-up checks. It checks assigned
@@ -37,6 +37,7 @@ git cat-file -e 3264a0346427baeb207b65ff92efc4a4353affb6^{commit}
 git cat-file -e 55fd50c1e349afde8d337f4d089cff0f5493d42e^{commit}
 git cat-file -e 5c838df5b9725d0ee24ce96ec23cebbe1f9074d1^{commit}
 git cat-file -e 2239b075b6d66bd417cfca537db66f069cb14eff^{commit}
+git cat-file -e a56ed96bcbee7751242d2638470a38ac35c59ae5^{commit}
 nice -n 10 bash bench/vldb/sp2/replay.sh "$HOME/sp2-private-run"
 ```
 

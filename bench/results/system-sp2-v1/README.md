@@ -286,3 +286,16 @@ answers on each embedded interface. The three ASK queries still
 returned `unexpected_result` on both SELECT-only embedded workers.
 This single correctness pass contributes no timing samples to the
 original trial. We did not rerun the larger scales on the corrections.
+
+### Single-revision replay
+
+A [separate clean rebuild](exact.json) at
+`a56ed96bcbee7751242d2638470a38ac35c59ae5` removes the ambiguity
+in the second correction's checkout. Both embedded executables
+have the same hashes as before. The CLI hash changed. Across all
+three interfaces, the new build reproduced every one of the 204
+operator vectors and 30 calendar answers. This includes the ordering
+differences discussed above. All 89 equality checks passed.
+The additional SP²Bench 10k pass again matched all 45 supported
+answers and retained all six unsupported embedded ASK outcomes.
+[Raw receipts](exact.json.gz) remain separate from earlier releases.
