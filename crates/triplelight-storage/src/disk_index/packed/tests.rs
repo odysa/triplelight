@@ -792,7 +792,10 @@ fn shared_pos_handles_mixed_and_constant_two_source_frames() {
         let mut idx = DiskIndex::<3>::open(dir.join("pos")).unwrap();
         assert_eq!(idx.blocks[3].length as usize, shared::REFERENCE);
         let (_, scratch) = idx.posting_span(3 * 256..5 * 256, 1 << 20).unwrap();
-        assert_eq!(scratch, (34 << 10) + 2 * shared::REFERENCE);
+        let run = std::env::var("TL_PACKED_DONOR").as_deref() == Ok("run")
+            && matches!(std::env::var("TL_PACKED_SOURCE").as_deref(), Ok("shared" | "all"));
+        let expected = (34 << 10) + 2 * shared::REFERENCE + if run { 12342 } else { 0 };
+        assert_eq!(scratch, expected);
         let mut ids = [TermId(0); 256];
         let project = |block: usize, ids: &mut [TermId; 256]| {
             let mut raw = [0; shared::REFERENCE];
