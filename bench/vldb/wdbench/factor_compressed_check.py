@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from math import prod
 
 from audit_pack import uint
-from factor_compressed import LIVE_FIELDS, ROOT_FIELDS, STORAGE
+from factor_compressed import DEFER_FIELDS, LIVE_FIELDS, ROOT_FIELDS, STORAGE
 from factor_compressed_cases import ORDERS, POLICIES
 from factor_follow_panel import coupled
 from factor_race_report import probes
@@ -185,7 +185,11 @@ def direct_width(item):
 
 def logical(mode, policy, record, expected, width=None):
     log = record["logical"]
-    fields = set(WORK) | EXTRA_FIELDS[mode]
+    fields = set(WORK)
+    if mode == "defer":
+        fields.update(EXTRA_FIELDS["follow"], DEFER_FIELDS)
+    else:
+        fields.update(EXTRA_FIELDS[mode])
     if policy != "scalar":
         fields.update(ROOT_FIELDS)
         if mode == "direct":
@@ -225,12 +229,32 @@ def logical(mode, policy, record, expected, width=None):
     return status, residual
 
 
-def compare(plans, expected, width=None):
+def check_delayed(ordered, late, expected, direct, plans):
+    """Only the gap positioning policy changes among the ordered consumers."""
+    q, d = expected.sources, expected.live
+    starts = q // 2 if d else 0
+    require(late["initial_reads"] == starts and late["credits"] == 0)
+    require(late["deferred_misses"] == late["point_reads"] - late["point_hits"])
+    require(late["point_hits"] <= expected.aligned)
+    require(late["counts"] == ordered["counts"] + late["deferred_misses"])
+    require(expected.aligned <= late["seeks"] + late["point_hits"] <= ordered["seeks"])
+    require(late["point_reads"] <= starts + expected.aligned)
+    require(2 * probes(late) <= 3 * probes(ordered))
+    require(2 * probes(late) <= 3 * probes(direct) + int(q % 2 == d % 2 == 1))
+    for policy in POLICIES:
+        best = min(plans[f"{name}/{policy}"] for name in ("direct", "joined"))
+        require(2 * plans[f"defer/{policy}"] <= 3 * best)
+
+
+def compare(plans, expected, width=None, defer=False):
     """Changing the source must preserve every OPTIONAL counter."""
     work = {}
     residuals = {}
     statuses = {}
     orders = ORDERS if width is None else ("direct", *ORDERS)
+    if defer:
+        require(width is not None)
+        orders += ("defer",)
     require(set(plans) == {f"{mode}/{policy}" for mode in orders for policy in POLICIES})
     for mode in orders:
         for policy in POLICIES:
@@ -243,4 +267,9 @@ def compare(plans, expected, width=None):
     hits, misses = coupled(ordered, active)
     require(hits + misses <= expected.aligned and misses <= expected.sources * expected.live - expected.aligned)
     require(2 * probes(active) <= 3 * probes(ordered))
-    return dict(status=statuses, probes=work, suffix={mode: probes(r) for mode, r in residuals.items()})
+    report = dict(status=statuses, probes=work, suffix={mode: probes(r) for mode, r in residuals.items()})
+    if defer:
+        late = residuals["defer"]
+        check_delayed(ordered, late, expected, residuals["direct"], work)
+        report["delayed"] = {k: late[k] for k in ("seeks", "counts", "point_reads", "point_hits", *DEFER_FIELDS)}
+    return report

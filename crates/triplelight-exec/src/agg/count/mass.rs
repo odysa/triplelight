@@ -33,6 +33,8 @@ enum Mode {
     Follow,
     JoinedPacked,
     FollowPacked,
+    Defer,
+    DeferPacked,
 }
 impl Mode {
     fn configured() -> Option<Self> {
@@ -48,6 +50,8 @@ impl Mode {
             Ok("follow") if Self::packed_requested() => Some(Self::FollowPacked),
             Ok("joined") => Some(Self::Joined),
             Ok("follow") => Some(Self::Follow),
+            Ok("defer") if Self::packed_requested() => Some(Self::DeferPacked),
+            Ok("defer") => Some(Self::Defer),
             _ => None,
         }
     }
@@ -59,12 +63,16 @@ impl Mode {
     fn packed(self) -> bool {
         matches!(
             self,
-            Self::DirectPacked | Self::JoinedPacked | Self::FollowPacked
+            Self::DirectPacked | Self::JoinedPacked | Self::FollowPacked | Self::DeferPacked
         )
     }
 
+    fn defers(self) -> bool {
+        matches!(self, Self::Defer | Self::DeferPacked)
+    }
+
     fn follows(self) -> bool {
-        matches!(self, Self::Follow | Self::FollowPacked)
+        matches!(self, Self::Follow | Self::FollowPacked) || self.defers()
     }
 
     fn joins(self) -> bool {
@@ -110,6 +118,8 @@ struct Work {
     credits: u128,
     point_reads: u128,
     point_hits: u128,
+    initial_reads: u128,
+    deferred_misses: u128,
     root_requests: usize,
     root_lists: usize,
     root_declines: usize,
@@ -151,6 +161,10 @@ impl Work {
             t.note("credits", self.credits);
             t.note("point_reads", self.point_reads);
             t.note("point_hits", self.point_hits);
+        }
+        if mode.defers() {
+            t.note("initial_reads", self.initial_reads);
+            t.note("deferred_misses", self.deferred_misses);
         }
         if mode.packed() {
             t.note("root_requests", self.root_requests);

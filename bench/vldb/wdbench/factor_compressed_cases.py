@@ -10,6 +10,7 @@ ARMS = tuple(f"{mode}/{policy}" for mode in ORDERS for policy in POLICIES)
 STARTS = len(ARMS)
 # Preserve the original eight-arm archive, including every rotation.
 WITH_DIRECT = tuple(f"direct/{policy}" for policy in POLICIES) + ARMS
+WITH_DEFER = WITH_DIRECT + tuple(f"defer/{policy}" for policy in POLICIES)
 
 
 def graph(size):
@@ -21,7 +22,7 @@ def graph(size):
                 yield f"<urn:source> <urn:{name}> <urn:mass:k{key}> .\n".encode()
 
 
-def cases(size):
+def cases(size, arms=ARMS):
     for item in previous(size, FOLLOW):
         if item.name in ("joined_aligned", "joined_alias", "joined_guard", "alternating_join", "mixed_join"):
             yield item
@@ -42,11 +43,18 @@ def cases(size):
     yield Fixture("three", triple + " OPTIONAL { ?x2 <urn:mass:back> ?x1 }", size + 16, 0)
     yield Fixture("uneven", f"{role} . <urn:source> <urn:rare> ?x1 {dense}", size // 16, 0)
     yield Fixture("incoming", f"<urn:source> <urn:full> ?x1 . {even} {dense}", size, 0)
+    if arms == WITH_DEFER:
+        one = "?x1 <urn:mass:spike> <urn:mass:v0>"
+        rare = "OPTIONAL { ?x1 <urn:mass:sparse> ?x3 }"
+        yield Fixture("one", f"{role} . {one} {dense} {rare}", 8, 0)
+        two = "?x1 <urn:mass:dense> <urn:mass:v0>"
+        alias = rare.replace("?x3", "?x4")
+        yield Fixture("repeated_sparse", f"{role} . {two} {rare} {alias}", size + 16 * 15, 0)
 
 
 def schedule(size, arms=ARMS):
     for rep in range(len(arms)):
-        for index, item in enumerate(cases(size)):
+        for index, item in enumerate(cases(size, arms)):
             shift = (rep + index) % len(arms)
             for route in arms[shift:] + arms[:shift]:
                 first = (arms.index(route) + index + rep) % 2 == 0

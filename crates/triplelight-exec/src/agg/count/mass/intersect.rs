@@ -6,7 +6,7 @@ mod lookahead;
 use super::{Mass, Mode, Star, TermId, Work, stream::Roots};
 use crate::storage::Snapshot;
 use heads::Heads;
-use lookahead::Lookahead;
+use lookahead::{Lookahead, Read};
 
 pub(super) fn workspace(width: usize) -> u64 {
     Heads::bytes(width)
@@ -38,7 +38,7 @@ pub(super) fn try_count<S: Snapshot + ?Sized>(
     let mut right = if sources.next().is_none() {
         Support::Single(owner, source.roots(star.graph))
     } else if mode.merges() {
-        Support::Union(Heads::new(star, work))
+        Support::Union(Heads::new(star, work, false))
     } else {
         return None;
     };
@@ -57,11 +57,13 @@ pub(super) fn try_count<S: Snapshot + ?Sized>(
         let hit = if optional {
             match &mut right {
                 Support::Single(_, cursor) => {
-                    if held {
-                        degree = next.point(false, work, |work| {
+                    if held
+                        && let Read::Degree(n) = next.point(false, work, |work| {
                             check();
                             source.degree(star.graph, target, work)
-                        });
+                        })
+                    {
+                        degree = Some(n);
                     }
                     if degree.is_some() {
                         Some(target)
@@ -131,7 +133,7 @@ pub(super) fn joined<S: Snapshot + ?Sized>(
     work: &mut Work,
     check: &dyn Fn(),
 ) -> Mass {
-    let mut heads = Heads::new(star, work);
+    let mut heads = Heads::new(star, work, mode.defers());
     let mut next = Lookahead::new(mode, true);
     let mut pending = Some(crate::UNBOUND);
     work.intersections += 1;

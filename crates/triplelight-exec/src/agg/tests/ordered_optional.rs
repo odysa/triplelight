@@ -349,7 +349,7 @@ fn live_roots() {
     const CHILD: &str = "TL_TEST_OPTIONAL_ROOTS";
     let Ok(choice) = std::env::var(CHILD) else {
         let name = std::thread::current().name().unwrap().to_owned();
-        for mode in ["direct", "joined", "follow"] {
+        for mode in ["direct", "joined", "follow", "defer"] {
             for choice in ["scalar", "cursor", "packed"] {
                 let output = Command::new(std::env::current_exe().unwrap())
                     .args(["--exact", &name, "--nocapture"])
