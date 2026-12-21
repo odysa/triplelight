@@ -7,6 +7,7 @@ import unittest
 
 from .role_reuse import PACKET, compare, compile_profiler, execute, verify
 from .role_reuse_checks import audit, witnesses
+from .role_reuse_family import freeze
 from .role_support import SOURCES, parse, run
 from .role_support_family import graph, write
 
@@ -31,6 +32,8 @@ class Membership(unittest.TestCase):
             subprocess.run(["rustc", "--edition=2021", "-O", "-Dwarnings", "-C",
                             "overflow-checks=yes", SOURCES[0], "-o", before], check=True)
             compile_profiler(after)
+            self.assertEqual(freeze(before, after, root / "sample"),
+                             json.loads(PACKET.with_name("reuse-stress.json").read_bytes()))
             for kind in ("support", "early", "end"):
                 rows, left, right = graph(8, kind)
                 path = root / kind
