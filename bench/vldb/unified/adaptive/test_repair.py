@@ -66,6 +66,30 @@ class Repair(unittest.TestCase):
             proposed=position_check.costs(pairs,(64,64),"repaired")
             self.assertLessEqual(proposed,position_check.costs(pairs,(64,64),"aligned"))
 
+    def test_recorded_larger_switches_and_degree_answers(self):
+        from pathlib import Path
+        import axis_panel
+        import degree_panel
+        root=Path(__file__).resolve().parent/"evidence"
+        rows={}
+        for f in sorted(root.glob("repair-*-v38.jsonl")):
+            for d in axis_panel.replay(f):
+                key=(d["case"],d["k"],d["layout"])
+                self.assertNotIn(key,rows)
+                rows[key]=d
+        self.assertEqual(rows["switch",128,"repaired"]["support"],{"2":512})
+        self.assertEqual(rows["sweep",128,"repaired"]["support"],{str(2*i):16 for i in range(1,33)})
+        self.assertEqual(rows["parallel",128,"repaired"]["moved"],1024)
+        self.assertEqual(rows["shuffle",128,"repaired"]["patched"],0)
+        self.assertEqual(rows["cycle",256,"repaired"]["support"],{"2":256})
+        count=0
+        for f in sorted(root.glob("repaired-degrees-*-v38.jsonl")):
+            for d in degree_panel.replay(f):
+                if d["task"]!="rows":
+                    self.assertEqual(d["decoded"],0)
+                count+=d["queries"]
+        self.assertEqual((len(rows),count),(140,1400))
+
 
 if __name__=="__main__":
     unittest.main()
