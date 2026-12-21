@@ -209,3 +209,66 @@ Verify from the radical directory with
 python3 -B study/fixtures/migration.py results/spans/routing/dual-panel.jsonl
 python3 -B study/fixtures/migration.py results/spans/routing/dual-large.jsonl --large
 ```
+
+## One raw SPO pass with an ordinal log
+
+The [expiration-order construction](../../../../../../../docs/unified-radical.md#a-single-sequential-ordinal-log-from-spo-alone)
+ran from `3681d05470be79c1e1c7b57aa4aef0ea68669057`.
+The [panel](journal-panel.jsonl) passed 48 ordered scans. The
+[10M build](journal-large.jsonl) passed a full independent SPO
+comparison. Every image matched its prior hash and all component sizes.
+The temporary log occupied 4C bytes even on the rows with D=C unique
+labels. The earlier merge wrote 24C. The tradeoff is the resident label
+dictionary and scattered updates to the posting array.
+
+| Graph | Labels D | Tokens C | Earlier merge peak B | Log build peak B | Log B | Log + image B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Identical | 16 | 16 | 4,767,744 | 3,555,328 | 64 | 341 |
+| Cluster | 128,500 | 128,500 | 9,863,168 | 12,861,440 | 514,000 | 1,850,501 |
+| Stripe | 128,500 | 1,000,000 | 20,922,368 | 15,122,432 | 4,000,000 | 7,932,773 |
+| Shift | 58,838 | 58,838 | 11,632,640 | 8,503,296 | 235,352 | 884,237 |
+| Unique | 1,000,000 | 1,000,000 | 32,702,464 | 65,175,552 | 4,000,000 | 12,719,021 |
+| Wide | 1,000,000 | 1,000,000 | 39,845,888 | 74,022,912 | 4,000,000 | 17,719,021 |
+| GO terms | 24,252 | 61,418 | — | 5,865,472 | 245,672 | 795,981 |
+| Citations | 23,180 | 346,597 | — | 6,897,664 | 1,386,388 | 2,665,769 |
+| Split-skew 10M | 1,390,632 | 8,094,746 | 86,638,592 | 127,696,896 | 32,378,984 | 74,894,501 |
+
+Earlier peaks are [maximum RSS over two synthetic starts](../../ingest/ingest-1m.json)
+or [one 10M start](large.jsonl). The earlier summary omits the two
+public graphs' peaks. Each log build ran once on a shared host,
+including footprint diagnostics. Peaks vary with allocator behavior.
+Log and image lengths coexist before the log is removed for verification.
+They exclude the input, filesystem overhead and the shared RDF dictionary.
+
+For 10M, file traffic through image persistence was 347,273,485 B from
+one raw SPO scan, one log write and read, and one image write. The prior
+merge used 671,063,325 B on this measure. Migration from two existing
+ordered raw dumps requires 522,515,517 B and had the lowest conversion
+peak of these three. Native compressed store scans have different
+physical traffic. The 10M log verifier ran separately at 110,837,760 B
+peak RSS. Its 9,844,353,112 nominal packed read bytes are a reminder that
+reconstructing all SPO from the reverse image is expensive.
+
+During the 10M log replay, the cursor pairs, head ranges, log and
+10,877,315 output word updates account for 199,522,280 logical read
+bytes including the final capacity checks. The cursor advances and word
+updates account for 119,397,504 logical write bytes. These quantities
+overlap with file traffic and omit dictionary lookups in the first
+pass. The separate cold aligned eight-way LRU models report line fills
+as follows.
+
+| Replay array | Distinct lines | 32 KiB misses | 2 MiB misses | 2 MiB misses / distinct |
+| --- | ---: | ---: | ---: | ---: |
+| Cursor | 173,829 | 6,423,710 | 1,372,589 | 7.90 |
+| Output | 363,632 | 8,191,796 | 5,387,089 | 14.81 |
+
+In the panel the 2 MiB output ratio ranges from 1 on both public
+graphs to 11.44 on Wide. For Citations the entire array fits in 2 MiB
+but the ratio for 32 KiB is 20.46. These are modeled replay accesses
+only. No hardware miss rate, elapsed speedup or performance ranking
+follows. Check the receipts from the radical directory with
+
+```sh
+python3 -B study/fixtures/journal.py results/spans/routing/journal-panel.jsonl
+python3 -B study/fixtures/journal.py results/spans/routing/journal-large.jsonl --large
+```
