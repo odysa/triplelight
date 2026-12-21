@@ -92,3 +92,80 @@ a more selective suffix can instead increase peak reservations or
 cause a new memory failure. Peak reserved bytes exclude uncharged
 working buffers, allocation overhead, shared caches and the OS page
 cache. A smaller reservation peak cannot establish a reduction in RSS.
+
+## Streaming with the original greedy choices
+
+The first matched training blocks at `6e646526` showed fewer join rows
+but a higher reservation peak in all four late cases. For example, the
+first buffer for case 123 has room for 167,772,160 bytes. Reserving it
+during compaction takes more memory than the original final selection.
+Keep that revision as the compaction-only arm.
+
+The next revision keeps the same opt-in setting and fixed diagnostic
+schedule. It tries to stream the first producer of the path key. A
+successful decision must reproduce the exact greedy choices from the
+unfiltered input. The first implementation remains its fallback.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    B[Materialize key producer] --> G[Choose suffix from original prefix]
+    G --> C[Charge and compact prefix]
+    C --> E[Expand survivors]
+  end
+  subgraph After
+    P[Choose key producer] --> W[Find first unfiltered prefix witnesses]
+    W --> A{All suffix choices fixed}
+    A -->|No| V[Original greedy selection and compaction]
+    A -->|Yes| S[Stream accepted keys in original order]
+    S --> R[Execute witnessed order on survivors]
+  end
+```
+
+### Conditions and proof
+
+Require one initially empty mapping, a deterministic unary test, no
+filters, range pushdown, distinct consumer, leaf preference or competing
+sample-based reordering. The chosen fixed-predicate pattern must introduce
+the tested endpoint, with the other endpoint bound or constant. A constant
+neighbor requires one input row. Consider two through eight pending
+patterns and at most 64 slots. Pending predicates must be fixed and the
+two endpoint slots of each pattern must differ. A witness step can test
+a fully bound pattern or bind one endpoint. Decline if it needs two
+new endpoints. Existing wide and multiway operators are unaffected.
+
+Visit the unfiltered input in encounter order. At each depth visit
+extensions in increasing ID order through a two-key PSO or POS seek,
+or test the one fully bound triple. These are exactly the ordinary
+nested-loop extensions for the admitted shapes. A zero-row branch
+backtracks. No successful branch eliminates a duplicate input row.
+
+Induct on the number of choices already proved. The current producer
+was selected by the original greedy planner. Given an agreed order
+prefix, depth-first traversal visits rows at its final depth in the
+same order as successive nested-loop extensions. Its first complete
+row therefore agrees with the unfiltered planner's sample. Pass that
+row, its bound set and the unchanged remaining pattern order to
+`greedy_pick`. That routine uses the same exact index counts and
+disconnected penalty as before. Moving only the chosen element to
+the front preserves tie order. Commit this decision even if the
+branch later dies. A later branch can change which binding supplies
+the next sample, but can never change an earlier sample. When a single
+pattern remains there is no further choice. Only then replace the
+pending order and stream matching keys. Stable selection commutes
+with the fixed suffix by the earlier argument.
+
+Charge the original input capacity and a 4 KiB planning estimate.
+The workspace holds a fixed row of 64 IDs, an eight-index order,
+a bounded set of slots and recursion depth at most eight. Release the
+planning estimate before streaming, and retain the input slack while
+the existing producer charges its live input and growing output.
+Stop after at most 256 witness lookups. The existing greedy scorer
+also makes at most $8+7+\cdots+2=35$ exact estimates during this
+preview. Incomplete previews leave the original input, test and
+order untouched. The extra storage reads can be costly, including
+on a decline. Never retry storage failures or cancellation. In a
+diagnostic trace `path_selection=lookahead` records success,
+`selection_probes` gives the witness lookup count, and
+`selection_choices` counts proved choices excluding the final
+forced pattern. These counters exclude the scorer's own counts.

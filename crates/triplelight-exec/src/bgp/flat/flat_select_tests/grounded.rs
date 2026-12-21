@@ -238,7 +238,7 @@ fn greedy_keeps_its_first_row_sample(enabled: bool) {
     assert_eq!(actual, expected);
     drop(choice);
     if enabled {
-        assert_eq!(seen, [1, 2, 2, 2, 2, 2].map(TermId));
+        assert_eq!(seen, [1, 2].map(TermId));
     } else {
         assert_eq!(seen.len(), 120);
     }
@@ -309,7 +309,7 @@ fn sparql(enabled: bool) {
             assert_eq!(rows, expected, "{text}");
             assert_eq!(budget.used(), 0);
             let marker = if enabled {
-                "path_selection=bound"
+                "path_selection=lookahead"
             } else {
                 "path_selection=late"
             };
