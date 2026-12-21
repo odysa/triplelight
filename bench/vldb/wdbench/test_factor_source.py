@@ -95,3 +95,30 @@ class Direct(unittest.TestCase):
                 self.assertEqual(work[worst] - n * d, n + 2 * d)
                 self.assertEqual(direct_cost - n * d, n + d)
                 self.assertEqual((misses, hits), (0, d - 1) if worst == "joined" else (d // 2, 0))
+
+    def test_complete_record_and_prior_ties(self):
+        from factor_compressed_report import compact, reduce
+        from factor_scope import digest
+        from factor_source import compare as check
+        from test_factor_compressed import FOLDER
+
+        path = FOLDER.parent / "optional-source"
+        archive, report, audit = (path / name for name in ("trials.jsonl.gz", "report.json", "consumers.json"))
+        self.assertEqual(digest(archive.read_bytes()), "9cfc20a99eec82e7071dbe2a7b3035f248a3c9885d506d157f59c6425df4f9e2")
+        self.assertEqual(digest(report.read_bytes()), "8e02e40f3510a0d8600acd19ec1ce9984b471f7ef24e3bff1c783816d8f0bc8d")
+        self.assertEqual(digest(audit.read_bytes()), "ef73546950d0cae274c8b7564303d8fc49d0a9904b94be9184f0132f3ff936ce")
+        replay = compact(reduce(archive, WITH_DIRECT))
+        self.assertEqual((json.dumps(replay, sort_keys=True, indent=2) + "\n").encode(), report.read_bytes())
+        self.assertEqual(replay["host"]["worker"]["revision"], "5739663cebc2b787786e4e22a2614def688db1cf")
+        seen = check(report)
+        self.assertEqual((json.dumps(seen, sort_keys=True, indent=2) + "\n").encode(), audit.read_bytes())
+        for size, panel in replay["panels"].items():
+            self.assertEqual((panel["processes"], panel["outcomes"]), (4032, {"ok": 8064}))
+            self.assertEqual(len(panel["cases"]), 14)
+            for phase, checks in seen["panels"][size].items():
+                self.assertEqual(checks["conserved"], {"joined": 12, "follow": 12})
+                self.assertEqual(checks["prior"]["all_repeated"], {k: {"equal": 112} for k in COUNTERS})
+                expected = {"equal_to_equal": 24} if phase == "repeat" else {"equal_to_equal": 4, "more_to_more": 20}
+                self.assertEqual(checks["prior"]["eligible_packed_vs_scalar"], expected)
+                for pair in checks["versus_direct"]["index_bytes"].values():
+                    self.assertEqual(pair["equal"], 12)
