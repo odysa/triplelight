@@ -10,7 +10,7 @@ mod weighted;
 pub(in crate::path) use weighted::{Weighted, sweep};
 
 use super::{
-    Crj, Mark, TermId,
+    Cells, Crj, Mark, TermId,
     labels::{Labels, Pending},
 };
 use crate::id_hash::IdMap;
@@ -440,9 +440,8 @@ fn count_axes<I>(
 ) -> Option<u64> {
     // No identity cell needs special handling under a positive
     // closure. Unknown predicates and nullable paths use the row plan.
-    if !batch.start_product(strategy == Strategy::Cells) {
-        return None;
-    }
+    let distinct = matches!(order, Order::Directed).then_some(lengths);
+    let cells = batch.start_product(strategy == Strategy::Cells, distinct)?;
     let charge = if slots
         .is_some_and(|k| k < 2 || matches!(strategy, Strategy::Cells | Strategy::Matching | Strategy::TwoMatched))
     {
@@ -459,6 +458,7 @@ fn count_axes<I>(
                 &sources,
                 targets.band(0, targets.keys.len(), false),
                 strategy,
+                cells,
                 &mut LiveRows::default(),
             ),
             Some(k) => strips(
@@ -490,6 +490,7 @@ fn discharge(
     sources: &Axis,
     targets: Band<'_>,
     strategy: Strategy,
+    cells: Cells,
     live: &mut LiveRows,
 ) -> Option<Tally> {
     live.rewind();
@@ -500,7 +501,7 @@ fn discharge(
                 batch.check();
                 for (&t, &y) in targets.keys.iter().zip(targets.mass) {
                     tally.scanned += 1;
-                    if batch.test(s, t)? { tally.answers += x * y; }
+                    if batch.test_cell(s, t, cells)? { tally.answers += x * y; }
                 }
             }
             Some(tally)
@@ -544,7 +545,7 @@ fn strips(
     for start in (0..n).step_by(width) {
         batch.check();
         let band = cols.band(start, n.min(start.saturating_add(width)), retire);
-        let tally = discharge(batch, rows, band, strategy, &mut live);
+        let tally = discharge(batch, rows, band, strategy, Cells::Ordinary, &mut live);
         batch.close_strip(tally.as_ref().map(|t| (t.answers, t.future)))?;
         let t = tally?;
         sum.answers = sum.answers.checked_add(t.answers)?;
