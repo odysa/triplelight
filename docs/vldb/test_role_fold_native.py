@@ -21,7 +21,8 @@ class Campaign(unittest.TestCase):
         row = dict(schema="fiber-reach-v2", arm="joint-fibers", positions=True, defer=False,
                    retire=True, guard="combined", projection="Cells", policy="Meeting",
                    size=dict(total=64), selection=tests, search=search, mass=mass,
-                   tables=dict(peak_bytes=700, peak_capacity_bytes=1400),
+                   tables=dict(peak_bytes=700, peak_capacity_bytes=1400,
+                               meeting_probes=counts["meetings"]),
                    fold=dict(charges, overflow_fallback=False))
 
         def check(test):
@@ -54,3 +55,14 @@ class Campaign(unittest.TestCase):
             candidate["guard"] = arm
             with self.assertRaises(ValueError):
                 audit.compare(control, candidate)
+
+    def test_overlap_probe_difference(self):
+        base = dict(guard="selected", policy="Meeting", search=dict(peak_records=20, meetings=2),
+                    selection=dict(comparisons=0), tables=dict(meeting_probes=40))
+        test = deepcopy(base)
+        test["guard"] = "fold"
+        test["tables"]["meeting_probes"] += 18
+        self.assertEqual(audit.compare(base, test)["more_probes"], 1)
+        test["tables"]["meeting_probes"] += 1
+        with self.assertRaises(ValueError):
+            audit.compare(base, test)
