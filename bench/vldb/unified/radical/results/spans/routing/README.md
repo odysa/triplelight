@@ -161,3 +161,51 @@ in the WD-size cases 19,128 runs get only 432 bytes each, for 69,644,781
 refills and the same number of explicit logical seeks. Filesystem caching
 can alter device traffic. This is a separate scalability risk even where
 the memory estimate fits.
+
+## Using native SPO and POS scans
+
+The [migration protocol](../../../../../../../docs/unified-radical.md#migrating-a-pair-of-existing-ordered-scans)
+ran from `822ba9e75c3a145b9e08485fb417a847f67f5b93`. The
+[eight-input panel](dual-panel.jsonl) passed all 48 ordered scans and
+the [ten-million input](dual-large.jsonl) passed full streaming SPO
+equality. All nine images had exactly the previously archived reverse
+image hashes, byte counts and disjoint size fields.
+
+| Graph | POS preparation peak RSS B | Conversion peak RSS B | Output B |
+| --- | ---: | ---: | ---: |
+| Identical | 27,721,728 | 3,571,712 | 277 |
+| Cluster | 27,721,728 | 5,750,784 | 1,336,501 |
+| Stripe | 27,721,728 | 8,634,368 | 3,932,773 |
+| Shift | 27,721,728 | 5,046,272 | 648,885 |
+| Unique | 27,721,728 | 13,893,632 | 8,719,021 |
+| Wide | 27,721,728 | 20,103,168 | 13,719,021 |
+| GO terms | 5,554,176 | 4,784,128 | 550,309 |
+| Citations | 12,304,384 | 4,472,832 | 1,279,381 |
+| Split-skew 10M | 243,843,072 | 56,950,784 | 42,515,517 |
+
+On 10M, the converter used no temporary file. It scanned both
+240,000,000-byte ordered streams once. The archived single-input
+builder had used 194,273,904 temporary bytes and 86,638,592 peak
+resident bytes. The distinction matters if POS is missing. Sorting
+the raw input into POS here required a separate 240,000,000-byte file
+and a process whose peak exceeded both index builders. On the
+identical graph even the single-input builder's entire temporary file
+was just 384 bytes for 16 tokens.
+
+For the 10M case, the original SPO and final image retain the hashes
+above. The temporary physical POS file SHA-256 was
+`eeff8684bbaa6495a1ef72e3d6f7577b5d4612287906b640d1d3ede97e2f8e8d`.
+The separate final verifier peaked at 113,098,752 resident bytes.
+These are single local starts on a shared host. No isolated timing
+or physical device measurements are inferred.
+
+The recorded `rank_bytes` counts the accelerator and giant-rank list.
+A consecutive subject domain uses neither. `lookup_bytes` counts
+nominal packed reads for domain and head lookup during the POS phase.
+It excludes direct accesses to plain arrays and all other phases.
+Verify from the radical directory with
+
+```sh
+python3 -B study/fixtures/migration.py results/spans/routing/dual-panel.jsonl
+python3 -B study/fixtures/migration.py results/spans/routing/dual-large.jsonl --large
+```
