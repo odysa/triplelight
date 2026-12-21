@@ -2790,3 +2790,171 @@ python3 -B "$d/disk_panel.py" "$new_auto" --input "$registered_dumps" --binary /
 python3 -B "$d/disk_panel.py" "$new_online" --input "$registered_dumps" --binary /tmp/tl-panel --cap 256 --mode online --batches 256 --cases ontology citations wide cube thin
 python3 -B "$d/disk_panel.py" --plan 10000000 100000000 --cap 256 --mode auto --batches 256 --predicates 2
 ```
+
+## Exact point and pair access in the packed page tree
+
+### How many false-positive strips are possible?
+
+The [reader](../bench/vldb/unified/adaptive/paged/read.rs)
+rejects a child when a fixed coordinate falls outside its stored
+interval. A full point must therefore lie in the three-dimensional
+box of each opened strip. The following bounds permit equal subject,
+predicate and object IDs across different rows. They concern a single
+request on a valid tree, with enough staging capacity to avoid
+reopening a strip.
+
+**A point touches at most 41 strips.** In the source SPO sequence, at
+most two windows spanning the requested subject can contain other
+subjects too. Among windows containing only that subject, at most
+two spanning the predicate contain other predicates. At most one
+remaining window covers the object because its SP pair is constant.
+
+In a window with multiple subjects, the POS split gives at most two
+mixed-P bands covering the requested P. Each has at most five
+candidate strips by OPS separation. Across the pure-P bands the
+strips remain separated in OS, giving at most three more. This
+gives 13. With S constant, the corresponding bounds are two bands
+of three plus one, giving seven. When S and P are both constant,
+the physical order is O throughout. Direct POS windows satisfy the
+same bounds by separation. Summing gives 2·13 + 2·7 + 1 = 41.
+
+**Directory depth.** Consider the disjoint consecutive intervals
+of strips at one internal level. For those crossing a source window
+boundary, enlarge each to complete windows. The first, third, fifth
+and subsequent odd intervals are disjoint after enlargement. A
+crossing interval in between must have passed a window boundary.
+The even intervals have the same property. SPO separation limits
+the total to ten point candidates. Within one window repeat this
+argument for groups crossing POS band boundaries. This adds up to
+ten for a mixed-S window and six for a pure-S window by separation
+in PO. Remaining groups contained in a band obey the previous
+13 and seven bounds. For an SP-constant window all the groups are
+ordered O, including those crossing a band. Thus at most
+10 + 2·(10+13) + 2·(6+7) + 1 = 83 nodes at any nonroot internal
+level can require reading. There is one unconditional root, plus
+the footer. With L strips the number of reads for a complete
+membership probe is O(1+log₆₄ L). The original measurement check
+at `0641a647` used the looser 5³ leaf bound and 185 per internal
+level. The more precise argument uses the ordering of pure bands.
+
+**Two fixed coordinates.** Let Z be the exact number of returned
+triples. At most ⌈Z/K⌉ strips can consist solely of matching
+triples, since only the last one can be short. For the remaining
+candidates use U, G, F and C from revision 17.
+
+| Fixed fields | Extra candidate strips | Argument |
+|---|---:|---|
+| SP | 4U | At most two mixed-S windows and two constant-S mixed-P windows. |
+| SO | 2U + 2G + C | Charge mixed-S windows in full. For fixed S use the mixed-O analysis of the OSP scan. |
+| PO | 10F | Per window at most two mixed-P bands. In each there are at most two mixed-O strips and two pure-O mixed-P strips. Across pure-P bands at most two strips mix O. |
+
+A direct POS window satisfies the PO case with at most four
+partially matching strips. These are worst-case upper bounds.
+An interval on the third field can discard more candidates. For
+a narrower interval the general pair bound uses Z for the entire
+pair. A singleton interval on the third field has the point bound.
+
+### Ten million triples
+
+The [generator](../bench/vldb/unified/adaptive/seeded.py) at
+`a7202e5c5ce75a1a4b0a77aea3da1c5c8172fe3b` produced one immutable
+240,000,000-byte file, strict SPO u64 triples in little-endian
+order. Seed `0x17a2b3c4d5e6f709` gave SHA-256
+`6b78433760f3a1c8aa79f958fe34fc5f1925a1bfa1629299a4f57c17e5c56a8d`.
+A separate system checksum agreed. Each of 500,000 subjects has
+20 outgoing edges. Objects occupy distinct residues modulo 20.
+Four slots point within the local subject cluster, four into a
+small hub population and twelve across the full subject domain.
+The most common predicates have 40%, 20% and 15% of edges. The
+first half uses eight predicates, the second 128. This synthetic
+input has fixed degree on the subject side.
+
+[The ledger](../bench/vldb/unified/adaptive/evidence/scale-v17-10m.jsonl)
+records the four builds and their queries at
+`0641a6477dc1d0ee08e9f574723b21f04a7450e3`, one worker. The
+[driver](../bench/vldb/unified/adaptive/scale_panel.py) verifies
+the raw SHA-256 before and after the run. It keeps one output image
+at a time and requires at least 15 GiB free while polling children.
+The peak sampled sum of named workspace file lengths was
+412,202,289 bytes, including the raw input, largest index, manifest
+and query trace. This excludes allocation granularity and temporary
+process logs. Each construction streamed into the final file with
+zero bytes of spill. The separate raw-sort oracle peaked at
+482,197,504 bytes RSS. Timing here is a single local macOS
+observation per layout and order, with no controlled cold cache or
+randomized interleaving.
+
+All use K = B = 256. The table counts complete files without an
+external RDF term dictionary. Navigation includes the common
+2,227,308-byte directory apart from its checks and footer, which are
+in framing. The replica field is zero. Physical strip order changes
+how many local predicate fragments pay for repeated axes and headers.
+
+| Physical order | Parts | Payload | Navigation | Framing | File bytes | B/triple | Build + write s | Build + verify peak MiB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Chronological | 1,464,844 | 73,470,928 | 21,460,248 | 77,270,656 | 172,201,832 | 17.22 | 3.288 | 4.22 |
+| Fixed R = 32 | 113,668 | 39,730,616 | 7,842,872 | 7,009,504 | 54,582,992 | 5.46 | 2.456 | 18.23 |
+| Known length | 137,705 | 40,986,528 | 8,201,576 | 8,259,428 | 57,447,532 | 5.74 | 1.766 | 23.52 |
+| Online | 137,005 | 42,224,584 | 8,311,744 | 8,223,028 | 58,759,356 | 5.88 | 2.833 | 17.45 |
+
+The known-length builder used 46 source windows, 13 requiring OPS
+subdivision and a largest window of 1,600 strips. Online used 148
+windows across 17 epochs, 41 subdivisions and a largest window of
+1,024 strips. All four reopened images matched the complete source
+row by row in SPO. Every one of 24 scans checked strict increase and
+matched its order's count and rolling 64-bit digest from a separate
+raw sort. Each issued 39,686 reads and as many seeks, including
+39,063 strips, 622 internal nodes and one footer. Each returned
+exactly the file size. These are application reads, subject to the
+operating-system cache.
+
+| Physical order | SPO s | SOP s | PSO s | POS s | OSP s | OPS s | Max queued triples | Max scan RSS bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Chronological | 4.22 | 5.06 | 3.19 | 7.86 | 10.32 | 9.64 | 9,761,190 | 254,361,600 |
+| Fixed R = 32 | 2.80 | 3.14 | 2.61 | 1.87 | 2.20 | 2.38 | 233,283 | 10,108,928 |
+| Known length | 2.88 | 2.84 | 2.73 | 2.02 | 1.98 | 2.02 | 320,968 | 11,534,336 |
+| Online | 3.60 | 3.76 | 3.29 | 2.40 | 3.30 | 4.01 | 263,512 | 19,595,264 |
+
+The [probe](../bench/vldb/unified/adaptive/diagnostics/prefix.rs)
+takes four registered rows covering local, hub, common and rare
+targets. For each row in every order it requests a full point,
+a guaranteed miss with a different object of the same residue,
+a complete two-value prefix, a singleton interval on the free
+coordinate and a seek under the first field. All 480 probes matched
+the independent raw-sort oracle. Counts and rolling digests are
+checked, with a separate strict-order assertion. The driver
+recomputes the tree from raw strip coordinates and predicts the
+number of matching nodes and strip bytes. Equality is required for
+complete probes. A seek may stop earlier. The sample is deliberately
+small, and several logical orders share the same lookup.
+
+| Physical order | Hit bytes | Miss bytes | Pair bytes | Unit range bytes | Seek bytes | Largest pair in strips |
+|---|---:|---:|---:|---:|---:|---:|
+| Chronological | 303,144 | 303,144 | 1,278,245,928 | 303,144 | 36,516,800 | 39,063 |
+| Fixed R = 32 | 333,216 | 327,936 | 5,197,192 | 333,216 | 736,424 | 208 |
+| Known length | 347,760 | 347,808 | 5,076,032 | 347,760 | 856,200 | 322 |
+| Online | 377,184 | 377,136 | 10,245,888 | 377,184 | 1,666,320 | 344 |
+
+Each column of byte totals covers 24 calls. Pair probes returned
+2,724 triples per layout. Exact hits needed at most two chronological
+strips and three in the packed layouts. Thus the large savings on
+pairs accompany *more* exact-point traffic. The chronological pair
+median was 55.7 µs yet its maximum reached 1.65 s. Known-length
+pair calls had a 572.2 µs median and 1.27 ms maximum. The expensive
+chronological calls dominate total bytes even though most calls were
+cheap. These controls isolate ordering within the experimental
+architecture. Conclusions about production systems require their
+separate common-input runs.
+
+```sh
+mkdir "$new_source"
+python3 -B "$d/seeded.py" "$new_source/rows.bin" --rows 10000000 --seed 0x17a2b3c4d5e6f709 --reserve-gib 15 > "$new_source/manifest.json"
+nice -n 15 python3 -B "$d/scale_panel.py" "$new_scale" --input "$new_source" --binary /tmp/tl-panel --cap 256 --factor 32 --reserve-gib 15 --scratch-mib 700
+python3 -B "$d/scale_panel.py" --replay "$d/evidence/scale-v17-10m.jsonl"
+```
+
+The generator also accepts `-` for a binary stdout stream, in which
+case its JSON receipt goes to stderr. A 100-million-row source would
+take 2,400,000,000 bytes before indexing. It has not been generated
+here. The listed 700 MiB envelope and raw-sort verification harness
+were sized for ten million.
