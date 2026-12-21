@@ -160,7 +160,23 @@ if __name__ == "__main__":
         "--support", choices=("support", "last", "exhaust", "saturate", "either")
     )
     p.add_argument(
-        "--reuse", choices=("separate", "leader", "minimum", "raw", "joint", "epoch")
+        "--reuse",
+        choices=(
+            "separate",
+            "leader",
+            "minimum",
+            "raw",
+            "joint",
+            "epoch",
+            "minseed",
+            "epochseed",
+            "minlate",
+            "epochlate",
+            "minunit",
+            "epochunit",
+            "minsplit",
+            "epochsplit",
+        ),
     )
     p.add_argument("--joint", action="store_true")
     p.add_argument("--timeout", type=int, default=180)

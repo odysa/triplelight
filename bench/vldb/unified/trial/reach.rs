@@ -2,7 +2,7 @@
 //! preparation, one complete product and every charge, including refusal.
 use super::{contract::Work, invalid, stats, succinct::hybrid::Fibers, Index};
 use crate::succinct::hybrid::reach::{
-    Navigator, Preparation, Projection, Reuse, Schedule, Stats, Support,
+    Navigator, Preparation, Projection, Reuse, Schedule, Seed, Stats, Support,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -76,6 +76,14 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("raw") => Reuse::Raw,
         Some("joint") => Reuse::Joint,
         Some("epoch") => Reuse::Epoch,
+        Some("minseed") => Reuse::Refined(Seed::Implicit),
+        Some("epochseed") => Reuse::Stamped(Seed::Implicit),
+        Some("minlate") => Reuse::Refined(Seed::Late),
+        Some("epochlate") => Reuse::Stamped(Seed::Late),
+        Some("minunit") => Reuse::Refined(Seed::Unit),
+        Some("epochunit") => Reuse::Stamped(Seed::Unit),
+        Some("minsplit") => Reuse::Refined(Seed::Split),
+        Some("epochsplit") => Reuse::Stamped(Seed::Split),
         _ => return Err(invalid("unknown discovery policy")),
     };
     let now = Instant::now();

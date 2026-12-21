@@ -30,13 +30,23 @@ impl Cursor {
         match by_root.entry(root.key()) {
             Entry::Occupied(cursor) => Ok(cursor.into_mut()),
             Entry::Vacant(slot) => {
-                budget.add(3, stats)?;
-                stats.starts[order[0] / 2] += 1;
                 let outer = (order == REVERSE) == (schedule == Schedule::Reverse);
                 let meet = schedule == Schedule::Meeting;
-                let discovered = Discovery::new(root.key(), meet && nav.reuse.minimum());
-                let reached =
-                    Direct::new::<J>(nav.reuse, nav.mode, meet, outer.then(|| root.epoch()));
+                let unit_classes = J || nav.mode == super::Projection::Raw;
+                let discovered = Discovery::open(
+                    root.key(),
+                    meet.then_some(nav.reuse),
+                    unit_classes,
+                    budget,
+                    stats,
+                )?;
+                stats.starts[order[0] / 2] += 1;
+                let reached = Direct::new::<J>(
+                    nav.reuse.direct(),
+                    nav.mode,
+                    meet,
+                    outer.then(|| root.epoch()),
+                );
                 stats.tables.replace([0; 2], reached.bytes(&discovered));
                 Ok(slot.insert(Self {
                     order,
