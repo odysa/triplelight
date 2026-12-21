@@ -66,6 +66,13 @@ def selection(root):
     return text, heavy
 
 
+def public_entry(raw, item):
+    raw.decode("utf-8")
+    # These are examples of forbidden prefixes in an archived raw log.
+    forbidden = (b"/tmp/", b"/private/", b"/Users/", b"/home/")  # <redaction-note>
+    require(not any(token in raw for token in forbidden), item)
+
+
 def capture(root, target):
     base.check(root)
     text, heavy = selection(root)
@@ -79,14 +86,7 @@ def capture(root, target):
                 ).encode()
             else:
                 raw = item.read_bytes()
-                raw.decode("utf-8")
-                require(
-                    not any(
-                        token in raw
-                        for token in (b"/tmp/", b"/private/", b"/Users/", b"/home/")
-                    ),
-                    item,
-                )
+                public_entry(raw, item)
             out.writestr(
                 entry, raw, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9
             )
@@ -177,7 +177,13 @@ def audit(path):
             len(archive.namelist()) == len(set(archive.namelist())),
             "duplicate archive member",
         )
-        require(archive.testzip() is None, "corrupt archive")
+        for entry in archive.infolist():
+            require(
+                not entry.filename.startswith("/")
+                and ".." not in entry.filename.split("/"),
+                "unsafe receipt name",
+            )
+            public_entry(archive.read(entry), entry.filename)
         root = zipfile.Path(archive)
         recorded = read(OUTPUT / "component-check.json")
         require(base.check(root) == recorded, "component replay")
