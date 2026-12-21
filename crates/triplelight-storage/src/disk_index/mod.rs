@@ -1,5 +1,7 @@
 //! Fallible immutable on-disk ordered index with block checksums.
 //! Checksums detect accidental corruption; the manifest is not authenticated.
+mod frame;
+pub(crate) use frame::frame_probe;
 mod tail;
 mod shared;
 mod transpose;
@@ -506,6 +508,10 @@ thread_local! {
 /// more atomic updates of a hot block's shared count per search, which contend across threads (suspected in #349's
 /// slower parallel leapfrog on LUBM q9).
 struct Hint<const N: usize> { block: usize, offset: usize, keep: bool, rows: Option<(usize, Arc<Vec<[TermId; N]>>)> }
+impl<const N: usize> Hint<N> {
+    fn retained() -> Self { Self { keep: true, ..Self::default() } }
+}
+
 impl<const N: usize> Default for Hint<N> { fn default() -> Self { Hint { block: usize::MAX, offset: 0, keep: false, rows: None } } }
 
 const LINEAR_STEP: usize = 16;
@@ -1073,7 +1079,7 @@ where
     }
     /// Counts and seeks that resume from the previous probe's block (`Probe`): about one block step per probe when
     /// the probe keys ascend, and never worse than `range` / `seek_value` otherwise.
-    pub fn cursor(&self) -> Cursor<'_, N> { Cursor { index: self, hint: Hint { keep: true, ..Hint::default() } } }
+    pub fn cursor(&self) -> Cursor<'_, N> { Cursor { index: self, hint: Hint::retained() } }
     /// Copies at most one decoded block from the given position.
     pub fn block_slice(&self, start: u64, end: u64) -> io::Result<Vec<[TermId; N]>> {
         if start >= end || end > self.rows {

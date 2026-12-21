@@ -1,0 +1,345 @@
+{
+  "scalars": {
+    "statuses": {
+      "ok": 68
+    },
+    "verified_orders": {
+      "c2rpqs/124": 15,
+      "c2rpqs/127": 15,
+      "c2rpqs/234": 15,
+      "c2rpqs/143": 15
+    },
+    "counts": {
+      "c2rpqs/124": 0,
+      "c2rpqs/127": 10,
+      "c2rpqs/234": 9,
+      "c2rpqs/143": 709993
+    }
+  },
+  "smoke": {
+    "mixed-ids": {
+      "answers": {
+        "ok": 270
+      },
+      "failed": {}
+    },
+    "continuation-ids": {
+      "answers": {
+        "ok": 300
+      },
+      "failed": {}
+    },
+    "preview1-http": {
+      "answers": {
+        "ok": 316,
+        "memory_limit": 44
+      },
+      "failed": {
+        "main": [
+          "span-miss-16384",
+          "span-meet-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384",
+          "woven-hit-16384"
+        ],
+        "disabled": [
+          "span-miss-16384",
+          "span-meet-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384",
+          "woven-hit-16384"
+        ],
+        "meeting": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-control": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-advance": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-range": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-direct": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-meeting": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-packed": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-carry": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ]
+      }
+    },
+    "preview1-ids": {
+      "answers": {
+        "ok": 316,
+        "memory_limit": 44
+      },
+      "failed": {
+        "main": [
+          "span-miss-16384",
+          "span-meet-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384",
+          "woven-hit-16384"
+        ],
+        "disabled": [
+          "span-miss-16384",
+          "span-meet-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384",
+          "woven-hit-16384"
+        ],
+        "meeting": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-control": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-advance": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-range": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-direct": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-meeting": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-packed": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-carry": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ]
+      }
+    },
+    "final1-http": {
+      "answers": {
+        "ok": 316,
+        "memory_limit": 44
+      },
+      "failed": {
+        "main": [
+          "span-miss-16384",
+          "span-meet-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384",
+          "woven-hit-16384"
+        ],
+        "disabled": [
+          "span-miss-16384",
+          "span-meet-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384",
+          "woven-hit-16384"
+        ],
+        "meeting": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-control": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-advance": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-range": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-direct": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-meeting": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-packed": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-carry": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ]
+      }
+    },
+    "final1-ids": {
+      "answers": {
+        "ok": 316,
+        "memory_limit": 44
+      },
+      "failed": {
+        "main": [
+          "span-miss-16384",
+          "span-meet-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384",
+          "woven-hit-16384"
+        ],
+        "disabled": [
+          "span-miss-16384",
+          "span-meet-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384",
+          "woven-hit-16384"
+        ],
+        "meeting": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-control": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-advance": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-range": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-direct": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-meeting": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-packed": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ],
+        "frame-carry": [
+          "span-miss-16384",
+          "span-inverse-16384",
+          "span-star-16384",
+          "woven-miss-16384"
+        ]
+      }
+    },
+    "preview32-http": {
+      "answers": {
+        "ok": 360
+      },
+      "failed": {}
+    },
+    "preview32-ids": {
+      "answers": {
+        "ok": 360
+      },
+      "failed": {}
+    },
+    "final32-http": {
+      "answers": {
+        "ok": 360
+      },
+      "failed": {}
+    },
+    "final32-ids": {
+      "answers": {
+        "ok": 360
+      },
+      "failed": {}
+    }
+  }
+}

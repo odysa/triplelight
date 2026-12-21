@@ -185,12 +185,12 @@ impl Searches<'_> {
                     meter.reuse(value.is_some(), space);
                 }
             }
-            if let Some(proof) = self.known(pair, f, r, &mut None, space) {
+            if let Some(proof) = self.known(pair, (f, r), meter.direct(arrival), &mut None, space) {
                 return Some(proof);
             }
             if meeting
-                && (arrival[0].is_some_and(|v| self.reverse.has(r, v))
-                    || arrival[1].is_some_and(|v| self.forward.has(f, v)))
+                && (arrival[0].is_some_and(|v| self.reverse.reached(r, predicate, v, meter))
+                    || arrival[1].is_some_and(|v| self.forward.reached(f, predicate, v, meter)))
             {
                 return Some(Proof::Meet);
             }
