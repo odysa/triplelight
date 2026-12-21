@@ -3,6 +3,7 @@
 use crate::{
     adaptive::{Policy, Relation, Strategy},
     contract::{Index, Triple, Work, ORDERS},
+    paged::{self, Archive, Query, Traffic},
 };
 use std::{
     fs::File,
@@ -44,62 +45,90 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         ..Policy::default()
     };
     let full = cap == "loaded";
+    let streamed = cap.starts_with("pages");
     let limit = if full {
         0
     } else {
-        cap.parse::<usize>().expect("input row cap")
+        cap.trim_start_matches("pages")
+            .parse::<usize>()
+            .expect("input row cap")
     };
     let clock = Instant::now();
     let file = File::open(data)?;
     let bytes = file.metadata()?.len();
     let mut count = 0u64;
     let source = rows(BufReader::with_capacity(BUFFER, file)).inspect(|_| count += 1);
-    let index = if full {
-        let all = source.collect::<io::Result<Vec<_>>>()?;
-        Relation::with_policy(&all, policy, |_, _, _| 1)
+    let (index, size, build, write) = if streamed {
+        let mut sink = BufWriter::with_capacity(BUFFER, File::create_new(output)?);
+        let size = paged::write(source, &mut sink, limit, policy, |_, _, _| 1)?;
+        sink.flush()?;
+        (None, size, clock.elapsed().as_nanos(), 0)
     } else {
-        Relation::streamed(source, &mut scratch, limit, policy, |_, _, _| 1)?
+        let index = if full {
+            let all = source.collect::<io::Result<Vec<_>>>()?;
+            Relation::with_policy(&all, policy, |_, _, _| 1)
+        } else {
+            Relation::streamed(source, &mut scratch, limit, policy, |_, _, _| 1)?
+        };
+        let build = clock.elapsed().as_nanos();
+        let size = index.size();
+        let start = Instant::now();
+        let mut file = BufWriter::with_capacity(BUFFER, File::create_new(output)?);
+        index.write(&mut file)?;
+        file.flush()?;
+        (Some(index), size, build, start.elapsed().as_nanos())
     };
-    let build = clock.elapsed().as_nanos();
+    let combined = clock.elapsed().as_nanos();
     let disk = scratch.metadata()?.len();
-    let size = index.size();
-    let start = Instant::now();
-    let mut file = BufWriter::with_capacity(BUFFER, File::create_new(output)?);
-    index.write(&mut file)?;
-    file.flush()?;
-    let write = start.elapsed().as_nanos();
-    drop(file);
     let mut image = File::open(output)?;
     let length = image.metadata()?.len();
-    let mut head = [0u8; 20];
-    image.read_exact(&mut head)?;
-    let magic = std::str::from_utf8(&head[..8]).unwrap();
-    let parts = u32::from_le_bytes(head[8..12].try_into().unwrap());
-    let expected = u64::from_le_bytes(head[12..20].try_into().unwrap());
-    assert_eq!(count, expected);
     assert_eq!(count * 24, bytes);
     assert_eq!(
         length,
         size.framing + size.payload + size.navigation + size.replicas
     );
     let mut reference = rows(BufReader::with_capacity(BUFFER, File::open(data)?));
-    let mut work = Work::default();
     let start = Instant::now();
     let mut checked = 0u64;
-    index.visit(ORDERS[0], &[], 0, None, &mut work, &mut |row| {
+    let mut charge = Traffic::default();
+    let mut compare = |row| {
         assert_eq!(row, reference.next().unwrap().unwrap());
         checked += 1;
         true
-    });
+    };
+    let mut head = [0u8; 20];
+    let magic = if let Some(index) = &index {
+        image.read_exact(&mut head)?;
+        charge.parts = u64::from(u32::from_le_bytes(head[8..12].try_into().unwrap()));
+        assert_eq!(count, u64::from_le_bytes(head[12..20].try_into().unwrap()));
+        index.visit(ORDERS[0], &[], 0, None, &mut charge.local, &mut compare);
+        std::str::from_utf8(&head[..8]).unwrap()
+    } else {
+        let mut file = Archive::open(image, &mut charge)?;
+        file.visit(
+            Query::new(ORDERS[0], &[], 0, None)?,
+            &mut charge,
+            &mut compare,
+        )?;
+        assert_eq!(charge.directory + charge.images, length);
+        "TLPAGE01"
+    };
     assert!(reference.next().is_none());
     assert_eq!(checked, count);
     let verify = start.elapsed().as_nanos();
+    let Traffic {
+        directory,
+        images,
+        leaves,
+        parts,
+        local,
+    } = charge;
     let Work {
         read_bytes,
         decoded,
         buffered,
         sorted,
-    } = work;
+    } = local;
     let crate::contract::Size {
         framing,
         payload,
@@ -107,7 +136,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         replicas,
     } = size;
     println!(
-        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"verify_ns":{verify},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}}}"#
+        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}}}"#
     );
     Ok(())
 }

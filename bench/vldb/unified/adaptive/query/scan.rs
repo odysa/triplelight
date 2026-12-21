@@ -1,7 +1,8 @@
 //! Deleting the predicate from any permutation leaves one of two
 //! directions. A multi-predicate heap is needed only while an unfixed
 //! coordinate precedes the predicate in the requested order.
-use super::{matrix::Stripe, Part, RangeIds, Relation};
+use super::super::matrix::Stripe;
+use super::{Part, RangeIds, Relation};
 use crate::contract::{Order, Triple, Work};
 use std::{cmp::Reverse, collections::BinaryHeap, ops::Range};
 
@@ -57,7 +58,7 @@ impl<'a> Rows<'a> {
 }
 
 impl Relation {
-    pub(super) fn scan(
+    pub(in super::super) fn scan(
         &self,
         order: Order,
         prefix: &[u64],

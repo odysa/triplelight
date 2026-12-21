@@ -1,0 +1,167 @@
+use super::*;
+use crate::{
+    adaptive::{Policy, Strategy},
+    contract::{Size, ORDERS},
+};
+use std::io::{Cursor, Write};
+
+fn image(rows: &[Triple], cap: usize) -> (Vec<u8>, Size) {
+    let mut bytes = Vec::new();
+    let policy = Policy {
+        strategy: Strategy::Anchors,
+        ..Policy::default()
+    };
+    let size = write(
+        rows.iter().copied().map(Ok),
+        &mut bytes,
+        cap,
+        policy,
+        |_, _, _| 1,
+    )
+    .unwrap();
+    assert_eq!(
+        size.framing + size.navigation + size.payload + size.replicas,
+        bytes.len() as u64
+    );
+    (bytes, size)
+}
+
+fn visit(data: &[u8], query: Query<'_>, cap: usize) -> io::Result<(Vec<Triple>, Traffic)> {
+    let mut stats = Traffic::default();
+    let mut archive = Archive::open(Cursor::new(data), &mut stats)?;
+    let mut result = Vec::new();
+    archive.visit(query, &mut stats, &mut |row| {
+        result.push(row);
+        result.len() < cap
+    })?;
+    Ok((result, stats))
+}
+
+#[test]
+fn carry_boundaries_partial_subtrees_and_page_skips_are_exact() {
+    let rows: Vec<_> = (0..4097u64).map(|i| [i, i % 113, u64::MAX - i]).collect();
+    for n in [0, 1, 2, 63, 64, 65, 127, 128, 129, 4095, 4096, 4097] {
+        let (data, _) = image(&rows[..n], 1);
+        let range = Query::new(ORDERS[0], &[], 0, None).unwrap();
+        let (got, t) = visit(&data, range, usize::MAX).unwrap();
+        assert_eq!(got, rows[..n]);
+        let mut directory = 28u64;
+        let mut count = n as u64;
+        while count > 1 {
+            directory += count * 56;
+            count = count.div_ceil(64);
+            directory += 8 * count;
+        }
+        assert_eq!(t.leaves, n as u64);
+        assert_eq!(t.directory, directory);
+        assert_eq!(t.images + t.directory, data.len() as u64);
+        if n > 0 {
+            let (_, early) = visit(&data, range, 1).unwrap();
+            assert_eq!(early.leaves, 1);
+            for &r in &[rows[0], rows[n / 2], rows[n - 1]] {
+                for order in [ORDERS[0], ORDERS[4], ORDERS[5]] {
+                    let prefix = [r[order[0]], r[order[1]]];
+                    let q = Query::new(order, &prefix, 0, None).unwrap();
+                    let (answer, charged) = visit(&data, q, 1).unwrap();
+                    assert_eq!(answer, vec![r]);
+                    assert_eq!(charged.leaves, 1);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn ordered_suffixes_intervals_split_subjects_and_unsupported_orders() {
+    let mut rows = Vec::new();
+    for s in [0, 1, 7, u64::MAX] {
+        for p in [0, 9, u64::MAX] {
+            for o in (0..23).chain([u64::MAX]) {
+                if (s ^ p ^ o) % 7 != 2 {
+                    rows.push([s, p, o]);
+                }
+            }
+        }
+    }
+    for cap in [1, 5, 64, rows.len() + 1] {
+        let (data, _) = image(&rows, cap);
+        for order in ORDERS {
+            for len in 0..=3 {
+                if !order[len..].is_sorted() {
+                    let err = Query::new(order, &[0; 3][..len], 0, None).err().unwrap();
+                    assert_eq!(err.kind(), io::ErrorKind::Unsupported);
+                    continue;
+                }
+                for r in [[0, 0, 0], [7, 9, 4], [5, 3, 2], [u64::MAX; 3]] {
+                    let key = order.map(|i| r[i]);
+                    for (lo, hi) in [(0, None), (3, Some(3)), (0, Some(5)), (u64::MAX, None)] {
+                        let query = Query::new(order, &key[..len], lo, hi).unwrap();
+                        let expected: Vec<_> = rows
+                            .iter()
+                            .copied()
+                            .filter(|r| {
+                                let k = order.map(|i| r[i]);
+                                k[..len] == key[..len]
+                                    && (len == 3 || (k[len] >= lo && hi.is_none_or(|b| k[len] < b)))
+                            })
+                            .collect();
+                        let (actual, _) = visit(&data, query, usize::MAX).unwrap();
+                        assert_eq!(
+                            actual, expected,
+                            "{cap} {order:?} {key:?} {len} {lo} {hi:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn reject_truncation_corruption_invalid_limits_and_failed_streams() {
+    let rows = [[0, 1, 2], [1, 0, 0], [1, 2, 3]];
+    let (data, _) = image(&rows, 1);
+    let scan = Query::new(ORDERS[0], &[], 0, None).unwrap();
+    for n in 0..data.len() {
+        assert!(visit(&data[..n], scan, usize::MAX).is_err());
+        let mut bad = data.clone();
+        bad[n] ^= 1;
+        assert!(visit(&bad, scan, usize::MAX).is_err());
+    }
+    let attempt = |input: Vec<io::Result<Triple>>, cap| {
+        let mut output = Vec::new();
+        let result = write(input, &mut output, cap, Policy::default(), |_, _, _| 1);
+        assert!(visit(&output, scan, usize::MAX).is_err());
+        result.unwrap_err().kind()
+    };
+    for cap in [1, 2] {
+        for b in [rows[0], rows[1]] {
+            assert_eq!(
+                attempt(vec![Ok(rows[1]), Ok(b)], cap),
+                io::ErrorKind::InvalidData
+            );
+        }
+        assert_eq!(
+            attempt(vec![Ok(rows[0]), Err(io::Error::other("source"))], cap),
+            io::ErrorKind::Other
+        );
+    }
+    assert_eq!(attempt(vec![], 0), io::ErrorKind::InvalidInput);
+    struct Fail;
+    impl Write for Fail {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::other("destination"))
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    assert!(write(
+        rows.into_iter().map(Ok),
+        &mut Fail,
+        2,
+        Policy::default(),
+        |_, _, _| 1
+    )
+    .is_err());
+}

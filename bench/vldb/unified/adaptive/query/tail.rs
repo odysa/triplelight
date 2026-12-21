@@ -1,7 +1,7 @@
 //! Prefix cardinalities and intersections avoid reconstructing triples.
 //! Aligned local coordinates admit word-wise intersection. Other pairs
 //! merge actual global IDs, including when a predicate is the join field.
-use super::{matrix::Stripe, packed::Axis, Part, Relation};
+use super::super::{matrix::Stripe, packed::Axis, Part, Relation};
 use crate::contract::{Order, Work};
 
 type Prefix = (Order, [u64; 2]);
@@ -9,7 +9,7 @@ type Prefix = (Order, [u64; 2]);
 enum Tail<'a> {
     Neighbors(&'a Axis, Stripe<'a>),
     Chain {
-        remaining: super::routing::Candidates<'a>,
+        remaining: super::super::routing::Candidates<'a>,
         side: usize,
         origin: u64,
         current: Option<(&'a Axis, Stripe<'a>)>,
@@ -108,7 +108,12 @@ impl Relation {
         }
     }
 
-    pub(super) fn cardinality(&self, order: Order, prefix: &[u64], work: &mut Work) -> u64 {
+    pub(in super::super) fn cardinality(
+        &self,
+        order: Order,
+        prefix: &[u64],
+        work: &mut Work,
+    ) -> u64 {
         match prefix {
             [] => {
                 work.read_bytes += 8;
@@ -143,7 +148,7 @@ impl Relation {
         }
     }
 
-    pub(super) fn match_tails(
+    pub(in super::super) fn match_tails(
         &self,
         left: Prefix,
         right: Prefix,
@@ -170,7 +175,7 @@ impl Relation {
                         let common = bits & other;
                         total += u64::from(common.count_ones());
                         if let Some(send) = emit.as_deref_mut() {
-                            for local in super::packed::ones(common) {
+                            for local in super::super::packed::ones(common) {
                                 if !send(ax.id(i + local, work)) {
                                     return total;
                                 }

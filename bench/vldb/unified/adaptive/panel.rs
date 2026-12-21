@@ -6,6 +6,7 @@ mod adaptive;
 mod contract;
 #[path = "../operations.rs"]
 mod operations;
+mod paged;
 #[path = "../permutations.rs"]
 mod permutations;
 mod stream_meter;

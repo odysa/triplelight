@@ -5,17 +5,16 @@ mod cut;
 mod image;
 mod matrix;
 mod packed;
+mod query;
 mod routing;
-mod scan;
 mod streamed;
-mod tail;
 mod tiles;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use image::{guard, Field, Input, Sink};
 use matrix::Matrix;
-use packed::{lower, Axis};
-use std::{io, ops::Range};
+use packed::Axis;
+use std::io;
 pub use tiles::Prices;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -152,58 +151,6 @@ impl Relation {
         Self::streamed(unique, None, usize::MAX, policy, demand).expect("expected ascending SPO")
     }
 
-    fn predicate_range(&self, range: RangeIds, work: &mut Work) -> Range<usize> {
-        let mut at = |key| {
-            lower(0, self.parts.len(), |i| {
-                work.read_bytes += 8;
-                self.parts[i].predicate < key
-            })
-        };
-        let start = if range.lo == 0 { 0 } else { at(range.lo) };
-        let end = range.hi.map_or(self.parts.len(), &mut at);
-        start..end.max(start)
-    }
-
-    fn matching(&self, p: u64, source: Option<u64>, work: &mut Work) -> &[Part] {
-        let first = lower(0, self.parts.len(), |i| {
-            work.read_bytes += 8;
-            self.parts[i].predicate < p
-        });
-        let Some(part) = self.parts.get(first) else {
-            return &[];
-        };
-        work.read_bytes += 8;
-        if part.predicate != p {
-            return &[];
-        }
-        if !self.fragmented {
-            return &self.parts[first..first + 1];
-        }
-        let stop = lower(first + 1, self.parts.len(), |i| {
-            work.read_bytes += 8;
-            self.parts[i].predicate == p
-        });
-        let parts = &self.parts[first..stop];
-        if let Some(s) = source {
-            Self::at_subject(parts, s, work)
-        } else {
-            parts
-        }
-    }
-
-    fn at_subject<'a>(parts: &'a [Part], s: u64, work: &mut Work) -> &'a [Part] {
-        if parts.len() < 2 {
-            return parts;
-        }
-        let lo = lower(0, parts.len(), |i| {
-            let axis = &parts[i].axes[0];
-            work.read_bytes += 4;
-            axis.id(axis.len() - 1, work) < s
-        });
-        let hi = lower(lo, parts.len(), |i| parts[i].axes[0].id(0, work) <= s);
-        &parts[lo..hi]
-    }
-
     fn image(&self, dest: Option<&mut dyn io::Write>) -> io::Result<Size> {
         let mut sink = Sink::start(dest, self.fragmented, self.routes.is_some())?;
         sink.u32(self.parts.len())?;
@@ -215,24 +162,6 @@ impl Relation {
             routes.save(&mut sink)?;
         }
         sink.finish()
-    }
-}
-
-#[derive(Clone, Copy, Default)]
-struct RangeIds {
-    lo: u64,
-    hi: Option<u64>,
-}
-
-impl RangeIds {
-    fn ranks(self, axis: &Axis, work: &mut Work) -> Range<usize> {
-        let lo = if self.lo == 0 {
-            0
-        } else {
-            axis.lower(self.lo, work)
-        };
-        let hi = self.hi.map_or(axis.len(), |v| axis.lower(v, work));
-        lo..hi.max(lo)
     }
 }
 
