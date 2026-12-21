@@ -3966,3 +3966,29 @@ Before    two whole heads → one shortest-path check
 After     one paid step → check → retain unused charge on that cursor
                     ↳ full head or restartable part of a head
 ```
+
+## An exact covering price at the packed-column boundary
+
+The [funded reader](../bench/vldb/unified/radical/study/fixtures/head_pairs/funded.md)
+can stop *before* loading a value. Its bit width and position give the
+exact nominal price of 8, 16 or 24 bytes. Both waiting cursors receive
+equal funding and a fully paid cursor takes one step. Any remainder
+stays on the corresponding cursor across different partners.
+
+```text
+Before   a finished slice → known price → retain paid work
+After    a pending lookup → known price → fund both active slots
+                             └→ spend on one lookup → check again
+```
+
+For an admitted deterministic search, total expansion charges plus
+remaining funds never exceed twice the least cost of a joint prefix
+certificate. A five-triple graph attains equality. Exhaustive tests
+over all 512 digraphs on three vertices confirmed the bound in each
+case. This result excludes setup, memory and CPU overhead and needs
+prices fixed by each individual tape. A [shared LRU counterexample](../bench/vldb/unified/radical/study/fixtures/head_pairs/cache_limit.md)
+shows why replacing charge by cache misses needs a separate argument.
+
+The [original endpoint study](../bench/vldb/unified/radical/results/spans/heads/README.md)
+preserves its pre-funded revisions. A [separately registered transfer](../bench/vldb/unified/radical/study/fixtures/head_pairs/transfer.md)
+changes both endpoint populations and, where available, the predicate.
