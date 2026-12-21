@@ -1,9 +1,10 @@
-"""Receipt mutation tests. Generated rotations and every hidden location."""
+"""Receipt mutation tests. Generated blocks and reusable workers have distinct checks."""
+import copy
 import unittest
 
-from . import mask_locations, mask_report
+from . import mask_locations, mask_report, mask_wdreport
 from .mask_capture import DIRECTORY
-from .linked_dispatch import lines
+from .linked_dispatch import lines, read_ledger
 
 
 class MaskReplay(unittest.TestCase):
@@ -47,3 +48,41 @@ class MaskLocations(unittest.TestCase):
                 plan, data = mask_report.prediction(w, arm)
                 self.assertEqual((plan.complement, plan.no, plan.yes), (counts[3], counts[10], counts[11]))
                 self.assertEqual([data["weight_reads"], data["weight_chunks"]], expected)
+
+
+class MaskWD2(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ledger = read_ledger(DIRECTORY / "wdbench.jsonl")
+
+    def test_held_out_control_and_eager_prediction(self):
+        r = mask_wdreport.verify(self.ledger)
+        self.assertEqual((r["attempts"], r["verified"], r["sentinels"]), (55, 55, 5))
+        self.assertEqual(r["logical_accesses"]["stride"]["total"], 4308031)
+        self.assertEqual(r["observed_replay"]["mask-eager"]["weight_chunks"], 0)
+        self.assertLessEqual(r["logical_accesses"]["mask-eager"]["total"], 4307688)
+
+    def test_invalid_registration_counter_or_worker_usage(self):
+        for mutate in ("registration", "worker", "weight", "memory", "order"):
+            ledger = copy.deepcopy(self.ledger)
+            row = next(r for r in ledger["runs"] if r["arm"] == "mask-eager")
+            if mutate == "registration":
+                ledger["plan_sha256"] = "0"*64
+            elif mutate == "worker":
+                ledger["processes"]["mask-eager"]["workers"] = 2
+            elif mutate == "weight":
+                row["replay"]["weight_chunks"] = 1
+            elif mutate == "memory":
+                row["memory"]["reserved_bytes"] = 1
+            else:
+                row["ordered_raw"] = "0"*64
+            with self.assertRaises(ValueError):
+                mask_wdreport.verify(ledger)
+
+    def test_failure_cannot_contribute_to_a_complete_summary(self):
+        ledger = copy.deepcopy(self.ledger)
+        ledger["runs"][-1]["status"] = "timeout"
+        r = mask_wdreport.verify(ledger)
+        self.assertEqual(r["verified"], 54)
+        self.assertEqual(r["failures"][0]["status"], "timeout")
+        self.assertNotIn("logical_accesses", r)

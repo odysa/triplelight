@@ -489,6 +489,83 @@ The [envelope calculation](../bench/vldb/crj/postings/mask_envelope.py)
 fails if it cannot rule out a second scan. These are modeled
 bounds for these inputs only.
 
+## WD2 results
+
+The [registration](../bench/results/crj-posting-oracle/sign-masks/wdbench-plan.json)
+was committed in `880b90dc151138e4d6df93f31a4b58459e66b376`.
+The [receipt](../bench/results/crj-posting-oracle/sign-masks/wdbench.jsonl)
+preserves the plan digest, binary digest and all 55 requests.
+We used the same 1,253,567,798-triple store, the embedded Rust ID
+worker and the [independent HDT answer references](crj-linked-replay.md).
+Each worker ran the ten queries in order, then repeated `c2rpqs/234`.
+All requests completed. Every typed bag, serialized answer digest,
+ordered traversal digest, traversal counter and reservation matched
+the previous stride control. The held-back stride worker also
+reproduced every earlier replay counter. No workers restarted.
+
+### Logical work
+
+Only the first ten requests per worker contribute to the
+[work totals](../bench/results/crj-posting-oracle/sign-masks/wdbench-report.json).
+In each arm the inputs comprise 27,227,058 rows with 416,443
+distinct labels. All arms perform 541,288 seeks, record 323,292
+edge visits and mark 710,935 occurrences on 9,005 chains. The
+better fixed scan on each input costs 4,259,957 in aggregate.
+Here `Y` counts only the additional word reads used to weigh labels.
+Marking still reads the index.
+
+| Policy | Indexed labels | Index words | R | Y | Logical accesses | Change vs stride |
+|---|---:|---:|---:|---:|---:|---:|
+| Mask certified | 416,443 | 13,009 | 8,437 | 12,973 | 4,320,394 | +12,363 |
+| Mask prefix | 415,906 | 12,992 | 8,437 | 12,973 | 4,320,343 | +12,312 |
+| Mask interleaved | 415,906 | 12,992 | 8,437 | 12,973 | 4,320,343 | +12,312 |
+| Mask eager | 415,897 | 12,991 | 8,470 | 0 | 4,307,400 | −631 |
+| Stride | 416,443 | 13,009 | 9,047 | 0 | 4,308,031 | 0 |
+
+The eager pass satisfied both preregistered upper bounds on
+each individual input. It saved 577 weight loads and 18 complete
+index words relative to stride. Seven inputs cost less and three
+tied. Of the 631 accesses saved, 542 came from `c2rpqs/143`.
+The aggregate saving is just **0.0146%**. Prefix and interleaved
+each cost more than stride on seven inputs, tied on one, and
+cost less on two. Eager also loses to prefix on `c2rpqs/126`
+by 28 accesses. No speedup is established by these counts.
+
+### Query reservations and process costs
+
+Across each set of ten primary requests the query ledger
+records 2,437,069,924 bytes admitted cumulatively. A separate
+operator counter observes 29,474,240 materialized rows with an
+estimated 1,536,356,648 header and term bytes. Rows can count
+again at later boundaries. Peak simultaneous reservations are 763,637,432 bytes in every
+arm. No worker reports refusals, unwound reservations, spill
+or aborted spill. The 1,024 MiB query limit and 1,024 MiB storage
+cache setting are separate.
+
+For each arm a fresh driver reaped exactly one worker. It read
+`getrusage(RUSAGE_CHILDREN)` before launch and after exit and
+rejected nonzero initial usage or unexpected child processes.
+These Darwin counters include store opening, the repeated request
+and shutdown. Worker RSS includes memory outside the query ledger.
+The operating system reported zero major faults and zero block
+input and output operations for all five workers. These zero
+counters do not establish absence of physical I/O.
+
+| Worker in launch order | Maximum RSS in bytes | Minor faults | Voluntary switches | Involuntary switches |
+|---|---:|---:|---:|---:|
+| Mask certified | 3,736,207,360 | 399,951 | 24,826 | 35,347 |
+| Mask prefix | 4,091,052,032 | 380,235 | 3,469 | 26,141 |
+| Mask interleaved | 4,074,799,104 | 380,374 | 2,384 | 6,551 |
+| Mask eager | 4,127,047,680 | 382,786 | 2,385 | 12,627 |
+| Stride | 4,092,657,664 | 389,337 | 2,702 | 9,600 |
+
+Eager had the highest observed RSS, 34,390,016 bytes above
+stride. Each policy ran once in a fixed order on a shared host.
+Cache state and competing activity were uncontrolled. The
+process figures document the acquisition and do not identify
+a causal effect of choosing a policy. The WD2 receipt includes
+no latency measurements.
+
 ## Interpretation and related methods
 
 Buying enough information to establish an answer is a longstanding
@@ -568,5 +645,7 @@ python3 -B -m bench.vldb.crj.postings.mask_envelope | cmp - "$root/envelope.json
 python3 -B -m bench.vldb.crj.postings.mask_report | cmp - "$root/report.json"
 python3 -B -m bench.vldb.crj.postings.mask_locations forecast | cmp - "$root/location-forecast.json"
 python3 -B -m bench.vldb.crj.postings.mask_locations report | cmp - "$root/location-report.json"
+python3 -B -m bench.vldb.crj.postings.mask_wdreport | cmp - "$root/wdbench-report.json"
 python3 -B -m unittest bench.vldb.crj.postings.test_mask_model
+python3 -B -m unittest bench.vldb.crj.postings.test_mask_report
 ```
