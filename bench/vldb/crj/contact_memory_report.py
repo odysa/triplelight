@@ -96,8 +96,13 @@ def profile(data, arms=experiment.ARMS):
         groups[r["mode"], r["plan"], r["sweep"]].append(r)
         if r["status"] == "ok":
             finished[r["mode"], r["sweep"], r["name"], r["call"]] += 1
-    for entry in data["usage"]:
-        mode, plan, sweep = entry["control"]
+    # The class capture retains request clocks and operator charges.
+    # Only the separate degree study samples per-worker resident peaks.
+    if "usage" in data:
+        samples = [(e["control"], e["rss_bytes"]) for e in data["usage"]]
+    else:
+        samples = [(key, "—") for key in sorted(groups)]
+    for (mode, plan, sweep), resident in samples:
         rows = groups[mode, plan, sweep]
         clocks = [
             r[mode + "_ns"]
@@ -112,7 +117,7 @@ def profile(data, arms=experiment.ARMS):
             sweep,
             plan,
             *completion(rows),
-            entry["rss_bytes"],
+            resident,
             max((d["peak_bytes"] for r in rows for d in r["dispatch_path"]), default=0),
             len(clocks),
             f"{ok * 1e9 / wall:.3f}",

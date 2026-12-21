@@ -16,7 +16,7 @@ PRIOR = mixed.PRIOR.parent / "mixed"
 COUNTERS = ("tentative", "released", "expired", "count", "peak", "resumed", "negative", "skipped")
 
 
-def accounting(d):
+def accounting(d, *, compact=False):
     """Test invariants shared by full and interrupted visits, including optional denials."""
     n = min(d["sources"], d["targets"])
     live = bool(d["contact_index_bytes"] and not d["saturation_declined"])
@@ -27,11 +27,11 @@ def accounting(d):
         mixed.witness(d, n)
         require("park_bytes" not in d, "unexpected debt capacity")
         return
-    require(d["contact_policy"] == "park", "wrong plan")
+    require(d["contact_policy"] in ("park", "thread"), "wrong plan")
     p = {k: d["park_" + k] for k in COUNTERS}
     require(all(type(v) is int and v >= 0 for v in p.values()), "negative debt counter")
     admitted = live and not d["park_declined"]
-    require(d["park_bytes"] == (16 * n if admitted else 0), "wrong debt charge")
+    require(d["park_bytes"] == (16 * n if admitted and not compact else 0), "wrong debt charge")
     if not admitted:
         require(not any(p.values()), "debt after denial")
     require(
