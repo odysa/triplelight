@@ -34,6 +34,10 @@ jobs:
         run: |
           python3 ci/check_notices.py
           python3 ci/check_paths.py
+      - name: Check weighted training graphs and external typed receipts
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/system -p test_fixtures.py
+          python3 -B -m unittest discover -s bench/vldb/system -p test_oxigraph.py
       - name: Check reachability proofs and the independent prefix oracle
         run: |
           python3 -B -m unittest discover -s bench/vldb/crj/oracle -t .
