@@ -141,6 +141,8 @@ def probes(results):
                 memory = trace["memory"]
                 base.update(packed=trace["packed"], packed_inputs=trace["packed_inputs"],
                             weighted=trace["rectangle"], strategy=trace["strategy"],
+                            contacts=[{k: v for k, v in path.items() if k.startswith("contact")}
+                                      for path in paths if "contact" in path],
                             reservations={k: memory[k] for k in
                                           ("peak_reserved_bytes", "materialized_rows", "flat_rows",
                                            "materialized_bytes", "refusals", "peak_spill_bytes")},

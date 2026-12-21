@@ -35,6 +35,8 @@ def policies():
         yield ("path-auto" if mode == "auto" else mode), INTEGRATED | dict(TL_CRJ=mode, TL_CRJ_FACTOR="cells", TL_CRJ_SWEEP="row")
     for strategy in ("retire", "hub", "matching", "two", "two_matched"):
         yield strategy, INTEGRATED | dict(TL_CRJ_FACTOR=strategy, TL_CRJ_SWEEP="row")
+    for strategy in ("two_matched", "contact", "contact-live", "contact-groups"):
+        yield f"meet-{strategy}", INTEGRATED | dict(TL_CRJ="meeting", TL_CRJ_FACTOR=strategy)
     yield "column", INTEGRATED | dict(TL_CRJ_SWEEP="column")
     yield "strips", INTEGRATED | dict(TL_CRJ_FACTOR="two", TL_CRJ_STRIP="32", TL_CRJ_STRIP_RETIRE="1")
     yield "small", INTEGRATED | dict(TL_PACKED_MIN_ROWS="32")
@@ -60,6 +62,8 @@ PANEL = {
         "rows", "forward", "reverse", "heuristic", "independent", "cover", "cover-reverse",
         "paired", "meeting", "path-auto", "retire", "hub", "matching", "two", "two_matched",
         "column", "strips", "no-frame", "packed-product")],
+    "contact": [("compact", policy, (PRIMARY,)) for policy in (
+        "packed-product", "meet-two_matched", "meet-contact", "meet-contact-live", "meet-contact-groups")],
     "pricing": [("compact", policy, CROSS) for policy in (
         "cursor-product", "packed-product", "no-gaps", "price-auto", "price-calibrated",
         "price-adaptive", "price-cardinality", "small", "auto")],
