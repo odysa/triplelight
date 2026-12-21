@@ -1,0 +1,170 @@
+{
+  "SELECT (COUNT(DISTINCT ?u) AS ?n) WHERE { VALUES ?x { <urn:a> <urn:a> }  { BIND(BNODE(\"k\") AS ?u) } }": [
+    "ok",
+    {
+      "head": {
+        "vars": [
+          "n"
+        ]
+      },
+      "results": {
+        "bindings": [
+          {
+            "n": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "2"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "SELECT (COUNT(DISTINCT ?u) AS ?n) WHERE { VALUES ?x { <urn:a> <urn:a> }  { BIND(BNODE() AS ?u) } }": [
+    "ok",
+    {
+      "head": {
+        "vars": [
+          "n"
+        ]
+      },
+      "results": {
+        "bindings": [
+          {
+            "n": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "2"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "SELECT (COUNT(DISTINCT ?u) AS ?n) WHERE { VALUES ?x { <urn:a> <urn:a> }  { BIND(STRUUID() AS ?u) } }": [
+    "ok",
+    {
+      "head": {
+        "vars": [
+          "n"
+        ]
+      },
+      "results": {
+        "bindings": [
+          {
+            "n": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "2"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "SELECT (COUNT(DISTINCT ?u) AS ?n) WHERE { VALUES ?x { <urn:a> <urn:a> }  { BIND(UUID() AS ?u) } }": [
+    "ok",
+    {
+      "head": {
+        "vars": [
+          "n"
+        ]
+      },
+      "results": {
+        "bindings": [
+          {
+            "n": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "2"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "SELECT (COUNT(DISTINCT ?u) AS ?n) WHERE { VALUES ?x { <urn:a> <urn:a> } OPTIONAL { BIND(BNODE(\"k\") AS ?u) } }": [
+    "ok",
+    {
+      "head": {
+        "vars": [
+          "n"
+        ]
+      },
+      "results": {
+        "bindings": [
+          {
+            "n": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "2"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "SELECT (COUNT(DISTINCT ?u) AS ?n) WHERE { VALUES ?x { <urn:a> <urn:a> } OPTIONAL { BIND(BNODE() AS ?u) } }": [
+    "ok",
+    {
+      "head": {
+        "vars": [
+          "n"
+        ]
+      },
+      "results": {
+        "bindings": [
+          {
+            "n": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "2"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "SELECT (COUNT(DISTINCT ?u) AS ?n) WHERE { VALUES ?x { <urn:a> <urn:a> } OPTIONAL { BIND(STRUUID() AS ?u) } }": [
+    "ok",
+    {
+      "head": {
+        "vars": [
+          "n"
+        ]
+      },
+      "results": {
+        "bindings": [
+          {
+            "n": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "2"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "SELECT (COUNT(DISTINCT ?u) AS ?n) WHERE { VALUES ?x { <urn:a> <urn:a> } OPTIONAL { BIND(UUID() AS ?u) } }": [
+    "ok",
+    {
+      "head": {
+        "vars": [
+          "n"
+        ]
+      },
+      "results": {
+        "bindings": [
+          {
+            "n": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "2"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
