@@ -1,0 +1,30 @@
+{
+  "max_rows": 10,
+  "rules": {
+    "exact": {
+      "distinct_side": 0,
+      "factor_two_tight": 0,
+      "fewer_units": 42466,
+      "more_units": 0,
+      "shorter": 42466,
+      "zero_minority": 2046
+    },
+    "guard": {
+      "distinct_side": 9831,
+      "factor_two_tight": 602,
+      "fewer_units": 54874,
+      "more_units": 0,
+      "shorter": 56864,
+      "zero_minority": 2046
+    },
+    "twice": {
+      "distinct_side": 10693,
+      "factor_two_tight": 908,
+      "fewer_units": 55604,
+      "more_units": 862,
+      "shorter": 58324,
+      "zero_minority": 2046
+    }
+  },
+  "signed_compositions": 59048
+}
