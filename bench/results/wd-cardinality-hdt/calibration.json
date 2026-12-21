@@ -1,0 +1,38 @@
+{
+  "checked_sha256": "98d302cab880df827716c96aa3e3148d6e384cdaafcf8f41958ed84a33aaa5ab",
+  "control": "multiple_bgps/17",
+  "diagnostic_additions": 2,
+  "earlier_disagreements": false,
+  "evidence": {
+    "disagreements": {},
+    "matches": [
+      "class_link"
+    ],
+    "statuses": {
+      "count": 1,
+      "timeout": 1
+    }
+  },
+  "format": "wd-residual-control-v1",
+  "historical_failures": 2,
+  "order_sha256": "a4146051094bc826cfd25156425473536a4967e2ba424102f6e617e9c3664bd4",
+  "original_controls": {
+    "join": {
+      "assigned": 13,
+      "differences": [],
+      "statuses": {
+        "match": 12,
+        "timeout": 1
+      }
+    },
+    "scan": {
+      "assigned": 6,
+      "differences": [],
+      "statuses": {
+        "match": 6
+      }
+    }
+  },
+  "primary": 1192,
+  "together_excluding_reordered_control": 1194
+}
