@@ -1,0 +1,52 @@
+{
+  "cohorts": {
+    "blank": {
+      "assigned": 11,
+      "mirrors": "7017f1c1b10b81884ffdb0e7362ae3d9ed2c6b3a4045eea0fe453a8deb3c79c0",
+      "rows": 284565,
+      "shapes": {
+        "joined": 5,
+        "multiple": 3,
+        "single": 3
+      }
+    },
+    "typed": {
+      "assigned": 77,
+      "mirrors": "8b368ea3890724516634323878a3d748b1d49b0acac45c8dd875a60e24a653ec",
+      "rows": 159010,
+      "shapes": {
+        "joined": 36,
+        "multiple": 19,
+        "single": 22
+      }
+    }
+  },
+  "controls": [
+    "direct",
+    "joined",
+    "follow"
+  ],
+  "limits": {
+    "cache_mb": 64,
+    "grace": 2,
+    "max_bytes": 67108864,
+    "max_rows": 500000,
+    "memory_mb": 128,
+    "minimum_free": 16106127360,
+    "scratch": 67108864,
+    "startup_timeout": 60,
+    "timeout": 3
+  },
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "references": {
+    "derived-counts.json": "fbb698a6b6eaa30792e25b517d708a6743b99af1b128a0693acad65a9fe047e9",
+    "derived.json": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+    "sweep7-ids-counts.json": "0fc0540154e0636361a5cd5caf0dcc1e6588ce0175181df8d6f809094c4f4245",
+    "sweep7-ids.json": "e94e18de5e54574ff9538835a9b4904e7aa6aef91023b6009576c5caa356967c"
+  },
+  "schedule": "93b5662cb46dd2dce7a401de96b8deb66d6b6f29a6cd7e406bdc8fc86d17a32b",
+  "scheduled": 264,
+  "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "triples": 1253567798,
+  "worker": "b5abbe41f6eb871dcf5391640e591e7d81d79e49"
+}
