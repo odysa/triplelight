@@ -13,7 +13,7 @@ mod sink;
 
 use super::Earlier;
 use super::labels::Labels;
-use super::index::{END, Record, Space, Table};
+use super::index::{Discoveries, END, Record, Space, Table};
 use super::protocol::{Mode, Pair, Proof};
 use super::telemetry::Meter;
 use crate::{UNBOUND, model::{Perm, TermId}, storage::{Probe, Snapshot}, storage_failure};
@@ -137,7 +137,7 @@ impl RootBytes {
 struct Side<'g> {
     probe: Box<dyn Probe + 'g>,
     roots: Table<Cursor>,
-    seen: Table<Arrival>,
+    seen: Discoveries<Arrival>,
     metadata: RootBytes,
     arena: arena::Directory,
     postings: Table<postings::Item>,
@@ -146,7 +146,7 @@ struct Side<'g> {
 }
 
 impl<'g> Side<'g> {
-    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, metadata: RootBytes::default(), roots: Table::new(), seen: Table::new(), arena: arena::Directory::new(), postings: Table::new(), credits: Table::new(), seal: None } }
+    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, metadata: RootBytes::default(), roots: Table::new(), seen: Discoveries::new(super::frames::layout()), arena: arena::Directory::new(), postings: Table::new(), credits: Table::new(), seal: None } }
 
     fn open(&mut self, root: TermId, independent: bool, space: &mut Space<'_>) -> Option<u32> {
         let (id, _) = self.roots.intern(Cursor::start(root), space)?;
@@ -164,7 +164,7 @@ impl<'g> Side<'g> {
     fn count(&self) -> usize { self.roots.len() }
 
     fn finish(&self, meter: &mut Meter) -> usize {
-        meter.close_probe(&*self.probe);
+        meter.close_probe(&*self.probe, self.seen.residency());
         self.count()
     }
 
@@ -176,14 +176,45 @@ impl<'g> Side<'g> {
     fn exhausted(&self, id: u32) -> bool { self.roots.get(id).done() }
 
     fn has(&self, root: u32, endpoint: TermId) -> bool {
-        self.seen.find((root, endpoint)).is_some()
+        self.seen.has((root, endpoint))
     }
 
     fn reached(&self, id: u32, p: TermId, key: TermId, meter: &mut Meter) -> bool {
         meter.posting_member(&*self.probe, p, key, || {
             let c = self.roots.get(id);
             (c.node == c.root).then_some((c.root, c.last))
-        }).unwrap_or_else(|| self.has(id, key))
+        }, || self.bracket(id, key), || self.rank(id, key)).unwrap_or_else(|| self.has(id, key))
+    }
+
+    /// Only the root posting is sorted. Its minimum, cardinality and
+    /// adjacent final two arrivals can certify a point without a search.
+    /// Adjacent global ordinals are usable only for the same root.
+    fn bracket(&self, id: u32, key: TermId) -> Option<bool> {
+        let c = self.roots.get(id);
+        debug_assert!(c.node == c.root && key < c.last && c.len > 0);
+        let first = self.seen.get(c.first).value;
+        if key <= first { return Some(key == first) }
+        if c.last.0 - first.0 == u64::from(c.len - 1) { return Some(true) }
+        let penultimate = self.seen.get(c.tail - 1);
+        (penultimate.origin == id && key >= penultimate.value).then_some(key == penultimate.value)
+    }
+
+    /// Use endpoint interpolation only as a prediction on an uninterrupted
+    /// root run. Two adjacent records must prove a gap or a match. No
+    /// distribution assumption enters the verdict, even for sparse IDs.
+    fn rank(&self, id: u32, key: TermId) -> Option<bool> {
+        let c = self.roots.get(id);
+        if c.tail - c.first != c.len - 1 { return None }
+        let first = self.seen.get(c.first).value;
+        debug_assert!(c.node == c.root && first < key && key < c.last);
+        let num = (key.0 - first.0).checked_mul(u64::from(c.len - 1))?;
+        let index = c.first + (num / (c.last.0 - first.0)) as u32;
+        let guess = self.seen.get(index).value;
+        if key == guess { return Some(true) }
+        let adjacent = if key < guess { index - 1 } else { index + 1 };
+        let value = self.seen.get(adjacent).value;
+        if key == value { return Some(true) }
+        ((key < guess) != (key < value)).then_some(false)
     }
 
     /// One logical event is a returned edge or an end-of-list, including
@@ -582,3 +613,6 @@ impl<'g> Searches<'g> {
         }
     }
 }
+
+#[cfg(test)]
+mod frontier_tests;

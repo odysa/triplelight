@@ -64,9 +64,20 @@ impl<'a> Space<'a> {
     /// Allocation and copying can coexist with the previous buffer.
     /// A failure abandons the whole speculation, including all charges.
     pub(super) fn grow<T>(&mut self, buf: &mut Vec<T>, capacity: usize) -> Option<()> {
-        let bytes = capacity.checked_mul(size_of::<T>())? as u64;
+        self.reserve(buf, capacity, None)
+    }
+
+    // Try a smaller geometric step only after the preferred charge is
+    // refused, before attempting the allocation. Both charges account
+    // for the entire old buffer. An allocator failure still aborts.
+    fn reserve<T>(&mut self, buf: &mut Vec<T>, preferred: usize, smaller: Option<usize>) -> Option<()> {
+        let mut charge = |n: usize| self.input(n.checked_mul(size_of::<T>())? as u64);
+        let capacity = if charge(preferred).is_some() { preferred } else {
+            let n = smaller?;
+            charge(n)?;
+            n
+        };
         let old = buf.capacity() * size_of::<T>();
-        self.resize(self.bytes.checked_add(bytes)?)?;
         buf.try_reserve_exact(capacity - buf.len()).ok()?;
         self.resize(self.bytes - old as u64)
     }
@@ -111,7 +122,7 @@ impl<T: Record> Table<T> {
         (id != END).then_some(id)
     }
 
-    fn rehash(&mut self, space: &mut Space<'_>) -> Option<()> {
+    fn rehash(&mut self, first: usize, space: &mut Space<'_>) -> Option<()> {
         let capacity = self.slots.len().checked_mul(2)?.max(8);
         space.grow(&mut self.slots, capacity)?;
         self.slots.clear();
@@ -119,7 +130,7 @@ impl<T: Record> Table<T> {
             space.check();
             self.slots.resize(capacity.min(self.slots.len() + 4096), END);
         }
-        for i in 0..self.len() {
+        for i in first..self.len() {
             if i.is_multiple_of(4096) { space.check() }
             let slot = self.slot(self.records[i].key());
             self.slots[slot] = i as u32;
@@ -128,6 +139,10 @@ impl<T: Record> Table<T> {
     }
 
     pub(super) fn intern(&mut self, value: T, space: &mut Space<'_>) -> Option<(u32, bool)> {
+        self.intern_tail(value, 0, false, space)
+    }
+
+    fn intern_tail(&mut self, value: T, first: usize, limited: bool, space: &mut Space<'_>) -> Option<(u32, bool)> {
         let key = value.key();
         let slot = if self.slots.is_empty() { 0 } else {
             let i = self.slot(key);
@@ -135,26 +150,44 @@ impl<T: Record> Table<T> {
             i
         };
         if self.len() >= END as usize { return None }
-        let slot = if self.len() >= self.slots.len() / 4 * 3 {
-            self.rehash(space)?;
+        let slot = if self.len() - first >= self.slots.len() / 4 * 3 {
+            self.rehash(first, space)?;
             self.slot(key)
         } else { slot };
-        let id = self.len() as u32;
-        if self.len() == self.records.capacity() {
-            let capacity = self.len().checked_mul(2)?.max(4);
-            space.grow(&mut self.records, capacity)?;
-        }
-        self.records.push(value);
+        let id = self.append(value, limited, space)?;
         self.slots[slot] = id;
         Some((id, true))
     }
 
-    pub(super) fn clear(&mut self, space: &Space<'_>) {
+    fn append(&mut self, value: T, limited: bool, space: &mut Space<'_>) -> Option<u32> {
+        let id = self.len() as u32;
+        if id == END { return None }
+        if self.len() == self.records.capacity() {
+            let capacity = self.len().checked_mul(2)?.max(4);
+            let retry = (limited && self.len() > 0).then(|| self.len() + self.len().div_ceil(2));
+            space.reserve(&mut self.records, capacity, retry)?;
+        }
+        self.records.push(value);
+        Some(id)
+    }
+
+    fn ordered(&self, n: usize, key: T::Key) -> Option<u32> where T::Key: Ord {
+        if n == 0 || key > self.records[n-1].key() || key < self.records[0].key() { return None }
+        self.records[..n].binary_search_by_key(&key, Record::key).ok().map(|i| i as u32)
+    }
+
+    fn residency(&self, first: usize) -> [u64; 4] {
+        [first as u64, (self.len() - first) as u64, self.slots.capacity() as u64, self.records.capacity() as u64]
+    }
+
+    pub(super) fn clear(&mut self, space: &Space<'_>) { self.clear_tail(0, space) }
+
+    fn clear_tail(&mut self, first: usize, space: &Space<'_>) {
         // A long first sweep can leave a large table for tiny later ones.
         // Remove in reverse insertion order. Even after rehash, no earlier
         // record probed through a slot installed later, so no tombstones.
-        if self.len() < self.slots.len() / 16 {
-            for i in (0..self.len()).rev() {
+        if self.len() - first < self.slots.len() / 16 {
+            for i in (first..self.len()).rev() {
                 if i.is_multiple_of(4096) { space.check() }
                 let slot = self.slot(self.records[i].key());
                 debug_assert_eq!(self.slots[slot] as usize, i);
@@ -184,9 +217,11 @@ impl<T: Record> Table<T> {
     /// oversized ones and return their charges before the next residency.
     /// Otherwise one large frontier can force all later, tiny rows to
     /// clear its entire hash table.
-    pub(super) fn recycle(&mut self, space: &mut Space<'_>) {
-        if self.slots.len() <= 256 {
-            self.clear(space);
+    pub(super) fn recycle(&mut self, space: &mut Space<'_>) { self.recycle_tail(0, space) }
+
+    fn recycle_tail(&mut self, first: usize, space: &mut Space<'_>) {
+        if self.slots.len() <= 256 && self.records.capacity() <= 256 {
+            self.clear_tail(first, space);
         } else {
             let bytes = self.bytes();
             self.records = Vec::new();
@@ -195,3 +230,64 @@ impl<T: Record> Table<T> {
         }
     }
 }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Layout {
+    Hash,
+    Ordered,
+    Limited,
+}
+
+/// A sorted initial interval and an unordered tail share one ordinal
+/// space. Keys strictly increasing across root switches need no slots.
+/// The first new out-of-order key seals the interval permanently until
+/// clear. A duplicate alone does not cause a transition.
+pub(super) struct Discoveries<T> {
+    entries: Table<T>,
+    sorted: usize,
+    layout: Layout,
+}
+
+impl<T: Record> Discoveries<T> where T::Key: Ord {
+    pub(super) fn new(layout: Layout) -> Self {
+        Self { entries: Table::new(), sorted: 0, layout }
+    }
+
+    pub(super) fn get(&self, id: u32) -> &T { self.entries.get(id) }
+    pub(super) fn edit(&mut self, id: u32) -> &mut T { self.entries.edit(id) }
+
+    pub(super) fn has(&self, key: T::Key) -> bool {
+        self.entries.ordered(self.sorted, key).is_some()
+            || self.entries.find(key).is_some()
+    }
+
+    pub(super) fn intern(&mut self, value: T, space: &mut Space<'_>) -> Option<(u32, bool)> {
+        if self.layout == Layout::Hash { return self.entries.intern(value, space) }
+        let n = self.sorted;
+        let limited = self.layout == Layout::Limited;
+        if n == self.entries.len() && (n == 0 || self.entries.get(n as u32 - 1).key() < value.key()) {
+            let id = self.entries.append(value, limited, space)?;
+            self.sorted = n + 1;
+            return Some((id, true));
+        }
+        if let Some(id) = self.entries.ordered(n, value.key()) { return Some((id, false)) }
+        self.entries.intern_tail(value, n, limited, space)
+    }
+
+    pub(super) fn clear(&mut self, space: &Space<'_>) {
+        self.entries.clear_tail(self.sorted, space);
+        self.sorted = 0;
+    }
+
+    pub(super) fn recycle(&mut self, space: &mut Space<'_>) {
+        self.entries.recycle_tail(self.sorted, space);
+        self.sorted = 0;
+    }
+
+    pub(super) fn residency(&self) -> [u64; 4] {
+        self.entries.residency(self.sorted)
+    }
+}
+
+#[cfg(test)]
+mod tests;
