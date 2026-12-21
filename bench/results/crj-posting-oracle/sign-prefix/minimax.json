@@ -1,0 +1,39 @@
+{
+  "adaptive_gaps": 10,
+  "descending_gaps": 128,
+  "family": {
+    "adaptive": 4,
+    "checked": 136,
+    "fixed": 6,
+    "max_a": 20
+  },
+  "first_adaptive_gap": {
+    "adaptive": 5,
+    "descending": 6,
+    "fixed": 6,
+    "weights": [
+      4,
+      3,
+      2,
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  "first_descending_gap": {
+    "adaptive": 3,
+    "descending": 4,
+    "fixed": 3,
+    "weights": [
+      3,
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  "fixed_bin_checks": 5426,
+  "max_rows": 20,
+  "multisets": 2713
+}

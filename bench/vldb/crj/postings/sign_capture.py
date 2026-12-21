@@ -10,7 +10,7 @@ from ...wdbench.prepare import digest
 from . import linked_dispatch as audit
 from .sign_cases import CASES, fixture
 
-REVISION = "c291383d12b31bc1651a4a0bdd8d8220bef87234"
+REVISION = "5b3e2257b31dc3e1374f5e0c4bc8daaa4fc0cacd"
 DIRECTORY = audit.DIRECTORY.parent / "sign-prefix"
 POLICIES = dict(linked="linked4", minority="minority4", exact="minority-exact4",
                 twice="minority-twice4", guard="minority-guard4")
