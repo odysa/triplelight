@@ -21,9 +21,35 @@ pub(in crate::path::crj) enum Plan {
     Retire,
     Frontier,
     Pivot,
+    Double,
+    Prefix,
+    Universal,
+    Dense,
+    Runs,
+    Bits,
 }
 
 impl Plan {
+    fn ranked(self) -> bool {
+        matches!(
+            self,
+            Self::Prefix | Self::Universal | Self::Dense | Self::Runs | Self::Bits
+        )
+    }
+    fn dynamic(self) -> bool {
+        matches!(
+            self,
+            Self::Frontier
+                | Self::Pivot
+                | Self::Double
+                | Self::Prefix
+                | Self::Universal
+                | Self::Dense
+                | Self::Runs
+                | Self::Bits
+        )
+    }
+
     fn name(self) -> &'static str {
         match self {
             Self::Sample => "sample",
@@ -32,6 +58,12 @@ impl Plan {
             Self::Retire => "retire",
             Self::Frontier => "frontier",
             Self::Pivot => "pivot",
+            Self::Double => "double",
+            Self::Prefix => "prefix",
+            Self::Universal => "universal",
+            Self::Dense => "dense",
+            Self::Runs => "runs",
+            Self::Bits => "bits",
         }
     }
 }
@@ -266,10 +298,10 @@ impl Trial {
             let [direct, meet, single] = self.incidence;
             let [buckets, live] = cardinalities;
             let [visits, retired] = self.candidate_work;
-            if matches!(plan, Plan::Frontier | Plan::Pivot) {
+            if plan.dynamic() {
                 self.frontier.record(s);
             }
-            if matches!(plan, Plan::Retire | Plan::Frontier | Plan::Pivot) {
+            if plan==Plan::Retire || plan.dynamic() {
                 self.retired.record(s);
             }
             write!(s, r#","contact_index_bytes":{},"contact_index_declined":{}"#, self.index_bytes, self.index_declined).unwrap();
@@ -649,7 +681,7 @@ impl<'a> Product<'a> {
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<u64> {
-        if matches!(self.plan, Plan::Frontier | Plan::Pivot) {
+        if self.plan.dynamic() {
             if let Some(order) = self.frontier_index(walks, space)? {
                 return self.frontier_count(order, walks, calls, meter, space);
             }

@@ -2,7 +2,11 @@
 //! column mass provisionally, subtract explicit negatives and replace
 //! a closed row in full. Thus skipping a whole range never requires
 //! summing the many different subsets of columns hidden in that range.
+mod rank;
 mod skip;
+mod witness;
+use rank::Ranked;
+use witness::Witnesses;
 
 use super::super::Side;
 use super::{END, Groups, Meter, Plan, Product, Searches, Space, TermId, UNBOUND, retire};
@@ -20,10 +24,12 @@ pub(super) struct Stats {
     promotions: u64,
     jump_bytes: u64,
     throttled: bool,
+    rank: rank::Work,
 }
 
 impl Stats {
     pub(super) fn record(&self, s: &mut String) {
+        self.rank.record(s);
         write!(
             s,
             r#","contact_ordinal_checks":{},"contact_local_hops":{},"contact_group_skips":{}"#,
@@ -54,6 +60,22 @@ struct Role {
 }
 
 impl Side<'_> {
+    fn tape_checkpoint(&self, id: u32) -> (u32, u64) {
+        (self.roots.get(id).tail, self.seen.next_growth())
+    }
+    fn after_checkpoint(&self, id: u32, mark: u32) -> Option<(u32, TermId)> {
+        let index = if mark == END {
+            self.roots.get(id).first
+        } else {
+            self.seen.get(mark).next
+        };
+        if index == END {
+            return None;
+        }
+        let node = self.seen.get(index);
+        debug_assert_eq!(node.origin, id);
+        Some((index, node.value))
+    }
     fn arrival_ordinal(&self, root: u32, vertex: TermId) -> Option<u32> {
         self.seen.find((root, vertex))
     }
@@ -63,6 +85,23 @@ impl Side<'_> {
 }
 
 impl Searches<'_> {
+    /// Retain both discovery marks and estimate the room for one
+    /// additional distinct discovery on each side of the next pivot.
+    fn checkpoint(&self, row: Role, column: Role) -> ([u32; 2], u64) {
+        let [(f, x), (r, y)] =
+            [row, column].map(|role| self.side(role.reverse).tape_checkpoint(role.id));
+        ([f, r], x + y)
+    }
+    fn after(&self, role: Role, mark: u32) -> Option<(u32, TermId)> {
+        self.side(role.reverse).after_checkpoint(role.id, mark)
+    }
+    fn reverse_witness(&self, row: Role, column: Role, space: &Space<'_>) -> Option<TermId> {
+        self.side(column.reverse)
+            .arrivals(Some(column.id), None, space)
+            .map(|(_, v)| v)
+            .filter(|&v| self.arrived(row, v).is_some())
+            .min()
+    }
     fn retained(&self, reverse: bool, key: TermId) -> Option<Role> {
         Some(Role {
             reverse,
@@ -103,21 +142,45 @@ struct Slot {
     after: u32,
 }
 
+struct Visit {
+    k: u32,
+    row: Row,
+    prior: [u32; 2],
+    yes: bool,
+    paid: bool,
+}
+
+impl Visit {
+    fn deep(&self, slot: Slot, walks: &Searches<'_>) -> bool {
+        self.yes
+            && !walks.connected(self.row.cursor, slot.cursor)
+            && walks.arrived(self.row.cursor, slot.first).is_none()
+            && walks.arrived(slot.cursor, self.row.first).is_none()
+    }
+}
+
 pub(super) struct Order {
     slots: Vec<Slot>,
     mass: u64,
     live: Layer,
-    hidden: Layer,
-    pivot: Option<TermId>,
+    known: Witnesses,
+    rank: Option<Ranked>,
 }
 
 impl Groups {
-    fn frontier_charge(&self, rows: usize, pivot: bool) -> u64 {
-        let layers = 1 + usize::from(pivot);
-        512 + (size_of::<retire::Credit>() * rows
-            + size_of::<(u32, u32)>() * self.frequency.len()
-            + size_of::<Slot>() * self.live
-            + layers * Layer::charge(self.live)) as u64
+    fn frontier_charge(&self, rows: usize, plan: Plan) -> u64 {
+        let overhead = if plan.ranked() || plan == Plan::Double {
+            1024
+        } else {
+            512
+        };
+        overhead
+            + (size_of::<retire::Credit>() * rows
+                + size_of::<(u32, u32)>() * self.frequency.len()
+                + size_of::<Slot>() * self.live
+                + Layer::charge(self.live)
+                + Witnesses::charge(plan, self.live)
+                + Ranked::charge(plan, self.live)) as u64
     }
 
     /// The histogram gives stable group ordinals and exact bucket
@@ -125,6 +188,7 @@ impl Groups {
     fn frontier(
         &self,
         keys: &[TermId],
+        plan: Plan,
         reverse: bool,
         walks: &Searches<'_>,
         space: &Space<'_>,
@@ -172,8 +236,12 @@ impl Groups {
             slots,
             mass: self.weight,
             live,
-            hidden: Layer::default(),
-            pivot: None,
+            known: Witnesses::new(plan),
+            rank: if plan.ranked() {
+                Some(Ranked::new(plan, self.live, space)?)
+            } else {
+                None
+            },
         })
     }
 }
@@ -182,8 +250,9 @@ impl Order {
     fn erase(&mut self, k: u32, weight: u64, space: &Space<'_>) -> Option<()> {
         self.mass = self.mass.checked_sub(weight)?;
         self.live.erase(k, space);
-        if self.pivot.is_some() {
-            self.hidden.erase(k, space);
+        self.known.retire(k, space);
+        if let Some(rank) = &mut self.rank {
+            rank.retire(k)
         }
         Some(())
     }
@@ -199,14 +268,13 @@ impl Order {
         stats: &mut Stats,
         space: &mut Space<'_>,
     ) -> Option<u32> {
-        let layer = if self
-            .pivot
-            .is_some_and(|h| walks.arrived(row.cursor, h).is_some())
-        {
-            &mut self.hidden
-        } else {
-            &mut self.live
-        };
+        if self.rank.as_ref().is_some_and(Ranked::complete) {
+            return None;
+        }
+        let layer = self
+            .known
+            .overlay(row.cursor, walks)
+            .unwrap_or(&mut self.live);
         let hit = |k: u32| walks.arrived(self.slots.get(k as usize)?.cursor, row.first);
         while (start as usize) < self.slots.len() {
             let k = layer.successor(start, hit, stats, space);
@@ -215,6 +283,12 @@ impl Order {
                 space.check()
             }
             stats.checks += 1;
+            if let Some(rank) = &mut self.rank
+                && let Some(next) = rank.skip(k, start, row, walks, &mut stats.rank, space)
+            {
+                start = next;
+                continue;
+            }
             if slot.first == row.key || walks.arrived(row.cursor, slot.first).is_some() {
                 stats.groups += 1;
                 start = slot.after;
@@ -228,44 +302,55 @@ impl Order {
         None
     }
 
-    /// The first successful decision requiring two non-first arrivals
-    /// nominates its earliest forward witness. A single scan discovers
-    /// all reverse roots that have reached it. Every later reverse step
-    /// occurs within a visit to one known column.
-    fn observe(
+    fn prime(&mut self, walks: &Searches<'_>, stats: &mut Stats, space: &mut Space<'_>) {
+        if let Some(rank) = &mut self.rank {
+            rank.prime(&self.slots, walks, &mut stats.rank, space);
+        }
+    }
+
+    fn begin(
         &mut self,
-        k: u32,
         row: Row,
+        prepaid: u64,
         walks: &Searches<'_>,
         stats: &mut Stats,
         space: &Space<'_>,
+    ) -> Option<u64> {
+        if let Some(rank) = &mut self.rank {
+            rank.begin(row, walks, &mut stats.rank, space);
+        }
+        prepaid.checked_add(self.mass)
+    }
+
+    fn prepare(
+        &mut self,
+        row: Role,
+        column: Role,
+        walks: &Searches<'_>,
+        stats: &mut Stats,
+        space: &mut Space<'_>,
+    ) -> [u32; 2] {
+        if self.rank.is_none() {
+            return [END; 2];
+        }
+        let (tips, pages) = walks.checkpoint(row, column);
+        Ranked::protect(&mut self.rank, pages, &mut stats.rank, space);
+        tips
+    }
+
+    fn observe(
+        &mut self,
+        visit: &Visit,
+        walks: &Searches<'_>,
+        stats: &mut Stats,
+        space: &mut Space<'_>,
     ) -> Option<()> {
-        let slot = self.slots[k as usize];
-        if let Some(h) = self.pivot {
-            if walks.arrived(slot.cursor, h).is_some() {
-                self.hidden.erase(k, space);
-            }
-            return Some(());
+        stats.paid += u64::from(visit.paid);
+        if let Some(rank) = &mut self.rank {
+            rank.observe(&self.slots, visit, walks, stats, space)
+        } else {
+            self.known.observe(&self.slots, visit, walks, stats, space)
         }
-        if walks.arrived(row.cursor, slot.first).is_some()
-            || walks.arrived(slot.cursor, row.first).is_some()
-            || walks.connected(row.cursor, slot.cursor)
-        {
-            return Some(());
-        }
-        let h = walks.first_witness(row.cursor, slot.cursor, space)?;
-        self.hidden.prepare(self.slots.len(), space)?;
-        for (i, entry) in self.slots.iter().enumerate() {
-            if i.is_multiple_of(4096) {
-                space.check()
-            }
-            if walks.finished(entry.cursor) || walks.arrived(entry.cursor, h).is_some() {
-                self.hidden.erase(i as u32, space);
-            }
-        }
-        self.pivot = Some(h);
-        stats.promotions += 1;
-        Some(())
     }
 }
 
@@ -276,10 +361,10 @@ impl Product<'_> {
         space: &mut Space<'_>,
     ) -> Option<Option<Order>> {
         let groups = std::mem::take(&mut self.groups);
-        let charge = groups.frontier_charge(self.rows.keys.len(), self.plan == Plan::Pivot);
+        let charge = groups.frontier_charge(self.rows.keys.len(), self.plan);
         let retired = groups.payload();
         let order = space.exchange(groups, retired, charge, |g, space| {
-            g.frontier(self.columns.keys, self.reverse, walks, space)
+            g.frontier(self.columns.keys, self.plan, self.reverse, walks, space)
         })?;
         if order.is_some() {
             self.trial.index_bytes = charge
@@ -298,6 +383,7 @@ impl Product<'_> {
         let mut sum = self.reverse_count(walks, space)?;
         let (rows, columns) = (self.rows, self.columns);
         let mut ledger = retire::credits(rows.keys.len(), space)?;
+        order.prime(walks, &mut self.trial.frontier, space);
         // A failed unmatched probe may already have exhausted a column.
         for k in 0..order.slots.len() {
             if k.is_multiple_of(4096) {
@@ -323,22 +409,32 @@ impl Product<'_> {
                 first,
                 cursor: walks.retained(self.reverse, key)?,
             };
-            let mut mass = ledger[i].mass.checked_add(order.mass)?;
+            let mut mass =
+                order.begin(row, ledger[i].mass, walks, &mut self.trial.frontier, space)?;
             let mut start = 0;
             while let Some(k) = order.next(start, row, walks, &mut self.trial.frontier, space) {
                 let slot = order.slots[k as usize];
                 let j = slot.column as usize;
-                let prior = meter.contact_work()[0];
+                let before = meter.contact_work()[0];
+                let prior = order.prepare(
+                    row.cursor,
+                    slot.cursor,
+                    walks,
+                    &mut self.trial.frontier,
+                    space,
+                );
                 let answer = self.visit(walks, i, j, calls, meter, space)?;
-                self.trial.frontier.paid += u64::from(meter.contact_work()[0] > prior);
+                let visit = Visit {
+                    k,
+                    row,
+                    prior,
+                    yes: answer != 0,
+                    paid: meter.contact_work()[0] > before,
+                };
+                order.observe(&visit, walks, &mut self.trial.frontier, space)?;
                 if answer == 0 {
                     self.trial.retired.negative();
                     mass = mass.checked_sub(columns.mass[j])?;
-                }
-                // A negative may exhaust just the row, leaving a new
-                // reverse hit on the promoted label for all later rows.
-                if self.plan == Plan::Pivot && (answer != 0 || order.pivot.is_some()) {
-                    order.observe(k, row, walks, &mut self.trial.frontier, space)?;
                 }
                 if walks.finished(slot.cursor) {
                     self.close_column(walks, i + 1, j, &mut ledger, space)?;
