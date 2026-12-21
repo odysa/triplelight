@@ -2,6 +2,7 @@
 //! shared by both children. Residuals belong to their respective children.
 mod plan;
 mod runs;
+pub(super) mod stride;
 use crate::contract::Triple;
 use plan::Partition;
 

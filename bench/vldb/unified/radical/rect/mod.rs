@@ -3,6 +3,8 @@
 mod chords;
 mod flow;
 mod geometry;
+mod joint;
+pub use joint::{Goal as JointGoal, Report as JointReport};
 mod price;
 use super::{grammar, incidence, invalid, run, Column, Relation, Routing, Shape, Spans};
 use crate::contract::{Triple, Work};
@@ -90,6 +92,18 @@ impl Relation {
         Self::tile(sorted, routing, Target::Priced(coefficient, workload))
     }
 
+    /// Minimize the combined loss on admitted components. A nonzero
+    /// objective gap is exposed when a component exceeds the transfer
+    /// allowance. None indicates an unrepresentable arithmetic bound.
+    pub fn joint_rectangles(
+        sorted: &[Triple],
+        routing: Routing,
+        goal: JointGoal<'_>,
+    ) -> Option<(Self, JointReport)> {
+        let (subjects, labels, tiles, report) = joint::solve(sorted, goal)?;
+        Some((Self::from_tiles(&subjects, labels, tiles, routing), report))
+    }
+
     fn tile(sorted: &[Triple], routing: Routing, target: Target<'_>) -> (Self, GeometryWork) {
         let (subjects, rules) = grammar::factorize(sorted, Shape::Runs);
         let mut work = GeometryWork::default();
@@ -139,6 +153,7 @@ impl Relation {
         });
         let (p, o): (Vec<_>, Vec<_>) = labels.into_iter().map(|[p, o]| (p, o)).unzip();
         Self {
+            layout: Default::default(),
             total,
             subjects: Column::increasing(subjects),
             ranges,

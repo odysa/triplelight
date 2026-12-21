@@ -1,6 +1,6 @@
 //! Cycle shortcuts for inverse permutation queries, following Munro et al.
 //! A shortcut goes back to the previous marked position on the same cycle.
-use super::packed::{invalid, Column};
+use super::packed::{invalid, Column, Writer};
 use crate::contract::Work;
 use std::io;
 
@@ -85,9 +85,95 @@ impl Shortcuts {
         })
     }
 
+    /// Each consecutive block is an independent permutation of local
+    /// offsets. Process exactly one such permutation at a time. Boundaries
+    /// are word aligned except for the last, possibly shorter block.
+    fn blocks(
+        permutation: &Column,
+        size: usize,
+        mut emit: impl FnMut(Self, &mut Work) -> io::Result<()>,
+    ) -> io::Result<()> {
+        assert!(size >= 64 && size.is_multiple_of(64));
+        let n = permutation.len();
+        if n > 1 && permutation.bytes() == 0 {
+            return Err(invalid());
+        }
+        let mut w = Work::default();
+        let mut offsets = Vec::with_capacity(size.min(n));
+        for base in (0..n).step_by(size) {
+            offsets.clear();
+            for i in base..base + size.min(n - base) {
+                offsets.push(permutation.get(i, &mut w));
+            }
+            let local = Column::new(&offsets);
+            emit(Self::build(&local)?, &mut w)?;
+        }
+        Ok(())
+    }
+
+    pub fn blocked(permutation: &Column, size: usize) -> io::Result<Self> {
+        let mut marks = Writer::new(0, u64::MAX);
+        let mut prefixes = Writer::new(0, permutation.len() as u64);
+        let mut back = Writer::new(0, (size - 1) as u64);
+        let mut total = 0;
+        Self::blocks(permutation, size, |local, w| {
+            for i in 0..local.marked.len() {
+                let word = local.marked.get(i, w);
+                marks.push(word);
+                prefixes.push(total);
+                total += u64::from(word.count_ones());
+            }
+            for i in 0..local.previous.len() {
+                back.push(local.previous.get(i, w));
+            }
+            Ok(())
+        })?;
+        Ok(Self {
+            marked: marks.finish(),
+            prefix: prefixes.finish(),
+            previous: back.finish(),
+        })
+    }
+
+    pub fn read_blocked(input: &mut &[u8], permutation: &Column, size: usize) -> io::Result<Self> {
+        let table = Self::decode(input)?;
+        let n = permutation.len().div_ceil(64);
+        if table.marked.len() != n || table.prefix.len() != n {
+            return Err(invalid());
+        }
+        let (mut at, mut total) = (0, 0usize);
+        Self::blocks(permutation, size, |local, w| {
+            let base = total;
+            for i in 0..local.marked.len() {
+                let word = local.marked.get(i, w);
+                if table.marked.get(at, w) != word || table.prefix.get(at, w) != total as u64 {
+                    return Err(invalid());
+                }
+                total += word.count_ones() as usize;
+                at += 1;
+            }
+            if table.previous.len() < total {
+                return Err(invalid());
+            }
+            for i in 0..local.previous.len() {
+                if local.previous.get(i, w) != table.previous.get(base + i, w) {
+                    return Err(invalid());
+                }
+            }
+            Ok(())
+        })?;
+        if table.previous.len() != total {
+            return Err(invalid());
+        }
+        Ok(table)
+    }
+
     /// Walk to the next mark, jump back one gap and resume toward the
     /// target. The two traversed pieces together fit in one marked gap.
     pub fn inverse(&self, perm: &Column, target: usize, w: &mut Work) -> usize {
+        self.within(perm, target, 0, w)
+    }
+    pub fn within(&self, perm: &Column, target: usize, base: usize, w: &mut Work) -> usize {
         let mut slot = target;
         let mut may_jump = self.previous.len() != 0;
         for _ in 0..STRIDE {
@@ -95,11 +181,11 @@ impl Shortcuts {
                 let word = self.marked.get(slot / 64, w);
                 if word & bit(slot) != 0 {
                     let r = rank(self.prefix.get(slot / 64, w), word, slot);
-                    slot = self.previous.get(r, w) as usize;
+                    slot = base + self.previous.get(r, w) as usize;
                     may_jump = false;
                 }
             }
-            let next = perm.get(slot, w) as usize;
+            let next = base + perm.get(slot, w) as usize;
             if next == target {
                 return slot;
             }
@@ -112,12 +198,15 @@ impl Shortcuts {
         [&self.marked, &self.prefix, &self.previous]
     }
 
-    pub fn read(input: &mut &[u8], perm: &Column) -> io::Result<Self> {
-        let result = Self {
+    fn decode(input: &mut &[u8]) -> io::Result<Self> {
+        Ok(Self {
             marked: Column::read(input)?,
             prefix: Column::read(input)?,
             previous: Column::read(input)?,
-        };
+        })
+    }
+    pub fn read(input: &mut &[u8], perm: &Column) -> io::Result<Self> {
+        let result = Self::decode(input)?;
         if result != Self::build(perm)? {
             return Err(invalid());
         }

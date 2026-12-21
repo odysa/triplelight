@@ -10,6 +10,7 @@ publish = false
 
 [features]
 fiber = []
+footprint = []
 
 [[bin]]
 name = "relation-trial"

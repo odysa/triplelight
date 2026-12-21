@@ -98,7 +98,26 @@ pub(super) fn choose(
     costs: &[u128],
     report: &mut GeometryWork,
 ) -> Vec<Chord> {
-    debug_assert!(costs.len() == vertical.len() && costs.iter().all(|&x| x <= unit));
+    weighted(
+        vertical,
+        horizontal,
+        costs,
+        &vec![unit; horizontal.len()],
+        report,
+    )
+}
+
+/// Both chord families may have nonuniform prices. A finite upper
+/// bound on the cut is either side's entire weight.
+pub(super) fn weighted(
+    vertical: &[Chord],
+    horizontal: &[Chord],
+    costs: &[u128],
+    opposite: &[u128],
+    report: &mut GeometryWork,
+) -> Vec<Chord> {
+    debug_assert_eq!(costs.len(), vertical.len());
+    debug_assert_eq!(opposite.len(), horizontal.len());
     report.savings = costs.iter().sum();
     if vertical.is_empty() || horizontal.is_empty() {
         return vertical
@@ -116,12 +135,13 @@ pub(super) fn choose(
         events.push((x, 1, i));
     }
     events.sort_unstable();
-    let mut graph = Network::new(horizontal.len() + vertical.len(), unit);
+    let max_cut = report.savings.min(opposite.iter().sum());
+    let mut graph = Network::new(horizontal.len() + vertical.len(), max_cut);
     let mut ranges = Ranges::new(horizontal.len());
     let mut roots = Vec::with_capacity(vertical.len());
     for (_, action, id) in events {
         match action {
-            0 => ranges.replace(id, graph.destination(unit)),
+            0 => ranges.replace(id, graph.destination(opposite[id])),
             2 => ranges.replace(id, EMPTY),
             _ => {
                 let root = graph.source(costs[id]);
