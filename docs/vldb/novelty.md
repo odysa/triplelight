@@ -1,0 +1,120 @@
+# What the TripleLight evidence can distinguish
+
+[Unified manuscript](paper.md) · [Earlier CRJ literature notes](../crj-related-work.md) ·
+[Research-track call](https://www.vldb.org/2027/call-for-research-track.html)
+
+The claim under test is that **one ordered RDF relation can support three kinds
+of reuse without losing SPARQL multiplicities**. A POS scan may borrow rows
+from OSP. A consumer may shrink repeated joins into endpoint weights. A
+reachability join may decide a group of endpoint pairs once and apply the
+weights. Each transition must save more work than it introduces. Neither
+coexistence in one repository nor a sum of gains from separate binaries
+demonstrates this claim.
+
+This matrix records the comparison at source revision `897c25df`. The
+[earlier demonstration](../paper/main.tex) describes a different configuration
+and supplies no measurements for this argument. Papers below are primary
+articles or author copies of published work. The search on 21 December 2026
+covered compressed RDF permutations, direct execution over packed arrays,
+factorized aggregation, multi-pair graph search, dynamic hitting sets, online
+covering, set-request paging and positive body chasing. It is a focused
+prior-art review. Priority remains open.
+
+## 1. Storage and construction
+
+| Closest precedent | Overlap a reviewer should credit | Distinction to test in TripleLight | What would weaken the claim |
+|---|---|---|---|
+| [RDF-3X, PVLDB 2008, §3](https://www.vldb.org/pvldb/vol1/1453927.pdf) and [Hexastore, PVLDB 2008, pp. 1011–1012](https://www.vldb.org/pvldb/vol1/1453965.pdf) | Compressed ordered indexes, merge joins and shared terminal lists all predate this work. | Build POS by stable scatter from OSP with predicate ranges from PSO. Preserve the logical order when a frame references a physical interval. | If scatter alone gives the gain, attribute it to construction. Keep ordinary sort, scatter-only and shared variants separate. |
+| [HDT-FoQ, ESWC 2012](https://perso.liris.cnrs.fr/pchampin/enseignement/semweb/slides/_static/articles/martinez_2012.pdf) and [Perego, Pibiri and Venturini, TKDE 2021, Fig. 4](https://arxiv.org/pdf/1904.07619#page=7) | Reverse references already exist. The latter explicitly encodes POS subjects relative to the children of the same object in OSP. **This is the closest permutation precedent.** | A checked descriptor can replace an entire local payload. Per-subject ranks, an interval of whole rows and an inline frame have different restart and lookup costs. Count both donor frames when a reference straddles a boundary. | Compare local rank translation on identical IDs, headers and checksums. A win over four independent permutations alone leaves this comparison open. |
+| [The Ring, TODS 2024](https://doi.org/10.1145/3644824), [CompactLTJ, VLDB Journal 2025, §3.3](https://link.springer.com/article/10.1007/s00778-025-00945-5) and [compressed multijoins, Information Systems 2026](https://users.dcc.uchile.cl/~gnavarro/ps/infsys25.pdf) | Cyclic navigation, partial tries and compressed suffix arrays support several access orders without storing six independent tries. See the [authors’ restriction on Ring Theorem 7.9](https://users.dcc.uchile.cl/~gnavarro/fixes/tods24.html). | Keep the ordered prefix interface of an external builder and disk reader. Measure full-file overhead, donor amplification, cold seeks and end-to-end term delivery. | Compare both index-only and full-store bytes at equal dictionary and duplicate policy. Withhold relative efficiency claims without an equivalent kernel run. |
+| [COTTAS, ISWC 2025](https://sferrada.com/publication/2025-iswc-arenas-guerrero-cottas/2025-iswc-arenas-guerrero-cottas.pdf) and [FastLanes, PVLDB 2025](https://www.vldb.org/pvldb/vol18/p4629-afroozeh.pdf) | Columnar RDF, dictionary and run encodings, vectorized decoding and multi-column compression are established. | Charge exact payload bytes after candidate screening. Separate byte-compatible packing from new codecs, new codecs from sharing and source translation from sorting. | Sampling can skip useful encodings. Report full builds, external scratch, startup and random probe costs even when sampled index bytes improve. |
+
+Evidence so far includes [one billion-scale import](../perf-vldb-wave48.md),
+[adaptive lane checks](../adaptive-frames-v1/README.md) and a
+[17-layout experiment](../shared-layout-study.md). On a BSBM-like fixture,
+contiguous sharing saved 7,969,786 bytes relative to the same executable
+with local adaptive POS. Cold HTTP process reads rose from 70.15 to
+84.29 MiB. A smaller store need not make a cold lookup cheaper.
+
+## 2. Compressed access and intermediate multiplicity
+
+| Closest precedent | Overlap a reviewer should credit | Distinction to test in TripleLight | What would weaken the claim |
+|---|---|---|---|
+| [BitMat, WWW 2010](https://cse.iitk.ac.in/users/atrem/papers/www10_medha.pdf), [TripleBit, PVLDB 2013](https://www.vldb.org/pvldb/vol6/p517-yuan.pdf) and [EmptyHeaded, SIGMOD 2016](https://ppl.stanford.edu/papers/emptyheaded.pdf) | Compressed RDF joins, compact incidence representations and representation-specific set intersections including SIMD kernels are established. | Separate skipped packed IDs, decoded boundaries and construction of reusable projections. Measure common operator code over both local and borrowed intervals. | If the gain requires a warmed bitmap constructed from a full scan, report amortization and the first-use loss. An ID-only intersection gives no result serialization bound. |
+| [Bakibayev et al., PVLDB 2013](https://www.vldb.org/pvldb/vol6/p1990-zavodny.pdf) and [Kùzu, CIDR 2023](https://www.vldb.org/cidrdb/papers/2023/p48-jin.pdf) | Independent products, partial aggregates and factorized graph intermediates predate TripleLight. | Push distinct endpoint IDs and multiplicities through Boolean closure. A group proof may settle overlapping path witnesses without enumerating each positive pair. | Compare a factorized count with explicit deduplicated demands at identical traversal settings. Enumeration of the Cartesian product after compression still costs one test per cell. |
+| [Groß, ten Wolde and Boncz, CIDR 2025](https://www.vldb.org/cidrdb/2025/adaptive-factorization-using-linear-chained-hash-tables.html) and [Mulder, Fletcher and Yakovets, VLDB Journal 2025](https://link.springer.com/article/10.1007/s00778-024-00892-7) | Adaptive factorization and plan selection for seeded graph navigation already exist. | Test whether observable frame coverage, degree skew, multiplicity and budget predict *incremental* cost over the best available fallback. | Freeze on training fixtures. Compare every forced strategy, the default, the all-off build and a hindsight best arm on held-out queries. If most time precedes the closure, restrict the claim to the producer. |
+| [SPARQL 1.1, §§9 and 18](https://www.w3.org/TR/sparql11-query/#PropertyPathPatterns) | The algebra dictates duplicate handling, identities, active graphs, scope and aggregate semantics. | Preserve witnesses even if several rows use one Boolean decision. Test zero hops, nonempty cycles, unbound slots, independent and correlated OPTIONALs, DISTINCT, overflow and error propagation. | A row count or an unordered digest for an ordered answer can hide a wrong result. Force fallback when a rewrite cannot establish independence. |
+
+The [packed fixture](../packed-joint-gcp.md) crosses layouts and join
+strategies. Its combined policy also changes the set of admitted codecs.
+The [endpoint-mask experiment](../crj-endpoint-domains.md) reduced tests
+from 655,360 to 2,172 on 18 active large synthetic queries, with exactly
+1,300 traversal events both ways. Fewer calls, fewer materialized bindings
+and fewer edges are different claims.
+
+## 3. Competitive reachability joins
+
+| Closest precedent | Overlap a reviewer should credit | Distinction to test in TripleLight | What would weaken the claim |
+|---|---|---|---|
+| [Wang, Johnson and Sokol, Transportation Science 2005](https://doi.org/10.1287/trsc.1050.0124) and [Orionet, SPAA 2025, §§4.2–4.4](https://www.cs.ucr.edu/~xdong038/files/papers/2025/ppsp.pdf) | A directed query graph can separate source and target roles, select roots by bipartite vertex cover, and share bidirectional work in a batch. | Price partial deterministic traversals with reusable verdicts and an oracle for the same Boolean certificate family. | Include minimum-cardinality cover, both tie orientations, forward, reverse, degree, independent and shared bidirectional policies. Label Boolean adaptations and reference simulations. A smaller root set may read more edges. |
+| [Multi Reachability Query Processing, DASFAA 2007](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/dasfaa07multijoins.pdf), [PrefixSolve, WWW 2013](https://archives.iw3c2.org/www2013/proceedings/p423.pdf) and [Distributed Set Reachability, SIGMOD 2016](https://sairamgv.github.io/data/mod954-gurajada.pdf) | Reachability plans, shared RDF suffixes and reachability between two sets have direct predecessors. | Preserve streaming multiplicities on explicit demand. On an independent product, settle a weighted residual set per row from dynamic partial witnesses. | Use a converging interior with distinct endpoints and measure actual repeated deliveries to each root. Suffix sharing can outperform reuse restricted to common roots. |
+| [Cohen et al., SIAM J. Comput. 2003](https://epubs.siam.org/doi/10.1137/S0097539702403098) and [Sparqling Kleene, GRADES 2013](https://event.cwi.nl/grades/2013/14-gubichev.pdf) | Two-hop labels and persistent per-predicate reachability support can discharge a query by lookup. | Build incomplete labels during this query. Intersection proves a positive. Disjointness means more work is needed. Count each column once even under overlapping witnesses. | Compare build and reuse over repeated predicates. A persistent index changes the access model and can beat the prefix optimum. |
+| [Ring RPQs, VLDB Journal 2024](https://aidanhogan.com/docs/ring-rpqs.pdf), [sparse Boolean matrices, VLDB Journal 2025](https://link.springer.com/article/10.1007/s00778-024-00885-6) and [acyclic CRPQs, ICDT 2026](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ICDT.2026.18) | Compressed graph navigation and output-sensitive path evaluation address more general expressions. | Compare equivalent bound endpoint tests and unrestricted bag delivery, stating whether candidate generation is charged. | Avoid general RPQ complexity claims. A scalar count can still have large traversal cost. A limit on emitted pairs changes the problem. |
+| [Koufogiannakis and Young, Algorithmica 2013, Algorithms 1–2 and Corollary 1](https://www.cs.ucr.edu/~neal/publication/Koufogiannakis13Greedy.pdf) and [Chen et al., IJCAI 2017](https://ijcai.org/Proceedings/2017/0069.pdf) | The two-competitive retained-prefix argument specializes sparse monotone covering. Bidirectional heuristic search also has a factor-two expansion result against a different cover. | Measure the work of exact role-specific events and prove correct accounting for an implicit weighted demand set. | A stale pivot, a conditional second step or overshooting with a block can invalidate the argument. Do not turn event ratios into latency guarantees. |
+| [Directed power vertex cover, DMTCS 2018, §1](https://dmtcs.episciences.org/articles/4256/download) and [Picard, Management Science 1976](https://pubsonline.informs.org/doi/10.1287/mnsc.22.11.1268) | One-sided certificates give endpoint thresholds. A monotone staircase expands to parallel clauses. Prefix closure and minimum cuts are classical. | Independently reconstruct thresholds from purchased prefixes and tighten optimistic and witnessed cuts until their costs agree. | Report an interval on budget exhaustion. A cut built from the executor's unchecked verdicts would only certify self-consistency. |
+| [Bannach et al., Algorithmica 2022, §4.2](https://link.springer.com/article/10.1007/s00453-022-00986-0) | Small hitting-set kernels give the forced-label idea behind disjointness search. | The residual column index needs an actual unresolved representative or the exact mass of *all* surviving columns. Maintain both through label changes, retirements and matching probes. | Show the operation bound as well as the event bound. Private decoys can hide every useful common witness from a fixed-length summary. |
+| [Epstein, van Stee and Tamir, Theory Comput. Syst. 2009, §5](https://cs.idc.ac.il/~tami/Papers/tocsReqSet.pdf), [Chiplunkar and Vishwanathan, Algorithmica 2015](https://link.springer.com/article/10.1007/s00453-014-9903-7) and [Bhattacharya et al., FOCS 2023, Theorem 1.1](https://arxiv.org/pdf/2304.01889) | Any one of two explicit pages can satisfy a request. More generally, a fractional covering trajectory can move competitively with packing slack. | A failed prefix test exposes a necessary pair of next tokens. The oracle can move between integral prefix-closed states. Account for every replay, the information accessible online and the live records required to prove an answer. | A fractional solution need not be a legal cursor state. Conversely, rounding or paging may explain a proposed bound. Compare those reductions explicitly. Separate a root cap, an event cap, metadata, allocator charges and RSS. |
+
+**A stronger prior-art test.** The [positive-body reduction](chasing.md)
+shows how a rounded fractional trajectory can serve hidden prefix
+requests under an exact live cap. It gives a constant for every fixed
+positive augmentation. The published theorem supplies the fractional
+trajectory. Our comparison also needs predecessor clauses, sorting,
+an integer rounding band and a threshold scan that controls movement.
+A direct integer rule should be compared on its dependence on the
+slack, its metadata and the information it requests. Existence of a
+constant at fixed slack alone is too weak a distinction.
+
+The [independent trace checker](../crj-prefix-inspection.md) obtained
+exact optima for both families on the ten observed batches after increasing
+the trace allowance for one query. The [mirrored timing study](../crj-corpus-mirror-results.md)
+found forward-only slightly cheaper in aggregate than shared meeting on
+the nine common completions. A robust choice under skew is a different
+objective from winning every mean.
+
+## 4. Tests that would change the paper
+
+1. **Remove a physical dependency.** Within one binary and one graph, hold
+   codecs fixed, cross local and shared layouts with decoded and direct
+   operations, then add factors and compare explicit demand with the same
+   CRJ policy. Remove CRJ once while retaining the same endpoint producer.
+   Report unsupported combinations. If all gains survive removing the
+   boundary, the paper should attribute them to the remaining component.
+2. **Expose the workload denominator.** Run the frozen [WDBench
+   protocol](../../bench/vldb/wdbench/README.md), separating all scheduled
+   cases, static candidates, dispatched batches, abandoned attempts,
+   completed typed bags and independent matches. Keep the original and
+   mapped graph separate. [The benchmark paper](https://iswc2022.semanticweb.org/wp-content/uploads/2022/11/978-3-031-19433-7_41.pdf)
+   establishes provenance. The recorded corpus and SELECT wrapper define
+   this experiment.
+3. **Try to invalidate the labels.** Include one-, two- and three-decoy
+   graphs, common hubs, two overlapping hubs, inverses, empty adjacency,
+   nonempty cycles and output-heavy SELECTs. Inspect candidate generation,
+   scheduler time and edges separately. Measure physical requests after
+   replay or cache sharing. Neither metric determines the other.
+4. **Hold inference to the measurement.** Do not pool a single coverage
+   pass with mirrored trials. Preserve mismatches and all unsuccessful
+   launches. Use independent process blocks for uncertainty, with launch
+   order, cache probes and cgroup scope in the record. Compare competing
+   systems under the same answer contract, including a cache-cleared
+   QLever and separately labeled ID kernels.
+5. **Check whether an automatic policy generalizes.** Seal policy and
+   training inputs before opening a held-out workload. A previously
+   inspected WDBench subset is development evidence for a policy inspired
+   by those observations. Repeating it on a fresh process does not restore
+   independence.
+
+The defensible contribution is a specific representation and checking
+method with measured wins and losses. A broad performance ranking, a
+priority claim and a single configuration meeting all resource targets
+remain unsupported.
