@@ -2595,3 +2595,115 @@ Ontology rejects both proposals. Free would use 195,288 bytes against
 192,968 for A47 while improving heavy POS COUNT from 41.42 to 1.54 µs
 and worsening edge SPO COUNT from 0.83 to 11.27 µs. No policy becomes
 the default.
+
+## A50. Lower bounds for all projection depths in one pass
+
+The A49 builder spent 946 ms to move 810 columns on fewer than 353k
+edges. A50 keeps the same decisions and images. Set `TL_SUCCINCT_CUT`
+to `share`, `bound` or `both` to activate independent construction
+controls, leaving the prior direct solver at `off`.
+
+```text
+A49   per-row Patricia rewards → independent cuts at all D+1 depths → reprice
+A50   identical prerequisites → combined multiplicities
+                 ↓
+      last label per reward → one depth-difference array per candidate
+                 ↓
+      price lower bounds → undominated depths → exact witness or cut → reprice
+```
+
+**Sharing.** Identical child identities and prefix runs imply identical
+conditions for collecting a reward. Multiplying its weight by its
+occurrence count and decrementing the retained cell counts by that same
+multiplicity preserves every subset's value. A direct-mapped table of
+at most `2¹⁸` entries checks identity after hashing. Collisions affect
+compression only.
+
+**Depth bound.** Order eligible labels by nonincreasing frequency with
+ascending code as tie breaker. Assign each positive joint reward to
+its last label. Paying that label can only overestimate the true gain,
+since collecting the actual reward also requires every other label.
+The independent maximum of these relaxed gains gives a lower bound on
+the smoothed cost and hence on the rounded cost. On a frequency prefix
+every paid last label implies every earlier prerequisite. This is the
+usual greedy modular bound for submodular minimization, as in
+[Bach, Proposition 3.2](https://www.di.ens.fr/~fbach/submodular_fot.pdf).
+The scheduling opportunity comes from computing the bounds together
+for all depths. One reward with multiplicity `u` on levels `[l,r)`
+adds `u` and `−u` at its two endpoints in the last label's difference
+array. Two prefix sums recover the number of credited cells at every
+depth. Singleton runs enter the same count. This step costs
+`O(G + D·K)` for `G` distinct grant vertices and `K` eligible labels.
+
+Evaluate depths in increasing order of the pair (bound, depth). Stop
+when that pair cannot beat the current rounded price and its tie break.
+For a surviving depth take exactly the positive relaxed labels. If
+every credited reward is supported, this set attains the relaxed
+bound. Every optimum must contain its strict positives, certifying
+the same inclusion-minimal set as A49. Otherwise solve the cut.
+The number of required solves remains `D+1` in the worst case.
+
+[All 88 pilot builds](../bench/vldb/unified/succinct/results/cut-a50.csv)
+agreed on the selected depth, charged proposal, counts and complete
+image SHA-256 within each workload. A pair of opposite schedules
+gives two measurements per cell. Times below are the midpoint of
+internal wall observations in ms on a shared machine, excluding term
+assignment and serialization. The four columns compare only A49
+construction strategies.
+
+| Graph, charge in bytes | Direct | Sharing | Bound | Both |
+|---|---:|---:|---:|---:|
+| Ontology 0 | 22.20 | 19.77 | 19.22 | 22.77 |
+| Citations 0 | 1,357.05 | 1,080.38 | 111.70 | 98.25 |
+| Citations 64 | 171.59 | 147.66 | 76.60 | 73.68 |
+| Uniform 1M 0 | 3,750.45 | 3,716.98 | 144.26 | 155.36 |
+| Repeated 1M 0 | 675.17 | 79.60 | 604.38 | 80.95 |
+| Skew 1M 0 | 5,628.16 | 5,289.90 | 206.86 | 214.36 |
+| Tagged 1M 0 | 271.70 | 275.59 | 279.28 | 285.69 |
+
+At zero charge on citations the bound leaves one solve out of 16.
+On repeated data sharing collapses 999,023 rewards to 1,025, yet
+the ultimate guard keeps A47's 2,296-byte image. Uniform and skew
+need zero flows and one direct witness each. Uniform shares just 18
+rewards out of 658,072, paying extra table probes. The cut controls
+add overhead to an already expensive representation search. Against
+A47 without that search, a faster planner can still lose.
+
+The combined 122-test run includes 475 additional settings comparing
+each depth and full output decisions against sequential cuts.
+Five additional independent configurations passed 262 cases apiece.
+
+[Scale screen](../bench/vldb/unified/succinct/results/cut-scale-a50.csv)
+used the accelerated builder, then reopened each image in a fresh process,
+tested every input triple and compared every emitted POS position with a
+separate full sort. All 21 million memberships and 21 million ordered
+positions passed, including the 1M skew case. On the 10M split graph both
+plans used automatic signed support. Each required one positive-label
+certificate and zero cuts out of 20 depths.
+
+| Charge | Moved edges | Image B | Build s | Builder RSS MB | Membership proof s | Scalar POS proof s |
+|---|---:|---:|---:|---:|---:|---:|
+| 512 | 2,000,000 | 25,639,800 | 1.74 | 836.9 | 11.37 | 17.75 |
+| 2,048 | 0 | 26,877,072 | 1.54 | 837.9 | 14.67 | 35.88 |
+
+The 512-byte charge moves 1,560 whole columns. It saves 1,237,272
+bytes but adds 0.20 s in this one shared-machine observation. POS
+verification charges equality checks per row and excludes the oracle
+sort. Both scalar routes are much slower than the A46 packet sweep on
+supported representations. Forward scans of this many detached columns
+remain unmeasured. This covers neither all six large scans on the new
+layout nor the full dictionary. No end-to-end throughput conclusion
+follows from the identifier timings.
+
+At `5202b057e` build the standard `main.rs` driver and run the first
+command. At `596b8617b` rebuild it with the independent POS check for
+the second. The 10M source is the same split graph used in A26–A48.
+
+```sh
+nice -n 16 python3 "$U/cut_panel.py" --data "$D" --builder "$BUILDER" \
+  --output NEW_CUT.csv
+nice -n 16 python3 "$U/cut_scale.py" --data "$D" --builder "$BUILDER" \
+  --output NEW_SCALE.csv
+```
+
+Omit all flags to audit the two archived ledgers.
