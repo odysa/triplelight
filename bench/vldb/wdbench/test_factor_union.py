@@ -5,6 +5,7 @@ import unittest
 
 from factor_fixtures import fixtures, graph
 from factor_race import SIZES, UNION, cases, schedule, trace
+from factor_race_report import compact, reduce
 from factor_union import access, additional, profiles, verify
 from factor_union_panel import validate
 
@@ -81,3 +82,18 @@ class Union(unittest.TestCase):
         self.assertEqual(cohort["assigned"], 94)
         self.assertEqual(sum(cohort["widths"].values()), 94)
         self.assertEqual(cohort["totals"]["single_or_multiple"], 115 + 94 - 2)
+
+    def test_archive_preserves_physical_losses_and_controls(self):
+        report = compact(reduce(FOLDER / "trials.jsonl.gz", UNION), UNION)
+        self.assertEqual(json.dumps(report, sort_keys=True, indent=2) + "\n", (FOLDER / "report.json").read_text())
+        self.assertEqual(report["source"], "bd18d79787550f946c0a81d0e51551a4e8a5ec5374c3558e11fc5dc35db6e144")
+        self.assertEqual(report["host"]["worker"]["revision"], "31b671b57574ee4898f886c9a3fcf35efbf18bb7")
+        for panel in report["panels"].values():
+            self.assertEqual(panel["outcomes"], {"ok": 1152})
+            self.assertEqual(len(panel["cases"]), 18)
+            self.assertEqual(panel["unions"]["cases"], 9)
+            self.assertEqual(panel["unions"]["versus_race"]["probes"]["fewer"], 9)
+            self.assertEqual(panel["cases"]["double_spike"]["probes"]["union"], 6)
+        large = report["panels"]["16384"]["cases"]
+        self.assertEqual(large["binary_overlap"]["initial"]["index_bytes"], [93073, 14086, 14086, 22474])
+        self.assertGreater(large["aligned"]["probes"]["union"], large["aligned"]["probes"]["direct"])
