@@ -18,6 +18,10 @@ struct Request {
     mask_words: usize,
     #[serde(default)]
     positions: bool,
+    #[serde(default)]
+    retire: bool,
+    #[serde(default)]
+    defer: bool,
     owner_keys: usize,
     records: usize,
 }
@@ -53,7 +57,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
     let nav = Navigator::prepare(&db, mode, request.mask_words, request.owner_keys, &mut prep);
     let prepare = now.elapsed().as_nanos();
     let mut out = json!({
-        "positions":request.positions, "schema":"fiber-reach-v2", "arm":Fibers::<J>::NAME, "size":stats(&db),
+        "retire":request.retire, "defer":request.defer, "positions":request.positions, "schema":"fiber-reach-v2", "arm":Fibers::<J>::NAME, "size":stats(&db),
         "projection":request.projection,"policy":request.policy,"open_ns":open,
         "prepare":{"ns":prepare,"work":work(prep.work),"mask_bytes":prep.mask_bytes,
             "retained":prep.retained_aliases,"positions":prep.positions,
@@ -67,6 +71,8 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
             } else {
                 nav
             };
+            let nav = if request.retire { nav.retire() } else { nav };
+            let nav = if request.defer { nav.defer() } else { nav };
             let mut counters = Stats::default();
             let now = Instant::now();
             let result = nav.count(
