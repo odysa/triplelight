@@ -34,19 +34,30 @@ class _Roster:
     """Fully expanded membership sets. Scan contiguous jumps instead of querying trees."""
 
     def __init__(self, policy, columns, arrivals, m, *, memo_stop=None, rank_stop=None,
-                 slot_width=31, slot_deny=False, election=None):
+                 slot_width=31, slot_deny=False, election=None, renewal=None,
+                 mode="any", seed=None, audit=None, retired=()):
         self.policy = policy
-        self._election = election
+        if mode not in ("any", "paid", "full") or (mode != "any" and policy != "switch"):
+            raise ValueError("unknown nomination mode")
+        self._mode = mode
+        self._audit = audit
+        self._unowned = set(columns) if mode == "full" else set()
+        self._observer = election if renewal is None else renewal
+        self._renewal = renewal
         if election is not None and policy != "reset":
             raise ValueError("experimental elections require an unmodified roster")
+        if renewal is not None and (policy != "deficit" or slot_deny or rank_stop):
+            raise ValueError("renewal assumes a fully funded deficit experiment")
         self._columns = columns
         self._n = len(columns)
-        self.gone = set()
+        self.gone = set(retired)
+        self._population = self._n + len(self.gone)
         self._after = {next(iter(arrivals.right[t])): i + 1 for i, t in enumerate(columns)}
         self._owners = {}
         self._promoted = {}
         self._support = defaultdict(set)
-        self._dense = set()
+        self._dense = {}
+        self._reverse = arrivals.right
         self._postings = 0
         self._pointers = defaultdict(_Pointers)
         self._mask = None
@@ -54,7 +65,9 @@ class _Roster:
         self._rank_stop = rank_stop
         self._exposures = 0
         if policy in PACKED:
-            if policy in POLICIES:
+            if renewal is not None:
+                self._mask = renewal
+            elif policy in POLICIES:
                 labels = (next(iter(row)) for row in arrivals.left.values() if row)
                 self._mask = Remap(self._n, policy, width=slot_width, deny=slot_deny,
                                    labels=labels, election=election)
@@ -62,7 +75,6 @@ class _Roster:
                 plan = "fold" if policy == "switch" else policy
                 self._mask = Masks(self._n, plan, stop_after=memo_stop)
             self._pos = {t: j for j, t in enumerate(columns)}
-            self._reverse = arrivals.right
         self.fields = Counter(contact_group_skips=0, contact_direct_skips=0, contact_paid=0,
                               contact_local_hops=0, contact_ordinal_checks=0,
                               contact_index_bytes=_index(m, self._n, len(self._after), policy))
@@ -70,17 +82,39 @@ class _Roster:
             for field in ("assignments", "cached_new", "conflicts", "order", "jumps",
                           "alternations", "full", "locks", "dense_jumps"):
                 self.fields["rank_" + field] = 0
+            if seed is not None:
+                self._promoted.update(seed.ranks)
+                self._support.update({v: set() for v in seed.ranks})
+                self._owners.update(seed.owners)
+                self._unowned.difference_update(self._owners)
+                for t, rank in self._owners.items():
+                    self._mask.change(self._pos[t], rank)
+                self.fields["rank_assignments"] = len(seed.owners)
+            # Keep retired hits for the original universal and dense
+            # thresholds, without listing them for future assignment.
+            for t in sorted(self.gone):
+                for v in arrivals.right[t]:
+                    if self._expose():
+                        self._support[v].add(t)
+            if self.gone:
+                for v, support in self._support.items():
+                    if 2 * len(support) >= self._population:
+                        # A retired-only label can still occupy the
+                        # first lock and block later dense witnesses.
+                        self._dense[v] = set()
             for t in columns:
                 for v in arrivals.right[t]:
                     self._hit(t, v)
 
     def retire(self, t):
         self.gone.add(t)
+        self._unowned.discard(t)
         if self._mask:
             self._mask.change(self._pos[t], None)
 
     def _assign(self, t, v):
         self._owners[t] = self._promoted[v]
+        self._unowned.discard(t)
         self.fields["rank_assignments"] += 1
         if self._mask:
             self._mask.change(self._pos[t], self._promoted[v])
@@ -90,15 +124,20 @@ class _Roster:
             return self._mask.code(rank) is not None
         return rank <= 31
 
-    def _hit(self, t, v):
-        if self._mask:
-            self._mask.mark(self._pos[t], v)
+    def _expose(self):
         if self._limited:
-            return
+            return False
         self._exposures += 1
         if self._exposures == self._rank_stop:
             self.fields["rank_limited_at"] = self._exposures
             self._limited = True
+            return False
+        return True
+
+    def _hit(self, t, v):
+        if self._mask:
+            self._mask.mark(self._pos[t], v)
+        if not self._expose():
             return
         if t not in self._owners:
             if v in self._promoted:
@@ -108,14 +147,19 @@ class _Roster:
             else:
                 self._postings += 1
         self._support[v].add(t)
-        if (self.policy in ("dense", "runs", "bits", *PACKED) and self._n > 1
-                and 2 * len(self._support[v]) >= self._n):
-            self._dense.add(v)
+        if v in self._dense:
+            self._dense[v].add(t)
+        elif (self.policy in ("dense", "runs", "bits", *PACKED) and self._population > 1
+              and 2 * len(self._support[v]) >= self._population):
+            # A layer sees retained evidence in *all* columns at birth.
+            # If priming later stalls, it can contain more than the
+            # directory count used for the universal test.
+            self._dense[v] = {u for u in self._columns if v in self._reverse[u]}
 
     def _cover(self, v):
         if self.policy in ("prefix", "double") or self._full or self._released:
             return
-        if len(self._support.get(v, ())) == self._n:
+        if len(self._support.get(v, ())) == self._population:
             self.fields["rank_full"] += 1
             self._full = True
         elif self._lock is None and v in self._dense:
@@ -123,6 +167,8 @@ class _Roster:
             self.fields["rank_locks"] += 1
 
     def start(self, row):
+        if self._renewal is not None:
+            self._renewal.start(next(iter(row)))
         self._full = False
         self._pending = None
         self._lock = None
@@ -151,8 +197,8 @@ class _Roster:
                 end += 1
             present = set(range(1, end))
         if rank in present:
-            if self._election is not None:
-                self._election.missed(s, rank)
+            if self._observer is not None:
+                self._observer.missed(s, rank)
             if self.policy in ("bits", *PACKED):
                 present = {k for k in present if self._encoded(k)}
             elif self.policy == "runs":
@@ -172,16 +218,19 @@ class _Roster:
                 self._until += 1
             self._after_rank = self._until
             return True
-        if self._lock is not None and t in self._support[self._lock]:
+        if t not in self._unowned and (self._full or self._lock is not None and t in self._dense[self._lock]):
             self.fields["rank_dense_jumps"] += 1
             self._until = j + 1
-            while self._until < self._n and self._columns[self._until] in self._support[self._lock]:
+            while self._until < self._n:
+                u = self._columns[self._until]
+                if u in self._unowned or not self._full and u not in self._dense[self._lock]:
+                    break
                 self._until += 1
             return True
         return False
 
     def visit(self, s, f, j, t, values):
-        if self._full or j < self._until:
+        if j < self._until or self._full and not self._unowned:
             return False
         memo = self._mask and (self.policy != "switch" or self.fields["rank_alternations"] > 0)
         if memo and not self._released:
@@ -190,6 +239,11 @@ class _Roster:
                 self._pending = self._mask.successor(j, f, ranks)
                 for k in range(j, self._n):
                     column = self._columns[k]
+                    if self._renewal is not None and self._renewal.passive(k):
+                        if (column not in self.gone and f not in self._reverse[column]
+                                and column != f and s not in self._reverse[column]):
+                            raise ArithmeticError("unsupported permanent local deletion")
+                        continue
                     if (column not in self.gone and f not in self._reverse[column]
                             and self._owners.get(column) not in ranks):
                         if k != self._pending:
@@ -257,7 +311,7 @@ class _Roster:
             if not paid:
                 reached = any(r == self._owners[t] and v in row for v, r in self._promoted.items())
                 self.fields["rank_order" if reached else "rank_conflicts"] += 1
-        else:
+        elif paid or self._mode != "paid":
             v = min(common)
             if v in self._promoted:
                 raise ArithmeticError("duplicate promotion")
@@ -272,6 +326,9 @@ class _Roster:
     def finish(self):
         for layer in self._pointers.values():
             layer.stop(self._n)
+        if self._audit is not None:
+            active = {t: rank for t, rank in self._owners.items() if t not in self.gone}
+            self._audit(dict(self._promoted), active)
 
     def summarize(self):
         if self._mask:
@@ -297,16 +354,29 @@ class _Roster:
         return self.fields
 
 
-def replay(job, rows, columns, closure, policy, *, release=None, **limits):
+def replay(job, rows, columns, closure, policy, *, release=None, renewal=None, carried=None,
+           refusal=None, release_at=None, **limits):
     seen = _Observed(job)
     buckets = {}
     for t in columns:
         if seen.right[t]:
             buckets.setdefault(next(iter(seen.right[t])), []).append(t)
     ordered = [t for bucket in buckets.values() for t in bucket]
-    roster = _Roster(policy, ordered, seen, len(rows), **limits)
-    opened = [s for s in rows if seen.left.get(s)]
     prepaid = Counter()
+    if carried is not None:
+        # Preserve original bucket order even if a retired column was
+        # its group's earliest member. Whole-row replacements still
+        # project onto *all* target IDs, including retired columns.
+        expired, credits = carried
+        ordered = [t for t in ordered if t not in expired]
+        prepaid.update(credits)
+    opened = [s for s in rows if seen.left.get(s)]
+    if renewal is not None:
+        if release is not None:
+            raise ValueError("renewal assumes an uninterrupted rank directory")
+        labels = [next(iter(seen.left[s])) for s in opened]
+        renewal.install(opened, labels, ordered, limits.get("slot_width", 31))
+    roster = _Roster(policy, ordered, seen, len(rows), renewal=renewal, **limits)
     fields = Counter(preclosed=0, closed_rows=0, closed_columns=0, forward_pairs=0,
                      future_pairs=0, replaced_pairs=0, negative_pairs=0)
 
@@ -346,11 +416,27 @@ def replay(job, rows, columns, closure, policy, *, release=None, **limits):
                 continue
             a, b = len(row), len(values)
             start = len(job.events)
-            if len(visits) == release:
-                roster.release(len(visits), start)
             decision = job.resolve(key)
             if decision[-1] != expected:
                 raise ArithmeticError("explicit decision disagrees with closure")
+            if len(visits) == release:
+                instant = start if release_at is None else release_at
+                if instant != start and (not start < instant < len(job.events)
+                                         or job.events[instant][3] != "fr"[job.anchor]):
+                    raise ArithmeticError("release is neither at entry nor before a paid round")
+                roster.release(len(visits), instant)
+            if refusal is not None and len(job.events) > refusal:
+                if (not start < refusal or job.events[refusal - 1][0] != job.events[refusal][0]
+                        or job.events[refusal - 1][3] != "fr"[job.anchor]):
+                    raise ArithmeticError("expected refusal inside a paired round")
+                # Reconstruct the unlimited paired round first. Refusal
+                # leaves its demand visited but never advances the counters
+                # charged only at a completed decision.
+                job.rounds = job.events[refusal - 1][0]
+                del job.events[refusal:]
+                charges = roster.summarize()
+                charges.update({"contact_" + k: v for k, v in fields.items()})
+                return visits, decisions, charges
             seen.feed(job.events)
             paid = len(job.events) != start
             roster.observe(s, t, values, list(row)[a:] if paid else (), list(values)[b:] if paid else (),

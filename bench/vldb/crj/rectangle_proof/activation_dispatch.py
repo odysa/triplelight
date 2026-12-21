@@ -29,6 +29,9 @@ class _Observed:
                 self._serial += role == self._reverse
         self._next = len(events)
 
+    def watermark(self):
+        return self._serial
+
 
 class _Pointers:
     """Account for compressed hops while checking even jumped-over cells."""
