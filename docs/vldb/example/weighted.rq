@@ -1,0 +1,9 @@
+SELECT (COUNT(*) AS ?count) WHERE {
+  ?s <urn:a> <urn:A> .
+  ?s <urn:b> <urn:B> .
+  ?s <urn:c> <urn:C> .
+  ?t <urn:d> <urn:D> .
+  ?s <urn:left> ?l .
+  ?t <urn:right> ?r .
+  ?s <urn:edge>+ ?t .
+}
