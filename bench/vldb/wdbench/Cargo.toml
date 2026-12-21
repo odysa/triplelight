@@ -12,6 +12,7 @@ default-run = "wdbench-ids"
 owned = []
 burst = []
 runtime-probe = []
+component = []
 spool = ["dep:sha2"]
 
 [[bin]]
@@ -28,6 +29,11 @@ required-features = ["burst"]
 name = "wdbench-export"
 path = "src/bin/wdbench-export.rs"
 required-features = ["spool"]
+
+[[bin]]
+name = "wdbench-component"
+path = "src/bin/wdbench-component.rs"
+required-features = ["component"]
 
 [dependencies]
 sha2 = { version = "=0.11.1", optional = true }
