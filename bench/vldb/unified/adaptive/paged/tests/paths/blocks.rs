@@ -111,6 +111,10 @@ fn all_three_node_graphs_and_every_physical_block_subset() {
                     (Billing::Paired, Expansion::Neighbors),
                     (Billing::Shared, Expansion::Neighbors),
                     (Billing::Shared, Expansion::Exact),
+                    (Billing::Prune, Expansion::Neighbors),
+                    (Billing::Choose, Expansion::Neighbors),
+                    (Billing::Choose, Expansion::Exact),
+                    (Billing::Forced, Expansion::Neighbors),
                 ] {
                     let mut t = Traffic::default();
                     let mut reader = Archive::open(Cursor::new(&image), &mut t).unwrap();

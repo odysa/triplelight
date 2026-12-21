@@ -15,6 +15,9 @@ pub(crate) enum Billing {
     Matched,
     Paired,
     Shared,
+    Prune,
+    Choose,
+    Forced,
 }
 
 #[derive(Default)]
@@ -164,7 +167,7 @@ impl Request {
         if self.billing == Billing::Matched {
             offers.into_iter().map(|o| o.span).collect()
         } else {
-            credit.select(&offers, &self.pairs, self.billing == Billing::Shared, epoch)
+            credit.select(&offers, &self.pairs, self.billing, epoch)
         }
     }
 }

@@ -27,9 +27,10 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
     assert!(tail.is_empty());
     let pairs: Vec<_> = rows.iter().map(|r| [number(r), number(&r[8..])]).collect();
     let expansion = match method {
-        "reach_neighbors" | "reach_cache" | "reach_pair" | "reach_shared" => Expansion::Neighbors,
+        "reach_neighbors" | "reach_cache" | "reach_pair" | "reach_shared" | "reach_prune"
+        | "reach_choose" | "reach_forced" => Expansion::Neighbors,
         "reach_split" => Expansion::Split,
-        "reach_exact" | "reach_packed" => Expansion::Exact,
+        "reach_exact" | "reach_packed" | "reach_fold" => Expansion::Exact,
         "reach_density" | "reach_serial" => Expansion::Density,
         _ => unreachable!(),
     };
@@ -52,6 +53,9 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
         "reach_cache" => Some(Billing::Matched),
         "reach_pair" => Some(Billing::Paired),
         "reach_shared" | "reach_packed" => Some(Billing::Shared),
+        "reach_prune" => Some(Billing::Prune),
+        "reach_choose" | "reach_fold" => Some(Billing::Choose),
+        "reach_forced" => Some(Billing::Forced),
         _ => None,
     };
     let (accepted, flow, rounds, epochs) = if let Some(plan) = billing {

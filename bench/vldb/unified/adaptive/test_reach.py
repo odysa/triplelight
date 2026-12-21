@@ -82,3 +82,16 @@ class Certificates(TestCase):
                 if cache["case"]=="citations" and mode=="auto":
                     self.assertGreater(shared["layers"],2*132)
                     self.assertLess(shared["bytes"],cache["bytes"])
+
+    def test_inclusion_minimal_can_still_buy_too_many_bytes(self):
+        from types import SimpleNamespace
+        from block_model import delay
+        class Three:
+            tree = [SimpleNamespace(length=x) for x in (9,5,5)]
+            @staticmethod
+            def cost(mask):
+                return sum(x.length for i,x in enumerate(Three.tree) if mask>>i&1)
+        front = [{0:1},{0:6}]
+        # Either the 9-byte block or both 5-byte blocks suffice.
+        self.assertEqual(delay(Three,7,7,front,[(0,0)],False),6)
+        self.assertEqual(delay(Three,7,7,front,[(0,0)],True),1)
