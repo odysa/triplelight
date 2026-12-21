@@ -1,0 +1,2771 @@
+{
+  "diagonal": {
+    "cells": 104424,
+    "inputs": 510
+  },
+  "lower": {
+    "10x10": {
+      "commits": 490000,
+      "forks": 2415,
+      "multiple_repairs": 4382,
+      "plays": 4900,
+      "prefix_checks": 43391,
+      "prices": [
+        [
+          0,
+          "139/70",
+          "139/70"
+        ],
+        [
+          1,
+          "69/35",
+          "69/35"
+        ],
+        [
+          2,
+          "35/18",
+          "68/35"
+        ],
+        [
+          3,
+          "17/9",
+          "66/35"
+        ],
+        [
+          4,
+          "9/5",
+          "62/35"
+        ],
+        [
+          5,
+          "5/3",
+          "54/35"
+        ],
+        [
+          6,
+          "3/2",
+          "38/35"
+        ],
+        [
+          7,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 4830,
+      "repairs": 13880,
+      "two_held": 92280,
+      "words": 70
+    },
+    "10x9": {
+      "commits": 441000,
+      "forks": 2415,
+      "multiple_repairs": 4382,
+      "plays": 4900,
+      "prefix_checks": 41103,
+      "prices": [
+        [
+          0,
+          "139/70",
+          "139/70"
+        ],
+        [
+          1,
+          "69/35",
+          "69/35"
+        ],
+        [
+          2,
+          "35/18",
+          "68/35"
+        ],
+        [
+          3,
+          "17/9",
+          "66/35"
+        ],
+        [
+          4,
+          "9/5",
+          "62/35"
+        ],
+        [
+          5,
+          "5/3",
+          "54/35"
+        ],
+        [
+          6,
+          "3/2",
+          "38/35"
+        ],
+        [
+          7,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 4830,
+      "repairs": 13880,
+      "two_held": 85340,
+      "words": 70
+    },
+    "17x5": {
+      "commits": 172125,
+      "forks": 990,
+      "multiple_repairs": 1660,
+      "plays": 2025,
+      "prefix_checks": 19350,
+      "prices": [
+        [
+          0,
+          "89/45",
+          "89/45"
+        ],
+        [
+          1,
+          "45/23",
+          "88/45"
+        ],
+        [
+          2,
+          "23/12",
+          "86/45"
+        ],
+        [
+          3,
+          "11/6",
+          "82/45"
+        ],
+        [
+          4,
+          "5/3",
+          "74/45"
+        ],
+        [
+          5,
+          "3/2",
+          "58/45"
+        ],
+        [
+          6,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 1980,
+      "repairs": 5964,
+      "two_held": 32400,
+      "words": 45
+    },
+    "1x2": {
+      "commits": 2,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "1x3": {
+      "commits": 3,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "1x4": {
+      "commits": 4,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "1x5": {
+      "commits": 5,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "1x6": {
+      "commits": 6,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "1x7": {
+      "commits": 7,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "1x8": {
+      "commits": 8,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "1x9": {
+      "commits": 9,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "2x1": {
+      "commits": 2,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "2x2": {
+      "commits": 4,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "2x3": {
+      "commits": 6,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "2x4": {
+      "commits": 8,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "2x5": {
+      "commits": 10,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "2x6": {
+      "commits": 12,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "2x7": {
+      "commits": 14,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "2x8": {
+      "commits": 16,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "2x9": {
+      "commits": 18,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "3x1": {
+      "commits": 3,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "3x2": {
+      "commits": 6,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "3x3": {
+      "commits": 36,
+      "forks": 1,
+      "multiple_repairs": 0,
+      "plays": 4,
+      "prefix_checks": 1,
+      "prices": [
+        [
+          0,
+          "3/2",
+          "3/2"
+        ],
+        [
+          1,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 2,
+      "repairs": 2,
+      "two_held": 4,
+      "words": 2
+    },
+    "3x4": {
+      "commits": 48,
+      "forks": 1,
+      "multiple_repairs": 0,
+      "plays": 4,
+      "prefix_checks": 1,
+      "prices": [
+        [
+          0,
+          "3/2",
+          "3/2"
+        ],
+        [
+          1,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 2,
+      "repairs": 2,
+      "two_held": 5,
+      "words": 2
+    },
+    "3x5": {
+      "commits": 135,
+      "forks": 3,
+      "multiple_repairs": 1,
+      "plays": 9,
+      "prefix_checks": 9,
+      "prices": [
+        [
+          0,
+          "5/3",
+          "5/3"
+        ],
+        [
+          1,
+          "3/2",
+          "4/3"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 6,
+      "repairs": 7,
+      "two_held": 18,
+      "words": 3
+    },
+    "3x6": {
+      "commits": 162,
+      "forks": 3,
+      "multiple_repairs": 1,
+      "plays": 9,
+      "prefix_checks": 9,
+      "prices": [
+        [
+          0,
+          "5/3",
+          "5/3"
+        ],
+        [
+          1,
+          "3/2",
+          "4/3"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 6,
+      "repairs": 7,
+      "two_held": 21,
+      "words": 3
+    },
+    "3x7": {
+      "commits": 336,
+      "forks": 6,
+      "multiple_repairs": 3,
+      "plays": 16,
+      "prefix_checks": 30,
+      "prices": [
+        [
+          0,
+          "7/4",
+          "7/4"
+        ],
+        [
+          1,
+          "3/2",
+          "3/2"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 12,
+      "repairs": 16,
+      "two_held": 48,
+      "words": 4
+    },
+    "3x8": {
+      "commits": 384,
+      "forks": 6,
+      "multiple_repairs": 3,
+      "plays": 16,
+      "prefix_checks": 30,
+      "prices": [
+        [
+          0,
+          "7/4",
+          "7/4"
+        ],
+        [
+          1,
+          "3/2",
+          "3/2"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 12,
+      "repairs": 16,
+      "two_held": 54,
+      "words": 4
+    },
+    "3x9": {
+      "commits": 675,
+      "forks": 10,
+      "multiple_repairs": 6,
+      "plays": 25,
+      "prefix_checks": 70,
+      "prices": [
+        [
+          0,
+          "9/5",
+          "9/5"
+        ],
+        [
+          1,
+          "5/3",
+          "8/5"
+        ],
+        [
+          2,
+          "3/2",
+          "6/5"
+        ],
+        [
+          3,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 20,
+      "repairs": 30,
+      "two_held": 100,
+      "words": 5
+    },
+    "4x1": {
+      "commits": 4,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "4x2": {
+      "commits": 8,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "4x3": {
+      "commits": 48,
+      "forks": 1,
+      "multiple_repairs": 0,
+      "plays": 4,
+      "prefix_checks": 1,
+      "prices": [
+        [
+          0,
+          "3/2",
+          "3/2"
+        ],
+        [
+          1,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 2,
+      "repairs": 2,
+      "two_held": 5,
+      "words": 2
+    },
+    "4x4": {
+      "commits": 64,
+      "forks": 1,
+      "multiple_repairs": 0,
+      "plays": 4,
+      "prefix_checks": 1,
+      "prices": [
+        [
+          0,
+          "3/2",
+          "3/2"
+        ],
+        [
+          1,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 2,
+      "repairs": 2,
+      "two_held": 6,
+      "words": 2
+    },
+    "4x5": {
+      "commits": 180,
+      "forks": 3,
+      "multiple_repairs": 1,
+      "plays": 9,
+      "prefix_checks": 11,
+      "prices": [
+        [
+          0,
+          "5/3",
+          "5/3"
+        ],
+        [
+          1,
+          "3/2",
+          "4/3"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 6,
+      "repairs": 7,
+      "two_held": 22,
+      "words": 3
+    },
+    "4x6": {
+      "commits": 216,
+      "forks": 3,
+      "multiple_repairs": 1,
+      "plays": 9,
+      "prefix_checks": 11,
+      "prices": [
+        [
+          0,
+          "5/3",
+          "5/3"
+        ],
+        [
+          1,
+          "3/2",
+          "4/3"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 6,
+      "repairs": 7,
+      "two_held": 25,
+      "words": 3
+    },
+    "4x7": {
+      "commits": 448,
+      "forks": 6,
+      "multiple_repairs": 3,
+      "plays": 16,
+      "prefix_checks": 38,
+      "prices": [
+        [
+          0,
+          "7/4",
+          "7/4"
+        ],
+        [
+          1,
+          "3/2",
+          "3/2"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 12,
+      "repairs": 16,
+      "two_held": 58,
+      "words": 4
+    },
+    "4x8": {
+      "commits": 512,
+      "forks": 6,
+      "multiple_repairs": 3,
+      "plays": 16,
+      "prefix_checks": 38,
+      "prices": [
+        [
+          0,
+          "7/4",
+          "7/4"
+        ],
+        [
+          1,
+          "3/2",
+          "3/2"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 12,
+      "repairs": 16,
+      "two_held": 64,
+      "words": 4
+    },
+    "4x9": {
+      "commits": 900,
+      "forks": 10,
+      "multiple_repairs": 6,
+      "plays": 25,
+      "prefix_checks": 90,
+      "prices": [
+        [
+          0,
+          "9/5",
+          "9/5"
+        ],
+        [
+          1,
+          "5/3",
+          "8/5"
+        ],
+        [
+          2,
+          "3/2",
+          "6/5"
+        ],
+        [
+          3,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 20,
+      "repairs": 30,
+      "two_held": 120,
+      "words": 5
+    },
+    "5x1": {
+      "commits": 5,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "5x17": {
+      "commits": 172125,
+      "forks": 990,
+      "multiple_repairs": 1660,
+      "plays": 2025,
+      "prefix_checks": 19350,
+      "prices": [
+        [
+          0,
+          "89/45",
+          "89/45"
+        ],
+        [
+          1,
+          "45/23",
+          "88/45"
+        ],
+        [
+          2,
+          "23/12",
+          "86/45"
+        ],
+        [
+          3,
+          "11/6",
+          "82/45"
+        ],
+        [
+          4,
+          "5/3",
+          "74/45"
+        ],
+        [
+          5,
+          "3/2",
+          "58/45"
+        ],
+        [
+          6,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 1980,
+      "repairs": 5964,
+      "two_held": 32400,
+      "words": 45
+    },
+    "5x2": {
+      "commits": 10,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "5x3": {
+      "commits": 135,
+      "forks": 3,
+      "multiple_repairs": 1,
+      "plays": 9,
+      "prefix_checks": 9,
+      "prices": [
+        [
+          0,
+          "5/3",
+          "5/3"
+        ],
+        [
+          1,
+          "3/2",
+          "4/3"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 6,
+      "repairs": 7,
+      "two_held": 18,
+      "words": 3
+    },
+    "5x4": {
+      "commits": 180,
+      "forks": 3,
+      "multiple_repairs": 1,
+      "plays": 9,
+      "prefix_checks": 11,
+      "prices": [
+        [
+          0,
+          "5/3",
+          "5/3"
+        ],
+        [
+          1,
+          "3/2",
+          "4/3"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 6,
+      "repairs": 7,
+      "two_held": 22,
+      "words": 3
+    },
+    "5x5": {
+      "commits": 900,
+      "forks": 15,
+      "multiple_repairs": 14,
+      "plays": 36,
+      "prefix_checks": 87,
+      "prices": [
+        [
+          0,
+          "11/6",
+          "11/6"
+        ],
+        [
+          1,
+          "5/3",
+          "5/3"
+        ],
+        [
+          2,
+          "3/2",
+          "4/3"
+        ],
+        [
+          3,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 30,
+      "repairs": 44,
+      "two_held": 144,
+      "words": 6
+    },
+    "5x6": {
+      "commits": 1080,
+      "forks": 15,
+      "multiple_repairs": 14,
+      "plays": 36,
+      "prefix_checks": 95,
+      "prices": [
+        [
+          0,
+          "11/6",
+          "11/6"
+        ],
+        [
+          1,
+          "5/3",
+          "5/3"
+        ],
+        [
+          2,
+          "3/2",
+          "4/3"
+        ],
+        [
+          3,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 30,
+      "repairs": 44,
+      "two_held": 166,
+      "words": 6
+    },
+    "5x7": {
+      "commits": 3500,
+      "forks": 45,
+      "multiple_repairs": 55,
+      "plays": 100,
+      "prefix_checks": 375,
+      "prices": [
+        [
+          0,
+          "19/10",
+          "19/10"
+        ],
+        [
+          1,
+          "9/5",
+          "9/5"
+        ],
+        [
+          2,
+          "5/3",
+          "8/5"
+        ],
+        [
+          3,
+          "3/2",
+          "6/5"
+        ],
+        [
+          4,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 90,
+      "repairs": 157,
+      "two_held": 600,
+      "words": 10
+    },
+    "5x8": {
+      "commits": 4000,
+      "forks": 45,
+      "multiple_repairs": 55,
+      "plays": 100,
+      "prefix_checks": 395,
+      "prices": [
+        [
+          0,
+          "19/10",
+          "19/10"
+        ],
+        [
+          1,
+          "9/5",
+          "9/5"
+        ],
+        [
+          2,
+          "5/3",
+          "8/5"
+        ],
+        [
+          3,
+          "3/2",
+          "6/5"
+        ],
+        [
+          4,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 90,
+      "repairs": 157,
+      "two_held": 670,
+      "words": 10
+    },
+    "5x9": {
+      "commits": 10125,
+      "forks": 105,
+      "multiple_repairs": 146,
+      "plays": 225,
+      "prefix_checks": 1125,
+      "prices": [
+        [
+          0,
+          "29/15",
+          "29/15"
+        ],
+        [
+          1,
+          "15/8",
+          "28/15"
+        ],
+        [
+          2,
+          "7/4",
+          "26/15"
+        ],
+        [
+          3,
+          "3/2",
+          "22/15"
+        ],
+        [
+          4,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 210,
+      "repairs": 422,
+      "two_held": 1800,
+      "words": 15
+    },
+    "6x1": {
+      "commits": 6,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "6x2": {
+      "commits": 12,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "6x3": {
+      "commits": 162,
+      "forks": 3,
+      "multiple_repairs": 1,
+      "plays": 9,
+      "prefix_checks": 9,
+      "prices": [
+        [
+          0,
+          "5/3",
+          "5/3"
+        ],
+        [
+          1,
+          "3/2",
+          "4/3"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 6,
+      "repairs": 7,
+      "two_held": 21,
+      "words": 3
+    },
+    "6x4": {
+      "commits": 216,
+      "forks": 3,
+      "multiple_repairs": 1,
+      "plays": 9,
+      "prefix_checks": 11,
+      "prices": [
+        [
+          0,
+          "5/3",
+          "5/3"
+        ],
+        [
+          1,
+          "3/2",
+          "4/3"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 6,
+      "repairs": 7,
+      "two_held": 25,
+      "words": 3
+    },
+    "6x5": {
+      "commits": 1080,
+      "forks": 15,
+      "multiple_repairs": 14,
+      "plays": 36,
+      "prefix_checks": 95,
+      "prices": [
+        [
+          0,
+          "11/6",
+          "11/6"
+        ],
+        [
+          1,
+          "5/3",
+          "5/3"
+        ],
+        [
+          2,
+          "3/2",
+          "4/3"
+        ],
+        [
+          3,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 30,
+      "repairs": 44,
+      "two_held": 166,
+      "words": 6
+    },
+    "6x6": {
+      "commits": 1296,
+      "forks": 15,
+      "multiple_repairs": 14,
+      "plays": 36,
+      "prefix_checks": 103,
+      "prices": [
+        [
+          0,
+          "11/6",
+          "11/6"
+        ],
+        [
+          1,
+          "5/3",
+          "5/3"
+        ],
+        [
+          2,
+          "3/2",
+          "4/3"
+        ],
+        [
+          3,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 30,
+      "repairs": 44,
+      "two_held": 188,
+      "words": 6
+    },
+    "6x7": {
+      "commits": 4200,
+      "forks": 45,
+      "multiple_repairs": 55,
+      "plays": 100,
+      "prefix_checks": 421,
+      "prices": [
+        [
+          0,
+          "19/10",
+          "19/10"
+        ],
+        [
+          1,
+          "9/5",
+          "9/5"
+        ],
+        [
+          2,
+          "5/3",
+          "8/5"
+        ],
+        [
+          3,
+          "3/2",
+          "6/5"
+        ],
+        [
+          4,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 90,
+      "repairs": 157,
+      "two_held": 687,
+      "words": 10
+    },
+    "6x8": {
+      "commits": 4800,
+      "forks": 45,
+      "multiple_repairs": 55,
+      "plays": 100,
+      "prefix_checks": 441,
+      "prices": [
+        [
+          0,
+          "19/10",
+          "19/10"
+        ],
+        [
+          1,
+          "9/5",
+          "9/5"
+        ],
+        [
+          2,
+          "5/3",
+          "8/5"
+        ],
+        [
+          3,
+          "3/2",
+          "6/5"
+        ],
+        [
+          4,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 90,
+      "repairs": 157,
+      "two_held": 757,
+      "words": 10
+    },
+    "6x9": {
+      "commits": 12150,
+      "forks": 105,
+      "multiple_repairs": 146,
+      "plays": 225,
+      "prefix_checks": 1281,
+      "prices": [
+        [
+          0,
+          "29/15",
+          "29/15"
+        ],
+        [
+          1,
+          "15/8",
+          "28/15"
+        ],
+        [
+          2,
+          "7/4",
+          "26/15"
+        ],
+        [
+          3,
+          "3/2",
+          "22/15"
+        ],
+        [
+          4,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 210,
+      "repairs": 422,
+      "two_held": 2052,
+      "words": 15
+    },
+    "7x1": {
+      "commits": 7,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "7x2": {
+      "commits": 14,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "7x3": {
+      "commits": 336,
+      "forks": 6,
+      "multiple_repairs": 3,
+      "plays": 16,
+      "prefix_checks": 30,
+      "prices": [
+        [
+          0,
+          "7/4",
+          "7/4"
+        ],
+        [
+          1,
+          "3/2",
+          "3/2"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 12,
+      "repairs": 16,
+      "two_held": 48,
+      "words": 4
+    },
+    "7x4": {
+      "commits": 448,
+      "forks": 6,
+      "multiple_repairs": 3,
+      "plays": 16,
+      "prefix_checks": 38,
+      "prices": [
+        [
+          0,
+          "7/4",
+          "7/4"
+        ],
+        [
+          1,
+          "3/2",
+          "3/2"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 12,
+      "repairs": 16,
+      "two_held": 58,
+      "words": 4
+    },
+    "7x5": {
+      "commits": 3500,
+      "forks": 45,
+      "multiple_repairs": 55,
+      "plays": 100,
+      "prefix_checks": 375,
+      "prices": [
+        [
+          0,
+          "19/10",
+          "19/10"
+        ],
+        [
+          1,
+          "9/5",
+          "9/5"
+        ],
+        [
+          2,
+          "5/3",
+          "8/5"
+        ],
+        [
+          3,
+          "3/2",
+          "6/5"
+        ],
+        [
+          4,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 90,
+      "repairs": 157,
+      "two_held": 600,
+      "words": 10
+    },
+    "7x6": {
+      "commits": 4200,
+      "forks": 45,
+      "multiple_repairs": 55,
+      "plays": 100,
+      "prefix_checks": 421,
+      "prices": [
+        [
+          0,
+          "19/10",
+          "19/10"
+        ],
+        [
+          1,
+          "9/5",
+          "9/5"
+        ],
+        [
+          2,
+          "5/3",
+          "8/5"
+        ],
+        [
+          3,
+          "3/2",
+          "6/5"
+        ],
+        [
+          4,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 90,
+      "repairs": 157,
+      "two_held": 687,
+      "words": 10
+    },
+    "7x7": {
+      "commits": 19600,
+      "forks": 190,
+      "multiple_repairs": 290,
+      "plays": 400,
+      "prefix_checks": 2110,
+      "prices": [
+        [
+          0,
+          "39/20",
+          "39/20"
+        ],
+        [
+          1,
+          "19/10",
+          "19/10"
+        ],
+        [
+          2,
+          "9/5",
+          "9/5"
+        ],
+        [
+          3,
+          "5/3",
+          "8/5"
+        ],
+        [
+          4,
+          "3/2",
+          "6/5"
+        ],
+        [
+          5,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 380,
+      "repairs": 804,
+      "two_held": 3600,
+      "words": 20
+    },
+    "7x8": {
+      "commits": 22400,
+      "forks": 190,
+      "multiple_repairs": 290,
+      "plays": 400,
+      "prefix_checks": 2266,
+      "prices": [
+        [
+          0,
+          "39/20",
+          "39/20"
+        ],
+        [
+          1,
+          "19/10",
+          "19/10"
+        ],
+        [
+          2,
+          "9/5",
+          "9/5"
+        ],
+        [
+          3,
+          "5/3",
+          "8/5"
+        ],
+        [
+          4,
+          "3/2",
+          "6/5"
+        ],
+        [
+          5,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 380,
+      "repairs": 804,
+      "two_held": 4002,
+      "words": 20
+    },
+    "7x9": {
+      "commits": 77175,
+      "forks": 595,
+      "multiple_repairs": 1001,
+      "plays": 1225,
+      "prefix_checks": 8085,
+      "prices": [
+        [
+          0,
+          "69/35",
+          "69/35"
+        ],
+        [
+          1,
+          "35/18",
+          "68/35"
+        ],
+        [
+          2,
+          "17/9",
+          "66/35"
+        ],
+        [
+          3,
+          "9/5",
+          "62/35"
+        ],
+        [
+          4,
+          "5/3",
+          "54/35"
+        ],
+        [
+          5,
+          "3/2",
+          "38/35"
+        ],
+        [
+          6,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 1190,
+      "repairs": 2929,
+      "two_held": 14700,
+      "words": 35
+    },
+    "8x1": {
+      "commits": 8,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "8x2": {
+      "commits": 16,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "8x3": {
+      "commits": 384,
+      "forks": 6,
+      "multiple_repairs": 3,
+      "plays": 16,
+      "prefix_checks": 30,
+      "prices": [
+        [
+          0,
+          "7/4",
+          "7/4"
+        ],
+        [
+          1,
+          "3/2",
+          "3/2"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 12,
+      "repairs": 16,
+      "two_held": 54,
+      "words": 4
+    },
+    "8x4": {
+      "commits": 512,
+      "forks": 6,
+      "multiple_repairs": 3,
+      "plays": 16,
+      "prefix_checks": 38,
+      "prices": [
+        [
+          0,
+          "7/4",
+          "7/4"
+        ],
+        [
+          1,
+          "3/2",
+          "3/2"
+        ],
+        [
+          2,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 12,
+      "repairs": 16,
+      "two_held": 64,
+      "words": 4
+    },
+    "8x5": {
+      "commits": 4000,
+      "forks": 45,
+      "multiple_repairs": 55,
+      "plays": 100,
+      "prefix_checks": 395,
+      "prices": [
+        [
+          0,
+          "19/10",
+          "19/10"
+        ],
+        [
+          1,
+          "9/5",
+          "9/5"
+        ],
+        [
+          2,
+          "5/3",
+          "8/5"
+        ],
+        [
+          3,
+          "3/2",
+          "6/5"
+        ],
+        [
+          4,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 90,
+      "repairs": 157,
+      "two_held": 670,
+      "words": 10
+    },
+    "8x6": {
+      "commits": 4800,
+      "forks": 45,
+      "multiple_repairs": 55,
+      "plays": 100,
+      "prefix_checks": 441,
+      "prices": [
+        [
+          0,
+          "19/10",
+          "19/10"
+        ],
+        [
+          1,
+          "9/5",
+          "9/5"
+        ],
+        [
+          2,
+          "5/3",
+          "8/5"
+        ],
+        [
+          3,
+          "3/2",
+          "6/5"
+        ],
+        [
+          4,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 90,
+      "repairs": 157,
+      "two_held": 757,
+      "words": 10
+    },
+    "8x7": {
+      "commits": 22400,
+      "forks": 190,
+      "multiple_repairs": 290,
+      "plays": 400,
+      "prefix_checks": 2266,
+      "prices": [
+        [
+          0,
+          "39/20",
+          "39/20"
+        ],
+        [
+          1,
+          "19/10",
+          "19/10"
+        ],
+        [
+          2,
+          "9/5",
+          "9/5"
+        ],
+        [
+          3,
+          "5/3",
+          "8/5"
+        ],
+        [
+          4,
+          "3/2",
+          "6/5"
+        ],
+        [
+          5,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 380,
+      "repairs": 804,
+      "two_held": 4002,
+      "words": 20
+    },
+    "8x8": {
+      "commits": 25600,
+      "forks": 190,
+      "multiple_repairs": 290,
+      "plays": 400,
+      "prefix_checks": 2422,
+      "prices": [
+        [
+          0,
+          "39/20",
+          "39/20"
+        ],
+        [
+          1,
+          "19/10",
+          "19/10"
+        ],
+        [
+          2,
+          "9/5",
+          "9/5"
+        ],
+        [
+          3,
+          "5/3",
+          "8/5"
+        ],
+        [
+          4,
+          "3/2",
+          "6/5"
+        ],
+        [
+          5,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 380,
+      "repairs": 804,
+      "two_held": 4404,
+      "words": 20
+    },
+    "8x9": {
+      "commits": 88200,
+      "forks": 595,
+      "multiple_repairs": 1001,
+      "plays": 1225,
+      "prefix_checks": 8777,
+      "prices": [
+        [
+          0,
+          "69/35",
+          "69/35"
+        ],
+        [
+          1,
+          "35/18",
+          "68/35"
+        ],
+        [
+          2,
+          "17/9",
+          "66/35"
+        ],
+        [
+          3,
+          "9/5",
+          "62/35"
+        ],
+        [
+          4,
+          "5/3",
+          "54/35"
+        ],
+        [
+          5,
+          "3/2",
+          "38/35"
+        ],
+        [
+          6,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 1190,
+      "repairs": 2929,
+      "two_held": 16292,
+      "words": 35
+    },
+    "9x1": {
+      "commits": 9,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "9x10": {
+      "commits": 441000,
+      "forks": 2415,
+      "multiple_repairs": 4382,
+      "plays": 4900,
+      "prefix_checks": 41103,
+      "prices": [
+        [
+          0,
+          "139/70",
+          "139/70"
+        ],
+        [
+          1,
+          "69/35",
+          "69/35"
+        ],
+        [
+          2,
+          "35/18",
+          "68/35"
+        ],
+        [
+          3,
+          "17/9",
+          "66/35"
+        ],
+        [
+          4,
+          "9/5",
+          "62/35"
+        ],
+        [
+          5,
+          "5/3",
+          "54/35"
+        ],
+        [
+          6,
+          "3/2",
+          "38/35"
+        ],
+        [
+          7,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 4830,
+      "repairs": 13880,
+      "two_held": 85340,
+      "words": 70
+    },
+    "9x2": {
+      "commits": 18,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "prices": [
+        [
+          0,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "words": 1
+    },
+    "9x3": {
+      "commits": 675,
+      "forks": 10,
+      "multiple_repairs": 6,
+      "plays": 25,
+      "prefix_checks": 70,
+      "prices": [
+        [
+          0,
+          "9/5",
+          "9/5"
+        ],
+        [
+          1,
+          "5/3",
+          "8/5"
+        ],
+        [
+          2,
+          "3/2",
+          "6/5"
+        ],
+        [
+          3,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 20,
+      "repairs": 30,
+      "two_held": 100,
+      "words": 5
+    },
+    "9x4": {
+      "commits": 900,
+      "forks": 10,
+      "multiple_repairs": 6,
+      "plays": 25,
+      "prefix_checks": 90,
+      "prices": [
+        [
+          0,
+          "9/5",
+          "9/5"
+        ],
+        [
+          1,
+          "5/3",
+          "8/5"
+        ],
+        [
+          2,
+          "3/2",
+          "6/5"
+        ],
+        [
+          3,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 20,
+      "repairs": 30,
+      "two_held": 120,
+      "words": 5
+    },
+    "9x5": {
+      "commits": 10125,
+      "forks": 105,
+      "multiple_repairs": 146,
+      "plays": 225,
+      "prefix_checks": 1125,
+      "prices": [
+        [
+          0,
+          "29/15",
+          "29/15"
+        ],
+        [
+          1,
+          "15/8",
+          "28/15"
+        ],
+        [
+          2,
+          "7/4",
+          "26/15"
+        ],
+        [
+          3,
+          "3/2",
+          "22/15"
+        ],
+        [
+          4,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 210,
+      "repairs": 422,
+      "two_held": 1800,
+      "words": 15
+    },
+    "9x6": {
+      "commits": 12150,
+      "forks": 105,
+      "multiple_repairs": 146,
+      "plays": 225,
+      "prefix_checks": 1281,
+      "prices": [
+        [
+          0,
+          "29/15",
+          "29/15"
+        ],
+        [
+          1,
+          "15/8",
+          "28/15"
+        ],
+        [
+          2,
+          "7/4",
+          "26/15"
+        ],
+        [
+          3,
+          "3/2",
+          "22/15"
+        ],
+        [
+          4,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 210,
+      "repairs": 422,
+      "two_held": 2052,
+      "words": 15
+    },
+    "9x7": {
+      "commits": 77175,
+      "forks": 595,
+      "multiple_repairs": 1001,
+      "plays": 1225,
+      "prefix_checks": 8085,
+      "prices": [
+        [
+          0,
+          "69/35",
+          "69/35"
+        ],
+        [
+          1,
+          "35/18",
+          "68/35"
+        ],
+        [
+          2,
+          "17/9",
+          "66/35"
+        ],
+        [
+          3,
+          "9/5",
+          "62/35"
+        ],
+        [
+          4,
+          "5/3",
+          "54/35"
+        ],
+        [
+          5,
+          "3/2",
+          "38/35"
+        ],
+        [
+          6,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 1190,
+      "repairs": 2929,
+      "two_held": 14700,
+      "words": 35
+    },
+    "9x8": {
+      "commits": 88200,
+      "forks": 595,
+      "multiple_repairs": 1001,
+      "plays": 1225,
+      "prefix_checks": 8777,
+      "prices": [
+        [
+          0,
+          "69/35",
+          "69/35"
+        ],
+        [
+          1,
+          "35/18",
+          "68/35"
+        ],
+        [
+          2,
+          "17/9",
+          "66/35"
+        ],
+        [
+          3,
+          "9/5",
+          "62/35"
+        ],
+        [
+          4,
+          "5/3",
+          "54/35"
+        ],
+        [
+          5,
+          "3/2",
+          "38/35"
+        ],
+        [
+          6,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 1190,
+      "repairs": 2929,
+      "two_held": 16292,
+      "words": 35
+    },
+    "9x9": {
+      "commits": 396900,
+      "forks": 2415,
+      "multiple_repairs": 4382,
+      "plays": 4900,
+      "prefix_checks": 38815,
+      "prices": [
+        [
+          0,
+          "139/70",
+          "139/70"
+        ],
+        [
+          1,
+          "69/35",
+          "69/35"
+        ],
+        [
+          2,
+          "35/18",
+          "68/35"
+        ],
+        [
+          3,
+          "17/9",
+          "66/35"
+        ],
+        [
+          4,
+          "9/5",
+          "62/35"
+        ],
+        [
+          5,
+          "5/3",
+          "54/35"
+        ],
+        [
+          6,
+          "3/2",
+          "38/35"
+        ],
+        [
+          7,
+          "1",
+          "1"
+        ]
+      ],
+      "repaired": 4830,
+      "repairs": 13880,
+      "two_held": 78400,
+      "words": 70
+    }
+  },
+  "profiles": {
+    "11x1": {
+      "admitted": 1,
+      "commits": 11,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "profiles": 1,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 1
+    },
+    "11x2": {
+      "admitted": 2047,
+      "commits": 45034,
+      "multiple_repairs": 0,
+      "plays": 2047,
+      "profiles": 11264,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 2047
+    },
+    "1x1": {
+      "admitted": 1,
+      "all_ideals": 1,
+      "commits": 1,
+      "multiple_repairs": 0,
+      "optimal_paths": 1,
+      "plays": 1,
+      "profiles": 1,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 1
+    },
+    "1x11": {
+      "admitted": 1,
+      "commits": 11,
+      "multiple_repairs": 0,
+      "plays": 1,
+      "profiles": 1,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 1
+    },
+    "1x2": {
+      "admitted": 1,
+      "all_ideals": 1,
+      "commits": 2,
+      "multiple_repairs": 0,
+      "optimal_paths": 1,
+      "plays": 1,
+      "profiles": 1,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 1
+    },
+    "1x3": {
+      "admitted": 1,
+      "all_ideals": 1,
+      "commits": 3,
+      "multiple_repairs": 0,
+      "optimal_paths": 1,
+      "plays": 1,
+      "profiles": 1,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 1
+    },
+    "1x4": {
+      "admitted": 1,
+      "all_ideals": 1,
+      "commits": 4,
+      "multiple_repairs": 0,
+      "optimal_paths": 1,
+      "plays": 1,
+      "profiles": 1,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 1
+    },
+    "2x1": {
+      "admitted": 1,
+      "all_ideals": 1,
+      "commits": 2,
+      "multiple_repairs": 0,
+      "optimal_paths": 1,
+      "plays": 1,
+      "profiles": 1,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 1
+    },
+    "2x11": {
+      "admitted": 2047,
+      "commits": 45034,
+      "multiple_repairs": 0,
+      "plays": 2047,
+      "profiles": 11264,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 2047
+    },
+    "2x2": {
+      "admitted": 3,
+      "all_ideals": 4,
+      "commits": 12,
+      "multiple_repairs": 0,
+      "optimal_paths": 4,
+      "plays": 3,
+      "profiles": 4,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 3
+    },
+    "2x3": {
+      "admitted": 7,
+      "all_ideals": 12,
+      "commits": 42,
+      "multiple_repairs": 0,
+      "optimal_paths": 11,
+      "plays": 7,
+      "profiles": 12,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 7
+    },
+    "2x4": {
+      "admitted": 15,
+      "all_ideals": 32,
+      "commits": 120,
+      "multiple_repairs": 0,
+      "optimal_paths": 26,
+      "plays": 15,
+      "profiles": 32,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 15
+    },
+    "3x1": {
+      "admitted": 1,
+      "all_ideals": 1,
+      "commits": 3,
+      "multiple_repairs": 0,
+      "optimal_paths": 1,
+      "plays": 1,
+      "profiles": 1,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 1
+    },
+    "3x2": {
+      "admitted": 7,
+      "all_ideals": 12,
+      "commits": 42,
+      "multiple_repairs": 0,
+      "optimal_paths": 11,
+      "plays": 7,
+      "profiles": 12,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 7
+    },
+    "3x3": {
+      "admitted": 30,
+      "all_ideals": 81,
+      "commits": 540,
+      "multiple_repairs": 0,
+      "optimal_paths": 66,
+      "plays": 60,
+      "profiles": 81,
+      "repaired": 10,
+      "repairs": 10,
+      "two_held": 12,
+      "unique": 10
+    },
+    "3x4": {
+      "admitted": 108,
+      "all_ideals": 432,
+      "commits": 2592,
+      "multiple_repairs": 0,
+      "optimal_paths": 302,
+      "plays": 216,
+      "profiles": 432,
+      "repaired": 52,
+      "repairs": 52,
+      "two_held": 78,
+      "unique": 52
+    },
+    "3x5": {
+      "admitted": 359,
+      "all_ideals": 2025,
+      "commits": 16155,
+      "multiple_repairs": 15,
+      "optimal_paths": 1191,
+      "plays": 1077,
+      "profiles": 2025,
+      "repaired": 345,
+      "repairs": 360,
+      "two_held": 574,
+      "unique": 91
+    },
+    "3x7": {
+      "admitted": 3568,
+      "commits": 299712,
+      "multiple_repairs": 1161,
+      "plays": 14272,
+      "profiles": 35721,
+      "repaired": 6474,
+      "repairs": 7672,
+      "two_held": 14520,
+      "unique": 826
+    },
+    "4x1": {
+      "admitted": 1,
+      "all_ideals": 1,
+      "commits": 4,
+      "multiple_repairs": 0,
+      "optimal_paths": 1,
+      "plays": 1,
+      "profiles": 1,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 1
+    },
+    "4x2": {
+      "admitted": 15,
+      "all_ideals": 32,
+      "commits": 120,
+      "multiple_repairs": 0,
+      "optimal_paths": 26,
+      "plays": 15,
+      "profiles": 32,
+      "repaired": 0,
+      "repairs": 0,
+      "two_held": 0,
+      "unique": 15
+    },
+    "4x3": {
+      "admitted": 108,
+      "all_ideals": 432,
+      "commits": 2592,
+      "multiple_repairs": 0,
+      "optimal_paths": 302,
+      "plays": 216,
+      "profiles": 432,
+      "repaired": 52,
+      "repairs": 52,
+      "two_held": 78,
+      "unique": 52
+    },
+    "4x4": {
+      "admitted": 594,
+      "all_ideals": 4096,
+      "commits": 19008,
+      "multiple_repairs": 0,
+      "optimal_paths": 2416,
+      "plays": 1188,
+      "profiles": 4096,
+      "repaired": 286,
+      "repairs": 286,
+      "two_held": 570,
+      "unique": 286
+    },
+    "4x5": {
+      "admitted": 2875,
+      "commits": 172500,
+      "multiple_repairs": 47,
+      "plays": 8625,
+      "profiles": 32000,
+      "repaired": 2950,
+      "repairs": 2997,
+      "two_held": 6269,
+      "unique": 914
+    },
+    "5x3": {
+      "admitted": 359,
+      "all_ideals": 2025,
+      "commits": 16155,
+      "multiple_repairs": 15,
+      "optimal_paths": 1191,
+      "plays": 1077,
+      "profiles": 2025,
+      "repaired": 345,
+      "repairs": 360,
+      "two_held": 574,
+      "unique": 91
+    },
+    "5x4": {
+      "admitted": 2875,
+      "commits": 172500,
+      "multiple_repairs": 47,
+      "plays": 8625,
+      "profiles": 32000,
+      "repaired": 2950,
+      "repairs": 2997,
+      "two_held": 6269,
+      "unique": 914
+    },
+    "5x5": {
+      "admitted": 19246,
+      "commits": 2886900,
+      "multiple_repairs": 4350,
+      "plays": 115476,
+      "profiles": 390625,
+      "repaired": 54770,
+      "repairs": 59120,
+      "two_held": 132340,
+      "unique": 2622
+    },
+    "7x3": {
+      "admitted": 3568,
+      "commits": 299712,
+      "multiple_repairs": 1161,
+      "plays": 14272,
+      "profiles": 35721,
+      "repaired": 6474,
+      "repairs": 7672,
+      "two_held": 14520,
+      "unique": 826
+    }
+  }
+}
