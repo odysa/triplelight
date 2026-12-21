@@ -7105,3 +7105,306 @@ do
     python3 -B "$d/degree_panel.py" "$name" --replay
 done
 ```
+
+## Revision 40. When moving labels changes who stores the edge
+
+Revision 39 had two different winners at K = 256. Local
+occurrences beat shared axes on ontology and skew. The
+earlier shared axes beat local occurrences on citations
+and wide. Combining those two choices creates a new
+dependency. Moving an alphabet out of a leaf can make
+the leaf switch which endpoint stores the occurrence
+sequence, activate it or drop it entirely.
+
+```text
+Before
+    fixed ordinary matrix → offer gap words → choose shared pages
+    local occurrence plan → emit independent leaf
+
+After
+    one ranked relation and one matrix fit
+                ├── best with both global axes
+                ├── best with S replaced by ranks
+                └── best with O replaced by ranks
+        two net credits → disjoint interval optimization
+                                ├── emit selected endpoint pages
+                                └── emit one winning body per strip
+    read → delayed page and query translation → restored local matrix
+```
+
+[Kimura, Narasayya and Syamala](https://www.vldb.org/pvldb/vol4/p657-kimura.pdf)
+study compression in physical database design.
+[Glas, §4.2.6](https://homepages.cwi.nl/~boncz/msc/2023-ThomasGlas.pdf#page=50)
+describes dictionary sharing across two columns with
+overlapping values. Costing compression and sharing
+endpoint data are established ideas. The specific
+question here is whether optimizing a run orientation
+together with the placement of labels can preserve a
+*per-request* bound when the representation of the
+underlying incidence changes. The experiment keeps one
+incidence stream and the page format from revision 35.
+
+### Decision and proof
+
+Write F(X₀,X₁) for the revision 39 minimum L₀ at the two
+observed ID spans. The [builder](../bench/vldb/unified/adaptive/streamed/projection.rs)
+fits B once per eligible strip. Under the order-preserving
+bijection that replaces one endpoint j by its local ranks,
+exactly that span becomes dⱼ−1. The local rank pairs,
+degree boundaries, best rotation, support and ordinary
+cost B remain invariant. Evaluate the same three-way
+minimum with the new span. The credit available to pay
+for the external page is
+
+```text
+Dⱼ = F(X₀,X₁) − F(X with Xⱼ = dⱼ−1).
+```
+
+Each candidate remains equal or gets cheaper after the
+renaming. Hence Dⱼ ≥ 0. In particular an axis with dⱼ = 1
+has zero credit. Once the page choice is known, replace
+only the chosen label vector in place and emit the
+winning body. The bijection preserves strictness and
+across-run equality, including when the chosen carrier
+is the projected side itself. No second ranked relation
+or set of physical candidate files is needed.
+
+**Why the gap charge fails.** Let A be the better of
+the ordinary body and the alternative carrying the
+opposite endpoint, including the other axis charge but
+excluding Wⱼ. Both keep the same price A after projection.
+Let T and T′ be the two prices of carrying j itself,
+including the opposite labels and marker lane. Thus
+
+```text
+Dⱼ = min(A+Wⱼ, T) − min(A, T′).
+```
+
+This can be **smaller** than Wⱼ. For i in [0,128) use
+subjects 65,537i and objects 73i mod 128 with one
+predicate. A single owner page costs 300 bytes. The
+old credit is 368 but D₀ is only 262. The new policy
+rejects the change that would add 38 bytes. On 97
+subjects 65,537i with objects 73i mod 19 the winning
+carrier flips from S to O after projecting S.
+
+It can also be **larger**. For i in [0,97) use subjects
+i and objects 65,537(73i mod 19). The ordinary assignment
+wins locally. Projecting O replaces a 65-byte rank
+matrix by 64 bytes of packed five-bit occurrences.
+D₁ = 57 versus W₁ = 56. This direction of error is
+limited. Put b = w(dⱼ−1). Ordinary B is at most the
+price of the peer runs and Lb rank planes. Thus
+
+```text
+Dⱼ − Wⱼ ≤ max(0, A − T′) ≤ max(0, Lb − 8⌈nb / 64⌉).
+```
+
+For b in [1,7] this upper bound is at most b−1 since
+Lb − nb/8 < b. For b = 8 it vanishes by equality.
+For n divisible by 8 it vanishes for every b. These
+[small counterexamples](../bench/vldb/unified/adaptive/test_joint.py)
+motivate recomputing both offers even if the original
+leaf used an ordinary matrix.
+
+**Joint optimum within the page family.** As in
+revision 35, consider disjoint intervals of up to 64
+siblings with one predicate per strip. A page P for
+one such interval and side j costs its full framed
+length. Its net saving is Σ Dᵢⱼ − P. The three policies
+are `occurlate` with no extra constraint,
+`occurstrict` requiring P ≤ min Dᵢⱼ and
+`occurpriced` requiring P + 64 ≤ min Dᵢⱼ.
+The dynamic program either skips strip i or chooses
+an admitted interval starting there and adds its saving
+to the best suffix after it. These alternatives cover
+every feasible first choice. The rest has no effect
+on F for any earlier strip. Backward induction proves
+the optimum for the specified grammar and fixed tree.
+
+A strict or priced page can be charged to the first
+baseline read of any member. That member saves Dᵢⱼ
+bytes even with the change of matrix, or saves its
+entire leaf if rejected by exact page membership.
+The delayed cursor preserves the same pending keys
+and early stops. Subsequent member reads only help.
+This gives the same pointwise file guarantee as in
+revision 35 at the specified call price. There is no
+logical CPU, local-read or heap guarantee. In particular,
+switching from a short to a wide packed column may
+increase the cost of sorting at open time.
+
+The [pending group](../bench/vldb/unified/adaptive/paged/build/group.rs)
+retains up to 64 strips. For one prepared strip with
+n ≤ 256 it holds 8n bytes of rank pairs, two u64 label
+sets and two degree prefix vectors of dⱼ+1 machine
+words each, plus scalar plans, capacity slack and
+headers. It releases the source triples of that strip.
+The fit runs once and the additional price evaluations
+scan degree partitions in O(n) time. Each offer then
+takes O(1). The parent uses O(h²) page candidates and
+O(h) decisions for h ≤ 64. The previous rank cuts,
+external page assembly and merge costs still apply.
+Mixed predicates keep their local bodies. Larger pure
+strips retain the anchor fallback and previous gap price.
+No new scratch files or global sorts are required.
+
+### Structural comparisons
+
+The source pin is `02f1c6833e0859c9f6b4f075ffd901262d8a9d8c`.
+Six layouts share each input and cap. Local matrices and
+the old strict sharing policy are the previous controls.
+The local occurrence choice is the reference for the
+three new policies. The complete archive includes page
+navigation and framing. For total storage add the same
+219,531 bytes on ontology and 155,204 on citations for
+terms. The other graphs have numeric IDs only.
+
+| Input | K | Old strict | Local occurrences | Joint unrestricted | Joint strict | Joint at 64 |
+|---|---:|---:|---:|---:|---:|---:|
+| [Ontology](../bench/vldb/unified/adaptive/evidence/joint-real-128-v40.jsonl) | 128 | 254,440 | 243,672 | 226,461 | 227,207 | 240,499 |
+| [Citations](../bench/vldb/unified/adaptive/evidence/joint-real-128-v40.jsonl) | 128 | 1,003,326 | 983,538 | 890,213 | 908,172 | 983,538 |
+| [Skew](../bench/vldb/unified/adaptive/evidence/joint-skew-128-v40.jsonl) | 128 | 4,355,680 | 4,283,549 | 4,020,198 | 4,044,081 | 4,269,622 |
+| [Wide](../bench/vldb/unified/adaptive/evidence/joint-wide-128-v40.jsonl) | 128 | 8,679,903 | 8,640,090 | 8,515,622 | 8,606,079 | 8,640,090 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/joint-real-256-v40.jsonl) | 256 | 223,133 | 211,757 | 191,691 | 191,778 | 196,092 |
+| [Citations](../bench/vldb/unified/adaptive/evidence/joint-real-256-v40.jsonl) | 256 | 801,789 | 814,938 | 717,335 | 725,337 | 759,445 |
+| [Skew](../bench/vldb/unified/adaptive/evidence/joint-skew-256-v40.jsonl) | 256 | 3,252,714 | 3,230,255 | 2,925,841 | 2,937,008 | 2,937,419 |
+| [Wide](../bench/vldb/unified/adaptive/evidence/joint-wide-256-v40.jsonl) | 256 | 8,198,114 | 8,234,140 | 8,093,839 | 8,139,435 | 8,234,140 |
+
+At K = 128 the strict placement on ontology changed the
+carrier for 9,416 slots and returned 3,328 slots to
+ordinary matrices. Among 1,052 possible offers, 491
+would overstate the actual credit using the gap charge.
+On citations 115,200 slots switched sides and 22,400
+ceased to need a generated rank, reducing the local
+rank-generation work from 54,278,971 to 49,881,529
+logical bytes. The old charge for the chosen pages would
+have been 251,960 bytes. The measured reduction in the
+leaf payloads was only 222,490 before page costs.
+Neither cap changed the carrier on wide. The wide
+test used a million generated slots and had the
+highest rank-generation cost at both caps. The 64-byte
+fee rejected every opportunity there.
+
+At K = 128 the previous sizes of
+[cycle, switch and shuffle](../bench/vldb/unified/adaptive/evidence/joint-toy-128-v40.jsonl),
+[sweep and parallel](../bench/vldb/unified/adaptive/evidence/joint-defects-128-v40.jsonl),
+[thin](../bench/vldb/unified/adaptive/evidence/joint-thin-128-v40.jsonl),
+[braid](../bench/vldb/unified/adaptive/evidence/joint-braid-128-v40.jsonl)
+and [cube](../bench/vldb/unified/adaptive/evidence/joint-cube-128-v40.jsonl)
+were unchanged under the strict policy. None used
+external pages or generated ranks.
+
+Across 96 builds, 576 full scans and 11,520 prefix
+events all answers, ordered digests and leaf prices
+matched the independent oracles. The table sums 1,920
+prefix requests per policy. Counts of changes use the
+local occurrence layout as reference.
+
+| Policy | File bytes | Seeks | Fewer bytes | More bytes | More seeks | More rank reads |
+|---|---:|---:|---:|---:|---:|---:|
+| Local | 31,622,856 | 20,668 | 0 | 0 | 0 | 0 |
+| Unrestricted | 34,923,074 | 22,192 | 372 | 520 | 792 | 28 |
+| Strict | 29,615,049 | 24,973 | 848 | 0 | 782 | 25 |
+| At 64 | 31,346,977 | 21,471 | 264 | 0 | 227 | 3 |
+
+The pointwise bound held, including on early sought
+results. Strict raised the logical reads used to
+generate ranks on 25 requests despite reducing them in
+aggregate from 273,492,542 to 178,652,702. Full-scan
+pending rows matched the underlying local layout.
+In a shared-host diagnostic, the six scans of citations
+at K = 128 took 712.84 ms under strict compared to
+600.92 ms under local occurrences and 497.76 ms under
+old strict. On skew at K = 256 the strict build took
+222.11 ms compared to 156.39 ms for local occurrences.
+No repeatability or speed claim follows from a single
+capture.
+
+The count panel adds 54 builds and 270 fresh count
+processes. All 1,440 answers agreed with the raw input.
+The 288 row controls decoded 118,648,992 triples.
+The 1,152 direct answers decoded zero complete triples.
+[On ontology and citations](../bench/vldb/unified/adaptive/evidence/joint-degrees-real-128-v40.jsonl)
+the strict joint policy reduced inference file bytes
+relative to both previous controls. Citations required
+4,608,661 file bytes against 5,468,282 for standalone
+occurrences and 5,109,238 for old strict. However
+372,912,304 local logical bytes still exceeded old
+strict's 59,155,458. [Skew](../bench/vldb/unified/adaptive/evidence/joint-degrees-skew-128-v40.jsonl)
+saw 186,919,443 local bytes against 564,327,012 for
+local occurrences and 49,187,845 for old strict.
+
+[Wide](../bench/vldb/unified/adaptive/evidence/joint-degrees-wide-128-v40.jsonl)
+shows why the underlying choice matters for aggregation.
+The joint strict file was smaller than old strict, yet
+its inference packet spent 59,069,571 file bytes and
+82,934 seeks against 31,964,906 bytes and 55,596 seeks
+for old strict. The old choice can infer a margin when
+the chosen axis is injective. Keeping the occurrences
+there preserves the expensive inverse construction.
+Joint strict spent 1,783,558,634 local bytes against
+69,773,956 for old strict. The peak queue was smaller
+at 909,824 against 8,654,336 bytes. The bound against
+the **local occurrence control** offers no general
+bound against a different choice of lent axis.
+
+### Verification and reproduction
+
+The standalone Rust test independently rebuilds all
+three coordinate systems on each of 511 nonempty
+subsets of a 3 × 3 relation and additional strips through
+256 rows. It compares serialized bytes, scores and every
+logical order. A paged test covers both sides, mixed
+predicates, the larger fallback, early stops, protracted
+small-batch merges and all three policies.
+
+The [Python verifier](../bench/vldb/unified/adaptive/joint_check.py)
+recomputes each of the three prices using raw edges.
+It independently checks page membership, each chosen
+payload, both potential credits and the interval optimum.
+The verifier retains a copy of the already checked
+reference leaves in Python to restore the byte-identical
+local archive and directory. That copy is outside the
+Rust process. It is never read by construction or query
+execution. The first smoke replay correctly rejected
+the previous assumption that placement preserved matrix
+identity. The new verifier checks the exact projected
+payload and reconciles every activation, retirement
+and change of carrier. The old identity test remains
+for all fixed-matrix controls.
+
+A first standalone structural audit rejected the cycle
+between matrix construction and assignment selection,
+and the extra file at the root. Selection now belongs
+above the encoder, while coordinate preparation lives
+with streaming ingestion. Standalone deslop and Clippy,
+repository deslop, 77 panel tests, 51 standalone Rust
+tests (overlapping) and 88 Python tests passed. This
+is an isolated experimental format. The two real
+graphs are training inputs and the large numeric tests
+end at one million rows here.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel41"
+for tag in real skew wide toy defects thin braid cube
+do
+    packet=("$tag")
+    if [ "$tag" = toy ]; then packet=(cycle switch shuffle); fi
+    if [ "$tag" = defects ]; then packet=(sweep parallel); fi
+    if [ "$tag" = real ]; then packet=(ontology citations); fi
+    caps=(128)
+    case "$tag" in real|skew|wide) caps+=(256);; esac
+    for k in "${caps[@]}"
+    do
+        name="$new/joint-$tag-$k-v40.jsonl"
+        nice -n 15 python3 -B "$d/axis_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel41" --joint --caps "$k" --cases "${packet[@]}"
+        python3 -B "$d/axis_panel.py" "$name" --replay
+    done
+    case "$tag" in thin|braid|cube) continue;; esac
+    name="$new/joint-degrees-$tag-128-v40.jsonl"
+    nice -n 15 python3 -B "$d/degree_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel41" --joint --cap 128 --cases "${packet[@]}"
+    python3 -B "$d/degree_panel.py" "$name" --replay
+done
+```
