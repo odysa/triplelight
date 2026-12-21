@@ -3289,3 +3289,72 @@ across repeats. The original measurements are unchanged. Audit with
 graph names. A replay adds `--data <pilot-root> --builder <main>
 --driver <lane_probe> --sweep <transport_bench> --output <new-dir>`.
 The optional `--reference <a53-dir>` points to another A53 run.
+
+## A57. Certify the column plan before building the grant graph
+
+A50 builds a Patricia graph even when its depth bounds prove the
+answer without running a flow. Set `TL_SUCCINCT_CUT=stack` to try the
+same proof using only a stack, frequency table and histograms.
+The nearest-smaller problem is classical. See [Berkman, Schieber and
+Vishkin, Journal of Algorithms 1993](https://doi.org/10.1006/jagm.1993.1018).
+The reduction here computes the exact all-depth ownership relaxation
+of the complete-column projection cost.
+
+```text
+A50     row tries → shared grant DAG → relaxed depth prices → proof or cut
+A57     row codes → nearest-smaller stack → relaxed depth prices
+                                               ├─ upper set → exact rounded plan
+                                               └─ unproved → A50 with saved inventory
+```
+
+**Claim.** In one sorted PS row, give each eligible object code `x`
+the priority `(frequency(x), −x)`. Excluded codes have priority below
+all eligible codes. A nonempty prefix is released only by moving
+every code in that prefix. Its A50 owner is its lowest-priority code,
+provided no excluded code occurs. Let `s(x,y) = D − ⌊log₂(x xor y)⌋`
+for distinct codes of width `D`. This is the first prefix length at
+which those codes differ. For each eligible `x` take `l(x)` to be the
+maximum of zero and the `s` values for its nearest lower-priority
+neighbors on the two sides in the row. Then its occurrence owns
+exactly the prefix levels `[l(x),D)`, excluding the leaf itself.
+
+**Proof.** All codes with a fixed prefix are a contiguous interval.
+If a lower-priority code appears on one side inside that interval,
+the nearest one on that side is inside the interval too. The first
+length separating both neighbors therefore separates every lower
+priority. Increasing length can never bring them back. The suffix
+charge for a leaf already belongs to that column. This accounts
+for every releasable cell once. A stack with increasing priorities
+finds both neighbors in a single pass. A lower priority pops every
+larger top and supplies its right neighbor. The surviving top is the
+incoming item's left neighbor, since popped items have an intervening
+item of still lower priority. An excluded item empties the stack and
+becomes the next left barrier. Each push and pop costs constant time.
+
+Count occurrences by column and `l(x)`. Two prefix sums per column
+give all depth charges. Likewise a prefix sum of the splitting lengths
+of adjacent codes plus the number of rows gives all unmodified prefix
+counts. Compare depths in A50's order. At positive depth require the
+strictly profitable relaxed columns to form an upper set by priority.
+The set then moves every descendant of each paid prefix. It attains
+the relaxed optimum and includes exactly its mandatory columns.
+Consequently applying the owned charges also yields the same rounded
+physical proposal as A50. Depth zero has no shared prefixes. If the
+check fails before the remaining depths can be pruned, discard these
+histograms and run A50, retaining the original inventory. This
+sufficient condition can fail even if A50 needs no flow.
+
+For `n` incidences, alphabet `σ`, `K` eligible columns, largest PS row
+`r` and `D≤32`, computing the inventory and bounds takes
+`O(n + σ + KD)` work and `O(σ + KD + r)` auxiliary words. The current
+exact repricer visits at most `D+1` depths and costs `O(KD+D)` per
+visited depth, plus a single `O(D log D)` sort. Rejection adds the
+A50 work and space bounds. Output bytes, pricing assumptions and
+the A49 distinction between smoothed and rounded optima are unchanged.
+
+An exhaustive check compares the stack with explicit prefix owners
+for all 120 strict orders and one complete frequency tie, 32 choices
+of eligible codes and 31 nonempty row subsets of five irregularly
+spaced codes. Another 475 settings compare the bounds, relaxed sets,
+proved prices and final decisions with the grant graph and direct
+cuts. Both acceptance and fallback are exercised.

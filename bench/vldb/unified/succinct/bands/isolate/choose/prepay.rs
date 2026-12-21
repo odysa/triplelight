@@ -15,7 +15,11 @@ impl Bounds {
     fn new(c: &Costs) -> Self {
         let k = c.columns.len();
         let mut last = Vec::with_capacity(c.grants.len());
-        let mut diff = vec![[0i64; LEVELS + 1]; k];
+        let mut diff = if c.grants.is_empty() {
+            Vec::new()
+        } else {
+            vec![[0i64; LEVELS + 1]; k]
+        };
         for grant in &c.grants {
             let [a, b] = grant.sides.map(|x| {
                 if (x as usize) < k {
@@ -43,7 +47,8 @@ impl Bounds {
                 + RATE * suffix(c.depth, h) as i64 * c.counts[c.depth] as i64;
         }
         let mut chosen = vec![0u64; k];
-        for ((label, share), selected) in c.columns.iter().zip(diff).zip(&mut chosen) {
+        for (id, (label, selected)) in c.columns.iter().zip(&mut chosen).enumerate() {
+            let share = diff.get(id).unwrap_or(&[0; LEVELS + 1]);
             let (mut here, mut cells) = (0, 0);
             for (h, amount) in lower.iter_mut().take(c.depth + 1).enumerate() {
                 if h > 0 {
@@ -83,7 +88,34 @@ impl Bounds {
     }
 }
 
+/// A stack pass already reassigned every eligible prefix to one
+/// owner. A selected owner is allowed to claim those cells only if
+/// all higher-scoring candidates are also selected. At depth zero
+/// there are no shared cells and this test is vacuous.
+fn upper_set(c: &Costs, yes: &[bool]) -> bool {
+    let mut weakest = (usize::MAX, Reverse(0));
+    let mut strongest = (0, Reverse(usize::MAX));
+    for (i, (col, &picked)) in c.columns.iter().zip(yes).enumerate() {
+        let score = (col.count, Reverse(i));
+        if picked {
+            weakest = weakest.min(score)
+        } else {
+            strongest = strongest.max(score)
+        }
+    }
+    strongest < weakest
+}
+
+pub(super) fn certify(c: &Costs) -> Option<(Plan, usize)> {
+    debug_assert!(c.grants.is_empty());
+    visit(c, true).map(|(plan, proofs, _)| (plan, proofs))
+}
+
 pub(super) fn optimize(c: &Costs) -> (Plan, usize, usize) {
+    visit(c, false).unwrap()
+}
+
+fn visit(c: &Costs, owners_only: bool) -> Option<(Plan, usize, usize)> {
     let bounds = Bounds::new(c);
     let mut order: Vec<_> = (0..=c.depth).collect();
     order.sort_unstable_by_key(|&h| (bounds.lower[h], h));
@@ -97,6 +129,9 @@ pub(super) fn optimize(c: &Costs) -> (Plan, usize, usize) {
         }
         let selected = match bounds.certificate(c, h) {
             Some(set) => {
+                if owners_only && h != 0 && !upper_set(c, &set) {
+                    return None;
+                }
                 proved += 1;
                 set
             }
@@ -114,7 +149,7 @@ pub(super) fn optimize(c: &Costs) -> (Plan, usize, usize) {
             best = Some(proposal);
         }
     }
-    (best.unwrap(), proved, solved)
+    Some((best.unwrap(), proved, solved))
 }
 
 #[cfg(test)]
@@ -130,6 +165,7 @@ mod tests {
             (seed >> 32) as usize
         };
         let (mut skipped, mut certified, mut flow) = (0, 0, 0);
+        let (mut stacked, mut declined) = (0, 0);
         for labels in [2, 5, 11, 19, 31] {
             let all = (1 << labels) - 1;
             for i in 0..19 {
@@ -148,11 +184,22 @@ mod tests {
                     let direct = Costs::compile(&values, &starts, labels, toll, false);
                     let shared = Costs::compile(&values, &starts, labels, toll, true);
                     let bounds = Bounds::new(&shared);
+                    let (mut linear, id) = Costs::inventory(&values, &starts, labels, toll);
+                    linear.owner_histogram(&values, &starts, &id);
+                    let compressed = Bounds::new(&linear);
+                    assert_eq!(compressed.lower, bounds.lower);
+                    assert_eq!(compressed.chosen, bounds.chosen);
+                    assert_eq!(linear.counts, shared.counts);
                     for h in 0..=shared.depth {
                         let expected = direct.solve(h);
                         let p = direct.plan(h, expected.clone());
                         assert_eq!(expected, shared.solve(h));
                         assert_eq!(p, shared.plan(h, expected.clone()));
+                        let sel = compressed.certificate(&linear, h).unwrap();
+                        if h == 0 || upper_set(&linear, &sel) {
+                            assert_eq!(sel, expected);
+                            assert_eq!(linear.plan(h, sel), p);
+                        }
                         assert!(bounds.lower[h] <= p.bytes as i64 * UNITS);
                         if let Some(proof) = bounds.certificate(&shared, h) {
                             assert_eq!(proof, expected);
@@ -163,9 +210,20 @@ mod tests {
                     certified += proofs;
                     flow += runs;
                     assert_eq!(chosen, direct.all());
+                    let (ready, fast) =
+                        super::super::owners::prepare(&values, &starts, labels, toll);
+                    if let Some((proposal, _)) = fast {
+                        assert!(ready.grants.is_empty());
+                        assert_eq!(proposal, chosen);
+                        stacked += 1;
+                    } else if !ready.columns.is_empty() {
+                        assert_eq!(optimize(&ready).0, chosen);
+                        declined += 1;
+                    }
                 }
             }
         }
         assert!(skipped > 0 && certified > 0 && flow > 0);
+        assert!(stacked > 0 && declined > 0);
     }
 }

@@ -2,6 +2,7 @@
 //! two bits for every distinct active prefix. Detaching all labels in one
 //! prefix releases those two bits. Patricia contraction gives at most one
 //! joint reward per branch, even across long runs of unary prefixes.
+mod owners;
 mod prepay;
 use super::{cut, price, width, Bits, Code};
 
@@ -54,13 +55,12 @@ fn suffix(depth: usize, h: usize) -> usize {
 }
 
 impl Costs {
-    fn compile<C: Code>(
+    fn inventory<C: Code>(
         values: &[C],
         positions: &[usize],
         alphabet: usize,
         toll: u32,
-        reuse: bool,
-    ) -> Self {
+    ) -> (Self, Vec<usize>) {
         let m = positions.len();
         let depth = width(alphabet);
         let mut slot = vec![0; alphabet];
@@ -87,27 +87,47 @@ impl Costs {
                 single: [0; LEVELS],
             });
         }
-        let mut out = Self {
+        let out = Self {
             depth,
             counts: vec![0; depth + 1],
             columns,
             grants: Vec::new(),
         };
-        let mut cache = if reuse && !out.columns.is_empty() {
+        (out, slot)
+    }
+    fn compile<C: Code>(
+        values: &[C],
+        positions: &[usize],
+        alphabet: usize,
+        toll: u32,
+        reuse: bool,
+    ) -> Self {
+        let (mut out, slot) = Self::inventory(values, positions, alphabet, toll);
+        out.populate(values, positions, &slot, reuse);
+        out
+    }
+
+    fn populate<C: Code>(
+        &mut self,
+        values: &[C],
+        positions: &[usize],
+        slot: &[usize],
+        reuse: bool,
+    ) {
+        let mut cache = if reuse && !self.columns.is_empty() {
             vec![u32::MAX; values.len().next_power_of_two().min(1 << 18)]
         } else {
             Vec::new()
         };
-        out.counts[0] = m;
+        self.counts[0] = positions.len();
         for (start, &position) in positions.iter().enumerate() {
             let stop = positions.get(start + 1).copied().unwrap_or(values.len());
-            out.branch(&values[position..stop], 0, &slot, &mut cache);
+            self.branch(&values[position..stop], 0, slot, &mut cache);
         }
-        for i in 1..=depth {
-            out.counts[i] += out.counts[i - 1];
+        for i in 1..=self.depth {
+            self.counts[i] += self.counts[i - 1];
         }
-        debug_assert_eq!(out.counts[depth], values.len());
-        out
+        debug_assert_eq!(self.counts[self.depth], values.len());
     }
 
     fn branch<C: Code>(
@@ -296,22 +316,37 @@ pub(super) fn best<C: Code>(
     if values.len().saturating_add(alphabet) > u32::MAX as usize || alphabet < 2 {
         return None;
     }
-    let (reuse, bound) = match std::env::var("TL_SUCCINCT_CUT").as_deref() {
+    let policy = std::env::var("TL_SUCCINCT_CUT");
+    let stack = policy.as_deref() == Ok("stack");
+    let (reuse, bound) = match policy.as_deref() {
         Ok("bound") => (false, true),
         Ok("share") => (true, false),
-        Ok("both") => (true, true),
+        Ok("both" | "stack") => (true, true),
         _ => (false, false),
     };
-    let costs = Costs::compile(values, positions, alphabet, toll, reuse);
+    let (costs, fast) = if stack {
+        owners::prepare(values, positions, alphabet, toll)
+    } else {
+        (
+            Costs::compile(values, positions, alphabet, toll, reuse),
+            None,
+        )
+    };
     if costs.columns.is_empty() {
         return None;
     }
-    let (plan, proofs, flows) = if bound {
+    let accepted = fast.is_some();
+    let (plan, proofs, flows) = if let Some((plan, proved)) = fast {
+        (plan, proved, 0)
+    } else if bound {
         prepay::optimize(&costs)
     } else {
         (costs.all(), 0, costs.depth + 1)
     };
     if std::env::var("TL_SUCCINCT_TRACE_CHOICE").as_deref() == Ok("1") {
+        if stack {
+            eprintln!("stack accepted={}", u8::from(accepted));
+        }
         eprintln!("cut columns={} grants={} events={} depths={} proofs={proofs} flows={flows} h={} selected={} price={}",
             costs.columns.len(),costs.grants.len(),costs.grants.iter().map(|g|g.copies as u64).sum::<u64>(),costs.depth+1,plan.depth,plan.selected.len(),plan.bytes);
     }
