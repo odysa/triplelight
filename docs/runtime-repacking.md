@@ -329,6 +329,10 @@ partitioning. The private experiments use a fixed two-file order
 and independently evaluate nested products, including multiplicity
 and exact order. No end-to-end timing or HTTP claim follows.
 
+The [tentative follow-up](runtime-tentative.md) uses private output
+slots before committing to a replacement. It prices a possible
+second scan and verifies a matching last-record lower bound.
+
 ## Reproduction
 
 Measured worker `8acaecccfa46043a05f61646a86264b6b8a1440b` on a 64-bit target.
