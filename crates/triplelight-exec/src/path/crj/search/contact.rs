@@ -5,6 +5,8 @@
 //! On an inconclusive certificate the same cursors continue. A successful
 //! unmatched probe has already paid for the anchor's first discovery of
 //! that row, so that discovery cannot fund a second row event.
+mod exceptions;
+
 use super::{END, Meter, Pair, Proof, Searches, Space, TermId, UNBOUND};
 use crate::id_hash::IdMap;
 use std::fmt::Write;
@@ -13,6 +15,7 @@ use std::fmt::Write;
 pub(in crate::path::crj) enum Plan {
     Sample,
     Live,
+    Groups,
 }
 
 impl Plan {
@@ -20,6 +23,7 @@ impl Plan {
         match self {
             Self::Sample => "sample",
             Self::Live => "live",
+            Self::Groups => "groups",
         }
     }
 }
@@ -166,6 +170,10 @@ impl Groups {
         incidence.iter().sum::<usize>() == self.live
     }
 
+    fn exceptions(&self, weights: &[u64], space: &Space<'_>) -> Option<exceptions::Index> {
+        exceptions::Index::build(&self.first, weights, space)
+    }
+
     fn scalar(&self, weight: u64) -> Option<u64> {
         self.weight.checked_mul(weight)
     }
@@ -183,6 +191,8 @@ struct Trial {
     unopened: usize,
     reverse_pairs: u64,
     candidate_work: [u64; 2],
+    index_bytes: u64,
+    index_declined: bool,
     prelude: Option<[u64; 2]>,
     prelude_ns: u128,
 }
@@ -207,6 +217,7 @@ impl Trial {
             let [direct, meet, single] = self.incidence;
             let [buckets, live] = groups.cardinalities();
             let [visits, retired] = self.candidate_work;
+            write!(s, r#","contact_index_bytes":{},"contact_index_declined":{}"#, self.index_bytes, self.index_declined).unwrap();
             write!(s, r#","contact_policy":"{}","contact_visits":{visits},"contact_retired":{retired},"contact_unopened":{},"contact_reverse_pairs":{}"#, plan.name(), self.unopened, self.reverse_pairs).unwrap();
             write!(s, r#","contact":"{status}","contact_transposed":{reverse},"contact_events":{events},"contact_edges":{edges},"contact_ns":{}"#, self.prelude_ns).unwrap();
             write!(s, r#","contact_matched":{},"contact_probes":{},"contact_reserved":{},"contact_redeemed":{}"#,
@@ -522,8 +533,60 @@ impl<'a> Product<'a> {
         }
     }
 
-    /// Residual decisions stream in logical row order with all prefixes
-    /// and outstanding reservations intact. No pair directory is built.
+    fn visit(
+        &mut self,
+        walks: &mut Searches<'_>,
+        i: usize,
+        j: usize,
+        calls: &mut usize,
+        meter: &mut Meter,
+        space: &mut Space<'_>,
+    ) -> Option<u64> {
+        if calls.is_multiple_of(4096) {
+            space.check()
+        }
+        let pivot = walks.contact_pivot(self.pair(i, j), self.reverse, space)?;
+        meter.demand(pivot.pair);
+        let proof = self.decide(walks, pivot, j, meter, space)?;
+        meter.decide(pivot.pair, proof, space)?;
+        *calls += 1;
+        Some(if proof.yes() { self.columns.mass[j] } else { 0 })
+    }
+
+    /// Credit the two first-contact buckets and at most one singleton
+    /// per opened row. Other visits are exceptions to the immutable
+    /// first-contact test, even when later progress has settled them.
+    fn grouped(
+        &mut self,
+        walks: &mut Searches<'_>,
+        calls: &mut usize,
+        meter: &mut Meter,
+        space: &mut Space<'_>,
+    ) -> Option<u64> {
+        let (rows, columns) = (self.rows, self.columns);
+        let index = self.groups.exceptions(columns.mass, space)?;
+        let mut sum = self.reverse_count(walks, space)?;
+        for (i, &s) in rows.keys.iter().enumerate() {
+            if i.is_multiple_of(4096) {
+                space.check()
+            }
+            let Some(Some(first)) = walks.first_contact(s, self.reverse, space) else {
+                continue;
+            };
+            let mass = index.row(s, first, |j| {
+                if columns.keys[j] == first {
+                    return Some(columns.mass[j]);
+                }
+                self.visit(walks, i, j, calls, meter, space)
+            })?;
+            sum = sum.checked_add(rows.mass[i].checked_mul(mass)?)?;
+        }
+        Some(sum)
+    }
+
+    /// An optional index competes with retained traversals for memory.
+    /// A denied charge continues directly with streaming decisions. Both
+    /// paths retain the same cursor prefixes and outstanding reservations.
     fn resume(
         &mut self,
         walks: &mut Searches<'_>,
@@ -531,20 +594,19 @@ impl<'a> Product<'a> {
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<u64> {
+        if self.plan == Plan::Groups {
+            let bytes = exceptions::Index::charge(self.columns.keys.len());
+            if space.input(bytes).is_some() {
+                self.trial.index_bytes = bytes;
+                return self.grouped(walks, calls, meter, space);
+            }
+            self.trial.index_declined = true;
+        }
         let mut sum = 0u64;
         for i in 0..self.rows.keys.len() {
             for j in 0..self.columns.keys.len() {
-                if calls.is_multiple_of(4096) {
-                    space.check()
-                }
-                let pivot = walks.contact_pivot(self.pair(i, j), self.reverse, space)?;
-                meter.demand(pivot.pair);
-                let proof = self.decide(walks, pivot, j, meter, space)?;
-                meter.decide(pivot.pair, proof, space)?;
-                *calls += 1;
-                if proof.yes() {
-                    sum = sum.checked_add(self.rows.mass[i].checked_mul(self.columns.mass[j])?)?;
-                }
+                let mass = self.visit(walks, i, j, calls, meter, space)?;
+                sum = sum.checked_add(self.rows.mass[i].checked_mul(mass)?)?;
             }
         }
         Some(sum)
@@ -577,7 +639,8 @@ impl Product<'_> {
             }
             None => {
                 let total = product.resume(walks, calls, meter, space)?;
-                Some([total, 0, *calls as u64])
+                let cells = product.rows.keys.len() as u64 * product.columns.keys.len() as u64;
+                Some([total, cells.checked_sub(*calls as u64)?, *calls as u64])
             }
         });
         product

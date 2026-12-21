@@ -177,3 +177,115 @@ fn live_anchor_discharges_unopened_rows_from_distinct_reverse_arrivals() {
         }
     }
 }
+
+fn almost_hub(n: u64, cap: Option<u64>) {
+    // The last source alone points to a dead end. Every other source
+    // shares a middle vertex with every column. There are n exceptions.
+    let left: Vec<_> = (0..n).map(|i| (TermId(i + 2), 2)).collect();
+    let right: Vec<_> = (0..n).map(|j| (TermId(n + j + 2), 3)).collect();
+    let edges: Vec<_> = left
+        .iter()
+        .enumerate()
+        .map(|(i, (s, _))| [s.0, 8, if i + 1 == n as usize { 2 * n + 2 } else { 1 }])
+        .chain(right.iter().map(|(t, _)| [1, 8, t.0]))
+        .collect();
+    let graph = Triples::new(&edges);
+    let attempt = |plan, limit| {
+        run(
+            plan,
+            &graph,
+            [&left, &right],
+            Sweep::Row,
+            limit,
+            Some(6 * (n - 1) * n),
+        )
+    };
+    let line = attempt(Strategy::ContactGroups, 64 << 20);
+    println!("contact_gap {n} {line}");
+    assert_eq!(field(&line, "pairs"), n);
+    assert_eq!(field(&line, "contact_bulk"), (n - 1) * n);
+    assert_eq!(field(&line, "events"), 2 * n + 4);
+    assert!(field(&line, "contact_index_bytes") > 0);
+    if let Some(limit) = cap {
+        let full = attempt(Strategy::ContactLive, limit);
+        let upper = field(&full, "peak_bytes");
+        let limited = attempt(Strategy::ContactGroups, upper);
+        assert!(
+            limited.contains(r#""contact_index_declined":true"#),
+            "{limited}"
+        );
+        assert_eq!(field(&limited, "pairs"), n * n);
+        assert_eq!(field(&limited, "contact_bulk"), 0);
+        assert_eq!(field(&limited, "events"), field(&full, "events"));
+    }
+}
+
+#[test]
+fn an_unaffordable_exception_index_resumes_the_same_stream() {
+    almost_hub(64, Some(1 << 20));
+}
+
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn one_exception_row_keeps_billion_cell_join_linear() {
+    almost_hub(32768, None);
+}
+
+#[test]
+fn sparse_exception_fallthrough_keeps_the_entire_reservation_ledger() {
+    let m = 101u64;
+    let x = m + 3;
+    let left: Vec<_> = (3..=x).map(|i| (TermId(i), 2)).collect();
+    let right = [(TermId(2), 5)];
+    let mut edges: Vec<_> = (3..x).map(|i| [i, 8, 1]).collect();
+    edges.push([1, 8, 2]);
+    edges.extend((x..x + m + 2).map(|i| [i, 8, i + 1]));
+    let graph = Triples::new(&edges);
+    for sweep in [Sweep::Row, Sweep::Column] {
+        let line = run(
+            Strategy::ContactGroups,
+            &graph,
+            [&left, &right],
+            sweep,
+            1 << 20,
+            Some(10 * m),
+        );
+        assert_eq!(field(&line, "pairs"), 1);
+        assert_eq!(field(&line, "contact_bulk"), m);
+        assert_eq!(field(&line, "contact_reserved"), m - 1);
+        assert_eq!(field(&line, "contact_redeemed"), m - 1);
+        assert_eq!(field(&line, "events"), 2 * (2 * m + 3));
+    }
+}
+
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn one_unresolved_cycle_among_a_billion_contacts() {
+    // Every peripheral source reaches the common vertex and every
+    // peripheral target is one step from it. The common vertex is on
+    // both shores. Its own positive-length diagonal is the sole miss.
+    let n = 32_768u64;
+    let left: Vec<_> = (1..=n).map(|i| (TermId(i), 2)).collect();
+    let right: Vec<_> = std::iter::once(1)
+        .chain(n + 1..2 * n)
+        .map(|j| (TermId(j), 3))
+        .collect();
+    let edges: Vec<_> = (2..=n)
+        .map(|i| [i, 8, 1])
+        .chain((n + 1..2 * n).map(|j| [1, 8, j]))
+        .collect();
+    let graph = Triples::new(&edges);
+    let line = run(
+        Strategy::ContactGroups,
+        &graph,
+        [&left, &right],
+        Sweep::Column,
+        64 << 20,
+        Some(6 * (n * n - 1)),
+    );
+    println!("contact_diagonal {n} {line}");
+    assert_eq!(field(&line, "pairs"), 1);
+    assert_eq!(field(&line, "contact_bulk"), n * n - 1);
+    assert_eq!(field(&line, "contact_groups"), 2);
+    assert_eq!(field(&line, "events"), 6 * n - 4);
+}
