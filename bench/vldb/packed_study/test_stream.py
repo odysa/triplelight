@@ -1,11 +1,13 @@
 """Check the zero-call inclusion, its size condition, and the pinned geometry."""
 from itertools import permutations, product
+from hashlib import sha256
 import json
 from pathlib import Path
 import unittest
 
 from pos_oracle import Frame, charge, greedy
-from pos_stream import WD, WD_FILES, WD_MANIFEST, WD_PREDICATES, WD_ROWS
+from pos_stream import WD, WD_FILES, WD_MANIFEST, WD_PREDICATES, WD_ROWS, verify
+import stream_controls
 from stream_certificate import BUDGET, capacity
 
 
@@ -18,6 +20,28 @@ def solutions(frames, q, call, cap):
 
 
 class Stream(unittest.TestCase):
+    def test_immutable_replays_match_all_prior_physical_controls(self):
+        root = Path(__file__).resolve().parents[2] / "results/vldb-pos-stream-v1"
+        seal = sha256()
+        for file in sorted(root.iterdir()):
+            seal.update(file.name.encode()+b"\0"+file.read_bytes())
+        self.assertEqual(seal.hexdigest(),
+                         "ec2f53c3e89f14aa8f4c7a62025d13e45df3174c7f4481cdf6c0055751bf9e84")
+        result = stream_controls.check(root)
+        self.assertEqual(result["totals"], dict(costs=108, certified=36, optimal=36, prices=36))
+        self.assertIn("195313664  maximum resident set size", (root / "capacity.txt").read_text())
+
+    def test_reject_trace_or_geometry_substitution(self):
+        path = Path(__file__).resolve().parents[2] / "results/vldb-pos-stream-v1/compact-v6.json"
+        record = json.loads(path.read_bytes())
+        record["run"]["raw"] = record["run"]["raw"].replace("references=114", "references=1", 1)
+        with self.assertRaises(ValueError):
+            verify(record)
+        record = json.loads(path.read_bytes())
+        record["graph"] = WD
+        with self.assertRaises(ValueError):
+            verify(record)
+
     def test_wd_snapshot(self):
         wave = Path(__file__).resolve().parents[2] / "results/vldb-wave48/import.json"
         recorded = json.loads(wave.read_bytes())

@@ -86,3 +86,62 @@ For a small control, append `--control synthetic-v5`, `--control synthetic-v6`,
 `--control compact-v6` and point to the corresponding independent base
 from [the physical study](pos-order-results.md). These explicit controls
 allow their own inputs and are excluded from WDBench claims.
+
+## Published local checks
+
+The [six retained receipts](../bench/results/vldb-pos-stream-v1/) use
+the same ARM64 Darwin boot, compiler 1.100.0 and optimized executable.
+This shared host supplies verification and capacity observations only.
+Each replay reuses the original independent control for that graph
+and inspects every eligible donor, including rejected choices.
+
+| Input | Rows | References | PSO body B decoded | Peak unfinished frames | Process peak RSS B |
+|---|---:|---:|---:|---:|---:|
+| Synthetic V5 | 1,402,467 | 1,483 | 9,606 | 19 | 2,752,512 |
+| Synthetic V6 | 1,402,467 | 1,483 | 3,022 | 19 | 2,818,048 |
+| SP² V6 | 1,000,206 | 1,748 | 36,687 | 46 | 3,178,496 |
+| Citations V6 | 352,807 | 1,379 | 549 | 1 | 2,408,448 |
+| Ontology V6 | 71,496 | 28 | 3,899 | 9 | 2,424,832 |
+| Compact V6 | 299,694 | 114 | 61,714 | 65 | 3,506,176 |
+
+The independent Python replay reconstructs key overlap and physical
+placement from the [earlier decoded frames](../bench/results/vldb-pos-order-v1/).
+It matches 108 cost records, including both placements and the independent
+control for all prices. The zero-call bound certifies every one of 36
+positive-call placements. The complete dynamic program confirms each.
+For the original 24 priced controls the earlier overflow bound certified
+21. This new equality does not imply that the local rule always solves
+the problem. The [one-cut counterexample](pos-order-results.md)
+survives. Its 927 ranks are all optional at q = 1,000 and c = 239,
+and its zero-call bound still leaves a gap of one primary read.
+
+The [small exhaustive test](../bench/vldb/packed_study/test_stream.py)
+checks 36,864 instances with three ranks, all physical permutations,
+mixed-key continuations, widths through half the 100-byte cap and
+three price pairs. It enumerates every eligible subset to check the
+two set inclusions and cost interval. It also preserves a counterexample
+when the half-cap assumption is removed.
+
+The [allocation probe](../bench/results/vldb-pos-stream-v1/capacity.txt)
+touches all 4,896,750 slots, 17,208 unfinished row arrays, routing
+maps and fixed scratch for the published WDBench geometry. The
+1.100.0 debug test executable has SHA-256
+`9698d102fff303463f51d9955bb8ee4e18ec8eb7dc31762e1c852b23b7868b05`.
+Darwin reported 195,313,664 bytes peak RSS and zero block I/O.
+The [earlier run](../bench/results/vldb-pos-stream-v1/preliminary.txt)
+before adding the sixth price reported 195,444,736 bytes. This
+allocation stress test does not load WDBench triples. The six small
+audits and the allocation probe create no spill files. These findings
+do not bound the RSS or scratch of the rest of a store build. The
+[local failures](../bench/results/vldb-pos-stream-v1/failures.txt)
+record a disk-guard interruption and a mistaken summary field lookup.
+
+```sh
+python3 -B bench/vldb/packed_study/stream_controls.py bench/results/vldb-pos-stream-v1
+python3 -B -m unittest discover -s bench/vldb/packed_study
+cargo +1.100.0 test --locked -p triplelight-storage --lib capacity_probe -- --ignored --nocapture
+```
+
+For an isolated memory measurement invoke the built test executable
+directly with the exact test name under the platform time utility.
+Measuring the Cargo process also includes compilation.
