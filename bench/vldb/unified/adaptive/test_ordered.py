@@ -67,6 +67,46 @@ class Ordered(unittest.TestCase):
                 else:
                     self.assertEqual(data["slots"],4)
 
+    def test_retained_paired_schedules_and_archive_digests(self):
+        from pathlib import Path
+        import json
+        import axis_panel
+
+        def archives(path):
+            header,*events=map(json.loads,path.read_text().splitlines())
+            return [(r["case"],r["k"],r["layout"],r["image_sha256"],header["data"][r["case"]]["dump_sha256"])
+                    for r in events if r.get("task")=="build"]
+
+        root=Path(__file__).resolve().parent/"evidence"
+        trials={}
+        for path in sorted(root.glob("ordered-*-v42.jsonl")):
+            if "-runs-" in path.name:
+                name=path.name.replace("ordered-","natural-").replace("v42","v41")
+            else:
+                name=path.name.replace("ordered-","joint-").replace("v42","v40")
+            self.assertEqual(archives(path),archives(root/name))
+            for r in axis_panel.replay(path):
+                key=r["case"],r["k"],r["layout"]
+                self.assertNotIn(key,trials)
+                trials[key]=r
+        self.assertEqual(len(trials),114)
+        for kind,q in (("scan",684),("peek",13_680)):
+            self.assertEqual(sum(row[kind]["queries"] for row in trials.values()),q)
+        for key,r in trials.items():
+            full=r["scan"]
+            self.assertEqual(full["native"],full["reverse"])
+            self.assertEqual(full["slots"],6*r.get("generated_slots",0))
+            self.assertEqual(full["chosen"],full["slots"])
+            self.assertEqual(full["after_rank_reads"],0)
+            self.assertEqual(full["after_decoded"],full["before_decoded"])
+        for k in (128,256):
+            direct=trials["wide",k,"occurstrict"]["scan"]
+            self.assertEqual(direct["slots"],6_000_000)
+            self.assertGreater(direct["after_local_read_bytes"],
+                               trials["wide",k,"fixstrict"]["scan"]["after_local_read_bytes"])
+        self.assertEqual(trials["skew",128,"occurstrict"]["peek"]["higher_read_bytes"],6)
+        self.assertEqual(trials["runs32",128,"occurrences"]["scan"]["comparisons"],368_640)
+
 
 if __name__=="__main__":
     unittest.main()

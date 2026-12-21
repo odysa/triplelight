@@ -7671,3 +7671,306 @@ do
     done
 done
 ```
+
+## Revision 42. Ordered scans and continuations on one occurrence column
+
+Revision 41 produced counts without first constructing an
+inverse. Scans still reconstructed a permutation, dense
+representatives and rank planes on every leaf open, even
+on a one-row seek. This trial holds the bytes and the outer
+scheduler fixed and changes how an opened leaf serves an
+ordered request. The reader is opt-in, including on every
+reopen of a suspended leaf.
+
+```text
+Before
+  global key frontier → page ID translation → read the leaf
+    → recover ranks and occurrence planes → per-axis stripes
+    → merge predicates → translate and queue
+
+After
+  same frontier, translation and file reads
+    → validate the whole leaf
+       ├── ordinary labels → matrix stripes with one suffix cut
+       └── occurrence column → one interval per matching stretch
+            ├── peer first    → concatenate
+            └── carrier first → tournament of active intervals
+    → merge predicates → same translation and queue
+```
+
+[Arroyuelo et al.](https://cs.uwaterloo.ca/~ajsaling/papers/tcs11.pdf)
+use decompositions into monotone chains to obtain adaptive
+two-dimensional range searching. [Barbay and Navarro](https://barbay.cl/Publications/2013-TCS-OnCompressingPermutationsAndAdaptiveSorting-BarbayNavarro.pdf#page=5)
+encode permutations using ascending runs. The geometry,
+ascending run decomposition and merge primitives are
+established. Here the stored orientation is fixed and may
+have repeated endpoint IDs. The practical question is
+whether a single validating sweep can recover the intervals
+of one **requested ordered suffix** on that orientation
+and serve all six orders without any inverse ranks.
+The linear validation pass rules out claiming sublinear
+search inside a leaf.
+
+### One interval per stretch
+
+Let a predicate part be ordered by peer ID u and then
+carrier displacement v. In revision 41's maximal
+nondecreasing stretches of v, both u and v are
+nondecreasing. Distinctness excludes equal pairs.
+Every triple order restricted to this predicate is
+therefore strictly increasing inside each stretch.
+A prefix and a half-open interval on its next field
+form one lexicographic interval. Its intersection
+with a strict continuation after the last consumed
+key is also an interval. The preimage under a strictly
+increasing map is an interval, possibly empty. Thus
+every surviving stretch needs only a first and final
+slot. Equality across a list boundary stays inside
+the stretch.
+
+[The ordered reader](../bench/vldb/unified/adaptive/query/scan/ordered.rs)
+deletes the predicate p from the comparison with a
+previous key. Write (x,y) for the remaining coordinates
+in requested order and (a,b) for the previous endpoint
+coordinates. With p₀ the previous predicate, the exact
+lower test is
+
+| Predicate position | p < p₀ | p = p₀ | p > p₀ |
+|---|---|---|---|
+| First | reject | (x,y) > (a,b) | accept |
+| Middle | x > a | (x,y) > (a,b) | x ≥ a |
+| Last | (x,y) > (a,b) | (x,y) > (a,b) | (x,y) ≥ (a,b) |
+
+In particular, a tie on the first endpoint can become
+legal or illegal with the middle predicate. An ordinary
+matrix seeks the first admissible stripe and applies the
+second-coordinate cut only to the equal first stripe.
+[An occurrence column](../bench/vldb/unified/adaptive/packed/margins/select.rs)
+translates a peer lower bound by lower_bound in its sorted
+labels and a carrier lower bound by subtracting the base
+with saturation at zero. Equality to x means membership
+in the interval between the translated lower bounds of
+x and x+1. This handles absent values exactly. The endpoint
+past u64::MAX is represented separately. It is never
+encoded by an RDF ID.
+
+The sweep validates all events, even if no predicate or
+slot can match. It retains, for each surviving interval,
+one peer rank and displacement, its position and its
+exclusive end. It marks selected list ends in an n-bit
+byte-rounded mask. Inside each surviving interval the next
+slot advances the peer rank by the current end bit. In
+peer order the intervals concatenate. In carrier order
+the tournament of revision 41 compares by displacement
+and then interval number. Equal displacements in two
+different intervals have increasing peer ranks in physical
+order. The tie rule therefore preserves the required order.
+
+After consuming the complete unfragmented leaf and
+checking its count, checksum and last byte, the reader
+exposes streams to the ordinary predicate merge. A heap
+is needed when an unfixed coordinate precedes p and more
+than one part participates. Otherwise the ascending
+predicates concatenate. The existing page translation
+is increasing, and the frontier resumes using the last
+**local** key. Induction over leaf visits, merge steps
+and resumptions proves identical output and pending-row
+limits, including when a consumer stops early. A bad later
+part cannot expose any earlier row of that same leaf.
+
+### Meter and bounds
+
+For one occurrence part write n for the physical slots,
+r for their ascending stretches, m for matching slots and
+h for nonempty intervals. Then h ≤ min(m,r). The sweep
+costs O(n) plus the bound translations. Concatenation
+takes O(m) time, the opposite merge O(m + m log h)
+if h > 0. On a drained request there are m−h packed
+refills and h initial heads. As in revision 41, the
+tournament is stored at heap positions 1…2h−1. Even
+the single-head reverse case charges its array.
+A scan orders m transient slots only when a reverse
+merge has at least two surviving intervals. The buffered
+count is m plus 2h−1 if a tournament exists. Early stops
+charge exactly the heads already created or refilled,
+even if the last refill is never used.
+
+Column reads include the unselected validation sweep
+and every refill. With z emitted or prefetched events,
+v reverse events, f refills, C internal updates and V
+two-live comparisons, the extra cached read charge is
+
+```text
+9z + 2v + f + 4C + 16V.
+```
+
+This counts the winning displacement and peer code,
+the reverse root indices, one cached end byte per
+refill, child indices and competing displacements. Peer
+label probes and eight bytes per decoded predicate
+are additional. The direct walk also charges 12 bytes
+per visited part for its predicate and count. As with
+earlier readers the counter excludes register state,
+writes and validation of ordinary matrix bodies already
+billed as file traffic. It does not measure cache misses.
+
+A live direct cursor allocates 16 bytes per capacity
+slot of its head vector, 4h tree bytes if reversed and
+⌈n/8⌉ mask bytes. No mask or heads are allocated for a
+part with zero matches. The meter reports the maximum
+sum of these capacities for one open leaf, the maximum
+capacities of the two part arrays and flags, the stream
+and predicate heap capacities, and a per-leaf bound on
+their simultaneous sum. The latter may overestimate
+overlap when a stream drains while others are opening.
+These amounts exclude the image, ordinary matrix and
+label payloads, stack, allocator overhead, and the outer
+queue. Outer queue bytes and process RSS are separate.
+The old scratch meter includes representatives,
+rank planes and transient sorting slots. Compare that
+instrument with the new head and mask capacity, without
+attributing the whole leaf to either scratch component.
+
+### Paired results and regressions
+
+The reader and driver were frozen at
+`f1b9aeaeae26ad7ca96bb18527fb91a6237ee50b`.
+All 114 archives and input digests reproduced their
+revision 40 controls or revision 41 run fixtures.
+The old and new processes ran against the **same**
+file in fixed order, with the checksum verified again
+after both sets of probes. All 684 paired full scans
+and 13,680 paired probes matched raw sorted answers
+and physical plans. Each reader decoded 193,497,912
+full-scan triples. Rows are still emitted and paid for.
+The outer queue and physical traffic do not improve.
+
+Partitioning by whether the opened leaves include
+an occurrence column isolates the header cost from
+the inverse cost. Each row gives the total bytes for
+one reader on that request class. The file column
+is identical for both readers.
+
+| Operation | Occurrences opened | Pairs | File B | Local B before | Local B after | More local reads |
+|---|---|---:|---:|---:|---:|---:|
+| Scan | Yes | 312 | 640,697,046 | 34,188,377,988 | 10,155,329,844 | 0 |
+| Scan | No | 372 | 364,674,810 | 4,432,758,744 | 4,444,880,376 | 372 |
+| Probe | Yes | 6,084 | 101,860,208 | 975,222,466 | 41,205,342 | 0 |
+| Probe | No | 7,596 | 71,518,972 | 12,636,117 | 12,796,313 | 1,869 |
+
+Every full scan without occurrences spent exactly
+12 more local bytes per opened part, from the new
+header walk. A selective query also changes how
+predicate search is charged. Each of the 6,396
+requests that touched an occurrence column used
+fewer logical bytes than its own inverse control
+on this packet. The direct scans avoided 103,221,744
+generated rank slots. They made 230,033,298 cached
+comparisons and decoded 51,610,872 occurrence events
+in each direction. The probes validated 4,783,864
+slots and selected 260,623. Of those they consumed
+231,446 after early stops. Single-pass timings in
+the packet summed to 27.10 s before and 16.25 s
+after for scans that opened occurrences. Among
+such probes 128 individual captures were slower
+with the new reader. Fixed order and shared-host
+contention preclude a speed claim.
+
+The following table compares six scans of each
+strict joint archive, and all 120 probes on it.
+For the fourth numeric column, the older strict
+layout (`fixstrict`) uses the same new reader. This
+is a different archive and its physical traffic
+can differ. Scratch is the peak per leaf for the
+old generated ranks and then the new masks, heads
+and tournament. Other control structures remain
+in the receipts.
+
+| Input | K | Scan B before | Scan B after | Older strict scan B | Probe B before | Probe B after | Peak scratch B before → after |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Ontology](../bench/vldb/unified/adaptive/evidence/ordered-real-128-v42.jsonl) | 128 | 103,321,458 | 35,030,394 | 40,145,610 | 14,521,395 | 379,622 | 496 → 2,336 |
+| Citations | 128 | 456,377,145 | 178,321,200 | 139,643,751 | 14,820,054 | 504,704 | 493 → 2,340 |
+| [Skew](../bench/vldb/unified/adaptive/evidence/ordered-skew-128-v42.jsonl) | 128 | 852,325,230 | 365,624,334 | 333,125,622 | 9,013,058 | 584,971 | 496 → 2,364 |
+| [Wide IDs](../bench/vldb/unified/adaptive/evidence/ordered-wide-128-v42.jsonl) | 128 | 2,060,936,304 | 532,770,240 | 246,821,136 | 30,668,176 | 1,647,996 | 496 → 760 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/ordered-real-256-v42.jsonl) | 256 | 140,416,986 | 39,573,540 | 51,355,452 | 26,662,135 | 1,026,246 | 1,024 → 4,648 |
+| Citations | 256 | 552,869,205 | 198,883,656 | 187,740,306 | 23,600,968 | 527,940 | 1,002 → 2,588 |
+| [Skew](../bench/vldb/unified/adaptive/evidence/ordered-skew-256-v42.jsonl) | 256 | 1,131,804,438 | 418,782,501 | 465,440,763 | 15,732,841 | 628,741 | 1,024 → 3,996 |
+| [Wide IDs](../bench/vldb/unified/adaptive/evidence/ordered-wide-256-v42.jsonl) | 256 | 2,663,938,152 | 589,442,640 | 317,650,200 | 53,604,588 | 3,402,520 | 1,024 → 1,412 |
+
+On skew the relative local cost changes sign between
+the two leaf sizes. At both caps six of the strict
+joint probes used more local bytes. Those six opened
+only ordinary parts. On [the controlled run series](../bench/vldb/unified/adaptive/evidence/ordered-runs-128-v42.jsonl)
+the local occurrence option at K = 128 and r from 2
+to 32 spends 10,334,208 to 15,765,504 logical bytes
+for the same 196,608 full-scan events. Peak cursor
+scratch rises from 88 to 656 bytes. At r = 1 the
+selector stays ordinary and local read bytes rise
+from 6,930,432 to 6,948,864. All [cycle and switching](../bench/vldb/unified/adaptive/evidence/ordered-toy-128-v42.jsonl)
+and [defect](../bench/vldb/unified/adaptive/evidence/ordered-defects-128-v42.jsonl)
+controls are retained.
+
+### Verification and reproduction
+
+The [raw-edge verifier](../bench/vldb/unified/adaptive/ordered_check.py)
+operates on each raw list when the corresponding
+archive part has passed the separate encoding verifier.
+It expands any shared ranks into global IDs for testing
+the query predicate. It prices each surviving contiguous
+interval at its original physical slot and field width.
+It predicts exact interval counts, packed reads, cached
+reads, live comparisons, tree updates and per-leaf
+cursor capacities. The tournament prediction uses
+revision 41's static sibling masks. For a seek, early
+termination makes the complete matching schedule an
+upper bound. The paired reader must still use the same
+file bytes, calls, range plan on full scans, queue
+peaks and answer digest on every attempt. The input
+trace includes exact hits, deliberate misses, pairs,
+single-value intervals and first matches after a bound.
+
+The first standalone structural audit reported circular
+dependencies between the lower-level column types and
+the ordered reader. Parsing and planning now depend on
+the column layer in one direction. Clippy also rejected
+a large asymmetric stream enum. The merge now moves an
+active cursor into the stream and keeps ordinary
+matrices in their own array. Separate tests force
+either orientation for every nonempty 3 × 3 relation
+with encodable displacements. Mixed predicates, early
+stops, empty ranges, skipped continuation keys, maximum
+IDs, 256-slot parts, malformed late parts and suspended
+projected pages are checked independently. Standalone
+deslop, Clippy, repository deslop, 85 panel tests and
+58 overlapping standalone Rust tests passed. The
+Python suite passed 95 tests including retained replay.
+
+This experiment supports ordered leaf visits in the
+bounded page reader. The original inverse-based reader
+remains available. The new path supplies no standalone
+intersection, SPARQL execution or persistent random
+access index. The raw-sort oracle and Python checker
+are outside the timed query processes. Timings are
+shared-host diagnostics. No cache flushing or repeated
+latency campaign was performed.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel43"
+for tag in wide skew real runs toy defects
+do
+    packet=("$tag")
+    if [ "$tag" = real ]; then packet=(ontology citations); fi
+    if [ "$tag" = runs ]; then packet=(runs1 runs2 runs4 runs8 runs16 runs32); fi
+    if [ "$tag" = toy ]; then packet=(cycle switch shuffle); fi
+    if [ "$tag" = defects ]; then packet=(sweep parallel); fi
+    caps=(128)
+    case "$tag" in real|skew|wide) caps+=(256);; esac
+    for k in "${caps[@]}"
+    do
+        name="$new/ordered-$tag-$k-v42.jsonl"
+        nice -n 15 python3 -B "$d/axis_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel43" --ordered --caps "$k" --cases "${packet[@]}"
+        python3 -B "$d/axis_panel.py" "$name" --replay
+    done
+done
+```
