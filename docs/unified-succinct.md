@@ -3142,6 +3142,26 @@ is one bounded gate state per level and recursion depth at most the
 larger width. Work after the four endpoint inversions is
 `O((a+b+1)(1+⌈z/64⌉))` fixed-word operations with a bounded deposit
 primitive, plus output. The `stream` implementation iterates selected
-bits in the deposit and `bytes` uses A36's byte table. The word-size
+bits in the deposit and `bytes` uses A34's byte table. The word-size
 constant matters. Sparse postings with a wide joint envelope can still
 be cheaper to meet by selecting only their hits.
+
+### Matching the pullback arms
+
+The [same-image probes](../bench/vldb/unified/succinct/results/lane-meet-a55/)
+at `0a6df941f` rotate A52, A53, A55 stream and A55 byte table, then
+run the sequence in reverse. All 40,960 probes including primers passed.
+The two A55 implementations agreed on every nominal work counter.
+Only the 256 cross-lane requests per packet changed counters relative
+to A53. Median cross-lane COUNT per run was 33.10 and 29.88 µs on
+A52, 722.67 and 653.79 on A53, 241.00 and 220.35 for the stream, and
+277.02 and 276.56 for the table. The stream recovered a factor of
+about three, but remained over seven times slower than separate A52
+masks. Sparse few-bit deposits outperformed the byte tables. Reuse
+of common coordinates does not make inversion of separate partitions
+free. All 1M regular probes use shared-host timings.
+
+Run `python3 -B lane_meet.py --graph regular` to audit. Rebuild with
+`--data <pilot-root> --builder <main> --driver <lane_probe>
+--output <new-dir>`. The A53 packet and full image digests are
+required before running any arm.
