@@ -81,14 +81,15 @@ def embedded(proc, query, cap, mode="ids"):
             or (status == "ok") != (size > 0)):
         raise ValueError
     result = {"status": status, f"{mode}_ns": ns}
+    row_key = "id_rows" if mode == "ids" else f"{mode}_rows"
     if status != "ok":
-        if mode == "ids" and status in {"oversized_bytes", "oversized_rows"}:
-            result["id_rows"] = rows
+        if mode in {"ids", "owned"} and status in {"oversized_bytes", "oversized_rows"}:
+            result[row_key] = rows
         return result, None
     body = proc.stdout.read(size)
     if len(body) != size:
         raise EOFError
-    result["id_rows" if mode == "ids" else f"{mode}_rows"] = rows
+    result[row_key] = rows
     return result, body
 
 
@@ -140,7 +141,8 @@ class Worker:
 
     def pipe_command(self):
         args = self.args
-        return [self.binary, args.store, str(args.cache_mb), str(args.timeout),
+        protocol = ["owned-v1"] if self.mode == "owned" else []
+        return [self.binary, *protocol, args.store, str(args.cache_mb), str(args.timeout),
                 str(args.memory_mb), str(args.max_rows), str(args.max_bytes)]
 
     def start(self):

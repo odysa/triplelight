@@ -120,6 +120,20 @@ class Protocol(Fixture):
         self.assertEqual(worker.http_status(503, b"query timed out"), "timeout")
         self.assertEqual(worker.http_status(503, b"query needs more memory than its budget: ..."), "memory_limit")
 
+    def test_owned_handshake_and_counts_do_not_leak_into_id_clocks(self):
+        args = SimpleNamespace(timeout=1, grace=1, store=self.root, cache_mb=1,
+                               memory_mb=1, max_rows=3, max_bytes=10)
+        with worker.session("owned", "own", args) as owned, worker.session("ids", "id", args) as ids:
+            self.assertEqual(owned.pipe_command(), ["own", "owned-v1", *ids.pipe_command()[1:]])
+            self.assertEqual(ids.pipe_command()[1], self.root)
+        proc = SimpleNamespace(stdin=io.BytesIO(), stdout=io.BytesIO(
+            b"oversized_rows 18 4 0\noversized_bytes 12 3 0\nok 14 1 2\n{}"))
+        for expected, rows, ns in [("oversized_rows", 4, 18), ("oversized_bytes", 3, 12), ("ok", 1, 14)]:
+            result, raw = worker.embedded(proc, b"select", 10, "owned")
+            self.assertEqual(result, dict(status=expected, owned_ns=ns, owned_rows=rows))
+            self.assertEqual(raw, b"{}" if expected == "ok" else None)
+        self.assertEqual(proc.stdin.getvalue(), b"select\n"*3)
+
     def test_aborted_pipe_restarts_and_is_reaped(self):
         binary = self.root / "fake"
         binary.write_text(f"""#!{sys.executable}
