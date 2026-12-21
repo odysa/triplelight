@@ -253,6 +253,11 @@ jobs:
           python3 -B -m unittest discover -s bench/vldb/crj/rectangle_proof -t .
           proof=bench.vldb.crj.rectangle_proof
           out=bench/results/crj-rectangle-proof
+          python3 -B -m "$proof.debt" | cmp - "$out/debt.json"
+          python3 -B -m "$proof.center_checks" | cmp - "$out/center-checks.json"
+          python3 -B -m "$proof.layer_checks" | cmp - "$out/layer-checks.json"
+          python3 -B -m "$proof.center_panel" | cmp - "$out/center-panel.json"
+          python3 -B -m "$proof.center_panel" --wide | cmp - "$out/center-wide.json"
           python3 -B -m "$proof.owner_checks" | cmp - "$out/owner-history.json"
           python3 -B -m "$proof.rebuild_bounds" | cmp - "$out/rebuild-bounds.json"
           for section in states mixed prices grid; do
