@@ -3,6 +3,8 @@
 //! discovery order, independently of how other searches are interleaved.
 mod arena;
 mod assist;
+mod contact;
+pub(super) use contact::Shore;
 mod cover;
 mod deferred;
 mod postings;
