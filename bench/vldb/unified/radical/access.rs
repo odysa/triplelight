@@ -122,6 +122,64 @@ impl Relation {
         start..end
     }
 
+    /// Charge distinct matching rectangle incidences. This is the
+    /// geometric objective. Work separately meters the catalog probes
+    /// used to count them. Return None on weighted sum overflow.
+    pub fn weighted_touches(&self, workload: super::Workload<'_>, w: &mut Work) -> Option<u128> {
+        match workload {
+            super::Workload::Subjects(queries) => queries
+                .iter()
+                .map(|q| {
+                    let Some(rank) = self.subject(q.key, w) else {
+                        return 0;
+                    };
+                    let start = partition(0..self.p.len(), |i| self.pair(i, w) < q.low);
+                    let end = q.high.map_or(self.p.len(), |high| {
+                        partition(start..self.p.len(), |i| self.pair(i, w) < high)
+                    });
+                    if start >= end {
+                        return 0;
+                    }
+                    let mut visits = 0;
+                    self.ranges.covering(rank, w, |h, _, w| {
+                        visits += self.local(h, &(start..end), w).len();
+                        true
+                    });
+                    visits as u128 * u128::from(q.weight)
+                })
+                .try_fold(0u128, u128::checked_add),
+            super::Workload::Labels(queries) => queries
+                .iter()
+                .map(|q| {
+                    let Some(t) = self.terminal(q.key, w) else {
+                        return 0;
+                    };
+                    let rows = self.limits(
+                        Window {
+                            low: q.low,
+                            high: q.high,
+                        },
+                        w,
+                    );
+                    if rows.is_empty() {
+                        return 0;
+                    }
+                    let mut visits = 0;
+                    self.receivers.covering(t, w, |g, _, w| {
+                        let slots = run(&self.by_label, g, w);
+                        let start =
+                            partition(slots.clone(), |i| self.owner(i, w).end <= rows.start);
+                        let end =
+                            partition(start..slots.end, |i| self.owner(i, w).start < rows.end);
+                        visits += end - start;
+                        true
+                    });
+                    visits as u128 * u128::from(q.weight)
+                })
+                .try_fold(0u128, u128::checked_add),
+        }
+    }
+
     fn local_range(&self, slot: usize, w: &mut Work) -> Range<usize> {
         self.receivers.span(self.local_label(slot, w), w)
     }

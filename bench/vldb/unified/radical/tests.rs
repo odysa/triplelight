@@ -45,12 +45,13 @@ fn visit(db: &Relation, order: Order, key: &[u64], lo: u64, hi: Option<u64>) -> 
     rows
 }
 
-fn covers() -> [Cover; 4] {
+fn covers() -> [Cover; 5] {
     [
         Cover::Classes,
         Cover::Vertical,
         Cover::Horizontal,
         Cover::Best,
+        Cover::Minimum,
     ]
 }
 
@@ -637,5 +638,52 @@ fn complete_receiver_signatures_can_lose_an_unbounded_factor() {
         let db = roundtrip(Relation::rectangles(&rows, cover, Routing::Mirrored));
         assert_eq!(db.mapping.len() as u64, count);
         assert_eq!(visit(&db, ORDERS[0], &[], 0, None), rows);
+    }
+}
+
+#[test]
+fn query_weight_can_exchange_more_rectangles_for_fewer_touched_slots() {
+    let ids = [0, 3, 7, u64::MAX];
+    let keys = [[0, 0], [0, 3], [5, 7], [u64::MAX, u64::MAX]];
+    let forward = ids.map(|key| Probe {
+        key,
+        low: [0, 0],
+        high: None,
+        weight: 1,
+    });
+    let reverse = keys.map(|key| Probe {
+        key,
+        low: 0,
+        high: None,
+        weight: 1,
+    });
+    for (direction, objective) in [
+        (false, Workload::Subjects(&forward)),
+        (true, Workload::Labels(&reverse)),
+    ] {
+        let mut rows = Vec::new();
+        for (i, &s) in ids.iter().enumerate() {
+            for (j, &[p, o]) in keys.iter().enumerate() {
+                let at = if direction { 4 * i + j } else { 4 * j + i };
+                if 15996u16 >> at & 1 != 0 {
+                    rows.extend([[s, p, o], [s, p, o]]);
+                }
+            }
+        }
+        for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
+            for (unit, expected) in [(1, (6, 6)), (5, (4, 10))] {
+                let (built, work) = Relation::weighted_rectangles(&rows, route, unit, objective);
+                let db = roundtrip(built);
+                let mut w = Work::default();
+                let price = db.weighted_touches(objective, &mut w).unwrap();
+                assert_eq!((work.incidences, price), expected);
+                assert_eq!(w.decoded, 0);
+                assert_eq!(
+                    u128::from(unit) * work.incidences as u128 + price + work.savings,
+                    u128::from(unit) * 6 + 6
+                );
+                check_index(&rows, true, db);
+            }
+        }
     }
 }

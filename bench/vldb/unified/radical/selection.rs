@@ -18,6 +18,7 @@ pub fn parse(name: &str) -> Option<impl FnOnce(&[Triple]) -> Relation> {
         "vertical" => Layout::Tiles(Cover::Vertical),
         "horizontal" => Layout::Tiles(Cover::Horizontal),
         "best" => Layout::Tiles(Cover::Best),
+        "minimum" => Layout::Tiles(Cover::Minimum),
         _ => return None,
     };
     let mode = match mode {

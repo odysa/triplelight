@@ -1387,3 +1387,270 @@ python3 -B study/ledger.py "$OUT/axis.gz" > "$OUT/axis.json"
 python3 -B study/paths.py "$OUT/paths.gz" --exe "$OUT/rect-paths" --sources "$SOURCE" --rectangles
 python3 -B study/paths.py "$OUT/paths.gz" > "$OUT/paths.json"
 ```
+
+## Exact fixed-order layouts for one direction of probes
+
+A rectangle-count optimum can be useful for a compressed operator while
+still losing bytes or increasing navigation. The next question is whether
+one can optimize an actual access statistic directly, while retaining
+exact order and the same bidirectional image.
+
+Consider a subject lookup restricted to a contiguous PO key range. The
+number of distinct rectangles contributing to that result is exactly the
+number of maximal occupied runs in the clipped row plus one for each
+vertical seam strictly inside the range on that row. A vertical seam
+separates two present cells belonging to different rectangles. This
+identity follows by counting the breaks between successive present
+cells. The number of maximal runs depends only on the input. A repeated
+probe adds its weight again. The transposed statement describes a fixed
+PO pair and a contiguous interval of subjects.
+
+Let α and the query weights w be nonnegative integers. For any one
+direction optimize the following objective over **all** disjoint
+fixed-order rectangular tilings.
+
+```text
+loss(T) = α · number of rectangles in T
+          + Σ over queries q of w(q) · matching rectangles of q in T
+```
+
+The matching rectangle count includes only rectangles intersecting the
+key and range. The score counts neither irrelevant search positions nor
+payload bytes, sorting, open time, caching or early exit. It describes
+a cursor or operator that consumes every matching incidence once.
+Separate statistics report those other costs. The user-facing experiment
+does not fit α to elapsed time.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    R[Maximal runs] --> V[Vertical merges]
+    R --> H[Horizontal merges]
+    V --> S[Choose lower count]
+    H --> S
+  end
+  subgraph After
+    E[Sparse run events] --> C[Candidate cuts between reflex corners]
+    W[One direction of weighted range probes] --> P[Price candidate cuts]
+    C --> P
+    P --> N[Range graph and minimum cut]
+    N --> B[Selected barriers]
+    B --> T[Merge maximal runs inside each barrier]
+    T --> I[Ordinary rectangle image]
+  end
+```
+
+### Why the search is exact
+
+A **chord** is a maximal common segment between successive rows or
+columns with reflex vertices at both ends. Use the earlier Aᵥ and Aₕ
+for the numbers of vertical and horizontal chords. Two chords conflict
+if they intersect, including a shared endpoint. Parallel chords cannot
+conflict. Take any subset K of the vertical chords and forbid horizontal
+runs from crossing those barriers. At each row, form maximal permitted
+horizontal intervals. Merge identical intervals down the subject axis.
+
+Write N(K) for all horizontal chords conflicting with a member of K.
+The resulting tiling has exactly the following number of incidences.
+
+```text
+M(K) = χ + R − |K| − Aₕ + |N(K)|.
+```
+
+To see this, reuse the run identity for horizontal merging. A vertical
+barrier spanning ℓ rows creates ℓ extra runs and ℓ − 1 extra common
+segments between successive rows. Thus the term counting runs minus
+common segments increases by one. At each endpoint of the barrier,
+exactly one of the neighboring columns changes occupancy. Splitting the
+longer horizontal run aligns that endpoint, removing one inequality.
+Every interior split introduces only equal endpoints on its two rows.
+There are R − 2|K| unequal endpoints left. A segment with two unequal
+endpoints survives precisely when the corresponding horizontal chord
+does not meet a barrier, including at an endpoint. This gives the
+formula by subtracting identical overlaps. The vertical seams of the
+tiling are exactly K, measured in their unit edges. Every other possible
+horizontal adjacency inside an occupied run is joined.
+
+**Dominance lemma.** For any competing tiling there is a K whose new
+tiling has at most as many rectangles and whose vertical unit seams are
+a subset of the competitor's. To prove it, retain maximal straight
+internal seams through crossings. In the competing tiling let D be
+the number of seams with two reflex endpoints, B the number of reflex
+vertices at which two seams end, X the number of four-way crossings,
+F the number of seams with no reflex endpoint and P the number with
+one. Counting reflex endpoints gives R + B = 2D + P. The number of
+seam endpoints away from reflex vertices is P + 2F. Count all rectangle
+corners locally. Each doubly split reflex vertex adds two over its
+usual one. A nonreflex seam endpoint adds two, and a crossing adds four.
+Using C for the earlier count of convex corners gives
+
+```text
+4M = C + R + 2B + 2(P + 2F) + 4X
+ M = χ + R − D + B + F + X.
+```
+
+All D two-reflex seams are chords. Conflicts among them occur only
+at B or X vertices. Deleting at most one chord per conflict leaves
+at least D − B − X compatible chords. Let K be the surviving vertical
+ones. Every surviving horizontal chord lies outside N(K). Thus M(K)
+is at most χ + R − (D − B − X), which is at most M. Its vertical
+seams are a subset of the original ones by construction. This argument
+does not require connected components to have simple boundaries.
+A diagonal contact contributes two convex corners and no internal seam.
+
+The lemma proves the reduction for **every** nonnegative penalty on
+vertical unit seams. In particular each query contributes its weight
+to the internal unit seams in its interval. Let β(v) be the sum of
+these penalties along vertical chord v. Relative to the ordinary
+horizontal tiling, the improvement from using barriers K is
+
+```text
+Σ over v in K of (α − β(v)) − α |N(K)|.
+```
+
+A nonpositive term can always be omitted. Give each vertical chord
+weight max(0, α − β(v)) and each horizontal chord weight α. Maximizing
+the improvement is maximum-weight independent set on the bipartite
+conflict graph. Its complement is a minimum-weight vertex cover.
+Connect a source to the vertical chords using their weights and the
+horizontal chords to a sink using theirs. Direct conflict paths from
+vertical to horizontal with capacity greater than the total finite
+weight. No minimum cut can sever such a path. The reachable vertical
+chords after maximum flow give an optimal K. A chord with zero remaining
+benefit receives zero source capacity and is omitted. Choosing α = 1
+with no query penalty recovers the minimum incidence count.
+
+The classical geometric ingredients include
+[minimum rectangular partition by matching](https://www.sciencedirect.com/science/article/pii/0734189X84901397),
+[implicit matching on orthogonal segments](https://epubs.siam.org/doi/10.1137/0215033)
+and [geometric flow networks](https://drops.dagstuhl.de/storage/00lipics/lipics-vol293-socg2024/LIPIcs.SoCG.2024.31/LIPIcs.SoCG.2024.31.pdf).
+Minimizing the total length of cuts in both directions is studied under
+[minimum ink partition](https://arxiv.org/abs/2111.01970). The result
+above concerns one-sided, query-weighted incidence visits on a digital
+grid. The proof and implementation specialize these techniques to the
+RDF catalogs. Novelty of the geometric special case has not been
+established.
+
+**A joint objective can fail.** Use four rows 1111, 1100, 1000, 1000.
+There are no chords in either direction. Both strip partitions have
+three rectangles. With unit cost per rectangle, each full-row visit
+and each full-column visit, either strip choice costs 14. The 2×2
+corner together with two dominoes costs 13 and is optimal by exact
+enumeration. The one-sided search does not solve arbitrary simultaneous
+workloads.
+
+### Sparse construction and a checked counterexample for bytes
+
+The Rust `minimum` layout extracts vertical chords by merging adjacent
+columns' sorted subject-run lists. Between row removals and insertions,
+the horizontal sweep's active set consists of exactly the common runs
+of the two rows. A pair of successive changed columns encloses a
+horizontal chord precisely when the whole nonempty gap is one common
+run. The event stream has length 2C for C starting vertical runs.
+Each chord family is O(C) because vertical merging visits each run
+at most twice and horizontal detection examines only pairs of events
+on the same row.
+
+Compile each query's half-open physical key window to a pair of catalog
+ranks [a,b). An internal cut at coordinate x is charged exactly when
+a < x < b. Entering at a+1 and leaving at b supplies two events per
+nonempty interior. The sweep keeps an additive Fenwick tree on the
+sorted distinct queried keys. Each chord receives the sum over its
+half-open span of incident keys. A missing key, empty result or
+singleton window cannot influence a cut. Repeated queries contribute
+separately. The compiler uses O(Q) transient positions for Q probes
+and O(Q log(S+D+Q+1) + C log(Q+1)) time after catalog formation.
+Weights and α are u32. Capacities are u128 with finite separator
+bound α(Aᵥ + Aₕ) + 1. The public cost checker uses checked u128 addition.
+
+**Implicit conflicts.** Sweep in x, maintaining the horizontal
+chords active at x as leaves sorted by their y positions. At ties
+process starts, vertical queries and ends in that order, accounting
+for shared endpoints. A query uses O(log(C+1)) canonical tree nodes
+to select all active y positions in a closed interval. Freeze each
+requested subtree as a directed union with arcs to its two nonempty
+children. An empty or unary subtree needs no new vertex. A leaf
+update marks only its ancestor chain dirty. A future query can reuse
+an unchanged frozen node. Its old arcs remain available after updates.
+A conflict path exists exactly when the two chords intersect because
+the frozen union represents the active leaves at that query's x.
+A probe's canonical nodes are disjoint, so summing their population
+also counts the explicit conflicts without enumerating them.
+
+Over O(C) events this builds O(C log(C+1)) network vertices and arcs
+even if there are quadratically many conflicts. Each refresh of a
+dirty state charges an earlier leaf update. The maximum-flow solve
+is additional. The implementation uses iterative blocking flow with
+the general O(V²E) bound for V network vertices and E arcs. It makes
+no near-linear worst-case construction claim. A test on 4,096 chords
+in each direction forming a complete conflict grid represents
+16,777,216 conflicts with 12,289 vertices and 20,478 forward arcs,
+including the source and sink arcs.
+
+**Sparse transpose.** In the subject direction enforce the selected
+barriers in the original horizontal sweep. A chord endpoint lies next
+to a changed cell, so closing or opening a barrier between removals and
+insertions cannot split a surviving common run. In the reverse direction
+exchange the two chord sets for optimization. Use the uncut horizontal
+tiling to create two events per tile, each adding or removing its entire
+subject interval at a label boundary. Such an event cannot straddle an
+active barrier. A barrier's interior has both adjacent cells present on
+both sides, and at an endpoint exactly one of them changes. The range
+version of the sweep therefore performs one split or merge per event
+even for the transpose. Transpose the resulting rectangles back into
+the ordinary image. This costs O(C log(C+1)) extra work since the
+horizontal tiling has at most 3C rectangles by the fixed-order bound.
+No expanded dense transpose or change to the stored catalogs is needed.
+
+**Image size counterexample.** Let D = 2ᵏ labels, k ≥ 6, one constant
+predicate and distinct consecutive objects. Use subjects 0 through
+D−2. Subject zero owns labels 0 and 1, and every later subject i owns
+label i+1. Consider reverse incidence routing. The run image has D
+slots. The unique minimum tiling has D−1, merging the initial label
+pair. Both slot permutations and OP orders are identity. The unchanged
+singletons omit subject spans. All cycle shortcut columns use zero
+payload bits. The old subject boundary residuals use one bit each.
+In the new image those residuals become constant, but receiver lengths
+now need one bit each and starts need k bits each. For k less than 64
+the word rounding of D−1 values at these widths reaches the same
+payload bytes as D values. Including every header gives
+
+```text
+runs      237 + (3Dk + D)/8
+minimum   288 + (4Dk + D)/8
+increase   51 + Dk/8 bytes.
+```
+
+The test serializes and reopens the minimum image for k from 6 through
+16 and checks both lengths. At D = 65,536 the extra 131,123 bytes come
+from allowing a single exceptional width to activate a full directory.
+This is a property of the present wire format. A different encoding
+of disjoint spans can avoid it.
+
+### Independent optimality checks
+
+[Mixed-grid enumeration](../bench/vldb/unified/radical/study/mixed.py)
+iterates every vertical chord subset, charges closed intersections,
+reconstructs permitted runs independently and checks the exact partition
+formula against an exponential tiling oracle. The
+[Pareto verifier](../bench/vldb/unified/radical/study/pareto.py)
+retains every undominated pair of incidence count and the bit mask of
+vertical unit seams. Dominance requires no greater count and a subset
+of occupied seam positions. The oracle removes a first rectangle and
+recurses on the remaining cells. Adding back a given rectangle adds
+the same boundary seams to every candidate of that remainder. Thus
+pruning dominated states within each subproblem is sound. Compare the
+complete frontier to all mixed vertical-barrier choices. By transposition
+this also covers the other axis. These are independent checks on a finite
+domain. The proof carries the result to arbitrary grids.
+
+Rust separately checks the exact event algorithm against a bit-mask
+tiler on all 4×4 grids. The weighted oracle compares every rectangle's
+actual intersection with each probe, independently of the seam formula,
+in both orientations with α = 0 and α = 4. Inputs cover absent terms,
+repeats, clipped ranges and u64::MAX. A second check uses 600 segment
+families and direct enumeration of all subsets of eight vertical chords.
+The first structure check identified a dependency cycle between chord
+selection and query pricing. Selection now takes only capacities and
+geometry. The layout driver compiles prices before constructing the
+network.

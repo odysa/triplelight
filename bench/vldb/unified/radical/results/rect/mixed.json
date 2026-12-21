@@ -1,0 +1,57 @@
+{
+  "size": 4,
+  "counts": {
+    "subsets": 99124,
+    "any": 65536,
+    "disconnected": 54029,
+    "corner": 41678,
+    "shared_endpoint": 12867,
+    "mixed_strict": 1422,
+    "hole": 593,
+    "crossing": 256
+  },
+  "witnesses": {
+    "any": {
+      "mask": 0,
+      "optimum": 0,
+      "vertical": 0,
+      "horizontal": 0
+    },
+    "disconnected": {
+      "mask": 5,
+      "optimum": 2,
+      "vertical": 2,
+      "horizontal": 2
+    },
+    "corner": {
+      "mask": 18,
+      "optimum": 2,
+      "vertical": 2,
+      "horizontal": 2
+    },
+    "shared_endpoint": {
+      "mask": 310,
+      "optimum": 3,
+      "vertical": 3,
+      "horizontal": 3
+    },
+    "mixed_strict": {
+      "mask": 381,
+      "optimum": 3,
+      "vertical": 4,
+      "horizontal": 4
+    },
+    "hole": {
+      "mask": 1879,
+      "optimum": 4,
+      "vertical": 4,
+      "horizontal": 4
+    },
+    "crossing": {
+      "mask": 9970,
+      "optimum": 4,
+      "vertical": 4,
+      "horizontal": 4
+    }
+  }
+}

@@ -485,3 +485,28 @@ cd bench/vldb/unified/radical
 python3 -B study/ledger.py results/rect/axis.gz | cmp - results/rect/axis.json
 python3 -B study/paths.py results/rect/paths.gz | cmp - results/rect/paths.json
 ```
+
+## Exact and query-weighted geometry
+
+The [mixed-cut oracle](rect/mixed.json) covered 99,124 vertical-cut
+subsets of all 65,536 four-by-four matrices. It found 54,029 with
+multiple four-connected components, 41,678 diagonal contacts, 593
+cases with holes under eight-connected exterior reachability, 256 with
+strict chord crossings and 12,867 with shared chord endpoints.
+The categories overlap. Mixed tilings improved over either fixed
+orientation on exactly 1,422 inputs.
+
+The [independent frontier check](rect/pareto.json) compared every
+undominated pair of rectangle count and vertical seam positions.
+The two constructions agreed on all grids. There were 53,495 inputs
+with one such pair, 11,546 with two, 493 with four and two with five.
+The first largest frontier has column-major mask 15,996. Reopening
+this graph in all routing modes gives four rectangles with ten visits
+for full row probes, or six rectangles with six visits when the price of
+an incidence decreases. Its transpose exchanges the two roles.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/mixed.py | cmp - results/rect/mixed.json
+python3 -B study/pareto.py | cmp - results/rect/pareto.json
+```
