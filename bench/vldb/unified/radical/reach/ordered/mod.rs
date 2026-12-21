@@ -4,6 +4,7 @@
 mod budget;
 mod frontier;
 mod neighbors;
+mod shared;
 mod support;
 
 use super::{Failure, Relation};
@@ -15,6 +16,7 @@ use support::{Demand, Targets};
 
 pub use frontier::Search;
 pub use neighbors::Exploration;
+pub use shared::Reuse;
 pub type Endpoint = (u64, u64);
 
 #[derive(Default, Debug)]
@@ -23,6 +25,7 @@ pub struct Metrics {
     pub object_classes: usize,
     pub search: Search,
     pub links: usize,
+    pub reuse: Option<Reuse>,
     pub allocation_bound: usize,
 }
 
@@ -113,7 +116,7 @@ impl Witness<'_> {
 fn evaluate(
     db: &Relation,
     p: u64,
-    compress: bool,
+    mode: Advance,
     sources: &[Endpoint],
     targets: &[Endpoint],
     budget: &mut Budget,
@@ -137,14 +140,32 @@ fn evaluate(
     proof.metrics.object_classes = right.len();
     let index = Targets::new(&right, budget, w)?;
     if index.active() > 0 && left.len() > 0 {
-        let mut search = Frontier::new(db.incidence_dimensions()[0], right.len(), budget)?;
+        let heads = db.incidence_dimensions()[0];
+        let mut search = Frontier::new(heads, right.len(), budget)?;
+        let mut projection = (mode == Advance::Shared)
+            .then(|| shared::Projection::new(heads, terms.clone(), budget))
+            .transpose()?;
         for i in 0..left.len() {
             let (a, weight) = left.block(i);
             search.explore(
                 i,
                 left.heads(i),
                 &index,
-                |h, emit, stats, w| db.head_links(h, &terms, compress, emit, stats, w),
+                |h, emit, stats, budget, w| {
+                    if let Some(cache) = projection.as_mut() {
+                        cache.follow(db, h, i, emit, stats, budget, w)
+                    } else {
+                        db.head_links(
+                            h,
+                            &terms,
+                            mode == Advance::Certified,
+                            &mut |next, x| emit(next, x, budget),
+                            stats,
+                            w,
+                        );
+                        Ok(())
+                    }
+                },
                 budget,
                 w,
             )?;
@@ -164,6 +185,7 @@ fn evaluate(
             })?;
         }
         proof.metrics.search = search.work;
+        proof.metrics.reuse = projection.map(shared::Projection::finish);
     }
     proof.metrics.links = proof.paths.len();
     proof.left = left.take();
@@ -177,6 +199,9 @@ fn evaluate(
 pub enum Advance {
     Every,
     Certified,
+    /// One terminal expansion per source class, sharing grammar
+    /// intervals and terminal successors across the entire query.
+    Shared,
 }
 
 impl Advance {
@@ -194,15 +219,7 @@ impl Advance {
         w: &mut Work,
     ) -> Result<Proof, Failure> {
         let mut budget = Budget::new(limit);
-        let answer = evaluate(
-            relation,
-            p,
-            self == Self::Certified,
-            sources,
-            targets,
-            &mut budget,
-            w,
-        );
+        let answer = evaluate(relation, p, self, sources, targets, &mut budget, w);
         let bound = budget.finish(w);
         answer.map(|mut proof| {
             proof.metrics.allocation_bound = bound;

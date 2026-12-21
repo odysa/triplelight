@@ -2697,3 +2697,103 @@ python3 -B study/fixtures/witness.py "$OUT/small-proof.jsonl" --exe "$OUT/witnes
 python3 -B study/fixtures/witness.py "$OUT/proof.jsonl" --exe "$OUT/witness" --baseline results/spans/periodic.jsonl --sources "$SOURCE"
 python3 -B study/fixtures/witness.py "$OUT/proof-large.jsonl" --exe "$OUT/witness" --image "$RUNS" --rows "$INPUT"
 ```
+
+## Retiring repeated terminals across head intervals
+
+The first ordered trial had two distinct failure modes. A single
+bridge could trigger a superlinear number of candidate transitions.
+Many source classes could also re-read the same head links. Retain
+the ordered witness contract and factor the transition through its
+actual (p,o) terminal. This is a query-local structure with no new
+image bytes or persistent closure table.
+
+**Before**
+
+```text
+each expanded head → each label → object lookup → each covering head
+```
+
+**After**
+
+```text
+distinct expanded head → coalesced terminal intervals ──┐
+                                                        ↓
+FIFO source search → next unprocessed terminal in this epoch
+                                                        ↓
+distinct terminal → cached bridge term and ordered successor heads
+```
+
+On first expansion, capture the head's disjoint receiver spans clipped
+to p. Coalesce touching spans. In ascending order, find the next
+unprocessed terminal in each interval. On first demand for that
+terminal anywhere in the query, store its object ID and ordered
+covering heads. Empty successor sets are valid. Search-specific
+state comprises the FIFO queue, visited heads and a terminal epoch.
+A terminal processed in the current epoch points to a larger rank,
+initially its successor. Every rank in the skipped interval has already
+been processed. Following pointers and compressing traversed paths
+preserves this invariant. A different epoch treats every old entry
+as unprocessed while retaining the graph facts.
+
+**Correctness and work.** In each source search, the first encounter
+of a terminal offers all its successors in the literal sequence.
+Every later encounter would only offer visited heads. If an encounter
+stops early, all required nonempty target classes are already proved
+or the query has failed. The next source class starts a new epoch.
+Induction gives exactly the original queue and predecessor choices.
+The cached list is completed before emission, so early termination
+does not truncate a later source's successor list. The resulting
+rectangles and paths retain their original order.
+
+For N triples let Tₚ count distinct terminals of p, Cₚ the number
+of grammar incidences intersecting p, and L the number of source
+classes. The cache stores at most Cₚ outgoing intervals before
+coalescing. Each terminal is looked up at most once for the query.
+Each cached pair (object x, covering head h) can be charged to a
+distinct triple by choosing the first label of h with subject x.
+This injection uses disjointness of the head products, including
+labels outside p. Thus **at most N successor IDs are cached and at
+most N transitions are offered per source search**. At most LTₚ
+terminal expansions are needed. Scanning the head intervals costs
+at most LCₚ interval visits plus the successful terminal visits and
+the measured successor pointer walks. Each pointer walk has at most
+one additional pass for path compression. No constant-time assumption
+about successor search is needed. Input signature lookups, proof
+retention and endpoint arithmetic are still charged separately.
+
+The query pays two additional page directories and 256-entry pages
+on demand. It caches intervals and ordered lists in flat arrays.
+The successor bound permits a linear-size expansion in a dense graph
+with a small grammar. The shared mode can exceed an admission limit
+that admits literal traversal. All costs and refusals are retained.
+
+**Two controls.** The m = 8 common-bridge construction now offers
+128 transitions versus 4,160. Tests check 2r versus r²+r throughout
+the family. On a separate two-source negative query, 40 repeated
+heads share a block of 600 labels. Later encounters skip 24,000
+candidates while the second source still visits the necessary
+terminals. Conversely a head owning n isolated labels interleaved
+with those of another head can reach a target via its first label.
+With n = 128 and 4,096 the shared mode captures all n intervals,
+and needs more memory and index reads than the literal mode despite
+the same one candidate probe.
+
+**Fixed comparison.** Force `Advance::Shared` or the CLI `shared`.
+Repeat every ordered trial on unchanged inputs with identical
+budgets. Run the literal control and shared query in each process.
+Verify the old control counters against the earlier hashed ledgers,
+check independent shortest paths and require equal successful
+rectangles, terminal heads and concrete chains. A saved image run
+records SHA-256 of both the raw SPO and image. The
+[registry](../bench/vldb/unified/radical/results/spans/registry/README.md)
+additionally gives ordered endpoint lists and an independent reverse
+distance matrix. The earlier proof and the new shared trial include
+a separate physical forward oracle in each process.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/fixtures/witness.rs -o "$OUT/witness"
+python3 -B study/fixtures/witness.py "$OUT/small-shared.jsonl" --exe "$OUT/witness" --baseline results/spans/small-periodic.jsonl --shared results/spans/small-proof.jsonl
+python3 -B study/fixtures/witness.py "$OUT/shared.jsonl" --exe "$OUT/witness" --baseline results/spans/periodic.jsonl --shared results/spans/proof.jsonl --sources "$SOURCE"
+python3 -B study/fixtures/witness.py "$OUT/shared-large.jsonl" --exe "$OUT/witness" --image "$RUNS" --rows "$INPUT" --shared results/spans/proof-large.jsonl
+```
