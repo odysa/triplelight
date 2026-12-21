@@ -3100,3 +3100,93 @@ middle witness is the anchor itself.
 python3 -B "$d/join_panel.py" "$new_join" --input "$registered_dumps" --binary /tmp/tl-panel
 python3 -B "$d/join_panel.py" --replay "$d/evidence/forest-v18.jsonl"
 ```
+
+## Revision 19. Separate the starting subject as a witness
+
+### Invariant
+
+When q=p or q=r, the anchor extraction already gives the entire q
+row of s. The [join](../bench/vldb/unified/adaptive/paged/read/join.rs)
+can determine its contribution without reopening or retaining that
+row's owner. For s outside X it contributes zero. For s in X and
+q=r, increment every counter of Y by one. For s in X and q=p≠r,
+increment exactly the counters in X ∩ Y by merging the sorted
+vectors. A rank omission excludes x=s from subsequent local
+projections, retaining the original endpoint positions.
+
+```text
+Before   save every opened q candidate -> sort endpoints -> project X × Y
+After    release pure-s strips when q=p or q=r
+             -> sort endpoints -> count the x=s contribution if applicable
+             -> project remaining source ranks × Y
+```
+
+The resulting witnesses partition the original ones into x=s and
+x≠s. For equal anchor predicates the first part is handled from the
+anchor sets. With three different predicates the old plan applies.
+Every q descriptor containing s when q=p or q=r is an anchor
+candidate. Excluding s can only alter work inside blocks already
+covered by the anchor traversal. The two plans read identical file
+regions. The byte guard compares their complete position sets,
+including early output stops.
+
+### Bound independent of anchor degree
+
+Let U again denote the largest number of strips in one source
+window. Set b = 2 when q=p or q=r, otherwise b = 4. With a shared
+predicate we retain only strips spanning s and containing another
+subject. At most two mixed-S source windows qualify. For q different
+from both anchor predicates, an additional candidate in a pure-S
+window must span q and at least one other predicate. Among the
+pure-S windows at most two mixed-P windows can span q. Thus at
+most bU saved strips suffice. A single undivided root meets the
+bound trivially. No degree assumption enters this count.
+
+A deferred child's parent contains an anchor and spans q. For a
+shared predicate the child lacks s, so the parent is mixed in S.
+Otherwise a pure-S parent must be mixed in P. At height h above
+the leaves a qualifying parent wholly inside a source window
+is one of at most ⌊bU/64ʰ⌋ + 1, including the possible partial
+subtree. For parents crossing windows, enlarge to complete windows
+and apply the odd/even argument from exact lookup. Each parity
+class contributes at most b candidates. The extra term for mixed P
+only applies when the enlarged group has constant S. With H the
+root height, an upper bound on deferred descriptors for H ≥ 1 is
+
+```text
+64 · [1 + Σ(1 ≤ h < H) (⌊bU/64ʰ⌋ + 1 + 2b)] = O(U + H).
+```
+
+This bounds saved strips and subtree descriptors. The endpoint
+lists and counters are still O(|X|+|Y|) words. A high-degree
+subject can make that term linear.
+
+### Check and limitations
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/isolate-v19.jsonl)
+at `cb0a65767af79af6e6a5d24dda8964f5845a7f34` adds a single-subject
+graph with neighborhoods of 131,072, 65,536 and 32,768 targets.
+The 59 requests across six inputs, two plans and two mirrored
+starts gave 236 matching executions. Independent predictions cover
+the retained leaf lengths, reused leaves, deferred root count, file
+bytes and endpoint results.
+
+| Input | Peak saved bytes before / after | Projections before / after | Self contributions | Witnesses |
+|---|---:|---:|---:|---:|
+| Single subject | 278,528 / 0 | 2,048 / 512 | 327,680 | 393,216 |
+| Complete | 2,496 / 2,496 | 512 / 512 | 512 | 131,072 |
+| Hub | 3,460 / 2,916 | 145 / 135 | 1,584 | 27,044 |
+| Ontology | 39,828 / 39,828 | 32 / 32 | 0 | 0 |
+| Citations | 45,576 / 45,576 | 2,431 / 2,431 | 0 | 3,453 |
+| Seeded 1M | 63,064 / 63,064 | 107 / 107 | 24 | 68 |
+
+On the single-subject graph the peak went from 512 retained
+strips to none and process RSS from 6,750,208 to 5,914,624 bytes.
+The complete graph saved no strip and sometimes required two local
+source ranges around the omitted rank. Citations had no exploitable
+self witness in these requests. Concurrent machine load made this
+panel unsuitable for throughput comparisons.
+
+```sh
+python3 -B "$d/join_panel.py" "$new_isolation" --binary /tmp/tl-panel --input "$registered_dumps" --cases star complete hub ontology citations seeded --peel
+```

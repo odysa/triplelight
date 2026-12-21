@@ -9,6 +9,23 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Join(unittest.TestCase):
+    def test_self_witness_and_saved_leaf_bound(self):
+        path = ROOT / "isolate-v19.jsonl"
+        records = list(join_panel.replay(path))
+        self.assertEqual(sum(r["samples"] for r in records),118)
+        for forest,separate in zip(records[::2],records[1::2],strict=True):
+            for key in ("case","samples","nonempty","rows","witnesses","seeks","bytes","decoded","deferred"):
+                self.assertEqual(forest[key],separate[key])
+            self.assertLessEqual(separate["max_retained"],forest["max_retained"])
+            self.assertLessEqual(separate["projected"],forest["projected"])
+            if forest["case"]=="star":
+                self.assertEqual(forest["max_retained"],278528)
+                self.assertEqual(separate["max_retained"],0)
+                self.assertEqual(separate["witnesses"],393216)
+                self.assertEqual(separate["self_hits"],327680)
+            if forest["case"]=="citations":
+                self.assertEqual(separate["max_retained"],forest["max_retained"])
+
     def test_deferred_cover_and_compressed_middle(self):
         path = ROOT / "forest-v18.jsonl"
         records = list(join_panel.replay(path))
