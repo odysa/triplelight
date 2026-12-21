@@ -1,0 +1,89 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "b7dd1d625d03ed4739dc852d722d6360f96c5f5a015506c83dea9377fec57495",
+      "release": "87c0c2d649bfef29afa5dafd5e4a29855eb8251e3e1ef1aea8d1caf254da2972"
+    },
+    "ids": {
+      "main": "5922bad51ce2f84a1ff7d1267717a54ca6e6a314a1e59f658149fc0027c0c72d",
+      "release": "ba0a1edb6252cd3c5eb5efc58df832e16e9868b503a46a481e0ed685552931c9"
+    }
+  },
+  "fixtures": {
+    "fans": {
+      "split": "fans",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "fan-plain",
+        "fan-single",
+        "fan-exact",
+        "fan-restrict",
+        "relay-fan-plain",
+        "relay-fan-exact",
+        "relay-fan-restrict"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "held": {
+      "split": "held",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "fan-plain",
+        "fan-single",
+        "fan-exact",
+        "fan-restrict",
+        "relay-fan-plain",
+        "relay-fan-exact",
+        "relay-fan-restrict"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "tiny": {
+      "split": "tiny",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "fan-plain",
+        "fan-single",
+        "fan-exact",
+        "fan-restrict",
+        "relay-fan-plain",
+        "relay-fan-exact",
+        "relay-fan-restrict"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    },
+    "train": {
+      "split": "train",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "fan-plain",
+        "fan-single",
+        "fan-exact",
+        "fan-restrict",
+        "relay-fan-plain",
+        "relay-fan-exact",
+        "relay-fan-restrict"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    }
+  }
+}
