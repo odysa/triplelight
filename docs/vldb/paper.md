@@ -661,11 +661,13 @@ sampled peak divided by final store size.
 |---|---|---:|---:|---:|---:|---:|
 | WatDiv-like | Local | 9.581 | 1.545 | 5.40 | 187.4 | 127.9 |
 | WatDiv-like | Shared | 8.157 | 1.526 | 6.35 | 191.9 | 129.9 |
+| WatDiv-like | Filtered | 8.157 | 1.524 | 6.35 | 187.8 | 133.5 |
 | BSBM-like | Local | 10.482 | 1.587 | 5.72 | 335.4 | 180.0 |
 | BSBM-like | Shared | 9.616 | 1.561 | 4.99 | 360.0 | 182.3 |
 | BSBM-like | Filtered | 9.380 | 1.570 | 5.12 | 369.0 | 181.4 |
 | LUBM-like | Local | 9.953 | 1.250 | 6.03 | 890.8 | 621.3 |
 | LUBM-like | Shared | 9.669 | 1.224 | 5.89 | 870.8 | 613.1 |
+| LUBM-like | Filtered | 9.305 | 1.231 | 6.12 | 901.2 | 626.5 |
 
 On the BSBM-like graph, consecutive borrowing saved 7,969,786 bytes
 yet cold HTTP worker reads over both passes rose from 70.15 to
@@ -691,15 +693,18 @@ calls. A generator checked typed bags. A separate decoder checked
 14,019,940 rows over four orders against V5.
 
 **Table 2. Joint study on 19 queries.** Each time in ms sums the
-per-query medians of two pass medians. The V5 and combined rows use
-the same full join policy. Each interface contributes 266 timed calls
-per row. Bytes include dictionary and metadata.
+per-query medians of two pass medians. The control reads V5. The last
+four rows use the same full join policy. Each interface contributes
+266 timed calls per row. Bytes include dictionary and metadata.
 
 | Treatment | B/triple | HTTP | Owned Rust | Rust IDs |
 |---|---:|---:|---:|---:|
 | Control | 8.390 | 48.293 | 35.471 | 30.259 |
-| V5 with full join | 8.390 | 19.196 | 9.788 | 5.608 |
-| Combined with full join | 3.795 | 19.976 | 9.711 | 5.776 |
+| V5, joins off | 8.390 | 47.563 | 34.679 | 29.565 |
+| V5, full | 8.390 | 19.196 | 9.788 | 5.608 |
+| Shared, full | 8.088 | 20.235 | 9.755 | 5.679 |
+| Gap, full | 5.805 | 19.669 | 9.594 | 5.685 |
+| Combined, full | 3.795 | 19.976 | 9.711 | 5.776 |
 
 The combined layout saved 54.8% over V5. Sharing alone saved 3.6%.
 The combined policy also admitted more codecs. At fixed V5, turning
@@ -786,8 +791,9 @@ zero-or-more and one-or-more semantics.
 The [eviction study](../crj-eviction.md) compared a full state dynamic
 program with enumeration of witness calendars. All 16,176 checks
 agreed across 1,296 small monotone cases, 4,096 graph streams and
-capacities one, two and four. At four slots, `near` chose the cheaper matching extreme after
-each subsequent rank increase. It completed exactly the 3,866 streams
+capacities one, two and four. At four slots, `near` chose the cheaper
+matching extreme at each rank increase after the first. It completed
+exactly the 3,866 streams
 with finite $D_4$.
 It delivered 83,006 events on those streams against a summed optimum
 of 30,978 and abandoned 5,836 events elsewhere. The largest individual
@@ -833,8 +839,8 @@ checks and cleanup.
 | HTTP meeting | 13.688 | 760.201 | 3,012.949 | 0.223 |
 
 The four runs agreed on 8,880,047 rows including 110 empty answers.
-The independent HDT check covers all nine active completions and a
-Jena gate covers thirteen completed cases. A separate
+The independent HDT check covers nine active completions out of ten
+selected. A Jena gate covers thirteen complete cases out of thirty. A separate
 [historical audit](../perf-vldb-wave75.md) at `fe5f68e8` matched all
 1,065 complete same-graph Jena bags on both interfaces, totaling
 8,201,720 rows with 100 empty bags. TripleLight alone completed 146
@@ -848,7 +854,9 @@ cgroup limit. HTTP required 532 and 533 starts. Process order, page
 history and the timing of failures differed between jobs. In
 `c2rpqs/143` the timeout became a cap on 709,993 rows. That change
 accelerates the job without adding a completed answer. One sweep per
-arm cannot attribute the observed quantile shifts to CRJ.
+arm cannot attribute the observed quantile shifts to CRJ. Full sweeps
+for forward, reverse, degree, independent and shared paired policies
+remain pending in this archive.
 
 ### 6.7 What accounts for traversal and query time?
 
@@ -1039,8 +1047,10 @@ remaining cost a new representation would have to remove.
 ## Artifact guide
 
 Run `python3 -B -m docs.vldb.example.check` from the repository root
-to reproduce the example and small optima. The cited experiment
-reports give the measured revisions, raw receipt directories, clocks,
+to reproduce the example and small optima. Run
+`python3 -B -m docs.vldb.evidence` to check the seven tables against
+the archived summaries. The cited reports give the measured revisions,
+raw receipt directories, clocks,
 failure ledgers and replay instructions. The [frozen corpus protocol](../../bench/vldb/wdbench/README.md)
 describes graph acquisition, the mapping and answer contract. The
 [static](../crj-theory.md), [bounded](../crj-eviction.md)
