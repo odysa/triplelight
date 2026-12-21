@@ -1,0 +1,709 @@
+{
+  "dump_sha256": "16715ad538bc4eb29eeffb3373fc9146d1801c5f441c1ddf280464f176a89380",
+  "excluded": 113,
+  "excluded_edges": 123586,
+  "excluded_nonempty": 12,
+  "graph_sha256": "bfdf618c237b6cee359d1b9e321ba0a0a1f054d356fc298ea1c8339f24115ec2",
+  "predicates": 115,
+  "results": [
+    {
+      "edges": 73,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918309
+    },
+    {
+      "edges": 1209,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918310
+    },
+    {
+      "edges": 43,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918311
+    },
+    {
+      "edges": 11,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918312
+    },
+    {
+      "edges": 19580,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918313
+    },
+    {
+      "edges": 1458,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918314
+    },
+    {
+      "edges": 123,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918315
+    },
+    {
+      "edges": 2797,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918316
+    },
+    {
+      "edges": 1833,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918317
+    },
+    {
+      "edges": 1667,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918318
+    },
+    {
+      "edges": 664,
+      "excluded": true,
+      "inspected": 25,
+      "predicate": 1152921504606918319
+    },
+    {
+      "edges": 75,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918320
+    },
+    {
+      "edges": 1103,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918321
+    },
+    {
+      "edges": 1129,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918322
+    },
+    {
+      "edges": 1000,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918323
+    },
+    {
+      "edges": 95,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918325
+    },
+    {
+      "edges": 50,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918326
+    },
+    {
+      "edges": 1,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918327
+    },
+    {
+      "edges": 62,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918328
+    },
+    {
+      "edges": 59,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918330
+    },
+    {
+      "edges": 66,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918331
+    },
+    {
+      "edges": 1867,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918332
+    },
+    {
+      "edges": 2789,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918333
+    },
+    {
+      "edges": 273,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918335
+    },
+    {
+      "edges": 2,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918336
+    },
+    {
+      "edges": 2,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918337
+    },
+    {
+      "edges": 5069,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918339
+    },
+    {
+      "edges": 185,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918340
+    },
+    {
+      "edges": 1,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918341
+    },
+    {
+      "edges": 1818,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918342
+    },
+    {
+      "edges": 23,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918343
+    },
+    {
+      "edges": 6981,
+      "excluded": true,
+      "inspected": 376,
+      "predicate": 1152921504606918344
+    },
+    {
+      "edges": 180,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918345
+    },
+    {
+      "edges": 113,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918346
+    },
+    {
+      "edges": 14,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918347
+    },
+    {
+      "edges": 108,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918349
+    },
+    {
+      "edges": 24,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918350
+    },
+    {
+      "edges": 3033,
+      "excluded": true,
+      "inspected": 72,
+      "predicate": 1152921504606918351
+    },
+    {
+      "edges": 65,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918352
+    },
+    {
+      "edges": 1410,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918354
+    },
+    {
+      "edges": 36,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918355
+    },
+    {
+      "edges": 19,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918356
+    },
+    {
+      "edges": 17,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918358
+    },
+    {
+      "edges": 46,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918359
+    },
+    {
+      "edges": 39,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918360
+    },
+    {
+      "edges": 266,
+      "excluded": true,
+      "inspected": 3,
+      "predicate": 1152921504606918361
+    },
+    {
+      "edges": 31,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918362
+    },
+    {
+      "edges": 2536,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918363
+    },
+    {
+      "edges": 58,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918364
+    },
+    {
+      "edges": 6,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918365
+    },
+    {
+      "edges": 7758,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918367
+    },
+    {
+      "edges": 82,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918368
+    },
+    {
+      "edges": 459,
+      "excluded": true,
+      "inspected": 1,
+      "predicate": 1152921504606918370
+    },
+    {
+      "edges": 57,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918371
+    },
+    {
+      "edges": 66,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918372
+    },
+    {
+      "edges": 2723,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918373
+    },
+    {
+      "edges": 613,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918374
+    },
+    {
+      "edges": 70,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918376
+    },
+    {
+      "edges": 70,
+      "excluded": true,
+      "inspected": 54,
+      "predicate": 1152921504606918379
+    },
+    {
+      "edges": 10896,
+      "excluded": true,
+      "inspected": 2130,
+      "predicate": 1152921504606918380
+    },
+    {
+      "edges": 22392,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918384
+    },
+    {
+      "columns": 7,
+      "edges": 166360,
+      "excluded": false,
+      "inspected": 85,
+      "internal_at_least": 21,
+      "label": "<http://www.w3.org/2000/01/rdf-schema#subClassOf>",
+      "predicate": 1152921504606918385,
+      "rows": 3
+    },
+    {
+      "edges": 1,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918386
+    },
+    {
+      "edges": 24,
+      "excluded": true,
+      "inspected": 3,
+      "predicate": 1152921504606918394
+    },
+    {
+      "edges": 6508,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918395
+    },
+    {
+      "edges": 100,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918399
+    },
+    {
+      "edges": 88,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918400
+    },
+    {
+      "edges": 31,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918401
+    },
+    {
+      "edges": 25,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918402
+    },
+    {
+      "edges": 143,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918403
+    },
+    {
+      "edges": 9,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918404
+    },
+    {
+      "edges": 141,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918405
+    },
+    {
+      "edges": 4,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504606918406
+    },
+    {
+      "edges": 113,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082304
+    },
+    {
+      "edges": 114,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082305
+    },
+    {
+      "edges": 2514,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082306
+    },
+    {
+      "edges": 367,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082307
+    },
+    {
+      "edges": 155,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082308
+    },
+    {
+      "edges": 301,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082309
+    },
+    {
+      "edges": 3,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082310
+    },
+    {
+      "edges": 13,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082311
+    },
+    {
+      "edges": 1027,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082312
+    },
+    {
+      "edges": 1,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082313
+    },
+    {
+      "edges": 56,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082314
+    },
+    {
+      "edges": 12,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082315
+    },
+    {
+      "edges": 1977,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082316
+    },
+    {
+      "edges": 54,
+      "excluded": true,
+      "inspected": 1,
+      "predicate": 1152921504607082317
+    },
+    {
+      "edges": 37,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082318
+    },
+    {
+      "edges": 70,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082319
+    },
+    {
+      "edges": 17,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082320
+    },
+    {
+      "edges": 131,
+      "excluded": true,
+      "inspected": 27,
+      "predicate": 1152921504607082321
+    },
+    {
+      "edges": 6,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082322
+    },
+    {
+      "edges": 212,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082323
+    },
+    {
+      "edges": 35,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082324
+    },
+    {
+      "edges": 28,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082325
+    },
+    {
+      "edges": 13,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082326
+    },
+    {
+      "edges": 28,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082327
+    },
+    {
+      "columns": 7,
+      "edges": 9748,
+      "excluded": false,
+      "inspected": 335,
+      "internal_at_least": 21,
+      "label": "<http://yago-knowledge.org/resource/neighbors>",
+      "predicate": 1152921504607082328,
+      "rows": 3
+    },
+    {
+      "edges": 358,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082329
+    },
+    {
+      "edges": 29,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082330
+    },
+    {
+      "edges": 135,
+      "excluded": true,
+      "inspected": 8,
+      "predicate": 1152921504607082331
+    },
+    {
+      "edges": 28,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082332
+    },
+    {
+      "edges": 26,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082333
+    },
+    {
+      "edges": 399,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082334
+    },
+    {
+      "edges": 74,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082335
+    },
+    {
+      "edges": 2274,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082336
+    },
+    {
+      "edges": 55,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082337
+    },
+    {
+      "edges": 177,
+      "excluded": true,
+      "inspected": 1,
+      "predicate": 1152921504607082338
+    },
+    {
+      "edges": 46,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082339
+    },
+    {
+      "edges": 13,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082340
+    },
+    {
+      "edges": 19,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082341
+    },
+    {
+      "edges": 34,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082342
+    },
+    {
+      "edges": 15,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082343
+    },
+    {
+      "edges": 64,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082861
+    },
+    {
+      "edges": 187,
+      "excluded": true,
+      "inspected": 0,
+      "predicate": 1152921504607082862
+    }
+  ],
+  "triples": 299694
+}

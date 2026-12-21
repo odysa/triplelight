@@ -20,6 +20,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock};
 
+mod profile;
 mod reader;
 #[cfg(test)]
 mod adaptive_bench;
@@ -634,6 +635,8 @@ pub struct DiskIndex<const N: usize = 3> {
     epoch: AtomicU64,
     file: File,
     osp: Option<File>,
+    /// Projected POS directories may reorder even fully local frames.
+    projected: bool,
     rows: u64,
     identity: [u8; 32],
     /// Last row of each block, stored densely in parallel with `blocks` so directory searches stay cache-compact.
@@ -824,6 +827,7 @@ where
             epoch: AtomicU64::new(0),
             file,
             osp,
+            projected: projection,
             rows,
             trace_slot,
             identity: footer,

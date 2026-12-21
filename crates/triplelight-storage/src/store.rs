@@ -119,9 +119,14 @@ pub struct Delta {
 impl Delta {
     pub fn len(&self) -> usize { self.adds[0].len() + self.dels[0].len() }
     pub fn is_empty(&self) -> bool { self.len() == 0 }
-    /// No change among `perm`'s rows that start with `prefix`, so the base alone answers that range (#111): two binary
-    /// searches. A prefix holding an ID first seen in the delta is exact too: rows with that ID exist only as adds.
-    fn untouched(&self, perm: Perm, prefix: &[TermId]) -> bool { untouched(&self.adds[slot(perm)], &self.dels[slot(perm)], prefix) }
+    /// Every permutation describes the same updates. Only an empty delta
+    /// can serve a whole-order probe from the immutable base.
+    fn untouched(&self, perm: Perm, prefix: &[TermId]) -> bool {
+        if prefix.len() > 3 { return false }
+        if self.is_empty() { return true }
+        let i = slot(perm);
+        !prefix.is_empty() && untouched(&self.adds[i], &self.dels[i], prefix)
+    }
 }
 
 /// `adds` and `dels` (sorted rows of one order) have nothing starting with `prefix`.
@@ -154,9 +159,10 @@ impl Overlay {
     /// Identity of the base (stable across overlays sharing it).
     pub fn base_id(&self) -> usize { Arc::as_ptr(&self.base).cast::<()>() as usize }
 
-}
-
-impl Overlay {
+    /// Metadata and data must come from the same unchanged range (#111).
+    fn base_for_prefix(&self, perm: Perm, prefix: &[TermId]) -> Option<&dyn Snapshot> {
+        self.delta.untouched(perm, prefix).then_some(&*self.base)
+    }
     fn dict(&self) -> DictRef<'_> { DictRef { base: &*self.base, delta: &self.delta } }
 }
 
@@ -225,7 +231,7 @@ impl Snapshot for Overlay {
     fn has_rdf12_terms(&self) -> bool { self.delta.rdf12 || self.base.has_rdf12_terms() }
     fn functional_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
         -> Result<Option<std::sync::Arc<triplelight_core::column::FunctionalColumn>>, std::io::Error> {
-        if self.delta.untouched(Perm::Pso, &[p]) { self.base.functional_column(p, max_rows, check) } else { Ok(None) }
+        self.base_for_prefix(Perm::Pso, &[p]).map_or(Ok(None), |s| s.functional_column(p, max_rows, check))
     }
     fn predicate_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
         -> Result<Option<std::sync::Arc<triplelight_core::column::PredicateColumn>>, std::io::Error> {
@@ -233,6 +239,9 @@ impl Snapshot for Overlay {
         let (adds, dels) = (range(&self.delta.adds[i], &[p]), range(&self.delta.dels[i], &[p]));
         if !triplelight_core::column::PredicateColumn::patch_fits(p, adds.len().saturating_add(dels.len())) { return Ok(None); }
         Ok(self.base.predicate_column(p, max_rows, check)?.and_then(|c| c.patched(adds, dels, check)))
+    }
+    fn prefix_profile(&self, perm: Perm, prefix: &[TermId]) -> Option<triplelight_core::storage::PrefixProfile> {
+        self.base_for_prefix(perm, prefix)?.prefix_profile(perm, prefix)
     }
     /// Without changes the overlay's contents are the base's, so it shares the base's memo (which then survives
     /// commits that publish new overlays only until the first change).
@@ -244,10 +253,10 @@ impl Snapshot for Overlay {
         self.base.text_candidates(tokens, limit)
     }
     fn matching_rows(&self, perm: Perm, prefix: &[TermId]) -> Option<&[[TermId; 3]]> {
-        if self.delta.untouched(perm, prefix) { self.base.matching_rows(perm, prefix) } else { None }
+        self.base_for_prefix(perm, prefix)?.matching_rows(perm, prefix)
     }
     fn matching_tail(&self, perm: Perm, prefix: &[TermId]) -> Option<&[[TermId; 2]]> {
-        if self.delta.untouched(perm, prefix) { self.base.matching_tail(perm, prefix) } else { None }
+        self.base_for_prefix(perm, prefix)?.matching_tail(perm, prefix)
     }
 
     fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
@@ -266,7 +275,7 @@ impl Snapshot for Overlay {
     }
 
     fn scan_from<'a>(&'a self, perm: Perm, prefix: &[TermId], from: TermId) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
-        if self.delta.untouched(perm, prefix) { return self.base.scan_from(perm, prefix, from) }
+        if let Some(base) = self.base_for_prefix(perm, prefix) { return base.scan_from(perm, prefix, from) }
         triplelight_core::storage::scan_from_by_scan(self, perm, prefix, from)
     }
 
@@ -292,23 +301,14 @@ impl Snapshot for Overlay {
         &self, lists: &[(Perm, [TermId; 2])], check: &dyn Fn(),
         emit: Option<&mut dyn FnMut(TermId)>,
     ) -> Result<Option<u64>, StorageError> {
-        // One edited prefix invalidates the base intersection. An
-        // unrelated edit cannot change any candidate or its multiplicity.
-        if !self.delta.is_empty() && !lists.iter().all(|(perm, key)| self.delta.untouched(*perm, key)) {
-            return Ok(None);
-        }
+        if !self.delta.is_empty() && lists.iter().any(|(p, k)| self.base_for_prefix(*p, k).is_none()) { return Ok(None) }
         self.base.intersect_tails(lists, check, emit)
     }
     fn probe(&self, perm: Perm) -> Box<dyn triplelight_core::storage::Probe + '_> {
-        // With no changes in this order, `count` and `seek` are the base's own answers.
-        if self.delta.adds[slot(perm)].is_empty() && self.delta.dels[slot(perm)].is_empty() { return self.base.probe(perm) }
-        overlay_probe::merged(self, perm, &self.delta, self.base.probe(perm))
+        overlay_probe::open(self, &*self.base, &self.delta, perm, None)
     }
     fn frame_probe(&self, perm: Perm, access: triplelight_core::storage::FrameAccess, reserve: &mut dyn FnMut(usize) -> bool) -> Box<dyn triplelight_core::storage::Probe + '_> {
-        if self.delta.adds[slot(perm)].is_empty() && self.delta.dels[slot(perm)].is_empty() {
-            return self.base.frame_probe(perm, access, reserve);
-        }
-        self.probe(perm)
+        overlay_probe::open(self, &*self.base, &self.delta, perm, Some((access, reserve)))
     }
 }
 /// `base` with the sorted rows `adds` added and `dels` removed (one order; `adds` absent from `base`, `dels` present

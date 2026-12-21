@@ -22,6 +22,7 @@ use super::pattern::range::{ObjRange, Ranges};
 use crate::model::{Perm, TermId, TripleBatch};
 use crate::storage::{Probe, Snapshot};
 use rayon::prelude::*;
+use triplelight_plan::representation::{Access, Intersection, Kernel, Outcome};
 use std::collections::{HashMap, HashSet};
 use triplelight_sparql::algebra::{GraphPattern, OrderExpression, TriplePattern};
 
@@ -1142,7 +1143,16 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         // unless a single-list sequential scan already counted it).
         let lead_is_probe = !lists.contains(&0);
         let lists = if lead_is_probe { std::iter::once(0).chain(lists).collect() } else { lists };
+        // Preserve the already measured counts only when selecting an
+        // intersection. Indices in `lists` ascend, so compact in place.
+        let list_counts = if !lead_is_probe && Access::configured().is_some() {
+            let mut list_counts = counts;
+            for (dst, &src) in lists.iter().enumerate() { list_counts[dst] = list_counts[src]; }
+            list_counts.truncate(lists.len());
+            list_counts
+        } else { Vec::new() };
         Some(StarPlan::General(StarJoin {
+            list_counts,
             list_prefixes: lists.iter().map(|&i| (prefixes[i].0, [prefixes[i].1[0], prefixes[i].1[1]])).collect(),
             lists: lists.into_iter().map(|i| plans[i]).collect(),
             probes: probes.into_iter().map(|i| prefixes[i]).collect(),
@@ -1226,7 +1236,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                 self.grow_intersection(&mut candidates, 1, 0);
                 candidates.push(x);
             };
-            if self.snap.intersect_tails(&plan.list_prefixes, &|| self.check(), Some(&mut emit))
+            if planned_intersection(self.snap, &plan.list_prefixes, &plan.list_counts, &|| self.check(), Some(&mut emit))
                 .unwrap_or_else(|e| storage_failure(e)).is_some()
             {
                 self.check_budget(candidates.len());
@@ -1258,7 +1268,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         // Only lists (`?c p o` patterns): the answer is the intersection's size, and `lists[0]` is the smallest by its
         // exact count (the plans are in count order).
         if plan.probes.is_empty() {
-            let n = self.intersect_count(&plan.list_prefixes);
+            let n = self.intersect_count(&plan.list_prefixes, &plan.list_counts);
             return (n, n);
         }
         let (candidates, init_counts, skip_first) = self.star_candidates(&plan, center, false, false);
@@ -1367,8 +1377,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// The first list is read by a scan, so it costs no searches, and each value is sought in the other lists through
     /// a cursor (its targets ascend). From `PAR_LIST` values on, a window is split across rayon workers, each with its
     /// own cursors; below that one thread does it, since the fork would cost more than a sub-millisecond count.
-    fn intersect_count(&self, lists: &[UnaryKey]) -> u64 {
-        if let Some(n) = self.snap.intersect_tails(lists, &|| self.check(), None)
+    fn intersect_count(&self, lists: &[UnaryKey], counts: &[u64]) -> u64 {
+        if let Some(n) = planned_intersection(self.snap, lists, counts, &|| self.check(), None)
             .unwrap_or_else(|e| storage_failure(e)) { return n }
         let ((perm, first), rest) = (lists[0], &lists[1..]);
         let count = |values: &[TermId]| -> u64 {
@@ -1607,6 +1617,34 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
 /// An ordered list of IDs, one per binding of the only variable.
 type UnaryKey = (Perm, [TermId; 2]);
 
+/// One admission point for a list count, an ordered projection or a
+/// multi-column seed. `counts` is empty if no exact counts are available.
+/// A cursor choice or reader refusal returns `None` *before* output. Never
+/// retry an error, since a failing reader may already have emitted IDs.
+pub(crate) fn planned_intersection(
+    snap: &(impl Snapshot + ?Sized), lists: &[UnaryKey], counts: &[u64],
+    check: &dyn Fn(), emit: Option<&mut dyn FnMut(TermId)>,
+) -> Result<Option<u64>, crate::storage::StorageError> {
+    let Some(access) = Access::configured() else { return snap.intersect_tails(lists, check, emit) };
+    let mut plan = Intersection::default();
+    for (i, (perm, prefix)) in lists.iter().enumerate() {
+        if i.is_multiple_of(CHECK_ROWS) { check(); }
+        plan = plan.arm(counts.get(i).copied(), snap.prefix_profile(*perm, prefix));
+    }
+    let decision = plan.choose(access);
+    if decision.operator() == Kernel::Cursor {
+        decision.record();
+        return Ok(None);
+    }
+    let result = snap.intersect_tails(lists, check, emit);
+    decision.record_outcome(match &result {
+        Ok(Some(_)) => Outcome::Accepted,
+        Ok(None) => Outcome::Declined,
+        Err(_) => Outcome::Error,
+    });
+    result
+}
+
 fn member_key(pat: &[Slot; 3]) -> Option<(usize, UnaryKey)> {
     match *pat {
         [Slot::Var(v), Slot::Const(Some(p)), Slot::Const(Some(o))] => Some((v, (Perm::Pos, [p, o]))),
@@ -1629,6 +1667,7 @@ enum StarPlan {
 struct StarJoin {
     lists: Vec<(Perm, [Slot; 3])>,
     list_prefixes: Vec<UnaryKey>,
+    list_counts: Vec<u64>,
     probes: Vec<(Perm, [TermId; 3], usize)>,
     lead_is_probe: bool,
 }

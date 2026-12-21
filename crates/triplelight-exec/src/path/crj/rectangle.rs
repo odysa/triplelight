@@ -6,8 +6,11 @@
 //! label and is removed on reverse exhaustion. A row processes labelled
 //! groups first. Columns migrating from pending never need a second
 //! visit during that row. Empty groups leave the active list in O(1).
+mod weighted;
+pub(in crate::path) use weighted::{Weighted, sweep};
+
 use super::{
-    Crj, Mark, TermId,
+    Cells, Crj, Mark, TermId,
     labels::{Labels, Pending},
 };
 use crate::id_hash::IdMap;
@@ -18,11 +21,79 @@ const PENDING: usize = 0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::path) enum Strategy {
+    Cells,
+    Contact,
+    ContactLive,
+    ContactGroups,
+    ContactRetire,
+    ContactForecast,
+    ContactRent,
+    ContactPaid,
+    ContactReplay,
+    ContactFull,
+    ContactRestore,
+    ContactSorted,
+    ContactWindow,
+    ContactCompact,
+    ContactRecover,
+    ContactFrontier,
+    ContactPivot,
+    ContactDouble,
+    ContactPrefix,
+    ContactUniversal,
+    ContactDense,
+    ContactRuns,
+    ContactBits,
+    ContactCache,
+    ContactBranch,
+    ContactFold,
+    ContactSwitch,
     Retire,
     Hub,
     Matching,
     Two,
     TwoMatched,
+}
+
+impl Strategy {
+    /// Weighted factors have a checked, strictly increasing key order.
+    /// A flat occurrence bag cannot use this representation.
+    fn ordered(self) -> bool {
+        matches!(self, Self::ContactSorted | Self::ContactCompact | Self::ContactRecover)
+    }
+
+    fn contact(self) -> Option<super::search::ContactPlan> {
+        use super::search::ContactPlan;
+        match self {
+            Self::Contact => Some(ContactPlan::Sample),
+            Self::ContactLive => Some(ContactPlan::Live),
+            Self::ContactGroups => Some(ContactPlan::Groups),
+            Self::ContactRetire => Some(ContactPlan::Retire),
+            Self::ContactForecast => Some(ContactPlan::Forecast),
+            Self::ContactRent => Some(ContactPlan::Rent),
+            Self::ContactPaid => Some(ContactPlan::Paid),
+            Self::ContactReplay => Some(ContactPlan::Replay),
+            Self::ContactFull => Some(ContactPlan::Full),
+            Self::ContactRestore => Some(ContactPlan::Restore),
+            Self::ContactSorted => Some(ContactPlan::Sorted),
+            Self::ContactWindow => Some(ContactPlan::Window),
+            Self::ContactCompact => Some(ContactPlan::Compact),
+            Self::ContactRecover => Some(ContactPlan::Recover),
+            Self::ContactFrontier => Some(ContactPlan::Frontier),
+            Self::ContactPivot => Some(ContactPlan::Pivot),
+            Self::ContactDouble => Some(ContactPlan::Double),
+            Self::ContactPrefix => Some(ContactPlan::Prefix),
+            Self::ContactUniversal => Some(ContactPlan::Universal),
+            Self::ContactDense => Some(ContactPlan::Dense),
+            Self::ContactRuns => Some(ContactPlan::Runs),
+            Self::ContactBits => Some(ContactPlan::Bits),
+            Self::ContactCache => Some(ContactPlan::Cache),
+            Self::ContactBranch => Some(ContactPlan::Branch),
+            Self::ContactFold => Some(ContactPlan::Fold),
+            Self::ContactSwitch => Some(ContactPlan::Switch),
+            _ => None,
+        }
+    }
 }
 
 /// A malformed request must never silently run the uncapped plan.
@@ -48,24 +119,55 @@ struct Axis {
 
 impl Axis {
     fn new(values: &[TermId], check: impl Fn()) -> Self {
+        Self::collect(values.iter().map(|&id| (id, 1)), None, false, check)
+            .expect("a flat axis contains exactly one occurrence per entry")
+    }
+
+    // Validate the producer's checked mass while building the index.
+    // Flat inputs may repeat keys and have unit weights by construction.
+    fn collect(
+        values: impl ExactSizeIterator<Item = (TermId, u64)>,
+        mut expected: Option<u128>,
+        ordered: bool,
+        check: impl Fn(),
+    ) -> Option<Self> {
         let mut axis = Self {
             keys: Vec::with_capacity(values.len()),
             mass: Vec::with_capacity(values.len()),
             rank: IdMap::default(),
         };
-        axis.rank.reserve(values.len());
-        for (i, &key) in values.iter().enumerate() {
+        if ordered {
+            expected?;
+        } else {
+            axis.rank.reserve(values.len());
+        }
+        for (i, (key, weight)) in values.enumerate() {
             if i.is_multiple_of(4096) {
                 check()
+            }
+            if let Some(total) = &mut expected {
+                if key == crate::UNBOUND || weight == 0 || axis.keys.last().is_some_and(|&k| k >= key) {
+                    return None;
+                }
+                *total = total.checked_sub(u128::from(weight))?;
+            }
+            if ordered {
+                axis.keys.push(key);
+                axis.mass.push(weight);
+                continue;
             }
             let j = *axis.rank.entry(key).or_insert_with(|| {
                 axis.keys.push(key);
                 axis.mass.push(0);
                 axis.keys.len() - 1
             });
-            axis.mass[j] += 1;
+            axis.mass[j] += weight;
         }
-        axis
+        (expected.unwrap_or(0) == 0).then_some(axis)
+    }
+
+    fn shore(&self) -> super::Shore<'_> {
+        super::Shore::new(&self.keys, &self.mass, &self.rank)
     }
 
     fn band(&self, start: usize, end: usize, retire: bool) -> Band<'_> {
@@ -310,13 +412,29 @@ impl Tally {
 /// At most one column and one group per target occurrence. Allow
 /// two key directories and the group map at < 50% occupancy,
 /// both input arrays, all links, ranks, weights and live ordinals.
+/// Raw scans may minimize the retained frontier by flipping the strip.
+/// A planned product already has a chosen physical orientation.
+#[derive(Clone, Copy)]
+enum Order { Narrow, Directed }
+
 fn factor_reservation(n: u64, m: u64, strategy: Strategy, slots: Option<usize>) -> Option<u64> {
+    reservation([n, m], strategy, slots, Order::Narrow)
+}
+
+fn reservation([n, m]: [u64; 2], strategy: Strategy, slots: Option<usize>, order: Order) -> Option<u64> {
     let total = n.checked_add(m)?;
     if total > 1 << 24 {
         return None;
     }
-    let columns = slots.map_or(m, |k| n.min(m).min(k.saturating_sub(1) as u64));
-    let extra = if matches!(strategy, Strategy::Two | Strategy::TwoMatched) {
+    let retained = match order { Order::Narrow => n.min(m), Order::Directed => m };
+    let columns = slots.map_or(m, |k| retained.min(k.saturating_sub(1) as u64));
+    let extra = if strategy.contact().is_some() {
+        // A fixed representative sample and the receipt fit in 2 KiB.
+        // Instead of a linked partition, the existing 128-byte per-key
+        // headroom covers one prepaid column ordinal per row and one
+        // first-neighbor frequency map and live link per column.
+        2048
+    } else if matches!(strategy, Strategy::Two | Strategy::TwoMatched) {
         // A column can have only one singleton group, one permanent
         // pair and two incidences. Include spare hash capacity, dense
         // list growth, temporary restorations and all forward labels.
@@ -327,7 +445,13 @@ fn factor_reservation(n: u64, m: u64, strategy: Strategy, slots: Option<usize>) 
     // Two 8-byte axis arrays, raw IDs, the ID directory with slack and
     // control bytes fit in 128 bytes per occurrence. The remaining 128
     // cover the linked partition, groups and directory per live column.
-    let base = if slots.is_some() {
+    let base = if strategy.ordered() {
+        // Checked key and mass arrays need 16 bytes per term, plus
+        // 4 per unmatched probe reservation. The smaller shore holds
+        // first arrivals, links and the frequency map. Keep 128 bytes
+        // per column for this even when most columns share one key.
+        32 * total + 128 * n.min(m)
+    } else if slots.is_some() {
         128 * (total + columns)
     } else {
         256 * total
@@ -380,43 +504,73 @@ pub(in crate::path) fn select(
 }
 
 pub(in crate::path) fn count_product(
-    mut batch: Crj<'_>,
+    batch: Crj<'_>,
     [n, m]: [u64; 2],
     strategy: Strategy,
     slots: Option<usize>,
     load: impl FnOnce() -> Option<[Vec<TermId>; 2]>,
 ) -> Option<u64> {
+    let rows = usize::try_from(n.checked_mul(m)?).ok()?;
+    let product = Product { rows, lengths: [n,m], order: Order::Narrow };
+    count_axes(batch, product, strategy, slots, || {
+        load().filter(|[a,b]| [a.len() as u64, b.len() as u64] == [n,m])
+    }, |items, batch| Some(Axis::new(items, || batch.check())))
+}
+
+struct Product {
+    rows: usize,
+    lengths: [u64; 2],
+    order: Order,
+}
+
+fn count_axes<I>(
+    mut batch: Crj<'_>,
+    Product { rows, lengths, order }: Product,
+    strategy: Strategy,
+    slots: Option<usize>,
+    load: impl FnOnce() -> Option<[I; 2]>,
+    index: impl Fn(&I, &Crj<'_>) -> Option<Axis>,
+) -> Option<u64> {
     // No identity cell needs special handling under a positive
     // closure. Unknown predicates and nullable paths use the row plan.
-    if !batch.start_product() {
-        return None;
-    }
-    let rows = usize::try_from(n.checked_mul(m)?).ok()?;
-    let charge = if slots
-        .is_some_and(|k| k < 2 || matches!(strategy, Strategy::Matching | Strategy::TwoMatched))
+    let distinct = matches!(order, Order::Directed).then_some(lengths);
+    let contact = strategy.contact();
+    let cells = if contact.is_some() {
+        batch.start_contact()?
+    } else {
+        batch.start_product(strategy == Strategy::Cells, distinct)?
+    };
+    let charge = if (strategy.ordered() && !matches!(order, Order::Directed)) || slots
+        .is_some_and(|k| k < 2 || contact.is_some() || matches!(strategy, Strategy::Cells | Strategy::Matching | Strategy::TwoMatched))
     {
         Err("policy")
     } else {
-        factor_reservation(n, m, strategy, slots).ok_or("capacity")
+        reservation(lengths, strategy, slots, order).ok_or("capacity")
     };
-    let complete = batch.staged([n, m], charge, slots, load, |batch, left, right| {
-        let sources = Axis::new(left, || batch.check());
-        let targets = Axis::new(right, || batch.check());
-        let total = match slots {
-            None => discharge(
+    let complete = batch.staged(charge, slots, load, |batch, [left, right]| {
+        let sources = index(&left, batch)?;
+        let targets = index(&right, batch)?;
+        let total = match (slots, contact) {
+            (None, Some(plan)) => {
+                let [answers, bulk, scanned] = batch.contact(plan, [sources.shore(), targets.shore()])?;
+                Some(Tally { answers, bulk, scanned, future: 0 })
+            }
+            (None, None) => discharge(
                 batch,
                 &sources,
                 targets.band(0, targets.keys.len(), false),
                 strategy,
+                cells,
                 &mut LiveRows::default(),
             ),
-            Some(k) => strips(
+            (Some(k), _) => strips(
                 batch,
                 &sources,
                 &targets,
                 strategy,
                 k,
                 strip_retirement(slots),
+                order,
             ),
         }?;
         Some((sources, targets, total))
@@ -438,10 +592,22 @@ fn discharge(
     sources: &Axis,
     targets: Band<'_>,
     strategy: Strategy,
+    cells: Cells,
     live: &mut LiveRows,
 ) -> Option<Tally> {
     live.rewind();
     match strategy {
+        Strategy::Cells => {
+            let mut tally = Tally::default();
+            for (&s, &x) in sources.keys.iter().zip(&sources.mass) {
+                batch.check();
+                for (&t, &y) in targets.keys.iter().zip(targets.mass) {
+                    tally.scanned += 1;
+                    if batch.test_cell(s, t, cells)? { tally.answers += x * y; }
+                }
+            }
+            Some(tally)
+        }
         Strategy::Two | Strategy::TwoMatched => discharge_two(
             batch,
             sources,
@@ -461,8 +627,9 @@ fn strips(
     strategy: Strategy,
     slots: usize,
     retire: bool,
+    order: Order,
 ) -> Option<Tally> {
-    let transposed = left.keys.len() < right.keys.len();
+    let transposed = matches!(order, Order::Narrow) && left.keys.len() < right.keys.len();
     let (rows, cols) = if transposed {
         (right, left)
     } else {
@@ -480,7 +647,7 @@ fn strips(
     for start in (0..n).step_by(width) {
         batch.check();
         let band = cols.band(start, n.min(start.saturating_add(width)), retire);
-        let tally = discharge(batch, rows, band, strategy, &mut live);
+        let tally = discharge(batch, rows, band, strategy, Cells::Ordinary, &mut live);
         batch.close_strip(tally.as_ref().map(|t| (t.answers, t.future)))?;
         let t = tally?;
         sum.answers = sum.answers.checked_add(t.answers)?;
@@ -689,7 +856,9 @@ fn discharge_two(
 
 #[cfg(test)]
 mod tests {
+    mod contact;
     mod strips;
+    mod weighted;
     use super::*;
     use crate::{
         MemoryBudget,

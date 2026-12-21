@@ -101,6 +101,7 @@ struct Cap {
 }
 
 struct Matching {
+    rectangle: Option<bool>,
     roles: [usize; 2],
     size: usize,
     probes: u64,
@@ -111,6 +112,8 @@ struct Matching {
 #[derive(Default)]
 pub(super) struct Meter {
     matching: Option<Matching>,
+    contact: Option<String>,
+    retained_roles: Option<(usize,usize)>,
     frames: super::frames::Trial,
     timed: bool,
     return_reuses: [u64; 2],
@@ -199,7 +202,33 @@ impl Meter {
 
     pub(super) fn matching(&mut self, roles: [usize; 2], size: usize, probes: u64, passes: u64, started: Option<Instant>) {
         let ns = started.map_or(0, |t| t.elapsed().as_nanos());
-        self.matching = Some(Matching { roles, size, probes, passes, ns });
+        self.matching = Some(Matching { rectangle: None, roles, size, probes, passes, ns });
+    }
+
+    pub(super) fn rectangle_cover(&mut self, roles: [usize; 2], reverse: bool, started: Option<Instant>) {
+        let ns = started.map_or(0, |t| t.elapsed().as_nanos());
+        self.matching = Some(Matching {
+            rectangle: Some(reverse), roles, size: roles[0].min(roles[1]), probes: 0, passes: 0, ns,
+        });
+    }
+
+    pub(super) fn request_contact(&mut self) {
+        self.contact = Some(String::new());
+    }
+
+    pub(super) fn contact_work(&self) -> [u64; 2] { [self.events, self.edges] }
+
+    /// A row-local worker can discard completed roots after the
+    /// opening phase. Preserve logical role counts on its receipt.
+    pub(super) fn contact_report(&mut self, roles: Option<(usize, usize)>, write: impl FnOnce(&mut String)) {
+        if self.timed && let Some(output) = &mut self.contact {
+            self.retained_roles = roles;
+            write(output);
+        }
+    }
+
+    pub(super) fn implicit_product(&self) -> bool {
+        self.contact.is_some() || self.matching.as_ref().is_some_and(|m| m.rectangle.is_some())
     }
 
     pub(super) fn end(&mut self, started: Option<Instant>) {
@@ -552,11 +581,23 @@ impl Meter {
                 use std::fmt::Write;
                 write!(&mut product, ",\"rescan_default\":{default},\"rescan_exceptions\":{count},\"rescan_bytes\":{bytes}").unwrap();
             }
-            if let Some(Matching { roles, size, probes, passes, ns }) = &self.matching {
+            if let Some(Matching { rectangle, roles, size, probes, passes, ns }) = &self.matching {
                 use std::fmt::Write;
+                if let Some(reverse) = rectangle {
+                    let side = if *reverse { "reverse" } else { "forward" };
+                    write!(&mut product, r#","rectangle_cover":"{side}""#).unwrap();
+                }
                 write!(&mut product, ",\"matched_pairs\":{size},\"matching_probes\":{probes},\"matching_passes\":{passes},\
                     \"matching_ns\":{ns},\"opened_forward\":{sources},\"opened_reverse\":{targets}").unwrap();
                 [sources, targets] = *roles;
+            }
+            if let Some(data) = &self.contact {
+                if let Some(roles) = self.retained_roles { (sources, targets) = roles; }
+                if data.is_empty() {
+                    product.push_str(r#","contact":"refused","contact_events":0,"contact_edges":0"#);
+                } else {
+                    product.push_str(data);
+                }
             }
             if let Some([bytes, fills, hits, restricted, skipped]) = self.masks {
                 use std::fmt::Write;

@@ -18,7 +18,7 @@ use super::{Ctx, Ppe, Row, Snapshot, TermId, UNBOUND, Walk};
 use crate::{Interrupt, MemoryBudget};
 use index::{Record, Space, Table};
 use protocol::{Config, Counts, Mode, Pair, config};
-use search::{Hub, Mark, Searches};
+use search::{Hub, Mark, Searches, Shore};
 use telemetry::Meter;
 
 pub(super) fn adaptive() -> bool {
@@ -67,6 +67,14 @@ impl Earlier<'_> {
     }
 }
 
+/// A validated weighted axis has distinct keys. Its complete product
+/// can discharge each edge once, without a sparse graph or verdict table.
+#[derive(Clone, Copy)]
+enum Cells {
+    Ordinary,
+    Covered { reverse: bool },
+}
+
 /// One snapshot and closure. A speculative producer can issue demands in
 /// any order and replay its witnesses after every distinct test succeeds.
 /// A failed test invalidates the batch, never just the selected pair.
@@ -95,12 +103,61 @@ impl<'g> Crj<'g> {
         Some(Self { cfg, mode, walk, searches, verdicts: Table::new(), space, meter: Meter::new(cfg), calls: 0, failure: None })
     }
 
+    /// A product may be turned exactly once before the first demand.
+    /// Orient the physical cursors and the logged predicate as a unit.
+    fn product_orders(&self) -> Option<(TermId, [crate::model::Perm; 2])> {
+        use crate::model::Perm::{Pos, Pso};
+        if self.calls != 0 || self.walk.zero || self.walk.once { return None }
+        Some((self.walk.predicate?, if self.walk.reverse { [Pos,Pso] } else { [Pso,Pos] }))
+    }
+
+    fn transpose_product(&mut self) {
+        debug_assert_eq!(self.calls, 0);
+        self.searches.transpose();
+        self.walk.reverse = !self.walk.reverse;
+    }
+
     /// Retirement requires exact positive-length arrivals on each side.
     /// An ordinary row plan handles zero-length identities separately.
-    fn start_product(&mut self) -> bool {
-        if self.calls != 0 || self.walk.zero || self.walk.predicate.is_none() { return false }
+    fn start_product(&mut self, explicit: bool, distinct: Option<[u64; 2]>) -> Option<Cells> {
+        self.product_orders()?;
+        if explicit {
+            if let Mode::Cover { reverse: tie } = self.mode {
+                let [n, m] = distinct?;
+                let started = self.meter.begin();
+                // A matching saturates the smaller shore of K(n,m).
+                // Choose it in the oriented axes, consulting the control
+                // only on ties. Neither weights nor posting prices vote.
+                let reverse = m < n || (m == n && tie);
+                self.meter.rectangle_cover([n.try_into().ok()?, m.try_into().ok()?], reverse, started);
+                return Some(Cells::Covered { reverse })
+            }
+            return (!self.mode.staged()).then_some(Cells::Ordinary)
+        }
         if self.cfg.mode == Mode::Auto { self.mode = Mode::Paired }
-        self.mode == Mode::Paired
+        (self.mode == Mode::Paired).then_some(Cells::Ordinary)
+    }
+
+    fn start_contact(&mut self) -> Option<Cells> {
+        self.product_orders()?;
+        if self.cfg.mode != Mode::Meeting { return None }
+        self.meter.request_contact();
+        Some(Cells::Ordinary)
+    }
+
+    fn contact(&mut self, plan: search::ContactPlan, axes: [Shore<'_>; 2]) -> Option<[u64; 3]> {
+        search::Contact::count(plan, axes, &mut self.searches, &mut self.calls, &mut self.meter, &mut self.space)
+    }
+
+    fn test_cell(&mut self, s: TermId, t: TermId, cells: Cells) -> Option<bool> {
+        let Cells::Covered { reverse } = cells else { return self.test(s, t) };
+        if self.calls.is_multiple_of(4096) { self.check() }
+        self.calls = self.calls.checked_add(1)?;
+        let pair = (s, t);
+        self.meter.demand(pair);
+        let proof = self.searches.covered(pair, reverse, &mut self.meter, &mut self.space)?;
+        self.meter.decide(pair, proof, &mut self.space)?;
+        Some(proof.yes())
     }
 
     fn check(&self) { self.space.check() }
@@ -248,16 +305,16 @@ impl<'g> Crj<'g> {
     /// Keep staging and traversal under one charge. The closure gets
     /// immutable staged arrays and cannot publish any partial answer.
     /// Factor logging happens after this interval, on a complete result.
-    fn staged<T>(
-        &mut self, lengths: [u64; 2], charge: Result<u64, &'static str>, slots: Option<usize>,
-        load: impl FnOnce() -> Option<[Vec<TermId>; 2]>,
-        run: impl FnOnce(&mut Self, &[TermId], &[TermId]) -> Option<T>,
+    fn staged<I, T>(
+        &mut self, charge: Result<u64, &'static str>, slots: Option<usize>,
+        load: impl FnOnce() -> Option<I>,
+        run: impl FnOnce(&mut Self, I) -> Option<T>,
     ) -> Option<T> {
         let attempt = || {
             self.meter.reserve_factors(&mut self.space, charge?, slots).ok_or("capacity")?;
-            let [left, right] = load().filter(|[a,b]| [a.len() as u64, b.len() as u64] == lengths).ok_or("staging")?;
+            let input = load().ok_or("staging")?;
             let started = self.meter.begin();
-            let result = run(self, &left, &right);
+            let result = run(self, input);
             self.meter.product_elapsed(started);
             result.ok_or("capacity")
         };
@@ -388,7 +445,8 @@ impl<'g> Crj<'g> {
     pub(crate) fn finish(mut self, rows: usize) {
         self.space.check();
         let (sources, targets) = self.searches.finish(&mut self.meter);
-        let counts = self.meter.strip_counts().unwrap_or_else(|| Counts { sources, targets, pairs: self.verdicts.len() });
+        let pairs = if self.meter.implicit_product() { self.calls } else { self.verdicts.len() };
+        let counts = self.meter.strip_counts().unwrap_or(Counts { sources, targets, pairs });
         let reason = self.failure.unwrap_or("eligible");
         self.meter.report((self.cfg, self.mode), Some(&self.walk), rows, counts, reason, self.space.peak());
     }

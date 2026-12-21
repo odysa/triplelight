@@ -5,6 +5,7 @@ mod closed;
 mod closed_count;
 mod open;
 mod reachability;
+mod weighted;
 
 use triplelight::exec::{query, QueryResult};
 use triplelight::storage::MemorySnapshot;

@@ -7,7 +7,7 @@ use std::hash::{BuildHasher, Hash};
 pub(super) const END: u32 = u32::MAX;
 
 pub(super) struct Space<'a> {
-    held: Option<Reservation<'a>>,
+    held: Option<(&'a MemoryBudget, Reservation<'a>)>,
     bytes: u64,
     high: u64,
     interrupt: Option<&'a Interrupt>,
@@ -15,7 +15,7 @@ pub(super) struct Space<'a> {
 
 impl<'a> Space<'a> {
     pub(super) fn new(budget: Option<&'a MemoryBudget>, bytes: u64, interrupt: Option<&'a Interrupt>) -> Option<Self> {
-        let held = match budget { Some(b) => Some(b.try_charge(bytes).ok()?), None => None };
+        let held = match budget { Some(b) => Some((b, b.try_charge(bytes).ok()?)), None => None };
         Some(Self { held, bytes, high: bytes, interrupt })
     }
 
@@ -32,10 +32,30 @@ impl<'a> Space<'a> {
     }
 
     fn resize(&mut self, bytes: u64) -> Option<()> {
-        if let Some(r) = &mut self.held { r.try_resize(bytes).ok()? }
+        if let Some((_, r)) = &mut self.held { r.try_resize(bytes).ok()? }
         self.bytes = bytes;
         self.high = self.high.max(bytes);
         Some(())
+    }
+
+    /// Drop a temporary buffer before returning its payload charge.
+    pub(super) fn release<T>(&mut self, buffer: T, bytes: u64) {
+        drop(buffer);
+        self.keep(self.bytes - bytes);
+    }
+
+    /// Yield a dispensable index before a retained search may grow.
+    /// The next charge still checks the actual shared query budget.
+    pub(super) fn yield_index<T>(
+        &mut self, needed: u64, index: &mut Option<T>, refund: impl FnOnce(&T) -> u64,
+    ) -> bool {
+        if needed == 0 || self.held.as_ref().is_none_or(|(b, _)| b.available() >= needed) {
+            return false
+        }
+        let Some(data) = index.take() else { return false };
+        let released = refund(&data);
+        self.release(data, released);
+        true
     }
 
     /// Buffers charged inside this scope must die before it returns.
@@ -44,6 +64,30 @@ impl<'a> Space<'a> {
         let before = self.bytes;
         build(self)?;
         self.resize(before)
+    }
+
+    /// Both stages coexist during construction. Once the earlier stage
+    /// drops, transfer at most its reserved payload to the replacement.
+    /// The outer None aborts the batch. A denied charge before construction
+    /// returns Some(None), so an optional index can still fall back.
+    pub(super) fn exchange<T, U>(
+        &mut self, prior: T, retired: u64, bytes: u64,
+        build: impl FnOnce(&T, &Self) -> Option<U>,
+    ) -> Option<Option<U>> {
+        self.upgrade(prior, retired.min(bytes), bytes, build).map(Result::ok)
+    }
+
+    /// An optional replacement may be denied after the old structure
+    /// has already processed rows. Preserve it in that case. Otherwise
+    /// charge both until the old one is dropped, then refund its payload.
+    pub(super) fn upgrade<T, U>(
+        &mut self, prior: T, retired: u64, bytes: u64,
+        build: impl FnOnce(&T, &Self) -> Option<U>,
+    ) -> Option<Result<U, T>> {
+        if self.input(bytes).is_none() { return Some(Err(prior)) }
+        let replacement = build(&prior, self)?;
+        self.release(prior, retired);
+        Some(Ok(replacement))
     }
 
     /// Allocation and copying can coexist with the previous buffer.
@@ -121,6 +165,20 @@ impl<T: Record> Table<T> {
             self.slots[slot] = i as u32;
         }
         Some(())
+    }
+
+    /// Match intern_tail's load test and append's preferred growth.
+    /// Old and new vectors may coexist until each allocation succeeds.
+    fn next_growth(&self, first: usize) -> u64 {
+        let count = self.len();
+        let slots = self.slots.len();
+        let keys = if count - first >= slots / 4 * 3 {
+            (2 * slots).max(8) * size_of::<u32>()
+        } else { 0 };
+        let data = if count == self.records.capacity() {
+            (2 * count).max(4) * size_of::<T>()
+        } else { 0 };
+        (keys + data) as u64
     }
 
     pub(super) fn intern(&mut self, value: T, space: &mut Space<'_>) -> Option<(u32, bool)> {
@@ -241,9 +299,18 @@ impl<T: Record> Discoveries<T> where T::Key: Ord {
     pub(super) fn get(&self, id: u32) -> &T { self.entries.get(id) }
     pub(super) fn edit(&mut self, id: u32) -> &mut T { self.entries.edit(id) }
 
-    pub(super) fn has(&self, key: T::Key) -> bool {
-        self.entries.ordered(self.sorted, key).is_some()
-            || self.entries.find(key).is_some()
+    pub(super) fn find(&self, key: T::Key) -> Option<u32> {
+        self.entries.ordered(self.sorted, key).or_else(|| self.entries.find(key))
+    }
+
+    pub(super) fn bytes(&self) -> u64 { self.entries.bytes() }
+
+    /// Return the current arrival watermark and enough room for one
+    /// more discovery, including old/new buffer overlap. Only the
+    /// unordered tail can trigger a rehash. Assume the next key can
+    /// break ordering even if the current prefix covers every entry.
+    pub(super) fn checkpoint(&self) -> (u32, u64) {
+        (self.entries.len() as u32, self.entries.next_growth(self.sorted))
     }
 
     pub(super) fn intern(&mut self, value: T, space: &mut Space<'_>) -> Option<(u32, bool)> {

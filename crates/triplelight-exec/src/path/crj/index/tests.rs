@@ -29,7 +29,7 @@ fn sorted_prefix_and_unordered_tail_share_stable_ordinals() {
                     values.intern(key, &mut space),
                     Some((expected, next == expected))
                 );
-                assert!(values.has(key.key()));
+                assert_eq!(values.find(key.key()), Some(expected));
                 assert_eq!(values.get(expected).key(), key.key());
             };
             for i in 0..length {
@@ -46,12 +46,12 @@ fn sorted_prefix_and_unordered_tail_share_stable_ordinals() {
                 append(Pair(1 + i % 31, (i % 997) as u64 * 17), &mut values);
             }
             for (key, index) in &ids {
-                assert!(values.has(*key));
+                assert_eq!(values.find(*key), Some(*index));
                 assert_eq!(values.get(*index).key(), *key);
             }
             values.clear(&space);
-            assert!(!values.has((1, 0)));
-            assert!(!values.has((0, u64::MAX)));
+            assert_eq!(values.find((1, 0)), None);
+            assert_eq!(values.find((0, u64::MAX)), None);
         }
         values.recycle(&mut space);
         assert_eq!(values.residency(), [0, 0, 0, 0]);
@@ -124,5 +124,37 @@ fn reserve_the_old_and_new_vectors_even_when_doubling_would_fail() {
         drop(values);
         drop(space);
         assert_eq!(budget.used(), 0);
+    }
+}
+
+#[test]
+fn chronological_growth_predicts_every_prefix_break_without_charging_prefix_slots() {
+    for layout in [Layout::Hash, Layout::Ordered, Layout::Limited] {
+        let mut space = Space::new(None, 0, None).unwrap();
+        let mut seen = Discoveries::new(layout);
+        for i in 0..512u32 {
+            let (serial, growth) = seen.checkpoint();
+            assert_eq!(serial, i);
+            let before = space.bytes;
+            let peak = space.peak();
+            let key = if i < 131 {
+                Pair(i + 1, 0)
+            } else {
+                Pair(0, i as u64)
+            };
+            assert_eq!(seen.intern(key, &mut space), Some((i, true)));
+            assert!(space.peak() <= peak.max(before + growth));
+            assert_eq!(seen.bytes(), space.bytes);
+            assert_eq!(seen.find(key.key()), Some(i));
+            if i == 131 && layout != Layout::Hash {
+                assert_eq!(seen.residency()[..2], [131, 1]);
+                assert_eq!(seen.checkpoint(), (132, 0));
+            }
+        }
+        assert_eq!(seen.intern(Pair(1, 0), &mut space), Some((0, false)));
+        assert_eq!(seen.checkpoint().0, 512);
+        seen.recycle(&mut space);
+        assert_eq!(seen.checkpoint().0, 0);
+        assert_eq!(space.bytes, 0);
     }
 }

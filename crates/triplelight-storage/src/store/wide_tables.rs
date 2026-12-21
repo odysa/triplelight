@@ -688,6 +688,9 @@ impl<S: Snapshot> Snapshot for WithTables<S> {
     fn scan_for_stats_shards(&self) -> Vec<triplelight_core::storage::StatsShard<'_>> { self.inner.scan_for_stats_shards() }
     fn first_keys(&self, perm: Perm) -> Result<Vec<TermId>, StorageError> { self.inner.first_keys(perm) }
     fn scan_from<'a>(&'a self, perm: Perm, prefix: &[TermId], from: TermId) -> Box<dyn Iterator<Item = Result<triplelight_core::model::TripleBatch, StorageError>> + 'a> { self.inner.scan_from(perm, prefix, from) }
+    fn prefix_profile(&self, perm: Perm, prefix: &[TermId]) -> Option<triplelight_core::storage::PrefixProfile> {
+        self.inner.prefix_profile(perm, prefix)
+    }
     fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> { self.inner.count(perm, prefix) }
     fn intersect_tails(
         &self, lists: &[(Perm, [TermId; 2])], check: &dyn Fn(),

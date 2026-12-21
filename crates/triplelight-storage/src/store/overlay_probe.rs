@@ -4,18 +4,29 @@
 use super::Delta;
 use crate::model::{Perm, TermId};
 use crate::{Probe, Snapshot, StorageError};
+use triplelight_core::storage::FrameAccess;
 
-pub(super) fn merged<'a>(
+/// A probe can cross prefix boundaries. Only a completely unchanged
+/// order may use a base frame directly or reserve retained frame memory.
+/// With edits, one merged cursor controls both kinds of request.
+pub(super) fn open<'a>(
     view: &'a dyn Snapshot,
-    perm: Perm,
+    base: &'a dyn Snapshot,
     delta: &'a Delta,
-    base: Box<dyn Probe + 'a>,
+    perm: Perm,
+    frame: Option<(FrameAccess, &mut dyn FnMut(usize) -> bool)>,
 ) -> Box<dyn Probe + 'a> {
+    if delta.untouched(perm, &[]) {
+        return match frame {
+            Some((access, reserve)) => base.frame_probe(perm, access, reserve),
+            None => base.probe(perm),
+        };
+    }
     Box::new(OverlayProbe {
         view,
         perm,
         delta,
-        base,
+        base: base.probe(perm),
     })
 }
 
@@ -121,6 +132,17 @@ mod tests {
         let mut probe = edited.probe(Perm::Pso);
         let mut out = Vec::new();
         let changed = [predicate, id("urn:a")];
+        for access in [FrameAccess::Predicate, FrameAccess::Continuation] {
+            let mut frame = edited.frame_probe(Perm::Pso, access, &mut |_| panic!("stale frame"));
+            assert_eq!(frame.seek(&changed, TermId(0)).unwrap(), Some(new));
+            assert_eq!(frame.count(&changed).unwrap(), 1);
+            assert!(edited.prefix_profile(Perm::Pso, &changed).is_none());
+            assert!(
+                edited
+                    .prefix_profile(Perm::Pso, &[predicate, id("urn:b")])
+                    .is_some()
+            );
+        }
         assert!(
             !probe
                 .intersect_tail(&changed, &[old, new], &mut |x| out.push(x))

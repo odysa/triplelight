@@ -1,5 +1,7 @@
 //! Exact aggregate pushdown. Unsupported algebra keeps the ordinary evaluator.
 mod mass;
+mod weighted;
+pub(crate) use weighted::WeightedFactor;
 use crate::{Ctx, Row, UNBOUND, bgp, pattern, storage_failure};
 use crate::{
     model::{Perm, TermId},
@@ -9,6 +11,12 @@ use pattern::Slot;
 use triplelight_rdf::{Literal, Variable};
 use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern, NamedNodePattern};
 use std::collections::HashSet;
+
+impl crate::path::EndpointFactor for WeightedFactor<'_> {
+    fn axis(&self) -> (u128, impl ExactSizeIterator<Item = (TermId, u64)>) {
+        (self.mass(), self.entries())
+    }
+}
 
 #[derive(Clone, Copy)]
 enum Count {
@@ -28,7 +36,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         if keys.is_empty()
             && let [(out, AggregateExpression::CountSolutions { distinct: false })] = aggs
-            && let Some(n) = self.try_count_rectangle(inner).or_else(|| self.try_count_closed(inner))
+            && let Some(n) = self.try_count_rectangle(inner, |patterns, endpoints| self.try_endpoint_factors(patterns, endpoints))
+                .or_else(|| self.try_count_closed(inner))
                 .or_else(|| self.try_count_open(inner))
                 .or_else(|| self.try_star_product(inner))
         {
@@ -51,6 +60,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 _ => return None,
             };
             requests.push((self.var(out), count));
+        }
+        if let Some(rows) = self.try_weighted_count(inner, keys, aggs, input, &requests) {
+            return Some(rows);
         }
         let GraphPattern::Bgp { patterns } = inner else {
             return None;

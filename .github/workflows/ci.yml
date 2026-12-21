@@ -274,6 +274,27 @@ jobs:
           done
           python3 -B -m "$proof.shared_checks" ledger | cmp - "$out/shared-ledger.jsonl"
           python3 -B -m "$proof.shared_lower" | cmp - "$out/shared-lower.json"
+      - name: Verify weighted first contacts and grouped exceptions
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/crj -p 'test_contact*.py'
+          python3 -B bench/vldb/crj/contact_report.py bench/results/crj-contact/ledger.json.gz > "$RUNNER_TEMP/crj-contact.md"
+          cmp bench/results/crj-contact/report.md "$RUNNER_TEMP/crj-contact.md"
+          python3 -B bench/vldb/crj/contact_pressure_report.py bench/results/crj-contact/pressure/ledger.json.gz > "$RUNNER_TEMP/contact-pressure.md"
+          cmp bench/results/crj-contact/pressure/report.md "$RUNNER_TEMP/contact-pressure.md"
+          python3 -B bench/vldb/crj/contact_retire_report.py bench/results/crj-contact/retire/ledger.json.gz > "$RUNNER_TEMP/contact-retire.md"
+          cmp bench/results/crj-contact/retire/report.md "$RUNNER_TEMP/contact-retire.md"
+          python3 -B bench/vldb/crj/contact_activation_report.py bench/results/crj-contact/activation/ledger.json.gz > "$RUNNER_TEMP/contact-activation.md"
+          cmp bench/results/crj-contact/activation/report.md "$RUNNER_TEMP/contact-activation.md"
+          python3 -B bench/vldb/crj/contact_rank_report.py bench/results/crj-contact/rank/ledger.json.gz > "$RUNNER_TEMP/contact-rank.md"
+          cmp bench/results/crj-contact/rank/report.md "$RUNNER_TEMP/contact-rank.md"
+          python3 -B bench/vldb/crj/contact_mask_report.py bench/results/crj-contact/mask/ledger.json.gz > "$RUNNER_TEMP/contact-mask.md"
+          cmp bench/results/crj-contact/mask/report.md "$RUNNER_TEMP/contact-mask.md"
+          python3 -B bench/vldb/crj/contact_mask_units.py bench/results/crj-contact/mask/units.json.gz
+          python3 -B bench/vldb/crj/contact_yago_report.py bench/results/crj-contact/yago > "$RUNNER_TEMP/contact-yago.md"
+          cmp bench/results/crj-contact/yago/report.md "$RUNNER_TEMP/contact-yago.md"
+          python3 -B bench/vldb/crj/contact_rent_report.py bench/results/crj-contact/rent > "$RUNNER_TEMP/contact-rent.md"
+          cmp bench/results/crj-contact/rent/report.md "$RUNNER_TEMP/contact-rent.md"
+          python3 -B bench/vldb/crj/contact_port.py | cmp - bench/results/crj-contact/port/checks.json
       - name: Verify competitive bounds and exact offline eviction schedules
         run: |
           python3 -B -m unittest discover -s bench/vldb/crj/eviction -t .
