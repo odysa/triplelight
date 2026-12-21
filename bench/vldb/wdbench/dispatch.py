@@ -7,6 +7,7 @@ import tempfile
 
 FRAME_POLICIES = ("control", "advance", "range", "direct", "meeting", "packed", "carry")
 STRATEGIES = ("observe", "forward", "reverse", "heuristic", "independent", "paired", "meeting",
+              "cover", "cover-reverse", "matched",
               "defer-forward", "defer-reverse", "defer-reuse", "defer-degree", "defer-direct",
               "fence-free-forward", "fence-free-reverse", "fence-degree-forward", "fence-degree-reverse",
               "arena-paired", "arena-meeting", "arena-seal-paired", "arena-seal-meeting",
