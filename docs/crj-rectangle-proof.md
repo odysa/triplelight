@@ -1900,3 +1900,73 @@ oracle or run quadratic control sweeps at that scale.
 | Barrier | All labels | 163,839 | 262,142 | 65,535 | 65,535 | 65,533 |
 | Private | One pivot | 196,608 | 327,676 | 131,065 | 131,065 | 0 |
 | Split | Two pivots | 229,376 | 393,208 | 163,830 | 163,830 | 0 |
+
+### Native positive-skip replay
+
+At native source `3ebbd05ed0fd5d7949d6c09d6bd1e1ab163ddc91`,
+`contact-frontier` implements all-label activation and
+`contact-pivot` allows one promoted vertex. Both are plus-only.
+The [second checker](../bench/vldb/crj/rectangle_proof/activation_dispatch.py)
+expands every ordinal on tiny products, including positions bypassed
+by a compressed pointer. It requires a retained proof for each
+omission at its original position. It reconstructs distinct reverse
+arrival IDs from delivery order and prices the largest accessed ID
+per layer. This also checks the implicit reference on 4,164 known,
+nonempty plus fixtures in both modes.
+
+The [frontier](../bench/results/crj-rectangle-proof/contact-frontier.json)
+and [pivot](../bench/results/crj-rectangle-proof/contact-pivot.json)
+captures each contain 28 weighted embedded controls. Four per
+policy certified in the prelude. Both modes made 40 explicit
+visits, down from 72 with retirement, and both still used 316
+events. No promotion occurred. Both made 64 ordinal inspections
+and 20 local hops. Each complete private capture reproduced on a
+second run with identical checked records.
+
+The [unit receipts](../bench/results/crj-rectangle-proof/activation-units.json)
+cover five positive families at sizes 17 and 127 in both sweeps
+and modes. The two sizes of Split use the integer grouping rule
+$\lfloor2j/n\rfloor$ for zero-based $j$. The earlier even-size
+Split optimum formula is not used here. The checker compares
+the complete implicit and exhaustive reference streams on these
+inputs, then the published aggregate counters from the native unit
+tests. Those tests assert the full weighted scalar separately.
+They do not emit cell-level native traces. All 40 unit receipts
+reproduced on a second run.
+
+| Mode | Cases | Events | Explicit | Ordinal checks | Hops | Promotions |
+|---|---:|---:|---:|---:|---:|---:|
+| Frontier | 20 | 13,176 | 67,672 | 68,238 | 1,122 | 0 |
+| Pivot | 20 | 13,176 | 19,950 | 20,516 | 1,122 | 12 |
+
+At size 127 in row order, visits on Private went from 16,129 to
+501, but Split still took 8,375 after promotion. Delayed and Barrier
+had equal visits with either policy. The static charge increased
+even on the no-promotion cases. On this 64-bit build it is
+$512+16m+8g+36l$ bytes with $g$ first-label groups and $l$ live
+columns before preclosing. Pivot adds $12l$. Each layer uses a
+separate vector of four-byte links indexed by dense arrival ID,
+growing to powers of two with a minimum of four entries on first
+access. The resulting jump charges ranged from zero to 2,048 bytes
+in these unit runs. No growth was denied in the captures. A denied
+shortcut still permits individual membership tests, but the local
+hop bound above relies on storing the compressed pointers. These
+accounting checks do not measure peak process memory or latency.
+
+Use the same capture variables as above, with the newer native
+checkout and its corresponding workers.
+
+```sh
+for policy in frontier pivot
+do
+    python3 -B -m "$proof.capture_weighted" "$private/$policy" \
+        --factor "contact-$policy" --root "$native" --worker "$worker" \
+        --profile "$profile" --library "$library"
+    python3 -B -m "$proof.contact_traces" "$private/$policy" \
+        --policy "$policy" | cmp - "$out/contact-$policy.json"
+done
+"$unit" path::crj::rectangle::tests::contact::activation:: --nocapture \
+    > "$private/activation.log"
+python3 -B -m "$proof.activation_units" "$private/activation.log" \
+    | cmp - "$out/activation-units.json"
+```

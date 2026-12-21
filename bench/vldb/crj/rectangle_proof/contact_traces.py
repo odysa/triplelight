@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from ..oracle.cut import minimum
+from . import activation_dispatch
 from .probe_traces import _Replay
 from .rectangle_checks import _staircase
 from .traces import _expect
@@ -138,6 +139,7 @@ def _retire(job, rows, columns, candidates, closure):
 
 def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, policy):
     live = policy != "sample"
+    active = policy in ("frontier", "pivot")
     graph, distinct, bag_size, scalar, inverse = _input(data, ordinal, sweep, factors, plan)
     m, n = map(len, distinct)
     transpose = m < n
@@ -160,11 +162,11 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
     cells = [pair(s, t) for s, t in product(rows, columns)]
     if "contact_policy" in log or live:
         prefix.update(policy=policy, **extras)
-        expected_index = policy in ("groups", "retire") and not certified
+        expected_index = (active or policy in ("groups", "retire")) and not certified
         if log["contact_index_declined"] or (log["contact_index_bytes"] > 0) != expected_index:
             raise ValueError("missing grouping index or unexpected allocation")
     visited = [] if certified else cells
-    if policy in ("groups", "retire"):
+    if active or policy in ("groups", "retire"):
         visited = _exceptions(job, rows, columns, pair)
         prefix["bulk"] = len(cells) - len(visited)
         if (not visited) != certified:
@@ -174,8 +176,13 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
         proof = job._answer(key)
         if proof is None or proof[1] != (key[1] in closure[key[0]]):
             raise ArithmeticError("bulk certificate hides an unresolved or wrong answer")
-    if policy == "retire":
-        visited, decisions, changes = _retire(job, rows, columns, visited, closure)
+    if active or policy == "retire":
+        if not active:
+            visited, decisions, changes = _retire(job, rows, columns, visited, closure)
+        elif certified:
+            visited, decisions, changes = [], [], activation_dispatch.fields()
+        else:
+            visited, decisions, changes = activation_dispatch.replay(job, rows, columns, closure, policy)
         prefix.update(changes)
         prefix["bulk"] = len(cells) - len(visited)
     else:
@@ -216,6 +223,7 @@ def audit(directory, *, policy):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("private", type=Path)
-    parser.add_argument("--policy", choices=("sample", "live", "groups", "retire"), default="sample")
+    parser.add_argument("--policy", choices=("sample", "live", "groups", "retire", "frontier", "pivot"),
+                        default="sample")
     args = parser.parse_args()
     print(json.dumps(audit(args.private, policy=args.policy), indent=2, sort_keys=True))
