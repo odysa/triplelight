@@ -820,6 +820,15 @@ panels and six budgets per panel, the priced design reduced modeled
 full-pass bytes by 1.00–10.01% and increased stored POS payloads
 by 3.42–41.10% compared with optimizing for one miss per frame.
 
+Can the builder avoid encoding alternatives it discards? At
+`815b3486`, [computing exact lengths](https://github.com/odysa/triplelight/blob/9e5647aee386466bc6247fbe7cf02ddaac60a4e3/docs/pos-profile-study.md)
+won all 24 paired builds across both caps. Median throughput rose
+1.2–1.7% but remained 3.8–5.5% below V5 at `ba0afc6d`. All 60 builds
+passed verification and 840 query responses matched. The algorithms
+produced identical files at each cap. Even with identical readers,
+two LUBM-like queries on one cold HTTP pass moved by +31.46 and
+−20.95 ms. These differences measure variation in the control.
+
 ### 6.3 Do packed sources and reused joins reinforce each other?
 
 The [joint experiment](../packed-joint-gcp.md) on 700,997 generated
@@ -1113,6 +1122,23 @@ caps. A separate interruption preserved 195 observed outcomes with
 45 unknown. Selection used earlier coverage evidence. These four
 additional completions motivate changing the producer, but they give
 no estimate of new completions in an unexamined corpus.
+
+A [later study](https://github.com/odysa/triplelight/blob/9e5647aee386466bc6247fbe7cf02ddaac60a4e3/docs/crj-corpus-v3-results.md)
+revisited `/217` at `8b631bad`. It allowed one million rows, 512 MiB
+of output and 180 seconds. With the query budget still 1 GiB,
+the earlier plan exhausted memory on all four timed attempts per
+interface. Processing the joins between two closures one seed at a
+time returned all 183 rows on every attempt. Batching 64 seeds
+visited the same 54,833 edges. The two HTTP block ratios for batching
+were 1.094 and 0.988.
+
+On three other selected queries, sharing meeting searches gave block
+ratios of 10.24–10.93 over disabled execution across both interfaces.
+Masking repeated endpoints then reduced decision-table probes from
+8,963,348 to 1,509 at a fixed 10,234 events. Against the corresponding
+scalar producer the ratios were 1.06–1.09. Across eleven selected
+queries, 468 diagnostic and 192 timed assignments produced 627
+independent HDT matches, 30 memory refusals and three deadlines.
 
 ### 6.8 External controls
 
