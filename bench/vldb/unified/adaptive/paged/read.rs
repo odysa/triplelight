@@ -1,5 +1,5 @@
 mod merge;
-use super::{checksum, guard, read_word, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, MAGIC};
+use super::{checksum, guard, read_word, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
 use crate::{
     adaptive::Relation,
     contract::{Index, Order, Triple, Work, ORDERS},
@@ -97,6 +97,7 @@ pub(crate) struct Archive<R> {
     source: R,
     root: Span,
     cap: u64,
+    source_order: bool,
 }
 
 impl<R: Read + Seek> Archive<R> {
@@ -107,7 +108,8 @@ impl<R: Read + Seek> Archive<R> {
         traffic.directory += FOOTER as u64;
         traffic.schedule.directory_calls += 1;
         let (head, tail) = data.split_at(FOOTER - CHECK);
-        guard(&head[..8] == MAGIC && checksum(head) == tail)?;
+        let source_order = &head[..8] == MAGIC;
+        guard((source_order || &head[..8] == GRID) && checksum(head) == tail)?;
         let rows = read_word(&head[8..]);
         let cap = u64::from(u32::from_le_bytes(head[16..].try_into().unwrap()));
         guard(cap != 0 && (bytes == 0) == (rows == 0))?;
@@ -120,6 +122,7 @@ impl<R: Read + Seek> Archive<R> {
         Ok(Self {
             source,
             cap,
+            source_order,
             root: Span {
                 start: 0,
                 bytes,
@@ -235,7 +238,7 @@ impl<R: Read + Seek> Archive<R> {
             ));
         }
         if self.root.rows > 0 && q.hi.is_none_or(|hi| hi > q.lo) {
-            if self.root.height == 0 || q.order[q.prefix.len()..].is_sorted() {
+            if self.root.height == 0 || self.source_order && q.order[q.prefix.len()..].is_sorted() {
                 self.walk(self.root, q, t, emit)?;
             } else {
                 self.merge(q, limit, t, emit)?;
