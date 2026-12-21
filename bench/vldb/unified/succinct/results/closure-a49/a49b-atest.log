@@ -1,0 +1,26 @@
+
+running 8 tests
+test succinct::bands::isolate::choose::tests::all_depths_and_partitions_agree_with_the_explicit_cell_oracle ... ok
+test succinct::bands::isolate::choose::tests::two_individually_unprofitable_columns_can_be_worth_moving_together ... ok
+test succinct::bands::isolate::cut::tests::arbitrary_dependencies_match_brute_force_including_tied_minimal_side ... ok
+test succinct::bands::isolate::tests::arbitrary_cuts_keep_ordered_prefixes_joins_and_no_duplicate_edges ... ok
+test succinct::bands::isolate::tests::dense_and_monotone_hits_boundaries_merge_and_short_circuit ... ok
+test succinct::bands::isolate::tests::every_truncation_fails ... FAILED
+test succinct::bands::isolate::tests::live_rows_are_mutual_inverses_across_consecutive_holes ... ok
+test succinct::bands::isolate::tests::no_eligible_columns_and_one_symbol_decline_without_format_shift ... ok
+
+failures:
+
+---- succinct::bands::isolate::tests::every_truncation_fails stdout ----
+
+thread 'succinct::bands::isolate::tests::every_truncation_fails' (1075163380) panicked at bench/vldb/unified/succinct/bands/isolate/tests.rs:219:5:
+assertion `left == right` failed
+  left: [84, 76, 83, 85, 67, 67, 49, 51]
+ right: [84, 76, 83, 85, 67, 67, 49, 52]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    succinct::bands::isolate::tests::every_truncation_fails
+
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 109 filtered out; finished in 0.38s

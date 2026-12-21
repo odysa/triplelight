@@ -2389,3 +2389,209 @@ nice -n 16 python3 "$U/projection_build.py" --data "$D" --builder "$BUILDER" \
 ```
 
 Omit all flags for the archive audit.
+
+## A49. Choosing complete column moves by a closure cut
+
+A47 can spend much of a reverse intersection lifting two high-degree
+objects through the same PS hierarchy. A49 gives a selected object
+direct access to its PS ordinals. The challenge is to choose a set of
+moves accounting for every projected row they jointly eliminate.
+
+`TL_SUCCINCT_AXIS=closure-64` charges 64 extra bytes per selected object
+and admits the candidate only when its serialized size plus that charge
+beats `ternary-price`. `closure` sets the charge to zero. `detach-64`
+and `detach-0` expose the same proposals even when the guard rejects
+them. An empty proposal keeps A47. The policy additionally requires
+`n + O ≤ 2³² − 1`, where `O` counts distinct objects. Broader inputs
+decline this optimizer. The ordinary layout and prior tags do not change.
+
+```text
+A47    S → SP support → PS ranks → projected hierarchy                     → all terminals
+
+A49    S → SP support → PS ranks ┬→ live rows → residual hierarchy         → terminals [0,N)
+                                 └→ one of k complete object memberships  → terminals [N,n)
+          fixed object → lookup selected code → rank within one branch only
+          forward row  → stable merge by original object code
+```
+
+The `TLSUCC14` wrapper keeps the A1 or A37 support exactly, including
+its original PS row count `m`. A word after that support stores a
+32-bit column count, a residual hierarchy flag, and a retained row
+format. Each detached column in increasing object code order starts
+with a 32-bit code and 32-bit degree `t`. One RDF triple contributes
+one position in exactly one of two disjoint classes.
+
+* The direct column stores the `t` increasing PS ranks. The cheapest
+  representation wins among a bitmap and two Elias–Fano layouts.
+  For low width `b` equal to `floor(log₂(m/t))` or its successor, write
+  `t` low fields and high unary ones at `i + (r_i >> b)`, ending every
+  bucket with a zero. If `V(x) = 8(ceil(x/64) + ceil(x/512))`, charge
+  `c = 8 + min(V(m), min_b(V(t + ceil(m/2^b)) + 8 ceil(bt/64)))`.
+  Rank uses zero delimiters and lower bound on the bucket's offsets.
+  Select combines the corresponding high one and low field.
+* The other `N` edges retain their original object codes. Delete empty
+  PS rows, rank the survivors and apply A47, allowing the flat optimum.
+  The retained row map uses the cheaper of `V(m)` and eight bytes plus
+  two omitted ordinals per word. Empty and universal support are implicit.
+  With omitted ordinals `z_i`, the `q`-th live row is
+  `q + |{i : z_i − i ≤ q}|`. Indeed every preceding omission shifts the
+  candidate right once. Both sides of the map use the same ordered list.
+
+For any fixed object these branches preserve PS order. A contiguous PS
+interval therefore maps to the half-open interval between its two ranks.
+Inverse selection first finds the owning class by terminal range,
+then selects its PS owner and reuses the same PS-to-SP inverse as A47.
+A forward row interleaves disjoint ordered codes. Conditional on correct
+lower layers these identities prove completeness, no repeated edges,
+prefix order, and valid seek offsets. Identical RDF IDs in different
+roles retain their existing role maps.
+
+The per-object lookup costs `O(log k)` comparisons plus navigation in
+one branch. Two detached tails of the same predicate intersect directly
+by merging monotone PS cursors or applying wordwise AND on the common
+dense interval. Two retained tails can still use A44 after mapping the
+PS interval through retained ranks. Mixed tails take the ordinary
+subject-domain route. Forward degree, enumeration and intersection
+can visit all `k` masks, a serious cost when the chooser favors many
+sparse columns. Large scans use the scalar path. A45/A46 do not support
+the split image.
+
+### Exactly solvable pricing family
+
+Fix a projection depth `h ∈ [0,D]`, `D = ceil(log₂ O) ≥ 1`, and a
+charge `λ ≥ 0` in integer bytes. For a selected set `S` let `a_i(S)`
+count nonempty cells `(PS row, high i-bit object prefix)` after deletion.
+Let `N = n − Σ_{o∈S} t_o` and `q_h = D−h+1` for `h<D`, otherwise zero.
+First price a fixed layout with two raw membership planes per level,
+a dense retained-row map and no residual code renumbering.
+
+```text
+C_h(S) = 16 + V(m) + [h>0] · 8(h+1) + Σ_{o∈S}(c_o + λ)
+       + 2 Σ_{i<h} V(a_i(S)) + q_h V(N).
+```
+
+For the last two terms only, replace `V(x)` by `9x/64`. Compute gains
+in 1/64-byte units relative to no moves. Each selected label yields
+`9 q_h t_o − 64(c_o + λ)`. Each original cell yields 18 iff every
+distinct label in that cell was selected. There is no double credit
+for removing adjacent labels from one cell. Individual gains miss
+this effect. With `D=h=2`, 300 rows containing just codes 0 and 1 and
+52 containing just 2 and 3, either of 0 and 1 alone increases the
+price. Taking both reduces even the rounded price.
+
+**Claim.** For fixed depth, the smoothed optimum is a maximum closure
+of a directed graph of linear size. One solve per depth followed by
+rounded repricing returns a solution within `32D` bytes of the minimum
+rounded `C_h(S)` over every depth and subset.
+
+**Proof.** Each row forms a binary Patricia tree on its object codes.
+A node whose incoming run covers prefix lengths `[l,r)` gets the
+joint reward `18 max(0,min(h,r)−l)`. A leaf adds its reward directly
+to its shared object vertex. Each interior vertex requires its two
+children, including through zero-reward nodes. Closure of such a vertex
+requires all its labels. Conversely, assigning every supported vertex
+collects every applicable reward, since these rewards are nonnegative.
+Each row of size `d` needs at most `d−1` joint vertices and twice that
+many implications. Sorted labels permit recursive splits at the first
+differing bit of the endpoints, with stack depth at most `D`.
+
+Connect profits from the source, costs to the sink and implications
+at one above total profit. A minimum cut never violates an implication,
+as rejecting all profits costs less. The source side maximizes accepted
+weight and residual reachability gives the inclusion-minimal optimum.
+Dropping a label with nonpositive maximum possible marginal contribution
+preserves that optimum. A positive standalone label is mandatory. The
+implementation bounds a marginal by the sum of all ancestor rewards,
+then collapses implications already decided by these tests.
+
+The only rounded differences are nonnegative and below 16 bytes per
+variable stream. As `2h + q_h ≤ 2D`, the smoothed optimum's rounded
+cost is less than the rounded optimum plus `32D`. Taking the best
+rounded candidate across depths preserves the bound. Finally the
+actual writer may only lower the price through the cheaper live map,
+a new residual depth or A47's conditional encodings. The bound is
+relative to the stated raw family. It gives no approximation ratio
+against an optimum jointly selecting arbitrary conditional bases or
+against query time. ∎
+
+With fixed depth, optimal sets shrink as the charge increases. Let `F` be
+the smoothed gain in bytes before charges. It is supermodular by the
+positive conjunctions. If `X,Y` optimize charges `λ<μ` respectively,
+compare `X` to `X∪Y` and `Y` to `X∩Y`. Summing the two objective
+changes gives at least `(μ−λ)|Y∖X|`, while both changes are nonpositive.
+Thus `Y⊆X`. This assertion need not hold after changing depth or
+rounding. Construction uses at most `D+1` separate integral blocking-flow
+solves with the general `O(v²e)` time bound per solve on `v` vertices
+and `e` arcs, and `O(n + O·D)` working words prior to dictionary and
+input costs. This remains a research construction with no external-memory
+guarantee.
+
+[Picard's maximum closure reduction](https://doi.org/10.1287/mnsc.22.11.1268),
+[higher-order binary reductions](https://hfs.w.waseda.jp/HOCR.pdf),
+[parametric cuts](https://doi.org/10.1137/0218003), and
+[Multi-BRWT and column-oriented Elias–Fano storage](https://pmc.ncbi.nlm.nih.gov/articles/PMC7185347/)
+are established. The research question is whether sharing label vertices
+across PS prefix cells permits useful exact physical design decisions
+that a frequency cutoff misses. No claim is made to a new flow algorithm
+or to the first hybrid binary relation.
+
+### A49 data and failure cases
+
+Build the same two drivers at `2adb4a220` as for A47, then run
+
+```sh
+nice -n 16 python3 "$U/closure_panel.py" --data "$D" --builder "$BUILDER" \
+  --driver "$DRIVER" --output NEW_CLOSURE
+nice -n 16 python3 "$U/closure_prefix.py" --data "$D" \
+  --costs NEW_CLOSURE/costs.csv --output NEW_CLOSURE/frequency.csv
+```
+
+Omit flags on both scripts to check the [archived training pilot](../bench/vldb/unified/succinct/results/closure-a49/).
+The Python reader reconstructs every PS membership and every residual
+edge against the sorted source on replay. The counterfactual independently
+prices all 16,757 and 23,181 frequency-prefix choices by tracking the
+last removed label per row and prefix. A49 passed 121 tests and five
+additional independent 262-case runs. The tests include 1,100 arbitrary
+implication graphs, enumeration of all column subsets on 56 skewed
+relations at five charges and every depth, and direct intersection
+checks on dense and sparse membership sets.
+
+Two local precommit failures are retained in the archive. The first
+implementation treated the incoming delimiter locations as PS ordered.
+They arrive in SP scatter order. The explicit mixed-predicate fixture
+failed before image construction. Iterating the positions of the resulting
+delimiter bitmap restores PS order. The subsequent truncation test assumed
+that the storage guard always accepted a mixed fixture. It correctly chose
+A47. The test now forces the candidate to exercise its parser. Both
+failures are covered by the final suite.
+
+| Citations policy | k | Image B | Build ms | Peak MB | Heavy POS COUNT p50 µs | Edge SPO COUNT p50 µs |
+|---|---:|---:|---:|---:|---:|---:|
+| A47 | 0 | 598,960 | 38.2 | 30.2 | 105.15 | 3.04 |
+| Free | 810 | 573,240 | 946.5 | 86.3 | 6.65 | 56.00 |
+| 64 | 113 | 577,832 | 132.2 | 37.0 | 6.33 | 11.58 |
+| 512 | 11 | 589,784 | 54.3 | 29.7 | 125.29 | 4.04 |
+| Production adapter | | | | | 11.25 | 2.35 |
+
+These are forced proposals and in-process identifier queries. Table
+latencies take the median of per-rotation p50s over the same 128 probes.
+They are warm training screens and include neither HTTP nor a billion-scale
+claim. Incorporating the guard increases the 64-byte builder observation
+to 135.6 ms and 43.9 MB peak process RSS. A37 support plus this guard
+uses 574,344 bytes. The 64-byte proposal's heavy POS p95 and p99 were
+13.29 and 16.56 µs versus 24.15 and 35.85 µs for the production adapter.
+Specialized POS arrays still win at 3.08 µs p50. Predicate-ordinal search
+on the identical 64-byte image costs 49.69 µs p50. Ordinary edge-sampled
+POS COUNT remains slow at 31.52 µs versus 3.48 µs in production, with p95
+worsening from A47's 108.31 µs to 149.06 µs. The direct benefit is narrow.
+
+On citations 20 of the 113 selected codes fall outside the top 113.
+That frequency prefix would occupy 578,440 bytes. The best charged
+frequency prefix takes 77 columns at 580,208 bytes, losing just 72
+bytes after adding the same charge to both. At zero charge the best
+frequency prefix costs 573,424 bytes, a gap of only 184 bytes. Thus
+the pilot does not justify a general flow solver on storage grounds.
+Ontology rejects both proposals. Free would use 195,288 bytes against
+192,968 for A47 while improving heavy POS COUNT from 41.42 to 1.54 µs
+and worsening edge SPO COUNT from 0.83 to 11.27 µs. No policy becomes
+the default.
