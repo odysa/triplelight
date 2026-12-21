@@ -16,6 +16,8 @@ pub(in super::super) enum WindowMode {
     Off,
     Credit,
     Fixed,
+    Cached,
+    Ranked,
 }
 
 #[derive(Default)]
@@ -28,6 +30,8 @@ struct Meter {
     delivered: u64,
     largest: u64,
     denied: u64,
+    lower: u64,
+    deferred: u64,
 }
 
 pub(super) struct Space {
@@ -60,7 +64,7 @@ impl Space {
     pub(super) fn peak(&self) -> u64 {
         self.peak as u64
     }
-    pub(super) fn counters(&self) -> [u64; 8] {
+    pub(super) fn counters(&self) -> [u64; 10] {
         let m = &self.count;
         [
             m.plans,
@@ -71,6 +75,8 @@ impl Space {
             m.delivered,
             m.largest,
             m.denied,
+            m.lower,
+            m.deferred,
         ]
     }
 }
@@ -79,6 +85,8 @@ pub(super) struct Credit {
     mode: WindowMode,
     end: usize,
     served: usize,
+    skip: usize,
+    expense: u64,
     packet: Packet,
 }
 
@@ -103,6 +111,8 @@ impl Credit {
                 mode,
                 end: 0,
                 served: 0,
+                skip: 0,
+                expense: 0,
                 packet: Packet::default(),
             })
             .collect()
@@ -121,6 +131,8 @@ impl Credit {
         self.release(space);
         self.end = 0;
         self.served = 0;
+        self.skip = 0;
+        self.expense = 0;
     }
 
     fn prepare(
@@ -131,7 +143,11 @@ impl Credit {
         space: &mut Space,
         w: &mut Work,
     ) {
-        let earned = if self.mode == WindowMode::Credit {
+        if row < self.skip {
+            space.count.deferred += 1;
+            return;
+        }
+        let earned = if self.mode != WindowMode::Fixed {
             self.served.min(MAX)
         } else {
             MAX
@@ -145,13 +161,24 @@ impl Credit {
             return;
         }
         let before = w.read_bytes;
-        let plan = index.fit_packet(row..self.end, earned.min(available), w);
+        let ceiling = if self.mode == WindowMode::Ranked {
+            let total = self.served as u64 * index.scalar_floor(width(objects)) / 4;
+            before.saturating_add(total - self.expense)
+        } else {
+            u64::MAX
+        };
+        let plan = index.fit_packet(row..self.end, earned.min(available), ceiling, w);
+        debug_assert!(w.read_bytes <= ceiling);
+        self.expense += w.read_bytes - before;
         space.count.plans += 1;
         space.count.plan_reads += w.read_bytes - before;
         let Some((rows, n)) = plan else {
             return;
         };
         if n < MIN {
+            if matches!(self.mode, WindowMode::Cached | WindowMode::Ranked) {
+                self.skip = rows.end;
+            }
             return;
         }
         if n > earned || !space.permit(n * 8) {
@@ -187,6 +214,7 @@ impl Credit {
                 return false;
             };
             self.served += 1;
+            space.count.lower += index.scalar_floor(width(objects.end));
             space.count.delivered += 1;
             space.count.consumed += u64::from(loaded);
             more
@@ -236,7 +264,7 @@ mod tests {
             for first in [0, 1, 63, 72, 82, 83, 84, 103, 192] {
                 for cap in [0, 1, 7, 29, 64, 1024, 8191, 8192, 10000] {
                     let mut w = Work::default();
-                    let Some((range, n)) = rel.fit_packet(first..193, cap, &mut w) else {
+                    let Some((range, n)) = rel.fit_packet(first..193, cap, u64::MAX, &mut w) else {
                         assert!(offsets[first + 1] - offsets[first] > cap);
                         assert_eq!(w.buffered, 0);
                         continue;
@@ -291,7 +319,8 @@ mod tests {
                         }
                     }
                     assert_eq!(seen, values[..stop - usize::from(before)]);
-                    let [_, _, windows, loaded, consumed, delivered, _, denied] = space.counters();
+                    let [_, _, windows, loaded, consumed, delivered, _, denied, ..] =
+                        space.counters();
                     assert_eq!(delivered, seen.len() as u64);
                     assert_eq!(denied, 0);
                     assert!(consumed <= delivered && loaded - consumed <= delivered);
@@ -313,5 +342,96 @@ mod tests {
         assert!(
             Credit::directory(1, WindowMode::Fixed, (1 << 31) + 1, &mut space, &mut w).is_empty()
         );
+    }
+    #[test]
+    fn plan_reads_obey_cumulative_rank_floor_through_skew_and_interruption() {
+        let (values, offsets) = data();
+        for depth in [0, 1, 7, 12, 13] {
+            let index = Bands::forks(
+                values.clone(),
+                offsets.clone(),
+                8192,
+                Orientation::Ternary(Some(depth)),
+            );
+            let per_object = index.scalar_floor(13);
+            assert_eq!(per_object, ((13 - depth) * 16) as u64);
+            for first in [0, 12, 58, 82, 83, 84, 131, 192] {
+                for amount in [0, 1, 255, 511, 512, 513, 1024, 4096, 8192] {
+                    let mut w = Work {
+                        read_bytes: 753,
+                        ..Work::default()
+                    };
+                    let _ = index.fit_packet(first..193, 65536, 753 + amount, &mut w);
+                    assert!(w.read_bytes <= 753 + amount);
+                    assert_eq!(w.buffered, 0);
+                }
+            }
+            for stop in [1, 64, 127, 512, 4053, values.len()] {
+                let mut w = Work::default();
+                let mut space = Space::new(1 << 18);
+                let mut slots = Credit::directory(1, WindowMode::Ranked, 8192, &mut space, &mut w);
+                let cursor = &mut slots[0];
+                cursor.carry_until(offsets.len());
+                let mut seen = Vec::new();
+                for row in 0..offsets.len() {
+                    let more =
+                        cursor.visit(&index, row, &(0..8192), &mut space, &mut w, |code, _| {
+                            seen.push(code as u32);
+                            Some(seen.len() < stop)
+                        });
+                    assert_eq!(space.count.lower, seen.len() as u64 * per_object);
+                    assert!(space.count.plan_reads * 4 <= space.count.lower);
+                    if !more {
+                        break;
+                    }
+                }
+                assert_eq!(seen, values[..stop]);
+                let mut baseline = Work::default();
+                let mut scalar = 0;
+                for row in 0..offsets.len() {
+                    if !index.row(
+                        index.axis().group(row, &mut baseline),
+                        0..8192,
+                        &mut baseline,
+                        &mut |_, _| {
+                            scalar += 1;
+                            scalar < stop
+                        },
+                    ) {
+                        break;
+                    }
+                }
+                assert_eq!(scalar, stop);
+                assert!(baseline.read_bytes >= space.count.lower);
+            }
+        }
+    }
+
+    #[test]
+    fn certified_short_range_is_charged_once_on_consecutive_sparse_groups() {
+        let data = (0..100u32).collect::<Vec<_>>();
+        let index = Bands::forks(data, (0..100).collect(), 128, Orientation::Ternary(Some(0)));
+        for mode in [WindowMode::Credit, WindowMode::Cached, WindowMode::Ranked] {
+            let mut space = Space::new(1 << 16);
+            let mut w = Work::default();
+            let mut slots = Credit::directory(1, mode, 128, &mut space, &mut w);
+            let cursor = &mut slots[0];
+            cursor.carry_until(100);
+            for row in 0..100 {
+                assert!(
+                    cursor.visit(&index, row, &(0..128), &mut space, &mut w, |value, _| {
+                        assert_eq!(value, row);
+                        Some(true)
+                    })
+                );
+            }
+            let [plans, _, windows, _, _, _, _, _, _, deferred] = space.counters();
+            assert_eq!(windows, 0);
+            if mode == WindowMode::Credit {
+                assert_eq!((plans, deferred), (36, 0));
+            } else {
+                assert_eq!((plans, deferred), (1, 35));
+            }
+        }
     }
 }

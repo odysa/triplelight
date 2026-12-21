@@ -108,16 +108,34 @@ impl Bands {
         })
     }
 }
+
+// One guarded unit covers either four child endpoints, two delimiter
+// selects, or a flat cut, owner and cut. For <= u32::MAX edges a rank
+// reads at most three words and a packed select at most 28. A trit
+// endpoint uses at most two ranks. See the A68 derivation in the paper.
+const GUARD: u64 = 512;
+
+fn affordable(w: &Work, ceiling: u64) -> bool {
+    ceiling.saturating_sub(w.read_bytes) >= GUARD
+}
+
 /// Price a prefix of complete retained rows. Parent packets sent to
 /// either child still contain one or more edges there. Reserve that
 /// lower bound for the sibling before descending, so an oversized
 /// high-degree row cannot force a full mass walk.
 impl Projection<'_> {
-    fn capped(&self, depth: usize, rows: Span, cap: usize, w: &mut Work) -> Option<usize> {
+    fn capped(
+        &self,
+        depth: usize,
+        rows: Span,
+        cap: usize,
+        ceiling: u64,
+        w: &mut Work,
+    ) -> Option<usize> {
         if rows.is_empty() {
             return Some(0);
         }
-        if rows.len() > cap {
+        if rows.len() > cap || !affordable(w, ceiling) {
             return None;
         }
         let Some(level) = self.tree.levels.get(depth) else {
@@ -130,8 +148,8 @@ impl Projection<'_> {
         };
         let a = level.child(&rows, false, w);
         let b = level.child(&rows, true, w);
-        let left = self.capped(depth + 1, a, cap.checked_sub(b.len())?, w)?;
-        let right = self.capped(depth + 1, b, cap - left, w)?;
+        let left = self.capped(depth + 1, a, cap.checked_sub(b.len())?, ceiling, w)?;
+        let right = self.capped(depth + 1, b, cap - left, ceiling, w)?;
         Some(left + right)
     }
 }
@@ -167,20 +185,30 @@ impl Packet {
 }
 
 impl Bands {
+    /// Each scalar suffix route must read its data word and directory
+    /// sample at each level. High projection levels provide no credit.
+    pub(in super::super) fn scalar_floor(&self, bits: usize) -> u64 {
+        self.tree().map_or(bits, |tree| tree.suffix) as u64 * 16
+    }
+
     /// Both arguments use logical PS group ordinals. A flat matrix
     /// has exact edge cuts. A branch may return a shorter safe prefix.
     pub(in super::super) fn fit_packet(
         &self,
         mut rows: Span,
         capacity: usize,
+        ceiling: u64,
         w: &mut Work,
     ) -> Option<(Span, usize)> {
+        if !affordable(w, ceiling) {
+            return None;
+        }
         let first = rows.start;
         let mut groups = rows.len().min(capacity);
         if let Some(tree) = self.branch() {
-            while groups != 0 {
+            while groups != 0 && affordable(w, ceiling) {
                 rows.end = first + groups;
-                if let Some(n) = tree.capped(0, rows.clone(), capacity, w) {
+                if let Some(n) = tree.capped(0, rows.clone(), capacity, ceiling, w) {
                     return Some((rows, n));
                 }
                 groups /= 2;

@@ -4510,3 +4510,81 @@ python3 -B credit_check.py
 python3 -B credit_check.py --data "$DATA" --builder "$OUT/build" \
   --driver "$OUT/probe" --output "$OUT/retained"
 ```
+
+## A68 · Bounding the cost of deciding to batch
+
+Two opt-in controls isolate the A67 failure modes. With
+`TL_SUCCINCT_FRONTIER_WINDOW=cached`, remember the end of a short
+successfully priced interval. If it contains fewer than 64 labels,
+read those groups individually. This replaces repeated pricing with
+one observation and keeps the A67 credit rule. It can delay a later
+batch that would have fit after credit grew. `ranked` additionally
+limits planning bytes using an explicit lower bound on the scalar
+traversal. Neither adds persistent storage.
+
+```text
+A67  row -> insufficient packet -> scalar -> retry at next row
+A68  row -> short packet certificate -> scalar until certificate end
+         -> no outstanding certificate -> bounded rank and cut probes
+                                            -> packet or scalar
+```
+
+**Planning bound.** A retained object's ordinary path uses `b` low
+matrix layers, including all object bits in a flat residual. At each
+layer `Bits::forward` inspects a payload word and a sample, hence
+at least 16 nominal bytes. A fully projected tree gives `b = 0` and
+earns no credit from this argument. For `d_p` observed retained
+objects of a predicate, allow `16·b·d_p / 4` cumulative planning bytes.
+Debit successful and rejected probes, including retry work. Resets
+at later predicates also reset the local output count. Thus aggregate
+planning reads stay below one quarter of the compulsory scalar suffix
+reads on the same delivered positions. The charge concerns planning
+alone. It excludes packet reconstruction, cached labels,
+queue setup, logical support conversion and allocator overhead.
+
+The probe guard permits a new structural read group only with at
+least 512 bytes unspent. Under the existing u32 edge bound, a rank
+reads at most three words. A ternary cut uses at most two ranks,
+so four child boundaries cost at most 192 bytes. Packed select has
+at most `2²³` directory samples. It reads at most two guessed samples,
+23 binary-search samples, one extra first sample and two neighboring
+payload words. Two selects and an owner rank therefore need at
+most `(2·28 + 3)·8 = 472` bytes. These bounds cover both a terminal
+pair of cuts and the flat packet estimate. The guard is checked
+before descending into another priced child. Tests vary the initial
+counter, available bytes on either side of the guard, projection
+height, grant, interruption point, and an oversized star. Changing
+the rank or select implementation requires revisiting this bound.
+
+**Structural counterexample.** The [A68 panel](../bench/vldb/unified/succinct/results/credit-a68/)
+reuses all 66 A67 queries. It requires the old off and credit
+work traces, the input, image and answer digests, and the new
+planning bound. Extra cursor state adds 16 bytes per allocated
+slot on this host. All 264 comparisons passed. Complete SPO
+nominal bytes are shown below.
+
+| Graph | Off | Credit | Cached | Ranked | Ranked planning | Scalar suffix floor |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 46,205,128 | 19,223,200 | 19,405,208 | 19,405,208 | 15,152 | 15,168,608 |
+| Citations | 173,318,344 | 33,633,416 | 33,499,384 | 183,137,800 | 9,819,400 | 39,280,000 |
+| Pure | 5,022,208 | 8,252,104 | 4,992,600 | 5,022,208 | 0 | 0 |
+| Holes | 24,538,336 | 23,994,400 | 23,994,400 | 24,538,336 | 0 | 0 |
+| Shared | 10,066,728 | 51,129,064 | 11,800,232 | 10,066,728 | 0 | 0 |
+| Burst | 24,689,576 | 29,455,920 | 23,129,656 | 24,689,576 | 0 | 0 |
+
+Short certificates remove 3,011 of the shared fixture's 3,082
+pricing calls. For burst, planning reads fall from 7,542,368 B to
+1,216,104 B. Fully projected inputs earn zero from the low-suffix
+argument. Ranked therefore performs no packet reads on all four
+synthetic controls. On citations, repeated admission attempts use
+9,819,400 of 9,820,000 permissible planning bytes and reconstruct
+zero packets. The 24,910 attempts keep spending the newly earned
+credit without saving enough for the next successful estimate.
+Reads rise 5.67% against off. A hard planning cap alone fails
+to retain the real gains.
+
+```sh
+python3 -B credit_check.py --panel a68
+python3 -B credit_check.py --panel a68 --data "$DATA" --builder "$OUT/build" \
+  --driver "$OUT/probe" --output "$OUT/ranked"
+```

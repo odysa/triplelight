@@ -210,7 +210,7 @@ impl Frontier<'_> {
         ]
     }
 
-    pub(in super::super::super) fn window_counters(&self) -> [u64; 8] {
+    pub(in super::super::super) fn window_counters(&self) -> [u64; 10] {
         self.space.counters()
     }
 

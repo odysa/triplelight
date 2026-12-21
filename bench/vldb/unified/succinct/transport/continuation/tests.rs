@@ -80,7 +80,7 @@ fn verify(
     plan: Plan,
     prefix: &[u64],
     stop: usize,
-) -> ([u64; 21], Work) {
+) -> ([u64; 23], Work) {
     let [a, b, _] = plan.order;
     let (lo, hi) = plan.bounds;
     let field = if prefix.is_empty() { a } else { b };
@@ -370,7 +370,12 @@ fn interleaved_retained_credit_is_conserved_across_all_predicates_and_cap_fallba
         let rel = build(&rows, local, signed);
         for order in [SPO, PSO] {
             let reference = sorted(&rows, order);
-            for window in [WindowMode::Fixed, WindowMode::Credit] {
+            for window in [
+                WindowMode::Fixed,
+                WindowMode::Credit,
+                WindowMode::Cached,
+                WindowMode::Ranked,
+            ] {
                 for budget in [64, 128, 1024, 1 << 20] {
                     for stop in [1, 65, 300, 1024, usize::MAX] {
                         let mut cfg = plan(order, true);
@@ -386,7 +391,10 @@ fn interleaved_retained_credit_is_conserved_across_all_predicates_and_cap_fallba
                             metrics[15..20].try_into().unwrap();
                         assert!(consumed <= retained && retained <= w.decoded);
                         assert!(loaded >= consumed && loaded >= largest);
-                        if window == WindowMode::Credit {
+                        if window == WindowMode::Ranked {
+                            assert!(metrics[14] * 4 <= metrics[21]);
+                        }
+                        if window != WindowMode::Fixed {
                             assert!(loaded - consumed <= retained);
                             if stop <= 65 {
                                 assert_eq!(loaded, 0);
@@ -394,7 +402,7 @@ fn interleaved_retained_credit_is_conserved_across_all_predicates_and_cap_fallba
                         }
                         if stop == usize::MAX {
                             assert_eq!(loaded, consumed);
-                            if budget >= 1024 {
+                            if budget >= 1024 && window != WindowMode::Ranked {
                                 assert!(windows > 0);
                             }
                         }

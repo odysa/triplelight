@@ -19,7 +19,7 @@ from transport_panel import digest
 OUT = RESULTS / "credit-a67"
 CONTROL = RESULTS / "support-a66"
 SHAPES = (*DUMPS, *GRAPHS, "burst")
-MODES = ("off", "fixed", "credit")
+PANELS = {"a67": ("off", "fixed", "credit"), "a68": ("off", "credit", "cached", "ranked")}
 CASES = ((0, 1), (0, 31), (0, 128), (0, 1024), (0, 16384), (0, None),
          (2, 1), (2, 128), (2, 16384), (2, None), (2, "last"))
 
@@ -70,7 +70,7 @@ def build_env(graph):
     return policy(graph, "moved") if graph in DUMPS else BUILD
 
 
-def record(graph, data, folder, builder, driver):
+def record(graph, data, folder, builder, driver, panel):
     rows = material(graph, data)
     oracle = list(make_case(rows))
     with tempfile.TemporaryDirectory() as tmp:
@@ -87,7 +87,7 @@ def record(graph, data, folder, builder, driver):
             print(json.dumps(meta, sort_keys=True, indent=2), file=stream)
         with (folder / f"{graph}.csv").open("x") as stream:
             writer = None
-            for mode in MODES:
+            for mode in PANELS[panel]:
                 env = dict(TL_SUCCINCT_CONTINUATION="frontier",
                            TL_SUCCINCT_FRONTIER_SOURCE="staged",
                            TL_SUCCINCT_FRONTIER_WINDOW=mode)
@@ -115,13 +115,13 @@ def validate(r, case, mode):
     require(r["windows"] <= r["window_plans"] and r["largest"] <= min(65536, loaded), r)
     if mode == "off":
         require(not (loaded or delivered or r["window_plans"]), r)
-    if mode == "credit":
+    if mode in ("credit", "cached", "ranked"):
         require(loaded - consumed <= delivered and r["largest"] <= delivered, r)
     if "/" not in case[0]:
         require(loaded == consumed, r)
 
 
-def audit(graph, folder, data):
+def audit(graph, folder, data, panel):
     header = json.loads((folder / f"{graph}.json").read_text())
     require(header["graph"] == graph and header["build"] == build_env(graph), graph)
     require(header["bytes"] > 0 and len(header["oracle"]) == len(CASES), header)
@@ -137,10 +137,16 @@ def audit(graph, folder, data):
         source = sha256(b"".join(struct.pack("<QQQ", *t) for t in rows)).hexdigest()
         require(header["edges"] == len(rows) and header["inputs"] == source, graph)
         require(header["oracle"] == list(make_case(rows)), graph)
-    stable = {}
+    stable, baseline, original, claimed = {}, {}, {}, {}
+    if panel != "a67":
+        control = json.loads((OUT / f"{graph}.json").read_text())
+        require(all(header[k] == control[k] for k in ("inputs", "edges", "oracle", "image", "bytes")), graph)
+        with (OUT / f"{graph}.csv").open() as stream:
+            for row in csv.DictReader(stream):
+                original[row["window"], int(row["slot"])] = row
     with (folder / f"{graph}.csv").open() as stream:
         records = csv.DictReader(stream)
-        for mode in MODES:
+        for mode in PANELS[panel]:
             values = []
             for slot, case in enumerate(header["oracle"]):
                 row = next(records)
@@ -149,6 +155,19 @@ def audit(graph, folder, data):
                 r = {k: int(v) for k, v in row.items()}
                 require((r["slot"], r["order"]) == (slot, CASES[slot][0]), r)
                 validate(r, case, mode)
+                if mode == "off":
+                    baseline[slot] = r["read_bytes"]
+                if panel != "a67":
+                    if mode in ("off", "credit"):
+                        prior = original[mode, slot]
+                        for key in ("read_bytes", "decoded", "sorted", "buffered", "loaded", "plan_reads"):
+                            require(r[key] == int(prior[key]), (key, r))
+                    if mode != "off":
+                        floor = (r["retained"], r["read_floor"])
+                        require(claimed.setdefault(slot, floor) == floor, r)
+                        require(r["read_floor"] <= baseline[slot], r)
+                    if mode == "ranked":
+                        require(4 * r["plan_reads"] <= r["read_floor"], r)
                 common = tuple(r[k] for k in ("support_bytes", "started", "probed", "seeded", "direct"))
                 require(stable.setdefault(slot, common) == common, r)
                 if slot in (1, 4, 5):
@@ -161,6 +180,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for field in ("builder", "driver", "data", "output"):
         parser.add_argument(f"--{field}", type=Path)
+    parser.add_argument("--panel", choices=PANELS, default="a67")
     args = parser.parse_args()
     if args.builder or args.driver or args.output:
         if not (args.builder and args.driver and args.data and args.output):
@@ -168,8 +188,9 @@ def main():
         args.output.mkdir(exist_ok=True)
     for graph in SHAPES:
         if args.output:
-            record(graph, args.data, args.output, args.builder, args.driver)
-        audit(graph, args.output or OUT, args.data)
+            record(graph, args.data, args.output, args.builder, args.driver, args.panel)
+        folder = RESULTS / f"credit-{args.panel}"
+        audit(graph, args.output or folder, args.data, args.panel)
 
 
 if __name__ == "__main__":
