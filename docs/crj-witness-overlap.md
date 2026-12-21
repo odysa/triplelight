@@ -1660,3 +1660,9 @@ do
         --policy "$policy" | cmp - "$out/contact-$policy.json"
 done
 ```
+
+[Owner history](crj-owner-history.md) analyzes the possible
+quadratic increase in suffix visits after this switch. It gives
+an exact reconstruction for two eligibility rules and a sharp
+online comparison with explicit event, visit, history and index
+charges.

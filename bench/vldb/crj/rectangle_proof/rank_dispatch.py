@@ -34,8 +34,13 @@ class _Roster:
     """Fully expanded membership sets. Scan contiguous jumps instead of querying trees."""
 
     def __init__(self, policy, columns, arrivals, m, *, memo_stop=None, rank_stop=None,
-                 slot_width=31, slot_deny=False, election=None, renewal=None):
+                 slot_width=31, slot_deny=False, election=None, renewal=None,
+                 mode="any", seed=None, audit=None, retired=()):
         self.policy = policy
+        if mode not in ("any", "paid", "full") or (mode != "any" and policy != "switch"):
+            raise ValueError("unknown nomination mode")
+        self._mode = mode
+        self._audit = audit
         self._observer = election if renewal is None else renewal
         self._renewal = renewal
         if election is not None and policy != "reset":
@@ -44,7 +49,8 @@ class _Roster:
             raise ValueError("renewal assumes a fully funded deficit experiment")
         self._columns = columns
         self._n = len(columns)
-        self.gone = set()
+        self.gone = set(retired)
+        self._population = self._n + len(self.gone)
         self._after = {next(iter(arrivals.right[t])): i + 1 for i, t in enumerate(columns)}
         self._owners = {}
         self._promoted = {}
@@ -75,6 +81,24 @@ class _Roster:
             for field in ("assignments", "cached_new", "conflicts", "order", "jumps",
                           "alternations", "full", "locks", "dense_jumps"):
                 self.fields["rank_" + field] = 0
+            if seed is not None:
+                self._promoted.update(seed.ranks)
+                self._support.update({v: set() for v in seed.ranks})
+                self._owners.update(seed.owners)
+                for t, rank in self._owners.items():
+                    self._mask.change(self._pos[t], rank)
+                self.fields["rank_assignments"] = len(seed.owners)
+            # Keep retired hits for the original universal and dense
+            # thresholds, without listing them for future assignment.
+            for t in self.gone:
+                for v in arrivals.right[t]:
+                    self._support[v].add(t)
+            if self.gone:
+                for v, support in self._support.items():
+                    if 2 * len(support) >= self._population:
+                        # A retired-only label can still occupy the
+                        # first lock and block later dense witnesses.
+                        self._dense[v] = set()
             for t in columns:
                 for v in arrivals.right[t]:
                     self._hit(t, v)
@@ -115,8 +139,8 @@ class _Roster:
         self._support[v].add(t)
         if v in self._dense:
             self._dense[v].add(t)
-        elif (self.policy in ("dense", "runs", "bits", *PACKED) and self._n > 1
-              and 2 * len(self._support[v]) >= self._n):
+        elif (self.policy in ("dense", "runs", "bits", *PACKED) and self._population > 1
+              and 2 * len(self._support[v]) >= self._population):
             # A layer sees retained evidence in *all* columns at birth.
             # If priming later stalls, it can contain more than the
             # directory count used for the universal test.
@@ -125,7 +149,7 @@ class _Roster:
     def _cover(self, v):
         if self.policy in ("prefix", "double") or self._full or self._released:
             return
-        if len(self._support.get(v, ())) == self._n:
+        if len(self._support.get(v, ())) == self._population:
             self.fields["rank_full"] += 1
             self._full = True
         elif self._lock is None and v in self._dense:
@@ -184,16 +208,24 @@ class _Roster:
                 self._until += 1
             self._after_rank = self._until
             return True
-        if self._lock is not None and t in self._dense[self._lock]:
+        if (self._lock is not None and t in self._dense[self._lock]
+                and (self._mode != "full" or t in self._owners)):
             self.fields["rank_dense_jumps"] += 1
             self._until = j + 1
             while self._until < self._n and self._columns[self._until] in self._dense[self._lock]:
+                u = self._columns[self._until]
+                if self._mode == "full" and u not in self._owners and u not in self.gone:
+                    break
                 self._until += 1
             return True
         return False
 
     def visit(self, s, f, j, t, values):
-        if self._full or j < self._until:
+        if j < self._until:
+            return False
+        if self._full and self._mode != "full":
+            return False
+        if self._full and self._pending is None and (t in self._owners or t in self.gone):
             return False
         memo = self._mask and (self.policy != "switch" or self.fields["rank_alternations"] > 0)
         if memo and not self._released:
@@ -221,6 +253,8 @@ class _Roster:
             if t in self.gone or f in values:
                 raise ArithmeticError("masked successor returned a blocked column")
         if t in self.gone:
+            return False
+        if self._full and t in self._owners:
             return False
         mask = self._layer()
         if any(v in values for v in mask):
@@ -274,7 +308,7 @@ class _Roster:
             if not paid:
                 reached = any(r == self._owners[t] and v in row for v, r in self._promoted.items())
                 self.fields["rank_order" if reached else "rank_conflicts"] += 1
-        else:
+        elif paid or self._mode != "paid":
             v = min(common)
             if v in self._promoted:
                 raise ArithmeticError("duplicate promotion")
@@ -289,6 +323,9 @@ class _Roster:
     def finish(self):
         for layer in self._pointers.values():
             layer.stop(self._n)
+        if self._audit is not None:
+            active = {t: rank for t, rank in self._owners.items() if t not in self.gone}
+            self._audit(dict(self._promoted), active)
 
     def summarize(self):
         if self._mask:
