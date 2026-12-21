@@ -2,7 +2,7 @@
 //! preparation, one complete product and every charge, including refusal.
 use super::{contract::Work, invalid, stats, succinct::hybrid::Fibers, Index};
 use crate::succinct::hybrid::reach::{
-    Navigator, Preparation, Projection, Reuse, Schedule, Seed, Stats, Support,
+    Guard, Navigator, Preparation, Projection, Reuse, Schedule, Seed, Stats, Support,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -28,6 +28,8 @@ struct Request {
     support: Option<String>,
     #[serde(default)]
     reuse: Option<String>,
+    #[serde(default)]
+    guard: Option<String>,
     owner_keys: usize,
     records: usize,
 }
@@ -92,6 +94,12 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("epochall") => Reuse::Stamped(Seed::Vector(usize::MAX)),
         _ => return Err(invalid("unknown discovery policy")),
     };
+    let guard = match request.guard.as_deref() {
+        None => None,
+        Some("selected") => Some(Guard::Selected),
+        Some("fallback") => Some(Guard::Fallback),
+        _ => return Err(invalid("unknown direct guard")),
+    };
     let now = Instant::now();
     let db = Fibers::<J>::open(&fs::read(&args[2])?)?;
     let open = now.elapsed().as_nanos();
@@ -112,6 +120,9 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
     if let Some(label) = &request.reuse {
         out["reuse"] = json!(label);
     }
+    if let Some(label) = &request.guard {
+        out["guard"] = json!(label);
+    }
     match nav {
         Err(e) => out["failure"] = json!(format!("prepare-{e:?}")),
         Ok(nav) => {
@@ -123,6 +134,11 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
             let nav = if request.retire { nav.retire() } else { nav };
             let nav = if request.defer { nav.defer() } else { nav };
             let nav = nav.support(support).reuse(reuse);
+            let nav = if let Some(mode) = guard {
+                nav.guard(mode)
+            } else {
+                nav
+            };
             let mut counters = Stats::default();
             let now = Instant::now();
             let result = nav.count(
@@ -141,7 +157,15 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                 "meetings":counters.meetings,"pairs":counters.class_pairs,"starts":counters.starts,
                 "diagonal":counters.diagonal.to_string(),"peak_records":counters.peak_records,
             });
-            if request.reuse.is_some() {
+            if request.guard.is_some() {
+                let s = &counters.selection;
+                out["selection"] = json!({
+                    "left":s.left,"right":s.right,"collisions":s.collisions,"cells":s.cells,
+                    "fallback":s.fallback,"occupied":s.occupied,"capacity":s.capacity,
+                    "extra_peak":s.extra_peak,"cursor_extra":s.cursor_extra,"comparisons":s.comparisons
+                });
+            }
+            if request.reuse.is_some() || request.guard.is_some() {
                 out["tables"] = json!({
                     "peak_bytes":counters.tables.peak[0],"peak_capacity_bytes":counters.tables.peak[1],
                     "inserted":counters.tables.inserts, "decreased":counters.tables.replacements,

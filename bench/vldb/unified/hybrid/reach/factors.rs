@@ -2,7 +2,10 @@
 //! evidence is diagonal in the *original* active terms. Keep only nonzero
 //! diagonal masses, then enumerate the outer product in first-use order.
 use super::{axis::Factor, search::Searches, Budget, Failure, Key, Navigator, Schedule, Stats};
+use super::{Guard, Projection, Reuse, Support};
 use std::collections::HashMap;
+mod selected;
+use selected::{Picks, Product};
 
 type Bag<'a> = &'a [(u64, u64)];
 
@@ -29,6 +32,7 @@ impl Demand {
         nav: &Navigator<J>,
         [left, right]: [Bag<'_>; 2],
         star: bool,
+        mut picks: Option<&mut [Picks; 2]>,
         budget: &mut Budget,
         stats: &mut Stats,
     ) -> Result<Self, Failure> {
@@ -39,7 +43,10 @@ impl Demand {
                 continue;
             }
             let key = nav.key(0, id, &mut stats.work);
-            demand.left.add(key, weight, budget, stats)?;
+            let rank = demand.left.add(key, weight, budget, stats)?;
+            if let Some(chosen) = picks.as_mut() {
+                chosen[0].offer(rank, id, star, budget, stats)?;
+            }
             if star {
                 if !sources.contains_key(&id) {
                     budget.add(1, stats)?;
@@ -53,7 +60,10 @@ impl Demand {
                 continue;
             }
             let target = nav.key(2, id, &mut stats.work);
-            demand.right.add(target, weight, budget, stats)?;
+            let rank = demand.right.add(target, weight, budget, stats)?;
+            if let Some(chosen) = picks.as_mut() {
+                chosen[1].offer(rank, id, star, budget, stats)?;
+            }
             if let Some(&(source, w)) = sources.get(&id) {
                 // Predicate-only IDs do not belong to the active node set.
                 let active = if nav.mode == super::Projection::Raw {
@@ -101,7 +111,18 @@ impl<const J: bool> Navigator<'_, J> {
             used: 0,
             limit: max_records,
         };
-        let mut demand = Demand::prepare(self, bags, star, &mut budget, stats)?;
+        if self.guard.is_some()
+            && (self.defer
+                || self.support != Support::All
+                || self.reuse != Reuse::Separate
+                || schedule == Schedule::Early)
+        {
+            return Err(Failure::Incompatible);
+        }
+        let mut selected = self.guard.map(|_| <[Picks; 2]>::default());
+        let mut demand = Demand::prepare(self, bags, star, selected.as_mut(), &mut budget, stats)?;
+        stats.selection.left = demand.left.len();
+        stats.selection.right = demand.right.len();
         let mut total = stats.diagonal;
         // A predicate-only term is not a vertex. Conversely, an absent
         // label allows precisely the identity payment made above.
@@ -111,7 +132,42 @@ impl<const J: bool> Navigator<'_, J> {
         {
             return Ok(total);
         }
-        let mut searches = Searches::new(p, schedule);
+        if let Some(picks) = selected {
+            let plan = Product::plan(&demand, picks, star, stats)?;
+            if self.guard == Some(Guard::Fallback) && stats.selection.collisions > 0 {
+                // Make a fresh decision before starting any cursor. Charge
+                // the discarded selection and retain the larger peak.
+                drop(plan);
+                drop(demand);
+                let raw = Navigator {
+                    db: self.db,
+                    mode: Projection::Raw,
+                    masks: [super::Mask::All, super::Mask::All],
+                    positions: self.positions,
+                    retire: self.retire,
+                    defer: false,
+                    support: Support::All,
+                    reuse: Reuse::Separate,
+                    guard: None,
+                };
+                let prior = std::mem::take(stats);
+                let result = raw.count(bags, p, star, schedule, max_records, stats);
+                let (l, r) = (stats.selection.left, stats.selection.right);
+                stats.selection = prior.selection;
+                stats.selection.left = l;
+                stats.selection.right = r;
+                stats.selection.cells = stats.class_pairs;
+                stats.selection.fallback = true;
+                stats.peak_records = stats.peak_records.max(prior.peak_records);
+                stats.work.read_bytes += prior.work.read_bytes;
+                stats.work.decoded += prior.work.decoded;
+                stats.work.sorted += prior.work.sorted;
+                stats.work.buffered += prior.work.buffered;
+                return result;
+            }
+            return plan.evaluate(&demand, self, p, schedule, &mut budget, stats);
+        }
+        let mut searches = Searches::<super::direct::Direct>::new(p, schedule);
         // Column-major pivots for a reverse-only search permute independent
         // cursors, preserving the sequence of demands within each one.
         let reverse = self.retire && schedule == Schedule::Reverse;
