@@ -12,6 +12,24 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_interval_covers_price_both_positive_and_negative_outcomes(self):
+        reports = panel.replay(ROOT / "routes-v9.jsonl")
+        self.assertEqual(sum(r["n"] for r in reports), 96)
+        cases = {(r["data"], r["arm"]): r for r in reports}
+        for graph in ["ontology", "citations", *panel.GENERATED]:
+            for arm in panel.ROUTES:
+                other = cases[graph, arm]
+                ref = cases[graph, "window64" if arm.endswith("64") else "window4"]
+                self.assertEqual(ref["payload"], other["payload"])
+                self.assertEqual(ref["operations"]["fwd"]["bytes"], other["operations"]["fwd"]["bytes"])
+                self.assertEqual(ref["framing"] + 4, other["framing"])
+        self.assertEqual(cases["citations", "trained_route4"]["navigation"], 235522)
+        self.assertEqual(cases["citations", "route4"]["operations"]["rev"]["bytes"], 3148783)
+        self.assertGreater(cases["random", "route4"]["bytes"], 1.9 * cases["random", "window4"]["bytes"])
+        self.assertEqual(cases["dense", "route4"]["bytes"], cases["dense", "window4"]["bytes"] + 4)
+        self.assertLess(cases["hubs", "trained_route4"]["operations"]["rev"]["bytes"] * 10,
+                        cases["hubs", "window4"]["operations"]["rev"]["bytes"])
+
     def test_streamed_source_and_fragmented_scan_cost(self):
         builds = list(stream_panel.replay(ROOT / "source-v8.jsonl"))
         self.assertEqual(sum(r["n"] for r in builds), 24)

@@ -1406,3 +1406,162 @@ nice -n 15 python3 -B "$d/panel.py" "$new_windows" --binary /tmp/tl-panel \
   --arms six dual anchors window64 window4
 python3 -B "$d/stream_panel.py" "$d/evidence/source-v8.jsonl" --replay
 ```
+
+## Revision 9. Routing reverse probes across predicate fragments
+
+The [fragment directory](../bench/vldb/unified/adaptive/routing/mod.rs)
+is an optional independent layer above the local bidirectional matrix.
+Each fragment already exposes its distinct object axis. A heap of
+these axes for a predicate produces each target in increasing order,
+together with the strictly increasing list of all fragments containing
+it. This inspects no adjacency payload.
+
+```mermaid
+flowchart LR
+  A[Before, fixed object and predicate] --> B[Probe every local object axis]
+  C[After, local object axes] --> D[Merge distinct targets and fragment ranks]
+  D --> E[Price groups of up to 256 targets]
+  E --> F{Admit predicate}
+  F -->|No| B
+  F -->|Yes| G[Object fences and fragment intervals]
+  G --> H[Probe selected local object axes]
+  B --> I[Concatenate verified matches in subject order]
+  H --> I
+```
+
+The relevant precedent goes beyond block min/max statistics.
+[Correlation Maps](https://www.vldb.org/pvldb/vol2/vldb09-199.pdf)
+groups values and maps a secondary attribute to a clustered key.
+[Hippo](https://www.vldb.org/pvldb/vol10/p385-yu.pdf) uses partial
+histograms over page groups. [Cortex §3.2](https://arxiv.org/pdf/2012.06683#page=4)
+associates target buckets and host pages and separates exceptions.
+Secondary routing, conservative filtering and bucketing are established.
+The hypothesis here concerns how to price *two independent kinds of
+approximation* on the same sorted fragment relation. Adjacent targets
+may share a guide. Each guide may bridge unused fragment IDs. Every
+edge remains in exactly one local relation. No novelty claim for
+bucketing or the dynamic programming technique is implied.
+
+### Target groups and interval choice
+
+For a predicate with F fragments and U distinct object values, take
+consecutive blocks of at most 256 distinct objects. Each block can
+remain intact or split at its midpoint recursively. A node has target
+support S, the union of the fragment lists of its objects. Its n
+forecast visits sum the reverse demands of those objects. Use the same
+prices b, a, r, d and m as the ownership model. A fragment rank needs
+w = 1 byte for F ≤ 256, 2 for F ≤ 65,536 and 4 otherwise. Price one
+probe as four eight-byte reads and decodes plus a nominal miss. Let g
+range over the counts of absent fragments between consecutive members
+of S.
+
+```text
+L = 16 b + a
+I(n) = 2 w b + a + n (2 w r + d)
+P = 4 (8 r + d) + m
+Cover(S,n) = L + I(n) + n P |S| + Σ_g min(I(n), n P g)
+Plan(node) = min(Cover(S,n), Plan(left) + Plan(right))
+```
+
+One nonempty interval is mandatory. Every member of S must be visited
+on each probe of this guide. Extending an outer endpoint beyond S
+cannot improve the price. For each internal gap, either bridge it
+and pay g extra probes per visit or create another interval. These
+choices affect distinct gaps and have additive nonnegative prices.
+Their separate minima give the least-cost conservative cover. The two
+subtrees partition the keys and visits, so induction gives the optimum
+over the specified midpoint hierarchy. Ties bridge the gap or keep
+the parent. This does not optimize arbitrary target partitions.
+
+For N forecast visits, emit a predicate directory only if
+
+```text
+L + Σ_blocks Plan(root) + N (8r + d) (1 + floor(log₂ U)) < N P F.
+```
+
+The search term is a fixed upper estimate of the number of comparisons
+on object fences. The model omits the outer directory search, reading
+the two offsets, allocation, actual local search depth, cache reuse and
+the two planning passes. Training demands cover positive endpoints
+only. The optimum is for this proxy and carries no latency guarantee.
+
+For D total entries in all F local object axes, the merge takes
+O(D log F). Computing unions and covers costs O(D log 256) because
+total support size per level is at most D. The temporary frontier is
+O(256 F) in addition to resident compressed output. The builder prices
+a predicate first, then repeats the merge to emit an admitted directory.
+This assumes a stable training callback. At most one predicate is
+planned at a time. Very large F can defeat a small input window.
+
+### Wire format and exactness
+
+`Policy.route_fragments` defaults to false. With repeated predicates
+and this option enabled, `TLTILE03` appends a u32 directory count before
+the checksum, even when zero. Each admitted predicate stores its u64
+ID, a u64 leaf count, all pairs of inclusive maximum object ID and
+cumulative interval-byte end as u64 values, then the interval data.
+Each interval uses two w-byte inclusive endpoints in little endian.
+For A admitted predicates, E leaves and Hₚ intervals per predicate
+the cost is 4 framing bytes and 16 A + 16 E + Σₚ 2 wₚ Hₚ navigation
+bytes. All fixed-source adjacency payloads are unchanged.
+
+Find the first fence at least the requested object. Every positive
+target is assigned to exactly one leaf, whose intervals include every
+fragment containing that target. Probe each candidate's exact object
+axis. A negative target between fences may select any conservative
+superset and still yields nothing. Above the largest fence there are
+no candidates. Disjoint increasing intervals preserve the source-order
+concatenation argument of revision 8. A predicate without a guide takes
+the complete candidate sequence. Full order scans still pay the
+fragment merge cost. The structural reader checks bounds and ordering,
+under the same trusted-image assumption as the other formats.
+
+Tests compare the planner against all supersets of five-fragment
+support and every allowed midpoint split on 2,048 weighted four-target
+instances. Separate end-to-end checks exercise more than 256 fragments,
+a repeated maximum object, absent objects, seeks and intersections.
+
+### Measured effects
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/routes-v9.jsonl)
+records 96 completed starts at
+`f80f4397d400f22fcf67091e079c1023f3d65742`. All answer digests match.
+The following rows use 4,096 input rows per window. The trained
+policy builds a forecast from 4,096 requests with a separate random
+seed. Uniform assumes one lookup per distinct object. Read bytes sum
+96 reverse requests in one start. Timings pool the two mirrored starts
+on a shared development machine.
+
+| Input | Policy | Image bytes | Build ms | Reverse read bytes | Reverse p50 µs |
+|---|---|---:|---:|---:|---:|
+| Ontology | Off | 333,444 | 10.24 | 957,412 | 2.75 |
+| Ontology | Uniform | 473,520 | 34.24 | 574,536 | 2.17 |
+| Ontology | Trained | 357,472 | 36.03 | 706,700 | 2.71 |
+| Citations | Off | 1,253,976 | 35.69 | 5,217,373 | 28.38 |
+| Citations | Uniform | 1,710,724 | 148.35 | 3,148,783 | 13.56 |
+| Citations | Trained | 1,346,110 | 105.01 | 4,014,691 | 21.88 |
+| Random | Off | 4,999,940 | 114.16 | 8,670,187 | 27.96 |
+| Random | Uniform | 9,877,010 | 631.33 | 336,625 | 7.67 |
+| Random | Trained | 5,350,144 | 481.73 | 6,328,875 | 28.06 |
+| Hubs | Off | 1,470,680 | 50.67 | 2,848,731 | 9.92 |
+| Hubs | Uniform | 1,493,182 | 100.76 | 231,351 | 1.29 |
+| Hubs | Trained | 1,479,736 | 104.60 | 232,749 | 1.25 |
+| Repeated | Off | 852,320 | 37.18 | 1,313,442 | 5.48 |
+| Repeated | Uniform | 857,294 | 41.63 | 720,638 | 3.08 |
+| Dense | Off | 1,042,632 | 48.74 | 7,041,057 | 39.79 |
+| Dense | Uniform | 1,042,636 | 65.13 | 7,042,209 | 37.00 |
+
+Hub locality and repeated neighborhoods favor shared intervals.
+Random support nearly doubled storage under the uniform forecast.
+Training reduced the cost of storing routes, while missing most cold
+random probes. Even on citations the whole single-part control used
+1,026,112 bytes and 3.21 µs for median reverse lookup. At a 65,536-row
+cap both real inputs rejected all routes yet paid for one planning
+pass and the four-byte directory. Selective routing alone does not
+settle the build and query tradeoff.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_routes" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six anchors window64 route64 trained_route64 window4 route4 trained_route4
+```
