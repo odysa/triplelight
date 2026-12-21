@@ -1,0 +1,38 @@
+{
+  "attempts": 423,
+  "controls": [
+    "direct/scalar",
+    "joined/scalar",
+    "joined/cursor",
+    "joined/packed",
+    "joined/auto",
+    "follow/scalar",
+    "follow/cursor",
+    "follow/packed",
+    "follow/auto"
+  ],
+  "fresh_process": true,
+  "limits": {
+    "cache_mb": 64,
+    "grace": 2,
+    "max_bytes": 67108864,
+    "max_rows": 500000,
+    "memory_mb": 128,
+    "minimum_free": 16106127360,
+    "scratch": 67108864,
+    "startup_timeout": 60,
+    "stop_margin": 90,
+    "timeout": 3
+  },
+  "schedule": "cf6dc89fe61130534ae5cae295ba33bd7e55148adc99b63ceba1d74b5b75937b",
+  "scope": "061f6f7ab6d5f077c58a4f583fb987c6e82ee8db0bd7b9bbe8c468ba2032dd62",
+  "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "tiers": {
+    "blank": 3,
+    "native": 11,
+    "open": 7,
+    "typed": 26
+  },
+  "triples": 1253567798,
+  "worker": "ea1d7b4c148fb5efa72aaa32727e91e43ee525c2"
+}
