@@ -99,6 +99,11 @@ jobs:
           proof=bench.vldb.crj.rectangle_proof
           out=bench/results/crj-rectangle-proof
           python3 -B -m "$proof.postings" | cmp - "$out/postings.json"
+          python3 -B -m "$proof.rank_checks" | cmp - "$out/ranks.json"
+          python3 -B -m "$proof.survival_checks" | cmp - "$out/survival.json"
+          for section in states grid suffix; do
+              python3 -B -m "$proof.fold_checks" "$section" | cmp - "$out/fold-$section.json"
+          done
           python3 -B -m "$proof.rectangle_checks" | cmp - "$out/rectangles.json"
           for policy in contact live sparse; do
             python3 -B -m "$proof.${policy}_checks" | cmp - "$out/$policy.json"
