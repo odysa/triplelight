@@ -1,0 +1,4 @@
+95baade3028cc8e14fc8a26d38d8dfdfca9460ffa510b79ec93d770796fb14a3  bench/results/wd-cardinality-hdt/factors.json
+d97868dbfa90a216cd21a355f3dabf41d72b2821e486045544b610659bccf07f  bench/results/wd-cardinality-hdt/FACTORS.md
+96f85134b1df5d29f5894873808ed7395a772cd72bb8c5e8772ee0e36d7c0486  docs/vldb/cardinality/residual_factors.py
+ba93388c1c498b3e71a1037ec15a4879ff22cc43354744b8618f6f4c74b3b1fa  docs/vldb/cardinality/test_residual_factors.py

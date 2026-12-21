@@ -1,0 +1,74 @@
+{
+  "cases": {
+    "cycle": {
+      "exact_sha256": "0a0411460c95f327edd02c1283c66892c2a2fee40e7ce8906a28e1dd4f13e662",
+      "examples": 2048,
+      "mutation_differences": 8,
+      "positive": 56,
+      "universe": "f3d45b0d433560957bc52074bf248b075ba055cbf3e459d4512bf9ddd9c70d9e",
+      "witness": {
+        "edges": 8,
+        "expected": 2,
+        "mask": 1771,
+        "mutation": 1
+      }
+    },
+    "optional_path": {
+      "exact_sha256": "08d0958bfbdb02bb1ffdea0154a5cc493d74eec4d27f64342f840efbe9bc90b0",
+      "examples": 1024,
+      "mutation_differences": 81,
+      "positive": 288,
+      "universe": "2c6d2c00608adcb4afeefc842e08fb61abb91005aea47158e42685249713a675",
+      "witness": {
+        "edges": 4,
+        "expected": 2,
+        "mask": 15,
+        "mutation": 1
+      }
+    },
+    "repeated": {
+      "exact_sha256": "aa50b74e8b19a72000f76db22aabc570d9a616a1edaea75d408aa01fe4239d8f",
+      "examples": 1024,
+      "mutation_differences": 32,
+      "positive": 240,
+      "universe": "ac2f1cecc8bdccffe0c754bf337c06044a9930d8bc6e833bdf72458c8f7aedd8",
+      "witness": {
+        "edges": 5,
+        "expected": 2,
+        "mask": 205,
+        "mutation": 4
+      }
+    },
+    "square": {
+      "exact_sha256": "498814697c997876b3996e7c64fd98873e6ebc2b4371e44bb71a117ddde9971b",
+      "examples": 1024,
+      "mutation_differences": 49,
+      "positive": 495,
+      "universe": "dbb83569f68a851d38eca12ed77baa0a74c47edef1c84e01fbfe14fd14f69b95",
+      "witness": {
+        "edges": 6,
+        "expected": 4,
+        "mask": 63,
+        "mutation": 2
+      }
+    }
+  },
+  "source": {
+    "cycle": {
+      "query_sha256": "4798d4aea249d0239456b88f01a9ba890cf7b032e9de6b6da946788e53a2062c",
+      "shape_sha256": "3fbd5df2574aa9189337933bd9bac6fdd0c9a8eb158745c07a74748c315f2975"
+    },
+    "optional_path": {
+      "query_sha256": "ce6b87eaca0efeadfcfa795b6ad8451a8ff98f2b1dae2517672b6903ed9e9430",
+      "shape_sha256": "937b187c38b94a32bb5778b96c77c32dfffe7e7e5a2a725ce79a963ed45dafaf"
+    },
+    "repeated": {
+      "query_sha256": "001a375f3981e2d53616a857e92168fc2c334df06cd21e47871af390f67c321d",
+      "shape_sha256": "013e6e9697e85ee905ef26bbdb87cad2128a907d9830794db5886e672e0e266a"
+    },
+    "square": {
+      "query_sha256": "b2c2ae3df2de54af25c2848fdee68f21f212817479d4350a57b9dd725de31775",
+      "shape_sha256": "d5c275700c7dba40f3ec082a3a44ba39752b6d8b36e28970ab18560f5b698a1e"
+    }
+  }
+}
