@@ -1,0 +1,291 @@
+{
+  "finite": {
+    "regressions": [],
+    "totals": {
+      "direct": {
+        "certified": 3876,
+        "control_events": 71156,
+        "control_explicit": 40960,
+        "eligible": 2068,
+        "events": 71156,
+        "explicit": 30964,
+        "extra_events": 924,
+        "first_only": 1484,
+        "lower_exact": 1722,
+        "online": 10240,
+        "outside": 3052,
+        "tie": 10240,
+        "tried": 5120
+      },
+      "first": {
+        "certified": 4144,
+        "control_events": 66820,
+        "control_explicit": 40480,
+        "eligible": 2208,
+        "events": 66820,
+        "explicit": 30220,
+        "extra_events": 924,
+        "first_only": 1624,
+        "lower_exact": 1838,
+        "online": 10240,
+        "outside": 2912,
+        "tie": 10240,
+        "tried": 5120
+      },
+      "meeting": {
+        "certified": 5444,
+        "control_events": 50260,
+        "control_explicit": 40480,
+        "eligible": 2890,
+        "events": 50260,
+        "explicit": 22848,
+        "extra_events": 1052,
+        "first_only": 2224,
+        "lower_exact": 2466,
+        "online": 10240,
+        "outside": 2230,
+        "tie": 10240,
+        "tried": 5120
+      }
+    }
+  },
+  "negative": [
+    {
+      "arcs": 0,
+      "columns": 2,
+      "count": 0,
+      "events_read": 3,
+      "first_only": 2,
+      "full_choices": 0,
+      "lower": 1,
+      "optimum": 2,
+      "roles": 3,
+      "vertices": 0
+    },
+    {
+      "arcs": 0,
+      "columns": 3,
+      "count": 0,
+      "events_read": 6,
+      "first_only": 3,
+      "full_choices": 0,
+      "lower": 1,
+      "optimum": 3,
+      "roles": 4,
+      "vertices": 0
+    },
+    {
+      "arcs": 0,
+      "columns": 4,
+      "count": 0,
+      "events_read": 7,
+      "first_only": 4,
+      "full_choices": 0,
+      "lower": 1,
+      "optimum": 3,
+      "roles": 5,
+      "vertices": 0
+    },
+    {
+      "arcs": 0,
+      "columns": 12,
+      "count": 0,
+      "events_read": 15,
+      "first_only": 12,
+      "full_choices": 0,
+      "lower": 1,
+      "optimum": 3,
+      "roles": 13,
+      "vertices": 0
+    },
+    {
+      "arcs": 0,
+      "columns": 64,
+      "count": 0,
+      "events_read": 67,
+      "first_only": 64,
+      "full_choices": 0,
+      "lower": 1,
+      "optimum": 3,
+      "roles": 65,
+      "vertices": 0
+    }
+  ],
+  "positive": [
+    {
+      "columns": 3,
+      "forced": {
+        "arcs": 28,
+        "count": 36,
+        "events_read": 6,
+        "full_choices": 0,
+        "lower": 6,
+        "optimum": 6,
+        "roles": 6,
+        "vertices": 16
+      },
+      "formula": {
+        "arcs": 0,
+        "count": 36,
+        "events_read": 6,
+        "full_choices": 0,
+        "lower": 6,
+        "optimum": 6,
+        "roles": 6,
+        "vertices": 0
+      },
+      "online": {
+        "bulk": 9,
+        "certified": true,
+        "count": 36,
+        "edges": 6,
+        "events": 6,
+        "explicit": 0,
+        "failure": null,
+        "matched": 3,
+        "probes": 0,
+        "redeemed": 0,
+        "reserved": 0,
+        "runs": 0
+      },
+      "pairs": 9,
+      "rows": 3
+    },
+    {
+      "columns": 32,
+      "forced": {
+        "arcs": 376,
+        "count": 5859,
+        "events_read": 64,
+        "full_choices": 0,
+        "lower": 64,
+        "optimum": 64,
+        "roles": 64,
+        "vertices": 190
+      },
+      "formula": {
+        "arcs": 0,
+        "count": 5859,
+        "events_read": 64,
+        "full_choices": 0,
+        "lower": 64,
+        "optimum": 64,
+        "roles": 64,
+        "vertices": 0
+      },
+      "online": {
+        "bulk": 1024,
+        "certified": true,
+        "count": 5859,
+        "edges": 64,
+        "events": 64,
+        "explicit": 0,
+        "failure": null,
+        "matched": 32,
+        "probes": 0,
+        "redeemed": 0,
+        "reserved": 0,
+        "runs": 0
+      },
+      "pairs": 1024,
+      "rows": 32
+    },
+    {
+      "columns": 4096,
+      "forced": {
+        "arcs": 49144,
+        "count": 100634626,
+        "events_read": 8192,
+        "full_choices": 0,
+        "lower": 8192,
+        "optimum": 8192,
+        "roles": 8192,
+        "vertices": 24574
+      },
+      "formula": {
+        "arcs": 0,
+        "count": 100634626,
+        "events_read": 8192,
+        "full_choices": 0,
+        "lower": 8192,
+        "optimum": 8192,
+        "roles": 8192,
+        "vertices": 0
+      },
+      "online": {
+        "bulk": 16777216,
+        "certified": true,
+        "count": 100634626,
+        "edges": 8192,
+        "events": 8192,
+        "explicit": 0,
+        "failure": null,
+        "matched": 4096,
+        "probes": 0,
+        "redeemed": 0,
+        "reserved": 0,
+        "runs": 0
+      },
+      "pairs": 16777216,
+      "rows": 4096
+    },
+    {
+      "columns": 4,
+      "formula": {
+        "arcs": 0,
+        "count": 655350,
+        "events_read": 32772,
+        "full_choices": 0,
+        "lower": 32772,
+        "optimum": 32772,
+        "roles": 32772,
+        "vertices": 0
+      },
+      "online": {
+        "bulk": 131072,
+        "certified": true,
+        "count": 655350,
+        "edges": 32772,
+        "events": 32772,
+        "explicit": 0,
+        "failure": null,
+        "matched": 4,
+        "probes": 32764,
+        "redeemed": 0,
+        "reserved": 32764,
+        "runs": 0
+      },
+      "pairs": 131072,
+      "rows": 32768
+    },
+    {
+      "columns": 32768,
+      "formula": {
+        "arcs": 0,
+        "count": 6442156035,
+        "events_read": 65536,
+        "full_choices": 0,
+        "lower": 65536,
+        "optimum": 65536,
+        "roles": 65536,
+        "vertices": 0
+      },
+      "online": {
+        "bulk": 1073741824,
+        "certified": true,
+        "count": 6442156035,
+        "edges": 65536,
+        "events": 65536,
+        "explicit": 0,
+        "failure": null,
+        "matched": 32768,
+        "probes": 0,
+        "redeemed": 0,
+        "reserved": 0,
+        "runs": 0
+      },
+      "pairs": 1073741824,
+      "rows": 32768
+    }
+  ]
+}
