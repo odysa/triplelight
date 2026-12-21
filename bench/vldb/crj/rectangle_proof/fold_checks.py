@@ -119,7 +119,10 @@ def grid(n, period):
         if mode == "branch" and period == 0 and stats["mask_fills"]:
             raise ArithmeticError("branch should remain empty")
         fields = {"contact_ordinal_checks", "contact_local_hops", "rank_jumps", "rank_alternations"}
-        strategies[mode] = {k: v for k, v in stats.items() if k.startswith("mask_") or k in fields}
+        # The grid publishes counts. In a single trial a pressure flag
+        # contributes zero or one. The native trace keeps its Boolean type.
+        strategies[mode] = {k: int(v) if type(v) is bool else v for k, v in stats.items()
+                            if k.startswith("mask_") or k in fields}
     return dict(n=n, period=period, optimum=cut, events=run.events, explicit=run.explicit,
                 histogram_lookups=run.lookups, strategies=strategies)
 

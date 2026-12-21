@@ -117,6 +117,15 @@ jobs:
           for policy in contact live sparse; do
             python3 -B -m "$proof.${policy}_checks" | cmp - "$out/$policy.json"
           done
+      - name: Replay the simultaneous physical posting frontier
+        run: |
+          proof=bench.vldb.crj.rectangle_proof
+          out=bench/results/crj-rectangle-proof
+          for part in obstruction finite; do
+              python3 -B -m "$proof.shared_checks" "$part" | cmp - "$out/shared-$part.json"
+          done
+          python3 -B -m "$proof.shared_checks" ledger | cmp - "$out/shared-ledger.jsonl"
+          python3 -B -m "$proof.shared_lower" | cmp - "$out/shared-lower.json"
       - name: Verify competitive bounds and exact offline eviction schedules
         run: |
           python3 -B -m unittest discover -s bench/vldb/crj/eviction -t .

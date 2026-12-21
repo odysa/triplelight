@@ -1,0 +1,150 @@
+{
+  "graphs": [
+    {
+      "alternatives": 108,
+      "anchors": 1,
+      "attained": 60,
+      "width": 19
+    },
+    {
+      "alternatives": 144,
+      "anchors": 2,
+      "attained": 56,
+      "width": 19
+    },
+    {
+      "alternatives": 216,
+      "anchors": 4,
+      "attained": 60,
+      "width": 19
+    }
+  ],
+  "uniform": [
+    {
+      "horizons": [
+        1,
+        1,
+        1
+      ],
+      "ratios": [
+        "2",
+        "2",
+        "2"
+      ],
+      "schedules": 6
+    },
+    {
+      "horizons": [
+        2,
+        2,
+        1
+      ],
+      "ratios": [
+        "2",
+        "2",
+        "3"
+      ],
+      "schedules": 30
+    },
+    {
+      "horizons": [
+        3,
+        3,
+        3
+      ],
+      "ratios": [
+        "5/2",
+        "5/2",
+        "5/2"
+      ],
+      "schedules": 1680
+    },
+    {
+      "horizons": [
+        4,
+        4,
+        2
+      ],
+      "ratios": [
+        "11/5",
+        "11/5",
+        "11/3"
+      ],
+      "schedules": 3150
+    },
+    {
+      "horizons": [
+        2,
+        2,
+        1,
+        1
+      ],
+      "ratios": [
+        "7/3",
+        "7/3",
+        "7/2",
+        "7/2"
+      ],
+      "schedules": 180
+    },
+    {
+      "horizons": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ratios": [
+        "3",
+        "3",
+        "3",
+        "3"
+      ],
+      "schedules": 2520
+    }
+  ],
+  "weighted": [
+    {
+      "horizons": [
+        2,
+        2,
+        1
+      ],
+      "normals": 1024,
+      "prices": [
+        1,
+        1,
+        1
+      ],
+      "schedules": 30
+    },
+    {
+      "horizons": [
+        2,
+        2,
+        1
+      ],
+      "normals": 1024,
+      "prices": [
+        3,
+        1,
+        2
+      ],
+      "schedules": 30
+    },
+    {
+      "horizons": [
+        3,
+        1,
+        2
+      ],
+      "normals": 4096,
+      "prices": [
+        1,
+        2,
+        3
+      ],
+      "schedules": 60
+    }
+  ]
+}

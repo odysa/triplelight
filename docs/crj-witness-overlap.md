@@ -1037,3 +1037,94 @@ do
 done
 python3 -B -m unittest "$proof.test_fold" "$proof.test_rank_dispatch"
 ```
+
+### Native pressure and weighted replay
+
+At native revision `67eead45adb5a4482c6566ae59696064952eee7d`
+we checked 80 positive control units, 84 pressure cases and
+112 weighted records. The positive controls exercise both
+orientations on eight shapes, including odd $n=127$ for the periodic
+placements. The controls are `bits`, `cache`, `branch`, `fold`,
+and `switch`. Each weighted policy other than the original `bits`
+has 28 private records. We verify ordered events, decisions,
+closure, scalar, threshold cut and dispatch fields as in the
+previous rank replay. The unit diagnostics have aggregate counters
+only. For these we reconstruct the reference visits and events
+independently, compare them with the histogram reference where the
+same indexing rule applies, and compare their counts with native
+counters. Native equality of each individual event is checked
+only for captured traces.
+
+The 128-by-128 alternating row case uses 1,276 events throughout.
+The observed peak query charges in bytes were 140,480 (`bits`),
+141,760 (`cache`), 140,224 (`branch`), 139,008 (`fold`) and
+140,096 (`switch`). These budget charges depend on overlapping
+growth and may peak in another phase than the memo table. For
+each new policy, pressure trials reduce its own observed peak by
+0, 1, 64, 128, 256, 512, 1,024, 2,048, 4,096, 8,192 and 16,384
+bytes. All 44 trials returned the correct count. Thirty-six kept a
+partial rank directory after refusing a new label at exposure 383.
+The four tightest trials released the index altogether before
+the next cursor allocation. In each case 191 calls and 770 events
+had completed. The full run then took **8,196 explicit visits**
+instead of 319, despite identical event counts.
+
+A second fixture has 80 sources pointing to $A$ and $A$ pointing to
+79 targets. A separate $X$ points to the last target. The exact
+retained price is 162. The positive rectangle needs all 159 first
+events or enough direct arrivals to pay for omitted roles. Missing
+roles can only be on one shore and each then needs a separate
+direct discovery beyond the opposite cursor's first event. The
+remaining negative column needs three reverse events unless all
+forward cursors exhaust, which costs more. All positive first
+contacts plus the exhausted negative column attain the price.
+
+Of 40 attempts on this fixture, 32 returned 6,320 at 164 events.
+Twelve succeeded with only 32 or 64 admitted masks in `cache`
+and `branch`. Seven declined the index and scanned 6,400 cells
+instead of one. Four stopped at 16 opening events. Four more
+refused the initial reservation before any event. These last
+records have no policy field and are preserved separately.
+No refused attempt counts as a completed query.
+
+[The audit](../bench/vldb/crj/rectangle_proof/mask_units.py)
+takes logged admission or release positions as inputs, then
+reconstructs the resulting choices. It checks the event count at
+release and the query number of denied mask growth. It does not
+predict the allocator's decision. For the local link array in
+the sparse switch control, the unrestricted run anchors the
+fixed footprint at 67,152 bytes before dynamic rank and link
+charges. We subtract the separately reconstructed rank charge
+from available space and check each link growth with old and
+new buffers live. Reported peaks are checked against their
+individual caps. This experiment provides no wall-clock,
+process-memory or whole-store comparison.
+
+Use the native build and capture procedure from the rank replay
+section with this revision. The unit and query test worker
+SHA-256 values were respectively
+`2fc1c4e6840d1ebe3d0c7fa954d37d904a1c85496d3b728e27557bd8b9f5bff7`
+and `61a2d05859b27978eb8267c11652c58109a15ec7a86c8553bd6d5ed59fe2b76f`.
+
+```sh
+"$unit" path::crj::rectangle::tests::contact::masks:: \
+    --test-threads 1 --nocapture > "$private/masks.log"
+python3 -B -m "$proof.mask_units" "$private/masks.log" \
+    | cmp - "$out/mask-units.json"
+for policy in cache branch fold switch
+do
+    python3 -B -m "$proof.capture_weighted" "$private/$policy" \
+        --factor "contact-$policy" --root "$native" --worker "$worker" \
+        --profile "$profile" --library "$library"
+    python3 -B -m "$proof.contact_traces" "$private/$policy" \
+        --policy "$policy" | cmp - "$out/contact-$policy.json"
+done
+```
+
+## Changing the cost unit
+
+The [physical sharing analysis](crj-shared-price.md) explains
+why counting distinct postings after a logical schedule can
+destroy a competitive guarantee. It gives a replacement rule,
+an exact finite oracle, a lower bound preserving all vertex
+degrees and per-case receipts for multiple eligible anchors.
