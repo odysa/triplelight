@@ -819,3 +819,54 @@ budget refusal and overflow. A complete 1,024 by 1,024 product with
 one shared neighborhood reads 1,024 tokens and uses one slab, one
 head, one receiver class, one bridge and three graph arcs. That
 extreme sanity check is separate from timing evidence.
+
+### Reachability comparison protocol
+
+Use the immutable sorted-row source with a separate DFS oracle over
+the original set of edges. It checks each query from every supplied
+positive source, including duplicated seeds. In the timed search
+control, combine equal endpoints, choose the smaller distinct side and
+run BFS over the reopened index, stopping each search when all requested
+targets have been reached. The root must be reached by an actual edge
+before it counts. The competing direct call builds the predicate
+projection, SCCs and weighted masks from scratch each time. Both methods
+use the same layout, ID space, immutable index, weights and positive-path
+semantics. Each process rebuilds, serializes and reopens the index before
+the queries. Those actions and the independent oracle are outside
+query timing. The process peak includes the oracle.
+
+Six synthetic graphs are fixed before measurement. Complete contains
+1,024² edges. Layers gives 128 transitions of 64-by-64 edges, with no
+returns. Shift gives every term on a 4,096-node ring its next 64
+successors. Islands gives 64 disjoint complete groups of 64 terms.
+Chain is a 65,536-edge directed path. Sparse is a 16,384-node cycle with
+three additional deterministic affine successors per node before
+deduplication. For the two real training sets, use the most frequent
+predicate and break ties by ascending ID. Preserve logical counters
+and answers only for these structural observations.
+
+Each query uses one of three endpoint products.
+
+* One uses one actual edge from the median subject to its first object,
+  with source weight three and target weight four.
+* Both samples 32 evenly spaced ordered positions on each side.
+  Weights cycle through one to five. Add a repeat of the first ID with
+  weight two and one zero-weight sentinel.
+* Right keeps the same source list and a single maximum-ID object of
+  weight four.
+
+Islands adds disjoint 32-element slices from the first and last groups.
+The first synthetic process executes indexed search before the quotient
+for each query. The second reverses layout and method order. Real graphs
+only use one start. Compare flat, balanced, runs and both single-map
+variants of runs. Use descriptive medians only. Each time is based on
+two calls in a shared-host experiment. Keep refusals, failed processes
+and negative findings in the raw ledger. A refusal or answer mismatch
+blocks the complete comparison.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings paths.rs -o "$OUT/paths"
+python3 -B paths.py "$OUT/paths.gz" --exe "$OUT/paths" --sources "$SOURCE"
+python3 -B paths.py "$OUT/paths.gz" > "$OUT/paths.json"
+```

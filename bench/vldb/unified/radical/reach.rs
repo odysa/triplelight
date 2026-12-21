@@ -6,7 +6,7 @@ use super::{partition, run, Relation};
 use crate::contract::Work;
 mod projection;
 use dag::admit;
-pub use dag::{Failure, Wavefront};
+pub use dag::Failure;
 pub use projection::Reach;
 use projection::{Predicate, Receivers};
 
