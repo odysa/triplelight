@@ -155,3 +155,57 @@ fn failures_after_live_and_rejected_keys_abort_without_fallback() {
         assert_eq!(e.kind, QueryErrorKind::Cancelled);
     }
 }
+
+#[test]
+fn tail_intersection_keeps_optional_work_through_max_and_refuses_width_nine() {
+    for width in 2..=9 {
+        let mut facts = Vec::new();
+        let mut mandatory = Vec::new();
+        for i in 0..width {
+            let p = 50 + i;
+            mandatory.push(Spoke::new([Slot::Var(0), id(p), id(90)], 0, 0));
+            for key in [1, u64::MAX - 1, u64::MAX, 50 + i] {
+                facts.push([key, p, 90]);
+            }
+        }
+        facts.extend([
+            [1, 10, 90],
+            [1, 10, 91],
+            [u64::MAX - 1, 10, 91],
+            [u64::MAX, 10, 92],
+            [u64::MAX, 10, 93],
+        ]);
+        let graph = Meter::new(&facts);
+        let star = Star {
+            graph: &graph,
+            mandatory: &mandatory,
+            optional: &[outgoing(10, 1), outgoing(10, 2)],
+        };
+        let run = |mode| {
+            let mut work = Work::default();
+            assert_eq!(route::count(&star, mode, &mut work, &|| {}).exact(), 9);
+            graph.match_log(&work);
+            work
+        };
+        for (scalar, packed) in [
+            (Mode::Joined, Mode::JoinedPacked),
+            (Mode::Follow, Mode::FollowPacked),
+        ] {
+            let a = run(scalar);
+            let b = run(packed);
+            assert_eq!((a.live, a.meetings, a.aliases, a.corrections), (3, 3, 1, 2));
+            assert_eq!(
+                (a.live, a.meetings, a.aliases, a.corrections),
+                (b.live, b.meetings, b.aliases, b.corrections)
+            );
+            assert_eq!(a.probes() - a.base_probes, b.probes() - b.base_probes);
+            if width <= 8 {
+                assert_eq!((b.root_requests, b.root_declines, b.root_keys), (1, 0, 3));
+                assert_eq!(b.base_probes, u128::from(width));
+            } else {
+                assert_eq!(b.root_requests, 0);
+                assert_eq!(a.probes(), b.probes());
+            }
+        }
+    }
+}

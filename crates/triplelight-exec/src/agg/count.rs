@@ -1,5 +1,6 @@
 //! Exact aggregate pushdown. Unsupported algebra keeps the ordinary evaluator.
 mod mass;
+mod ordered;
 mod weighted;
 pub(crate) use weighted::WeightedFactor;
 use crate::{Ctx, Row, UNBOUND, bgp, pattern, storage_failure};

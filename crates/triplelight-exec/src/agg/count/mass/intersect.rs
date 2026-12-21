@@ -123,16 +123,16 @@ pub(super) fn try_count<S: Snapshot + ?Sized>(
 }
 
 /// With several mandatory postings their join weight is unavailable
-/// from prefix totals. Visit every source key as in the forced routes,
-/// retaining optional heads only across roots that survived the join.
+/// from prefix totals. Consume ordered live keys from either a unary
+/// intersection or the ordinary source scan, retaining OPTIONAL heads.
 pub(super) fn joined<S: Snapshot + ?Sized>(
     star: &Star<'_, S>,
     first: usize,
     mode: Mode,
+    counts: &[u64],
     work: &mut Work,
     check: &dyn Fn(),
 ) -> Mass {
-    let mut left = star.mandatory[first].roots(star.graph);
     let mut heads = Heads::new(star, work);
     let mut next = Lookahead::new(mode, true);
     let mut pending = Some(crate::UNBOUND);
@@ -142,13 +142,7 @@ pub(super) fn joined<S: Snapshot + ?Sized>(
     work.exceptions += 1;
     // Every mandatory total was resolved and positive on entry.
     work.base_probes += star.mandatory.len() as u128;
-    let mut start = work.probes();
-    while let Some((key, n)) = left.next(work, check) {
-        let weight = star.weight(key, Some((first, n)), work);
-        if weight == Mass::ZERO {
-            continue;
-        }
-        work.base_probes += work.probes() - start;
+    let mut add = |key, weight, work: &mut Work| {
         work.live += 1;
         total = total.plus(weight);
         if pending.is_some_and(|k| k < key) {
@@ -158,6 +152,30 @@ pub(super) fn joined<S: Snapshot + ?Sized>(
             work.meetings += 1;
             total = total.plus(heads.correction(star, key, Some(weight), &mut next, work));
         }
+    };
+    if mode.packed()
+        && let Some(keys) =
+            super::super::ordered::TailJoin::new(star.mandatory.iter().map(super::Spoke::unary))
+    {
+        work.root_requests += 1;
+        work.root_lists += counts.len();
+        // Every fixed-prefix tail is a set. Matching all mandatory
+        // restrictions, including duplicates, gives weight exactly one.
+        if let Some(n) = keys.visit(star.graph, counts, check, |key| add(key, Mass::ONE, work)) {
+            work.root_keys += u128::from(n);
+            return total;
+        }
+        work.root_declines += 1;
+    }
+    let mut left = star.mandatory[first].roots(star.graph);
+    let mut start = work.probes();
+    while let Some((key, n)) = left.next(work, check) {
+        let weight = star.weight(key, Some((first, n)), work);
+        if weight == Mass::ZERO {
+            continue;
+        }
+        work.base_probes += work.probes() - start;
+        add(key, weight, work);
         start = work.probes();
     }
     work.base_probes += work.probes() - start;

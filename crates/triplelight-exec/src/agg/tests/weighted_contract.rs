@@ -1,10 +1,10 @@
 //! Compare typed result bags with enumeration. Launch a fresh test process
 //! for each immutable environment policy so tests never race on configuration.
+use super::reader::{Access, Reader};
 use super::*;
 use crate::{
     MemoryBudget, Views, plan_trace,
     sparql::{GraphPattern, Query, parse_query_with_aggregates},
-    storage::{Encoding, PrefixProfile},
 };
 use std::process::Command;
 
@@ -557,148 +557,6 @@ fn endpoint_weights_reservations_and_refusal() {
     }
 }
 
-// Fail only after a positive prefix of the source factor was read. The
-// caller must drop staging buffers, report the interruption, and allow
-// the same worker to execute another query with the original budget.
-#[derive(Clone, Copy, PartialEq)]
-enum Access {
-    RejectSeed,
-    WideBounds,
-    BadSeek,
-    Duplicate,
-    WrongCount,
-    PartialRefusal,
-    FailingSeek,
-    FailingTail,
-    Refused,
-    Ordered,
-}
-
-struct Reader<'a> {
-    access: Access,
-    graph: &'a MemSnap,
-    calls: std::sync::atomic::AtomicUsize,
-    cancel: Option<&'a crate::Interrupt>,
-}
-
-impl Dictionary for Reader<'_> {
-    fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> {
-        self.graph.lookup(term)
-    }
-    fn resolve(&self, id: TermId) -> Result<Term, StorageError> {
-        self.graph.resolve(id)
-    }
-    fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> {
-        self.graph.with_term(id, f)
-    }
-}
-
-impl Snapshot for Reader<'_> {
-    fn scan<'a>(
-        &'a self,
-        perm: Perm,
-        prefix: &[TermId],
-    ) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
-        self.graph.scan(perm, prefix)
-    }
-    fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
-        if self.access == Access::RejectSeed && prefix.len() == 1 {
-            return Err(StorageError::other("unexpected root seed count"));
-        }
-        self.graph.count(perm, prefix)
-    }
-    fn prefix_profile(&self, perm: Perm, prefix: &[TermId]) -> Option<PrefixProfile> {
-        let n = self.graph.range(perm, prefix).len() as u64;
-        let bounds = if self.access == Access::WideBounds {
-            (0, u64::MAX)
-        } else {
-            (n, n)
-        };
-        Some(PrefixProfile::new(
-            Encoding::Packed,
-            bounds,
-            1,
-            n,
-            n * 2,
-            0,
-            false,
-            false,
-        ))
-    }
-    fn seek(
-        &self,
-        perm: Perm,
-        prefix: &[TermId],
-        target: TermId,
-    ) -> Result<Option<TermId>, StorageError> {
-        if self.access == Access::BadSeek {
-            return Ok(Some(crate::UNBOUND));
-        }
-        if self.access == Access::FailingSeek
-            && self
-                .calls
-                .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-                == 3
-        {
-            if let Some(i) = self.cancel {
-                i.cancel();
-            } else {
-                return Err(StorageError::other("injected prefix failure"));
-            }
-        }
-        self.graph.seek(perm, prefix, target)
-    }
-
-    fn intersect_tails(
-        &self,
-        lists: &[(Perm, [TermId; 2])],
-        check: &dyn Fn(),
-        mut emit: Option<&mut dyn FnMut(TermId)>,
-    ) -> Result<Option<u64>, StorageError> {
-        if matches!(self.access, Access::FailingSeek | Access::BadSeek) {
-            return Ok(None);
-        }
-        self.calls
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if self.access == Access::Refused {
-            return Ok(None);
-        }
-        let [(perm, prefix), rest @ ..] = lists else {
-            return Ok(None);
-        };
-        let mut delivered = 0;
-        for row in self.graph.range(*perm, prefix) {
-            check();
-            let id = row[2];
-            if rest
-                .iter()
-                .all(|(p, h)| self.graph.range(*p, h).iter().any(|r| r[2] == id))
-            {
-                if let Some(f) = &mut emit {
-                    f(id);
-                    if self.access == Access::Duplicate {
-                        f(id);
-                    }
-                }
-                if self.access == Access::PartialRefusal {
-                    return Ok(None);
-                }
-                delivered += 1;
-                if self.access == Access::FailingTail {
-                    if let Some(i) = self.cancel {
-                        i.cancel();
-                        check();
-                    }
-                    return Err(StorageError::other("injected prefix failure"));
-                }
-            }
-        }
-        Ok(Some(
-            delivered + u64::from(self.access == Access::WrongCount),
-        ))
-    }
-}
-
 fn invalid_stream(snap: &MemSnap) {
     let budget = MemoryBudget::new(1 << 20);
     let text = format!("SELECT (COUNT(*) AS ?n) WHERE {{ {SOURCE} {TARGET} }}");
@@ -708,12 +566,7 @@ fn invalid_stream(snap: &MemSnap) {
         (Access::WrongCount, "inconsistent tail intersection"),
         (Access::PartialRefusal, "inconsistent tail intersection"),
     ] {
-        let reader = Reader {
-            access,
-            graph: snap,
-            calls: std::sync::atomic::AtomicUsize::new(0),
-            cancel: None,
-        };
+        let reader = Reader::new(snap, access, None);
         let opts = Options {
             memory_budget: Some(&budget),
             ..Options::default()
@@ -742,16 +595,15 @@ fn fanout(arm: &str) {
         }
         let graph = MemSnap::new(triples);
         let n = degree * degree;
-        let mut reader = Reader {
-            access: if arm == "factor" {
+        let reader = Reader::new(
+            &graph,
+            if arm == "factor" {
                 Access::RejectSeed
             } else {
                 Access::Ordered
             },
-            graph: &graph,
-            calls: std::sync::atomic::AtomicUsize::new(0),
-            cancel: None,
-        };
+            None,
+        );
         let opts = Options {
             memory_budget: Some(&budget),
             ..Options::default()
@@ -802,7 +654,7 @@ fn fanout(arm: &str) {
                     .any(|t| t.contains("factor_reason=MissingProfile ")),
                 "{missing:#?}"
             );
-            reader.access = Access::WideBounds;
+            let reader = Reader::new(&graph, Access::WideBounds, None);
             let (_, limited) = plan_trace::capture(|| query_with(&reader, grouped, &opts).unwrap());
             assert!(
                 limited.iter().any(|t| t.contains("factor_reason=Budget ")),
@@ -823,12 +675,7 @@ fn abort_and_recover(snap: &MemSnap) {
         (Access::FailingTail, true),
     ] {
         let interrupt = crate::Interrupt::new();
-        let guarded = Reader {
-            access,
-            graph: snap,
-            calls: std::sync::atomic::AtomicUsize::new(0),
-            cancel: cancelled.then_some(&interrupt),
-        };
+        let guarded = Reader::new(snap, access, cancelled.then_some(&interrupt));
         let opts = Options {
             interrupt: Some(&interrupt),
             memory_budget: Some(&budget),
@@ -858,12 +705,7 @@ fn ordered_kernel(snap: &MemSnap, direct: bool) {
     let budget = MemoryBudget::new(1 << 20);
     let text = format!("SELECT (COUNT(*) AS ?n) WHERE {{ {SOURCE} {TARGET} }}");
     for access in [Access::Ordered, Access::Refused] {
-        let reader = Reader {
-            access,
-            graph: snap,
-            calls: std::sync::atomic::AtomicUsize::new(0),
-            cancel: None,
-        };
+        let reader = Reader::new(snap, access, None);
         let opts = Options {
             memory_budget: Some(&budget),
             ..Options::default()
@@ -887,10 +729,7 @@ fn ordered_kernel(snap: &MemSnap, direct: bool) {
                 "{stage}"
             );
         }
-        assert_eq!(
-            reader.calls.load(std::sync::atomic::Ordering::Relaxed),
-            if direct { 2 } else { 0 }
-        );
+        assert_eq!(reader.calls(), if direct { 2 } else { 0 });
         if accepted {
             // Both guards hit for a. The first guard for b skips to d.
             // That miss must end the lookup without testing d anywhere.

@@ -513,14 +513,12 @@ impl Evaluation<'_> {
         emit: &mut dyn FnMut(&mut Self, TermId, u128) -> Option<()>,
     ) -> Option<()> {
         if node.prefix_len == 2
-            && node.lanes.len() <= 8
-            && node.lanes.iter().all(|lane| lane.source.is_none())
+            && let Some(keys) = super::super::ordered::TailJoin::new(
+                node.lanes
+                    .iter()
+                    .map(|lane| lane.source.is_none().then_some((lane.perm, lane.key))),
+            )
         {
-            let lists: Vec<_> = node
-                .lanes
-                .iter()
-                .map(|lane| (lane.perm, lane.key))
-                .collect();
             let interrupt = self.interrupt;
             let check = || {
                 if let Some(i) = interrupt {
@@ -528,32 +526,17 @@ impl Evaluation<'_> {
                 }
             };
             let mut accepted = Some(());
-            let mut delivered = 0u64;
-            let mut previous = UNBOUND;
-            let mut visit = |key| {
-                if key <= previous {
-                    storage_failure(std::io::Error::other("non-monotone tail intersection"));
-                }
-                previous = key;
-                if delivered.is_multiple_of(1024) {
-                    check();
-                }
-                delivered += 1;
+            let count = keys.visit(graph, &[], &check, |key| {
                 if accepted.is_some() {
                     accepted = self.extend(node, key, emit);
                 }
-            };
-            match crate::bgp::planned_intersection(graph, &lists, &[], &check, Some(&mut visit))
-                .unwrap_or_else(|e| storage_failure(e))
-            {
-                Some(n) if n == delivered => {
-                    self.tail_intersections += 1;
-                    self.tail_keys += n;
-                    return accepted;
-                }
-                None if delivered == 0 => self.cursor_fallbacks += 1,
-                _ => storage_failure(std::io::Error::other("inconsistent tail intersection")),
+            });
+            if let Some(n) = count {
+                self.tail_intersections += 1;
+                self.tail_keys += n;
+                return accepted;
             }
+            self.cursor_fallbacks += 1;
         }
         self.visit(node, emit)
     }

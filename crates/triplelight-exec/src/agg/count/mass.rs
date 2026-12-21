@@ -29,6 +29,8 @@ enum Mode {
     Union,
     Joined,
     Follow,
+    JoinedPacked,
+    FollowPacked,
 }
 impl Mode {
     fn configured() -> Option<Self> {
@@ -39,14 +41,28 @@ impl Mode {
             Ok("race") => Some(Self::Race),
             Ok("intersect") => Some(Self::Intersect),
             Ok("union") => Some(Self::Union),
+            Ok("joined") if Self::packed_requested() => Some(Self::JoinedPacked),
+            Ok("follow") if Self::packed_requested() => Some(Self::FollowPacked),
             Ok("joined") => Some(Self::Joined),
             Ok("follow") => Some(Self::Follow),
             _ => None,
         }
     }
 
+    fn packed_requested() -> bool {
+        std::env::var("TL_OPTIONAL_ROOTS").as_deref() == Ok("packed")
+    }
+
+    fn packed(self) -> bool {
+        matches!(self, Self::JoinedPacked | Self::FollowPacked)
+    }
+
+    fn follows(self) -> bool {
+        matches!(self, Self::Follow | Self::FollowPacked)
+    }
+
     fn joins(self) -> bool {
-        matches!(self, Self::Joined | Self::Follow)
+        matches!(self, Self::Joined | Self::Follow) || self.packed()
     }
 
     fn merges(self) -> bool {
@@ -84,6 +100,10 @@ struct Work {
     credits: u128,
     point_reads: u128,
     point_hits: u128,
+    root_requests: usize,
+    root_lists: usize,
+    root_declines: usize,
+    root_keys: u128,
 }
 
 impl Work {
@@ -117,10 +137,16 @@ impl Work {
             t.note("live", self.live);
             t.note("base_probes", self.base_probes);
         }
-        if matches!(mode, Mode::Follow) {
+        if mode.follows() {
             t.note("credits", self.credits);
             t.note("point_reads", self.point_reads);
             t.note("point_hits", self.point_hits);
+        }
+        if mode.packed() {
+            t.note("root_requests", self.root_requests);
+            t.note("root_lists", self.root_lists);
+            t.note("root_declines", self.root_declines);
+            t.note("root_keys", self.root_keys);
         }
     }
 }
