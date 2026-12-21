@@ -928,6 +928,7 @@ fn multiway_shrinking_masks_preserve_order_duplicates_and_extreme_ids() {
                 Strategy::Feedback,
                 Strategy::Carry,
                 Strategy::Adaptive,
+                Strategy::Progressive,
             ] {
                 let mut got = Vec::new();
                 let n = filter::many(
@@ -1003,8 +1004,8 @@ fn one_idle_peer_charge_is_exclusive_and_returns_to_its_owner() {
     let borrower = peers[2].as_ref().unwrap();
     let a = borrower.packed.as_ref().unwrap();
     let b = peers[1].as_ref().unwrap().packed.as_ref().unwrap();
-    let _held = a.reserve(1 << 20).unwrap().unwrap();
-    let _more = a.reserve(1).unwrap().unwrap();
+    let _held = a.reserve(1 << 20, Reservation::Posting).unwrap().unwrap();
+    let _more = a.reserve(1, Reservation::Posting).unwrap().unwrap();
     let pair = [1, 2].map(|i| (borrower, key(i)));
     let triple = [1, 2, 3].map(|i| (borrower, key(i)));
     let check = || {};
@@ -1053,4 +1054,223 @@ fn one_idle_peer_charge_is_exclusive_and_returns_to_its_owner() {
         filter::many(&peers, filter::Multi::Window, &triple, &check, &mut None).unwrap(),
         Some(256)
     );
+}
+
+#[test]
+fn progressive_checks_only_new_owners_and_splits_a_word_across_frames() {
+    let data = rows(1, 1..=70)
+        .chain(rows(2, (2..=65_536).step_by(2)))
+        .collect::<Vec<_>>();
+    let (idx, _) = index(&data, Some(V5), Mode::Full, 2 << 20);
+    let pool = idx.packed.as_ref().unwrap();
+    let range = idx.range(&key(2)).unwrap();
+    let coverage = progressive::Target::open(&idx, key(2), &range)
+        .unwrap()
+        .unwrap();
+    let consumed = pool.limit - pool.available.load(Ordering::Relaxed);
+    assert!(consumed >= 8192);
+    assert!(pool.lookup(key(2)).unwrap().is_none());
+    let second = progressive::Target::open(&idx, key(2), &range)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        pool.limit - pool.available.load(Ordering::Relaxed),
+        consumed
+    );
+    drop(second);
+
+    // Rank 0 contains the first 186 even IDs. 372 and 374 share a word.
+    assert_eq!(idx.last_keys[0][2], TermId(372));
+    let bit = |id: u64| 1u64 << (id % 64);
+    let mut left = vec![(5, bit(371) | bit(372))];
+    let mut right = vec![(5, bit(373) | bit(374))];
+    assert_eq!(
+        coverage
+            .restrict(&mut left, std::slice::from_ref(&(0..1)), &|| {})
+            .unwrap()
+            .0,
+        1
+    );
+    assert_eq!(left, [(5, bit(372))]);
+    assert_eq!(
+        coverage
+            .restrict(&mut right, std::slice::from_ref(&(1..2)), &|| {})
+            .unwrap()
+            .0,
+        1
+    );
+    assert_eq!(right, [(5, bit(374))]);
+
+    // Fill alternate ranks, including ranks in the next coverage word.
+    let alternating: Vec<_> = (2..128).step_by(2).map(|i| i..i + 1).collect();
+    let mut only = Vec::new();
+    for i in (2..128).step_by(2) {
+        let id = idx.last_keys[i][2].0;
+        only.push((id >> 6, bit(id)));
+    }
+    assert_eq!(
+        coverage
+            .restrict(&mut only, &alternating, &|| {})
+            .unwrap()
+            .0,
+        63
+    );
+    assert_eq!(only.len(), 63);
+    let mut all = (0..1024).map(|word| (word, u64::MAX)).collect::<Vec<_>>();
+    let all_frames = 0..129;
+    assert_eq!(
+        coverage
+            .restrict(&mut all, std::slice::from_ref(&all_frames), &|| {})
+            .unwrap()
+            .0,
+        64
+    );
+    assert_eq!(all.len(), 1024);
+    assert_eq!(all[0], (0, 0x5555_5555_5555_5554));
+    assert!(
+        all[1..1024]
+            .iter()
+            .all(|&(_, bits)| bits == 0x5555_5555_5555_5555)
+    );
+    let mut final_word = vec![(1024, u64::MAX)];
+    assert_eq!(
+        coverage
+            .restrict(&mut final_word, std::slice::from_ref(&(128..129)), &|| {})
+            .unwrap(),
+        (0, 0)
+    );
+    assert_eq!(final_word, [(1024, 1)]);
+    let mut again = vec![(5, bit(372) | bit(373) | bit(374))];
+    assert_eq!(
+        coverage
+            .restrict(&mut again, std::slice::from_ref(&(0..2)), &|| {})
+            .unwrap(),
+        (0, 0)
+    );
+    assert_eq!(again, [(5, bit(372) | bit(374))]);
+
+    // Coverage is never visible to unguarded probes, even when complete.
+    assert!(pool.lookup(key(2)).unwrap().is_none());
+    pool.clear().unwrap();
+    assert_eq!(
+        pool.limit - pool.available.load(Ordering::Relaxed),
+        consumed
+    );
+    drop(coverage);
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+}
+
+#[test]
+fn progressive_damage_and_cancellation_do_not_publish_a_false_absence() {
+    let data = rows(1, 1..=65_536).collect::<Vec<_>>();
+    let (idx, file) = index(&data, Some(V5), Mode::Full, 2 << 20);
+    let range = idx.range(&key(1)).unwrap();
+    let parts = progressive::Target::open(&idx, key(1), &range)
+        .unwrap()
+        .unwrap();
+    let at = idx.blocks[33].offset + 1;
+    let mut byte = [0; 1];
+    file.read_exact_at(&mut byte, at).unwrap();
+    file.write_all_at(&[byte[0] ^ 1], at).unwrap();
+    let mut request = vec![(132, 2)];
+    let window = 33..34;
+    for _ in 0..2 {
+        assert_eq!(
+            parts
+                .restrict(&mut request, std::slice::from_ref(&window), &|| {})
+                .unwrap_err()
+                .kind(),
+            ErrorKind::InvalidData
+        );
+    }
+    file.write_all_at(&byte, at).unwrap();
+    assert_eq!(
+        parts
+            .restrict(&mut request, std::slice::from_ref(&window), &|| {})
+            .unwrap(),
+        (1, 1)
+    );
+    assert_eq!(request, [(132, 2)]);
+
+    let window = 64..128;
+    let mut request = (64..128).map(|i| (i * 4, 2)).collect::<Vec<_>>();
+    let cancelled = catch_unwind(AssertUnwindSafe(|| {
+        let calls = Cell::new(0);
+        let _ = parts.restrict(&mut request, std::slice::from_ref(&window), &|| {
+            if calls.replace(calls.get() + 1) != 0 {
+                panic!("cancel")
+            }
+        });
+    }));
+    assert!(cancelled.is_err());
+    let (read, _) = parts
+        .restrict(&mut request, std::slice::from_ref(&window), &|| {})
+        .unwrap();
+    assert!((1..64).contains(&read));
+    assert_eq!(request.len(), 64);
+    assert!(
+        idx.packed
+            .as_ref()
+            .unwrap()
+            .lookup(key(1))
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
+fn progressive_pair_is_exact_when_readers_race_and_when_admission_is_refused() {
+    let inputs = (1..=65_536).step_by(67);
+    let expected = inputs
+        .clone()
+        .filter(|id| id % 3 == 0)
+        .map(TermId)
+        .collect::<Vec<_>>();
+    let data = rows(1, inputs)
+        .chain(rows(2, (3..=65_536).step_by(3)))
+        .collect::<Vec<_>>();
+    for (format, mode, limit, admitted) in [
+        (V5, Mode::Full, 6 << 20, true),
+        (V5, Mode::Reuse, 6 << 20, true),
+        (V5, Mode::Full, 1 << 20, false),
+        (V5, Mode::Stream, 2 << 20, false),
+        (
+            IndexVersion::V6(block_codec::Policy::All),
+            Mode::Full,
+            2 << 20,
+            false,
+        ),
+    ] {
+        let (idx, _) = index(&data, Some(format), mode, limit);
+        let run = || {
+            let mut selected = Vec::new();
+            let input = [(&idx, key(1)), (&idx, key(2))];
+            let count = filter::pair(
+                &[],
+                filter::Mode::Progressive,
+                input,
+                &|| {},
+                &mut Some(&mut |term| selected.push(term)),
+            )
+            .unwrap();
+            assert_eq!(selected, expected);
+            assert_eq!(count, Some(expected.len() as u64));
+        };
+        if admitted {
+            std::thread::scope(|scope| {
+                for _ in 0..4 {
+                    scope.spawn(run);
+                }
+            });
+        }
+        run();
+        let pool = idx.packed.as_ref().unwrap();
+        assert_eq!(
+            pool.available.load(Ordering::Relaxed) < pool.limit,
+            admitted
+        );
+        assert!(pool.lookup(key(2)).unwrap().is_none());
+        pool.clear().unwrap();
+        assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+    }
 }

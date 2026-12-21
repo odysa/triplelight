@@ -1,12 +1,13 @@
 //! Filter uneven tails without projecting entire target postings.
 //! Buffer only 1,024 nonempty candidate words. Existing frame fences
 //! locate every target block that could contain any bit in those words.
-//! No extra per-frame directory or retained posting is required.
+//! The optional progressive arm remembers coverage of fully validated frames.
+//! Other arms require no additional per-frame directory.
 mod directory;
 
 use super::{
-    Charge, DiskIndex, Key, LISTS, Layout, MIN_ROWS, Mode as Retention, Plan, Pool, Posting, Tail,
-    TermId, tracing,
+    Charge, DiskIndex, Key, LISTS, Layout, MIN_ROWS, Mode as Retention, Plan, Pool, Posting,
+    Reservation, Tail, TermId, progressive::Target, tracing,
 };
 use crate::disk_index::{
     BLOCK_ROWS, invalid,
@@ -15,7 +16,7 @@ use crate::disk_index::{
 use std::{
     io,
     ops::Range,
-    sync::{Arc, OnceLock, atomic::Ordering},
+    sync::{Arc, OnceLock},
 };
 
 const WORDS: usize = 1024;
@@ -23,6 +24,8 @@ const MAX_FRAME: usize = BLOCK_ROWS as usize;
 // Includes two nested 256 KiB coalescing buffers, both optional source
 // windows, candidate and survivor masks, target ranges and frame scratch.
 // Seven optional final frames add at most 7 × 256 × 16 payload bytes.
+// Progressive restrict instead stages one frame and at most WORDS runs
+// of uncovered ranks. Each candidate word touches at most two neighbors.
 // The optional read planner uses at most 2,048 states, each at most
 // 72 bytes, with the frontier dropped before the target read buffer.
 const SCRATCH: usize = 1 << 20;
@@ -32,6 +35,7 @@ pub(super) enum Mode {
     Sweep,
     Fence,
     Carry,
+    Progressive,
     Target,
     Adaptive,
     Hybrid,
@@ -43,6 +47,7 @@ pub(super) fn configured() -> Option<Mode> {
         Ok("sweep") => Some(Mode::Sweep),
         Ok("fence") => Some(Mode::Fence),
         Ok("carry") => Some(Mode::Carry),
+        Ok("progressive") => Some(Mode::Progressive),
         Ok("target") => Some(Mode::Target),
         Ok("adaptive") => Some(Mode::Adaptive),
         Ok("hybrid") => Some(Mode::Hybrid),
@@ -54,15 +59,9 @@ impl Pool {
     // A speculative filter should never evict useful postings. Reservations
     // share the same lock as posting admission and release on unwind.
     fn scratch(&self) -> io::Result<Option<Charge>> {
-        let _guard = self.resident()?;
-        if self.available.load(Ordering::Relaxed) < SCRATCH {
-            return Ok(None);
-        }
-        self.available.fetch_sub(SCRATCH, Ordering::Relaxed);
-        Ok(Some(Charge {
-            available: self.available.clone(),
-            bytes: SCRATCH,
-        }))
+        Ok(self
+            .reserve(SCRATCH, Reservation::Scratch)?
+            .map(|(charge, _)| charge))
     }
 }
 
@@ -176,6 +175,7 @@ pub(super) enum Multi {
     Window,
     Feedback,
     Carry,
+    Progressive,
     Adaptive,
 }
 
@@ -185,6 +185,7 @@ pub(super) fn configured_multi() -> Option<Multi> {
         Ok("window") => Some(Multi::Window),
         Ok("feedback") => Some(Multi::Feedback),
         Ok("carry") => Some(Multi::Carry),
+        Ok("progressive") => Some(Multi::Progressive),
         Ok("adaptive") => Some(Multi::Adaptive),
         _ => None,
     })
@@ -383,10 +384,18 @@ impl Boundary {
     }
 }
 
+enum Projection<'a> {
+    Uncached,
+    Complete(Arc<Posting>),
+    Deferred,
+    Partial(Target<'a>),
+}
+
 struct Interval<'a> {
     index: &'a DiskIndex<3>,
     prefix: Prefix<'a>,
-    cached: Option<Arc<Posting>>,
+    projection: Projection<'a>,
+    reused: u64,
     boundary: Option<Boundary>,
     cursor: directory::Cursor,
     eliminated: u64,
@@ -404,7 +413,8 @@ impl<'a> Interval<'a> {
             index,
             prefix,
             rank,
-            cached: None,
+            projection: Projection::Uncached,
+            reused: 0,
             boundary: None,
             cursor: directory::Cursor::new(tracing()),
             eliminated: 0,
@@ -445,7 +455,7 @@ impl<'a> Interval<'a> {
     }
 
     fn replays(&self) -> u64 {
-        self.boundary.as_ref().map_or(0, |b| b.replays)
+        self.reused + self.boundary.as_ref().map_or(0, |b| b.replays)
     }
 
     /// Score the same logical requests as feedback without carry. A
@@ -514,9 +524,27 @@ impl<'a> Interval<'a> {
         live: &mut Vec<u64>,
         check: &dyn Fn(),
     ) -> io::Result<()> {
-        if let Some(hit) = &self.cached {
-            batch.resident(&hit.tail, check);
-            return Ok(());
+        // Do not charge or even open targets eliminated by earlier masks.
+        if matches!(self.projection, Projection::Deferred) {
+            self.projection = Target::open(self.index, self.prefix.key, &self.prefix.rows)?
+                .map_or(Projection::Uncached, Projection::Partial);
+        }
+        match &self.projection {
+            Projection::Complete(hit) => {
+                batch.resident(&hit.tail, check);
+                return Ok(());
+            }
+            Projection::Partial(parts) => {
+                self.prefix
+                    .windows(&mut self.cursor, &batch.candidates, Mode::Fence, windows);
+                let requested: usize = windows.iter().map(Range::len).sum();
+                let (reads, direct) = parts.restrict(&mut batch.candidates, windows, check)?;
+                self.reused += (requested - reads) as u64;
+                self.visits += reads as u64;
+                self.direct += direct;
+                return Ok(());
+            }
+            Projection::Uncached | Projection::Deferred => {}
         }
         live.clear();
         live.resize(batch.candidates.len(), 0);
@@ -559,8 +587,12 @@ pub(super) fn many(
         return Ok(None);
     };
     for side in &mut *rest {
-        if matches!(mode, Multi::Adaptive) {
-            side.cached = side.prefix.pool.lookup(side.prefix.key)?;
+        if matches!(mode, Multi::Adaptive | Multi::Progressive) {
+            side.projection = match side.prefix.pool.lookup(side.prefix.key)? {
+                Some(hit) => Projection::Complete(hit),
+                None if matches!(mode, Multi::Progressive) => Projection::Deferred,
+                None => Projection::Uncached,
+            };
         } else if matches!(mode, Multi::Carry) {
             side.boundary = Some(Boundary::default());
         }
@@ -605,8 +637,15 @@ pub(super) fn many(
                 "carry"
             }
             Multi::Adaptive => "adaptive",
+            Multi::Progressive => {
+                report_progress(rest);
+                "progressive"
+            }
         };
-        let resident = rest.iter().filter(|s| s.cached.is_some()).count();
+        let resident = rest
+            .iter()
+            .filter(|s| matches!(s.projection, Projection::Complete(_)))
+            .count();
         let visits = rest.iter().map(|s| s.visits).sum::<u64>();
         let blocks = rest.iter().map(|s| s.prefix.fences.len()).sum::<usize>();
         let direct = source_direct + rest.iter().map(|s| s.direct).sum::<usize>();
@@ -615,6 +654,15 @@ pub(super) fn many(
         );
     }
     Ok(Some(count))
+}
+
+fn report_progress(targets: &[Interval<'_>]) {
+    let partial = targets
+        .iter()
+        .filter(|s| matches!(s.projection, Projection::Partial(_)))
+        .count();
+    let reused = targets.iter().map(|s| s.reused).sum::<u64>();
+    eprintln!("packed_progressive targets={partial} reused={reused}");
 }
 
 pub(super) fn pair(
@@ -649,7 +697,7 @@ pub(super) fn pair(
     let resident = pt.lookup(right)?;
     let mut fallback = false;
     let route = match (mode, resident.as_deref()) {
-        (Mode::Hybrid | Mode::Adaptive | Mode::Target, Some(hit))
+        (Mode::Hybrid | Mode::Adaptive | Mode::Target | Mode::Progressive, Some(hit))
             if matches!(&hit.tail, Tail::Dense(_)) =>
         {
             Mode::Target
@@ -734,8 +782,17 @@ pub(super) fn pair(
         probe.boundary = Some(Boundary::default());
     }
     let mut windows = Vec::with_capacity(WORDS);
+    let mut live = Vec::new();
     let mut count = 0;
+    if matches!(route, Mode::Progressive) {
+        probe.projection = Projection::Deferred;
+    }
     let source_direct = scan.drive(check, |batch| {
+        if matches!(route, Mode::Progressive) {
+            probe.restrict(batch, &mut windows, &mut live, check)?;
+            count += batch.finish(emit);
+            return Ok(());
+        }
         probe.read(batch, route, &mut windows, check, |_, word, mask| {
             count += consume(word, mask, emit);
         })
@@ -744,6 +801,10 @@ pub(super) fn pair(
         directory::report(std::iter::once(&probe.cursor));
         let kind = match route {
             Mode::Sweep => "sweep",
+            Mode::Progressive => {
+                report_progress(std::slice::from_ref(&probe));
+                "progressive"
+            }
             Mode::Carry => {
                 eprintln!("packed_carry replays={}", probe.replays());
                 "carry"
@@ -770,7 +831,8 @@ mod tests {
         let rows: Vec<_> = (1..=BLOCK_ROWS)
             .map(|n| [TermId(1), TermId(3), TermId(n)])
             .collect();
-        let bytes = crate::block_codec::encode(&rows, false, crate::block_codec::Packing::Standard).unwrap();
+        let bytes = crate::block_codec::encode(&rows, false, crate::block_codec::Packing::Standard)
+            .unwrap();
         let valid = TailFrame::Packed {
             bytes: &bytes,
             prev: None,

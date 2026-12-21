@@ -1,8 +1,9 @@
 //! Opt-in query-side tail projections. Each immutable index lends a
-//! bounded part of its existing block-cache share. Retain only a complete
-//! single-prefix proof, never a partial scan, an intersection or a result.
+//! bounded part of its existing block-cache share. Only complete postings
+//! serve ordinary probes. Selective filters may reuse validated frame masks.
 //! Wrapped probes can pin a resident projection but cannot trigger scans.
 mod filter;
+mod progressive;
 mod runs;
 mod words;
 
@@ -107,6 +108,13 @@ impl Tail {
     }
 }
 
+#[derive(PartialEq, Eq)]
+enum Reservation {
+    Posting,
+    Coverage,
+    Scratch,
+}
+
 struct Charge {
     available: Arc<AtomicUsize>,
     bytes: usize,
@@ -134,6 +142,7 @@ fn flag([x, y]: Key) -> u64 {
 #[derive(Default)]
 struct Residents {
     slots: [Option<Arc<Posting>>; SLOTS],
+    partial: [Option<Arc<progressive::Coverage>>; SLOTS],
     hand: usize,
     generation: u64,
 }
@@ -149,6 +158,7 @@ impl Residents {
 
     fn clear(&mut self) {
         self.slots.fill(None);
+        self.partial.fill(None);
         self.generation = self.generation.wrapping_add(1);
     }
 
@@ -178,6 +188,21 @@ impl Residents {
             .iter()
             .flatten()
             .fold(0, |m, p| m | flag(p.prefix))
+    }
+
+    // Prefer idle coverage over complete postings. Neither can be
+    // evicted while a query holds an Arc.
+    fn evict(&mut self) -> bool {
+        if let Some(slot) = self
+            .partial
+            .iter_mut()
+            .find(|p| p.as_ref().is_some_and(|v| Arc::strong_count(v) == 1))
+        {
+            *slot = None;
+            true
+        } else {
+            self.retire().is_some()
+        }
     }
 
     // Evict only an unpinned projection. Its reservation lives with
@@ -264,13 +289,15 @@ impl Pool {
         Ok(self.resident()?.get(key))
     }
 
-    fn reserve(&self, bytes: usize) -> io::Result<Option<(Charge, u64)>> {
-        if bytes > self.limit / 2 {
+    /// Only a complete posting may displace an unpinned allocation.
+    /// Retained data must leave room for at least one peer request.
+    fn reserve(&self, bytes: usize, purpose: Reservation) -> io::Result<Option<(Charge, u64)>> {
+        if purpose != Reservation::Scratch && bytes > self.limit / 2 {
             return Ok(None);
         }
         let mut entries = self.resident()?;
         while self.available.load(Ordering::Relaxed) < bytes {
-            if entries.retire().is_none() {
+            if purpose != Reservation::Posting || !entries.evict() {
                 return Ok(None);
             }
         }
@@ -350,7 +377,7 @@ impl DiskIndex<3> {
         let Some(pool) = &self.packed else {
             return Ok(None);
         };
-        let Some((charge, generation)) = pool.reserve(cost)? else {
+        let Some((charge, generation)) = pool.reserve(cost, Reservation::Posting)? else {
             return Ok(None);
         };
         let mut frames = 0;
