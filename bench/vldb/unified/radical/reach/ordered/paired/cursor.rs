@@ -1,9 +1,11 @@
 //! A retained FIFO for one endpoint signature. All visits through the
 //! depth of the next unexpanded head have already been discovered.
+mod log;
 use super::super::{funded::Reader, steps::Stream};
 use super::positions::{Positions, NIL};
 use super::{links::Graph, Budget, Failure, Stats};
 use crate::contract::Work;
+use log::{Log, Record, SLOTS};
 
 #[derive(Clone, Copy)]
 struct Visit {
@@ -15,16 +17,59 @@ struct Step {
     parent: usize,
     via: u64,
 }
-#[derive(Default)]
-pub(super) struct Trace(Vec<Step>);
+// Page mode admits at most u32::MAX heads. Head ordinals, discovery
+// indices and shortest transition depths are all strictly smaller.
+impl Record for Visit {
+    type Page = [[u32; 2]; SLOTS];
+    const EMPTY: Self::Page = [[0; 2]; SLOTS];
+    fn read(page: &Self::Page, slot: usize) -> Self {
+        let [head, depth] = page[slot];
+        Self {
+            head: head as usize,
+            depth: depth as usize,
+        }
+    }
+    fn write(self, page: &mut Self::Page, slot: usize) {
+        debug_assert!(self.head < u32::MAX as usize && self.depth < u32::MAX as usize);
+        page[slot] = [self.head as u32, self.depth as u32];
+    }
+}
+
+// Separate lanes keep the unmodified 64-bit ID aligned without
+// padding every 32-bit predecessor out to a full machine word.
+impl Record for Step {
+    type Page = ([u32; SLOTS], [u64; SLOTS]);
+    const EMPTY: Self::Page = ([0; SLOTS], [0; SLOTS]);
+    fn read(page: &Self::Page, slot: usize) -> Self {
+        let ordinal = page.0[slot];
+        Self {
+            parent: if ordinal == u32::MAX {
+                NIL
+            } else {
+                ordinal as usize
+            },
+            via: page.1[slot],
+        }
+    }
+    fn write(self, page: &mut Self::Page, slot: usize) {
+        debug_assert!(self.parent == NIL || self.parent < u32::MAX as usize);
+        page.0[slot] = self.parent as u32;
+        page.1[slot] = self.via;
+    }
+}
+
+pub(super) struct Trace(Log<Step>);
 impl Trace {
     pub fn bytes(&self) -> usize {
-        self.0.capacity() * std::mem::size_of::<Step>()
+        self.0.bytes()
     }
     pub fn spell(&self, mut at: usize, forward: bool, out: &mut Vec<u64>) {
         let start = out.len();
-        while self.0[at].parent != NIL {
-            let v = self.0[at];
+        loop {
+            let v = self.0.at(at);
+            if v.parent == NIL {
+                break;
+            }
             out.push(v.via);
             at = v.parent;
         }
@@ -36,7 +81,7 @@ impl Trace {
 
 pub(super) struct Cursor<'db> {
     backward: bool,
-    queue: Vec<Visit>,
+    queue: Log<Visit>,
     trace: Option<Trace>,
     position: Option<Positions>,
     next: usize,
@@ -75,10 +120,11 @@ impl<'db> Cursor<'db> {
         trace: bool,
         budget: &mut Budget,
     ) -> Result<Self, Failure> {
+        let paged = budget.ledger().is_some();
         let mut cursor = Self {
             backward,
-            queue: Vec::new(),
-            trace: trace.then(Trace::default),
+            queue: Log::new(paged),
+            trace: trace.then(|| Trace(Log::new(paged))),
             position: None,
             next: 0,
             residual: 0,
@@ -115,28 +161,38 @@ impl<'db> Cursor<'db> {
     fn locate(&self, head: usize) -> usize {
         match &self.position {
             Some(lookup) => lookup.read(head),
-            None => self
-                .queue
-                .binary_search_by_key(&head, |v| v.head)
-                .unwrap_or(NIL),
+            None => {
+                let i = crate::radical::partition(0..self.queue.len(), |j| {
+                    self.queue.at(j).head < head
+                });
+                if i < self.queue.len() && self.queue.at(i).head == head {
+                    i
+                } else {
+                    NIL
+                }
+            }
         }
     }
     fn insert(&mut self, v: Visit, step: Step, budget: &mut Budget) -> Result<(), Failure> {
         let fresh = match &mut self.position {
             Some(map) => map.claim(v.head, self.queue.len(), budget)?,
-            None => self.queue.last().is_none_or(|prev| prev.head != v.head),
+            None => self
+                .queue
+                .iter()
+                .next_back()
+                .is_none_or(|prev| prev.head != v.head),
         };
         if fresh {
-            budget.push(&mut self.queue, v)?;
+            self.queue.push(v, budget)?;
             if let Some(trace) = &mut self.trace {
-                budget.push(&mut trace.0, step)?;
+                trace.0.push(step, budget)?;
             }
         }
         Ok(())
     }
 
     fn probe(&self, at: usize, peer: &Self, best: &mut Contacts) {
-        let v = self.queue[at];
+        let v = self.queue.at(at);
         let other = peer.locate(v.head);
         if other != NIL {
             let (left, right) = if self.backward {
@@ -145,10 +201,10 @@ impl<'db> Cursor<'db> {
                 (at, other)
             };
             let hit = Meeting {
-                transitions: v.depth + peer.queue[other].depth,
+                transitions: v.depth + peer.queue.at(other).depth,
                 head: v.head,
                 left_depth: if self.backward {
-                    peer.queue[other].depth
+                    peer.queue.at(other).depth
                 } else {
                     v.depth
                 },
@@ -168,7 +224,7 @@ impl<'db> Cursor<'db> {
         self.index(search.graph.len(), search.budget)?;
         let mark = self.queue.len();
         let parent = self.next;
-        let node = self.queue[parent];
+        let node = self.queue.at(parent);
         let side = usize::from(self.backward);
         let before = search.work.read_bytes;
         let mut status = Ok(());
@@ -251,7 +307,7 @@ impl<'db> Cursor<'db> {
         self.reader.as_ref().map_or(0, Reader::price) - self.balance
     }
     fn depth(&self) -> Option<usize> {
-        self.queue.get(self.next).map(|v| v.depth)
+        (self.next < self.queue.len()).then(|| self.queue.at(self.next).depth)
     }
     pub fn account(&self, side: usize, stats: &mut Stats) {
         stats.pending[side] += self.balance;
@@ -381,5 +437,53 @@ impl<'a, 'db> Search<'a, 'db> {
         self.stats.reused += u64::from(expanded == self.stats.units);
         self.stats.improved += u64::from(hit.improved);
         Ok(hit.best)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ordinal_extremes_keep_full_bridge_ids_and_boundary_pages() {
+        let mut budget = Budget::paged(2 << 20).unwrap();
+        let mut queue = Log::<Visit>::new(true);
+        let mut trace = Log::<Step>::new(true);
+        let high = (u32::MAX - 1) as usize;
+        for i in 0..5 * SLOTS + 1 {
+            queue
+                .push(
+                    Visit {
+                        head: high - i,
+                        depth: i,
+                    },
+                    &mut budget,
+                )
+                .unwrap();
+            trace
+                .push(
+                    Step {
+                        parent: if i == 0 { NIL } else { high - i + 1 },
+                        via: u64::MAX - i as u64,
+                    },
+                    &mut budget,
+                )
+                .unwrap();
+        }
+        assert_eq!(queue.len(), trace.len());
+        for (i, (v, s)) in queue.iter().zip(trace.iter()).enumerate() {
+            assert_eq!((v.head, v.depth), (high - i, i));
+            assert_eq!(s.parent, if i == 0 { NIL } else { high - i + 1 });
+            assert_eq!(s.via, u64::MAX - i as u64);
+        }
+        let bill = budget.ledger().unwrap();
+        assert_eq!(bill.pages, 12);
+        assert_eq!(bill.page_bytes, 6 * 20 * SLOTS);
+        assert_eq!(bill.populated, 20 * (5 * SLOTS + 1));
+        assert_eq!(bill.superseded, 2 * (2 + 4) * std::mem::size_of::<usize>());
+        assert_eq!(
+            bill.requested,
+            queue.bytes() + trace.bytes() + bill.superseded
+        );
     }
 }

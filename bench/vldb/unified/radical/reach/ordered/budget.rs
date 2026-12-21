@@ -3,7 +3,25 @@
 use super::Failure;
 use std::mem::size_of;
 
+/// Requested capacity including released vectors, plus an explicit
+/// allowance for query-local headers and the allocator. This is a
+/// logical admission bill. The host still enforces a separate RSS cap.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Ledger {
+    pub fixed: usize,
+    pub allocations: usize,
+    pub requested: usize,
+    pub superseded: usize,
+    pub margin: usize,
+    pub pages: usize,
+    pub page_bytes: usize,
+    pub populated: usize,
+    pub inputs: usize,
+    pub output: usize,
+}
+
 pub(super) struct Budget {
+    ledger: Option<Ledger>,
     limit: usize,
     used: usize,
     writes: u64,
@@ -13,9 +31,57 @@ impl Budget {
     pub fn new(limit: usize) -> Self {
         Self {
             limit,
+            ledger: None,
             used: 0,
             writes: 0,
         }
+    }
+
+    pub fn paged(limit: usize) -> Result<Self, Failure> {
+        // Covers the fixed query context, including the root Vec
+        // headers, transient stack locals and page construction.
+        let fixed = super::super::admit(64 << 10, limit)?;
+        Ok(Self {
+            used: fixed,
+            ledger: Some(Ledger {
+                fixed,
+                ..Ledger::default()
+            }),
+            ..Self::new(limit)
+        })
+    }
+
+    pub fn ledger(&self) -> Option<Ledger> {
+        self.ledger
+    }
+
+    /// Include the caller's two occupied slices and the exact reusable
+    /// output path, even though those buffers are outside the operator.
+    pub fn inputs(&mut self, left: usize, right: usize) -> Result<(), Failure> {
+        self.reserve(left)?;
+        self.reserve(right)?;
+        self.ledger.as_mut().unwrap().inputs = left + right;
+        Ok(())
+    }
+    pub fn output(&mut self, ids: usize) -> Result<(), Failure> {
+        self.allocate::<u64>(ids)?;
+        self.ledger.as_mut().unwrap().output = ids * size_of::<u64>();
+        Ok(())
+    }
+
+    /// Every discovery writes one compressed record. The first record
+    /// on a page also pays for the entire (zeroed) page, slack included.
+    pub fn record(&mut self, width: usize, slots: usize) -> Result<(), Failure> {
+        let bytes = width * slots;
+        if bytes != 0 {
+            self.reserve(bytes)?;
+        }
+        let bill = self.ledger.as_mut().unwrap();
+        bill.pages += usize::from(bytes != 0);
+        bill.page_bytes += bytes;
+        bill.populated += width;
+        self.writes += 1 + slots as u64;
+        Ok(())
     }
 
     pub fn finish(self, w: &mut crate::contract::Work) -> usize {
@@ -30,8 +96,18 @@ impl Budget {
     }
 
     fn allocate<T>(&mut self, n: usize) -> Result<(), Failure> {
-        let bound = self.used as u128 + n as u128 * size_of::<T>() as u128;
-        self.used = super::super::admit(bound, self.limit)?;
+        let bytes = n as u128 * size_of::<T>() as u128;
+        let margin = if self.ledger.is_some() && bytes > 0 {
+            64
+        } else {
+            0
+        };
+        self.used = super::super::admit(self.used as u128 + bytes + margin, self.limit)?;
+        if let Some(bill) = &mut self.ledger {
+            bill.requested += bytes as usize;
+            bill.allocations += usize::from(bytes > 0);
+            bill.margin += margin as usize;
+        }
         Ok(())
     }
 
@@ -50,6 +126,9 @@ impl Budget {
         if to.len() == to.capacity() {
             let n = to.len().max(2);
             self.allocate::<T>(to.len() + n)?;
+            if let Some(bill) = &mut self.ledger {
+                bill.superseded += to.capacity() * size_of::<T>();
+            }
             to.reserve_exact(n);
         }
         self.writes += 1;

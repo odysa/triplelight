@@ -22,6 +22,35 @@ fn raw(data: &[Triple], s: u64) -> BTreeMap<u64, usize> {
     result
 }
 
+fn ledger(stats: &Stats, trace: bool) {
+    let cost = stats.paging.unwrap();
+    assert_eq!(cost.fixed, 64 << 10);
+    assert_eq!(cost.margin, 64 * cost.allocations);
+    assert_eq!(cost.fixed + cost.requested + cost.margin, stats.reserved);
+    assert!(cost.requested >= cost.inputs + cost.output + cost.superseded + cost.page_bytes);
+    assert!(cost.page_bytes >= cost.populated);
+    assert!(cost.pages <= cost.allocations);
+    assert_eq!(
+        cost.populated,
+        stats.reached.iter().sum::<u64>() as usize * if trace { 20 } else { 8 }
+    );
+    assert_eq!(
+        cost.pages * if trace { 2560 } else { 2048 },
+        cost.page_bytes
+    );
+}
+
+fn spell(proof: &Product) -> Vec<(usize, usize, Vec<u64>)> {
+    proof
+        .pairs()
+        .map(|(i, j, w)| {
+            let mut path = Vec::new();
+            assert!(w.path(i, j, &mut path));
+            (i, j, path)
+        })
+        .collect()
+}
+
 fn checked(db: Relation, data: &[Triple], left: &[Endpoint], right: &[Endpoint]) {
     let mut wire = Vec::new();
     db.write(&mut wire).unwrap();
@@ -104,6 +133,28 @@ fn checked(db: Relation, data: &[Triple], left: &[Endpoint], right: &[Endpoint])
             .total(&db, P, left, right, LIMIT, &mut scalar)
             .unwrap();
         assert_eq!(total, count);
+        let mut logged = Work::default();
+        let paged = policy
+            .plan(true)
+            .product(&db, P, left, right, LIMIT, &mut logged)
+            .unwrap();
+        ledger(paged.stats(), true);
+        assert_eq!(product.count(), paged.count());
+        assert_eq!(paged.stats().expanded, product.stats().expanded);
+        assert_eq!(paged.stats().contacts, product.stats().contacts);
+        assert_eq!(paged.stats().reached, product.stats().reached);
+        assert_eq!(logged.read_bytes, w.read_bytes);
+        assert_eq!(spell(&product), spell(&paged));
+        assert!(paged.storage() <= paged.stats().reserved);
+        let mut scalar_paged = Work::default();
+        let (value, bill) = policy
+            .plan(true)
+            .total(&db, P, left, right, LIMIT, &mut scalar_paged)
+            .unwrap();
+        assert_eq!(value, count);
+        ledger(&bill, false);
+        assert_eq!(bill.expanded, stats.expanded);
+        assert_eq!(scalar_paged.read_bytes, scalar.read_bytes);
         assert_eq!(stats.expanded, product.stats().expanded);
         assert!(stats.reserved <= product.stats().reserved);
         assert!(scalar.read_bytes <= w.read_bytes);
@@ -262,7 +313,10 @@ fn allocation_refusal_at_the_boundary_never_publishes_partial_counts() {
         Policy::Credit,
         Policy::Sliced,
         Policy::Funded,
-    ] {
+    ]
+    .into_iter()
+    .flat_map(|p| [p.plan(false), p.plan(true)])
+    {
         let full = |lim| plan.product(&db, P, &left, &right, lim, &mut Work::default());
         let total = |lim| plan.total(&db, P, &left, &right, lim, &mut Work::default());
         let proof = full(LIMIT).unwrap();
@@ -280,6 +334,11 @@ fn allocation_refusal_at_the_boundary_never_publishes_partial_counts() {
         let mut chain = Vec::new();
         assert!(proof.witnesses().next().unwrap().path(0, 0, &mut chain));
         assert_eq!(chain, (0..=310).chain([0]).collect::<Vec<_>>());
+        if let Some(cost) = proof.stats().paging {
+            ledger(proof.stats(), true);
+            assert_eq!(cost.inputs, 16 * 7);
+            assert_eq!(cost.output, 312 * 8);
+        }
     }
 }
 
@@ -328,6 +387,22 @@ fn zero_absent_and_both_overflow_modes() {
             Err(Failure::Overflow)
         ));
     }
+    let paged = Policy::Paired.plan(true);
+    assert!(matches!(
+        paged.total(
+            &db,
+            P,
+            &[(1, m), (1, m)],
+            &[(1, m)],
+            LIMIT,
+            &mut Work::default()
+        ),
+        Err(Failure::Overflow)
+    ));
+    assert!(matches!(
+        paged.total(&db, P, &[], &[], (64 << 10) - 1, &mut Work::default()),
+        Err(Failure::Budget { .. })
+    ));
     checked(db, &rows, &[], &[(1, m), (2, m)]);
 }
 
