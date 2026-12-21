@@ -1,5 +1,7 @@
 //! The counting wrapper sees actual Read and Seek calls. Directory
 //! accounting and predicted bounds are computed by the reader itself.
+#[path = "join.rs"]
+pub(crate) mod join;
 #[path = "prefix.rs"]
 pub(crate) mod prefix;
 use crate::{
