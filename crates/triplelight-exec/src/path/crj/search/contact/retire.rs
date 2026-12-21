@@ -3,7 +3,7 @@
 //! cursor exists. The prelude already settled all unstarted cursors.
 use super::{
     Meter, Product, Searches, Space,
-    exceptions::{Index, Value},
+    exceptions::{Active, Value},
 };
 use std::fmt::Write;
 
@@ -59,7 +59,26 @@ pub(super) fn extra(rows: usize, labels: usize) -> u64 {
     (rows * size_of::<Credit>() + (labels + 1) * size_of::<u32>()) as u64
 }
 
-pub(super) fn credits(rows: usize, space: &Space<'_>) -> Option<Vec<Credit>> {
+/// The frozen prefix and every future credit cross the boundary
+/// together. The first unfinished row is always a complete row cut.
+pub(super) struct Progress {
+    ledger: Vec<Credit>,
+    sum: u64,
+    next: usize,
+}
+
+impl Progress {
+    pub(super) fn resume(self) -> (Vec<Credit>, u64, usize) {
+        (self.ledger, self.sum, self.next)
+    }
+}
+
+pub(super) enum Linked {
+    Complete(u64),
+    Boundary { live: usize, progress: Progress },
+}
+
+fn credits(rows: usize, space: &Space<'_>) -> Option<Vec<Credit>> {
     let mut ledger = Vec::new();
     ledger.try_reserve_exact(rows).ok()?;
     while ledger.len() < rows {
@@ -120,19 +139,28 @@ impl Product<'_> {
         Some(mass)
     }
 
-    pub(super) fn retire(
+    pub(super) fn account(&mut self, walks: &Searches<'_>, space: &Space<'_>) -> Option<Progress> {
+        Some(Progress {
+            ledger: credits(self.rows.keys.len(), space)?,
+            sum: self.reverse_count(walks, space)?,
+            next: 0,
+        })
+    }
+
+    /// The linked worker owns no knowledge of another representation.
+    /// It may yield at most once, just after a fully settled row.
+    pub(super) fn linked(
         &mut self,
-        index: Index,
+        active: &mut Active,
+        progress: Progress,
         walks: &mut Searches<'_>,
         calls: &mut usize,
         meter: &mut Meter,
         space: &mut Space<'_>,
-    ) -> Option<u64> {
+    ) -> Option<Linked> {
         let (rows, columns) = (self.rows, self.columns);
-        let mut active = index.activate(space)?;
-        let mut ledger = credits(rows.keys.len(), space)?;
-        let mut sum = self.reverse_count(walks, space)?;
-        for (i, &s) in rows.keys.iter().enumerate() {
+        let (mut ledger, mut sum, next) = progress.resume();
+        for (i, &s) in rows.keys.iter().enumerate().skip(next) {
             if i.is_multiple_of(4096) {
                 space.check()
             }
@@ -162,7 +190,25 @@ impl Product<'_> {
                 Some((value, column))
             })?;
             sum = sum.checked_add(rows.mass[i].checked_mul(mass)?)?;
+            if self.trial.guard.watching()
+                && let Some(live) = self.trial.guard.consider(
+                    rows.keys.len(),
+                    i + 1,
+                    self.trial.retired.columns,
+                    *calls,
+                    meter.contact_work()[0],
+                )
+            {
+                return Some(Linked::Boundary {
+                    live,
+                    progress: Progress {
+                        ledger,
+                        sum,
+                        next: i + 1,
+                    },
+                });
+            }
         }
-        Some(sum)
+        Some(Linked::Complete(sum))
     }
 }

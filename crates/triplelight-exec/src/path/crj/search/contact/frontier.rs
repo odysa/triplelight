@@ -9,7 +9,9 @@ use rank::Ranked;
 use witness::Witnesses;
 
 use super::super::Side;
-use super::{END, Groups, Meter, Plan, Product, Searches, Space, TermId, UNBOUND, retire};
+use super::{
+    END, Groups, Meter, Plan, Product, Searches, Space, TermId, UNBOUND, exceptions::Active, retire,
+};
 use skip::Layer;
 use std::fmt::Write;
 
@@ -169,18 +171,9 @@ pub(super) struct Order {
 
 impl Groups {
     fn frontier_charge(&self, rows: usize, plan: Plan) -> u64 {
-        let overhead = if plan.ranked() || plan == Plan::Double {
-            1024
-        } else {
-            512
-        };
-        overhead
-            + (size_of::<retire::Credit>() * rows
-                + size_of::<(u32, u32)>() * self.frequency.len()
-                + size_of::<Slot>() * self.live
-                + Layer::charge(self.live)
-                + Witnesses::charge(plan, self.live)
-                + Ranked::charge(plan, self.live)) as u64
+        Order::charge(self.live, plan)
+            + (size_of::<retire::Credit>() * rows + size_of::<(u32, u32)>() * self.frequency.len())
+                as u64
     }
 
     /// The histogram gives stable group ordinals and exact bucket
@@ -247,6 +240,73 @@ impl Groups {
 }
 
 impl Order {
+    fn charge(n: usize, plan: Plan) -> u64 {
+        let overhead = if plan.ranked() || plan == Plan::Double {
+            1024
+        } else {
+            512
+        };
+        overhead
+            + (size_of::<Slot>() * n
+                + Layer::charge(n)
+                + Witnesses::charge(plan, n)
+                + Ranked::charge(plan, n)) as u64
+    }
+
+    /// Existing credits remain in the caller's row ledger. Here we
+    /// only recreate the live roster and its current mass, then prime
+    /// reverse evidence from the same retained tapes.
+    fn from_links(
+        links: &Active,
+        n: usize,
+        keys: &[TermId],
+        weights: &[u64],
+        reverse: bool,
+        walks: &Searches<'_>,
+        space: &Space<'_>,
+    ) -> Option<Self> {
+        let mut slots = Vec::new();
+        slots.try_reserve_exact(n).ok()?;
+        let mut mass = 0u64;
+        links.remaining(space, |first, column| {
+            if slots.len() >= n {
+                return None;
+            }
+            let j = column as usize;
+            mass = mass.checked_add(weights[j])?;
+            let cursor = walks.retained(!reverse, keys[j])?;
+            slots.push(Slot {
+                first,
+                cursor,
+                column,
+                after: END,
+            });
+            Some(())
+        })?;
+        if slots.len() != n {
+            return None;
+        }
+        let mut after = n as u32;
+        for i in (0..n).rev() {
+            if i.is_multiple_of(4096) {
+                space.check()
+            }
+            if i + 1 < n && slots[i].first != slots[i + 1].first {
+                after = i as u32 + 1;
+            }
+            slots[i].after = after;
+        }
+        let mut live = Layer::default();
+        live.prepare(n, space)?;
+        Some(Self {
+            slots,
+            mass,
+            live,
+            known: Witnesses::new(Plan::Switch),
+            rank: Some(Ranked::new(Plan::Switch, n, space)?),
+        })
+    }
+
     fn erase(&mut self, k: u32, weight: u64, space: &Space<'_>) -> Option<()> {
         self.mass = self.mass.checked_sub(weight)?;
         self.live.erase(k, space);
@@ -382,17 +442,57 @@ impl Product<'_> {
         Some(order)
     }
 
+    pub(super) fn upgrade(
+        &mut self,
+        links: Active,
+        live: usize,
+        walks: &Searches<'_>,
+        space: &mut Space<'_>,
+    ) -> Option<Result<Order, Active>> {
+        let charge = Order::charge(live, Plan::Switch);
+        let retained = (self.rows.keys.len() * size_of::<retire::Credit>()) as u64;
+        let refund = self.trial.index_bytes.checked_sub(retained)?;
+        self.trial.guard.request(charge);
+        let order = space.upgrade(links, refund, charge, |old, space| {
+            Order::from_links(
+                old,
+                live,
+                self.columns.keys,
+                self.columns.mass,
+                self.reverse,
+                walks,
+                space,
+            )
+        })?;
+        if order.is_ok() {
+            self.trial.guard.upgrade(refund);
+        }
+        Some(order)
+    }
+
     pub(super) fn frontier_count(
         &mut self,
-        mut order: Order,
+        order: Order,
         walks: &mut Searches<'_>,
         calls: &mut usize,
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<u64> {
-        let mut sum = self.reverse_count(walks, space)?;
+        let start = self.account(walks, space)?;
+        self.finish_frontier(order, start, walks, calls, meter, space)
+    }
+
+    pub(super) fn finish_frontier(
+        &mut self,
+        mut order: Order,
+        progress: retire::Progress,
+        walks: &mut Searches<'_>,
+        calls: &mut usize,
+        meter: &mut Meter,
+        space: &mut Space<'_>,
+    ) -> Option<u64> {
         let (rows, columns) = (self.rows, self.columns);
-        let mut ledger = retire::credits(rows.keys.len(), space)?;
+        let (mut ledger, mut sum, next) = progress.resume();
         order.prime(walks, &mut self.trial.frontier, space);
         // A failed unmatched probe may already have exhausted a column.
         for k in 0..order.slots.len() {
@@ -402,12 +502,12 @@ impl Product<'_> {
             let slot = order.slots[k];
             if walks.finished(slot.cursor) {
                 let j = slot.column as usize;
-                self.close_column(walks, 0, j, &mut ledger, space)?;
+                self.close_column(walks, next, j, &mut ledger, space)?;
                 order.erase(k as u32, columns.mass[j], space)?;
                 self.trial.frontier.preclosed += 1;
             }
         }
-        for (i, &key) in rows.keys.iter().enumerate() {
+        for (i, &key) in rows.keys.iter().enumerate().skip(next) {
             if i.is_multiple_of(4096) {
                 space.check()
             }

@@ -1,5 +1,6 @@
 mod activation;
 mod masks;
+mod rent;
 mod ranks;
 
 use super::*;
@@ -277,6 +278,8 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
         if !admitted {
             for plan in [
                 Strategy::ContactRetire,
+                Strategy::ContactForecast,
+                Strategy::ContactRent,
                 Strategy::ContactFrontier,
                 Strategy::ContactPivot,
                 Strategy::ContactDouble,
