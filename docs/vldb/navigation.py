@@ -3,7 +3,7 @@
 from itertools import combinations, product
 from math import comb, prod
 
-from .directory_rate import audit
+from . import directory_ledger, directory_rate, directory_shifts_check
 
 
 def require(ok, message):
@@ -118,4 +118,6 @@ if __name__ == "__main__":
     tiny_adaptive()
     check_modal(3, 12, 1)
     check_modal(8, 8, 2)
-    audit()
+    directory_rate.audit()
+    directory_shifts_check.audit()
+    directory_ledger.audit()

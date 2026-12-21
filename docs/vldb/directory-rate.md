@@ -257,6 +257,11 @@ span two machine words. The miss path may scan the block in $O(s)$
 word operations. A fixed budget can force very small $s$, as the
 table shows. No asymptotic argument resolves that engineering cost.
 
+The [finite storage study](directory-shifts.md) replaces the full
+codebook by constant rotations or a bounded set of public centers.
+It includes an exact prefix bound and two generations of stronger
+controls. A directory advantage survived even when total bytes rose.
+
 ## Interpretation and checks
 
 The directory alone induces a covering with two kinds of reproduction

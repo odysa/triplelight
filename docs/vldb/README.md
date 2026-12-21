@@ -19,6 +19,9 @@ end-to-end cost.
 * [Directory bounds](navigation.md) separate queries answered from a
   fixed summary from queries that decide whether to continue after
   probing the graph. The [finite check](navigation.py) tests both.
+  A [general rate bound](directory-rate.md) and a
+  [packed storage study](directory-shifts.md) show how much the
+  remaining payload and the public tables matter.
 * [The experiment ledger](experiments.md) regenerates the measured
   denominators, the storage frontier and conditional space budgets
   from checked campaign reports.
