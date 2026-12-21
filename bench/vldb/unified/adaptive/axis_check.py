@@ -37,7 +37,7 @@ def cost(q,gap):
     return 12+(bits+7)//8
 
 
-def savings(stats,limit):
+def savings(stats,limit,fee=None):
     """Best saving up to every prefix. A missing strip summary forbids grouping."""
     best=[0]
     for j in range(1,len(stats)+1):
@@ -46,6 +46,7 @@ def savings(stats,limit):
             base=1<<64
             high=(-1,0)
             q=original=0
+            least=1<<64
             for i in range(j-1,max(-1,j-1-limit),-1):
                 if not stats[i]:
                     break
@@ -54,10 +55,13 @@ def savings(stats,limit):
                 high=max(high,(b,i))
                 q+=n
                 original+=length
+                least=min(least,length)
                 if q>1<<20:
                     break
                 gap=(high[0]-base)*(j-i)+high[1]-i+1-q
-                value=max(value,best[i]+original-cost(q,gap))
+                price=cost(q,gap)
+                if fee is None or price+fee<=least:
+                    value=max(value,best[i]+original-price)
         best.append(value)
     return best[-1]
 
@@ -120,7 +124,7 @@ def original(body,entry,lent,axis):
     return body,stats,count
 
 
-def audit(image,n,k,limit,trace):
+def audit(image,n,k,limit,trace,lazy=False,fee=None):
     rebuilt=hashlib.sha256()
     leaves,loans=[],[]
     stats=Counter(groups=0,pooled=0,owners=0,axis_bytes=0,axis_ids=0,s=0,o=0,
@@ -136,6 +140,8 @@ def audit(image,n,k,limit,trace):
         def leaf(at,d,group=None,axis=None,ids=None):
             raw=block(at,d.length)
             payload,fields,rows=original(raw,d,ids,axis)
+            if group is not None and fee is not None:
+                require(group[1]+fee<=fields[axis][-1],"uncovered page cost")
             restored=framed(payload)
             stats["removed"]+=len(restored)-d.length
             rebuilt.update(restored)
@@ -193,13 +199,13 @@ def audit(image,n,k,limit,trace):
             require(first==start and rows==0 and not labels,"subtree accounting")
             if local:
                 stats["single_saving"]+=savings(local,1)
-                stats["saved"]+=savings(local,limit)
+                stats["saved"]+=savings(local,limit,fee)
             rebuilt.update(framed(directory))
             return restored+len(directory)+8
 
         extent=image.stat().st_size-28
         magic,stored,cap=struct.unpack("<8sQI",block(extent,28))
-        require((magic,stored,cap)==(b"TLAXIS01" if limit else b"TLGRID01",n,k),"footer")
+        require((magic,stored,cap)==(b"TLAXIS02" if lazy else b"TLAXIS01" if limit else b"TLGRID01",n,k),"footer")
         require(n>k,"audit expects a nontrivial parent")
         height=1
         while k*64**height<n:

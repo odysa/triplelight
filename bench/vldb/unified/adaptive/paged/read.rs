@@ -117,6 +117,7 @@ pub(crate) struct Archive<R> {
     cap: u64,
     source_order: bool,
     atlas: bool,
+    lazy: bool,
 }
 
 impl<R: Read + Seek> Archive<R> {
@@ -128,7 +129,8 @@ impl<R: Read + Seek> Archive<R> {
         traffic.schedule.directory_calls += 1;
         let (head, tail) = data.split_at(FOOTER - CHECK);
         let source_order = &head[..8] == MAGIC;
-        let atlas = &head[..8] == super::ATLAS;
+        let lazy = &head[..8] == super::LAZY;
+        let atlas = lazy || &head[..8] == super::ATLAS;
         guard((source_order || atlas || &head[..8] == GRID) && checksum(head) == tail)?;
         let rows = read_word(&head[8..]);
         let cap = u64::from(u32::from_le_bytes(head[16..].try_into().unwrap()));
@@ -144,6 +146,7 @@ impl<R: Read + Seek> Archive<R> {
             cap,
             source_order,
             atlas,
+            lazy,
             root: Span {
                 start: 0,
                 bytes,
