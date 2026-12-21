@@ -74,6 +74,7 @@ jobs:
           python3 -B -m unittest bench.vldb.spill.test_reprice
           python3 -B -m bench.vldb.spill.reprice | cmp - bench/results/runtime-accounting/stream/reprice-plan.tsv
           python3 -B -m bench.vldb.spill.reprice_report | cmp - bench/results/runtime-accounting/stream/reprice-summary.json
+          python3 -B -m unittest bench.vldb.spill.test_scope
           python3 -B -m unittest bench.vldb.spill.test_observed
           python3 -B -m unittest bench.vldb.spill.test_selection
           python3 -B -m bench.vldb.spill.observed | cmp - bench/results/runtime-accounting/stream/observed-plan.tsv
