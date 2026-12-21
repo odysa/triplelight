@@ -1,3 +1,4 @@
+mod growth;
 use super::{Index, join};
 use crate::limits::{Interrupted, OverBudgetStop};
 use crate::model::TermId;
