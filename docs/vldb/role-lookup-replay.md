@@ -71,3 +71,44 @@ worker verification. Use `--builds-file` when testing against the
 small image manifest outside the published artifact. The reference
 must be complete, including when `--partial` is used on the
 ordered workers.
+
+## Measured comparison work
+
+Both arms completed all 2,208 requests apiece and agreed with the
+independent weighted answers. The [replay](../../bench/results/role-prefix-panels/lookup-audit.json)
+charges `setup_comparisons + comparisons + probes`. Counts include both
+bracket tests and binary search. The two paths do the same setup moves
+(97,584 per arm on the panel, 54,264 on the extras). Those are moves,
+so the table keeps them separate from comparisons.
+
+| Set | Pairs | Dynamic | Finger | Reduction | Fewer | Equal | More | Wide |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Panel | 1,248 | 2,732,456,578 | 732,348,112 | 73.20% | 1,144 | 104 | 0 | 0 |
+| Panel excluding skew | 1,152 | 762,607,574 | 237,137,316 | 68.90% | 1,048 | 104 | 0 | 0 |
+| Extras | 960 | 9,839,088 | 6,281,652 | 36.16% | 270 | 674 | 0 | 16 |
+
+The middle row is a sensitivity analysis. The apparent dominance is
+specific to this panel. In a separate post hoc test the sorted roster
+is 1, 3, 5, 7, 9 and one monotone row brings 2 then 5. Both spend four
+ID comparisons on the first miss. The second arrival hits the original
+midpoint after three comparisons. Resuming shifts that midpoint to 7
+and costs four. The [regression test](../../bench/vldb/unified/hybrid/reach/guard/window.rs)
+preserves this loss.
+
+Changing the order of owners also changes the number of probes made
+by Meeting. Relative to Leaders, each arm changes 48 ordinary slots.
+Dynamic increases 15 (range of all changes −8,288 to +7,283) and
+Finger increases 22 (−10,997 to +5,296). There are no changes on
+the extras. These probes are a separate cost from ID comparisons.
+The experiment settles neither elapsed time nor peak memory.
+
+From the repository root, replay the exact published inputs and compare
+every field with the recorded result.
+
+```sh
+d=bench/results
+first=e0b3859359522f631191c78e77fa2450f079b1b67b4743241ce63f3b27f0de52
+next=aeade0b80646b1da357e6e318f6b9a734fb558ce703abac02741fc905673a674
+python3 -B -m unittest docs.vldb.test_role_lineup docs.vldb.test_role_lookup
+python3 -B -m docs.vldb.role_lookup "$d/role-recovery-v11" "$d/role-recovery-v10" --manifest "$next" --reference-manifest "$first" | cmp - "$d/role-prefix-panels/lookup-audit.json"
+```

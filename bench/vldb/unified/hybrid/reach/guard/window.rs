@@ -195,6 +195,23 @@ mod tests {
     }
 
     #[test]
+    fn resuming_can_displace_a_favorable_midpoint() {
+        let (factor, _) = factor(&[Some(1), Some(3), Some(5), Some(7), Some(9)]);
+        let charge = |policy| {
+            let mut window = Window::new(Some(policy)).unwrap();
+            let mut lookup = Lookup::default();
+            assert_eq!(window.find(factor.roster(), 0, 2, &mut lookup), None);
+            let first = lookup.comparisons + lookup.probes;
+            // Rank zero is no longer possible in this row. Clipping
+            // it moves the midpoint from 5 to 7 before 5 can match.
+            assert_eq!(window.find(factor.roster(), 0, 5, &mut lookup), Some(2));
+            (first, lookup.comparisons + lookup.probes - first)
+        };
+        assert_eq!(charge(Guard::Dynamic), (4, 3));
+        assert_eq!(charge(Guard::Finger), (4, 4));
+    }
+
+    #[test]
     fn every_initial_mask_and_first_list_agree_with_naive_registration() {
         let (f, mut bill) = factor(&[Some(8), Some(6), Some(1), None, Some(2), Some(3), Some(5)]);
         let keys = [1, 2, 3, 5, 6, 8];

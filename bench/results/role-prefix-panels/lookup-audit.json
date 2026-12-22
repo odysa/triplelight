@@ -1,0 +1,1258 @@
+{
+  "attempts": 4416,
+  "complete": true,
+  "contrasts": {
+    "extras": {
+      "dynamic/finger": {
+        "equal": 674,
+        "less": 270,
+        "more": 0,
+        "n": 960,
+        "probe_changes": 0,
+        "wide": 16
+      },
+      "leaders/dynamic": {
+        "n": 960,
+        "probe_changes": 0
+      },
+      "leaders/finger": {
+        "n": 960,
+        "probe_changes": 0
+      }
+    },
+    "extras/Forward": {
+      "dynamic/finger": {
+        "equal": 202,
+        "less": 34,
+        "more": 0,
+        "n": 240,
+        "probe_changes": 0,
+        "wide": 4
+      },
+      "leaders/dynamic": {
+        "n": 240,
+        "probe_changes": 0
+      },
+      "leaders/finger": {
+        "n": 240,
+        "probe_changes": 0
+      }
+    },
+    "extras/Meeting": {
+      "dynamic/finger": {
+        "equal": 154,
+        "less": 82,
+        "more": 0,
+        "n": 240,
+        "probe_changes": 0,
+        "wide": 4
+      },
+      "leaders/dynamic": {
+        "n": 240,
+        "probe_changes": 0
+      },
+      "leaders/finger": {
+        "n": 240,
+        "probe_changes": 0
+      }
+    },
+    "extras/Paired": {
+      "dynamic/finger": {
+        "equal": 154,
+        "less": 82,
+        "more": 0,
+        "n": 240,
+        "probe_changes": 0,
+        "wide": 4
+      },
+      "leaders/dynamic": {
+        "n": 240,
+        "probe_changes": 0
+      },
+      "leaders/finger": {
+        "n": 240,
+        "probe_changes": 0
+      }
+    },
+    "extras/Reverse": {
+      "dynamic/finger": {
+        "equal": 164,
+        "less": 72,
+        "more": 0,
+        "n": 240,
+        "probe_changes": 0,
+        "wide": 4
+      },
+      "leaders/dynamic": {
+        "n": 240,
+        "probe_changes": 0
+      },
+      "leaders/finger": {
+        "n": 240,
+        "probe_changes": 0
+      }
+    },
+    "panels": {
+      "dynamic/finger": {
+        "equal": 104,
+        "less": 1144,
+        "more": 0,
+        "n": 1248,
+        "probe_changes": 48
+      },
+      "leaders/dynamic": {
+        "n": 1248,
+        "probe_changes": 48
+      },
+      "leaders/finger": {
+        "n": 1248,
+        "probe_changes": 48
+      }
+    },
+    "panels/Forward": {
+      "dynamic/finger": {
+        "equal": 40,
+        "less": 272,
+        "more": 0,
+        "n": 312,
+        "probe_changes": 0
+      },
+      "leaders/dynamic": {
+        "n": 312,
+        "probe_changes": 0
+      },
+      "leaders/finger": {
+        "n": 312,
+        "probe_changes": 0
+      }
+    },
+    "panels/Meeting": {
+      "dynamic/finger": {
+        "equal": 20,
+        "less": 292,
+        "more": 0,
+        "n": 312,
+        "probe_changes": 48
+      },
+      "leaders/dynamic": {
+        "n": 312,
+        "probe_changes": 48
+      },
+      "leaders/finger": {
+        "n": 312,
+        "probe_changes": 48
+      }
+    },
+    "panels/Paired": {
+      "dynamic/finger": {
+        "equal": 20,
+        "less": 292,
+        "more": 0,
+        "n": 312,
+        "probe_changes": 0
+      },
+      "leaders/dynamic": {
+        "n": 312,
+        "probe_changes": 0
+      },
+      "leaders/finger": {
+        "n": 312,
+        "probe_changes": 0
+      }
+    },
+    "panels/Reverse": {
+      "dynamic/finger": {
+        "equal": 24,
+        "less": 288,
+        "more": 0,
+        "n": 312,
+        "probe_changes": 0
+      },
+      "leaders/dynamic": {
+        "n": 312,
+        "probe_changes": 0
+      },
+      "leaders/finger": {
+        "n": 312,
+        "probe_changes": 0
+      }
+    },
+    "without_skew": {
+      "dynamic/finger": {
+        "equal": 104,
+        "less": 1048,
+        "more": 0,
+        "n": 1152,
+        "probe_changes": 24
+      },
+      "leaders/dynamic": {
+        "n": 1152,
+        "probe_changes": 24
+      },
+      "leaders/finger": {
+        "n": 1152,
+        "probe_changes": 24
+      }
+    },
+    "without_skew/Forward": {
+      "dynamic/finger": {
+        "equal": 40,
+        "less": 248,
+        "more": 0,
+        "n": 288,
+        "probe_changes": 0
+      },
+      "leaders/dynamic": {
+        "n": 288,
+        "probe_changes": 0
+      },
+      "leaders/finger": {
+        "n": 288,
+        "probe_changes": 0
+      }
+    },
+    "without_skew/Meeting": {
+      "dynamic/finger": {
+        "equal": 20,
+        "less": 268,
+        "more": 0,
+        "n": 288,
+        "probe_changes": 24
+      },
+      "leaders/dynamic": {
+        "n": 288,
+        "probe_changes": 24
+      },
+      "leaders/finger": {
+        "n": 288,
+        "probe_changes": 24
+      }
+    },
+    "without_skew/Paired": {
+      "dynamic/finger": {
+        "equal": 20,
+        "less": 268,
+        "more": 0,
+        "n": 288,
+        "probe_changes": 0
+      },
+      "leaders/dynamic": {
+        "n": 288,
+        "probe_changes": 0
+      },
+      "leaders/finger": {
+        "n": 288,
+        "probe_changes": 0
+      }
+    },
+    "without_skew/Reverse": {
+      "dynamic/finger": {
+        "equal": 24,
+        "less": 264,
+        "more": 0,
+        "n": 288,
+        "probe_changes": 0
+      },
+      "leaders/dynamic": {
+        "n": 288,
+        "probe_changes": 0
+      },
+      "leaders/finger": {
+        "n": 288,
+        "probe_changes": 0
+      }
+    }
+  },
+  "control": "eec45222a686a01d05a115c5eaa3a888908fd7d0",
+  "forecast": "76c2d88b249706d156a9225622665401fae421bb",
+  "groups": {
+    "extras": {
+      "dynamic": {
+        "boundary": 26182,
+        "comparisons": 9704184,
+        "empty": 0,
+        "exact": 9306,
+        "exterior": 8470406,
+        "gap": 0,
+        "interior": 9306,
+        "issued": 35488,
+        "n": 960,
+        "owner_slots": 27152,
+        "probes": 9336,
+        "rejected": 8470406,
+        "repeat": 176,
+        "setup_comparisons": 125568,
+        "setup_moves": 54264,
+        "slot_payload": 434432,
+        "wide": 16
+      },
+      "finger": {
+        "boundary": 26212,
+        "comparisons": 6146778,
+        "empty": 2377728,
+        "exact": 9276,
+        "exterior": 6092678,
+        "gap": 0,
+        "interior": 9276,
+        "issued": 35488,
+        "n": 960,
+        "owner_slots": 27152,
+        "probes": 9306,
+        "rejected": 8470406,
+        "repeat": 176,
+        "setup_comparisons": 125568,
+        "setup_moves": 54264,
+        "slot_payload": 434432,
+        "wide": 16
+      }
+    },
+    "extras/Forward": {
+      "dynamic": {
+        "boundary": 9496,
+        "comparisons": 3281030,
+        "empty": 0,
+        "exact": 30,
+        "exterior": 3271454,
+        "gap": 0,
+        "interior": 30,
+        "issued": 9526,
+        "n": 240,
+        "owner_slots": 6788,
+        "probes": 40,
+        "rejected": 3271454,
+        "repeat": 80,
+        "setup_comparisons": 31392,
+        "setup_moves": 13566,
+        "slot_payload": 108608,
+        "wide": 4
+      },
+      "finger": {
+        "boundary": 9506,
+        "comparisons": 3277948,
+        "empty": 3072,
+        "exact": 20,
+        "exterior": 3268382,
+        "gap": 0,
+        "interior": 20,
+        "issued": 9526,
+        "n": 240,
+        "owner_slots": 6788,
+        "probes": 30,
+        "rejected": 3271454,
+        "repeat": 80,
+        "setup_comparisons": 31392,
+        "setup_moves": 13566,
+        "slot_payload": 108608,
+        "wide": 4
+      }
+    },
+    "extras/Meeting": {
+      "dynamic": {
+        "boundary": 3568,
+        "comparisons": 2404585,
+        "empty": 0,
+        "exact": 3102,
+        "exterior": 1998485,
+        "gap": 0,
+        "interior": 3102,
+        "issued": 6670,
+        "n": 240,
+        "owner_slots": 6788,
+        "probes": 3112,
+        "rejected": 1998485,
+        "repeat": 8,
+        "setup_comparisons": 31392,
+        "setup_moves": 13566,
+        "slot_payload": 108608,
+        "wide": 4
+      },
+      "finger": {
+        "boundary": 3578,
+        "comparisons": 1218783,
+        "empty": 792576,
+        "exact": 3092,
+        "exterior": 1205909,
+        "gap": 0,
+        "interior": 3092,
+        "issued": 6670,
+        "n": 240,
+        "owner_slots": 6788,
+        "probes": 3102,
+        "rejected": 1998485,
+        "repeat": 8,
+        "setup_comparisons": 31392,
+        "setup_moves": 13566,
+        "slot_payload": 108608,
+        "wide": 4
+      }
+    },
+    "extras/Paired": {
+      "dynamic": {
+        "boundary": 6664,
+        "comparisons": 2809061,
+        "empty": 0,
+        "exact": 3102,
+        "exterior": 2399865,
+        "gap": 0,
+        "interior": 3102,
+        "issued": 9766,
+        "n": 240,
+        "owner_slots": 6788,
+        "probes": 3112,
+        "rejected": 2399865,
+        "repeat": 8,
+        "setup_comparisons": 31392,
+        "setup_moves": 13566,
+        "slot_payload": 108608,
+        "wide": 4
+      },
+      "finger": {
+        "boundary": 6674,
+        "comparisons": 1623259,
+        "empty": 792576,
+        "exact": 3092,
+        "exterior": 1607289,
+        "gap": 0,
+        "interior": 3092,
+        "issued": 9766,
+        "n": 240,
+        "owner_slots": 6788,
+        "probes": 3102,
+        "rejected": 2399865,
+        "repeat": 8,
+        "setup_comparisons": 31392,
+        "setup_moves": 13566,
+        "slot_payload": 108608,
+        "wide": 4
+      }
+    },
+    "extras/Reverse": {
+      "dynamic": {
+        "boundary": 6454,
+        "comparisons": 1209508,
+        "empty": 0,
+        "exact": 3072,
+        "exterior": 800602,
+        "gap": 0,
+        "interior": 3072,
+        "issued": 9526,
+        "n": 240,
+        "owner_slots": 6788,
+        "probes": 3072,
+        "rejected": 800602,
+        "repeat": 80,
+        "setup_comparisons": 31392,
+        "setup_moves": 13566,
+        "slot_payload": 108608,
+        "wide": 4
+      },
+      "finger": {
+        "boundary": 6454,
+        "comparisons": 26788,
+        "empty": 789504,
+        "exact": 3072,
+        "exterior": 11098,
+        "gap": 0,
+        "interior": 3072,
+        "issued": 9526,
+        "n": 240,
+        "owner_slots": 6788,
+        "probes": 3072,
+        "rejected": 800602,
+        "repeat": 80,
+        "setup_comparisons": 31392,
+        "setup_moves": 13566,
+        "slot_payload": 108608,
+        "wide": 4
+      }
+    },
+    "panels": {
+      "dynamic": {
+        "boundary": 16432,
+        "comparisons": 1298202796,
+        "empty": 0,
+        "exact": 498312,
+        "exterior": 364473214,
+        "gap": 28994914,
+        "interior": 385726272,
+        "issued": 64466,
+        "n": 1248,
+        "owner_slots": 39072,
+        "probes": 1434160406,
+        "rejected": 779146366,
+        "repeat": 677630,
+        "setup_comparisons": 93376,
+        "setup_moves": 97584,
+        "slot_payload": 625152,
+        "wide": 0
+      },
+      "finger": {
+        "boundary": 37204,
+        "comparisons": 653493932,
+        "empty": 153182670,
+        "exact": 99262,
+        "exterior": 602104832,
+        "gap": 1794348,
+        "interior": 22091778,
+        "issued": 64466,
+        "n": 1248,
+        "owner_slots": 39072,
+        "probes": 78760804,
+        "rejected": 779146366,
+        "repeat": 677630,
+        "setup_comparisons": 93376,
+        "setup_moves": 97584,
+        "slot_payload": 625152,
+        "wide": 0
+      }
+    },
+    "panels/Forward": {
+      "dynamic": {
+        "boundary": 5256,
+        "comparisons": 112353190,
+        "empty": 0,
+        "exact": 216068,
+        "exterior": 29626232,
+        "gap": 1923224,
+        "interior": 32109468,
+        "issued": 16128,
+        "n": 312,
+        "owner_slots": 9768,
+        "probes": 119250116,
+        "rejected": 63648052,
+        "repeat": 300222,
+        "setup_comparisons": 23344,
+        "setup_moves": 24396,
+        "slot_payload": 156288,
+        "wide": 0
+      },
+      "finger": {
+        "boundary": 8404,
+        "comparisons": 49686720,
+        "empty": 19764054,
+        "exact": 43096,
+        "exterior": 38859162,
+        "gap": 625174,
+        "interior": 4407386,
+        "issued": 16128,
+        "n": 312,
+        "owner_slots": 9768,
+        "probes": 15067298,
+        "rejected": 63648052,
+        "repeat": 300222,
+        "setup_comparisons": 23344,
+        "setup_moves": 24396,
+        "slot_payload": 156288,
+        "wide": 0
+      }
+    },
+    "panels/Meeting": {
+      "dynamic": {
+        "boundary": 1808,
+        "comparisons": 27985130,
+        "empty": 0,
+        "exact": 58860,
+        "exterior": 944012,
+        "gap": 0,
+        "interior": 13291558,
+        "issued": 11948,
+        "n": 312,
+        "owner_slots": 9768,
+        "probes": 52699222,
+        "rejected": 14225430,
+        "repeat": 50682,
+        "setup_comparisons": 23344,
+        "setup_moves": 24396,
+        "slot_payload": 156288,
+        "wide": 0
+      },
+      "finger": {
+        "boundary": 5056,
+        "comparisons": 15825468,
+        "empty": 364620,
+        "exact": 13898,
+        "exterior": 11981458,
+        "gap": 12022,
+        "interior": 1874222,
+        "issued": 11948,
+        "n": 312,
+        "owner_slots": 9768,
+        "probes": 6994722,
+        "rejected": 14225430,
+        "repeat": 50682,
+        "setup_comparisons": 23344,
+        "setup_moves": 24396,
+        "slot_payload": 156288,
+        "wide": 0
+      }
+    },
+    "panels/Paired": {
+      "dynamic": {
+        "boundary": 5120,
+        "comparisons": 118451434,
+        "empty": 0,
+        "exact": 168896,
+        "exterior": 22056300,
+        "gap": 471362,
+        "interior": 43613720,
+        "issued": 20262,
+        "n": 312,
+        "owner_slots": 9768,
+        "probes": 166726436,
+        "rejected": 66126240,
+        "repeat": 206230,
+        "setup_comparisons": 23344,
+        "setup_moves": 24396,
+        "slot_payload": 156288,
+        "wide": 0
+      },
+      "finger": {
+        "boundary": 11282,
+        "comparisons": 62954848,
+        "empty": 9542490,
+        "exact": 34020,
+        "exterior": 50780456,
+        "gap": 300864,
+        "interior": 5511410,
+        "issued": 20262,
+        "n": 312,
+        "owner_slots": 9768,
+        "probes": 19778710,
+        "rejected": 66126240,
+        "repeat": 206230,
+        "setup_comparisons": 23344,
+        "setup_moves": 24396,
+        "slot_payload": 156288,
+        "wide": 0
+      }
+    },
+    "panels/Reverse": {
+      "dynamic": {
+        "boundary": 4248,
+        "comparisons": 1039413042,
+        "empty": 0,
+        "exact": 54488,
+        "exterior": 311846670,
+        "gap": 26600328,
+        "interior": 296711526,
+        "issued": 16128,
+        "n": 312,
+        "owner_slots": 9768,
+        "probes": 1095484632,
+        "rejected": 635146644,
+        "repeat": 120496,
+        "setup_comparisons": 23344,
+        "setup_moves": 24396,
+        "slot_payload": 156288,
+        "wide": 0
+      },
+      "finger": {
+        "boundary": 12462,
+        "comparisons": 525026896,
+        "empty": 123511506,
+        "exact": 8248,
+        "exterior": 500483756,
+        "gap": 856288,
+        "interior": 10298760,
+        "issued": 16128,
+        "n": 312,
+        "owner_slots": 9768,
+        "probes": 36920074,
+        "rejected": 635146644,
+        "repeat": 120496,
+        "setup_comparisons": 23344,
+        "setup_moves": 24396,
+        "slot_payload": 156288,
+        "wide": 0
+      }
+    },
+    "without_skew": {
+      "dynamic": {
+        "boundary": 9592,
+        "comparisons": 348780908,
+        "empty": 0,
+        "exact": 469574,
+        "exterior": 92181732,
+        "gap": 2087838,
+        "interior": 110866718,
+        "issued": 43072,
+        "n": 1152,
+        "owner_slots": 36000,
+        "probes": 413740586,
+        "rejected": 205102808,
+        "repeat": 629642,
+        "setup_comparisons": 86080,
+        "setup_moves": 91440,
+        "slot_payload": 576000,
+        "wide": 0
+      },
+      "finger": {
+        "boundary": 24642,
+        "comparisons": 185880094,
+        "empty": 36166088,
+        "exact": 80624,
+        "exterior": 153728294,
+        "gap": 827132,
+        "interior": 14399724,
+        "issued": 43072,
+        "n": 1152,
+        "owner_slots": 36000,
+        "probes": 51171142,
+        "rejected": 205102808,
+        "repeat": 629642,
+        "setup_comparisons": 86080,
+        "setup_moves": 91440,
+        "slot_payload": 576000,
+        "wide": 0
+      }
+    },
+    "without_skew/Forward": {
+      "dynamic": {
+        "boundary": 3192,
+        "comparisons": 105631036,
+        "empty": 0,
+        "exact": 207236,
+        "exterior": 26740400,
+        "gap": 1745234,
+        "interior": 31151520,
+        "issued": 9984,
+        "n": 288,
+        "owner_slots": 9000,
+        "probes": 115675868,
+        "rejected": 59630362,
+        "repeat": 282462,
+        "setup_comparisons": 21520,
+        "setup_moves": 22860,
+        "slot_payload": 144000,
+        "wide": 0
+      },
+      "finger": {
+        "boundary": 5548,
+        "comparisons": 47069994,
+        "empty": 17606346,
+        "exact": 35896,
+        "exterior": 37548540,
+        "gap": 515110,
+        "interior": 3964802,
+        "issued": 9984,
+        "n": 288,
+        "owner_slots": 9000,
+        "probes": 13631906,
+        "rejected": 59630362,
+        "repeat": 282462,
+        "setup_comparisons": 21520,
+        "setup_moves": 22860,
+        "slot_payload": 144000,
+        "wide": 0
+      }
+    },
+    "without_skew/Meeting": {
+      "dynamic": {
+        "boundary": 1400,
+        "comparisons": 25916458,
+        "empty": 0,
+        "exact": 56412,
+        "exterior": 691844,
+        "gap": 0,
+        "interior": 12505040,
+        "issued": 9404,
+        "n": 288,
+        "owner_slots": 9000,
+        "probes": 49608440,
+        "rejected": 13188880,
+        "repeat": 50232,
+        "setup_comparisons": 21520,
+        "setup_moves": 22860,
+        "slot_payload": 144000,
+        "wide": 0
+      },
+      "finger": {
+        "boundary": 4096,
+        "comparisons": 14771308,
+        "empty": 184320,
+        "exact": 12026,
+        "exterior": 11270558,
+        "gap": 7030,
+        "interior": 1732280,
+        "issued": 9404,
+        "n": 288,
+        "owner_slots": 9000,
+        "probes": 6550650,
+        "rejected": 13188880,
+        "repeat": 50232,
+        "setup_comparisons": 21520,
+        "setup_moves": 22860,
+        "slot_payload": 144000,
+        "wide": 0
+      }
+    },
+    "without_skew/Paired": {
+      "dynamic": {
+        "boundary": 3008,
+        "comparisons": 101965948,
+        "empty": 0,
+        "exact": 159598,
+        "exterior": 18821626,
+        "gap": 293372,
+        "interior": 38090432,
+        "issued": 13700,
+        "n": 288,
+        "owner_slots": 9000,
+        "probes": 145238730,
+        "rejected": 57194738,
+        "repeat": 188332,
+        "setup_comparisons": 21520,
+        "setup_moves": 22860,
+        "slot_payload": 144000,
+        "wide": 0
+      },
+      "finger": {
+        "boundary": 8032,
+        "comparisons": 55571720,
+        "empty": 7108532,
+        "exact": 26724,
+        "exterior": 44955402,
+        "gap": 188590,
+        "interior": 4947882,
+        "issued": 13700,
+        "n": 288,
+        "owner_slots": 9000,
+        "probes": 17886892,
+        "rejected": 57194738,
+        "repeat": 188332,
+        "setup_comparisons": 21520,
+        "setup_moves": 22860,
+        "slot_payload": 144000,
+        "wide": 0
+      }
+    },
+    "without_skew/Reverse": {
+      "dynamic": {
+        "boundary": 1992,
+        "comparisons": 115267466,
+        "empty": 0,
+        "exact": 46328,
+        "exterior": 45927862,
+        "gap": 49232,
+        "interior": 29119726,
+        "issued": 9984,
+        "n": 288,
+        "owner_slots": 9000,
+        "probes": 103217548,
+        "rejected": 75088828,
+        "repeat": 108616,
+        "setup_comparisons": 21520,
+        "setup_moves": 22860,
+        "slot_payload": 144000,
+        "wide": 0
+      },
+      "finger": {
+        "boundary": 6966,
+        "comparisons": 68467072,
+        "empty": 11266890,
+        "exact": 5978,
+        "exterior": 59953794,
+        "gap": 116402,
+        "interior": 3754760,
+        "issued": 9984,
+        "n": 288,
+        "owner_slots": 9000,
+        "probes": 13101694,
+        "rejected": 75088828,
+        "repeat": 108616,
+        "setup_comparisons": 21520,
+        "setup_moves": 22860,
+        "slot_payload": 144000,
+        "wide": 0
+      }
+    }
+  },
+  "probe_changes": {
+    "dynamic/plus/joint-citations/18": [
+      130002,
+      131205
+    ],
+    "dynamic/plus/joint-citations/19": [
+      134511,
+      129832
+    ],
+    "dynamic/plus/joint-citations/20": [
+      125343,
+      128306
+    ],
+    "dynamic/plus/joint-citations/21": [
+      132272,
+      123984
+    ],
+    "dynamic/plus/joint-citations/22": [
+      132018,
+      129168
+    ],
+    "dynamic/plus/joint-citations/23": [
+      128307,
+      131334
+    ],
+    "dynamic/plus/joint-skew/18": [
+      64612,
+      64029
+    ],
+    "dynamic/plus/joint-skew/19": [
+      63668,
+      63052
+    ],
+    "dynamic/plus/joint-skew/20": [
+      63513,
+      61149
+    ],
+    "dynamic/plus/joint-skew/21": [
+      62160,
+      62848
+    ],
+    "dynamic/plus/joint-skew/22": [
+      62887,
+      64810
+    ],
+    "dynamic/plus/joint-skew/23": [
+      62103,
+      61780
+    ],
+    "dynamic/plus/role-citations/18": [
+      133864,
+      131847
+    ],
+    "dynamic/plus/role-citations/19": [
+      131822,
+      129684
+    ],
+    "dynamic/plus/role-citations/20": [
+      131719,
+      126423
+    ],
+    "dynamic/plus/role-citations/21": [
+      126347,
+      126764
+    ],
+    "dynamic/plus/role-citations/22": [
+      129894,
+      131888
+    ],
+    "dynamic/plus/role-citations/23": [
+      134428,
+      131359
+    ],
+    "dynamic/plus/role-skew/18": [
+      63102,
+      62058
+    ],
+    "dynamic/plus/role-skew/19": [
+      64520,
+      62002
+    ],
+    "dynamic/plus/role-skew/20": [
+      62810,
+      62607
+    ],
+    "dynamic/plus/role-skew/21": [
+      64770,
+      61423
+    ],
+    "dynamic/plus/role-skew/22": [
+      62509,
+      62110
+    ],
+    "dynamic/plus/role-skew/23": [
+      62897,
+      64429
+    ],
+    "dynamic/star/joint-citations/18": [
+      133317,
+      130099
+    ],
+    "dynamic/star/joint-citations/19": [
+      124879,
+      130106
+    ],
+    "dynamic/star/joint-citations/20": [
+      132125,
+      128250
+    ],
+    "dynamic/star/joint-citations/21": [
+      125136,
+      132419
+    ],
+    "dynamic/star/joint-citations/22": [
+      134097,
+      131415
+    ],
+    "dynamic/star/joint-citations/23": [
+      129634,
+      124960
+    ],
+    "dynamic/star/joint-skew/18": [
+      63398,
+      62171
+    ],
+    "dynamic/star/joint-skew/19": [
+      64139,
+      62674
+    ],
+    "dynamic/star/joint-skew/20": [
+      63870,
+      64936
+    ],
+    "dynamic/star/joint-skew/21": [
+      65306,
+      63105
+    ],
+    "dynamic/star/joint-skew/22": [
+      63409,
+      63017
+    ],
+    "dynamic/star/joint-skew/23": [
+      64881,
+      63465
+    ],
+    "dynamic/star/role-citations/18": [
+      131106,
+      126141
+    ],
+    "dynamic/star/role-citations/19": [
+      126590,
+      131077
+    ],
+    "dynamic/star/role-citations/20": [
+      129948,
+      127942
+    ],
+    "dynamic/star/role-citations/21": [
+      132557,
+      128146
+    ],
+    "dynamic/star/role-citations/22": [
+      130263,
+      124276
+    ],
+    "dynamic/star/role-citations/23": [
+      133244,
+      128972
+    ],
+    "dynamic/star/role-skew/18": [
+      63540,
+      63381
+    ],
+    "dynamic/star/role-skew/19": [
+      62274,
+      64030
+    ],
+    "dynamic/star/role-skew/20": [
+      62635,
+      63280
+    ],
+    "dynamic/star/role-skew/21": [
+      62646,
+      63406
+    ],
+    "dynamic/star/role-skew/22": [
+      62960,
+      62467
+    ],
+    "dynamic/star/role-skew/23": [
+      63754,
+      60647
+    ],
+    "finger/plus/joint-citations/18": [
+      130002,
+      126906
+    ],
+    "finger/plus/joint-citations/19": [
+      134511,
+      131528
+    ],
+    "finger/plus/joint-citations/20": [
+      125343,
+      130388
+    ],
+    "finger/plus/joint-citations/21": [
+      132272,
+      128999
+    ],
+    "finger/plus/joint-citations/22": [
+      132018,
+      129902
+    ],
+    "finger/plus/joint-citations/23": [
+      128307,
+      133603
+    ],
+    "finger/plus/joint-skew/18": [
+      64612,
+      64527
+    ],
+    "finger/plus/joint-skew/19": [
+      63668,
+      62360
+    ],
+    "finger/plus/joint-skew/20": [
+      63513,
+      63778
+    ],
+    "finger/plus/joint-skew/21": [
+      62160,
+      64427
+    ],
+    "finger/plus/joint-skew/22": [
+      62887,
+      64844
+    ],
+    "finger/plus/joint-skew/23": [
+      62103,
+      65259
+    ],
+    "finger/plus/role-citations/18": [
+      133864,
+      129594
+    ],
+    "finger/plus/role-citations/19": [
+      131822,
+      127271
+    ],
+    "finger/plus/role-citations/20": [
+      131719,
+      131177
+    ],
+    "finger/plus/role-citations/21": [
+      126347,
+      124266
+    ],
+    "finger/plus/role-citations/22": [
+      129894,
+      131762
+    ],
+    "finger/plus/role-citations/23": [
+      134428,
+      130179
+    ],
+    "finger/plus/role-skew/18": [
+      63102,
+      63241
+    ],
+    "finger/plus/role-skew/19": [
+      64520,
+      60973
+    ],
+    "finger/plus/role-skew/20": [
+      62810,
+      60690
+    ],
+    "finger/plus/role-skew/21": [
+      64770,
+      61753
+    ],
+    "finger/plus/role-skew/22": [
+      62509,
+      63755
+    ],
+    "finger/plus/role-skew/23": [
+      62897,
+      63176
+    ],
+    "finger/star/joint-citations/18": [
+      133317,
+      130875
+    ],
+    "finger/star/joint-citations/19": [
+      124879,
+      127665
+    ],
+    "finger/star/joint-citations/20": [
+      132125,
+      131231
+    ],
+    "finger/star/joint-citations/21": [
+      125136,
+      126702
+    ],
+    "finger/star/joint-citations/22": [
+      134097,
+      123100
+    ],
+    "finger/star/joint-citations/23": [
+      129634,
+      126246
+    ],
+    "finger/star/joint-skew/18": [
+      63398,
+      62327
+    ],
+    "finger/star/joint-skew/19": [
+      64139,
+      62986
+    ],
+    "finger/star/joint-skew/20": [
+      63870,
+      64494
+    ],
+    "finger/star/joint-skew/21": [
+      65306,
+      65532
+    ],
+    "finger/star/joint-skew/22": [
+      63409,
+      63700
+    ],
+    "finger/star/joint-skew/23": [
+      64881,
+      64238
+    ],
+    "finger/star/role-citations/18": [
+      131106,
+      128307
+    ],
+    "finger/star/role-citations/19": [
+      126590,
+      129776
+    ],
+    "finger/star/role-citations/20": [
+      129948,
+      128818
+    ],
+    "finger/star/role-citations/21": [
+      132557,
+      126968
+    ],
+    "finger/star/role-citations/22": [
+      130263,
+      131931
+    ],
+    "finger/star/role-citations/23": [
+      133244,
+      127179
+    ],
+    "finger/star/role-skew/18": [
+      63540,
+      64168
+    ],
+    "finger/star/role-skew/19": [
+      62274,
+      64637
+    ],
+    "finger/star/role-skew/20": [
+      62635,
+      63986
+    ],
+    "finger/star/role-skew/21": [
+      62646,
+      62771
+    ],
+    "finger/star/role-skew/22": [
+      62960,
+      63999
+    ],
+    "finger/star/role-skew/23": [
+      63754,
+      62264
+    ]
+  },
+  "register": "6b3e79afa5ff2a4aff5b211f5fc545e9fcc75f1a",
+  "source": "3ad7a3c4e2afe9f5f319abc4fc7a40206a80608a"
+}
