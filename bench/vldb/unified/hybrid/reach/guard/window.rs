@@ -39,6 +39,19 @@ impl Lookup {
         live: u128,
         id: u64,
     ) -> (Option<usize>, usize) {
+        self.search(roster, live, live, id)
+    }
+
+    // Keep boundary comparisons on the live suffix. The interior
+    // search can retain the original unseen hull. Its low pivots may
+    // then be excluded without loading a literal or probing an ID.
+    fn search(
+        &mut self,
+        roster: Roster<'_>,
+        hull: u128,
+        live: u128,
+        id: u64,
+    ) -> (Option<usize>, usize) {
         let end = roster.len();
         if live == 0 {
             self.empty += 1;
@@ -79,9 +92,14 @@ impl Lookup {
             return (None, hi);
         }
         self.interior += 1;
-        let (mut low, mut high) = (lo + 1, hi);
+        let (mut low, mut high) = (hull.trailing_zeros() as usize + 1, hi);
         while low < high {
             let mid = low + (high - low) / 2;
+            if mid <= lo {
+                // The boundary check already established id > roster[lo].
+                low = mid + 1;
+                continue;
+            }
             self.probes += 1;
             match id.cmp(&roster.id(mid)) {
                 Less => high = mid,
@@ -97,18 +115,19 @@ impl Lookup {
 }
 
 pub(super) struct Window {
-    resume: bool,
+    policy: Guard,
     next: u8,
 }
 
 impl Window {
     pub(super) fn new(policy: Option<Guard>) -> Option<Self> {
-        let resume = match policy? {
-            Guard::Dynamic => false,
-            Guard::Finger | Guard::Small => true,
-            _ => return None,
-        };
-        Some(Self { resume, next: 0 })
+        let policy = policy?;
+        match policy {
+            Guard::Dynamic | Guard::Finger | Guard::Small | Guard::Clipped => {
+                Some(Self { policy, next: 0 })
+            }
+            _ => None,
+        }
     }
 
     pub(super) fn find(
@@ -122,8 +141,15 @@ impl Window {
             .checked_shr(128 - roster.len() as u32)
             .unwrap_or(0);
         let suffix = u128::MAX.checked_shl(self.next.into()).unwrap_or(0);
-        let (rank, next) = lookup.probe(roster, all & !seen & suffix, id);
-        if self.resume {
+        let unseen = all & !seen;
+        let live = unseen & suffix;
+        let hull = if self.policy == Guard::Clipped {
+            unseen
+        } else {
+            live
+        };
+        let (rank, next) = lookup.search(roster, hull, live, id);
+        if self.policy != Guard::Dynamic {
             debug_assert!(next >= usize::from(self.next) && next <= roster.len());
             self.next = next as u8;
         }
@@ -137,6 +163,8 @@ impl Window {
 
 #[cfg(test)]
 mod tests {
+    mod clipped;
+
     use super::super::{Budget, Mask, Stats};
     use super::*;
 
@@ -221,7 +249,7 @@ mod tests {
         let (f, mut bill) = factor(&[Some(8), Some(6), Some(1), None, Some(2), Some(3), Some(5)]);
         let keys = [1, 2, 3, 5, 6, 8];
         let mut probes = 0;
-        for mode in [Guard::Dynamic, Guard::Finger] {
+        for mode in [Guard::Dynamic, Guard::Finger, Guard::Clipped] {
             for initial in 0u128..64 {
                 for arrivals in 0u32..1024 {
                     let mut w = Window::new(Some(mode)).unwrap();

@@ -107,6 +107,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("leaders") => Some(Guard::Leaders),
         Some("dynamic") => Some(Guard::Dynamic),
         Some("finger") => Some(Guard::Finger),
+        Some("clipped") => Some(Guard::Clipped),
         Some("small") => Some(Guard::Small),
         Some("implicit") => Some(Guard::Implicit),
         Some("borrowed") => Some(Guard::Borrowed),
@@ -185,6 +186,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         | Guard::Leaders
                         | Guard::Dynamic
                         | Guard::Finger
+                        | Guard::Clipped
                         | Guard::Small
                         | Guard::Implicit
                         | Guard::Borrowed
@@ -205,6 +207,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     Some(
                         Guard::Dynamic
                             | Guard::Finger
+                            | Guard::Clipped
                             | Guard::Small
                             | Guard::Implicit
                             | Guard::Borrowed
@@ -231,6 +234,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         | Guard::Leaders
                         | Guard::Dynamic
                         | Guard::Finger
+                        | Guard::Clipped
                         | Guard::Small
                         | Guard::Implicit
                         | Guard::Borrowed
