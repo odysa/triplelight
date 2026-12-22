@@ -12,13 +12,13 @@ struct Arc {
     capacity: u128,
 }
 
-pub(super) struct Network {
+pub(crate) struct Network {
     first: Vec<usize>,
     edges: Vec<Arc>,
     infinite: u128,
 }
 
-pub(super) struct Cut {
+pub(crate) struct Cut {
     pub reachable: Vec<bool>,
     pub value: u128,
     pub arcs: usize,

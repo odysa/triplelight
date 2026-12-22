@@ -1,7 +1,6 @@
 //! A rectangle is one incidence between a subject span and a PO span.
 //! Each active span is interned once on its own axis.
 mod chords;
-mod flow;
 mod geometry;
 mod joint;
 pub use joint::{Goal as JointGoal, Report as JointReport};
