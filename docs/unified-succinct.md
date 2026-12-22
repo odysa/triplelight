@@ -6171,3 +6171,57 @@ where every subsequent call will use arithmetic, with no relay
 between cursors. A flag fits the existing 32-byte inverse on the
 64-bit test target. There are 32 slots, no added heap allocation,
 and no change to persisted bytes.
+
+### Benefits and a counterexample
+
+`results/bind-a79` pairs the A77 builder with the A79 prefix
+driver at `565231cdd3f5b9e20f3296bf6804e9ded386ba55`. Reuse the
+A78 images and select the lowest, highest, median, most frequent
+and least frequent predicates, coalescing duplicates. Break
+frequency ties by smallest ID. All inputs are exhaustive PSO
+references from a separate Python sort. The original 52 bound
+predicates give 210 dependent limits. The checker verifies exact
+A78 disabled rows for each shared last predicate.
+
+With seeded/refund both methods together reduce nominal bytes in
+79 limits and tie 131. On ontology the reduction is 64 bytes in
+12 of 25 limits. One first row goes from 688 to 624 bytes.
+Citations has one predicate and ties on all seven limits. Near,
+predicate 511, improves from 1,624 to 1,128 bytes for the first
+answer. The affine method alone improves only ten limits overall.
+Extra grants from the left method are not universally beneficial.
+
+Two subsequent adversarial controls use ordinary dense samples,
+eight predicate IDs, subject equal to source position and object
+zero. Prefix 3 requests all five or two rows, including early
+stops. The external comparator verified a combined 18,228 visits
+on all sixteen graphs. The predicate sequences are
+
+```text
+trap    0 2 4 6  3×4  7×504  1×123  5 3
+bridge  0 2 4 6  3    7×59   3 1×123  5
+```
+
+On the second plane of trap the first match is at position four
+of word zero. Four desired hits accumulate eight credits with
+binding and six without. The next desired hit must skip 448 matching
+bits **after** the current word's suffix. Six words cannot suffice
+so the original selector goes straight to ordinary select. Eight
+credits permit probing seven full words followed by a word with
+no hit. Both pay the same final select. Saving 24 bytes at the first
+row loses to 64 additional speculative bytes at the fifth. Seeded
+reads rise from 216 to 256. In bridge a successful additional probe
+helps cut second-answer reads from 120 to 88. Both traces retain
+the bound versus scalar. Neither supports a guarantee that allowing
+more probes cannot hurt.
+
+```sh
+for g in ontology citations wide gapped flat-three near bookends multiplicity \
+         hot-first hot-last hot-pair uniform lagged suffix trap bridge
+do
+  python3 -B bind_check.py --graph "$g" --builder "$TMP/stream" \
+    --driver "$TMP/prefix" --data "$DATA" --output "$TMP/bind"
+done
+python3 -B bind_check.py
+python3 -B -m unittest test_bind_check
+```
