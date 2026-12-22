@@ -139,7 +139,7 @@ class Attempt:
 
 
 
-def visits(attempt,root,front,truth,bill):
+def visits(attempt,root,front,truth,bill,opened=None):
     """A fresh, uncompressed relation supplies each genuinely opened strip."""
     out=[defaultdict(int),defaultdict(int)]
     keys=list(map(sorted,front))
@@ -224,6 +224,8 @@ def visits(attempt,root,front,truth,bill):
     def visit(node):
         reads["blocks"]+=1
         if not node.children:
+            if opened is not None:
+                opened.append(node.begin)
             reads["leaves"]+=1
             reads["bytes"]+=node.size
             bill["images"]+=node.size
@@ -255,7 +257,7 @@ def visits(attempt,root,front,truth,bill):
     return dict(reads)
 
 
-def compare(source,tree,cap,trial,name):
+def compare(source,tree,cap,trial,name,modes=MODES,observe=None):
     p,n=trial[0]["predicate"],trial[0]["rows"]
     strips={}
     i=0
@@ -267,13 +269,16 @@ def compare(source,tree,cap,trial,name):
     layers,identity,oracle=schedule(trial)
     cache={}
     predictions={}
-    for mode in MODES:
+    for mode in modes:
         attempt=Attempt(p,name,mode,strips,cache)
         bill=Counter(dict.fromkeys(COLUMNS,0))
         bill.update(directory=28,images=0)
         rounds=[]
         for record,front,truth in layers:
-            charge=visits(attempt,tree.root,front,truth,bill)
+            opened=[] if observe else None
+            charge=visits(attempt,tree.root,front,truth,bill,opened)
+            if observe:
+                observe(mode,record,front,opened)
             rounds.append(dict(record,**charge))
         bill["bytes"]=bill["directory"]+bill["images"]
         bill["seeks"]=1+sum(r["blocks"] for r in rounds)

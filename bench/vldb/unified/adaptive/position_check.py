@@ -155,7 +155,8 @@ def decode(data,n,dims):
     return mode,sorted(pairs),at
 
 
-def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None,walk=None,arrange=None,selector=None):
+def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None,walk=None,arrange=None,selector=None,
+          recognize=None):
     require(arm in ALL and k<=256,"expected small rank matrices")
     counts=Counter(parts=0,rows=0,body=0,gaps=0,**{x:0 for x in SHAPES})
     supports=Counter()
@@ -214,6 +215,8 @@ def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None,walk=
                 if kind in ("coupled","patched"):
                     counts["shifted"]+=int(bool(payload[at]&8))
                     counts["reflected"]+=int(bool(payload[at]&4))
+                if recognize:
+                    recognize(counts["rows"],predicate,kind,payload[at],edges)
                 counts[kind]+=size
                 counts["parts"]+=1
                 counts["body"]+=used-1

@@ -1,0 +1,167 @@
+//! A pending sibling holds a monotone sequence of owner ordinals.
+//! Different live siblings cover disjoint outputs, even when their
+//! source rows overlap. A parent can be dropped before recursion.
+//! An optional bounded suffix reuses the ordinary dense carry kernel.
+mod queue;
+mod suffix;
+use super::super::super::bits::width;
+use super::{Bands, Clip, Matrix, Projection, Span, Work};
+use queue::Queue;
+use suffix::Suffix;
+
+type Sink<'a> = dyn FnMut(u32, u32, &mut Work) -> bool + 'a;
+
+pub(in super::super::super) struct Monotone {
+    groups: usize,
+    limit: usize,
+    dense: usize,
+}
+
+#[derive(Default)]
+pub(in super::super::super) struct MonotoneWork {
+    pub heap_bytes: usize,
+    pub queue_bytes: usize,
+    pub queued: u64,
+    pub dense: u64,
+    pub finished: bool,
+}
+
+struct Frontier<'a> {
+    plan: &'a Monotone,
+    live: usize,
+    stats: MonotoneWork,
+    scratch: Vec<u32>,
+}
+
+impl Monotone {
+    /// For at most d+1 sibling lists and the current child, the
+    /// sum of the list lengths is <= n. Concavity bounds their bits
+    /// by n*(log2(d+1)+2), plus 126 bits per list for rounding.
+    /// During the split one extra parent costs at most 2n+126 bits.
+    pub(in super::super::super) fn new(
+        n: usize,
+        groups: usize,
+        objects: usize,
+        cap: usize,
+    ) -> Self {
+        debug_assert!(groups > 0 && groups <= n && n <= u32::MAX as usize);
+        let depth = width(objects);
+        let bits = n * (4 + width(depth + 1));
+        let limit = 8 * (bits.div_ceil(64) + 2 * (depth + 2));
+        let cap = cap.min(n);
+        Self {
+            groups,
+            limit,
+            dense: cap + cap / 2,
+        }
+    }
+
+    pub(in super::super::super) fn slots(&self) -> usize {
+        self.limit / 4 + self.dense
+    }
+
+    pub(in super::super::super) fn run(
+        &self,
+        index: &Bands,
+        rows: Span,
+        w: &mut Work,
+        out: &mut Sink,
+    ) -> MonotoneWork {
+        debug_assert_eq!(rows.len(), self.groups);
+        let mut frontier = Frontier {
+            plan: self,
+            live: 0,
+            stats: MonotoneWork::default(),
+            scratch: vec![0; self.dense],
+        };
+        let root = Queue::root(self.groups);
+        w.sorted += self.groups as u64;
+        let done = if let Some(projection) = index.branch() {
+            projection.stream((0, 0), rows, root, &mut frontier, w, out)
+        } else {
+            debug_assert!(index.flat().is_some() || index.is_clipped());
+            let edges = index.axis().expand(rows, w);
+            let suffix = Suffix::new(&index.labels, index.clip(), 0);
+            suffix.report(index.starts(), edges, root, &mut frontier, w, out)
+        };
+        debug_assert_eq!(frontier.live, 0);
+        let mut stats = frontier.stats;
+        stats.finished = done;
+        stats.heap_bytes = stats.queue_bytes + frontier.scratch.capacity() * 4;
+        assert!(stats.heap_bytes <= self.slots() * 4);
+        stats
+    }
+}
+
+impl Frontier<'_> {
+    fn open(&mut self, n: usize, w: &mut Work) -> Queue {
+        let list = Queue::new(self.plan.groups, n);
+        self.live += list.bytes();
+        self.stats.queue_bytes = self.stats.queue_bytes.max(self.live);
+        self.stats.queued += n as u64;
+        assert!(self.live <= self.plan.limit);
+        w.buffered += n as u64;
+        list
+    }
+
+    fn release(&mut self, q: Queue) {
+        self.live -= q.bytes();
+    }
+}
+
+impl Projection<'_> {
+    fn stream(
+        &self,
+        position: (usize, u32),
+        rows: Span,
+        owners: Queue,
+        frontier: &mut Frontier,
+        w: &mut Work,
+        emit: &mut Sink,
+    ) -> bool {
+        let (depth, base) = position;
+        debug_assert_eq!(owners.len(), rows.len());
+        let Some(level) = self.tree.levels.get(depth) else {
+            if self.tree.suffix == 0 {
+                let done = owners.values().all(|r| emit(base, r, w));
+                frontier.release(owners);
+                return done;
+            }
+            let edges = self.axis().expand(rows, w);
+            let suffix = Suffix::new(self.suffix, self.clip(), base);
+            return suffix.report(self.packets, edges, owners, frontier, w, emit);
+        };
+        let left = level.child(&rows, false, w);
+        let right = level.child(&rows, true, w);
+        let split = (self.unit() << (self.tree.levels.len() - depth - 1)) as u32;
+        let below = (depth + 1, base);
+        let above = (depth + 1, base + split);
+        if left.is_empty() {
+            return self.stream(above, right, owners, frontier, w, emit);
+        }
+        if right.is_empty() {
+            return self.stream(below, left, owners, frontier, w, emit);
+        }
+        w.sorted += (left.len() + right.len() - rows.len()) as u64;
+        let mut a = frontier.open(left.len(), w);
+        let mut b = frontier.open(right.len(), w);
+        {
+            let mut values = owners.values();
+            level.digits::<false>(rows, w, |_, l, r| {
+                let v = values.next().unwrap();
+                if l {
+                    a.push(v);
+                }
+                if r {
+                    b.push(v);
+                }
+            });
+        }
+        frontier.release(owners);
+        if !self.stream(below, left, a, frontier, w, emit) {
+            frontier.release(b);
+            return false;
+        }
+        self.stream(above, right, b, frontier, w, emit)
+    }
+}

@@ -39,7 +39,7 @@ def requests(rows):
                    tape=sha256(payload).hexdigest()),payload
 
 
-def record(graph,args,*,pin=PIN,role=None,packet=None,checkpoint=None):
+def record(graph,args,*,pin=PIN,role=None,packet=None,checkpoint=None,allowance=None):
     rows=material(graph,args.data)
     n,s=len(rows),len({r[0] for r in rows})
     with tempfile.TemporaryDirectory() as tmp,(args.output/f"{graph}.jsonl").open("x") as fp:
@@ -54,6 +54,9 @@ def record(graph,args,*,pin=PIN,role=None,packet=None,checkpoint=None):
         if checkpoint is not None:
             tag["checkpoint"]=checkpoint
             query=dict(query,TL_SUCCINCT_CHECKPOINT=checkpoint)
+        if allowance is not None:
+            tag["allowance"]=allowance
+            query=dict(query,TL_SUCCINCT_QUERY_BYTES=str(allowance))
         emit(fp,dict(**tag,pin=pin,graph=graph,edges=n,source=digest(ids),
                      unsigned=digest(args.unsigned),moved=digest(args.moved),
                      driver=digest(args.driver)))
@@ -92,7 +95,7 @@ def check(row,base,goal,cap,*,checkpoint=None):
     require(denied<=1 and pending<=t[16] and billed+used<=row["groups"],row)
     extra = 0
     if checkpoint is not None:
-        require(checkpoint in ("callback","remaining"),checkpoint)
+        require(checkpoint in ("callback","remaining","fit"),checkpoint)
         calls,accepted,skip,group=row["events"]
         require(all(type(x)is int and x>=0 for x in row["events"]),row)
         require(accepted<=calls<=accepted+1 and accepted+delivered<=row["rows"],row)
@@ -104,7 +107,7 @@ def check(row,base,goal,cap,*,checkpoint=None):
         extra = int(skip>0)
     else:
         require("events" not in row,row)
-    if checkpoint=="remaining":
+    if checkpoint in ("remaining","fit"):
         state,first,end,maximum,count,upper,floor,active,kept=row["range"]
         require(all(type(x)is int and x>=0 for x in row["range"]),row)
         require(state in (0,1,2),row)
@@ -149,7 +152,7 @@ def moved_reference(graph):
     return info,records
 
 
-def audit(graph,folder,data=None,*,pin=PIN,role=None,packet=None,checkpoint=None):
+def audit(graph,folder,data=None,*,pin=PIN,role=None,packet=None,checkpoint=None,allowance=None):
     info,previous=moved_reference(graph)
     root,prior=(None,None)
     if graph in DUMPS:
@@ -164,6 +167,7 @@ def audit(graph,folder,data=None,*,pin=PIN,role=None,packet=None,checkpoint=None
         require((h["pin"],h["graph"],h["edges"],h["source"])==
                 (pin,graph,info["edges"],info["inputs"]),h)
         require(h.get("role")==role and h.get("packet")==packet and h.get("checkpoint")==checkpoint,h)
+        require(h.get("allowance")==allowance,h)
         require(all(len(bytes.fromhex(h[k]))==32 for k in ("driver","unsigned","moved")),h)
         descriptions=[]
         for mode in LAYOUTS:
@@ -203,6 +207,9 @@ def audit(graph,folder,data=None,*,pin=PIN,role=None,packet=None,checkpoint=None
                 require((receipt["order"],receipt["source"],receipt["image"],receipt["matches"])==
                         (order,src,image["length"],desc["hits"]),receipt)
                 cap=GRANT-(3<<20)-32*desc["hits"]-(1+int(signed))*image["length"]
+                if allowance is not None:
+                    require(type(allowance) is int and 0<allowance<=cap,receipt)
+                    cap=allowance
                 require(receipt["scratch"]==cap and receipt["grant"]==GRANT,receipt)
                 for goal in desc["goals"]:
                     for window in (("refund",) if signed else ("off","refund")):
@@ -219,9 +226,16 @@ def audit(graph,folder,data=None,*,pin=PIN,role=None,packet=None,checkpoint=None
                             x,y=batch["eager"]["offer"],batch[policy]["offer"]
                             require((x[0],x[4:7])==(y[0],y[4:7]),key)
                             if y[7]:
-                                if checkpoint=="remaining" and batch[policy]["range"][0]==1:
+                                if checkpoint in ("remaining","fit") and batch[policy]["range"][0]==1:
                                     upper,floor=batch[policy]["range"][5:7]
-                                    require(x[7] and y[1]<=upper<=floor<=x[1],key)
+                                    require(y[1]<=upper<=floor,key)
+                                    if x[7]:
+                                        require(floor<=x[1],key)
+                                    else:
+                                        # A smaller reservation can fit a cap that excludes
+                                        # the whole inverse. The uncapped control must also
+                                        # be checked by the fit study.
+                                        require(checkpoint=="fit" and allowance and x[9],key)
                                 else:
                                     require(x[7] and x[1]==y[1],key)
                         if prior and not signed and role is None:

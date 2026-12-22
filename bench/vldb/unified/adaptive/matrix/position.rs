@@ -7,6 +7,8 @@ mod cycles;
 mod fit;
 mod mask;
 mod prefix;
+mod product;
+pub(in crate::adaptive) use product::{FactorCost, Partition};
 mod repair;
 mod shape;
 #[cfg(test)]

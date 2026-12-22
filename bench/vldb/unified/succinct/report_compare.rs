@@ -25,6 +25,7 @@ enum Checkpoint {
     Group,
     Callback,
     Remaining,
+    Fit,
 }
 
 impl Checkpoint {
@@ -34,6 +35,8 @@ impl Checkpoint {
             (Self::Callback, "quarter") => "callback-quarter",
             (Self::Remaining, "match") => "remaining",
             (Self::Remaining, "quarter") => "remaining-quarter",
+            (Self::Fit, "match") => "fit",
+            (Self::Fit, "quarter") => "fit-quarter",
             _ => policy,
         }
     }
@@ -41,7 +44,9 @@ impl Checkpoint {
         match self {
             Self::Group => String::new(),
             Self::Callback => format!("\"events\":{:?},", row.events),
-            Self::Remaining => format!("\"events\":{:?},\"range\":{:?},", row.events, row.range),
+            Self::Remaining | Self::Fit => {
+                format!("\"events\":{:?},\"range\":{:?},", row.events, row.range)
+            }
         }
     }
 }
@@ -216,6 +221,17 @@ fn main() -> io::Result<()> {
         }
         (Relation::open(&bytes)?, scratch)
     };
+    // Restrict mutable traversal scratch independently of the reader,
+    // immutable image and reference tape. Never raise the outer grant.
+    let scratch = match std::env::var("TL_SUCCINCT_QUERY_BYTES") {
+        Err(std::env::VarError::NotPresent) => scratch,
+        Ok(s) => s
+            .parse::<usize>()
+            .ok()
+            .filter(|&bytes| bytes > 0 && bytes <= scratch)
+            .ok_or_else(|| invalid("invalid inner scratch allowance"))?,
+        _ => return Err(invalid("invalid inner scratch allowance")),
+    };
     let size = rel.size();
     if length as u64 != size.payload + size.navigation + size.framing + size.replicas
         || req.n as u64 != rel.count(req.order, &[], &mut Work::default())
@@ -238,6 +254,7 @@ fn main() -> io::Result<()> {
         Err(std::env::VarError::NotPresent) | Ok("off") => Checkpoint::Group,
         Ok("callback") => Checkpoint::Callback,
         Ok("remaining") => Checkpoint::Remaining,
+        Ok("fit") => Checkpoint::Fit,
         _ => return Err(invalid("unknown checkpoint policy")),
     };
     let panel = Panel {

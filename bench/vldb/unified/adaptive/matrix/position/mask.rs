@@ -34,6 +34,45 @@ pub(super) fn canonical(lane: &[u8], bits: usize) -> bool {
 }
 
 impl Mask {
+    pub(super) fn join(&mut self, other: Self) {
+        for (a, b) in self.0.iter_mut().zip(other.0) {
+            *a |= b;
+        }
+    }
+
+    pub(super) fn hits(self, other: Self) -> bool {
+        self.0
+            .into_iter()
+            .zip(other.0)
+            .fold(0u64, |seen, (x, y)| seen | (x & y))
+            != 0
+    }
+
+    pub(super) fn split(self, lane: Self) -> [Self; 2] {
+        let mut zero = self;
+        let mut one = self;
+        for i in 0..self.0.len() {
+            zero.0[i] &= !lane.0[i];
+            one.0[i] &= lane.0[i];
+        }
+        [zero, one]
+    }
+
+    /// Pull an unaligned dense row in at most four word-sized pieces.
+    pub(super) fn row(data: &[u8], start: usize, n: usize, w: &mut Work) -> Self {
+        let mut out = Self::default();
+        for (i, word) in out.0.iter_mut().take(n.div_ceil(64)).enumerate() {
+            let lo = start + 64 * i;
+            let width = (n - 64 * i).min(64);
+            let block = &data[lo / 8..(lo + width).div_ceil(8)];
+            w.read_bytes += block.len() as u64;
+            let mut raw = [0; 16];
+            raw[..block.len()].copy_from_slice(block);
+            *word = (u128::from_le_bytes(raw) >> (lo % 8)) as u64 & (u64::MAX >> (64 - width));
+        }
+        out
+    }
+
     pub(super) fn insert(&mut self, i: usize) {
         self.0[i / 64] |= 1u64 << (i % 64);
     }
@@ -134,6 +173,28 @@ impl<'a> Runs<'a> {
         canonical(bits, self.n)
             && bits.iter().map(|x| x.count_ones() as usize).sum::<usize>() == self.labels
             && bit(bits, self.n - 1, &mut Work::default())
+    }
+
+    /// Enumerate nonempty intervals once, in owner order.
+    pub(super) fn visit(self, w: &mut Work, mut emit: impl FnMut(usize, Range<usize>)) {
+        let Some(bits) = self.lane else {
+            let step = self.n / self.labels;
+            for i in 0..self.labels {
+                emit(i, i * step..(i + 1) * step);
+            }
+            return;
+        };
+        let mut boundaries = Mask::default();
+        boundaries.interval(0..self.n);
+        boundaries.filter(bits, true, w);
+        let mut start = 0;
+        let mut owner = 0;
+        while let Some(end) = boundaries.next() {
+            emit(owner, start..end + 1);
+            start = end + 1;
+            owner += 1;
+        }
+        debug_assert_eq!(owner, self.labels);
     }
 
     pub(super) fn owner(self, i: usize, w: &mut Work) -> usize {

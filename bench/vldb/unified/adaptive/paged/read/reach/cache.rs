@@ -228,7 +228,7 @@ impl Survey<'_> {
         epoch: &mut Epoch,
     ) -> io::Result<()> {
         let mut round = Round::default();
-        let mut layer = demands.take(search, epoch.advance, &mut round, &mut t.local);
+        let mut layer = demands.take(search, epoch.advance, &mut round, None, &mut t.local);
         epoch.positions = round.positions.iter().sum();
         let active = epoch.advance;
         let selected = self.hits.into_iter().filter_map(|(leaf, users)| {

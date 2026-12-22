@@ -104,12 +104,25 @@ fn exact_memory_rejection_emits_nothing() {
                 "below threshold"
             )));
     }
-    assert!(!index.sweep(footprint(rows.len())).unwrap().scan(
+    // The ordinary subject order materializes this entire SOP run.
+    // The bounded reader can stream its only predicate in object order.
+    let sweep = index.sweep(footprint(rows.len())).unwrap();
+    assert!(!sweep.source().subjects_first(true, &mut w, &mut |_, _| {
+        panic!("a materialized SOP run exceeds budget")
+    }));
+    let mut seen = 0;
+    assert!(sweep.source().bounded(ORDERS[1], &mut w, &mut |row, _| {
+        assert_eq!(row, [0, 0, seen]);
+        seen += 1;
+        true
+    }));
+    assert_eq!(seen as usize, rows.len());
+    assert!(!index.sweep(footprint(rows.len()) - 1).unwrap().scan(
         ORDERS[1],
         &[],
         1,
         &mut w,
-        &mut |_, _| panic!("a single SOP run exceeds budget")
+        &mut |_, _| panic!("below restore budget")
     ));
 }
 

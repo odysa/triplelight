@@ -4,6 +4,7 @@ mod book;
 pub(super) use book::Book;
 mod query;
 
+use super::super::bits::RowPath;
 use super::{malformed, width, Bands, Bits, Code, Decoder, Encoder, Head, Matrix, Work};
 use std::io;
 
@@ -180,6 +181,17 @@ impl Bands {
 impl<'a> Clip<'a> {
     pub(super) fn new(starts: &'a Bits, high: &'a Matrix, tail: &'a Tail) -> Self {
         Self { starts, high, tail }
+    }
+    pub(super) fn flag_label(&self, code: usize, path: &mut RowPath<'a>) -> usize {
+        let (q, bit) = self.tail.book.join(code);
+        if self.tail.book.split(q).1 {
+            path.residue(&self.tail.bits, self.tail.start, bit != 0);
+        }
+        q
+    }
+    pub(super) fn split_digit(&self, q: usize) -> (usize, Option<(&'a Bits, usize)>) {
+        let (x, pair) = self.tail.book.split(q);
+        (x, pair.then_some((&self.tail.bits, self.tail.start)))
     }
     pub(super) fn capacity(&self) -> usize {
         self.tail.book.capacity()
