@@ -328,3 +328,46 @@ fn reject_shifted_gaps_crossing_group_cuts_even_with_a_valid_checksum() {
         }
     }
 }
+
+#[test]
+fn clipped_prefix_recovers_its_interval_and_rejects_malformed_metadata() {
+    let clipped = u64::from_le_bytes(*CLIPPED);
+    let flat = u64::from_le_bytes(*MAGIC);
+    let sample = 1 | (1 << 10) | (1 << 20);
+    // A single row with labels 0,1,2. q is 0,0,1. The first two
+    // labels alone supply the final digit.
+    let good = [
+        clipped, flat, 3, 1, 1, 1, 0, 1, 1, 0, 1, 3, 0, 1, sample, 0, 1, sample, 4, sample, 2,
+        sample,
+    ];
+    let index = framed(&good).unwrap();
+    assert_eq!(index.count([0, 1, 2], &[], &mut Work::default()), 3);
+    for (at, value) in [
+        (1, clipped),
+        (1, u64::from_le_bytes(*FOREST)),
+        (1, u64::from_le_bytes(*FORKS)),
+        (2, u64::MAX),
+        (3, 4),
+        (11, 2),
+        (11, 4),
+        (15, u64::MAX),
+        (15, 2),
+        (15, 1),
+        (16, 2),
+        (17, 0),
+        (18, 8),
+        (19, 0),
+        (20, 4),
+        (21, 0),
+    ] {
+        let mut changed = good;
+        changed[at] = value;
+        assert!(framed(&changed).is_err(), "slot {at}: {value}");
+    }
+    for n in 0..good.len() {
+        assert!(framed(&good[..n]).is_err());
+    }
+    let mut extra = good.to_vec();
+    extra.push(0);
+    assert!(framed(&extra).is_err());
+}

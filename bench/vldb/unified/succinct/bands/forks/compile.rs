@@ -1,7 +1,7 @@
 //! Every boundary between adjacent unequal codes in one PS row is
 //! exactly one binary fork, at their first different bit. Thus one
 //! histogram prices all prefix depths, including byte-aligned metadata.
-use super::super::{plan, Code, Orientation};
+use super::super::{plan, terminal::Book, Code, Orientation, StreamKind, Terminal};
 mod paths;
 use super::{ternary, width, Bands, Bits, Level, Ternary, Tree, Work};
 
@@ -134,8 +134,15 @@ impl Bands {
         input: Vec<u32>,
         starts: Bits,
         objects: usize,
-    ) -> (bool, impl FnOnce() -> Self) {
-        Self::prepare(input, starts, objects, Orientation::Ternary(None), false)
+        terminal: Option<Terminal>,
+    ) -> (StreamKind, impl FnOnce() -> Self) {
+        Self::prepare(
+            input,
+            starts,
+            objects,
+            terminal.map_or(Orientation::Ternary(None), Orientation::Terminal),
+            false,
+        )
     }
 
     fn prepare<C: Code>(
@@ -144,22 +151,38 @@ impl Bands {
         objects: usize,
         policy: Orientation,
         allow_paths: bool,
-    ) -> (bool, impl FnOnce() -> Self) {
+    ) -> (StreamKind, impl FnOnce() -> Self) {
         let n = input.len();
         let bits = width(objects);
         let rows = starts.ones();
-        let nested = matches!(policy, Orientation::Ternary(_));
+        let nested = matches!(policy, Orientation::Ternary(_) | Orientation::Terminal(_));
         let (sizes, rights) = if nested {
             ternary::profile(&input, &starts, bits)
         } else {
             (plan::sizes(&input, &starts, bits), Vec::new())
         };
-        let depth = match policy {
-            Orientation::BranchPrice | Orientation::Ternary(None) => quote(&sizes, &rights).1,
-            Orientation::BranchDepth(d) | Orientation::Ternary(Some(d)) => d.min(bits),
-            _ => bits,
+        let (alternative, depth) = match policy {
+            Orientation::BranchPrice | Orientation::Ternary(None) | Orientation::Terminal(_) => {
+                quote(&sizes, &rights)
+            }
+            Orientation::BranchDepth(d) | Orientation::Ternary(Some(d)) => (0, d.min(bits)),
+            _ => (0, bits),
         };
-        (depth != 0, move || {
+        let clip = match policy {
+            Orientation::Terminal(mode) => Book::select(&input, objects, alternative, mode),
+            _ => None,
+        };
+        let shape = if clip.is_some() {
+            StreamKind::Clipped
+        } else if depth == 0 {
+            StreamKind::Flat
+        } else {
+            StreamKind::Projected
+        };
+        (shape, move || {
+            if let Some(book) = clip {
+                return Self::assemble_clip(input, starts, objects, book);
+            }
             if depth == 0 {
                 return Self::assemble(input, starts, bits, 0, true);
             }

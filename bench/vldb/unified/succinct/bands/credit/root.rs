@@ -39,7 +39,7 @@ impl Bands {
         if slots > 1 << 16
             || objects > 1 << 31
             || self.edges() > u32::MAX as usize
-            || !(self.flat().is_some() || self.is_forked())
+            || !(self.flat().is_some() || self.is_forked() || self.is_clipped())
             || !(mode.accounts() || mode == WindowMode::Off)
         {
             return None;
@@ -48,7 +48,7 @@ impl Bands {
         Some(RootSlots {
             index: self,
             space: Space::new(words),
-            mode: if self.scalar_floor(width(domain)) == 0 {
+            mode: if self.is_clipped() || self.scalar_floor(width(domain)) == 0 {
                 WindowMode::Off
             } else {
                 mode

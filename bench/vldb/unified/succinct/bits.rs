@@ -2,6 +2,7 @@
 //! true PS ranks. The second uses MSD ordering for numeric range descent.
 use super::image::{malformed, Decoder, Encoder};
 mod build;
+mod clipped;
 pub(super) use build::Code;
 mod fold;
 pub(super) use fold::Fold;
@@ -677,13 +678,28 @@ impl Matrix {
         w: &mut Work,
         emit: &mut dyn FnMut(usize, usize, usize, &mut Work) -> bool,
     ) -> bool {
+        self.matching(a, b, w, &mut |label, left, right, w| {
+            debug_assert_eq!((left.len(), right.len()), (1, 1));
+            emit(label, left.start, right.start, w)
+        })
+    }
+
+    /// Numeric order of common symbols, retaining the entire range of
+    /// occurrences in either operand, including repeated prefixes.
+    pub(super) fn matching(
+        &self,
+        a: Span,
+        b: Span,
+        w: &mut Work,
+        emit: &mut dyn FnMut(usize, Span, Span, &mut Work) -> bool,
+    ) -> bool {
         fn visit(
             layers: &[Bits],
             a: Span,
             b: Span,
             base: usize,
             w: &mut Work,
-            emit: &mut dyn FnMut(usize, usize, usize, &mut Work) -> bool,
+            emit: &mut dyn FnMut(usize, Span, Span, &mut Work) -> bool,
         ) -> bool {
             if a.is_empty() || b.is_empty() {
                 return true;
@@ -694,8 +710,7 @@ impl Matrix {
                 visit(tail, az, bz, base, w, emit)
                     && visit(tail, ao, bo, base + (1 << tail.len()), w, emit)
             } else {
-                debug_assert_eq!((a.len(), b.len()), (1, 1));
-                emit(base, a.start, b.start, w)
+                emit(base, a, b, w)
             }
         }
         debug_assert!(!self.lsd);

@@ -6322,3 +6322,115 @@ python3 -B bind_check.py --panel binding --graph drain
 python3 -B bind_check.py --panel reserve --graph drain
 python3 -B -m unittest test_bind_check
 ```
+
+## A80 shorten the final object digit in physical order
+
+A77 clips a predicate matrix that is partitioned from the least
+significant digit. In the object matrix the most significant digit
+comes first, so numeric intervals in a prefix alphabet can be
+scattered across the final plane. A80 chooses pairs whose **reversed
+prefix residues** are consecutive. This permits one compact final
+plane and preserves numeric traversal without an object-sized map.
+
+```text
+Before   PS rows -> b stable full MSD planes -> terminal ordinal
+
+After    PS rows -> b−1 stable full MSD planes -> prefix ordinal
+                                                |         |
+                                           singleton    pair
+                                                |         |
+                                                |   local final digit
+                                                +-----> terminal ordinal
+```
+
+Let `O` be the object alphabet, `b=ceil(log₂ O)`, `K=2^(b−1)`
+and `C=min(K,64)`. The candidate requires `O≥3` and
+`R=ceil((O−K)/(K/C))<C`. For each block of `C+R` adjacent labels,
+emit `C` ordered prefixes. A prefix with local number `i` receives
+two consecutive labels exactly when the reversal of its `log₂ C`
+bits falls in `[t,t+R)`. The others receive one. The last block can
+end early. At most `K` high prefixes are needed. Store transformed
+digits `(q,bit)` with the first of a pair or a singleton receiving
+bit zero. Lexicographic order is preserved and every label maps to
+one distinct code. For direct translation, a 128-bit mask of
+first-label positions maps a local ordinal to its prefix by popcount.
+A 64-bit mask of paired prefixes maps a prefix back to the first
+local ordinal. Both are derived from `O,t`.
+
+### Why just one interval works
+
+After the high planes have been stably partitioned, the leading
+sort key is the reversal of the low `log₂ C` prefix bits. All
+positions with the optional digit therefore lie in one contiguous
+interval. The two bounding positions are recoverable from at most
+six rank operations each. Start at coordinate zero and follow the
+corresponding low-bit residue through the last `log₂ C` high
+planes. Skipping the earlier planes is valid because all their
+positions are still present before those final partitions.
+
+Partition only this interval by the optional digit. Outside the
+interval every terminal position is fixed. Within it, ordinary
+rank and select in local coordinates give both directions. For
+ordered expansion apply the original high-digit traversal and split
+each paired leaf by one local rank interval. Intersection now
+retains the full high-prefix spans on both sides. Each prefix
+contributes one or two possible matches, found by intersecting the
+presence of each digit. This also handles two adjacent objects in
+one PS row. Reverse ownership inverts the optional local partition
+first. No query constructs another relation.
+
+### Exact minimization in this family
+
+A histogram of edge frequencies modulo `C+R` suffices to price
+every `t`. Let `H_t` be the weight of the paired residues. Including
+the PS row bitmap, new magic and a word for `t`, the exact object
+charge is `b V(n) + V(H_t) + 16` with the A63 vector cost.
+Minimizing `H_t` minimizes bytes by monotonicity. The price policy
+uses an existing ternary or flat candidate on ties. Work is
+`O(n+C²)` beyond ordinary construction for pricing, remapping,
+and shifting the final payload in place. The last plane is built
+in full before trimming, so construction admission remains based on
+the original full cost. At most 128 histogram counters and a few
+machine words of resident codebook state fit the previous metadata
+allowance. Reopening reads only the compact final plane. The standard
+framing and sample checks also reject an unsupported tag, invalid
+last prefix, set padding or a nonexistent final member.
+
+`TL_SUCCINCT_TERMINAL=price` activates the candidate on the stream
+builder or on an ordinary unsigned `TL_SUCCINCT_AXIS=ternary-price`
+build without a forest. `force` chooses the lightest legal interval
+even on a byte loss. `first` and `last` are fixed-placement controls.
+Unsupported shapes leave the prior construction in place. The image
+magic is `TLSUCC22`, followed by the existing support descriptor and
+data. The object body stores `t`, row starts, high matrix and final
+plane. In this revision clipped images support all six orders and
+the direct A79 source cursors. Object-window gathering and bulk
+transport decline the new shape. Their fallback costs matter.
+
+### A finite worst-case certificate
+
+For `2²⁸<O≤305,877,616` the period is 64 and `1≤R≤9`. For each R
+enumerate the legal windows. Count how many times each local label
+in the block belongs to a pair, using the position of the label
+**after** inserting the extra members. For R=9, the maximum is
+18 among 56 windows. For each smaller R the fraction is no larger.
+This finite arithmetic check runs in the Rust tests. Every edge
+therefore participates in at most `9/28` of the windows. By summing
+over edges and averaging, the lightest interval contains at most
+`floor(9n/28)` edges under any frequency distribution.
+
+For `n=1,253,567,798` this bounds the final plane at 402,932,506
+positions. Relative to `30V(n)` the object ceiling falls by at least
+119,620,568 bytes including the extra header. At `O≤2²⁸` the prior
+flat shape already saves one entire plane. Under the A75 support
+and census assumptions the **conditional image ceiling** becomes
+8,597,784,792 bytes, or 11,683,962,214 with the same dictionary and
+manifest allowance. The actual graph can have much cheaper ternary
+projections. This arithmetic does not imply that a measured image
+will shrink at all.
+
+Reversed wavelet codes, alphabetic variable lengths and rank/select
+navigation are established. See the prior-work discussion at A75.
+The narrower experimental question is how much capacity a repeated
+alphabetic block can recover subject to a single addressable terminal
+interval, constant-size translation and a distribution-free bound.

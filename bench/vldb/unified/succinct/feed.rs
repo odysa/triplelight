@@ -2,7 +2,8 @@
 //! POS fixes the scatter boundaries. SPO fills each interval in PSO order.
 //! The two input readers and the two completed matrices are never co-live.
 use super::{
-    bits::SupportRanks, image::Encoder, Alphabet, Bands, Bits, Fold, Matrix, O_LIMIT, P_LIMIT,
+    bands::Terminal, bits::SupportRanks, image::Encoder, Alphabet, Bands, Bits, Fold, Matrix,
+    O_LIMIT, P_LIMIT,
 };
 use crate::contract::Size;
 use std::io::{self, Read, Write};
@@ -26,6 +27,7 @@ fn invalid(reason: &'static str) -> io::Error {
 pub struct Builder {
     n: usize,
     s: usize,
+    terminal: Option<Terminal>,
 }
 
 #[derive(Debug)]
@@ -37,6 +39,7 @@ pub struct Receipt {
     pub groups: usize,
     pub alphabet: [usize; 3],
     pub projected: bool,
+    pub clipped: bool,
     pub size: Size,
     pub inventory: Option<InventoryCost>,
 }
@@ -52,6 +55,7 @@ impl Builder {
         Ok(Self {
             n: distinct,
             s: subject_bound.min(distinct),
+            terminal: Terminal::requested(),
         })
     }
 
@@ -87,7 +91,7 @@ impl Builder {
         }
         let plan = Inventory::collect(self.n, format, pos()?)?;
         let rows = plan.scatter(self.n, self.s, spo()?)?;
-        rows.emit(plan, output)
+        rows.emit(plan, output, self.terminal)
     }
 }
 
@@ -200,7 +204,12 @@ struct Rows {
 }
 
 impl Rows {
-    fn emit(self, plan: Inventory, out: &mut dyn Write) -> io::Result<Receipt> {
+    fn emit(
+        self,
+        plan: Inventory,
+        out: &mut dyn Write,
+        terminal: Option<Terminal>,
+    ) -> io::Result<Receipt> {
         let Self {
             subjects,
             labels,
@@ -219,7 +228,7 @@ impl Rows {
             }),
         );
         debug_assert_eq!(marks.ones(), m);
-        let (projected, finish) = Bands::plan_marked(stream, marks, alphabet[2]);
+        let (shape, finish) = Bands::plan_marked(stream, marks, alphabet[2], terminal);
         let fold = std::env::var("TL_SUCCINCT_PIVOT").ok().and_then(|mode| {
             Fold::requested(
                 &mode,
@@ -229,7 +238,7 @@ impl Rows {
             )
         });
         let ranks = SupportRanks::requested(m, fold.map_or(alphabet[1], Fold::low_alphabet));
-        let mut writer = Encoder::basic(out, n, m, projected, ranks, fold)?;
+        let mut writer = Encoder::basic(out, n, m, shape, ranks, fold)?;
         for ids in [subjects, plan.predicates, plan.objects] {
             Alphabet::write_sorted(ids, &mut writer)?;
         }
@@ -253,7 +262,8 @@ impl Rows {
             distinct: n,
             groups: m,
             alphabet,
-            projected,
+            projected: shape == super::bands::StreamKind::Projected,
+            clipped: shape == super::bands::StreamKind::Clipped,
             size: writer.finish()?,
             inventory: plan.cost,
         })
