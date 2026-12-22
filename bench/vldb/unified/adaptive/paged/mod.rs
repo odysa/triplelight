@@ -14,8 +14,8 @@ pub(super) use read::reach::{
     Tariff,
 };
 pub(super) use read::{
-    batch, degree_join, endpoint_counts, Archive, Batch, DegreePlan, DegreeStats, Join, Query,
-    Schedule, Sharing, Traffic, Witnesses,
+    batch, degree_join, endpoint_counts, retained_scan, Archive, Batch, DegreePlan, DegreeStats,
+    Join, Query, Retain, Schedule, Sharing, Traffic, Witnesses,
 };
 
 use crate::contract::Triple;

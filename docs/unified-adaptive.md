@@ -14398,3 +14398,1897 @@ do
     done
 done
 ```
+
+## Revision 57. Delay a band's first read until its rank can win
+
+The two queues in revision 55 reduce
+many comparisons but require up to
+two pushes per edge. A single queue
+can merge successive wins in a batch.
+That customary solution opens every
+predicate at startup. Under a shared
+budget, just one retained band per
+predicate may already force refusals.
+The experiment below holds the physical
+relation fixed and tests whether the
+queue can also control *when* a band
+must exist.
+
+```text
+Before
+  First endpoint ranks → outer heap → tied endpoints → tail heap
+                             │
+                             └─ retain each row buffer until its next use
+
+Eager control
+  First edge of every predicate → one queue of complete keys
+                                 → emit until the next rival wins
+
+Deferred and Released
+  First endpoint only → one queue of lower bounds and exact keys
+        ├─ uncontested → drain complete local ranks
+        ├─ contested   → read next tail and compare with runner-up
+        └─ done with rank
+              ├─ expose only next endpoint
+              └─ Released drops a finished row band immediately
+```
+
+Tournament and loser-tree merging are
+established techniques. [Kuhrt et al.](https://www.wild-inter.net/publications/kuhrt-seeger-wild-graefe-2025.pdf#page=8)
+describe the runner-up along a winner's
+path. [ClickHouse](https://github.com/ClickHouse/ClickHouse/blob/master/src/Core/SortCursor.h#L707-L758)
+detects batches by comparing against
+the next eligible child. We use linear
+per-row comparison as the eager control.
+The experiment here combines withheld
+endpoint tails, early release of completed
+bands and an input-derived upper
+bound on live allocations. It does not
+rely on a new claim about batch merging.
+
+### One queue for unknown and known tails
+
+We compare five [plans](../bench/vldb/unified/adaptive/query/scan/broad.rs)
+on the same image. Turns charges one
+push per edge and Combined uses the
+two queues, both from revision 55.
+Batch, Deferred and Released use the
+[new scheduler](../bench/vldb/unified/adaptive/query/scan/broad/runs.rs).
+Only multi-predicate, endpoint-first
+orders require such scheduling. For
+one predicate, PSO and POS the new
+arms retain Turns. All other fallback
+conditions of revision 55 still apply.
+
+Consider a complete scan of N edges.
+The K predicate indices i increase
+in predicate ID order. For a stream
+whose next first endpoint is x and
+whose next second endpoint is y, let
+a *pending rank* be a queue key
+(x, None, i). A ready tail has key
+(x, Some(y), i), with None strictly
+before any Some, including Some(0).
+The distinction needs a tag, so every
+64-bit RDF ID remains usable.
+
+* For SPO and OPS, only pending ranks
+  are needed. Order by (x,i). A winning
+  rank can emit all its tails in order
+  because the predicate already decides
+  between equal first endpoints.
+* For SOP and OSP, a pending rank is a
+  strict lower bound on its next output.
+  Remove the minimum key and remember
+  the next queue key as a fixed bound.
+  Open the winner's rank if pending.
+  If another stream has the same x,
+  compare each ready tail against that
+  bound. Put a losing tail back as a
+  ready key, without reading it again.
+  Otherwise emit the tail immediately.
+* At a rank boundary, continue on the
+  same stream when its next pending
+  key precedes the bound. Otherwise
+  queue that key. With no competitor
+  left, drain the stream. Released can
+  also discard a completed row band
+  at this boundary.
+
+At each emission the candidate precedes
+every competitor's lower bound, hence
+every competitor's true key. When
+two pending ranks tie on x, opening
+one can lose immediately. Such a pop
+counts as empty. Each turns a pending
+rank into a ready tail. A popped ready
+tail must emit, since all competitors
+are bounded below by their queue keys.
+Progress follows, including at maximal
+IDs. A cancelled query returns before
+looking up another row.
+
+### Work bounds
+
+Let R count maximal constant-predicate
+runs in the **output**. Batch has a
+complete candidate per active stream.
+After removing its minimum, it emits
+until that predicate would lose to
+the fixed runner-up. Thus each pop is
+exactly one maximal run and it pushes
+exactly R times. All queues finish empty.
+
+As in revision 55, U counts distinct
+(predicate, first endpoint) pairs.
+For SOP and OSP, C counts edges whose
+first endpoint occurs in at least two
+predicates. Set C = 0 for SPO and OPS.
+In the two delayed arms a rank is queued
+pending at most once and each contested
+edge can be queued ready at most once.
+Writing H for pushes, B for productive
+pops and E for empty pops gives
+
+```text
+R ≤ B ≤ B + E = H ≤ U + C ≤ 2N.
+```
+
+This never exceeds Combined's pushes.
+It can exceed Batch's or Turns' pushes
+when predicates alternate. In the
+four-predicate maximal-ID test every
+queue can have the same first and
+second endpoints. Discovering their
+first tails takes four empty pops in
+SOP and OSP even though only four
+rows will be emitted. Every insertion,
+including an unresolved rank, charges
+one sorted and one buffered entry.
+The additional scheduler work is
+O(N + H log K) with O(K) state.
+
+### Peak storage from intervals
+
+Only Released enforces the following
+bound, and only on the four competing
+orders. For subject-major schedules,
+assign each eligible band its closed
+interval of subject IDs from the first
+to the last rank in that band. The
+weight is 4(m+h) bytes for m slots and
+h subjects. Direct singletons and
+oversized groups use zero weight.
+For object-major schedules use the
+whole predicate's closed interval
+of object IDs. Its weight is 8 ceil(F/64)
+for F boundary bits from revision 55.
+
+Let L(x) sum the interval weights
+covering ID x and let M be its maximum.
+A band opens only after its first rank
+wins the queue, or inside a run when
+that rank is no larger than any rival.
+In either case its first ID is globally
+minimal among pending endpoints.
+A retained band at that moment must
+have started by x and must still have
+an endpoint at least x. The latter
+holds because the [cursor](../bench/vldb/unified/adaptive/bands/ordered.rs)
+drops a forward buffer at the end of
+its last rank and releases reverse
+state at predicate exhaustion. Thus
+every simultaneous allocation is
+covered by L(x). A fresh buffer has
+exact capacity, because none is grown
+across a forward band boundary.
+
+Consequently the peak charged array
+space is at most min(M, budget).
+A budget at least M must admit every
+eligible allocation. The sufficient
+bound need not be tight. Overlapping
+closed endpoints, including multiple
+predicates at one x, can drain in
+sequence. A whole group may also
+decline a link word exceeding 32 bits,
+regardless of the budget. Neither
+queue capacity nor allocator behavior
+is included in M. Released pays an
+additional width read per transition
+between subject ranks and can allocate
+many more bytes cumulatively.
+
+The [independent model](../bench/vldb/unified/adaptive/frontier_check.py)
+sorts raw triples in each competing
+order to count R, and computes L by
+adding positive weight at each first
+ID and negative weight at the integer
+after the last ID. Python integers
+allow that successor even at the
+largest RDF term. The [driver](../bench/vldb/unified/adaptive/frontier_panel.py)
+uses the same packet, exact sorted
+row oracle, fold, mirrored scheduling
+and admission counters as revision 55.
+[Small controls](../bench/vldb/unified/adaptive/query/scan/broad/tests.rs)
+test cancellation, ties, all term
+extremes and a 192-byte bound whose
+eligible allocations all fail at 191.
+
+### Evidence
+
+The [replay test](../bench/vldb/unified/adaptive/test_frontier.py)
+covers 44 case, layout and budget
+combinations, 12,760 independently
+checked queries and 25,520 timed calls.
+For the 28 cases shared with revision
+55 the images, raw inputs and packets
+match exactly. All 3,248 prior Turns
+and Combined query records also match
+in every earlier deterministic field.
+The five plans use a 16 MiB cap unless
+a smaller budget is specified.
+
+Of 124 complete orders requiring a
+merge, Released pushes strictly fewer
+keys than Combined in 70. It exceeds
+Turns in 18. It lowers refusals against
+Combined in exactly two, SPO and SOP
+of the interleaved test at 16,384 bytes.
+In this set no Released scan increased
+refusals relative to Combined. Only
+the absolute interval bound is proved.
+
+For the [million-row mixture](../bench/vldb/unified/adaptive/evidence/frontier-mixture-anchors-v57.jsonl.gz),
+the following values sum one visit of
+each complete order. Times are totals
+of the six timers, separately for
+each mirrored pass. Cumulative bytes
+count every band allocation over
+the six calls. Only the three new
+plans measure empty pops directly.
+
+| Plan | Pushes | Empty pops | Sorted entries | Cumulative B | Pass 1 ms | Pass 2 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Turns | 4,000,000 | — | 7,000,000 | 3,193,560 | 453.46 | 421.55 |
+| Combined | 2,327,917 | — | 5,327,917 | 3,193,560 | 286.39 | 276.52 |
+| Batch | 1,287,635 | 0 | 4,287,635 | 3,193,560 | 320.18 | 321.34 |
+| Deferred | 1,798,991 | 507,296 | 4,798,991 | 3,193,560 | 320.13 | 335.16 |
+| Released | 1,798,991 | 507,296 | 4,798,991 | 12,281,048 | 318.63 | 320.56 |
+
+Raw output order predicts exactly
+1,287,635 predicate runs. The two
+delayed arms split these runs into
+1,291,695 productive pops. Peak band
+capacity remains 1,056,256 bytes in
+all five arms. Including cursor and
+queue storage gives 1,103,360 bytes.
+All but Released charge 784,764,030
+logical reads plus scratch writes in
+bytes. Released adds 799,744 width
+reads. With [4 KiB](../bench/vldb/unified/adaptive/evidence/frontier-mixture-small-v57.jsonl.gz)
+the two delayed arms and Combined
+each refuse 1,513 allocations. Batch
+refuses 1,561. The smaller queue counts
+do not suffice to improve either local
+time against Combined under either cap.
+
+More concentrated pressure isolates
+what the bound does buy. These counts
+sum the six complete queries. Peaks
+refer only to band buffers. Traffic
+combines logical reads and writes.
+The [apart input](../bench/vldb/unified/adaptive/evidence/frontier-apart-wide-v57.jsonl.gz)
+has 64 predicates with disjoint support
+intervals. The [interleaved input](../bench/vldb/unified/adaptive/evidence/frontier-stair-wide-v57.jsonl.gz)
+has 16 predicates with overlapping
+supports and 128 disjoint subject
+bands. Both use forced width 10.
+
+| Input and budget B | Plan | Pushes | Peak B | Refusals | Traffic B | Passes ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| [Apart 4096](../bench/vldb/unified/adaptive/evidence/frontier-apart-fit4-v57.jsonl.gz) | Combined | 131,072 | 4,096 | 0 | 42,624,576 | 12.97 / 16.94 |
+| Apart 4096 | Batch | 256 | 4,096 | 126 | 53,642,268 | 19.15 / 19.27 |
+| Apart 4096 | Deferred | 256 | 4,096 | 0 | 42,624,576 | 12.35 / 14.31 |
+| [Interleaved 16384](../bench/vldb/unified/adaptive/evidence/frontier-stair-fit16-v57.jsonl.gz) | Combined | 459,520 | 16,384 | 210 | 785,144,466 | 225.45 / 231.07 |
+| Interleaved 16384 | Batch | 512 | 16,384 | 240 | 852,365,856 | 281.51 / 249.29 |
+| Interleaved 16384 | Deferred | 512 | 16,384 | 210 | 785,144,466 | 222.08 / 216.58 |
+| Interleaved 16384 | Released | 512 | 16,384 | 0 | 314,649,248 | 75.30 / 72.51 |
+| [Interleaved 16383](../bench/vldb/unified/adaptive/evidence/frontier-stair-short16-v57.jsonl.gz) | Released | 512 | 1,536 | 384 | 1,175,415,200 | 386.00 / 364.14 |
+
+The one-byte difference straddles
+the per-band size itself. All 128
+bands fall back in each forward order.
+For [apart without anchors](../bench/vldb/unified/adaptive/evidence/frontier-apart-raw96-v57.jsonl.gz)
+the object-side bound is 96 bytes.
+At that cap an OPS scan refuses 63
+eager carry arrays but none under
+Deferred. On the [ontology](../bench/vldb/unified/adaptive/evidence/frontier-ontology-anchors-v57.jsonl.gz)
+Released reduces peak band capacity
+from 57,344 to 32,444 bytes, with
+higher cumulative allocation. On
+[fully alternating predicates](../bench/vldb/unified/adaptive/evidence/frontier-weave-wide-v57.jsonl.gz),
+Deferred's 65,536 empty pops erase
+all queue savings against Combined.
+
+These are local training controls.
+Timing on this shared host illustrates
+tradeoffs without establishing speed
+at 100 million rows. Combined remains
+a valuable control wherever allocation
+pressure is low and predicates overlap.
+
+### Reproduction
+
+The source pin is
+`afba669e96c227f10327b097f335d08bdb52a799`.
+The macOS panel binary SHA-256 is
+`1039aa62086ccca74c5e0e557ac81b224a2e399a047fb287b82f191ae4a3ae8b`.
+Use the receipt revision for replay,
+the source pin for new measurements
+and the registered dumps of revision
+52. Each run keeps a 15 GiB reserve.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_frontier.py
+for ledger in "$d"/evidence/frontier-*-v57.jsonl.gz
+do
+    python3 -B "$d/frontier_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel58"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+capture_frontier() {
+    local label="$1" layout="$2" budget="$3" name file
+    shift 3
+    for name in "$@"
+    do
+        file="$new/frontier-$name-$label-v57.jsonl"
+        nice -n 15 python3 -B "$d/frontier_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --layout "$layout" --budget "$budget"
+        python3 -B "$d/frontier_panel.py" "$file" --replay
+    done
+}
+capture_frontier anchors anchors 16777216 mixture ontology citations dense shared disjoint ragged overflow extreme
+capture_frontier bands bands 16777216 ontology citations shared disjoint ragged
+capture_frontier one one 16777216 citations dense shared ragged overflow
+capture_frontier wide wide 16777216 citations dense shared ragged overflow apart stair weave stacks
+capture_frontier zero anchors 0 citations shared ragged overflow
+capture_frontier fit4 wide 4096 apart
+capture_frontier short4 wide 4095 apart
+capture_frontier fit16 wide 16384 stair
+capture_frontier short16 wide 16383 stair
+capture_frontier raw96 bands 96 apart
+capture_frontier woven wide 4096 weave stacks
+capture_frontier small anchors 4096 mixture ontology citations shared ragged
+```
+
+## Revision 58. Enumerate both sides of dense bands from the same image
+
+The dense loss in revision 55 raises
+a question about the interpretation of
+one physical occurrence stream. Its
+existing boundaries tell us how many
+elements a segment contains. Can a
+reader exploit that count to skip
+rank probes and construct a smaller
+transpose **without changing the image**?
+
+```text
+Before
+  Ordered subject scan → one temporary link per occupied cell
+  Ordered object scan  → one local rank probe per occupied cell
+
+After
+  Same occurrences, terminal words, directories and inverse tags
+     ├─ subject band
+     │    ├─ complete → emit every target in order
+     │    ├─ few holes → link missing targets per subject
+     │    └─ other → retain occupied links or stripe fallback
+     └─ object segment and hole discovery
+          ├─ complete → infer consecutive ranks
+          ├─ probe bound wins → find successive rank gaps
+          └─ other → read local ranks in sequence
+```
+
+A full chunk can be reconstructed
+from its cardinality and universe in
+[partitioned Elias–Fano](https://pages.di.unipi.it/rossano/assets/pdf/papers/SIGIR14.pdf#page=5).
+Variants of the [k²-tree](https://users.dcc.uchile.cl/~gnavarro/ps/spire13.3.pdf#page=5)
+encode regions full of ones. The
+contribution tested here is narrower.
+From a stationary format we derive
+a per-segment probe bound that serves
+both inverse enumeration and forward
+scratch construction. No priority is
+claimed for complements, closure by
+cardinality, or gap search itself.
+
+### A resettable gap count
+
+Let h be the number of occupied subject
+ranks in the band, accounting for a
+short final band. Consider one target
+with n sorted, distinct local ranks in
+[0,h). Let d = h − n. The reader knows
+h and n before probing any local ranks.
+If d = 0, all ranks are implied. If
+
+```text
+0 < d ceil(log2(n+1)) < n
+```
+
+the Search plan uses the following
+[transition](../bench/vldb/unified/adaptive/bands/ordered/gaps.rs).
+Otherwise read each rank exactly once
+and derive the intervening gaps by
+subtraction. For h ≤ 1024 all costs
+in this decision fit a machine word.
+
+Maintain a suffix of m unconsumed
+slots and its possible domain [r,h).
+Initially m = n and r = 0. Write v[j]
+for its j-th slot. The excess
+
+```text
+e[j] = v[j] − r − j,        0 ≤ j < m
+e[m] = h − r − m
+```
+
+is nonnegative and nondecreasing by
+strict order. The terminal value is
+virtual. If it is zero, emit [r,h)
+and finish. Otherwise find the first
+positive excess j by binary search on
+the m physical slots. Start with
+v[m] = h and remember the last rank
+that moved the upper bound. This
+retains v[j] without another read.
+
+Exactly [r,r+j) is present before the
+first gap. Exactly [r+j,v[j]) is then
+absent. Consume j slots and continue
+at r = v[j]. Even j = 0 consumes at
+least one absent rank. With j = m the
+gap is a trailing one and all slots
+have been consumed. This partitions
+the whole domain, with both the present
+and absent substreams in rank order.
+The possibilities for a cut halve
+up to rounding at each comparison,
+so the number of local probes is at
+most d ceil(log2(n+1)). The decision
+above makes that strictly less than n.
+A repeated probe of one slot is still
+charged in full. The three regimes use
+constant state for a suspended segment.
+
+The proof assumes the same trusted
+images as revision 55. A corrupted
+producer that placed duplicate ranks
+in a segment could falsify the
+inference. The experiment needs valid
+set-valued RDF and does not certify
+such producers.
+
+### Which direction uses which side?
+
+The inverse [cursor](../bench/vldb/unified/adaptive/bands/ordered.rs)
+keeps the carry logic of revision 55
+and emits the present intervals. In
+subject order the [transpose](../bench/vldb/unified/adaptive/bands/ordered/scatter.rs)
+knows M slots and T distinct targets
+for a complete band before visiting
+any segment. It takes one of four paths.
+
+* With h = 1, iterate targets directly.
+* With D = hT − M = 0, all T targets
+  are present in every row. Neither
+  terminal words nor local ranks are
+  needed to build links.
+* If 0 < D < M, use D links for missing
+  cells. Segment ends are found in
+  descending physical order, reading
+  each intersected terminal word once.
+  For each target, prepend its ordinal
+  to every absent row. No row contributes
+  twice in the same target. Its resulting
+  list therefore increases strictly.
+  To emit a row, walk its T ordinals
+  and skip each linked ordinal once.
+* Otherwise build M occupied links as
+  in revision 55.
+
+For L links the head array and slots
+cost 4(h+L) bytes. Link admission
+requires both enough free capacity
+and bit_length(L) + bit_length(T−1) ≤ 32.
+Either failure leaves the original
+stripe path available. When D < M,
+the complemented walk visits hT = M+D
+cells to produce M outputs. At most D
+links are consumed. With a complete
+scan and positive admission, substituting
+D reduces logical link reads **and**
+writes from 4(h+2M) to 4(h+2D) bytes
+each. Inferring a complete band removes
+all those transfers, plus the terminal
+word reads. Each avoided local rank
+probe saves 8b logical bytes for b bit
+planes. Cache behavior and wall time
+are separate questions.
+
+These bounds compare groups admitted
+in the same way. If only the smaller
+representation fits, a scan can spend
+more on scratch than the old stripe
+fallback. Under partial budgets,
+growing and retaining buffers across
+groups also affects later admissions.
+No per-query dominance is assumed.
+
+### Fixed ablations and verification
+
+The [four plans](../bench/vldb/unified/adaptive/query/scan/broad.rs)
+keep the two queues of revision 55.
+Combined retains occupied lists and
+literal rank reads. Rectangles infers
+complete bands and complete inverse
+segments. Missing adds missing-cell
+lists and skips complete segments
+during hole discovery. Search adds
+the gap transition in both directions.
+All image construction, size and
+ordinary prefix fallbacks are unchanged.
+Extra cursor fields count toward queue
+capacity even on the control. Logical
+rank counters cover admitted dense and
+sparse scans. Stripe fallback has its
+own reads, outside those counters.
+
+The [model](../bench/vldb/unified/adaptive/dense_check.py)
+groups raw subject ranks by target.
+It locates contiguous gaps by adjacent
+differences and counts comparisons of
+Python's bisect on the predicted cut
+indices. This needs no rank decoder.
+The model predicts both directions'
+exact probe and link counts, forward
+scratch writes and the change in read
+traffic under equal fallback. The
+[driver](../bench/vldb/unified/adaptive/dense_panel.py)
+uses the same 58 queries, direct sorted
+row comparisons and mirrored separate
+timings as revision 55. Its caps are
+zero and 16 MiB. At the local limit of
+one million rows the latter covers
+the allocation bound of revision 55.
+
+The [small tests](../bench/vldb/unified/adaptive/bands/ordered/tests.rs)
+cover all nonempty three-by-three
+relations, every nonempty subset of
+each height through twelve, every
+band width, both codecs and unaligned
+boundaries. One group of 16 subjects
+and 32,768 objects omits one subject
+per object. An occupied list needs
+19 + 15 bits, a missing list 16 + 15.
+At 131,136 bytes the latter fits
+exactly. One byte less forces fallback.
+Each optimized direction reads 131,072
+local ranks for 491,520 edges.
+
+### Evidence
+
+The [replay](../bench/vldb/unified/adaptive/test_dense.py)
+checks 48 combinations, 11,136 queries
+checked row by row against sorted
+triples, and 22,272 timed calls. On the 28
+earlier combinations the images, raw
+sources and trace hashes match.
+Every earlier deterministic field of
+the 1,624 Combined calls matches
+revision 55 except control memory.
+The larger cursor adds 32 bytes per
+lane in the measured 64-bit build.
+In the 128-predicate mixture the
+largest queue and cursor allocation
+is now 51,200 bytes, up from 47,104.
+
+Each table entry sums logical reads
+and band scratch writes, in bytes.
+Each of the six orders contributes
+one unbound scan. The hole patterns
+use forced width 10. The other rows
+use the original anchor policy.
+All receive a 16 MiB band budget.
+
+| Input | Combined | Rectangles | Missing | Search |
+| --- | ---: | ---: | ---: | ---: |
+| [Full](../bench/vldb/unified/adaptive/evidence/dense-dense-anchors-v58.jsonl.gz) | 50,077,485 | 18,564,909 | 18,564,909 | 18,564,909 |
+| [Isolated holes](../bench/vldb/unified/adaptive/evidence/dense-pinhole-wide-v58.jsonl.gz) | 131,626,341 | 131,033,541 | 120,852,789 | 26,996,949 |
+| [Streaks](../bench/vldb/unified/adaptive/evidence/dense-streak-wide-v58.jsonl.gz) | 123,395,988 | 122,837,508 | 113,885,892 | 26,012,292 |
+| [Endpoint holes](../bench/vldb/unified/adaptive/evidence/dense-edges-wide-v58.jsonl.gz) | 131,451,243 | 121,744,923 | 102,476,187 | 27,743,067 |
+| [Stripes](../bench/vldb/unified/adaptive/evidence/dense-striped-wide-v58.jsonl.gz) | 74,155,926 | 74,155,926 | 72,955,206 | 72,955,206 |
+| [Threshold](../bench/vldb/unified/adaptive/evidence/dense-break-wide-v58.jsonl.gz) | 38,292,369 | 38,292,369 | 35,899,185 | 22,890,225 |
+| [Overflow](../bench/vldb/unified/adaptive/evidence/dense-rescue-anchors-v58.jsonl.gz) | 136,091,721 | 136,091,721 | 166,971,609 | 97,765,593 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/dense-ontology-anchors-v58.jsonl.gz) | 61,929,510 | 61,929,510 | 61,929,510 | 61,929,510 |
+| [Citations](../bench/vldb/unified/adaptive/evidence/dense-citations-anchors-v58.jsonl.gz) | 276,719,763 | 276,719,763 | 276,719,763 | 276,719,763 |
+| [Mixture](../bench/vldb/unified/adaptive/evidence/dense-mixture-anchors-v58.jsonl.gz) | 784,764,030 | 784,764,030 | 784,764,030 | 784,764,030 |
+
+Across all 288 unbound order and case
+combinations, Search reduces probes
+in 117, links in 45 and traffic in
+108 against Combined. It increases
+traffic in none of these controls.
+Sixty-six scans improve on Missing
+alone. A skipped rank lookup at zero
+bit width saves no logical bytes,
+which explains the ontology's 8,460
+fewer probes with equal traffic.
+
+On the full matrix one forward scan
+falls from 9,851,799 bytes to 3,541,911.
+This crosses the
+[original stripe cost](../bench/vldb/unified/adaptive/evidence/sweep-dense-anchors-v55.jsonl.gz)
+of 5,202,528. On the 199,945-edge
+isolated-hole case Search infers
+14,820 ranks from complete segments,
+then uses 11,652 probes for 1,184,850
+remaining ranks over the six orders.
+Forward transposes need 588 links,
+down from 599,835. At height 128,
+the threshold case skips ranks with
+15 holes, but uses direct decoding
+at 16, where 16 × 7 = 112 is exactly
+the segment length.
+
+The next table reports peak band
+capacity across six orders and the
+sum of their six timers in milliseconds
+for each mirrored pass. Both controls
+share the same larger cursor.
+
+| Input | Combined peak B | Search peak B | Combined ms | Search ms |
+| --- | ---: | ---: | ---: | ---: |
+| Full | 32,832 | 128 | 12.67 / 12.52 | 8.49 / 8.87 |
+| Isolated holes | 793,852 | 4,868 | 25.28 / 24.32 | 14.20 / 13.86 |
+| Streaks | 744,444 | 54,276 | 22.64 / 23.66 | 15.18 / 15.13 |
+| Endpoint holes | 793,392 | 5,328 | 23.83 / 20.34 | 13.78 / 14.37 |
+| Stripes | 448,768 | 349,952 | 12.75 / 12.28 | 14.14 / 13.62 |
+| Threshold | 232,324 | 32,892 | 6.91 / 6.83 | 5.52 / 5.95 |
+| Overflow | 480 | 131,136 | 47.50 / 57.88 | 49.95 / 52.67 |
+| Ontology | 57,344 | 57,344 | 18.21 / 18.21 | 18.24 / 18.22 |
+| Citations | 131,072 | 131,072 | 59.27 / 58.20 | 57.75 / 59.29 |
+| Mixture | 1,056,256 | 1,056,256 | 233.87 / 224.49 | 242.66 / 228.07 |
+
+On twelve scans Search avoids a
+fallback. The [zero-budget full case](../bench/vldb/unified/adaptive/evidence/dense-dense-zero-v58.jsonl.gz)
+uses no dynamic link storage. For
+overflow under both anchor and
+[forced width](../bench/vldb/unified/adaptive/evidence/dense-rescue-wide-v58.jsonl.gz)
+layouts, six newly admissible
+forward scans increase peak band
+space. Missing without gap search
+also raises traffic on these six.
+The aggregate traffic advantage of
+Search in that case does not establish
+a latency advantage in both passes.
+
+In the striped case the mask excludes
+seven residues out of sixteen.
+Search makes no fewer rank probes.
+The smaller transpose still walks all
+candidate targets, and both passes
+are slower. Both real training sets
+and the million-row mixture have
+unchanged traffic. The technique
+addresses a density-dependent loss
+and gives no evidence of faster
+sparse scans at larger scale.
+
+### Reproduction
+
+The source pin is
+`79e1fbb6b79f2b282c1b0e51b4077236f9d80ba1`.
+The macOS panel binary SHA-256 is
+`459d1994a63a3ef5d17041a02905bd040acd54fb74c4a22d890562d4c2d91d9b`.
+Use the receipt revision for replay,
+the source pin for new measurements
+and the registered dumps of revision
+52. Each run keeps a 15 GiB reserve.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_dense.py
+for ledger in "$d"/evidence/dense-*-v58.jsonl.gz
+do
+    python3 -B "$d/dense_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel59"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+capture_dense() {
+    local label="$1" layout="$2" budget="$3" name file
+    shift 3
+    for name in "$@"
+    do
+        file="$new/dense-$name-$label-v58.jsonl"
+        nice -n 15 python3 -B "$d/dense_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --layout "$layout" --budget "$budget"
+        python3 -B "$d/dense_panel.py" "$file" --replay
+    done
+}
+capture_dense anchors anchors 16777216 mixture ontology citations dense shared disjoint ragged overflow extreme pinhole streak edges striped rescue break
+capture_dense bands bands 16777216 ontology citations shared disjoint ragged pinhole striped
+capture_dense one one 16777216 citations dense shared ragged overflow
+capture_dense wide wide 16777216 citations dense shared ragged overflow pinhole streak edges striped rescue break
+capture_dense zero anchors 0 citations shared ragged overflow dense pinhole rescue
+capture_dense none wide 0 dense pinhole rescue
+```
+
+## Revision 59. Let a live predicate hold its competitors' mask
+
+The previous dense shortcut changes
+no logical bytes on the two training
+graphs. In a sparse predicate, most
+endpoint ranks may have very short
+tails. Then even revision 55 can visit
+a heap once per result. This experiment
+changes the temporary representation
+of the next ranks in a multi-predicate
+scan. It keeps both compressed axes
+and the single band payload intact.
+
+```text
+Before
+  All next first endpoints → heap of (ID, predicate rank)
+                             → emit ordered tails
+
+After
+  First ID or new ID interval → far heap ────────┐
+  Same interval successor     → low-ID rows ────┤
+       └─ nonempty group of up to 64 predicates   │
+            ├─ direct mask or                     ├─ compare two minima
+            └─ offset to one predicate's slot     │
+  Minimum group → detach its 64-bit mask ────────┘
+                    └─ emit ordered tails, reusing freed slots
+```
+
+[BitMat](https://ceur-ws.org/Vol-401/iswc2008pd_submission_16.pdf#page=1)
+encodes RDF with bit matrices.
+[TripleBit](https://www.vldb.org/pvldb/vol6/p517-yuan.pdf#page=6)
+uses a blocked ID–predicate bitmap
+to find the predicates of a given
+subject or object. [Radix heaps](https://www.princeton.edu/~alaink/Orf467F11/AhujaRadixHeap.pdf#page=1)
+exploit integer priorities,
+[Eiffel](https://www.usenix.org/system/files/nsdi19spring_saeed_prepub.pdf#page=5)
+tracks bucket occupancy with bitmaps,
+and
+[Lucene's BooleanScorer](https://github.com/apache/lucene/blob/main/lucene/core/src/java/org/apache/lucene/search/BooleanScorer.java)
+batches matching lists by document
+window and can collect through a bit
+set. These are substantial precedents.
+The narrower question here is whether
+the **current live predicates** can hold
+all masks of a temporary ID–predicate
+relation, while an ordered scan frees
+a mask before its first member needs
+a new position.
+
+### The two minima
+
+Number K predicate streams in ID
+order starting at zero. A lane i
+offers one next endpoint x at a time.
+For power-of-two W write q(x) = floor(x/W)
+and r(x) = x mod W. Place each lane's
+first rank in a heap ordered by (x,i).
+After a rank drains, send its next
+rank to that heap only on a quotient
+change. Call a successor within the
+same quotient a follower. Represent
+it by bit i of temporary row r(x).
+
+At all times every follower shares
+one quotient. Initially none exists.
+A quotient cannot be left until
+every pending key in it has been
+popped. When the last key in the
+old quotient drains, every row is
+free before any successor can enter
+a new quotient as a follower. Hence
+the low row number identifies its
+endpoint within the active quotient,
+even when IDs have arbitrarily large
+gaps. The implementation uses no
+successor beyond the largest u64.
+
+Take the smaller of heap and temporary
+minima. This yields the same next
+(x,i) as the single outer heap of
+revision 55. Predicate-middle order
+drains that lane's whole tail.
+Predicate-last order with a tie
+first gathers all lanes for x and
+then merges their tails in the same
+inner queue as before. All new
+first endpoints are strictly larger
+than x. Induction therefore recovers
+the same order, including ties and
+the sequence of band admissions.
+Predicate-first orders and isolated
+predicates bypass both queues. The
+[shared merge](../bench/vldb/unified/adaptive/query/scan/broad/merge.rs)
+supports cancellation at any emitted
+row and preserves the prefix and
+range fallback of revision 55.
+
+### Who owns a live mask?
+
+Divide predicate ranks into groups
+g = floor(i/64). Within low endpoint
+row r and group g use one bit per
+active follower. A group summary marks
+each occupied (r,g). The direct arm
+stores every possible 64-bit mask.
+The [owner arm](../bench/vldb/unified/adaptive/query/scan/broad/window.rs)
+allocates one such word per predicate.
+
+On the first insertion into (r,g),
+use the slot of that predicate i.
+Store i mod 64 in a one-byte address
+at (r,g). The high bits of the slot
+number are already g. Further inserts
+OR their bits into that slot. Distinct
+live groups cannot share an owner.
+The owner belongs to the group and
+each predicate has just one offered
+rank. An address need only be valid
+while its occupancy bit is set.
+
+The delicate case is reuse. A member
+can win, advance and offer another
+follower before the group's remaining
+members have emitted anything. As soon
+as the smallest temporary row x is
+no larger than the heap's first ID,
+detach its lowest group into one
+held word and clear that group's
+occupancy. From this moment no lane
+can insert another key at x. All
+earlier first IDs have drained and
+the next support within each lane is
+strictly increasing. Thus the held
+word is final. Its owner may reuse
+the old slot immediately upon winning.
+The lowest bit still competes with
+heap predicates of the same x. Once
+all its bits drain, take the next
+group, or the next row.
+
+A premature detach can lose this
+property. If a heap lane still at 10
+can advance to 12, a temporary group
+at 12 must accept it even if that
+group is already smallest among
+followers. [Tests](../bench/vldb/unified/adaptive/query/scan/broad/window.rs)
+cover this order, reuse of an owner's
+slot while the old group is held,
+u64 boundaries and repeated transitions
+across the 64 and 4,096 lane thresholds.
+
+### Exact cost of the additional representation
+
+Use G = ceil(K/64), Z = ceil(G/64)
+and U = 1 if Z > 1, zero otherwise.
+For each row keep Z group summary
+words and, if U = 1, one summary of
+those words. A row presence vector
+and one scalar root identify the next
+occupied low ID. The two alternatives
+allocate the following **extra** bytes
+beyond the original heap capacities.
+
+```text
+S = 8W(Z+U) + W/8
+Direct = S + 8WG
+Owner  = S + WG + 8K
+```
+
+The difference 7WG − 8K can be
+negative with a short window and
+many dense predicate groups. The
+[driver](../bench/vldb/unified/adaptive/owner_panel.py)
+compares Direct1024, Owner64,
+Owner1024 and Owner4096 against
+Combined. Each dynamic table has
+its own limit of 1 MiB. Reject before
+allocation when this is exceeded or
+Z > 64. The fallback is Combined.
+Even without the table the two
+standard heaps, all live cursors
+and their band arrays are charged.
+For example the boundary for the
+tested 4,096-row direct allocation
+is 1,920 predicates. The next group
+would require 1,049,088 bytes.
+This direct width is a unit test,
+outside the timed plans.
+
+Let H count (x,i) pairs, T count
+competing tails submitted to the
+inner heap and R count distinct
+(q(x),i) pairs. Exactly R head
+positions reach the heap. The
+remaining F = H − R positions use
+the table. Combined submits H + T
+positions to heaps. The new arms
+submit R + T. Every placement counts
+toward sorted and buffered work
+in either case. Band links are
+additional as before. With bounded
+table depth, the new queue work is
+O(H + (R+T) log K) after allocation.
+This bound says nothing about the
+benefit of the replacement when R
+is close to H or ties dominate.
+
+### Independent traffic check
+
+Among followers count distinct (x,g)
+cells C, distinct (x,floor(g/64))
+pairs J and distinct rows X. Let A
+count rows whose last group detaches
+while a larger temporary row is live.
+Let B be the extra allocation above,
+and O equal 1 for the owner variant
+and 0 for the direct variant. The
+additional logical bytes are
+
+```text
+reads  = 8(2F + C + 2X + A + U(J+C)) + OF
+writes = B + 8(F + 2C + 2X + 2UJ) + OC
+```
+
+Each occupied cell receives one
+initial mask write. Further members
+read and update, and detaching reads
+the mask once. This gives F mask
+reads and F writes. Compact addresses
+add one byte read per mask read and
+one byte write per new cell. The
+group directory reads at each follower
+insert and cell detach, writing twice
+per cell. Each row sets and clears
+one occupancy bit. A further read
+finds the next occupied row exactly
+A times. With multiple directory
+words, their summary is read at J
+first contacts and C detaches, and
+written twice per occupied word.
+B includes vector initialization.
+Heap traffic retains its separate
+event charge. These are logical
+array accesses, without estimates of
+hardware cache misses or register
+and scalar traffic.
+
+The [raw model](../bench/vldb/unified/adaptive/owner_check.py)
+constructs same-quotient transitions
+u → v between consecutive support
+labels of each predicate. At x the
+condition counted by A holds when
+some transition has u < x < v.
+There is one more possibility in
+predicate-middle order. If x has
+multiple follower groups, the scan
+can already have advanced all lanes
+up through the last member of the
+penultimate group before detaching
+the final one. Any such lane offering
+another follower makes the condition
+true. No later lane can do so by
+the time of detachment. Predicate-last
+order gathers all competing heads
+before advancing any of them. An
+[independent set simulation](../bench/vldb/unified/adaptive/test_owner.py)
+checks this distinction directly.
+
+### Evidence
+
+The [replay](../bench/vldb/unified/adaptive/test_owner.py)
+checks 43 input, layout and budget
+combinations. Each of 12,470 reader
+queries is verified against sorted
+triples, followed by 24,940 separate
+timed calls in two directions.
+Thirty-two combinations share revision
+57's exact input, image and packet
+hashes. All 1,856 common Combined
+records preserve earlier deterministic
+counters, apart from the independently
+checked 32-byte cursor increase in
+revision 58.
+
+Of 124 complete orders requiring a
+merge, Owner1024 reduces heap pushes
+in 116 and at least halves them in 65.
+Owner64 reduces them in 116 and
+Owner4096 in 112. Direct1024 and
+Owner4096 each decline four scans
+on the capacity fixture. Owner1024
+fits all 124. It uses less dynamic
+table space than Direct1024 in the
+120 admitted by both, and reduces
+logical traffic against it in 40.
+Each admitted split adds 208 bytes
+of fixed queue state in this build.
+The single-predicate
+[citations case](../bench/vldb/unified/adaptive/evidence/owner-citations-anchors-v59.jsonl.gz)
+requires none of these queues.
+
+The tables below sum the four
+endpoint-first full scans with
+the standard anchors and 16 MiB band
+budget. Traffic combines logical
+reads, band writes and mask writes.
+Full logical ordering work remains
+unchanged even when the number of heap
+operations falls.
+
+| Input | Combined pushes | Owner1024 pushes | Combined traffic B | Owner1024 traffic B |
+| --- | ---: | ---: | ---: | ---: |
+| [Mixture](../bench/vldb/unified/adaptive/evidence/owner-mixture-anchors-v59.jsonl.gz) | 2,327,917 | 1,269,305 | 523,176,020 | 562,234,054 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/owner-ontology-anchors-v59.jsonl.gz) | 209,857 | 58,711 | 41,286,340 | 52,145,746 |
+| [Skew](../bench/vldb/unified/adaptive/evidence/owner-skew-anchors-v59.jsonl.gz) | 2,428,640 | 1,541,988 | 194,316,220 | 296,241,940 |
+| [7,777 predicates](../bench/vldb/unified/adaptive/evidence/owner-many-anchors-v59.jsonl.gz) | 373,296 | 155,540 | 11,255,678 | 17,736,134 |
+| [16,385 predicates](../bench/vldb/unified/adaptive/evidence/owner-capacity-anchors-v59.jsonl.gz) | 786,480 | 327,700 | 23,715,390 | 37,355,382 |
+| [Distant IDs](../bench/vldb/unified/adaptive/evidence/owner-distant-anchors-v59.jsonl.gz) | 262,144 | 262,144 | 17,559,378 | 17,604,914 |
+| [Shared](../bench/vldb/unified/adaptive/evidence/owner-shared-anchors-v59.jsonl.gz) | 622,976 | 393,472 | 93,473,728 | 99,455,154 |
+| [Apart](../bench/vldb/unified/adaptive/evidence/owner-apart-anchors-v59.jsonl.gz) | 131,072 | 256 | 22,820,736 | 33,587,072 |
+| [Alternating](../bench/vldb/unified/adaptive/evidence/owner-weave-anchors-v59.jsonl.gz) | 196,608 | 65,792 | 5,636,992 | 9,063,324 |
+
+| Input | Extra dynamic B, Direct1024 / Owner1024 | Combined ms | Direct1024 ms | Owner1024 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Mixture | 24,704 / 11,392 | 167.76 / 167.91 | 156.99 / 155.83 | 161.19 / 160.34 |
+| Ontology | 16,512 / 9,384 | 12.90 / 12.92 | 13.85 / 13.93 | 13.46 / 14.08 |
+| Skew | 1,024,128 / 211,848 | 216.12 / 259.90 | 240.70 / 238.53 | 190.47 / 261.84 |
+| 7,777 predicates | 1,024,128 / 211,848 | 35.03 / 29.18 | 19.56 / 19.05 | 19.60 / 19.13 |
+| 16,385 predicates | declined / 443,528 | 72.53 / 73.24 | 71.36 / 71.98 | 48.99 / 59.54 |
+| Distant IDs | 24,704 / 11,384 | 16.12 / 15.94 | 16.79 / 17.41 | 17.16 / 17.08 |
+| Shared | 16,512 / 9,856 | 27.23 / 27.18 | 24.92 / 25.07 | 24.44 / 25.30 |
+| Apart | 16,512 / 9,856 | 11.18 / 12.10 | 10.57 / 11.34 | 11.71 / 11.81 |
+| Alternating | 16,512 / 9,856 | 8.14 / 7.60 | 6.97 / 6.93 | 6.49 / 6.57 |
+
+The two numbers in each timing column
+are totals for the mirrored passes.
+These local timers are diagnostic.
+The capacity row's declined direct
+allocation runs Combined. Skew places
+one predicate at every subject and
+one of 7,776 others at every second
+subject. The other 7,777-predicate
+case has just eight subjects shared
+by all predicates. The different
+behavior at equal predicate count
+shows why K alone is inadequate.
+
+In the skew case, all 886,652 followers
+at width 1,024 occupy separate rows
+and cells. Detaching one never finds
+another temporary row already present.
+The extra arrays touch 101,925,720
+logical bytes, and Owner1024 is faster
+in only one pass. In the ontology
+both passes are slower despite a
+large reduction in queue pushes.
+Direct1024 also uses fewer logical
+bytes and less time than Owner1024
+in both passes of the mixture. The
+more compact representation can cost
+more traffic because of its owner
+lookups. Distant IDs force one distinct
+quotient per support label. They save
+no heap operations and pay to initialize
+the table anyway.
+
+Thus the owner invariant addresses
+table size and admission, without
+establishing a general throughput
+win. The next question is how to
+avoid the table for singleton rows
+while retaining its ordered ties.
+
+### Reproduction
+
+The source pin is
+`8a3422206bacb53580e461edc2cc61e3c17846cb`.
+The macOS panel binary SHA-256 is
+`affd0969a2a4f6216561dcaff9fbf7683bfd10fc83c5873c09d4ba3f75236833`.
+Use the receipt revision for replay,
+the source pin for new measurements
+and the registered dumps of revision
+52. Each run keeps a 15 GiB reserve.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_owner.py
+for ledger in "$d"/evidence/owner-*-v59.jsonl.gz
+do
+    python3 -B "$d/owner_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel60"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+capture_owner() {
+    local label="$1" layout="$2" budget="$3" name file
+    shift 3
+    for name in "$@"
+    do
+        file="$new/owner-$name-$label-v59.jsonl"
+        nice -n 15 python3 -B "$d/owner_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --layout "$layout" --budget "$budget"
+        python3 -B "$d/owner_panel.py" "$file" --replay
+    done
+}
+capture_owner anchors anchors 16777216 mixture ontology citations dense shared disjoint ragged overflow extreme skew many capacity distant boundary apart stair weave stacks
+capture_owner bands bands 16777216 ontology citations shared disjoint ragged
+capture_owner one one 16777216 citations dense shared ragged overflow
+capture_owner wide wide 16777216 citations dense shared ragged overflow apart stair weave stacks
+capture_owner zero anchors 0 citations shared ragged overflow many boundary
+```
+
+## Revision 60. Order one endpoint row at a time
+
+The skew control of revision 59 has
+a striking property. Every temporary
+row has one member, and no larger
+row is pending when that member wins.
+The full occupancy table is expensive
+even when nearly empty. Can its cells
+be replaced by links in existing
+cursor state? Can the run of endpoints
+itself certify when a single scalar
+row will suffice?
+
+```text
+Before
+  Follower → one occupied endpoint / predicate-group pair
+           → mask stored at a live predicate slot
+
+After
+  Follower → attach to the row through an idle cursor field
+             ├─ first open row → scalar head and tail
+             └─ overlapping rows → low-ID descriptor array
+  Winning row → detach before any of its lanes advances
+                ├─ ordered → consume links in order
+                └─ unordered → one shared set of predicate bits
+  Next predicate → compete with the far heap as in revision 59
+```
+
+Bucket queues with occupancy summaries
+are established, as in [Eiffel](https://www.usenix.org/system/files/nsdi19-saeed.pdf#page=5).
+Intrusive lists, sorting selected buckets
+and detecting ordered inputs are also
+standard. The experiment concerns a
+specific consequence of distinct RDF
+supports. One position field per lane
+suffices to link all future endpoint
+rows. Exactly one ordering buffer can
+be shared by all unordered rows, and
+the raw endpoint transitions predict
+which rows will bypass it and which
+will avoid the descriptor array.
+
+### Registering future ties
+
+Keep the quotient and far heap of
+revision 59. A [cursor](../bench/vldb/unified/adaptive/query/scan/broad.rs)
+tracks the ordinal of its next support.
+The [image](../bench/vldb/unified/adaptive/mod.rs)
+and constructor limit a predicate to
+2^32 − 1 slots. The one-past support
+ordinal therefore fits u32. Split the
+old 64-bit field into a u32 ordinal
+and a checked optional u32 link.
+Zero encodes no link. The stored lane
+number is one-based and is bounded by
+262,144. On the measured target this
+does not enlarge the cursor.
+
+A [pending row](../bench/vldb/unified/adaptive/query/scan/broad/chains.rs)
+stores a 64-bit descriptor with head,
+tail and a disorder flag. It holds one
+member initially. For another lane i,
+prepend if i precedes the head,
+otherwise append. Mark disorder if the
+append places i after a larger tail.
+The lane cannot already be on the list.
+Each insertion needs exactly one new
+link from the prepended member or the
+previous tail. The new tail has none.
+The checked installation rejects an
+occupied link. Following it consumes
+and clears it. The cursor may then be
+reused for another rank.
+
+When x is minimal across both queues,
+detach its **entire row** before deciding
+the predicate tie with the heap.
+Every rank inserted subsequently is
+strictly greater than x. The relative
+order of members already linked can
+never change by later additions.
+Induction shows that this order is
+increasing exactly when no arrival
+was interior to the range of earlier
+arrivals. Any inversion persists and
+a list with no inversions drains
+directly. Before returning a member,
+read and clear its link if one exists.
+
+For disorder, first traverse the list
+into one bit set indexed by predicate.
+A two-level summary finds the lowest
+remaining group. Reading and clearing
+it yields up to 64 members for ordered
+comparison with the heap. No other
+row can detach before these members
+drain. This makes the bit set reusable,
+with no reset pass. Each predicate's
+local order and the heap tie order are
+identical to Combined. The same early
+cancellation rule applies.
+
+### When is a scalar enough?
+
+One optional descriptor lives in
+fixed queue state. Assign it to the
+first follower arriving when no
+pending row exists. Keep that row
+there until it wins. Followers for
+the same x join it. Every overlapping
+row is stored in the array. The cached
+one can lose to a later insertion.
+Taking the minimum of both sources
+accounts for that case. No migration
+is needed.
+
+Draw a transition u → v for every pair
+of consecutive support labels in one
+lane with the same quotient. At the
+moment just before offering any
+successor of u, the row for u, if
+present, has detached. Another row
+is pending exactly when some earlier
+transition a → b has a < u < b. Thus
+an empty state is equivalent to the
+maximum destination of all earlier
+transitions being at most u. The first
+follower offered at such a u becomes
+the scalar row, including if other
+successors of u will follow. No other
+event can take that slot until the
+next empty state.
+
+The order of transitions at a common
+u is known independently. For predicate
+middle, order by increasing predicate.
+For predicate last, the inner heap
+finishes a lane when it emits that
+lane's last tail. These completions
+sort by (largest tail, predicate).
+These rules determine every arrival
+order from raw triples. They also
+determine which rows require sorting
+and precisely when a spill row has
+a larger pending spill on removal.
+The latter condition uses the same
+strict-crossing rule restricted to
+transitions with spilled destinations.
+The [model](../bench/vldb/unified/adaptive/chains_check.py)
+uses these intervals. Its
+[tests](../bench/vldb/unified/adaptive/test_chains.py)
+instead simulate pending rows with
+ordinary maps and lists.
+
+### Bounds and charge
+
+For K lanes and window width W let
+G = ceil(K/64) and Z = ceil(G/64).
+With W ≤ 4,096 and Z ≤ 64 the extra
+dynamic allocation is
+
+```text
+B = 8W + W/8 + 8(G+Z) ≤ 66,560 bytes.
+```
+
+The descriptor array uses 8W bytes
+and row occupancy W/8. The remaining
+term covers the shared ordering set.
+Its scalar root and the scalar row
+are included in fixed queue control,
+256 additional bytes in this build.
+The earlier 1 MiB limit on these
+arrays still applies. Unsupported
+width or depth never silently discards
+a row. Widths come from the fixed
+plan list and excess depth selects
+Combined. Heap capacities and the
+band budget remain separate.
+
+Let F count followers and X distinct
+follower rows. Let S of those followers
+and R of those rows use the descriptor
+array. A counts spilled rows that
+leave another spilled row pending
+when they detach. D counts members
+of rows rebuilt in the ordering set
+and C their distinct (row, group)
+pairs. The extra logical transfers are
+
+```text
+L = 8(S + 3R + D + 3C) + 8(F − X)
+reads  = L + 8A
+writes = L + B + 4K.
+```
+
+Each array follower reads and writes
+one descriptor. Each spilled row adds
+one detach and two occupancy updates.
+A further read finds the next row
+for each of A advances. Each replayed
+member updates one word. First use
+and release of each group update its
+summary twice and the group word
+is cleared upon release. Each of
+F − X links incurs a four-byte read
+and write on both checked installation
+and consumption. B charges initialization
+and 4K conservatively charges the
+sibling slots even though the high
+half was already zeroed in the old
+ordinal. These logical bytes exclude
+scalar operations and cache effects.
+
+There are D extra positions charged
+to both sorting and buffering, even
+when a bit set performs that ordering.
+D ≤ F. The time bound of revision 59
+therefore still holds. The
+[experiment](../bench/vldb/unified/adaptive/chains_panel.py)
+retains Combined and Owner1024,
+replays every row in Replay1024,
+respects existing order in Chain1024
+and adds the scalar row in Cached1024
+and Cached4096. The first two chain
+variants use the array for every
+pending row.
+### Evidence
+
+The [replay](../bench/vldb/unified/adaptive/test_chains.py)
+checks 46 combinations of input, layout
+and budget. It covers 16,008 calls
+checked against sorted triples and
+32,016 separate timed calls. The 43
+previous combinations preserve the
+earlier image hashes and 4,988
+deterministic Combined and Owner1024
+records. The
+[citations case](../bench/vldb/unified/adaptive/evidence/chains-citations-anchors-v60.jsonl.gz)
+again needs no merge.
+
+In all 136 full scans that merge
+competing lanes, Cached1024 preserves
+Owner1024's heap count and reduces
+its dynamic table size. It adds 48
+fixed bytes relative to Owner1024
+on this build. Traffic falls in 103
+scans and rises in 33. There are
+126 scans with fewer pushes than
+Combined. Exactly 126 use the scalar
+row, including 92 in which it hosts
+every follower. Only 53 rebuild
+any row. Respecting natural order
+reduces traffic in 108 scans against
+forced replay. Adding the scalar
+row then reduces traffic in 126.
+Extending the window to 4,096
+removes further pushes in 56 and
+reduces traffic in none.
+
+Here are four endpoint-first full
+scans summed at the standard anchors
+and 16 MiB band budget. Space is the
+maximum dynamic table size in a
+single call. Traffic includes logical
+reads, band writes and queue writes.
+Owner and Cached abbreviate the
+1,024-wide variants.
+
+| Input | Owner B | Cached B | Combined traffic B | Owner traffic B | Cached traffic B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Skew](../bench/vldb/unified/adaptive/evidence/chains-skew-anchors-v60.jsonl.gz) | 211,848 | 9,312 | 194,316,220 | 296,241,940 | 194,477,900 |
+| [Mixture](../bench/vldb/unified/adaptive/evidence/chains-mixture-anchors-v60.jsonl.gz) | 11,392 | 8,344 | 523,176,020 | 562,234,054 | 574,732,244 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/chains-ontology-anchors-v60.jsonl.gz) | 9,384 | 8,336 | 41,286,340 | 52,145,746 | 50,041,540 |
+| [7,777 predicates](../bench/vldb/unified/adaptive/evidence/chains-many-anchors-v60.jsonl.gz) | 211,848 | 9,312 | 11,255,678 | 17,736,134 | 18,869,470 |
+| [16,385 predicates](../bench/vldb/unified/adaptive/evidence/chains-capacity-anchors-v60.jsonl.gz) | 443,528 | 10,416 | 23,715,390 | 37,355,382 | 39,718,414 |
+| [Large gaps](../bench/vldb/unified/adaptive/evidence/chains-distant-anchors-v60.jsonl.gz) | 11,384 | 8,344 | 17,559,378 | 17,604,914 | 17,594,786 |
+
+Skew illustrates the gain available
+from recognizing a serial dependency.
+All 886,652 followers avoid the heap
+and use the scalar row. Extra reads
+are zero. Initializing the arrays
+and charging four bytes per lane adds
+40,420 bytes of writes per order.
+Traffic for Replay1024, Chain1024
+and Cached1024 falls in turn from
+307,969,356 to 251,223,628 and
+194,477,900 bytes. At the other
+extreme, large gaps produce zero
+followers and still pay initialization.
+The mixture rebuilds 791,065 members,
+and even Cached1024 spends 12,498,190
+bytes more than Owner1024.
+
+The [unordered input](../bench/vldb/unified/adaptive/evidence/chains-unordered-anchors-v60.jsonl.gz)
+further separates storage and order.
+The scalar row receives all followers
+in SPO and SOP. Of 131,327 members
+per order, none require rebuilding
+in SPO and all require it in SOP.
+The [reverse input](../bench/vldb/unified/adaptive/evidence/chains-reverse-anchors-v60.jsonl.gz)
+rebuilds none across all four orders.
+The [crossing input](../bench/vldb/unified/adaptive/evidence/chains-crossing-anchors-v60.jsonl.gz)
+uses the scalar row for only 128
+of 32,896 followers despite rebuilding
+none. These are independent decisions.
+
+Time is a local diagnostic. The skew
+pair was 233.95 / 255.56 ms for
+Combined, 285.35 / 235.44 ms for
+Owner1024 and 284.84 / 210.64 ms
+for Cached1024. With 7,777 predicates
+the same three pairs were 33.19 /
+31.44, 21.41 / 21.04 and 24.06 /
+23.90 ms. The 256-byte fixed queue
+increase, preserved heap capacity
+and extra ordering work remain costs.
+No policy is selected for production.
+
+### Reproduction
+
+The source pin is
+`98d8a8b930f1004c8874a3db8f351c9c18bd1f32`.
+The macOS panel binary SHA-256 is
+`2bf419eff1a91fc144fe003f6a208e5711672a36808397cd4ffe16d481d67985`.
+Use the receipt revision for replay,
+the source pin for new measurements
+and the registered dumps of revision
+52. Each run keeps a 15 GiB reserve.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_chains.py
+for ledger in "$d"/evidence/chains-*-v60.jsonl.gz
+do
+    python3 -B "$d/chains_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel61"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+capture_chains() {
+    local label="$1" layout="$2" budget="$3" name file
+    shift 3
+    for name in "$@"
+    do
+        file="$new/chains-$name-$label-v60.jsonl"
+        nice -n 15 python3 -B "$d/chains_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --layout "$layout" --budget "$budget"
+        python3 -B "$d/chains_panel.py" "$file" --replay
+    done
+}
+capture_chains anchors anchors 16777216 mixture ontology citations dense shared disjoint ragged overflow extreme skew many capacity distant boundary apart stair weave stacks unordered reverse crossing
+capture_chains bands bands 16777216 ontology citations shared disjoint ragged
+capture_chains one one 16777216 citations dense shared ragged overflow
+capture_chains wide wide 16777216 citations dense shared ragged overflow apart stair weave stacks
+capture_chains zero anchors 0 citations shared ragged overflow many boundary
+```
+
+## Revision 61. Wait behind the first losing triple
+
+The previous six revisions work within
+one restored bidirectional relation.
+Here the index is the external grid.
+The [reader](../bench/vldb/unified/adaptive/paged/read/merge.rs)
+can already read this image once per
+full order. A strip with a single
+late row can still reserve 24 bytes
+for every row in the strip. The
+number of waiting rows also understates
+the cost when many partly consumed
+buffers are live. This revision asks
+how much of that allocation can be
+recovered without changing a byte
+of the file or predicting the workload.
+
+```text
+Before
+  Heap of subtree descriptors and suspended strips
+    └─ first losing key → reserve a full VecDeque of triples
+
+After
+  Heap of keys, file positions and stable cell numbers
+    ├─ closed cell → span and upper corner
+    └─ ready cell → one continuation starting after the heap key
+
+  First key to lose
+    ├─ determines the number of queued successors
+    ├─ fixes the maximum reverse distance in the strip box
+    └─ pays for exactly those successor codes
+```
+
+The [new scan](../bench/vldb/unified/adaptive/paged/read/residual.rs)
+handles an unprojected TLGRID01
+archive with multiple strips, no
+prefix or range, ordinary local
+traversal and a batch at least as
+large as the strip cap. Empty or
+single-strip inputs, source-ordered
+pages, projected or screened archives,
+smaller batches and filtered scans
+use the existing reader. Logical
+selection is independent of endpoint
+storage inside a strip. No write,
+new directory or persistent ordinal
+is needed.
+
+### Precedents and question
+
+Order-preserving keys, common prefix
+compression and merging based on
+partial keys have a long history.
+See [Kuhrt et al. on adaptive sorting](https://www.wild-inter.net/publications/kuhrt-seeger-wild-graefe-2025.pdf#page=5).
+Subtracting an ordinal from a strictly
+increasing integer sequence is also
+standard, for example in
+[Pibiri and Venturini on clustered Elias–Fano indexes](https://pages.di.unipi.it/pibiri/papers/TOIS17.pdf#page=10).
+The question here is whether the
+first local tuple that must wait
+certifies one exact allocation for
+every remaining position of that
+strip. This is a forward-only suffix
+with a known count. It does not
+require indexed jumps inside the
+packed buffer.
+
+### Queue invariant
+
+The priority is the query-order key
+followed by file position. A closed
+node contributes its componentwise
+lower corner. An open strip contributes
+its exact first waiting key. The
+root starts at zero. Disjoint visible
+subtrees have distinct positions, so
+the arena slot is never needed to
+break a tie. Expanding a directory
+reveals precisely its children.
+Each child corner bounds all descendant
+keys from below.
+
+Take a winning strip. Let T be
+the minimum competing key, or three
+maximum identifiers when no competitor
+remains. Emit the longest initial run
+with keys at most T. A key equal to
+T is safe because the relation is
+a set. Any competing equal bound
+must be strict at its first actual
+row. Any later local row exceeds T.
+Within this visit, successive keys
+are compared for strict increase and
+checked against all containing digit
+ranges of the leaf descriptor. The
+first key above T becomes the new
+heap key after this visit. This
+gives exactly the original choices
+and push count by induction, including
+a leaf that retires immediately.
+
+The first ontology smoke test caught a
+smaller difference. A fully stalled
+strip fills the legacy queue precisely
+on its last key. The reference stops
+the local visitor there. Letting it
+finish naturally inspected 64 extra
+logical bytes in SPO and 792 in SOP,
+without changing any file read or
+answer. The final reader matches
+the stopping rule. The paired checks
+include local read bytes as well as
+all heap events.
+
+### Suffix proof
+
+Write the leaf box in requested
+order as [l,h]. Let bᵢ = hᵢ − lᵢ + 1.
+For the first blocked key k₀ and
+its f successors k₁ through k_f use
+
+```text
+D(k) = ((h₀−k[0]) b₁ + h₁−k[1]) b₂ + h₂−k[2]
+R(j) = D(kⱼ) − (f−j).
+```
+
+D reverses lexicographic order.
+The maximum contribution from all
+less significant digits is smaller
+than a step in the first differing
+digit. Therefore each successor
+reduces D by at least one. By
+induction D(kⱼ) ≥ f−j and
+0 ≤ R(j+1) ≤ R(j) ≤ R(0).
+The number f is known at the first
+stall from the exact leaf count
+and number already consumed. Charge
+w = ceil(bit_length(R(0))/8) bytes
+for each of the f followers.
+A zero maximum needs no bytes.
+
+Decoding adds back the number of
+required later rows. Repeated division
+by b₂ and b₁ recovers the digits,
+which are subtracted from their
+respective upper corners. A width
+of zero still reconstructs all
+followers. If b₁ and b₂ are rounded
+up to powers of two the same monotone
+proof holds with unused codes.
+Shifts and masks then invert the map.
+This padded bound can be much larger
+than the original. Extents of 2⁶⁴
+are represented by their last digit
+or their bit count. If checked
+calculation of the initial distance
+exceeds 128 bits the entire suffix
+uses 24-byte keys and counts the
+fallback. A singleton never needs
+this calculation. Late binding
+can succeed even when the full
+rectangle exceeds 128 bits.
+
+### Bounds and controls
+
+The old queue on this 64-bit build
+uses a 144-byte heap item and reserves
+24nᵢ bytes on a waiting strip of
+nᵢ rows. Each ready cell now retains
+its entire fᵢ wᵢ allocation until
+the final key is consumed, including
+parts that were already read. Free
+cells carry their own free list
+links. Heap and arena both reach
+the same maximum number of slots.
+For a prefix of the event history
+let C be the common allocated
+capacity, including vacant slots.
+Let A be the set of waiting strips.
+The exact queue sizes in this build
+are
+
+```text
+old = 144 C + Σᵢ∈A 24 nᵢ
+new = 128 C + Σᵢ∈A fᵢ wᵢ.
+```
+
+The new term comprises 40-byte tickets
+and 88-byte cells. Maximum dynamic
+queue size is the maximum of each
+entire expression over time. Separate
+maxima can occur at different events. Since
+wᵢ ≤ 24 and fᵢ < nᵢ, the new queue
+saves at least 16C + 24|A| bytes
+at the same event on this build.
+Separate meters report the 632 bytes
+of fixed queue, staging and ticket
+state, including diagnostics, and
+the maximum temporary child list
+of 80-byte entries. These formulas
+exclude leaf restoration, file buffers,
+allocator overhead and unmeasured
+stack details. Process peak RSS is
+recorded independently. Smaller queues
+need not lower it.
+
+If P is the number of pushes and H
+the maximum live head count, the
+extra order work beyond local scans
+is O(P log(H+1) + N). Each follower
+is encoded and decoded once. Both
+directions are counted at their
+actual width, separately from nominal
+local index reads. Heap and arena
+mutations are represented by events
+and capacity, with no assumption
+about cache traffic.
+
+| Reader | Allocation bound |
+| --- | --- |
+| `disk` | Existing queue with full strip reservation |
+| `disk_indexed` | New cells and raw 24-byte followers |
+| `disk_rectangle` | D(l) |
+| `disk_upper` | D(k₀) |
+| `disk_slack` | D(k₀) − f |
+| `disk_shift` | D(k₀) − f with padded strides |
+
+The [independent model](../bench/vldb/unified/adaptive/residual_check.py)
+repartitions the source outside the
+timed process. It sorts all future
+closed-node openings by lower corner,
+first strip number and decreasing
+height. An ancestor is never later
+than a descendant in this list.
+Thus this static sequence simulates
+the closed part of the frontier.
+Only previously stalled strips
+need a separate heap. A binary
+search over raw local keys finds
+each cutoff. The model predicts
+pushes, direct and staged counts,
+the full width histogram, both
+transfer totals and simultaneous
+peaks. The [tests](../bench/vldb/unified/adaptive/test_residual.py)
+compare it with a literal active set
+on tied rectangles and partial
+radix-64 subtrees, and with explicit
+Cartesian products on small domains.
+The [experiment](../bench/vldb/unified/adaptive/residual_panel.py)
+checks those predictions and independently
+sorted full-order digests. A forward
+and reverse launch pair uses one
+unchanged image. Each child runs in
+a fresh process.
+### Evidence
+
+All 48 combinations passed, giving
+288 complete orders and 3,456
+timed child scans. Each comparison
+uses the same verified image and
+independent raw sort. The checks
+match file reads and seeks, nominal
+local bytes, output count and order
+digest, staging, pushes, all width
+buckets and simultaneous allocation
+peaks. Exactly 276 orders stage rows.
+
+Against the old queue, the slack
+variant at least halves dynamic
+queue bytes in 200 orders. Against
+raw indexed followers, it improves
+the peak in 246. Much of that
+advantage already comes from the
+rectangle control. Late binding to
+the first blocked key lowers follower
+writes in 88 cases and the peak in
+24. Subtracting the mandatory later
+rows lowers writes in 111
+comparisons with the upper variant
+and lowers the peak in 61. These
+sets overlap. Across the two steps
+combined, 72 peaks improve relative
+to the rectangle. A zero-width
+suffix occurs in 42 orders. At
+least one raw fallback occurs in 47.
+Padded shifts increase writes in
+142 comparisons with exact slack.
+
+Each peak in this table is the
+largest single-call dynamic queue
+across six orders. Total writes
+are summed over one pass of those
+six orders, with an equal number
+of bytes read on consumption.
+
+| Input and layout | Old peak B | Indexed peak B | Rectangle peak B | Slack peak B | Shift peak B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Mixture, auto](../bench/vldb/unified/adaptive/evidence/residual-mixture-auto-v61.jsonl.gz) | 1,923,072 | 1,850,480 | 723,174 | 723,174 | 735,881 |
+| [Ontology, auto](../bench/vldb/unified/adaptive/evidence/residual-ontology-auto-v61.jsonl.gz) | 368,640 | 358,840 | 112,382 | 112,382 | 112,634 |
+| [Citations, auto](../bench/vldb/unified/adaptive/evidence/residual-citations-auto-v61.jsonl.gz) | 479,232 | 445,480 | 285,570 | 285,570 | 285,570 |
+| [Skew, auto](../bench/vldb/unified/adaptive/evidence/residual-skew-auto-v61.jsonl.gz) | 1,425,408 | 1,401,416 | 395,727 | 395,727 | 395,727 |
+| [Dense, auto](../bench/vldb/unified/adaptive/evidence/residual-dense-auto-v61.jsonl.gz) | 215,040 | 206,200 | 77,007 | 71,134 | 71,146 |
+| [Unbroken, fixed](../bench/vldb/unified/adaptive/evidence/residual-unbroken-fixed-v61.jsonl.gz) | 135,168 | 130,304 | 36,832 | 32,768 | 32,768 |
+| [Punctured, large](../bench/vldb/unified/adaptive/evidence/residual-punctured-large-v61.jsonl.gz) | 215,040 | 212,224 | 32,704 | 24,544 | 24,544 |
+| [Scattered, online](../bench/vldb/unified/adaptive/evidence/residual-scattered-online-v61.jsonl.gz) | 264,192 | 260,224 | 260,224 | 260,224 | 260,224 |
+
+| Input and layout | Indexed writes B | Rectangle writes B | Upper writes B | Slack writes B | Shift writes B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mixture, auto | 140,634,096 | 16,323,072 | 16,306,868 | 16,300,243 | 17,937,723 |
+| Dense, auto | 17,853,696 | 1,477,200 | 880,044 | 604,776 | 733,296 |
+| Unbroken, fixed | 4,681,728 | 195,072 | 195,072 | 0 | 0 |
+| Punctured, large | 4,700,160 | 391,680 | 391,680 | 195,840 | 195,840 |
+| Scattered, online | 3,492,744 | 3,492,744 | 3,492,744 | 3,492,744 | 3,492,744 |
+
+The unbroken case has 195,072
+followers implied by the first losing
+triples. Introducing a hole every
+thirteen subject IDs breaks that
+inference. With the larger strips
+the slack proof still halves the
+payload. Scattered identifiers defeat
+every bounded code here. The online
+layout falls back on 574 strips
+across the six orders.
+
+On the million-row mixture the
+5,777,056-byte image is read once
+per order. The SPO peak alone falls
+from 1,351,680 to 229,546 bytes
+with exact slack. The six-order
+maximum is higher because OPS
+reaches 3,891 visible heads even
+though its peak of 34,242 waiting
+rows is below SPO's 51,899.
+The new queue changes neither
+the 3,729,675 pushes nor the
+874,491,958 nominal local bytes
+summed across orders.
+
+Across the two launches of each
+order, slack's larger process RSS
+exceeds the old reader's larger RSS
+in 11 of 288 comparisons. It takes
+longer in both directions in 103.
+On the mixture, the sums of reader
+time across six launches were
+1,172.34 / 1,184.85 ms for the old
+queue, 1,139.39 / 1,107.73 ms
+for indexed, 1,250.84 / 1,216.87 ms
+for slack and 1,241.10 / 1,171.78 ms
+for shifts. These local diagnostics
+do not justify a universal speed
+claim. Repeated selection among
+overlapping active strips remains
+unaddressed.
+
+### Reproduction
+
+The source pin is
+`cc9b9df5ad4a98826e2c7d8618ec18f8d8e3fdc4`.
+The local panel SHA-256 is
+`1e25c586971f0af180f42278f5b54c22c3b3adae95d8e9a7e236326f928f4246`.
+Use the receipt revision for replay
+and the source pin for measurement.
+Set the dump root as in revision 52
+and use a fresh output directory.
+The allocation checks explicitly
+pin the 64-bit record sizes and
+growth rules of this build.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_residual.py
+for ledger in "$d"/evidence/residual-*-v61.jsonl.gz
+do
+    python3 -B "$d/residual_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel62"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+capture_grid() {
+    local label="$1" mode="$2" cap="$3" factor="$4" name file
+    shift 4
+    for name in "$@"
+    do
+        file="$new/residual-$name-$label-v61.jsonl"
+        nice -n 15 python3 -B "$d/residual_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --mode "$mode" --cap "$cap" --factor "$factor"
+        python3 -B "$d/residual_panel.py" "$file" --replay
+    done
+}
+capture_grid auto auto 256 0 mixture ontology citations disjoint shared dense ragged skew many capacity distant boundary unbroken punctured scattered last
+capture_grid monge monge 256 0 ontology citations shared skew punctured scattered
+capture_grid online online 256 0 ontology citations shared skew punctured scattered
+capture_grid rolling rolling 256 0 ontology citations shared skew punctured scattered
+capture_grid fixed fixed 256 16 ontology citations shared skew unbroken punctured scattered last
+capture_grid small fixed 8 4 extreme boundary last
+capture_grid large fixed 512 8 unbroken punctured dense
+```

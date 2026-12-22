@@ -2,6 +2,8 @@
 //! A row pass turns a band in bounded scratch. A column pass infers
 //! missing high position bits from the previously completed segment.
 mod carry;
+mod gaps;
+use gaps::Segment;
 mod scatter;
 #[cfg(test)]
 mod tests;
@@ -10,9 +12,30 @@ use carry::Carry;
 use scatter::Scatter;
 use std::ops::Range;
 
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub(in crate::adaptive) enum BandRule {
+    #[default]
+    Edges,
+    Full,
+    Missing,
+    Search,
+}
+
 /// Dynamic scratch is shared across all predicates of one visit.
 #[derive(Default)]
 pub(crate) struct Space {
+    pub(in crate::adaptive) rule: BandRule,
+    pub(crate) full_groups: u64,
+    pub(crate) full_slots: u64,
+    pub(crate) missing_groups: u64,
+    pub(crate) holes: u64,
+    pub(crate) local_reads: u64,
+    pub(crate) full_segments: u64,
+    pub(crate) full_entries: u64,
+    pub(crate) search_segments: u64,
+    pub(crate) search_entries: u64,
+    pub(crate) search_calls: u64,
+    pub(crate) search_reads: u64,
     pub(crate) limit: usize,
     pub(crate) live: usize,
     pub(crate) peak: usize,
@@ -67,7 +90,8 @@ impl Space {
 struct Columns {
     carry: Carry,
     tags: Range<usize>,
-    slots: Range<usize>,
+    segment: Segment,
+    run: Range<usize>,
     base: usize,
 }
 
@@ -115,7 +139,8 @@ impl Bands {
         Columns {
             carry: Carry::new(count, self.tags.shift()),
             tags: 0..0,
-            slots: 0..0,
+            segment: Segment::default(),
+            run: 0..0,
             base: 0,
         }
     }
@@ -158,25 +183,38 @@ impl Bands {
         if !cols.carry.begin(rank, w, space) {
             return false;
         }
-        debug_assert!(cols.tags.is_empty() && cols.slots.is_empty());
+        debug_assert!(cols.tags.is_empty() && cols.run.is_empty() && cols.segment.done());
         cols.tags = self.inverse.range(rank, w);
         true
     }
 
-    fn next_source(&self, cols: &mut Columns, w: &mut Work, space: &mut Space) -> Option<usize> {
-        if cols.slots.is_empty() {
-            let tag = self.tags.tag(cols.tags.next()?, w);
-            let group = self.tags.group(tag);
-            cols.base = group << self.bits;
-            cols.slots = cols.carry.segment(
-                self.occurrences.range(group, w),
-                tag,
-                |start, w| self.data.finish_at(start, w),
-                w,
-                space,
-            );
+    fn next_source(
+        &self,
+        cols: &mut Columns,
+        height: usize,
+        w: &mut Work,
+        space: &mut Space,
+    ) -> Option<usize> {
+        loop {
+            if let Some(rank) = cols.run.next() {
+                return Some(cols.base + rank);
+            }
+            if cols.segment.done() {
+                let tag = self.tags.tag(cols.tags.next()?, w);
+                let group = self.tags.group(tag);
+                cols.base = group << self.bits;
+                let slots = cols.carry.segment(
+                    self.occurrences.range(group, w),
+                    tag,
+                    |start, w| self.data.finish_at(start, w),
+                    w,
+                    space,
+                );
+                let occupied = (height - cols.base).min(1 << self.bits);
+                cols.segment = Segment::new(slots, occupied, space);
+            }
+            cols.run = cols.segment.split(&self.data, w, space).0;
         }
-        Some(cols.base + self.data.local(cols.slots.next().unwrap(), w))
     }
 }
 
@@ -205,7 +243,18 @@ impl BandCursor<'_> {
         match &mut self.route {
             Route::Stripe => unreachable!(),
             Route::Rows(rows) => self.grid.next_target(rows, w),
-            Route::Columns(columns) => self.grid.next_source(columns, w, space),
+            Route::Columns(columns) => self.grid.next_source(columns, self.dims[0], w, space),
+        }
+    }
+
+    /// Only subject groups can be forgotten before advancing the
+    /// predicate. Reverse counters describe interleaved future bands.
+    pub(in crate::adaptive) fn retire(&mut self, next: usize, space: &mut Space) -> bool {
+        if self.side == 0 && next.is_multiple_of(1 << self.grid.bits) {
+            self.release(space);
+            true
+        } else {
+            false
         }
     }
 

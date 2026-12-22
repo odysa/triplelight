@@ -576,7 +576,8 @@ fn main() {
     if matches!(
         arm.as_str(),
         "disk" | "disk_direct" | "disk_rotated" | "disk_minimum" | "disk_forward" | "disk_physical"
-    ) {
+    ) || paged::Retain::parse(&arm).is_some()
+    {
         let order = args.next().unwrap().parse().unwrap();
         let batch = args.next().unwrap().parse().unwrap();
         assert!(args.next().is_none());

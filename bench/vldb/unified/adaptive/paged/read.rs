@@ -8,6 +8,8 @@ pub(crate) use degree::{degree_join, DegreePlan, DegreeStats};
 mod join;
 mod merge;
 mod projection;
+mod residual;
+pub(crate) use residual::{retained_scan, Retain};
 pub(crate) mod reach;
 use super::{
     checksum, guard, read_word, screen, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC,
