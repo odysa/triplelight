@@ -8903,3 +8903,147 @@ python3 -B monotone_failures.py --stream "$OUT/stream-a82" \
 cmp "$OUT/rejections-a93" results/monotone-a93/cli.txt
 cmp "$OUT/rejections-a94" results/handoff-a94/cli.txt
 ```
+
+## A95. Fund projection from dense reverse certificates
+
+A92's `paid` and `quarter` retain ordinary bisection
+whenever support is at least 16 and spans at least a
+quarter of the subject band. This is an effective
+safeguard for a contiguous dense interval. It can
+be expensive for a high-frequency key whose subjects
+alternate or recur in many disconnected clusters.
+
+`TL_SUCCINCT_REVERSE_PIPE=tree` and `tree-quarter`
+continue ordinary bisection on a dense posting until
+the same one-time residual offer as A92 is affordable.
+They preserve the cheap direct certificate when every
+subject in the band is present. Sparse walks have the
+same endpoints, quotes and work as `paid` and `quarter`
+respectively. The two new methods are independent
+of both the on-disk representation and the A93 scan
+switch. The default remains unchanged.
+
+```mermaid
+flowchart TD
+    O["A92 dense branch"] --> B["subject bisection to completion or stop"]
+    S["A95 subject bisection"] --> H["emit proved hit"]
+    H -->|stop| E["return immediately"]
+    H -->|more| R["meter only ranks and selections"]
+    R -->|below credit| S
+    R -->|first opening| Q["price remaining subject interval once"]
+    Q -->|unfunded| S
+    Q -->|paid| F["retire bisection and drain projection"]
+    R -->|later acceptance| F
+    F --> K["suppress paid prefix, emit in order"]
+```
+
+**Correctness and cost.** Fix one `(P,O)` key over
+a subject interval. Its posting is an increasing
+sequence of distinct subject ordinals. Ordinary
+bisection proves each hit by rank, a whole-interval
+certificate or an endpoint lookup. After emitting
+the `j`th hit `s`, the interval strictly above `s`
+maps to exactly the terminal suffix beginning at
+`posting.start + j`. This identity holds even when
+bisection still has pending right siblings. Check
+it when seeding projection. If the projected stream
+is eventually used, suppress the prefix served
+since seeding. Every such row is still charged.
+A callback that stops gets no subsequent offer.
+
+Let `F` be the nominal immutable bytes of the
+ordinary traversal through the same requested stop.
+Let `R` count only the ranks and selections through
+the hits served by the ordinary prefix. Reset the
+counter after each callback and offer so that term
+lookups, the cost of the offer and arbitrary caller
+activity cannot fund projection. Then `R <= F`.
+For credit factor `b` equal to 1 or 4, require
+`R >= b * 16384` before opening. If the quote is
+never accepted, its opening costs at most `R/b`.
+If accepted, the complete quote including opening
+must fit `R/b`. Reading any prefix of the purchased
+stream, even one with replay, costs at most that
+quote. The total is bounded by `(1 + 1/b) F`.
+There is no claim of competitiveness with the
+faster of bisection and unconditional projection.
+The bound concerns charged immutable bytes. It
+does not cover instructions, wall time or cache
+residency.
+
+**Frozen controls and adversaries.** Retain all
+36 A92 images across nine graphs, both layouts
+and plain versus folded builds. Replay all five
+prior methods before comparing the two additions.
+The new seven graphs each have 32,768 subjects,
+an unrelated background edge per subject and an
+independently generated test posting. Two cases
+straddle the quarter threshold with a difference
+of just two hits. Other controls contain one hole,
+the left or right half, an alternating support, or
+a fragmented combination of full blocks and rare
+hits. No graph is a substitute for a WD2 run.
+
+The combined panel has 104 completions and 580
+interrupted visits per method, including repeated
+builds and distinct stop lengths. The only newly
+eligible cases are synthetic. All 224 visits per
+method on the two training datasets keep their
+previous work. Counts below give decreases, ties
+and increases in nominal immutable reads.
+
+| Comparison | Completions | Interrupted |
+|---|---:|---:|
+| Tree vs A92 paid | 20 / 84 / 0 | 69 / 504 / 7 |
+| Tree quarter vs A92 quarter | 16 / 88 / 0 | 56 / 516 / 8 |
+| Tree vs ordinary | 76 / 28 / 0 | 246 / 276 / 58 |
+| Tree quarter vs ordinary | 68 / 32 / 4 | 184 / 342 / 54 |
+| Tree vs unconditional projection | 27 / 8 / 69 | 144 / 2 / 434 |
+
+For the 28 newly eligible completions, `tree` reduces
+reads on 20 and ties eight. All 96 one-hit requests
+match ordinary reads. The projected plain Wide case
+with 7,438 hits goes from 27,997,904 to 890,696 B.
+The first 27 scalar hits cost 100,688 B. The
+97,560 B quote includes the opening and the cost
+of replaying 24 of those hits. Unconditional
+projection still wins at 792,880 B. For the
+contiguous left half the tree consumes 1,902,536 B
+against 1,941,928 B for unconditional projection.
+Only 600 B of the tree work can finance a switch.
+
+With 16 hits requested on the alternating flat
+plain case the offer remains dormant. Reads rise
+from 33,592 to 34,808 B. This is the largest
+relative increase against A92 `paid`, about 3.62%.
+Against ordinary dispatch the worst relative
+increase is an inherited 58,320 to 65,400 B on
+the 64-hit prefix of an Ontology posting. All
+failures to improve are retained alongside the
+completions. This motivates a separate startup
+analysis for all-order scans.
+
+```sh
+rustc +1.100.0 --edition=2021 -O -Dwarnings -Ccodegen-units=1 \
+  --cfg 'feature="reverse_trace"' reverse_pipe.rs -o "$OUT/pipe-a95"
+python3 -B tree_pipe.py --data "$DATA" --output "$EMPTY" \
+  --flat "$OUT/main-a91" --stream "$OUT/stream-a82" --driver "$OUT/pipe-a95"
+python3 -B tree_pipe.py --data "$DATA"
+python3 -B -m unittest test_pipe_check test_projection_pipe test_tree_pipe
+```
+
+The structural worker pin is
+`6204b6c26d57cbc69f2db6085b2dea8396e4bcbf`.
+`proof-tree` verifies all seven methods.
+`measure-tree` additionally records both launch
+orders. The archived results use `proof-tree`.
+All clocks are disabled in proof mode.
+
+The standalone tests passed 262 cases by default
+and 149 in each of five forced configurations.
+The integrated hybrid tests passed all 297 cases
+for each of `owners`, `aliases` and `bounded` with
+span cuts, the A94 joint control and `tree` enabled.
+Ten Python tests check the ledgers, including
+one-hit stops, the retained page loss and corrupted
+cost records.
