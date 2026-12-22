@@ -15393,3 +15393,146 @@ order gathers all competing heads
 before advancing any of them. An
 [independent set simulation](../bench/vldb/unified/adaptive/test_owner.py)
 checks this distinction directly.
+
+### Evidence
+
+The [replay](../bench/vldb/unified/adaptive/test_owner.py)
+checks 43 input, layout and budget
+combinations. Each of 12,470 reader
+queries is verified against sorted
+triples, followed by 24,940 separate
+timed calls in two directions.
+Thirty-two combinations share revision
+57's exact input, image and packet
+hashes. All 1,856 common Combined
+records preserve earlier deterministic
+counters, apart from the independently
+checked 32-byte cursor increase in
+revision 58.
+
+Of 124 complete orders requiring a
+merge, Owner1024 reduces heap pushes
+in 116 and at least halves them in 65.
+Owner64 reduces them in 116 and
+Owner4096 in 112. Direct1024 and
+Owner4096 each decline four scans
+on the capacity fixture. Owner1024
+fits all 124. It uses less dynamic
+table space than Direct1024 in the
+120 admitted by both, and reduces
+logical traffic against it in 40.
+Each admitted split adds 208 bytes
+of fixed queue state in this build.
+The single-predicate
+[citations case](../bench/vldb/unified/adaptive/evidence/owner-citations-anchors-v59.jsonl.gz)
+requires none of these queues.
+
+The tables below sum the four
+endpoint-first full scans with
+the standard anchors and 16 MiB band
+budget. Traffic combines logical
+reads, band writes and mask writes.
+Full logical ordering work remains
+unchanged even when the number of heap
+operations falls.
+
+| Input | Combined pushes | Owner1024 pushes | Combined traffic B | Owner1024 traffic B |
+| --- | ---: | ---: | ---: | ---: |
+| [Mixture](../bench/vldb/unified/adaptive/evidence/owner-mixture-anchors-v59.jsonl.gz) | 2,327,917 | 1,269,305 | 523,176,020 | 562,234,054 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/owner-ontology-anchors-v59.jsonl.gz) | 209,857 | 58,711 | 41,286,340 | 52,145,746 |
+| [Skew](../bench/vldb/unified/adaptive/evidence/owner-skew-anchors-v59.jsonl.gz) | 2,428,640 | 1,541,988 | 194,316,220 | 296,241,940 |
+| [7,777 predicates](../bench/vldb/unified/adaptive/evidence/owner-many-anchors-v59.jsonl.gz) | 373,296 | 155,540 | 11,255,678 | 17,736,134 |
+| [16,385 predicates](../bench/vldb/unified/adaptive/evidence/owner-capacity-anchors-v59.jsonl.gz) | 786,480 | 327,700 | 23,715,390 | 37,355,382 |
+| [Distant IDs](../bench/vldb/unified/adaptive/evidence/owner-distant-anchors-v59.jsonl.gz) | 262,144 | 262,144 | 17,559,378 | 17,604,914 |
+| [Shared](../bench/vldb/unified/adaptive/evidence/owner-shared-anchors-v59.jsonl.gz) | 622,976 | 393,472 | 93,473,728 | 99,455,154 |
+| [Apart](../bench/vldb/unified/adaptive/evidence/owner-apart-anchors-v59.jsonl.gz) | 131,072 | 256 | 22,820,736 | 33,587,072 |
+| [Alternating](../bench/vldb/unified/adaptive/evidence/owner-weave-anchors-v59.jsonl.gz) | 196,608 | 65,792 | 5,636,992 | 9,063,324 |
+
+| Input | Extra dynamic B, Direct1024 / Owner1024 | Combined ms | Direct1024 ms | Owner1024 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Mixture | 24,704 / 11,392 | 167.76 / 167.91 | 156.99 / 155.83 | 161.19 / 160.34 |
+| Ontology | 16,512 / 9,384 | 12.90 / 12.92 | 13.85 / 13.93 | 13.46 / 14.08 |
+| Skew | 1,024,128 / 211,848 | 216.12 / 259.90 | 240.70 / 238.53 | 190.47 / 261.84 |
+| 7,777 predicates | 1,024,128 / 211,848 | 35.03 / 29.18 | 19.56 / 19.05 | 19.60 / 19.13 |
+| 16,385 predicates | declined / 443,528 | 72.53 / 73.24 | 71.36 / 71.98 | 48.99 / 59.54 |
+| Distant IDs | 24,704 / 11,384 | 16.12 / 15.94 | 16.79 / 17.41 | 17.16 / 17.08 |
+| Shared | 16,512 / 9,856 | 27.23 / 27.18 | 24.92 / 25.07 | 24.44 / 25.30 |
+| Apart | 16,512 / 9,856 | 11.18 / 12.10 | 10.57 / 11.34 | 11.71 / 11.81 |
+| Alternating | 16,512 / 9,856 | 8.14 / 7.60 | 6.97 / 6.93 | 6.49 / 6.57 |
+
+The two numbers in each timing column
+are totals for the mirrored passes.
+These local timers are diagnostic.
+The capacity row's declined direct
+allocation runs Combined. Skew places
+one predicate at every subject and
+one of 7,776 others at every second
+subject. The other 7,777-predicate
+case has just eight subjects shared
+by all predicates. The different
+behavior at equal predicate count
+shows why K alone is inadequate.
+
+In the skew case, all 886,652 followers
+at width 1,024 occupy separate rows
+and cells. Detaching one never finds
+another temporary row already present.
+The extra arrays touch 101,925,720
+logical bytes, and Owner1024 is faster
+in only one pass. In the ontology
+both passes are slower despite a
+large reduction in queue pushes.
+Direct1024 also uses fewer logical
+bytes and less time than Owner1024
+in both passes of the mixture. The
+more compact representation can cost
+more traffic because of its owner
+lookups. Distant IDs force one distinct
+quotient per support label. They save
+no heap operations and pay to initialize
+the table anyway.
+
+Thus the owner invariant addresses
+table size and admission, without
+establishing a general throughput
+win. The next question is how to
+avoid the table for singleton rows
+while retaining its ordered ties.
+
+### Reproduction
+
+The source pin is
+`8a3422206bacb53580e461edc2cc61e3c17846cb`.
+The macOS panel binary SHA-256 is
+`affd0969a2a4f6216561dcaff9fbf7683bfd10fc83c5873c09d4ba3f75236833`.
+Use the receipt revision for replay,
+the source pin for new measurements
+and the registered dumps of revision
+52. Each run keeps a 15 GiB reserve.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_owner.py
+for ledger in "$d"/evidence/owner-*-v59.jsonl.gz
+do
+    python3 -B "$d/owner_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel60"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+capture_owner() {
+    local label="$1" layout="$2" budget="$3" name file
+    shift 3
+    for name in "$@"
+    do
+        file="$new/owner-$name-$label-v59.jsonl"
+        nice -n 15 python3 -B "$d/owner_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --layout "$layout" --budget "$budget"
+        python3 -B "$d/owner_panel.py" "$file" --replay
+    done
+}
+capture_owner anchors anchors 16777216 mixture ontology citations dense shared disjoint ragged overflow extreme skew many capacity distant boundary apart stair weave stacks
+capture_owner bands bands 16777216 ontology citations shared disjoint ragged
+capture_owner one one 16777216 citations dense shared ragged overflow
+capture_owner wide wide 16777216 citations dense shared ragged overflow apart stair weave stacks
+capture_owner zero anchors 0 citations shared ragged overflow many boundary
+```
