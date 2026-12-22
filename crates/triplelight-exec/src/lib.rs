@@ -591,6 +591,8 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     /// reused, so a slot is only reused when the pattern at that address is structurally the same.
     exists_memo: RefCell<id_hash::FastMap<(usize, usize, Vec<TermId>), bool>>,
     exists_vars: RefCell<HashMap<usize, (GraphPattern, usize, Option<Vec<usize>>)>>,
+    #[cfg(not(feature = "rdf-12"))]
+    path_parameters: path::Parameters,
     memo_slots: std::cell::Cell<usize>,
     /// Aggregate argument values memoized per expression and per ID of its single variable: the same term (e.g.
     /// one offer's price) recurs in many groups, and evaluating it means a dictionary decode each time.
@@ -661,6 +663,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             now,
             exists_memo: RefCell::new(id_hash::FastMap::default()),
             exists_vars: RefCell::new(HashMap::new()),
+            #[cfg(not(feature = "rdf-12"))]
+            path_parameters: path::Parameters::default(),
             agg_arg_memo: RefCell::new(id_hash::FastMap::default()),
             agg_arg_slots: RefCell::new(HashMap::new()),
             functions: extensions.functions,
@@ -1252,6 +1256,19 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         }
     }
 
+    /// Evaluate one correlation key, either a scalar row or a representative
+    /// from a deduplicated filter batch. The distributive batch path only
+    /// admits BGPs and their pure filters and joins.
+    pub(crate) fn probe_exists(&self, p: &GraphPattern, row: Row) -> bool {
+        let evaluate = |row| !self.eval(p, vec![row]).is_empty();
+        // SPARQL 1.1 substitutes endpoints. The pinned 1.2 draft joins
+        // its ContextSolution with a variable path instead.
+        #[cfg(not(feature = "rdf-12"))]
+        return self.with_path_parameters(p, row, evaluate);
+        #[cfg(feature = "rdf-12")]
+        evaluate(row)
+    }
+
     pub(crate) fn exists(&self, p: &GraphPattern, r: &Row) -> bool {
         let addr = p as *const GraphPattern as usize;
         let (slot, idx) = {
@@ -1271,10 +1288,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 }
             }
         };
-        let Some(idx) = idx else { return !self.eval(p, vec![r.clone()]).is_empty() };
+        let Some(idx) = idx else { return self.probe_exists(p, r.clone()) };
         let key = (slot, self.graph_token(), idx.iter().map(|&i| r[i]).collect::<Vec<_>>());
         if let Some(&b) = self.exists_memo.borrow().get(&key) { return b }
-        let b = !self.eval(p, vec![r.clone()]).is_empty();
+        let b = self.probe_exists(p, r.clone());
         let mut m = self.exists_memo.borrow_mut();
         if m.len() < MEMO_CAP { m.insert(key, b); }
         b

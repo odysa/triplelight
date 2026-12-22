@@ -105,7 +105,7 @@ cases. This concerns only empty witnesses.
 
 ## Execution and limits
 
-The [identity analysis](../crates/triplelight-exec/src/path/identity.rs)
+The [identity analysis](../crates/triplelight-exec/src/path/endpoint/identity.rs)
 computes just the applicable external count $E$ and a bit saying whether
 $A>E$. In a sequence a positive product requires both factors to be
 positive. Under that condition a strictly larger input gives a strictly

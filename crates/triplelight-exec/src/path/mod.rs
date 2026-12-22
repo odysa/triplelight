@@ -49,9 +49,12 @@ mod crj;
 pub(crate) use crj::Crj;
 mod cycles;
 mod edge;
+mod endpoint;
 mod frontier;
-mod identity;
 mod links;
+use endpoint::Endpoint;
+#[cfg(not(feature = "rdf-12"))]
+pub(super) use endpoint::Parameters;
 mod physical;
 mod product;
 mod sequence;
@@ -82,32 +85,6 @@ enum P {
     Opt(Box<P>),
     /// `!(p1|…|pn)` in the forward direction; the parser turns inverse members into `^!(…)`.
     Neg(Vec<Option<TermId>>),
-}
-
-/// A term in the syntax anchors even a zero-length match outside the
-/// graph. A binding in an incoming row only restricts the path's result.
-#[derive(Clone, Copy)]
-enum Endpoint {
-    Term(TermId),
-    Column(usize),
-}
-
-impl Endpoint {
-    fn value(self, row: &Row) -> Option<TermId> {
-        match self {
-            Self::Term(id) => Some(id),
-            Self::Column(i) => (row[i] != UNBOUND).then_some(row[i]),
-        }
-    }
-
-    fn bind(self, row: &mut Row, id: TermId) -> bool {
-        if let Self::Column(i) = self {
-            // Both endpoints can denote the same variable.
-            if row[i] != UNBOUND && row[i] != id { return false }
-            row[i] = id;
-        }
-        true
-    }
 }
 
 impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
@@ -174,22 +151,6 @@ impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
     fn is_graph_node(&self, x: TermId) -> bool {
         let n = |perm, x| on_data!(self, |g| g.count(perm, &[x])).unwrap_or_else(|e| storage_failure(e));
         n(Perm::Spo, x) > 0 || n(Perm::Osp, x) > 0
-    }
-
-    fn endpoint(&self, tp: &TermPattern) -> Option<Endpoint> {
-        Some(match tp {
-            TermPattern::Variable(v) => Endpoint::Column(self.var(v)),
-            TermPattern::BlankNode(b) => Endpoint::Column(self.vars[&format!("_:b{}", b.as_str())]),
-            TermPattern::NamedNode(n) => Endpoint::Term(self.intern(&n.clone().into())),
-            TermPattern::Literal(l) => Endpoint::Term(self.intern(&l.clone().into())),
-            // A non-ground triple pattern is a hidden variable until
-            // unify_path_endpoints. An invalid ground term has no matches.
-            #[cfg(feature = "rdf-12")]
-            TermPattern::Triple(t) => match crate::triple_term::hidden_var(t) {
-                Some(h) => Endpoint::Column(self.vars[&h]),
-                None => Endpoint::Term(self.intern(&crate::triple_term::ground_term(t)?)),
-            },
-        })
     }
 
     /// A BGP can test the key as soon as a scan produces it. Its flat
@@ -528,7 +489,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         if input.len() == 1 && let Some(rows) = self.choice_rows(s, p, o, &input[0], None) {
             return rows;
         }
-        let outside = identity::outside(p, s, o);
+        let outside = endpoint::outside(p, s, o);
         let mut out = self.list(self.row_bytes());
         let mut memo = FastMap::default();
         for (n, row) in input.into_iter().enumerate() {
