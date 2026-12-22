@@ -20,6 +20,7 @@ use sha2::{Digest, Sha256};
 use std::{io, ops::Range, sync::{Arc, atomic::Ordering}};
 
 pub(super) const READ_BYTES: usize = 256 << 10;
+pub(super) const TRIPLE_FRAME_BYTES: usize = 27 + 24 * BLOCK_ROWS as usize;
 
 thread_local! {
     /// Per-thread scratch buffer for raw on-disk block bytes, avoiding a heap allocation on every cache miss.
@@ -498,9 +499,8 @@ impl DiskIndex<3> {
             .ok_or_else(|| invalid("bad posting range"))?;
         // Keep the normal cap on large pools. On a small pool, coalesce up
         // to an eighth of it, always allowing one legal triple frame.
-        const MAX_FRAME: usize = 27 + 24 * BLOCK_ROWS as usize;
         let run = self.run_budget();
-        let mut cap = (limit / 8).clamp(MAX_FRAME, READ_BYTES - run);
+        let mut cap = (limit / 8).clamp(TRIPLE_FRAME_BYTES, READ_BYTES - run);
         // Inspect at most 64 descriptors before admission. POS offsets are
         // not necessarily monotone, so an endpoint difference would be unsafe.
         if blocks.len() <= 64 {
