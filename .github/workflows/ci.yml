@@ -38,6 +38,10 @@ jobs:
           python3 -B bench/vldb/wdbench/test_component.py
           python3 -B bench/vldb/wdbench/test_chain.py
           python3 -B bench/vldb/wdbench/chain_report.py replay bench/results/runtime-accounting/chain/synthetic.json.gz --output bench/results/runtime-accounting/chain/synthetic-summary.json
+          python3 -B -m unittest bench.vldb.chain.test_layers
+          python3 -B -m bench.vldb.chain.protocol | cmp - bench/results/runtime-accounting/chain/layers/protocol.json
+          python3 -B -m bench.vldb.chain.verify | cmp - bench/results/runtime-accounting/chain/layers/checks.json
+          python3 -B -m bench.vldb.chain.native replay | cmp - bench/results/runtime-accounting/chain/layers/native.json
           python3 -B bench/vldb/wdbench/component_plan.py | cmp - bench/results/runtime-accounting/component/plan.json
           python3 -B bench/vldb/wdbench/component_verify.py replay bench/results/runtime-accounting/component/synthetic.json.gz --output bench/results/runtime-accounting/component/synthetic-summary.json
           python3 -B -m unittest discover -s bench/vldb/wdbench -p test_runtime_probe.py
