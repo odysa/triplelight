@@ -1,0 +1,1482 @@
+{
+  "product-128-Meeting": {
+    "answers": [
+      11,
+      0,
+      14,
+      14,
+      280,
+      280,
+      2,
+      5,
+      145,
+      0,
+      6,
+      0,
+      2,
+      7
+    ],
+    "bids": {
+      "bounded": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 17712,
+        "with_slots": 17792
+      },
+      "drop1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 17712,
+        "with_slots": 17792
+      },
+      "drop16": {
+        "boxed_slots": 2000,
+        "capacity": 2968,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 19432,
+        "with_slots": 17792
+      },
+      "drop4": {
+        "boxed_slots": 2000,
+        "capacity": 2280,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 18744,
+        "with_slots": 17792
+      },
+      "geometric": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 4,
+        "park_denied": 0,
+        "steady": 18400,
+        "with_slots": 17792
+      },
+      "indexed": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 17712,
+        "with_slots": 17792
+      },
+      "keep1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 18400,
+        "with_slots": 17792
+      },
+      "keep16": {
+        "boxed_slots": 2000,
+        "capacity": 2968,
+        "pages": 3,
+        "park_denied": 0,
+        "steady": 19432,
+        "with_slots": 17792
+      },
+      "keep4": {
+        "boxed_slots": 2000,
+        "capacity": 2280,
+        "pages": 3,
+        "park_denied": 0,
+        "steady": 18744,
+        "with_slots": 17792
+      },
+      "lazy": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 17712,
+        "with_slots": 17792
+      },
+      "safe4": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 17712,
+        "with_slots": 17792
+      },
+      "turn": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 17712,
+        "with_slots": 17792
+      },
+      "turn-index": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 17712,
+        "with_slots": 17792
+      },
+      "turn-tight": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 17712,
+        "with_slots": 17792
+      },
+      "turn1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 17712,
+        "with_slots": 17792
+      },
+      "turn4": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 17712,
+        "with_slots": 17792
+      }
+    }
+  },
+  "product-128-Paired": {
+    "answers": [
+      11,
+      0,
+      14,
+      14,
+      280,
+      280,
+      2,
+      5,
+      145,
+      0,
+      6,
+      0,
+      2,
+      7
+    ],
+    "bids": {
+      "bounded": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 12224,
+        "with_slots": 12304
+      },
+      "drop1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 12224,
+        "with_slots": 12304
+      },
+      "drop16": {
+        "boxed_slots": 2000,
+        "capacity": 2968,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 13944,
+        "with_slots": 12304
+      },
+      "drop4": {
+        "boxed_slots": 2000,
+        "capacity": 2280,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 13256,
+        "with_slots": 12304
+      },
+      "geometric": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 4,
+        "park_denied": 0,
+        "steady": 12912,
+        "with_slots": 12304
+      },
+      "indexed": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 12224,
+        "with_slots": 12304
+      },
+      "keep1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 12912,
+        "with_slots": 12304
+      },
+      "keep16": {
+        "boxed_slots": 2000,
+        "capacity": 2968,
+        "pages": 3,
+        "park_denied": 0,
+        "steady": 13944,
+        "with_slots": 12304
+      },
+      "keep4": {
+        "boxed_slots": 2000,
+        "capacity": 2280,
+        "pages": 3,
+        "park_denied": 0,
+        "steady": 13256,
+        "with_slots": 12304
+      },
+      "lazy": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 12224,
+        "with_slots": 12304
+      },
+      "safe4": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 12224,
+        "with_slots": 12304
+      },
+      "turn": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 12224,
+        "with_slots": 12304
+      },
+      "turn-index": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 12224,
+        "with_slots": 12304
+      },
+      "turn-tight": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 12224,
+        "with_slots": 12304
+      },
+      "turn1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 12224,
+        "with_slots": 12304
+      },
+      "turn4": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 12224,
+        "with_slots": 12304
+      }
+    }
+  },
+  "product-16-Meeting": {
+    "answers": [
+      11,
+      0,
+      14,
+      14,
+      56,
+      56,
+      2,
+      5,
+      33,
+      0,
+      6,
+      0,
+      2,
+      7
+    ],
+    "bids": {
+      "bounded": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 3600,
+        "with_slots": 3680
+      },
+      "drop1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 3600,
+        "with_slots": 3680
+      },
+      "drop16": {
+        "boxed_slots": 2000,
+        "capacity": 2968,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 5320,
+        "with_slots": 3680
+      },
+      "drop4": {
+        "boxed_slots": 2000,
+        "capacity": 2280,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 4632,
+        "with_slots": 3680
+      },
+      "geometric": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 4,
+        "park_denied": 0,
+        "steady": 4288,
+        "with_slots": 3680
+      },
+      "indexed": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 3600,
+        "with_slots": 3680
+      },
+      "keep1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 4288,
+        "with_slots": 3680
+      },
+      "keep16": {
+        "boxed_slots": 2000,
+        "capacity": 2968,
+        "pages": 3,
+        "park_denied": 0,
+        "steady": 5320,
+        "with_slots": 3680
+      },
+      "keep4": {
+        "boxed_slots": 2000,
+        "capacity": 2280,
+        "pages": 3,
+        "park_denied": 0,
+        "steady": 4632,
+        "with_slots": 3680
+      },
+      "lazy": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 3600,
+        "with_slots": 3680
+      },
+      "safe4": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 3600,
+        "with_slots": 3680
+      },
+      "turn": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 3600,
+        "with_slots": 3680
+      },
+      "turn-index": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 3600,
+        "with_slots": 3680
+      },
+      "turn-tight": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 3600,
+        "with_slots": 3680
+      },
+      "turn1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 3600,
+        "with_slots": 3680
+      },
+      "turn4": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 3600,
+        "with_slots": 3680
+      }
+    }
+  },
+  "product-16-Paired": {
+    "answers": [
+      11,
+      0,
+      14,
+      14,
+      56,
+      56,
+      2,
+      5,
+      33,
+      0,
+      6,
+      0,
+      2,
+      7
+    ],
+    "bids": {
+      "bounded": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 2816,
+        "with_slots": 2896
+      },
+      "drop1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 2816,
+        "with_slots": 2896
+      },
+      "drop16": {
+        "boxed_slots": 2000,
+        "capacity": 2968,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 4536,
+        "with_slots": 2896
+      },
+      "drop4": {
+        "boxed_slots": 2000,
+        "capacity": 2280,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 3848,
+        "with_slots": 2896
+      },
+      "geometric": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 4,
+        "park_denied": 0,
+        "steady": 3504,
+        "with_slots": 2896
+      },
+      "indexed": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 2816,
+        "with_slots": 2896
+      },
+      "keep1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 3504,
+        "with_slots": 2896
+      },
+      "keep16": {
+        "boxed_slots": 2000,
+        "capacity": 2968,
+        "pages": 3,
+        "park_denied": 0,
+        "steady": 4536,
+        "with_slots": 2896
+      },
+      "keep4": {
+        "boxed_slots": 2000,
+        "capacity": 2280,
+        "pages": 3,
+        "park_denied": 0,
+        "steady": 3848,
+        "with_slots": 2896
+      },
+      "lazy": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 2816,
+        "with_slots": 2896
+      },
+      "safe4": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 2816,
+        "with_slots": 2896
+      },
+      "turn": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 2816,
+        "with_slots": 2896
+      },
+      "turn-index": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 2816,
+        "with_slots": 2896
+      },
+      "turn-tight": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 2816,
+        "with_slots": 2896
+      },
+      "turn1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 2816,
+        "with_slots": 2896
+      },
+      "turn4": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 2816,
+        "with_slots": 2896
+      }
+    }
+  },
+  "product-40-Meeting": {
+    "answers": [
+      11,
+      0,
+      14,
+      14,
+      104,
+      104,
+      2,
+      5,
+      57,
+      0,
+      6,
+      0,
+      2,
+      7
+    ],
+    "bids": {
+      "bounded": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 5616,
+        "with_slots": 5696
+      },
+      "drop1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 5616,
+        "with_slots": 5696
+      },
+      "drop16": {
+        "boxed_slots": 2000,
+        "capacity": 2968,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 7336,
+        "with_slots": 5696
+      },
+      "drop4": {
+        "boxed_slots": 2000,
+        "capacity": 2280,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 6648,
+        "with_slots": 5696
+      },
+      "geometric": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 4,
+        "park_denied": 0,
+        "steady": 6304,
+        "with_slots": 5696
+      },
+      "indexed": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 5616,
+        "with_slots": 5696
+      },
+      "keep1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 6304,
+        "with_slots": 5696
+      },
+      "keep16": {
+        "boxed_slots": 2000,
+        "capacity": 2968,
+        "pages": 3,
+        "park_denied": 0,
+        "steady": 7336,
+        "with_slots": 5696
+      },
+      "keep4": {
+        "boxed_slots": 2000,
+        "capacity": 2280,
+        "pages": 3,
+        "park_denied": 0,
+        "steady": 6648,
+        "with_slots": 5696
+      },
+      "lazy": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 5616,
+        "with_slots": 5696
+      },
+      "safe4": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 5616,
+        "with_slots": 5696
+      },
+      "turn": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 5616,
+        "with_slots": 5696
+      },
+      "turn-index": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 5616,
+        "with_slots": 5696
+      },
+      "turn-tight": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 5616,
+        "with_slots": 5696
+      },
+      "turn1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 5616,
+        "with_slots": 5696
+      },
+      "turn4": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 5616,
+        "with_slots": 5696
+      }
+    }
+  },
+  "product-40-Paired": {
+    "answers": [
+      11,
+      0,
+      14,
+      14,
+      104,
+      104,
+      2,
+      5,
+      57,
+      0,
+      6,
+      0,
+      2,
+      7
+    ],
+    "bids": {
+      "bounded": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 4160,
+        "with_slots": 4240
+      },
+      "drop1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 4160,
+        "with_slots": 4240
+      },
+      "drop16": {
+        "boxed_slots": 2000,
+        "capacity": 2968,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 5880,
+        "with_slots": 4240
+      },
+      "drop4": {
+        "boxed_slots": 2000,
+        "capacity": 2280,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 5192,
+        "with_slots": 4240
+      },
+      "geometric": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 4,
+        "park_denied": 0,
+        "steady": 4848,
+        "with_slots": 4240
+      },
+      "indexed": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 4160,
+        "with_slots": 4240
+      },
+      "keep1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 5,
+        "park_denied": 0,
+        "steady": 4848,
+        "with_slots": 4240
+      },
+      "keep16": {
+        "boxed_slots": 2000,
+        "capacity": 2968,
+        "pages": 3,
+        "park_denied": 0,
+        "steady": 5880,
+        "with_slots": 4240
+      },
+      "keep4": {
+        "boxed_slots": 2000,
+        "capacity": 2280,
+        "pages": 3,
+        "park_denied": 0,
+        "steady": 5192,
+        "with_slots": 4240
+      },
+      "lazy": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 4160,
+        "with_slots": 4240
+      },
+      "safe4": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 7,
+        "park_denied": 0,
+        "steady": 4160,
+        "with_slots": 4240
+      },
+      "turn": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 4160,
+        "with_slots": 4240
+      },
+      "turn-index": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 4160,
+        "with_slots": 4240
+      },
+      "turn-tight": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 4160,
+        "with_slots": 4240
+      },
+      "turn1": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 4160,
+        "with_slots": 4240
+      },
+      "turn4": {
+        "boxed_slots": 2000,
+        "capacity": 1936,
+        "pages": 6,
+        "park_denied": 0,
+        "steady": 4160,
+        "with_slots": 4240
+      }
+    }
+  },
+  "pulse-14-Meeting": {
+    "answers": [
+      0,
+      0,
+      14,
+      14,
+      14,
+      14,
+      14,
+      1,
+      14,
+      0,
+      0,
+      0,
+      14,
+      1
+    ],
+    "bids": {
+      "bounded": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1168,
+        "with_slots": 1248
+      },
+      "drop1": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1168,
+        "with_slots": 1248
+      },
+      "drop16": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1168,
+        "with_slots": 1248
+      },
+      "drop4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1168,
+        "with_slots": 1248
+      },
+      "geometric": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1344,
+        "with_slots": 1248
+      },
+      "indexed": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1168,
+        "with_slots": 1248
+      },
+      "keep1": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1344,
+        "with_slots": 1248
+      },
+      "keep16": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1344,
+        "with_slots": 1248
+      },
+      "keep4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1344,
+        "with_slots": 1248
+      },
+      "lazy": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1168,
+        "with_slots": 1248
+      },
+      "safe4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1168,
+        "with_slots": 1248
+      },
+      "turn": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 5,
+        "park_denied": 4,
+        "steady": 1168,
+        "with_slots": 1248
+      },
+      "turn-index": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 5,
+        "park_denied": 4,
+        "steady": 1168,
+        "with_slots": 1248
+      },
+      "turn-tight": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 1,
+        "steady": 1168,
+        "with_slots": 1248
+      },
+      "turn1": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 5,
+        "park_denied": 4,
+        "steady": 1168,
+        "with_slots": 1248
+      },
+      "turn4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 5,
+        "park_denied": 4,
+        "steady": 1168,
+        "with_slots": 1248
+      }
+    }
+  },
+  "pulse-14-Paired": {
+    "answers": [
+      0,
+      0,
+      14,
+      14,
+      14,
+      14,
+      14,
+      1,
+      14,
+      0,
+      0,
+      0,
+      14,
+      1
+    ],
+    "bids": {
+      "bounded": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1056,
+        "with_slots": 1136
+      },
+      "drop1": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1056,
+        "with_slots": 1136
+      },
+      "drop16": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1056,
+        "with_slots": 1136
+      },
+      "drop4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1056,
+        "with_slots": 1136
+      },
+      "geometric": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1232,
+        "with_slots": 1136
+      },
+      "indexed": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1056,
+        "with_slots": 1136
+      },
+      "keep1": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1232,
+        "with_slots": 1136
+      },
+      "keep16": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1232,
+        "with_slots": 1136
+      },
+      "keep4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1232,
+        "with_slots": 1136
+      },
+      "lazy": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1056,
+        "with_slots": 1136
+      },
+      "safe4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 15,
+        "park_denied": 0,
+        "steady": 1056,
+        "with_slots": 1136
+      },
+      "turn": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 4,
+        "park_denied": 3,
+        "steady": 1056,
+        "with_slots": 1136
+      },
+      "turn-index": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 4,
+        "park_denied": 3,
+        "steady": 1056,
+        "with_slots": 1136
+      },
+      "turn-tight": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 1,
+        "steady": 1056,
+        "with_slots": 1136
+      },
+      "turn1": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 4,
+        "park_denied": 3,
+        "steady": 1056,
+        "with_slots": 1136
+      },
+      "turn4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 4,
+        "park_denied": 3,
+        "steady": 1056,
+        "with_slots": 1136
+      }
+    }
+  },
+  "pulse-15-Meeting": {
+    "answers": [
+      0,
+      0,
+      15,
+      15,
+      15,
+      15,
+      15,
+      1,
+      15,
+      0,
+      0,
+      0,
+      15,
+      1
+    ],
+    "bids": {
+      "bounded": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1392,
+        "with_slots": 1472
+      },
+      "drop1": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1392,
+        "with_slots": 1472
+      },
+      "drop16": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1392,
+        "with_slots": 1472
+      },
+      "drop4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1392,
+        "with_slots": 1472
+      },
+      "geometric": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1456,
+        "with_slots": 1472
+      },
+      "indexed": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1392,
+        "with_slots": 1472
+      },
+      "keep1": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1456,
+        "with_slots": 1472
+      },
+      "keep16": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1456,
+        "with_slots": 1472
+      },
+      "keep4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1456,
+        "with_slots": 1472
+      },
+      "lazy": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1392,
+        "with_slots": 1472
+      },
+      "safe4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1392,
+        "with_slots": 1472
+      },
+      "turn": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 6,
+        "park_denied": 5,
+        "steady": 1392,
+        "with_slots": 1472
+      },
+      "turn-index": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 6,
+        "park_denied": 5,
+        "steady": 1392,
+        "with_slots": 1472
+      },
+      "turn-tight": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 3,
+        "park_denied": 1,
+        "steady": 1456,
+        "with_slots": 1472
+      },
+      "turn1": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 6,
+        "park_denied": 5,
+        "steady": 1392,
+        "with_slots": 1472
+      },
+      "turn4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 6,
+        "park_denied": 5,
+        "steady": 1392,
+        "with_slots": 1472
+      }
+    }
+  },
+  "pulse-15-Paired": {
+    "answers": [
+      0,
+      0,
+      15,
+      15,
+      15,
+      15,
+      15,
+      1,
+      15,
+      0,
+      0,
+      0,
+      15,
+      1
+    ],
+    "bids": {
+      "bounded": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "drop1": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "drop16": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "drop4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "geometric": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "indexed": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "keep1": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "keep16": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "keep4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 2,
+        "park_denied": 0,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "lazy": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "safe4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 16,
+        "park_denied": 0,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "turn": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 5,
+        "park_denied": 3,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "turn-index": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 5,
+        "park_denied": 3,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "turn-tight": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 3,
+        "park_denied": 1,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "turn1": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 5,
+        "park_denied": 3,
+        "steady": 1280,
+        "with_slots": 1360
+      },
+      "turn4": {
+        "boxed_slots": 864,
+        "capacity": 784,
+        "pages": 5,
+        "park_denied": 3,
+        "steady": 1280,
+        "with_slots": 1360
+      }
+    }
+  }
+}
