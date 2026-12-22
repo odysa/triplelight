@@ -113,6 +113,11 @@ jobs:
           cmp bench/results/crj-strips/retention.json "$RUNNER_TEMP/crj-retention.json"
           python3 -B -m bench.vldb.crj.oracle.exhaustive > "$RUNNER_TEMP/crj-counts.json"
           cmp bench/results/crj-theory/exhaustive.json "$RUNNER_TEMP/crj-counts.json"
+      - name: Check external identity paths and versioned EXISTS substitution
+        run: |
+          python3 -B -m unittest docs.vldb.cardinality.test_volume_anchor docs.vldb.cardinality.test_volume_correlation docs.vldb.cardinality.test_volume_images
+          sha256sum -c bench/results/wd-cardinality-paths/correlated/SHA256SUMS
+          cargo test --locked --test query --features rdf-12 paths::
       - name: Check WDBench direct cardinalities and retain the original failed controls
         run: |
           r=bench/results/wd-cardinality-hdt
