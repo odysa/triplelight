@@ -17,7 +17,7 @@ fn build(rows: &[Triple], axis: Orientation) -> Relation {
     let mut image = vec![];
     rel.write(&mut image).unwrap();
     let streamed = Relation::open_reader(&mut image.as_slice(), image.len(), 1 << 24);
-    if matches!(axis, Orientation::Objects) {
+    if matches!(axis, Orientation::Objects) || rel.domain[1].len() > super::super::super::P_LIMIT {
         assert!(streamed.is_err());
         Relation::open(&image).unwrap()
     } else {
@@ -79,13 +79,19 @@ fn check(index: &Relation, rows: &[Triple], p: Option<u64>, caps: &[usize]) {
             assert_eq!(w.decoded, i as u64);
             assert_eq!(data[0], expected.len() as u64);
             assert_eq!(data[5], 1);
+            if data[16] != 0 {
+                assert_eq!((data[16], data[3], data[4]), (i as u64, 0, 0));
+                assert!(data[17] <= w.read_bytes);
+            }
             assert_eq!(data[10], u64::from(stop > i));
             assert!(data[7] <= data[6] && data[9] <= data[0]);
             assert!(data[3].max(data[4] + data[6]) + (64 << 10) <= data[2]);
             if stop > i {
                 assert_eq!(
                     w.sorted,
-                    data[0] + u64::from(p.is_none() && index.domain[1].len() > 1) * data[1]
+                    data[0]
+                        + u64::from(data[16] == 0 && p.is_none() && index.domain[1].len() > 1)
+                            * data[1]
                 );
             }
         }
@@ -148,5 +154,26 @@ fn absent_keys_and_unpriced_layouts_decline_before_output() {
     assert_eq!(cap("128"), Some(128));
     for input in ["", "na", "-1", "4294967296"] {
         assert!(cap(input).is_none());
+    }
+}
+#[test]
+fn direct_recovery_does_not_truncate_an_extra_predicate_bit() {
+    let mut rows = (0..65536u64).map(|p| [0, p, p % 3]).collect::<Vec<_>>();
+    rows.push([MAX, MAX, MAX]);
+    let index = build(&rows, Orientation::Rows);
+    let mut emitted = Vec::new();
+    let mut w = Work::default();
+    let report = index.monotone_probe(Some(MAX), 131072, 1 << 20, &mut w, &mut |t| {
+        emitted.push(t);
+        true
+    });
+    if std::env::var("TL_SUCCINCT_MONOTONE_OWNERS").as_deref() == Ok("direct") {
+        let data = report.unwrap();
+        assert_eq!(emitted, [[MAX, MAX, MAX]]);
+        assert_eq!(data[16], 1);
+        assert!(data[17] > 0);
+        assert_eq!(&data[3..5], &[0, 0]);
+    } else {
+        assert!(report.is_none() && emitted.is_empty());
     }
 }

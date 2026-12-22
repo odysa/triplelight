@@ -57,7 +57,13 @@ impl Monotone {
         debug_assert!(groups > 0 && groups <= n && n <= u32::MAX as usize);
         let depth = width(objects);
         let bits = n * (4 + width(depth + 1));
-        let limit = 8 * (bits.div_ceil(64) + 2 * (depth + 2));
+        let mut limit = 8 * (bits.div_ceil(64) + 2 * (depth + 2));
+        static SPLIT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if *SPLIT.get_or_init(|| {
+            std::env::var("TL_SUCCINCT_MONOTONE_FRONTIER").as_deref() == Ok("split")
+        }) {
+            limit = limit.min(Queue::split_limit(n, groups, depth));
+        }
         let cap = cap.min(n);
         Self {
             groups,
