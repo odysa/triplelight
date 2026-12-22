@@ -33,7 +33,11 @@ fn check(rows: &[Triple], strategy: Strategy, cap: usize) {
             if prefix.is_empty() && lo == 0 {
                 assert_eq!(expected, distinct);
             }
-            for plan in SweepPlan::ALL.into_iter().chain(SweepPlan::RUNS) {
+            for plan in SweepPlan::ALL
+                .into_iter()
+                .chain(SweepPlan::RUNS)
+                .chain(SweepPlan::DENSE)
+            {
                 for take in [1, 5, usize::MAX] {
                     let mut stats = SweepBill::new(cap);
                     let mut work = Work::default();

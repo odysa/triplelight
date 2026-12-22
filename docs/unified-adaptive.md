@@ -14762,3 +14762,218 @@ capture_frontier raw96 bands 96 apart
 capture_frontier woven wide 4096 weave stacks
 capture_frontier small anchors 4096 mixture ontology citations shared ragged
 ```
+
+## Revision 58. Enumerate both sides of dense bands from the same image
+
+The dense loss in revision 55 raises
+a question about the interpretation of
+one physical occurrence stream. Its
+existing boundaries tell us how many
+elements a segment contains. Can a
+reader exploit that count to skip
+rank probes and construct a smaller
+transpose **without changing the image**?
+
+```text
+Before
+  Ordered subject scan → one temporary link per occupied cell
+  Ordered object scan  → one local rank probe per occupied cell
+
+After
+  Same occurrences, terminal words, directories and inverse tags
+     ├─ subject band
+     │    ├─ complete → emit every target in order
+     │    ├─ few holes → link missing targets per subject
+     │    └─ other → retain occupied links or stripe fallback
+     └─ object segment and hole discovery
+          ├─ complete → infer consecutive ranks
+          ├─ probe bound wins → find successive rank gaps
+          └─ other → read local ranks in sequence
+```
+
+A full chunk can be reconstructed
+from its cardinality and universe in
+[partitioned Elias–Fano](https://pages.di.unipi.it/rossano/assets/pdf/papers/SIGIR14.pdf#page=5).
+Variants of the [k²-tree](https://users.dcc.uchile.cl/~gnavarro/ps/spire13.3.pdf#page=5)
+encode regions full of ones. The
+contribution tested here is narrower.
+From a stationary format we derive
+a per-segment probe bound that serves
+both inverse enumeration and forward
+scratch construction. No priority is
+claimed for complements, closure by
+cardinality, or gap search itself.
+
+### A resettable gap count
+
+Let h be the number of occupied subject
+ranks in the band, accounting for a
+short final band. Consider one target
+with n sorted, distinct local ranks in
+[0,h). Let d = h − n. The reader knows
+h and n before probing any local ranks.
+If d = 0, all ranks are implied. If
+
+```text
+0 < d ceil(log2(n+1)) < n
+```
+
+the Search plan uses the following
+[transition](../bench/vldb/unified/adaptive/bands/ordered/gaps.rs).
+Otherwise read each rank exactly once
+and derive the intervening gaps by
+subtraction. For h ≤ 1024 all costs
+in this decision fit a machine word.
+
+Maintain a suffix of m unconsumed
+slots and its possible domain [r,h).
+Initially m = n and r = 0. Write v[j]
+for its j-th slot. The excess
+
+```text
+e[j] = v[j] − r − j,        0 ≤ j < m
+e[m] = h − r − m
+```
+
+is nonnegative and nondecreasing by
+strict order. The terminal value is
+virtual. If it is zero, emit [r,h)
+and finish. Otherwise find the first
+positive excess j by binary search on
+the m physical slots. Start with
+v[m] = h and remember the last rank
+that moved the upper bound. This
+retains v[j] without another read.
+
+Exactly [r,r+j) is present before the
+first gap. Exactly [r+j,v[j]) is then
+absent. Consume j slots and continue
+at r = v[j]. Even j = 0 consumes at
+least one absent rank. With j = m the
+gap is a trailing one and all slots
+have been consumed. This partitions
+the whole domain, with both the present
+and absent substreams in rank order.
+The possibilities for a cut halve
+up to rounding at each comparison,
+so the number of local probes is at
+most d ceil(log2(n+1)). The decision
+above makes that strictly less than n.
+A repeated probe of one slot is still
+charged in full. The three regimes use
+constant state for a suspended segment.
+
+The proof assumes the same trusted
+images as revision 55. A corrupted
+producer that placed duplicate ranks
+in a segment could falsify the
+inference. The experiment needs valid
+set-valued RDF and does not certify
+such producers.
+
+### Which direction uses which side?
+
+The inverse [cursor](../bench/vldb/unified/adaptive/bands/ordered.rs)
+keeps the carry logic of revision 55
+and emits the present intervals. In
+subject order the [transpose](../bench/vldb/unified/adaptive/bands/ordered/scatter.rs)
+knows M slots and T distinct targets
+for a complete band before visiting
+any segment. It takes one of four paths.
+
+* With h = 1, iterate targets directly.
+* With D = hT − M = 0, all T targets
+  are present in every row. Neither
+  terminal words nor local ranks are
+  needed to build links.
+* If 0 < D < M, use D links for missing
+  cells. Segment ends are found in
+  descending physical order, reading
+  each intersected terminal word once.
+  For each target, prepend its ordinal
+  to every absent row. No row contributes
+  twice in the same target. Its resulting
+  list therefore increases strictly.
+  To emit a row, walk its T ordinals
+  and skip each linked ordinal once.
+* Otherwise build M occupied links as
+  in revision 55.
+
+For L links the head array and slots
+cost 4(h+L) bytes. Link admission
+requires both enough free capacity
+and bit_length(L) + bit_length(T−1) ≤ 32.
+Either failure leaves the original
+stripe path available. When D < M,
+the complemented walk visits hT = M+D
+cells to produce M outputs. At most D
+links are consumed. With a complete
+scan and positive admission, substituting
+D reduces logical link reads **and**
+writes from 4(h+2M) to 4(h+2D) bytes
+each. Inferring a complete band removes
+all those transfers, plus the terminal
+word reads. Each avoided local rank
+probe saves 8b logical bytes for b bit
+planes. Cache behavior and wall time
+are separate questions.
+
+These bounds compare groups admitted
+in the same way. If only the smaller
+representation fits, a scan can spend
+more on scratch than the old stripe
+fallback. Under partial budgets,
+growing and retaining buffers across
+groups also affects later admissions.
+No per-query dominance is assumed.
+
+### Fixed ablations and verification
+
+The [four plans](../bench/vldb/unified/adaptive/query/scan/broad.rs)
+keep the two queues of revision 55.
+Combined retains occupied lists and
+literal rank reads. Rectangles infers
+complete bands and complete inverse
+segments. Missing adds missing-cell
+lists and skips complete segments
+during hole discovery. Search adds
+the gap transition in both directions.
+All image construction, size and
+ordinary prefix fallbacks are unchanged.
+Extra cursor fields count toward queue
+capacity even on the control. Logical
+rank counters cover admitted dense and
+sparse scans. Stripe fallback has its
+own reads, outside those counters.
+
+The [model](../bench/vldb/unified/adaptive/dense_check.py)
+groups raw subject ranks by target.
+It locates contiguous gaps by adjacent
+differences and counts comparisons of
+Python's bisect on the predicted cut
+indices. This needs no rank decoder.
+The model predicts both directions'
+exact probe and link counts, forward
+scratch writes and the change in read
+traffic under equal fallback. The
+[driver](../bench/vldb/unified/adaptive/dense_panel.py)
+uses the same 58 queries, direct sorted
+row comparisons and mirrored separate
+timings as revision 55. Its caps are
+zero and 16 MiB. At the local limit of
+one million rows the latter covers
+the allocation bound of revision 55.
+
+The [small tests](../bench/vldb/unified/adaptive/bands/ordered/tests.rs)
+cover all nonempty three-by-three
+relations, every nonempty subset of
+each height through twelve, every
+band width, both codecs and unaligned
+boundaries. One group of 16 subjects
+and 32,768 objects omits one subject
+per object. An occupied list needs
+19 + 15 bits, a missing list 16 + 15.
+At 131,136 bytes the latter fits
+exactly. One byte less forces fallback.
+Each optimized direction reads 131,072
+local ranks for 491,520 edges.

@@ -5,7 +5,7 @@ mod assembly;
 mod choice;
 mod inverse;
 mod ordered;
-pub(super) use ordered::{BandCursor, Space};
+pub(super) use ordered::{BandCursor, BandRule, Space};
 mod owners;
 mod pruning;
 mod rectangle;
