@@ -53,3 +53,18 @@ class Delivery(unittest.TestCase):
         packet["stages"]["repeat"]["corpus"]["independent_excluded"] += 20
         with self.assertRaisesRegex(ValueError, "double-counted paths"):
             delivery.paths(packet)
+
+    def test_optional_overlaps(self):
+        source = delivery.load("wd-output-limits/paths-extended.json")
+        exact = delivery.load("wd-output-limits/path-equalities.json")
+        packet = delivery.load("wd-output-limits/wildcard.json")
+        self.assertEqual(delivery.advanced(source, exact, packet),
+                         (("Assigned", (1211, 1269, 30, 29, 119)),
+                          ("Memory", (0, 628, 30, 1, 93))))
+        packet["classified"]["exposure"]["new_wildcard"] += 1
+        with self.assertRaisesRegex(ValueError, "OPTIONAL overlap"):
+            delivery.advanced(source, exact, packet)
+        packet["classified"]["exposure"]["new_wildcard"] -= 1
+        packet["cumulative"]["evidence"]["path_formula"]["parent"] = "changed"
+        with self.assertRaisesRegex(ValueError, "replaced earlier evidence"):
+            delivery.advanced(source, exact, packet)
