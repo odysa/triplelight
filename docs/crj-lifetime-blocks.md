@@ -28,6 +28,10 @@ at every event. Every choice of the optional positions gives the
 same optimum. This is a fixed logical ledger. It assumes those
 lifetimes and fees even for a request evaluated by another order.
 
+The [unpriced-switch family](crj-lifetime-unpriced.md) shows how
+removing selected frame positions can change the answer even
+when every degree and every paid event rank is preserved.
+
 ## Peak formula
 
 For `n>2g` put `u=n−2g` and `e=1` if `g=1`, otherwise `e=0`.
