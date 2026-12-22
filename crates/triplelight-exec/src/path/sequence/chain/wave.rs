@@ -195,6 +195,49 @@ impl<'a> Wave<'a> {
         Some((id, idx, mask))
     }
 
+    /// Route a first-layer arrival using the low plane as the
+    /// seed tag. A queued nonseed has only even arrivals, so this
+    /// needs no second lookup or per-cell source field.
+    pub(super) fn contact(
+        &mut self,
+        contacts: &mut Contacts,
+        target: TermId,
+        source: u32,
+        meter: &mut Attempt<'_>,
+    ) -> Trial<()> {
+        let slot = self.touch(target, meter)?;
+        meter.charge(Charge::SeedTest)?;
+        let owner = self.cells[slot as usize].low;
+        if owner == 0 {
+            self.receive(slot, source);
+        } else {
+            contacts.edge(source, owner);
+        }
+        Ok(())
+    }
+
+    pub(super) fn seal(&mut self, contacts: &mut Contacts, meter: &mut Attempt<'_>) -> Trial<()> {
+        if meter.mode() == ChainMode::ClosedFifo {
+            self.layer = None;
+        }
+        // Skip both matrix and frontier passes without cross-seed arcs.
+        if !contacts.close(meter)? {
+            return Ok(());
+        }
+        for (slot, bits) in contacts.masks() {
+            meter.charge(Charge::Alias)?;
+            self.cells.values[slot as usize].low = bits;
+        }
+        let mut next = self.first;
+        while next != NONE {
+            let cell = &mut self.cells.values[next as usize];
+            debug_assert_eq!(cell.low, 0);
+            cell.pending = contacts.expand(cell.pending, meter)?;
+            next = cell.next;
+        }
+        Ok(())
+    }
+
     pub(super) fn add(
         &mut self,
         id: TermId,
@@ -261,9 +304,8 @@ impl Layer {
     }
 }
 
-/// The first layer's low bits identify its seeds, even after a seed
-/// has been popped. A queued nonseed is even and still has a zero low
-/// plane. This distinguishes seed-to-seed arcs without a second lookup.
+/// Induced reachability of at most 32 sources. This algebra is
+/// independent of vertex storage and the chosen successor schedule.
 pub(super) struct Contacts {
     slots: [u32; 32],
     ancestors: [u32; 32],
@@ -289,33 +331,17 @@ impl Contacts {
         Ok(())
     }
 
-    pub(super) fn observe(
-        &mut self,
-        wave: &mut Wave<'_>,
-        target: TermId,
-        source: u32,
-        meter: &mut Attempt<'_>,
-    ) -> Trial<()> {
-        let slot = wave.touch(target, meter)?;
-        meter.charge(Charge::SeedTest)?;
-        let owner = wave.cells[slot as usize].low;
-        if owner == 0 {
-            wave.receive(slot, source);
-        } else if source != owner {
-            debug_assert!(owner.is_power_of_two());
+    fn edge(&mut self, source: u32, owner: u32) {
+        debug_assert!(owner.is_power_of_two());
+        if source != owner {
             self.ancestors[owner.trailing_zeros() as usize] |= source;
             self.changed |= owner;
         }
-        Ok(())
     }
 
-    pub(super) fn seal(&mut self, wave: &mut Wave<'_>, meter: &mut Attempt<'_>) -> Trial<()> {
-        if meter.mode() == ChainMode::ClosedFifo {
-            wave.layer = None;
-        }
-        // No observed cross-seed edges means no matrix or frontier pass.
+    fn close(&mut self, meter: &mut Attempt<'_>) -> Trial<bool> {
         if self.changed == 0 {
-            return Ok(());
+            return Ok(false);
         }
         for i in 0..self.width {
             let before = self.ancestors[i];
@@ -326,26 +352,18 @@ impl Contacts {
                 }
             }
         }
-        for i in 0..self.width {
+        Ok(true)
+    }
+
+    fn expand(&self, mut mask: u32, meter: &mut Attempt<'_>) -> Trial<u32> {
+        meter.charge(Charge::Alias)?;
+        let mut bits = mask & self.changed;
+        while bits != 0 {
             meter.charge(Charge::Alias)?;
-            wave.cells.values[self.slots[i] as usize].low = self.ancestors[i];
+            mask |= self.ancestors[bits.trailing_zeros() as usize];
+            bits &= bits - 1;
         }
-        // Expand each direct target's awaiting bits once. The transitive
-        // closure already includes indirect ancestors, including cycles.
-        let mut next = wave.first;
-        while next != NONE {
-            meter.charge(Charge::Alias)?;
-            let cell = &mut wave.cells.values[next as usize];
-            debug_assert_eq!(cell.low, 0);
-            let mut bits = cell.pending & self.changed;
-            while bits != 0 {
-                meter.charge(Charge::Alias)?;
-                cell.pending |= self.ancestors[bits.trailing_zeros() as usize];
-                bits &= bits - 1;
-            }
-            next = cell.next;
-        }
-        Ok(())
+        Ok(mask)
     }
 
     pub(super) fn masks(&self) -> impl Iterator<Item = (u32, u32)> + '_ {
