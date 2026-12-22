@@ -7,7 +7,10 @@ use super::{
     words::{Format, Packed},
     Bounds, Label, WireWork, SECTION,
 };
-use crate::radical::packed::HEADER;
+use crate::radical::{
+    packed::{Body, HEADER},
+    PredicateMode, Predicates,
+};
 use std::io::{self, BufWriter, SeekFrom, Write};
 
 pub(super) struct Stream<'a, W: Output> {
@@ -15,16 +18,18 @@ pub(super) struct Stream<'a, W: Output> {
     words: Packed,
     labels: Labels,
     limit: usize,
+    mode: PredicateMode,
 }
 
 pub(super) struct Labels {
     format: [Format; 2],
     runs: Vec<(u64, usize)>,
     len: usize,
+    catalog: Option<Predicates>,
 }
 
 impl<'a, W: Output> Stream<'a, W> {
-    pub fn new(output: &'a mut W, bounds: Bounds, limit: usize) -> Self {
+    pub fn new(output: &'a mut W, bounds: Bounds, limit: usize, mode: PredicateMode) -> Self {
         let format = [0, 1].map(|i| Format::new(bounds.low[i], bounds.high[i]));
         Self {
             area: BufWriter::with_capacity(SECTION, output),
@@ -33,8 +38,10 @@ impl<'a, W: Output> Stream<'a, W> {
                 format,
                 runs: Vec::with_capacity(limit),
                 len: 0,
+                catalog: None,
             },
             limit,
+            mode,
         }
     }
 }
@@ -57,7 +64,9 @@ impl<W: Output> Keys for Stream<'_, W> {
         let mut area = self.area;
         self.words.finish(&mut area)?;
         area.flush()?;
-        Ok(self.labels)
+        let mut labels = self.labels;
+        labels.catalog = Predicates::catalog(labels.runs.iter().copied(), labels.len, self.mode)?;
+        Ok(labels)
     }
 }
 
@@ -80,6 +89,16 @@ fn shift(file: &mut impl Output, bytes: u64, start: u64) -> io::Result<()> {
 }
 
 impl Labels {
+    pub fn mode(&self) -> PredicateMode {
+        self.catalog
+            .as_ref()
+            .map_or(PredicateMode::Flat, Predicates::mode)
+    }
+    fn prefix(&self) -> Option<Body<'_>> {
+        let mut body = Body::default();
+        self.catalog.as_ref()?.register(&mut body);
+        Some(body)
+    }
     pub fn predicates(&self) -> usize {
         self.runs.len()
     }
@@ -92,13 +111,21 @@ impl Labels {
         work: &mut WireWork,
     ) -> io::Result<u64> {
         let [p, o] = self.format;
-        let start = prefix + 2 * HEADER + p.bytes(self.len);
+        let catalog = self.prefix().map_or(HEADER + p.bytes(self.len), |b| {
+            let size = b.size();
+            size.payload + size.navigation + size.framing
+        });
+        let start = prefix + catalog + HEADER;
         work.moved = o.bytes(self.len);
         shift(file, work.moved, start)?;
         Ok(start)
     }
     pub fn write_front(&self, out: &mut impl Write) -> io::Result<()> {
         let [p, o] = self.format;
+        if let Some(body) = self.prefix() {
+            body.write(out)?;
+            return o.header(self.len, out);
+        }
         p.header(self.len, out)?;
         let mut keys = p.writer();
         for (i, &(key, start)) in self.runs.iter().enumerate() {

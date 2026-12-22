@@ -2,7 +2,7 @@
 //! dimensions, independent of the number and extent of (P,O) labels.
 mod census;
 use super::{exceeded, merge, Bounds, MigrationWork, Triple, SECTION};
-use crate::radical::packed::HEADER;
+use crate::radical::{packed::HEADER, PredicateMode};
 use census::Census;
 use std::io;
 
@@ -45,6 +45,7 @@ pub struct WirePlan {
     predicates: usize,
     cap: usize,
     evidence: Option<Census>,
+    mode: PredicateMode,
 }
 
 impl WirePlan {
@@ -64,6 +65,7 @@ impl WirePlan {
             predicates,
             cap,
             evidence: None,
+            mode: PredicateMode::Flat,
         })
     }
 
@@ -76,6 +78,15 @@ impl WirePlan {
         let mut plan = Self::new(n, s, p, cap)?;
         plan.evidence = Some(facts);
         Ok(plan)
+    }
+
+    /// Select the predicate representation before admission and input.
+    pub fn with_predicates(mut self, mode: PredicateMode) -> Self {
+        self.mode = mode;
+        self
+    }
+    pub(super) fn mode(self) -> PredicateMode {
+        self.mode
     }
 
     pub(super) fn measured(&self) -> bool {
@@ -107,6 +118,7 @@ impl WirePlan {
             predicates: p,
             cap: b,
             evidence,
+            mode,
         } = self;
         let h = head_limit(n, s);
         let rank_bytes = 12 * (16 * s).div_ceil(64);
@@ -146,8 +158,18 @@ impl WirePlan {
         .max()
         .unwrap()
             + fixed;
-        let disk = 16 + 13 * HEADER + (complete + 16 * n + positions) as u64;
-        [memory as u64, evidence.as_ref().map_or(disk, Census::image)]
+        let predicate = mode.envelope(n, p);
+        let extra = if mode == PredicateMode::Flat {
+            0
+        } else {
+            // Boxed run metadata and the short prefix registration list.
+            predicate + 4096
+        };
+        let disk = 16 + 12 * HEADER + predicate + (complete + 8 * n + positions) as u64;
+        [
+            memory as u64 + extra,
+            evidence.as_ref().map_or(disk, |c| c.image(mode)),
+        ]
     }
 
     pub(super) fn degrees(self) -> (usize, usize) {

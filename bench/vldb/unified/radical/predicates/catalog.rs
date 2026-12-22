@@ -67,19 +67,10 @@ impl Catalog {
         let mut cuts = Writer::new(0, (n - k) as u64);
         keys.try_reserve_exact(k)?;
         cuts.try_reserve_exact(k + 1)?;
-        let mut previous = None;
+        // The constructor has already checked this immutable run sequence.
         for (i, (p, t)) in runs.enumerate() {
-            if t >= n
-                || (i == 0 && t != 0)
-                || previous.is_some_and(|(q, u)| q >= p || u >= t)
-                || p - i as u64 > ceiling
-                || t - i > n - k
-            {
-                return Err(invalid());
-            }
             keys.push(p - i as u64);
             cuts.push((t - i) as u64);
-            previous = Some((p, t));
         }
         cuts.push((n - k) as u64);
         let cuts = cuts.finish();

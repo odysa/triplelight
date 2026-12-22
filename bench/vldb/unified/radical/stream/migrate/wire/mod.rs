@@ -23,6 +23,7 @@ fn exceeded(detail: &'static str) -> io::Error {
 #[derive(Debug, Default)]
 pub struct WireWork {
     pub build: MigrationWork,
+    pub predicate_mode: crate::radical::PredicateMode,
     /// Bytes in the completed file, excluding the extra temporary writes.
     pub bytes: u64,
     /// O payload bytes written once provisionally, then read and moved.
@@ -54,7 +55,7 @@ impl Relation {
             ));
         }
         file.rewind()?;
-        let work = if plan.measured() {
+        let work = if plan.measured() || plan.mode() != crate::radical::PredicateMode::Flat {
             construct(spo, pos, &mut Bounded::new(file, disk), plan)?
         } else {
             construct(spo, pos, file, plan)?
@@ -77,7 +78,7 @@ fn construct(
     let (mut outline, bounds) =
         serial::outline(plan.guard(spo), cap, &mut work.build, &mut serial::Counts)?;
     let expected = plan.check_outline(&work.build, bounds)?;
-    let keys = labels::Stream::new(file, bounds, predicates);
+    let keys = labels::Stream::new(file, bounds, predicates, plan.mode());
     let mut catalog = catalog::Catalog::with_keys(bounds, work.build.counts.tokens, keys, expected);
     catalog::fill(pos, &mut outline, &mut work.build, &mut catalog)?;
     let columns = outline.finish();
@@ -103,6 +104,7 @@ fn publish(
     prefix.payload([&subjects]);
     ranges.payload(&mut prefix);
     let size = prefix.size();
+    work.predicate_mode = keys.mode();
     let start = keys.relocate(file, 16 + size.framing + size.payload, work)?;
     {
         let mut out = BufWriter::with_capacity(SECTION, &mut *file);
@@ -113,7 +115,7 @@ fn publish(
             &Spans::build(&[], &[]),
             Default::default(),
             mapping.routing(),
-            crate::radical::PredicateMode::Flat,
+            work.predicate_mode,
         )?;
         prefix.write(&mut out)?;
         keys.write_front(&mut out)?;
