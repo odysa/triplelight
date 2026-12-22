@@ -288,6 +288,18 @@ impl Relation {
         self
     }
 
+    /// Diagnostic boundary shared with the staircase study. Count the
+    /// term columns separately from incidence and its navigation.
+    #[cfg(feature = "footprint")]
+    pub fn term_size(&self) -> Size {
+        let mut body = packed::Body::default();
+        body.payload([&self.subjects]);
+        self.p.register(&mut body);
+        body.payload([&self.o]);
+        body.navigation([&self.reversed]);
+        body.size()
+    }
+
     /// Diagnostic only. Trace exactly the same bases and packed words
     /// as Work::read_bytes, starting cold for each request.
     #[cfg(feature = "footprint")]

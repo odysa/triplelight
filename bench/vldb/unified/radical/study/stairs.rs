@@ -5,6 +5,8 @@ pub mod contract;
 mod frontier;
 #[path = "../../operations.rs"]
 pub mod operations;
+#[path = "stairs/probe.rs"]
+mod probe;
 #[path = "../mod.rs"]
 pub mod radical;
 #[path = "../../verify.rs"]
@@ -16,6 +18,7 @@ fn main() {
         Some("verify") => println!("common={}", verify::verify::<Staircase>()),
         Some("frontier") => frontier::run(false),
         Some("frontier-buffer") => frontier::run(true),
-        _ => panic!("expected verify or frontier"),
+        Some("probe") => probe::run(std::env::args().skip(2).collect()),
+        _ => panic!("expected verify, frontier, frontier-buffer or probe"),
     }
 }
