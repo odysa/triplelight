@@ -1,0 +1,179 @@
+//! A separate single-payload grammar of vertex-disjoint staircases.
+//! Coordinates are subject ranks and (predicate, object) ranks. One
+//! chain order supports ordered stabbing on either axis.
+mod access;
+mod bits;
+mod chains;
+mod cover;
+#[cfg(any(test, feature = "stair-frontier"))]
+mod enumerate;
+mod events;
+mod terms;
+
+use super::{
+    packed::{invalid, Body, Column, Image},
+    partition, PredicateMode, Predicates, Tail,
+};
+use crate::contract::{Index, Order, Size, Triple, Work};
+use chains::Chains;
+pub use chains::Navigation;
+pub use cover::{Method, Report};
+use std::io;
+use terms::Terms;
+
+pub struct Staircase {
+    terms: Terms,
+    paths: Chains,
+    size: usize,
+}
+
+impl Staircase {
+    pub fn assemble(rows: &[Triple], method: Method, navigation: Navigation) -> (Self, Report) {
+        let (terms, cells) = Terms::build(rows);
+        assert!(usize::BITS == 64 && cells.len() <= u32::MAX as usize);
+        let (paths, bill) = Chains::build(&cells, method, navigation);
+        (
+            Self {
+                terms,
+                paths,
+                size: cells.len(),
+            },
+            bill,
+        )
+    }
+
+    /// Each valid ordered partition is emitted with both navigation
+    /// methods. The exhaustive coordinate search is independent of
+    /// either image encoding and is limited to twelve cells.
+    #[cfg(any(test, feature = "stair-frontier"))]
+    pub fn variants(rows: &[Triple], report: &mut dyn FnMut(&Self)) -> usize {
+        let (_, cells) = Terms::build(rows);
+        2 * enumerate::orders(&cells, &mut |ordered| {
+            for nav in [Navigation::Scan, Navigation::Sweep] {
+                let mut build = chains::Builder::default();
+                for path in ordered {
+                    build.path(path);
+                }
+                let (terms, _) = Terms::build(rows);
+                report(&Self {
+                    terms,
+                    paths: build.finish(nav),
+                    size: cells.len(),
+                });
+            }
+        })
+    }
+
+    pub fn chains(&self) -> usize {
+        self.paths.len()
+    }
+
+    pub fn navigation(&self) -> Navigation {
+        self.paths.mode()
+    }
+
+    fn body(&self) -> Body<'_> {
+        let mut body = Body::default();
+        self.terms.register(&mut body);
+        self.paths.register(&mut body);
+        body
+    }
+
+    pub fn term_size(&self) -> Size {
+        let mut b = Body::default();
+        self.terms.register(&mut b);
+        b.size()
+    }
+
+    #[cfg(feature = "footprint")]
+    pub fn footprint<R>(&self, read: impl FnOnce(&mut Work) -> R) -> (R, Work, super::Lines) {
+        self.body().inspect(16, read)
+    }
+
+    #[cfg(feature = "footprint")]
+    pub fn cache_model<R>(
+        &self,
+        read: impl FnOnce(&mut Work) -> R,
+    ) -> (R, Work, [super::diagnostics::cache::Counts; 4]) {
+        self.body().trace(16, read)
+    }
+
+    #[cfg(feature = "footprint")]
+    pub fn open_measured(input: &[u8]) -> io::Result<(Self, u64)> {
+        let (db, reads) = super::diagnostics::count(|| Self::checked(input, &mut Work::default()));
+        Ok((db?, reads))
+    }
+
+    /// Validate against the physical order and independently regenerate
+    /// the event matrices. The caller charges this separately from queries.
+    pub fn checked(mut input: &[u8], w: &mut Work) -> io::Result<Self> {
+        let len = input.len() as u64;
+        let mut image = Image::new(&mut input, len);
+        let [b'T', b'L', b'S', b'T', b'0', b'1', marker, navigation] = image.fixed()? else {
+            return Err(invalid());
+        };
+        let navigation = match navigation {
+            0 => Navigation::Scan,
+            1 => Navigation::Sweep,
+            _ => return Err(invalid()),
+        };
+        let n = image.integer()?;
+        if usize::BITS != 64 || n > u32::MAX as u64 {
+            return Err(invalid());
+        }
+        let size = n as usize;
+        let terms = Terms::read(&mut image, marker, size)?;
+        let paths = Chains::read(&mut image, navigation)?;
+        image.finish()?;
+        let shape = terms.validate(size, w)?;
+        paths.validate(size, shape, w)?;
+        Ok(Self { terms, paths, size })
+    }
+}
+
+impl Index for Staircase {
+    const NAME: &'static str = "radical-staircase";
+    const METERED: bool = true;
+    fn build(rows: &[Triple]) -> Self {
+        Self::assemble(rows, Method::Exact, Navigation::Sweep).0
+    }
+    fn size(&self) -> Size {
+        let mut size = self.body().size();
+        size.framing += 16;
+        size
+    }
+    fn write(&self, out: &mut dyn io::Write) -> io::Result<()> {
+        let mut header = *b"TLST0100";
+        header[6] = self.terms.marker();
+        header[7] = u8::from(self.paths.mode() == Navigation::Sweep);
+        out.write_all(&header)?;
+        out.write_all(&(self.size as u64).to_le_bytes())?;
+        self.body().write(out)
+    }
+    fn open(bytes: &[u8]) -> io::Result<Self> {
+        Self::checked(bytes, &mut Work::default())
+    }
+    fn visit(
+        &self,
+        order: Order,
+        prefix: &[u64],
+        lo: u64,
+        hi: Option<u64>,
+        w: &mut Work,
+        emit: &mut dyn FnMut(Triple) -> bool,
+    ) {
+        self.ordered(order, prefix, lo, hi, w, emit)
+    }
+    fn count(&self, order: Order, prefix: &[u64], w: &mut Work) -> u64 {
+        self.prefix_count(order, prefix, w)
+    }
+    fn intersect(&self, left: Tail, right: Tail, w: &mut Work, emit: &mut dyn FnMut(u64) -> bool) {
+        self.overlap(left, right, w, Some(emit));
+    }
+    fn intersect_count(&self, left: Tail, right: Tail, w: &mut Work) -> u64 {
+        self.overlap(left, right, w, None)
+    }
+}
+
+#[cfg(test)]
+mod tests;

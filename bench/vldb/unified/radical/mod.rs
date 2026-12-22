@@ -21,6 +21,7 @@ mod rect;
 pub use rect::{Cover, GeometryWork, JointGoal, JointReport, Probe, Workload};
 mod spans;
 pub use spans::SpanIndex;
+pub mod stair;
 pub mod stream;
 
 use crate::contract::{Index, Order, Size, Triple, Work};

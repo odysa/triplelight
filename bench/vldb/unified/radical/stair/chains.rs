@@ -1,0 +1,240 @@
+//! One anchor and two unit-step sequences for a chain of arbitrary
+//! length. Either axis becomes the search axis. The other returns
+//! the opposite run in increasing rank order.
+use super::{
+    bits,
+    cover::{self, Cell, Method, Report},
+    events::Sweep,
+    invalid, Body, Column, Image, Work,
+};
+use std::{io, ops::Range};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Navigation {
+    Scan,
+    Sweep,
+}
+
+#[derive(Default)]
+pub(super) struct Builder {
+    starts: [Vec<u64>; 2],
+    step: [bits::Builder; 2],
+    offsets: Vec<u64>,
+    prior: u64,
+}
+
+impl Builder {
+    pub fn path(&mut self, chain: &[Cell]) {
+        for a in 0..2 {
+            self.starts[a].push(chain[0][a] as u64);
+            for pair in chain.windows(2) {
+                self.step[a].push(pair[0][a] != pair[1][a]);
+            }
+        }
+        self.offsets.push(self.prior);
+        self.prior += chain.len() as u64 - 1;
+    }
+    pub fn finish(mut self, nav: Navigation) -> Chains {
+        self.offsets.push(self.prior);
+        let mut chains = Chains {
+            anchor: self.starts.map(|v| Column::new(&v)),
+            steps: self.step.map(|b| b.finish()),
+            offsets: Column::new(&self.offsets),
+            sweep: None,
+        };
+        if nav == Navigation::Sweep {
+            chains.sweep = Some(Box::new(chains.events(&mut Work::default())));
+        }
+        chains
+    }
+}
+
+pub(super) struct Chains {
+    anchor: [Column; 2],
+    steps: [bits::Bits; 2],
+    offsets: Column,
+    sweep: Option<Box<[Sweep; 2]>>,
+}
+
+impl Chains {
+    pub fn build(cells: &[Cell], mode: Method, nav: Navigation) -> (Self, Report) {
+        let mut builder = Builder::default();
+        let report = cover::emit(cells, mode, |path| builder.path(path));
+        (builder.finish(nav), report)
+    }
+    pub fn len(&self) -> usize {
+        self.anchor[0].len()
+    }
+    pub fn mode(&self) -> Navigation {
+        if self.sweep.is_some() {
+            Navigation::Sweep
+        } else {
+            Navigation::Scan
+        }
+    }
+    pub fn register<'a>(&'a self, body: &mut Body<'a>) {
+        body.payload([&self.anchor[0], &self.anchor[1], &self.offsets]);
+        for step in &self.steps {
+            step.register(body, true);
+        }
+        if let Some(indices) = &self.sweep {
+            for index in indices.iter() {
+                index.register(body);
+            }
+        }
+    }
+    pub fn read(image: &mut Image<'_>, nav: Navigation) -> io::Result<Self> {
+        Ok(Self {
+            anchor: [image.column()?, image.column()?],
+            offsets: image.column()?,
+            steps: [bits::Bits::read(image)?, bits::Bits::read(image)?],
+            sweep: if nav == Navigation::Sweep {
+                Some(Box::new([Sweep::read(image)?, Sweep::read(image)?]))
+            } else {
+                None
+            },
+        })
+    }
+
+    fn bounds(&self, id: usize, w: &mut Work) -> [usize; 2] {
+        [
+            self.offsets.get(id, w) as usize,
+            self.offsets.get(id + 1, w) as usize,
+        ]
+    }
+
+    fn events(&self, w: &mut Work) -> [Sweep; 2] {
+        [0, 1].map(|a| {
+            let intervals: Vec<_> = (0..self.len())
+                .map(|id| {
+                    let [from, to] = self.bounds(id, w);
+                    let x = self.anchor[a].get(id, w) as usize;
+                    let plus = self.steps[a].before(to, w) - self.steps[a].before(from, w);
+                    [x, x + plus]
+                })
+                .collect();
+            Sweep::new(&intervals)
+        })
+    }
+
+    /// Validate every path and the two projected orders directly. In
+    /// particular a new chain on a column must end below the previous
+    /// chain's *first* row. No expanded graph or second ID stream is kept.
+    pub fn validate(&self, total: usize, shape: Cell, w: &mut Work) -> io::Result<()> {
+        let n = self.len();
+        if n > total
+            || self.anchor[1].len() != n
+            || self.offsets.len() != n + 1
+            || self.offsets.get(0, w) != 0
+            || self.offsets.get(n, w) != (total - n) as u64
+        {
+            return Err(invalid());
+        }
+        for axis in &self.steps {
+            axis.validate(total - n, w)?;
+        }
+        let [rows, labels] = shape;
+        let mut next = vec![0; rows];
+        let mut above = vec![rows; labels];
+        for id in 0..n {
+            let [start, end] = self.bounds(id, w);
+            if start > end || end > total - n {
+                return Err(invalid());
+            }
+            let mut x = self.anchor[0].get(id, w) as usize;
+            let mut y = self.anchor[1].get(id, w) as usize;
+            let mut fresh = true;
+            let mut ceiling = 0;
+            for i in start..=end {
+                if x >= rows || y >= labels || next[x] > y {
+                    return Err(invalid());
+                }
+                next[x] = y + 1;
+                if fresh {
+                    ceiling = std::mem::replace(&mut above[y], x);
+                }
+                if x >= ceiling {
+                    return Err(invalid());
+                }
+                if i == end {
+                    break;
+                }
+                let dx = self.steps[0].get(i, w);
+                let dy = self.steps[1].get(i, w);
+                if dx + dy == 0 {
+                    return Err(invalid());
+                }
+                x += dx;
+                y += dy;
+                fresh = dy != 0;
+            }
+        }
+        if next.contains(&0) || above.contains(&rows) {
+            return Err(invalid());
+        }
+        if let Some(directory) = &self.sweep {
+            if **directory != self.events(w) {
+                return Err(invalid());
+            }
+        }
+        Ok(())
+    }
+
+    fn slice(&self, id: usize, axis: usize, x: usize, w: &mut Work) -> Option<Range<usize>> {
+        let base = self.anchor[axis].get(id, w) as usize;
+        let relative = x.checked_sub(base)?;
+        let [start, end] = self.bounds(id, w);
+        let target = 1 - axis;
+        if start == end {
+            return (relative == 0).then(|| {
+                let y = self.anchor[target].get(id, w) as usize;
+                y..y + 1
+            });
+        }
+        let search = &self.steps[axis];
+        let head = search.before(start, w);
+        let tail = search.before(end, w);
+        if relative > tail - head {
+            return None;
+        }
+        let tick = head + relative;
+        let left = if relative == 0 {
+            start
+        } else {
+            1 + search.select(start, end, tick, w)
+        };
+        let right = if tick == tail {
+            end
+        } else {
+            search.select(left, end, tick + 1, w)
+        };
+        let other = &self.steps[target];
+        let first = self.anchor[target].get(id, w) as usize
+            + if left == start {
+                0
+            } else {
+                other.before(left, w) - other.before(start, w)
+            };
+        // Every transition between these two positions keeps the
+        // search coordinate, hence increments the opposite one.
+        Some(first..first + (right - left) + 1)
+    }
+
+    pub fn slices(
+        &self,
+        axis: usize,
+        x: usize,
+        w: &mut Work,
+        mut emit: impl FnMut(Range<usize>, &mut Work) -> bool,
+    ) -> bool {
+        let mut visit =
+            |id, w: &mut Work| self.slice(id, axis, x, w).is_none_or(|span| emit(span, w));
+        if let Some(sweep) = &self.sweep {
+            sweep[axis].at(x, axis == 1, w, &mut visit)
+        } else if axis == 0 {
+            (0..self.len()).all(|i| visit(i, w))
+        } else {
+            (0..self.len()).rev().all(|i| visit(i, w))
+        }
+    }
+}
