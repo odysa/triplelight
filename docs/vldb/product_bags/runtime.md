@@ -60,3 +60,9 @@ cargo +1.100.0 test --offline --locked -p triplelight-exec --lib mixed_product_g
 ```
 
 The initial test build failed before it could execute either control. Its packet commitment check used `LowerHex` on an entire digest array. The fixed test formats each byte individually. The private error log has SHA-256 `99a3f2cd321a7fad04e1d0eed71a79ce1e0b06982d992f558857cb52e984fd38` and the initial test source has SHA-256 `2635f299bece32dde8cdd9462c72fc7e7b33e0129e98a43432e476039dfeed54`. The normal check and the generated check then passed in both feature configurations with the exact denominators above. Neither result measures real-world execution time.
+
+### Frozen worker
+
+[The release schedule](../../../bench/results/wd-product-bags/schedule.json) binds the native plan to Rust revision `d15fe550314fa537fe8a5f998e8ca29c4f21070e`. The syntax packet agreed with the Rust algebra recognizer on all 2,658 original requests in both configurations. Both recognized 103 and declined 2,555, with zero disagreements. The packet uses placeholder slots. It cannot establish that a live query selected this operator, completed, or returned the right answer.
+
+The full executor library gate passed 537 tests with default features and 546 with `rdf-12`, each with twelve ignored tests. The packet check and generated enumeration were invoked explicitly. Both Clippy configurations passed. The structural check retained the one pre-existing finding. No experimental setting changed by default.
