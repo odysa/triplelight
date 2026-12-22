@@ -1,0 +1,47 @@
+{
+  "all_orders": {
+    "checks": 188286,
+    "cross_positive": 144389,
+    "grids": 75,
+    "less": 44602,
+    "local": 1387992,
+    "more": 44194,
+    "opposite": 323166,
+    "paths": 753,
+    "tight": 10400
+  },
+  "feedback": {
+    "checks": 19656,
+    "cross_positive": 6868,
+    "less": 10108,
+    "local": 126616,
+    "more": 1816,
+    "opposite": 34976,
+    "reconstructions": 4914,
+    "tail_changes": 1728,
+    "tight": 160
+  },
+  "minimum": {
+    "budgets": 51883,
+    "vectors": 5461
+  },
+  "mixed": {
+    "checks": 100000,
+    "cross_positive": 44270,
+    "grids": 10000,
+    "less": 11131,
+    "local": 600000,
+    "more": 14705,
+    "opposite": 107593,
+    "tight": 7
+  },
+  "tight": {
+    "checks": 16,
+    "cross_positive": 136,
+    "less": 0,
+    "local": 272,
+    "more": 16,
+    "opposite": 136,
+    "tight": 16
+  }
+}

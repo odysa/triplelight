@@ -340,6 +340,13 @@ jobs:
           for policy in contact live sparse; do
             python3 -B -m "$proof.${policy}_checks" | cmp - "$out/$policy.json"
           done
+      - name: Verify peak liabilities and bounded advice for ordered demand
+        run: |
+          proof=bench.vldb.crj.rectangle_proof
+          out=bench/results/crj-rectangle-proof
+          python3 -B -m "$proof.lifetime_checks" | cmp - "$out/lifetime-balance.json"
+          python3 -B -m "$proof.lifetime_marker_checks" | cmp - "$out/lifetime-markers.json"
+          python3 -B -m "$proof.lifetime_stride_checks" | cmp - "$out/lifetime-stride.json"
       - name: Replay the simultaneous physical posting frontier
         run: |
           proof=bench.vldb.crj.rectangle_proof
