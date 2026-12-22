@@ -41,10 +41,10 @@ fn no_prefix_escape_after_a_late_refusal() {
     }
 }
 
-fn attempt(g: &MemSnap, cap: u64) -> (u64, ChainReport) {
+fn attempt(g: &MemSnap, cap: u64, mode: ChainMode) -> (u64, ChainReport) {
     let b = MemoryBudget::new(cap)
         .with_accounting()
-        .with_anchored_chain(ChainMode::Masked, u64::MAX, u64::MAX);
+        .with_anchored_chain(mode, u64::MAX, u64::MAX);
     let scope = Scope {
         graph: g,
         budget: Some(&b),
@@ -72,14 +72,16 @@ fn attempt(g: &MemSnap, cap: u64) -> (u64, ChainReport) {
 #[test]
 fn peak_includes_replacement_overlap_and_each_lower_cap_rolls_back() {
     let g = all_reachable();
-    let (peak, expected) = attempt(&g, u64::MAX);
-    assert_eq!(expected.outcome, ChainOutcome::Complete);
-    assert_eq!(attempt(&g, peak), (peak, expected));
-    for cap in 0..peak {
-        let (_, decline) = attempt(&g, cap);
-        assert_eq!(decline.outcome, ChainOutcome::Workspace);
-        if cap + 1 == peak {
-            assert!(decline.rows > 0)
+    for mode in MODES {
+        let (peak, expected) = attempt(&g, u64::MAX, mode);
+        assert_eq!(expected.outcome, ChainOutcome::Complete);
+        assert_eq!(attempt(&g, peak, mode), (peak, expected));
+        for cap in 0..peak {
+            let (_, decline) = attempt(&g, cap, mode);
+            assert_eq!(decline.outcome, ChainOutcome::Workspace);
+            if cap + 1 == peak {
+                assert!(decline.rows > 0)
+            }
         }
     }
 }
@@ -97,7 +99,7 @@ fn repeated_arrivals_preserve_only_fresh_source_bits_and_check_weight_overflow()
     let mut wave = Wave::new(&scope);
     let id = TermId(u64::MAX);
     for _ in 0..2 {
-        wave.restart().unwrap();
+        wave.restart(ChainMode::Masked).unwrap();
         wave.arrive(id, 0x8000_0000, &mut meter).unwrap();
         wave.arrive(id, 0xc000_0000, &mut meter).unwrap();
         assert_eq!(wave.pop(), Some((id, 0, 0xc000_0000)));
@@ -188,4 +190,62 @@ fn final_valid_id_ends_the_scan_without_wrapping() {
     })
     .unwrap();
     assert_eq!(seen, Some(TermId(u64::MAX)));
+}
+
+#[test]
+fn barrier_preserves_early_arrivals_for_the_following_layer() {
+    let b = budget(ChainMode::Layered);
+    let g = all_reachable();
+    let scope = Scope {
+        graph: &g,
+        budget: Some(&b),
+        interrupt: None,
+    };
+    let mut meter = b.begin_chain(None).unwrap();
+    let mut wave = Wave::new(&scope);
+    for _ in 0..2 {
+        wave.restart(ChainMode::Layered).unwrap();
+        let [a, b, c] = [TermId(1), TermId(2), TermId(3)];
+        wave.arrive(a, 1, &mut meter).unwrap();
+        wave.arrive(b, 2, &mut meter).unwrap();
+        assert_eq!(wave.pop(), Some((a, 0, 1)));
+        wave.arrive(b, 1, &mut meter).unwrap();
+        wave.arrive(c, 1, &mut meter).unwrap();
+        assert_eq!(wave.pop(), Some((b, 1, 2)));
+        wave.arrive(a, 2, &mut meter).unwrap();
+        assert_eq!(wave.pop(), Some((c, 2, 1)));
+        assert_eq!(wave.pop(), Some((b, 1, 1)));
+        assert_eq!(wave.pop(), Some((a, 0, 2)));
+        wave.arrive(c, 2, &mut meter).unwrap();
+        assert_eq!(wave.pop(), Some((c, 2, 2)));
+        assert_eq!(wave.pop(), None);
+    }
+}
+
+#[test]
+fn every_mid_matrix_refusal_releases_all_cells_and_allows_fallback() {
+    let g = all_reachable();
+    let reference = bag(&g, THREE, None, false);
+    for mode in [ChainMode::ClosedFifo, ChainMode::ClosedLayered] {
+        let marker = budget(mode);
+        assert_eq!(bag(&g, THREE, Some(&marker), true), reference);
+        let complete = counters(&marker);
+        assert!(complete.alias_work >= 2 * (3 + 9 + 3));
+        let mut seen = 0;
+        for max_work in 0..complete.work {
+            let b = MemoryBudget::new(1 << 22)
+                .with_accounting()
+                .with_anchored_chain(mode, max_work, u64::MAX);
+            assert_eq!(bag(&g, THREE, Some(&b), true), reference);
+            let failure = counters(&b);
+            assert_eq!(
+                (failure.outcome, failure.work),
+                (ChainOutcome::WorkLimit, max_work)
+            );
+            if (3..12).contains(&failure.alias_work) {
+                seen |= 1 << (failure.alias_work - 3);
+            }
+        }
+        assert_eq!(seen, 0x1ff);
+    }
 }

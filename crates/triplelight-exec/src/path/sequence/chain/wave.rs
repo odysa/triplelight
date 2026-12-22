@@ -2,7 +2,14 @@
 //! has a single weight cell. Within a generation its pending mask also
 //! serves as the queue membership bit. Emptying the queue retires every
 //! pending bit, so another generation needs no table-wide reset.
-use super::{Attempt, ChainOutcome, Charge, PathBuffer, Scope, Seed, Snapshot, TermId, Trial};
+//!
+//! Two 32-bit words encode four states per source. The high plane
+//! is the pending mask. A low bit without a high bit is retired. For a
+//! pending bit the low plane is its layer parity. FIFO drains both
+//! parities in a single pop.
+use super::{
+    Attempt, ChainMode, ChainOutcome, Charge, PathBuffer, Scope, Seed, Snapshot, TermId, Trial,
+};
 
 const NONE: u32 = u32::MAX;
 
@@ -10,7 +17,7 @@ struct Cell {
     id: TermId,
     weight: u64,
     generation: u32,
-    reached: u32,
+    low: u32,
     pending: u32,
     next: u32,
 }
@@ -21,6 +28,7 @@ pub(super) struct Wave<'a> {
     generation: u32,
     first: u32,
     last: u32,
+    layer: Option<Layer>,
 }
 
 impl<'a> Wave<'a> {
@@ -31,6 +39,7 @@ impl<'a> Wave<'a> {
             generation: 0,
             first: NONE,
             last: NONE,
+            layer: None,
         }
     }
 
@@ -92,7 +101,7 @@ impl<'a> Wave<'a> {
                 id,
                 weight: 0,
                 generation: 0,
-                reached: 0,
+                low: 0,
                 pending: 0,
                 next: NONE,
             })
@@ -101,8 +110,16 @@ impl<'a> Wave<'a> {
         Ok(idx)
     }
 
-    pub(super) fn restart(&mut self) -> Trial<()> {
+    pub(super) fn restart(&mut self, mode: ChainMode) -> Trial<()> {
         debug_assert_eq!(self.first, NONE);
+        self.layer = matches!(
+            mode,
+            ChainMode::Layered | ChainMode::ClosedFifo | ChainMode::ClosedLayered
+        )
+        .then_some(Layer {
+            odd: false,
+            end: NONE,
+        });
         self.generation = self
             .generation
             .checked_add(1)
@@ -110,31 +127,47 @@ impl<'a> Wave<'a> {
         Ok(())
     }
 
-    pub(super) fn arrive(&mut self, id: TermId, bits: u32, meter: &mut Attempt<'_>) -> Trial<()> {
+    fn touch(&mut self, id: TermId, meter: &mut Attempt<'_>) -> Trial<u32> {
         meter.charge(Charge::Arrival)?;
         let index = self.index(id, meter)?;
         let cell = &mut self.cells.values[index as usize];
         if cell.generation != self.generation {
             debug_assert_eq!(cell.pending, 0);
             cell.generation = self.generation;
-            cell.reached = 0;
+            cell.low = 0;
         }
-        let fresh = bits & !cell.reached;
+        Ok(index)
+    }
+
+    fn enqueue(&mut self, idx: u32) {
+        self.cells.values[idx as usize].next = NONE;
+        if self.first == NONE {
+            self.first = idx;
+        } else {
+            self.cells.values[self.last as usize].next = idx;
+        }
+        self.last = idx;
+    }
+
+    fn receive(&mut self, idx: u32, bits: u32) {
+        let cell = &mut self.cells.values[idx as usize];
+        let fresh = bits & !(cell.low | cell.pending);
         if fresh == 0 {
-            return Ok(());
+            return;
         }
-        cell.reached |= fresh;
+        if self.layer.as_ref().is_none_or(|b| !b.odd) {
+            cell.low |= fresh;
+        }
         let queued = cell.pending != 0;
         cell.pending |= fresh;
         if !queued {
-            cell.next = NONE;
-            if self.first == NONE {
-                self.first = index;
-            } else {
-                self.cells.values[self.last as usize].next = index;
-            }
-            self.last = index;
+            self.enqueue(idx);
         }
+    }
+
+    pub(super) fn arrive(&mut self, id: TermId, bits: u32, meter: &mut Attempt<'_>) -> Trial<()> {
+        let idx = self.touch(id, meter)?;
+        self.receive(idx, bits);
         Ok(())
     }
 
@@ -145,7 +178,21 @@ impl<'a> Wave<'a> {
         let idx = self.first;
         let cell = &mut self.cells.values[idx as usize];
         self.first = cell.next;
-        Some((cell.id, idx, std::mem::take(&mut cell.pending)))
+        let mask = match &mut self.layer {
+            None => cell.pending,
+            Some(layer) => {
+                let odd = layer.phase(idx, self.last);
+                cell.pending & if odd { cell.low } else { !cell.low }
+            }
+        };
+        debug_assert_ne!(mask, 0);
+        let id = cell.id;
+        cell.pending ^= mask;
+        cell.low |= mask;
+        if cell.pending != 0 {
+            self.enqueue(idx);
+        }
+        Some((id, idx, mask))
     }
 
     pub(super) fn add(
@@ -192,4 +239,125 @@ impl<'a> Wave<'a> {
         }
         Ok(())
     }
+}
+
+/// The old tail marks the last vertex still in this layer. A vertex with
+/// bits in both layers moves to the tail after sending its current bits.
+struct Layer {
+    odd: bool,
+    end: u32,
+}
+
+impl Layer {
+    fn phase(&mut self, index: u32, last: u32) -> bool {
+        if self.end == NONE {
+            self.odd = !self.odd;
+            self.end = last;
+        }
+        if index == self.end {
+            self.end = NONE;
+        }
+        self.odd
+    }
+}
+
+/// The first layer's low bits identify its seeds, even after a seed
+/// has been popped. A queued nonseed is even and still has a zero low
+/// plane. This distinguishes seed-to-seed arcs without a second lookup.
+pub(super) struct Contacts {
+    slots: [u32; 32],
+    ancestors: [u32; 32],
+    changed: u32,
+    width: usize,
+}
+
+impl Contacts {
+    pub(super) fn new(width: usize) -> Self {
+        debug_assert!((2..=32).contains(&width));
+        Self {
+            slots: [NONE; 32],
+            ancestors: [0; 32],
+            changed: 0,
+            width,
+        }
+    }
+
+    pub(super) fn source(&mut self, i: usize, slot: u32, meter: &mut Attempt<'_>) -> Trial<()> {
+        meter.charge(Charge::Alias)?;
+        self.slots[i] = slot;
+        self.ancestors[i] |= 1 << i;
+        Ok(())
+    }
+
+    pub(super) fn observe(
+        &mut self,
+        wave: &mut Wave<'_>,
+        target: TermId,
+        source: u32,
+        meter: &mut Attempt<'_>,
+    ) -> Trial<()> {
+        let slot = wave.touch(target, meter)?;
+        meter.charge(Charge::SeedTest)?;
+        let owner = wave.cells[slot as usize].low;
+        if owner == 0 {
+            wave.receive(slot, source);
+        } else if source != owner {
+            debug_assert!(owner.is_power_of_two());
+            self.ancestors[owner.trailing_zeros() as usize] |= source;
+            self.changed |= owner;
+        }
+        Ok(())
+    }
+
+    pub(super) fn seal(&mut self, wave: &mut Wave<'_>, meter: &mut Attempt<'_>) -> Trial<()> {
+        if meter.mode() == ChainMode::ClosedFifo {
+            wave.layer = None;
+        }
+        // No observed cross-seed edges means no matrix or frontier pass.
+        if self.changed == 0 {
+            return Ok(());
+        }
+        for i in 0..self.width {
+            let before = self.ancestors[i];
+            for mask in &mut self.ancestors[..self.width] {
+                meter.charge(Charge::Alias)?;
+                if *mask & (1 << i) != 0 {
+                    *mask |= before;
+                }
+            }
+        }
+        for i in 0..self.width {
+            meter.charge(Charge::Alias)?;
+            wave.cells.values[self.slots[i] as usize].low = self.ancestors[i];
+        }
+        // Expand each direct target's awaiting bits once. The transitive
+        // closure already includes indirect ancestors, including cycles.
+        let mut next = wave.first;
+        while next != NONE {
+            meter.charge(Charge::Alias)?;
+            let cell = &mut wave.cells.values[next as usize];
+            debug_assert_eq!(cell.low, 0);
+            let mut bits = cell.pending & self.changed;
+            while bits != 0 {
+                meter.charge(Charge::Alias)?;
+                cell.pending |= self.ancestors[bits.trailing_zeros() as usize];
+                bits &= bits - 1;
+            }
+            next = cell.next;
+        }
+        Ok(())
+    }
+
+    pub(super) fn masks(&self) -> impl Iterator<Item = (u32, u32)> + '_ {
+        self.slots[..self.width]
+            .iter()
+            .copied()
+            .zip(self.ancestors.iter().copied())
+    }
+}
+
+#[test]
+fn fixed_width_layout() {
+    assert_eq!(size_of::<Cell>(), 32);
+    assert!(size_of::<Contacts>() <= 272);
 }

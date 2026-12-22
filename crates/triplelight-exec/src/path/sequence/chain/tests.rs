@@ -5,8 +5,16 @@ use triplelight_rdf::{Literal, NamedNode};
 
 mod admission;
 mod limits;
+mod native;
 
-const MODES: [ChainMode; 3] = [ChainMode::Replay, ChainMode::Weighted, ChainMode::Masked];
+const MODES: [ChainMode; 6] = [
+    ChainMode::Replay,
+    ChainMode::Weighted,
+    ChainMode::Masked,
+    ChainMode::Layered,
+    ChainMode::ClosedFifo,
+    ChainMode::ClosedLayered,
+];
 const THREE: &str = "SELECT * WHERE { ?x :p*/:p*/:p* :a }";
 
 fn node(name: &str) -> Term {
@@ -86,11 +94,13 @@ fn counters(limit: &MemoryBudget) -> ChainReport {
             + r.reductions
             + r.transfers
             + r.rows
+            + r.seed_tests
+            + r.alias_work
     );
     r
 }
 
-fn differential(graph: &MemSnap, text: &str) -> (Vec<Vec<String>>, [ChainReport; 3]) {
+fn differential(graph: &MemSnap, text: &str) -> (Vec<Vec<String>>, [ChainReport; 6]) {
     let expected = bag(graph, text, None, false);
     let reports = MODES.map(|mode| {
         let first = budget(mode);
@@ -183,7 +193,7 @@ fn choice_arms_add_and_hidden_paths_multiply() {
     }
     let (rows, _) = differential(&graph, "SELECT * WHERE { :a :p/(:p*|:p*)/:q ?x }");
     assert_eq!(rows.len(), 8);
-    let (_, [naive, weighted, masked]) = differential(&graph, THREE);
+    let (_, [naive, weighted, masked, ..]) = differential(&graph, THREE);
     assert!(weighted.seeds < naive.seeds);
     assert!(masked.seeks < weighted.seeks);
     assert_eq!(weighted.reductions, masked.reductions);
@@ -233,7 +243,7 @@ fn thirty_two_parent_waves_restart_without_resetting_accumulated_weight() {
         graph.push((owner, node("q"), node("hub")));
     }
     let g = MemSnap::new(&graph);
-    let (rows, [_, weighted, masked]) =
+    let (rows, [_, weighted, masked, ..]) =
         differential(&g, "SELECT ?x { :a :p/(:q*|:q*)/:absent* ?x }");
     assert_eq!(rows.len(), 65 * 3 * 2);
     assert_eq!(rows.iter().filter(|r| r[0] == "<urn:sink>").count(), 65 * 2);
