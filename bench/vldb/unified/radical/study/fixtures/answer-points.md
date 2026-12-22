@@ -50,3 +50,32 @@ provide a service for arbitrary subsequent requests, changing images
 or general queries that can branch after a result. A negative outcome
 for physical flips here establishes the importance of granting an
 immutable competitor the same foreknowledge.
+
+## Costed test registration
+
+Freeze the [competing implementations](answer_points.py) on
+`eff108050dee61b9f01f6d9eb7a1e94c89a67f1e` before the panel.
+Test eight deliberate controls, including the two orders where a
+position cache alone lost, then four additional seeded traces at
+four repetition counts. As before, use exact bounds, one low-priority
+worker, 15 GiB minimum free volume, 16 MiB per file, two GiB observed
+RSS guard, 180 s child timeout and no timing claims. Include all
+24 builds and all four workers per build. Keep every failure.
+Use no real graph or prior transfer panel. This is a theorem check
+and an exploratory comparison between fixed alternatives, with no
+training or tuning.
+
+```sh
+rustc +1.100.0 --edition=2021 -D warnings -C overflow-checks=on -O \
+  --cfg 'feature="orientation"' --cfg 'feature="placement"' \
+  --cfg 'feature="footprint"' study/points.rs -o "$OUT/answers"
+python3 -B study/fixtures/answer_points.py "$OUT/answers.jsonl" --worker "$OUT/answers"
+```
+
+For every nonempty trace, Answers must have strictly lower total
+charged traffic than Window. For every input it must occupy no greater
+peak vector capacity. Cache must agree exactly with the analytical
+position-cache formula, and Window and Stay with the earlier raw-cycle
+oracle. Also check one-byte-short admission and wrong witnesses on the
+terminal control. Evidence records both total and planning prices,
+the actual vector peaks and the separate worker memory observations.
