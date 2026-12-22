@@ -191,6 +191,8 @@ penultimate strips end in those final axes and all prior terminal
 links hold. Thus the two can never be pending simultaneously. Either
 one can be pending alone. This literal result does not assume that
 folding aliases preserves the omitted matching.
+The [missing-corner bound](crj-lifetime-identities.md) improves the
+peak guarantee when the maxima coincide.
 
 ### Clip only what is actually released
 

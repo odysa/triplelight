@@ -114,7 +114,7 @@ class Profile:
         return result
 
 
-def order(support, tie=0):
+def order(support, tie=0, audit=None, score=None):
     """Return only real cells. Observe deltas and terminal residues after commit."""
     rows, cols = support.rows, support.cols
     m, n = len(rows), len(cols)
@@ -130,7 +130,7 @@ def order(support, tie=0):
             i, j = x, y
             r, c = y+1, x+1
             stats["corners"] += 1
-        elif left < right or left == right and tie == 0:
+        elif _extend_row(left-right, a[-1], b[-1], score, tie):
             i = x
             j = rows[x][u[x]] if u[x] < len(rows[x]) else n-1
             if j < r:
@@ -160,6 +160,8 @@ def order(support, tie=0):
             paid += da+db
             peak = max(peak, paid)
             stats["real"] += 1
+            if audit:
+                audit(x, y, a[x], b[y], left, right, paid)
         else:
             stats["unrequested"] += 1
         if r == n and c == m:
@@ -180,12 +182,19 @@ def order(support, tie=0):
     return stats
 
 
-def run(support, pay, tie, *, clip=False):
+def _extend_row(difference, final_row, final_column, score, tie):
+    value = difference if score is None else score(difference, final_row, final_column)
+    return value < 0 or value == 0 and tie == 0
+
+
+def run(support, pay, tie, *, clip=False, bypass=None, audit=None, score=None):
     """Demand-only exchange. A real payment can discard a terminal immediately."""
     m, n = len(support.rows), len(support.cols)
-    program = order(support, tie)
+    if clip and bypass is not None:
+        raise ValueError("one shadow transformation per replay")
+    program = order(support, tie, audit, score)
     i, j = next(program)
-    paid = peak = extra = 0
+    paid = peak = extra = bypassed = 0
     bad = (set(support.exposed(support.rows)), set(support.exposed(support.cols))) if clip else ((), ())
     while True:
         da, db, r, c, ra, rb = pay(i, j)
@@ -197,11 +206,19 @@ def run(support, pay, tie, *, clip=False):
             da -= min(da, ra)
         if j in bad[1]:
             db -= min(db, rb)
+        if bypass == (0, i):
+            bypassed += da
+            da = r = 0
+        if bypass == (1, j):
+            bypassed += db
+            db = c = 0
         extra = max(extra, original-da-db)
         try:
             i, j = program.send((da, db, r, c))
         except StopIteration as done:
             s = done.value
+            if bypass is not None:
+                extra = bypassed
             if (peak > s["shadow_peak"]+extra or s["real"] != sum(map(len, support.rows))
                     or s["real"]+s["unrequested"]+s["jumped"] != m*n
                     or s["unrequested"] > 2*(m+n-1)):

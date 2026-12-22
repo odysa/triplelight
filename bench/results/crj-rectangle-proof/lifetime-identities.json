@@ -1,0 +1,376 @@
+{
+  "game": {
+    "8": {
+      "adversary_weight": "8/19",
+      "deterministic": "20/9",
+      "matrix": [
+        [
+          20,
+          11
+        ],
+        [
+          19,
+          27
+        ]
+      ],
+      "opt": [
+        9,
+        11
+      ],
+      "randomized": "331/171",
+      "terminal_weight": "122/171"
+    },
+    "32": {
+      "adversary_weight": "32/77",
+      "deterministic": "26/11",
+      "matrix": [
+        [
+          78,
+          45
+        ],
+        [
+          77,
+          109
+        ]
+      ],
+      "opt": [
+        33,
+        45
+      ],
+      "randomized": "1679/847",
+      "terminal_weight": "524/847"
+    },
+    "32768": {
+      "adversary_weight": "8192/19777",
+      "deterministic": "239/99",
+      "matrix": [
+        [
+          79109,
+          46340
+        ],
+        [
+          79108,
+          111876
+        ]
+      ],
+      "opt": [
+        32769,
+        46340
+      ],
+      "randomized": "3915811/1957923",
+      "terminal_weight": "1147031/1957923"
+    }
+  },
+  "opposed": {
+    "8": {
+      "column-0/1": {
+        "offline": 11,
+        "policy": 27
+      },
+      "column-1/1": {
+        "offline": 19,
+        "policy": 35
+      },
+      "column-1/2": {
+        "offline": 15,
+        "policy": 31
+      },
+      "column-1/3": {
+        "offline": 13,
+        "policy": 29
+      },
+      "column-root": {
+        "offline": 14,
+        "policy": 30
+      },
+      "row-1/1": {
+        "offline": 9,
+        "policy": 25
+      },
+      "row-1/2": {
+        "offline": 9,
+        "policy": 21
+      },
+      "row-1/3": {
+        "offline": 9,
+        "policy": 19
+      },
+      "row-root": {
+        "offline": 9,
+        "policy": 20
+      }
+    },
+    "32": {
+      "column-0/1": {
+        "offline": 35,
+        "policy": 99
+      },
+      "column-1/1": {
+        "offline": 67,
+        "policy": 131
+      },
+      "column-1/2": {
+        "offline": 51,
+        "policy": 115
+      },
+      "column-1/3": {
+        "offline": 45,
+        "policy": 109
+      },
+      "column-root": {
+        "offline": 48,
+        "policy": 112
+      },
+      "row-1/1": {
+        "offline": 33,
+        "policy": 97
+      },
+      "row-1/2": {
+        "offline": 33,
+        "policy": 81
+      },
+      "row-1/3": {
+        "offline": 33,
+        "policy": 75
+      },
+      "row-root": {
+        "offline": 33,
+        "policy": 78
+      }
+    },
+    "32768": {
+      "column-0/1": {
+        "offline": 32771,
+        "policy": 98307
+      },
+      "column-1/1": {
+        "offline": 65539,
+        "policy": 131075
+      },
+      "column-1/2": {
+        "offline": 49155,
+        "policy": 114691
+      },
+      "column-1/3": {
+        "offline": 43693,
+        "policy": 109229
+      },
+      "column-root": {
+        "offline": 46343,
+        "policy": 111879
+      },
+      "row-1/1": {
+        "offline": 32769,
+        "policy": 98305
+      },
+      "row-1/2": {
+        "offline": 32769,
+        "policy": 81921
+      },
+      "row-1/3": {
+        "offline": 32769,
+        "policy": 76459
+      },
+      "row-root": {
+        "offline": 32769,
+        "policy": 79109
+      }
+    }
+  },
+  "rim": {
+    "arms": 26484,
+    "better": 0,
+    "clipped": 59725,
+    "loss": 124,
+    "lower_tight": 376,
+    "opt": 25408,
+    "peak": 59725,
+    "plain": 59725,
+    "profiles": 682,
+    "weighted": 60108,
+    "win": 44,
+    "worse": 0
+  },
+  "rings": {
+    "column-127": {
+      "chosen_0": 920,
+      "chosen_1": 920,
+      "count": 65032128,
+      "events": 54418,
+      "identity": 674751,
+      "plain_0": 930,
+      "plain_1": 937,
+      "row": 13636
+    },
+    "column-17": {
+      "chosen_0": 64,
+      "chosen_1": 63,
+      "count": 20808,
+      "events": 676,
+      "identity": 1496,
+      "plain_0": 64,
+      "plain_1": 64,
+      "row": 177
+    },
+    "column-5": {
+      "chosen_0": 11,
+      "chosen_1": 12,
+      "count": 150,
+      "events": 28,
+      "identity": 30,
+      "plain_0": 12,
+      "plain_1": 10,
+      "row": 9
+    },
+    "column-63": {
+      "chosen_0": 373,
+      "chosen_1": 373,
+      "count": 3937248,
+      "events": 12372,
+      "identity": 81375,
+      "plain_0": 382,
+      "plain_1": 380,
+      "row": 3108
+    },
+    "corner-127": {
+      "chosen_0": 929,
+      "chosen_1": 929,
+      "count": 66064384,
+      "events": 54824,
+      "identity": 690880,
+      "plain_0": 930,
+      "plain_1": 937,
+      "row": 13736
+    },
+    "corner-17": {
+      "chosen_0": 65,
+      "chosen_1": 65,
+      "count": 23409,
+      "events": 714,
+      "identity": 1785,
+      "plain_0": 64,
+      "plain_1": 64,
+      "row": 187
+    },
+    "corner-5": {
+      "chosen_0": 12,
+      "chosen_1": 10,
+      "count": 225,
+      "events": 34,
+      "identity": 55,
+      "plain_0": 12,
+      "plain_1": 10,
+      "row": 10
+    },
+    "corner-63": {
+      "chosen_0": 377,
+      "chosen_1": 377,
+      "count": 4064256,
+      "events": 12558,
+      "identity": 85344,
+      "plain_0": 382,
+      "plain_1": 380,
+      "row": 3154
+    },
+    "row-127": {
+      "chosen_0": 908,
+      "chosen_1": 908,
+      "count": 65032128,
+      "events": 54778,
+      "identity": 674751,
+      "plain_0": 908,
+      "plain_1": 908,
+      "row": 13724
+    },
+    "row-17": {
+      "chosen_0": 61,
+      "chosen_1": 59,
+      "count": 20808,
+      "events": 704,
+      "identity": 1496,
+      "plain_0": 61,
+      "plain_1": 59,
+      "row": 184
+    },
+    "row-5": {
+      "chosen_0": 9,
+      "chosen_1": 10,
+      "count": 150,
+      "events": 30,
+      "identity": 30,
+      "plain_0": 9,
+      "plain_1": 10,
+      "row": 9
+    },
+    "row-63": {
+      "chosen_0": 366,
+      "chosen_1": 366,
+      "count": 3937248,
+      "events": 12528,
+      "identity": 81375,
+      "plain_0": 366,
+      "plain_1": 366,
+      "row": 3146
+    }
+  },
+  "sorted_terms": {
+    "charged": {
+      "better": 0,
+      "clipped": 968464,
+      "opt": 468098,
+      "peak": 968464,
+      "plain": 968464,
+      "profiles": 3312,
+      "worse": 0
+    },
+    "corner": {
+      "arms": 145272,
+      "better": 0,
+      "clipped": 1427589,
+      "loss": 606,
+      "lower_tight": 542,
+      "opt": 653571,
+      "peak": 1427589,
+      "plain": 1427589,
+      "profiles": 3735,
+      "weighted": 1431680,
+      "win": 380,
+      "worse": 0
+    },
+    "skip": {
+      "better": 766,
+      "clipped": 996975,
+      "opt": 474456,
+      "peak": 993262,
+      "plain": 998563,
+      "profiles": 2700,
+      "worse": 509
+    }
+  },
+  "trap": {
+    "4": {
+      "actual": 7,
+      "offline": 3
+    },
+    "5": {
+      "actual": 10,
+      "offline": 4
+    },
+    "8": {
+      "actual": 19,
+      "offline": 7
+    },
+    "32": {
+      "actual": 91,
+      "offline": 31
+    },
+    "127": {
+      "actual": 376,
+      "offline": 126
+    },
+    "32768": {
+      "actual": 98299,
+      "offline": 32767
+    }
+  }
+}
