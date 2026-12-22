@@ -6,7 +6,7 @@ mod credit;
 pub(super) use credit::{Purchase, WindowMode};
 mod excess;
 mod forks;
-pub(super) use forks::Pull;
+pub(super) use forks::{Monotone, MonotoneWork, Pull};
 mod isolate;
 pub(super) use isolate::Mode as Moved;
 mod object;

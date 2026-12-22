@@ -1,0 +1,152 @@
+use super::super::super::{bands::Terminal, Orientation, Shape};
+use super::*;
+use crate::contract::Index;
+const MAX: u64 = u64::MAX;
+
+fn build(rows: &[Triple], axis: Orientation) -> Relation {
+    let rel = Relation::residual::<u32>(
+        rows,
+        None,
+        vec![],
+        None,
+        "off",
+        None,
+        Shape { axis, forest: None },
+    )
+    .with_source_ranks();
+    let mut image = vec![];
+    rel.write(&mut image).unwrap();
+    let streamed = Relation::open_reader(&mut image.as_slice(), image.len(), 1 << 24);
+    if matches!(axis, Orientation::Objects) {
+        assert!(streamed.is_err());
+        Relation::open(&image).unwrap()
+    } else {
+        streamed.unwrap()
+    }
+}
+
+fn graph(n: u64) -> Vec<Triple> {
+    let mut rows = Vec::new();
+    for i in 0..n {
+        let s = if i + 1 == n { MAX } else { i * 19 };
+        for p in [0, 1 + i % 259, MAX] {
+            if p == MAX && i % 2 == 0 {
+                continue;
+            }
+            let objects = if i % 71 == 0 { 271 } else { i % 4 + 1 };
+            for j in 0..objects {
+                let o = (i * 13 + j * 47) % 271;
+                let o = if o == 270 { MAX } else { o * 103 };
+                rows.extend([[s, p, o]; 2]);
+            }
+        }
+    }
+    rows.sort_unstable();
+    rows
+}
+
+fn check(index: &Relation, rows: &[Triple], p: Option<u64>, caps: &[usize]) {
+    let mut expected: Vec<_> = rows
+        .iter()
+        .copied()
+        .filter(|r| p.is_none_or(|v| v == r[1]))
+        .collect();
+    expected.sort_unstable_by_key(|&[s, p, o]| [o, p, s]);
+    expected.dedup();
+    for &limit in caps {
+        let refused = |grant| {
+            let mut w = Work::default();
+            let data = index
+                .monotone_probe(p, limit, grant, &mut w, &mut |_| panic!("refusal emitted"))
+                .unwrap();
+            assert_eq!(&data[5..11], &[0; 6]);
+            assert_eq!((w.decoded, w.sorted, w.buffered), (0, 0, 0));
+            data[2] as usize
+        };
+        let exact = refused(0);
+        assert_eq!(refused(exact - 1), exact);
+        for stop in [1, 127, usize::MAX] {
+            let mut w = Work::default();
+            let mut i = 0;
+            let data = index
+                .monotone_probe(p, limit, exact, &mut w, &mut |row| {
+                    assert_eq!(row, expected[i]);
+                    i += 1;
+                    i < stop
+                })
+                .unwrap();
+            assert_eq!(i, stop.min(expected.len()));
+            assert_eq!(w.decoded, i as u64);
+            assert_eq!(data[0], expected.len() as u64);
+            assert_eq!(data[5], 1);
+            assert_eq!(data[10], u64::from(stop > i));
+            assert!(data[7] <= data[6] && data[9] <= data[0]);
+            assert!(data[3].max(data[4] + data[6]) + (64 << 10) <= data[2]);
+            if stop > i {
+                assert_eq!(
+                    w.sorted,
+                    data[0] + u64::from(p.is_none() && index.domain[1].len() > 1) * data[1]
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn an_exact_grant_covers_canonical_and_projected_streams_after_reopen() {
+    let rows = graph(267);
+    for axis in [
+        Orientation::Rows,
+        Orientation::BranchDepth(3),
+        Orientation::Binary,
+        Orientation::Ternary(Some(usize::MAX)),
+        Orientation::Ternary(Some(2)),
+        Orientation::Terminal(Terminal::Project),
+        Orientation::Terminal(Terminal::First),
+    ] {
+        let index = build(&rows, axis);
+        for p in [None, Some(0), Some(1), Some(MAX)] {
+            check(&index, &rows, p, &[0, 1, 63, usize::MAX]);
+        }
+    }
+}
+
+#[test]
+fn large_equal_keys_and_absent_markers_do_not_require_an_output_sized_run() {
+    let rows = (0..1301)
+        .map(|i| [i, 0, if i < 1000 { 0 } else { i % 271 }])
+        .collect::<Vec<_>>();
+    for axis in [
+        Orientation::Rows,
+        Orientation::Terminal(Terminal::Singleton),
+    ] {
+        let index = build(&rows, axis);
+        for p in [None, Some(0)] {
+            check(&index, &rows, p, &[0, 5, 127, 1301]);
+        }
+    }
+    let rows = vec![[0, 0, 0], [0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0]];
+    let index = build(&rows, Orientation::Rows);
+    check(&index, &rows, None, &[0, 3]);
+}
+
+#[test]
+fn absent_keys_and_unpriced_layouts_decline_before_output() {
+    let rows = graph(17);
+    for (axis, p) in [
+        (Orientation::Objects, None),
+        (Orientation::Rows, Some(6831)),
+    ] {
+        let rel = build(&rows, axis);
+        assert!(rel
+            .monotone_probe(p, 0, usize::MAX, &mut Work::default(), &mut |_| panic!(
+                "unexpected output"
+            ))
+            .is_none());
+    }
+    assert_eq!(cap("0"), Some(0));
+    assert_eq!(cap("128"), Some(128));
+    for input in ["", "na", "-1", "4294967296"] {
+        assert!(cap(input).is_none());
+    }
+}
