@@ -202,7 +202,7 @@ jobs:
           python3 -B -m docs.vldb.directory_four_check
       - name: Verify product partitions and global blank-node bijections
         run: |
-          python3 -B -m unittest docs.vldb.product_bags.test_partition docs.vldb.product_bags.test_reference
+          python3 -B -m unittest docs.vldb.product_bags.test_partition docs.vldb.product_bags.test_reference docs.vldb.product_bags.test_native
           python3 -B -m docs.vldb.product_bags.exhaustive | cmp - bench/results/wd-product-bags/exhaustive.json
       - name: Verify SPARQL product identities, typed controls and chronological debit
         run: |
