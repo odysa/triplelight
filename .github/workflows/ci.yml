@@ -412,6 +412,7 @@ jobs:
           python3 -B bench/vldb/crj/contact_rent_report.py bench/results/crj-contact/rent > "$RUNNER_TEMP/contact-rent.md"
           cmp bench/results/crj-contact/rent/report.md "$RUNNER_TEMP/contact-rent.md"
           python3 -B bench/vldb/crj/contact_port.py | cmp - bench/results/crj-contact/port/checks.json
+          python3 -B bench/vldb/crj/contact_dispatch.py bench/results/crj-contact | cmp - bench/results/crj-contact/dispatch.json
           python3 -B bench/vldb/crj/contact_window_report.py bench/results/crj-contact/window > "$RUNNER_TEMP/contact-window.md"
           cmp bench/results/crj-contact/window/report.md "$RUNNER_TEMP/contact-window.md"
           python3 -B bench/vldb/crj/contact_memory_report.py bench/results/crj-contact/memory > "$RUNNER_TEMP/contact-memory.md"
