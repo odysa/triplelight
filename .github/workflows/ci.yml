@@ -374,6 +374,10 @@ jobs:
           python3 -B -m "$proof.lifetime_checks" | cmp - "$out/lifetime-balance.json"
           python3 -B -m "$proof.lifetime_marker_checks" | cmp - "$out/lifetime-markers.json"
           python3 -B -m "$proof.lifetime_stride_checks" | cmp - "$out/lifetime-stride.json"
+      - name: Replay RDF term identity through HTTP, embedded Rust and ARQ
+        run: |
+          python3 -B -m unittest docs.vldb.cardinality.test_term_check
+          python3 -B -m docs.vldb.cardinality.term_check
       - name: Check sparse support, weighted clocks and the bounded-degree tree families
         run: |
           proof=bench.vldb.crj.rectangle_proof

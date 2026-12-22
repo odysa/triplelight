@@ -1,17 +1,93 @@
 //! Extend one solution with BIND or SELECT expressions.
-use super::BlankScope;
-use crate::{Ctx, Row, UNBOUND};
+use super::{BlankScope, NumExpr, NumKey};
 use crate::sparql::{Expression, Function, GraphPattern};
 use crate::storage::Snapshot;
-use triplelight_rdf::{Term, Variable};
+use crate::{Ctx, Row, TermId, UNBOUND, id_hash, phase};
+use triplelight_rdf::Variable;
 
-pub(crate) fn has_named_blank(expression: &Expression) -> bool {
+fn has_named_blank(expression: &Expression) -> bool {
     matches!(expression, Expression::FunctionCall(Function::BNode, args) if args.len() == 1)
         || expression.children().any(has_named_blank)
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
-    pub(crate) fn eval_scoped_extend(
+    pub(crate) fn eval_extend(
+        &self,
+        inner: &GraphPattern,
+        variable: &Variable,
+        expression: &Expression,
+        input: Vec<Row>,
+    ) -> Vec<Row> {
+        if has_named_blank(expression) {
+            return self.eval_scoped_extend(inner, variable, expression, input);
+        }
+        let column = self.var(variable);
+        let rows = self.eval(inner, input);
+        phase::extend(|| {
+            let Some(first) = rows.first() else {
+                return rows;
+            };
+            // A leaf returns an RDF term. Converting it through Num loses lexical forms
+            // (e.g. "01") and derived datatypes (e.g. xsd:byte) before DISTINCT or a join.
+            if let Expression::Variable(v) = expression {
+                let Some(&source) = self.vars.get(v.as_str()) else {
+                    return rows;
+                };
+                return self.extend_rows(rows, column, |r| {
+                    r.get(source).copied().filter(|&id| id != UNBOUND)
+                });
+            }
+            if matches!(
+                expression,
+                Expression::Literal(_) | Expression::NamedNode(_)
+            ) {
+                let id = self.value(expression, first).map(|t| self.intern(&t));
+                return self.extend_rows(rows, column, |_| id);
+            }
+
+            // Only a numeric operation creates a new number. Decode each input ID
+            // once, intern distinct results, and use the scalar evaluator on a miss.
+            let fast = NumExpr::compile_value(expression, &self.vars);
+            let mut nums = id_hash::IdMap::default();
+            let mut results = id_hash::FastMap::default();
+            let mut val = |id| {
+                *nums
+                    .entry(id)
+                    .or_insert_with(|| super::term_num(&self.resolve(id)))
+            };
+            self.extend_rows(rows, column, |r| {
+                match fast.as_ref().map(|f| f.eval(r, &mut val)) {
+                    Some(Ok(Some(n))) => Some(
+                        *results
+                            .entry(NumKey::of(n))
+                            .or_insert_with(|| self.intern(&n.term())),
+                    ),
+                    Some(Ok(None)) => None,
+                    _ => self.value(expression, r).map(|t| self.intern(&t)),
+                }
+            })
+        })
+    }
+
+    fn extend_rows(
+        &self,
+        rows: Vec<Row>,
+        column: usize,
+        mut value: impl FnMut(&Row) -> Option<TermId>,
+    ) -> Vec<Row> {
+        rows.into_iter()
+            .enumerate()
+            .filter_map(|(i, mut row)| {
+                if i.is_multiple_of(4096) {
+                    self.check();
+                }
+                let id = value(&row);
+                bind_id(&mut row, column, id).then_some(row)
+            })
+            .collect()
+    }
+
+    fn eval_scoped_extend(
         &self,
         inner: &GraphPattern,
         variable: &Variable,
@@ -45,20 +121,19 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     .rev()
                     .all(|&(column, expression)| {
                         let value = self.value_scoped(expression, &row, &scope);
-                        self.bind_value(&mut row, column, value)
+                        bind_id(&mut row, column, value.map(|t| self.intern(&t)))
                     })
                     .then_some(row)
             })
             .collect()
     }
+}
 
-    fn bind_value(&self, row: &mut Row, column: usize, value: Option<Term>) -> bool {
-        // A sideways outer binding must agree with the extension. An expression error preserves it.
-        let Some(value) = value else { return true };
-        let id = self.intern(&value);
-        if row[column] == UNBOUND {
-            row[column] = id;
-        }
-        row[column] == id
+// A sideways outer binding must agree with the extension. An expression error preserves it.
+fn bind_id(row: &mut Row, column: usize, value: Option<TermId>) -> bool {
+    let Some(id) = value else { return true };
+    if row[column] == UNBOUND {
+        row[column] = id;
     }
+    row[column] == id
 }

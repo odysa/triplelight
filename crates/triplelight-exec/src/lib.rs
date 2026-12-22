@@ -975,35 +975,6 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         (early.into_iter().map(|c| (c, expr_vars(c).iter().map(|n| self.vars[n]).collect())).collect(), late)
     }
 
-    fn eval_extend(&self, inner: &GraphPattern, variable: &Variable, expression: &Expression, input: Vec<Row>) -> Vec<Row> {
-        if expr::extend::has_named_blank(expression) {
-            return self.eval_scoped_extend(inner, variable, expression, input);
-        }
-        let i = self.var(variable);
-        // If an outer solution passed in sideways already binds the target, the BIND result must be
-        // compatible with it (the group's solution is joined with the outer one): equal keeps the row, a
-        // different value drops it, an expression error leaves the outer value (W3C-style `{ BIND(2 AS ?x) }`).
-        // Arithmetic and `xsd:float` over numbers (#121) skip the per-row `Term`: each distinct input ID is decoded once,
-        // the result is a number, and only distinct results become terms (`intern_num`). A row the numeric path cannot
-        // evaluate (a non-numeric input) takes the general evaluator, so the values are those of `value` either way.
-        let fast = expr::NumExpr::compile_value(expression, &self.vars);
-        let mut nums: id_hash::IdMap<Option<expr::Num>> = id_hash::IdMap::default();
-        let mut val = |id: TermId| *nums.entry(id).or_insert_with(|| expr::term_num(&self.resolve(id)));
-        let mut results: id_hash::FastMap<expr::NumKey, TermId> = id_hash::FastMap::default();
-        let rows = self.eval(inner, input);
-        phase::extend(|| rows.into_iter().filter_map(|mut r| {
-            let id = match fast.as_ref().map(|f| f.value(&r, &mut val)) {
-                Some(Ok(Some(n))) => Some(*results.entry(expr::NumKey::of(n)).or_insert_with(|| self.intern(&n.term()))),
-                Some(Ok(None)) => None,
-                _ => self.value(expression, &r).map(|t| self.intern(&t)),
-            };
-            if let Some(id) = id {
-                if r[i] == UNBOUND { r[i] = id } else if r[i] != id { return None }
-            }
-            Some(r)
-        }).collect())
-    }
-
     fn eval_minus(&self, left: &GraphPattern, right: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
         let l = self.eval(left, input);
         let r = self.eval(right, vec![self.empty_row()]);

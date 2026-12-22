@@ -1,7 +1,7 @@
 //! SPARQL expression evaluation over resolved terms. `None` is the SPARQL "error" value.
 mod comparison;
 use comparison::{equal, relation};
-pub(super) mod extend;
+mod extend;
 mod filter;
 mod lexical;
 pub(crate) mod order;
@@ -653,8 +653,8 @@ impl NumExpr {
             _ => return None,
         })
     }
-    /// An expression evaluated on numbers (`eval`), for BIND / SELECT expressions and HAVING: arithmetic over variables
-    /// and constants, and `xsd:float` casts. `None` when any part is not of that form.
+    /// Numeric operands, arithmetic and `xsd:float` casts. Only operations produce a new number.
+    /// A bare variable or literal must retain its original term when projected.
     pub(super) fn compile_value(e: &Expression, vars: &std::collections::HashMap<String, usize>) -> Option<NumExpr> { Self::compile(e, vars) }
     /// `Ok(None)`: SPARQL error (integer overflow), as in `arith`.
     fn eval(&self, r: &[crate::model::TermId], val: &mut dyn FnMut(crate::model::TermId) -> Option<Num>) -> Fast<Option<Num>> {
@@ -668,8 +668,6 @@ impl NumExpr {
             NumExpr::Float(a) => Ok(a.eval(r, val)?.map(|n| Num::Flt(n.f() as f32 as f64))),
         }
     }
-    /// `eval` for callers outside this module: `Ok(Some(n))` a number, `Ok(None)` a SPARQL error, `Err` fall back.
-    pub(super) fn value(&self, r: &[crate::model::TermId], val: &mut dyn FnMut(crate::model::TermId) -> Option<Num>) -> Result<Option<Num>, ()> { self.eval(r, val) }
 }
 
 impl NumFilter {
