@@ -138,8 +138,13 @@ fn windows(index: &Relation, order: Order, sorted: &[Triple], number: usize) {
     record("boxes", number, sum, w);
 }
 
-fn check(path: &str, image: &str) -> io::Result<()> {
-    let index = open(image, true)?;
+fn check(path: &str, image: &str, stable: bool) -> io::Result<()> {
+    let mut index = open(image, true)?;
+    if stable {
+        let [rows, two, one, header] = Relation::cursor_sizes();
+        println!("cursors rows={rows} two={two} one={one} header={header}");
+        index = index.stable_heads();
+    }
     let mut rows = source(File::open(path)?).collect::<io::Result<Vec<_>>>()?;
     assert!(rows.is_sorted());
     rows.dedup();
@@ -169,8 +174,12 @@ fn main() -> io::Result<()> {
         [cmd, image] if cmd == "open" => {
             open(image, false)?;
         }
-        [cmd, file, image] if cmd == "check" => check(file, image)?,
-        _ => panic!("expected no arguments, build MODE SPO IMAGE, open IMAGE or check SPO IMAGE"),
+        [cmd, file, image] if cmd == "check" || cmd == "check-stable" => {
+            check(file, image, cmd == "check-stable")?
+        }
+        _ => panic!(
+            "expected no arguments, build MODE SPO IMAGE, open IMAGE or check[-stable] SPO IMAGE"
+        ),
     }
     Ok(())
 }

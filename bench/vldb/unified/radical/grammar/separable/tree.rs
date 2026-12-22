@@ -179,6 +179,58 @@ impl<'a> Tree<'a> {
         w.decoded += 1;
         std::array::from_fn(|k| self.roles[k].get(positions[k], w))
     }
+    /// A packet's primary rank already gives the primary ID. Two or
+    /// three fields require finding the actual leaf. Save its tail
+    /// position in the two-field case to avoid walking the tree twice.
+    pub fn offer<const D: usize>(
+        self,
+        node: Node,
+        order: Order,
+        i: usize,
+        w: &mut Work,
+    ) -> ([u64; D], u8) {
+        let positions = if D == 1 {
+            [node.at[order[0]] + i; 3]
+        } else {
+            self.navigate(node, order, i, w)
+        };
+        let key = std::array::from_fn(|j| {
+            let role = order[j];
+            self.roles[role].get(positions[role], w)
+        });
+        if D == 3 {
+            w.decoded += 1;
+        }
+        (key, positions[order[2]] as u8)
+    }
+
+    pub fn finish<const D: usize>(
+        self,
+        node: Node,
+        order: Order,
+        i: usize,
+        key: [u64; D],
+        tail: u8,
+        w: &mut Work,
+    ) -> Triple {
+        let positions = if D == 1 {
+            self.navigate(node, order, i, w)
+        } else {
+            [tail as usize; 3]
+        };
+        let mut row = [0; 3];
+        for (j, role) in order.into_iter().enumerate() {
+            row[role] = if j < D {
+                key[j]
+            } else {
+                self.roles[role].get(positions[role], w)
+            };
+        }
+        if D < 3 {
+            w.decoded += 1;
+        }
+        row
+    }
     pub fn tail(self, node: Node, order: Order, i: usize, w: &mut Work) -> u64 {
         let positions = self.navigate(node, order, i, w);
         let k = order[2];

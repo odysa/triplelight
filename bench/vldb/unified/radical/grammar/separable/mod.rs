@@ -58,6 +58,7 @@ pub struct Relation {
     data: Vec<u8>,
     rows: usize,
     size: Size,
+    stable: bool,
 }
 
 impl Index for Relation {
