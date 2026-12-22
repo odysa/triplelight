@@ -2,7 +2,7 @@
 //! live next rank. Consequently a row's mask of up to 64 predicates
 //! can live in the slot of any one of those predicates. Detach the
 //! whole mask before a winning predicate reuses its slot.
-const BUDGET: usize = 1 << 20;
+pub(super) const BUDGET: usize = 1 << 20;
 
 #[derive(Default)]
 pub(crate) struct Cost {
@@ -16,10 +16,14 @@ pub(crate) struct Cost {
     pub(crate) bytes: usize,
     pub(crate) fixed: usize,
     pub(crate) refused: bool,
+    pub(crate) cached: u64,
+    pub(crate) cached_rows: u64,
+    pub(crate) rebuilt: u64,
+    pub(crate) replayed: u64,
 }
 
 impl Cost {
-    fn zeroed<T: Default + Clone>(&mut self, len: usize) -> Vec<T> {
+    pub(super) fn zeroed<T: Default + Clone>(&mut self, len: usize) -> Vec<T> {
         let buf = vec![T::default(); len];
         let bytes = buf.capacity() * size_of::<T>();
         self.bytes += bytes;
@@ -27,11 +31,11 @@ impl Cost {
         buf
     }
 
-    fn read(&mut self, words: &[u64], i: usize) -> u64 {
+    pub(super) fn read(&mut self, words: &[u64], i: usize) -> u64 {
         self.reads += 8;
         words[i]
     }
-    fn put(&mut self, words: &mut [u64], i: usize, value: u64) {
+    pub(super) fn put(&mut self, words: &mut [u64], i: usize, value: u64) {
         words[i] = value;
         self.writes += 8;
     }
@@ -83,7 +87,7 @@ impl Cells {
     }
 }
 
-struct Rows {
+pub(super) struct Rows {
     mask: usize,
     first: Option<u64>,
     root: u64,
@@ -91,7 +95,10 @@ struct Rows {
 }
 
 impl Rows {
-    fn new(width: usize, cost: &mut Cost) -> Self {
+    pub(super) fn first(&self) -> Option<u64> {
+        self.first
+    }
+    pub(super) fn new(width: usize, cost: &mut Cost) -> Self {
         Self {
             mask: width - 1,
             first: None,
@@ -99,7 +106,7 @@ impl Rows {
             words: cost.zeroed(width / 64),
         }
     }
-    fn insert(&mut self, x: u64, cost: &mut Cost) {
+    pub(super) fn insert(&mut self, x: u64, cost: &mut Cost) {
         let row = x as usize & self.mask;
         let i = row / 64;
         let old = cost.read(&self.words, i);
@@ -108,7 +115,7 @@ impl Rows {
         self.first = Some(self.first.map_or(x, |y| x.min(y)));
         cost.rows += 1;
     }
-    fn erase(&mut self, x: u64, cost: &mut Cost) {
+    pub(super) fn erase(&mut self, x: u64, cost: &mut Cost) {
         let i = (x as usize & self.mask) / 64;
         let old = cost.read(&self.words, i);
         let left = old & (old - 1);

@@ -15536,3 +15536,230 @@ capture_owner one one 16777216 citations dense shared ragged overflow
 capture_owner wide wide 16777216 citations dense shared ragged overflow apart stair weave stacks
 capture_owner zero anchors 0 citations shared ragged overflow many boundary
 ```
+
+## Revision 60. Order one endpoint row at a time
+
+The skew control of revision 59 has
+a striking property. Every temporary
+row has one member, and no larger
+row is pending when that member wins.
+The full occupancy table is expensive
+even when nearly empty. Can its cells
+be replaced by links in existing
+cursor state? Can the run of endpoints
+itself certify when a single scalar
+row will suffice?
+
+```text
+Before
+  Follower → one occupied endpoint / predicate-group pair
+           → mask stored at a live predicate slot
+
+After
+  Follower → attach to the row through an idle cursor field
+             ├─ first open row → scalar head and tail
+             └─ overlapping rows → low-ID descriptor array
+  Winning row → detach before any of its lanes advances
+                ├─ ordered → consume links in order
+                └─ unordered → one shared set of predicate bits
+  Next predicate → compete with the far heap as in revision 59
+```
+
+Bucket queues with occupancy summaries
+are established, as in [Eiffel](https://www.usenix.org/system/files/nsdi19-saeed.pdf#page=5).
+Intrusive lists, sorting selected buckets
+and detecting ordered inputs are also
+standard. The experiment concerns a
+specific consequence of distinct RDF
+supports. One position field per lane
+suffices to link all future endpoint
+rows. Exactly one ordering buffer can
+be shared by all unordered rows, and
+the raw endpoint transitions predict
+which rows will bypass it and which
+will avoid the descriptor array.
+
+### Registering future ties
+
+Keep the quotient and far heap of
+revision 59. A [cursor](../bench/vldb/unified/adaptive/query/scan/broad.rs)
+tracks the ordinal of its next support.
+The [image](../bench/vldb/unified/adaptive/mod.rs)
+and constructor limit a predicate to
+2^32 − 1 slots. The one-past support
+ordinal therefore fits u32. Split the
+old 64-bit field into a u32 ordinal
+and a checked optional u32 link.
+Zero encodes no link. The stored lane
+number is one-based and is bounded by
+262,144. On the measured target this
+does not enlarge the cursor.
+
+A [pending row](../bench/vldb/unified/adaptive/query/scan/broad/chains.rs)
+stores a 64-bit descriptor with head,
+tail and a disorder flag. It holds one
+member initially. For another lane i,
+prepend if i precedes the head,
+otherwise append. Mark disorder if the
+append places i after a larger tail.
+The lane cannot already be on the list.
+Each insertion needs exactly one new
+link from the prepended member or the
+previous tail. The new tail has none.
+The checked installation rejects an
+occupied link. Following it consumes
+and clears it. The cursor may then be
+reused for another rank.
+
+When x is minimal across both queues,
+detach its **entire row** before deciding
+the predicate tie with the heap.
+Every rank inserted subsequently is
+strictly greater than x. The relative
+order of members already linked can
+never change by later additions.
+Induction shows that this order is
+increasing exactly when no arrival
+was interior to the range of earlier
+arrivals. Any inversion persists and
+a list with no inversions drains
+directly. Before returning a member,
+read and clear its link if one exists.
+
+For disorder, first traverse the list
+into one bit set indexed by predicate.
+A two-level summary finds the lowest
+remaining group. Reading and clearing
+it yields up to 64 members for ordered
+comparison with the heap. No other
+row can detach before these members
+drain. This makes the bit set reusable,
+with no reset pass. Each predicate's
+local order and the heap tie order are
+identical to Combined. The same early
+cancellation rule applies.
+
+### When is a scalar enough?
+
+One optional descriptor lives in
+fixed queue state. Assign it to the
+first follower arriving when no
+pending row exists. Keep that row
+there until it wins. Followers for
+the same x join it. Every overlapping
+row is stored in the array. The cached
+one can lose to a later insertion.
+Taking the minimum of both sources
+accounts for that case. No migration
+is needed.
+
+Draw a transition u → v for every pair
+of consecutive support labels in one
+lane with the same quotient. At the
+moment just before offering any
+successor of u, the row for u, if
+present, has detached. Another row
+is pending exactly when some earlier
+transition a → b has a < u < b. Thus
+an empty state is equivalent to the
+maximum destination of all earlier
+transitions being at most u. The first
+follower offered at such a u becomes
+the scalar row, including if other
+successors of u will follow. No other
+event can take that slot until the
+next empty state.
+
+The order of transitions at a common
+u is known independently. For predicate
+middle, order by increasing predicate.
+For predicate last, the inner heap
+finishes a lane when it emits that
+lane's last tail. These completions
+sort by (largest tail, predicate).
+These rules determine every arrival
+order from raw triples. They also
+determine which rows require sorting
+and precisely when a spill row has
+a larger pending spill on removal.
+The latter condition uses the same
+strict-crossing rule restricted to
+transitions with spilled destinations.
+The [model](../bench/vldb/unified/adaptive/chains_check.py)
+uses these intervals. Its
+[tests](../bench/vldb/unified/adaptive/test_chains.py)
+instead simulate pending rows with
+ordinary maps and lists.
+
+### Bounds and charge
+
+For K lanes and window width W let
+G = ceil(K/64) and Z = ceil(G/64).
+With W ≤ 4,096 and Z ≤ 64 the extra
+dynamic allocation is
+
+```text
+B = 8W + W/8 + 8(G+Z) ≤ 66,560 bytes.
+```
+
+The descriptor array uses 8W bytes
+and row occupancy W/8. The remaining
+term covers the shared ordering set.
+Its scalar root and the scalar row
+are included in fixed queue control,
+256 additional bytes in this build.
+The earlier 1 MiB limit on these
+arrays still applies. Unsupported
+width or depth never silently discards
+a row. Widths come from the fixed
+plan list and excess depth selects
+Combined. Heap capacities and the
+band budget remain separate.
+
+Let F count followers and X distinct
+follower rows. Let S of those followers
+and R of those rows use the descriptor
+array. A counts spilled rows that
+leave another spilled row pending
+when they detach. D counts members
+of rows rebuilt in the ordering set
+and C their distinct (row, group)
+pairs. The extra logical transfers are
+
+```text
+L = 8(S + 3R + D + 3C) + 8(F − X)
+reads  = L + 8A
+writes = L + B + 4K.
+```
+
+Each array follower reads and writes
+one descriptor. Each spilled row adds
+one detach and two occupancy updates.
+A further read finds the next row
+for each of A advances. Each replayed
+member updates one word. First use
+and release of each group update its
+summary twice and the group word
+is cleared upon release. Each of
+F − X links incurs a four-byte read
+and write on both checked installation
+and consumption. B charges initialization
+and 4K conservatively charges the
+sibling slots even though the high
+half was already zeroed in the old
+ordinal. These logical bytes exclude
+scalar operations and cache effects.
+
+There are D extra positions charged
+to both sorting and buffering, even
+when a bit set performs that ordering.
+D ≤ F. The time bound of revision 59
+therefore still holds. The
+[experiment](../bench/vldb/unified/adaptive/chains_panel.py)
+retains Combined and Owner1024,
+replays every row in Replay1024,
+respects existing order in Chain1024
+and adds the scalar row in Cached1024
+and Cached4096. The first two chain
+variants use the array for every
+pending row.

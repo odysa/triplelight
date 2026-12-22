@@ -1,6 +1,10 @@
 //! One heap on outer endpoint ranks. Only a tie with predicate last
 //! needs a second heap, scoped to exactly those competing tails.
-use super::{window::Window, Part, Series, SweepBill, SweepPlan, Triple, Work};
+use super::{
+    chains::Chains,
+    window::{Cost, Window},
+    Part, Series, SweepBill, SweepPlan, Triple, Work,
+};
 use std::{cmp::Reverse, collections::BinaryHeap};
 
 type Queue = BinaryHeap<Reverse<(u64, usize)>>;
@@ -15,17 +19,31 @@ fn offer(q: &mut Queue, id: Option<u64>, i: usize, w: &mut Work, total: &mut u64
 }
 
 trait Outer {
-    fn insert(&mut self, id: Option<u64>, i: usize, w: &mut Work, bill: &mut SweepBill);
-    fn next(&mut self, bill: &mut SweepBill) -> Option<(u64, usize)>;
+    fn insert(
+        &mut self,
+        id: Option<u64>,
+        i: usize,
+        lanes: &mut [Series<'_>],
+        w: &mut Work,
+        bill: &mut SweepBill,
+    );
+    fn next(&mut self, lanes: &mut [Series<'_>], bill: &mut SweepBill) -> Option<(u64, usize)>;
     fn contains_first(&self, id: u64) -> bool;
 }
 
 impl Outer for Queue {
-    fn insert(&mut self, id: Option<u64>, i: usize, w: &mut Work, bill: &mut SweepBill) {
+    fn insert(
+        &mut self,
+        id: Option<u64>,
+        i: usize,
+        _: &mut [Series<'_>],
+        w: &mut Work,
+        bill: &mut SweepBill,
+    ) {
         offer(self, id, i, w, &mut bill.heads)
     }
 
-    fn next(&mut self, _: &mut SweepBill) -> Option<(u64, usize)> {
+    fn next(&mut self, _: &mut [Series<'_>], _: &mut SweepBill) -> Option<(u64, usize)> {
         self.pop().map(|Reverse(key)| key)
     }
 
@@ -34,30 +52,89 @@ impl Outer for Queue {
     }
 }
 
-struct Split {
+trait Followers {
+    fn same_window(&self, x: u64, next: u64) -> bool;
+    fn put(&mut self, x: u64, i: usize, lanes: &mut [Series<'_>], cost: &mut Cost);
+    fn poll(
+        &mut self,
+        rival: Option<(u64, usize)>,
+        lanes: &mut [Series<'_>],
+        cost: &mut Cost,
+    ) -> Option<(u64, usize)>;
+    fn first(&self) -> Option<u64>;
+}
+
+impl Followers for Window {
+    fn same_window(&self, x: u64, next: u64) -> bool {
+        self.same_window(x, next)
+    }
+    fn put(&mut self, x: u64, i: usize, _: &mut [Series<'_>], cost: &mut Cost) {
+        self.add(x, i, cost);
+    }
+    fn poll(
+        &mut self,
+        rival: Option<(u64, usize)>,
+        _: &mut [Series<'_>],
+        cost: &mut Cost,
+    ) -> Option<(u64, usize)> {
+        self.pop_before(rival, cost)
+    }
+    fn first(&self) -> Option<u64> {
+        self.first()
+    }
+}
+
+impl Followers for Chains {
+    fn same_window(&self, x: u64, next: u64) -> bool {
+        self.same_window(x, next)
+    }
+    fn put(&mut self, x: u64, i: usize, lanes: &mut [Series<'_>], cost: &mut Cost) {
+        self.add(x, i, |j, next| lanes[j].attach(next), cost);
+    }
+    fn poll(
+        &mut self,
+        rival: Option<(u64, usize)>,
+        lanes: &mut [Series<'_>],
+        cost: &mut Cost,
+    ) -> Option<(u64, usize)> {
+        self.pop_before(rival, |j| lanes[j].unlink(), cost)
+    }
+    fn first(&self) -> Option<u64> {
+        self.first()
+    }
+}
+
+struct Split<F> {
     far: Queue,
-    near: Window,
+    near: F,
     last: Option<u64>,
 }
 
-impl Outer for Split {
-    fn insert(&mut self, id: Option<u64>, i: usize, w: &mut Work, bill: &mut SweepBill) {
+impl<F: Followers> Outer for Split<F> {
+    fn insert(
+        &mut self,
+        id: Option<u64>,
+        i: usize,
+        lanes: &mut [Series<'_>],
+        w: &mut Work,
+        bill: &mut SweepBill,
+    ) {
         let Some(x) = id else { return };
         if self.last.is_some_and(|last| self.near.same_window(last, x)) {
-            self.near.add(x, i, &mut bill.window);
+            self.near.put(x, i, lanes, &mut bill.window);
             w.buffered += 1;
             w.sorted += 1;
         } else {
-            self.far.insert(Some(x), i, w, bill);
+            self.far.insert(Some(x), i, lanes, w, bill);
         }
     }
 
-    fn next(&mut self, bill: &mut SweepBill) -> Option<(u64, usize)> {
+    fn next(&mut self, lanes: &mut [Series<'_>], bill: &mut SweepBill) -> Option<(u64, usize)> {
         let rival = self.far.peek().map(|&Reverse(key)| key);
         let key = self
             .near
-            .pop_before(rival, &mut bill.window)
-            .or_else(|| self.far.next(bill))?;
+            .poll(rival, lanes, &mut bill.window)
+            .or_else(|| self.far.next(lanes, bill))?;
         self.last = Some(key.0);
         Some(key)
     }
@@ -86,11 +163,28 @@ pub(super) fn visit(
         turn: plan != SweepPlan::Ranks,
     };
     if let Some(near) = plan
+        .chain()
+        .and_then(|(width, mode)| Chains::new(parts.len(), width, mode, &mut bill.window))
+    {
+        bill.controls += bill.window.bytes;
+        bill.window.fixed = size_of::<Split<Chains>>() - size_of::<Queue>();
+        input.run(
+            Split {
+                far,
+                near,
+                last: None,
+            },
+            tails,
+            w,
+            bill,
+            emit,
+        )
+    } else if let Some(near) = plan
         .window()
         .and_then(|(width, owners)| Window::new(parts.len(), width, owners, &mut bill.window))
     {
         bill.controls += bill.window.bytes;
-        bill.window.fixed = size_of::<Split>() - size_of::<Queue>();
+        bill.window.fixed = size_of::<Split<Window>>() - size_of::<Queue>();
         input.run(
             Split {
                 far,
@@ -133,12 +227,12 @@ impl Scan<'_> {
         let mut lanes = Vec::with_capacity(parts.len());
         for (i, part) in parts.iter().enumerate() {
             let lane = Series::new(part, side, turn);
-            heads.insert(lane.peek(w), i, w, bill);
+            heads.insert(lane.peek(w), i, &mut lanes, w, bill);
             lanes.push(lane);
             w.buffered += 1;
         }
         bill.controls += lanes.capacity() * size_of::<Series>();
-        while let Some((first, i)) = heads.next(bill) {
+        while let Some((first, i)) = heads.next(&mut lanes, bill) {
             if p != 2 || !heads.contains_first(first) {
                 let lane = &mut lanes[i];
                 lane.start(first, w, &mut bill.space);
@@ -147,7 +241,7 @@ impl Scan<'_> {
                         return;
                     }
                 }
-                heads.insert(lane.peek(w), i, w, bill);
+                heads.insert(lane.peek(w), i, &mut lanes, w, bill);
                 continue;
             }
             bill.ties += 1;
@@ -159,12 +253,12 @@ impl Scan<'_> {
                 if last.is_some() {
                     offer(&mut tails, last, j, w, &mut bill.tails);
                 } else {
-                    heads.insert(lane.peek(w), j, w, bill);
+                    heads.insert(lane.peek(w), j, &mut lanes, w, bill);
                 }
                 if !heads.contains_first(first) {
                     break;
                 }
-                let (_, k) = heads.next(bill).unwrap();
+                let (_, k) = heads.next(&mut lanes, bill).unwrap();
                 j = k;
             }
             while let Some(Reverse((last, j))) = tails.pop() {
@@ -175,7 +269,7 @@ impl Scan<'_> {
                 if let Some(next) = lane.tail(w, &mut bill.space) {
                     offer(&mut tails, Some(next), j, w, &mut bill.tails);
                 } else {
-                    heads.insert(lane.peek(w), j, w, bill);
+                    heads.insert(lane.peek(w), j, &mut lanes, w, bill);
                 }
             }
         }

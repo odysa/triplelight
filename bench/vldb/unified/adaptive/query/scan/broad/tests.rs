@@ -38,6 +38,7 @@ fn check(rows: &[Triple], strategy: Strategy, cap: usize) {
                 .chain(SweepPlan::RUNS)
                 .chain(SweepPlan::DENSE)
                 .chain(SweepPlan::WINDOWS)
+                .chain(SweepPlan::CHAINS)
             {
                 for take in [1, 5, usize::MAX] {
                     let mut stats = SweepBill::new(cap);
