@@ -80,6 +80,15 @@ during it. They can miss short peaks and include unrelated process
 state. A worker restart preserves the host file cache. The protocol
 makes no elapsed-time comparison.
 
+## Pinned worker and order
+
+The [schedule](../../../bench/results/wd-anchors/schedule.json) assigns
+both settings of the same worker revision
+`cfb075bd660f59c2de7db42e15506e0f99872125`. The schedule has SHA-256 digest
+`47962810b8e372d8e614fde37c7ab83fffffb50bd6f46e21fb49cacb1acf5ce7`.
+The two registration runs used different Python hash seeds and
+produced byte-identical assignments.
+
 ## Reproduction
 
 Supply a clean private output folder, the verified Jena tool folder
