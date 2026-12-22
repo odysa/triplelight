@@ -325,3 +325,108 @@ panels are fixed before the native comparison.
   requires exact reachable-source masks or an equally discriminating
   power-of-two weight per source. All native orders and graph instances
   are synthetic. The declared WDBench intervention stays unchanged.
+
+## Native mechanism and results
+
+The [Rust wave](../crates/triplelight-exec/src/path/sequence/chain/wave.rs)
+stores pending and low bits in the same two 32-bit words used by the
+original FIFO. A nonpending source bit is unseen for a zero low bit and
+retired otherwise. A pending bit uses its low bit for the current or
+next layer parity. We mark the old queue tail when a layer starts.
+A mixed entry moves to the tail only after sending its current bits.
+There is one intrusive queue link per vertex and no dynamic frontier
+copy. Generation tags isolate separate groups and different alternative
+arms. Ordinary FIFO drains both parities together.
+
+During the initial scans a nonseed has only even arrivals, so its low
+word is zero. A source still has its own one-hot odd bit even after
+retirement. We can recognize a seed-to-seed arc without another table
+probe. The induced closure uses at most 272 bytes of fixed local state
+on the tested 64-bit target. The source mask table and ordinal-to-slot
+map are independent of the queue. Only the wave owns cell access and
+queue transitions. A speculative refusal discards the whole stage.
+All work limits in the first 3-source closure test have reference bag
+equality after fallback. The activated query path remains explicit via
+`MemoryBudget::with_anchored_chain`. The original SELECT panel continues
+to use only the three registered V36 arms.
+
+The [tiny oracle](../bench/results/runtime-accounting/chain/layers/checks.json)
+found no case in 15,872 where F cost more seeks than B or A more than
+F. In the opposite directions B exceeded F in 11,442 cases and F
+exceeded A in 11,750. Tiny graphs alone would miss both failures.
+The proof games passed 256 exact primal and dual checks.
+
+The [native panel](../bench/results/runtime-accounting/chain/layers/native.json)
+ran one hidden cut with powers of two as source weights. No dictionary
+work, subsequent cuts, output formatting or network traffic enter this
+study. Every traversal used an in-memory ordered probe with a final miss,
+a fresh 4 MiB query budget and a work cap of 8,388,608. All 1,204
+attempts completed. The ledger's peak was identical across the four
+arms for each graph, ranging from 208 to 115,200 bytes. This includes
+capacity replacement overlaps and the final transferred vector. It
+excludes stack state, graph fixtures, test instrumentation, allocator
+overhead, the system cache and process RSS.
+
+| Arm | Seeks | Metered work | Seeks below / above F | Work below / above F |
+| --- | ---: | ---: | ---: | ---: |
+| F | 285,062 | 1,033,716 | 0 / 0 | 0 / 0 |
+| B | 419,496 | 1,344,053 | 3 / 238 | 2 / 239 |
+| A | 268,546 | 1,234,161 | 244 / 57 | 84 / 217 |
+| C | 372,890 | 1,473,213 | 102 / 199 | 58 / 243 |
+
+Each row sums all 301 cases. Missing comparisons are ties. A saved
+16,516 seek requests overall but incurred 226,516 additional source
+tests and closure work units. Its Split family alone used 90,780 seeks
+against 56,520 for F. Conversely the reverse chain took 2,640 against
+33,370. The eight-leaf versions of Fan price the target lightly
+relative to the rest of each graph. Even a sharp pointwise lower bound
+need not predict the cheapest complete execution. The initial failed
+Earliest case is retained in all totals.
+
+Work is the unweighted sum of seeds, seeks, hash probes, initialization
+blocks of up to 64 slots, arrivals, reductions, transfers, source tests
+and closure operations. The latter charge once per source setup,
+matrix cell, installed source mask, direct frontier entry and expanded
+changed bit. With no direct cross-seed arc, setup and tests are paid but
+the matrix and frontier passes are skipped. Branches and bit operations
+within a unit are unpriced. A unit is neither an instruction nor elapsed
+time. Neither the raw-work total nor a synthetic timing justifies default
+enablement.
+
+## Reproduction
+
+The fixed roster was committed at `7137bd6f77429967256b780de5ba2b12466e64f7`.
+The initial native run at `3f4e0318267467efde76a1dd59fff513f01b5969`
+had two structural findings because the closure code accessed the wave's
+queue and cells directly. At `d80bb53ea29bf4f0b066f87e37c24bd0f7152097`
+the wave controls all storage access, the closure computes only source
+relationships and the complete native TSV replay is byte-identical.
+The [receipt](../bench/results/runtime-accounting/chain/layers/native.tsv.gz)
+holds one line per case and policy in registration order. After the
+case, policy and outcome come work, seeds, seeks, probes, initialization,
+arrivals, reductions, transfers, source tests, closure work, peak bytes,
+admitted bytes, retained bytes, refusals, target passes and the SHA-256
+of a stream of little-endian unsigned 64-bit triples. The triples are
+one-based vertex ID, final source mask and pass count in insertion
+order. The [independent audit](../bench/vldb/chain/native.py) rebuilds
+the masks by single-source BFS and the activation counts by full layer
+or queue replay. It models current and next dictionaries separately to
+price hash probes, including deferred tie order, and reconstructs
+allocation peaks from the requested capacities.
+
+Run from the repository root with Rust 1.100.0, cached locked
+dependencies and Python 3.11 or newer.
+
+```sh
+out=$(mktemp -d)
+z=bench/results/runtime-accounting/chain/layers
+python3 -B -m bench.vldb.chain.protocol | cmp - "$z/protocol.json"
+python3 -B -m bench.vldb.chain.verify | cmp - "$z/checks.json"
+python3 -B -m bench.vldb.chain.native input >"$out/requests"
+CHAIN_LAYER_INPUT="$out/requests" CHAIN_LAYER_OUTPUT="$out/answers" \
+  cargo +1.100.0 test --offline --locked -p triplelight-exec --lib \
+  anchored_chain_layers -- --ignored --nocapture
+gzip -cd "$z/native.tsv.gz" | cmp - "$out/answers"
+python3 -B -m bench.vldb.chain.native replay | cmp - "$z/native.json"
+python3 -B -m unittest bench.vldb.chain.test_layers
+```

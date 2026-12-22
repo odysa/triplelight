@@ -1,0 +1,368 @@
+{
+  "attempts": 1204,
+  "complete": 1204,
+  "input_sha256": "da1f2c761417d994381601e224e51c827d9ca7261d680583971d784cad439989",
+  "peak_maximum": 115200,
+  "peak_minimum": 208,
+  "raw_sha256": "9140c621599311f200a98d48e0c83c3408b9f772e6f5fb6ede2094628407480f",
+  "relative_to_fifo": {
+    "all/barrier": {
+      "seeks_equal": 60,
+      "seeks_higher": 238,
+      "seeks_lower": 3,
+      "work_equal": 60,
+      "work_higher": 239,
+      "work_lower": 2
+    },
+    "all/closed_barrier": {
+      "seeks_higher": 199,
+      "seeks_lower": 102,
+      "work_higher": 243,
+      "work_lower": 58
+    },
+    "all/closed_fifo": {
+      "seeks_higher": 57,
+      "seeks_lower": 244,
+      "work_higher": 217,
+      "work_lower": 84
+    },
+    "all/fifo": {
+      "seeks_equal": 301,
+      "work_equal": 301
+    },
+    "chain/barrier": {
+      "seeks_higher": 60,
+      "work_higher": 60
+    },
+    "chain/closed_barrier": {
+      "seeks_higher": 57,
+      "seeks_lower": 3,
+      "work_higher": 60
+    },
+    "chain/closed_fifo": {
+      "seeks_lower": 60,
+      "work_higher": 60
+    },
+    "chain/fifo": {
+      "seeks_equal": 60,
+      "work_equal": 60
+    },
+    "earliest/barrier": {
+      "seeks_higher": 60,
+      "work_higher": 60
+    },
+    "earliest/closed_barrier": {
+      "seeks_higher": 30,
+      "seeks_lower": 30,
+      "work_higher": 60
+    },
+    "earliest/closed_fifo": {
+      "seeks_lower": 60,
+      "work_higher": 34,
+      "work_lower": 26
+    },
+    "earliest/fifo": {
+      "seeks_equal": 60,
+      "work_equal": 60
+    },
+    "failed/barrier": {
+      "seeks_higher": 1,
+      "work_higher": 1
+    },
+    "failed/closed_barrier": {
+      "seeks_lower": 1,
+      "work_higher": 1
+    },
+    "failed/closed_fifo": {
+      "seeks_lower": 1,
+      "work_higher": 1
+    },
+    "failed/fifo": {
+      "seeks_equal": 1,
+      "work_equal": 1
+    },
+    "fan/barrier": {
+      "seeks_higher": 57,
+      "seeks_lower": 3,
+      "work_higher": 58,
+      "work_lower": 2
+    },
+    "fan/closed_barrier": {
+      "seeks_higher": 54,
+      "seeks_lower": 6,
+      "work_higher": 60
+    },
+    "fan/closed_fifo": {
+      "seeks_lower": 60,
+      "work_higher": 60
+    },
+    "fan/fifo": {
+      "seeks_equal": 60,
+      "work_equal": 60
+    },
+    "reverse/barrier": {
+      "seeks_equal": 60,
+      "work_equal": 60
+    },
+    "reverse/closed_barrier": {
+      "seeks_lower": 60,
+      "work_higher": 2,
+      "work_lower": 58
+    },
+    "reverse/closed_fifo": {
+      "seeks_lower": 60,
+      "work_higher": 2,
+      "work_lower": 58
+    },
+    "reverse/fifo": {
+      "seeks_equal": 60,
+      "work_equal": 60
+    },
+    "split/barrier": {
+      "seeks_higher": 60,
+      "work_higher": 60
+    },
+    "split/closed_barrier": {
+      "seeks_higher": 58,
+      "seeks_lower": 2,
+      "work_higher": 60
+    },
+    "split/closed_fifo": {
+      "seeks_higher": 57,
+      "seeks_lower": 3,
+      "work_higher": 60
+    },
+    "split/fifo": {
+      "seeks_equal": 60,
+      "work_equal": 60
+    }
+  },
+  "replay_worker": "d80bb53ea29bf4f0b066f87e37c24bd0f7152097",
+  "totals": {
+    "all/barrier": {
+      "alias_work": 0,
+      "attempts": 301,
+      "seed_tests": 0,
+      "seeks": 419496,
+      "target": 4323,
+      "work": 1344053
+    },
+    "all/closed_barrier": {
+      "alias_work": 174670,
+      "attempts": 301,
+      "seed_tests": 51846,
+      "seeks": 372890,
+      "target": 3333,
+      "work": 1473213
+    },
+    "all/closed_fifo": {
+      "alias_work": 174670,
+      "attempts": 301,
+      "seed_tests": 51846,
+      "seeks": 268546,
+      "target": 2221,
+      "work": 1234161
+    },
+    "all/fifo": {
+      "alias_work": 0,
+      "attempts": 301,
+      "seed_tests": 0,
+      "seeks": 285062,
+      "target": 3271,
+      "work": 1033716
+    },
+    "chain/barrier": {
+      "alias_work": 0,
+      "attempts": 60,
+      "seed_tests": 0,
+      "seeks": 93840,
+      "target": 1050,
+      "work": 295777
+    },
+    "chain/closed_barrier": {
+      "alias_work": 40830,
+      "attempts": 60,
+      "seed_tests": 15920,
+      "seeks": 87720,
+      "target": 1050,
+      "work": 338247
+    },
+    "chain/closed_fifo": {
+      "alias_work": 40830,
+      "attempts": 60,
+      "seed_tests": 15920,
+      "seeks": 48060,
+      "target": 60,
+      "work": 248467
+    },
+    "chain/fifo": {
+      "alias_work": 0,
+      "attempts": 60,
+      "seed_tests": 0,
+      "seeks": 54180,
+      "target": 60,
+      "work": 205997
+    },
+    "earliest/barrier": {
+      "alias_work": 0,
+      "attempts": 60,
+      "seed_tests": 0,
+      "seeks": 41530,
+      "target": 1050,
+      "work": 163294
+    },
+    "earliest/closed_barrier": {
+      "alias_work": 27070,
+      "attempts": 60,
+      "seed_tests": 3030,
+      "seeks": 39310,
+      "target": 1050,
+      "work": 188950
+    },
+    "earliest/closed_fifo": {
+      "alias_work": 27070,
+      "attempts": 60,
+      "seed_tests": 3030,
+      "seeks": 28420,
+      "target": 60,
+      "work": 168060
+    },
+    "earliest/fifo": {
+      "alias_work": 0,
+      "attempts": 60,
+      "seed_tests": 0,
+      "seeks": 39010,
+      "target": 990,
+      "work": 158312
+    },
+    "failed/barrier": {
+      "alias_work": 0,
+      "attempts": 1,
+      "seed_tests": 0,
+      "seeks": 26,
+      "target": 3,
+      "work": 90
+    },
+    "failed/closed_barrier": {
+      "alias_work": 20,
+      "attempts": 1,
+      "seed_tests": 6,
+      "seeks": 20,
+      "target": 3,
+      "work": 104
+    },
+    "failed/closed_fifo": {
+      "alias_work": 20,
+      "attempts": 1,
+      "seed_tests": 6,
+      "seeks": 16,
+      "target": 1,
+      "work": 98
+    },
+    "failed/fifo": {
+      "alias_work": 0,
+      "attempts": 1,
+      "seed_tests": 0,
+      "seeks": 22,
+      "target": 1,
+      "work": 84
+    },
+    "fan/barrier": {
+      "alias_work": 0,
+      "attempts": 60,
+      "seed_tests": 0,
+      "seeks": 155150,
+      "target": 120,
+      "work": 492584
+    },
+    "fan/closed_barrier": {
+      "alias_work": 40830,
+      "attempts": 60,
+      "seed_tests": 15920,
+      "seeks": 151820,
+      "target": 120,
+      "work": 541564
+    },
+    "fan/closed_fifo": {
+      "alias_work": 40830,
+      "attempts": 60,
+      "seed_tests": 15920,
+      "seeks": 98630,
+      "target": 1050,
+      "work": 414407
+    },
+    "fan/fifo": {
+      "alias_work": 0,
+      "attempts": 60,
+      "seed_tests": 0,
+      "seeks": 101960,
+      "target": 1050,
+      "work": 365427
+    },
+    "reverse/barrier": {
+      "alias_work": 0,
+      "attempts": 60,
+      "seed_tests": 0,
+      "seeks": 33370,
+      "target": 1050,
+      "work": 89474
+    },
+    "reverse/closed_barrier": {
+      "alias_work": 25090,
+      "attempts": 60,
+      "seed_tests": 1050,
+      "seeks": 2640,
+      "target": 60,
+      "work": 55144
+    },
+    "reverse/closed_fifo": {
+      "alias_work": 25090,
+      "attempts": 60,
+      "seed_tests": 1050,
+      "seeks": 2640,
+      "target": 60,
+      "work": 55144
+    },
+    "reverse/fifo": {
+      "alias_work": 0,
+      "attempts": 60,
+      "seed_tests": 0,
+      "seeks": 33370,
+      "target": 1050,
+      "work": 89474
+    },
+    "split/barrier": {
+      "alias_work": 0,
+      "attempts": 60,
+      "seed_tests": 0,
+      "seeks": 95580,
+      "target": 1050,
+      "work": 302834
+    },
+    "split/closed_barrier": {
+      "alias_work": 40830,
+      "attempts": 60,
+      "seed_tests": 15920,
+      "seeks": 91380,
+      "target": 1050,
+      "work": 349204
+    },
+    "split/closed_fifo": {
+      "alias_work": 40830,
+      "attempts": 60,
+      "seed_tests": 15920,
+      "seeks": 90780,
+      "target": 990,
+      "work": 347985
+    },
+    "split/fifo": {
+      "alias_work": 0,
+      "attempts": 60,
+      "seed_tests": 0,
+      "seeks": 56520,
+      "target": 120,
+      "work": 214422
+    }
+  },
+  "worker": "3f4e0318267467efde76a1dd59fff513f01b5969"
+}
