@@ -64,11 +64,8 @@ impl<'a> Image<'a> {
         while values.len() < count {
             let n = (count - values.len()).min(BATCH / 8);
             self.take(&mut scratch[..8 * n])?;
-            values.extend(
-                scratch[..8 * n]
-                    .chunks_exact(8)
-                    .map(|chunk| u64::from_le_bytes(chunk.try_into().unwrap())),
-            );
+            let (words, _) = scratch[..8 * n].as_chunks::<8>();
+            values.extend(words.iter().copied().map(u64::from_le_bytes));
         }
         Ok(values)
     }

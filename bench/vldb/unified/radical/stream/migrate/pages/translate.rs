@@ -32,7 +32,7 @@ impl Translation {
             let end = first + (head.end - head.begin) as usize;
             if last != Some(delta) {
                 work.sections += 1;
-                if first % BLOCK != 0 {
+                if !first.is_multiple_of(BLOCK) {
                     let word = &mut out.blocks[first / BLOCK];
                     if *word as u32 == 0 {
                         let previous = (*word >> 32) as u32;

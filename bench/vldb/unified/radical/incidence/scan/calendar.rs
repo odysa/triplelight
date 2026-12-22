@@ -192,7 +192,7 @@ impl<'a> Calendar<'a> {
 
     pub fn take(&mut self, work: &mut Work, report: &mut ScanWork) -> u32 {
         let i = self.next;
-        if i % BLOCK == 0 {
+        if i.is_multiple_of(BLOCK) {
             self.load(i / BLOCK, work, report);
         }
         self.next += 1;
