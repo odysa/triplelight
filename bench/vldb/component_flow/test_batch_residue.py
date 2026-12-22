@@ -4,6 +4,7 @@ from fractions import Fraction
 import unittest
 
 from .batch import Limits
+from .batch_residue_receipts import ROOT, run
 from .batch_residue import cuts, extra, optimum
 from .batch_residue_cases import hidden
 from .batch_residue_checks import Intervals, check, curves, profiles
@@ -49,6 +50,15 @@ class Residue(unittest.TestCase):
                 result = hidden(6, t, 2, 3, 4, terminal)
                 self.assertEqual(sum(a.fixed for a in result["residue"]), 12 * 11)
                 self.assertEqual(sum(a.primary for a in result["residue"]), 6 * result["best"].primary)
+
+    def test_ordered_archive(self):
+        report = run("verify", ROOT)
+        self.assertEqual(
+            report["ordered_sha256"], "50732607dbdf28505e007fc321aee6da2f4053f4e3c219d8a6612d0f560eefa1"
+        )
+        self.assertEqual(report["geometry"]["supports"], 1650540)
+        self.assertEqual(report["geometry"]["clipped_excess"], 11043)
+        self.assertEqual(sum(row["direct"] for row in report["scans"].values()), 79457)
 
     def test_derivative(self):
         self.assertEqual(extra(2, 2), Fraction(1, 2))
