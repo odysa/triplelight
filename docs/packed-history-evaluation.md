@@ -9,6 +9,15 @@ work counts. The signal is sensitive to acquisition cost. Charging
 twice per copied byte and adding estimated ring traffic eliminates
 all 51 joint successes.
 
+**Later capacity check.** The original criteria above price retained
+state, call reductions and a copy sensitivity. The subsequent
+[direct-acquisition study](packed-credit-evaluation.md#where-the-ceiling-binds)
+also charges vector descriptors while the lease is live. Four of the
+138 positive corpus-order runs require 16,394 B at request nine against
+a 16,384 B ceiling. These are policies 84–87 with a 64-request ring and
+one prior sighting. None is among the 51 positives in both orders.
+The original copy-based observations below remain unchanged.
+
 No timings or default policy follow from this result. The evidence
 is a causal replay of 170 forced source scans against a frozen
 billion-scale directory. It does not measure which scans a live
