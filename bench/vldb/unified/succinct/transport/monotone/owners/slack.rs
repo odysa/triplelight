@@ -11,13 +11,13 @@ const NONE: u32 = u32::MAX;
 const STEP: usize = 64;
 const SCAN: usize = 8;
 
-#[derive(Default)]
+#[derive(Default, PartialEq, Eq)]
 struct Shape {
     words: usize,
     anchors: usize,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 #[repr(C)]
 struct Bin {
     base: u32,
@@ -166,57 +166,150 @@ pub(in super::super) struct Packed {
     data: Data,
 }
 
-impl Packed {
-    pub(in super::super) fn charge(index: &Relation, w: &mut Work) -> Option<(usize, usize)> {
+pub(in super::super) struct Quote {
+    shape: Shape,
+    leaves: bool,
+}
+
+impl Quote {
+    pub(in super::super) fn new(index: &Relation, leaves: bool, w: &mut Work) -> Option<Self> {
+        let m = index.subjects.len();
+        let s = index.domain[0].len();
         let mut shape = Shape::default();
-        Predicates::intervals(index, w, |_, span| {
-            shape.assign(index.domain[0].len(), span);
-        })?;
-        let live = shape.slots(index.subjects.len(), index.domain[1].len());
-        Some((
+        if leaves {
+            // The prefix splitting recursion visits disjoint leaves in
+            // a nonnumeric order. Both width sums ignore leaf order.
+            let mut count = 0;
+            let mut total = 0;
+            let mut valid = true;
+            index.predicates.owner_intervals(0..m, w, |span| {
+                if span.is_empty() || span.len() > s || span.end > m {
+                    valid = false;
+                    return;
+                }
+                count += 1;
+                total += span.len();
+                shape.assign(s, span);
+            });
+            if !valid || count != index.domain[1].len() || total != m {
+                return None;
+            }
+        } else {
+            Predicates::intervals(
+                index,
+                w,
+                |p, w| index.p_rows(p, w),
+                |_, span| {
+                    shape.assign(s, span);
+                },
+            )?;
+        }
+        Some(Self { shape, leaves })
+    }
+    pub(in super::super) fn slots(&self, index: &Relation) -> (usize, usize) {
+        let live = self
+            .shape
+            .slots(index.subjects.len(), index.domain[1].len());
+        (
             live + Monotone::source_bytes(&index.subjects, &index.predicates) / 4,
             live,
-        ))
+        )
     }
+}
 
+impl Packed {
     pub(in super::super) fn new(
         index: &Relation,
-        live: usize,
+        quote: Quote,
         cost: &mut Cost,
         w: &mut Work,
     ) -> Option<Self> {
+        let s = index.domain[0].len();
+        let p_count = index.domain[1].len();
         let mut shape = Shape::default();
-        let mut bins = Vec::with_capacity(index.domain[1].len());
-        let predicates = Predicates::build(index, w, |span| {
-            bins.push(shape.assign(index.domain[0].len(), span))
-        })?;
-        if shape.slots(index.subjects.len(), bins.len()) != live {
-            return None;
-        }
-        let mut data = Data::new(&shape);
+        let mut bins = Vec::with_capacity(p_count);
+        let early = if quote.leaves {
+            w.buffered += p_count as u64;
+            bins.resize(
+                p_count,
+                Bin {
+                    base: NONE,
+                    ..Bin::default()
+                },
+            );
+            None
+        } else {
+            Some(Predicates::build(
+                index,
+                w,
+                |p, w| index.p_rows(p, w),
+                |span| bins.push(shape.assign(s, span)),
+            )?)
+        };
+        let mut data = Data::new(&quote.shape);
         let mut last = None;
         let mut valid = true;
-        let stats = Monotone::source(&index.subjects, &index.predicates, w, |i, s| {
-            let p = predicates.at(i);
-            let bin = bins[p as usize];
-            valid &= match last {
-                Some((q, row, t)) if p == q => row + 1 == i && t < s,
-                _ => i == bin.base as usize,
-            };
-            last = Some((p, i, s));
-            valid = valid && data.put(bin, i, s, &mut cost.packed);
-        });
+        let stats = Monotone::source(
+            &index.subjects,
+            &index.predicates,
+            w,
+            |key, span, i, subject| {
+                if !valid {
+                    return;
+                }
+                let p = if let Some(table) = &early {
+                    table.at(i) as usize
+                } else {
+                    if key >= p_count {
+                        valid = false;
+                        return;
+                    }
+                    if i == span.start {
+                        // This leaf is the sole writer of the predicate's
+                        // data. Preserve its numeric PS address in the bin.
+                        if bins[key].base != NONE {
+                            valid = false;
+                            return;
+                        }
+                        bins[key] = shape.assign(s, span.clone());
+                    }
+                    key
+                };
+                let bin = bins[p];
+                valid = match last {
+                    Some((q, row, t)) if p == q => row + 1 == i && t < subject,
+                    _ => i == bin.base as usize,
+                };
+                last = Some((p, i, subject));
+                valid = valid && data.put(bin, i, subject, &mut cost.packed);
+            },
+        );
+        if !valid || shape != quote.shape {
+            return None;
+        }
+        let predicates = match early {
+            Some(prepared) => prepared,
+            None => Predicates::build(
+                index,
+                w,
+                |p, _| {
+                    let bin = bins[p];
+                    let start = bin.base as usize;
+                    start..start + s - bin.gap as usize
+                },
+                |_| {},
+            )?,
+        };
         cost.observe(index, &stats);
         cost.packed.words = shape.words as u64;
         cost.packed.samples = shape.anchors as u64;
         w.buffered += bins.len() as u64 + cost.packed.stores;
-        valid.then_some(Self {
+        Some(Self {
             predicates,
             bins,
             data,
         })
     }
-
     #[inline]
     pub(in super::super) fn resolve(
         &self,
