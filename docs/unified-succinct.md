@@ -6778,3 +6778,52 @@ quarter-excess with the already available reimbursements.
 The public counters still separate total lower bound `L` and
 refund `R`. Early page and tail acquisition still use their
 original conservative checks.
+
+### A83 paired ablation
+
+Builder `ac10ec34b36422870084f6e675951f28e6f5699a` and comparator
+`72f64dc2794d19275703220d1915e312ddb2ed66` checked all 9,576
+visits against the same A82 image digests. Off and prepaid rows
+must equal their earlier receipts in every field. The independent
+audit constrains `D` by the non-source, non-planning and non-loading
+spending and requires `R` to equal the old scalar floor times the
+consumed item count. The first aligned audit incorrectly required
+a rank-specific field on scalar arms. Its traceback is preserved
+with the private checkout prefix removed. The corrected audit
+matches optional rank fields against their exact earlier presence
+and values, using the original unchanged aligned receipt.
+
+| Citations full PSO | A69 refund | A83 observed | A69 loaded items | A83 loaded items |
+|---|---:|---:|---:|---:|
+| Prior projected | 55,809,464 | 48,483,800 | 307,517 | 319,774 |
+| Projected and clipped | 87,327,296 | 41,583,144 | 245,794 | 332,069 |
+
+A83 recovers the A82 full-order loss on citations. The 596,464-byte
+layout now uses 14.2% fewer nominal reads than the 598,680-byte
+layout under the same controller. At 1,024 answers the new
+combination spends 644,160 against 561,616 for the original pair.
+On ontology's selected clipped image full PSO improves from
+9,145,136 to 9,015,888. Full SPO improves from 10,560,656 to
+10,182,496. At 1,024 ontology SPO answers, the same image goes
+from 404,432 to 406,344.
+
+Over the same 210 dependent seeded/refund stops, observation on
+the A82 space-selected image wins 27, ties 179 and loses four,
+with a 6.36% largest regression. Comparing the new combination
+to the A80 byte gate with A81 carry gives 27 wins, 167 ties and
+16 losses. The largest is 14.70% on citations. On forced mixed
+images, observation gives 55 wins, 139 ties and 16 losses.
+Extra credit can admit a packet just before interruption.
+The A83 proof applies relative to the same-image, same-source
+scalar control. These observations alone do not support turning
+on either switch by default.
+
+```sh
+for g in aligned binary drift ontology citations thin pairs skew dense tiny power
+do
+  python3 -B observed_check.py --graph "$g" --builder "$TMP/stream-a82" \
+    --driver "$TMP/prefix-a83" --data "$DATA" --output "$TMP/observed"
+done
+python3 -B observed_check.py
+python3 -B -m unittest test_observed_check test_compose_check test_gather_check
+```

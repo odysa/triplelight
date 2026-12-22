@@ -82,7 +82,7 @@ def record(graph, data, output, builder, driver, panel):
                 emit(fp, json.loads(line))
 
 
-def visit(row, keys_expected, source, mode, ordinary, release):
+def visit(row, keys_expected, source, mode, ordinary, release, *, observed=False):
     n, groups, predicates = keys_expected
     require(row["type"] == "visit" and row["pass"] == row["elapsed_ns"] == row["cpu_ns"] == 0, row)
     require(all(v >= 0 for v in row.values() if isinstance(v, int)), row)
@@ -99,7 +99,10 @@ def visit(row, keys_expected, source, mode, ordinary, release):
     require(row["windows"] <= row["plans"] and row["largest"] <= min(65536, row["loaded"]), row)
     require(row["consumed"] <= row["loaded"] <= 2*row["retained"], row)
     require(row["consumed"] <= row["retained"] <= n, row)
-    if mode == "refund":
+    if mode == "refund" and observed:
+        require(recovered * row["retained"] <= floor * row["consumed"], row)
+        require(floor - recovered <= row["read_bytes"] - row["source_bytes"] - spent, row)
+    elif mode == "refund":
         require(recovered * row["retained"] == floor * row["consumed"], row)
     else:
         require(recovered == 0, row)
@@ -119,7 +122,7 @@ def control_visits(entries):
     return observations
 
 
-def audit_case(entries, header, desc, full_reads, arms, prior):
+def audit_case(entries, header, desc, full_reads, arms, prior, *, observed=False):
     first = next(entries)
     n = header["build"]["distinct"]
     whole = desc["feed"] == "full"
@@ -143,7 +146,7 @@ def audit_case(entries, header, desc, full_reads, arms, prior):
             require(row["position"] == j, row)
             rows[arm] = row
         for (source, mode), row in rows.items():
-            visit(row, expected, source, mode, rows[source, "off"], first["scratch"])
+            visit(row, expected, source, mode, rows[source, "off"], first["scratch"], observed=observed)
             if whole and expected[0] == desc["hits"]:
                 require(row["loaded"] == row["consumed"], row)
             signature = desc["order"], fixed, expected[0], source, mode
