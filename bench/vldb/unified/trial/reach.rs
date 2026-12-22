@@ -69,6 +69,8 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
     };
     let reuse = match request.reuse.as_deref() {
         None => Reuse::Separate,
+        Some("oldest") => Reuse::Oldest,
+        Some("newest") => Reuse::Newest,
         Some(_) if request.support.is_none() => {
             return Err(invalid("reuse requires pending support"))
         }
@@ -101,6 +103,8 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("narrow") => Some(Guard::Narrow),
         Some("fold") => Some(Guard::Fold),
         Some("combined") => Some(Guard::Combined),
+        Some("mask") => Some(Guard::Mask),
+        Some("leaders") => Some(Guard::Leaders),
         _ => return Err(invalid("unknown direct guard")),
     };
     let now = Instant::now();
@@ -168,7 +172,14 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     "extra_peak":s.extra_peak,"cursor_extra":s.cursor_extra,"comparisons":s.comparisons
                 });
             }
-            if matches!(guard, Some(Guard::Narrow | Guard::Fold | Guard::Combined)) {
+            if matches!(guard, Some(Guard::Mask | Guard::Leaders)) {
+                let s = &counters.selection;
+                out["rank_mask"] = json!({"wide":s.wide, "aliases":s.aliases});
+            }
+            if matches!(
+                guard,
+                Some(Guard::Narrow | Guard::Fold | Guard::Combined | Guard::Mask | Guard::Leaders)
+            ) {
                 let f = &counters.selection.fold;
                 out["fold"] = json!({
                     "rows":f.rows,"slots":f.slots,"credited":f.credited,"hits":f.hits,
@@ -193,6 +204,16 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     "transient":t.transient[0],"transient_discovery":t.transient[1],
                     "grows":t.grows,"copied_words":t.copied_words,"shifted_words":t.shifted_words,
                     "lifts":t.lifts,"lifted_keys":t.lifted_keys,
+                });
+            }
+            if matches!(reuse, Reuse::Oldest | Reuse::Newest) {
+                let h = &counters.history;
+                out["history"] = json!({
+                    "pushes":h.pushes, "grows":h.grows, "copy_bound_words":h.copy_bound_words,
+                    "peak_bytes":h.peak_bytes,"peak_capacity_bytes":h.peak_capacity_bytes,
+                    "transient_bytes":h.transient_bytes, "peak_header_bytes":h.peak_header_bytes,
+                    "restarts":h.restarts, "probes":h.probes, "hits":h.hits,
+                    "table_transient_bytes":counters.tables.transient[0]
                 });
             }
             if request.support.is_some() {

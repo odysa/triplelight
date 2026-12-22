@@ -39,7 +39,13 @@ pub(super) fn exhaustive<const J: bool>(rows: &[Triple], expected: [u128; 2]) {
                     nav.count(bags, 7, star, policy, usize::MAX, &mut stats),
                     result
                 );
-                for arm in [Guard::Narrow, Guard::Fold, Guard::Combined] {
+                for arm in [
+                    Guard::Narrow,
+                    Guard::Fold,
+                    Guard::Combined,
+                    Guard::Mask,
+                    Guard::Leaders,
+                ] {
                     let trial = select(&db, mode).guard(arm);
                     let mut next = Stats::default();
                     assert_eq!(
@@ -47,6 +53,26 @@ pub(super) fn exhaustive<const J: bool>(rows: &[Triple], expected: [u128; 2]) {
                         result
                     );
                     fold::same_steps(&stats, &next);
+                    if policy == Schedule::Meeting
+                        && matches!(arm, Guard::Combined | Guard::Leaders)
+                    {
+                        for reuse in [Reuse::Oldest, Reuse::Newest] {
+                            let probe = select(&db, mode).guard(arm).reuse(reuse);
+                            let mut measured = Stats::default();
+                            assert_eq!(
+                                probe.count(bags, 7, star, policy, usize::MAX, &mut measured),
+                                result
+                            );
+                            assert_eq!(measured.events, next.events);
+                            assert_eq!(measured.starts, next.starts);
+                            assert_eq!(measured.meetings, next.meetings);
+                            assert_eq!(measured.steps, next.steps);
+                            assert_eq!(measured.reused, next.reused);
+                            assert!(measured.peak_records >= next.peak_records);
+                            assert!(measured.history.probes <= measured.tables.probes);
+                            assert!(measured.history.pushes <= measured.events.iter().sum());
+                        }
+                    }
                 }
                 let c = &stats.selection;
                 assert!(c.cells <= stats.class_pairs && stats.class_pairs <= 4 * c.cells);
@@ -213,6 +239,10 @@ fn reject_early_half_and_unproved_release() {
     let db = Fibers::<false>::build(&[[0, 0, 1]]);
     for (nav, policy) in [
         (select(&db, Projection::Marks), Schedule::Early),
+        (
+            select(&db, Projection::Marks).reuse(Reuse::Oldest),
+            Schedule::Paired,
+        ),
         (
             select(&db, Projection::Marks).support(Support::Either),
             Schedule::Paired,

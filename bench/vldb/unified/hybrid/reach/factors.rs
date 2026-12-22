@@ -2,7 +2,10 @@
 //! evidence is diagonal in the *original* active terms. Keep only nonzero
 //! diagonal masses, then enumerate the outer product in first-use order.
 use super::{axis::Factor, search::Searches, Budget, Failure, Key, Navigator, Schedule, Stats};
-use super::{Guard, Projection, Reuse, Support};
+use super::{
+    guard::{Horizon, Mask},
+    Guard, Projection, Reuse, Support,
+};
 use std::collections::HashMap;
 mod selected;
 use selected::{Picks, Product};
@@ -111,10 +114,15 @@ impl<const J: bool> Navigator<'_, J> {
             used: 0,
             limit: max_records,
         };
+        if self.reuse.ordered()
+            && (matches!(self.guard, None | Some(Guard::Fallback)) || schedule != Schedule::Meeting)
+        {
+            return Err(Failure::Incompatible);
+        }
         if self.guard.is_some()
             && (self.defer
                 || self.support != Support::All
-                || self.reuse != Reuse::Separate
+                || (!self.reuse.ordered() && self.reuse != Reuse::Separate)
                 || schedule == Schedule::Early)
         {
             return Err(Failure::Incompatible);
@@ -165,11 +173,33 @@ impl<const J: bool> Navigator<'_, J> {
                 stats.work.buffered += prior.work.buffered;
                 return result;
             }
+            let fits = demand.left.len().max(demand.right.len()) <= u128::BITS as usize;
             return match self.guard {
-                Some(Guard::Narrow | Guard::Combined) => {
-                    plan.evaluate::<J, true>(&demand, self, p, schedule, &mut budget, stats)
+                Some(Guard::Mask) if fits => {
+                    plan.evaluate::<J, Mask<false>>(&demand, self, p, schedule, &mut budget, stats)
                 }
-                _ => plan.evaluate::<J, false>(&demand, self, p, schedule, &mut budget, stats),
+                Some(Guard::Leaders) if fits => {
+                    plan.evaluate::<J, Mask<true>>(&demand, self, p, schedule, &mut budget, stats)
+                }
+                Some(Guard::Narrow | Guard::Combined | Guard::Mask | Guard::Leaders) => {
+                    stats.selection.wide = matches!(self.guard, Some(Guard::Mask | Guard::Leaders));
+                    plan.evaluate::<J, Horizon<true>>(
+                        &demand,
+                        self,
+                        p,
+                        schedule,
+                        &mut budget,
+                        stats,
+                    )
+                }
+                _ => plan.evaluate::<J, Horizon<false>>(
+                    &demand,
+                    self,
+                    p,
+                    schedule,
+                    &mut budget,
+                    stats,
+                ),
             };
         }
         let mut searches = Searches::<super::direct::Direct>::new(p, schedule);

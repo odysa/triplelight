@@ -37,6 +37,14 @@ impl<'a> Endpoint<'a> {
         self.axis.len() - self.rank - 1
     }
 
+    pub(super) fn rank(self) -> usize {
+        self.rank
+    }
+
+    pub(super) fn owner_rank(self, key: Key) -> Option<usize> {
+        self.axis.lookup(key)
+    }
+
     pub(super) fn demanded(&self, key: Key) -> bool {
         self.axis.by_class.contains_key(&key)
     }

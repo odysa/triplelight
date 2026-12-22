@@ -1,6 +1,12 @@
 use super::*;
 
-const ARMS: [Guard; 3] = [Guard::Narrow, Guard::Fold, Guard::Combined];
+const ARMS: [Guard; 5] = [
+    Guard::Narrow,
+    Guard::Fold,
+    Guard::Combined,
+    Guard::Mask,
+    Guard::Leaders,
+];
 
 pub(super) fn same_steps(old: &Stats, new: &Stats) {
     assert_eq!(old.starts, new.starts);
@@ -97,7 +103,12 @@ fn an_unreachable_overflow_must_not_disappear_in_the_skipped_suffix() {
     let mut right = vec![(20, 1)];
     right.extend((30..50).map(|s| (s, 1)));
     right.push((50, u64::MAX));
-    for mode in [Guard::Selected, Guard::Combined] {
+    for mode in [
+        Guard::Selected,
+        Guard::Combined,
+        Guard::Mask,
+        Guard::Leaders,
+    ] {
         let nav = select(&db, Projection::Marks).guard(mode);
         let mut stats = Stats::default();
         assert_eq!(
@@ -113,7 +124,7 @@ fn an_unreachable_overflow_must_not_disappear_in_the_skipped_suffix() {
         );
         assert_eq!(
             stats.selection.fold.overflow_fallback,
-            mode == Guard::Combined
+            mode != Guard::Selected
         );
     }
 }
@@ -132,4 +143,103 @@ fn a_nondemanded_arrival_advances_a_pending_cut() {
     );
     assert_eq!(stats.selection.fold.rejected, 1);
     assert_eq!(stats.events[0], 2);
+}
+
+/// The final rank is a live bit, not a sentinel. A wide opposite factor
+/// declines the whole request before a direct register is constructed.
+#[test]
+fn rank_127_and_a_wide_opposite_factor() {
+    let db = Fibers::<false>::build(&[[1, 7, 200], [200, 7, 1]]);
+    for n in [127, 128, 129] {
+        let right: Vec<_> = (2..=n).map(|id| (id, 3)).chain([(200, 7)]).collect();
+        assert_eq!(right.len(), n as usize);
+        let left = [(1, 5)];
+        for bags in [[&left[..], &right[..]], [&right[..], &left[..]]] {
+            for policy in POLICIES {
+                let mut explicit = Stats::default();
+                let raw = select(&db, Projection::Raw);
+                let expected = raw.count(bags, 7, false, policy, usize::MAX, &mut explicit);
+                assert_eq!(expected, Ok(35));
+                for arm in [Guard::Mask, Guard::Leaders] {
+                    let nav = select(&db, Projection::Raw).guard(arm);
+                    let mut now = Stats::default();
+                    assert_eq!(
+                        nav.count(bags, 7, false, policy, usize::MAX, &mut now),
+                        expected
+                    );
+                    assert_eq!(now.selection.wide, n > 128);
+                    assert_eq!(now.events, explicit.events);
+                    assert_eq!(now.ends, explicit.ends);
+                    if n <= 128 {
+                        assert_eq!(now.selection.fold.hits, now.selection.fold.capacity);
+                    }
+                    let grant = now.peak_records;
+                    assert_eq!(nav.count(bags, 7, false, policy, grant, &mut now), expected);
+                    assert_eq!(
+                        nav.count(bags, 7, false, policy, grant - 1, &mut now),
+                        Err(Failure::Budget)
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn alias_of_an_unrelated_owner_must_cross_a_demanded_threshold() {
+    // Only 7 is selected. 9 is an alias of 2, with a fresh continuation.
+    // The demanded owner's first arrival is 4, but 7 is suppressed.
+    // The undemanded alias 9 must advance the cut even if its lookup is skipped.
+    let rows = [
+        [1, 7, 2],
+        [1, 7, 4],
+        [1, 7, 7],
+        [1, 7, 9],
+        [3, 7, 2],
+        [3, 7, 9],
+        [9, 7, 11],
+    ];
+    let db = Fibers::<false>::build(&rows);
+    let bags = [&[(1, 1)][..], &[(7, 3)][..]];
+    for arm in [Guard::Mask, Guard::Leaders] {
+        let mut now = Stats::default();
+        let nav = select(&db, Projection::Marks).guard(arm);
+        assert_eq!(
+            nav.count(bags, 7, false, Schedule::Forward, usize::MAX, &mut now),
+            Ok(3)
+        );
+        assert_eq!(now.events, [3, 0]);
+        assert_eq!(now.selection.aliases, u64::from(arm == Guard::Leaders));
+    }
+}
+
+/// A second literal can share its owner's rank without sharing the
+/// moment at which the class certifies that literal.
+#[test]
+fn two_terms_fit_the_last_owner_without_sharing_a_cut() {
+    for last in [129, 130] {
+        let mut graph = vec![[1, 7, 1], [1, 7, 2]];
+        graph.extend((3..=last).map(|x| [1000 + x, 8, x]));
+        let db = Fibers::<false>::build(&graph);
+        let right: Vec<_> = (1..=last).map(|id| (id, id)).collect();
+        for arm in [Guard::Mask, Guard::Leaders] {
+            let nav = select(&db, Projection::Marks).guard(arm);
+            let mut stats = Stats::default();
+            let mass = nav.count(
+                [&[(1, 1)], &right],
+                7,
+                true,
+                Schedule::Forward,
+                usize::MAX,
+                &mut stats,
+            );
+            assert_eq!(mass, Ok(3));
+            let s = &stats.selection;
+            assert_eq!(s.collisions, 1);
+            assert_eq!(s.right, last as usize);
+            assert_eq!(s.wide, last > 129);
+            assert_eq!(s.fold.hits, 1);
+            assert_eq!(s.fold.capacity, if last == 129 { 1 } else { 3 });
+        }
+    }
 }

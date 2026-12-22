@@ -125,6 +125,70 @@ class GuardTrials(unittest.TestCase):
         with self.assertRaises(ValueError):
             check(None)
 
+    def test_eligible_and_fallback_masks(self):
+        disclosure = dict(aliases=2, wide=False)
+        fold = dict(tested=7, rejected=4, hits=2, capacity=2)
+        row = dict(rank_mask=disclosure, fold=fold, selection=dict(left=2, right=129))
+        roles.check_mask(row, "leaders")
+        for key in ("combined", "mask"):
+            with self.assertRaises(ValueError):
+                roles.check_mask(row, key)
+        for change in (
+            dict(aliases=4),
+            dict(aliases=False),
+            dict(wide=True),
+            dict(wide=0),
+        ):
+            with self.assertRaises(ValueError):
+                roles.check_mask(
+                    dict(row, rank_mask=dict(disclosure, **change)), "leaders"
+                )
+        fold["capacity"] = 3
+        with self.assertRaises(ValueError):
+            roles.check_mask(row, "leaders")
+        row["rank_mask"] = dict(aliases=0, wide=True)
+        roles.check_mask(row, "mask")
+        row["selection"]["right"] = 128
+        with self.assertRaises(ValueError):
+            roles.check_mask(row, "mask")
+
+    def test_history_prices(self):
+        h = dict(
+            pushes=10,
+            grows=4,
+            copy_bound_words=8,
+            peak_bytes=80,
+            peak_capacity_bytes=128,
+            transient_bytes=160,
+            peak_header_bytes=48,
+            restarts=2,
+            probes=4,
+            hits=1,
+            table_transient_bytes=512,
+        )
+        row = dict(
+            history=h,
+            search=dict(events=[6, 6], ends=2, starts=[1, 1], meetings=1, pairs=3),
+            tables=dict(meeting_probes=8, peak_bytes=160, peak_capacity_bytes=272),
+        )
+        for direction in ("oldest", "newest"):
+            roles.check_history(row, direction)
+            for bad in (
+                dict(pushes=11),
+                dict(hits=2),
+                dict(grows=-1),
+                dict(peak_header_bytes=0),
+                dict(probes=9),
+                dict(transient_bytes=127),
+                dict(table_transient_bytes=271),
+                dict(restarts=4),
+                dict(copy_bound_words=True),
+            ):
+                with self.assertRaises(ValueError):
+                    roles.check_history(dict(row, history=dict(h, **bad)), direction)
+        with self.assertRaises(ValueError):
+            roles.check_history(row, None)
+
     def test_selection(self):
         request = dict(star=True, guard="fallback")
         roles.check_selection(selection(True), request, 2)

@@ -95,7 +95,7 @@ def check_fold(fold, mode, policy, search):
         and type(fold["overflow_fallback"]) is bool,
         "suffix charges",
     )
-    filtered = mode in {"narrow", "combined"}
+    filtered = mode in {"narrow", "combined", "mask", "leaders"}
     deliveries = sum(search["events"]) - search["ends"]
     require(
         fold["rejected"] <= fold["tested"] == (deliveries if filtered else 0),
@@ -115,6 +115,76 @@ def check_fold(fold, mode, policy, search):
         "suffix scan bound",
     )
     return slots
+
+
+def check_mask(row, mode):
+    data = row.get("rank_mask")
+    if mode not in {"mask", "leaders"}:
+        require("rank_mask" not in row, "unexpected mask")
+        return
+    require(isinstance(data, dict) and set(data) == {"wide", "aliases"}, "mask charges")
+    aliases = data["aliases"]
+    wide = data["wide"]
+    fold = row["fold"]
+    require(type(aliases) is int and type(wide) is bool, "mask counters")
+    require(0 <= aliases <= fold["tested"] - fold["rejected"], "mask decisions")
+    require(not aliases or (mode == "leaders" and not wide), "unregistered alias skip")
+    require(wide or fold["capacity"] == fold["hits"], "unoccupied mask slot")
+    require(
+        not wide or max(row["selection"]["left"], row["selection"]["right"]) > 128,
+        "incorrect wide fallback",
+    )
+
+
+def check_history(row, direction):
+    history = row.get("history")
+    if direction not in {"oldest", "newest"}:
+        require(history is None, "unexpected scan history")
+        return
+    fields = {
+        "pushes",
+        "grows",
+        "copy_bound_words",
+        "peak_bytes",
+        "peak_capacity_bytes",
+        "transient_bytes",
+        "peak_header_bytes",
+        "restarts",
+        "probes",
+        "hits",
+        "table_transient_bytes",
+    }
+    require(
+        isinstance(history, dict)
+        and set(history) == fields
+        and all(type(v) is int and v >= 0 for v in history.values()),
+        "scan history",
+    )
+    search, tables = row["search"], row["tables"]
+    inserted = history["pushes"]
+    require(
+        history["grows"] <= inserted <= sum(search["events"]) - search["ends"]
+        and bool(history["grows"]) == bool(inserted)
+        and bool(history["peak_header_bytes"]) == bool(sum(search["starts"])),
+        "history insertions",
+    )
+    require(
+        history["hits"] <= min(search["meetings"], history["restarts"])
+        and history["hits"] <= history["probes"] <= tables["meeting_probes"]
+        and history["restarts"] <= search["pairs"],
+        "restart probes",
+    )
+    require(
+        history["peak_bytes"] <= min(inserted * 8, tables["peak_bytes"])
+        and history["peak_bytes"]
+        <= history["peak_capacity_bytes"]
+        <= history["transient_bytes"]
+        <= history["table_transient_bytes"]
+        and history["peak_capacity_bytes"]
+        <= tables["peak_capacity_bytes"]
+        <= history["table_transient_bytes"],
+        "history storage",
+    )
 
 
 def check_selection(selection, request, pairs, slots=0):
@@ -161,15 +231,17 @@ def check(row, request, expected, joint, *, diagonal=None):
         require("mass" not in row, "partial answer")
         return row["failure"]
     require(row["mass"] == str(expected), "weighted answer mismatch")
+    check_history(row, request.get("reuse"))
     counters = row["search"]
     if diagonal is not None:
         require(counters["diagonal"] == str(diagonal), "diagonal mass")
     if request.get("guard"):
         slots = 0
-        if request["guard"] in {"narrow", "fold", "combined"}:
+        if request["guard"] in {"narrow", "fold", "combined", "mask", "leaders"}:
             slots = check_fold(
                 row.get("fold"), request["guard"], request["policy"], counters
             )
+        check_mask(row, request["guard"])
         check_selection(row["selection"], request, counters["pairs"], slots)
     f, r = counters["events"]
     policy = request["policy"]
@@ -210,7 +282,16 @@ def launch(args):
         require(args.retire, "support filtering needs retirement")
         flags["support"] = args.support
     if args.reuse:
-        require(args.support, "reuse requires support")
+        if args.reuse in {"oldest", "newest"}:
+            require(
+                args.guard not in (None, "fallback")
+                and not args.support
+                and not args.defer
+                and args.policies == ["Meeting"],
+                "ordered overlap needs guarded meetings",
+            )
+        else:
+            require(args.support, "reuse requires support")
         flags["reuse"] = args.reuse
     if args.guard:
         flags["guard"] = args.guard
@@ -271,7 +352,16 @@ def parse_args(argv=None):
     p.add_argument("--retire", action="store_true")
     p.add_argument("--defer", action="store_true")
     p.add_argument(
-        "--guard", choices=("selected", "fallback", "narrow", "fold", "combined")
+        "--guard",
+        choices=(
+            "selected",
+            "fallback",
+            "narrow",
+            "fold",
+            "combined",
+            "mask",
+            "leaders",
+        ),
     )
     p.add_argument("--star", action="store_true")
     p.add_argument(
@@ -286,6 +376,8 @@ def parse_args(argv=None):
         "--reuse",
         choices=(
             "separate",
+            "oldest",
+            "newest",
             "leader",
             "minimum",
             "raw",
