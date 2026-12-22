@@ -39,14 +39,16 @@ def requests(rows):
                    tape=sha256(payload).hexdigest()),payload
 
 
-def record(graph,args):
+def record(graph,args,*,pin=PIN,role=None):
     rows=material(graph,args.data)
     n,s=len(rows),len({r[0] for r in rows})
     with tempfile.TemporaryDirectory() as tmp,(args.output/f"{graph}.jsonl").open("x") as fp:
         ids,image=Path(tmp)/"rows",Path(tmp)/"image"
         ids.write_bytes(keys(rows))
         pos=keys(sorted((p,o,s) for s,p,o in rows))
-        emit(fp,dict(pin=PIN,graph=graph,edges=n,source=digest(ids),
+        tag={} if role is None else {"role":role}
+        query=OPTIONS if role is None else dict(OPTIONS,TL_SUCCINCT_ROLE=role)
+        emit(fp,dict(**tag,pin=pin,graph=graph,edges=n,source=digest(ids),
                      unsigned=digest(args.unsigned),moved=digest(args.moved),
                      driver=digest(args.driver)))
         cases=list(requests(rows))
@@ -68,7 +70,7 @@ def record(graph,args):
                 fixed="*" if desc["prefix"] is None else str(desc["prefix"])
                 limits=",".join(str(g[0]) for g in desc["goals"])
                 cmd=[args.driver,source,desc["order"],image,str(n),str(GRANT),fixed,limits,"full"]
-                for raw in launch(cmd,payload,OPTIONS,fp):
+                for raw in launch(cmd,payload,query,fp):
                     emit(fp,json.loads(raw))
             image.unlink()
 
@@ -109,7 +111,7 @@ def moved_reference(graph):
     return info,records
 
 
-def audit(graph,folder,data=None):
+def audit(graph,folder,data=None,*,pin=PIN,role=None):
     info,previous=moved_reference(graph)
     root,prior=(None,None)
     if graph in DUMPS:
@@ -122,7 +124,8 @@ def audit(graph,folder,data=None):
         stream=map(json.loads,fp)
         h=next(stream)
         require((h["pin"],h["graph"],h["edges"],h["source"])==
-                (PIN,graph,info["edges"],info["inputs"]),h)
+                (pin,graph,info["edges"],info["inputs"]),h)
+        require(h.get("role")==role,h)
         require(all(len(bytes.fromhex(h[k]))==32 for k in ("driver","unsigned","moved")),h)
         descriptions=[]
         for mode in LAYOUTS:
@@ -179,10 +182,10 @@ def audit(graph,folder,data=None):
                             require((x[0],x[4:7])==(y[0],y[4:7]),key)
                             if y[7]:
                                 require(x[7] and x[1]==y[1],key)
-                        if prior and not signed:
+                        if prior and not signed and role is None:
                             old=prior[mode].get((order,prefix,goal[0],src,window))
                             if old:require(old["read_bytes"]==batch["off"]["reads"],(key,old,batch["off"]))
-            if signed:
+            if signed and role is None:
                 for i,(ordinal,limit) in enumerate(CASES):
                     order="spo" if ordinal==0 else "pso"
                     prefix=descriptions[-1]["prefix"] if limit=="last" else None

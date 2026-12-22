@@ -7421,3 +7421,62 @@ are part of the local cursor. The optional heap reservation
 is included in the reported peak. A nominal read bound
 does not establish that two set probes and an in-word select
 are faster than an ordinary lookup on a particular processor.
+
+### A86 paired translation controls
+
+The [15,600 new visits](../bench/vldb/unified/succinct/results/roles-a86/)
+repeat A85 at `c68b84fa2ee056be8951380aea4ff5977a78e348`.
+The checker verifies the independently ordered keys, graph and image
+identities, identical A85 purchases and identical continuation work
+apart from the table reservation. This compares last, held and table
+against the previous A85 archive on six graphs. It includes every
+previous stop, fixed-predicate scope, layout and purchase policy.
+The last and held counts agree throughout. Table never charged more
+immutable reads than held. Every visit was untimed.
+
+Complete visits with the refund controller give the following
+nominal immutable bytes. The first and last columns disable the paid
+completion switch to separate the two contributions.
+
+| Graph, order, layout | Both off | Match | Match and last | Match and table | Table only |
+|---|---:|---:|---:|---:|---:|
+| Ontology SPO composed | 10,182,496 | 5,057,672 | 3,808,888 | 332,056 | 5,456,880 |
+| Ontology PSO composed | 9,015,888 | 5,368,568 | 3,681,776 | 424,056 | 4,071,376 |
+| Ontology PSO detached | 22,249,824 | 15,950,112 | 14,263,320 | 11,005,600 | 17,305,312 |
+| Citations PSO composed | 41,583,144 | 19,796,344 | 16,709,560 | 1,950,560 | 23,737,360 |
+| Citations PSO detached | 58,307,744 | 25,652,888 | 22,566,104 | 7,807,104 | 40,461,960 |
+
+At all ontology and citations stops, including both window policies
+when present, match and table together save on 452, tie on 50 and
+lose on 48 against both off. These 550 cases reuse inputs and stops.
+The cost of premature completion remains visible. On the unclipped
+citations SPO page ending at 2,048 with windows off, the combined
+cost rises from 1,121,792 B to 1,872,144 B. On the unclipped ontology
+PSO page ending at 512 with windows off, it rises from 230,160 B to
+358,032 B. Against match alone, table saves on 500 of the same 550
+cases and ties on 50. There is no evidence here for a default change.
+
+The `roles` vector records heap bytes, S/P/O changes, S/P/O last
+hits, additional table hits, installations, evictions, immutable low
+reads and total immutable translation reads in bytes. In the composed
+citations PSO visit, the 352,768 object changes include 44,860 last
+hits, 307,466 extra table hits, 442 installations and nine evictions.
+At two sets of four 16-byte entries per probe, the 307,908 probes
+could inspect up to 39,412,224 B of reused scratch, in addition to
+initialization and moves at installation. These bytes are outside
+the immutable read metric. Processor, cache and latency effects
+require separate evidence.
+
+Build the driver from the A86 source in the succinct directory,
+with the same two earlier builders as A85. Use an empty output
+directory when regenerating. The second command validates the
+committed archives.
+
+```sh
+rustc +1.100.0 --edition=2021 -Ccodegen-units=1 -O -Dwarnings \
+  --cfg 'feature="frontier_trace"' report_compare.rs -o "$OUT/report-a86"
+python3 -B role_check.py --data "$DATA" --output "$EMPTY" \
+  --unsigned "$OUT/stream-a82" --moved "$OUT/main-a69" --driver "$OUT/report-a86"
+python3 -B role_check.py --data "$DATA"
+python3 -B -m unittest test_role_check test_report_check
+```
