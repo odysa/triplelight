@@ -1,0 +1,17 @@
+{"builder":"f956b64e73ec656aa7c2ea822a546a4d45ebbbefb0035ab60777f36c13777a5a","driver":"388c8f3fc714a30ce80116030094bce9feaa7be17d6166da1a326ce146727ad8","graph":"rare","n":250000,"pin":"1fc9c995fd34a421023709cddd97a791e6026130","pos":"c6cd734396c68f3437d311169ff682f245c292b420c72ec2b68f7e35478a9af2","spo":"2addbcb23e6635eca9107d9e444706213a6cd90ac32dad941e1e1ff9df9d14bd","subjects":250000}
+{"build":"plain","config":{"TL_SUCCINCT_PIVOT":"off","TL_SUCCINCT_RANK":"off"},"image":"f2f0c4208df2637a278c0f42d298802927c1d98df99111289eba79d67dab0fcc","receipt":null,"size":1253080}
+{"key":[0,18446744073709551615],"length":1,"stops":[1],"tape":"8334c7abfd3bd17b141cd8aa31f5652b4fded709dda8bbe39d2c46398e2cb395"}
+{"distinct":250000,"expected":1,"grant":67108864,"image":1253080,"key":[0,18446744073709551615],"tape_bytes":8}
+{"buffered":0,"cpu_ns":0,"decoded":1,"limit":1,"mode":"off","pass":0,"reads":2688,"receipt":[0,1,0,0,0,0,0,0,0,0,3840],"sorted":0,"wall_ns":0}
+{"buffered":34,"cpu_ns":0,"decoded":1,"limit":1,"mode":"carry","pass":0,"reads":2944,"receipt":[1,1,1,2056,0,0,0,0,0,0,3840],"sorted":0,"wall_ns":0}
+{"buffered":19129,"cpu_ns":0,"decoded":1,"limit":1,"mode":"pull","pass":0,"reads":106600,"receipt":[1,1,0,0,904,105712,1,104808,0,1,3840],"sorted":0,"wall_ns":0}
+{"buffered":0,"cpu_ns":0,"decoded":1,"limit":1,"mode":"paid","pass":0,"reads":2688,"receipt":[1,1,1,1800,0,0,0,0,0,0,3840],"sorted":0,"wall_ns":0}
+{"buffered":0,"cpu_ns":0,"decoded":1,"limit":1,"mode":"quarter","pass":0,"reads":2688,"receipt":[1,1,1,1800,0,0,0,0,0,0,3840],"sorted":0,"wall_ns":0}
+{"build":"folded","config":{"TL_SUCCINCT_PIVOT":"multi","TL_SUCCINCT_RANK":"support"},"image":"b9bb7c27587104679fe31db1f6a2157ecdb6dfb05ae224e2849803b1003ec323","receipt":null,"size":1180056}
+{"key":[0,18446744073709551615],"length":1,"stops":[1],"tape":"8334c7abfd3bd17b141cd8aa31f5652b4fded709dda8bbe39d2c46398e2cb395"}
+{"distinct":250000,"expected":1,"grant":67108864,"image":1180056,"key":[0,18446744073709551615],"tape_bytes":8}
+{"buffered":0,"cpu_ns":0,"decoded":1,"limit":1,"mode":"off","pass":0,"reads":2152,"receipt":[0,1,0,0,0,0,0,0,0,0,3840],"sorted":0,"wall_ns":0}
+{"buffered":33,"cpu_ns":0,"decoded":1,"limit":1,"mode":"carry","pass":0,"reads":2400,"receipt":[1,1,1,1384,0,0,0,0,0,0,3840],"sorted":0,"wall_ns":0}
+{"buffered":19128,"cpu_ns":0,"decoded":1,"limit":1,"mode":"pull","pass":0,"reads":104464,"receipt":[1,1,0,0,1024,103448,1,102424,0,1,3840],"sorted":0,"wall_ns":0}
+{"buffered":0,"cpu_ns":0,"decoded":1,"limit":1,"mode":"paid","pass":0,"reads":2152,"receipt":[1,1,1,1136,0,0,0,0,0,0,3840],"sorted":0,"wall_ns":0}
+{"buffered":0,"cpu_ns":0,"decoded":1,"limit":1,"mode":"quarter","pass":0,"reads":2152,"receipt":[1,1,1,1136,0,0,0,0,0,0,3840],"sorted":0,"wall_ns":0}

@@ -3,11 +3,13 @@
 //! therefore transfers the mask to its end delimiter without select.
 mod flow;
 mod fork;
+mod path;
 mod stream;
 use super::super::Relation;
 use super::{inspect, Bits, Matrix, Span};
 use crate::contract::Work;
 pub(in super::super) use flow::SubjectFlow;
+pub(in super::super) use path::RowPath;
 use std::sync::OnceLock;
 
 #[inline]
