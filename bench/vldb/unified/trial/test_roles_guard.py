@@ -152,6 +152,51 @@ class GuardTrials(unittest.TestCase):
         with self.assertRaises(ValueError):
             roles.check_mask(row, "mask")
 
+    def test_ranked_charge_partition(self):
+        lookup = dict(
+            setup_comparisons=6,
+            setup_moves=15,
+            slot_bytes=16,
+            owner_slots=6,
+            empty=1,
+            exterior=1,
+            boundary=1,
+            gap=2,
+            interior=2,
+            comparisons=11,
+            probes=4,
+            exact=2,
+            issued=2,
+        )
+        row = dict(
+            rank_mask=dict(wide=False, aliases=2),
+            fold=dict(tested=9, rejected=5),
+            lookup=lookup,
+        )
+        for mode in ("dynamic", "finger"):
+            roles.check_lookup(row, mode)
+            for change in (
+                dict(issued=3),
+                dict(probes=1),
+                dict(empty=True),
+                dict(empty=0),
+                dict(exact=3),
+                dict(exact=0),
+                dict(slot_bytes=32),
+                dict(comparisons=9),
+                dict(owner_slots=0),
+                dict(setup_moves=-1),
+                dict(setup_comparisons=99),
+            ):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    roles.check_lookup(dict(row, lookup=lookup | change), mode)
+        with self.assertRaises(ValueError):
+            roles.check_lookup(row, "leaders")
+        row["rank_mask"]["wide"] = True
+        with self.assertRaises(ValueError):
+            roles.check_lookup(row, "finger")
+        roles.check_lookup(dict(row, lookup=dict.fromkeys(lookup, 0)), "finger")
+
     def test_history_prices(self):
         h = dict(
             pushes=10,

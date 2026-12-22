@@ -45,6 +45,8 @@ pub(super) fn exhaustive<const J: bool>(rows: &[Triple], expected: [u128; 2]) {
                     Guard::Combined,
                     Guard::Mask,
                     Guard::Leaders,
+                    Guard::Dynamic,
+                    Guard::Finger,
                 ] {
                     let trial = select(&db, mode).guard(arm);
                     let mut next = Stats::default();

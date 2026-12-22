@@ -1,11 +1,13 @@
 use super::*;
 
-const ARMS: [Guard; 5] = [
+const ARMS: [Guard; 7] = [
     Guard::Narrow,
     Guard::Fold,
     Guard::Combined,
     Guard::Mask,
     Guard::Leaders,
+    Guard::Dynamic,
+    Guard::Finger,
 ];
 
 pub(super) fn same_steps(old: &Stats, new: &Stats) {
@@ -108,6 +110,8 @@ fn an_unreachable_overflow_must_not_disappear_in_the_skipped_suffix() {
         Guard::Combined,
         Guard::Mask,
         Guard::Leaders,
+        Guard::Dynamic,
+        Guard::Finger,
     ] {
         let nav = select(&db, Projection::Marks).guard(mode);
         let mut stats = Stats::default();
@@ -160,7 +164,7 @@ fn rank_127_and_a_wide_opposite_factor() {
                 let raw = select(&db, Projection::Raw);
                 let expected = raw.count(bags, 7, false, policy, usize::MAX, &mut explicit);
                 assert_eq!(expected, Ok(35));
-                for arm in [Guard::Mask, Guard::Leaders] {
+                for arm in [Guard::Mask, Guard::Leaders, Guard::Dynamic, Guard::Finger] {
                     let nav = select(&db, Projection::Raw).guard(arm);
                     let mut now = Stats::default();
                     assert_eq!(
@@ -201,7 +205,7 @@ fn alias_of_an_unrelated_owner_must_cross_a_demanded_threshold() {
     ];
     let db = Fibers::<false>::build(&rows);
     let bags = [&[(1, 1)][..], &[(7, 3)][..]];
-    for arm in [Guard::Mask, Guard::Leaders] {
+    for arm in [Guard::Mask, Guard::Leaders, Guard::Dynamic, Guard::Finger] {
         let mut now = Stats::default();
         let nav = select(&db, Projection::Marks).guard(arm);
         assert_eq!(
@@ -209,7 +213,7 @@ fn alias_of_an_unrelated_owner_must_cross_a_demanded_threshold() {
             Ok(3)
         );
         assert_eq!(now.events, [3, 0]);
-        assert_eq!(now.selection.aliases, u64::from(arm == Guard::Leaders));
+        assert_eq!(now.selection.aliases, u64::from(arm != Guard::Mask));
     }
 }
 
@@ -222,7 +226,7 @@ fn two_terms_fit_the_last_owner_without_sharing_a_cut() {
         graph.extend((3..=last).map(|x| [1000 + x, 8, x]));
         let db = Fibers::<false>::build(&graph);
         let right: Vec<_> = (1..=last).map(|id| (id, id)).collect();
-        for arm in [Guard::Mask, Guard::Leaders] {
+        for arm in [Guard::Mask, Guard::Leaders, Guard::Dynamic, Guard::Finger] {
             let nav = select(&db, Projection::Marks).guard(arm);
             let mut stats = Stats::default();
             let mass = nav.count(
