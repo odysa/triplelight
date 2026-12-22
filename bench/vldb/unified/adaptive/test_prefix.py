@@ -250,3 +250,66 @@ class Clipped(TestCase):
         with self.assertRaises(ValueError):
             interval_check.optimize([[3,3]],[])
         self.assertEqual(interval_check.optimize([[3]],[(False,5,[(1,1)])]),(0,[(0,)]))
+
+    def test_archived_prefix_placements_and_cyclic_controls(self):
+        from collections import Counter
+        from pathlib import Path
+        import axis_panel
+        import turn_check
+
+        root=Path(__file__).resolve().parent/"evidence"
+        totals=Counter()
+        paired=Counter()
+        restricted=Counter()
+        for k in (128,256):
+            profiles=("0000","1155","c1115","1115","c1151","1151") if k==128 else ("0000","1155","1115","1151")
+            for tag in ("witness","real","skew","wide"):
+                if k==256 and tag=="witness":
+                    continue
+
+                def ledger(profile):
+                    return root/f"prefix-{tag}-{k}-{profile}-v46.jsonl.gz"
+
+                if tag!="witness":
+                    old=root/f"turned-{tag}-{k}-0-v45.jsonl.gz"
+                    def hashes(path):
+                        return [r["image_sha256"] for r in axis_panel.records(path) if r.get("task")=="build"]
+                    self.assertEqual(hashes(old),hashes(ledger("0000")))
+                    totals["matching"]+=len(hashes(old))
+
+                for profile in profiles:
+                    path=ledger(profile)
+                    header=next(axis_panel.records(path))
+                    demand=list(map(int,profile.removeprefix("c")))
+                    self.assertEqual(header["revision"],"5718711d12e039e700668979e1cb4081cd50aab1")
+                    self.assertEqual(header["prefix_prices"],demand)
+                    self.assertEqual(header["cyclic_only"],profile.startswith("c"))
+                    totals["panels"]+=1
+                    for record in axis_panel.replay(path):
+                        totals["builds"]+=1
+                        self.assertLessEqual(record["priced_after"],record["priced_before"])
+                        if profile in ("0000","1155") or profile.startswith("c"):
+                            self.assertEqual(record["expanded_parts"],0)
+                        if tag=="witness" and record["layout"]=="occurrences":
+                            if (record["case"],profile) in (("pieces","1115"),("transposed","1151")):
+                                self.assertEqual((record["prefix_three"],record["prefix_four"]),(1024,1024))
+                    if profile=="0000":
+                        continue
+                    for base,counts in [("0000",paired),("c"+profile,restricted)]:
+                        if base not in profiles:
+                            continue
+                        actual=turn_check.compare(axis_panel.records(ledger(base)),axis_panel.records(path))
+                        outcome=prefix_check.compare(axis_panel.records(ledger(base)),axis_panel.records(path))
+                        self.assertEqual(actual["build"]["attempts"],outcome["attempts"])
+                        self.assertLessEqual(outcome["cost_after"],outcome["cost_before"])
+                        counts["cheaper"]+=outcome["cheaper"]
+                        counts["builds"]+=outcome["attempts"]
+                        for job in ("scan","peek","scan_physical","peek_physical"):
+                            counts[job]+=actual[job]["requests"]
+        self.assertEqual((totals["panels"],totals["builds"],totals["matching"]),(36,256,32))
+        for group,n in ((paired,208),(restricted,64)):
+            self.assertGreater(group["cheaper"],0)
+            self.assertEqual(group["builds"],n)
+            for task,width in (("scan",6),("peek",120)):
+                self.assertEqual(group[task],width*n)
+                self.assertEqual(group[task+"_physical"],width*n)
