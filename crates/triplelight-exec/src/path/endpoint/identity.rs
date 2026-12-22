@@ -73,7 +73,7 @@ impl Identity {
 /// None means the ordinary walk is valid even outside nodes(G).
 /// Otherwise a node check can replace that walk by exactly this many
 /// copies. An input binding never changes the syntactic endpoint kind.
-pub(super) fn outside(path: &P, s: Endpoint, o: Endpoint) -> Option<usize> {
+pub(in crate::path) fn outside(path: &P, s: Endpoint, o: Endpoint) -> Option<usize> {
     use Endpoint::{Column, Term};
     let identity = Identity::of(path, matches!((s, o), (Term(_), Term(_))));
     if matches!((s, o), (Column(_), Column(_))) {

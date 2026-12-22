@@ -264,7 +264,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     let matched = *cache.entry(k).or_insert_with(|| {
                         let mut rep = self.empty_row();
                         rep[c0] = k;
-                        !self.eval(p, vec![rep]).is_empty()
+                        self.probe_exists(p, rep)
                     });
                     if matched != neg { out.push(r.clone()); }
                 }
@@ -278,7 +278,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         let mut rep = self.empty_row();
                         rep[c0] = k[0];
                         rep[c1] = k[1];
-                        !self.eval(p, vec![rep]).is_empty()
+                        self.probe_exists(p, rep)
                     });
                     if matched != neg { out.push(r.clone()); }
                 }
@@ -294,7 +294,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     } else {
                         let mut rep = self.empty_row();
                         for (&c, &v) in cols.iter().zip(&buf) { rep[c] = v; }
-                        let b = !self.eval(p, vec![rep]).is_empty();
+                        let b = self.probe_exists(p, rep);
                         cache.insert(buf.clone(), b);
                         b
                     };
