@@ -9553,3 +9553,134 @@ low words read, fallbacks, inverse bytes and construction
 assignments. These counters exclude operations on stack
 variables and allocator overhead. Construction and
 query charges are separate from file size.
+
+### A99 share the predicate census and the X leaf addresses
+
+A98 pays two full predicate censuses. The first
+establishes the grant. The second lays out the
+postings. With thousands of predicates, many
+lookups traverse identical low-bit prefixes in X.
+
+The opt-in `TL_SUCCINCT_MONOTONE_CENSUS=leaves`
+under `TL_SUCCINCT_MONOTONE_OWNERS=packed` counts each
+occupied low-bit prefix once. The recursion visits
+the same split intervals as the later A97 stream.
+For this first pass only the lengths matter. In the
+second pass X is already transporting subjects, so
+each leaf reserves its posting from its known span
+and writes its address to the numeric predicate's
+slot. After releasing X queues, the page headers
+are constructed from the slots without re-reading X.
+A slot with the sentinel `u32::MAX` represents an
+unvisited predicate. Even at the maximum supported
+group count no nonempty posting can start there.
+The trace charges one additional initialization
+per predicate. The admission formula remains
+unchanged to separate access cost from capacity.
+
+```mermaid
+flowchart TD
+    P["A98 P independent paths"] --> Q["price fields"]
+    Q --> R["P independent paths again"]
+    R --> S["header array"]
+    S --> T["fill at known PS addresses"]
+    A["A99 one traversal of occupied X prefixes"] --> B["sum field sizes in leaf order"]
+    B --> C["check grant"]
+    C --> D["X emits subjects at its leaves"]
+    D --> E["write postings and retain numeric predicate addresses"]
+    E --> F["derive headers from postings"]
+    F --> G["same packed select"]
+    T --> G
+```
+
+**Correctness and read cost.** Ordered stable
+partitioning yields one terminal interval for each
+predicate, even if the physical traversal permutes
+their visitation order. A local pivot level changes
+only the origin for coordinates in its interval.
+A99 carries the actual low digit word through the
+occupied prefix tree and applies the existing
+inverse label mapping at a leaf. The posting
+length, low width, sample count and number of words
+do not depend on the visitation order. The
+directory construction verifies contiguous PS
+addresses in numeric order before any output.
+Consequently every temporary address lookup
+recovers the same subject and predicate as A98.
+
+For one occupied prefix `v` let `c(v)` denote the
+number of image bytes inspected by its two rank
+cuts, and `k(v)` the number of distinct predicate
+leaves beneath it. The A98 one-pass census costs
+`C = sum_v k(v)c(v)`. A99 costs
+`H = sum_v c(v) ≤ C`. Both use the same prefix
+splits during X transport. No predicate path is
+looked up after that transport in A99. For any
+nonempty prefix of one accepted OPS visit,
+
+```text
+read_A99 = read_A98 − 2C + H.
+```
+
+This is an exact accounting identity for the image
+read counter, including leaves with only one child
+and folded levels. It covers one preflight and one
+successful execution. The explicit zero and
+one-byte-short refusal probes are separate visits.
+Temporary memory writes, CPU and allocator effects
+are outside this identity. A99 also pays for label
+reconstruction at each leaf. Fixed-predicate POS
+retains the original path.
+
+**Measured structural costs.** The table gives the
+streaming-builder OPS request. C and H are one-pass
+census bytes. Each other numeric column is a total
+image read counter at completion. Held identical
+between A98 and A99 are all answer stops, grants,
+fallback reads and payload sizes.
+
+| Graph | C | H | A93 | A98 | A99 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ontology | 96 | 48 | 3,615,376 | 3,652,192 | 3,652,048 |
+| citations | 0 | 0 | 17,044,096 | 17,040,960 | 17,040,960 |
+| distributed | 8,260,720 | 733,808 | 67,714,096 | 77,044,608 | 61,256,976 |
+| wide | 8,071,096 | 734,416 | 76,326,896 | 85,359,848 | 69,952,072 |
+| ladder | 4,193,512 | 482,336 | 34,973,744 | 39,944,128 | 32,039,440 |
+| tie | 0 | 0 | 37,504 | 0 | 0 |
+| grid | 0 | 0 | 224 | 224 | 224 |
+
+This is 816 prefix checks over the original 17
+images, including the public route, separate and
+joint with the A96 split bound. All 17 OPS grants
+and buffered counts decline relative to A93.
+Twelve completions read fewer bytes, two tie and
+the three ontology layouts regress. Against A98,
+ten read fewer and seven tie, but all 17 incur the
+additional bin initialization. The 167 full
+ontology inversions remain. Fixed-predicate POS
+does not use this census. This evidence supports
+a cheaper way of computing the packed layout,
+with no latency or production-default claim.
+
+```sh
+# Compile the A98 driver command at 7e9ff65b4dcee45e0b9b6caed17d392b9ab88473.
+python3 -B census_check.py --data "$D" --flat "$FLAT" \
+  --stream "$STREAM" --clip "$CLIP" --driver "$DRIVER" --output "$NEW"
+python3 -B census_check.py --data "$D"
+python3 -B monotone_failures.py --stream "$STREAM" --driver "$DRIVER" --joint --leaves
+python3 -B -m unittest test_census_check test_packed_check
+```
+
+The checker uses `results/census-a99` and the A98
+control archives. It verifies the census identity
+at each stop, the extra bin initialization and all
+prior position, memory and response checks. The
+retained CLI run includes the 24 malformed requests.
+For sensitivity to domain size, if the object domain
+has at most 305,877,616 entries, its width is 29 bits.
+Holding the other A98 bounds fixed raises the
+sufficient 1,792 MiB group boundary from 534,057,572
+to 539,039,880. This conditional calculation is
+independent of the sampled input and does not
+establish that either pilot or full image satisfies
+the preconditions.
