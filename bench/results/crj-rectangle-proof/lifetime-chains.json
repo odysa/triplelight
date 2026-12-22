@@ -1,0 +1,126 @@
+{
+  "sparse": {
+    "templates": 511,
+    "width_1": 75,
+    "profiles": 1533,
+    "orders": 8631,
+    "blind": 1533,
+    "events": 20736,
+    "quotes": 16978,
+    "exact": 1533,
+    "rounded": 1533,
+    "expanded": 1239,
+    "width_2": 347,
+    "overlaps": 4047,
+    "width_3": 89
+  },
+  "arbitrary": {
+    "templates": 340,
+    "width_1": 148,
+    "profiles": 1020,
+    "orders": 3579,
+    "blind": 1020,
+    "events": 11970,
+    "quotes": 8700,
+    "exact": 1020,
+    "rounded": 1020,
+    "width_2": 163,
+    "overlaps": 1911,
+    "expanded": 855,
+    "width_3": 28,
+    "width_4": 1
+  },
+  "lower": {
+    "orders": 13085,
+    "shapes": 20,
+    "chained": 300,
+    "large": 3
+  },
+  "identity": [
+    {
+      "n": 4,
+      "sparse": false,
+      "events": 12,
+      "queue_items": 18,
+      "objects": 12,
+      "owners": 15,
+      "optimum": 24032,
+      "blind": {
+        "price": 29472
+      },
+      "priced": {
+        "quotes": 13,
+        "quoted_triggers": 13,
+        "price": 26224
+      }
+    },
+    {
+      "n": 8,
+      "sparse": false,
+      "events": 56,
+      "queue_items": 98,
+      "objects": 24,
+      "owners": 31,
+      "optimum": 41568,
+      "blind": {
+        "price": 47008
+      },
+      "priced": {
+        "quotes": 61,
+        "quoted_triggers": 29,
+        "price": 43760
+      }
+    },
+    {
+      "n": 32,
+      "sparse": false,
+      "events": 992,
+      "queue_items": 1922,
+      "objects": 96,
+      "owners": 127,
+      "optimum": 146784,
+      "blind": {
+        "price": 152224
+      },
+      "priced": {
+        "quotes": 1021,
+        "quoted_triggers": 125,
+        "price": 148976
+      }
+    },
+    {
+      "n": 32,
+      "sparse": true,
+      "events": 122,
+      "queue_items": 182,
+      "objects": 96,
+      "owners": 127,
+      "optimum": 21840,
+      "blind": {
+        "price": 29472
+      },
+      "priced": {
+        "quotes": 151,
+        "quoted_triggers": 154,
+        "price": 21840
+      }
+    },
+    {
+      "n": 8192,
+      "sparse": true,
+      "events": 32762,
+      "queue_items": 49142,
+      "objects": 24576,
+      "owners": 32767,
+      "optimum": 21840,
+      "blind": {
+        "price": 29472
+      },
+      "priced": {
+        "quotes": 40951,
+        "quoted_triggers": 40954,
+        "price": 21840
+      }
+    }
+  ]
+}

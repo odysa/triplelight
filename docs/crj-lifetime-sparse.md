@@ -10,6 +10,12 @@ limitation. Even with binary endpoint charges on a degree-three
 tree, the worst-case ratio of *every* deterministic online rule is
 unbounded in this model. See [the tree lower bound](crj-lifetime-tree.md).
 
+An alternative [terminal-chain reduction](crj-lifetime-chains.md)
+handles shared objects with sparse demand. Two terminal chains
+suffice for an exact offline sweep and a factor two online with
+immediate price quotes. This includes an omitted final corner when
+the other boundary requests are present.
+
 ```mermaid
 flowchart LR
     subgraph Before
