@@ -25,6 +25,10 @@ among ordered retained-tape schedules. Alternative query plans may
 prove all pairs through that common marker without any retained
 tapes.
 
+The [two-occurrence reduction](crj-lifetime-channels.md) establishes
+an exact hardness result for ordered queues with many independent
+lines. It also separates the queue charge from endpoint trial peaks.
+
 ```mermaid
 flowchart LR
     subgraph Before
