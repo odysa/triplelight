@@ -1,0 +1,259 @@
+{
+  "protocol": "ea1be1b4684a12eae53661553100a4487f9f67f3",
+  "sources": {
+    "reset_integer.py": "fe48c0d25f06b6192fe9604b26badf336872feba1a7e5d978fc761f82280d3e6",
+    "reset_integer_worker.py": "21cab42d4a32caef2546095c71a8c0e5154358a3a66c4ef4f5e7d5ce9e32ff48",
+    "reset_dual.py": "9ec3d7adbd8734da943295f36c4ba0df042cae631fbe0f6b075e567409b044d6",
+    "sweep_keys.py": "e7a75d418e82067708096a77b40da753a7d7aedbea09b2894724209310a36e95",
+    "sweep_budget.py": "7e6ffd3b3ccd44300ae3d080eb2a2e6c9babc5e597371590fdd5f877f0dd0607",
+    "sweep_worker.py": "67edb6d943eb04f8c9641390abb4e161d23d5d8527f87cd4d87920faadc80233",
+    "wd_cut_worker.py": "9071685b22f4fbe475e9612907dde80981b61431c9c1d8aed01b5c140b84c462",
+    "carry_cuts.py": "2b9784f702f03dfcec7e506fe55639dd881093280f2aef29f92bc8e1f6ac6c48",
+    "frame_transfer.py": "44459ee0623a6ef5124a8946823415221547046803863d3a45e77194a1480aa7"
+  },
+  "system": "darwin",
+  "python": "3.14.5",
+  "rows": 1253567798,
+  "journal": {
+    "raw": {
+      "bytes": 39174000,
+      "sha256": "91cba3773042f2f14fdc8702a54ee7a28104040296ed592b35240e87d746ad0d"
+    },
+    "gzip": {
+      "bytes": 16597816,
+      "sha256": "6e0ff775d2b3f2fd2d1c0c5a932ac42da65f0cf956be155b573ccb123dedf883"
+    }
+  },
+  "zero": {
+    "seed": 3166550,
+    "credit": 354518,
+    "incumbent": 5573844,
+    "allowance": 518375756,
+    "margin": 8171,
+    "upper": 5573932,
+    "fixed": 5227592,
+    "capacity": 189476,
+    "types": 41,
+    "items": 2047,
+    "steps": 36948015,
+    "tape": 4618502,
+    "chunks": 195,
+    "status": "transition_limit"
+  },
+  "conditional": {
+    "seed": 2421477,
+    "credit": 181652,
+    "incumbent": 3788203,
+    "allowance": 325794673,
+    "margin": 9129,
+    "upper": 3788250,
+    "fixed": 3416352,
+    "capacity": 61185,
+    "types": 22,
+    "items": 1183,
+    "steps": 6608088,
+    "tape": 826011,
+    "chunks": 108,
+    "status": "solved",
+    "candidate": 3788250,
+    "remaining": 3,
+    "actual": {
+      "mask": "eef9d360aba3ccc9e81b4b6005982b97c3edc4dac0d814c380c1a1237a400a38",
+      "bill": {
+        "stored": 4543182632,
+        "references": 4210,
+        "bytes": [
+          438804393584,
+          4546668031
+        ],
+        "calls": [
+          369956340,
+          3228716
+        ]
+      },
+      "costs": {
+        "keys": 369686747,
+        "separate": -32957067,
+        "full": -33475,
+        "worst": -3,
+        "best": -32990539,
+        "adverse": 1979,
+        "peak": 7912,
+        "loss": 184823
+      }
+    }
+  },
+  "probes": [
+    {
+      "g": 143,
+      "status": "priced",
+      "score": -325803825,
+      "saving": 2421477,
+      "worst": -181652,
+      "debit": -181588,
+      "work": {
+        "forward_peak": 41,
+        "reverse_peak": 14,
+        "forward_trials": 3463200,
+        "reverse_trials": 2146582,
+        "tape": 601554
+      },
+      "mask": "ba1e53a86689dc440bf950a0461ec9035b941e6248517f13fadf6d84678e6de1",
+      "allowance": 99
+    },
+    {
+      "g": 286,
+      "status": "priced",
+      "score": -325812977,
+      "saving": 2421477,
+      "worst": -181652,
+      "debit": -181588,
+      "work": {
+        "forward_peak": 46,
+        "reverse_peak": 16,
+        "forward_trials": 3770644,
+        "reverse_trials": 2280050,
+        "tape": 601554
+      },
+      "mask": "ba1e53a86689dc440bf950a0461ec9035b941e6248517f13fadf6d84678e6de1",
+      "allowance": 81
+    },
+    {
+      "g": 571,
+      "status": "priced",
+      "score": -325831217,
+      "saving": 2421477,
+      "worst": -181652,
+      "debit": -181588,
+      "work": {
+        "forward_peak": 56,
+        "reverse_peak": 20,
+        "forward_trials": 4566234,
+        "reverse_trials": 2604775,
+        "tape": 601554
+      },
+      "mask": "ba1e53a86689dc440bf950a0461ec9035b941e6248517f13fadf6d84678e6de1",
+      "allowance": 72
+    },
+    {
+      "g": 1142,
+      "status": "priced",
+      "score": -325867761,
+      "saving": 2421477,
+      "worst": -181652,
+      "debit": -181588,
+      "work": {
+        "forward_peak": 71,
+        "reverse_peak": 26,
+        "forward_trials": 5796461,
+        "reverse_trials": 2999264,
+        "tape": 717812
+      },
+      "mask": "ba1e53a86689dc440bf950a0461ec9035b941e6248517f13fadf6d84678e6de1",
+      "allowance": 68
+    },
+    {
+      "g": 2283,
+      "status": "priced",
+      "score": -325940785,
+      "saving": 2421477,
+      "worst": -181652,
+      "debit": -181588,
+      "work": {
+        "forward_peak": 104,
+        "reverse_peak": 42,
+        "forward_trials": 10384745,
+        "reverse_trials": 4819471,
+        "tape": 1088990
+      },
+      "mask": "ba1e53a86689dc440bf950a0461ec9035b941e6248517f13fadf6d84678e6de1",
+      "allowance": 66
+    },
+    {
+      "g": 4565,
+      "status": "priced",
+      "score": -326132081,
+      "saving": 2436675,
+      "worst": -178448,
+      "debit": -178320,
+      "work": {
+        "forward_peak": 217,
+        "reverse_peak": 76,
+        "forward_trials": 17247956,
+        "reverse_trials": 7594864,
+        "tape": 1625024
+      },
+      "mask": "c98860e2524d30ff001ced95d9cad5f224dfbb72e2bf6a24616067a2107d1c00",
+      "allowance": 75
+    },
+    {
+      "g": 9130,
+      "status": "priced",
+      "score": -327021799,
+      "saving": 2453838,
+      "worst": -172420,
+      "debit": -172100,
+      "work": {
+        "forward_peak": 269,
+        "reverse_peak": 121,
+        "forward_trials": 32882397,
+        "reverse_trials": 14133576,
+        "tape": 2979666
+      },
+      "mask": "b8b57957df9f3fd70deeae9ac3acc64820cfc4e8d43d2e173c1a38becf8460b8",
+      "allowance": 134
+    }
+  ],
+  "lower": 3788250,
+  "allowance": 66,
+  "outer": {
+    "seed": 2388101,
+    "credit": 187158,
+    "incumbent": 3788250,
+    "allowance": 325795643,
+    "margin": 6057,
+    "upper": 3788277,
+    "fixed": 3496675,
+    "capacity": 49405,
+    "types": 17,
+    "items": 1044,
+    "steps": 4150104,
+    "tape": 518763,
+    "chunks": 84,
+    "status": "solved",
+    "candidate": 3788277,
+    "remaining": 1,
+    "actual": {
+      "mask": "c4b04378aa6564896fbb6fb5897f6de38e9835a1b0015350a7a13979ef64ebe1",
+      "bill": {
+        "stored": 4543182605,
+        "references": 4209,
+        "bytes": [
+          438804393204,
+          4546667945
+        ],
+        "calls": [
+          369956346,
+          3228715
+        ]
+      },
+      "costs": {
+        "keys": 369686747,
+        "separate": -32957063,
+        "full": -33625,
+        "worst": 1,
+        "best": -32990689,
+        "adverse": 1987,
+        "peak": 7912,
+        "loss": 184827
+      }
+    }
+  },
+  "status": "checked",
+  "resources": {
+    "peak_rss": 97861632,
+    "wall_ns": 233758636292,
+    "user": 202.187765,
+    "system": 0.986718
+  }
+}
