@@ -48,6 +48,41 @@ fn compare(db: &Relation, rows: &[Triple]) {
     }
 }
 
+fn logged(rows: &[Triple], cap: usize, f: &mut File) -> Vec<u8> {
+    f.set_len(0).unwrap();
+    let (db, t) = Relation::journaled(rows.iter().copied().map(Ok), f, cap, rows.len()).unwrap();
+    assert_eq!(t.sorted_runs, 0);
+    assert_eq!(t.spill_bytes, 4 * t.tokens as u64);
+    assert_eq!(t.spill_bytes, f.metadata().unwrap().len());
+    f.set_len(0).unwrap();
+    let (pages, stats) = Relation::paged(rows.iter().copied().map(Ok), f, cap).unwrap();
+    assert_eq!(stats.counts.tokens, t.tokens);
+    assert_eq!(stats.counts.labels, t.labels);
+    let logged = write(&db);
+    assert_eq!(write(&pages), logged);
+    logged
+}
+
+fn dual(rows: &[Triple], cap: usize) -> (Relation, MigrationWork) {
+    let mut labels = rows.to_vec();
+    labels.sort_unstable_by_key(|&[s, p, o]| [p, o, s]);
+    let (db, report) = Relation::migrate(
+        rows.iter().copied().map(Ok),
+        labels.into_iter().map(Ok),
+        cap,
+    )
+    .unwrap();
+    assert_eq!(report.counts.spill_bytes, 0);
+    assert_eq!(report.counts.sorted_runs, 0);
+    assert_eq!(report.counts.source, rows.len() as u64);
+    assert_eq!(report.pos_source, report.counts.source);
+    assert_eq!(
+        report.label_mask_bytes,
+        8 * report.counts.tokens.div_ceil(64)
+    );
+    (db, report)
+}
+
 #[test]
 fn all_four_star_cuts_preserve_the_exact_reverse_image() {
     let mut file = temp("four");
@@ -67,6 +102,14 @@ fn all_four_star_cuts_preserve_the_exact_reverse_image() {
         for cap in [3, 4, 5, 7] {
             let (actual, work) = build(&rows, &mut file, cap, true);
             assert_eq!(write(&actual), expected, "stars={stars:?} cap={cap}");
+            let (migration, report) = dual(&rows, cap);
+            assert_eq!(
+                write(&migration),
+                expected,
+                "dual stars={stars:?} cap={cap}"
+            );
+            assert_eq!(report.counts.tokens, work.tokens);
+            assert_eq!(logged(&rows, cap, &mut file), expected);
             assert_eq!(work.giant_stars, 0);
             patched += work.patched_slots;
         }
@@ -162,4 +205,159 @@ fn grid_keeps_the_identical_stitched_image_across_reorders_and_short_blocks() {
         Relation::streamed_grid(rows.iter().copied().map(Ok), &mut disk, 17, true).unwrap();
     assert_eq!(report.giant_stars, 259);
     compare(&Relation::open(&write(&giant)).unwrap(), &rows);
+}
+
+#[test]
+fn migration_covers_small_sparse_domains_and_giant_cuts() {
+    let mut f = temp("migration");
+    for mask in 0..512 {
+        let mut rows = Vec::new();
+        for k in 0..9 {
+            if mask & (1 << k) != 0 {
+                let s = [0, 1, u64::MAX][k / 3];
+                let key = [[0, 0], [0, u64::MAX], [u64::MAX, 0]][k % 3];
+                rows.push([s, key[0], key[1]]);
+            }
+        }
+        for cap in 1..=3 {
+            let (db, report) = dual(&rows, cap);
+            let (reference, work) = build(&rows, &mut f, cap, true);
+            assert_eq!(write(&db), write(&reference), "{mask}/{cap}");
+            assert_eq!(
+                logged(&rows, cap, &mut f),
+                write(&reference),
+                "log {mask}/{cap}"
+            );
+            assert_eq!(report.counts.giant_stars, work.giant_stars);
+            compare(&Relation::open(&write(&db)).unwrap(), &rows);
+        }
+    }
+}
+
+#[test]
+fn migration_group_counts_span_dense_bitmaps_and_word_boundaries() {
+    let mut rows = Vec::new();
+    for s in 0..193 {
+        for j in 0..129 {
+            if s <= j || s > 128 && j == 0 {
+                rows.push([u64::MAX - 384 + 2 * s, 0, j]);
+            }
+        }
+    }
+    let (db, report) = dual(&rows, 129);
+    let reference = Relation::routed(&rows, Shape::Runs, Routing::Reverse);
+    assert_eq!(write(&db), write(&reference));
+    assert_eq!(report.largest_bucket, 129);
+    assert_eq!(logged(&rows, 129, &mut temp("dense-log")), write(&db));
+    assert!(report.rank_bytes > 0);
+    compare(&Relation::open(&write(&db)).unwrap(), &rows);
+}
+
+#[test]
+fn migration_distinguishes_shape_compatibility_from_graph_equality() {
+    let rows = [[0, 0, 0], [u64::MAX, 0, u64::MAX]];
+    let swapped = [[u64::MAX, 0, 0], [0, 0, u64::MAX]];
+    let (db, counts) = Relation::migrate(
+        rows.into_iter().flat_map(|r| [Ok(r), Ok(r)]),
+        swapped.into_iter().map(Ok),
+        4,
+    )
+    .unwrap();
+    assert_eq!((counts.pos_source, counts.counts.source), (2, 4));
+    compare(&db, &swapped);
+    for bad in [
+        vec![rows[0]],
+        vec![[1, 0, 0], rows[1]],
+        vec![rows[1], rows[0]],
+        vec![[0, 0, 0], [0, 0, u64::MAX]],
+        vec![[0, 0, 0], [u64::MAX, 0, 0]],
+        vec![[0, 0, 0], [u64::MAX, 1, u64::MAX]],
+    ] {
+        assert!(Relation::migrate(rows.into_iter().map(Ok), bad.into_iter().map(Ok), 4).is_err());
+    }
+    assert!(
+        Relation::migrate(rows.into_iter().rev().map(Ok), rows.into_iter().map(Ok), 4).is_err()
+    );
+    assert!(Relation::migrate(rows.into_iter().map(Ok), rows.into_iter().map(Ok), 0).is_err());
+    let broken = || [Ok(rows[0]), Err(io::Error::other("injected"))];
+    let intact = || rows.into_iter().map(Ok);
+    let a = Relation::migrate(broken(), intact(), 4);
+    let b = Relation::migrate(intact(), broken(), 4);
+    for failed in [a, b] {
+        assert_eq!(failed.err().unwrap().to_string(), "injected");
+    }
+}
+
+#[test]
+fn migration_processes_the_last_label_after_an_oversize_subject() {
+    let mut rows = Vec::new();
+    for s in 0..3 {
+        for o in 0..if s == 1 { 65537 } else { 7 } {
+            rows.push([s, 0, o]);
+        }
+    }
+    let (db, report) = dual(&rows, 65536);
+    assert_eq!(report.largest_star, 65537);
+    assert_eq!(logged(&rows, 65536, &mut temp("giant-log")), write(&db));
+    assert_eq!(report.counts.giant_stars, 1);
+    assert_eq!(report.counts.heads, 3);
+    assert_eq!(report.counts.tokens, rows.len());
+    compare(&Relation::open(&write(&db)).unwrap(), &rows);
+}
+
+#[test]
+fn journal_rejects_unknown_capacity_and_preserves_an_occupied_log() {
+    let mut scratch = temp("log-bound");
+    let rows = (0..4096)
+        .flat_map(|s| [[s, 0, s % 2], [s, 1, 0], [s, 1, 1]])
+        .collect::<Vec<_>>();
+    let run =
+        |f: &mut File, b, limit| Relation::journaled(rows.iter().copied().map(Ok), f, b, limit);
+    scratch.set_len(7).unwrap();
+    assert_eq!(
+        run(&mut scratch, 8, 4).err().unwrap().kind(),
+        io::ErrorKind::InvalidInput
+    );
+    assert_eq!(scratch.metadata().unwrap().len(), 7);
+    scratch.set_len(0).unwrap();
+    assert_eq!(
+        run(&mut scratch, 0, 4).err().unwrap().kind(),
+        io::ErrorKind::InvalidInput
+    );
+    assert_eq!(
+        run(&mut scratch, 8, 3).err().unwrap().kind(),
+        io::ErrorKind::Unsupported
+    );
+    scratch.set_len(0).unwrap();
+    let (db, w) = run(&mut scratch, 8, 4).unwrap();
+    assert_eq!((w.tokens, w.labels, w.heads), (4098, 4, 4097));
+    compare(&Relation::open(&write(&db)).unwrap(), &rows);
+    scratch.set_len(0).unwrap();
+    let bad = [Ok(rows[0]), Err(io::Error::other("interrupted"))];
+    assert_eq!(
+        Relation::journaled(bad, &mut scratch, 8, 4)
+            .err()
+            .unwrap()
+            .to_string(),
+        "interrupted"
+    );
+}
+
+#[test]
+fn journal_flushes_multiple_interleaved_expiry_buckets_in_label_order() {
+    let mut file = temp("log-order");
+    for m in [7, 31, 256] {
+        let mut rows = Vec::new();
+        for s in 0..m {
+            for p in 0..4 {
+                for o in 0..49 {
+                    if s % ((o + 2) % 7 + 2) != p {
+                        rows.push([s * 17, p, o]);
+                    }
+                }
+            }
+        }
+        let reference = Relation::routed(&rows, Shape::Runs, Routing::Reverse);
+        assert_eq!(logged(&rows, 256, &mut file), write(&reference));
+    }
 }

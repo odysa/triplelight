@@ -2942,3 +2942,970 @@ python3 -B study/fixtures/locality.py "$OUT/small.jsonl" --exe "$OUT/probe" --ba
 python3 -B study/fixtures/locality.py "$OUT/panel.jsonl" --exe "$OUT/probe" --baseline results/spans/periodic.jsonl --sources "$SOURCE"
 python3 -B study/fixtures/locality.py "$OUT/large.jsonl" --exe "$OUT/probe" --builder "$OUT/ingest" --census "$OUT/census" --rows "$INPUT" --image "$RUNS"
 ```
+
+## Migrating a pair of existing ordered scans
+
+A store with native SPO and POS can exchange a second ordered read for
+the sort of C token records. The migration accepts two streams of
+canonical [S,P,O] records ordered respectively by SPO and POS. Both
+may have duplicates. All u64 identifiers remain valid, including 0
+and the maximum. This implementation limits each distinct row count
+to 2³²−1 and rejects the next distinct record. A nonzero cap controls
+the largest ordinary subject neighborhood.
+
+**Before**
+
+```text
+SPO → local grammar → provisional slots → C sorted disk records
+                           ↓                     ↓
+                     boundary patches → external merge → incidence
+```
+
+**After**
+
+```text
+SPO → adjacent-star merge → starts grouped at expiration
+                                      ↓
+                          one stack per first rank
+                                      ↓
+                      sorted heads and local capacities
+                                      ↓
+POS → consecutive subject ranks → exact head → consume next slot
+       └──────────────────────────────────→ packed reverse permutation
+```
+
+Counting and ordered scatter have a long history in sparse matrices,
+including [Gustavson's permuted
+transposition](https://research.ibm.com/publications/two-fast-algorithms-for-sparse-matrices-multiplication-and-permuted-transposition)
+and the [CSR-to-CSC conversion studied by Wang et
+al.](https://synergy.cs.vt.edu/pubs/papers/wang-transposition-ics16.pdf).
+This experiment asks whether the *same grouping of equal owner
+intervals* can be recovered independently from the two available RDF
+orders. The first pass does not construct or preserve a token list.
+It computes the geometry needed to name every token in the second pass.
+The final permutation is written in posting order with no scattered
+writes to its payload words.
+
+**Owner geometry.** At a transition to subject rank t, merge the sorted
+(p,o) labels of the preceding and entering stars. A surviving label
+retains its first rank a. Every departing label increments a counter at a.
+Record a once on a touched list whenever its counter goes from zero to
+one. For each touched a, push one (t,degree,older) record onto the stack
+for a and reset the counter. At input end, transition to an empty star.
+A subject of degree above the cap closes all old runs and contributes
+a single isolated head of the full degree. It retains no active labels.
+Only the first cap labels have to be buffered.
+
+Every label starting at a and ending at t contributes to exactly one
+counter at the transition to t. The counter gives precisely the number
+of labels of interval [a,t). For fixed a the observed t values strictly
+increase. Popping in ascending a therefore generates the required
+(start, descending end) order without sorting even the expired labels.
+Pack starts, lengths and cumulative local capacities on this traversal.
+When every length is one the intervals are implicit. Compute parent
+deltas or subtree maxima over the packed columns, once to learn the
+link width and again to write directly into its packed column. This
+saves the full intermediate array of navigation links.
+
+**Incidence proof.** For each (p,o) in POS, map each s to its rank.
+Group maximal consecutive ranks, separating any giant on both sides.
+The resulting [a,t) intervals are exactly those registered for this
+label by the first pass when both inputs are from the same graph.
+A table for each first rank narrows the head search to those starting
+there. A singleton, if present, is last. Other lengths use binary
+search. Let L(h) be the first local ordinal of head h. Upon encountering
+the qth run belonging to that head, starting q at zero, emit L(h)+q.
+The outer POS key increases, so the local label order of each head
+is strictly increasing. Within one label the runs are disjoint and in
+increasing first rank. Hence the emitted ordinals equal the original
+reverse permutation. Strict per-head capacity checks and a global total
+of C prove all slots are used exactly once. The remaining packed
+columns and deterministic cycle shortcuts match the stitched raw-SPO
+builder, including the giant convention. A bitmap on the C posting
+positions marks each first occurrence of a label. With D now known,
+enumerating set positions i at rank j emits i−j and appending C−D
+completes the standard packed label boundaries.
+
+**Two different graphs.** POS is authoritative. On any accepted input,
+every distinct POS record belongs to exactly one emitted interval whose
+label is that of the record. Expanding those products gives exactly the
+POS set because the rank map is injective, the runs contain no gaps and
+every head has exactly its declared number of labels. Decreasing keys,
+absent subjects, invalid spans, overfull heads, unmatched totals,
+different label extrema, truncated records and I/O failures reject.
+Geometry and extrema alone cannot prove equality of SPO and POS. For
+example, at two subjects with different singleton labels, exchanging
+the two objects preserves all those checks while changing the graph.
+A unit test verifies that the result then contains the POS facts. Use
+the same immutable source snapshot for both streams. To check equality
+independently, `verify-spo` reopens the image and compares the complete
+reconstructed SPO stream record by record against the original after
+deduplication. Ordered stream equality plus the POS reconstruction
+argument proves graph equality. That extra read and traversal are
+separate work. If both supplied streams omit the same data, there is
+no outside completeness oracle.
+
+**Costs.** The first scan is linear in the input and the number of
+heads H. A contiguous subject domain maps by subtraction. Domains
+within sixteen IDs per subject use one membership bit per ID in range
+and one 32-bit rank counter per word. Wider domains binary search the
+packed IDs. The second scan costs at most O(N log(S+1) + N log(G+1)
++ C log(U+1)) with S subjects, G isolated giants and U the largest
+number of heads beginning at a rank. Dense lookup removes the first
+logarithm. Checking a singleton run directly removes its head search.
+Label catalog reversal still merges P object lists in O(D log(P+1)).
+Cycle construction, rank tables and link assembly are linear in their
+sizes. This avoids external sorting of tokens. Any missing input order
+must be produced and its full cost included.
+
+During owner discovery the principal live arrays contain 8S bytes of
+IDs, 8S of stack roots and pending counts, 12H of head records and
+O(cap) labels and starts. The ID rank accelerator uses at most
+12⌈16S/64⌉ bytes plus 4G for giant IDs. During posting emission the
+head lookup uses 4(S+1) bytes and 4H cursor bytes. Label boundaries
+use 8⌈C/64⌉ bytes until packed. These logical lengths exclude vector
+slack, reallocation peaks, the resident output, cycle construction,
+the opposite catalog heap and source-reader buffers. No scratch file
+is opened by the conversion. The two scans together read 48N raw
+bytes for distinct headerless input files. Their storage or the
+producer's physical reads are additional to the destination.
+
+**Commands.** From the radical directory, `native` consumes physical
+[P,O,S] records and `pair` consumes canonical [S,P,O] records ordered
+by POS. Either input alone may be `-` for a pipe. The first file is
+always canonical SPO. The two build commands below are alternatives.
+Each output path must be new.
+
+```sh
+rustc +1.100.0 --edition=2021 -O -D warnings study/ingest.rs -o "$OUT/ingest"
+"$OUT/ingest" native file "$SPO" 65536 "$PHYSICAL_POS" "$OUT/native.image"
+"$OUT/ingest" pair file "$SPO" 65536 "$CANONICAL_POS" "$OUT/pair.image"
+"$OUT/ingest" verify-spo file "$SPO" 65536 unused "$OUT/native.image"
+```
+
+**Fixed controls.** Repeat the six synthetic million-row sources, GO
+and citations from the earlier ingest ledger, then the split-skew 10M
+case from the routing ledger. The local controls have no native POS
+reader. In a separate process, `prepare` therefore collects the entire
+input, sorts physical [P,O,S] rows in memory and persists 24N bytes.
+Record preparation, migration and independent validation peaks separately.
+Require image SHA-256 and all disjoint size fields to match the archived
+stitched reverse build. Verify all six orders through one million triples
+and full streaming SPO equality on the ten-million-row case. No timing
+selection or exclusion of failed cases.
+
+```sh
+python3 -B study/fixtures/migration.py "$OUT/panel.jsonl" --exe "$OUT/ingest" --sources "$SOURCE"
+python3 -B study/fixtures/migration.py "$OUT/large.jsonl" --exe "$OUT/ingest" --large --rows "$SPO"
+```
+
+## A single sequential ordinal log from SPO alone
+
+When the initial store lacks POS, each run already ends in a useful
+order. Two different structures constrain the sequence of these ends.
+For one head all its labels expire on the same transition, and their
+prior star was ordered by label. For one label its successive disjoint
+runs expire in increasing first-rank order. The log preserves both
+subsequences without globally ordering tokens by either key.
+
+**Before**
+
+```text
+SPO → provisional head and local slot
+             ↓
+      C sorted (p,o,slot) records → heap merge → corrected permutation
+```
+
+**After**
+
+```text
+SPO → descending adjacent-star merge → one pending chain per start
+                             ├─→ head stacks → local slot ranges
+                             ├─→ label tree → posting slot ranges
+                             └─→ one sequential u32 label log
+                                              ↓
+          replay each head group → fill its labels' next posting slots
+```
+
+This route shares the owner geometry with the two-scan construction.
+Each live label now receives a dense ticket when it first expires. An
+ordered dictionary maps the label to this immutable ticket and its run
+count. During the star merge take both stars in descending label order.
+Push each departing ticket onto a chain for that label's first rank.
+A chain contains only labels of a single final [first,end) head.
+Drain each touched chain to disk at the time of head creation. Its
+LIFO order is increasing in label. After all chains are drained, reuse
+the bounded temporary array. If a star exceeds the cap, first flush all
+prior heads. Its own incoming labels can then go directly to the log in
+ascending order as one isolated singleton. Emit no head or slot number
+to the log.
+
+**Why one ordinal suffices.** Number head records by creation order.
+While popping the per-start stacks in final head order, store the
+half-open local slot range for each creation ordinal. Its length is the
+number of tickets written together when that record was created.
+Separately traverse the dictionary in label order. The accumulated
+counts give a disjoint posting range for each immutable ticket. Consume
+the log in head creation order, exactly one ticket for every local slot
+i in the corresponding range. For a ticket, take the next unused
+posting slot j and write i at j in the packed reverse permutation.
+
+Every local range lists exactly the sorted labels of its head. Each
+ticket's subsequence follows increasing expiration rank. Two distinct
+runs of that label are disjoint, so their expiration order also equals
+their first-rank order, including isolated giants. Therefore every
+posting slot gets the same local ordinal as in the conventional
+(label,head) sort. The ranges partition both slot spaces. Checking
+posting capacities prevents double writes to a packed position. The
+dictionary gives the same ordered label catalog and every remaining
+index column retains its canonical construction.
+
+The counting and scattering idea is related to the sparse transposition
+techniques above. The property used here is that expiration processing
+of a maximal-run grammar supplies *both* necessary subsequences
+simultaneously. It would not follow for arbitrary overlapping rectangle
+covers of a graph or for delivery of ungrouped labels in random order.
+
+**Costs and limits.** Let b be the ordinary star cap. The first scan
+performs O(N) adjacent-star operations, O(C log(D+1)) ordered dictionary
+work and O(C) ticket pushes and writes. Only the D distinct (p,o)
+labels need a persistent comparison order during the scan. The second
+stage replays C ordinals, reading and writing 4C bytes each way, with
+no k-way token merge. For headerless distinct SPO the logical file
+traffic up through the completed image is 24N + 8C + image bytes,
+excluding validation. Temporary log and image can coexist. The
+alternative merge reads and writes 24C bytes each way. Both still
+pay the catalog's O(D log(P+1)) final OP merge, geometry packing and
+cycle inversion costs.
+
+The SPO pass retains the owner geometry, O(b) temporary chains and
+D dictionary entries. Each tree entry needs at least a 16-byte key
+and an 8-byte ticket/count pair on this platform, before node overhead
+and unused capacity. During head packing a table of 8H bytes records
+the slot ranges in creation order. During dictionary consumption
+an 8D-byte posting range table is filled. The ordered tree is drained
+before the packed permutation scatter begins. Range tables can coexist
+with packed output and allocator slack. The user-provided label limit
+bounds entry count only. It is not a byte or RSS limit. Inputs with a
+new label per triple are a natural adverse case.
+
+The stream must be sorted. The two endpoint u64 IDs remain valid,
+but the number of distinct triples must fit in a u32. The scratch file
+must be empty, private and seekable. On insufficient label capacity or
+I/O error the call fails and the caller owns any partial log. Replay
+checks total length, ticket range and posting capacity. Arbitrary
+permutations of valid ticket bytes by an external writer are outside
+the private scratch assumption. Run `verify-spo` to check the entire
+stored graph against the original independently.
+
+**Replay diagnostics.** The footprint build observes each eight-byte
+cursor pair and packed output word updated by scatter. It separately
+models each vector at zero-based 64-byte alignment, with initially empty
+eight-way LRU caches of 32 KiB and 2 MiB and no prefetch. Each miss is
+one modeled line fill. No physical cache or I/O counters are implied.
+A sequential lower reference is the number of distinct lines of a
+complete vector. Both vectors are completely visited. The small and
+large simulators together retain 532,480 tag bytes across both vectors
+on a 64-bit host, included in the measured build peak.
+
+For width w=⌈log₂ C⌉>0, the number of destination-word updates is
+
+    C + floor((Cw−1)/64) − floor((C−1) gcd(w,64) / 64).
+
+A word boundary strictly inside a token requires a second update. The
+subtracted term counts coincidences with internal token boundaries.
+At C≤1 no packed update is required. Replay logically reads 4C log
+bytes, 8H head ranges, C cursor pairs, the D final cursor checks and
+one destination word per packed update. It also writes one advancing
+cursor per occurrence and every updated word. Dictionary comparisons,
+other arrays and later cycle construction remain separate. Cache models
+do not include those operations or interactions between the two arrays.
+
+**Fixed comparison.** Repeat the previous six synthetic million-row
+graphs, two public training graphs, then the split-skew 10M input.
+Use a distinct-label cap of 2,000,000 for all. Compare complete image
+hashes, disjoint size counters and all source rows, with all six orders
+through 1M and one full streaming SPO comparison on 10M. Preserve
+the coexisting scratch and image lengths as well as the build and
+separate verifier process peaks. No clocks inform the design choice.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings --cfg 'feature="footprint"' study/ingest.rs -o "$OUT/log"
+"$OUT/log" journal file "$SPO" 65536 "$OUT/spill" "$OUT/image" 2000000
+python3 -B study/fixtures/journal.py "$OUT/panel.jsonl" --exe "$OUT/log" --sources "$SOURCE"
+python3 -B study/fixtures/journal.py "$OUT/large.jsonl" --exe "$OUT/log" --large --rows "$SPO"
+```
+
+## Sequential posting construction by expiration pages
+
+The previous journal removes the external comparison sort but pays for
+a complete ordered dictionary and scattered packed writes. The audited
+10M conversion moved the memory peak in the wrong direction. This
+variant keeps a single raw SPO source and spends extra scratch when
+needed to make the final posting stream sequential. The output format,
+ordinary-star limit and giant isolation are unchanged.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[SPO] --> B[Heads and global ticket dictionary]
+    B --> C[Four bytes per token]
+    C --> D[Random posting cursors and scatter]
+  end
+  subgraph After
+    S[SPO] --> E[Heads in expiration order]
+    E --> H[Head ranges in final order]
+    H --> T[Piecewise translation]
+    E --> P[Bounded sorted pages]
+    P --> M[Merge labels and expiration positions]
+    T --> M
+    M --> W[Append catalog and posting slots]
+  end
+```
+
+**Two coordinates.** Let e be a token's zero-based position among
+expiring heads, with each head's tokens in ascending label order.
+The journal proof above gives two separate ordering facts. First, all
+tokens of a head form a contiguous sequence in e and remain in the
+same order within the final grammar head. Second, for a fixed label,
+increasing e is increasing first owner rank. Neither fact requires that
+all heads expire in their final order.
+
+Suppose a head occupies [a,a+k) at expiration and [b,b+k) in owner
+order. Its local slot is i=e+(b−a). Sorting just (label,e) yields the
+posting order. Appending i produces the exact reverse map. There is
+no need to know b, or even how many heads will start at this rank,
+when writing the temporary record. A run may start midway through
+one head. It may end midway through a giant star. In either case
+e remains globally unique, so the same rule applies.
+
+The transformation is an interval permutation whose maximal pieces
+are obtained by coalescing neighboring heads with the same translation.
+With C tokens and L pieces there are at most H pieces and no more than
+C distinct positions. Arithmetic uses displacements modulo 2³². Since
+each source and target position is in [0,C) and C≤2³²−1, the unsigned
+sum recovers the unique target. The head ranges are a partition in
+both orders. Every posting is therefore written exactly once.
+
+**Lookup.** Identity requires no table. Otherwise each group of 32
+positions has one eight-byte word. A 32-bit mask marks changes strictly
+inside the group. A zero mask stores the displacement in the high half.
+With a nonzero mask, the high half indexes the group's first displacement
+in a separate u32 vector. Count mask bits through the queried position
+and add the count to the index. This selects the last change at or
+before the query. A change on a group boundary begins a new direct
+word. For m mixed groups and q interior changes the vector length is
+m+q ≤ min(C,2(L−1)). Storage by length is
+8⌈C/32⌉+4(m+q) bytes. If A positions fall in mixed groups, A≤min(C,32m),
+logical reads are 8C+4A bytes across the two arrays. The footprint
+build applies the previous independent cache models to these arrays.
+The output writer touches packed words in nondecreasing order. Under
+the same isolated assumptions its line count is ⌈C⌈log₂ C⌉/512⌉ for
+C>1 and zero otherwise. This statement concerns posting append only.
+The heap, sorted local buffers, page decoders, inverse-cycle walks and
+other index components have their own costs.
+
+**External order and scratch.** Partition expiration positions into
+consecutive runs of at most M=524,288 tokens, with only the last run
+possibly shorter. Sort each by (label,local position). A local position
+is the offset in its run before sorting. The count and file extent of
+each run stay in memory. Merge using (label,first e of run + local
+position). This restores precisely the order proved above.
+
+A run of n tokens uses k=⌈log₂ n⌉ ordinal bits. Each page of at most
+128 sorted tokens begins with a 16-byte little-endian literal key
+2⁶⁴p+o and one byte giving the bit width d of its largest internal
+adjacent gap. A zero gap uses no bits when all keys agree. Store the
+first local position, then each unsigned gap and local position, low
+bits first, with zero padding up to a whole final byte. A page of t
+tokens takes exactly 17+⌈(tk+(t−1)d)/8⌉ bytes. The largest such page
+has 2,353 bytes. This ordinary gap coding and external merging are
+established techniques. The relevant grammar property is that the
+same expiration position supplies both the tie order and an affine
+translation into the final head.
+
+A full run has p=4,096 pages. For each page of width d, its largest
+gap is at least g(d), where g(0)=0 and g(d)=2^(d−1) for d≥1.
+The sum of the page maxima cannot exceed 2¹²⁸−1 because each is a
+disjoint increment in the same sorted run. The discrete increments of
+g are nondecreasing. Thus a sum of widths at least 117p would cost at
+least p·g(117)=2¹²⁸ by balancing the widths, a contradiction. The
+sum of widths is at most 117p−1. Including at most seven padding bits
+per page gives at most
+
+    floor((p·(136 + 128·19 + 127·117 + 7) − 127)/8) = 8,926,192 bytes.
+
+For the final short run, use 16n+⌈n/128⌉+⌈nk/8⌉ bytes, from d≤128.
+Every full page contributes an integral number of ordinal bytes. Only
+the last page can add a rounding term. The uniform bound 20C also
+covers tiny inputs. With a large label jump on each page this approach
+can still be much larger than the four-byte journal.
+
+**Work and locality.** Use O(N) neighboring-row processing, O(C log M)
+local sorting, O(C log(R+1)) heap work for R=⌈C/M⌉ streams and constant
+time per translation. Final OP and inverse-cycle construction are
+unchanged. No global ordered map of raw labels is retained. The packed
+output, including D distinct label values, remains memory resident.
+Geometry uses the prior serial scan's subject and head records, O(b)
+active labels and chains for ordinary-star limit b, and 8H bytes of
+head extents. The run's input buffer grows to at most 24M bytes by
+length on the measured target. Translation construction can overlap
+the 8H extents. The merge releases those extents, retains translations,
+and uses an 8⌈C/64⌉-byte mask for final label boundaries. Capacities,
+reallocations, heap descriptors, packed output vectors and separate
+validation can raise RSS beyond these component sizes.
+
+Each nonempty stream gets a window w=min(65,536,⌊32 MiB/R⌋) capped
+at its file length plus at most one decoded 128-entry page of 3,072
+bytes. Each refill reads the next consecutive slice of its own extent
+after one explicit seek. With C≤2³²−1, w≥4,096 before the length cap.
+The page reads fit in the window. For run byte counts f_j, the number
+of logical refills is Σ⌈f_j/w⌉ ≤ R−1+⌈Σf_j/w⌉. The earlier merge
+uses a smaller 8 MiB aggregate window budget. Absolute seek changes
+compare the complete designs and cannot isolate the cause.
+
+| Token scenario | Runs | Window B before capping | Upper scratch B | Upper seeks |
+| --- | ---: | ---: | ---: | ---: |
+| 10M split-skew count | 16 | 65,536 | 138,099,956 | 2,123 |
+| 100M, C=N | 191 | 65,536 | 1,703,059,010 | 26,177 |
+| WD-size, C=N | 2,391 | 14,033 | 21,343,148,348 | 1,523,316 |
+
+These are planning bounds. For existing compressed scans, let Z be the
+physical bytes of the additional POS source beyond the SPO source.
+With equal output writes, raw scratch read and written once at size F
+costs 2F bytes. The page route reduces those bytes only when 2F<Z.
+The journal threshold is 8C<Z. With two existing raw dumps use Z=24N.
+For cache-resident scans or a shared donor index, device traffic can
+be entirely different. POS production, verification, decoding and
+total CPU remain separate. For native migration the two sources must
+still meet the snapshot contract above.
+
+**Validation and limits.** The original sorted-source and private
+scratch assumptions apply. A decreasing (label,e), out-of-range
+ordinal, key overflow, truncated page or inconsistent extent causes
+failure. A syntactically valid private-file rewrite could change
+labels. The end-to-end check compares against the original SPO.
+This is an opt-in construction experiment. It does not change the
+production reader or reduce the memory needed by every final image.
+
+Use the prior six synthetic million-row and two public training graphs,
+then the fixed 10M split-skew input. Compare all original image hashes
+and component counts, all six orders through 1M, then full SPO on 10M.
+The independent Python reader also reconstructs every temporary key
+and ordinal, checking run order, permutation coverage, minimal widths,
+padding, page and file lengths, refill counts and analytic bounds.
+Retain both scratch and image during that audit. Preserve separate
+build and final verifier peaks. Run on one shared-host worker without
+timing selection.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings --cfg 'feature="footprint"' study/ingest.rs -o "$OUT/pages"
+"$OUT/pages" pages file "$SPO" 65536 "$OUT/runs" "$OUT/image"
+"$OUT/pages" verify-spo file "$SPO" 65536 unused "$OUT/image"
+python3 -B study/fixtures/pages.py "$OUT/panel.jsonl" --exe "$OUT/pages" --sources "$SOURCE"
+python3 -B study/fixtures/pages.py "$OUT/large.jsonl" --exe "$OUT/pages" --large --rows "$SPO"
+```
+
+## Ordered full scans using monotone posting lists
+
+Reconstructing 10M rows in SPO from the 42,515,517-byte reverse
+image inspected 9,844,353,112 nominal packed bytes. The point access
+path inverted a posting permutation and located a label group for
+individual local slots. For a complete scan, the image already
+contains a collection of monotone event streams.
+
+**Before**
+
+```text
+owner rank → covering heads → local slots → inverse cycles
+                                          → label predecessor → SPO
+packed columns → address diagnostics
+construction → separate replay model
+```
+
+**After**
+
+```text
+reverse posting lists → one cursor per terminal → future owner blocks
+                                              → current 4,096 slots
+head ranges in start order ───────────────────→ active long labels
+                                              + singleton merge → SPO
+incidence owns cycle navigation and ordered posting traversal
+packed columns, construction and scan arrays → independent diagnostics
+```
+
+**Scope.** The opt-in method accepts a validated reverse map, ordinary
+subject order and implicit singleton receivers. It supports both raw
+and folded head directories. The token and subject counts must fit
+in u32 and the target must be 64-bit. All RDF IDs still use the full
+u64 domain. The method declines incompatible or over-budget scans
+before any callback. Its admitted loop stops on the first false
+callback. The original point, prefix, arbitrary-order
+paths remain available under their existing contracts.
+
+**Why scheduling works.** Each label t owns a contiguous list in
+posting order. The images of those postings under the stored reverse
+permutation are strictly increasing local slots. Distinct runs of the
+label occupy disjoint subject intervals. Their order therefore agrees
+with head order and hence with local slot order. Together the lists
+partition [0,C). Partition that target range into blocks of 4,096
+positions. Each unfinished label places exactly one cursor on the
+block of its next local slot.
+
+Process the blocks in order. For every cursor on the current block,
+place its label at each remaining local position in that block. At
+the first later block, move the cursor there. Exhausted cursors drop
+out. Monotonicity prevents a cursor from returning to a processed
+block. Coverage and disjointness fill every slot once, including
+every live offset of a short final block. The next block can overwrite
+the same array without clearing it. The positions of the current block
+are now directly readable in order, with no comparison of individual
+posting keys.
+
+Multiple-list future event scheduling appears in
+[Brown's calendar queues](https://doi.org/10.1145/63039.63045).
+Monotone integer keys also underlie
+[Ahuja, Mehlhorn, Orlin and Tarjan's radix heaps](https://www.princeton.edu/~alaink/Orf467F11/AhujaRadixHeap.pdf).
+Here the local slots are a dense exact permutation. There are no ties,
+missing locations, dynamic bucket widths or priority distributions to
+model. The bound follows from this property of the grammar's incidence
+map. We make no claim to invent bucketed queues.
+
+**Cursor word.** Let D be the number of distinct labels. A cursor
+stores a next-label link of ⌈log₂(D+1)⌉ bits including a sentinel,
+and a posting ordinal of ⌈log₂ C⌉ bits. When these leave at least 12
+bits, also store the target residue modulo 4,096. Otherwise reread
+the first local slot of each activated cursor. The remaining bits
+encode the positive count of postings left including the current one
+when it fits. Zero signals a reload of the end offset. The two reload
+counts are reported separately. No overflow can create an ambiguous
+cursor. The empty graph requires none.
+
+For X nonempty (label,block) pairs, D≤X≤C. The schedule creates
+exactly X entries over a complete scan. It reads C reverse slots
+and D label boundaries, plus at most X reloads of each. The forced
+scatter control instead allocates C label ranks, writes each directly
+to its local slot, and consumes this full temporary transpose in order.
+It reads C reverse slots and D label boundaries with no reloads.
+The two methods apply the same owner sweep. These controls explicitly
+charge the memory of transient redundant data.
+
+**Ordered emission.** Heads arrive in increasing start order with
+decreasing end at each tie. Retire expired labels. Collect new
+nonsingleton labels with their end ranks, sort this incoming list
+only if needed, and merge from the back into the current sorted list.
+Per rank there is at most one singleton head, always last at that
+start. Merge its already sorted labels directly with the active list.
+Thus a giant singleton never enters the persistent active set. Distinct
+active heads cannot share a label, by the disjoint owner invariant.
+Induction on ranks shows that the output contains exactly the sorted
+unique labels at each subject, including when one label expires and
+another run of it begins at the same rank.
+
+Let a_r be the number of newly active long labels at rank r. Each
+inspection of a carried label can be charged to a current or preceding
+row. The total work is O(C+D+H+N+Σ a_r log(a_r+1)) with a constant
+cost per head on a raw directory. Charge folded-directory lookups
+separately when selected. The merge buffer contains only long labels.
+Any active set has size at most K=min(D,N−C), since a long label
+contributes at least one incidence beyond its token. When a 4S-byte
+difference array costs less than 16K bytes and fits the budget, a
+prepass obtains the exact peak k. Add each long head's degree at
+its start and subtract at the end. Modular u32 prefix sums give
+the exact counts because all active counts fit. Otherwise set k=K.
+
+**Admission and metering.** The difference array is released before
+allocating the two 8k-byte active buffers. With B=4,096, the additional
+requested vector storage is
+
+| Forced method | Requested bytes beyond active buffers |
+| --- | ---: |
+| Blocks | 8D + 4⌈C/B⌉ + 4 min(B,C) |
+| Scatter | 4C |
+
+`Smaller` chooses the lesser expression, preferring scatter at a tie.
+Compare the greater of preflight and scan allocations to the caller's
+byte limit. Vector reservations use fallible exact requests. The limit
+excludes the resident index, output sink, allocator slack, stack and
+optional observation state. Rejections can leave metered preflight
+reads. A first output may require substantial preparation under both
+methods, so the operation stays opt-in for complete scans.
+
+Packed reads use the common counter including rereads and base values.
+Count every scheduled cursor and placed label as one buffered and one
+ordered position. Also charge difference-array updates and active
+buffer writes as buffered positions, and the inputs to any incoming
+sort and explicit active-list merge as ordered positions. The final
+singleton merge streams to the sink. Each emitted triple increments
+the decode count. The first-result read count is captured inside the
+scan. The earlier point path uses a separately charged one-row seek
+for its first-result count on panel inputs.
+
+**Locality protocol.** The footprint build streams each metered
+eight-byte packed access into a cold eight-way 64-byte-line LRU model
+at the serialized offset, with aligned image origin. Count a second
+line when an eight-byte access straddles a boundary. Independently
+model the slot buffer, bucket heads and cursor links with aligned
+origins. Count each placement and consumption, each head replacement
+and read, and each cursor store and reload. Initialization, active
+buffers, preflight array traffic and interactions between modeled
+arrays are excluded. Packed preflight reads are included. The 32 KiB
+and 2 MiB simulations use 266,240 bytes of tags per modeled region on
+this platform, plus temporary construction and instrumentation state.
+This layer is shared with the streaming construction diagnostics.
+The placement of cycle inversion within incidence and the separate
+diagnostics layer leave packed columns responsible for data and address
+registration.
+
+**Fixed checks.** Compare all 4,096 subsets of a four-subject,
+three-label universe with duplicate rows and extreme IDs, four grammar
+shapes and three scan policies. Include touching, overlapping and
+nested spans, a large singleton, crossing blocks, end-count overflow,
+early stops, scratch refusals, incompatible formats and agreement
+with cold distinct-line counting where arrays fit. Then compare the
+six million-row synthetic and two public training inputs from the page
+protocol. Rebuild byte-identical images and compare full streams to
+the input with the old point path, scatter and blocks, one process per
+method. On 10M use the immutable image and prior complete point-scan
+counter. Verify both new methods on the full input. Report first
+reads, full reads, scratch, work, process peaks and modeled traffic
+without inferring latency. Each scan process opens and validates its
+image before metering the query. The CLI permits 256 MiB of requested
+scan vectors.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings --cfg 'feature="footprint"' study/ingest.rs -o "$OUT/scan"
+"$OUT/scan" blocks-spo file "$SPO" 65536 unused "$IMAGE"
+"$OUT/scan" scatter-spo file "$SPO" 65536 unused "$IMAGE"
+python3 -B study/fixtures/scans/spo.py "$OUT/small.jsonl" --exe "$OUT/scan" --sources "$SOURCE"
+python3 -B study/fixtures/scans/spo.py "$OUT/large.jsonl" --exe "$OUT/scan" --large --rows "$SPO" --image "$IMAGE"
+```
+
+## Certifying reverse incidence without inverse queries
+
+The scan experiment excludes opening the index from its logical query
+counter. Opening has its own cost. This alternative proves exactly the
+same ordering and graph conditions as the existing reverse validator
+using only the stored direction of the incidence permutation.
+
+**Before**
+
+```text
+decoded columns → verify permutation and cycle samples
+                → check common catalogs, boundaries and span directories
+                → for every post, find its head and advance a local cursor
+                → invert that cursor's slot through cycles to check its label
+```
+
+**After**
+
+```text
+same decoder, permutation, cycle and common metadata checks
+  → accumulate exact area from head degrees and widths
+  → read direct local positions in label order
+       ├─ require the next available position of its head
+       └─ repeated label only → check increasing disjoint spans
+```
+
+The opt-in route applies to ordinary subject order with reverse
+incidence, implicit singleton receivers, 64-bit hosts and C≤2³²−1.
+Other images use the original validator. Decoder checks are unchanged.
+In particular, opening recomputes the permutation cycles, checks that
+every cycle closes on its first unseen node and verifies all inverse
+shortcuts. This establishes a bijection before either new certificate
+runs. No method accepts partial input or substitutes a checksum for
+an order or coverage proof.
+
+**Equivalence.** Number posting slots j in label order. Their stored
+images i are local owner slots. Each head owns a nonempty contiguous
+range of i. At any fixed label, the old validator requires its owners'
+subject intervals to be disjoint and increasing. This is automatic for
+one posting. For two or more, both new methods enforce the same test
+in the same posting order. In particular a head cannot occur twice at
+one label.
+
+Consider the subsequence of local slots reaching one head h. Every
+slot in its range is used exactly once by bijectivity. The labels of
+this subsequence are strictly increasing by posting order and the
+disjointness condition. The original inverse-cursor test asks whether
+the kth arrival's label equals the label stored at h's kth local slot.
+Because labels here are unique, equality holds exactly when the kth
+arrival *is* the kth local slot. This gives a direct comparison, with
+no inverse traversal. Checking one area per head, its number of slots
+times its subject width, gives the same checked total as summing the
+width once per occurrence. Every receiver has width one.
+
+**Two implementations.** `Heads` starts one u32 cursor at the beginning
+of each local range. Find each arrival's head by predecessor, compare
+the slot against its cursor and advance. The other implementation,
+`Ready`, marks the first slot of every range in an initially empty
+bitmap. Reject a slot whose bit is clear, otherwise set the next bit
+if there is one. Bits need never be cleared. Within a head, position
+i after its first slot can become available only by processing i−1.
+Setting a bit at a head boundary is idempotent. By induction, passing
+these tests is equivalent to strictly increasing local order. The
+argument depends on the independent bijection check. Readiness alone
+would not reject a repeated arrival at a marked position.
+
+When any label repeats, a second, immutable bitmap holds head starts
+and a u32 prefix count for each 64-bit word. Its inclusive rank at i
+minus one gives the head ordinal in constant time. Compute it only
+inside repeated labels. With D=C the rank structure is unnecessary.
+With H=C each head has exactly one slot and both routes can use i
+itself as the head with no auxiliary order state.
+
+Let W=⌈C/64⌉, and J be the number of tokens belonging to labels with
+at least two postings. When C>D, C−D+1≤J≤min(C,2(C−D)). With no
+repeats J=0. The incidence phase has the following costs for H<C,
+excluding heap slack, decoded image, cycle verification and common
+metadata checks.
+
+| Method | Temporary vector B | Core work with constant-time spans |
+| --- | ---: | --- |
+| Original on measured 64-bit host | 16H | C head predecessors, C bounded inverse walks and C label predecessors |
+| Heads | 4H | H degrees, C head predecessors, J disjointness checks |
+| Ready | 8W if D=C, else 20W | H degrees, C readiness probes, J ranks and disjointness checks |
+
+Add a directory lookup for each requested span when using folded
+catalogs. `Smaller` chooses the smaller certificate by these requested
+lengths, with readiness at equality. At H=1 and C=D=8,192, one cursor
+takes four bytes and the bitmap takes 1,024. A small head count can
+therefore reverse the memory outcome even when the graph is compact.
+
+**Checks.** Test all 720 permutation assignments to six slots in five
+heads. Each permutation has valid recomputed shortcuts. An independent
+enumeration accepts 38 by checking local labels, ordering, and actual
+edge overlap. Also test duplicate collapse, all 512 subsets on three
+subjects and three terminals, folded directories, 63/64/65 and
+127/128/129 boundaries, truncated images, bad cardinality, corrupted
+samples and fallback. All accepted images must reserialize identically.
+
+**Protocol.** Use 8,192 unique labels in a single head, then repeat
+those labels on a third subject after a disjoint middle subject,
+then one unique label per subject. Compare all three validators and
+independently recover the original rows. For the immutable 10M input
+repeat the validator comparison using its archived image digest.
+Run once per method in fixed order in separate shared-host processes.
+Read the file before starting the diagnostic timer. Include decoding
+and validation in that timer. Distinguish file length, packed reads
+during decoding, packed reads during structural checks and the subset
+due to incidence. These counters exclude unmetered temporary vector
+accesses. The observer counts every packed get, including base values
+and temporary columns. The experiment checks equal decoding work
+and equal common validation work across methods before comparing the
+incidence phases. No isolated speed claim follows from these starts.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings --cfg 'feature="footprint"' study/ingest.rs -o "$OUT/open"
+"$OUT/open" open-original "$IMAGE"
+"$OUT/open" open-heads "$IMAGE"
+"$OUT/open" open-ready "$IMAGE"
+"$OUT/open" open-smaller "$IMAGE"
+python3 -B study/fixtures/scans/opening.py "$OUT/extremes.jsonl" --exe "$OUT/open"
+python3 -B study/fixtures/scans/opening.py "$OUT/large.jsonl" --exe "$OUT/open" --large --image "$IMAGE"
+```
+
+**Combined verification.** A separate CLI opens with readiness once,
+prints the opening counters, and passes the resident relation directly
+to one of the full SPO comparators. It accepts a canonical raw SPO file
+or `-` for standard input. `ready-verify-spo` retains the original point
+traversal. The other modes accept an optional final scan-vector budget
+in bytes, defaulting to 268,435,456. This budget covers only the
+requested scan vectors. A declined scan or row mismatch causes
+nonzero exit. The last line with `verified=1` is printed only after
+exact stream exhaustion. Existing command signatures remain available.
+
+```sh
+"$OUT/open" ready-verify-spo "$SPO" "$IMAGE"
+"$OUT/open" ready-scatter-spo "$SPO" "$IMAGE" 268435456
+"$OUT/open" ready-blocks-spo "$SPO" "$IMAGE" 268435456
+"$OUT/open" ready-smaller-spo "$SPO" "$IMAGE" 268435456
+```
+
+### One resident copy during opening
+
+The validator works over packed columns. Its previous file driver also
+held the original bytes until all checks finished. This overlap matters
+as C grows. A file whose encoded image has B bytes can now be opened by
+`Relation::open_reader` from a buffered reader and its length. The
+existing in-memory API uses the same parser.
+
+```text
+Before    file → B contiguous bytes → packed columns → checks → queries
+                      └──────────── retained through checks ────┘
+
+After     file → 64 KiB input → packed columns → checks → queries
+                      └─ 8 KiB scratch for little-endian batches
+```
+
+The parser keeps one remaining-length counter. Every read debits
+its exact byte count using checked subtraction. A column with n
+values and bit width b reserves ⌈nb/64⌉ words only after checking
+the multiplication, width and remaining number of complete words.
+Success requires exact exhaustion of the declared extent and observed
+EOF, including for empty relations. A failing final read propagates.
+Given a finite source, induction on these reads establishes that the
+buffered decoder consumes the same ordered bytes as a slice through
+each header and payload. All layout, incidence, order and count checks
+run on those columns.
+
+This removes the B-byte caller buffer when using the file route.
+It retains the full packed relation, validation workspace and normal
+allocator overhead. The caller should supply a length from a trusted
+file handle. These checks do not enforce a heap or CPU budget on
+arbitrarily large or untrusted images. Each caller is responsible for
+a stable file during the read. EOF is required, so this API cannot
+frame several bare images on one stream without an outer delimiter.
+
+**Checks.** Alternate interrupted calls and successful reads of at most
+three bytes. Compare exact validation receipts and reserialized bytes
+for four routings, four grammar shapes, empty graphs, duplicate input,
+forced residue and spliced orders, and folded catalogs. A first
+64-subject test did not trigger either fold and was rejected by the
+test's eligibility assertion. The corrected fixture uses 256 subjects
+and verifies both directories explicitly. Other tests vary chunk sizes,
+cross 8 KiB boundaries with high-bit values, test every premature EOF
+and every short declared length independently, and reject trailing
+data, a failed EOF probe and impossible column dimensions.
+
+The command `stream-{original,heads,ready,smaller} IMAGE` selects the
+buffered route. The four combined SPO commands above also accept
+`stream-` in place of `ready-`. Their validation phase uses `Ready`.
+`window` is the caller's requested input buffer size. `file_ns`
+includes opening the file and releasing that buffer for both paths.
+For compatibility `open_ns` starts after the preload in `open-`
+and `ready-`, and before opening the file in `stream-`. Only
+`file_ns` has the same boundaries. The packed access counters exclude
+the original file bytes. Use `input_bytes` for that separate charge.
+EOF and alignment effects can change physical system calls and disk
+transfers.
+
+### Verifying sampled inverses in the stored relation
+
+Opening a globally sampled forward or reverse permutation originally
+rebuilt a complete set of shortcuts and compared it to the decoded
+columns. `CycleCheck::Walk` instead verifies the supplied marks and
+their links during a single permutation walk. The default remains
+`CycleCheck::Rebuild`. This is an alternative check on the same
+cycle-sampling representation. Grid uses distinct blockwise checks
+and mirrored layouts have no global table.
+
+```text
+before    direct → mark each cycle → walk marked gaps → pack duplicate
+          stored marks, ranks, links ───────────────────→ equality
+
+after     stored marks, ranks → check directory → expected mark count
+          direct → walk each cycle → check links → same mark count
+```
+
+**Proof.** Write W=⌈C/64⌉ and M for the number of marked positions.
+Scan the W mark words and their W rank samples. Require every rank to
+equal the total population of preceding words, every mark below C
+and exactly M link cells. A set bit now has a unique, in-bounds rank.
+Visit slots from zero upward. From each unseen slot, follow the direct
+mapping until returning to that slot. Reject an out-of-domain image
+or arrival at any previously seen slot except this return. On completion
+each component is a cycle, entered at its least slot. This independently
+proves bijectivity.
+
+In a cycle of length L the builder marks offsets 0,16,32,… strictly
+below L only when L>16. On reaching a positive multiple of 16, its
+cycle must be long. Check the bit there and require its link to equal
+the last expected mark, initially the origin. On closing a long cycle
+check the origin's link to the last such mark. All expected marks are
+distinct by the traversal. If their count equals M, no additional
+marks or links can remain, including inside short cycles. This also
+rules out a rotation of the marks that would answer inverse queries
+correctly while differing from the canonical builder.
+
+The original equality check compares packed columns, so checking only
+decoded values would weaken it. The directory scan observes the
+extrema of the mark words and ranks. The links permute the marked
+positions, since each cycle links every mark to its predecessor. Their
+extrema must therefore be the least and greatest marked positions.
+Require each column's base to equal its minimum and its width to be
+the bit length of maximum minus minimum. Empty columns have zero
+base and width. Require zero unused high bits in the last word. A
+decoded value that wrapped on addition would be below the base, which
+these checked minima exclude. These conditions force the same lengths,
+metadata and bits as repacking all three arrays.
+
+**Costs.** Let K count slots in cycles of length greater than 16 and
+P be packed data bytes in the three sample columns, excluding headers.
+The builder reads C+K direct entries, first for marking and then once
+per long-cycle arc to create each link. It drops the visited vector
+after marking. The raw mark words, prefixes and predecessors then
+coexist with the three packed outputs and require 16W+8M+P temporary
+vector bytes. The walk uses 8W visited bytes and constant additional
+state. It reads C direct entries and 2W+3M packed sample entries. A
+short-cycle permutation with M=K=0 therefore incurs 2W additional
+packed accesses. For sparse samples the read direction depends on
+cycle lengths and column widths. The packed counters omit raw vector
+traffic, whole-vector equality and the constant header and final-word
+padding checks. They do not predict elapsed time by themselves.
+
+These workspace costs apply to the sample proof alone. It finishes
+before the incidence proof, so their requested vector lengths should
+be combined by maximum when assessing phase overlap. Other metadata
+checks, the resident relation, allocation slack, the input window
+and caller state remain additional charges. `Certificate::samples`
+reports the selected check, M, P and requested workspace for these
+global tables. `None` means a different decoder was used.
+
+**Tests.** Enumerate all maps through five slots with an additional
+out-of-domain destination. Compare the new and rebuilt tables on
+interleaved cycles of lengths 1 through 130, including both sides
+of the threshold. Flip every bit individually in four serialized
+sample tables, including headers and padding. Also reject a valid
+decoded mask in a wider encoding and a superfluous short-cycle mark.
+Compare exact packed accesses to an independent enumeration of the
+C+2W+3M expected entries. Round-trip all routings and both proof modes
+with interrupted, short reads.
+
+```sh
+"$OUT/open" stream-ready "$IMAGE"
+"$OUT/open" walk-ready "$IMAGE"
+"$OUT/open" walk-smaller-spo "$SPO" "$IMAGE" 268435456
+```
+
+The `walk-` commands use the same buffered reader as `stream-`.
+The suffix selects the incidence check or the combined SPO route.
+
+A standalone structure check initially found a shallow packed module
+after introducing the canonical-encoding predicate. The reader now
+owns the entire column framing and allocation operation. A caller no
+longer reads column headers through the packed value type.
+
+```text
+before    layout → Column::read → image header primitives and word arrays
+after     layout → Image::column → checked header, size, input and allocation
+                   Column       → value access and canonical range check
+```
+
+**Independent panel.** Reuse the exact three opening-control images
+and one pinned scale image. Keep the incidence method fixed. Compare
+preloaded rebuilding, buffered rebuilding, buffered walking and
+buffered walking followed by exact blocked SPO replay. The last arm
+also checks the prior scale replay counters. The Python verifier reads
+column descriptors and the mark bitmap independently. Given n values
+of width b>0, the number of crossings is the count of strict interior
+64-bit boundaries minus the boundaries aligned to a value. Thus, for
+n>0, one complete pass charges
+
+    8 [ 2n + floor((nb−1)/64) − floor((n−1)/(64/gcd(b,64))) ].
+
+A zero-width column costs 8n. Add the exact mark and rank reads at
+each word index i weighted by its bit population. This predicts the
+walk's packed read bytes without using the direct permutation values,
+sampled predecessor values or Rust's traversal order. Cross-check the
+boundary arithmetic for widths 0 through 64 by enumerating individual
+reads at seven lengths.
+
+```sh
+python3 -B study/fixtures/scans/walk.py "$OUT/walk-panel.jsonl" --exe "$OUT/open"
+python3 -B study/fixtures/scans/walk.py "$OUT/walk-large.jsonl" --exe "$OUT/open" --large --image "$IMAGE" --rows "$SPO"
+```

@@ -1,7 +1,11 @@
 //! Pack the same reverse-oriented image from one sorted input pass.
 //! Only local slots, not triples, accompany labels through the global sort.
 mod boundary;
+mod migrate;
+pub use migrate::{MigrationWork, PageWork};
 mod spool;
+#[cfg(feature = "footprint")]
+pub mod traffic;
 use super::{
     grammar, incidence,
     packed::{Column, Writer},
@@ -30,6 +34,8 @@ pub struct BuildWork {
     pub predicates: usize,
     pub sorted_runs: usize,
     pub spill_bytes: u64,
+    #[cfg(feature = "footprint")]
+    pub replay: [traffic::Counts; 2],
 }
 
 struct Batches<'a> {

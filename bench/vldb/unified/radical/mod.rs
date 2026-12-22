@@ -2,14 +2,17 @@
 //! One label = (predicate, object). Its owner rules form an antichain
 //! of subject intervals. The incidence can use one map or a mirrored pair.
 mod access;
-mod cycle;
+#[cfg(feature = "footprint")]
+mod diagnostics;
 mod grammar;
 mod incidence;
 pub use grammar::Shape;
-pub use incidence::Routing;
+pub use incidence::{
+    Certificate, CycleCheck, Routing, SampleAudit, ScanMethod, ScanWork, Validation,
+};
 mod packed;
 #[cfg(feature = "footprint")]
-pub use packed::footprint::Lines;
+pub use diagnostics::Lines;
 pub mod reach;
 mod rect;
 pub use rect::{Cover, GeometryWork, JointGoal, JointReport, Probe, Workload};
@@ -19,7 +22,7 @@ pub mod stream;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use grammar::stride::{Order as SubjectOrder, Series};
-use packed::{invalid, Column};
+use packed::{invalid, Column, Image};
 use spans::Spans;
 use std::io;
 use std::ops::Range;
@@ -229,6 +232,16 @@ impl Relation {
         self.body()
             .inspect(16 + 8 * u64::from(self.stride().is_some()), read)
     }
+    /// Streaming line-fill model for one packed-image operation. The
+    /// optional auxiliary channels are used by a full SPO sweep only.
+    #[cfg(feature = "footprint")]
+    pub fn cache_model<R>(
+        &self,
+        read: impl FnOnce(&mut Work) -> R,
+    ) -> (R, Work, [diagnostics::cache::Counts; 4]) {
+        self.body()
+            .trace(16 + 8 * u64::from(self.stride().is_some()), read)
+    }
     /// End at the logical owner or receiver group, including rank lookup.
     #[cfg(feature = "footprint")]
     pub fn incidence_probe(&self, post: bool, i: usize, w: &mut Work) -> usize {
@@ -270,30 +283,81 @@ impl Relation {
     /// Same checks as Index::open. Report the transition from reading
     /// columns and checking permutation shortcuts to verifying the relation.
     pub fn open_observed(mut image: &[u8], before_validate: impl FnOnce()) -> io::Result<Self> {
-        let (kind, image_tail) = image
-            .strip_prefix(b"TLRA")
-            .and_then(|x| x.split_first())
-            .ok_or_else(invalid)?;
-        let [left, right, version, rest @ ..] = image_tail else {
+        let len = image.len() as u64;
+        let relation = Self::decode_image(Image::new(&mut image, len), CycleCheck::Rebuild)?;
+        before_validate();
+        relation.validate()?;
+        Ok(relation)
+    }
+
+    /// Check the same wire invariants using an alternative certificate
+    /// on ordinary reverse images. Unsupported layouts retain the original
+    /// validator. The returned method records the actual choice.
+    pub fn open_checked(mut image: &[u8], method: Validation) -> io::Result<(Self, Certificate)> {
+        let len = image.len() as u64;
+        Self::open_reader(&mut image, len, method)
+    }
+
+    /// Consume one complete image without allocating a second image-sized
+    /// buffer. The byte length should come from the backing file. Requires
+    /// EOF after the image, checks all columns and retains them in memory.
+    pub fn open_reader(
+        source: &mut dyn io::Read,
+        len: u64,
+        method: Validation,
+    ) -> io::Result<(Self, Certificate)> {
+        Self::open_reader_with(source, len, method, CycleCheck::Rebuild)
+    }
+
+    /// Select a separate proof for globally sampled permutations.
+    /// Grid and mirrored incidence retain their own decoding checks.
+    pub fn open_reader_with(
+        source: &mut dyn io::Read,
+        len: u64,
+        method: Validation,
+        check: CycleCheck,
+    ) -> io::Result<(Self, Certificate)> {
+        let image = Image::new(source, len);
+        #[cfg(feature = "footprint")]
+        let (relation, mut receipt) = {
+            let (decoded, parse) = diagnostics::count(|| Self::decode_image(image, check));
+            let relation = decoded?;
+            let (result, check) = diagnostics::count(|| relation.validate_using(method));
+            let mut receipt = result?;
+            receipt.decode_bytes = parse;
+            receipt.check_bytes = check;
+            (relation, receipt)
+        };
+        #[cfg(not(feature = "footprint"))]
+        let (relation, mut receipt) = {
+            let relation = Self::decode_image(image, check)?;
+            let receipt = relation.validate_using(method)?;
+            (relation, receipt)
+        };
+        receipt.samples = relation.mapping.samples(check);
+        Ok((relation, receipt))
+    }
+
+    fn decode_image(mut image: Image<'_>, check: CycleCheck) -> io::Result<Self> {
+        let [b'T', b'L', b'R', b'A', kind, left, right, version] = image.fixed::<8>()? else {
             return Err(invalid());
         };
-        if !(b'1'..=b'8').contains(version) {
+        if !(b'1'..=b'8').contains(&version) {
             return Err(invalid());
         }
-        let code = *version - b'1';
+        let code = version - b'1';
         let mode = if code >= 6 {
             Routing::Grid
         } else {
             [Routing::Mirrored, Routing::Forward, Routing::Reverse][(code % 3) as usize]
         };
-        image = rest;
-        let total = packed::integer(&mut image)?;
-        let stride = if matches!(*kind, b'P' | b'Q') {
-            Some(usize::try_from(packed::integer(&mut image)?).map_err(|_| invalid())?)
+        let total = image.integer()?;
+        let stride = if matches!(kind, b'P' | b'Q') {
+            Some(usize::try_from(image.integer()?).map_err(|_| invalid())?)
         } else {
             None
         };
-        let mut read = || Column::read(&mut image);
+        let mut read = || image.column();
         let subjects = read()?;
         let starts = read()?;
         let lengths = read()?;
@@ -303,7 +367,7 @@ impl Relation {
         let direct = read()?;
         let mut relation = Self {
             layout: match stride {
-                Some(d) => SubjectOrder::from_stride(subjects.len(), d, *kind == b'Q')
+                Some(d) => SubjectOrder::from_stride(subjects.len(), d, kind == b'Q')
                     .ok_or_else(invalid)?,
                 None => SubjectOrder::default(),
             },
@@ -315,12 +379,12 @@ impl Relation {
             ranges: Spans::open(starts, lengths, read()?, matches!(code, 3..=5 | 7)),
             reversed: read()?,
             by_subject: read()?,
-            mapping: incidence::Map::read(mode, direct, &mut image)?,
+            mapping: incidence::Map::read(mode, direct, &mut image, check)?,
             receivers: match kind {
                 b'D' | b'P' | b'Q' => Spans::build(&[], &[]),
                 b'X' | b'Y' => {
-                    let mut next = || Column::read(&mut image);
-                    let groups = Spans::open(next()?, next()?, next()?, *kind == b'Y');
+                    let mut next = || image.column();
+                    let groups = Spans::open(next()?, next()?, next()?, kind == b'Y');
                     if groups.implicit() {
                         return Err(invalid());
                     }
@@ -329,19 +393,19 @@ impl Relation {
                 _ => return Err(invalid()),
             },
         };
-        relation.ranges.read_directory(*left, &mut image)?;
-        relation.receivers.read_directory(*right, &mut image)?;
-        if !image.is_empty() {
-            return Err(invalid());
-        }
-        before_validate();
-        relation.validate()?;
+        relation.ranges.read_directory(left, &mut image)?;
+        relation.receivers.read_directory(right, &mut image)?;
+        image.finish()?;
         Ok(relation)
     }
 
     /// Verify boundaries, nesting, the two incidence views and set semantics.
     /// No edge expansion is needed for a shared run.
     fn validate(&self) -> io::Result<()> {
+        self.validate_using(Validation::Original).map(drop)
+    }
+
+    fn validate_using(&self, method: Validation) -> io::Result<Certificate> {
         let mut w = Work::default();
         let (s, t, c) = (self.subjects.len(), self.p.len(), self.mapping.len());
         if self.by_subject.len() == 0
@@ -371,10 +435,6 @@ impl Relation {
             .validate(s, self.heads(), &self.ranges, &mut w)?;
         let groups = self.by_label.len() - 1;
         self.receivers.validate(t, groups)?;
-        let mut cursors: Vec<_> = (0..self.heads())
-            .map(|h| run(&self.by_subject, h, &mut w))
-            .collect();
-        let mut total = 0u64;
         let mut last = None;
         for i in 0..t {
             if i > 0 && self.pair(i - 1, &mut w) >= self.pair(i, &mut w) {
@@ -390,6 +450,26 @@ impl Relation {
             }
             last = Some([b, a]);
         }
+        if method != Validation::Original
+            && matches!(self.mapping.routing(), Routing::Reverse)
+            && self.stride().is_none()
+            && self.receivers.implicit()
+            && c <= u32::MAX as usize
+            && usize::BITS >= 64
+        {
+            return self.mapping.certify(
+                method,
+                &self.by_subject,
+                &self.by_label,
+                &self.ranges,
+                self.total,
+            );
+        }
+        let before = w.read_bytes;
+        let mut cursors: Vec<_> = (0..self.heads())
+            .map(|h| run(&self.by_subject, h, &mut w))
+            .collect();
+        let mut total = 0u64;
         for i in 0..groups {
             let width = self.receivers.span(i, &mut w).len() as u64;
             let mut posting = grammar::stride::Posting::new(self.layout, s);
@@ -411,7 +491,12 @@ impl Relation {
         if total != self.total {
             return Err(invalid());
         }
-        Ok(())
+        Ok(Certificate {
+            workspace: self.heads() * size_of::<Range<usize>>(),
+            owner_checks: c,
+            incidence_bytes: w.read_bytes - before,
+            ..Certificate::default()
+        })
     }
 }
 

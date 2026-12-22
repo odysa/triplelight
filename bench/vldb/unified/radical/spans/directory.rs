@@ -1,6 +1,6 @@
 //! Translate between a logical identifier and a group of consecutive
 //! equal-width intervals. The interval itself lives in the span catalog.
-use super::super::packed::{invalid, Column};
+use super::super::packed::{invalid, Column, Image};
 use crate::contract::Work;
 use std::{io, ops::Range};
 
@@ -69,18 +69,18 @@ impl Directory {
         }
     }
 
-    pub fn read(code: u8, input: &mut &[u8]) -> io::Result<Option<Self>> {
+    pub fn read(code: u8, input: &mut Image<'_>) -> io::Result<Option<Self>> {
         if code == b'0' {
             return Ok(None);
         }
         if !matches!(code, b'1' | b'2') {
             return Err(invalid());
         }
-        let limits = Column::read(input)?;
+        let limits = input.column()?;
         let rank = if code == b'2' {
             Some(Rank {
-                words: Column::read(input)?,
-                prior: Column::read(input)?,
+                words: input.column()?,
+                prior: input.column()?,
             })
         } else {
             None

@@ -1,10 +1,8 @@
 //! Stable crossing of two local permutations. The merge sees posting
 //! offsets in order and gives the matching arbitrary subject-local slot.
 mod directory;
-use super::super::{
-    cycle::Shortcuts,
-    packed::{invalid, Body, Column, Scatter},
-};
+use super::super::packed::{invalid, Body, Column, Image, Scatter};
+use super::cycle::Shortcuts;
 use crate::contract::Work;
 use directory::{Directory, Marks, Shape};
 use std::io;
@@ -121,7 +119,7 @@ impl Side {
         body.navigation([bits, rank]);
         body.replicas([links]);
     }
-    fn read(input: &mut &[u8], data: &Column, shape: Shape) -> io::Result<Self> {
+    fn read(input: &mut Image<'_>, data: &Column, shape: Shape) -> io::Result<Self> {
         Ok(Self {
             directory: Directory::read(input, shape)?,
             links: Shortcuts::read_blocked(input, data, shape.width())?,
@@ -164,8 +162,8 @@ impl Grid {
         self.rows.register(body, false);
         self.columns.register(body, true);
     }
-    pub fn read(input: &mut &[u8], direct: &Column) -> io::Result<Self> {
-        let other = Column::read(input)?;
+    pub fn read(input: &mut Image<'_>, direct: &Column) -> io::Result<Self> {
+        let other = input.column()?;
         if other.len() != direct.len() {
             return Err(invalid());
         }

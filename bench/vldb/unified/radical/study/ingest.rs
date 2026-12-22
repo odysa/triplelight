@@ -6,9 +6,9 @@ pub mod contract;
 pub mod radical;
 
 use contract::{Index, Triple, Work, ORDERS};
-use radical::{Relation, Routing, Shape};
+use radical::{CycleCheck, Relation, Routing, ScanMethod, Shape, Validation};
 use std::fs::{File, OpenOptions};
-use std::io::{self, BufReader, BufWriter, Read, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::time::Instant;
 
 #[derive(Clone, Copy)]
@@ -75,20 +75,24 @@ fn number(s: &str) -> io::Result<u64> {
 
 fn input(kind: &str, source: &str) -> io::Result<Box<dyn Iterator<Item = io::Result<Triple>>>> {
     if kind == "file" {
-        let file = File::open(source)?;
-        let bytes = file.metadata()?.len();
-        if bytes % 24 != 0 {
-            return Err(io::Error::other("truncated SPO record"));
-        }
-        let mut file = BufReader::new(file);
-        Ok(Box::new((0..bytes / 24).map(move |_| {
-            let mut row = [0; 3];
-            for id in &mut row {
-                let mut v = [0; 8];
-                file.read_exact(&mut v)?;
-                *id = u64::from_le_bytes(v);
+        let source: Box<dyn Read> = if source == "-" {
+            Box::new(io::stdin().lock())
+        } else {
+            Box::new(File::open(source)?)
+        };
+        let mut input = BufReader::with_capacity(24 * 4096, source);
+        Ok(Box::new(std::iter::from_fn(move || {
+            match input.fill_buf() {
+                Err(e) => return Some(Err(e)),
+                Ok([]) => return None,
+                Ok(_) => {}
             }
-            Ok(row)
+            let mut bytes = [0u8; 24];
+            Some(input.read_exact(&mut bytes).map(|()| {
+                std::array::from_fn(|i| {
+                    u64::from_le_bytes(bytes[8 * i..8 * (i + 1)].try_into().unwrap())
+                })
+            }))
         })))
     } else {
         let graph = Pattern::parse(kind)?;
@@ -134,31 +138,289 @@ fn verify(kind: &str, source: &str, path: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// Explicit, separately charged fixture preparation. Existing POS sources
+/// skip this stage. The converter itself has no access to this allocation.
+fn prepare(kind: &str, source: &str, path: &str) -> io::Result<()> {
+    let mut rows = input(kind, source)?.collect::<io::Result<Vec<_>>>()?;
+    assert!(rows.is_sorted());
+    for row in &mut rows {
+        row.rotate_left(1);
+    }
+    rows.sort_unstable();
+    let mut file = BufWriter::new(File::create_new(path)?);
+    for id in rows.iter().flatten() {
+        file.write_all(&id.to_le_bytes())?;
+    }
+    file.flush()?;
+    file.get_ref().sync_data()?;
+    println!(
+        "sorted_rows={} ordered_bytes={}",
+        rows.len(),
+        file.get_ref().metadata()?.len()
+    );
+    Ok(())
+}
+
+/// Compare the reconstructed graph to an independent canonical stream
+/// without retaining all source rows or relying on a hash collision bound.
+fn verify_spo(db: Relation, kind: &str, source: &str, mode: &str, budget: usize) -> io::Result<()> {
+    let mut last = None;
+    let mut rows = input(kind, source)?.filter(|item| {
+        let Ok(row) = item else {
+            return true;
+        };
+        if last == Some(*row) {
+            return false;
+        }
+        last = Some(*row);
+        true
+    });
+    let mut verdict = Ok(());
+    let mut first = None;
+    let mut compare = |row| {
+        first.get_or_insert(row);
+        verdict = match rows.next() {
+            Some(Err(e)) => Err(e),
+            Some(Ok(expected)) if expected == row => Ok(()),
+            _ => Err(io::Error::other("SPO disagreement")),
+        };
+        verdict.is_ok()
+    };
+    let mut scan = |w: &mut Work| {
+        let method = match mode {
+            "blocks-spo" => ScanMethod::Blocks,
+            "scatter-spo" => ScanMethod::Scatter,
+            "smaller-spo" => ScanMethod::Smaller,
+            _ => {
+                db.visit(ORDERS[0], &[], 0, None, w, &mut compare);
+                return Ok(None);
+            }
+        };
+        db.try_scan_spo(method, budget, w, &mut compare)
+            .map(Some)
+            .ok_or_else(|| io::Error::other("SPO sweep declined"))
+    };
+    let mut w = Work::default();
+    #[cfg(feature = "footprint")]
+    let stats = if mode == "verify-spo" {
+        scan(&mut w)?
+    } else {
+        let (value, work, observed) = db.cache_model(scan);
+        w = work;
+        for (name, lines) in ["image", "slots", "heads", "links"]
+            .into_iter()
+            .zip(observed)
+        {
+            println!(
+                "{name}_refs={} {name}_lines={} {name}_32k={} {name}_2m={}",
+                lines.references, lines.sequential_lines, lines.misses_32k, lines.misses_2m
+            );
+        }
+        value?
+    };
+    #[cfg(not(feature = "footprint"))]
+    let stats = scan(&mut w)?;
+    if let Some(stats) = stats {
+        println!("blocks={} preflight={} reserved={} bound={} peak={} placed={} scheduled={} end_reloads={} slot_reloads={} first_bytes={} complete={}",
+        usize::from(stats.blocks), stats.preflight_bytes, stats.reserved_bytes,stats.carry_bound,stats.max_live,
+        stats.placed,stats.scheduled,stats.end_reloads,stats.slot_reloads,stats.first_read_bytes.unwrap_or(0),usize::from(stats.complete));
+    } else if mode == "cycle-spo" {
+        let mut initial = Work::default();
+        assert_eq!(db.seek(ORDERS[0], &[], 0, &mut initial), first);
+        println!(
+            "first_bytes={} first_buffered={} first_sorted={}",
+            initial.read_bytes, initial.buffered, initial.sorted
+        );
+    }
+    if mode != "verify-spo" {
+        println!("buffered={} sorted={}", w.buffered, w.sorted);
+    }
+    verdict?;
+    if rows.next().transpose()?.is_some() {
+        return Err(io::Error::other("trailing SPO records"));
+    }
+    println!(
+        "verified=1 distinct={} read_bytes={}",
+        w.decoded, w.read_bytes
+    );
+    Ok(())
+}
+
+fn checked(mode: &str, path: &str) -> io::Result<Relation> {
+    let (source, policy) = mode
+        .split_once('-')
+        .ok_or_else(|| io::Error::other("unknown validation mode"))?;
+    let method = match policy {
+        "original" => Validation::Original,
+        "heads" => Validation::Heads,
+        "ready" => Validation::Ready,
+        "smaller" => Validation::Smaller,
+        _ => return Err(io::Error::other("unknown validation mode")),
+    };
+    let wall = Instant::now();
+    let ((db, receipt), input_bytes, window, open_ns) = match source {
+        "open" => {
+            let image = std::fs::read(path)?;
+            let len = image.len() as u64;
+            let start = Instant::now();
+            (
+                Relation::open_checked(&image, method)?,
+                len,
+                len,
+                start.elapsed().as_nanos(),
+            )
+        }
+        "stream" | "walk" => {
+            let check = if source == "walk" {
+                CycleCheck::Walk
+            } else {
+                CycleCheck::Rebuild
+            };
+            let file = File::open(path)?;
+            let len = file.metadata()?.len();
+            let window = 64 << 10;
+            let mut input = BufReader::with_capacity(window, file);
+            (
+                Relation::open_reader_with(&mut input, len, method, check)?,
+                len,
+                window as u64,
+                wall.elapsed().as_nanos(),
+            )
+        }
+        _ => return Err(io::Error::other("unknown validation source")),
+    };
+    let file_ns = wall.elapsed().as_nanos();
+    println!("input_bytes={input_bytes} window={window} file_ns={file_ns}");
+    if let Some(audit) = receipt.samples {
+        println!(
+            "walk={} samples={} sample_bytes={} cycle_workspace={}",
+            usize::from(audit.method == CycleCheck::Walk),
+            audit.count,
+            audit.packed_bytes,
+            audit.workspace
+        );
+    }
+    let [heads, labels, tokens] = db.incidence_dimensions();
+    let n = db.count(ORDERS[0], &[], &mut Work::default());
+    let choice = match receipt.method {
+        Validation::Original => 0,
+        Validation::Heads => 1,
+        Validation::Ready => 2,
+        Validation::Smaller => unreachable!(),
+    };
+    println!("choice={choice} heads={heads} labels={labels} tokens={tokens} rows={n} open_ns={open_ns} workspace={} probes={} incidence_bytes={}",receipt.workspace,receipt.owner_checks,receipt.incidence_bytes);
+    #[cfg(feature = "footprint")]
+    println!(
+        "decode_bytes={} check_bytes={}",
+        receipt.decode_bytes, receipt.check_bytes
+    );
+    Ok(db)
+}
+
 fn main() -> io::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
-    let [mode, kind, source, block, scratch, output] = args.as_slice() else {
+    if let [mode, path] = args.as_slice() {
+        return checked(mode, path).map(drop);
+    }
+    if let [mode, source, image, rest @ ..] = args.as_slice() {
+        if let Some((phase, route)) = mode
+            .split_once('-')
+            .filter(|(phase, _)| matches!(*phase, "ready" | "stream" | "walk"))
+        {
+            let open = match phase {
+                "walk" => "walk-ready",
+                "stream" => "stream-ready",
+                _ => "open-ready",
+            };
+            let budget = match (route, rest) {
+                ("verify-spo", []) => 0,
+                ("blocks-spo" | "scatter-spo" | "smaller-spo", []) => 256 << 20,
+                ("blocks-spo" | "scatter-spo" | "smaller-spo", [bytes]) => {
+                    bytes.parse().map_err(io::Error::other)?
+                }
+                _ => {
+                    return Err(io::Error::other(
+                        "open and verify SPO IMAGE with optional SCAN_BYTES only for sweeps",
+                    ))
+                }
+            };
+            return verify_spo(checked(open, image)?, "file", source, route, budget);
+        }
+    }
+    let [mode, kind, source, block, scratch, output, options @ ..] = args.as_slice() else {
         return Err(io::Error::other(
-            "carry|grid|cut|whole|verify GRAPH|file N|SPO.bin BLOCK SPILL IMAGE",
+            "carry|grid|journal|pages|cut|whole|pair|native|prepare|verify|verify-spo|cycle-spo|blocks-spo|scatter-spo|smaller-spo GRAPH|file N|SPO.bin BLOCK SPILL|POS.bin IMAGE [MAX_LABELS]",
         ));
     };
-    if mode == "verify" {
-        return verify(kind, source, output);
+    let label_limit = match (mode.as_str(), options) {
+        ("journal", [limit]) => limit.parse::<usize>().map_err(io::Error::other)?,
+        ("journal", _) => {
+            return Err(io::Error::other(
+                "journal requires the maximum distinct label count",
+            ))
+        }
+        (_, []) => 0,
+        _ => return Err(io::Error::other("unexpected extra arguments")),
+    };
+    match mode.as_str() {
+        "verify" => return verify(kind, source, output),
+        "verify-spo" | "cycle-spo" | "blocks-spo" | "scatter-spo" | "smaller-spo" => {
+            return verify_spo(
+                Relation::open(&std::fs::read(output)?)?,
+                kind,
+                source,
+                mode,
+                256 << 20,
+            )
+        }
+        "prepare" => return prepare(kind, source, output),
+        _ => {}
     }
     let block = block.parse::<usize>().map_err(io::Error::other)?;
     let begin = Instant::now();
     let rows = input(kind, source)?;
     let (db, work) = match mode.as_str() {
+        "native" | "pair" => {
+            if source == "-" && scratch == "-" {
+                return Err(io::Error::other("two streams need separate inputs"));
+            }
+            let pos = input("file", scratch)?.map(|item| {
+                item.map(|mut row| {
+                    if mode == "native" {
+                        row.rotate_right(1);
+                    }
+                    row
+                })
+            });
+            let (db, w) = Relation::migrate(rows, pos, block)?;
+            println!("pos_source={} rank_bytes={} lookup_bytes={} label_mask_bytes={} largest_star={} largest_bucket={}",w.pos_source,w.rank_bytes,w.lookup_bytes,w.label_mask_bytes,w.largest_star,w.largest_bucket);
+            (db, Some(w.counts))
+        }
         "whole" => {
             let rows = rows.collect::<io::Result<Vec<_>>>()?;
             (Relation::routed(&rows, Shape::Runs, Routing::Reverse), None)
         }
-        "cut" | "carry" | "grid" => {
+        "cut" | "carry" | "grid" | "journal" | "pages" => {
             let mut file = OpenOptions::new()
                 .create_new(true)
                 .read(true)
                 .write(true)
                 .open(scratch)?;
-            let (db, w) = if mode == "grid" {
+            let (db, w) = if mode == "pages" {
+                let (db, w) = Relation::paged(rows, &mut file, block)?;
+                println!("pages={} windows={} decoded={} refills={} sections={} mixed={} blocks={} indirect={} shifts={}", w.pages,w.windows,w.decoded,w.refills,w.sections,w.mixed,w.blocks,w.indirect,w.shifts);
+                println!("label_mask_bytes={}", w.label_mask_bytes);
+                #[cfg(feature = "footprint")]
+                for (name, data) in ["block", "shift"].into_iter().zip(w.lookups) {
+                    println!(
+                        "{name}_words={} {name}_lines={} {name}_32k={} {name}_2m={}",
+                        data.references, data.sequential_lines, data.misses_32k, data.misses_2m
+                    );
+                }
+                (db, w.counts)
+            } else if mode == "journal" {
+                Relation::journaled(rows, &mut file, block, label_limit)?
+            } else if mode == "grid" {
                 Relation::streamed_grid(rows, &mut file, block, true)?
             } else {
                 Relation::streamed(rows, &mut file, block, mode == "carry")?
@@ -185,6 +447,15 @@ fn main() -> io::Result<()> {
     println!("rows={n} bytes={bytes} payload={} navigation={} replicas={} framing={} build_ns={build_ns} write_ns={write_ns}",size.payload,size.navigation,size.replicas,size.framing);
     if let Some(w) = work {
         assert_eq!(w.distinct, n);
+        #[cfg(feature = "footprint")]
+        if mode == "journal" {
+            for (name, data) in ["cursor", "slot"].into_iter().zip(w.replay) {
+                println!(
+                    "{name}_words={} {name}_lines={} {name}_32k={} {name}_2m={}",
+                    data.references, data.sequential_lines, data.misses_32k, data.misses_2m
+                );
+            }
+        }
         println!("source={} subjects={} batches={} giants={} tokens={} extensions={} patches={} heads={} labels={} predicates={} runs={} spill={}",w.source,w.subjects,w.batches,w.giant_stars,w.tokens,w.extensions,w.patched_slots,w.heads,w.labels,w.predicates,w.sorted_runs,w.spill_bytes);
     }
     Ok(())

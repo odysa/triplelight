@@ -1,5 +1,13 @@
 use super::*;
 
+fn reopen(mut bytes: &[u8], direct: &Column) -> io::Result<Grid> {
+    let len = bytes.len() as u64;
+    let mut input = Image::new(&mut bytes, len);
+    let grid = Grid::read(&mut input, direct)?;
+    input.finish()?;
+    Ok(grid)
+}
+
 fn check(order: &[usize]) {
     let mut builder = Builder::new(order.len());
     for &i in order {
@@ -10,9 +18,7 @@ fn check(order: &[usize]) {
     grid.register(&mut body);
     let mut bytes = vec![];
     body.write(&mut bytes).unwrap();
-    let mut input = bytes.as_slice();
-    let read = Grid::read(&mut input, &source).unwrap();
-    assert!(input.is_empty());
+    let read = reopen(&bytes, &source).unwrap();
     let mut w = Work::default();
     for (j, &i) in order.iter().enumerate() {
         assert_eq!(grid.local(&source, j, &mut w), i);
@@ -86,11 +92,10 @@ fn malformed_placements_decline_and_reopened_columns_are_verified() {
     let mut bytes = Vec::new();
     body.write(&mut bytes).unwrap();
     for i in 0..bytes.len() {
-        let mut input = &bytes[..i];
-        assert!(Grid::read(&mut input, &direct).is_err());
+        assert!(reopen(&bytes[..i], &direct).is_err());
     }
     // Change one destination residual without adjusting the other
     // occurrences in its local permutation.
     bytes[17] ^= 1;
-    assert!(Grid::read(&mut bytes.as_slice(), &direct).is_err());
+    assert!(reopen(&bytes, &direct).is_err());
 }

@@ -1,6 +1,8 @@
 //! Diagnostic-only observation of nominal packed reads. Addresses
 //! remain local to this thread and are discarded before returning.
+pub(super) mod cache;
 use crate::contract::Work;
+use cache::{Counts, Tracker};
 use std::{cell::RefCell, collections::BTreeMap};
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -16,6 +18,9 @@ struct Trace {
     offsets: BTreeMap<usize, u64>,
     wire: Vec<u64>,
     heap: Vec<u64>,
+    tables: Option<[Tracker; 4]>,
+    reads: u64,
+    count_only: bool,
 }
 thread_local! {
     static TRACE:RefCell<Option<Trace>>= const { RefCell::new(None) };
@@ -32,11 +37,87 @@ impl Drop for Clear {
 pub(super) fn record<T>(column: &T, offset: u64, word: &u64) {
     TRACE.with(|cell| {
         if let Some(trace) = cell.borrow_mut().as_mut() {
+            if trace.count_only {
+                trace.reads += 1;
+                return;
+            }
             let key = column as *const T as usize;
-            trace.wire.push(trace.offsets[&key] + offset);
-            trace.heap.push(word as *const u64 as usize as u64);
+            let source = trace.offsets[&key] + offset;
+            if let Some(tables) = &mut trace.tables {
+                trace.reads += 1;
+                tables[0].touch(source as usize / 8);
+                if source % 64 > 56 {
+                    tables[0].touch((source as usize + 7) / 8);
+                }
+            } else {
+                trace.wire.push(source);
+                trace.heap.push(word as *const u64 as usize as u64);
+            }
         }
     });
+}
+
+/// Opening can build and discard intermediate columns. Count nominal
+/// packed reads without requiring a serialized address for each one.
+pub(super) fn count<R>(action: impl FnOnce() -> R) -> (R, u64) {
+    TRACE.with(|state| {
+        let mut guard = state.borrow_mut();
+        assert!(guard.is_none(), "nested address trace");
+        *guard = Some(Trace {
+            count_only: true,
+            ..Trace::default()
+        });
+    });
+    let _cleanup = Clear;
+    let value = action();
+    let trace = TRACE.with(|state| state.take().unwrap());
+    (value, 8 * trace.reads)
+}
+
+/// Three optional caller arrays modeled independently of packed wire reads.
+/// No tag vectors are allocated for ordinary, unobserved calls.
+pub(crate) fn arrays(lengths: [usize; 3]) {
+    TRACE.with(|state| {
+        if let Some(trace) = state.borrow_mut().as_mut() {
+            if let Some(tables) = &mut trace.tables {
+                for (slot, n) in tables[1..].iter_mut().zip(lengths) {
+                    *slot = Tracker::new(n);
+                }
+            }
+        }
+    })
+}
+
+pub(crate) fn access(table: usize, word: usize) {
+    TRACE.with(|state| {
+        if let Some(trace) = state.borrow_mut().as_mut() {
+            if let Some(tables) = &mut trace.tables {
+                tables[table + 1].touch(word);
+            }
+        }
+    })
+}
+
+pub(super) fn trace<R>(
+    positions: impl Iterator<Item = (usize, u64)>,
+    bytes: usize,
+    read: impl FnOnce(&mut Work) -> R,
+) -> (R, Work, [Counts; 4]) {
+    TRACE.with(|state| {
+        let mut guard = state.borrow_mut();
+        assert!(guard.is_none(), "nested address trace");
+        *guard = Some(Trace {
+            offsets: positions.collect(),
+            tables: Some([bytes, 0, 0, 0].map(Tracker::new)),
+            ..Trace::default()
+        });
+    });
+    let _cleanup = Clear;
+    let mut w = Work::default();
+    let value = read(&mut w);
+    let trace = TRACE.with(|state| state.take().unwrap());
+    assert_eq!(8 * trace.reads, w.read_bytes);
+    (value, w, trace.tables.unwrap().map(Tracker::finish))
 }
 
 /// Sorted byte starts allow counting both blocks when an eight-byte

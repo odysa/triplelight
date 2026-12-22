@@ -1,9 +1,15 @@
 //! Two views of the same incidence between production heads and labels.
 //! For a single mapping, recover group IDs from slot boundaries.
+mod cycle;
 mod grid;
-use super::cycle::Shortcuts;
-use super::packed::{invalid, Body, Column, Writer};
+mod proof;
+pub use proof::{Certificate, Validation};
+mod scan;
+use super::packed::{invalid, Body, Column, Image, Writer};
 use crate::contract::Work;
+use cycle::Shortcuts;
+pub use cycle::{CycleCheck, SampleAudit};
+pub use scan::{ScanMethod, ScanWork};
 use std::io;
 
 #[derive(Clone, Copy, Debug)]
@@ -188,17 +194,29 @@ impl Map {
         }
     }
 
-    pub fn read(mode: Routing, direct: Column, input: &mut &[u8]) -> io::Result<Self> {
+    pub fn samples(&self, check: CycleCheck) -> Option<SampleAudit> {
+        match &self.lookup {
+            Lookup::Forward(table) | Lookup::Reverse(table) => Some(table.receipt(check)),
+            Lookup::Mirrored(_) | Lookup::Grid(_) => None,
+        }
+    }
+
+    pub fn read(
+        mode: Routing,
+        direct: Column,
+        input: &mut Image<'_>,
+        check: CycleCheck,
+    ) -> io::Result<Self> {
         let lookup = match mode {
             Routing::Mirrored => {
-                let inverse = Column::read(input)?;
+                let inverse = input.column()?;
                 if inverse.len() != direct.len() {
                     return Err(invalid());
                 }
                 Lookup::Mirrored(inverse)
             }
-            Routing::Forward => Lookup::Forward(Shortcuts::read(input, &direct)?),
-            Routing::Reverse => Lookup::Reverse(Shortcuts::read(input, &direct)?),
+            Routing::Forward => Lookup::Forward(Shortcuts::read(input, &direct, check)?),
+            Routing::Reverse => Lookup::Reverse(Shortcuts::read(input, &direct, check)?),
             Routing::Grid => Lookup::Grid(Box::new(grid::Grid::read(input, &direct)?)),
         };
         Ok(Self { direct, lookup })

@@ -1,20 +1,16 @@
 //! Immutable packed columns. The header in the relation describes each column,
 //! so even a constant column occupies its base, length and width on disk.
 #[cfg(feature = "footprint")]
-pub(super) mod footprint;
+use super::diagnostics as footprint;
 use crate::contract::{Size, Work};
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
+mod reader;
+pub(super) use reader::Image;
 
 pub(super) const HEADER: u64 = 17;
 
 pub(super) fn invalid() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, "invalid subject grammar")
-}
-
-pub(super) fn integer(input: &mut &[u8]) -> io::Result<u64> {
-    let mut bytes = [0; 8];
-    input.read_exact(&mut bytes)?;
-    Ok(u64::from_le_bytes(bytes))
 }
 
 #[derive(PartialEq)]
@@ -137,6 +133,23 @@ impl Column {
     pub fn bytes(&self) -> u64 {
         8 * self.words.len() as u64
     }
+    /// Given independently checked extrema, accept exactly the width,
+    /// base and zero padding produced by Column::new. Empty columns
+    /// always use base zero and width zero.
+    pub fn canonical(&self, minimum: u64, maximum: u64) -> bool {
+        if self.len == 0 {
+            return self.base == 0 && self.width == 0;
+        }
+        let Some(range) = maximum.checked_sub(minimum) else {
+            return false;
+        };
+        let width = (64 - range.leading_zeros()) as usize;
+        let end = (self.len % 64) * self.width % 64;
+        self.base == minimum
+            && self.width == width
+            && (end == 0 || self.words.last().is_some_and(|word| word >> end == 0))
+    }
+
     pub fn get(&self, i: usize, work: &mut Work) -> u64 {
         assert!(i < self.len);
         // Meter every inspected base and every packed word, counting rereads.
@@ -173,29 +186,6 @@ impl Column {
         }
         Ok(())
     }
-    pub fn read(input: &mut &[u8]) -> io::Result<Self> {
-        let len = usize::try_from(integer(input)?).map_err(|_| invalid())?;
-        let base = integer(input)?;
-        let mut width = [0];
-        input.read_exact(&mut width)?;
-        let width = width[0] as usize;
-        if width > 64 {
-            return Err(invalid());
-        }
-        let count = len.checked_mul(width).ok_or_else(invalid)?.div_ceil(64);
-        if count > input.len() / 8 {
-            return Err(invalid());
-        }
-        let words = (0..count)
-            .map(|_| integer(input))
-            .collect::<io::Result<_>>()?;
-        Ok(Self {
-            len,
-            base,
-            width,
-            words,
-        })
-    }
 }
 
 /// The serialized order and accounting come from the same registrations.
@@ -229,17 +219,33 @@ impl<'a> Body<'a> {
         self.size
     }
     #[cfg(feature = "footprint")]
-    pub fn inspect<R>(
-        self,
-        mut offset: u64,
-        read: impl FnOnce(&mut Work) -> R,
-    ) -> (R, Work, footprint::Lines) {
-        let positions = self.columns.into_iter().map(|c| {
+    fn positions(self, mut offset: u64) -> impl Iterator<Item = (usize, u64)> + 'a {
+        self.columns.into_iter().map(move |c| {
             let start = offset;
             offset += HEADER + c.bytes();
             (c as *const Column as usize, start)
-        });
-        footprint::measure(positions, read)
+        })
+    }
+    #[cfg(feature = "footprint")]
+    pub fn inspect<R>(
+        self,
+        offset: u64,
+        read: impl FnOnce(&mut Work) -> R,
+    ) -> (R, Work, footprint::Lines) {
+        footprint::measure(self.positions(offset), read)
+    }
+    #[cfg(feature = "footprint")]
+    pub fn trace<R>(
+        self,
+        offset: u64,
+        read: impl FnOnce(&mut Work) -> R,
+    ) -> (R, Work, [footprint::cache::Counts; 4]) {
+        let len = offset
+            + self.size.framing
+            + self.size.navigation
+            + self.size.payload
+            + self.size.replicas;
+        footprint::trace(self.positions(offset), len as usize, read)
     }
     pub fn write(self, out: &mut dyn Write) -> io::Result<()> {
         for col in self.columns {

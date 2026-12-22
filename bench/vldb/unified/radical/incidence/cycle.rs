@@ -1,7 +1,9 @@
 //! Cycle shortcuts for inverse permutation queries, following Munro et al.
 //! A shortcut goes back to the previous marked position on the same cycle.
-use super::packed::{invalid, Column, Writer};
+mod audit;
+use super::super::packed::{invalid, Column, Image, Writer};
 use crate::contract::Work;
+pub use audit::{CycleCheck, SampleAudit};
 use std::io;
 
 const STRIDE: usize = 16;
@@ -135,7 +137,11 @@ impl Shortcuts {
         })
     }
 
-    pub fn read_blocked(input: &mut &[u8], permutation: &Column, size: usize) -> io::Result<Self> {
+    pub fn read_blocked(
+        input: &mut Image<'_>,
+        permutation: &Column,
+        size: usize,
+    ) -> io::Result<Self> {
         let table = Self::decode(input)?;
         let n = permutation.len().div_ceil(64);
         if table.marked.len() != n || table.prefix.len() != n {
@@ -198,17 +204,22 @@ impl Shortcuts {
         [&self.marked, &self.prefix, &self.previous]
     }
 
-    fn decode(input: &mut &[u8]) -> io::Result<Self> {
+    fn decode(input: &mut Image<'_>) -> io::Result<Self> {
         Ok(Self {
-            marked: Column::read(input)?,
-            prefix: Column::read(input)?,
-            previous: Column::read(input)?,
+            marked: input.column()?,
+            prefix: input.column()?,
+            previous: input.column()?,
         })
     }
-    pub fn read(input: &mut &[u8], perm: &Column) -> io::Result<Self> {
+    pub fn read(input: &mut Image<'_>, perm: &Column, check: CycleCheck) -> io::Result<Self> {
         let result = Self::decode(input)?;
-        if result != Self::build(perm)? {
-            return Err(invalid());
+        match check {
+            CycleCheck::Rebuild => {
+                if result != Self::build(perm)? {
+                    return Err(invalid());
+                }
+            }
+            CycleCheck::Walk => result.verify(perm)?,
         }
         Ok(result)
     }
@@ -269,8 +280,18 @@ mod tests {
         for c in table.columns() {
             c.write(&mut image).unwrap()
         }
-        assert!(Shortcuts::read(&mut image.as_slice(), &perm).is_ok());
+        assert!(Shortcuts::read(
+            &mut Image::new(&mut image.as_slice(), image.len() as u64),
+            &perm,
+            CycleCheck::Rebuild
+        )
+        .is_ok());
         image[8] ^= 1;
-        assert!(Shortcuts::read(&mut image.as_slice(), &perm).is_err());
+        assert!(Shortcuts::read(
+            &mut Image::new(&mut image.as_slice(), image.len() as u64),
+            &perm,
+            CycleCheck::Rebuild
+        )
+        .is_err());
     }
 }
