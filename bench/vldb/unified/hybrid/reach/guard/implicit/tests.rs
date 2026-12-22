@@ -21,7 +21,7 @@ fn every_pause_matches_explicit_cut_across_lists() {
     let a = factor.roster();
     for initial in 0..64u32 {
         for seq in 0..1024u32 {
-            let mut implicit = Implicit {
+            let mut implicit = Implicit::<u32> {
                 seen: initial,
                 ..Default::default()
             };
@@ -41,7 +41,7 @@ fn every_pause_matches_explicit_cut_across_lists() {
                         seen |= 1 << k;
                         look.issued += 1;
                     }
-                    assert_eq!(implicit.last, id);
+                    assert_eq!(implicit.deadline, id);
                     assert_eq!(u128::from(implicit.seen), seen);
                     assert_eq!(u128::from(implicit.seen & !implicit.flags), prior);
                     assert_eq!(stats.selection.lookup, look);
@@ -71,7 +71,7 @@ fn aliases_advance_literal_only_and_cannot_spend_a_bit() {
     cursor
         .arrive(factor.roster(), 100, &mut budget, &mut stats)
         .unwrap();
-    assert!(!cursor.has(deadline, &discovery, &mut stats));
+    assert!(!cursor.has(deadline, &discovery, None, &mut stats));
     let alias = Hit {
         id: 350,
         reached: Some(100),
@@ -80,8 +80,8 @@ fn aliases_advance_literal_only_and_cannot_spend_a_bit() {
     cursor
         .register(&alias, deadline, &discovery, &mut budget, &mut stats)
         .unwrap();
-    assert!(cursor.has(deadline, &discovery, &mut stats));
-    assert_eq!((cursor.seen, cursor.flags, cursor.last), (1, 1, 350));
+    assert!(cursor.has(deadline, &discovery, None, &mut stats));
+    assert_eq!((cursor.seen, cursor.flags, cursor.deadline), (1, 1, 350));
     cursor
         .arrive(factor.roster(), 375, &mut budget, &mut stats)
         .unwrap();
@@ -90,9 +90,9 @@ fn aliases_advance_literal_only_and_cannot_spend_a_bit() {
         (lookup.comparisons, lookup.probes, lookup.issued),
         (3, 1, 1)
     );
-    assert_eq!((cursor.seen, cursor.flags, cursor.last), (1, 7, 375));
+    assert_eq!((cursor.seen, cursor.flags, cursor.deadline), (1, 7, 375));
     cursor.end();
-    assert!(cursor.has(deadline, &discovery, &mut stats));
+    assert!(cursor.has(deadline, &discovery, None, &mut stats));
     assert_eq!(stats.selection.comparisons, 2);
 }
 
@@ -107,7 +107,10 @@ fn charge_failure_leaves_empty_suffix_and_literal_uncommitted() {
         c.arrive(factor.roster(), 127, &mut budget, &mut stats),
         Err(Failure::Budget)
     );
-    assert_eq!((u128::from(c.seen), u128::from(c.flags), c.last), (0, 0, 0));
+    assert_eq!(
+        (u128::from(c.seen), u128::from(c.flags), c.deadline),
+        (0, 0, 0)
+    );
     budget.limit = 2;
     c.arrive(factor.roster(), 127, &mut budget, &mut stats)
         .unwrap();

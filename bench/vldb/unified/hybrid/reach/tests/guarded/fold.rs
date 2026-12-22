@@ -1,6 +1,6 @@
 use super::*;
 
-const ARMS: [Guard; 9] = [
+const ARMS: [Guard; 10] = [
     Guard::Narrow,
     Guard::Fold,
     Guard::Combined,
@@ -10,6 +10,7 @@ const ARMS: [Guard; 9] = [
     Guard::Finger,
     Guard::Small,
     Guard::Implicit,
+    Guard::Borrowed,
 ];
 
 pub(super) fn same_steps(old: &Stats, new: &Stats) {
@@ -116,6 +117,7 @@ fn an_unreachable_overflow_must_not_disappear_in_the_skipped_suffix() {
         Guard::Finger,
         Guard::Small,
         Guard::Implicit,
+        Guard::Borrowed,
     ] {
         let nav = select(&db, Projection::Marks).guard(mode);
         let mut stats = Stats::default();
@@ -175,6 +177,7 @@ fn rank_127_and_a_wide_opposite_factor() {
                     Guard::Finger,
                     Guard::Small,
                     Guard::Implicit,
+                    Guard::Borrowed,
                 ] {
                     let nav = select(&db, Projection::Raw).guard(arm);
                     let mut now = Stats::default();
@@ -223,6 +226,7 @@ fn alias_of_an_unrelated_owner_must_cross_a_demanded_threshold() {
         Guard::Finger,
         Guard::Small,
         Guard::Implicit,
+        Guard::Borrowed,
     ] {
         let mut now = Stats::default();
         let nav = select(&db, Projection::Marks).guard(arm);
@@ -251,6 +255,7 @@ fn two_terms_fit_the_last_owner_without_sharing_a_cut() {
             Guard::Finger,
             Guard::Small,
             Guard::Implicit,
+            Guard::Borrowed,
         ] {
             let nav = select(&db, Projection::Marks).guard(arm);
             let mut stats = Stats::default();
@@ -272,6 +277,17 @@ fn two_terms_fit_the_last_owner_without_sharing_a_cut() {
                 assert_eq!(
                     s.cursor_extra,
                     if (18..=129).contains(&last) { 48 } else { 16 }
+                );
+            }
+            if arm == Guard::Borrowed {
+                assert_eq!(
+                    s.cursor_extra,
+                    match last {
+                        0..=33 => 8,
+                        34..=65 => 16,
+                        66..=129 => 32,
+                        _ => 16,
+                    }
                 );
             }
             if arm == Guard::Implicit {

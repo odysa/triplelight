@@ -17,10 +17,10 @@ impl Stats {
     }
 }
 
-struct Cursor<D> {
+struct Cursor<D: Evidence> {
     order: Order,
     todo: VecDeque<Key>,
-    current: Option<Row>,
+    current: Option<Row<D::State>>,
     discovered: Discovery,
     reached: D,
 }
@@ -77,7 +77,12 @@ impl<D: Evidence> Cursor<D> {
     }
 
     fn arrived(&self, target: Endpoint<'_>, stats: &mut Stats) -> bool {
-        self.reached.has(target, &self.discovered, stats)
+        self.reached.has(
+            target,
+            &self.discovered,
+            self.current.as_ref().and_then(Row::cut),
+            stats,
+        )
     }
 
     fn decision(&self, target: Endpoint<'_>, stats: &mut Stats) -> Option<bool> {
@@ -158,7 +163,7 @@ impl Cursor<Direct> {
     }
 }
 
-pub(super) struct Searches<D = Direct> {
+pub(super) struct Searches<D: Evidence = Direct> {
     predicate: u64,
     schedule: Schedule,
     forward: HashMap<Key, Cursor<D>>,
@@ -343,4 +348,46 @@ impl Searches<Direct> {
         cursor.release(budget, stats);
         Ok(true)
     }
+}
+
+#[cfg(all(test, target_pointer_width = "64"))]
+#[test]
+fn pause_and_register_layout_in_a_live_frontier() {
+    use super::guard::{Borrowed, Horizon, Implicit, Lanes};
+    use std::mem::size_of;
+    fn sizes<D: Evidence>() -> [usize; 6] {
+        [
+            size_of::<D>(),
+            size_of::<D::State>(),
+            size_of::<Row<D::State>>(),
+            size_of::<Option<Row<D::State>>>(),
+            size_of::<Cursor<D>>(),
+            size_of::<(Key, Cursor<D>)>(),
+        ]
+    }
+    let stored = [
+        sizes::<Implicit<u32>>(),
+        sizes::<Implicit<u64>>(),
+        sizes::<Implicit<Lanes>>(),
+    ];
+    let shared = [
+        sizes::<Implicit<u32, Borrowed>>(),
+        sizes::<Implicit<u64, Borrowed>>(),
+        sizes::<Implicit<Lanes, Borrowed>>(),
+    ];
+    let wide = sizes::<Horizon<true>>();
+    println!("direct, pause, row, optional row, cursor, map entry");
+    println!("stored {stored:?} shared {shared:?} fallback {wide:?}");
+    for ((a, b), bytes) in stored.into_iter().zip(shared).zip([8, 16, 32]) {
+        assert_eq!((b[0], b[1]), (bytes, 40));
+        assert_eq!(a[0], b[0] + 8);
+        assert_eq!(a[1], 48);
+        for i in 2..=3 {
+            assert!(b[i] <= a[i]);
+        }
+        for i in 4..=5 {
+            assert!(b[i] < a[i]);
+        }
+    }
+    assert_eq!((wide[0], wide[1]), (64, 48));
 }

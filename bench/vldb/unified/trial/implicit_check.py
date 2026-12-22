@@ -1,11 +1,11 @@
 """Check charged implicit headers at every width transition on a two-hop product."""
 
+import argparse
 import json
 import os
 from pathlib import Path
 import struct
 import subprocess
-import sys
 
 import roles
 
@@ -28,7 +28,7 @@ def invariant(row):
     return copy
 
 
-def check(binary, root):
+def check(binary, root, guards=("small", "implicit")):
     root.mkdir()
     env = dict(
         os.environ,
@@ -56,7 +56,7 @@ def check(binary, root):
                 )
             for policy in ("Forward", "Reverse"):
                 common = None
-                for guard in ("small", "implicit"):
+                for guard in guards:
                     key = f"{image.name}.{policy}.{guard}"
                     request = root / (key + ".json")
                     job = dict(
@@ -98,4 +98,14 @@ def check(binary, root):
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]).resolve(), Path(sys.argv[2]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("worker", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--borrowed",
+        action="store_true",
+        help="pair the implicit guard with a deadline borrowed from its live row",
+    )
+    args = parser.parse_args()
+    pair = ("implicit", "borrowed") if args.borrowed else ("small", "implicit")
+    check(args.worker.resolve(), args.output, pair)
