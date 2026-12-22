@@ -163,7 +163,7 @@ fn visit(
         fallback,
     } = bill;
     println!(
-        r#"{{"index":{index},"plan":"{plan:?}","rows":{rows},"fold":{fold},"ns":{ns},"decoded":{decoded},"sorted":{sorted},"buffered":{buffered},"read_bytes":{read_bytes},"heads":{heads},"tails":{tails},"heap":{heap},"ties":{ties},"runs":{runs},"bursts":{bursts},"empty":{empty},"probes":{probes},"retired":{retired},"controls":{controls},"inspected":{inspected},"predicates":{predicates},"fallback":{fallback},"band_limit":{limit},"band_live":{live},"band_peak":{peak},"band_allocated":{allocated},"band_writes":{writes},"band_fallback":{band_fallback},"band_direct":{direct},"band_batches":{batches},"band_links":{links},"band_oversized":{oversized},"band_refused":{refused},"band_bits":{bits},"band_segments":{segments},"band_steps":{steps},"band_changes":{changes},"band_crossed":{crossed},"full_groups":{full_groups},"full_slots":{full_slots},"missing_groups":{missing_groups},"holes":{holes},"local_reads":{local_reads},"full_segments":{full_segments},"full_entries":{full_entries},"search_segments":{search_segments},"search_entries":{search_entries},"search_calls":{search_calls},"search_reads":{search_reads},"win_followers":{win_followers},"win_cells":{win_cells},"win_clusters":{win_clusters},"win_rows":{win_rows},"win_advances":{win_advances},"win_reads":{win_reads},"win_writes":{win_writes},"win_bytes":{win_bytes},"win_fixed":{win_fixed},"win_refused":{win_refused}}}"#,
+        r#"{{"index":{index},"plan":"{plan:?}","rows":{rows},"fold":{fold},"ns":{ns},"decoded":{decoded},"sorted":{sorted},"buffered":{buffered},"read_bytes":{read_bytes},"heads":{heads},"tails":{tails},"heap":{heap},"ties":{ties},"runs":{runs},"bursts":{bursts},"empty":{empty},"probes":{probes},"retired":{retired},"controls":{controls},"inspected":{inspected},"predicates":{predicates},"fallback":{fallback},"band_limit":{limit},"band_live":{live},"band_peak":{peak},"band_allocated":{allocated},"band_writes":{writes},"band_fallback":{band_fallback},"band_direct":{direct},"band_batches":{batches},"band_links":{links},"band_oversized":{oversized},"band_refused":{refused},"band_bits":{bits},"band_segments":{segments},"band_steps":{steps},"band_changes":{changes},"band_crossed":{crossed},"full_groups":{full_groups},"full_slots":{full_slots},"missing_groups":{missing_groups},"holes":{holes},"local_reads":{local_reads},"full_segments":{full_segments},"full_entries":{full_entries},"search_segments":{search_segments},"search_entries":{search_entries},"search_calls":{search_calls},"search_reads":{search_reads},"win_followers":{win_followers},"win_cells":{win_cells},"win_clusters":{win_clusters},"win_rows":{win_rows},"win_advances":{win_advances},"win_reads":{win_reads},"win_writes":{win_writes},"win_bytes":{win_bytes},"win_fixed":{win_fixed},"win_refused":{win_refused},"win_cached":{win_cached},"win_cached_rows":{win_cached_rows},"win_rebuilt":{win_rebuilt},"win_replayed":{win_replayed}}}"#,
         limit = space.limit,
         live = space.live,
         peak = space.peak,
@@ -201,6 +201,10 @@ fn visit(
         win_bytes = window.bytes,
         win_fixed = window.fixed,
         win_refused = window.refused,
+        win_cached = window.cached,
+        win_cached_rows = window.cached_rows,
+        win_rebuilt = window.rebuilt,
+        win_replayed = window.replayed,
     );
 }
 
@@ -258,12 +262,13 @@ pub(super) fn run(
     drop(image);
     let open_ns = start.elapsed().as_nanos();
     println!(r#"{{"read_ns":{read_ns},"open_ns":{open_ns},"bytes":{bytes}}}"#);
-    if matches!(mode, "proof" | "runs" | "dense" | "windows") {
+    if matches!(mode, "proof" | "runs" | "dense" | "windows" | "chains") {
         let plans: &[SweepPlan] = match mode {
             "proof" => &SweepPlan::ALL,
             "runs" => &SweepPlan::RUNS,
             "dense" => &SweepPlan::DENSE,
-            _ => &SweepPlan::WINDOWS,
+            "windows" => &SweepPlan::WINDOWS,
+            _ => &SweepPlan::CHAINS,
         };
         let source = args.next().unwrap();
         proof(&source, &relation, &queries, cap, plans);
@@ -278,6 +283,7 @@ pub(super) fn run(
             .chain(SweepPlan::RUNS)
             .chain(SweepPlan::DENSE)
             .chain(SweepPlan::WINDOWS)
+            .chain(SweepPlan::CHAINS)
             .find(|p| format!("{p:?}") == mode)
             .ok_or(io::ErrorKind::InvalidInput)?;
         for query in queries {
