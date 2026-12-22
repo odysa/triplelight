@@ -13,7 +13,49 @@ fn mismatch() -> io::Error {
     )
 }
 
+fn products(bytes: &[u8], rows: &[Triple]) -> io::Result<()> {
+    use crate::adaptive::{Delivery, Exchange, Totals};
+    let front = [0, 2].map(|side| {
+        let mut masks = BTreeMap::new();
+        for (i, row) in rows.iter().enumerate() {
+            *masks.entry(row[side]).or_insert(0u64) |= 1u64 << (i % 64);
+        }
+        masks
+    });
+    let active = front
+        .each_ref()
+        .map(|side| side.values().fold(0, |m, x| m | x));
+    let expected = [0, 1].map(|side| {
+        let mut product = BTreeMap::new();
+        for row in rows {
+            *product.entry(row[2 - 2 * side]).or_insert(0u64) |= front[side][&row[2 * side]];
+        }
+        product
+    });
+    for plan in [
+        Delivery::Events,
+        Delivery::Segments,
+        Delivery::Compact,
+        Delivery::Funded,
+    ] {
+        let mut out = Default::default();
+        let query = Exchange {
+            plan,
+            predicate: rows[0][1],
+            front: &front,
+            active,
+            out: &mut out,
+        };
+        Relation::transmit(bytes, query, &mut Work::default(), &mut Totals::default())?;
+        if out != expected {
+            return Err(mismatch());
+        }
+    }
+    Ok(())
+}
+
 fn check(bytes: &[u8], rows: &mut [Triple], work: &mut Work) -> io::Result<()> {
+    products(bytes, rows)?;
     let p = rows[0][1];
     let expected = [0, 2].map(|field| {
         let mut degrees = BTreeMap::new();

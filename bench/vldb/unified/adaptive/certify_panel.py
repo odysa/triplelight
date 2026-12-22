@@ -81,15 +81,31 @@ def payload(packet):
         struct.pack("<3Q",s,o,a*b) for s,a in packet["left"] for o,b in packet["right"])
 
 
+class Certification:
+    version=VERSION
+    layouts=PORTFOLIO
+    plans=PLANS
+    fixture=staticmethod(fixture)
+
+    def forecast(self,head,row,src,image,tree,request):
+        row["forecast"]=proof.compare(src,tree,head["cap"],request,row["arm"])
+
+
+def schedule(head,name):
+    plans=head["plans"]
+    return plans[name] if isinstance(plans,dict) else plans
+
+
 def agenda(head):
     for case in head["data"]:
-        for name in PORTFOLIO:
+        for name in head["portfolio"]:
             yield case,name,"build",None
-            for index,method in enumerate(PLANS):
+            for index,method in enumerate(schedule(head,name)):
                 yield case,name,method,index
 
 
-def measure(args):
+def measure(args,study=None):
+    study=study or Certification()
     source=args.input.resolve(strict=True)
     exe=args.binary.resolve(strict=True)
     def guard():
@@ -109,11 +125,12 @@ def measure(args):
         for case in args.cases:
             folder=tmp/case
             folder.mkdir()
-            paths[case],meta[case]=fixture(case,source,folder)
+            paths[case],meta[case]=study.fixture(case,source,folder)
             require(k<meta[case]["rows"]<=1_000_000,"expected multiple strips within pilot limit")
         files=[*ROOT.rglob("*.rs"),*ROOT.glob("*.py"),
                *(ROOT.parent/(f+".rs") for f in ["contract","operations","permutations"])]
-        head=dict(format=VERSION,portfolio=PORTFOLIO,plans=PLANS,prices=args.prices,binary=disk.sha(exe),
+        head=dict(format=study.version,portfolio=study.layouts,plans=study.plans,
+                  prices=args.prices,binary=disk.sha(exe),
                   cap=k,data=meta,boot=panel.boot(),os=platform.system(),
                   kernel=platform.release(),machine=platform.machine(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
@@ -146,16 +163,16 @@ def measure(args):
                     require(expected==image.read_bytes(),"different stored directory")
                     row["model"]=operation
                     del expected
-                    row["forecast"]=proof.compare(src,tree,k,request,name)
+                    study.forecast(head,row,src,image,tree,request)
                     row["trace_sha256"]=disk.sha(queries)
                 else:
                     row.update(attempt(image,"reach_"+task,queries))
-                    if index==len(PLANS)-1:
+                    if index==len(schedule(head,name))-1:
                         row["image_sha256"]=disk.sha(image)
                         row["trace_sha256"]=disk.sha(queries)
                         image.unlink()
                         spill.unlink()
-                        if name==PORTFOLIO[-1]:
+                        if name==head["portfolio"][-1]:
                             del tree,request
                 require(row["status"]==0 and not row["timeout"],"diagnostic failed")
             except Exception as error:
@@ -183,13 +200,16 @@ def validate_packet(case,data,p):
 
 def verify(row,build,accepted,mass):
     forecast=build["forecast"]
-    event,*rounds=row["events"]
     expected=forecast["methods"][row["task"]]
+    return verify_steps(row,expected,forecast["oracle"]["optimum"],accepted,mass)
+
+
+def verify_steps(row,expected,optimum,accepted,mass):
+    event,*rounds=row["events"]
     screen_panel.same(event,expected["summary"],expected["summary"])
     for actual,want in zip(rounds,expected["rounds"],strict=True):
         require(actual==want,f"round {actual} vs {want}")
     require(event["accepted"]==accepted and event["mass"]==mass,"different weighted answer")
-    optimum=forecast["oracle"]["optimum"]
     require(optimum<=event["layers"]==2*sum(len(r["selected"]) for r in rounds)<=2*optimum,
             "layer optimum")
     require(event["rounds"]==len(rounds) and 28+sum(r["bytes"] for r in rounds)==
@@ -266,14 +286,14 @@ def replay(path):
                    times=[prev["ns"],event["ns"]],**fixed)
 
 
-def main():
-    flags=argparse.ArgumentParser(description=__doc__)
+def arguments(description,cases):
+    flags=argparse.ArgumentParser(description=description)
     flags.add_argument("ledger",type=Path)
     flags.add_argument("--binary",type=Path)
     flags.add_argument("--input",type=Path)
     flags.add_argument("--cap",type=int,default=256)
     flags.add_argument("--prices",nargs=4,type=int,default=[1]*4)
-    flags.add_argument("--cases",nargs="+",choices=CASES,default=["dense","almost","hub"])
+    flags.add_argument("--cases",nargs="+",choices=cases,default=["dense","almost","hub"])
     flags.add_argument("--deadline",type=float,default=120.0)
     flags.add_argument("--reserve-gib",type=int,default=15)
     flags.add_argument("--replay",action="store_true")
@@ -282,6 +302,12 @@ def main():
         require(args.input and args.binary and 0<args.cap<=256 and
                 len(set(args.cases))==len(args.cases) and all(0<=n<65536 for n in args.prices),
                 "expected binary, input and valid parameters")
+    return args
+
+
+def main():
+    args=arguments(__doc__,CASES)
+    if not args.replay:
         measure(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))
 

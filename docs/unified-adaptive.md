@@ -12846,3 +12846,232 @@ do
     python3 -B "$d/certify_panel.py" "$file" --replay
 done
 ```
+
+## Revision 53. Two Boolean transfers from one occurrence order
+
+A surviving fragment may store a sequence
+of neighboring values attached to ordered
+lists. The old traversal first rebuilt
+the opposing dictionary and rank planes.
+A Boolean product can instead consume
+physical events, even if the stored order
+cuts a list into several monotone pieces.
+The question is how much reuse survives
+without transposing, sorting or keeping
+an output buffer for every local endpoint.
+
+```text
+Before
+  One surviving leaf → restore every compressed fragment
+    → derive ranks and the opposing index for occurrences
+    → forward and reverse neighbor queries
+    → OR into the two layer outputs
+
+After
+  Same leaf → validate each predicate and column
+    ├─ ordinary matrix → existing directional queries
+    └─ occurrence → align owner boundaries and carrier values
+         → contract both run partitions during validation
+         → optional mask table on carrier codes
+         → OR each nonempty run into the same layer outputs
+```
+
+[Buluç et al.](https://www.fftw.org/~athena/papers/csb.pdf#page=1)
+support direct and transposed products on
+compressed sparse blocks. [Kozický and Šimeček](https://doi.org/10.1002/cpe.6236)
+compute both in one operation with compressed
+row and column indices. [CSR5](https://arxiv.org/pdf/1503.05032#page=2)
+uses segmented reduction. These are
+precedents for combining directions and
+reusing run boundaries. This study tests
+a more specific property. A placement
+chosen for byte count and ordered prefixes
+also bounds the number of repeated frontier
+lookups. We can derive that bound from the
+existing occurrence descriptor and decide
+before reading its codes whether to keep
+query-local lane masks. No claim of priority
+or general matrix-product speedup follows.
+
+### Paired run partitions
+
+Consider one matching fragment of n distinct
+edges. The [reader](../bench/vldb/unified/adaptive/packed/messages.rs)
+has two streams. Each owner label a occurs
+in one contiguous interval. A carrier b may
+start several runs, where a run means a
+maximal consecutive interval of *equal*
+labels. A repeated carrier can cross owner
+boundaries. A change of both labels can
+happen at the same position. The owner
+direction can be either subject or object.
+
+Let M be the number of owners and R the
+number of carrier runs. The intersection
+of any owner interval and carrier run has
+size at most one, since the edge set is
+distinct. Each of the n−1 gaps has a change
+on at least one side. Therefore
+
+```text
+n+1 ≤ M+R ≤ 2n.
+```
+
+The lower limit is attained when every
+gap changes just one side. The upper is
+attained when both labels change each
+time. With a copy bitmap, R is exactly
+the number of transmitted literals. A
+validated bitmap marks every continuation
+and no change. Without one, R ≥ n−M+1
+even if equal labels occur consecutively.
+No sorting or trial probe is required for
+either bound.
+
+The [product](../bench/vldb/unified/adaptive/query/reach/transmit.rs)
+keeps two live records. Each holds an
+endpoint, its active input mask and an
+initially empty OR result. When a label
+changes, send its accumulated mask to the
+opposite direction's output at that label,
+if nonzero. Begin the next record with one
+frontier lookup. At every slot OR each
+record's input into the other's accumulator.
+Flush both records at the end. Each slot
+contributes exactly once to each directional
+union. Separate runs with a repeated
+destination commute because publication
+is also OR. Thus the method gives the two
+Boolean products before the layer's
+duplicate handling, including cycles.
+
+The algorithm visits every selected event
+and charges one decoded pair for it, even
+for a double miss. It allocates no edge
+array or inverse for occurrence fields.
+A skipped predicate is still validated.
+The validation result precedes publication
+of any answer to the caller. A malformed
+leaf aborts the query and discards private
+layer maps. Ordinary matrix fragments retain
+their original neighbor path. Their matching
+pairs are charged separately. Preceding
+directory actions are unchanged.
+
+### When a temporary table pays for itself
+
+For the active roots on the carrier side,
+let A be the bit mask selected by layer
+matching. All frontier masks are subsets
+of A. For nonzero A remove its trailing
+zero bits and call the result B. Choose
+the smallest byte width w for which
+
+```text
+B < 256^w − 1.
+```
+
+This reserves all-ones for a missing entry
+and leaves zero available for a known miss.
+If all 64 roots are active, or none is
+active, the [table](../bench/vldb/unified/adaptive/query/reach/transmit/table.rs)
+is disabled. Otherwise 1 ≤ w ≤ 8. No root
+renumbering is needed. A touched entry
+recovers its original lane positions by a
+single left shift.
+
+Use d classes for the carrier. A private
+dictionary supplies its exact length. For
+a raw displacement of width b ≤ 8, take
+d = 2^b. Reject larger raw widths. Let q
+be the number of distinct classes accessed,
+with q ≤ d. A table lives only through
+this fragment and needs dw ≤ 2,048 bytes.
+It keeps no reverse links or output masks.
+Each run reads a table word. On first
+touch, read the original frontier record
+and fill the slot. No other global lookup
+of that carrier in this fragment is needed,
+even if the original lookup missed.
+
+For this diagnostic one probe or update
+of a map with a 64-bit key and value
+costs 16 logical bytes. A failed lookup
+has the same charge. Tree comparisons and
+cache-line transfers are outside this model.
+Carrier lookup costs without and with
+the table, including its writes, are
+
+```text
+direct     = 16R
+with table = wR + 16q + w(d+q).
+```
+
+Let H be the literal count if copy marks
+are present, or n−M+1 otherwise. The funded
+plan admits a table only when
+
+```text
+(16−w)H ≥ (16+2w)d.
+```
+
+Substituting q ≤ d and H ≤ R proves
+`with table ≤ direct`. Owner and publication
+charges do not change. This is a per-fragment
+bound against segmented lookup. It does not
+compare arithmetic, time, branch prediction,
+allocator behavior or the previous inverse
+reader. The compact plan takes every eligible
+table, so the cost of bypassing
+this test is observable. The event control
+starts two records per slot. Segmentation
+never increases its lookup or publication
+count. The maximum savings without the
+table are n−1 probes per fragment. Thus
+run contraction alone cannot reduce endpoint
+lookups below linear in n.
+
+### Implementation and independent checks
+
+The raw command `reach_neighbors` keeps
+the previous inverse path. Append `+events`,
+`+segments`, `+compact` or `+funded` to
+select direct transfer. These suffixes also
+work on the five directory strategies of
+revision 52. The [driver](../bench/vldb/unified/adaptive/transmit_panel.py)
+tests plain bounds and the Best directory
+with bounds, rejection and sibling proofs.
+It mirrors each schedule in the same file.
+The local read counter includes map probes,
+map updates for events, table reads and the
+existing physical field charges. Table
+writes are reported separately. Inverse
+queries retain their original accounting.
+For example, the new streaming fragment
+loop charges a 12-byte predicate/count
+header instead of the prior predicate
+lookup. A query with one ordinary matrix
+can differ by five logical bytes per leaf
+even when no occurrence code is present.
+
+The [replay](../bench/vldb/unified/adaptive/transmit_check.py)
+prices ordinary versus event ownership in
+both directions, reconstructs every private
+support and ordered carrier sequence from
+raw SPO, and checks the resulting fields
+against the file. For each predicted strip
+visit it forms the two run partitions
+independently, counts nonempty contributions
+from the two frontiers, and prices all table
+accesses. The event and grouped paths must
+have identical local costs after removing
+their explicit map and table charges. Every
+activation and read schedule must match the
+inverse path. The [bounded tests](../bench/vldb/unified/adaptive/query/reach/transmit/tests.rs)
+include both owners, three-by-three relations
+with encodable event columns, shifted and
+full lane masks, nonempty and empty probes,
+linked and literal carriers and malformed
+trailing fragments. All four paths also
+run through the existing [conformance
+check](../bench/vldb/unified/adaptive/leaf_check.rs).

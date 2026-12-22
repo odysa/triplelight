@@ -5,7 +5,7 @@ mod cache;
 mod certificate;
 use super::{Archive, Entry, Span, Traffic};
 use crate::{
-    adaptive::{Expansion, Flow},
+    adaptive::{Delivery, Exchange, Expansion, Flow, Relation, Totals},
     contract::Work,
 };
 pub(crate) use cache::{retained, Account, Billing, Epoch, Tariff};
@@ -45,6 +45,7 @@ pub(crate) struct Proofs {
     pub(crate) rounds: Vec<Round>,
     pub(crate) flow: Flow,
     pub(crate) claims: Claims,
+    pub(crate) transmission: Totals,
 }
 
 struct Direction {
@@ -225,7 +226,14 @@ impl Demands {
         used
     }
 
-    fn take(&mut self, search: Search, active: [u64; 2], round: &mut Round, w: &mut Work) -> Layer {
+    fn take(
+        &mut self,
+        search: Search,
+        active: [u64; 2],
+        round: &mut Round,
+        delivery: Option<Delivery>,
+        w: &mut Work,
+    ) -> Layer {
         let frontier = std::array::from_fn(|side| self.directions[side].take(active[side], w));
         round.frontier = frontier.each_ref().map(Frontier::len);
         round.positions = frontier
@@ -233,6 +241,8 @@ impl Demands {
             .map(|f| f.values().map(|m| u64::from(m.count_ones())).sum());
         Layer {
             search,
+            active,
+            delivery,
             frontier,
             output: Default::default(),
         }
@@ -263,6 +273,8 @@ impl Demands {
 
 struct Layer {
     search: Search,
+    active: [u64; 2],
+    delivery: Option<Delivery>,
     frontier: [Frontier; 2],
     output: [Frontier; 2],
 }
@@ -291,6 +303,22 @@ impl Layer {
             return Ok(());
         }
         if span.height == 0 {
+            if let Some(plan) = self.delivery {
+                let bytes = archive.image(span, t)?;
+                let request = Exchange {
+                    plan,
+                    predicate: self.search.predicate,
+                    active: self.active,
+                    front: &self.frontier,
+                    out: &mut self.output,
+                };
+                return Relation::transmit(
+                    &bytes,
+                    request,
+                    &mut t.local,
+                    &mut transcript.transmission,
+                );
+            }
             let leaf = archive.leaf(span, t)?;
             leaf.expand(
                 self.search.predicate,
@@ -322,7 +350,7 @@ pub(crate) fn reach<R: Read + Seek>(
     pairs: &[[u64; 2]],
     t: &mut Traffic,
 ) -> io::Result<Proofs> {
-    proved(archive, search, pairs, Propagation::Bounds, t)
+    proved(archive, search, pairs, Propagation::Bounds, None, t)
 }
 
 pub(crate) fn proved<R: Read + Seek>(
@@ -330,8 +358,15 @@ pub(crate) fn proved<R: Read + Seek>(
     search: Search,
     pairs: &[[u64; 2]],
     plan: Propagation,
+    delivery: Option<Delivery>,
     t: &mut Traffic,
 ) -> io::Result<Proofs> {
+    if delivery.is_some() && search.expansion != Expansion::Neighbors {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "direct transfer requires neighbor expansion",
+        ));
+    }
     let mut demands = Demands::new(pairs, search.star, &mut t.local)?;
     let mut result = Proofs::default();
     loop {
@@ -340,7 +375,7 @@ pub(crate) fn proved<R: Read + Seek>(
         if round.selected.is_empty() {
             break;
         }
-        let mut layer = demands.take(search, active, &mut round, &mut t.local);
+        let mut layer = demands.take(search, active, &mut round, delivery, &mut t.local);
         let before = (t.directory + t.images, t.leaves, t.schedule.directory_calls);
         layer.visit(archive, archive.root, t, &mut result, plan, 0)?;
         // Include positive returns to already seen vertices before duplicate

@@ -5,7 +5,7 @@ mod aggregate;
 mod fixture;
 mod reach;
 pub(crate) use aggregate::Owners;
-pub(crate) use reach::{Access, Registry, Residency, Stored};
+pub(crate) use reach::{Access, Delivery, Exchange, Registry, Residency, Stored, Totals};
 mod scan;
 pub(crate) use scan::OrderedRequest;
 mod tail;

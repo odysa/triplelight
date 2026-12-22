@@ -500,7 +500,9 @@ fn main() {
     let data = args.next().unwrap();
     let arm = args.next().unwrap();
     if matches!(
-        arm.as_str(),
+        arm.split_once('+')
+            .filter(|(base, _)| base.starts_with("reach_"))
+            .map_or(arm.as_str(), |(base, _)| base),
         "reach_neighbors"
             | "reach_reject"
             | "reach_occupied"

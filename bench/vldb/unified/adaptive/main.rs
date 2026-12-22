@@ -200,6 +200,23 @@ fn main() {
         loaded.expand(0, &frontier, mode, &mut work, &mut cost, &mut discovered);
         assert_eq!(discovered, [[(u64::MAX, 1)].into(), [(1, 2)].into()]);
     }
+    for plan in [
+        adaptive::Delivery::Events,
+        adaptive::Delivery::Segments,
+        adaptive::Delivery::Compact,
+        adaptive::Delivery::Funded,
+    ] {
+        let mut out = Default::default();
+        let request = adaptive::Exchange {
+            plan,
+            predicate: 0,
+            front: &frontier,
+            active: [1, 2],
+            out: &mut out,
+        };
+        Relation::transmit(&bytes, request, &mut work, &mut adaptive::Totals::default()).unwrap();
+        assert_eq!(out, [[(u64::MAX, 1)].into(), [(1, 2)].into()]);
+    }
     for access in [
         adaptive::Access::Local,
         adaptive::Access::Handles,

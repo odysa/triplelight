@@ -3,8 +3,10 @@
 //! interval has zero-width gaps, including intervals ending at u64::MAX.
 mod axis;
 mod margins;
+mod messages;
 pub(super) use margins::{Cursor, Ordered, Window};
 pub(crate) use margins::{Grouping, Natural, RunOrder, Traversal};
+pub(super) use messages::Receiver;
 #[cfg(test)]
 mod tests;
 use super::image::{guard, Field, Input, Sink};
