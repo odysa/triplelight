@@ -162,7 +162,11 @@ impl Plan {
                 let leaves = *LEAVES.get_or_init(|| {
                     std::env::var("TL_SUCCINCT_MONOTONE_CENSUS").as_deref() == Ok("leaves")
                 });
-                let plan = Quote::new(index, leaves, w)?;
+                static SLAB: OnceLock<bool> = OnceLock::new();
+                let slab = *SLAB.get_or_init(|| {
+                    std::env::var("TL_SUCCINCT_MONOTONE_DIRECTORY").as_deref() == Ok("slab")
+                });
+                let plan = Quote::new(index, leaves, slab, w)?;
                 let slots = plan.slots(index);
                 quote = Some(plan);
                 slots
