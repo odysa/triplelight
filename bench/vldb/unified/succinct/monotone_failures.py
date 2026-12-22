@@ -9,7 +9,7 @@ from evidence import require
 from root_check import keys
 
 
-def replay(builder, driver, joint, direct=False, stream_owners=False, packed=False):
+def replay(builder, driver, joint, direct=False, stream_owners=False, packed=False, leaves=False):
     rows = sorted({(i,p,(i*11+j)%67) for i in range(701) for p in (1,21) for j in range(3)})
     n = len(rows)
     env = dict(TL_SUCCINCT_SWEEP="all", TL_SUCCINCT_FORK_SCAN="merge",
@@ -17,7 +17,9 @@ def replay(builder, driver, joint, direct=False, stream_owners=False, packed=Fal
                TL_SUCCINCT_SELECT="table", TL_SUCCINCT_MONOTONE="64")
     if joint:
         env.update(TL_SUCCINCT_MONOTONE_SUBTREE="once", TL_SUCCINCT_MONOTONE_ARENA="fit")
-    if direct or stream_owners or packed:
+    if leaves:
+        env.update(TL_SUCCINCT_MONOTONE_CENSUS="leaves")
+    if direct or stream_owners or packed or leaves:
         owner = "direct" if direct else "stream" if stream_owners else "packed"
         env.update(TL_SUCCINCT_MONOTONE_FRONTIER="split", TL_SUCCINCT_MONOTONE_OWNERS=owner)
     with tempfile.TemporaryDirectory() as tmp:
@@ -59,5 +61,7 @@ if __name__ == "__main__":
     mode.add_argument("--direct",action="store_true")
     mode.add_argument("--stream-owners",action="store_true")
     mode.add_argument("--packed",action="store_true")
+    mode.add_argument("--leaves",action="store_true")
     options = parser.parse_args()
-    replay(options.stream,options.driver,options.joint,options.direct,options.stream_owners,options.packed)
+    replay(options.stream,options.driver,options.joint,options.direct,options.stream_owners,options.packed,
+           options.leaves)
