@@ -8735,3 +8735,1073 @@ oracle when replaying any earlier large image.
 bash legacy_03.sh "$INTEGRATED_READER" > "$OUT/legacy_03.txt"
 cmp "$OUT/legacy_03.txt" results/monotone-a93/legacy_03.txt
 ```
+
+## A94. A bounded switch from ordered lists to dense subtrees
+
+A93's suffix arena can sit idle for an entire projected
+tree. For a prefix with one very popular predicate,
+sorting owners at every lower wavelet split can also
+consume more traffic than the resident array would
+suggest. Can the execution kernel switch **before**
+reaching the ordinary matrix without a new index or a
+scratch overrun?
+
+`TL_SUCCINCT_MONOTONE_SUBTREE=bound` permits an early
+switch inside an ordinary projected tree.
+`TL_SUCCINCT_MONOTONE_SUBTREE=once` additionally permits
+one exact mass query along a root-to-leaf path.
+Both require an explicit `TL_SUCCINCT_MONOTONE` budget.
+A clipped projected tree keeps its A93 route because
+its terminal label mapping is different.
+
+```mermaid
+flowchart TD
+    A["A93 high split"] --> B["ordered child lists"]
+    B --> C["low matrix or individual leaf"]
+    C --> D["optional dense matrix suffix"]
+    E["A94 high split"] --> F["test both mass bounds"]
+    F -->|uncertain| G["optional exact mass once on this path"]
+    G -->|too large| H["ordered child lists"]
+    H --> F
+    G -->|fits| I["reuse ordinary dense subtree"]
+    F -->|fits| I
+    F -->|too many rows| H
+    I --> J["resume pending sibling"]
+```
+
+**Safe handoff.** At a nonempty node let `r` be its
+number of projected rows, `m` its hidden number of
+edges, `b` the number of possible remaining labels,
+and `U` an upper bound on `m`. The root knows its
+exact mass. The two children have disjoint edges.
+Every row in the opposite child accounts for at
+least one edge, even for a row present in both
+children. Thus one may subtract that child's row
+count from the parent bound. A distinct RDF triple
+set also implies at most one occurrence of each
+remaining object label per PS row. Tightening to
+`min(U,r*b)` is safe. Neither bound presumes
+disjoint row sets or a uniform degree distribution.
+
+If `U + floor(U/2)` ordinal slots fit, unpack the
+current list into an array with room for `U`
+ordinals. A dense split of `l` left and `r'` right
+rows reserves the upper `r'` slots for the right
+sibling. At least the true left mass remains free.
+The auxiliary slice of `floor(U/2)` slots holds the
+smaller child since `l+r' <= m <= U`. Move the right
+sibling to the beginning only after the left subtree
+has completed. The usual packet expansion and stable
+low digits then preserve PS tie order. Every fork or
+expansion charges the increase in row count. Adding
+the entering row count telescopes to the mass on a
+completed handoff. An interrupted handoff charges
+only the expansions actually performed, which can
+include many deferred right siblings.
+
+With `once`, a probe occurs only if the **row count**
+fits and its edge upper bound still fails. A probed
+node forbids another probe in each descendant.
+The probed nodes therefore form an antichain, and
+the sum of their probed masses is at most the input
+edge count. This does **not** imply linear nominal
+bytes. Counting may traverse many narrow projected
+ranges and repeat ranks before the actual output
+visit. A losing probe can also forfeit useful
+information lower on that path.
+
+**Separate admission control.** `TL_SUCCINCT_MONOTONE_ARENA=fit`
+limits the requested arena to slots left after
+paying for the owner map and the full compressed
+frontier. For `a` remaining u32 slots the largest
+whole mass is `floor((2a+1)/3)`. This follows by
+checking all three residues of `a` modulo three.
+For owner-construction peak `H`, live owner plus
+frontier charge `L` and query mass `n`, the combined
+grant in u32 slots is at most
+`max(H,L,n+floor(n/2))` plus the unchanged 64 KiB
+reserve. Large live owner tables can still dominate.
+This cap does not inspect the distribution or the
+number of rows the caller will request.
+
+**Signed structural panel.** Source
+`b4d120acb1505bdcf69bd5cb08bffef321bc14d5` reuses
+all 17 A93 images byte for byte. The independent tapes,
+unmodified public controls and direct runs at caps
+8,192 and 131,072 are bound to the prior receipts.
+There are 34 complete queries, 34 first rows and 34
+pages of 16,384 rows per policy. For each stop the
+driver runs three visits with the configured frontier
+disabled at dispatch, then two visits checking public
+dispatch against the explicit cap 131,072. The four
+policies thus contribute 2,040 visits with repeated
+controls. Every refusal is also checked at grant zero
+and exactly one byte below admission. No clocks run
+during these visits.
+
+The following counts compare cap 131,072 against the
+same A93 cap over **all 34 complete queries**. Entries
+give decreases, ties and increases. Queue appends count
+compressed ordinals. Buffered slots include the writes
+in the dense kernel as well.
+
+| Policy | Admitted bytes | Queue appends | Buffered slots | Immutable reads |
+|---|---:|---:|---:|---:|
+| Fitted arena | 24 / 10 / 0 | 0 / 19 / 15 | 15 / 19 / 0 | 0 / 23 / 11 |
+| Upper bound | 0 / 34 / 0 | 10 / 24 / 0 | 0 / 24 / 10 | 0 / 32 / 2 |
+| Bound plus one census | 0 / 34 / 0 | 12 / 22 / 0 | 0 / 22 / 12 | 0 / 30 / 4 |
+| Fitted arena plus one census | 24 / 10 / 0 | 10 / 9 / 15 | 15 / 9 / 10 | 0 / 19 / 15 |
+
+Relative to the earlier dense admission floor on
+the 28 nonclipped queries, fitting improves 12 grants
+and ties 16. The strongest result here is memory
+admission. Neither fewer compressed appends nor fewer
+live bytes establish faster execution.
+
+* Distributed streamed OPS drops from 2,180,428 to
+  1,565,536 admitted bytes with both switches. Queue
+  appends fall from 4,484,999 to 986,813 across 15
+  handoffs. Buffered slots rise from 12,804,538 to
+  16,441,836 at equal nominal reads of 67,714,096 B.
+* Citations streamed OPS probes two subtrees for
+  22,800 B. One fits, reducing queue appends from
+  1,169,846 to 810,109. Ontology's fitted grant has
+  the opposite effect, with appends rising from
+  123,712 to 265,006.
+* Wide streamed OPS is an adverse case for exact
+  counting. Two probes cover 250,000 edges for
+  18,946,176 B. Full reads grow from 76,326,896 to
+  95,273,064 B. A single first-row probe reads
+  10,236,976 B, raising the total from 8,483,240 to
+  18,720,216 B. At cap 8,192 the same completion
+  performs 34 smaller probes, still 18,943,200 B.
+  With only the upper bound at cap 131,072, the
+  largest full read increase in this panel is 1,096 B.
+  The census remains a separate research control.
+
+```sh
+rustc +1.100.0 --edition=2021 -O -Dwarnings -Ccodegen-units=1 \
+  --cfg 'feature="monotone_trace"' monotone_compare.rs -o "$OUT/mono-a94"
+python3 -B handoff_check.py --data "$DATA" --output "$EMPTY" \
+  --flat "$OUT/main-a91" --stream "$OUT/stream-a82" \
+  --clip "$OUT/stream-a84" --driver "$OUT/mono-a94"
+python3 -B handoff_check.py --data "$DATA"
+python3 -B -m unittest test_monotone_check test_handoff_check
+```
+
+The old and new workers both reject the same 24
+malformed controls with an error return and no stdout.
+The standalone suite passed 261 tests plus five forced
+runs of 148 tests. The integrated hybrid driver passed
+296 tests in each of three role-cut configurations.
+
+```sh
+python3 -B monotone_failures.py --stream "$OUT/stream-a82" \
+  --driver "$OUT/mono-a93" > "$OUT/rejections-a93"
+python3 -B monotone_failures.py --stream "$OUT/stream-a82" \
+  --driver "$OUT/mono-a94" --joint > "$OUT/rejections-a94"
+cmp "$OUT/rejections-a93" results/monotone-a93/cli.txt
+cmp "$OUT/rejections-a94" results/handoff-a94/cli.txt
+```
+
+## A95. Fund projection from dense reverse certificates
+
+A92's `paid` and `quarter` retain ordinary bisection
+whenever support is at least 16 and spans at least a
+quarter of the subject band. This is an effective
+safeguard for a contiguous dense interval. It can
+be expensive for a high-frequency key whose subjects
+alternate or recur in many disconnected clusters.
+
+`TL_SUCCINCT_REVERSE_PIPE=tree` and `tree-quarter`
+continue ordinary bisection on a dense posting until
+the same one-time residual offer as A92 is affordable.
+They preserve the cheap direct certificate when every
+subject in the band is present. Sparse walks have the
+same endpoints, quotes and work as `paid` and `quarter`
+respectively. The two new methods are independent
+of both the on-disk representation and the A93 scan
+switch. The default remains unchanged.
+
+```mermaid
+flowchart TD
+    O["A92 dense branch"] --> B["subject bisection to completion or stop"]
+    S["A95 subject bisection"] --> H["emit proved hit"]
+    H -->|stop| E["return immediately"]
+    H -->|more| R["meter only ranks and selections"]
+    R -->|below credit| S
+    R -->|first opening| Q["price remaining subject interval once"]
+    Q -->|unfunded| S
+    Q -->|paid| F["retire bisection and drain projection"]
+    R -->|later acceptance| F
+    F --> K["suppress paid prefix, emit in order"]
+```
+
+**Correctness and cost.** Fix one `(P,O)` key over
+a subject interval. Its posting is an increasing
+sequence of distinct subject ordinals. Ordinary
+bisection proves each hit by rank, a whole-interval
+certificate or an endpoint lookup. After emitting
+the `j`th hit `s`, the interval strictly above `s`
+maps to exactly the terminal suffix beginning at
+`posting.start + j`. This identity holds even when
+bisection still has pending right siblings. Check
+it when seeding projection. If the projected stream
+is eventually used, suppress the prefix served
+since seeding. Every such row is still charged.
+A callback that stops gets no subsequent offer.
+
+Let `F` be the nominal immutable bytes of the
+ordinary traversal through the same requested stop.
+Let `R` count only the ranks and selections through
+the hits served by the ordinary prefix. Reset the
+counter after each callback and offer so that term
+lookups, the cost of the offer and arbitrary caller
+activity cannot fund projection. Then `R <= F`.
+For credit factor `b` equal to 1 or 4, require
+`R >= b * 16384` before opening. If the quote is
+never accepted, its opening costs at most `R/b`.
+If accepted, the complete quote including opening
+must fit `R/b`. Reading any prefix of the purchased
+stream, even one with replay, costs at most that
+quote. The total is bounded by `(1 + 1/b) F`.
+There is no claim of competitiveness with the
+faster of bisection and unconditional projection.
+The bound concerns charged immutable bytes. It
+does not cover instructions, wall time or cache
+residency.
+
+**Frozen controls and adversaries.** Retain all
+36 A92 images across nine graphs, both layouts
+and plain versus folded builds. Replay all five
+prior methods before comparing the two additions.
+The new seven graphs each have 32,768 subjects,
+an unrelated background edge per subject and an
+independently generated test posting. Two cases
+straddle the quarter threshold with a difference
+of just two hits. Other controls contain one hole,
+the left or right half, an alternating support, or
+a fragmented combination of full blocks and rare
+hits. No graph is a substitute for a WD2 run.
+
+The combined panel has 104 completions and 580
+interrupted visits per method, including repeated
+builds and distinct stop lengths. The only newly
+eligible cases are synthetic. All 224 visits per
+method on the two training datasets keep their
+previous work. Counts below give decreases, ties
+and increases in nominal immutable reads.
+
+| Comparison | Completions | Interrupted |
+|---|---:|---:|
+| Tree vs A92 paid | 20 / 84 / 0 | 69 / 504 / 7 |
+| Tree quarter vs A92 quarter | 16 / 88 / 0 | 56 / 516 / 8 |
+| Tree vs ordinary | 76 / 28 / 0 | 246 / 276 / 58 |
+| Tree quarter vs ordinary | 68 / 32 / 4 | 184 / 342 / 54 |
+| Tree vs unconditional projection | 27 / 8 / 69 | 144 / 2 / 434 |
+
+For the 28 newly eligible completions, `tree` reduces
+reads on 20 and ties eight. All 96 one-hit requests
+match ordinary reads. The projected plain Wide case
+with 7,438 hits goes from 27,997,904 to 890,696 B.
+The first 27 scalar hits cost 100,688 B. The
+97,560 B quote includes the opening and the cost
+of replaying 24 of those hits. Unconditional
+projection still wins at 792,880 B. For the
+contiguous left half the tree consumes 1,902,536 B
+against 1,941,928 B for unconditional projection.
+Only 600 B of the tree work can finance a switch.
+
+With 16 hits requested on the alternating flat
+plain case the offer remains dormant. Reads rise
+from 33,592 to 34,808 B. This is the largest
+relative increase against A92 `paid`, about 3.62%.
+Against ordinary dispatch the worst relative
+increase is an inherited 58,320 to 65,400 B on
+the 64-hit prefix of an Ontology posting. All
+failures to improve are retained alongside the
+completions. This motivates a separate startup
+analysis for all-order scans.
+
+```sh
+rustc +1.100.0 --edition=2021 -O -Dwarnings -Ccodegen-units=1 \
+  --cfg 'feature="reverse_trace"' reverse_pipe.rs -o "$OUT/pipe-a95"
+python3 -B tree_pipe.py --data "$DATA" --output "$EMPTY" \
+  --flat "$OUT/main-a91" --stream "$OUT/stream-a82" --driver "$OUT/pipe-a95"
+python3 -B tree_pipe.py --data "$DATA"
+python3 -B -m unittest test_pipe_check test_projection_pipe test_tree_pipe
+```
+
+The structural worker pin is
+`6204b6c26d57cbc69f2db6085b2dea8396e4bcbf`.
+`proof-tree` verifies all seven methods.
+`measure-tree` additionally records both launch
+orders. The archived results use `proof-tree`.
+All clocks are disabled in proof mode.
+
+The standalone tests passed 262 cases by default
+and 149 in each of five forced configurations.
+The integrated hybrid tests passed all 297 cases
+for each of `owners`, `aliases` and `bounded` with
+span cuts, the A94 joint control and `tree` enabled.
+Ten Python tests check the ledgers, including
+one-hit stops, the retained page loss and corrupted
+cost records.
+
+## A96. Charge the simultaneous split, then remove the owner table
+
+Two independent controls target the storage used by
+one wide OPS scan or one fixed predicate in POS order.
+`TL_SUCCINCT_MONOTONE_FRONTIER=split` changes only
+the admission formula when the arena size is held
+fixed. `TL_SUCCINCT_MONOTONE_OWNERS=direct` resolves
+the emitted PS ordinal against the predicate matrix
+and subject delimiter. It skips all preparation of a
+resident owner table. Both controls are explicit
+additions to `TL_SUCCINCT_MONOTONE`. No image or
+persistent directory changes.
+
+```mermaid
+flowchart TD
+    A["A93 independent bounds"] --> B["sum sibling and full parent charges"]
+    C["A96 simultaneous split"] --> D["one row price for siblings and parent with children"]
+    D --> E["take the smaller certified bound"]
+    E --> F["admit before output"]
+    B --> F
+    F --> G["resident owner table"]
+    F --> H["direct inverse lookup on each emitted PS ordinal"]
+    G --> I["same sorted output"]
+    H --> I
+```
+
+**Proof.** Write `m` for the number of owner rows in
+the requested range, `n` for its distinct edges and
+`D` for the number of bits of the object domain.
+Let `u = m - 1`. For a list of `k > 0` owners the
+unrounded bit charge at any integer low width `j` is
+
+```text
+f(k,j) = k(1+j) + floor(u / 2^j).
+```
+
+The actual list uses the minimizing width
+`floor(log2(max(1,floor(m/k))))`. Increasing `j`
+changes the cost by
+`k - ceil(floor(u / 2^j) / 2)`. Before the chosen
+width the difference is nonpositive. From that
+width on it is nonnegative. Thus any fixed width
+gives an upper bound even when `k > m`, as can
+happen after packet expansion. Rounding the high
+and low fields separately adds at most 126 bits
+per list. An implicit root needs no data.
+
+During a split let `c` be the two child counts
+together. A packet expansion uses one child and
+an empty second child. Each parent row occurs
+in at least one child, hence the parent count is
+at most `c`. All pending sibling lists together
+contain at most `n-c` entries. Their outputs are
+disjoint from these children, and each entry has
+a nonempty output. There are at most `D` pending
+siblings because each fork consumes a label bit.
+For nonnegative integers `a,b` choose widths
+`a` for the children, `b` for the parent and
+`1+a+b` for the siblings. The coefficients of
+`c` and `n-c` are now equal. The peak charge is
+bounded in bits by
+
+```text
+n (2+a+b) + D floor(u / 2^(1+a+b))
+ + 2 floor(u / 2^a) + floor(u / 2^b) + 126(D+3).
+```
+
+One may minimize over any set of witness pairs.
+This implementation tries `0..=6` on each side,
+rounds the first four terms to whole words and
+allows two extra words per list. It also retains
+the smaller A93 bound. The queue encoding and
+allocation schedule are unchanged. An exhaustive
+small-frontier check maximizes simultaneous
+occupancy over arbitrarily partitioned children,
+all possible parent counts and every composition
+of pending list lengths.
+
+**Direct lookup.** A queue owner `r` at a terminal
+identifies global PS position `rows.start + r`.
+The inverse of the stable predicate route gives
+the predicate and SP group. The subject delimiter
+locates its subject. This stays valid across ties,
+clipped labels and an early stop. It requires no
+prepared subject vector, predicate pages or
+selection masks. It does incur one inverse walk
+for every emitted row. The worker records those
+walks and their immutable bytes separately.
+
+**Scale arithmetic.** These are preflight bounds,
+not measurements. Set `n=1,253,567,798`,
+`P=8,604` and `S=92,498,623`. Use the worst
+feasible object depth 31, the same cap 131,072
+and 64 KiB fixed reserve. No census of distinct
+PS groups is assumed beyond `S <= m <= n`. All
+figures below are query scratch bytes for OPS.
+The input image, the process, result storage and
+the verification tape are outside this grant.
+
+| PS rows | A93 | Split | Direct | Both |
+|---:|---:|---:|---:|---:|
+| 92,498,623 | 1,786,960,752 | 903,992,008 | 1,411,116,272 | 528,147,528 |
+| 200,000,000 | 2,223,685,096 | 1,527,259,256 | 1,411,116,272 | 714,690,432 |
+| 300,000,000 | 2,629,935,096 | 2,048,017,736 | 1,411,116,272 | 829,198,912 |
+| 500,000,000 | 3,442,435,096 | 3,000,065,536 | 1,411,116,272 | 963,573,912 |
+| 1,253,567,798 | 7,521,472,324 | 7,521,472,324 | 1,411,116,272 | 1,210,349,568 |
+
+Under this model a 1,792 MiB query grant covers
+the resident split plan up to `m=266,610,922`.
+Adding one PS row costs four bytes beyond that
+grant. Each constituent bound is monotone in `m`,
+so the minimum is also monotone. Direct lookup
+fits at all values, with or without the tighter
+bound. That is a feasibility result only.
+The ordinary proof worker's `24n`-byte reference
+tape would itself exceed 22 GiB at this scale.
+Full-scale answer verification requires an
+independent streaming comparator.
+
+**A96 evidence.** `e80f43c6423c12ff84571432d5912eaf6807db59`
+replays each A93 stop on each A93 image with a cap
+of 131,072. This isolates the two additions and
+their combination with A94 disabled. Each of the
+three policies has 34 completions and 68 interrupted
+requests. Repeated controls and dispatch checks
+bring the total to 1,224 verified visits.
+
+The tighter bound alone reduces **minimum admitted**
+bytes on 30 of 34 completions, with four ties.
+Every allocation actually observed in the route
+and every work counter is identical. The benefit
+is an earlier admission decision on a tight grant.
+With direct recovery the combined bound improves
+32 grants and ties two. Direct lookup also reduces
+live scratch on 24 completions while increasing
+immutable reads on **every** completion and
+**every** 16,384-row prefix. It is a poor general
+substitute for preparing owners.
+
+| Streamed case | A93 grant | Split grant | Direct and split | A93 reads | Direct reads |
+|---|---:|---:|---:|---:|---:|
+| Ontology OPS | 776,320 | 762,048 | 552,008 | 3,615,376 | 12,052,704 |
+| Citations OPS | 1,306,852 | 1,075,156 | 973,352 | 17,044,096 | 32,512,224 |
+| Distributed OPS | 2,180,428 | 2,121,844 | 1,074,960 | 67,714,096 | 356,474,064 |
+| Ladder fixed POS | 737,864 | 723,720 | 482,100 | 10,246,984 | 21,556,656 |
+| Grid fixed POS | 838,048 | 755,696 | 755,696 | 0 | 8,818,688 |
+
+A first-result stop has the opposite result on
+24 of 34 cases. Flat Distributed OPS falls from
+8,781,336 to 81,464 nominal bytes. The other ten
+cases regress, by at most 104 B. In particular,
+when the predicate covers every subject the direct
+lookup gives up the identity shortcut. Preparation
+and per-result recovery need distinct prices.
+
+An initial wide-predicate test incorrectly expected
+the bounded streaming reader to accept 65,537
+predicates. Its existing ceiling is 32,768. The
+corrected test verifies that rejection, then opens
+the same bytes through the ordinary reader to test
+the seventeenth predicate bit. The streaming
+limits have not changed. The archive records the
+initial failure and a second attempt to generate
+an existing Ontology receipt. The exclusive writer
+refused the latter. Independent replay verified
+the original file without overwriting it.
+
+```sh
+rustc +1.100.0 --edition=2021 -O -Dwarnings -Ccodegen-units=1 \
+  --cfg 'feature="monotone_trace"' monotone_compare.rs -o "$OUT/mono-a96"
+python3 -B split_check.py --data "$DATA" --output "$EMPTY" \
+  --flat "$OUT/main-a91" --stream "$OUT/stream-a82" \
+  --clip "$OUT/stream-a84" --driver "$OUT/mono-a96"
+python3 -B split_check.py --data "$DATA"
+python3 -B -m unittest test_monotone_check test_split_check
+python3 -B monotone_failures.py --stream "$OUT/stream-a82" \
+  --driver "$OUT/mono-a96" --joint --direct > "$OUT/rejections-a96"
+cmp "$OUT/rejections-a96" results/split-a96/cli.txt
+```
+
+The corrected suite passed 264 default tests,
+151 in each of five forced configurations and
+299 in each integrated hybrid configuration with
+direct lookup and the tighter bound both enabled.
+The Python checks include a separate occupancy
+maximization, the precise 1,792 MiB crossover,
+tampered receipts and the oversized refusal.
+
+## A97. Route subject ordinals through the predicate matrix
+
+A96 identified the read cost of recovering every
+owner individually. A97 keeps the same final u32
+owner array and predicate pages as A93. It replaces
+the **construction** of that array with an ordered
+list traversal over the predicate matrix X.
+`TL_SUCCINCT_MONOTONE_OWNERS=stream` selects this
+route on OPS. Fixed POS deliberately keeps the
+old selector as a negative control.
+
+```mermaid
+flowchart TD
+    A["ordinary SP subject tags"] --> B["dense stable sweeps with half an array of scratch"]
+    C["ordered S identifiers with repeats"] --> D["ordered split over one X plane"]
+    D --> E["folded high planes only inside pivot interval"]
+    E --> F["PS addresses at this leaf"]
+    F --> G["resident S array and P pages"]
+    B --> G
+    G --> H["Y traversal in object order"]
+    H --> I["constant-time owner lookup"]
+```
+
+**Order invariant.** Subject ordinals in SP order
+are nondecreasing, including repeated owners of
+several predicates. Stable partitioning one digit
+of X retains that invariant on both sides. For
+a group arriving at level `d`, the rank cuts on
+that plane give the next position interval. The
+traversal processes low predicate bits first.
+Its **leaf visitation order** can therefore differ
+from predicate order. Each leaf writes at its own
+terminal PS positions. When an upper plane covers
+only a local pivot interval, a whole low-prefix
+group lies inside or outside that interval. The
+outside case is terminal. Inside, subtract the
+pivot origin before reading the plane and add it
+back to both child intervals. This also covers
+multiple local levels. No inversion or search is
+needed per final owner.
+
+A source with one predicate per subject has an
+implicit root `0..m`. Otherwise its initial list
+is a run of identical subject codes for each
+nonempty SP row. The root and every projected
+list use the same unary and packed storage as
+the object frontier. A source split has exactly
+as many child entries as parent entries. Apply
+the A96 split witness with `m` entries, universe
+`S` and depth equal to the actual number of X
+planes, including any folded planes. With source
+scratch bound `Qx`, resident map bytes `L` and Y
+route bytes `Qy`, the admission cost is
+
+```text
+65536 + max(4m + Qx, L + Qy).
+```
+
+Every source list is released before the predicate
+page directory is assembled. All of those pages
+and the resident owner vector are charged during
+the Y traversal. The number of appended X entries
+can reach `m * (depth + 1)` even though peak memory
+is much smaller. The checks include this traffic
+separately from the Y lists.
+
+**Controlled replay.** The same 17 A93 images give
+17 OPS and 17 POS requests at three stops each. Both
+`stream` and `stream` plus `split` succeed at the exact
+grant, refuse one byte short without output, and agree
+with the strict external tape and public route. The 816
+visited prefixes include duplicate comparisons under
+the ordinary public entry point. All fixed-predicate
+POS traces retain the original lookup method. X costs
+below are computed from the A96 direct run by subtracting
+its inverse lookup cost from that run's reads to obtain
+the common Y and translation reads. Delta columns are
+stream minus A93. The same X deltas hold at every stop
+and on all tested layouts of a given graph.
+
+| Graph | X peak B | X reads B | Δ reads B | Δ buffered entries | Prior stage B | Stream stage B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ontology | 26,544 | 17,568 | +1,136 | −13,605 | 310,164 | 239,352 |
+| citations | 0 | 0 | −3,136 | 0 | 150,352 | 101,804 |
+| distributed | 151,512 | 9,770,864 | +1,069,792 | −4,781,308 | 1,500,000 | 1,215,120 |
+| wide | 43,272 | 9,284,760 | +961,856 | −2,538,945 | 858,216 | 633,176 |
+| ladder | 188,744 | 5,442,320 | +776,872 | −5,187,945 | 1,800,000 | 1,458,088 |
+| tie | 0 | 0 | −37,504 | 0 | 1,800,000 | 1,218,752 |
+| grid | 392 | 224 | 0 | +431 | 5,172 | 3,920 |
+
+There is **no reduction in total admitted bytes**
+from replacing the X construction alone on any of
+the 34 requests. The live resident table plus the Y
+route determines the peak throughout. Adding the
+split witness lowers 30 grants and ties four, exactly
+as in A96. On OPS, ten of 17 read more immutable bytes,
+five fewer and two the same. The separate count of
+buffered entries falls in ten, is unchanged in five
+and rises in two. Reading fewer bytes or buffering
+fewer entries does not establish lower elapsed time.
+The reduced X scratch matters if a consumer can use
+the generated subject runs directly, avoiding the
+resident array of `m` full-width subjects.
+
+For reproduction, compile `monotone_compare.rs` with
+`--cfg 'feature="monotone_trace"'` at isolated revision
+`9e9481539efe825bec8d9c7765c7a06041a3c19e`. Run from
+`bench/vldb/unified/succinct` with the A93 builders.
+
+```sh
+python3 -B source_check.py --data "$D" --flat "$FLAT" \
+  --stream "$STREAM" --clip "$CLIP" --driver "$DRIVER" --output "$NEW"
+python3 -B source_check.py --data "$D"
+python3 -B -m unittest test_source_check test_split_check
+```
+
+The second command checks retained receipts in
+`results/source-a97`. Omitting `--data` checks saved
+real input identities, including the original tapes,
+and regenerates synthetic cases. The source tuple is
+X depth, X allocation bound, observed peak X queue
+bytes and entries appended. `cli.txt` preserves 24
+refusals alongside two accepted probes. All counters
+are structural diagnostics under the A93 conventions.
+
+### A98 random access to ranked subjects during a broad OPS scan
+
+`TL_SUCCINCT_MONOTONE_OWNERS=packed` builds a temporary
+compressed PS owner map. The option is restricted to
+broad OPS. A fixed predicate retains the A93 selector.
+It composes with the separate A96 `split` bound. No
+persistent data or default behavior changes.
+
+```mermaid
+flowchart LR
+    A["A97 X source"] --> B["one u32 per PS group"]
+    C["A98 interval census"] --> D["exact packed grant"]
+    D --> E["A97 X source"]
+    E --> F["store ranked gaps at final PS addresses"]
+    F --> G["temporary low, unary high and select samples"]
+    G --> H{"owner found within eight high words?"}
+    H -->|yes| I["ordered output"]
+    H -->|no| J["original X inverse for one PS rank"]
+    J --> I
+    B --> I
+```
+
+**What is reused.** A33 already exploits monotonicity
+of slack within a predicate for a forward-only tiled
+sweep. Its cumulative high buckets track increasing
+visits with at most 256 predicates. A98 needs random
+PS ordinals in object order. It combines the A97
+source, the existing A93 predicate pages and ordinary
+Elias–Fano select with a single-lookup escape to X.
+The claim here is a change to the layout and execution
+of this temporary map. Subtracting the rank, sampling
+select and Elias–Fano coding are existing techniques.
+
+**Encoding and proof.** A predicate has `g` distinct
+subjects from `0..S`, with zero-based ranks
+`s_0 < ... < s_(g−1)`. Thus `δ_i = s_i − i` lies in
+`[0,S−g]` and is nondecreasing. At width
+
+```text
+b = floor(log2(max(1, floor((S−g+1)/g))))
+h = floor((S−g) / 2^b)
+```
+
+the first field stores `g b` low bits. If `h > 0`
+the second field uses `g+h` bits with ones at
+`i + floor(δ_i / 2^b)`. These positions are strictly
+increasing and below `g+h`. If `h = 0` all high
+digits vanish, so the second field is absent. When
+`g = S` neither field exists.
+
+The A97 leaf order can permute whole postings. Its
+emitter writes each posting at its own assigned offset
+in ascending local rank, checking continuity, subject
+order and slack range. Store the high position of every
+64th one when high digits are present. To recover a
+subject, take the sampled predecessor, mask bits
+preceding it and count set bits in increasing word
+order. When the remaining rank lies in the next word,
+select restores the exact position. Subtracting the
+ordinal recovers the high digit. Joining the two fields
+and adding the ordinal recovers the subject rank.
+Eight high words bound this walk. If they are
+insufficient, the original inverse of X and the
+subject delimiter recover exactly that one PS
+address. The next address can still use the table.
+A 131,072-subject test with an 8,192-member posting
+and a large central gap incurs 63 such misses. All
+8,192 subjects are checked again in descending order.
+
+**Memory.** Let `m` be the sum of group counts `g`.
+Let `W` be the sum of low and high field sizes in whole
+64-bit words, rounding each field separately. Let `A`
+count the 32-bit select samples. Each of the `P`
+postings has a 24-byte header. Including predicate
+pages and their reserved mask capacity, the live
+map and admitted query bytes are
+
+```text
+J = ceil(m/64)
+L = 24P + 4J + 8 min(J,P−1) + 8W + 4A
+grant = 65536 + L + max(Qx,Qy).
+```
+
+The map lives throughout both phases. `Qx` bounds the
+X stream and `Qy` includes the Y queues and dense arena.
+The census prices all postings before declaring
+admission. Building the map repeats the predicate
+interval lookups. Both passes are included in the
+immutable read counter, even if the first externally
+visible row stops the scan.
+
+On the 64-bit worker the 32-bit offsets cover `m` up
+to `2^32−1` and `P` up to 65,536. Each shift is at most
+31, `g+h < 3g`, `W ≤ 34m/64 + 2P` and `A ≤ m/64 + P`.
+Every high position fits since `g+h ≤ S`. Legacy
+stream reader and builder restrictions still apply.
+
+An independent size bound requires no degree census.
+The width proof in A96 applies with list length `g`
+and universe `S−g+1`. For any common low width `k`
+the unrounded size of every posting is at most
+`(1+k)g + floor((S−g)/2^k)`. Omitted high fields
+can only reduce that size. Summing the bounds, adding
+at most 126 padding bits per posting and minimizing,
+
+```text
+64W ≤ 64 ceil((126P + min_k ((1+k)m + floor((PS−m)/2^k))) / 64)
+A ≤ floor((m+63P)/64).
+```
+
+For fixed `P,S` this bound on `L` is nondecreasing
+in `m`. Incrementing `m` adds at least one bit to each
+linear part and removes at most one bit from its
+floored term. Both queue bounds are also nondecreasing.
+This permits integer binary search for a sufficient
+admission boundary. For 1,253,567,798 edges at the
+subject and predicate bounds of 92,498,623 and 8,604,
+use 31 object bits, up to 15 predicate planes, a
+131,072-row dense arena and `split`. A query grant of
+1,792 MiB suffices through **534,057,572** PS groups.
+The bound there is 1,879,048,188 bytes and increases
+to 1,879,048,196 at the next group. Exact postings
+may still fit above this sufficient boundary. At one
+group per edge the conservative upper bound is
+3,128,445,268 bytes. These are query allocation bounds,
+excluding the image and application, with no claim
+about the actual population or runtime of the full
+dataset.
+
+**Same-image results.** Replaying the 17 prior
+images at the same three stops gives 816 checked
+visits with and without `split`, including the public
+route. The table reports the streaming builder's OPS
+requests. All byte columns are per traversal. Delta
+columns use A97 with the same split witness as the
+control. The extra read column includes the repeated
+census and any fallback. A buffered entry can denote
+one packed-word update or an ordinary array assignment.
+
+| Graph | A97 grant B | A98 grant B | A98 live B | Extra reads B | Δ buffered | Inverse calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ontology | 762,048 | 565,028 | 13,020 | 35,680 | −24,022 | 167 |
+| citations | 1,075,156 | 974,944 | 1,592 | 0 | −25,058 | 0 |
+| distributed | 2,121,844 | 1,858,884 | 783,924 | 8,260,720 | +311,118 | 0 |
+| wide | 1,643,316 | 1,591,076 | 546,724 | 8,071,096 | +158,651 | 0 |
+| ladder | 2,375,752 | 1,932,284 | 812,788 | 4,193,512 | +361,166 | 0 |
+| tie | 2,220,752 | 1,020,776 | 18,776 | 0 | −299,999 | 0 |
+| grid | 911,584 | 908,184 | 112 | 0 | −860 | 0 |
+
+All 17 OPS live maps and grants shrink relative to
+A97. Ten full requests read more immutable bytes and
+seven tie. Buffered counts rise in seven and fall in
+ten. Fixed-predicate POS is unchanged. In ontology,
+the 167 individual inversions add 35,584 bytes and
+the census adds 96. In distributed, the extra census
+alone costs over eight million bytes before serving
+even a one-row request. The image bytes read exclude
+temporary-table lookups, which are additional work
+even when immutable reads tie. A graph with 65,536
+singleton postings and the same number of subjects
+makes the packed map larger than the original. The
+per-posting headers alone occupy 1,572,864 bytes.
+These costs preclude a universal speed or memory
+claim.
+
+**Replay.** Use the A93 builders and compile the
+A98 `monotone_compare.rs` at isolated source
+`60209fd429572f5d4b3c4eefa1f7cc1e4ff72536`.
+
+```sh
+rustc +1.100.0 --edition=2021 -Ccodegen-units=1 -O -Dwarnings \
+  --cfg 'feature="monotone_trace"' monotone_compare.rs -o "$DRIVER"
+python3 -B packed_check.py --data "$D" --flat "$FLAT" \
+  --stream "$STREAM" --clip "$CLIP" --driver "$DRIVER" --output "$NEW"
+python3 -B packed_check.py --data "$D"
+python3 -B monotone_failures.py --stream "$STREAM" --driver "$DRIVER" --joint --packed
+python3 -B packed_cost.py
+python3 -B -m unittest test_packed_check test_source_check test_split_check
+```
+
+The checker sorts uncompressed distinct triples
+independently and predicts every sample, high-word
+read, low-word read and fallback from the answer
+order. `results/packed-a98` also retains per-predicate
+counts and the contact totals at each stop. Omitting
+`--data` relies on these saved counts for real graphs.
+The `packed` tuple contains census read bytes, payload
+words, sample count, sample lookups, high words read,
+low words read, fallbacks, inverse bytes and construction
+assignments. These counters exclude operations on stack
+variables and allocator overhead. Construction and
+query charges are separate from file size.
+
+### A99 share the predicate census and the X leaf addresses
+
+A98 pays two full predicate censuses. The first
+establishes the grant. The second lays out the
+postings. With thousands of predicates, many
+lookups traverse identical low-bit prefixes in X.
+
+The opt-in `TL_SUCCINCT_MONOTONE_CENSUS=leaves`
+under `TL_SUCCINCT_MONOTONE_OWNERS=packed` counts each
+occupied low-bit prefix once. The recursion visits
+the same split intervals as the later A97 stream.
+For this first pass only the lengths matter. In the
+second pass X is already transporting subjects, so
+each leaf reserves its posting from its known span
+and writes its address to the numeric predicate's
+slot. After releasing X queues, the page headers
+are constructed from the slots without re-reading X.
+A slot with the sentinel `u32::MAX` represents an
+unvisited predicate. Even at the maximum supported
+group count no nonempty posting can start there.
+The trace charges one additional initialization
+per predicate. The admission formula remains
+unchanged to separate access cost from capacity.
+
+```mermaid
+flowchart TD
+    P["A98 P independent paths"] --> Q["price fields"]
+    Q --> R["P independent paths again"]
+    R --> S["header array"]
+    S --> T["fill at known PS addresses"]
+    A["A99 one traversal of occupied X prefixes"] --> B["sum field sizes in leaf order"]
+    B --> C["check grant"]
+    C --> D["X emits subjects at its leaves"]
+    D --> E["write postings and retain numeric predicate addresses"]
+    E --> F["derive headers from postings"]
+    F --> G["same packed select"]
+    T --> G
+```
+
+**Correctness and read cost.** Ordered stable
+partitioning yields one terminal interval for each
+predicate, even if the physical traversal permutes
+their visitation order. A local pivot level changes
+only the origin for coordinates in its interval.
+A99 carries the actual low digit word through the
+occupied prefix tree and applies the existing
+inverse label mapping at a leaf. The posting
+length, low width, sample count and number of words
+do not depend on the visitation order. The
+directory construction verifies contiguous PS
+addresses in numeric order before any output.
+Consequently every temporary address lookup
+recovers the same subject and predicate as A98.
+
+For one occupied prefix `v` let `c(v)` denote the
+number of image bytes inspected by its two rank
+cuts, and `k(v)` the number of distinct predicate
+leaves beneath it. The A98 one-pass census costs
+`C = sum_v k(v)c(v)`. A99 costs
+`H = sum_v c(v) ≤ C`. Both use the same prefix
+splits during X transport. No predicate path is
+looked up after that transport in A99. For any
+nonempty prefix of one accepted OPS visit,
+
+```text
+read_A99 = read_A98 − 2C + H.
+```
+
+This is an exact accounting identity for the image
+read counter, including leaves with only one child
+and folded levels. It covers one preflight and one
+successful execution. The explicit zero and
+one-byte-short refusal probes are separate visits.
+Temporary memory writes, CPU and allocator effects
+are outside this identity. A99 also pays for label
+reconstruction at each leaf. Fixed-predicate POS
+retains the original path.
+
+**Measured structural costs.** The table gives the
+streaming-builder OPS request. C and H are one-pass
+census bytes. Each other numeric column is a total
+image read counter at completion. Held identical
+between A98 and A99 are all answer stops, grants,
+fallback reads and payload sizes.
+
+| Graph | C | H | A93 | A98 | A99 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ontology | 96 | 48 | 3,615,376 | 3,652,192 | 3,652,048 |
+| citations | 0 | 0 | 17,044,096 | 17,040,960 | 17,040,960 |
+| distributed | 8,260,720 | 733,808 | 67,714,096 | 77,044,608 | 61,256,976 |
+| wide | 8,071,096 | 734,416 | 76,326,896 | 85,359,848 | 69,952,072 |
+| ladder | 4,193,512 | 482,336 | 34,973,744 | 39,944,128 | 32,039,440 |
+| tie | 0 | 0 | 37,504 | 0 | 0 |
+| grid | 0 | 0 | 224 | 224 | 224 |
+
+This is 816 prefix checks over the original 17
+images, including the public route, separate and
+joint with the A96 split bound. All 17 OPS grants
+and buffered counts decline relative to A93.
+Twelve completions read fewer bytes, two tie and
+the three ontology layouts regress. Against A98,
+ten read fewer and seven tie, but all 17 incur the
+additional bin initialization. The 167 full
+ontology inversions remain. Fixed-predicate POS
+does not use this census. This evidence supports
+a cheaper way of computing the packed layout,
+with no latency or production-default claim.
+
+```sh
+# Compile the A98 driver command at 7e9ff65b4dcee45e0b9b6caed17d392b9ab88473.
+python3 -B census_check.py --data "$D" --flat "$FLAT" \
+  --stream "$STREAM" --clip "$CLIP" --driver "$DRIVER" --output "$NEW"
+python3 -B census_check.py --data "$D"
+python3 -B monotone_failures.py --stream "$STREAM" --driver "$DRIVER" --joint --leaves
+python3 -B -m unittest test_census_check test_packed_check
+```
+
+The checker uses `results/census-a99` and the A98
+control archives. It verifies the census identity
+at each stop, the extra bin initialization and all
+prior position, memory and response checks. The
+retained CLI run includes the 24 malformed requests.
+For sensitivity to domain size, if the object domain
+has at most 305,877,616 entries, its width is 29 bits.
+Holding the other A98 bounds fixed raises the
+sufficient 1,792 MiB group boundary from 534,057,572
+to 539,039,880. This conditional calculation is
+independent of the sampled input and does not
+establish that either pilot or full image satisfies
+the preconditions.
+
+### A100 exact packed select with sparse samples on both axes
+
+The 167 inversions in the ontology pilot expose a real
+limit of an eight-word walk. A skewed gap can separate
+adjacent subjects by many high words. With
+`TL_SUCCINCT_MONOTONE_DIRECTORY=slab` on the packed
+owner route, two sparse arrays replace the A98 sample
+array. A100 uses the same unary and low fields. This
+option is independent of the A99 leaf census.
+
+```mermaid
+flowchart LR
+    A["A98 each 64th one"] --> B["scan up to eight high words"]
+    B --> C["escape to X on a large gap"]
+    D["A100 each 256th rank"] --> E["bracket the owning slab"]
+    F["first rank at or beyond each 256-bit boundary"] --> G["predecessor inside brackets"]
+    E --> G --> H["select in at most four high words"]
+    H --> I["join with the unchanged low field"]
+```
+
+**Construction.** A posting with `g` subjects and
+`h > 0` high gaps has `u = g+h` high bits. Write
+`x_i` for the bit position of the i-th one. For each
+positive multiple `256k < g` store `floor(x_(256k)/256)`.
+For each positive multiple `256j < u` store the number
+of ones strictly before that bit. Both arrays have
+32-bit entries. The second array can contain repeated
+ranks. A one arriving at position `x_i` closes every
+unfilled boundary at or before that position with
+rank `i`. Any boundaries after the final one receive
+`g`. This writes both directories in one pass. A
+posting with no high bits needs neither array.
+
+**Selection.** The predecessor and successor ordinal
+samples, or the outer endpoints, bracket the 256-bit
+slab containing `x_i`. The last slab start with count
+at most `i` is the correct slab. The count at its
+start removes all preceding ones. At most four high
+words contain the requested residual rank. For any
+representable posting this costs at most two ordinal
+samples, one initial rank and 24 rank comparisons,
+plus those four words and at most two low words.
+Empty runs of slabs are skipped by the predecessor
+search even when every count on the run is equal.
+The construction needs no further access to X when
+decoding the owner. The instrumented tests verify all
+ranks in reverse order on postings with both leading
+and trailing gaps and on full-width subject domains.
+
+**Space.** The total sample count is
+
+```text
+floor((g−1)/256) + floor((g+h−1)/256)
+    ≤ floor((4g−3)/256) = floor((g−1)/64).
+```
+
+Here `h < 2g` follows from the low-width choice. This
+uses at least one fewer sample than `ceil(g/64)` on
+every posting with high bits. Posting headers have
+the same size. The result bounds worst-case select
+without introducing another image or requiring an
+offline distribution model. The extra binary search
+can increase the number of temporary-array reads.
+This is a query scratch design using established
+rank and select techniques.
+
+**Same-image evidence.** At the A93 requests and
+stops, replay both A98 with the new directory alone
+and A99 with the new directory plus the split bound.
+The comparison below uses the latter and the same
+A99 controls. Grants include the whole controller
+reservation. Field access bytes count four bytes
+per directory entry and eight per unary or low
+word touched on a lookup. This excludes bin headers,
+predicate pages and write traffic. The counters
+describe requested fields without modeling cache
+residency, physical transfer or elapsed time.
+
+| Graph | A99 grant B | A100 grant B | Δ immutable B | A99 lookup fields B | A100 lookup fields B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ontology | 565,028 | 564,916 | −35,584 | 418,784 | 652,188 |
+| citations | 974,944 | 974,944 | 0 | 0 | 0 |
+| distributed | 1,858,884 | 1,824,320 | 0 | 5,463,440 | 4,946,000 |
+| wide | 1,591,076 | 1,556,076 | 0 | 4,136,088 | 4,519,560 |
+| ladder | 1,932,284 | 1,897,848 | 0 | 6,980,952 | 7,072,356 |
+| tie | 1,020,776 | 1,020,776 | 0 | 0 | 0 |
+| grid | 908,184 | 908,184 | 0 | 0 | 0 |
+
+The table reports complete streaming-builder OPS
+visits. Of the 17 OPS images, ten have lower grants
+and seven tie. All 167 full ontology inversions
+disappear. Lookup field traffic rises by 233,404
+bytes there and rises on wide and ladder. The
+additional field accesses on ontology exceed the
+immutable read saving. Distributed's many short
+lists often fit in a single slab without samples.
+The 17 fixed-predicate POS comparisons retain the
+prior route. Thus the new directory helps bound
+fallback costs and storage, with substantial
+remaining risks for short lists and latency.
+
+Compile the usual comparator at isolated source
+`2a1a953b507e411a8f1e6695aa41422f64c2e503` and use
+
+```sh
+python3 -B slab_check.py --data "$D" --flat "$FLAT" \
+  --stream "$STREAM" --clip "$CLIP" --driver "$DRIVER" --output "$NEW"
+python3 -B slab_check.py --data "$D"
+python3 -B monotone_failures.py --stream "$STREAM" --driver "$DRIVER" --joint --slab
+python3 -B -m unittest test_slab_check test_census_check
+```
+
+`results/slab-a100` preserves the 816 visited
+prefixes and 24 malformed CLI rejections. The checker
+computes the owning slab from direct uncompressed
+positions, then verifies each predecessor step, high
+and low word count. It also checks exact reductions
+of both construction stores and capacity. In the
+`packed` tuple, the directory count and access fields
+now include both axes.

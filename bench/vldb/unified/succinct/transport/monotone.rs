@@ -3,7 +3,7 @@
 //! peak live owner, compressed siblings and optional dense leaf arena.
 use super::super::bands::{Monotone, MonotoneWork};
 use super::{scale, Order, Relation, Selection, Sink, Span, Triple, Work};
-use owners::Owners;
+use owners::{Cost, Mode, Owners, Packed, Quote};
 use std::sync::OnceLock;
 mod owners;
 #[cfg(test)]
@@ -12,6 +12,11 @@ mod tests;
 struct Plan {
     rows: Span,
     selection: Option<Selection>,
+    mode: Mode,
+    preflight: u64,
+    quote: Option<Quote>,
+    #[cfg(any(test, feature = "monotone_trace"))]
+    owner_cost: (usize, usize),
     envelope: usize,
     route: Monotone,
     #[cfg(any(test, feature = "monotone_trace"))]
@@ -62,16 +67,16 @@ impl Relation {
         grant: usize,
         w: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
-    ) -> Option<[u64; 12]> {
+    ) -> Option<[u64; 31]> {
         let plan = Plan::new(self, predicate, limit, 1, w)?;
-        let (owners, live) = Owners::charge(self, plan.selection.as_ref());
+        let (owners, live) = plan.owner_cost;
         let needed = 4 * plan.envelope + (64 << 10);
         let n = plan.edges;
         let groups = plan.rows.len();
         let slots = grant.saturating_sub(64 << 10) / 4;
         let report = plan.admit(self, slots, w, &mut self.translator(None, emit));
         let accepted = report.is_some();
-        let counters = report.unwrap_or_default();
+        let (counters, cost) = report.unwrap_or_default();
         Some([
             n as u64,
             groups as u64,
@@ -85,6 +90,25 @@ impl Relation {
             counters.dense,
             u64::from(counters.finished),
             limit as u64,
+            counters.probes,
+            counters.census_edges,
+            counters.census_reads,
+            counters.batches,
+            cost.lookups,
+            cost.reads,
+            cost.depth,
+            cost.bound,
+            cost.peak,
+            cost.appends,
+            cost.packed.preflight,
+            cost.packed.words,
+            cost.packed.samples,
+            cost.packed.anchors,
+            cost.packed.upper,
+            cost.packed.lower,
+            cost.packed.fallback,
+            cost.packed.reads,
+            cost.packed.stores,
         ])
     }
 }
@@ -97,11 +121,15 @@ impl Plan {
         threshold: usize,
         w: &mut Work,
     ) -> Option<Self> {
+        let mode = match Mode::requested() {
+            Mode::Packed if id.is_some() => Mode::Rows,
+            mode => mode,
+        };
         let n = index.bands.edges();
         if n == 0
             || n > u32::MAX as usize
             || n < threshold
-            || index.domain[1].len() > 65536
+            || (mode != Mode::Direct && index.domain[1].len() > 65536)
             || index.forest.is_some()
             || index.terminals.is_some()
             || (index.bands.flat().is_none()
@@ -124,12 +152,42 @@ impl Plan {
         if edges < threshold || rows.is_empty() {
             return None;
         }
-        let route = Monotone::new(edges, rows.len(), index.domain[2].len(), cap);
-        let (stage, live) = Owners::charge(index, selection.as_ref());
+        let mut route = Monotone::new(edges, rows.len(), index.domain[2].len(), cap);
+        let before = w.read_bytes;
+        let mut quote = None;
+        let (stage, live) = match mode {
+            Mode::Direct => (0, 0),
+            Mode::Packed => {
+                static LEAVES: OnceLock<bool> = OnceLock::new();
+                let leaves = *LEAVES.get_or_init(|| {
+                    std::env::var("TL_SUCCINCT_MONOTONE_CENSUS").as_deref() == Ok("leaves")
+                });
+                static SLAB: OnceLock<bool> = OnceLock::new();
+                let slab = *SLAB.get_or_init(|| {
+                    std::env::var("TL_SUCCINCT_MONOTONE_DIRECTORY").as_deref() == Ok("slab")
+                });
+                let plan = Quote::new(index, leaves, slab, w)?;
+                let slots = plan.slots(index);
+                quote = Some(plan);
+                slots
+            }
+            _ => Owners::charge(index, selection.as_ref(), mode),
+        };
+        let preflight = w.read_bytes - before;
+        static FIT: OnceLock<bool> = OnceLock::new();
+        if *FIT.get_or_init(|| std::env::var("TL_SUCCINCT_MONOTONE_ARENA").as_deref() == Ok("fit"))
+        {
+            route.fit(live);
+        }
         let envelope = stage.max(live + route.slots());
         Some(Self {
             rows,
             selection,
+            mode,
+            preflight,
+            quote,
+            #[cfg(any(test, feature = "monotone_trace"))]
+            owner_cost: (stage, live),
             envelope,
             route,
             #[cfg(any(test, feature = "monotone_trace"))]
@@ -143,16 +201,43 @@ impl Plan {
         budget: usize,
         w: &mut Work,
         emit: &mut Sink,
-    ) -> Option<MonotoneWork> {
+    ) -> Option<(MonotoneWork, Cost)> {
         if self.envelope > budget {
             return None;
         }
-        let owners = Owners::new(index, self.selection, w)?;
+        let mut cost = Cost::default();
+        if let Some(quote) = self.quote {
+            cost.packed.preflight = self.preflight;
+            let table = Packed::new(index, quote, &mut cost, w)?;
+            let stats = self
+                .route
+                .run(&index.bands, self.rows, w, &mut |object, owner, w| {
+                    emit(table.resolve(index, owner, object, &mut cost, w), w)
+                });
+            return Some((stats, cost));
+        }
+        if self.mode == Mode::Direct {
+            // Ordinals are local to the selected PS interval. A random
+            // lookup through X and the subject delimiter uses no owner
+            // table, but can be expensive once the callback requests many.
+            let first = self.rows.start;
+            let stats = self
+                .route
+                .run(&index.bands, self.rows, w, &mut |object, owner, w| {
+                    let before = w.read_bytes;
+                    let (s, p) = index.label(first + owner as usize, w);
+                    cost.reads += w.read_bytes - before;
+                    cost.lookups += 1;
+                    emit([s as u32, p as u32, object], w)
+                });
+            return Some((stats, cost));
+        }
+        let owners = Owners::new(index, self.selection, self.mode, &mut cost, w)?;
         let result = self
             .route
             .run(&index.bands, self.rows, w, &mut |o, owner, w| {
                 emit(owners.resolve(owner, o), w)
             });
-        Some(result)
+        Some((result, cost))
     }
 }

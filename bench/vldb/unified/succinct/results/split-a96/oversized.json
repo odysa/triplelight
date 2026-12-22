@@ -1,0 +1,27 @@
+{
+  "sha256": "ea64fa7772ce616fe343b6e56631f5d58c504bdc98cdbf74e2d032ab46cf6622",
+  "lines": [
+    "\n",
+    "running 8 tests\n",
+    "test succinct::bands::forks::monotone::queue::tests::lists_cross_every_alignment_and_replicate_owners ... ok\n",
+    "test succinct::bands::forks::monotone::queue::tests::split_limit_covers_all_live_compositions_of_small_frontiers ... ok\n",
+    "test succinct::bands::forks::monotone::tests::overlapping_siblings_have_disjoint_censuses_even_after_stops ... ok\n",
+    "test succinct::bands::forks::monotone::tests::the_arena_reserves_only_a_whole_pair_of_slices ... ok\n",
+    "test succinct::transport::monotone::tests::absent_keys_and_unpriced_layouts_decline_before_output ... ok\n",
+    "test succinct::transport::monotone::tests::an_exact_grant_covers_canonical_and_projected_streams_after_reopen ... ok\n",
+    "test succinct::transport::monotone::tests::direct_recovery_does_not_truncate_an_extra_predicate_bit ... \n",
+    "thread 'succinct::transport::monotone::tests::direct_recovery_does_not_truncate_an_extra_predicate_bit' (1077748763) panicked at transport/monotone/tests.rs:24:18:\n",
+    "called `Result::unwrap()` on an `Err` value: Custom { kind: InvalidData, error: \"invalid succinct index\" }\n",
+    "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
+    "FAILED\n",
+    "test succinct::transport::monotone::tests::large_equal_keys_and_absent_markers_do_not_require_an_output_sized_run ... ok\n",
+    "\n",
+    "failures:\n",
+    "\n",
+    "failures:\n",
+    "    succinct::transport::monotone::tests::direct_recovery_does_not_truncate_an_extra_predicate_bit\n",
+    "\n",
+    "test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 252 filtered out; finished in 1.51s\n",
+    "\n"
+  ]
+}

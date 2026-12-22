@@ -133,7 +133,7 @@ impl Bands {
 }
 
 impl Projection<'_> {
-    fn route(
+    pub(super) fn route(
         &self,
         (depth, base): (usize, u32),
         rows: Span,

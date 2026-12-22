@@ -68,7 +68,7 @@ def builds(graph):
     return ARMS if graph in (*DUMPS, "ladder") else ARMS[:-1]
 
 
-def record(graph, args, *, pin=PIN):
+def record(graph, args, *, pin=PIN, options=OPTIONS, caps=CAPS):
     rows = fixture(graph, args.data)
     n = len(rows)
     require(all(a < b for a,b in zip(rows, rows[1:])), graph)
@@ -81,7 +81,7 @@ def record(graph, args, *, pin=PIN):
         pos = keys(sorted((p,o,s) for s,p,o in rows))
         emit(fp, dict(pin=pin, graph=graph, n=n, subjects=subjects, predicates=predicates,
                       objects=objects, spo=digest(path), pos=sha256(pos).hexdigest(),
-                      env=OPTIONS, driver=digest(args.driver)))
+                      env=options, driver=digest(args.driver)))
         references = list(queries(rows))
         for arm in builds(graph):
             builder = getattr(args, arm)
@@ -99,23 +99,22 @@ def record(graph, args, *, pin=PIN):
                 emit(fp, desc)
                 key = "all" if desc["key"] is None else str(desc["key"])
                 cmd = [args.driver, image, str(n), str(GRANT), key, str(desc["edges"]),
-                       ",".join(map(str, CAPS)), ",".join(map(str, desc["stops"])), "proof"]
-                for raw in launch(cmd, tape, OPTIONS, fp):
+                       ",".join(map(str, caps)), ",".join(map(str, desc["stops"])), "proof"]
+                for raw in launch(cmd, tape, options, fp):
                     emit(fp, json.loads(raw))
                 # Independently check that ordinary public dispatch takes
                 # the switch on the same image and at the same stops.
-                cmd[6] = str(CAPS[-1])
-                switch = OPTIONS | dict(TL_SUCCINCT_MONOTONE=str(CAPS[-1]))
+                cmd[6] = str(caps[-1])
+                switch = options | dict(TL_SUCCINCT_MONOTONE=str(caps[-1]))
                 for raw in launch(cmd, tape, switch, fp):
                     emit(fp, json.loads(raw))
             image.unlink()
 
 
-def charge(edges, groups, objects, predicates, subjects, cap, fixed):
+def charge(edges, groups, objects, predicates, subjects, cap, fixed, fitted=False):
     depth = (objects - 1).bit_length()
     bits = edges * (4 + depth.bit_length())
-    arena = min(cap, edges)
-    limit = 8 * ((bits + 63)//64 + 2*(depth + 2)) + 4*(arena + arena//2)
+    limit = 8 * ((bits + 63)//64 + 2*(depth + 2))
     if fixed:
         # Public panel selects the table walk, with no resident masks.
         live = stage = 0 if groups == subjects else 4*groups
@@ -123,10 +122,15 @@ def charge(edges, groups, objects, predicates, subjects, cap, fixed):
         pages = (groups + 63)//64
         live = 4*(groups + pages + 2*min(pages, predicates-1))
         stage = max(live, 4*(groups + groups//2))
+    arena = min(cap, edges)
+    if fitted:
+        remaining = max(0, edges + edges//2 - (live + limit)//4)
+        arena = min(arena, remaining - (remaining+1)//3)
+    limit += 4*(arena + arena//2)
     return (64 << 10) + max(stage, live+limit), stage, live, limit
 
 
-def verify(row, head, desc, stop, cap):
+def verify(row, head, desc, stop, cap, fitted=False):
     require(row["mode"] == ("public" if cap is None else "compressed"), row)
     require(row["limit"] == row["decoded"] == stop and row["cpu_ns"] == row["wall_ns"] == 0, row)
     require(all(type(row[k]) is int and row[k] >= 0 for k in CONTROL), row)
@@ -138,11 +142,11 @@ def verify(row, head, desc, stop, cap):
     n, m, needed, stage, live, accepted, actual, queue, queued, dense, done, limit = data
     require((n, m, limit) == (desc["edges"], desc["groups"], cap), row)
     fixed = desc["key"] is not None
-    a,b,c,d = charge(n, m, head["objects"], head["predicates"], head["subjects"], cap, fixed)
+    a,b,c,d = charge(n, m, head["objects"], head["predicates"], head["subjects"], cap, fixed, fitted)
     require((needed, stage, live) == (a,b,c) and needed <= 32 << 20, row)
     require(accepted == 1 and done == int(stop == n), row)
-    arena = min(cap, n)
-    require(actual == queue + 4*(arena + arena//2) and actual <= d, row)
+    _,_,_,base = charge(n, m, head["objects"], head["predicates"], head["subjects"], 0, fixed)
+    require(actual == queue + (d-base) and actual <= d, row)
     require(queue % 8 == 0 and queued + dense <= row["buffered"] and dense <= n, row)
     require((queue == 0) == (queued == 0), row)
     require(cap or dense == 0, row)
@@ -151,12 +155,12 @@ def verify(row, head, desc, stop, cap):
     require(not done or row["sorted"] == n + owners, row)
 
 
-def audit(graph, folder=ARCHIVE, data=None, *, pin=PIN):
+def audit(graph, folder=ARCHIVE, data=None, *, pin=PIN, options=OPTIONS, caps=CAPS, checker=verify):
     records = {}
     with (folder/f"{graph}.jsonl").open() as fp:
         source = map(json.loads, fp)
         head = next(source)
-        require((head["pin"],head["graph"],head["env"]) == (pin,graph,OPTIONS), head)
+        require((head["pin"],head["graph"],head["env"]) == (pin,graph,options), head)
         if graph in DUMPS:
             require((head["n"], head["spo"]) == DUMPS[graph], head)
         expected = None
@@ -190,14 +194,14 @@ def audit(graph, folder=ARCHIVE, data=None, *, pin=PIN):
                 require(desc["stops"] == stops, desc)
                 for stop in stops:
                     batch = records[arm,i,stop] = {}
-                    for cap in (None,*CAPS):
+                    for cap in (None,*caps):
                         row = next(source)
-                        verify(row, head, desc, stop, cap)
+                        checker(row, head, desc, stop, cap)
                         batch[cap] = row
                 for stop in stops:
                     ordinary, direct = next(source), next(source)
-                    verify(ordinary, head, desc, stop, None)
-                    require(direct == records[arm,i,stop][CAPS[-1]], direct)
+                    checker(ordinary, head, desc, stop, None)
+                    require(direct == records[arm,i,stop][caps[-1]], direct)
                     require(all(ordinary[k] == direct[k] for k in CONTROL), ordinary)
         require(next(source,None) is None, "extra rows")
     return head, requests, records

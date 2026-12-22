@@ -2,10 +2,15 @@
 //! Different live siblings cover disjoint outputs, even when their
 //! source rows overlap. A parent can be dropped before recursion.
 //! An optional bounded suffix reuses the ordinary dense carry kernel.
+mod handoff;
 mod queue;
+mod source;
 mod suffix;
+#[cfg(test)]
+mod tests;
 use super::super::super::bits::width;
 use super::{Bands, Clip, Matrix, Projection, Span, Work};
+use handoff::{Mode, Visit};
 use queue::Queue;
 use suffix::Suffix;
 
@@ -13,6 +18,8 @@ type Sink<'a> = dyn FnMut(u32, u32, &mut Work) -> bool + 'a;
 
 pub(in super::super::super) struct Monotone {
     groups: usize,
+    edges: usize,
+    mode: Mode,
     limit: usize,
     dense: usize,
 }
@@ -24,6 +31,10 @@ pub(in super::super::super) struct MonotoneWork {
     pub queued: u64,
     pub dense: u64,
     pub finished: bool,
+    pub probes: u64,
+    pub census_edges: u64,
+    pub census_reads: u64,
+    pub batches: u64,
 }
 
 struct Frontier<'a> {
@@ -47,13 +58,30 @@ impl Monotone {
         debug_assert!(groups > 0 && groups <= n && n <= u32::MAX as usize);
         let depth = width(objects);
         let bits = n * (4 + width(depth + 1));
-        let limit = 8 * (bits.div_ceil(64) + 2 * (depth + 2));
+        let mut limit = 8 * (bits.div_ceil(64) + 2 * (depth + 2));
+        static SPLIT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if *SPLIT.get_or_init(|| {
+            std::env::var("TL_SUCCINCT_MONOTONE_FRONTIER").as_deref() == Ok("split")
+        }) {
+            limit = limit.min(Queue::split_limit(n, groups, depth));
+        }
         let cap = cap.min(n);
         Self {
             groups,
+            edges: n,
+            mode: Mode::requested(),
             limit,
             dense: cap + cap / 2,
         }
+    }
+
+    /// Charge the dense suffix against only the slots left after
+    /// compressed siblings and resident owner information. If the base
+    /// cost already exceeds a dense carry floor, do not reserve an arena.
+    pub(in super::super::super) fn fit(&mut self, live: usize) {
+        let available = (self.edges + self.edges / 2).saturating_sub(live + self.limit / 4);
+        let cap = (2 * available + 1) / 3;
+        self.dense = self.dense.min(cap + cap / 2);
     }
 
     pub(in super::super::super) fn slots(&self) -> usize {
@@ -77,7 +105,14 @@ impl Monotone {
         let root = Queue::root(self.groups);
         w.sorted += self.groups as u64;
         let done = if let Some(projection) = index.branch() {
-            projection.stream((0, 0), rows, root, &mut frontier, w, out)
+            projection.stream(
+                Visit::root(self.edges, self.mode),
+                rows,
+                root,
+                &mut frontier,
+                w,
+                out,
+            )
         } else {
             debug_assert!(index.flat().is_some() || index.is_clipped());
             let edges = index.axis().expand(rows, w);
@@ -112,14 +147,14 @@ impl Frontier<'_> {
 impl Projection<'_> {
     fn stream(
         &self,
-        position: (usize, u32),
+        mut position: Visit,
         rows: Span,
         owners: Queue,
         frontier: &mut Frontier,
         w: &mut Work,
         emit: &mut Sink,
     ) -> bool {
-        let (depth, base) = position;
+        let Visit { depth, base, .. } = position;
         debug_assert_eq!(owners.len(), rows.len());
         let Some(level) = self.tree.levels.get(depth) else {
             if self.tree.suffix == 0 {
@@ -131,11 +166,14 @@ impl Projection<'_> {
             let suffix = Suffix::new(self.suffix, self.clip(), base);
             return suffix.report(self.packets, edges, owners, frontier, w, emit);
         };
+        if self.fits(&mut position, &rows, frontier, w) {
+            return self.handoff(position, rows, owners, frontier, w, emit);
+        }
         let left = level.child(&rows, false, w);
         let right = level.child(&rows, true, w);
         let split = (self.unit() << (self.tree.levels.len() - depth - 1)) as u32;
-        let below = (depth + 1, base);
-        let above = (depth + 1, base + split);
+        let below = position.child(base, right.len());
+        let above = position.child(base + split, left.len());
         if left.is_empty() {
             return self.stream(above, right, owners, frontier, w, emit);
         }

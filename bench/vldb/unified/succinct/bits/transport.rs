@@ -331,6 +331,59 @@ impl Matrix {
         )
     }
 
+    /// Lower LSD planes address the whole support. Higher folded
+    /// planes address only the pivot interval. A whole low-prefix
+    /// group is either inside that interval or already terminal.
+    pub(in super::super) fn owner_step(
+        &self,
+        depth: usize,
+        rows: &Span,
+        w: &mut Work,
+    ) -> Option<(&Bits, usize, [Span; 2])> {
+        debug_assert!(self.lsd);
+        let plane = self.layers.get(depth)?;
+        let offset = self
+            .fold()
+            .map_or(0, |fold| fold.plane(depth, plane.len()).start);
+        if rows.end <= offset || rows.start >= offset + plane.len() {
+            return None;
+        }
+        debug_assert!(rows.start >= offset && rows.end <= offset + plane.len());
+        let local = rows.start - offset..rows.end - offset;
+        let children = plane
+            .split(local, w)
+            .map(|span| span.start + offset..span.end + offset);
+        Some((plane, rows.start - offset, children))
+    }
+
+    /// Count each terminal range with one descent through the
+    /// occupied low-bit prefixes. The leaf order does not matter.
+    pub(in super::super) fn owner_intervals(
+        &self,
+        rows: Span,
+        w: &mut Work,
+        mut visit: impl FnMut(Span),
+    ) {
+        fn count(
+            matrix: &Matrix,
+            depth: usize,
+            rows: Span,
+            w: &mut Work,
+            visit: &mut impl FnMut(Span),
+        ) {
+            if let Some((_, _, children)) = matrix.owner_step(depth, &rows, w) {
+                for span in children {
+                    if !span.is_empty() {
+                        count(matrix, depth + 1, span, w, visit);
+                    }
+                }
+            } else {
+                visit(rows);
+            }
+        }
+        count(self, 0, rows, w, &mut visit);
+    }
+
     /// Expose exactly the next stable digit and its two adjacent cuts.
     pub(in super::super) fn divide(
         &self,
