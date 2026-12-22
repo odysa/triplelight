@@ -228,3 +228,57 @@ all slots, the ordered weighted estimate against actual counters,
 minimum and least assignments against exhaustive switching, every
 strict RDF order on 256 tiny graphs and one larger graph, invalid
 histograms and exact restoration.
+
+## Registered profile and future request comparison
+
+[The driver](directory_points.py) pins source
+`723ec3c0bf4967f0dcac1aa8eb1bcddb9d95f1a6` and the six formats
+Posting, Subject, Dense, Forest-0, Forest-1 and Forest-2 before
+examining the [12 synthetic cases](directory_design.py). Rent is
+one byte per resident byte, charged to all deployed direction maps.
+This is one deployment followed by restoration. Keep every outcome
+including failures. Require 15 GiB free, one low-priority worker,
+16 MiB maximum file size, two GiB observed RSS and 180 s per call.
+Each graph uses one construction and all six independent readers.
+There are no real graph inputs and no tuning from future requests.
+
+Use the empty and singleton controls and one matching-profile calibration.
+Else hold out every requested (slot, direction) pair from the supplied
+profile. This is a split within a synthetic permutation, including
+adversarial direction changes. It is neither independent graph transfer
+nor a claim about database workload frequencies. In the 1,024-slot
+examples, adjacent groups, congruent cycles and shifted preferences
+exercise both uniform and mixed directory regions. Also use incomplete
+leaves, one long cycle and random permutations. Placement depends on
+a separate profile file. The request bytes on stdin are consumed only
+after the worker has printed its ready marker.
+
+[The independent oracle](directory_model.py) uses raw permutation
+cycles, full group-to-ancestor incidence sets and individual edge prices.
+It checks the forecast and measured costs with all movements, resident
+charges, selected counts and capacity bounds. Include two uniform
+choices and, separately, an optimistic immutable mapping cache. Give
+the cache the exact future workload and as many mappings as the
+direction bytes would fit at ceil(log₂ N) bits each, at least one bit.
+Each chosen mapping answers both directions. Ignore keys, lookup costs,
+cache preparation, hits and rent. Grant the full deployment cost of
+the selected uniform direction, without charging any optimization.
+Compute the cheapest such uniform choice after removing the most
+expensive mappings. This is a strong comparison with simple mapping
+caches only. It is no lower bound on arbitrary compressed structures.
+
+Report gain as the cheaper uniform service minus actual deployed
+service. For net and cache comparisons charge the optimized policy
+for every compiler vector and packed read, even though the baseline
+gets free selection and perfect demand. Uniform rows use zero as a
+placeholder in the cache column. Profile parsing and standard input
+are shared external costs. The optimization bill does include the
+worker's validation scan of the profile.
+
+```sh
+rustc +1.100.0 --edition=2021 -D warnings -C overflow-checks=on -O \
+  --cfg 'feature="orientation"' --cfg 'feature="placement"' \
+  --cfg 'feature="directory"' --cfg 'feature="footprint"' \
+  study/points.rs -o "$OUT/forecast"
+python3 -B study/fixtures/directory_points.py "$OUT/forest.jsonl" --worker "$OUT/forecast"
+```
