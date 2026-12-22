@@ -10,6 +10,12 @@ mod source;
 #[cfg(test)]
 #[path = "points/tests.rs"]
 mod tests;
+#[cfg(all(test, feature = "orientation"))]
+#[path = "points/turn_tests.rs"]
+mod turn_tests;
+#[cfg(feature = "orientation")]
+#[path = "points/turns.rs"]
+mod turns;
 use contract::{Order, ORDERS};
 use radical::stream::PointPlan;
 use source::Source;
@@ -151,6 +157,8 @@ fn run(args: &[String]) -> io::Result<()> {
         return Err(usage());
     };
     match mode.as_str() {
+        #[cfg(feature = "orientation")]
+        "orient" => turns::run(rest),
         "plan" => {
             let [n, s, p] = rest else {
                 return Err(usage());

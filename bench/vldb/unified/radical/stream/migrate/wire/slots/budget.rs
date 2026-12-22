@@ -63,6 +63,15 @@ impl PointPlan {
             .unwrap_or_default();
         Ok(bytes + FIXED + heap.max(8 * n.div_ceil(64)) as u64)
     }
+    /// At most one resident orientation map plus either scan scratch
+    /// or visited slots and a bit per dirty 64-byte payload line.
+    #[cfg(feature = "orientation")]
+    pub fn orientation_limit(self, bytes: u64) -> io::Result<u64> {
+        let n = self.limits[0];
+        Ok(self.read_limit(bytes, None)?
+            + 8 * n.div_ceil(64) as u64
+            + 8 * packed(n, n - 1).div_ceil(4096) as u64)
+    }
     pub fn open(
         self,
         input: &mut dyn io::Read,

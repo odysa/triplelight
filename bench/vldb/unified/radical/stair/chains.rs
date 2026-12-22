@@ -105,6 +105,11 @@ impl Chains {
         }
         Ok(self.points.as_deref())
     }
+    #[cfg(feature = "orientation")]
+    pub(super) fn exclusive_points(&mut self, total: usize) -> io::Result<Option<&mut Points>> {
+        self.point_route(total)?;
+        Ok(self.points.as_deref_mut())
+    }
     pub fn flags(&self) -> u8 {
         u8::from(self.sweep.is_some()) | self.points.as_ref().map_or(0, |p| p.flags())
     }

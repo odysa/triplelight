@@ -10,6 +10,8 @@ pub use grammar::Shape;
 pub use incidence::{
     Certificate, CycleCheck, Routing, SampleAudit, ScanMethod, ScanWork, Validation,
 };
+#[cfg(feature = "orientation")]
+pub use incidence::{Orientation, Transition};
 mod packed;
 mod predicates;
 #[cfg(feature = "footprint")]

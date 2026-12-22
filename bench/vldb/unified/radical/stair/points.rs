@@ -57,6 +57,17 @@ impl Points {
     pub fn len(&self) -> usize {
         self.forward.len()
     }
+    #[cfg(feature = "orientation")]
+    pub(super) fn orient(
+        &mut self,
+        direction: crate::radical::Orientation,
+    ) -> crate::radical::Transition {
+        self.forward.orient(direction)
+    }
+    #[cfg(feature = "orientation")]
+    pub(super) fn canonical(&self) -> bool {
+        self.forward.canonical()
+    }
     pub fn flags(&self) -> u8 {
         2 | (self.axes[0].flags() << 2) | (self.axes[1].flags() << 4)
     }

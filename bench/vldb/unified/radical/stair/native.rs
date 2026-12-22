@@ -78,6 +78,26 @@ impl PointIndex {
             certificate,
         ))
     }
+    /// Only the private decoded point image is mutable. Transition
+    /// is synchronous and excludes readers and all other writers.
+    #[cfg(feature = "orientation")]
+    pub fn orient(
+        &mut self,
+        direction: crate::radical::Orientation,
+    ) -> io::Result<crate::radical::Transition> {
+        Ok(self
+            .table
+            .paths
+            .exclusive_points(self.table.size)?
+            .map_or_else(Default::default, |p| p.orient(direction)))
+    }
+    #[cfg(feature = "orientation")]
+    pub fn restored(&self, output: &mut dyn io::Write) -> io::Result<()> {
+        if self.table.size != 0 && !self.points()?.canonical() {
+            return Err(invalid());
+        }
+        crate::contract::Index::write(&self.table, output)
+    }
     #[cfg(test)]
     pub fn table(&self) -> &Staircase {
         &self.table
