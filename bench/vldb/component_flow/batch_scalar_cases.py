@@ -16,10 +16,10 @@ from .batch_sponsor_cases import witness
 from .validate import prove
 
 
-def paired(h, k, d, q, scalar):
+def paired(h, k, d, q, scalar, width):
     parts = (1, d, h - d - 2) if scalar else (d, h - d - 1)
     parts = tuple(i for i in parts if i)
-    return witness(h, k, d, q, (0, h, 0, 2), parts, d - parts[-1])
+    return witness(h, k, d, q, (0, h, 0, width), parts, d - parts[-1])
 
 
 def shifted(h, k, d, q, scalar, terminal):
@@ -41,7 +41,9 @@ def scans(h, k, d):
     ceiling = max(prices(h, k, d).values())
     target = TARGET if k == 2 else Fraction(13, 6)
     for q, scalar in product((2, 16), (False, True)):
-        trials = [("coupled", False, paired(h, k, d, q, scalar))]
+        trials = [("coupled", False, paired(h, k, d, q, scalar, h - 2))]
+        if h > 4:
+            trials.insert(0, ("forced", False, paired(h, k, d, q, scalar, 2)))
         if k == 2:
             for terminal in (False, True):
                 trials.append(("shift", terminal, shifted(h, k, d, q, scalar, terminal)))
@@ -50,11 +52,16 @@ def scans(h, k, d):
             online = base.augment(d)
             control = online.greedy()
             proposed = policy(base, d, 1)
-            prove(cuts == (proposed if scalar else control), "wrong rule challenged")
+            matches = cuts == (proposed if scalar else control)
+            prove(matches == (arm != "forced"), "second-width mismatch")
             ref, observed = run(base, online, data, proposed)
             old = Oracle(online, data).cost(control)
             prove(old == direct(online, data, control), "saturation bill")
-            prove((observed if scalar else old) == expected, "predicted charges")
+            assigned = observed if scalar else old
+            if not matches:
+                assigned = direct(online, data, cuts)
+                prove(assigned == Oracle(online, data).cost(cuts), "forced control bill")
+            prove(assigned == expected, "predicted charges")
             prove(aligned == direct(base, data, comparison) == Oracle(base, data).cost(comparison), "alignment")
             prove(ref.total <= aligned.total, "impossible comparison")
             prove(old.total <= ceiling * ref.total, "prior saturation guarantee")
@@ -63,7 +70,7 @@ def scans(h, k, d):
             elif q == 16 and scalar:
                 prove(observed.total > target * aligned.total, "expected adverse extension")
             key = h, k, d, q, terminal, "scalar" if scalar else "saturation"
-            yield arm, key, (target, ref, aligned, old, observed)
+            yield arm, key, (target, ref, aligned, old, observed, None if matches else assigned)
 
     if k == 2:
         base = fan(h, h * 3, h - 1)
@@ -75,4 +82,4 @@ def scans(h, k, d):
             prove(old == Oracle(online, data).cost(online.greedy()), "identical bill")
             prove(observed.fixed == 2 * old.fixed == 2 * k * q, "extra fixed work")
             prove(observed.total <= target * ref.total, "scalar rule on identical keys")
-            yield "separated", (h, k, d, q, terminal, "both"), (target, ref, None, old, observed)
+            yield "separated", (h, k, d, q, terminal, "both"), (target, ref, None, old, observed, None)
