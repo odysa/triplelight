@@ -15,7 +15,7 @@ impl Relation {
         w: &mut Work,
         emit: &mut Sink,
     ) -> bool {
-        if !self.bands.is_forked() || self.domain[2].len() > 1 << 31 {
+        if self.bands.is_clipped() || !self.bands.is_forked() || self.domain[2].len() > 1 << 31 {
             return false;
         }
         let Some(p) = self.domain[1].lookup(id, w) else {

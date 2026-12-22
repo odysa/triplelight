@@ -4,7 +4,7 @@ use super::super::bits::Span;
 use super::Bands;
 use crate::contract::Work;
 
-type Sink<'a> = dyn FnMut(usize, &mut Work) -> bool + 'a;
+pub(super) type Sink<'a> = dyn FnMut(usize, &mut Work) -> bool + 'a;
 type Occurrences<'a> = dyn FnMut(usize, Span, &mut Work) -> bool + 'a;
 
 impl Bands {
@@ -13,6 +13,9 @@ impl Bands {
     }
 
     pub(in super::super) fn boundary(&self, source: usize, code: usize, w: &mut Work) -> usize {
+        if let Some(clip) = self.clip() {
+            return clip.boundary(source, code, w);
+        }
         if let Some(split) = self.detached() {
             return split.boundary(source, code, w);
         }
@@ -33,6 +36,9 @@ impl Bands {
     }
 
     pub(in super::super) fn map(&self, source: Span, code: usize, w: &mut Work) -> Span {
+        if let Some(clip) = self.clip() {
+            return clip.map(source, code, w);
+        }
         if let Some(split) = self.detached() {
             return split.map(source, code, w);
         }
@@ -53,6 +59,9 @@ impl Bands {
     }
 
     pub(in super::super) fn owner(&self, terminal: usize, w: &mut Work) -> usize {
+        if let Some(clip) = self.clip() {
+            return clip.owner(terminal, w);
+        }
         if let Some(split) = self.detached() {
             return split.owner(terminal, w);
         }
@@ -103,6 +112,9 @@ impl Bands {
         sigma: usize,
         w: &mut Work,
     ) -> Option<usize> {
+        if let Some(clip) = self.clip() {
+            return clip.successor(row, code, w);
+        }
         if let Some(split) = self.detached() {
             let mut result = None;
             split.leaves(row, &(code..sigma), w, &mut |o, _, _| {
@@ -154,6 +166,9 @@ impl Bands {
     }
 
     pub(in super::super) fn row(&self, r: Span, band: Span, w: &mut Work, emit: &mut Sink) -> bool {
+        if let Some(clip) = self.clip() {
+            return clip.row(r, band, w, emit);
+        }
         if let Some(split) = self.detached() {
             return split.leaves(r, &band, w, &mut |o, _, w| emit(o, w));
         }
@@ -204,6 +219,9 @@ impl Bands {
         w: &mut Work,
         emit: &mut Occurrences,
     ) -> bool {
+        if let Some(clip) = self.clip() {
+            return clip.leaves(r, band, w, emit);
+        }
         if let Some(split) = self.detached() {
             return split.leaves(r, band, w, emit);
         }
@@ -269,6 +287,9 @@ impl Bands {
         emit: Option<&mut Sink>,
         coverage: Option<usize>,
     ) -> u64 {
+        if let Some(clip) = self.clip() {
+            return clip.intersect(a, b, w, emit);
+        }
         if let Some(split) = self.detached() {
             return split.intersect(a, b, w, emit);
         }

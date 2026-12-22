@@ -185,7 +185,15 @@ impl Bits {
 
     /// Undo a stable partition while OR-ing the current digit. The
     /// unbuffered stream moves away from the unread region.
-    fn merge(&self, values: &mut [u32], tmp: &mut [u32], shift: usize, w: &mut Work) {
+    pub(super) fn merge<
+        T: Copy + From<u8> + std::ops::BitOr<Output = T> + std::ops::Shl<usize, Output = T>,
+    >(
+        &self,
+        values: &mut [T],
+        tmp: &mut [T],
+        shift: usize,
+        w: &mut Work,
+    ) {
         let zeros = self.n - self.ones;
         if self.ones == 0 {
             return;
@@ -200,7 +208,7 @@ impl Bits {
                 values[i] = if b == 0 {
                     values[at[0]]
                 } else {
-                    tmp[at[1]] | (1 << shift)
+                    tmp[at[1]] | (T::from(1) << shift)
                 };
             });
         } else {
@@ -211,7 +219,7 @@ impl Bits {
                 values[i] = if b == 0 {
                     tmp[at[0]]
                 } else {
-                    values[at[1]] | (1 << shift)
+                    values[at[1]] | (T::from(1) << shift)
                 };
                 at[b] += 1;
             });
@@ -229,7 +237,7 @@ impl Matrix {
         if !self.layers.is_empty() {
             w.sorted += n as u64;
         }
-        for layer in &self.layers {
+        for layer in self.lower() {
             let z = n - layer.ones;
             let flip = if switched {
                 layer.stable(0..n, z, &mut tmp[..n], tags, w)
@@ -241,6 +249,28 @@ impl Matrix {
         if switched {
             tags.copy_from_slice(&tmp[..n]);
             w.buffered += n as u64;
+        }
+        if let Some(f) = self.fold() {
+            let active = &mut tags[f.region()];
+            let mut switched = false;
+            for layer in &self.layers[self.lower().len()..] {
+                let flip = if switched {
+                    layer.stable(
+                        0..layer.n,
+                        layer.n - layer.ones,
+                        &mut tmp[..layer.n],
+                        active,
+                        w,
+                    )
+                } else {
+                    layer.stable(0..layer.n, layer.n - layer.ones, active, tmp, w)
+                };
+                switched ^= flip;
+            }
+            if switched {
+                active.copy_from_slice(&tmp[..active.len()]);
+                w.buffered += active.len() as u64;
+            }
         }
     }
 
@@ -268,9 +298,11 @@ impl Matrix {
     /// Restore into a zeroed slice that can be part of a larger allocation.
     pub(in super::super) fn restore_into(&self, values: &mut [u32], tmp: &mut [u32], w: &mut Work) {
         w.buffered += values.len() as u64;
-        for (d, layer) in self.layers.iter().enumerate().rev() {
+        self.seed(values, tmp, w, |x| x as u32);
+        for (d, layer) in self.lower().iter().enumerate().rev() {
             layer.merge(values, tmp, self.shift(d), w);
         }
+        self.close(values, w, |x| x as u32);
     }
 
     pub(in super::super) fn carry_suffix<T: Copy>(

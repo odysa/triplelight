@@ -117,10 +117,12 @@ impl Matrix {
     fn short_digits(&self, n: usize, low: usize, w: &mut Work) -> Vec<u16> {
         let mut suffix = vec![0u16; n];
         let mut next = vec![0u16; n];
-        for d in (low..self.layers.len()).rev() {
+        self.seed(&mut suffix, &mut next, w, |x| x as u16);
+        for d in (low..self.lower().len()).rev() {
             self.layers[d].suffixes(self.shift(d), &suffix, &mut next, w);
             std::mem::swap(&mut suffix, &mut next);
         }
+        self.close(&mut suffix, w, |x| x as u16);
         suffix
     }
 

@@ -8,6 +8,7 @@ use super::{
 use std::io;
 mod choose;
 mod cut;
+mod frontier;
 mod lanes;
 mod live;
 use lanes::{Hits, Lanes};
@@ -310,7 +311,13 @@ impl Bands {
             column.base += residual;
         }
         let inner = if forks {
-            Self::decode_tree(input, residual, retained, objects)?
+            Self::decode_tree(
+                input,
+                residual,
+                retained,
+                objects,
+                super::StreamKind::Projected,
+            )?
         } else {
             Self::decode(input, residual, retained, objects, 0)?
         };

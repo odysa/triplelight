@@ -1,0 +1,31 @@
+failures:
+
+---- succinct::transport::continuation::root::tests::a_continuous_ps_cursor_redeems_credit_across_short_predicates stdout ----
+
+thread 'succinct::transport::continuation::root::tests::a_continuous_ps_cursor_redeems_credit_across_short_predicates' (1077284154) panicked at transport/continuation/root/tests.rs:82:5:
+assertion `left == right` failed
+  left: 7734
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- succinct::transport::continuation::root::tests::independent_ordered_prefixes_cover_both_sources_limits_and_mixed_projections stdout ----
+
+thread 'succinct::transport::continuation::root::tests::independent_ordered_prefixes_cover_both_sources_limits_and_mixed_projections' (1077284155) panicked at transport/continuation/root/tests.rs:82:5:
+assertion `left == right` failed
+  left: 64
+ right: 0
+
+---- succinct::transport::continuation::root::tests::oversubscribed_pages_refuse_before_spending_and_skip_untouched_predicates stdout ----
+
+thread 'succinct::transport::continuation::root::tests::oversubscribed_pages_refuse_before_spending_and_skip_untouched_predicates' (1077284156) panicked at transport/continuation/root/tests.rs:82:5:
+assertion `left == right` failed
+  left: 248
+ right: 0
+
+
+failures:
+    succinct::transport::continuation::root::tests::a_continuous_ps_cursor_redeems_credit_across_short_predicates
+    succinct::transport::continuation::root::tests::independent_ordered_prefixes_cover_both_sources_limits_and_mixed_projections
+    succinct::transport::continuation::root::tests::oversubscribed_pages_refuse_before_spending_and_skip_untouched_predicates
+
+test result: FAILED. 128 passed; 3 failed; 0 ignored; 0 measured; 113 filtered out; finished in 7.23s

@@ -2,6 +2,8 @@
 //! sequence of digits at this level. Its repeated high prefixes contract
 //! into single digits. The corresponding suffix rows are stored in the
 //! stable terminal order of those digits, not their source order.
+mod credit;
+pub(super) use credit::{Purchase, WindowMode};
 mod excess;
 mod forks;
 pub(super) use forks::Pull;
@@ -14,6 +16,8 @@ mod plan;
 use excess::Excess;
 mod query;
 mod route;
+mod terminal;
+pub(super) use terminal::Terminal;
 #[cfg(test)]
 mod tests;
 
@@ -22,7 +26,17 @@ use super::image::{malformed, Decoder, Encoder};
 use crate::contract::Work;
 use std::io;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum StreamKind {
+    Singleton,
+    Composed,
+    Flat,
+    Projected,
+    Clipped,
+}
+
 enum Head {
+    Clipped(Box<terminal::Tail>),
     Rows,
     Detached(Box<isolate::Detached>),
     Objects(usize),
@@ -195,6 +209,9 @@ impl Bands {
     /// A child has exactly one group per parent digit. Reading its
     /// delimiter first reveals the length of the parent without a header.
     pub(super) fn encode(&self, out: &mut Encoder) -> io::Result<()> {
+        if let Some(tail) = self.clip() {
+            return tail.encode(out);
+        }
         if let Some(split) = self.detached() {
             return split.encode(out);
         }

@@ -48,11 +48,14 @@ impl Core {
         }
     }
 
+    fn offset(&self, s: usize) -> usize {
+        s.saturating_sub(self.first as usize)
+            .div_ceil(self.step as usize)
+            .min(self.count as usize)
+    }
+
     fn rank(&self, s: usize, residual: usize) -> usize {
-        let prefix = s
-            .saturating_sub(self.first as usize)
-            .div_ceil(self.step as usize);
-        let rank = prefix.min(self.count as usize);
+        let rank = self.offset(s);
         if self.subtract {
             rank - residual
         } else {

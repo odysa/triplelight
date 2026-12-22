@@ -1,12 +1,18 @@
 //! The research image is little-endian. A final checksum detects accidental
 //! truncation/corruption. Images from untrusted sources are outside this API.
 use super::alphabet::Alphabet;
-use super::bands::Moved;
-use super::bits::{Bits, Matrix};
+use super::bands::{Moved, StreamKind};
+use super::bits::{Fold, SupportRanks};
 use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Terminals};
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const SINGLETON: &[u8; 8] = b"TLSUCC24";
+const COMPOSED: &[u8; 8] = b"TLSUCC23";
+const CLIPPED: &[u8; 8] = b"TLSUCC22";
+const MULTI: &[u8; 8] = b"TLSUCC21";
+const FOLDED: &[u8; 8] = b"TLSUCC20";
+const SPARSE: &[u8; 8] = b"TLSUCC19";
 const SHIFT: &[u8; 8] = b"TLSUCC18";
 const PLANES: &[u8; 8] = b"TLSUCC17";
 const LANES: &[u8; 8] = b"TLSUCC16";
@@ -54,14 +60,52 @@ impl<'a> Encoder<'a> {
         out: &'a mut dyn Write,
         n: usize,
         m: usize,
-        projected: bool,
+        shape: StreamKind,
+        ranks: SupportRanks,
+        fold: Option<Fold>,
     ) -> io::Result<Self> {
         let mut writer = Self::begin(Some(out));
-        if projected {
-            writer.header(&[u64::from_le_bytes(*FORKS)])?;
+        match shape {
+            StreamKind::Singleton => writer.header(&[u64::from_le_bytes(*SINGLETON)])?,
+            StreamKind::Composed => writer.header(&[u64::from_le_bytes(*COMPOSED)])?,
+            StreamKind::Projected => writer.header(&[u64::from_le_bytes(*FORKS)])?,
+            StreamKind::Clipped => writer.header(&[u64::from_le_bytes(*CLIPPED)])?,
+            StreamKind::Flat => (),
         }
-        writer.header(&[u64::from_le_bytes(*MAGIC), n as u64, m as u64])?;
+        writer.dimensions(MAGIC, n, m, ranks, fold)?;
         Ok(writer)
+    }
+
+    fn dimensions(
+        &mut self,
+        kind: &[u8; 8],
+        n: usize,
+        m: usize,
+        ranks: SupportRanks,
+        fold: Option<Fold>,
+    ) -> io::Result<()> {
+        if (fold.is_some() || ranks.mask() != 0) && kind != MAGIC {
+            return Err(malformed());
+        }
+        if let Some(f) = fold {
+            let [profile, cuts] = f.header(ranks);
+            self.header(&[
+                u64::from_le_bytes(if f.multiple() { *MULTI } else { *FOLDED }),
+                profile,
+                cuts,
+                n as u64,
+                m as u64,
+            ])
+        } else if ranks.mask() != 0 {
+            self.header(&[
+                u64::from_le_bytes(*SPARSE),
+                ranks.mask(),
+                n as u64,
+                m as u64,
+            ])
+        } else {
+            self.header(&[u64::from_le_bytes(*kind), n as u64, m as u64])
+        }
     }
 
     pub(super) fn finish(mut self) -> io::Result<Size> {
@@ -148,6 +192,12 @@ impl Relation {
                 Moved::Planes => PLANES,
             };
             writer.header(&[u64::from_le_bytes(*tag)])?;
+        } else if self.bands.is_singleton() {
+            writer.header(&[u64::from_le_bytes(*SINGLETON)])?;
+        } else if self.bands.is_forked() && self.bands.is_clipped() {
+            writer.header(&[u64::from_le_bytes(*COMPOSED)])?;
+        } else if self.bands.is_clipped() {
+            writer.header(&[u64::from_le_bytes(*CLIPPED)])?;
         } else if self.bands.is_forked() {
             writer.header(&[u64::from_le_bytes(*FORKS)])?;
         } else if self.bands.is_paired() {
@@ -162,18 +212,20 @@ impl Relation {
         if cuts != 0 {
             writer.header(&[u64::from_le_bytes(*CHAIN), cuts])?;
         }
-        writer.header(&[
-            u64::from_le_bytes(match self.terminals.as_ref().map(Terminals::layout) {
-                Some(Layout::Pruned) => *PRUNED,
-                Some(Layout::Indexed) => *INDEXED,
-                Some(Layout::Signed) => *SIGNED,
-                Some(Layout::Dense) => *LEAVES,
-                None if self.forest.is_some() => *FOREST,
-                None => *MAGIC,
-            }),
-            self.bands.edges() as u64,
-            self.bands.axis().ones() as u64,
-        ])?;
+        writer.dimensions(
+            match self.terminals.as_ref().map(Terminals::layout) {
+                Some(Layout::Pruned) => PRUNED,
+                Some(Layout::Indexed) => INDEXED,
+                Some(Layout::Signed) => SIGNED,
+                Some(Layout::Dense) => LEAVES,
+                None if self.forest.is_some() => FOREST,
+                None => MAGIC,
+            },
+            self.bands.edges(),
+            self.bands.axis().ones(),
+            SupportRanks::of(&self.subjects, &self.predicates),
+            self.predicates.fold(),
+        )?;
         for d in &self.domain {
             d.encode(&mut writer)?;
         }
@@ -222,8 +274,11 @@ impl Relation {
         let mut magic = reader.word()?.to_le_bytes();
         let objects = &magic == OBJECTS;
         let paired = &magic == PAIRED;
-        let forks = &magic == FORKS;
-        if streamed && !forks && &magic != MAGIC {
+        let singleton = &magic == SINGLETON;
+        let composed = singleton || &magic == COMPOSED;
+        let forks = composed || &magic == FORKS;
+        let clipped = composed || &magic == CLIPPED;
+        if streamed && !forks && !clipped && !matches!(&magic, MAGIC | SPARSE | FOLDED | MULTI) {
             return Err(malformed());
         }
         let moved = match &magic {
@@ -235,9 +290,15 @@ impl Relation {
             _ => None,
         };
         let detached = moved.is_some();
-        if objects || paired || forks || detached {
+        if objects || paired || forks || clipped || detached {
             magic = reader.word()?.to_le_bytes();
-            if !matches!(&magic, MAGIC | FOREST) || (streamed && &magic != MAGIC) {
+            if clipped && !matches!(&magic, MAGIC | SPARSE | FOLDED | MULTI) {
+                return Err(malformed());
+            }
+            if !(matches!(&magic, MAGIC | FOREST)
+                || ((forks || clipped) && matches!(&magic, SPARSE | FOLDED | MULTI)))
+                || (streamed && &magic == FOREST)
+            {
                 return Err(malformed());
             }
         }
@@ -254,8 +315,21 @@ impl Relation {
             }
             magic = reader.word()?.to_le_bytes();
         }
+        let mut sparse = 0;
+        let mut folded = None;
         let layout = match &magic {
             MAGIC => None,
+            FOLDED | MULTI if shift.is_none() && cuts == 0 => {
+                folded = Some([reader.word()?, reader.word()?]);
+                None
+            }
+            SPARSE if shift.is_none() && cuts == 0 => {
+                sparse = reader.word()?;
+                if sparse == 0 {
+                    return Err(malformed());
+                }
+                None
+            }
             FOREST if shift.is_none() && cuts == 0 => None,
             LEAVES => Some(Layout::Dense),
             SIGNED => Some(Layout::Signed),
@@ -285,18 +359,34 @@ impl Relation {
             let (starts, matrix, forest) =
                 Forest::decode(&mut reader, domain[0].len(), domain[1].len(), m)?;
             (starts, matrix, Some(forest))
+        } else if let Some(meta) = folded {
+            let (starts, matrix) = Fold::restore(
+                &mut reader,
+                m,
+                [domain[0].len(), domain[1].len()],
+                meta,
+                &magic == MULTI,
+            )?;
+            (starts, matrix, None)
         } else {
-            let subjects = Bits::decode(&mut reader, m)?;
-            if !subjects.valid_starts(domain[0].len()) {
-                return Err(malformed());
-            }
-            let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
+            let profile = SupportRanks::checked(sparse, m, domain[1].len())?;
+            let (subjects, predicates) =
+                profile.restore(&mut reader, m, [domain[0].len(), domain[1].len()])?;
             (subjects, predicates, None)
         };
         let bands = if let Some(mode) = moved {
             Bands::decode_isolated(&mut reader, n, m, domain[2].len(), mode)?
         } else if forks {
-            Bands::decode_tree(&mut reader, n, m, domain[2].len())?
+            let kind = if singleton {
+                StreamKind::Singleton
+            } else if composed {
+                StreamKind::Composed
+            } else {
+                StreamKind::Projected
+            };
+            Bands::decode_tree(&mut reader, n, m, domain[2].len(), kind)?
+        } else if clipped {
+            Bands::decode_clip(&mut reader, n, m, domain[2].len(), false)?
         } else if paired {
             Bands::decode_pair(&mut reader, n, m, domain[2].len())?
         } else if objects {

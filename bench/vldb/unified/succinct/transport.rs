@@ -5,6 +5,7 @@ use super::{Alphabet, Bits, Matrix, Relation};
 use crate::contract::{Order, Triple, Work};
 use std::sync::OnceLock;
 
+mod continuation;
 mod pos;
 mod projected;
 mod scale;
@@ -138,25 +139,34 @@ impl Relation {
         out: &'a mut dyn FnMut(Triple) -> bool,
     ) -> impl FnMut([u32; 3], &mut Work) -> bool + 'a {
         let mut offsets = Vec::new();
+        Self::translate(out, move |j, i, w| {
+            if let (2, Some((base, bits))) = (j, bitmap) {
+                if offsets.is_empty() {
+                    offsets.reserve_exact(bits.ones());
+                    bits.runs(0..bits.len(), w, |span, _| {
+                        offsets.push(span.start as u32);
+                        true
+                    });
+                    w.buffered += offsets.len() as u64;
+                }
+                base + offsets[i] as u64
+            } else {
+                self.domain[j].get(i, w)
+            }
+        })
+    }
+
+    fn translate<'a>(
+        out: &'a mut dyn FnMut(Triple) -> bool,
+        mut lookup: impl FnMut(usize, usize, &mut Work) -> u64 + 'a,
+    ) -> impl FnMut([u32; 3], &mut Work) -> bool + 'a {
         let mut previous = [u32::MAX; 3];
         let mut ids = [0; 3];
         move |codes: [u32; 3], w: &mut Work| {
             for j in 0..3 {
                 if previous[j] != codes[j] {
                     let i = codes[j] as usize;
-                    ids[j] = if let (2, Some((base, bits))) = (j, bitmap) {
-                        if offsets.is_empty() {
-                            offsets.reserve_exact(bits.ones());
-                            bits.runs(0..bits.len(), w, |span, _| {
-                                offsets.push(span.start as u32);
-                                true
-                            });
-                            w.buffered += offsets.len() as u64;
-                        }
-                        base + offsets[i] as u64
-                    } else {
-                        self.domain[j].get(i, w)
-                    };
+                    ids[j] = lookup(j, i, w);
                     previous[j] = codes[j];
                 }
             }
@@ -172,7 +182,9 @@ impl Relation {
         w: &mut Work,
         out: &mut dyn FnMut(Triple) -> bool,
     ) -> bool {
-        if self.terminals.is_some() || !(prefix.is_empty() || (order[0] == 1 && prefix.len() == 1))
+        if self.bands.is_clipped()
+            || self.terminals.is_some()
+            || !(prefix.is_empty() || (order[0] == 1 && prefix.len() == 1))
         {
             return false;
         }

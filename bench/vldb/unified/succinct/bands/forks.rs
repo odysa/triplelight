@@ -3,17 +3,20 @@
 //! contributes one fork. At a chosen cut, the remaining low digits
 //! use the ordinary wavelet matrix over the surviving row packets.
 use super::super::bits::Span;
-use super::{malformed, width, Bands, Bits, Decoder, Encoder, Head, Matrix, Work};
+use super::terminal::{Book, Clip, Tail};
+use super::{malformed, width, Bands, Bits, Decoder, Encoder, Head, Matrix, StreamKind, Work};
 use std::io;
 mod carry;
 mod compile;
 mod join;
 pub(in super::super) use join::Pull;
 mod query;
+mod report;
 mod restore;
 mod ternary;
 mod window;
 use ternary::Ternary;
+pub(super) use window::{Packet, Walk};
 #[cfg(test)]
 mod tests;
 
@@ -22,6 +25,7 @@ pub(super) struct Tree {
     edges: usize,
     suffix: usize,
     levels: Vec<Level>,
+    clip: Option<Box<Tail>>,
 }
 
 enum Level {
@@ -125,6 +129,9 @@ impl Level {
 }
 
 impl Tree {
+    pub(super) fn composed(&self) -> bool {
+        self.clip.is_some()
+    }
     pub(super) fn edges(&self) -> usize {
         self.edges
     }
@@ -134,6 +141,14 @@ impl Tree {
 }
 
 impl Bands {
+    fn compose(mut tree: Tree, body: Self) -> Self {
+        let Head::Clipped(tail) = body.head else {
+            unreachable!()
+        };
+        tree.clip = Some(tail);
+        Self::forked(tree, body.starts, body.labels)
+    }
+
     fn forked(tree: Tree, starts: Bits, labels: Matrix) -> Self {
         Self {
             starts,
@@ -165,11 +180,18 @@ impl Bands {
         self.tree().is_some()
     }
 
+    pub(in super::super) fn is_singleton(&self) -> bool {
+        self.starts.len() == 0 && self.tree().is_some_and(Tree::composed)
+    }
+
     pub(super) fn encode_tree(&self, out: &mut Encoder) -> io::Result<()> {
         let tree = self.tree().unwrap();
         out.header(&[tree.levels.len() as u64])?;
         for level in &tree.levels {
             level.encode(out)?;
+        }
+        if let Some(clipped) = self.branch().unwrap().clip() {
+            return clipped.encode(out);
         }
         if tree.suffix > 0 {
             self.starts.encode(out)?;
@@ -183,10 +205,12 @@ impl Bands {
         n: usize,
         m: usize,
         objects: usize,
+        kind: StreamKind,
     ) -> io::Result<Self> {
+        let singleton = kind == StreamKind::Singleton;
         let depth = input.number()?;
         let bits = width(objects);
-        if n == 0 || depth == 0 || depth > bits || bits >= usize::BITS as usize {
+        if n == 0 || (!singleton && depth == 0) || depth > bits || bits >= usize::BITS as usize {
             return Err(malformed());
         }
         let mut count = m;
@@ -205,7 +229,32 @@ impl Bands {
             edges: n,
             suffix,
             levels,
+            clip: None,
         };
+        if matches!(kind, StreamKind::Composed | StreamKind::Singleton) {
+            let local = Book::open(objects, 0)
+                .and_then(|b| b.local(suffix))
+                .ok_or_else(malformed)?;
+            let sigma = if depth == 0 {
+                objects
+            } else {
+                local.capacity()
+            };
+            let body = Self::decode_clip(input, n, count, sigma, singleton)?;
+            let result = Self::compose(tree, body);
+            let domain = sigma << depth;
+            // All but the last coarse bucket are full label blocks. A
+            // truncated final bucket cannot contain labels outside O.
+            if !result.leaves(
+                0..m,
+                &(objects..domain),
+                &mut Work::default(),
+                &mut |_, _, _| false,
+            ) {
+                return Err(malformed());
+            }
+            return Ok(result);
+        }
         if suffix == 0 {
             if count != n {
                 return Err(malformed());
@@ -229,4 +278,27 @@ pub(super) struct Projection<'a> {
     tree: &'a Tree,
     packets: &'a Bits,
     suffix: &'a Matrix,
+}
+
+impl<'a> Projection<'a> {
+    fn axis(&self) -> super::object::Axis<'_> {
+        use super::object::Axis;
+        if self.packets.len() == 0 {
+            Axis::Logical(self.tree.edges)
+        } else {
+            Axis::Physical(self.packets)
+        }
+    }
+
+    fn clip(&self) -> Option<Clip<'a>> {
+        self.tree
+            .clip
+            .as_deref()
+            .map(|tail| Clip::new(self.packets, self.suffix, tail))
+    }
+
+    fn unit(&self) -> usize {
+        self.clip()
+            .map_or(1 << self.tree.suffix, |clip| clip.capacity())
+    }
 }

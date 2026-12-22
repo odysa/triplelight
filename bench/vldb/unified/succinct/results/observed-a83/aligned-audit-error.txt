@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "bench/vldb/unified/succinct/observed_check.py", line 161, in <module>
+    main()
+    ~~~~^^
+  File "bench/vldb/unified/succinct/observed_check.py", line 157, in main
+    summarize({g:audit(g,args.output,args.data) for g in graphs})
+                 ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/observed_check.py", line 111, in audit
+    paired(row,prior[mode][key])
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/observed_check.py", line 59, in paired
+    require(row[key]==control[key],(key,row))
+            ~~~^^^^^
+KeyError: 'word_hits'

@@ -44,26 +44,34 @@ impl Drop for Fragmented<'_> {
 
 fn compare(mut rows: Vec<Triple>) -> bool {
     rows.sort_unstable();
-    let classic = Relation::residual::<u32>(
+    let pivot = std::env::var("TL_SUCCINCT_PIVOT");
+    let classic = Relation::place::<u32>(
         &rows,
         None,
         vec![],
         None,
         "off",
         None,
-        Shape {
-            forest: None,
-            axis: Orientation::Ternary(None),
-        },
-    );
+        (
+            Shape {
+                forest: None,
+                axis: Orientation::Ternary(None),
+            },
+            pivot.as_deref().ok(),
+        ),
+    )
+    .with_source_ranks();
     let mut expected = vec![];
     let expected_size = classic.encode(Some(&mut expected)).unwrap();
     let mut sorted = rows.clone();
     sorted.dedup();
     let n = sorted.len();
-    let plan = Builder::new(n, usize::MAX).unwrap();
+    let mut plan = Builder::new(n, usize::MAX).unwrap();
+    // This control compares byte for byte with the classic ternary writer.
+    plan.terminal = None;
     let grant = plan.array_bytes().into_iter().max().unwrap();
     let mut stamp = None;
+    let mut bill = None;
     for format in [Pos::Physical, Pos::Canonical] {
         let (pos, spo) = tapes(rows.clone(), format);
         let ended = Cell::new(false);
@@ -103,6 +111,10 @@ fn compare(mut rows: Vec<Triple>) -> bool {
         assert_eq!(receipt.size, expected_size);
         assert_eq!(result, expected);
         assert_eq!(receipt.projected, classic.bands.is_forked());
+        if let Some(previous) = &bill {
+            assert_eq!(previous, &receipt.inventory);
+        }
+        bill = Some(receipt.inventory);
     }
     let index = Relation::open(&expected).unwrap();
     for order in ORDERS {
@@ -279,3 +291,22 @@ fn role_spans_preserve_recycled_pipe_and_contiguous_writer_bytes() {
     restored.write(&mut again).unwrap();
     assert_eq!(again, bytes);
 }
+
+#[test]
+fn adaptive_support_streams_retain_the_classic_projection_bytes() {
+    let mut rows = vec![];
+    for s in 0..1721u64 {
+        rows.extend([
+            [s, 0, s % 7],
+            [s, u64::MAX, 0],
+            [s, 1 + s % 127, u64::MAX],
+            [s, 1 + s % 127, 0],
+        ]);
+        if s % 31 == 0 {
+            rows.push([s, u64::MAX, 0]);
+        }
+    }
+    compare(rows);
+}
+
+mod terminal;

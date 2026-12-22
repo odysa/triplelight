@@ -1,0 +1,17 @@
+running 2 tests
+test succinct::feed::tests::terminal::duplicate_objects_within_a_projected_bucket_require_explicit_starts ... ok
+test succinct::feed::tests::terminal::singleton_packets_recover_the_zero_depth_and_highly_projected_cases ... FAILED
+
+failures:
+
+---- succinct::feed::tests::terminal::singleton_packets_recover_the_zero_depth_and_highly_projected_cases stdout ----
+
+thread 'succinct::feed::tests::terminal::singleton_packets_recover_the_zero_depth_and_highly_projected_cases' (1077054900) panicked at bench/vldb/unified/succinct/feed/tests/terminal.rs:198:9:
+assertion failed: bill.clipped && bill.projected && bill.singleton
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    succinct::feed::tests::terminal::singleton_packets_recover_the_zero_depth_and_highly_projected_cases
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 226 filtered out; finished in 0.45s

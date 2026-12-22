@@ -1,0 +1,172 @@
+2026-12-22 02:16:03.947899+00:00 launch bench/vldb/unified/succinct/shift_panel.py --graph ontology --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --data DATA --output RUNS/shift-a58
+ontology 0 planes 197336
+ontology 1 shift 197336
+ontology {'before': 5368, 'cost': 388744, 'd': 51694, 'directory': 386192, 'edits': 48261, 'g': 1, 'k': 24, 'payload': 2360, 'reason': 'price', 'samples': 192, 'saved': 0, 't': 3773}
+2026-12-22 02:16:04.338938+00:00 exit 0
+2026-12-22 02:16:04.339081+00:00 launch bench/vldb/unified/succinct/shift_panel.py --graph citations --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --data DATA --output RUNS/shift-a58
+citations 0 planes 575112
+citations 1 shift 575112
+citations {'before': 40768, 'cost': 280536, 'd': 11715, 'directory': 249040, 'edits': 31069, 'g': 4, 'k': 113, 'payload': 28840, 'reason': 'price', 'samples': 2656, 'saved': 0, 't': 45911}
+2026-12-22 02:16:04.600769+00:00 exit 0
+2026-12-22 02:16:04.600896+00:00 launch bench/vldb/unified/succinct/shift_panel.py --graph exchange-0 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --data DATA --output RUNS/shift-a58
+exchange-0 0 planes 1450624
+exchange-0 1 shift 1450624
+exchange-0 2 shift 1450624
+exchange-0 3 planes 1450624
+Traceback (most recent call last):
+  File "bench/vldb/unified/succinct/shift_panel.py", line 182, in <module>
+    audit(graph, args.output or OUT, args.replay)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/shift_panel.py", line 130, in audit
+    meta = verify_build(row, refs.get(label))
+  File "bench/vldb/unified/succinct/vertical_panel.py", line 94, in verify_build
+    require(all(meta[k] == expected[k] for k in (*COSTS, "sha256")), meta)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/evidence.py", line 93, in require
+    raise ValueError(reason)
+ValueError: {'build_ns': '135218500', 'framing': '280', 'image': '1450624', 'navigation': '361296', 'open_ns': '478083', 'payload': '1089048', 'real_s': '0.14', 'replicas': '0', 'rss': 79757312, 'sha256': '0a6ef19ba53c8973c29317012627d9a766585253f3d5051a1d9e2c88da2277ff', 'system_s': '0.01', 'user_s': '0.13', 'write_ns': '402417'}
+2026-12-22 02:16:42.278042+00:00 exit 1
+2026-12-22 02:16:42.278168+00:00 launch bench/vldb/unified/succinct/shift_panel.py --graph exchange-1 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --data DATA --output RUNS/shift-a58
+exchange-1 0 planes 1450656
+exchange-1 1 shift 1450656
+exchange-1 2 shift 1450656
+exchange-1 3 planes 1450656
+Traceback (most recent call last):
+  File "bench/vldb/unified/succinct/shift_panel.py", line 182, in <module>
+    audit(graph, args.output or OUT, args.replay)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/shift_panel.py", line 159, in audit
+    elapsed = verify_scan(graph, json.loads(next(fp)), proof, i, label, mode, signatures)
+  File "bench/vldb/unified/succinct/vertical_panel.py", line 115, in verify_scan
+    require(label == "base" and t["order"] == "2", t)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/evidence.py", line 93, in require
+    raise ValueError(reason)
+ValueError: {'buffered': '48493980', 'decoded': '1000000', 'fold': '3616065961006050734', 'ns': '127458250', 'order': '2', 'read_bytes': '79526328', 'rows': '1000000', 'sha256': '54344e5007bb565ef8f9cfc1341aeb2fef14186a05df77993b19c06858b3d93d', 'slot': '2', 'sorted': '0'}
+2026-12-22 02:17:23.911158+00:00 exit 1
+2026-12-22 02:17:23.911303+00:00 launch bench/vldb/unified/succinct/shift_panel.py --graph exchange-8 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --data DATA --output RUNS/shift-a58
+exchange-8 0 planes 1450664
+exchange-8 1 shift 1450664
+exchange-8 2 shift 1450664
+exchange-8 3 planes 1450664
+Traceback (most recent call last):
+  File "bench/vldb/unified/succinct/shift_panel.py", line 182, in <module>
+    audit(graph, args.output or OUT, args.replay)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/shift_panel.py", line 159, in audit
+    elapsed = verify_scan(graph, json.loads(next(fp)), proof, i, label, mode, signatures)
+  File "bench/vldb/unified/succinct/vertical_panel.py", line 115, in verify_scan
+    require(label == "base" and t["order"] == "2", t)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/evidence.py", line 93, in require
+    raise ValueError(reason)
+ValueError: {'buffered': '48493980', 'decoded': '1000000', 'fold': '1567221860770024327', 'ns': '122899166', 'order': '2', 'read_bytes': '79528640', 'rows': '1000000', 'sha256': '4cc3ee14c6c1f82c9f187a5969397ac7487c5d80b36b885ac0ad63ce28aa29da', 'slot': '2', 'sorted': '0'}
+2026-12-22 02:18:04.173126+00:00 exit 1
+2026-12-22 02:18:04.173277+00:00 launch bench/vldb/unified/succinct/shift_panel.py --graph exchange-64 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --data DATA --output RUNS/shift-a58
+exchange-64 0 planes 1450840
+exchange-64 1 shift 1450840
+exchange-64 2 shift 1450840
+exchange-64 3 planes 1450840
+Traceback (most recent call last):
+  File "bench/vldb/unified/succinct/shift_panel.py", line 182, in <module>
+    audit(graph, args.output or OUT, args.replay)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/shift_panel.py", line 159, in audit
+    elapsed = verify_scan(graph, json.loads(next(fp)), proof, i, label, mode, signatures)
+  File "bench/vldb/unified/succinct/vertical_panel.py", line 115, in verify_scan
+    require(label == "base" and t["order"] == "2", t)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/evidence.py", line 93, in require
+    raise ValueError(reason)
+ValueError: {'buffered': '48493980', 'decoded': '1000000', 'fold': '12718207066651545541', 'ns': '114000917', 'order': '2', 'read_bytes': '79529088', 'rows': '1000000', 'sha256': '0b187356896b09bba62b2ac557497c5019cfbae6cecb09e09d6cfddba4e525af', 'slot': '2', 'sorted': '0'}
+2026-12-22 02:18:40.817496+00:00 exit 1
+2026-12-22 02:18:40.817652+00:00 launch bench/vldb/unified/succinct/shift_panel.py --graph exchange-512 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --data DATA --output RUNS/shift-a58
+exchange-512 0 planes 1452312
+exchange-512 1 shift 1452312
+exchange-512 2 shift 1452312
+exchange-512 3 planes 1452312
+Traceback (most recent call last):
+  File "bench/vldb/unified/succinct/shift_panel.py", line 182, in <module>
+    audit(graph, args.output or OUT, args.replay)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/shift_panel.py", line 159, in audit
+    elapsed = verify_scan(graph, json.loads(next(fp)), proof, i, label, mode, signatures)
+  File "bench/vldb/unified/succinct/vertical_panel.py", line 115, in verify_scan
+    require(label == "base" and t["order"] == "2", t)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/evidence.py", line 93, in require
+    raise ValueError(reason)
+ValueError: {'buffered': '48493980', 'decoded': '1000000', 'fold': '10945767624144052474', 'ns': '113619625', 'order': '2', 'read_bytes': '79533088', 'rows': '1000000', 'sha256': '626fcc4bd05b6e96286ac93de583e7dd81de4033bd578b6a79ced6a971afe962', 'slot': '2', 'sorted': '0'}
+2026-12-22 02:19:17.406443+00:00 exit 1
+2026-12-22 02:19:17.406706+00:00 launch bench/vldb/unified/succinct/shift_panel.py --graph exchange-2048 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --data DATA --output RUNS/shift-a58
+exchange-2048 0 planes 1457320
+exchange-2048 1 shift 1457320
+exchange-2048 2 shift 1457320
+exchange-2048 3 planes 1457320
+Traceback (most recent call last):
+  File "bench/vldb/unified/succinct/shift_panel.py", line 182, in <module>
+    audit(graph, args.output or OUT, args.replay)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/shift_panel.py", line 159, in audit
+    elapsed = verify_scan(graph, json.loads(next(fp)), proof, i, label, mode, signatures)
+  File "bench/vldb/unified/succinct/vertical_panel.py", line 115, in verify_scan
+    require(label == "base" and t["order"] == "2", t)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/evidence.py", line 93, in require
+    raise ValueError(reason)
+ValueError: {'buffered': '48493980', 'decoded': '1000000', 'fold': '4828092181442638714', 'ns': '148634792', 'order': '2', 'read_bytes': '79548368', 'rows': '1000000', 'sha256': '56c62009d6ea85ec087e4f24234ddfc539962429af5f86e3ae6c25acc9708fc1', 'slot': '2', 'sorted': '0'}
+2026-12-22 02:20:04.061402+00:00 exit 1
+2026-12-22 02:20:04.061602+00:00 launch bench/vldb/unified/succinct/shift_panel.py --graph exchange-2875 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --data DATA --output RUNS/shift-a58
+exchange-2875 0 planes 1460040
+exchange-2875 1 shift 1460040
+exchange-2875 2 shift 1460040
+exchange-2875 3 planes 1460040
+Traceback (most recent call last):
+  File "bench/vldb/unified/succinct/shift_panel.py", line 182, in <module>
+    audit(graph, args.output or OUT, args.replay)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/shift_panel.py", line 159, in audit
+    elapsed = verify_scan(graph, json.loads(next(fp)), proof, i, label, mode, signatures)
+  File "bench/vldb/unified/succinct/vertical_panel.py", line 115, in verify_scan
+    require(label == "base" and t["order"] == "2", t)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/evidence.py", line 93, in require
+    raise ValueError(reason)
+ValueError: {'buffered': '48493980', 'decoded': '1000000', 'fold': '5722941501568631731', 'ns': '135310334', 'order': '2', 'read_bytes': '79554872', 'rows': '1000000', 'sha256': '0e9698d2a9b10449051ab83604e775574905be33455386e5a39a484a98cfab73', 'slot': '2', 'sorted': '0'}
+2026-12-22 02:20:47.249541+00:00 exit 1
+2026-12-22 02:20:47.249779+00:00 launch bench/vldb/unified/succinct/shift_panel.py --graph exchange-2876 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --data DATA --output RUNS/shift-a58
+exchange-2876 0 planes 1460040
+exchange-2876 1 shift 1460040
+exchange-2876 2 shift 1460040
+exchange-2876 3 planes 1460040
+Traceback (most recent call last):
+  File "bench/vldb/unified/succinct/shift_panel.py", line 182, in <module>
+    audit(graph, args.output or OUT, args.replay)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/shift_panel.py", line 159, in audit
+    elapsed = verify_scan(graph, json.loads(next(fp)), proof, i, label, mode, signatures)
+  File "bench/vldb/unified/succinct/vertical_panel.py", line 115, in verify_scan
+    require(label == "base" and t["order"] == "2", t)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/evidence.py", line 93, in require
+    raise ValueError(reason)
+ValueError: {'buffered': '48493980', 'decoded': '1000000', 'fold': '14946308865772635059', 'ns': '141781167', 'order': '2', 'read_bytes': '79553968', 'rows': '1000000', 'sha256': 'f3c0a18f09051755683e1fc2dab3e588374b4610737f925a774defcd6bde0994', 'slot': '2', 'sorted': '0'}
+2026-12-22 02:21:38.132344+00:00 exit 1
+2026-12-22 02:21:38.132552+00:00 launch bench/vldb/unified/succinct/shift_panel.py --graph exchange-4096 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --data DATA --output RUNS/shift-a58
+exchange-4096 0 planes 1464000
+exchange-4096 1 shift 1464000
+exchange-4096 2 shift 1464000
+exchange-4096 3 planes 1464000
+Traceback (most recent call last):
+  File "bench/vldb/unified/succinct/shift_panel.py", line 182, in <module>
+    audit(graph, args.output or OUT, args.replay)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/shift_panel.py", line 159, in audit
+    elapsed = verify_scan(graph, json.loads(next(fp)), proof, i, label, mode, signatures)
+  File "bench/vldb/unified/succinct/vertical_panel.py", line 115, in verify_scan
+    require(label == "base" and t["order"] == "2", t)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/unified/succinct/evidence.py", line 93, in require
+    raise ValueError(reason)
+ValueError: {'buffered': '48493980', 'decoded': '1000000', 'fold': '14207560738451623217', 'ns': '157839166', 'order': '2', 'read_bytes': '79564576', 'rows': '1000000', 'sha256': '4a31389d11389f3bd4cbf608a0fbc17269ffae3a78e4dabb72b9e305f73d7561', 'slot': '2', 'sorted': '0'}
+2026-12-22 02:22:26.360409+00:00 exit 1

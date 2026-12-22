@@ -3,8 +3,8 @@
 //! object. Logical row intervals are addressed by their ordinals alone,
 //! with no second PS delimiter stream.
 use super::super::bits::Span;
-use super::Moved;
 use super::{malformed, offsets, Bands, Bits, Code, Decoder, Head, Matrix, Work};
+use super::{Moved, Terminal};
 use std::io;
 
 #[derive(Default, Clone, Copy)]
@@ -19,6 +19,7 @@ pub(in super::super) enum Orientation {
     BranchPrice,
     BranchDepth(usize),
     Ternary(Option<usize>),
+    Terminal(Terminal),
     Shift {
         toll: u32,
         guard: bool,
@@ -42,7 +43,7 @@ pub(in super::super) enum Orientation {
 }
 
 impl Orientation {
-    pub(in super::super) fn requested() -> Self {
+    pub(in super::super) fn requested(allow_terminal: bool) -> Self {
         match std::env::var("TL_SUCCINCT_AXIS").as_deref() {
             Ok("closure") => Self::Detached {
                 toll: 0,
@@ -83,6 +84,9 @@ impl Orientation {
             Ok("object") => Self::Objects,
             Ok("price") => Self::Price,
             Ok("ternary") => Self::Ternary(Some(usize::MAX)),
+            Ok("ternary-price") if allow_terminal => {
+                Terminal::requested().map_or(Self::Ternary(None), Self::Terminal)
+            }
             Ok("ternary-price") => Self::Ternary(None),
             Ok(v) if v.starts_with("ternary-") => v[8..]
                 .parse()
@@ -146,7 +150,8 @@ impl Orientation {
             | Self::BranchPrice
             | Self::BranchDepth(_)
             | Self::Binary
-            | Self::Ternary(_) => Bands::forks(input, positions, objects, self),
+            | Self::Ternary(_)
+            | Self::Terminal(_) => Bands::forks(input, positions, objects, self),
             _ => Bands::build(input, positions, objects, chain),
         }
     }
