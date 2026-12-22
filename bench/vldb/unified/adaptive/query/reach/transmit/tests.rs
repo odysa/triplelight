@@ -38,7 +38,7 @@ fn check(bytes: &[u8], edges: &[[u64; 2]], front: [Frontier; 2]) -> [Totals; 4] 
         assert_eq!(out, expected);
         assert_eq!(b.contacts + b.ordinary, decoded);
         assert_eq!(b.ordinary + b.selected, cost.decoded);
-        assert_eq!(b.probes + b.hits, b.groups.iter().sum());
+        assert_eq!(b.probes + b.hits, b.groups.iter().sum::<u64>());
         assert!(b.groups.iter().sum::<u64>() >= b.selected + u64::from(b.selected > 0));
         reads[i] = cost.read_bytes + b.writes;
         i += 1;
