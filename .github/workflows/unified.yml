@@ -159,6 +159,16 @@ jobs:
       - name: Rebuild each available standalone relation and replay its checks
         working-directory: bench/vldb/unified
         run: |
-          for arm in succinct adaptive radical hybrid; do
+          for arm in succinct adaptive hybrid; do
             if [[ -d "$arm" ]]; then bash "$arm/check.sh"; fi
           done
+
+  grammar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Replay the grammar relation, ordered covers and exact point controls
+        run: bash bench/vldb/unified/radical/check.sh

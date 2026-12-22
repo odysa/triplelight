@@ -48,3 +48,5 @@ python3 -B study/fixtures/wire.py results/spans/routing/wire-large.jsonl
     python3 -B transfer.py "$R/transfer.jsonl"
     python3 -B transfer_table.py "$R/transfer.jsonl" | cmp - "$R/transfer.tsv"
 )
+
+bash study/fixtures/check_points.sh

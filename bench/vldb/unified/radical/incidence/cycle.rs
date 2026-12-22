@@ -1,6 +1,8 @@
 //! Cycle shortcuts for inverse permutation queries, following Munro et al.
 //! A shortcut goes back to the previous marked position on the same cycle.
 mod audit;
+#[cfg(feature = "orientation")]
+pub(super) mod orientation;
 use super::super::packed::{invalid, Column, Image, Writer};
 use crate::contract::Work;
 pub use audit::{CycleCheck, SampleAudit};

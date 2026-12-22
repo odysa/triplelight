@@ -7,9 +7,13 @@ mod diagnostics;
 mod grammar;
 mod incidence;
 pub use grammar::Shape;
+#[cfg(feature = "placement")]
+pub use incidence::placement;
 pub use incidence::{
     Certificate, CycleCheck, Routing, SampleAudit, ScanMethod, ScanWork, Validation,
 };
+#[cfg(feature = "orientation")]
+pub use incidence::{Orientation, Transition};
 mod packed;
 mod predicates;
 #[cfg(feature = "footprint")]
@@ -21,6 +25,7 @@ mod rect;
 pub use rect::{Cover, GeometryWork, JointGoal, JointReport, Probe, Workload};
 mod spans;
 pub use spans::SpanIndex;
+pub mod stair;
 pub mod stream;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
@@ -285,6 +290,18 @@ impl Relation {
         self.ranges = self.ranges.fold(method);
         self.receivers = self.receivers.fold(method);
         self
+    }
+
+    /// Diagnostic boundary shared with the staircase study. Count the
+    /// term columns separately from incidence and its navigation.
+    #[cfg(feature = "footprint")]
+    pub fn term_size(&self) -> Size {
+        let mut body = packed::Body::default();
+        body.payload([&self.subjects]);
+        self.p.register(&mut body);
+        body.payload([&self.o]);
+        body.navigation([&self.reversed]);
+        body.size()
     }
 
     /// Diagnostic only. Trace exactly the same bases and packed words

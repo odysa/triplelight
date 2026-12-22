@@ -1,0 +1,9 @@
+ordinary 28672 strict_inclusions 7028
+packed 4 6 4096 12 84 40
+boundaries 4 16 4 116
+packed 6 9 8192 13 126 60
+boundaries 6 64 9 171
+packed 8 12 8192 13 168 80
+boundaries 8 256 12 228
+packed 10 15 16384 14 210 100
+boundaries 10 1024 12 288

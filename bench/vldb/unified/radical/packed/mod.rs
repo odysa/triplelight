@@ -4,6 +4,8 @@
 use super::diagnostics as footprint;
 use crate::contract::{Size, Work};
 use std::io::{self, Write};
+#[cfg(feature = "orientation")]
+mod overwrite;
 mod permit;
 pub(super) use permit::Permit;
 mod reader;

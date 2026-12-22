@@ -9,7 +9,7 @@ pub use pages::PageWork;
 mod record;
 mod serial;
 mod wire;
-pub use wire::{WirePlan, WireWork};
+pub use wire::{PointPlan, WirePlan, WireWork};
 
 use super::super::{
     incidence::PostingOrder,
