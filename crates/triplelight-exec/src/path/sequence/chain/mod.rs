@@ -146,10 +146,10 @@ impl Stage<'_, '_> {
             debug_assert_eq!((target, bits), (id, 1 << i));
             contacts.source(i, slot, meter)?;
             neighbors(index, [p, target], meter, |y, m| {
-                contacts.observe(&mut self.wave, y, bits, m)
+                self.wave.contact(&mut contacts, y, bits, m)
             })?;
         }
-        contacts.seal(&mut self.wave, meter)?;
+        self.wave.seal(&mut contacts, meter)?;
         for (&Seed(id, _), (slot, bits)) in seeds.iter().zip(contacts.masks()) {
             self.reduce_bits(seeds, id, slot, bits, meter)?;
         }
