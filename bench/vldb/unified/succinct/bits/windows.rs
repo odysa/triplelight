@@ -64,6 +64,20 @@ impl Matrix {
         tmp: &mut [u32],
         w: &mut Work,
     ) {
+        self.decode_by(r, (remaining, base), out, tmp, w, |x, _, _| x)
+    }
+
+    /// Apply a terminal operation while the high digit and its exact
+    /// terminal position are both available, before merging children.
+    pub(in super::super) fn decode_by(
+        &self,
+        r: Span,
+        (remaining, base): (usize, u32),
+        out: &mut [u32],
+        tmp: &mut [u32],
+        w: &mut Work,
+        mut symbol: impl FnMut(u32, usize, &mut Work) -> u32,
+    ) {
         debug_assert!(!self.lsd);
         debug_assert_eq!(out.len(), r.len());
         debug_assert_eq!(tmp.len(), r.len());
@@ -74,13 +88,16 @@ impl Matrix {
             out: &mut [u32],
             tmp: &mut [u32],
             w: &mut Work,
+            symbol: &mut impl FnMut(u32, usize, &mut Work) -> u32,
         ) {
             if r.is_empty() {
                 return;
             }
             w.buffered += r.len() as u64;
             if layers.is_empty() {
-                out.fill(base);
+                for (slot, i) in out.iter_mut().zip(r) {
+                    *slot = symbol(base, i, w);
+                }
                 return;
             }
             if out.len() <= 8 {
@@ -91,7 +108,7 @@ impl Matrix {
                         code |= (b as u32) << (layers.len() - 1 - d);
                         i = next;
                     }
-                    *slot = code;
+                    *slot = symbol(code, i, w);
                 }
                 return;
             }
@@ -99,7 +116,7 @@ impl Matrix {
             let rest = &layers[1..];
             let [zero, one] = head.split(r.clone(), w);
             let n = zero.len();
-            decode(rest, zero, base, &mut tmp[..n], &mut out[..n], w);
+            decode(rest, zero, base, &mut tmp[..n], &mut out[..n], w, symbol);
             decode(
                 rest,
                 one,
@@ -107,6 +124,7 @@ impl Matrix {
                 &mut tmp[n..],
                 &mut out[n..],
                 w,
+                symbol,
             );
             let mut next = [0, n];
             let mut i = r.start;
@@ -129,6 +147,7 @@ impl Matrix {
             out,
             tmp,
             w,
+            &mut symbol,
         );
     }
 }

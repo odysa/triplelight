@@ -6489,3 +6489,41 @@ done
 python3 -B terminal_check.py
 python3 -B -m unittest test_terminal_check
 ```
+
+## A81 complete the last object bit before inverting a window
+
+The A80 ontology loss arises even though direct ordinal navigation
+is cheaper. The clipped shape was ineligible for the packet kernel.
+A81 supplies the missing terminal operation at the precise point
+where high-prefix inversion has both the prefix and its local
+position available. This removes any need for a second rank walk
+or a permutation buffer.
+
+```text
+A80  one row -> one high-label walk per edge -> conditional digit
+A81  packet -> restricted stable branches -> terminal completion
+                                          -> merge to source order
+```
+
+`TL_SUCCINCT_TERMINAL_GATHER=direct` inspects a bit only on a
+paired prefix. The `carry` arm retains the last terminal word and
+its index for the life of that packet. All other settings use the
+A80 path. For a fixed packet, each high-symbol terminal address
+is already known. Carry reads at most the words direct would
+inspect, with no speculative read. Every completed label is merged
+back through the original high partitions using the same two packet
+buffers. The carry is two machine words on the stack and is covered
+by existing stack allowances.
+
+For `b` object bits the direct scalar walk buys a data word and
+directory word on each of `b−1` planes. Singleton prefixes buy no
+extra word. Use `16(b−1)` bytes as the only guaranteed scalar saving.
+The upper bound for a packet of `a` edges is A68's ordinary
+`low_bound(a,b−1) + 8a` plus the existing two group cuts. A
+nonempty high-prefix leaf or small direct subproblem inspects
+at most one optional word per edge. High packets obey the existing
+proof on ordinary dense rank. The consumed and speculative balances
+are otherwise unchanged. The same-image quarter-overhead guarantee
+follows. An earlier packet that saves work can allow a later packet
+to be admitted, so packetwise dominance need not imply prefixwise
+dominance over direct gathering.

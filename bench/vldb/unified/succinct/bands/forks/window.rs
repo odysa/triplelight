@@ -231,6 +231,14 @@ impl Bands {
     /// Each scalar suffix route must read its data word and directory
     /// sample at each level. High projection levels provide no credit.
     pub(in super::super) fn scalar_floor(&self, bits: usize) -> u64 {
+        if let Some(clip) = self.clip() {
+            // Singleton prefixes avoid the terminal word entirely.
+            return if clip.gathers() {
+                (bits - 1) as u64 * 16
+            } else {
+                0
+            };
+        }
         self.tree().map_or(bits, |tree| tree.suffix) as u64 * 16
     }
 
@@ -264,7 +272,9 @@ impl Bands {
             }
             return None;
         }
-        self.flat()?;
+        if !self.clip().is_some_and(|c| c.gathers()) {
+            self.flat()?;
+        }
         if groups == 0 {
             return None;
         }
@@ -279,7 +289,12 @@ impl Bands {
         }
         let n = self.starts.cut(rows.end, w) - first_edge;
         let guard = if PREPAY {
-            low_bound(n, bits) + (w.read_bytes - start)
+            let labels = if self.is_clipped() {
+                low_bound(n, bits - 1) + 8 * n as u64
+            } else {
+                low_bound(n, bits)
+            };
+            labels + (w.read_bytes - start)
         } else {
             0
         };
@@ -300,9 +315,13 @@ impl Bands {
             debug_assert_eq!(used, n);
         } else {
             let range = self.starts.expand(rows.clone(), w);
-            self.flat()
-                .unwrap()
-                .decode_window(range.clone(), bits, 0, &mut codes, &mut tmp, w);
+            if let Some(clip) = self.clip() {
+                clip.gather(range.clone(), &mut codes, &mut tmp, w)
+            } else {
+                self.flat()
+                    .unwrap()
+                    .decode_window(range.clone(), bits, 0, &mut codes, &mut tmp, w);
+            }
             self.starts.runs(range, w, |r, _| {
                 codes[r.start] |= FIRST;
                 true

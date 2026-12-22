@@ -48,7 +48,7 @@ impl Bands {
         Some(RootSlots {
             index: self,
             space: Space::new(words),
-            mode: if self.is_clipped() || self.scalar_floor(width(domain)) == 0 {
+            mode: if self.scalar_floor(width(domain)) == 0 {
                 WindowMode::Off
             } else {
                 mode

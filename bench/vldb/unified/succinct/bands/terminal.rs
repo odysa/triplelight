@@ -27,7 +27,25 @@ impl Terminal {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Gather {
+    Off,
+    Direct,
+    Carry,
+}
+
+impl Gather {
+    fn requested() -> Self {
+        match std::env::var("TL_SUCCINCT_TERMINAL_GATHER").as_deref() {
+            Ok("direct") => Self::Direct,
+            Ok("carry") => Self::Carry,
+            _ => Self::Off,
+        }
+    }
+}
+
 pub(super) struct Tail {
+    gather: Gather,
     book: Book,
     start: usize,
     bits: Bits,
@@ -64,7 +82,16 @@ impl Bands {
         }
         let mut high = C::finish(input, sigma, false);
         let (start, bits) = high.clip(book.interval());
-        Self::clipped(starts, high, Tail { book, start, bits })
+        Self::clipped(
+            starts,
+            high,
+            Tail {
+                book,
+                start,
+                bits,
+                gather: Gather::requested(),
+            },
+        )
     }
 
     pub(in super::super) fn decode_clip(
@@ -87,6 +114,7 @@ impl Bands {
         let span = high.residues(book.interval());
         let bits = Bits::decode(input, span.len())?;
         let tail = Tail {
+            gather: Gather::requested(),
             book,
             start: span.start,
             bits,
@@ -126,6 +154,45 @@ impl Bands {
 }
 
 impl Clip<'_> {
+    pub(super) fn gathers(&self) -> bool {
+        self.tail.gather != Gather::Off
+    }
+
+    /// Child traversal has already computed the terminal slot for each
+    /// high prefix. Complete the ordinal there, then undo the stable
+    /// partitions once for a whole packet of labels.
+    pub(super) fn gather(
+        &self,
+        range: std::ops::Range<usize>,
+        codes: &mut [u32],
+        tmp: &mut [u32],
+        w: &mut Work,
+    ) {
+        debug_assert!(self.gathers());
+        let (mut cached, mut word) = (usize::MAX, 0);
+        self.high.decode_by(
+            range,
+            (self.high.remaining(), 0),
+            codes,
+            tmp,
+            w,
+            |q, i, w| {
+                let (x, pair) = self.tail.book.split(q as usize);
+                let bit = if pair {
+                    let j = i - self.tail.start;
+                    if self.tail.gather == Gather::Direct || j / 64 != cached {
+                        cached = j / 64;
+                        word = self.tail.bits.slice(cached * 64, 64, w);
+                    }
+                    ((word >> (j % 64)) & 1) as u32
+                } else {
+                    0
+                };
+                x as u32 + bit
+            },
+        );
+    }
+
     pub(super) fn encode(&self, out: &mut Encoder) -> io::Result<()> {
         out.header(&[self.tail.book.tag() as u64])?;
         self.starts.encode(out)?;
@@ -133,3 +200,6 @@ impl Clip<'_> {
         self.tail.bits.encode(out)
     }
 }
+
+#[cfg(test)]
+mod packets;
