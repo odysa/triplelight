@@ -177,3 +177,58 @@ fn direct_recovery_does_not_truncate_an_extra_predicate_bit() {
         assert!(report.is_none() && emitted.is_empty());
     }
 }
+#[test]
+fn ordered_source_frontiers_keep_numeric_ps_addresses_through_folded_layers() {
+    let mut folded = false;
+    for predicates in [1, 2, 5, 33, 131, 509] {
+        let mut rows = vec![];
+        for s in 0..1537 {
+            // Include every predicate. Adjacent groups repeat a subject
+            // inside the source queue but never within a final posting.
+            for p in 0..predicates {
+                if p == 0 || s == 0 || p < 3 && s % 5 > 0 || (p * 79 + s * 67) % 313 < 3 {
+                    rows.push([s, p, (s + p) % 23]);
+                }
+            }
+        }
+        let mut expected = rows
+            .iter()
+            .map(|&[s, p, _]| (p as u32, s as u32))
+            .collect::<Vec<_>>();
+        expected.sort_unstable();
+        for pivot in [None, Some("multi")] {
+            let index = Relation::place::<u32>(
+                &rows,
+                None,
+                vec![],
+                None,
+                "off",
+                None,
+                (
+                    Shape {
+                        axis: Orientation::Rows,
+                        forest: None,
+                    },
+                    pivot,
+                ),
+            )
+            .with_source_ranks();
+            folded |= index.predicates.fold().is_some();
+            let mut w = Work::default();
+            let mut cost = Cost::default();
+            let (stage, live) = Owners::charge(&index, None, Mode::Stream);
+            let owners = Owners::new(&index, None, Mode::Stream, &mut cost, &mut w).unwrap();
+            let m = rows.len() as u64;
+            assert_eq!(cost.depth, index.predicates.remaining() as u64);
+            assert_eq!(cost.peak == 0, predicates == 1);
+            assert!(cost.peak <= cost.bound);
+            assert!((m * u64::from(predicates != 1)..=m * (1 + cost.depth)).contains(&cost.appends));
+            assert!(w.buffered >= cost.appends + m);
+            assert!(stage >= live && stage as u64 * 4 >= 4 * m + cost.peak);
+            for (i, &(p, s)) in expected.iter().enumerate() {
+                assert_eq!(owners.resolve(i as u32, 73), [s, p, 73]);
+            }
+        }
+    }
+    assert!(folded);
+}
