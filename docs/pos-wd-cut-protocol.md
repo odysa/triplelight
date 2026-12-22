@@ -72,3 +72,24 @@ separable rule. Test small instances against all choices and
 independently partition each key, including adversarial mixed and
 overlapping boundary cases. Test all six public small journals
 before the private replay.
+
+## Public pilot before private exposure
+
+The original forward implementation compared each candidate to
+every retained state. All six control journals passed and all 60
+plans had zero improvement over the local selector. The synthetic
+V5 control reached 927 forward labels against one reverse label.
+The remaining five controls had no active region. The first
+implementation's SHA-256 was
+`2da9f5766f05884ebb988a9cc0ecaa3416ced2d9c5c61a21598ade09e6f2e9b9`.
+
+For the private replay keep both objectives, limits, price grid
+and all controls. First discard a forward state at least one call
+per endpoint worse than the current minimum. Only the leading
+unfinished group at either endpoint can still help. The same
+future choices with an empty group cost at most one extra call,
+even for a very long remaining key. A tie cannot improve the
+objective. Perform the remaining dominance comparisons by ordered
+free-room coordinates. The same public pilot still has zero gaps,
+now at two forward labels on synthetic V5. This changes work,
+not the set of attainable minimum scores.
