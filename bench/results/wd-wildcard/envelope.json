@@ -1,0 +1,40 @@
+{
+  "improvements": [
+    [
+      51,
+      52,
+      2151,
+      1
+    ],
+    [
+      56,
+      57,
+      2151,
+      1
+    ],
+    [
+      57,
+      61,
+      22590,
+      1
+    ],
+    [
+      60,
+      61,
+      1952,
+      1
+    ]
+  ],
+  "outcomes": {
+    "assigned": 73,
+    "improved": 4,
+    "new_exact": 0,
+    "new_within_rows": 0,
+    "new_within_u64": 0,
+    "now_exact": 2,
+    "unchanged": 69
+  },
+  "raw": "aa7a96889d76071173f7e317f4fea9e9b1219c7d079e81973859c919ffb3aea5",
+  "signature": "51587f889128e3e63c6cabc35e021dfe7b6cd175ea901abdf754664c7982b799",
+  "vector": "c474a17d85a07f0ac9412607450abdf3e9ac6069837d1295adb20d20de8059e4"
+}
