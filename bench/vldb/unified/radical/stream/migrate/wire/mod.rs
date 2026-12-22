@@ -5,6 +5,8 @@ mod budget;
 mod labels;
 mod merge;
 mod output;
+mod slots;
+pub use slots::PointPlan;
 mod words;
 pub use budget::WirePlan;
 

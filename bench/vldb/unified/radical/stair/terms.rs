@@ -69,7 +69,7 @@ impl Terms {
         })
     }
 
-    pub fn validate(&self, total: usize, w: &mut Work) -> io::Result<Cell> {
+    pub fn validate(&self, total: usize, w: &mut Work, max_keys: usize) -> io::Result<Cell> {
         let [s, d] = self.shape();
         if s > total
             || d > total
@@ -82,9 +82,16 @@ impl Terms {
         if (1..s).any(|i| self.subject(i - 1, w) >= self.subject(i, w)) {
             return Err(invalid());
         }
-        let (mut po, mut op) = (None, None);
+        let (mut po, mut op) = (None::<[u64; 2]>, None);
+        let mut keys = 0;
         for t in 0..d {
             let label = self.pair(t, w);
+            if po.is_none_or(|key| key[0] != label[0]) {
+                keys += 1;
+                if keys > max_keys {
+                    return Err(invalid());
+                }
+            }
             let u = self.label(2, t, w);
             if u >= d || po.is_some_and(|key| key >= label) {
                 return Err(invalid());

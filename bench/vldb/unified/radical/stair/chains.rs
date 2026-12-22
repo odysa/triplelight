@@ -7,7 +7,7 @@ use super::{
     events::Sweep,
     invalid,
     points::{Breaks, Points},
-    Body, Column, Image, Size, Work,
+    Body, Column, CycleCheck, Image, Size, Work,
 };
 use std::{io, ops::Range};
 
@@ -89,6 +89,22 @@ impl Chains {
         chains.points = Points::build(cells, shape);
         chains
     }
+    pub fn from_slots(direct: Column, shape: Cell, starts: [Vec<u64>; 2]) -> io::Result<Self> {
+        let mut chains = Builder::default().finish(Navigation::Sweep);
+        chains.points = Points::dense(direct, shape, starts)?;
+        Ok(chains)
+    }
+    /// Scans require the permutation to cover the entire relation.
+    /// Even the empty image must have the Sweep header.
+    pub fn point_route(&self, total: usize) -> io::Result<Option<&Points>> {
+        if self.sweep.is_none()
+            || self.len() != 0
+            || self.points.as_ref().map_or(0, |x| x.len()) != total
+        {
+            return Err(invalid());
+        }
+        Ok(self.points.as_deref())
+    }
     pub fn flags(&self) -> u8 {
         u8::from(self.sweep.is_some()) | self.points.as_ref().map_or(0, |p| p.flags())
     }
@@ -127,6 +143,7 @@ impl Chains {
         shape: Cell,
         total: usize,
         w: &mut Work,
+        check: CycleCheck,
     ) -> io::Result<Self> {
         Ok(Self {
             anchor: [image.column()?, image.column()?],
@@ -137,7 +154,7 @@ impl Chains {
             } else {
                 None
             },
-            points: Points::read(image, flags & !1, shape, total, w)?,
+            points: Points::read(image, flags & !1, shape, total, w, check)?,
         })
     }
 
@@ -187,13 +204,20 @@ impl Chains {
         for axis in &self.steps {
             axis.validate(total - n, w)?;
         }
+        if n == 0 && direct.is_some() {
+            if let (Some(points), Some(report)) = (&self.points, direct) {
+                *report = points.full(w)?;
+            } else if shape != [0, 0] {
+                return Err(invalid());
+            }
+            return self.check_sweep(w);
+        }
         let [rows, labels] = shape;
         let mut next = vec![0; rows];
         let mut above = vec![rows; labels];
         let mut barriers = self
             .points
             .as_ref()
-            .filter(|_| n != 0 || direct.is_none())
             .map(|p| p.barriers(labels, w))
             .transpose()?;
         for id in 0..n {
@@ -247,6 +271,9 @@ impl Chains {
         if next.contains(&0) || above.contains(&rows) {
             return Err(invalid());
         }
+        self.check_sweep(w)
+    }
+    fn check_sweep(&self, w: &mut Work) -> io::Result<()> {
         if let Some(directory) = &self.sweep {
             if **directory != self.events(w) {
                 return Err(invalid());

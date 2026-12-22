@@ -8,12 +8,15 @@ mod cover;
 #[cfg(any(test, feature = "stair-frontier"))]
 mod enumerate;
 mod events;
+mod native;
 mod points;
+pub use native::PointIndex;
+pub(super) use native::PointSections;
 mod terms;
 
 use super::{
     packed::{invalid, Body, Column, Image},
-    partition, PredicateMode, Predicates, Tail,
+    partition, CycleCheck, PredicateMode, Predicates, Tail,
 };
 use crate::contract::{Index, Order, Size, Triple, Work};
 use chains::Chains;
@@ -153,7 +156,14 @@ impl Staircase {
     }
     fn read(mut input: &[u8], w: &mut Work, direct: Option<&mut Breaks>) -> io::Result<Self> {
         let len = input.len() as u64;
-        let mut image = Image::new(&mut input, len);
+        Self::decode(Image::new(&mut input, len), w, direct, None)
+    }
+    fn decode(
+        mut image: Image<'_>,
+        w: &mut Work,
+        direct: Option<&mut Breaks>,
+        limits: Option<[usize; 3]>,
+    ) -> io::Result<Self> {
         let [b'T', b'L', b'S', b'T', b'0', b'1', marker, navigation] = image.fixed()? else {
             return Err(invalid());
         };
@@ -162,9 +172,24 @@ impl Staircase {
             return Err(invalid());
         }
         let size = n as usize;
+        let [rows, subjects, keys] = limits.unwrap_or([usize::MAX; 3]);
+        if size > rows || (limits.is_some() && navigation != 1 && navigation & !40 != 3) {
+            return Err(invalid());
+        }
         let terms = Terms::read(&mut image, marker, size)?;
-        let shape = terms.validate(size, w)?;
-        let paths = Chains::read(&mut image, navigation, shape, size, w)?;
+        let shape = terms.validate(size, w, keys)?;
+        if shape[0] > subjects {
+            return Err(invalid());
+        }
+        let check = if limits.is_some() {
+            CycleCheck::Walk
+        } else {
+            CycleCheck::Rebuild
+        };
+        let paths = Chains::read(&mut image, navigation, shape, size, w, check)?;
+        if limits.is_some() {
+            paths.point_route(size)?;
+        }
         image.finish()?;
         paths.validate(size, shape, w, direct)?;
         Ok(Self { terms, paths, size })
@@ -183,11 +208,7 @@ impl Index for Staircase {
         size
     }
     fn write(&self, out: &mut dyn io::Write) -> io::Result<()> {
-        let mut header = *b"TLST0100";
-        header[6] = self.terms.marker();
-        header[7] = self.paths.flags();
-        out.write_all(&header)?;
-        out.write_all(&(self.size as u64).to_le_bytes())?;
+        native::header(out, self.terms.marker(), self.paths.flags(), self.size)?;
         self.body().write(out)
     }
     fn open(bytes: &[u8]) -> io::Result<Self> {

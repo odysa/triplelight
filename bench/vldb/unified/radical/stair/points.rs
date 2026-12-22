@@ -3,7 +3,7 @@
 //! directly. Each probe merges ascending singletons with path intervals.
 mod directory;
 mod order;
-use super::super::incidence::Permutation;
+use super::super::{incidence::Permutation, Column, CycleCheck};
 use super::{bits, cover::Cell, invalid, Body, Image, Work};
 use crate::contract::Size;
 use directory::Directory;
@@ -35,6 +35,25 @@ impl Points {
             axes,
         }))
     }
+    pub fn dense(
+        direct: Column,
+        shape: Cell,
+        [row, label]: [Vec<u64>; 2],
+    ) -> io::Result<Option<Box<Self>>> {
+        let n = direct.len();
+        if n == 0 {
+            if shape != [0, 0] || !row.is_empty() || !label.is_empty() {
+                return Err(invalid());
+            }
+            return Ok(None);
+        }
+        let axes = [
+            Directory::dense(shape[0], n, row)?,
+            Directory::dense(shape[1], n, label)?,
+        ];
+        let forward = Permutation::from_column(direct)?;
+        Ok(Some(Box::new(Self { forward, axes })))
+    }
     pub fn len(&self) -> usize {
         self.forward.len()
     }
@@ -62,6 +81,7 @@ impl Points {
         shape: Cell,
         total: usize,
         w: &mut Work,
+        check: CycleCheck,
     ) -> io::Result<Option<Box<Self>>> {
         if flags == 0 {
             return Ok(None);
@@ -69,14 +89,28 @@ impl Points {
         if flags & 2 == 0 || flags > 62 {
             return Err(invalid());
         }
-        let forward = Permutation::read(input, total)?;
+        let forward = Permutation::read(input, total, check)?;
         let axes = [
             Directory::read(input, flags >> 2, shape[0], forward.len(), w)?,
             Directory::read(input, flags >> 4, shape[1], forward.len(), w)?,
         ];
         Ok(Some(Box::new(Self { forward, axes })))
     }
-    fn value(&self, a: usize, slot: usize, w: &mut Work) -> usize {
+    pub fn slots(&self, axis: usize, x: usize, w: &mut Work) -> Range<usize> {
+        self.axes[axis].slots(x, w)
+    }
+    pub fn runs(
+        &self,
+        axis: usize,
+        w: &mut Work,
+        emit: impl FnMut(usize, Range<usize>, &mut Work) -> io::Result<()>,
+    ) -> io::Result<()> {
+        self.axes[axis].runs(w, emit)
+    }
+    pub fn starts(&self, slot: usize, w: &mut Work) -> bool {
+        self.axes[0].starts(slot, w)
+    }
+    pub fn value(&self, a: usize, slot: usize, w: &mut Work) -> usize {
         let position = if a == 0 {
             self.forward.inverse(slot, w)
         } else {
@@ -84,16 +118,25 @@ impl Points {
         };
         self.axes[1 - a].coordinate(position, w)
     }
+    fn order(&self, w: &mut Work) -> io::Result<Breaks> {
+        order::inspect(self.len(), |j| {
+            let i = self.forward.at(j, w);
+            (i, self.axes[0].starts(i, w), self.axes[1].starts(j, w))
+        })
+    }
+    pub fn full(&self, w: &mut Work) -> io::Result<Breaks> {
+        if !self.axes.iter().all(Directory::complete) {
+            return Err(invalid());
+        }
+        self.order(w)
+    }
     pub fn direct(
         &self,
         next: &mut [usize],
         above: &mut [usize],
         w: &mut Work,
     ) -> io::Result<Breaks> {
-        let breaks = order::inspect(self.len(), |j| {
-            let i = self.forward.at(j, w);
-            (i, self.axes[0].starts(i, w), self.axes[1].starts(j, w))
-        })?;
+        let breaks = self.order(w)?;
         self.axes[0].require(next, 0, 1, w)?;
         self.axes[1].require(above, next.len(), 0, w)?;
         Ok(breaks)

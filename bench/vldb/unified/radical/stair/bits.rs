@@ -19,15 +19,21 @@ impl Builder {
         self.len += 1;
     }
     pub fn finish(self) -> Bits {
+        Bits::index(self.raw)
+    }
+}
+
+impl Bits {
+    pub fn index(raw: Vec<u64>) -> Self {
         let mut sum = 0;
-        let mut prefix = Vec::with_capacity(self.raw.len() + 1);
+        let mut prefix = Vec::with_capacity(raw.len() + 1);
         prefix.push(sum);
-        for word in &self.raw {
+        for word in &raw {
             sum += u64::from(word.count_ones());
             prefix.push(sum);
         }
         Bits {
-            data: Column::new(&self.raw),
+            data: Column::new(&raw),
             prefix: Column::new(&prefix),
         }
     }
@@ -74,6 +80,22 @@ impl Bits {
         }
         if !self.data.canonical(low, high) || !self.prefix.canonical(0, sum) {
             return Err(invalid());
+        }
+        Ok(())
+    }
+    /// Visit set positions in order, reading each word once. A
+    /// validated column has no set bits beyond its logical length.
+    pub fn ones(
+        &self,
+        w: &mut Work,
+        mut emit: impl FnMut(usize, &mut Work) -> io::Result<()>,
+    ) -> io::Result<()> {
+        for i in 0..self.data.len() {
+            let mut bits = self.data.get(i, w);
+            while bits != 0 {
+                emit(i * 64 + bits.trailing_zeros() as usize, w)?;
+                bits &= bits - 1;
+            }
         }
         Ok(())
     }

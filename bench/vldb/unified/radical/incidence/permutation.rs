@@ -10,11 +10,11 @@ pub(in super::super) struct Permutation {
 
 impl Permutation {
     pub fn new(slots: &[u64]) -> Self {
-        let direct = Column::new(slots);
-        Self {
-            lookup: Shortcuts::build(&direct).unwrap(),
-            direct,
-        }
+        Self::from_column(Column::new(slots)).unwrap()
+    }
+    pub fn from_column(direct: Column) -> io::Result<Self> {
+        let lookup = Shortcuts::build(&direct)?;
+        Ok(Self { direct, lookup })
     }
     pub fn len(&self) -> usize {
         self.direct.len()
@@ -25,13 +25,13 @@ impl Permutation {
         body.navigation([marked, ranks]);
         body.replicas([previous]);
     }
-    pub fn read(input: &mut Image<'_>, limit: usize) -> io::Result<Self> {
+    pub fn read(input: &mut Image<'_>, limit: usize, check: CycleCheck) -> io::Result<Self> {
         let direct = input.column()?;
         let n = direct.len();
         if n == 0 || n > limit || !direct.canonical(0, n as u64 - 1) {
             return Err(invalid());
         }
-        let lookup = Shortcuts::read(input, &direct, CycleCheck::Rebuild)?;
+        let lookup = Shortcuts::read(input, &direct, check)?;
         Ok(Self { direct, lookup })
     }
     pub fn at(&self, i: usize, work: &mut Work) -> usize {

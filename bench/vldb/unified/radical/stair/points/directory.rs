@@ -10,6 +10,13 @@ struct Set {
     bits: Option<bits::Bits>,
 }
 impl Set {
+    fn full(len: usize) -> Self {
+        Self {
+            len,
+            count: len,
+            bits: None,
+        }
+    }
     fn new(len: usize, sorted: impl Iterator<Item = usize>) -> Self {
         let mut raw = bits::Builder::default();
         let mut prior = 0;
@@ -38,11 +45,7 @@ impl Set {
             return Err(invalid());
         }
         if !flagged {
-            return Ok(Self {
-                len,
-                count: len,
-                bits: None,
-            });
+            return Ok(Self::full(len));
         }
         let bits = bits::Bits::read(input)?;
         bits.validate(len, w)?;
@@ -96,6 +99,29 @@ impl Directory {
             live: Set::new(len, nonempty.iter().copied().map(group)),
             starts: Set::new(slots, nonempty.into_iter()),
         }
+    }
+    pub fn dense(groups: usize, n: usize, marks: Vec<u64>) -> io::Result<Self> {
+        if groups == 0
+            || groups > n
+            || marks.len() != n.div_ceil(64)
+            || marks[0] & 1 == 0
+            || n % 64 != 0 && marks.last().unwrap() >> (n % 64) != 0
+            || marks.iter().map(|x| x.count_ones() as usize).sum::<usize>() != groups
+        {
+            return Err(invalid());
+        }
+        let starts = Set {
+            len: n,
+            count: groups,
+            bits: (groups < n).then(|| bits::Bits::index(marks)),
+        };
+        Ok(Self {
+            live: Set::full(groups),
+            starts,
+        })
+    }
+    pub fn complete(&self) -> bool {
+        self.live.flag() == 0
     }
     pub fn flags(&self) -> u8 {
         self.live.flag() + 2 * self.starts.flag()
@@ -153,6 +179,35 @@ impl Directory {
     }
     pub fn coordinate(&self, slot: usize, w: &mut Work) -> usize {
         self.live.at(self.starts.rank(slot + 1, w) - 1, w)
+    }
+    /// A dense axis has no missing coordinates, so the ordinal of
+    /// each boundary is its coordinate. Carry one pending group.
+    pub fn runs(
+        &self,
+        w: &mut Work,
+        mut emit: impl FnMut(usize, Range<usize>, &mut Work) -> io::Result<()>,
+    ) -> io::Result<()> {
+        if !self.complete() {
+            return Err(invalid());
+        }
+        let n = self.starts.len;
+        if self.starts.count == 1 {
+            return emit(0, 0..n, w);
+        }
+        if let Some(bits) = &self.starts.bits {
+            let (mut x, mut first) = (0, 0);
+            bits.ones(w, |i, w| {
+                if i > 0 {
+                    emit(x, first..i, w)?;
+                    x += 1;
+                    first = i;
+                }
+                Ok(())
+            })?;
+            emit(x, first..n, w)
+        } else {
+            (0..n).try_for_each(|i| emit(i, i..i + 1, w))
+        }
     }
     pub fn each(
         &self,
