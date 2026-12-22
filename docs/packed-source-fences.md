@@ -145,6 +145,8 @@ aggregate WDBench traffic. Actual queries can short-circuit, refuse
 scratch, employ a different algorithm or use a cached posting.
 The calculation suggests studying retention of raw encoded intervals
 separately from dense masks. It supplies no latency estimate.
+The [live-budget reader](packed-budget-evaluation.md) uses the
+same certificate to bound smaller source read buffers.
 
 ## Reproduction and evidence
 
