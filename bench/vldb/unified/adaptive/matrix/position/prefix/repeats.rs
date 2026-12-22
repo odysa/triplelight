@@ -1,6 +1,7 @@
 //! One stored displacement per run of equal carrier labels. The number
 //! of skipped slots also determines the short-read prefix cost. Keep
-//! only its residue modulo the word-alignment period.
+//! only its residue modulo the word period for a byte price or modulo
+//! the number of counts fitting the smallest body for a size floor.
 use super::{arrange, literal, Choice, Layer, Layout, Pieces, Prices, SCALE};
 
 const INFINITY: i64 = 1 << 55;
@@ -138,6 +139,116 @@ pub(in crate::adaptive::matrix::position) fn choose(
     rates.carrier += bit * width as i64;
 
     let period = 64usize >> width.trailing_zeros();
+    // The reward already includes the omitted displacements. At the
+    // end restore the original n widths and the exact final padding.
+    let score = |cost, r| {
+        let pad = (64 - (n - r) * width % 64) % 64;
+        cost + bit * (n * width + 8 * mask + pad) as i64
+    };
+    if let Some(layout) = order(xs, ends, &rates, period, bound, score, ordinary) {
+        (layout, true)
+    } else {
+        xs.copy_from_slice(&copy);
+        (plain, false)
+    }
+}
+
+/// All optimal prefixes can end on any letter of the last list
+/// except at most one. Retain only that exclusion and the count.
+pub(in crate::adaptive::matrix::position) fn maximum(xs: &[u8], ends: &[usize]) -> u8 {
+    let mut count = 0;
+    let mut excluded = None;
+    for w in ends.windows(3) {
+        let old = &xs[w[0]..w[1]];
+        let new = &xs[w[1]..w[2]];
+        let mut joins = matches(old, new).filter(|&(k, _)| Some(k) != excluded);
+        let first = joins.next();
+        count += u8::from(first.is_some());
+        excluded = if new.len() > 1 && joins.next().is_none() {
+            first.map(|(_, pos)| pos)
+        } else {
+            None
+        };
+    }
+    count
+}
+
+/// Size of the best body, and the tolerance in number of copies
+/// while keeping its last word. Prefer the ordinary form on ties.
+pub(in crate::adaptive::matrix::position) fn floor(
+    n: usize,
+    width: usize,
+    bound: u8,
+) -> (usize, Option<usize>) {
+    let literals = n - usize::from(bound);
+    let bits = 64 * (literals * width).div_ceil(64);
+    let plain = 8 * (n * width).div_ceil(64);
+    let short = (n - 1).div_ceil(8) + bits / 8;
+    if short < plain {
+        (short, Some(bits / width - literals))
+    } else {
+        (plain, None)
+    }
+}
+
+/// Minimize navigation at the cheapest byte count. A count deficit
+/// above the tolerance can never help, even if it shares a residue
+/// with a useful count, because the deficit is the high digit.
+pub(in crate::adaptive::matrix::position) fn cheapest(
+    xs: &mut [u8],
+    ends: &[usize],
+    major: usize,
+    prices: [u16; 4],
+    width: usize,
+    bound: u8,
+    maximize: bool,
+) -> (Layout, bool) {
+    let mut rates = Prices::new(major, prices);
+    let n = xs.len();
+    let Some(tolerance) = floor(n, width, bound).1 else {
+        return (literal(xs, ends, &rates, false).0, false);
+    };
+    let period = if maximize { 1 } else { tolerance + 1 };
+    let peers = (ends.len() - 1) as i64;
+    let common = rates.native + rates.reverse + rates.peer;
+    let origin = peers * common + n as i64 * rates.carrier;
+    let radix = 1 + n as i64 * (common + rates.carrier);
+    rates.carrier += radix;
+    let score = |cost: i64, _| {
+        let total = cost + origin + i64::from(bound) * radix;
+        debug_assert!(total >= 0);
+        if total < period as i64 * radix {
+            total % radix
+        } else {
+            INFINITY
+        }
+    };
+    let layout = order(
+        xs,
+        ends,
+        &rates,
+        period,
+        usize::from(bound),
+        score,
+        INFINITY,
+    )
+    .expect("maximum repeat count has a witness");
+    (layout, true)
+}
+
+/// The caller supplies the period and converts the final high-digit
+/// costs into comparable scores. Each selected path needs only its
+/// endpoints to restore the previous residue during backtracking.
+fn order(
+    xs: &mut [u8],
+    ends: &[usize],
+    rates: &Prices,
+    period: usize,
+    bound: usize,
+    score: impl Fn(i64, usize) -> i64,
+    limit: i64,
+) -> Option<Layout> {
+    let n = xs.len();
     let states = (bound + 1).min(period);
     let d = ends.windows(2).map(|w| w[1] - w[0]).max().unwrap();
     let mut layers: Vec<_> = (0..states).map(|_| Layer::new(d)).collect();
@@ -148,29 +259,25 @@ pub(in crate::adaptive::matrix::position) fn choose(
             &mut layers,
             &xs[start..w[0]],
             &xs[w[0]..w[1]],
-            &rates,
+            rates,
             period,
         );
         for (layer, plan) in layers.iter_mut().zip(witness.chunks_exact_mut(n)) {
-            layer.solve(&mut plan[w[0]..w[1]], &rates, Pieces::Four);
+            layer.solve(&mut plan[w[0]..w[1]], rates, Pieces::Four);
         }
         start = w[0];
     }
-    // The linear adjustment contains the negative rewards for e equal
-    // pairs. Add the original n widths and the exact final word padding.
-    let (score, mut v, mut r) = layers
+    let (best, mut v, mut r) = layers
         .iter()
         .enumerate()
         .map(|(r, layer)| {
             let (cost, v) = layer.winner(n - start);
-            let pad = (64 - (n - r) * width % 64) % 64;
-            (cost + bit * (n * width + 8 * mask + pad) as i64, v, r)
+            (score(cost, r), v, r)
         })
         .min()
         .unwrap();
-    if score >= ordinary {
-        xs.copy_from_slice(&copy);
-        return (plain, false);
+    if best >= limit {
+        return None;
     }
     let mut layout = Layout::Ascending;
     for j in (0..ends.len() - 1).rev() {
@@ -185,5 +292,5 @@ pub(in crate::adaptive::matrix::position) fn choose(
         v = previous;
     }
     debug_assert_eq!(r, 0);
-    (layout, true)
+    Some(layout)
 }

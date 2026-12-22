@@ -5,7 +5,7 @@ use super::LIMIT;
 use crate::adaptive::packed::Layout;
 
 mod repeats;
-pub(super) use repeats::choose;
+pub(super) use repeats::{cheapest, choose, floor, maximum};
 const SCALE: i64 = 257;
 type Choice = (i64, usize);
 
@@ -536,5 +536,123 @@ mod tests {
             choose(&mut xs, &ends, 0, [0; 4], 65535, 64),
             (Layout::Ascending, false)
         );
+    }
+
+    #[test]
+    fn floor_matches_every_physical_order_and_both_directions() {
+        let mut checked = 0;
+        for m in 1..=4 {
+            for mut key in 0..7usize.pow(m) {
+                let mut xs = vec![];
+                let mut ends = vec![0];
+                for _ in 0..m {
+                    let mask = key % 7 + 1;
+                    key /= 7;
+                    xs.extend((0..3).filter(|x| mask & (1 << x) != 0));
+                    ends.push(xs.len());
+                }
+                let mut all = vec![];
+                options(&mut xs, &ends, 0, &mut all);
+                let n = xs.len();
+                let bound = maximum(&xs, &ends);
+                assert_eq!(
+                    usize::from(bound),
+                    all.iter().map(|c| n - c[3]).max().unwrap()
+                );
+                for (width, prices) in [
+                    (2, [1, 0, 0, 0]),
+                    (7, [0; 4]),
+                    (13, [1, 3, 5, 7]),
+                    (17, [0, 0, 0, 65535]),
+                    (32, [65535, 0, 19, 1]),
+                    (63, [0, 65535, 3, 0]),
+                    (64, [65535; 4]),
+                ] {
+                    for maximize in [false, true] {
+                        let value = |counts: [usize; 4], linked| {
+                            let bytes = rounded(counts, [0; 4], 1, n, width, linked).0;
+                            let literals = if linked && maximize { counts[3] } else { 0 };
+                            (bytes, linked, literals, cost(counts, prices))
+                        };
+                        let expected = all
+                            .iter()
+                            .map(|&c| value(c, false).min(value(c, true)))
+                            .min()
+                            .unwrap();
+                        assert_eq!(floor(n, width, bound).0, expected.0);
+                        let mut body = xs.clone();
+                        let chosen = cheapest(&mut body, &ends, 0, prices, width, bound, maximize);
+                        assert_eq!(value(score(&body, &ends), chosen.1), expected);
+                        let mut other = xs.clone();
+                        assert_eq!(
+                            cheapest(
+                                &mut other,
+                                &ends,
+                                1,
+                                transpose_points(prices),
+                                width,
+                                bound,
+                                maximize
+                            ),
+                            chosen
+                        );
+                        assert_eq!(body, other);
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(checked, 39200);
+    }
+
+    #[test]
+    fn a_first_and_last_collision_can_require_all_residues() {
+        for slack in 0..32 {
+            let r = slack + 1;
+            let tail = (123 - 3 * slack) % 32;
+            let t = 249 - 3 * r - 4 - tail;
+            let mut rows = vec![vec![3]; t];
+            for j in 0..=r {
+                let x = 3 - (j % 2) as u8;
+                rows.push(vec![x]);
+                rows.push(vec![(j % 2) as u8, x]);
+            }
+            rows.push(vec![3 - (r % 2) as u8]);
+            rows.extend((0..tail).map(|j| vec![(j % 2) as u8]));
+            let borrowed: Vec<_> = rows.iter().map(Vec::as_slice).collect();
+            let (mut xs, ends) = assemble(&borrowed);
+            assert_eq!(xs.len(), 249);
+            let bound = maximum(&xs, &ends);
+            assert_eq!(usize::from(bound), t + slack + 2);
+            assert_eq!(floor(249, 2, bound).1, Some(slack));
+            let mut exact = xs.clone();
+            let prices = [1, 0, 0, 0];
+            for (ids, full, expected, copies) in [
+                (&mut exact, true, 1 + 3 * r, t + r + 1),
+                (&mut xs, false, 4, t + 2),
+            ] {
+                assert_eq!(
+                    cheapest(ids, &ends, 0, prices, 2, bound, full),
+                    (Layout::Cyclic, true)
+                );
+                let actual = score(ids, &ends);
+                assert_eq!((actual[0], 249 - actual[3]), (expected, copies));
+            }
+        }
+    }
+
+    #[test]
+    fn all_255_repeat_boundaries_fit_and_extreme_prices_keep_their_digits() {
+        let mut xs = vec![255; 256];
+        let ends: Vec<_> = (0..=256).collect();
+        assert_eq!(maximum(&xs, &ends), 255);
+        for width in 1..=64 {
+            let linked = width > 1;
+            assert_eq!(
+                cheapest(&mut xs, &ends, 0, [65535; 4], width, 255, false),
+                (Layout::Ascending, linked)
+            );
+            assert_eq!(score(&xs, &ends), [1, 1, 256, 1]);
+        }
     }
 }

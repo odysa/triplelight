@@ -3,7 +3,7 @@
 //! the parent decides which endpoint, if any, owns a label page.
 use crate::adaptive::{
     matrix::{Assignment, LIMIT},
-    Matrix, OccurrenceOrder, Part, Relation,
+    Matrix, Part, Relation, Strategy,
 };
 use crate::contract::Triple;
 
@@ -35,13 +35,18 @@ pub(crate) struct Projection {
 
 impl Projection {
     /// Input has passed the archive's strictly ascending SPO check.
-    pub(crate) fn prepare(strip: &[Triple]) -> Option<Self> {
+    /// Certify all offers under the policy that will own the strip.
+    pub(crate) fn prepare(strip: &[Triple], strategy: Strategy) -> Option<Self> {
+        if strategy.local_only() {
+            return None;
+        }
+        let order = strategy.occurrence_order()?;
         let predicate = strip.first()?[1];
         if strip.len() > LIMIT || strip.iter().any(|r| r[1] != predicate) {
             return None;
         }
         let (labels, pairs) = coordinates(strip.iter().map(|&[s, _, o]| [s, o]));
-        let assignment = Assignment::fit(labels.each_ref().map(Vec::len), &pairs);
+        let assignment = Assignment::fit(labels.each_ref().map(Vec::len), &pairs, order);
         let credits = assignment.credits(&labels);
         Some(Self {
             predicate,
@@ -58,17 +63,13 @@ impl Projection {
         (&self.labels[side], self.credits[side])
     }
 
-    pub(crate) fn finish(self, side: Option<usize>) -> Relation {
-        self.arranged(side, OccurrenceOrder::Price(0))
-    }
-
-    pub(crate) fn arranged(mut self, side: Option<usize>, order: OccurrenceOrder) -> Relation {
+    pub(crate) fn finish(mut self, side: Option<usize>) -> Relation {
         if let Some(side) = side {
             for (i, id) in self.labels[side].iter_mut().enumerate() {
                 *id = i as u64;
             }
         }
-        let (axes, grid) = self.assignment.encode(&self.labels, &self.pairs, order);
+        let (axes, grid) = self.assignment.encode(&self.labels, &self.pairs);
         let count = self.pairs.len();
         Relation {
             parts: vec![Part {

@@ -101,14 +101,14 @@ def solve(groups,weights,width,fee,mode):
 
 
 class Placed(turn_check.Arrangement):
-    def __init__(self,predicate,edges,target,profile,counts):
+    def __init__(self,predicate,edges,target,profile,counts,solver=solve):
         prices,fee,mode=profile
         primary=1-target
         indexes=(primary,target,2+primary,2+target)
         weights=tuple(prices[i] for i in indexes)
         original,ordinal,labels=turn_check.partition(edges,target)
         width=(max(x[target] for x in edges)-min(x[target] for x in edges)).bit_length()
-        best,orders,self.linked,states=solve(labels,weights,width,fee,mode)
+        best,orders,self.linked,states=solver(labels,weights,width,fee,mode)
         placed=[[row[i] for i in order] for row,order in zip(ordinal,orders,strict=True)]
         before,after=prefix_check.metrics(ordinal),prefix_check.metrics(placed)
         n=len(edges)
@@ -119,7 +119,8 @@ class Placed(turn_check.Arrangement):
         old=prefix_check.objective(weights,before)+fee*ordinary
         new=prefix_check.objective(weights,after)+fee*size
         require((new,after[0])==best,"rounded objective")
-        require((new,after[0])<=(old,before[0]) or mode=="Unpacked","unpaid change")
+        if solver is solve:
+            require((new,after[0])<=(old,before[0]) or mode=="Unpacked","unpaid change")
         for j,x,y in zip(indexes,before,after,strict=True):
             counts["before_"+prefix_check.FIELDS[j]]+=x
             counts["after_"+prefix_check.FIELDS[j]]+=y
@@ -149,7 +150,8 @@ class Placed(turn_check.Arrangement):
         # Requested array bytes on a 64-bit target, including three
         # Vec headers in every state. Allocator rounding is excluded.
         storage=2*n+17*width_peak
-        workspace=n+states*(storage+72) if states else (storage if regular else 0)
+        copy=n if solver is solve else 0
+        workspace=copy+states*(storage+72) if states else (storage if regular else 0)
         counts["run_peak"]=max(counts["run_peak"],workspace)
         counts["run_states"]=max(counts["run_states"],states)
         counts["run_work"]+=n*states
@@ -177,8 +179,10 @@ class Forecast(turn_check.Forecast):
         self.digest=hashlib.sha256()
 
     def arrange(self,predicate,edges,target,counts):
+        return self.record(predicate,edges,target,Placed(predicate,edges,target,self.price,counts))
+
+    def record(self,predicate,edges,target,part):
         import struct
-        part=Placed(predicate,edges,target,self.price,counts)
         self.digest.update(struct.pack("<QBQ",predicate,target,len(edges)))
         for s,o in part.rows:
             self.digest.update(struct.pack("<QQ",s,o))
@@ -190,13 +194,19 @@ class Forecast(turn_check.Forecast):
 
 def report(rec,header,build):
     event,=build["events"]
-    p=build["positions"]
     control=rec["layout"]=="repaired"
     mode=header["run_mode"]
     fee=header["run_fee"]
     profile=header["prefix_prices"]
     require(event.get("run_fee")== (None if control else fee),"wrong fee")
     require(event.get("run_mode")== (None if control else mode),"wrong run policy")
+    check(rec,build,profile,fee,control)
+    rec.update(run_fee=fee,run_mode=mode)
+
+
+def check(rec,build,profile,fee,control):
+    event,=build["events"]
+    p=build["positions"]
     require(event["prefix_prices"]==(None if control else profile),"wrong prefix prices")
     require(not event["turn_price"] and not event["cyclic_only"],"wrong order policy")
     require((event["reorder_reads"],event["reorder_slots"])==
@@ -216,7 +226,7 @@ def report(rec,header,build):
     require(p.get("run_body",0)==p.get("event_bytes",0)+event["link_bytes"],"mask accounting")
     require(p.get("run_peak",0)<=rec["k"]+64*(19*rec["k"]+72),"planning space")
     require(p.get("run_states",0)<=64,"state bound")
-    rec.update(demand=profile,run_fee=fee,run_mode=mode,before=before,after=after)
+    rec.update(demand=profile,before=before,after=after)
     for key in ("turn_parts","expanded_parts","turn_moved","turn_reorder_reads","run_ordinary",
                 "run_states","run_peak","run_work","run_linked","run_copies","run_saved",
                 "run_body","run_evaluated","generated_literals","expanded_slots","link_bytes",
