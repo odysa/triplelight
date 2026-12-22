@@ -4,7 +4,7 @@
 use super::super::super::{bits::SelectMeter, SupportRanks};
 #[cfg(feature = "frontier_trace")]
 use super::{Order, WindowMode};
-use super::{Plan, Relation, Source, Triple, Work};
+use super::{Plan, Relation, Source, Trial, Triple, Work};
 
 #[cfg(test)]
 mod tests;
@@ -46,6 +46,17 @@ impl Relation {
         w: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
     ) -> Option<[u64; 28]> {
+        self.root_report(plan, prefix, w, emit, &mut Trial::environment())
+    }
+
+    pub(super) fn root_report(
+        &self,
+        plan: Plan,
+        prefix: &[u64],
+        w: &mut Work,
+        emit: &mut dyn FnMut(Triple) -> bool,
+        trial: &mut Trial,
+    ) -> Option<[u64; 28]> {
         if !self.accepts(plan.order, prefix)
             || self.forest.is_some()
             || plan.source == Source::Staged
@@ -67,6 +78,7 @@ impl Relation {
             profile.end_bound(),
             w,
         )?;
+        ledger.reporting(trial.policy);
         let start = w.read_bytes;
         let Some((first, second)) = self.scope(plan, prefix, w) else {
             let mut trace = [0; 28];
@@ -195,6 +207,7 @@ impl Relation {
                 ledger.reset();
             }
         }
+        trial.receipt = ledger.receipt();
         let mut trace = ledger.counters();
         trace[3..7].copy_from_slice(&meter.counters());
         if whole {

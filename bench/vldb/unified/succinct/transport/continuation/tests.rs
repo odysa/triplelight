@@ -482,3 +482,5 @@ fn prepaid_prefix_regret_charges_mask_growth_support_setup_and_unobserved_packet
     assert!(packets > 0, "an unexercised upper bound proves nothing");
     assert!(denied > 0);
 }
+
+mod report;

@@ -7131,3 +7131,145 @@ A method that continues to issue small inversions to exhaustion
 misses a cheaper way to finish large scans. A future test must
 price a transition to bulk reporting, including any replay
 and the cost of abandoning a partially decoded window.
+
+## A85. Paid completion with the source cursor still live
+
+**Question.** Can an interrupted traversal move to bulk
+reporting once the frontier has already paid a comparable
+cost? A69's last 10M experiment motivates a direct comparison.
+This first protocol buys the entire retained object component,
+including previously delivered rows and unrelated predicates.
+It reuses the live SP or PS source cursor and the moved-column
+merge. It keeps a volatile PS-to-object map for the rest of
+this one call. It never serializes a second order.
+
+```text
+Before     source cursor -> next PS group -> scalar or packet ---> output
+                      moved-column heads ------------------ merge ^
+
+After      source cursor -> next PS group -> same frontier until paid
+                                            | invert retained O once
+                                            | retain labels and cuts
+                                            v
+                      continued PS groups -> transient slice ---> output
+                      original heads ---------------------- merge ^
+```
+
+The classical rent-or-buy threshold is well studied in
+[online algorithms](https://nerva.cs.uni-bonn.de/lib/exe/fetch.php/teaching/ss20/vl-aau/lecturenotes01.pdf).
+[Partial and full wavelet-tree decoding](https://www.sciencedirect.com/science/article/pii/S0166218X18303974)
+are also prior work. The design issue here is how to estimate
+a valid inverse for mixed projected, clipped and detached
+relations while preserving source and direct-column progress,
+memory admission, stopping semantics and observable accounting.
+
+### Cost certificate
+
+For `n` retained labels in `m` retained groups let
+`P(a)=8 ceil(a/64)`. A full matrix layer uses at most
+`P(n)` immutable bytes. For a clipped terminal interval of
+length `h`, first scatter its `P(h)` bytes in terminal order
+into zero-initialized label words. Undo the remaining stable
+partitions in reverse order with their shifts increased by
+one. A high projected level then merges whole row packets.
+Convert from clipped codes only once, after the last merge.
+This works across coarse buckets because every complete
+period has the same paired-prefix mask and label stride.
+An incomplete final bucket is a prefix of that period.
+
+For a projected level with `r` parent groups, charge
+`ceil(r/64)` times 0, 16, 32 or 56 B for both, choice,
+branch or ternary routing, respectively. If the innermost
+packet starts are stored, add `512+16(ceil(n/64)+2)` B
+for one delimiter select and two possibly unaligned runs.
+Higher delimiter sets are query-local. For a flat inverse
+charge just `P(n)` B for the stored starts when `m<n`.
+Every group is nonempty. Thus `m=n` implies unit offsets
+and the offset array can be omitted. These terms sum to
+the read quote `Q`. No estimate depends on the future stop.
+
+Write `V=8(ceil(n/64)+ceil(n/512))` when high levels exist
+and zero otherwise. The held arrays cost `H=4n+4(m+1)[m<n]`
+bytes. The admitted peak is
+
+```text
+max(4(n+floor(n/2))+2V, H+V).
+```
+
+The merge scratch holds only the shorter child. At most two
+successive start vectors overlap. Drop this scratch before
+building the offsets. Reserve the entire peak alongside all
+pending windows, directories, signed-program storage and
+head growth protection. Refusal changes no frontier state and
+is final for that visit. Even a successful transition keeps
+prepaid packets charged until released, including unused
+tails. These are dynamic array bounds. The process, image,
+comparator oracle and bytes in the page cache have separate
+costs.
+
+### Interruption guarantee and exclusion
+
+Fix a source, layout, query bounds, callbacks agreeing on the
+stop position, window policy and grant. Let `F` be the nominal
+immutable read count of this exact frontier through a stop.
+At each retained group boundary let `T` count already paid
+immutable reads for this object path. Exclude all callback
+work, including any direct-column advancement and ID
+translation. For β in {1,4}, buy only at the next retained
+group when `T≥βQ`. Then the observed purchase costs `A≤Q`.
+
+Until purchase all calls match. Afterward only the retained
+object walk changes. The original source labels arrive in
+exactly their original order. Each incoming PS group indexes
+the same sorted list and the same moved-column queue, and a
+stop inside either list terminates immediately. The map
+requires no further immutable reads. Held storage cannot
+change which signed heads fit, because their maximum future
+allocation including overlap remains reserved. Thus, at any
+interruption, including one during the first group after a
+purchase,
+
+```text
+reads ≤ F + A ≤ F + T/β ≤ (1+1/β) F.
+```
+
+Without purchase the reads equal `F`. This guarantee is
+against a matched frontier, including its speculative packet
+cost. A 5/4 bound against a refund frontier does not imply
+a 5/4 bound against that frontier's scalar predecessor.
+
+For just the billed object work, suppose the purchase is
+affordable whenever the threshold is reached. Let `Δ` be
+the largest single group charge observed before the switch
+or stop. The last paid group can overshoot the threshold
+by at most `Δ`. Total object bills are therefore also at
+most `(β+1)Q+Δ`. This statement compares to a quoted full
+inverse, which may cost more than a specific measured
+inverse. There is no factor-two conclusion against the best
+of the two procedures. A single group of 1,025 labels in
+the flat scalar test costs more than 16 times the quote,
+and no second group exists at which to switch. A stricter
+guarantee needs finer checkpoints. Neither bound applies
+to CPU time, heap traffic or a different access order.
+
+### Controls
+
+Use `TL_SUCCINCT_REPORT=off|eager|match|quarter` with
+`TL_SUCCINCT_CONTINUATION=root` or a detached continuation
+with accounted windows. Match and quarter use β=1 and 4.
+Eager forces the first eligible group to attempt purchase
+without a read guarantee. Off remains the default. The
+[comparator](../bench/vldb/unified/succinct/report_compare.rs)
+calls the four policies on the same opened image. The
+frontier cannot see the comparator's expected limits.
+Use `seeded` for unsigned snapshots and `staged` for
+detached ones. Staged uses the ordinary image reader with
+extra room reserved for the serialized image. The detached
+reader's heap metadata is outside the traversal grant.
+
+```sh
+cd bench/vldb/unified/succinct
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' report_compare.rs -o "$OUT/report"
+"$OUT/report" seeded spo "$IMAGE" "$N" 67108864 '*' 1,31,1024 full proof < "$SPO"
+```

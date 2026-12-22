@@ -1,7 +1,7 @@
 //! Unsplit PS coordinates allow a cheaper, late-starting directory.
 //! A small interruption leaves the whole allocation untouched. Once the
 //! scan advances, only reached pages buy per-predicate window state.
-use super::{size_of, width, Bands, Credit, Space, WindowMode, Work, MIN};
+use super::{size_of, width, Bands, Credit, Purchase, Space, WindowMode, Work, MIN};
 use std::ops::Range;
 
 const PAGE: usize = 64;
@@ -135,7 +135,44 @@ impl RootSlots<'_> {
         }
     }
 
+    pub(in super::super::super) fn reporting(&mut self, policy: Purchase) {
+        self.space.license(self.index, policy);
+    }
+
+    pub(in super::super::super) fn receipt(&self) -> [u64; 12] {
+        self.space.receipt()
+    }
+
     pub(in super::super::super) fn row(
+        &mut self,
+        slot: usize,
+        row: usize,
+        end: impl FnOnce(&mut Work) -> usize,
+        w: &mut Work,
+        emit: &mut dyn FnMut(usize, &mut Work) -> bool,
+    ) -> bool {
+        if !self.space.licensed() {
+            return self.step(slot, row, end, w, emit);
+        }
+        if let Some(more) = self
+            .space
+            .report(self.index, row, w, &mut |x, w| Some(emit(x, w)))
+        {
+            return more;
+        }
+        let start = w.read_bytes;
+        let mut outside = 0;
+        let more = self.step(slot, row, end, w, &mut |x, w| {
+            let at = w.read_bytes;
+            let reply = emit(x, w);
+            outside += w.read_bytes - at;
+            reply
+        });
+        self.space.rent(w.read_bytes - start - outside);
+        more
+    }
+
+    fn step(
         &mut self,
         slot: usize,
         row: usize,

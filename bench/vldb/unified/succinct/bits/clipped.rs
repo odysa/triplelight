@@ -3,6 +3,29 @@
 use super::{Bits, Matrix, Span, Work};
 
 impl Matrix {
+    /// Complete terminal bits before reversing the higher MSD layers.
+    /// Plane positions remain in the original stable leaf order.
+    pub(in super::super) fn restore_tail(
+        &self,
+        tail: &Bits,
+        start: usize,
+        out: &mut [u32],
+        tmp: &mut [u32],
+        w: &mut Work,
+    ) {
+        debug_assert!(!self.lsd && self.fold.is_none());
+        w.buffered += out.len() as u64;
+        for (j, group) in out[start..start + tail.len()].chunks_mut(64).enumerate() {
+            let bits = tail.slice(j * 64, group.len(), w);
+            for (i, v) in group.iter_mut().enumerate() {
+                *v = ((bits >> i) & 1) as u32;
+            }
+        }
+        for (i, layer) in self.layers.iter().rev().enumerate() {
+            layer.merge(out, tmp, i + 1, w);
+        }
+    }
+
     fn residue_cut(&self, digits: usize, slot: usize) -> usize {
         debug_assert!(!self.lsd && self.fold.is_none() && digits <= self.layers.len());
         let levels = &self.layers[self.layers.len() - digits..];

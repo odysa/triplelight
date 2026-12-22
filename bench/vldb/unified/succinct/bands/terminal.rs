@@ -185,6 +185,24 @@ impl<'a> Clip<'a> {
         self.tail.book.capacity()
     }
 
+    pub(super) fn last_len(&self) -> usize {
+        self.tail.bits.len()
+    }
+
+    pub(super) fn restore_codes(&self, out: &mut [u32], tmp: &mut [u32], w: &mut Work) {
+        self.high
+            .restore_tail(&self.tail.bits, self.tail.start, out, tmp, w);
+    }
+
+    pub(super) fn decode_codes(&self, out: &mut [u32], w: &mut Work) {
+        w.buffered += out.len() as u64;
+        for x in out {
+            let (base, pair) = self.tail.book.split((*x >> 1) as usize);
+            debug_assert!(pair || *x & 1 == 0);
+            *x = base as u32 + (*x & 1);
+        }
+    }
+
     pub(super) fn gathers(&self) -> bool {
         self.tail.gather != Gather::Off
     }

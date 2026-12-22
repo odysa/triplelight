@@ -1,10 +1,26 @@
 //! Stateful source-order navigation pays at most one rank interval per
 //! moved column per touched predicate. A strict prefix can stop before
 //! that investment. No admitted or declined transition repeats a row.
-use super::super::bands::WindowMode;
+use super::super::bands::{Purchase, WindowMode};
 use super::{scale, OnceLock, Order, Relation, Triple, Work};
 
+#[cfg(feature = "frontier_trace")]
+mod compare;
 mod root;
+
+struct Trial {
+    policy: Purchase,
+    receipt: [u64; 12],
+}
+
+impl Trial {
+    fn environment() -> Self {
+        Self {
+            policy: Purchase::configured(),
+            receipt: [0; 12],
+        }
+    }
+}
 #[cfg(test)]
 mod tests;
 
@@ -184,6 +200,17 @@ impl Relation {
         w: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
     ) -> Option<[u64; 28]> {
+        self.frontier_report(plan, prefix, w, emit, &mut Trial::environment())
+    }
+
+    fn frontier_report(
+        &self,
+        plan: Plan,
+        prefix: &[u64],
+        w: &mut Work,
+        emit: &mut dyn FnMut(Triple) -> bool,
+        trial: &mut Trial,
+    ) -> Option<[u64; 28]> {
         let Plan {
             order,
             delay,
@@ -218,6 +245,7 @@ impl Relation {
             window,
             w,
         )?;
+        frontier.reporting(trial.policy, plan.window);
         let mut send = self.translator(None, emit);
         let start = w.read_bytes;
         let (mut groups, mut object_reads, mut prepared, mut atoms, mut active) = (0, 0, 0, 0, 0);
@@ -264,6 +292,7 @@ impl Relation {
                 frontier.reset();
             }
         }
+        trial.receipt = frontier.receipt();
         let mut result = [0; 28];
         result[..8].copy_from_slice(&frontier.counters());
         result[8..13].copy_from_slice(&[
