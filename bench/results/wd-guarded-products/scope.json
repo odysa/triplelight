@@ -1,0 +1,245 @@
+{
+  "assigned": 106,
+  "assignment": "46ca90536fc65b47b41e1f1077cd8cfac196bf2e9b23f6a444bb3feb1c2e7070",
+  "cap": 100000,
+  "cases": 681,
+  "components": {
+    "2": 94,
+    "3": 10,
+    "4": 2
+  },
+  "exact": 1,
+  "lower_bits": [
+    [
+      0,
+      66
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      11,
+      1
+    ],
+    [
+      17,
+      1
+    ],
+    [
+      18,
+      3
+    ],
+    [
+      21,
+      4
+    ],
+    [
+      22,
+      5
+    ],
+    [
+      23,
+      5
+    ],
+    [
+      24,
+      14
+    ],
+    [
+      25,
+      1
+    ],
+    [
+      26,
+      1
+    ],
+    [
+      31,
+      1
+    ],
+    [
+      32,
+      1
+    ],
+    [
+      35,
+      1
+    ],
+    [
+      82,
+      1
+    ]
+  ],
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "memory": "a67d737407528d43c6cebd5d597bd09796bee21684acd4b7f2b2ec6a6ad701dc",
+  "over": 38,
+  "proofs": "28909332949acd243df87d696972f88c7241d0572dd4ea76fe05076357150aa9",
+  "shapes": [
+    {
+      "assigned": 9,
+      "atoms": 3,
+      "binary": 0,
+      "components": 2,
+      "incoming": 0,
+      "largest": 2
+    },
+    {
+      "assigned": 43,
+      "atoms": 3,
+      "binary": 1,
+      "components": 2,
+      "incoming": 0,
+      "largest": 2
+    },
+    {
+      "assigned": 18,
+      "atoms": 3,
+      "binary": 2,
+      "components": 2,
+      "incoming": 0,
+      "largest": 2
+    },
+    {
+      "assigned": 6,
+      "atoms": 4,
+      "binary": 0,
+      "components": 3,
+      "incoming": 0,
+      "largest": 2
+    },
+    {
+      "assigned": 1,
+      "atoms": 5,
+      "binary": 4,
+      "components": 4,
+      "incoming": 0,
+      "largest": 2
+    },
+    {
+      "assigned": 1,
+      "atoms": 6,
+      "binary": 3,
+      "components": 3,
+      "incoming": 0,
+      "largest": 2
+    },
+    {
+      "assigned": 4,
+      "atoms": 4,
+      "binary": 1,
+      "components": 2,
+      "incoming": 0,
+      "largest": 3
+    },
+    {
+      "assigned": 1,
+      "atoms": 4,
+      "binary": 1,
+      "components": 3,
+      "incoming": 1,
+      "largest": 2
+    },
+    {
+      "assigned": 9,
+      "atoms": 4,
+      "binary": 2,
+      "components": 2,
+      "incoming": 0,
+      "largest": 3
+    },
+    {
+      "assigned": 1,
+      "atoms": 4,
+      "binary": 1,
+      "components": 2,
+      "incoming": 0,
+      "largest": 2
+    },
+    {
+      "assigned": 1,
+      "atoms": 5,
+      "binary": 3,
+      "components": 4,
+      "incoming": 0,
+      "largest": 2
+    },
+    {
+      "assigned": 1,
+      "atoms": 4,
+      "binary": 0,
+      "components": 2,
+      "incoming": 0,
+      "largest": 2
+    },
+    {
+      "assigned": 2,
+      "atoms": 4,
+      "binary": 0,
+      "components": 2,
+      "incoming": 0,
+      "largest": 3
+    },
+    {
+      "assigned": 3,
+      "atoms": 5,
+      "binary": 2,
+      "components": 2,
+      "incoming": 0,
+      "largest": 4
+    },
+    {
+      "assigned": 1,
+      "atoms": 4,
+      "binary": 1,
+      "components": 2,
+      "incoming": 1,
+      "largest": 2
+    },
+    {
+      "assigned": 1,
+      "atoms": 3,
+      "binary": 1,
+      "components": 2,
+      "incoming": 1,
+      "largest": 2
+    },
+    {
+      "assigned": 1,
+      "atoms": 4,
+      "binary": 2,
+      "components": 2,
+      "incoming": 0,
+      "largest": 2
+    },
+    {
+      "assigned": 1,
+      "atoms": 5,
+      "binary": 2,
+      "components": 3,
+      "incoming": 0,
+      "largest": 3
+    },
+    {
+      "assigned": 1,
+      "atoms": 3,
+      "binary": 2,
+      "components": 2,
+      "incoming": 1,
+      "largest": 2
+    },
+    {
+      "assigned": 1,
+      "atoms": 4,
+      "binary": 1,
+      "components": 3,
+      "incoming": 0,
+      "largest": 2
+    }
+  ],
+  "tiers": {
+    "control": 20,
+    "joint_refusal": 86
+  },
+  "wide": 1
+}

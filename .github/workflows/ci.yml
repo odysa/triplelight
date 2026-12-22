@@ -184,6 +184,21 @@ jobs:
           python3 -B -m unittest docs.vldb.anchors.test_bindings docs.vldb.anchors.test_scope docs.vldb.anchors.test_native
           python3 -B -m "$p.factor_tiny" | cmp - "$d/equation-fixtures.json"
           python3 -B -m "$p.product_receipts"
+      - name: Verify factored COUNT, optional and mandatory branch evidence
+        run: |
+          b=docs.vldb.branch_product
+          w=docs.vldb.wildcard
+          python3 -B -m unittest "$b.test_assignments" "$b.test_coefficients" "$b.test_diagnosis"
+          python3 -B -m unittest "$w.test_chain_bound" "$w.test_chain_pools" "$w.test_chain_report" "$w.test_experiment"
+          python3 -B -m unittest "$w.test_marginals" "$w.test_model" "$w.test_observations" "$w.test_review"
+          python3 -B -m unittest docs.vldb.output_limits.test_wildcard_union docs.vldb.test_mandatory
+          python3 -B -m unittest docs.vldb.test_diagonal_results docs.vldb.test_diagonal_selection
+          python3 -B -m unittest docs.vldb.test_terminal_products docs.vldb.test_guarded_products
+          python3 -B -m unittest docs.vldb.test_product_controls docs.vldb.test_product_results docs.vldb.test_product_confirmation
+          python3 -B -m unittest docs.vldb.test_product_reference docs.vldb.test_product_review
+          cd bench/vldb/wdbench
+          python3 -B -m unittest test_factor_defer_verified test_factor_filter_capture test_factor_follow_verified
+          python3 -B -m unittest test_factor_hdt_blank test_factor_rematch test_factor_shift test_factor_shift_projection
       - name: Check SPARQL binding scope, volatile evaluations and independent output bounds
         run: |
           for f in bench/results/wd-injection-bounds/SHA256SUMS bench/results/wd-injection-bounds/*/SHA256SUMS; do

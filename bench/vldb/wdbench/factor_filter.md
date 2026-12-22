@@ -267,6 +267,99 @@ are lower bounds on process peaks, including the executable and
 mappings. They isolate neither pool memory nor OPTIONAL state.
 Report the earlier scalar comparison as a probe check only.
 
+## Observed controls on the mapped graph
+
+All 282 [primary](../../results/optional-filter/report.json) and 94
+[split](../../results/optional-filter/split-report.json) requests ran.
+The primary returned 277 complete, correct typed scalars and five
+timeouts. The supplement returned 92 and two. All 369 answers
+agreed with the [independent graph counts](factor_hdt.md). Each
+timeout left a provisional declined selection and reached orderly
+worker shutdown. These are derived counts. They do not change any
+classification for the original SELECT.
+
+| Reader | Exact out of 47 | Timeout | Accepted | Declined | Inactive | Forecast matches |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| full64 | 46 | 1 | 4 | 39 | 3 | 46 |
+| fence64 | 46 | 1 | 4 | 39 | 3 | 46 |
+| hybrid64 | 47 | 0 | 4 | 40 | 3 | — |
+| full256 | 46 | 1 | 8 | 35 | 3 | — |
+| fence256 | 46 | 1 | 37 | 6 | 3 | — |
+| hybrid256 | 46 | 1 | 26 | 17 | 3 | — |
+| fence64_split | 45 | 2 | 33 | 9 | 3 | 45 |
+| hybrid64_split | 47 | 0 | 22 | 22 | 3 | — |
+
+All 137 complete observations in the three forecast columns
+matched their individual route and probe predictions. Four
+assignments remain unconfirmed. The two affected queries have
+balanced input lengths. The observed 29 extra admissions therefore
+include every predicted streaming candidate. The two forecasts
+over all 47 cases remain conditional totals. In the registered
+hybrid pair, where all cases completed, 52,000,965 probes fell
+to 51,010,721. Hybrid had no preregistered price forecast.
+
+### Same cases across all eight readers
+
+After seeing completion statuses we added a [joint
+comparison](factor_filter_joint.py) to control for differences in
+the denominators. Its [report](../../results/optional-filter/joint.json)
+retains all 47 assignments per reader. For the work comparison,
+require eight confirmed correct scalars and identical consumer
+counters and total suffix probes per case. This leaves 45 cases
+with 360 observations. The two excluded cases both belong to the
+earlier native-length tier. Excluding them removes nine valid
+scalars along with the seven timeouts. The observed suffix total
+is 17,872,777 probes under every reader.
+
+| Reader | Posting | Stream | Probes | Projection bytes | Mask rows | Target visits |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| full64, fence64, hybrid64 | 4 | 0 | 24,039,578 | 638,943 | 294,144 | 0 |
+| full256 | 8 | 0 | 23,366,140 | 3,465,223 | 1,737,984 | 0 |
+| fence256 | 8 | 29 | 22,247,737 | 32,019,426 | 18,747,136 | 64,343 |
+| hybrid256 | 8 | 18 | 22,375,896 | 24,532,523 | 14,208,768 | 46,852 |
+| fence64_split | 4 | 29 | 22,921,175 | 29,193,146 | 17,303,296 | 64,343 |
+| hybrid64_split | 4 | 18 | 23,049,334 | 21,706,243 | 12,764,928 | 46,852 |
+
+At 64 MiB all 29 fence and 18 hybrid scratch refusals became
+admissions with split reservations. Every successful workspace
+combined 589,184 local and 459,392 peer bytes. Each used two
+parts and rolled back zero. Fence supplied 28 pairs and one
+window triple. Hybrid supplied 17 pairs and one adaptive triple.
+Each new admission removed scalar probes and increased projection
+bytes. All remaining cases tied on both counters. The fence
+change saved 1,118,403 probes at an extra 28,554,203 projection
+bytes. Hybrid saved 990,244 at an extra 21,067,300 bytes.
+Adding the eleven pair admissions with fence saved 128,159
+more probes at an extra 7,486,903 bytes.
+
+A larger pool can help other requests. Against the respective
+256 MiB reader each split reader at 64 MiB lost four complete
+postings, paid 673,438 more probes and used 2,826,280 fewer
+projection bytes. This separates the streaming effect from
+additional retained posting capacity. Projection traffic alone
+cannot tell whether total bytes or CPU work decreased.
+
+Across all 376 traces we observed no dense-target event, including
+partial executions. The earlier and matched generated fixtures
+did include ten and fifteen such events respectively. Those
+source folds sit outside their target reservations in both
+workers. A conservative allowance per such fold is 268 KiB
+for a local reader and 290 KiB with donor frames, counting codec
+and frame buffers. These allowances were not measured or charged.
+
+The largest query reservation on the 45 cases was 720 bytes for
+every reader. No flat rows or spill bytes were recorded there.
+The 6,625 process samples across all attempts had no missing
+observations. Maximum sampled RSS ranged from 1,112,129,536
+to 1,114,030,080 bytes across 64 MiB readers and from
+1,165,590,528 to 1,165,656,064 across 256 MiB readers. The
+matching footprint ranges were 1,109,804,376 to 1,111,704,920
+and 1,163,298,184 to 1,163,363,720 bytes. Paired sampled RSS
+rose in six of 45 split fence comparisons, and in twelve of 47
+split hybrid comparisons. The small query ledger excludes
+storage and process state. Worker restart, sampling and a
+shared OS cache preclude a latency or process-memory guarantee.
+
 ## Reproduction
 
 Use [runtime probe ID builds](factor_verified.md) at the
@@ -302,12 +395,21 @@ calls. Reduce after closing the last native worker.
 
 ```sh
 nice -n 10 python3 -B "$S" capture "$CHECKOUT" "$R" "$OUT/schedule.json" \
-  --private "$OUT/private" --worker "$MATCHED" --store "$STORE" --stop "$STOP"
+  --private "$OUT/local" --worker "$MATCHED" --store "$STORE" --stop "$STOP"
 nice -n 10 python3 -B "$S" capture "$CHECKOUT" "$R" "$OUT/split-schedule.json" \
-  --private "$OUT/split-private" --worker "$MATCHED" --store "$STORE" --stop "$STOP" --split
+  --private "$OUT/split" --worker "$MATCHED" --store "$STORE" --stop "$STOP" --split
 python3 -B "$S" reduce "$CHECKOUT" "$R" "$OUT/report.json" \
-  --private "$OUT/private" --prior "$EARLY" --comparison "$BASELINE" --hdt "$HDT"
+  --private "$OUT/local" --prior "$EARLY" --comparison "$BASELINE" --hdt "$HDT"
 python3 -B "$S" reduce "$CHECKOUT" "$R" "$OUT/split-report.json" \
-  --private "$OUT/split-private" --prior "$EARLY" --comparison "$BASELINE" --hdt "$HDT" \
-  --primary "$OUT/private" --split
+  --private "$OUT/split" --prior "$EARLY" --comparison "$BASELINE" --hdt "$HDT" \
+  --primary "$OUT/local" --split
+python3 -B "$B/factor_filter_joint.py" "$CHECKOUT" "$R" "$HDT" "$OUT" "$OUT" "$OUT/joint.json"
+python3 -B -m unittest discover -s "$B" -p 'test_factor_filter*.py'
 ```
+
+The joint reducer reads local and split directories under its
+fourth argument, and primary and split report files under its
+fifth. Replaying the original private records under two Python
+hash seeds gave byte-identical files. Compare by digest against
+the recorded reports when using those same captures. A fresh
+worker run can change sampled process peaks and timeouts.

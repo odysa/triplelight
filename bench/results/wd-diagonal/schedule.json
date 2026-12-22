@@ -1,0 +1,30 @@
+{
+  "assigned": 6,
+  "attempts": 24,
+  "controls": [
+    "off",
+    "minimal",
+    "loop",
+    "loop-guards"
+  ],
+  "domain": 681,
+  "fresh_process": true,
+  "limits": {
+    "cache_mb": 64,
+    "grace": 2,
+    "max_bytes": 33554432,
+    "max_rows": 100000,
+    "memory_mb": 1024,
+    "minimum_free": 16106127360,
+    "scratch": 67108864,
+    "startup_timeout": 60,
+    "stop_margin": 90,
+    "timeout": 10
+  },
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "schedule": "5b8de4645e46987e99812de7dc9c164f8f83cda8498fe0535c6f5375de27bf59",
+  "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "threads": 1,
+  "triples": 1253567798,
+  "worker": "02309a293e3cb770042326ea66431a370a9707e8"
+}

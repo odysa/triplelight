@@ -2,9 +2,12 @@
 
 from collections import Counter
 from itertools import product
+import json
+from pathlib import Path
 import unittest
 
 from factor_compressed_trials import Request
+from factor_scope import digest
 from factor_shift import BASIS, TESTS, estimate, forecast, report, score, seal
 from factor_shift_counterfactual import totals, translate
 
@@ -107,3 +110,28 @@ class Shift(unittest.TestCase):
         refused = totals([job], controls, {(job, "route"): sample}, "route")
         self.assertEqual(refused["scenarios"], dict(predicted=2, basis_incomplete=1))
         self.assertEqual(refused["conditional_probes"], {})
+
+    def test_masked_panel_keeps_every_unavailable_prediction(self):
+        base = Path(__file__).resolve().parents[2] / "results/optional-shift"
+        raw = (base / "commitment.json").read_bytes()
+        frozen = json.loads(raw)
+        receipt = json.loads((base / "reconstruction.json").read_bytes())
+        self.assertEqual(receipt["sealed"], digest(raw))
+        self.assertEqual(receipt["capture"], "b42a73c9ffc38bfc01396cd833545c1ec68f1d5ca10bec9d3d027790cd7c7190")
+        self.assertEqual(frozen["observed"], 329)
+        self.assertEqual(frozen["predictions"], 423)
+        self.assertEqual(frozen["controls"], list(BASIS))
+        self.assertEqual(frozen["held_out"], list(TESTS))
+        results = receipt["results"]
+        total = results["all"]
+        self.assertEqual(total["outcomes"], {"exact": 396, "basis_incomplete": 27})
+        self.assertEqual(total["maximum_error"], dict(seeks=0, counts=0, probes=0))
+        for partition in (results["targets"], results["tiers"],
+                          [results["repeated_settings"], results["new_settings"]]):
+            rows = list(partition.values()) if isinstance(partition, dict) else partition
+            self.assertEqual(sum(row["assigned"] for row in rows), frozen["predictions"])
+            for key in ("outcomes", "matched_sums", "absolute_error"):
+                combined = Counter()
+                for row in rows:
+                    combined.update(row[key])
+                self.assertEqual(dict(combined), total[key])

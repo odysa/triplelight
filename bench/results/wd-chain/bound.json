@@ -1,0 +1,235 @@
+{
+  "analytic": [
+    {
+      "buffer": 1,
+      "degree": 16,
+      "denominator": 41,
+      "numerator": 57,
+      "roots": 6,
+      "shared": 15
+    },
+    {
+      "buffer": 1,
+      "degree": 32,
+      "denominator": 143,
+      "numerator": 239,
+      "roots": 12,
+      "shared": 27
+    },
+    {
+      "buffer": 1,
+      "degree": 64,
+      "denominator": 77,
+      "numerator": 141,
+      "roots": 24,
+      "shared": 51
+    },
+    {
+      "buffer": 1,
+      "degree": 128,
+      "denominator": 2099,
+      "numerator": 4019,
+      "roots": 48,
+      "shared": 99
+    },
+    {
+      "buffer": 1,
+      "degree": 256,
+      "denominator": 8291,
+      "numerator": 16227,
+      "roots": 96,
+      "shared": 195
+    },
+    {
+      "buffer": 1,
+      "degree": 512,
+      "denominator": 4709,
+      "numerator": 9317,
+      "roots": 192,
+      "shared": 387
+    },
+    {
+      "buffer": 1,
+      "degree": 2048,
+      "denominator": 525059,
+      "numerator": 1047299,
+      "roots": 768,
+      "shared": 1539
+    },
+    {
+      "buffer": 1,
+      "degree": 8192,
+      "denominator": 8391683,
+      "numerator": 16772099,
+      "roots": 3072,
+      "shared": 6147
+    }
+  ],
+  "cases": [
+    [
+      1,
+      2,
+      {
+        "coalesce": 4,
+        "truncate": 33
+      }
+    ],
+    [
+      1,
+      3,
+      {
+        "coalesce": 6,
+        "truncate": 49
+      }
+    ],
+    [
+      1,
+      4,
+      {
+        "coalesce": 8,
+        "truncate": 65
+      }
+    ],
+    [
+      1,
+      5,
+      {
+        "coalesce": 10,
+        "truncate": 81
+      }
+    ],
+    [
+      1,
+      6,
+      {
+        "coalesce": 12,
+        "truncate": 97
+      }
+    ],
+    [
+      2,
+      2,
+      {
+        "coalesce": 16,
+        "truncate": 130
+      }
+    ],
+    [
+      2,
+      3,
+      {
+        "coalesce": 24,
+        "truncate": 194
+      }
+    ],
+    [
+      2,
+      4,
+      {
+        "coalesce": 32,
+        "truncate": 258
+      }
+    ],
+    [
+      2,
+      5,
+      {
+        "coalesce": 40,
+        "truncate": 322
+      }
+    ],
+    [
+      2,
+      6,
+      {
+        "coalesce": 48,
+        "truncate": 386
+      }
+    ],
+    [
+      3,
+      2,
+      {
+        "coalesce": 36,
+        "truncate": 291
+      }
+    ],
+    [
+      3,
+      3,
+      {
+        "coalesce": 54,
+        "truncate": 435
+      }
+    ],
+    [
+      3,
+      4,
+      {
+        "coalesce": 72,
+        "truncate": 579
+      }
+    ],
+    [
+      3,
+      5,
+      {
+        "coalesce": 90,
+        "truncate": 723
+      }
+    ],
+    [
+      3,
+      6,
+      {
+        "coalesce": 108,
+        "truncate": 867
+      }
+    ],
+    [
+      4,
+      2,
+      {
+        "coalesce": 64,
+        "truncate": 516
+      }
+    ],
+    [
+      4,
+      3,
+      {
+        "coalesce": 96,
+        "truncate": 772
+      }
+    ],
+    [
+      4,
+      4,
+      {
+        "coalesce": 128,
+        "truncate": 1028
+      }
+    ],
+    [
+      4,
+      5,
+      {
+        "coalesce": 160,
+        "truncate": 1284
+      }
+    ],
+    [
+      4,
+      6,
+      {
+        "coalesce": 192,
+        "truncate": 1540
+      }
+    ]
+  ],
+  "cuts": {
+    "coalesce": 1200,
+    "truncate": 9650
+  },
+  "families": 20
+}

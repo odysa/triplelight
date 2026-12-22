@@ -1,0 +1,1176 @@
+{
+  "answers": {
+    "match": 64
+  },
+  "attempts": [
+    {
+      "agreement": "match",
+      "case": "cycle",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "incoming_fixed",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "duplicate",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "blank",
+      "expected": [
+        1,
+        "e4f598b6882884570f46068533ba24ba1648511b529ad982b99de0ce3d247e19"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "cycle",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "incoming_fixed",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "duplicate",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "blank",
+      "expected": [
+        1,
+        "e4f598b6882884570f46068533ba24ba1648511b529ad982b99de0ce3d247e19"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "cycle",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop",
+      "peak": 98320,
+      "route": "Exhausted",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98320,
+        "counts": 1,
+        "examined": 3,
+        "hits": 0,
+        "loaded": 3,
+        "rows": 3,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "incoming_fixed",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop",
+      "peak": 98312,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98312,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "duplicate",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "loop",
+      "peak": 98328,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98328,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "blank",
+      "expected": [
+        1,
+        "e4f598b6882884570f46068533ba24ba1648511b529ad982b99de0ce3d247e19"
+      ],
+      "mode": "loop",
+      "peak": 98320,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98320,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 1,
+        "rows": 1,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "cycle",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop-guards",
+      "peak": 98320,
+      "route": "Exhausted",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98320,
+        "counts": 1,
+        "examined": 3,
+        "hits": 0,
+        "loaded": 3,
+        "rows": 3,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "incoming_fixed",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop-guards",
+      "peak": 98312,
+      "route": "NoSuccessor",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98312,
+        "counts": 1,
+        "examined": 3,
+        "hits": 2,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 2,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "duplicate",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "loop-guards",
+      "peak": 98328,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98328,
+        "counts": 1,
+        "examined": 3,
+        "hits": 2,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 3,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "blank",
+      "expected": [
+        1,
+        "e4f598b6882884570f46068533ba24ba1648511b529ad982b99de0ce3d247e19"
+      ],
+      "mode": "loop-guards",
+      "peak": 98320,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98320,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 1,
+        "rows": 1,
+        "seeks": 1,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "outgoing",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "detached",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "independent",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "values",
+      "expected": [
+        6,
+        "0c3f1183a803dffc64754136531b57b3ab05a9dea9bdfc52f5752e2d7f56aec7"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "outgoing",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop",
+      "peak": 98328,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98328,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "detached",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop",
+      "peak": 98336,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98336,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "independent",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "loop",
+      "peak": 98328,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98328,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "values",
+      "expected": [
+        6,
+        "0c3f1183a803dffc64754136531b57b3ab05a9dea9bdfc52f5752e2d7f56aec7"
+      ],
+      "mode": "loop",
+      "peak": 0,
+      "route": "unreported",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "outgoing",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop-guards",
+      "peak": 98328,
+      "route": "NoSuccessor",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98328,
+        "counts": 1,
+        "examined": 3,
+        "hits": 2,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 2,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "detached",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop-guards",
+      "peak": 98336,
+      "route": "NoSuccessor",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98336,
+        "counts": 1,
+        "examined": 3,
+        "hits": 2,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 2,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "independent",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "loop-guards",
+      "peak": 98328,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98328,
+        "counts": 1,
+        "examined": 3,
+        "hits": 2,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 3,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "values",
+      "expected": [
+        6,
+        "0c3f1183a803dffc64754136531b57b3ab05a9dea9bdfc52f5752e2d7f56aec7"
+      ],
+      "mode": "loop-guards",
+      "peak": 0,
+      "route": "unreported",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "outgoing",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "detached",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "independent",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "values",
+      "expected": [
+        6,
+        "0c3f1183a803dffc64754136531b57b3ab05a9dea9bdfc52f5752e2d7f56aec7"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "outgoing_fixed",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop",
+      "peak": 98320,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98320,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "shared_absent",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop",
+      "peak": 98320,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98320,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "reverse",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "loop",
+      "peak": 98328,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98328,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "optional",
+      "expected": [
+        1,
+        "03bac407fcb6ddd5f9d7873a78ac2388b8a9099af62717d55111a501d3a52b6a"
+      ],
+      "mode": "loop",
+      "peak": 64,
+      "route": "unreported",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "outgoing_fixed",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop-guards",
+      "peak": 98320,
+      "route": "NoSuccessor",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98320,
+        "counts": 1,
+        "examined": 3,
+        "hits": 2,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 2,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "shared_absent",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop-guards",
+      "peak": 98320,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98320,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 2,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "reverse",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "loop-guards",
+      "peak": 98328,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98328,
+        "counts": 1,
+        "examined": 3,
+        "hits": 2,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 2,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "optional",
+      "expected": [
+        1,
+        "03bac407fcb6ddd5f9d7873a78ac2388b8a9099af62717d55111a501d3a52b6a"
+      ],
+      "mode": "loop-guards",
+      "peak": 64,
+      "route": "unreported",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "outgoing_fixed",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "shared_absent",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "reverse",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "optional",
+      "expected": [
+        1,
+        "03bac407fcb6ddd5f9d7873a78ac2388b8a9099af62717d55111a501d3a52b6a"
+      ],
+      "mode": "off",
+      "peak": 64,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "outgoing_fixed",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "shared_absent",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "reverse",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "optional",
+      "expected": [
+        1,
+        "03bac407fcb6ddd5f9d7873a78ac2388b8a9099af62717d55111a501d3a52b6a"
+      ],
+      "mode": "minimal",
+      "peak": 64,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "incoming",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop-guards",
+      "peak": 98320,
+      "route": "NoSuccessor",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98320,
+        "counts": 1,
+        "examined": 3,
+        "hits": 2,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 2,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "product",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "loop-guards",
+      "peak": 98328,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98328,
+        "counts": 1,
+        "examined": 3,
+        "hits": 2,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 2,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "lexical",
+      "expected": [
+        2,
+        "ed1efd51301e3f3a9e8790c7e748a9e08500d7e67f7a4c2bd84ffb91236a14f2"
+      ],
+      "mode": "loop-guards",
+      "peak": 98320,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98320,
+        "counts": 1,
+        "examined": 3,
+        "hits": 2,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 3,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "open_predicate",
+      "expected": [
+        2,
+        "125c73c9be28f067620b6777679903de18e48f28bd4c612f1509c7d88a88a3ac"
+      ],
+      "mode": "loop-guards",
+      "peak": 0,
+      "route": "unreported",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "incoming",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "product",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "lexical",
+      "expected": [
+        2,
+        "ed1efd51301e3f3a9e8790c7e748a9e08500d7e67f7a4c2bd84ffb91236a14f2"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "open_predicate",
+      "expected": [
+        2,
+        "125c73c9be28f067620b6777679903de18e48f28bd4c612f1509c7d88a88a3ac"
+      ],
+      "mode": "off",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "incoming",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "product",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "lexical",
+      "expected": [
+        2,
+        "ed1efd51301e3f3a9e8790c7e748a9e08500d7e67f7a4c2bd84ffb91236a14f2"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "open_predicate",
+      "expected": [
+        2,
+        "125c73c9be28f067620b6777679903de18e48f28bd4c612f1509c7d88a88a3ac"
+      ],
+      "mode": "minimal",
+      "peak": 0,
+      "route": "off",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    },
+    {
+      "agreement": "match",
+      "case": "incoming",
+      "expected": [
+        0,
+        "db5bda0c50d94c1eff85bf6c03e67086aff88cc8803307d761dcf294ef37fd3e"
+      ],
+      "mode": "loop",
+      "peak": 98320,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98320,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "product",
+      "expected": [
+        4,
+        "c17a7768b4cfd6cbfc2b2c935656ba7e046ed863246f2652971632aff8a5a66c"
+      ],
+      "mode": "loop",
+      "peak": 98328,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98328,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "lexical",
+      "expected": [
+        2,
+        "ed1efd51301e3f3a9e8790c7e748a9e08500d7e67f7a4c2bd84ffb91236a14f2"
+      ],
+      "mode": "loop",
+      "peak": 98320,
+      "route": "Candidate",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {
+        "bytes": 98320,
+        "counts": 1,
+        "examined": 1,
+        "hits": 1,
+        "loaded": 4,
+        "rows": 4,
+        "seeks": 0,
+        "skipped": 0
+      }
+    },
+    {
+      "agreement": "match",
+      "case": "open_predicate",
+      "expected": [
+        2,
+        "125c73c9be28f067620b6777679903de18e48f28bd4c612f1509c7d88a88a3ac"
+      ],
+      "mode": "loop",
+      "peak": 0,
+      "route": "unreported",
+      "shutdown": "complete",
+      "status": "ok",
+      "work": {}
+    }
+  ],
+  "source": {
+    "files": {
+      "MANIFEST": {
+        "bytes": 170,
+        "sha256": "388e63050d627d36670ca835b5b0da91137745334d0d661dfa21433a53e48f94"
+      },
+      "dictionary.unified": {
+        "bytes": 502,
+        "sha256": "8dea93cf6e74fd9d86841b9dd5516098e8ef9aa9170b98462fe41e2afa7ee259"
+      },
+      "osp": {
+        "bytes": 323,
+        "sha256": "9bcf6cc91746942a4c9b3390af1f57d1a5457ee6924fbef14ebbc462d70a662d"
+      },
+      "pos": {
+        "bytes": 175,
+        "sha256": "a7c88c76474aae950f86b3e265adf533ee43311111c5d13d0f4075a828d6642a"
+      },
+      "pso": {
+        "bytes": 175,
+        "sha256": "c9aad095676f5bcba1949e118377ac5d59a172bf5934e5c5b07cc5b448e5dc60"
+      },
+      "spo": {
+        "bytes": 323,
+        "sha256": "30bf83db94f37d7bdb253643814fc39580a3dc3f61a7128b2a365805d8972f61"
+      }
+    },
+    "graph": "e423d833efb659ed660f9b979ce8e5618ad427c34435da3b0e74831e19869363",
+    "loader": {
+      "revision": "6970eab1b94a4c56be38da709698a2d6f0930c3f",
+      "sha256": "3c0990ebc4b63d1e9ae0fd407e9b875d874724e9e98f6138a7a6866ebaa50532"
+    },
+    "triples": 22
+  },
+  "transcript": "19bfb71b6a909d6ae592c00e6e7360d511b914f5c664ee2418170ed6a4af5179",
+  "worker": {
+    "revision": "02309a293e3cb770042326ea66431a370a9707e8",
+    "sha256": "92ccefe3d82f632f2e28742026454c16a43ef503e9e8f0f9140c8876ed85b1e5"
+  }
+}

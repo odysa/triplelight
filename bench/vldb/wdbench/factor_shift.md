@@ -190,3 +190,82 @@ python3 -B "$B/factor_shift_synthetic.py" bench/results/optional-defer/report.js
 cmp bench/results/optional-shift/synthetic.json "$OUT/synthetic.json"
 python3 -B -m unittest discover -s "$B" -p test_factor_shift_synthetic.py
 ```
+
+## Masked replay on the frozen 752 assignments
+
+A first pass restricted to the seven registered controls per
+query produced [329 input records](../../results/optional-shift/commitment.json).
+The [scoring pass](../../results/optional-shift/reconstruction.json)
+checked the forecast digest before reading the nine targets per
+query. The complete capture had already been scored for independent
+cardinality, so the mask applies to the predictor's inputs.
+This is a reconstruction check on the same graph. It offers
+no independent cross-graph prediction test.
+
+| Target cells | Assigned | Exact on both counters | Missing input |
+|---|---:|---:|---:|
+| Eager with three source settings used earlier | 141 | 132 | 9 |
+| Direct and delayed with those settings | 282 | 264 | 18 |
+| Total | 423 | 396 | 27 |
+
+For each of nine targets, the 44 fully observed queries had
+exact seek counts, exact prefix counts, the same active
+producer and the same integer answer. The 396 comparisons sum
+to 39,920,400 seeks and 76,220,766 prefix counts. No seek error
+cancelled a count error. All 27 missing predictions are for the
+three queries with incomplete controls in the native-length
+tier. Those gaps include targets where a worker did return an
+answer. The forecast refused to infer a missing corner from a
+different source. The [matched replay](factor_defer_verified.md)
+keeps the 25 actual timeouts in its own denominator.
+
+The 423 masked cells and the 423 earlier worker assignments
+share 141 settings. They answer separate questions. These
+results only test scalar counters. No inference about runtime,
+memory or bytes decoded follows from this table.
+
+## Transfer to the new reader captures
+
+Only the ordered consumer ran in the [six-reader primary
+panel](factor_filter.md) and its two-reader supplement. Those
+376 requests delivered 369 exact scalars and seven timeouts.
+The [primary](../../results/optional-shift/conditional-local.json)
+and [supplementary](../../results/optional-shift/conditional-split.json)
+calculations combine these measurements with the scalar corners
+from the older binary. Both reports identify the input captures
+and the frozen scalar calibration by digest.
+
+Of 1,128 unmeasured consumer settings, 1,056 permit conditional
+arithmetic and 72 lack a required corner. For each reader, the
+same 44 queries permit all three translations. The older
+[ordered scalar control](factor_defer_verified.md) alone timed
+out on three of the 47 queries, so reaching 44 necessarily
+uses the full remainder. This also includes three inactive
+queries, which the earlier active-only comparison omitted.
+The three gaps belong to the historical native-length tier.
+
+| Reader | Observed ordered probes on 44 | Modeled direct | Modeled eager | Modeled delayed |
+| --- | ---: | ---: | ---: | ---: |
+| full64, fence64, hybrid64 | 13,705,778 | 13,070,448 | 12,825,914 | 12,728,684 |
+| full256 | 13,032,340 | 12,397,010 | 12,152,476 | 12,055,246 |
+| fence256 | 11,913,937 | 11,278,607 | 11,034,073 | 10,936,843 |
+| hybrid256 | 12,042,096 | 11,406,766 | 11,162,232 | 11,065,002 |
+| fence64_split | 12,587,375 | 11,952,045 | 11,707,511 | 11,610,281 |
+| hybrid64_split | 12,715,534 | 12,080,204 | 11,835,670 | 11,738,440 |
+
+The additive premise forces an identical 977,094-probe
+difference between the ordered measurement and delayed estimate
+for every reader. This agreement is mechanical. Only the earlier
+masked check observed the other consumers on their target
+sources. The present calculation cannot establish their actual
+reader admission, work or answers.
+
+The omitted cases matter. All 369 ordered completions used
+142,879,357 seeks and 143,585,588 prefix counts. The 352 usable
+measurements account for 103,408,616 of 286,464,945 probes
+(36.1%). The remaining 17 completions account for 183,056,329.
+Averaging the modeled settings over the selected cases would
+leave most observed work unrepresented. No translation fills
+the seven timed-out measurements. The [coverage test](test_factor_shift_projection.py)
+checks the missing corners, both price totals and every
+historical tier.

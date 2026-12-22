@@ -16,6 +16,7 @@ pub(super) enum Access {
     WrongCount,
     PartialRefusal,
     FailingSeek,
+    FailingCount,
     FailingTail,
     NestedFailure,
     Unbound,
@@ -70,6 +71,13 @@ impl Snapshot for Reader<'_> {
         self.graph.scan(perm, prefix)
     }
     fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
+        if self.access == Access::FailingCount && self.calls.fetch_add(1, Relaxed) == 3 {
+            if let Some(i) = self.cancel {
+                i.cancel();
+            } else {
+                return Err(StorageError::other("injected count failure"));
+            }
+        }
         if self.access == Access::RejectSeed && prefix.len() == 1 {
             return Err(StorageError::other("unexpected root seed count"));
         }

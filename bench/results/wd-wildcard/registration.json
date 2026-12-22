@@ -1,0 +1,72 @@
+{
+  "dependencies": "0f86a46c071a161358501338d8e8e56ab2e87437e8722ca8d17cd60e83daf540",
+  "format": "wd-wildcard-v1",
+  "graph": {
+    "dataset": "10.5281/zenodo.13741626",
+    "expected_subjects": 92498623,
+    "expected_triples": 1253567798,
+    "graph_variant": "derived-55-v1",
+    "hdt_md5": "c52900d339bd9fe7a9ee6130577ccd9b",
+    "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "index_sha256": "7379f2c2fc052512364c0bc48e45b1dbf40dd438cec478e4dcc84b10608c24ce",
+    "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+  },
+  "java": {
+    "vldb/crj/reference/sizes/BindingCount.java": "f123bce590da54dcfeed8f33c0adfd17dfeda4389cedafcd5cee8eb8aa16200e",
+    "vldb/crj/reference/sizes/HdtSizes.java": "1789674c03890c2432f507e34c3580e173eec9fc322019d87ff742c878c50b25",
+    "vldb/crj/reference/sizes/SizeShape.java": "fd394ae3eeef6068cb7d90b1190421103a626d14f6ed4c6c3a72cdbbc4781c91",
+    "vldb/crj/reference/sizes/SubjectSweep.java": "95945db9382eb9fd0ec051c9d6e2d2b500b5c0cc7b8b8c7ee72aa60cf9b33d0d",
+    "vldb/wdbench/jena/HdtIndex.java": "75ec4d35e3b5e6d8089fec3bc26f435389ed45866df90479c5f04696a268c1c5",
+    "vldb/wdbench/jena/HdtReference.java": "0b8ae862f0d5bf0fcec4452dd8c26727680bf26074b848356fbc42e026f848cb",
+    "vldb/wdbench/jena/HdtVariant.java": "b1acf855403d5efcbacb69e30e9621ae323733f7631b6740a49000353d3b88ea",
+    "vldb/wdbench/jena/TinyHdt.java": "421a9deed88576dc618a02dfa0371156c97eefe04177afbf421e779e0c00d9dd"
+  },
+  "jdk": "openjdk version \"21.0.1\" 2023-10-17",
+  "limits": {
+    "active_processors": 1,
+    "free_bytes": 16173236224,
+    "margin_seconds": 90,
+    "memory_mib": 768,
+    "preparation_seconds": 300,
+    "scan_seconds": 660
+  },
+  "packet": {
+    "admitted": 73,
+    "controls": 16,
+    "expected": "c5a50da267a56ade832c69c45b0ff5b2efb2cbb37433a80c19a1b7b1e40118a3",
+    "family": 498,
+    "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+    "masks": 154,
+    "original": 2658,
+    "pattern": "454dadd9f6e44b85869a4bcea49ff28d1aeb7e73db7d66968e9a0919be02ce94",
+    "predicates": 24,
+    "probes": 184,
+    "sequence": "206bef332f9e94ba42ea394c564c4e9ffb5bd128071712f8be2c8ae9d8a7eb90",
+    "widths": [
+      [
+        1,
+        2,
+        67
+      ],
+      [
+        1,
+        3,
+        4
+      ],
+      [
+        2,
+        2,
+        1
+      ],
+      [
+        3,
+        2,
+        1
+      ]
+    ]
+  },
+  "prior": "95619ab19207c8c417af3204b0a7f3e39b6fa75340a3cb876f8160ff13397598",
+  "shapes": "04662a29dcdef77bf344cf7a76acc5ef59d6f8e75be2ea3a6062db317e40e0d4",
+  "source": "6767ee2612ad0cde510c3e2791f4ad7acf7794ab",
+  "syntax": "cebc265050313972d1eb9209898d35bda5c5bae2e49a26a58ac78ee51bc1fcfc"
+}

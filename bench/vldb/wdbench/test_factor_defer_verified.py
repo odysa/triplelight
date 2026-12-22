@@ -115,3 +115,36 @@ class Matched(unittest.TestCase):
         freeze = json.loads(raw)
         self.assertEqual(freeze["controls"], list(WITH_DEFER))
         self.assertEqual(freeze["worker"], REVISION)
+
+    def test_all_sixteen_arms_and_historical_tiers(self):
+        raw = (FOLDER / "report.json").read_bytes()
+        self.assertEqual(digest(raw), "b42a73c9ffc38bfc01396cd833545c1ec68f1d5ca10bec9d3d027790cd7c7190")
+        panel = json.loads(raw)
+        self.assertEqual(panel["frozen"], json.loads((FOLDER / "schedule.json").read_bytes()))
+        groups = panel["groups"]
+        self.assertEqual({k: v["assigned"] for k, v in groups.items()},
+                         {"typed": 26, "blank": 3, "native": 11, "open": 7})
+        self.assertEqual(set(panel["all"]["modes"]), set(WITH_DEFER))
+        self.assertEqual(set(panel["all"]["prior"]), set(MODES))
+        for mode, entry in panel["all"]["modes"].items():
+            parts = [g["modes"][mode] for g in groups.values()]
+            self.assertEqual(sum(p["attempts"] for p in parts), 47)
+            for field in ("logical", "budget", "projection", "selections", "independent", "outcomes", "shutdown"):
+                total = Counter()
+                for part in parts:
+                    total.update(part[field])
+                self.assertEqual(dict(total), entry[field])
+            self.assertEqual(sum(p["samples"] for p in parts), entry["samples"])
+            self.assertEqual(sum(p["lost_samples"] for p in parts), entry["lost_samples"])
+        for policy, entry in panel["all"]["delayed"].items():
+            parts = [g["delayed"][policy] for g in groups.values()]
+            for field in ("outcomes", "scalar_probes", "comparison"):
+                total = Counter()
+                for part in parts:
+                    total.update(part[field])
+                self.assertEqual(dict(total), entry[field])
+            self.assertEqual(sum(entry["outcomes"].values()), 47)
+            ratios = entry["ratio_millionths"]
+            self.assertEqual(ratios["n"], sum(entry["outcomes"].get(k, 0) for k in ("checked", "empty")))
+            if ratios["n"]:
+                self.assertLessEqual(ratios["maximum"], 1_500_000)

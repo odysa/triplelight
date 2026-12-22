@@ -1,0 +1,38 @@
+{
+  "all": {
+    "count": 73,
+    "exact": 4,
+    "history": {
+      "independent_update": 1,
+      "prior": 15,
+      "unresolved": 53,
+      "within_rows": 4
+    },
+    "membership": "81bdc74889f90bf470a05e8d72cff2411e25f4004fae70be1f570bbe0ff95ce7",
+    "native": 68
+  },
+  "focus": {
+    "count": 52,
+    "exact": 0,
+    "history": {
+      "unresolved": 52
+    },
+    "membership": "a2afd527d64cb05df5d28eed1c85ce8a235e2cac50c1dddbdbc60d36baaeb470",
+    "native": 52
+  },
+  "open": 154,
+  "other": {
+    "count": 21,
+    "exact": 4,
+    "history": {
+      "independent_update": 1,
+      "prior": 15,
+      "unresolved": 1,
+      "within_rows": 4
+    },
+    "membership": "a47019b3b867db6c17724c20575e59efdff1e0494cd7c153c9b3109869e9dd59",
+    "native": 16
+  },
+  "parent": "fa7dbefcf743fcba75965ac2445819429d071f115de6a9ece08b9252bc99b202",
+  "refused": 752
+}

@@ -1,6 +1,7 @@
 //! Cartesian products over disconnected BGP components. Test for an empty
 //! mandatory factor before expanding the other components. For an isolated
 //! triple pattern, reuse the first result group for every input binding.
+mod diagonal;
 mod shared;
 use super::{Bgp, CHECK_ROWS, Perm, Slot, Snapshot, TermId, Trace, UNBOUND, choose_perm, storage_failure, unary_key};
 use std::sync::OnceLock;
@@ -11,6 +12,8 @@ enum Guard {
     Off,
     Star,
     Shared(shared::Reuse),
+    Diagonal(diagonal::Policy),
+    Mandatory,
 }
 
 impl<S: Snapshot + ?Sized> Bgp<'_, S> {
@@ -19,15 +22,20 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         &self, pats: &[[Slot; 3]], rows: &[TermId], default_start: bool, trace: Option<&mut Trace>,
     ) -> Option<&'static str> {
         static GUARD: OnceLock<Guard> = OnceLock::new();
-        if self.budget.is_none() || self.ranges.is_some() || !(3..=MAX_PATTERNS).contains(&pats.len()) {
+        if self.budget.is_none() || self.ranges.is_some() || !(2..=MAX_PATTERNS).contains(&pats.len()) {
             return None;
         }
         match GUARD.get_or_init(|| match std::env::var("TL_CRJ_DISJOINT").as_deref() {
             Ok("1") => Guard::Star,
             Ok("shared") => Guard::Shared(shared::Reuse::Exact),
             Ok("minimal") => Guard::Shared(shared::Reuse::Minimal),
+            Ok("mandatory") => Guard::Mandatory,
+            Ok("loop") => Guard::Diagonal(diagonal::Policy::Alone),
+            Ok("loop-guards") => Guard::Diagonal(diagonal::Policy::Companions),
             _ => Guard::Off,
         }) {
+            Guard::Mandatory if default_start => self.mandatory_empty(pats, rows, trace.is_some()).then_some("disjoint-mandatory"),
+            Guard::Diagonal(policy) if default_start => self.diagonal_empty(pats, rows, trace, *policy),
             Guard::Star if default_start && self.empty_star_component(pats) => Some("disjoint-star"),
             Guard::Shared(policy) if self.shared_empty(pats, rows, trace, *policy) => Some(match policy {
                 shared::Reuse::Exact => "disjoint-shared",
@@ -35,6 +43,33 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
             }),
             _ => None,
         }
+    }
+
+    /// A fixed-predicate atom can constrain a subject or object even if
+    /// the opposite variable participates in joins we have not evaluated.
+    /// A fully bound atom supplies a witness only when the triple exists.
+    fn projected_successor(
+        &self, p: &[Slot; 3], row: &[TermId], object: bool, lower: TermId,
+    ) -> Option<TermId> {
+        let fixed = |slot| match slot {
+            Slot::Const(id) => id,
+            Slot::Var(v) => (row[v] != UNBOUND).then_some(row[v]),
+        };
+        let predicate = fixed(p[1]).expect("fixed predicate");
+        let (perm, prefix, len, exact) = match (fixed(p[0]), fixed(p[2])) {
+            (Some(s), o) => (Perm::Spo, [s, predicate], 2, o),
+            (None, Some(o)) => (Perm::Pos, [predicate, o], 2, None),
+            (None, None) => (
+                if object { Perm::Pos } else { Perm::Pso },
+                [predicate, UNBOUND],
+                1,
+                None,
+            ),
+        };
+        self.snap
+            .seek(perm, &prefix[..len], exact.unwrap_or(lower))
+            .unwrap_or_else(|e| storage_failure(e))
+            .filter(|&v| exact.is_none_or(|expected| v == expected))
     }
 
     fn empty_star_component(&self, pats: &[[Slot; 3]]) -> bool {

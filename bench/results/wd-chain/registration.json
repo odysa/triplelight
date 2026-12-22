@@ -1,0 +1,335 @@
+{
+  "admitted": 73,
+  "assignments": "e7fe797704e77cfe6c36b0de2004a1d7622a54c24642b60775d2492c8230196f",
+  "domain": 2658,
+  "eligible": 67,
+  "family": 498,
+  "fresh_process": true,
+  "inverse": 1,
+  "limits": {
+    "cache_mb": 64,
+    "grace": 2,
+    "max_bytes": 33554432,
+    "max_rows": 100000,
+    "memory_mb": 1024,
+    "minimum_free": 16106127360,
+    "scratch": 67108864,
+    "startup_timeout": 60,
+    "stop_margin": 90,
+    "timeout": 3
+  },
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "packed": {
+    "TL_OPTIONAL_ROOTS": "packed",
+    "TL_PACKED_BORROW": "split",
+    "TL_PACKED_FILTER": "fence",
+    "TL_PACKED_MULTI": "window",
+    "TL_PACKED_SCRATCH": "roles",
+    "TL_PACKED_SOURCE": "all",
+    "TL_PACKED_TAIL": "stream",
+    "TL_PACKED_TRACE": "1"
+  },
+  "phases": {
+    "ordinary": {
+      "attempts": 67,
+      "controls": [
+        "off"
+      ],
+      "schedule": "cae3f0d9dac12ab792e17e98cacb712d3699e541d5db813454d535d5379f3745"
+    },
+    "packed": {
+      "attempts": 67,
+      "controls": [
+        "packed"
+      ],
+      "schedule": "e9c157e4a023fd949018d7ad212394135f1a80b327620da74319ce43fd95ce57"
+    },
+    "primary": {
+      "attempts": 201,
+      "controls": [
+        "chain",
+        "chain-reverse",
+        "chain-race"
+      ],
+      "schedule": "55390256f1d3a4526e954feab8211b2a89a7bea0a61fb27e27759bfdc5b10924"
+    }
+  },
+  "projection": "91c9c6656c5016da975f5907d64c7e6f2f8596ef9c971faee9b82bdc5f4d3a1e",
+  "shape": [
+    [
+      0,
+      1,
+      0,
+      false,
+      false,
+      13
+    ],
+    [
+      0,
+      1,
+      0,
+      false,
+      true,
+      1
+    ],
+    [
+      0,
+      1,
+      1,
+      false,
+      false,
+      5
+    ],
+    [
+      0,
+      1,
+      1,
+      false,
+      true,
+      1
+    ],
+    [
+      0,
+      1,
+      2,
+      false,
+      false,
+      5
+    ],
+    [
+      0,
+      1,
+      3,
+      false,
+      false,
+      3
+    ],
+    [
+      0,
+      1,
+      4,
+      false,
+      false,
+      1
+    ],
+    [
+      0,
+      2,
+      0,
+      false,
+      false,
+      3
+    ],
+    [
+      0,
+      2,
+      0,
+      false,
+      true,
+      1
+    ],
+    [
+      0,
+      2,
+      1,
+      false,
+      false,
+      2
+    ],
+    [
+      0,
+      2,
+      2,
+      false,
+      false,
+      3
+    ],
+    [
+      0,
+      2,
+      4,
+      false,
+      false,
+      1
+    ],
+    [
+      0,
+      2,
+      6,
+      false,
+      false,
+      1
+    ],
+    [
+      0,
+      2,
+      10,
+      false,
+      false,
+      1
+    ],
+    [
+      0,
+      2,
+      13,
+      false,
+      false,
+      1
+    ],
+    [
+      0,
+      3,
+      1,
+      false,
+      false,
+      2
+    ],
+    [
+      0,
+      3,
+      2,
+      false,
+      false,
+      1
+    ],
+    [
+      0,
+      3,
+      3,
+      false,
+      false,
+      1
+    ],
+    [
+      0,
+      3,
+      4,
+      false,
+      false,
+      1
+    ],
+    [
+      0,
+      3,
+      5,
+      false,
+      false,
+      1
+    ],
+    [
+      0,
+      3,
+      6,
+      false,
+      false,
+      1
+    ],
+    [
+      0,
+      4,
+      2,
+      false,
+      false,
+      2
+    ],
+    [
+      1,
+      1,
+      0,
+      false,
+      false,
+      3
+    ],
+    [
+      1,
+      1,
+      2,
+      false,
+      false,
+      1
+    ],
+    [
+      1,
+      1,
+      3,
+      false,
+      false,
+      2
+    ],
+    [
+      1,
+      1,
+      8,
+      false,
+      false,
+      1
+    ],
+    [
+      1,
+      2,
+      0,
+      false,
+      false,
+      2
+    ],
+    [
+      1,
+      2,
+      0,
+      true,
+      true,
+      1
+    ],
+    [
+      1,
+      2,
+      1,
+      false,
+      false,
+      1
+    ],
+    [
+      1,
+      2,
+      2,
+      false,
+      false,
+      1
+    ],
+    [
+      1,
+      2,
+      3,
+      false,
+      false,
+      2
+    ],
+    [
+      1,
+      2,
+      4,
+      false,
+      false,
+      1
+    ],
+    [
+      1,
+      3,
+      1,
+      false,
+      false,
+      1
+    ]
+  ],
+  "shared_predicate": 4,
+  "stage_order": [
+    "primary",
+    "ordinary",
+    "packed"
+  ],
+  "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "threads": 1,
+  "triples": 1253567798,
+  "unary": 51,
+  "version": 1
+}

@@ -1,0 +1,17 @@
+{
+  "matched": {},
+  "outcomes": {
+    "window": 3
+  },
+  "permutation": {
+    "unavailable": 3
+  },
+  "receipts": "0e67e701a017a4db26fcdaab99389f752afbc8c99618128bc47b8015488e311d",
+  "schedule": "088b49b64b1ebba842734b8d3795d682834f27a4cf85575d7964aa50299d051a",
+  "source": null,
+  "typed": "ba1f34b4aa5692386381b854aba23fcf570c722bab732bcc18631f0f5076bab6",
+  "worker": {
+    "revision": "09689f67fdbb7281f0d06e391067beb90e9215e9",
+    "sha256": "fc385aee4b001f16648c0d95e6114798558a9b44fe11a0b2daf336bb90ef7aa5"
+  }
+}

@@ -1,0 +1,1745 @@
+{
+  "agreement": {
+    "unanimous": 3
+  },
+  "archive": "0fb78269d7468e89d19f6be50bb4a9c38c6298e32689b294725c9ce4c7301d19",
+  "attempts": 48,
+  "blank": {
+    "matched": {
+      "affected": 8,
+      "blank_cells": 8,
+      "labels": 7,
+      "rows": 72963
+    },
+    "outcomes": {
+      "match": 3
+    },
+    "permutation": {
+      "equal": 3
+    },
+    "receipts": "02c6a064cfbd0273b149c7751ddfa6c9a1a724c999841f75f9fd9006bdba3ec8",
+    "schedule": "088b49b64b1ebba842734b8d3795d682834f27a4cf85575d7964aa50299d051a",
+    "source": {
+      "manifest": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+      "triples": 1253567798
+    },
+    "typed": "4c58c56bab6eaf142ba0d4ddf0f055d0b6ea9abd13c600b29f777d30144db279",
+    "worker": {
+      "revision": "09689f67fdbb7281f0d06e391067beb90e9215e9",
+      "sha256": "fc385aee4b001f16648c0d95e6114798558a9b44fe11a0b2daf336bb90ef7aa5"
+    }
+  },
+  "independent": {
+    "match": 48
+  },
+  "matched": {
+    "auto": {
+      "comparison": {
+        "direct_fewer": 3,
+        "fixed_fewer": 3,
+        "joined_fewer": 3
+      },
+      "outcomes": {
+        "checked": 3
+      },
+      "ratio_millionths": {
+        "maximum": 965956,
+        "median": 884908,
+        "n": 3
+      },
+      "scalar_probes": {
+        "defer": 32745874,
+        "direct": 37303290,
+        "fixed": 35829339,
+        "joined": 38295187
+      }
+    },
+    "cursor": {
+      "comparison": {
+        "direct_fewer": 3,
+        "fixed_fewer": 3,
+        "joined_fewer": 3
+      },
+      "outcomes": {
+        "checked": 3
+      },
+      "ratio_millionths": {
+        "maximum": 965956,
+        "median": 884908,
+        "n": 3
+      },
+      "scalar_probes": {
+        "defer": 32745874,
+        "direct": 37303290,
+        "fixed": 35829339,
+        "joined": 38295187
+      }
+    },
+    "packed": {
+      "comparison": {
+        "direct_fewer": 3,
+        "fixed_fewer": 3,
+        "joined_fewer": 3
+      },
+      "outcomes": {
+        "checked": 3
+      },
+      "ratio_millionths": {
+        "maximum": 965956,
+        "median": 884908,
+        "n": 3
+      },
+      "scalar_probes": {
+        "defer": 32745874,
+        "direct": 37303290,
+        "fixed": 35829339,
+        "joined": 38295187
+      }
+    },
+    "scalar": {
+      "comparison": {
+        "direct_fewer": 3,
+        "fixed_fewer": 3,
+        "joined_fewer": 3
+      },
+      "outcomes": {
+        "checked": 3
+      },
+      "ratio_millionths": {
+        "maximum": 965956,
+        "median": 884908,
+        "n": 3
+      },
+      "scalar_probes": {
+        "defer": 32745874,
+        "direct": 37303290,
+        "fixed": 35829339,
+        "joined": 38295187
+      }
+    }
+  },
+  "modes": {
+    "defer/auto": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 624,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 624,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "abandoned": 0,
+        "aliases": 0,
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 1179852,
+        "counts": 19863142,
+        "credits": 0,
+        "deferred_misses": 2022894,
+        "descriptor_bytes": 480,
+        "exceptions": 3,
+        "heads_bytes": 144,
+        "heads_refused": 0,
+        "initial_reads": 4,
+        "intersections": 3,
+        "joined": 3,
+        "last_candidates": 0,
+        "live": 8938753,
+        "meetings": 6619538,
+        "point_hits": 6786508,
+        "point_reads": 8809402,
+        "races": 0,
+        "repeated": 1192106,
+        "root_declines": 3,
+        "root_keys": 0,
+        "root_lists": 6,
+        "root_requests": 3,
+        "seeks": 12882732,
+        "sources": 9,
+        "unions": 3
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 256,
+        "median": 256,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090438416,
+          "median": 1090372880,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091256320,
+          "median": 1091207168,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109919064,
+          "median": 1109771584,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19480648,
+          "median": 19398704,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20971520,
+          "median": 20905984,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112227840,
+          "median": 1112096768,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {
+        "Cost": 3
+      },
+      "samples": 432,
+      "selections": {
+        "declined": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "defer/cursor": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 624,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 624,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "abandoned": 0,
+        "aliases": 0,
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 1179852,
+        "counts": 19863142,
+        "credits": 0,
+        "deferred_misses": 2022894,
+        "descriptor_bytes": 480,
+        "exceptions": 3,
+        "heads_bytes": 144,
+        "heads_refused": 0,
+        "initial_reads": 4,
+        "intersections": 3,
+        "joined": 3,
+        "last_candidates": 0,
+        "live": 8938753,
+        "meetings": 6619538,
+        "point_hits": 6786508,
+        "point_reads": 8809402,
+        "races": 0,
+        "repeated": 1192106,
+        "root_declines": 3,
+        "root_keys": 0,
+        "root_lists": 6,
+        "root_requests": 3,
+        "seeks": 12882732,
+        "sources": 9,
+        "unions": 3
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 256,
+        "median": 256,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1091962128,
+          "median": 1090389264,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1092780032,
+          "median": 1091207168,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1111360832,
+          "median": 1109722456,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19398704,
+          "median": 19333192,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20889600,
+          "median": 20807680,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1113669632,
+          "median": 1112014848,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {
+        "Forced": 3
+      },
+      "samples": 442,
+      "selections": {
+        "cursor": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "defer/packed": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 624,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 624,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "abandoned": 0,
+        "aliases": 0,
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 1179852,
+        "counts": 19863142,
+        "credits": 0,
+        "deferred_misses": 2022894,
+        "descriptor_bytes": 480,
+        "exceptions": 3,
+        "heads_bytes": 144,
+        "heads_refused": 0,
+        "initial_reads": 4,
+        "intersections": 3,
+        "joined": 3,
+        "last_candidates": 0,
+        "live": 8938753,
+        "meetings": 6619538,
+        "point_hits": 6786508,
+        "point_reads": 8809402,
+        "races": 0,
+        "repeated": 1192106,
+        "root_declines": 3,
+        "root_keys": 0,
+        "root_lists": 6,
+        "root_requests": 3,
+        "seeks": 12882732,
+        "sources": 9,
+        "unions": 3
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 256,
+        "median": 256,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090454800,
+          "median": 1090389264,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091272704,
+          "median": 1091207168,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109869912,
+          "median": 1109722456,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19415112,
+          "median": 19349576,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20905984,
+          "median": 20840448,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112178688,
+          "median": 1112031232,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {
+        "Forced": 3
+      },
+      "samples": 406,
+      "selections": {
+        "declined": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "defer/scalar": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 624,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 624,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "abandoned": 0,
+        "aliases": 0,
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 1179852,
+        "counts": 19863142,
+        "credits": 0,
+        "deferred_misses": 2022894,
+        "descriptor_bytes": 480,
+        "exceptions": 3,
+        "heads_bytes": 144,
+        "heads_refused": 0,
+        "initial_reads": 4,
+        "intersections": 3,
+        "joined": 3,
+        "last_candidates": 0,
+        "live": 8938753,
+        "meetings": 6619538,
+        "point_hits": 6786508,
+        "point_reads": 8809402,
+        "races": 0,
+        "repeated": 1192106,
+        "seeks": 12882732,
+        "sources": 9,
+        "unions": 3
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 256,
+        "median": 256,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090438416,
+          "median": 1090422032,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091256320,
+          "median": 1091239936,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109853528,
+          "median": 1109853504,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19447856,
+          "median": 19415112,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20856832,
+          "median": 20807680,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112080384,
+          "median": 1112064000,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {},
+      "samples": 447,
+      "selections": {
+        "scalar": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "direct/auto": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 480,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 480,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 0,
+        "counts": 28272449,
+        "descriptor_bytes": 480,
+        "exceptions": 0,
+        "joined": 3,
+        "live": 8938753,
+        "repeated": 0,
+        "root_declines": 3,
+        "root_keys": 0,
+        "root_lists": 6,
+        "root_requests": 3,
+        "seeks": 9030841
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 192,
+        "median": 192,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090422032,
+          "median": 1090405648,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091239936,
+          "median": 1091223552,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109902680,
+          "median": 1109771584,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19480648,
+          "median": 19431472,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20938752,
+          "median": 20905984,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112178688,
+          "median": 1112064000,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {
+        "Cost": 3
+      },
+      "samples": 505,
+      "selections": {
+        "declined": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "direct/cursor": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 480,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 480,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 0,
+        "counts": 28272449,
+        "descriptor_bytes": 480,
+        "exceptions": 0,
+        "joined": 3,
+        "live": 8938753,
+        "repeated": 0,
+        "root_declines": 3,
+        "root_keys": 0,
+        "root_lists": 6,
+        "root_requests": 3,
+        "seeks": 9030841
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 192,
+        "median": 192,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090454800,
+          "median": 1090372880,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091272704,
+          "median": 1091190784,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109837144,
+          "median": 1109755224,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19382344,
+          "median": 19382344,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20824064,
+          "median": 20824064,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112096768,
+          "median": 1112014848,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {
+        "Forced": 3
+      },
+      "samples": 491,
+      "selections": {
+        "cursor": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "direct/packed": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 480,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 480,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 0,
+        "counts": 28272449,
+        "descriptor_bytes": 480,
+        "exceptions": 0,
+        "joined": 3,
+        "live": 8938753,
+        "repeated": 0,
+        "root_declines": 3,
+        "root_keys": 0,
+        "root_lists": 6,
+        "root_requests": 3,
+        "seeks": 9030841
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 192,
+        "median": 192,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1091994920,
+          "median": 1090405648,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1092796416,
+          "median": 1091223552,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1111328112,
+          "median": 1109869912,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19529800,
+          "median": 19333192,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20987904,
+          "median": 20791296,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1113587712,
+          "median": 1112145920,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {
+        "Forced": 3
+      },
+      "samples": 526,
+      "selections": {
+        "declined": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "direct/scalar": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 480,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 480,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "components": 3,
+        "corrections": 0,
+        "counts": 28272449,
+        "descriptor_bytes": 480,
+        "exceptions": 0,
+        "repeated": 0,
+        "seeks": 9030841
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 192,
+        "median": 192,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090438416,
+          "median": 1090405672,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091256320,
+          "median": 1091207168,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109886320,
+          "median": 1109755248,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19513440,
+          "median": 19349576,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20840448,
+          "median": 20692992,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112031232,
+          "median": 1111900160,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {},
+      "samples": 461,
+      "selections": {
+        "direct": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "follow/auto": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 624,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 624,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "abandoned": 0,
+        "aliases": 0,
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 1179852,
+        "counts": 19863141,
+        "credits": 0,
+        "descriptor_bytes": 480,
+        "exceptions": 3,
+        "heads_bytes": 144,
+        "heads_refused": 0,
+        "intersections": 3,
+        "joined": 3,
+        "last_candidates": 0,
+        "live": 8938753,
+        "meetings": 6619538,
+        "point_hits": 6786505,
+        "point_reads": 8809398,
+        "races": 0,
+        "repeated": 1192106,
+        "root_declines": 3,
+        "root_keys": 0,
+        "root_lists": 6,
+        "root_requests": 3,
+        "seeks": 13668434,
+        "sources": 9,
+        "unions": 3
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 256,
+        "median": 256,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090372880,
+          "median": 1090372856,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091207168,
+          "median": 1091190784,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109820736,
+          "median": 1109788016,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19447880,
+          "median": 19431496,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20938752,
+          "median": 20922368,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112145920,
+          "median": 1112080384,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {
+        "Cost": 3
+      },
+      "samples": 433,
+      "selections": {
+        "declined": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "follow/cursor": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 624,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 624,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "abandoned": 0,
+        "aliases": 0,
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 1179852,
+        "counts": 19863141,
+        "credits": 0,
+        "descriptor_bytes": 480,
+        "exceptions": 3,
+        "heads_bytes": 144,
+        "heads_refused": 0,
+        "intersections": 3,
+        "joined": 3,
+        "last_candidates": 0,
+        "live": 8938753,
+        "meetings": 6619538,
+        "point_hits": 6786505,
+        "point_reads": 8809398,
+        "races": 0,
+        "repeated": 1192106,
+        "root_declines": 3,
+        "root_keys": 0,
+        "root_lists": 6,
+        "root_requests": 3,
+        "seeks": 13668434,
+        "sources": 9,
+        "unions": 3
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 256,
+        "median": 256,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090438440,
+          "median": 1090405672,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091239936,
+          "median": 1091207168,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109804376,
+          "median": 1109804376,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19415112,
+          "median": 19398704,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20889600,
+          "median": 20889600,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112096768,
+          "median": 1112096768,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {
+        "Forced": 3
+      },
+      "samples": 410,
+      "selections": {
+        "cursor": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "follow/packed": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 624,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 624,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "abandoned": 0,
+        "aliases": 0,
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 1179852,
+        "counts": 19863141,
+        "credits": 0,
+        "descriptor_bytes": 480,
+        "exceptions": 3,
+        "heads_bytes": 144,
+        "heads_refused": 0,
+        "intersections": 3,
+        "joined": 3,
+        "last_candidates": 0,
+        "live": 8938753,
+        "meetings": 6619538,
+        "point_hits": 6786505,
+        "point_reads": 8809398,
+        "races": 0,
+        "repeated": 1192106,
+        "root_declines": 3,
+        "root_keys": 0,
+        "root_lists": 6,
+        "root_requests": 3,
+        "seeks": 13668434,
+        "sources": 9,
+        "unions": 3
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 256,
+        "median": 256,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090438416,
+          "median": 1090405648,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091256320,
+          "median": 1091223552,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109935448,
+          "median": 1109787968,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19497032,
+          "median": 19382320,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20987904,
+          "median": 20889600,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112244224,
+          "median": 1112113152,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {
+        "Forced": 3
+      },
+      "samples": 415,
+      "selections": {
+        "declined": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "follow/scalar": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 624,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 624,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "abandoned": 0,
+        "aliases": 0,
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 1179852,
+        "counts": 19863141,
+        "credits": 0,
+        "descriptor_bytes": 480,
+        "exceptions": 3,
+        "heads_bytes": 144,
+        "heads_refused": 0,
+        "intersections": 3,
+        "joined": 3,
+        "last_candidates": 0,
+        "live": 8938753,
+        "meetings": 6619538,
+        "point_hits": 6786505,
+        "point_reads": 8809398,
+        "races": 0,
+        "repeated": 1192106,
+        "seeks": 13668434,
+        "sources": 9,
+        "unions": 3
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 256,
+        "median": 256,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090405624,
+          "median": 1090372880,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091239936,
+          "median": 1091190784,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109804352,
+          "median": 1109738816,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19398728,
+          "median": 19398728,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20791296,
+          "median": 20791296,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112031232,
+          "median": 1111965696,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {},
+      "samples": 406,
+      "selections": {
+        "scalar": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "joined/auto": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 624,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 624,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "abandoned": 0,
+        "aliases": 0,
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 1179852,
+        "counts": 17840248,
+        "descriptor_bytes": 480,
+        "exceptions": 3,
+        "heads_bytes": 144,
+        "heads_refused": 0,
+        "intersections": 3,
+        "joined": 3,
+        "last_candidates": 0,
+        "live": 8938753,
+        "meetings": 6619538,
+        "races": 0,
+        "repeated": 1192106,
+        "root_declines": 3,
+        "root_keys": 0,
+        "root_lists": 6,
+        "root_requests": 3,
+        "seeks": 20454939,
+        "sources": 9,
+        "unions": 3
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 256,
+        "median": 256,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090454824,
+          "median": 1090422056,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091256320,
+          "median": 1091223552,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109837144,
+          "median": 1109820784,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19431496,
+          "median": 19398728,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20922368,
+          "median": 20889600,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112145920,
+          "median": 1112113152,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {
+        "Cost": 3
+      },
+      "samples": 496,
+      "selections": {
+        "declined": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "joined/cursor": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 624,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 624,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "abandoned": 0,
+        "aliases": 0,
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 1179852,
+        "counts": 17840248,
+        "descriptor_bytes": 480,
+        "exceptions": 3,
+        "heads_bytes": 144,
+        "heads_refused": 0,
+        "intersections": 3,
+        "joined": 3,
+        "last_candidates": 0,
+        "live": 8938753,
+        "meetings": 6619538,
+        "races": 0,
+        "repeated": 1192106,
+        "root_declines": 3,
+        "root_keys": 0,
+        "root_lists": 6,
+        "root_requests": 3,
+        "seeks": 20454939,
+        "sources": 9,
+        "unions": 3
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 256,
+        "median": 256,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090454800,
+          "median": 1090405648,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091272704,
+          "median": 1091223552,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109869912,
+          "median": 1109804376,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19415112,
+          "median": 19398728,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20889600,
+          "median": 20873216,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112162304,
+          "median": 1112096768,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {
+        "Forced": 3
+      },
+      "samples": 528,
+      "selections": {
+        "cursor": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "joined/packed": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 624,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 624,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "abandoned": 0,
+        "aliases": 0,
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 1179852,
+        "counts": 17840248,
+        "descriptor_bytes": 480,
+        "exceptions": 3,
+        "heads_bytes": 144,
+        "heads_refused": 0,
+        "intersections": 3,
+        "joined": 3,
+        "last_candidates": 0,
+        "live": 8938753,
+        "meetings": 6619538,
+        "races": 0,
+        "repeated": 1192106,
+        "root_declines": 3,
+        "root_keys": 0,
+        "root_lists": 6,
+        "root_requests": 3,
+        "seeks": 20454939,
+        "sources": 9,
+        "unions": 3
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 256,
+        "median": 256,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090438440,
+          "median": 1090356496,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091239936,
+          "median": 1091190784,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109837144,
+          "median": 1109804352,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19447880,
+          "median": 19398704,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20938752,
+          "median": 20905984,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112145920,
+          "median": 1112129536,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {
+        "Forced": 3
+      },
+      "samples": 488,
+      "selections": {
+        "declined": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    },
+    "joined/scalar": {
+      "attempts": 3,
+      "budget": {
+        "aborted_spill_bytes": 0,
+        "admitted_bytes": 624,
+        "cleanup_failures": 0,
+        "flat_bytes": 0,
+        "flat_rows": 0,
+        "live_spill_bytes": 0,
+        "materialized_bytes": 648,
+        "materialized_rows": 9,
+        "peak_reserved_bytes": 624,
+        "peak_spill_bytes": 0,
+        "refusals": 0,
+        "refused_bytes": 0,
+        "reserved_bytes": 0,
+        "spill_bytes": 0,
+        "unwound_bytes": 0
+      },
+      "largest_pool": 2260992,
+      "largest_request": 0,
+      "logical": {
+        "abandoned": 0,
+        "aliases": 0,
+        "base_probes": 18061685,
+        "components": 3,
+        "corrections": 1179852,
+        "counts": 17840248,
+        "descriptor_bytes": 480,
+        "exceptions": 3,
+        "heads_bytes": 144,
+        "heads_refused": 0,
+        "intersections": 3,
+        "joined": 3,
+        "last_candidates": 0,
+        "live": 8938753,
+        "meetings": 6619538,
+        "races": 0,
+        "repeated": 1192106,
+        "seeks": 20454939,
+        "sources": 9,
+        "unions": 3
+      },
+      "lost_samples": 0,
+      "outcomes": {
+        "ok": 3
+      },
+      "peak": {
+        "maximum": 256,
+        "median": 256,
+        "n": 3
+      },
+      "plans": 3,
+      "process": {
+        "before_footprint": {
+          "maximum": 1090389240,
+          "median": 1090372904,
+          "n": 3
+        },
+        "before_rss": {
+          "maximum": 1091223552,
+          "median": 1091174400,
+          "n": 3
+        },
+        "footprint": {
+          "maximum": 1109886296,
+          "median": 1109837168,
+          "n": 3
+        },
+        "growth_footprint": {
+          "maximum": 19497056,
+          "median": 19464264,
+          "n": 3
+        },
+        "growth_rss": {
+          "maximum": 20873216,
+          "median": 20856832,
+          "n": 3
+        },
+        "rss": {
+          "maximum": 1112096768,
+          "median": 1112031232,
+          "n": 3
+        }
+      },
+      "projection": {},
+      "provisional": {},
+      "reasons": {},
+      "samples": 479,
+      "selections": {
+        "scalar": 3
+      },
+      "shutdown": {
+        "complete": 3
+      }
+    }
+  },
+  "original": {
+    "ok": 23,
+    "timeout": 25
+  },
+  "outcomes": {
+    "ok_to_identical": 23,
+    "timeout_to_match": 25
+  },
+  "receipts": "508dd7a4e8095b0f68db7a0cc7a9015c801b944d7930c254554f265e1d7ef6c4",
+  "sequence": {
+    "plan": "c5cb2aff9e05a50150f032a4ffc09311ce6016db5e02533c02352cb6a4b04f5c",
+    "primary": {
+      "archive": "466902078ee4848b1db92851c1022051880c7a8ad92944ca9d681b308e209f7e",
+      "attempted": 454,
+      "blocked": null,
+      "worker": {
+        "revision": "e4c95bd43b6c0de2da6ca5a83c5f4943bfd0f2f8",
+        "sha256": "e0ff2de0c60611cad19144dfceba954c30a5e77221266d96952ed8eb103b8b6d"
+      }
+    }
+  },
+  "worker": {
+    "revision": "09689f67fdbb7281f0d06e391067beb90e9215e9",
+    "sha256": "fc385aee4b001f16648c0d95e6114798558a9b44fe11a0b2daf336bb90ef7aa5"
+  }
+}

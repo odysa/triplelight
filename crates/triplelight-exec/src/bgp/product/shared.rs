@@ -1,7 +1,9 @@
 //! Necessary supports for each binding of the current active graph.
 //! A successful lookup never establishes a join. A missing successor can
 //! rule one out, even when the projected variable is part of a cycle.
-use super::{Bgp, MAX_PATTERNS, Perm, Slot, Snapshot, TermId, Trace, UNBOUND, storage_failure};
+use super::{Bgp, MAX_PATTERNS, Slot, Snapshot, TermId, Trace, UNBOUND};
+
+mod mandatory;
 
 #[cfg(test)]
 mod capture;
@@ -25,8 +27,8 @@ struct Uses {
 }
 
 impl Uses {
-    fn disconnected(pats: &[Pattern]) -> Option<Self> {
-        if !(3..=MAX_PATTERNS).contains(&pats.len()) {
+    fn compile(pats: &[Pattern]) -> Option<Self> {
+        if !(2..=MAX_PATTERNS).contains(&pats.len()) {
             return None;
         }
         let mut uses = Self {
@@ -53,6 +55,14 @@ impl Uses {
                 }
             }
         }
+        Some(uses)
+    }
+
+    fn disconnected(pats: &[Pattern]) -> Option<Self> {
+        if pats.len() < 3 {
+            return None;
+        }
+        let uses = Self::compile(pats)?;
         let mut active: Mask = 1;
         loop {
             let previous = active;
@@ -104,12 +114,23 @@ impl Uses {
     }
 }
 
-#[derive(Default)]
 struct Work {
+    limit: usize,
     seeks: usize,
     reused: usize,
 }
 
+impl Default for Work {
+    fn default() -> Self {
+        Self {
+            limit: SEEK_LIMIT,
+            seeks: 0,
+            reused: 0,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
 enum Stop {
     Empty,
     Budget,
@@ -162,6 +183,20 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         row: &[TermId],
         work: &mut Work,
     ) -> Result<(), Stop> {
+        self.check_isolated(pats, row, uses, work)?;
+        for axis in uses.shared(row) {
+            self.least_support(pats, row, axis, TermId(0), None, work)?;
+        }
+        Ok(())
+    }
+
+    fn check_isolated(
+        &self,
+        pats: &[Pattern],
+        row: &[TermId],
+        uses: &Uses,
+        work: &mut Work,
+    ) -> Result<(), Stop> {
         // Test isolated factors once. Seek rather than count because a
         // merged FROM graph can need a full union scan to count a prefix.
         let covered = uses.shared(row).fold(0, |seen, (_, bits)| seen | bits);
@@ -170,31 +205,48 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
                 self.support(p, row, false, TermId(0), work)?;
             }
         }
-        for (slot, mask) in uses.shared(row) {
-            let mut lower = TermId(0);
-            let mut equal = 0;
-            // Every successor raises a necessary lower bound. A run of
-            // |mask| equal successors visits every spoke and proves only
-            // that this one projection still has a possible key.
-            for p in pats
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| mask & (1 << i) != 0)
-                .map(|(_, p)| p)
-                .cycle()
-            {
-                let value = self.support(p, row, p[2] == Slot::Var(slot), lower, work)?;
+        Ok(())
+    }
+
+    /// The first value common to all incident projections at or above
+    /// the lower bound. Substituting an opposite endpoint tightens the
+    /// same successor test to that endpoint's neighbor list.
+    fn least_support(
+        &self,
+        pats: &[Pattern],
+        row: &[TermId],
+        (slot, mask): (usize, Mask),
+        mut lower: TermId,
+        fixed: Option<(usize, TermId)>,
+        work: &mut Work,
+    ) -> Result<TermId, Stop> {
+        debug_assert_ne!(mask, 0);
+        let mut equal = 0;
+        loop {
+            for (i, mut pattern) in pats.iter().copied().enumerate() {
+                if mask & (1 << i) == 0 {
+                    continue;
+                }
+                let object = pattern[2] == Slot::Var(slot);
+                if let Some((other, id)) = fixed {
+                    let end = if object { 0 } else { 2 };
+                    if pattern[end] == Slot::Var(other) {
+                        pattern[end] = Slot::Const(Some(id));
+                    }
+                }
+                let value = self.support(&pattern, row, object, lower, work)?;
                 if value != lower {
                     lower = value;
                     equal = 0;
                 }
+                // An entire cycle of equal successors has checked every
+                // list at this candidate, including the one that raised it.
                 equal += 1;
                 if equal == mask.count_ones() {
-                    break;
+                    return Ok(lower);
                 }
             }
         }
-        Ok(())
     }
 
     fn support(
@@ -205,30 +257,12 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         lower: TermId,
         work: &mut Work,
     ) -> Result<TermId, Stop> {
-        if work.seeks == SEEK_LIMIT {
+        if work.seeks == work.limit {
             return Err(Stop::Budget);
         }
         self.check();
-        let fixed = |slot| match slot {
-            Slot::Const(id) => id,
-            Slot::Var(v) => (row[v] != UNBOUND).then_some(row[v]),
-        };
-        let predicate = fixed(p[1]).expect("fixed predicate");
-        let (perm, prefix, len, exact) = match (fixed(p[0]), fixed(p[2])) {
-            (Some(s), o) => (Perm::Spo, [s, predicate], 2, o),
-            (None, Some(o)) => (Perm::Pos, [predicate, o], 2, None),
-            (None, None) => (
-                if object { Perm::Pos } else { Perm::Pso },
-                [predicate, UNBOUND],
-                1,
-                None,
-            ),
-        };
         work.seeks += 1;
-        self.snap
-            .seek(perm, &prefix[..len], exact.unwrap_or(lower))
-            .unwrap_or_else(|e| storage_failure(e))
-            .filter(|&v| exact.is_none_or(|expected| v == expected))
+        self.projected_successor(p, row, object, lower)
             .ok_or(Stop::Empty)
     }
 }

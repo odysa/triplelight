@@ -1,0 +1,160 @@
+{
+  "calls": "ba5eb1ff71986454d0fb7443a1e6a3c62968709e2b32f9ebe3e56afbf5f72292",
+  "dependency": "b532ec34fb944fe8141f526c3517a3237729bd7fc813aa2f2dd957c14ebe75fb",
+  "graph": {
+    "filters": 4,
+    "legs": 38,
+    "objects": 3,
+    "predicates": 4,
+    "shared": 3,
+    "subjects": 3,
+    "triples": 10
+  },
+  "raw": "faeb3cec00f7deafe23af7b19e0fce04da89ded1fe715b60b494331c5aed104e",
+  "records": {
+    "bound_only": {
+      "all_present": 2,
+      "baseline": 3,
+      "cells": [
+        1,
+        2
+      ],
+      "exact": 6,
+      "lower": 5,
+      "upper": 9
+    },
+    "gap": {
+      "all_present": 2,
+      "baseline": 3,
+      "cells": [
+        1,
+        2
+      ],
+      "exact": 9,
+      "lower": 9,
+      "upper": 9
+    },
+    "interleaved": {
+      "all_present": 4,
+      "baseline": 5,
+      "cells": [
+        0,
+        0,
+        1,
+        4
+      ],
+      "exact": 12,
+      "lower": 7,
+      "upper": 45
+    },
+    "long": {
+      "all_present": 2,
+      "baseline": 3,
+      "cells": [
+        1,
+        2
+      ],
+      "exact": 11,
+      "lower": 5,
+      "upper": 27
+    },
+    "ordinary": {
+      "all_present": 2,
+      "baseline": 3,
+      "cells": [
+        1,
+        2
+      ],
+      "exact": 6,
+      "lower": 5,
+      "upper": 9
+    },
+    "private": {
+      "all_present": 4,
+      "baseline": 4,
+      "cells": [
+        0,
+        4
+      ],
+      "exact": 6,
+      "lower": 4,
+      "upper": 12
+    },
+    "repeated": {
+      "all_present": 4,
+      "baseline": 5,
+      "cells": [
+        1,
+        4
+      ],
+      "exact": 9,
+      "lower": 7,
+      "upper": 15
+    },
+    "reused": {
+      "all_present": 2,
+      "baseline": 3,
+      "cells": [
+        1,
+        2
+      ],
+      "exact": 5,
+      "lower": 4,
+      "upper": 6
+    },
+    "reversed": {
+      "all_present": 2,
+      "baseline": 3,
+      "cells": [
+        1,
+        2
+      ],
+      "exact": 6,
+      "lower": 5,
+      "upper": 9
+    },
+    "three": {
+      "all_present": 8,
+      "baseline": 9,
+      "cells": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        8
+      ],
+      "exact": 33,
+      "lower": 14,
+      "upper": 162
+    },
+    "two_equal": {
+      "all_present": 4,
+      "baseline": 5,
+      "cells": [
+        1,
+        0,
+        0,
+        4
+      ],
+      "exact": 18,
+      "lower": 13,
+      "upper": 45
+    },
+    "zero": {
+      "all_present": 0,
+      "baseline": 0,
+      "cells": [
+        0,
+        0
+      ],
+      "exact": 0,
+      "lower": 0,
+      "upper": 0
+    }
+  },
+  "shapes": "2cef28de7436936bc2ec6365a61e1dd604f86dbd69d7e7440c30028cddf4599d",
+  "verified": 38
+}

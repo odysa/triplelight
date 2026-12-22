@@ -1,0 +1,584 @@
+{
+  "panels": {
+    "guarded": {
+      "all": {
+        "assigned": 106,
+        "outcomes": {
+          "direct": {
+            "match": 101,
+            "storage_error": 2,
+            "unverified": 3
+          },
+          "guarded": {
+            "match": 103,
+            "unverified": 3
+          }
+        },
+        "paired_scalars": {
+          "incomplete": 2,
+          "same": 104
+        },
+        "routes": {
+          "direct": {
+            "direct": 104,
+            "unconfirmed": 2
+          },
+          "guarded": {
+            "guarded": 106
+          }
+        },
+        "transitions": {
+          "match to match": 101,
+          "storage_error to match": 2,
+          "unverified to unverified": 3
+        }
+      },
+      "archive": "88b9cae001b20a0087b4e32af551c18028cdb21d616286cc8280e5f66437989c",
+      "bands": {
+        "large_i64": {
+          "assigned": 90,
+          "outcomes": {
+            "direct": {
+              "match": 90
+            },
+            "guarded": {
+              "match": 90
+            }
+          },
+          "paired_scalars": {
+            "same": 90
+          },
+          "routes": {
+            "direct": {
+              "direct": 90
+            },
+            "guarded": {
+              "guarded": 90
+            }
+          },
+          "transitions": {
+            "match to match": 90
+          }
+        },
+        "positive_within_cap": {
+          "assigned": 10,
+          "outcomes": {
+            "direct": {
+              "match": 10
+            },
+            "guarded": {
+              "match": 10
+            }
+          },
+          "paired_scalars": {
+            "same": 10
+          },
+          "routes": {
+            "direct": {
+              "direct": 10
+            },
+            "guarded": {
+              "guarded": 10
+            }
+          },
+          "transitions": {
+            "match to match": 10
+          }
+        },
+        "unknown": {
+          "assigned": 3,
+          "outcomes": {
+            "direct": {
+              "unverified": 3
+            },
+            "guarded": {
+              "unverified": 3
+            }
+          },
+          "paired_scalars": {
+            "same": 3
+          },
+          "routes": {
+            "direct": {
+              "direct": 3
+            },
+            "guarded": {
+              "guarded": 3
+            }
+          },
+          "transitions": {
+            "unverified to unverified": 3
+          }
+        },
+        "wide": {
+          "assigned": 2,
+          "outcomes": {
+            "direct": {
+              "storage_error": 2
+            },
+            "guarded": {
+              "match": 2
+            }
+          },
+          "paired_scalars": {
+            "incomplete": 2
+          },
+          "routes": {
+            "direct": {
+              "unconfirmed": 2
+            },
+            "guarded": {
+              "guarded": 2
+            }
+          },
+          "transitions": {
+            "storage_error to match": 2
+          }
+        },
+        "zero": {
+          "assigned": 1,
+          "outcomes": {
+            "direct": {
+              "match": 1
+            },
+            "guarded": {
+              "match": 1
+            }
+          },
+          "paired_scalars": {
+            "same": 1
+          },
+          "routes": {
+            "direct": {
+              "direct": 1
+            },
+            "guarded": {
+              "guarded": 1
+            }
+          },
+          "transitions": {
+            "match to match": 1
+          }
+        }
+      },
+      "original": "4e70bf5a03bb5b3f484a762eccd1db571a6c93b58ce9bd33b34ba07f6d1b61ef",
+      "origins": {
+        "prior": {
+          "assigned": 11,
+          "outcomes": {
+            "direct": {
+              "match": 11
+            },
+            "guarded": {
+              "match": 11
+            }
+          },
+          "paired_scalars": {
+            "same": 11
+          },
+          "routes": {
+            "direct": {
+              "direct": 11
+            },
+            "guarded": {
+              "guarded": 11
+            }
+          },
+          "transitions": {
+            "match to match": 11
+          }
+        },
+        "supplement": {
+          "assigned": 92,
+          "outcomes": {
+            "direct": {
+              "match": 90,
+              "storage_error": 2
+            },
+            "guarded": {
+              "match": 92
+            }
+          },
+          "paired_scalars": {
+            "incomplete": 2,
+            "same": 90
+          },
+          "routes": {
+            "direct": {
+              "direct": 90,
+              "unconfirmed": 2
+            },
+            "guarded": {
+              "guarded": 92
+            }
+          },
+          "transitions": {
+            "match to match": 90,
+            "storage_error to match": 2
+          }
+        },
+        "unknown": {
+          "assigned": 3,
+          "outcomes": {
+            "direct": {
+              "unverified": 3
+            },
+            "guarded": {
+              "unverified": 3
+            }
+          },
+          "paired_scalars": {
+            "same": 3
+          },
+          "routes": {
+            "direct": {
+              "direct": 3
+            },
+            "guarded": {
+              "guarded": 3
+            }
+          },
+          "transitions": {
+            "unverified to unverified": 3
+          }
+        }
+      },
+      "receipts": "257276f777bed389516c8f4c1c94f9a957b1091b2d938e890d700df6684fedd8",
+      "references": "f88f94310e0897ef88e0d06ddf8bf9f0e287a3d1eb490301370a1211ef684117",
+      "tiers": {
+        "control": {
+          "assigned": 20,
+          "outcomes": {
+            "direct": {
+              "match": 20
+            },
+            "guarded": {
+              "match": 20
+            }
+          },
+          "paired_scalars": {
+            "same": 20
+          },
+          "routes": {
+            "direct": {
+              "direct": 20
+            },
+            "guarded": {
+              "guarded": 20
+            }
+          },
+          "transitions": {
+            "match to match": 20
+          }
+        },
+        "joint_refusal": {
+          "assigned": 86,
+          "outcomes": {
+            "direct": {
+              "match": 81,
+              "storage_error": 2,
+              "unverified": 3
+            },
+            "guarded": {
+              "match": 83,
+              "unverified": 3
+            }
+          },
+          "paired_scalars": {
+            "incomplete": 2,
+            "same": 84
+          },
+          "routes": {
+            "direct": {
+              "direct": 84,
+              "unconfirmed": 2
+            },
+            "guarded": {
+              "guarded": 86
+            }
+          },
+          "transitions": {
+            "match to match": 81,
+            "storage_error to match": 2,
+            "unverified to unverified": 3
+          }
+        }
+      }
+    },
+    "terminal": {
+      "all": {
+        "assigned": 227,
+        "outcomes": {
+          "off": {
+            "match": 226,
+            "storage_error": 1
+          },
+          "wide": {
+            "match": 227
+          }
+        },
+        "paired_scalars": {
+          "incomplete": 1,
+          "same": 226
+        },
+        "routes": {
+          "off": {
+            "ordinary": 226,
+            "unconfirmed": 1
+          },
+          "wide": {
+            "wide": 227
+          }
+        },
+        "transitions": {
+          "match to match": 226,
+          "storage_error to match": 1
+        }
+      },
+      "archive": "466902078ee4848b1db92851c1022051880c7a8ad92944ca9d681b308e209f7e",
+      "bands": {
+        "large_i64": {
+          "assigned": 211,
+          "outcomes": {
+            "off": {
+              "match": 211
+            },
+            "wide": {
+              "match": 211
+            }
+          },
+          "paired_scalars": {
+            "same": 211
+          },
+          "routes": {
+            "off": {
+              "ordinary": 211
+            },
+            "wide": {
+              "wide": 211
+            }
+          },
+          "transitions": {
+            "match to match": 211
+          }
+        },
+        "positive_within_cap": {
+          "assigned": 5,
+          "outcomes": {
+            "off": {
+              "match": 5
+            },
+            "wide": {
+              "match": 5
+            }
+          },
+          "paired_scalars": {
+            "same": 5
+          },
+          "routes": {
+            "off": {
+              "ordinary": 5
+            },
+            "wide": {
+              "wide": 5
+            }
+          },
+          "transitions": {
+            "match to match": 5
+          }
+        },
+        "unsigned_only": {
+          "assigned": 1,
+          "outcomes": {
+            "off": {
+              "match": 1
+            },
+            "wide": {
+              "match": 1
+            }
+          },
+          "paired_scalars": {
+            "same": 1
+          },
+          "routes": {
+            "off": {
+              "ordinary": 1
+            },
+            "wide": {
+              "wide": 1
+            }
+          },
+          "transitions": {
+            "match to match": 1
+          }
+        },
+        "wide": {
+          "assigned": 1,
+          "outcomes": {
+            "off": {
+              "storage_error": 1
+            },
+            "wide": {
+              "match": 1
+            }
+          },
+          "paired_scalars": {
+            "incomplete": 1
+          },
+          "routes": {
+            "off": {
+              "unconfirmed": 1
+            },
+            "wide": {
+              "wide": 1
+            }
+          },
+          "transitions": {
+            "storage_error to match": 1
+          }
+        },
+        "zero": {
+          "assigned": 9,
+          "outcomes": {
+            "off": {
+              "match": 9
+            },
+            "wide": {
+              "match": 9
+            }
+          },
+          "paired_scalars": {
+            "same": 9
+          },
+          "routes": {
+            "off": {
+              "ordinary": 9
+            },
+            "wide": {
+              "wide": 9
+            }
+          },
+          "transitions": {
+            "match to match": 9
+          }
+        }
+      },
+      "original": "8030a91810d4ac3ada531b25646b677e6cee80890bc3b14ee88d311794262d99",
+      "origins": {
+        "prior": {
+          "assigned": 14,
+          "outcomes": {
+            "off": {
+              "match": 14
+            },
+            "wide": {
+              "match": 14
+            }
+          },
+          "paired_scalars": {
+            "same": 14
+          },
+          "routes": {
+            "off": {
+              "ordinary": 14
+            },
+            "wide": {
+              "wide": 14
+            }
+          },
+          "transitions": {
+            "match to match": 14
+          }
+        },
+        "supplement": {
+          "assigned": 213,
+          "outcomes": {
+            "off": {
+              "match": 212,
+              "storage_error": 1
+            },
+            "wide": {
+              "match": 213
+            }
+          },
+          "paired_scalars": {
+            "incomplete": 1,
+            "same": 212
+          },
+          "routes": {
+            "off": {
+              "ordinary": 212,
+              "unconfirmed": 1
+            },
+            "wide": {
+              "wide": 213
+            }
+          },
+          "transitions": {
+            "match to match": 212,
+            "storage_error to match": 1
+          }
+        }
+      },
+      "receipts": "03e94e3ba70233244059fba12e3c0263f42eb7747c4169112458f661e8230852",
+      "references": "67bd977352126d726348e4fad9df3262431b736cfb774452d0fc1ab3c3264d29",
+      "tiers": {
+        "control": {
+          "assigned": 37,
+          "outcomes": {
+            "off": {
+              "match": 37
+            },
+            "wide": {
+              "match": 37
+            }
+          },
+          "paired_scalars": {
+            "same": 37
+          },
+          "routes": {
+            "off": {
+              "ordinary": 37
+            },
+            "wide": {
+              "wide": 37
+            }
+          },
+          "transitions": {
+            "match to match": 37
+          }
+        },
+        "joint_refusal": {
+          "assigned": 190,
+          "outcomes": {
+            "off": {
+              "match": 189,
+              "storage_error": 1
+            },
+            "wide": {
+              "match": 190
+            }
+          },
+          "paired_scalars": {
+            "incomplete": 1,
+            "same": 189
+          },
+          "routes": {
+            "off": {
+              "ordinary": 189,
+              "unconfirmed": 1
+            },
+            "wide": {
+              "wide": 190
+            }
+          },
+          "transitions": {
+            "match to match": 189,
+            "storage_error to match": 1
+          }
+        }
+      }
+    }
+  },
+  "registration": "ab91856bce2a660f92ff28d3203fb94d7b27d60e52eb4b8ddee4270057e67c33"
+}

@@ -1,0 +1,57 @@
+{
+  "attempts": 146,
+  "domain": 2658,
+  "family": 73,
+  "fresh_process": true,
+  "inputs": "a70762fc383c954ffcc15ed7d8b90385a2d9dce7c30ea662f098f07f59f0330e",
+  "limits": {
+    "cache_mb": 64,
+    "grace": 2,
+    "max_bytes": 33554432,
+    "max_rows": 100000,
+    "memory_mb": 1024,
+    "minimum_free": 16106127360,
+    "scratch": 67108864,
+    "startup_timeout": 60,
+    "stop_margin": 90,
+    "timeout": 3
+  },
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "optional": 498,
+  "order": [
+    "multiple",
+    "long",
+    "single"
+  ],
+  "projection": "91c9c6656c5016da975f5907d64c7e6f2f8596ef9c971faee9b82bdc5f4d3a1e",
+  "revision": 1,
+  "stages": {
+    "long": {
+      "attempts": 8,
+      "controls": [
+        "off",
+        "chains"
+      ],
+      "schedule": "ab5ce3fe53ddbdb59854b917ddb31a208050d9b667f74f1517c74639b133045f"
+    },
+    "multiple": {
+      "attempts": 4,
+      "controls": [
+        "off",
+        "chains"
+      ],
+      "schedule": "0b85c5fbebe60373880063cb68fd0a8449e0a52fa9372336f03f17cea08d77a7"
+    },
+    "single": {
+      "attempts": 134,
+      "controls": [
+        "chain",
+        "chains"
+      ],
+      "schedule": "266c0ccab14f537b60213acd78a3fcaf4b8fd034772e30b49ef2ae3ae5f628d2"
+    }
+  },
+  "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "threads": 1,
+  "triples": 1253567798
+}

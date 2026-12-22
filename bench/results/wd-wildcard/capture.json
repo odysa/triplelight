@@ -1,0 +1,18 @@
+{
+  "assignments": 73,
+  "bounds": "07327db25e9ad7be338c5e95662a6bae02f60cabe185db77c7682cb7081d6a8a",
+  "checked": 16,
+  "graph": {
+    "filters": 137,
+    "legs": 185,
+    "objects": 305877616,
+    "predicates": 8604,
+    "shared": 33580954,
+    "subjects": 92498623,
+    "triples": 1253567798
+  },
+  "measurements": 184,
+  "plan": "91c9c6656c5016da975f5907d64c7e6f2f8596ef9c971faee9b82bdc5f4d3a1e",
+  "raw": "aa7a96889d76071173f7e317f4fea9e9b1219c7d079e81973859c919ffb3aea5",
+  "vector": "c474a17d85a07f0ac9412607450abdf3e9ac6069837d1295adb20d20de8059e4"
+}

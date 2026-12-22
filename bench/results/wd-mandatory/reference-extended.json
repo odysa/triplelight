@@ -1,0 +1,341 @@
+{
+  "attempts": 24,
+  "dependency": "b532ec34fb944fe8141f526c3517a3237729bd7fc813aa2f2dd957c14ebe75fb",
+  "graph": "aaadb0058b36116a8355096bbf5961adfa64141417c15f43408c640332f60869",
+  "matrix": "3b34a2a51d1e89c2be045e623ff1876b5c85fd22c9473b9a59264e2ab9b22f2c",
+  "packet": "5c90beb5fa1c4ef225c8e2dd7ce815dda6d5b6571a36891833c4f4e77899df36",
+  "settings": {
+    "default": {
+      "calls": 24,
+      "failed_operations": {
+        "mandatory": 3
+      },
+      "failed_projections": {
+        "bag": 3
+      },
+      "failed_shapes": {
+        "reversed": 1,
+        "same": 1,
+        "term": 1
+      },
+      "failures": {
+        "case/mandatory/reversed/bag": [
+          "different",
+          [
+            1,
+            "8b1149528b823b2a571739a0ddafcf52c282766b1d65a2312450cffa1cf82c51"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x",
+                "z"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "https://example.org/a"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "case/mandatory/same/bag": [
+          "different",
+          [
+            1,
+            "8b1149528b823b2a571739a0ddafcf52c282766b1d65a2312450cffa1cf82c51"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x",
+                "z"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "https://example.org/a"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "case/mandatory/term/bag": [
+          "different",
+          [
+            1,
+            "8b1149528b823b2a571739a0ddafcf52c282766b1d65a2312450cffa1cf82c51"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x",
+                "z"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "https://example.org/a"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "sequence_sha256": "829f5929d847eb6e61329ec3278d0af57f6a192c36c5cf7241ba1dbdca4cf12f",
+      "statuses": {
+        "different": 3,
+        "match": 21
+      }
+    },
+    "disabled": {
+      "calls": 24,
+      "failed_operations": {
+        "mandatory": 2
+      },
+      "failed_projections": {
+        "bag": 2
+      },
+      "failed_shapes": {
+        "reversed": 1,
+        "term": 1
+      },
+      "failures": {
+        "case/mandatory/reversed/bag": [
+          "different",
+          [
+            1,
+            "8b1149528b823b2a571739a0ddafcf52c282766b1d65a2312450cffa1cf82c51"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x",
+                "z"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "https://example.org/a"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "case/mandatory/term/bag": [
+          "different",
+          [
+            1,
+            "8b1149528b823b2a571739a0ddafcf52c282766b1d65a2312450cffa1cf82c51"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x",
+                "z"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "https://example.org/a"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "sequence_sha256": "943da118c872a1a96b2f1d56807ab7de0c72d3787233ffa4cdebd6a4dfc3013c",
+      "statuses": {
+        "different": 2,
+        "match": 22
+      }
+    },
+    "index-off": {
+      "calls": 24,
+      "failed_operations": {
+        "mandatory": 3
+      },
+      "failed_projections": {
+        "bag": 3
+      },
+      "failed_shapes": {
+        "reversed": 1,
+        "same": 1,
+        "term": 1
+      },
+      "failures": {
+        "case/mandatory/reversed/bag": [
+          "different",
+          [
+            1,
+            "8b1149528b823b2a571739a0ddafcf52c282766b1d65a2312450cffa1cf82c51"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x",
+                "z"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "https://example.org/a"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "case/mandatory/same/bag": [
+          "different",
+          [
+            1,
+            "8b1149528b823b2a571739a0ddafcf52c282766b1d65a2312450cffa1cf82c51"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x",
+                "z"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "https://example.org/a"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "case/mandatory/term/bag": [
+          "different",
+          [
+            1,
+            "8b1149528b823b2a571739a0ddafcf52c282766b1d65a2312450cffa1cf82c51"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x",
+                "z"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "https://example.org/a"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "sequence_sha256": "829f5929d847eb6e61329ec3278d0af57f6a192c36c5cf7241ba1dbdca4cf12f",
+      "statuses": {
+        "different": 3,
+        "match": 21
+      }
+    },
+    "reference": {
+      "calls": 24,
+      "failed_operations": {
+        "mandatory": 2
+      },
+      "failed_projections": {
+        "bag": 2
+      },
+      "failed_shapes": {
+        "reversed": 1,
+        "term": 1
+      },
+      "failures": {
+        "case/mandatory/reversed/bag": [
+          "different",
+          [
+            1,
+            "8b1149528b823b2a571739a0ddafcf52c282766b1d65a2312450cffa1cf82c51"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x",
+                "z"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "https://example.org/a"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "case/mandatory/term/bag": [
+          "different",
+          [
+            1,
+            "8b1149528b823b2a571739a0ddafcf52c282766b1d65a2312450cffa1cf82c51"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x",
+                "z"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "https://example.org/a"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "sequence_sha256": "943da118c872a1a96b2f1d56807ab7de0c72d3787233ffa4cdebd6a4dfc3013c",
+      "statuses": {
+        "different": 2,
+        "match": 22
+      }
+    }
+  }
+}

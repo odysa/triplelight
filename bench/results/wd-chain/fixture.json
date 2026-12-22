@@ -1,0 +1,32 @@
+{
+  "counts": {
+    "blank": 4,
+    "bound_only": 6,
+    "empty": 0,
+    "global_only": 226,
+    "heavy": 2048,
+    "late": 4,
+    "lexical": 3,
+    "many_owners": 2,
+    "missing_link": 4,
+    "missing_tail": 3,
+    "ordinary": 6,
+    "private": 6,
+    "rare": 257,
+    "repeated": 9,
+    "reused": 5,
+    "reversed": 6,
+    "tie": 2,
+    "two_light": 256
+  },
+  "graph": "f5ec5ab5316aa7a5a7399f9a6d440c4ab5a91f662ba2f8d243232aa0f8e071cf",
+  "modes": [
+    "chain",
+    "chain-reverse",
+    "chain-race",
+    "off",
+    "packed"
+  ],
+  "questions": "d0bea4e01387e83aabae7ed099dc0a1792af39ae2640aceda7aac49be60e2699",
+  "triples": 1156
+}

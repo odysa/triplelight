@@ -1,0 +1,1138 @@
+{
+  "all": {
+    "assigned": 6,
+    "modes": {
+      "loop": {
+        "assigned": 6,
+        "ledger": {
+          "flat_rows": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "materialized_rows": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "peak_reserved_bytes": {
+            "maximum": 98336,
+            "median": 98328,
+            "n": 6
+          },
+          "refusals": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "spill_bytes": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          }
+        },
+        "missing_samples": 0,
+        "outcomes": {
+          "agreement": {
+            "count_only": 2,
+            "typed_empty": 4
+          },
+          "route": {
+            "Candidate": 2,
+            "Exhausted": 4
+          },
+          "shutdown": {
+            "complete": 6
+          },
+          "status": {
+            "ok": 4,
+            "oversized_rows": 2
+          }
+        },
+        "process": {
+          "footprint": {
+            "maximum": 1127925032,
+            "median": 1100481832,
+            "n": 6
+          },
+          "rss": {
+            "maximum": 1130037248,
+            "median": 1102446592,
+            "n": 6
+          }
+        },
+        "samples": 56,
+        "totals": {
+          "bytes": 589976,
+          "counts": 6,
+          "examined": 25950768,
+          "hits": 2,
+          "loaded": 25952824,
+          "rows": 40356221,
+          "seeks": 0,
+          "skipped": 0
+        }
+      },
+      "loop-guards": {
+        "assigned": 6,
+        "ledger": {
+          "flat_rows": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "materialized_rows": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "peak_reserved_bytes": {
+            "maximum": 98336,
+            "median": 98328,
+            "n": 6
+          },
+          "refusals": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "spill_bytes": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          }
+        },
+        "missing_samples": 0,
+        "outcomes": {
+          "agreement": {
+            "count_only": 2,
+            "typed_empty": 4
+          },
+          "route": {
+            "Candidate": 2,
+            "Exhausted": 4
+          },
+          "shutdown": {
+            "complete": 6
+          },
+          "status": {
+            "ok": 4,
+            "oversized_rows": 2
+          }
+        },
+        "process": {
+          "footprint": {
+            "maximum": 1125942616,
+            "median": 1100498216,
+            "n": 6
+          },
+          "rss": {
+            "maximum": 1128022016,
+            "median": 1102462976,
+            "n": 6
+          }
+        },
+        "samples": 58,
+        "totals": {
+          "bytes": 589976,
+          "counts": 6,
+          "examined": 25950768,
+          "hits": 2,
+          "loaded": 25952824,
+          "rows": 40356221,
+          "seeks": 0,
+          "skipped": 0
+        }
+      },
+      "minimal": {
+        "assigned": 6,
+        "ledger": {
+          "flat_rows": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "materialized_rows": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "peak_reserved_bytes": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "refusals": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "spill_bytes": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          }
+        },
+        "missing_samples": 0,
+        "outcomes": {
+          "agreement": {
+            "count_only": 2,
+            "typed_empty": 3,
+            "unavailable": 1
+          },
+          "route": {
+            "off": 6
+          },
+          "shutdown": {
+            "complete": 6
+          },
+          "status": {
+            "memory_limit": 1,
+            "ok": 3,
+            "oversized_rows": 2
+          }
+        },
+        "process": {
+          "footprint": {
+            "maximum": 1125827880,
+            "median": 1108198720,
+            "n": 6
+          },
+          "rss": {
+            "maximum": 1127923712,
+            "median": 1110474752,
+            "n": 6
+          }
+        },
+        "samples": 74,
+        "totals": {}
+      },
+      "off": {
+        "assigned": 6,
+        "ledger": {
+          "flat_rows": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "materialized_rows": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "peak_reserved_bytes": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "refusals": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          },
+          "spill_bytes": {
+            "maximum": 0,
+            "median": 0,
+            "n": 6
+          }
+        },
+        "missing_samples": 0,
+        "outcomes": {
+          "agreement": {
+            "count_only": 2,
+            "typed_empty": 3,
+            "unavailable": 1
+          },
+          "route": {
+            "off": 6
+          },
+          "shutdown": {
+            "complete": 6
+          },
+          "status": {
+            "memory_limit": 1,
+            "ok": 3,
+            "oversized_rows": 2
+          }
+        },
+        "process": {
+          "footprint": {
+            "maximum": 1125778752,
+            "median": 1108395352,
+            "n": 6
+          },
+          "rss": {
+            "maximum": 1127858176,
+            "median": 1110507520,
+            "n": 6
+          }
+        },
+        "samples": 83,
+        "totals": {}
+      }
+    },
+    "transitions": {
+      "loop": {
+        "memory_limit to ok": 1,
+        "ok to ok": 3,
+        "oversized_rows to oversized_rows": 2
+      },
+      "loop-guards": {
+        "memory_limit to ok": 1,
+        "ok to ok": 3,
+        "oversized_rows to oversized_rows": 2
+      },
+      "minimal": {
+        "memory_limit to memory_limit": 1,
+        "ok to ok": 3,
+        "oversized_rows to oversized_rows": 2
+      }
+    }
+  },
+  "archive": "c31b98df0700125b38842715fe81a738524c1045b02e44c7d865fc2d02fd2bb1",
+  "checked": "20996a00b96ad153fbd2afe92e0fb04aea85c809ba83ae03dde6d85b5d2f99f3",
+  "reference": {
+    "answers": "b28ab861e14287b599e54db570f964b37d6bf26d19634cf1145f0a5b6a08c8c2",
+    "stages": {
+      "derived_empty": 1,
+      "historical": 3,
+      "oversized": 2
+    },
+    "subject": "95619ab19207c8c417af3204b0a7f3e39b6fa75340a3cb876f8160ff13397598",
+    "typed": {
+      "blank_526": {
+        "blank_cells": 1,
+        "blank_nodes": 1,
+        "normalized_bag_sha256": "4f6ddaada159b5771cd863a228430a31e74db870ae91978a55e2b9a3459ac12c",
+        "rows": 1193507
+      },
+      "earlier_hdt_sha256": "b8ed9f5dc288638e25713609962b21265cc6b31f0b50ce505b90e9ca4c2fd94c",
+      "jena_counts_sha256": "fbb698a6b6eaa30792e25b517d708a6743b99af1b128a0693acad65a9fe047e9",
+      "jena_sha256": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+      "ordinary": {
+        "challenge_464": 1,
+        "earlier_hdt_only": 15,
+        "jena": 1065,
+        "supplement": 138
+      },
+      "supplement_sha256": "7a6215509cbb3887de9265daed57f51f6e8404694b7792f1efa1f03ee6a5099d"
+    }
+  },
+  "schedule": "6b626b4fd8f6018c993f2438afc674dca8002926bbdf9c935a2547f104e83b04",
+  "stages": {
+    "derived_empty": {
+      "assigned": 1,
+      "modes": {
+        "loop": {
+          "assigned": 1,
+          "ledger": {
+            "flat_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "materialized_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "peak_reserved_bytes": {
+              "maximum": 98328,
+              "median": 98328,
+              "n": 1
+            },
+            "refusals": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "spill_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            }
+          },
+          "missing_samples": 0,
+          "outcomes": {
+            "agreement": {
+              "typed_empty": 1
+            },
+            "route": {
+              "Exhausted": 1
+            },
+            "shutdown": {
+              "complete": 1
+            },
+            "status": {
+              "ok": 1
+            }
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1100612880,
+              "median": 1100612880,
+              "n": 1
+            },
+            "rss": {
+              "maximum": 1102594048,
+              "median": 1102594048,
+              "n": 1
+            }
+          },
+          "samples": 4,
+          "totals": {
+            "bytes": 98328,
+            "counts": 1,
+            "examined": 2807145,
+            "hits": 0,
+            "loaded": 2807145,
+            "rows": 2807145,
+            "seeks": 0,
+            "skipped": 0
+          }
+        },
+        "loop-guards": {
+          "assigned": 1,
+          "ledger": {
+            "flat_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "materialized_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "peak_reserved_bytes": {
+              "maximum": 98328,
+              "median": 98328,
+              "n": 1
+            },
+            "refusals": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "spill_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            }
+          },
+          "missing_samples": 0,
+          "outcomes": {
+            "agreement": {
+              "typed_empty": 1
+            },
+            "route": {
+              "Exhausted": 1
+            },
+            "shutdown": {
+              "complete": 1
+            },
+            "status": {
+              "ok": 1
+            }
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1100563752,
+              "median": 1100563752,
+              "n": 1
+            },
+            "rss": {
+              "maximum": 1102528512,
+              "median": 1102528512,
+              "n": 1
+            }
+          },
+          "samples": 5,
+          "totals": {
+            "bytes": 98328,
+            "counts": 1,
+            "examined": 2807145,
+            "hits": 0,
+            "loaded": 2807145,
+            "rows": 2807145,
+            "seeks": 0,
+            "skipped": 0
+          }
+        },
+        "minimal": {
+          "assigned": 1,
+          "ledger": {
+            "flat_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "materialized_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "peak_reserved_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "refusals": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "spill_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            }
+          },
+          "missing_samples": 0,
+          "outcomes": {
+            "agreement": {
+              "unavailable": 1
+            },
+            "route": {
+              "off": 1
+            },
+            "shutdown": {
+              "complete": 1
+            },
+            "status": {
+              "memory_limit": 1
+            }
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1111393576,
+              "median": 1111393576,
+              "n": 1
+            },
+            "rss": {
+              "maximum": 1113800704,
+              "median": 1113800704,
+              "n": 1
+            }
+          },
+          "samples": 15,
+          "totals": {}
+        },
+        "off": {
+          "assigned": 1,
+          "ledger": {
+            "flat_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "materialized_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "peak_reserved_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "refusals": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            },
+            "spill_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 1
+            }
+          },
+          "missing_samples": 0,
+          "outcomes": {
+            "agreement": {
+              "unavailable": 1
+            },
+            "route": {
+              "off": 1
+            },
+            "shutdown": {
+              "complete": 1
+            },
+            "status": {
+              "memory_limit": 1
+            }
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1109804328,
+              "median": 1109804328,
+              "n": 1
+            },
+            "rss": {
+              "maximum": 1112211456,
+              "median": 1112211456,
+              "n": 1
+            }
+          },
+          "samples": 12,
+          "totals": {}
+        }
+      },
+      "transitions": {
+        "loop": {
+          "memory_limit to ok": 1
+        },
+        "loop-guards": {
+          "memory_limit to ok": 1
+        },
+        "minimal": {
+          "memory_limit to memory_limit": 1
+        }
+      }
+    },
+    "historical": {
+      "assigned": 3,
+      "modes": {
+        "loop": {
+          "assigned": 3,
+          "ledger": {
+            "flat_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "materialized_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "peak_reserved_bytes": {
+              "maximum": 98336,
+              "median": 98336,
+              "n": 3
+            },
+            "refusals": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "spill_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            }
+          },
+          "missing_samples": 0,
+          "outcomes": {
+            "agreement": {
+              "typed_empty": 3
+            },
+            "route": {
+              "Exhausted": 3
+            },
+            "shutdown": {
+              "complete": 3
+            },
+            "status": {
+              "ok": 3
+            }
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1100481832,
+              "median": 1100481832,
+              "n": 3
+            },
+            "rss": {
+              "maximum": 1102446592,
+              "median": 1102446592,
+              "n": 3
+            }
+          },
+          "samples": 28,
+          "totals": {
+            "bytes": 294992,
+            "counts": 3,
+            "examined": 22523087,
+            "hits": 0,
+            "loaded": 22523087,
+            "rows": 22523087,
+            "seeks": 0,
+            "skipped": 0
+          }
+        },
+        "loop-guards": {
+          "assigned": 3,
+          "ledger": {
+            "flat_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "materialized_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "peak_reserved_bytes": {
+              "maximum": 98336,
+              "median": 98336,
+              "n": 3
+            },
+            "refusals": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "spill_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            }
+          },
+          "missing_samples": 0,
+          "outcomes": {
+            "agreement": {
+              "typed_empty": 3
+            },
+            "route": {
+              "Exhausted": 3
+            },
+            "shutdown": {
+              "complete": 3
+            },
+            "status": {
+              "ok": 3
+            }
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1100498216,
+              "median": 1100449064,
+              "n": 3
+            },
+            "rss": {
+              "maximum": 1102462976,
+              "median": 1102413824,
+              "n": 3
+            }
+          },
+          "samples": 29,
+          "totals": {
+            "bytes": 294992,
+            "counts": 3,
+            "examined": 22523087,
+            "hits": 0,
+            "loaded": 22523087,
+            "rows": 22523087,
+            "seeks": 0,
+            "skipped": 0
+          }
+        },
+        "minimal": {
+          "assigned": 3,
+          "ledger": {
+            "flat_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "materialized_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "peak_reserved_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "refusals": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "spill_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            }
+          },
+          "missing_samples": 0,
+          "outcomes": {
+            "agreement": {
+              "typed_empty": 3
+            },
+            "route": {
+              "off": 3
+            },
+            "shutdown": {
+              "complete": 3
+            },
+            "status": {
+              "ok": 3
+            }
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1108346176,
+              "median": 1105478952,
+              "n": 3
+            },
+            "rss": {
+              "maximum": 1110474752,
+              "median": 1108017152,
+              "n": 3
+            }
+          },
+          "samples": 33,
+          "totals": {}
+        },
+        "off": {
+          "assigned": 3,
+          "ledger": {
+            "flat_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "materialized_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "peak_reserved_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "refusals": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            },
+            "spill_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 3
+            }
+          },
+          "missing_samples": 0,
+          "outcomes": {
+            "agreement": {
+              "typed_empty": 3
+            },
+            "route": {
+              "off": 3
+            },
+            "shutdown": {
+              "complete": 3
+            },
+            "status": {
+              "ok": 3
+            }
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1108395352,
+              "median": 1105200424,
+              "n": 3
+            },
+            "rss": {
+              "maximum": 1110507520,
+              "median": 1107738624,
+              "n": 3
+            }
+          },
+          "samples": 47,
+          "totals": {}
+        }
+      },
+      "transitions": {
+        "loop": {
+          "ok to ok": 3
+        },
+        "loop-guards": {
+          "ok to ok": 3
+        },
+        "minimal": {
+          "ok to ok": 3
+        }
+      }
+    },
+    "oversized": {
+      "assigned": 2,
+      "modes": {
+        "loop": {
+          "assigned": 2,
+          "ledger": {
+            "flat_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "materialized_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "peak_reserved_bytes": {
+              "maximum": 98336,
+              "median": 98320,
+              "n": 2
+            },
+            "refusals": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "spill_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            }
+          },
+          "missing_samples": 0,
+          "outcomes": {
+            "agreement": {
+              "count_only": 2
+            },
+            "route": {
+              "Candidate": 2
+            },
+            "shutdown": {
+              "complete": 2
+            },
+            "status": {
+              "oversized_rows": 2
+            }
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1127925032,
+              "median": 1108198696,
+              "n": 2
+            },
+            "rss": {
+              "maximum": 1130037248,
+              "median": 1110605824,
+              "n": 2
+            }
+          },
+          "samples": 24,
+          "totals": {
+            "bytes": 196656,
+            "counts": 2,
+            "examined": 620536,
+            "hits": 2,
+            "loaded": 622592,
+            "rows": 15025989,
+            "seeks": 0,
+            "skipped": 0
+          }
+        },
+        "loop-guards": {
+          "assigned": 2,
+          "ledger": {
+            "flat_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "materialized_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "peak_reserved_bytes": {
+              "maximum": 98336,
+              "median": 98320,
+              "n": 2
+            },
+            "refusals": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "spill_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            }
+          },
+          "missing_samples": 0,
+          "outcomes": {
+            "agreement": {
+              "count_only": 2
+            },
+            "route": {
+              "Candidate": 2
+            },
+            "shutdown": {
+              "complete": 2
+            },
+            "status": {
+              "oversized_rows": 2
+            }
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1125942616,
+              "median": 1108591912,
+              "n": 2
+            },
+            "rss": {
+              "maximum": 1128022016,
+              "median": 1110999040,
+              "n": 2
+            }
+          },
+          "samples": 24,
+          "totals": {
+            "bytes": 196656,
+            "counts": 2,
+            "examined": 620536,
+            "hits": 2,
+            "loaded": 622592,
+            "rows": 15025989,
+            "seeks": 0,
+            "skipped": 0
+          }
+        },
+        "minimal": {
+          "assigned": 2,
+          "ledger": {
+            "flat_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "materialized_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "peak_reserved_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "refusals": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "spill_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            }
+          },
+          "missing_samples": 0,
+          "outcomes": {
+            "agreement": {
+              "count_only": 2
+            },
+            "route": {
+              "off": 2
+            },
+            "shutdown": {
+              "complete": 2
+            },
+            "status": {
+              "oversized_rows": 2
+            }
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1125827880,
+              "median": 1108198720,
+              "n": 2
+            },
+            "rss": {
+              "maximum": 1127923712,
+              "median": 1110573056,
+              "n": 2
+            }
+          },
+          "samples": 26,
+          "totals": {}
+        },
+        "off": {
+          "assigned": 2,
+          "ledger": {
+            "flat_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "materialized_rows": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "peak_reserved_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "refusals": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            },
+            "spill_bytes": {
+              "maximum": 0,
+              "median": 0,
+              "n": 2
+            }
+          },
+          "missing_samples": 0,
+          "outcomes": {
+            "agreement": {
+              "count_only": 2
+            },
+            "route": {
+              "off": 2
+            },
+            "shutdown": {
+              "complete": 2
+            },
+            "status": {
+              "oversized_rows": 2
+            }
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1125778752,
+              "median": 1108559144,
+              "n": 2
+            },
+            "rss": {
+              "maximum": 1127858176,
+              "median": 1110949888,
+              "n": 2
+            }
+          },
+          "samples": 24,
+          "totals": {}
+        }
+      },
+      "transitions": {
+        "loop": {
+          "oversized_rows to oversized_rows": 2
+        },
+        "loop-guards": {
+          "oversized_rows to oversized_rows": 2
+        },
+        "minimal": {
+          "oversized_rows to oversized_rows": 2
+        }
+      }
+    }
+  },
+  "worker": {
+    "revision": "02309a293e3cb770042326ea66431a370a9707e8",
+    "sha256": "92ccefe3d82f632f2e28742026454c16a43ef503e9e8f0f9140c8876ed85b1e5"
+  }
+}

@@ -1,0 +1,308 @@
+{
+  "answers": {
+    "match": 17,
+    "outside_storage_error": 8,
+    "storage_error": 1
+  },
+  "attempts": [
+    {
+      "answer": "match",
+      "bits": 17,
+      "case": "power_2",
+      "mode": "off",
+      "peak": 0,
+      "probes": null,
+      "route": "ordinary",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 64,
+      "case": "below_8",
+      "mode": "off",
+      "peak": 0,
+      "probes": null,
+      "route": "ordinary",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "outside_storage_error",
+      "bits": 81,
+      "case": "power_10",
+      "mode": "off",
+      "peak": 0,
+      "probes": null,
+      "route": "unconfirmed",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "outside_storage_error",
+      "bits": 128,
+      "case": "below_16",
+      "mode": "off",
+      "peak": 0,
+      "probes": null,
+      "route": "unconfirmed",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "outside_storage_error",
+      "bits": 137,
+      "case": "power_17",
+      "mode": "off",
+      "peak": 0,
+      "probes": null,
+      "route": "unconfirmed",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "storage_error",
+      "bits": 0,
+      "case": "last_resolved",
+      "mode": "off",
+      "peak": 0,
+      "probes": null,
+      "route": "unconfirmed",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 0,
+      "case": "last_absent",
+      "mode": "off",
+      "peak": 0,
+      "probes": null,
+      "route": "ordinary",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 17,
+      "case": "power_2",
+      "mode": "wide",
+      "peak": 8,
+      "probes": 2,
+      "route": "wide",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 64,
+      "case": "below_8",
+      "mode": "wide",
+      "peak": 8,
+      "probes": 8,
+      "route": "wide",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 81,
+      "case": "power_10",
+      "mode": "wide",
+      "peak": 8,
+      "probes": 10,
+      "route": "wide",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 128,
+      "case": "below_16",
+      "mode": "wide",
+      "peak": 8,
+      "probes": 16,
+      "route": "wide",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "outside_storage_error",
+      "bits": 137,
+      "case": "power_17",
+      "mode": "wide",
+      "peak": 8,
+      "probes": null,
+      "route": "unconfirmed",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 0,
+      "case": "last_resolved",
+      "mode": "wide",
+      "peak": 8,
+      "probes": 18,
+      "route": "wide",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 0,
+      "case": "last_absent",
+      "mode": "wide",
+      "peak": 8,
+      "probes": 17,
+      "route": "wide",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 57,
+      "case": "power_7",
+      "mode": "wide",
+      "peak": 8,
+      "probes": 7,
+      "route": "wide",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 65,
+      "case": "power_8",
+      "mode": "wide",
+      "peak": 8,
+      "probes": 8,
+      "route": "wide",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 121,
+      "case": "power_15",
+      "mode": "wide",
+      "peak": 8,
+      "probes": 15,
+      "route": "wide",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "outside_storage_error",
+      "bits": 129,
+      "case": "power_16",
+      "mode": "wide",
+      "peak": 8,
+      "probes": null,
+      "route": "unconfirmed",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 0,
+      "case": "first_resolved",
+      "mode": "wide",
+      "peak": 8,
+      "probes": 18,
+      "route": "wide",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 0,
+      "case": "first_absent",
+      "mode": "wide",
+      "peak": 8,
+      "probes": 17,
+      "route": "wide",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 57,
+      "case": "power_7",
+      "mode": "off",
+      "peak": 0,
+      "probes": null,
+      "route": "ordinary",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "outside_storage_error",
+      "bits": 65,
+      "case": "power_8",
+      "mode": "off",
+      "peak": 0,
+      "probes": null,
+      "route": "unconfirmed",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "outside_storage_error",
+      "bits": 121,
+      "case": "power_15",
+      "mode": "off",
+      "peak": 0,
+      "probes": null,
+      "route": "unconfirmed",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "outside_storage_error",
+      "bits": 129,
+      "case": "power_16",
+      "mode": "off",
+      "peak": 0,
+      "probes": null,
+      "route": "unconfirmed",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 0,
+      "case": "first_resolved",
+      "mode": "off",
+      "peak": 0,
+      "probes": null,
+      "route": "ordinary",
+      "shutdown": "complete"
+    },
+    {
+      "answer": "match",
+      "bits": 0,
+      "case": "first_absent",
+      "mode": "off",
+      "peak": 0,
+      "probes": null,
+      "route": "ordinary",
+      "shutdown": "complete"
+    }
+  ],
+  "source": {
+    "files": {
+      "MANIFEST": {
+        "bytes": 170,
+        "sha256": "6702a253a6e7a7a74ea1cc8143b9d78ee1db360bbb0b7c8ac63ee3faa1248bd3"
+      },
+      "dictionary.unified": {
+        "bytes": 1519,
+        "sha256": "e3a76a95c125890a1b725c1f99152ae8267efad6494dcd29c377aec8a2718a66"
+      },
+      "osp": {
+        "bytes": 310,
+        "sha256": "b6cd6fdf44c6e982e8c018b7d3c50ecb1c2cd2a218b88c89a960937e61fe780d"
+      },
+      "pos": {
+        "bytes": 693,
+        "sha256": "0c3820cb725273f6bcad9460d453c0430c6d4e211db0ff25af246296545b20e3"
+      },
+      "pso": {
+        "bytes": 693,
+        "sha256": "9e4f10f4d81bbaaf3a3c418f5cbb157f295396705c476c4184f5ba71b500bb84"
+      },
+      "spo": {
+        "bytes": 693,
+        "sha256": "c748740842662dbf2a3d45706146b3d5a65a1e01d26ec5d5088d070890236fe3"
+      }
+    },
+    "graph": "f6b49ddb9f0a82066233a2e5886d58b994a538558ccb6d82f466896d731eedb3",
+    "loader": {
+      "revision": "6970eab1b94a4c56be38da709698a2d6f0930c3f",
+      "sha256": "3c0990ebc4b63d1e9ae0fd407e9b875d874724e9e98f6138a7a6866ebaa50532"
+    },
+    "triples": 511
+  },
+  "transcript": "e401f7bcbe9b448af7abf87ce367686a3a9cdf0e186f8039b40365ada3dc6c17",
+  "worker": {
+    "revision": "e4c95bd43b6c0de2da6ca5a83c5f4943bfd0f2f8",
+    "sha256": "e0ff2de0c60611cad19144dfceba954c30a5e77221266d96952ed8eb103b8b6d"
+  }
+}

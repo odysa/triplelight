@@ -1,0 +1,407 @@
+{
+  "capture": "b42a73c9ffc38bfc01396cd833545c1ec68f1d5ca10bec9d3d027790cd7c7190",
+  "results": {
+    "all": {
+      "absolute_error": {
+        "counts": 0,
+        "probes": 0,
+        "seeks": 0
+      },
+      "assigned": 423,
+      "matched_sums": {
+        "actual_counts": 76220766,
+        "actual_probes": 116141166,
+        "actual_seeks": 39920400,
+        "predicted_counts": 76220766,
+        "predicted_probes": 116141166,
+        "predicted_seeks": 39920400
+      },
+      "maximum_error": {
+        "counts": 0,
+        "probes": 0,
+        "seeks": 0
+      },
+      "outcomes": {
+        "basis_incomplete": 27,
+        "exact": 396
+      }
+    },
+    "new_settings": {
+      "absolute_error": {
+        "counts": 0,
+        "probes": 0,
+        "seeks": 0
+      },
+      "assigned": 282,
+      "matched_sums": {
+        "actual_counts": 51541996,
+        "actual_probes": 77574748,
+        "actual_seeks": 26032752,
+        "predicted_counts": 51541996,
+        "predicted_probes": 77574748,
+        "predicted_seeks": 26032752
+      },
+      "maximum_error": {
+        "counts": 0,
+        "probes": 0,
+        "seeks": 0
+      },
+      "outcomes": {
+        "basis_incomplete": 18,
+        "exact": 264
+      }
+    },
+    "repeated_settings": {
+      "absolute_error": {
+        "counts": 0,
+        "probes": 0,
+        "seeks": 0
+      },
+      "assigned": 141,
+      "matched_sums": {
+        "actual_counts": 24678770,
+        "actual_probes": 38566418,
+        "actual_seeks": 13887648,
+        "predicted_counts": 24678770,
+        "predicted_probes": 38566418,
+        "predicted_seeks": 13887648
+      },
+      "maximum_error": {
+        "counts": 0,
+        "probes": 0,
+        "seeks": 0
+      },
+      "outcomes": {
+        "basis_incomplete": 9,
+        "exact": 132
+      }
+    },
+    "targets": {
+      "defer/auto": {
+        "absolute_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "assigned": 47,
+        "matched_sums": {
+          "actual_counts": 8211501,
+          "actual_probes": 12728684,
+          "actual_seeks": 4517183,
+          "predicted_counts": 8211501,
+          "predicted_probes": 12728684,
+          "predicted_seeks": 4517183
+        },
+        "maximum_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "outcomes": {
+          "basis_incomplete": 3,
+          "exact": 44
+        }
+      },
+      "defer/cursor": {
+        "absolute_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "assigned": 47,
+        "matched_sums": {
+          "actual_counts": 8255837,
+          "actual_probes": 12817360,
+          "actual_seeks": 4561523,
+          "predicted_counts": 8255837,
+          "predicted_probes": 12817360,
+          "predicted_seeks": 4561523
+        },
+        "maximum_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "outcomes": {
+          "basis_incomplete": 3,
+          "exact": 44
+        }
+      },
+      "defer/packed": {
+        "absolute_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "assigned": 47,
+        "matched_sums": {
+          "actual_counts": 8211501,
+          "actual_probes": 12728684,
+          "actual_seeks": 4517183,
+          "predicted_counts": 8211501,
+          "predicted_probes": 12728684,
+          "predicted_seeks": 4517183
+        },
+        "maximum_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "outcomes": {
+          "basis_incomplete": 3,
+          "exact": 44
+        }
+      },
+      "direct/auto": {
+        "absolute_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "assigned": 47,
+        "matched_sums": {
+          "actual_counts": 8939607,
+          "actual_probes": 13070448,
+          "actual_seeks": 4130841,
+          "predicted_counts": 8939607,
+          "predicted_probes": 13070448,
+          "predicted_seeks": 4130841
+        },
+        "maximum_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "outcomes": {
+          "basis_incomplete": 3,
+          "exact": 44
+        }
+      },
+      "direct/cursor": {
+        "absolute_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "assigned": 47,
+        "matched_sums": {
+          "actual_counts": 8983943,
+          "actual_probes": 13159124,
+          "actual_seeks": 4175181,
+          "predicted_counts": 8983943,
+          "predicted_probes": 13159124,
+          "predicted_seeks": 4175181
+        },
+        "maximum_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "outcomes": {
+          "basis_incomplete": 3,
+          "exact": 44
+        }
+      },
+      "direct/packed": {
+        "absolute_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "assigned": 47,
+        "matched_sums": {
+          "actual_counts": 8939607,
+          "actual_probes": 13070448,
+          "actual_seeks": 4130841,
+          "predicted_counts": 8939607,
+          "predicted_probes": 13070448,
+          "predicted_seeks": 4130841
+        },
+        "maximum_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "outcomes": {
+          "basis_incomplete": 3,
+          "exact": 44
+        }
+      },
+      "follow/auto": {
+        "absolute_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "assigned": 47,
+        "matched_sums": {
+          "actual_counts": 8211478,
+          "actual_probes": 12825914,
+          "actual_seeks": 4614436,
+          "predicted_counts": 8211478,
+          "predicted_probes": 12825914,
+          "predicted_seeks": 4614436
+        },
+        "maximum_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "outcomes": {
+          "basis_incomplete": 3,
+          "exact": 44
+        }
+      },
+      "follow/cursor": {
+        "absolute_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "assigned": 47,
+        "matched_sums": {
+          "actual_counts": 8255814,
+          "actual_probes": 12914590,
+          "actual_seeks": 4658776,
+          "predicted_counts": 8255814,
+          "predicted_probes": 12914590,
+          "predicted_seeks": 4658776
+        },
+        "maximum_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "outcomes": {
+          "basis_incomplete": 3,
+          "exact": 44
+        }
+      },
+      "follow/packed": {
+        "absolute_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "assigned": 47,
+        "matched_sums": {
+          "actual_counts": 8211478,
+          "actual_probes": 12825914,
+          "actual_seeks": 4614436,
+          "predicted_counts": 8211478,
+          "predicted_probes": 12825914,
+          "predicted_seeks": 4614436
+        },
+        "maximum_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "outcomes": {
+          "basis_incomplete": 3,
+          "exact": 44
+        }
+      }
+    },
+    "tiers": {
+      "blank": {
+        "absolute_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "assigned": 27,
+        "matched_sums": {
+          "actual_counts": 4763880,
+          "actual_probes": 7653627,
+          "actual_seeks": 2889747,
+          "predicted_counts": 4763880,
+          "predicted_probes": 7653627,
+          "predicted_seeks": 2889747
+        },
+        "maximum_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "outcomes": {
+          "exact": 27
+        }
+      },
+      "native": {
+        "absolute_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "assigned": 99,
+        "matched_sums": {
+          "actual_counts": 16053156,
+          "actual_probes": 23441322,
+          "actual_seeks": 7388166,
+          "predicted_counts": 16053156,
+          "predicted_probes": 23441322,
+          "predicted_seeks": 7388166
+        },
+        "maximum_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "outcomes": {
+          "basis_incomplete": 27,
+          "exact": 72
+        }
+      },
+      "open": {
+        "absolute_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "assigned": 63,
+        "matched_sums": {
+          "actual_counts": 51188808,
+          "actual_probes": 77095470,
+          "actual_seeks": 25906662,
+          "predicted_counts": 51188808,
+          "predicted_probes": 77095470,
+          "predicted_seeks": 25906662
+        },
+        "maximum_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "outcomes": {
+          "exact": 63
+        }
+      },
+      "typed": {
+        "absolute_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "assigned": 234,
+        "matched_sums": {
+          "actual_counts": 4214922,
+          "actual_probes": 7950747,
+          "actual_seeks": 3735825,
+          "predicted_counts": 4214922,
+          "predicted_probes": 7950747,
+          "predicted_seeks": 3735825
+        },
+        "maximum_error": {
+          "counts": 0,
+          "probes": 0,
+          "seeks": 0
+        },
+        "outcomes": {
+          "exact": 234
+        }
+      }
+    }
+  },
+  "sealed": "6f4ad39ce3933e70dc46baf822d0008e5782a0e0e681657de7a794748c4a2f56"
+}
