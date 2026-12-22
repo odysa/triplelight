@@ -5,6 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 import tarfile
 
+import owned_lexical as lex
 from audit_pack import parse, require, sha
 from owned_protocol import BINARY, revision
 from owned_releases import canonical, checksum, options, releases, selector_key
@@ -63,13 +64,15 @@ def install(folder, output, label, *, selector=False):
 def prepare(folder, output, base, settings, expected):
     raw = settings.read_bytes()
     flags = parse(raw)
-    require(base in {"sysref1", "fresh1", "sys1"} and canonical(flags) == raw and checksum(flags) == expected,
+    require(base in {"sysref1", "fresh1", "sys1", lex.LABEL} and canonical(flags) == raw and checksum(flags) == expected,
             "invalid base, settings hash or encoding")
     query = options(flags)
-    require("contrast" not in flags or base == "sys1", "selection contrast needs identical binaries")
+    require((base == lex.LABEL) == (flags.get("contrast") == "lexical"), "wrong lexical comparison")
+    require("contrast" not in flags or base in ("sys1", lex.LABEL), "selection contrast needs identical binaries")
     output.mkdir(mode=0o700)
-    integrated = install(folder, output, "sys1", selector="TL_CRJ_SELECT" in query)
-    control = integrated if base == "sys1" else install(folder, output, base)
+    target = lex.LABEL if base == lex.LABEL else "sys1"
+    integrated = install(folder, output, target, selector="TL_CRJ_SELECT" in query)
+    control = integrated if base == target else install(folder, output, base)
     data = dict(base=control, integrated=integrated)
     releases(data)
     (output / "releases.json").write_bytes(canonical(data))
@@ -81,7 +84,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="directory containing archive and .ready pairs")
     parser.add_argument("output", type=Path, help="new destination directory")
-    parser.add_argument("--base", choices=("sysref1", "fresh1", "sys1"), required=True)
+    parser.add_argument("--base", choices=("sysref1", "fresh1", "sys1", lex.LABEL), required=True)
     parser.add_argument("--settings", type=Path, required=True)
     parser.add_argument("--settings-sha256", required=True)
     args = parser.parse_args()

@@ -185,3 +185,107 @@ and all engine controls in `/proc/PID/environ`. Replay requires both
 These checks are inside startup cost and outside the query clocks.
 They establish identity and policy delivery. Proving an actual
 bound selection still requires a separate operator diagnostic.
+
+## One corrected executable per interface
+
+The `lex1` comparison pins
+[e45735c2](https://github.com/odysa/triplelight/commit/e45735c2af306f3d0c4e53b6ac4f90d841f024e5)
+for both arms. It asks how a frozen combination of query settings
+behaves on the source containing the RDF term correction. It cannot
+isolate the effect of the correction. The older `sys1` cross-release
+and selector-only protocols keep their original settings and evidence.
+
+```mermaid
+flowchart LR
+  subgraph Earlier
+    X["sysref1"] --> A["Base"]
+    Y["sys1"] --> B["Bound policy"]
+  end
+  subgraph Followup
+    S["One lex1 archive"] --> U["A. No engine settings"]
+    S --> V["B. Pinned query settings"]
+    U --> W["Warm order AB then BA"]
+    V --> W
+    U --> G["30 gates and 2,658 attempts per arm"]
+    V --> G
+    W --> C["Check every independent typed bag"]
+    G --> C
+    C --> R["Keep all outcomes and qualify repeat pairs"]
+  end
+```
+
+Follow the release instructions above with `lex1.tar.gz`, `lex1.ready`
+and `lex1/revision` in the archive. Use one archive for all three
+interfaces. Both arm records must match exactly. On every worker
+start or restart we check the running executable digest and process
+environment against the assignment. The [new settings](lexical.json)
+apply the original twelve `sys1` bound query controls on the integrated
+arm. The base has none. The existing store predates this test. Build
+settings are empty and no ingest effect is measured.
+
+```sh
+export RAYON_NUM_THREADS=4
+w=bench/vldb/wdbench
+driver=$(git rev-parse HEAD)
+SETTINGS_SHA256=dd5886fd875c3d61ceff736149f11316a2850f0e37d681be78bf8800e46061d6
+pin=$(python3 -B "$w/owned_install.py" "$archives" "$deployment" \
+  --base lex1 --settings "$w/lexical.json" --settings-sha256 "$SETTINGS_SHA256")
+
+# Use run_release_job defined above, retaining every failure.
+for mode in ids http owned; do
+    run_release_job gate "$mode" base || exit 1
+    run_release_job gate "$mode" integrated || exit 1
+    run_release_job lex24 "$mode" mirror || exit 1
+done
+for mode in ids http owned; do
+    if [ "$mode" = http ]; then order="integrated base"; else order="base integrated"; fi
+    for policy in $order; do run_release_job full "$mode" "$policy" || exit 1; done
+done
+python3 -B "$w/owned_report.py" "$out"/*.json.gz > "$out/report.json"
+```
+
+The collector keeps the 30 original gate requests and their original
+references. Each full pass retains all 2,658 questions, including
+`c2rpqs/320`. The lexical full and warm suites also verify the
+[independent HDT supplement](../../results/wdbench-hdt-tail/answers.json).
+Eighteen overlap controls must agree. Add 139 ordinary typed answers,
+including `c2rpqs/464`. The normalized blank-node answer for
+`c2rpqs/526` stays separate. This yields 1,219 available ordinary
+references on the full list and 24 on the warm list. An incomplete
+result stays incomplete irrespective of these additional checks.
+
+### Warm follow-up selection
+
+The [24-case selector](owned_lexical.py) takes the union of all newly
+delivered answers on HTTP or IDs, the five largest positive matched
+clock deltas separately per interface and ten previously active
+requests. The baseline report digest is `feb02f71e9b32e32d185fea17add50d1f903e85a92c768a53ad7df8051d7ee5a`.
+The fixed keys allow reproduction without that private report.
+Selection is post hoc and can exaggerate effects through regression
+to the mean. Owned results use the same keys despite having no role
+in selection.
+
+| Criterion | Selected labels |
+|---|---|
+| Gained on at least one interface | c2rpqs/320, c2rpqs/273, paths/201, c2rpqs/6, c2rpqs/152 |
+| HTTP losses | c2rpqs/320, c2rpqs/222, multiple_bgps/656, c2rpqs/476, c2rpqs/142 |
+| ID losses | paths/213, paths/241, multiple_bgps/357, multiple_bgps/347, paths/277 |
+| Earlier active | c2rpqs/234, c2rpqs/129, c2rpqs/133, c2rpqs/125, c2rpqs/126, c2rpqs/143, c2rpqs/124, c2rpqs/132, c2rpqs/127, c2rpqs/123 |
+
+One launch visits the union in frozen full-corpus order. Each query
+is issued twice consecutively, with no eviction between or before
+requests. Four launches, `A B` then `B A`, yield 192 attempts per
+interface. All use 60 seconds plus two seconds grace, 100,000 rows and
+32 MiB. The 709,993-row `c2rpqs/143` reference already exceeds that
+row budget. Keep it as a censored control.
+
+A repeat comparison requires both attempts to have the same worker
+start number and both to match the independent bag, in every launch.
+The report preserves all transitions and excluded slots. An additional
+`observed_zero_reads` comparison requires both the repeat read-byte
+delta and major fault delta to be present and zero on every launch.
+Neither test proves universal page residency. The primary first-call
+comparison uses the original agreement test and has uncontrolled OS
+cache state. Compare the balanced block medians, individual launches
+and omissions separately. No result from these selected cases should
+stand in for throughput or tail latency of the full corpus.

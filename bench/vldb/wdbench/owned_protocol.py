@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 
+import owned_lexical as lex
 from audit_pack import DERIVED, STORE, SUPPORT, encoded, ordered, parse, require, same, sha, uint, validate
 from prepare import FILES, REVISION, digest
 from run import TRIPLES, graph
@@ -72,12 +73,16 @@ class Design:
     suite: str
     mode: str
     policy: str
+    lexical: bool = False
 
     def __post_init__(self):
-        require(self.mode in BINARY and self.suite in SUITES, "unknown interface or suite")
+        suites = (*SUITES, lex.SUITE) if self.lexical else SUITES
+        require(self.mode in BINARY and self.suite in suites, "unknown interface or suite")
         require(self.policy in (ARMS if self.suite in JENA else ("mirror",)), "wrong policy schedule")
 
     def schedule(self):
+        if self.suite == lex.SUITE:
+            return list(MIRROR[:4])
         return list(MIRROR) if self.policy == "mirror" else [self.policy]
 
     def keys(self):
@@ -87,6 +92,8 @@ class Design:
             return [CACHE[self.suite]]
         if self.suite == "bound7":
             return list(BOUND)
+        if self.suite == lex.SUITE:
+            return list(lex.KEYS)
         return anchor_inputs()[1]
 
     def limits(self):
@@ -104,8 +111,11 @@ class Design:
             require(digest(encoded(manifest)) == SUPPORT[self.suite + "_manifest_sha256"], "request identity")
         if self.suite == "bound7":
             require(digest(encoded(hashes)) == BOUND_HASH, "bound request identity")
+        if self.suite == lex.SUITE:
+            require(digest(encoded(hashes)) == lex.HASHES, "lexical request identity")
         checked, _ = anchor_inputs()
         jena = reference(self.jena_source())
+        extra = lex.supplement(RESULTS, jena | checked["answers"]) if self.has_supplement() else {}
         answers = {}
         for key, value in hashes.items():
             evidence = {}
@@ -114,13 +124,20 @@ class Design:
                 evidence["hdt"] = checked["answers"][key]
             if key in jena:
                 evidence["jena"] = jena[key]
+            if key in extra:
+                evidence["hdt_tail"] = extra[key]
+            if self.suite == lex.SUITE:
+                require(evidence, "missing warm answer")
             expected = next(iter(evidence.values()), None)
             require(all(same(v, expected) for v in evidence.values()), "disagreeing independent bags")
             answers[key] = (list(evidence), expected)
         return answers
 
     def jena_source(self):
-        return "full" if self.suite == "bound7" else self.suite
+        return "full" if self.suite in ("bound7", lex.SUITE) else self.suite
+
+    def has_supplement(self):
+        return self.lexical and self.suite in ("full", lex.SUITE)
 
     def contract(self, hashes):
         controls = {a: ARMS[a] for a in dict.fromkeys(self.schedule())}
@@ -129,8 +146,12 @@ class Design:
         require(snapshot == dict(dataset=SUPPORT["dataset"], graph_variant=DERIVED,
                                  source_hdt_sha256=SUPPORT["hdt_sha256"], mapping_sha256=SUPPORT["mapping_sha256"]),
                 "changed graph variant")
+        extra = dict(supplement_sha256=lex.SUPPLEMENT) if self.has_supplement() else {}
+        if self.suite == lex.SUITE:
+            extra["selection_sha256"] = lex.SOURCE
+        repeats = 2 if self.suite in CACHE or self.suite == lex.SUITE else 1
         return dict(format="wdbench-results-v1", suite=self.suite, mode=self.mode, policy=self.policy,
-                    schedule=self.schedule(), repeats=2 if self.suite in CACHE else 1, settings=controls,
+                    schedule=self.schedule(), repeats=repeats, settings=controls, **extra,
                     query_sha256=hashes, graph=snapshot, store=STORE, source_commit=REVISION,
                     worker=BINARY[self.mode], threads=4, stats=False, limits=self.limits(), cgroup_v2=CGROUP,
                     hdt_sha256=CHECKED, cohort_sha256=COHORT,
