@@ -74,6 +74,64 @@ def expected_mass(q, *, star, active_identities):
     return expected, diagonal
 
 
+RANKED = {"dynamic", "finger"}
+MASKS = {"mask", "leaders", *RANKED}
+
+
+def check_lookup(row, mode):
+    if mode not in RANKED:
+        require("lookup" not in row, "unexpected ordered lookup")
+        return
+    fields = {
+        "setup_comparisons",
+        "setup_moves",
+        "slot_bytes",
+        "owner_slots",
+        "empty",
+        "exterior",
+        "boundary",
+        "gap",
+        "interior",
+        "comparisons",
+        "probes",
+        "exact",
+        "issued",
+    }
+    data = row.get("lookup")
+    require(
+        isinstance(data, dict)
+        and set(data) == fields
+        and all(type(x) is int and x >= 0 for x in data.values()),
+        "lookup fields",
+    )
+    slots = data["owner_slots"]
+    if row["rank_mask"]["wide"] or not slots:
+        require(not any(data.values()), "unexpected lookup setup")
+        if not row["rank_mask"]["wide"]:
+            require(not row["fold"]["tested"], "no owner map")
+        return
+    require(
+        2 <= slots <= 256
+        and data["slot_bytes"] == 16
+        and data["setup_comparisons"] <= 7 * slots
+        and data["setup_moves"] <= 2 * slots + slots * 127 // 2,
+        "owner setup",
+    )
+    nonempty = sum(data[k] for k in ("exterior", "boundary", "gap", "interior"))
+    count = data["empty"] + nonempty
+    require(
+        count + row["rank_mask"]["aliases"] == row["fold"]["tested"]
+        and count == data["issued"] + row["fold"]["rejected"],
+        "unaccounted arrivals",
+    )
+    require(
+        nonempty + data["gap"] + data["interior"] <= data["comparisons"] <= 2 * nonempty
+        and data["exact"] <= data["interior"] <= data["probes"] <= 7 * data["interior"]
+        and data["boundary"] <= data["issued"] <= data["boundary"] + data["exact"],
+        "lookup traffic",
+    )
+
+
 def check_fold(fold, mode, policy, search):
     """Account for whole selected slots, including any skipped star identity."""
     fields = {
@@ -95,7 +153,7 @@ def check_fold(fold, mode, policy, search):
         and type(fold["overflow_fallback"]) is bool,
         "suffix charges",
     )
-    filtered = mode in {"narrow", "combined", "mask", "leaders"}
+    filtered = mode in {"narrow", "combined", *MASKS}
     deliveries = sum(search["events"]) - search["ends"]
     require(
         fold["rejected"] <= fold["tested"] == (deliveries if filtered else 0),
@@ -119,7 +177,7 @@ def check_fold(fold, mode, policy, search):
 
 def check_mask(row, mode):
     data = row.get("rank_mask")
-    if mode not in {"mask", "leaders"}:
+    if mode not in MASKS:
         require("rank_mask" not in row, "unexpected mask")
         return
     require(isinstance(data, dict) and set(data) == {"wide", "aliases"}, "mask charges")
@@ -128,7 +186,10 @@ def check_mask(row, mode):
     fold = row["fold"]
     require(type(aliases) is int and type(wide) is bool, "mask counters")
     require(0 <= aliases <= fold["tested"] - fold["rejected"], "mask decisions")
-    require(not aliases or (mode == "leaders" and not wide), "unregistered alias skip")
+    require(
+        not aliases or (mode in {"leaders", *RANKED} and not wide),
+        "unregistered alias skip",
+    )
     require(wide or fold["capacity"] == fold["hits"], "unoccupied mask slot")
     require(
         not wide or max(row["selection"]["left"], row["selection"]["right"]) > 128,
@@ -237,11 +298,12 @@ def check(row, request, expected, joint, *, diagonal=None):
         require(counters["diagonal"] == str(diagonal), "diagonal mass")
     if request.get("guard"):
         slots = 0
-        if request["guard"] in {"narrow", "fold", "combined", "mask", "leaders"}:
+        if request["guard"] in {"narrow", "fold", "combined", *MASKS}:
             slots = check_fold(
                 row.get("fold"), request["guard"], request["policy"], counters
             )
         check_mask(row, request["guard"])
+        check_lookup(row, request["guard"])
         check_selection(row["selection"], request, counters["pairs"], slots)
     f, r = counters["events"]
     policy = request["policy"]
@@ -361,6 +423,8 @@ def parse_args(argv=None):
             "combined",
             "mask",
             "leaders",
+            "dynamic",
+            "finger",
         ),
     )
     p.add_argument("--star", action="store_true")

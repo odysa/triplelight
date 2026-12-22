@@ -52,7 +52,14 @@ impl<'a> Fold<'a> {
         if schedule == Schedule::Reverse
             || !matches!(
                 guard,
-                Some(Guard::Fold | Guard::Combined | Guard::Mask | Guard::Leaders)
+                Some(
+                    Guard::Fold
+                        | Guard::Combined
+                        | Guard::Mask
+                        | Guard::Leaders
+                        | Guard::Dynamic
+                        | Guard::Finger
+                )
             )
         {
             return None;

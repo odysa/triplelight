@@ -20,6 +20,8 @@ pub enum Guard {
     Combined,
     Mask,
     Leaders,
+    Dynamic,
+    Finger,
 }
 
 /// Diagnostics for demand filtering and final suffix aggregation. The
@@ -55,6 +57,7 @@ pub struct Selection {
     pub fold: Fold,
     pub aliases: u64,
     pub wide: bool,
+    pub lookup: Lookup,
     live: usize,
 }
 
@@ -77,6 +80,9 @@ impl Selection {
         }
     }
 }
+
+mod window;
+use window::{Lookup, Window};
 
 type Generation = u64;
 
@@ -183,12 +189,21 @@ pub(super) struct Mask<const LEADERS: bool> {
     prior: u128,
     recent: u128,
     last: u64,
+    window: Option<Window>,
 }
 
 impl<const LEADERS: bool> Evidence for Mask<LEADERS> {
-    fn open<const J: bool>(_: &Navigator<J>, _: bool, _: Option<usize>, stats: &mut Stats) -> Self {
+    fn open<const J: bool>(
+        nav: &Navigator<J>,
+        _: bool,
+        _: Option<usize>,
+        stats: &mut Stats,
+    ) -> Self {
         stats.selection.open(size_of::<Self>());
-        Self::default()
+        Self {
+            window: Window::new(nav.guard),
+            ..Self::default()
+        }
     }
 
     fn release(&self, stats: &mut Stats) {
@@ -207,7 +222,11 @@ impl<const LEADERS: bool> Evidence for Mask<LEADERS> {
     }
 
     fn has(&self, goal: Endpoint<'_>, _: &Discovery, stats: &mut Stats) -> bool {
-        let bit = 1u128 << goal.rank();
+        let bit = if self.window.is_some() {
+            goal.sorted_bit()
+        } else {
+            1u128 << goal.rank()
+        };
         if self.prior & bit != 0 {
             true
         } else if self.recent & bit != 0 {
@@ -235,7 +254,19 @@ impl<const LEADERS: bool> Evidence for Mask<LEADERS> {
             selection.aliases += 1;
             return Ok(());
         }
-        let Some(rank) = goal.owner_rank(hit.reached) else {
+        let found = if let Some(window) = &mut self.window {
+            // A miss only means that no *new* bit is due. Do not spend a
+            // second lookup classifying an already-covered leader.
+            window.find(
+                goal.roster(),
+                self.prior | self.recent,
+                hit.id,
+                &mut selection.lookup,
+            )
+        } else {
+            goal.owner_rank(hit.reached)
+        };
+        let Some(rank) = found else {
             selection.fold.rejected += 1;
             return Ok(());
         };
@@ -243,6 +274,9 @@ impl<const LEADERS: bool> Evidence for Mask<LEADERS> {
         if (self.prior | self.recent) & bit == 0 {
             budget.add(1, stats)?;
             self.recent |= bit;
+            if self.window.is_some() {
+                stats.selection.lookup.issued += 1;
+            }
         }
         Ok(())
     }
@@ -250,6 +284,9 @@ impl<const LEADERS: bool> Evidence for Mask<LEADERS> {
     fn end(&mut self) {
         self.prior |= self.recent;
         self.recent = 0;
+        if let Some(window) = &mut self.window {
+            window.end();
+        }
     }
 }
 
@@ -258,7 +295,7 @@ impl<const LEADERS: bool> Terminal for Mask<LEADERS> {
         self.prior.count_ones() as usize
     }
 
-    fn ranks<'a>(&'a self, _: &'a Factor) -> impl Iterator<Item = Option<usize>> + 'a {
+    fn ranks<'a>(&'a self, axis: &'a Factor) -> impl Iterator<Item = Option<usize>> + 'a {
         debug_assert_eq!(self.recent, 0, "completed cursor required");
         let mut bits = self.prior;
         std::iter::from_fn(move || {
@@ -267,7 +304,12 @@ impl<const LEADERS: bool> Terminal for Mask<LEADERS> {
             }
             let rank = bits.trailing_zeros() as usize;
             bits &= bits - 1;
-            Some(Some(rank))
+            let original = if self.window.is_some() {
+                axis.roster().encounter(rank)
+            } else {
+                rank
+            };
+            Some(Some(original))
         })
     }
 }
