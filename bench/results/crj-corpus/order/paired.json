@@ -1,0 +1,1409 @@
+{
+  "format": "crj-order-v1",
+  "policy": "paired",
+  "sequence": [
+    "full-crjmain-ids-base",
+    "full-crjobserve-ids-observe",
+    "full-crjmain-http-base",
+    "full-crj1-ids-paired",
+    "full-crj1-http-paired"
+  ],
+  "packs_sha256": {
+    "full-crjmain-ids-base": "5f14a473872cfbba682ef8bc4595b2603cda149cfa09081778f8ce1da2ac00a8",
+    "full-crjobserve-ids-observe": "9994fd01835a9ff1a82ff0624d9c8dc599348d914e3b83974874946cfcc6ce2e",
+    "full-crjmain-http-base": "daa9ee94529da88c7ab1ae23b99ff2387ca3ba7d293ee82979f3da2fc7a8b380",
+    "full-crj1-ids-paired": "8ce31b6c1fec4bb992b0c08b058df92e1d823c5329a5a13f6a159377dcef0705",
+    "full-crj1-http-paired": "a792ddeedd0cc6b06444a42d59faab9d922c538f71eb1f236973b59966deb902"
+  },
+  "sweeps": {
+    "full-crjmain-ids-base": {
+      "attempts": 2658,
+      "typed": 1211,
+      "elapsed_s": 2796,
+      "submitted_per_s": 0.950644,
+      "typed_per_s": 0.433119,
+      "all": {
+        "statuses": {
+          "ok": 1211,
+          "oversized_rows": 645,
+          "memory_limit": 751,
+          "unsupported_bnode": 44,
+          "timeout": 6,
+          "oversized_bytes": 1
+        },
+        "wall": {
+          "n": 2658,
+          "sum_ns": 2700084171442,
+          "p50_ns": 48331408,
+          "p95_ns": 3675344114,
+          "p99_ns": 18805487527
+        },
+        "typed_clock": {
+          "n": 1211,
+          "sum_ns": 330416891815,
+          "p50_ns": 2234550,
+          "p95_ns": 669095582,
+          "p99_ns": 5117980439
+        }
+      },
+      "after_restart": {
+        "statuses": {},
+        "wall": {
+          "n": 0,
+          "sum_ns": 0,
+          "p50_ns": null,
+          "p95_ns": null,
+          "p99_ns": null
+        },
+        "typed_clock": {
+          "n": 0,
+          "sum_ns": 0,
+          "p50_ns": null,
+          "p95_ns": null,
+          "p99_ns": null
+        }
+      },
+      "without_restart": {
+        "statuses": {
+          "ok": 1211,
+          "oversized_rows": 645,
+          "memory_limit": 751,
+          "unsupported_bnode": 44,
+          "timeout": 6,
+          "oversized_bytes": 1
+        },
+        "wall": {
+          "n": 2658,
+          "sum_ns": 2700084171442,
+          "p50_ns": 48331408,
+          "p95_ns": 3675344114,
+          "p99_ns": 18805487527
+        },
+        "typed_clock": {
+          "n": 1211,
+          "sum_ns": 330416891815,
+          "p50_ns": 2234550,
+          "p95_ns": 669095582,
+          "p99_ns": 5117980439
+        }
+      },
+      "workers": {
+        "starts": 1,
+        "restarts": 0,
+        "singletons": 0,
+        "reasons": {
+          "complete": 1
+        },
+        "peak_bytes": 12884901888,
+        "read_bytes": 27552772096,
+        "pgmajfault": 25,
+        "max_events": 9949,
+        "oom": 0,
+        "oom_kill": 0,
+        "p50_peak_bytes": 12884901888,
+        "p95_peak_bytes": 12884901888,
+        "p99_peak_bytes": 12884901888
+      },
+      "residual_ns": 95915828558,
+      "relaxed_budget_ns": 96915828558,
+      "wall_plus_restart_bounds": {
+        "all": {
+          "p50_ns": [
+            48331408,
+            48331408
+          ],
+          "p95_ns": [
+            3675344114,
+            3675344114
+          ],
+          "p99_ns": [
+            18805487527,
+            18805487527
+          ]
+        },
+        "typed": {
+          "p50_ns": [
+            20631737,
+            20631737
+          ],
+          "p95_ns": [
+            974191508,
+            974191508
+          ],
+          "p99_ns": [
+            5262008882,
+            5262008882
+          ]
+        }
+      },
+      "wall_plus_cleanup_and_restart_bounds": {
+        "p50_ns": [
+          48331408,
+          48331408
+        ],
+        "p95_ns": [
+          3675344114,
+          3675344114
+        ],
+        "p99_ns": [
+          18805487527,
+          18805487527
+        ]
+      },
+      "serial": {
+        "wait_ns": 3421325988049695,
+        "typed_wait_ns": 1550788860945636,
+        "by_status": {
+          "memory_limit": {
+            "attempts": 751,
+            "wall_ns": 862814581660,
+            "wait_ns": 1120013384387155,
+            "typed_wait_ns": 506862746852486
+          },
+          "oversized_rows": {
+            "attempts": 645,
+            "wall_ns": 991985763138,
+            "wait_ns": 1262463719294790,
+            "typed_wait_ns": 571885326066041
+          },
+          "ok": {
+            "attempts": 1211,
+            "wall_ns": 420495733726,
+            "wait_ns": 602804256388114,
+            "typed_wait_ns": 272215031559844
+          },
+          "unsupported_bnode": {
+            "attempts": 44,
+            "wall_ns": 57574497923,
+            "wait_ns": 75345919847829,
+            "typed_wait_ns": 33897642019501
+          },
+          "timeout": {
+            "attempts": 6,
+            "wall_ns": 360139581476,
+            "wait_ns": 344803399754614,
+            "typed_wait_ns": 158747990725979
+          },
+          "oversized_bytes": {
+            "attempts": 1,
+            "wall_ns": 7074013519,
+            "wait_ns": 15895308377193,
+            "typed_wait_ns": 7180123721785
+          }
+        }
+      },
+      "reversed_fixed_service": {
+        "serial": {
+          "wait_ns": 3752797655471699,
+          "typed_wait_ns": 1718592574936900,
+          "by_status": {
+            "ok": {
+              "attempts": 1211,
+              "wall_ns": 420495733726,
+              "wait_ns": 514452908121868,
+              "typed_wait_ns": 236584806248616
+            },
+            "oversized_rows": {
+              "attempts": 645,
+              "wall_ns": 991985763138,
+              "wait_ns": 1373242453362876,
+              "typed_wait_ns": 629409433094077
+            },
+            "memory_limit": {
+              "attempts": 751,
+              "wall_ns": 862814581660,
+              "wait_ns": 1172484959083465,
+              "typed_wait_ns": 538005711537774
+            },
+            "unsupported_bnode": {
+              "attempts": 44,
+              "wall_ns": 57574497923,
+              "wait_ns": 77629521133582,
+              "typed_wait_ns": 35825074965252
+            },
+            "timeout": {
+              "attempts": 6,
+              "wall_ns": 360139581476,
+              "wait_ns": 612087468227118,
+              "typed_wait_ns": 277381042441457
+            },
+            "oversized_bytes": {
+              "attempts": 1,
+              "wall_ns": 7074013519,
+              "wait_ns": 2900345542790,
+              "typed_wait_ns": 1386506649724
+            }
+          }
+        },
+        "restarts": 0,
+        "both": 0,
+        "changed": 0,
+        "active_observed": [],
+        "active_reversed": []
+      }
+    },
+    "full-crjobserve-ids-observe": {
+      "attempts": 2658,
+      "typed": 1211,
+      "elapsed_s": 2572,
+      "submitted_per_s": 1.033437,
+      "typed_per_s": 0.47084,
+      "all": {
+        "statuses": {
+          "ok": 1211,
+          "oversized_rows": 645,
+          "memory_limit": 751,
+          "unsupported_bnode": 44,
+          "timeout": 6,
+          "oversized_bytes": 1
+        },
+        "wall": {
+          "n": 2658,
+          "sum_ns": 2476131102697,
+          "p50_ns": 36427760,
+          "p95_ns": 3496537022,
+          "p99_ns": 14439627930
+        },
+        "typed_clock": {
+          "n": 1211,
+          "sum_ns": 319196371509,
+          "p50_ns": 1652511,
+          "p95_ns": 619016883,
+          "p99_ns": 3815627145
+        }
+      },
+      "after_restart": {
+        "statuses": {},
+        "wall": {
+          "n": 0,
+          "sum_ns": 0,
+          "p50_ns": null,
+          "p95_ns": null,
+          "p99_ns": null
+        },
+        "typed_clock": {
+          "n": 0,
+          "sum_ns": 0,
+          "p50_ns": null,
+          "p95_ns": null,
+          "p99_ns": null
+        }
+      },
+      "without_restart": {
+        "statuses": {
+          "ok": 1211,
+          "oversized_rows": 645,
+          "memory_limit": 751,
+          "unsupported_bnode": 44,
+          "timeout": 6,
+          "oversized_bytes": 1
+        },
+        "wall": {
+          "n": 2658,
+          "sum_ns": 2476131102697,
+          "p50_ns": 36427760,
+          "p95_ns": 3496537022,
+          "p99_ns": 14439627930
+        },
+        "typed_clock": {
+          "n": 1211,
+          "sum_ns": 319196371509,
+          "p50_ns": 1652511,
+          "p95_ns": 619016883,
+          "p99_ns": 3815627145
+        }
+      },
+      "workers": {
+        "starts": 1,
+        "restarts": 0,
+        "singletons": 0,
+        "reasons": {
+          "complete": 1
+        },
+        "peak_bytes": 12884901888,
+        "read_bytes": 13623455744,
+        "pgmajfault": 13,
+        "max_events": 5240,
+        "oom": 0,
+        "oom_kill": 0,
+        "p50_peak_bytes": 12884901888,
+        "p95_peak_bytes": 12884901888,
+        "p99_peak_bytes": 12884901888
+      },
+      "residual_ns": 95868897303,
+      "relaxed_budget_ns": 96868897303,
+      "wall_plus_restart_bounds": {
+        "all": {
+          "p50_ns": [
+            36427760,
+            36427760
+          ],
+          "p95_ns": [
+            3496537022,
+            3496537022
+          ],
+          "p99_ns": [
+            14439627930,
+            14439627930
+          ]
+        },
+        "typed": {
+          "p50_ns": [
+            12830827,
+            12830827
+          ],
+          "p95_ns": [
+            821580569,
+            821580569
+          ],
+          "p99_ns": [
+            3969881031,
+            3969881031
+          ]
+        }
+      },
+      "wall_plus_cleanup_and_restart_bounds": {
+        "p50_ns": [
+          36427760,
+          36427760
+        ],
+        "p95_ns": [
+          3496537022,
+          3496537022
+        ],
+        "p99_ns": [
+          14439627930,
+          14439627930
+        ]
+      },
+      "serial": {
+        "wait_ns": 3200261509629596,
+        "typed_wait_ns": 1450673392521120,
+        "by_status": {
+          "memory_limit": {
+            "attempts": 751,
+            "wall_ns": 751274815882,
+            "wait_ns": 1011434846881078,
+            "typed_wait_ns": 457611331793435
+          },
+          "oversized_rows": {
+            "attempts": 645,
+            "wall_ns": 928659884306,
+            "wait_ns": 1194953391127732,
+            "typed_wait_ns": 541249248034356
+          },
+          "ok": {
+            "attempts": 1211,
+            "wall_ns": 379009271018,
+            "wait_ns": 566728061308331,
+            "typed_wait_ns": 255993854360688
+          },
+          "unsupported_bnode": {
+            "attempts": 44,
+            "wall_ns": 49839369366,
+            "wait_ns": 66173653447170,
+            "typed_wait_ns": 29767326316908
+          },
+          "timeout": {
+            "attempts": 6,
+            "wall_ns": 360157068057,
+            "wait_ns": 344814067294489,
+            "typed_wait_ns": 158753077536713
+          },
+          "oversized_bytes": {
+            "attempts": 1,
+            "wall_ns": 7190694068,
+            "wait_ns": 16157489570796,
+            "typed_wait_ns": 7298554479020
+          }
+        }
+      },
+      "reversed_fixed_service": {
+        "serial": {
+          "wait_ns": 3378818830236333,
+          "typed_wait_ns": 1547542363573929,
+          "by_status": {
+            "ok": {
+              "attempts": 1211,
+              "wall_ns": 379009271018,
+              "wait_ns": 440299571786495,
+              "typed_wait_ns": 202607363571092
+            },
+            "oversized_rows": {
+              "attempts": 645,
+              "wall_ns": 928659884306,
+              "wait_ns": 1272495921473310,
+              "typed_wait_ns": 583357871860210
+            },
+            "memory_limit": {
+              "attempts": 751,
+              "wall_ns": 751274815882,
+              "wait_ns": 984702338917396,
+              "typed_wait_ns": 452182470239667
+            },
+            "unsupported_bnode": {
+              "attempts": 44,
+              "wall_ns": 49839369366,
+              "wait_ns": 66249550958292,
+              "typed_wait_ns": 30588149985318
+            },
+            "timeout": {
+              "attempts": 6,
+              "wall_ns": 360157068057,
+              "wait_ns": 612123262532960,
+              "typed_wait_ns": 277397131880314
+            },
+            "oversized_bytes": {
+              "attempts": 1,
+              "wall_ns": 7190694068,
+              "wait_ns": 2948184567880,
+              "typed_wait_ns": 1409376037328
+            }
+          }
+        },
+        "restarts": 0,
+        "both": 0,
+        "changed": 0,
+        "active_observed": [],
+        "active_reversed": []
+      }
+    },
+    "full-crjmain-http-base": {
+      "attempts": 2658,
+      "typed": 1211,
+      "elapsed_s": 5547,
+      "submitted_per_s": 0.479178,
+      "typed_per_s": 0.218316,
+      "all": {
+        "statuses": {
+          "ok": 1211,
+          "oversized_bytes": 531,
+          "memory_limit": 752,
+          "oversized_rows": 116,
+          "unsupported_bnode": 44,
+          "timeout": 4
+        },
+        "wall": {
+          "n": 2658,
+          "sum_ns": 2710782593633,
+          "p50_ns": 53062882,
+          "p95_ns": 3756847400,
+          "p99_ns": 13947125637
+        },
+        "typed_clock": {
+          "n": 1211,
+          "sum_ns": 353083812798,
+          "p50_ns": 13356307,
+          "p95_ns": 774452747,
+          "p99_ns": 3728805708
+        }
+      },
+      "after_restart": {
+        "statuses": {
+          "memory_limit": 155,
+          "ok": 248,
+          "oversized_rows": 24,
+          "oversized_bytes": 97,
+          "unsupported_bnode": 7
+        },
+        "wall": {
+          "n": 531,
+          "sum_ns": 527392395069,
+          "p50_ns": 65185685,
+          "p95_ns": 3905572019,
+          "p99_ns": 13797103430
+        },
+        "typed_clock": {
+          "n": 248,
+          "sum_ns": 87412233038,
+          "p50_ns": 15457889,
+          "p95_ns": 954800016,
+          "p99_ns": 7715495237
+        }
+      },
+      "without_restart": {
+        "statuses": {
+          "ok": 963,
+          "oversized_bytes": 434,
+          "memory_limit": 597,
+          "oversized_rows": 92,
+          "unsupported_bnode": 37,
+          "timeout": 4
+        },
+        "wall": {
+          "n": 2127,
+          "sum_ns": 2183390198564,
+          "p50_ns": 49729872,
+          "p95_ns": 3664243901,
+          "p99_ns": 14008976039
+        },
+        "typed_clock": {
+          "n": 963,
+          "sum_ns": 265671579760,
+          "p50_ns": 13261146,
+          "p95_ns": 761573466,
+          "p99_ns": 3113886912
+        }
+      },
+      "workers": {
+        "starts": 532,
+        "restarts": 531,
+        "singletons": 97,
+        "reasons": {
+          "oversized_bytes": 531,
+          "complete": 1
+        },
+        "peak_bytes": 8144588800,
+        "read_bytes": 3756150784,
+        "pgmajfault": 0,
+        "max_events": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "p50_peak_bytes": 3161030656,
+        "p95_peak_bytes": 5936046080,
+        "p99_peak_bytes": 7115218944
+      },
+      "residual_ns": 2836217406367,
+      "relaxed_budget_ns": 2837217406367,
+      "wall_plus_restart_bounds": {
+        "all": {
+          "p50_ns": [
+            53062882,
+            239279247
+          ],
+          "p95_ns": [
+            3756847400,
+            26570475411
+          ],
+          "p99_ns": [
+            13947125637,
+            114804553147
+          ]
+        },
+        "typed": {
+          "p50_ns": [
+            13500479,
+            42712504
+          ],
+          "p95_ns": [
+            774587812,
+            48668065263
+          ],
+          "p99_ns": [
+            3728934055,
+            223501047155
+          ]
+        }
+      },
+      "wall_plus_cleanup_and_restart_bounds": {
+        "p50_ns": [
+          53062882,
+          248589081
+        ],
+        "p95_ns": [
+          3756847400,
+          28121354767
+        ],
+        "p99_ns": [
+          13947125637,
+          120144268525
+        ]
+      },
+      "serial": {
+        "wait_ns": 3514362618213989,
+        "typed_wait_ns": 1593242657948605,
+        "by_status": {
+          "memory_limit": {
+            "attempts": 752,
+            "wall_ns": 776471369141,
+            "wait_ns": 1105996809859180,
+            "typed_wait_ns": 500399708244439
+          },
+          "oversized_rows": {
+            "attempts": 116,
+            "wall_ns": 150101118841,
+            "wait_ns": 198279323253264,
+            "typed_wait_ns": 89921475156723
+          },
+          "ok": {
+            "attempts": 1211,
+            "wall_ns": 353251908772,
+            "wait_ns": 517213379791069,
+            "typed_wait_ns": 233607778268120
+          },
+          "oversized_bytes": {
+            "attempts": 531,
+            "wall_ns": 1150078899311,
+            "wait_ns": 1473706988798600,
+            "typed_wait_ns": 667763432192523
+          },
+          "unsupported_bnode": {
+            "attempts": 44,
+            "wall_ns": 40791410134,
+            "wait_ns": 53192482470114,
+            "typed_wait_ns": 23995846255363
+          },
+          "timeout": {
+            "attempts": 4,
+            "wall_ns": 240087887434,
+            "wait_ns": 165973634041762,
+            "typed_wait_ns": 77554417831437
+          }
+        }
+      },
+      "reversed_fixed_service": {
+        "serial": {
+          "wait_ns": 3688186733068892,
+          "typed_wait_ns": 1689161811032186,
+          "by_status": {
+            "ok": {
+              "attempts": 1211,
+              "wall_ns": 353251908772,
+              "wait_ns": 421376941816135,
+              "typed_wait_ns": 193827031346000
+            },
+            "oversized_bytes": {
+              "attempts": 531,
+              "wall_ns": 1150078899311,
+              "wait_ns": 1582052646670727,
+              "typed_wait_ns": 724982114873098
+            },
+            "memory_limit": {
+              "attempts": 752,
+              "wall_ns": 776471369141,
+              "wait_ns": 957087617948457,
+              "typed_wait_ns": 439907119785312
+            },
+            "oversized_rows": {
+              "attempts": 116,
+              "wall_ns": 150101118841,
+              "wait_ns": 200539349507273,
+              "typed_wait_ns": 91850979759728
+            },
+            "unsupported_bnode": {
+              "attempts": 44,
+              "wall_ns": 40791410134,
+              "wait_ns": 55190294255924,
+              "typed_wait_ns": 25402551416911
+            },
+            "timeout": {
+              "attempts": 4,
+              "wall_ns": 240087887434,
+              "wait_ns": 471939882870376,
+              "typed_wait_ns": 213192013851137
+            }
+          }
+        },
+        "restarts": 531,
+        "both": 104,
+        "changed": 854,
+        "active_observed": [],
+        "active_reversed": [
+          "c2rpqs/234",
+          "c2rpqs/123"
+        ]
+      }
+    },
+    "full-crj1-ids-paired": {
+      "attempts": 2658,
+      "typed": 1211,
+      "elapsed_s": 2492,
+      "submitted_per_s": 1.066613,
+      "typed_per_s": 0.485955,
+      "all": {
+        "statuses": {
+          "ok": 1211,
+          "oversized_rows": 646,
+          "memory_limit": 751,
+          "unsupported_bnode": 44,
+          "timeout": 5,
+          "oversized_bytes": 1
+        },
+        "wall": {
+          "n": 2658,
+          "sum_ns": 2392662921115,
+          "p50_ns": 32732822,
+          "p95_ns": 3512573405,
+          "p99_ns": 15318033182
+        },
+        "typed_clock": {
+          "n": 1211,
+          "sum_ns": 269091247400,
+          "p50_ns": 1871802,
+          "p95_ns": 622414465,
+          "p99_ns": 3273237404
+        }
+      },
+      "after_restart": {
+        "statuses": {},
+        "wall": {
+          "n": 0,
+          "sum_ns": 0,
+          "p50_ns": null,
+          "p95_ns": null,
+          "p99_ns": null
+        },
+        "typed_clock": {
+          "n": 0,
+          "sum_ns": 0,
+          "p50_ns": null,
+          "p95_ns": null,
+          "p99_ns": null
+        }
+      },
+      "without_restart": {
+        "statuses": {
+          "ok": 1211,
+          "oversized_rows": 646,
+          "memory_limit": 751,
+          "unsupported_bnode": 44,
+          "timeout": 5,
+          "oversized_bytes": 1
+        },
+        "wall": {
+          "n": 2658,
+          "sum_ns": 2392662921115,
+          "p50_ns": 32732822,
+          "p95_ns": 3512573405,
+          "p99_ns": 15318033182
+        },
+        "typed_clock": {
+          "n": 1211,
+          "sum_ns": 269091247400,
+          "p50_ns": 1871802,
+          "p95_ns": 622414465,
+          "p99_ns": 3273237404
+        }
+      },
+      "workers": {
+        "starts": 1,
+        "restarts": 0,
+        "singletons": 0,
+        "reasons": {
+          "complete": 1
+        },
+        "peak_bytes": 12884901888,
+        "read_bytes": 4846010368,
+        "pgmajfault": 0,
+        "max_events": 1540,
+        "oom": 0,
+        "oom_kill": 0,
+        "p50_peak_bytes": 12884901888,
+        "p95_peak_bytes": 12884901888,
+        "p99_peak_bytes": 12884901888
+      },
+      "residual_ns": 99337078885,
+      "relaxed_budget_ns": 100337078885,
+      "wall_plus_restart_bounds": {
+        "all": {
+          "p50_ns": [
+            32732822,
+            32732822
+          ],
+          "p95_ns": [
+            3512573405,
+            3512573405
+          ],
+          "p99_ns": [
+            15318033182,
+            15318033182
+          ]
+        },
+        "typed": {
+          "p50_ns": [
+            11775329,
+            11775329
+          ],
+          "p95_ns": [
+            808895881,
+            808895881
+          ],
+          "p99_ns": [
+            3287803665,
+            3287803665
+          ]
+        }
+      },
+      "wall_plus_cleanup_and_restart_bounds": {
+        "p50_ns": [
+          32732822,
+          32732822
+        ],
+        "p95_ns": [
+          3512573405,
+          3512573405
+        ],
+        "p99_ns": [
+          15318033182,
+          15318033182
+        ]
+      },
+      "serial": {
+        "wait_ns": 3097905988368662,
+        "typed_wait_ns": 1403798939730246,
+        "by_status": {
+          "memory_limit": {
+            "attempts": 751,
+            "wall_ns": 798378657337,
+            "wait_ns": 1076510264369843,
+            "typed_wait_ns": 487070269383327
+          },
+          "oversized_rows": {
+            "attempts": 646,
+            "wall_ns": 918936195600,
+            "wait_ns": 1187149680770321,
+            "typed_wait_ns": 537812345727435
+          },
+          "ok": {
+            "attempts": 1211,
+            "wall_ns": 323269572526,
+            "wait_ns": 467254907118248,
+            "typed_wait_ns": 211068186892651
+          },
+          "unsupported_bnode": {
+            "attempts": 44,
+            "wall_ns": 44454398243,
+            "wait_ns": 58273438359414,
+            "typed_wait_ns": 26249623461765
+          },
+          "timeout": {
+            "attempts": 5,
+            "wall_ns": 300079566647,
+            "wait_ns": 291765137128622,
+            "typed_wait_ns": 133940815541638
+          },
+          "oversized_bytes": {
+            "attempts": 1,
+            "wall_ns": 7544530762,
+            "wait_ns": 16952560622214,
+            "typed_wait_ns": 7657698723430
+          }
+        }
+      },
+      "reversed_fixed_service": {
+        "serial": {
+          "wait_ns": 3259399393033893,
+          "typed_wait_ns": 1493392588167493,
+          "by_status": {
+            "ok": {
+              "attempts": 1211,
+              "wall_ns": 323269572526,
+              "wait_ns": 391672347083334,
+              "typed_wait_ns": 180087995863809
+            },
+            "oversized_rows": {
+              "attempts": 646,
+              "wall_ns": 918936195600,
+              "wait_ns": 1254463790938879,
+              "typed_wait_ns": 575019387144165
+            },
+            "memory_limit": {
+              "attempts": 751,
+              "wall_ns": 798378657337,
+              "wait_ns": 1044781828174566,
+              "typed_wait_ns": 479766284651780
+            },
+            "unsupported_bnode": {
+              "attempts": 44,
+              "wall_ns": 44454398243,
+              "wait_ns": 59841897772237,
+              "typed_wait_ns": 27584652810508
+            },
+            "timeout": {
+              "attempts": 5,
+              "wall_ns": 300079566647,
+              "wait_ns": 505546271452457,
+              "typed_wait_ns": 229455539667879
+            },
+            "oversized_bytes": {
+              "attempts": 1,
+              "wall_ns": 7544530762,
+              "wait_ns": 3093257612420,
+              "typed_wait_ns": 1478728029352
+            }
+          }
+        },
+        "restarts": 0,
+        "both": 0,
+        "changed": 0,
+        "active_observed": [],
+        "active_reversed": []
+      }
+    },
+    "full-crj1-http-paired": {
+      "attempts": 2658,
+      "typed": 1211,
+      "elapsed_s": 5581,
+      "submitted_per_s": 0.476259,
+      "typed_per_s": 0.216986,
+      "all": {
+        "statuses": {
+          "ok": 1211,
+          "oversized_bytes": 532,
+          "memory_limit": 751,
+          "oversized_rows": 116,
+          "unsupported_bnode": 44,
+          "timeout": 4
+        },
+        "wall": {
+          "n": 2658,
+          "sum_ns": 2701509636109,
+          "p50_ns": 57348797,
+          "p95_ns": 3813337635,
+          "p99_ns": 13574597412
+        },
+        "typed_clock": {
+          "n": 1211,
+          "sum_ns": 324640847170,
+          "p50_ns": 15224203,
+          "p95_ns": 792371137,
+          "p99_ns": 3069360791
+        }
+      },
+      "after_restart": {
+        "statuses": {
+          "memory_limit": 155,
+          "ok": 248,
+          "oversized_rows": 25,
+          "oversized_bytes": 97,
+          "unsupported_bnode": 7
+        },
+        "wall": {
+          "n": 532,
+          "sum_ns": 548195267784,
+          "p50_ns": 66157870,
+          "p95_ns": 4116264350,
+          "p99_ns": 13446454960
+        },
+        "typed_clock": {
+          "n": 248,
+          "sum_ns": 90723444588,
+          "p50_ns": 17433420,
+          "p95_ns": 957402858,
+          "p99_ns": 7878745963
+        }
+      },
+      "without_restart": {
+        "statuses": {
+          "ok": 963,
+          "oversized_bytes": 435,
+          "memory_limit": 596,
+          "oversized_rows": 91,
+          "unsupported_bnode": 37,
+          "timeout": 4
+        },
+        "wall": {
+          "n": 2126,
+          "sum_ns": 2153314368325,
+          "p50_ns": 53903962,
+          "p95_ns": 3706964361,
+          "p99_ns": 13587026242
+        },
+        "typed_clock": {
+          "n": 963,
+          "sum_ns": 233917402582,
+          "p50_ns": 13909322,
+          "p95_ns": 784181052,
+          "p99_ns": 2871897109
+        }
+      },
+      "workers": {
+        "starts": 533,
+        "restarts": 532,
+        "singletons": 97,
+        "reasons": {
+          "oversized_bytes": 532,
+          "complete": 1
+        },
+        "peak_bytes": 8124903424,
+        "read_bytes": 2246803456,
+        "pgmajfault": 0,
+        "max_events": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "p50_peak_bytes": 3143319552,
+        "p95_peak_bytes": 5796462592,
+        "p99_peak_bytes": 7071010816
+      },
+      "residual_ns": 2879490363891,
+      "relaxed_budget_ns": 2880490363891,
+      "wall_plus_restart_bounds": {
+        "all": {
+          "p50_ns": [
+            57348797,
+            262825402
+          ],
+          "p95_ns": [
+            3813337635,
+            26628674158
+          ],
+          "p99_ns": [
+            13574597412,
+            116575570000
+          ]
+        },
+        "typed": {
+          "p50_ns": [
+            15386898,
+            50002292
+          ],
+          "p95_ns": [
+            792527733,
+            49437425512
+          ],
+          "p99_ns": [
+            3069493146,
+            226948306040
+          ]
+        }
+      },
+      "wall_plus_cleanup_and_restart_bounds": {
+        "p50_ns": [
+          57348797,
+          281815680
+        ],
+        "p95_ns": [
+          3813337635,
+          28378812635
+        ],
+        "p99_ns": [
+          13574597412,
+          121897218246
+        ]
+      },
+      "serial": {
+        "wait_ns": 3529533876358678,
+        "typed_wait_ns": 1599527147360133,
+        "by_status": {
+          "memory_limit": {
+            "attempts": 751,
+            "wall_ns": 730507039909,
+            "wait_ns": 992528535364477,
+            "typed_wait_ns": 449058239094481
+          },
+          "oversized_rows": {
+            "attempts": 116,
+            "wall_ns": 164365038646,
+            "wait_ns": 218695439333875,
+            "typed_wait_ns": 99184460403450
+          },
+          "ok": {
+            "attempts": 1211,
+            "wall_ns": 324815215367,
+            "wait_ns": 462822622152792,
+            "typed_wait_ns": 209120081139991
+          },
+          "oversized_bytes": {
+            "attempts": 532,
+            "wall_ns": 1198815925334,
+            "wait_ns": 1537247567162641,
+            "typed_wait_ns": 696600284728242
+          },
+          "unsupported_bnode": {
+            "attempts": 44,
+            "wall_ns": 42993698561,
+            "wait_ns": 56382318203165,
+            "typed_wait_ns": 25436124611622
+          },
+          "timeout": {
+            "attempts": 4,
+            "wall_ns": 240012718292,
+            "wait_ns": 261857394141728,
+            "typed_wait_ns": 120127957382347
+          }
+        }
+      },
+      "reversed_fixed_service": {
+        "serial": {
+          "wait_ns": 3648377226782935,
+          "typed_wait_ns": 1671676206752499,
+          "by_status": {
+            "ok": {
+              "attempts": 1211,
+              "wall_ns": 324815215367,
+              "wait_ns": 400211405077327,
+              "typed_wait_ns": 183906329454079
+            },
+            "oversized_bytes": {
+              "attempts": 532,
+              "wall_ns": 1198815925334,
+              "wait_ns": 1648006346449797,
+              "typed_wait_ns": 755165800851232
+            },
+            "memory_limit": {
+              "attempts": 751,
+              "wall_ns": 730507039909,
+              "wait_ns": 948428669673736,
+              "typed_wait_ns": 435585786235318
+            },
+            "oversized_rows": {
+              "attempts": 116,
+              "wall_ns": 164365038646,
+              "wait_ns": 218022468348547,
+              "typed_wait_ns": 99861601396856
+            },
+            "unsupported_bnode": {
+              "attempts": 44,
+              "wall_ns": 42993698561,
+              "wait_ns": 57851938873412,
+              "typed_wait_ns": 26629244345749
+            },
+            "timeout": {
+              "attempts": 4,
+              "wall_ns": 240012718292,
+              "wait_ns": 375856398360116,
+              "typed_wait_ns": 170527444469265
+            }
+          }
+        },
+        "restarts": 532,
+        "both": 104,
+        "changed": 856,
+        "active_observed": [],
+        "active_reversed": [
+          "c2rpqs/234",
+          "c2rpqs/123"
+        ]
+      }
+    }
+  },
+  "baseline_to_observer": {
+    "control": "full-crjmain-ids-base",
+    "candidate": "full-crjobserve-ids-observe",
+    "restart_exposure_changed": [],
+    "all_wall_delta_ns": -223953068745,
+    "typed": {
+      "n": 1211,
+      "control_ns": 330416891815,
+      "candidate_ns": 319196371509,
+      "ratio": 1.03515241
+    },
+    "active": {
+      "n": 9,
+      "control_ns": 45926679601,
+      "candidate_ns": 47387433153,
+      "ratio": 0.96917424
+    },
+    "outside": {
+      "n": 1202,
+      "control_ns": 284490212214,
+      "candidate_ns": 271808938356,
+      "ratio": 1.0466551
+    },
+    "by_restart": {
+      "other/other": {
+        "n": 1211,
+        "control_ns": 330416891815,
+        "candidate_ns": 319196371509,
+        "ratio": 1.03515241
+      }
+    },
+    "by_position": [
+      {
+        "n": 316,
+        "control_ns": 123148247296,
+        "candidate_ns": 122344160160,
+        "ratio": 1.00657234
+      },
+      {
+        "n": 295,
+        "control_ns": 94656534670,
+        "candidate_ns": 94409007037,
+        "ratio": 1.00262186
+      },
+      {
+        "n": 292,
+        "control_ns": 56897654463,
+        "candidate_ns": 55426081658,
+        "ratio": 1.02655019
+      },
+      {
+        "n": 308,
+        "control_ns": 55714455386,
+        "candidate_ns": 47017122654,
+        "ratio": 1.18498224
+      }
+    ]
+  },
+  "comparisons": {
+    "ids": {
+      "control": "full-crjmain-ids-base",
+      "candidate": "full-crj1-ids-paired",
+      "restart_exposure_changed": [],
+      "all_wall_delta_ns": -307421250327,
+      "typed": {
+        "n": 1211,
+        "control_ns": 330416891815,
+        "candidate_ns": 269091247400,
+        "ratio": 1.22789907
+      },
+      "active": {
+        "n": 9,
+        "control_ns": 45926679601,
+        "candidate_ns": 9047795326,
+        "ratio": 5.07600779
+      },
+      "outside": {
+        "n": 1202,
+        "control_ns": 284490212214,
+        "candidate_ns": 260043452074,
+        "ratio": 1.09401029
+      },
+      "by_restart": {
+        "other/other": {
+          "n": 1211,
+          "control_ns": 330416891815,
+          "candidate_ns": 269091247400,
+          "ratio": 1.22789907
+        }
+      },
+      "by_position": [
+        {
+          "n": 316,
+          "control_ns": 123148247296,
+          "candidate_ns": 87926507988,
+          "ratio": 1.40058158
+        },
+        {
+          "n": 295,
+          "control_ns": 94656534670,
+          "candidate_ns": 87277686031,
+          "ratio": 1.0845445
+        },
+        {
+          "n": 292,
+          "control_ns": 56897654463,
+          "candidate_ns": 59200930248,
+          "ratio": 0.96109393
+        },
+        {
+          "n": 308,
+          "control_ns": 55714455386,
+          "candidate_ns": 34686123133,
+          "ratio": 1.60624626
+        }
+      ]
+    },
+    "http": {
+      "control": "full-crjmain-http-base",
+      "candidate": "full-crj1-http-paired",
+      "restart_exposure_changed": [
+        "paths/550"
+      ],
+      "all_wall_delta_ns": -9272957524,
+      "typed": {
+        "n": 1211,
+        "control_ns": 353083812798,
+        "candidate_ns": 324640847170,
+        "ratio": 1.08761364
+      },
+      "active": {
+        "n": 9,
+        "control_ns": 46325858145,
+        "candidate_ns": 9171993922,
+        "ratio": 5.05079468
+      },
+      "outside": {
+        "n": 1202,
+        "control_ns": 306757954653,
+        "candidate_ns": 315468853248,
+        "ratio": 0.97238745
+      },
+      "by_restart": {
+        "other/other": {
+          "n": 963,
+          "control_ns": 265671579760,
+          "candidate_ns": 233917402582,
+          "ratio": 1.13574953
+        },
+        "after/after": {
+          "n": 248,
+          "control_ns": 87412233038,
+          "candidate_ns": 90723444588,
+          "ratio": 0.96350214
+        }
+      },
+      "by_position": [
+        {
+          "n": 316,
+          "control_ns": 119183247976,
+          "candidate_ns": 98572338911,
+          "ratio": 1.20909425
+        },
+        {
+          "n": 295,
+          "control_ns": 105202864090,
+          "candidate_ns": 100671486221,
+          "ratio": 1.04501153
+        },
+        {
+          "n": 292,
+          "control_ns": 68494559776,
+          "candidate_ns": 71704888723,
+          "ratio": 0.95522859
+        },
+        {
+          "n": 308,
+          "control_ns": 60203140956,
+          "candidate_ns": 53692133315,
+          "ratio": 1.12126558
+        }
+      ]
+    }
+  },
+  "pending": [],
+  "order_sensitivity": {
+    "first_modes": [
+      "ids",
+      "ids"
+    ],
+    "common": {
+      "n": 1211,
+      "modes": {
+        "ids": {
+          "control_ns": 330416891815,
+          "candidate_ns": 269091247400,
+          "ratio": 1.22789907
+        },
+        "http": {
+          "control_ns": 353083812798,
+          "candidate_ns": 324640847170,
+          "ratio": 1.08761364
+        }
+      },
+      "opposite_order_geomean": null
+    },
+    "active": {
+      "n": 9,
+      "modes": {
+        "ids": {
+          "control_ns": 45926679601,
+          "candidate_ns": 9047795326,
+          "ratio": 5.07600779
+        },
+        "http": {
+          "control_ns": 46325858145,
+          "candidate_ns": 9171993922,
+          "ratio": 5.05079468
+        }
+      },
+      "opposite_order_geomean": null
+    },
+    "outside": {
+      "n": 1202,
+      "modes": {
+        "ids": {
+          "control_ns": 284490212214,
+          "candidate_ns": 260043452074,
+          "ratio": 1.09401029
+        },
+        "http": {
+          "control_ns": 306757954653,
+          "candidate_ns": 315468853248,
+          "ratio": 0.97238745
+        }
+      },
+      "opposite_order_geomean": null
+    }
+  }
+}

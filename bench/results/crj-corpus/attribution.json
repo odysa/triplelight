@@ -1,0 +1,1688 @@
+{
+  "format": "crj-attribution-v1",
+  "observer": "full-crjobserve-ids-observe",
+  "active": [
+    "c2rpqs/234",
+    "c2rpqs/129",
+    "c2rpqs/133",
+    "c2rpqs/125",
+    "c2rpqs/126",
+    "c2rpqs/143",
+    "c2rpqs/124",
+    "c2rpqs/132",
+    "c2rpqs/127",
+    "c2rpqs/123"
+  ],
+  "packs_sha256": {
+    "full-crj1-http-forward": "7236fe1e21283c3beac0bac1753851e23e01d5dddc248815f3a6383e50e6e360",
+    "full-crj1-http-heuristic": "9321cb4819754f5136a027d6ca184fe87be3e330533169b662ddcaba1cffcfba",
+    "full-crj1-http-independent": "f3254744479317bd64edaf60313ff56b9c04628027719a3b80fa8a2e52638947",
+    "full-crj1-http-meeting": "7cf39d7c188d3acf0f2a5a313660003f1275e756b2ebe3ce27cb63e022842f37",
+    "full-crj1-http-paired": "a792ddeedd0cc6b06444a42d59faab9d922c538f71eb1f236973b59966deb902",
+    "full-crj1-http-reverse": "b92d8230ae2303f8714632ac6ecb5ee4c9b9be25f59dd3d8465841035c1fe997",
+    "full-crj1-ids-forward": "7df6f5f029a2c17b94741ebc1af39d608bd672af25a60afdec1069d1bd17eeb7",
+    "full-crj1-ids-heuristic": "df938cc995e7ab323c9f6a73c1ef02d566f9f664a49fb524f419527e80b2d9ef",
+    "full-crj1-ids-independent": "e73fd4ea2310acf2283788842054a82bdcbdc47fabdd70417bb919192ca37a4b",
+    "full-crj1-ids-meeting": "3a5fa7d46cf2c63246eb9db58e853ce8def88fe864ce117156462c9a646f622a",
+    "full-crj1-ids-paired": "8ce31b6c1fec4bb992b0c08b058df92e1d823c5329a5a13f6a159377dcef0705",
+    "full-crj1-ids-reverse": "aa9ba5adee3b1e9963152cbf78df5c8434abb38f33db4ff3e38f4452e505b46f",
+    "full-crjmain-http-base": "daa9ee94529da88c7ab1ae23b99ff2387ca3ba7d293ee82979f3da2fc7a8b380",
+    "full-crjmain-ids-base": "5f14a473872cfbba682ef8bc4595b2603cda149cfa09081778f8ce1da2ac00a8",
+    "full-crjobserve-ids-observe": "9994fd01835a9ff1a82ff0624d9c8dc599348d914e3b83974874946cfcc6ce2e",
+    "gate-crj1-both-forward": "c90f0c592dbf28d9be5d5eef0abccf3e0da715bce492d85a0dace918f013dac7",
+    "gate-crj1-both-heuristic": "e5b6efa9565342de3d7a745e6ef589a46f04256d39e5aa2e09de740bfe4b0b39",
+    "gate-crj1-both-independent": "89832cfd48035bac19e46d5ea4ef74e607c8e24fc9f43436c0837a37345d8c15",
+    "gate-crj1-both-meeting": "637b8ec5813148b13975157dbdba864a5b5d6857741341f2f2219a74d135efc9",
+    "gate-crj1-both-paired": "74432831b5ee7fe03b10b4b90ed4fdea1af8dd2ec1fef75d4a78d550fac8f785",
+    "gate-crj1-both-reverse": "e20742e6f2a3ef1af703089ef352632e54c6d11b1357ddf4906cfaf673680b69",
+    "gate-crjmain-both-base": "9b9a8211fb0c334cd949d9bdf3cf2bb4957e210a5d94a7c7ca33caebb685360e",
+    "gate-crjobserve-ids-observe": "ae8e0504112f703f3fb802252130ab510fb64682f15ff9c562354cf96360cc86"
+  },
+  "estimates": {
+    "ids": [
+      {
+        "control": "full-crjmain-ids-base",
+        "treatment": "full-crj1-ids-forward",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 2098912,
+            "p95_ns": 587942647,
+            "p99_ns": 3416970688
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 2089223,
+            "p95_ns": 587942647,
+            "p99_ns": 3416970688
+          },
+          "min_changed": 34,
+          "min_displacement_ns": 528895574
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 46404763,
+            "p95_ns": 3512041168,
+            "p99_ns": 18554763254
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 46404763,
+            "p95_ns": 3512041168,
+            "p99_ns": 18554763254
+          },
+          "min_changed": 110,
+          "min_displacement_ns": 14556876151
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "timeout/oversized_rows": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 45926679601,
+            "p50_ns": 1730431214,
+            "p95_ns": 10822082444,
+            "p99_ns": 10822082444
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 9104267370,
+            "p50_ns": 1024172098,
+            "p95_ns": 2002892823,
+            "p99_ns": 2002892823
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 46158551074,
+            "p50_ns": 1744236125,
+            "p95_ns": 10845253490,
+            "p99_ns": 10845253490
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 9224298936,
+            "p50_ns": 1030105117,
+            "p95_ns": 2003438203,
+            "p99_ns": 2003438203
+          },
+          "changes": {
+            "c2rpqs/143": [
+              "timeout",
+              "oversized_rows"
+            ]
+          },
+          "faster": 8,
+          "slower": 1,
+          "ties": 0,
+          "largest_losses_ns": {
+            "c2rpqs/127": 272461609
+          },
+          "largest_gains_ns": {
+            "c2rpqs/133": -9928921043,
+            "c2rpqs/125": -9109111071,
+            "c2rpqs/132": -9002590933,
+            "c2rpqs/129": -8773709373,
+            "c2rpqs/123": -192289464,
+            "c2rpqs/234": -50341982,
+            "c2rpqs/126": -22887946,
+            "c2rpqs/124": -15022028
+          }
+        }
+      },
+      {
+        "control": "full-crjmain-ids-base",
+        "treatment": "full-crj1-ids-reverse",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 2098912,
+            "p95_ns": 587942647,
+            "p99_ns": 3416970688
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 2089223,
+            "p95_ns": 587942647,
+            "p99_ns": 3416970688
+          },
+          "min_changed": 36,
+          "min_displacement_ns": 34135466
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 46404763,
+            "p95_ns": 3512041168,
+            "p99_ns": 18554763254
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 46404763,
+            "p95_ns": 3512041168,
+            "p99_ns": 18554763254
+          },
+          "min_changed": 127,
+          "min_displacement_ns": 14268266043
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "timeout/oversized_rows": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 45926679601,
+            "p50_ns": 1730431214,
+            "p95_ns": 10822082444,
+            "p99_ns": 10822082444
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 11275660410,
+            "p50_ns": 1146848952,
+            "p95_ns": 2423418631,
+            "p99_ns": 2423418631
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 46158551074,
+            "p50_ns": 1744236125,
+            "p95_ns": 10845253490,
+            "p99_ns": 10845253490
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 11385903767,
+            "p50_ns": 1151883863,
+            "p95_ns": 2423898486,
+            "p99_ns": 2423898486
+          },
+          "changes": {
+            "c2rpqs/143": [
+              "timeout",
+              "oversized_rows"
+            ]
+          },
+          "faster": 6,
+          "slower": 3,
+          "ties": 0,
+          "largest_losses_ns": {
+            "c2rpqs/234": 2371474854,
+            "c2rpqs/124": 40979716,
+            "c2rpqs/126": 5150537
+          },
+          "largest_gains_ns": {
+            "c2rpqs/133": -9870352967,
+            "c2rpqs/125": -9085749266,
+            "c2rpqs/132": -9067446498,
+            "c2rpqs/129": -8819797642,
+            "c2rpqs/123": -220355794,
+            "c2rpqs/127": -4922131
+          }
+        }
+      },
+      {
+        "control": "full-crjmain-ids-base",
+        "treatment": "full-crj1-ids-heuristic",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 2098912,
+            "p95_ns": 587942647,
+            "p99_ns": 3416970688
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 2089223,
+            "p95_ns": 587942647,
+            "p99_ns": 3416970688
+          },
+          "min_changed": 49,
+          "min_displacement_ns": 98058857
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 46404763,
+            "p95_ns": 3512041168,
+            "p99_ns": 18554763254
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 46404763,
+            "p95_ns": 3512041168,
+            "p99_ns": 18554763254
+          },
+          "min_changed": 125,
+          "min_displacement_ns": 13371124169
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "timeout/oversized_rows": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 45926679601,
+            "p50_ns": 1730431214,
+            "p95_ns": 10822082444,
+            "p99_ns": 10822082444
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 8980480770,
+            "p50_ns": 992749949,
+            "p95_ns": 1893283502,
+            "p99_ns": 1893283502
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 46158551074,
+            "p50_ns": 1744236125,
+            "p95_ns": 10845253490,
+            "p99_ns": 10845253490
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 9096580825,
+            "p50_ns": 997988412,
+            "p95_ns": 1893861085,
+            "p99_ns": 1893861085
+          },
+          "changes": {
+            "c2rpqs/143": [
+              "timeout",
+              "oversized_rows"
+            ]
+          },
+          "faster": 7,
+          "slower": 2,
+          "ties": 0,
+          "largest_losses_ns": {
+            "c2rpqs/127": 162852288,
+            "c2rpqs/124": 79877026
+          },
+          "largest_gains_ns": {
+            "c2rpqs/133": -9902767836,
+            "c2rpqs/125": -9076170897,
+            "c2rpqs/132": -9034013082,
+            "c2rpqs/129": -8845615099,
+            "c2rpqs/123": -251611387,
+            "c2rpqs/234": -50404640,
+            "c2rpqs/126": -28345204
+          }
+        }
+      },
+      {
+        "control": "full-crjmain-ids-base",
+        "treatment": "full-crj1-ids-independent",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 2098912,
+            "p95_ns": 587942647,
+            "p99_ns": 3416970688
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 2089223,
+            "p95_ns": 587942647,
+            "p99_ns": 3416970688
+          },
+          "min_changed": 38,
+          "min_displacement_ns": 162583038
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 46404763,
+            "p95_ns": 3512041168,
+            "p99_ns": 18554763254
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 46404763,
+            "p95_ns": 3512041168,
+            "p99_ns": 18554763254
+          },
+          "min_changed": 127,
+          "min_displacement_ns": 14061183391
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "timeout/oversized_rows": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 45926679601,
+            "p50_ns": 1730431214,
+            "p95_ns": 10822082444,
+            "p99_ns": 10822082444
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 9056852900,
+            "p50_ns": 998690306,
+            "p95_ns": 1795501760,
+            "p99_ns": 1795501760
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 46158551074,
+            "p50_ns": 1744236125,
+            "p95_ns": 10845253490,
+            "p99_ns": 10845253490
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 9176192487,
+            "p50_ns": 1002728484,
+            "p95_ns": 1796120128,
+            "p99_ns": 1796120128
+          },
+          "changes": {
+            "c2rpqs/143": [
+              "timeout",
+              "oversized_rows"
+            ]
+          },
+          "faster": 6,
+          "slower": 3,
+          "ties": 0,
+          "largest_losses_ns": {
+            "c2rpqs/127": 65070546,
+            "c2rpqs/126": 46648977,
+            "c2rpqs/124": 19349986
+          },
+          "largest_gains_ns": {
+            "c2rpqs/133": -9823392138,
+            "c2rpqs/125": -9114260179,
+            "c2rpqs/132": -9083976736,
+            "c2rpqs/129": -8774590530,
+            "c2rpqs/123": -196926652,
+            "c2rpqs/234": -7749975
+          }
+        }
+      },
+      {
+        "control": "full-crjmain-ids-base",
+        "treatment": "full-crj1-ids-paired",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 2098912,
+            "p95_ns": 587942647,
+            "p99_ns": 3416970688
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 2089223,
+            "p95_ns": 587942647,
+            "p99_ns": 3416970688
+          },
+          "min_changed": 19,
+          "min_displacement_ns": 202878908
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 46404763,
+            "p95_ns": 3512041168,
+            "p99_ns": 18554763254
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 46404763,
+            "p95_ns": 3512041168,
+            "p99_ns": 18554763254
+          },
+          "min_changed": 85,
+          "min_displacement_ns": 11986988847
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "timeout/oversized_rows": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 45926679601,
+            "p50_ns": 1730431214,
+            "p95_ns": 10822082444,
+            "p99_ns": 10822082444
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 9047795326,
+            "p50_ns": 980706548,
+            "p95_ns": 1741424950,
+            "p99_ns": 1741424950
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 46158551074,
+            "p50_ns": 1744236125,
+            "p95_ns": 10845253490,
+            "p99_ns": 10845253490
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 9187000532,
+            "p50_ns": 985359700,
+            "p95_ns": 1777115499,
+            "p99_ns": 1777115499
+          },
+          "changes": {
+            "c2rpqs/143": [
+              "timeout",
+              "oversized_rows"
+            ]
+          },
+          "faster": 6,
+          "slower": 3,
+          "ties": 0,
+          "largest_losses_ns": {
+            "c2rpqs/126": 85165186,
+            "c2rpqs/127": 10993736,
+            "c2rpqs/124": 10564854
+          },
+          "largest_gains_ns": {
+            "c2rpqs/133": -9841375896,
+            "c2rpqs/132": -9061294675,
+            "c2rpqs/125": -9011081090,
+            "c2rpqs/129": -8796485143,
+            "c2rpqs/123": -224977801,
+            "c2rpqs/234": -50393446
+          }
+        }
+      },
+      {
+        "control": "full-crjmain-ids-base",
+        "treatment": "full-crj1-ids-meeting",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 2098912,
+            "p95_ns": 587942647,
+            "p99_ns": 3416970688
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 2089223,
+            "p95_ns": 587942647,
+            "p99_ns": 3416970688
+          },
+          "min_changed": 39,
+          "min_displacement_ns": 252240823
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 46404763,
+            "p95_ns": 3512041168,
+            "p99_ns": 18554763254
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 46404763,
+            "p95_ns": 3512041168,
+            "p99_ns": 18554763254
+          },
+          "min_changed": 89,
+          "min_displacement_ns": 13959586108
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "timeout/oversized_rows": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 45926679601,
+            "p50_ns": 1730431214,
+            "p95_ns": 10822082444,
+            "p99_ns": 10822082444
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 8558313634,
+            "p50_ns": 914501854,
+            "p95_ns": 1742983917,
+            "p99_ns": 1742983917
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 46158551074,
+            "p50_ns": 1744236125,
+            "p95_ns": 10845253490,
+            "p99_ns": 10845253490
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 8691927257,
+            "p50_ns": 921119791,
+            "p95_ns": 1743590668,
+            "p99_ns": 1743590668
+          },
+          "changes": {
+            "c2rpqs/143": [
+              "timeout",
+              "oversized_rows"
+            ]
+          },
+          "faster": 7,
+          "slower": 2,
+          "ties": 0,
+          "largest_losses_ns": {
+            "c2rpqs/127": 12552703,
+            "c2rpqs/124": 1758016
+          },
+          "largest_gains_ns": {
+            "c2rpqs/133": -9964670636,
+            "c2rpqs/125": -9135532809,
+            "c2rpqs/132": -9112261177,
+            "c2rpqs/129": -8859160884,
+            "c2rpqs/123": -215636262,
+            "c2rpqs/234": -50401046,
+            "c2rpqs/126": -45013872
+          }
+        }
+      },
+      {
+        "control": "full-crj1-ids-paired",
+        "treatment": "full-crj1-ids-meeting",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 1694494,
+            "p95_ns": 564485649,
+            "p99_ns": 3273237404
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 1631623,
+            "p95_ns": 564485649,
+            "p99_ns": 3273237404
+          },
+          "min_changed": 13,
+          "min_displacement_ns": 15190984
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 31847983,
+            "p95_ns": 3512573405,
+            "p99_ns": 15318033182
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 31847983,
+            "p95_ns": 3512573405,
+            "p99_ns": 15318033182
+          },
+          "min_changed": 11,
+          "min_displacement_ns": 1197948337
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "oversized_rows/oversized_rows": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 9047795326,
+            "p50_ns": 980706548,
+            "p95_ns": 1741424950,
+            "p99_ns": 1741424950
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 8558313634,
+            "p50_ns": 914501854,
+            "p95_ns": 1742983917,
+            "p99_ns": 1742983917
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 9187000532,
+            "p50_ns": 985359700,
+            "p95_ns": 1777115499,
+            "p99_ns": 1777115499
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 8691927257,
+            "p50_ns": 921119791,
+            "p95_ns": 1743590668,
+            "p99_ns": 1743590668
+          },
+          "changes": {},
+          "faster": 7,
+          "slower": 2,
+          "ties": 0,
+          "largest_losses_ns": {
+            "c2rpqs/123": 9341539,
+            "c2rpqs/127": 1558967
+          },
+          "largest_gains_ns": {
+            "c2rpqs/126": -130179058,
+            "c2rpqs/125": -124451719,
+            "c2rpqs/133": -123294740,
+            "c2rpqs/129": -62675741,
+            "c2rpqs/132": -50966502,
+            "c2rpqs/124": -8806838,
+            "c2rpqs/234": -7600
+          }
+        }
+      },
+      {
+        "control": "full-crj1-ids-independent",
+        "treatment": "full-crj1-ids-meeting",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 1417381,
+            "p95_ns": 477634071,
+            "p99_ns": 3292550657
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 1393680,
+            "p95_ns": 477634071,
+            "p99_ns": 3292550657
+          },
+          "min_changed": 9,
+          "min_displacement_ns": 42512821
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 27549427,
+            "p95_ns": 3414483519,
+            "p99_ns": 15125052866
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 27549427,
+            "p95_ns": 3414483519,
+            "p99_ns": 15125052866
+          },
+          "min_changed": 44,
+          "min_displacement_ns": 217821076
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "oversized_rows/oversized_rows": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 9056852900,
+            "p50_ns": 998690306,
+            "p95_ns": 1795501760,
+            "p99_ns": 1795501760
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 8558313634,
+            "p50_ns": 914501854,
+            "p95_ns": 1742983917,
+            "p99_ns": 1742983917
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 9176192487,
+            "p50_ns": 1002728484,
+            "p95_ns": 1796120128,
+            "p99_ns": 1796120128
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 8691927257,
+            "p50_ns": 921119791,
+            "p95_ns": 1743590668,
+            "p99_ns": 1743590668
+          },
+          "changes": {},
+          "faster": 9,
+          "slower": 0,
+          "ties": 0,
+          "largest_losses_ns": {},
+          "largest_gains_ns": {
+            "c2rpqs/133": -141278498,
+            "c2rpqs/126": -91662849,
+            "c2rpqs/129": -84570354,
+            "c2rpqs/127": -52517843,
+            "c2rpqs/234": -42651071,
+            "c2rpqs/132": -28284441,
+            "c2rpqs/125": -21272630,
+            "c2rpqs/123": -18709610,
+            "c2rpqs/124": -17591970
+          }
+        }
+      }
+    ],
+    "http": [
+      {
+        "control": "full-crjmain-http-base",
+        "treatment": "full-crj1-http-forward",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 13099519,
+            "p95_ns": 681225122,
+            "p99_ns": 3061866914
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 13086055,
+            "p95_ns": 681225122,
+            "p99_ns": 3061866914
+          },
+          "min_changed": 1,
+          "min_displacement_ns": 165822
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 50179394,
+            "p95_ns": 3691021482,
+            "p99_ns": 13913435275
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 50179394,
+            "p95_ns": 3691021482,
+            "p99_ns": 13913435275
+          },
+          "min_changed": 25,
+          "min_displacement_ns": 3646374540
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "timeout/oversized_bytes": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 46325858145,
+            "p50_ns": 1826198278,
+            "p95_ns": 10707705297,
+            "p99_ns": 10707705297
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 9110817281,
+            "p50_ns": 918208186,
+            "p95_ns": 1685048677,
+            "p99_ns": 1685048677
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 46327298157,
+            "p50_ns": 1826343901,
+            "p95_ns": 10707821347,
+            "p99_ns": 10707821347
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 9112190242,
+            "p50_ns": 918336027,
+            "p95_ns": 1685207868,
+            "p99_ns": 1685207868
+          },
+          "changes": {
+            "c2rpqs/143": [
+              "timeout",
+              "oversized_bytes"
+            ]
+          },
+          "faster": 8,
+          "slower": 1,
+          "ties": 0,
+          "largest_losses_ns": {
+            "c2rpqs/124": 30999328
+          },
+          "largest_gains_ns": {
+            "c2rpqs/133": -9789497111,
+            "c2rpqs/132": -9180134939,
+            "c2rpqs/125": -9145488652,
+            "c2rpqs/129": -8780134471,
+            "c2rpqs/123": -142502297,
+            "c2rpqs/127": -141149601,
+            "c2rpqs/234": -47662236,
+            "c2rpqs/126": -19470885
+          }
+        }
+      },
+      {
+        "control": "full-crjmain-http-base",
+        "treatment": "full-crj1-http-reverse",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 13099519,
+            "p95_ns": 681225122,
+            "p99_ns": 3061866914
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 13086055,
+            "p95_ns": 681225122,
+            "p99_ns": 3061866914
+          },
+          "min_changed": 15,
+          "min_displacement_ns": 31079515
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 50179394,
+            "p95_ns": 3691021482,
+            "p99_ns": 13913435275
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 50179394,
+            "p95_ns": 3691021482,
+            "p99_ns": 13913435275
+          },
+          "min_changed": 31,
+          "min_displacement_ns": 4419396275
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "timeout/oversized_bytes": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 46325858145,
+            "p50_ns": 1826198278,
+            "p95_ns": 10707705297,
+            "p99_ns": 10707705297
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 11094605465,
+            "p50_ns": 1186356951,
+            "p95_ns": 2370776033,
+            "p99_ns": 2370776033
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 46327298157,
+            "p50_ns": 1826343901,
+            "p95_ns": 10707821347,
+            "p99_ns": 10707821347
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 11095843188,
+            "p50_ns": 1186466964,
+            "p95_ns": 2370932954,
+            "p99_ns": 2370932954
+          },
+          "changes": {
+            "c2rpqs/143": [
+              "timeout",
+              "oversized_bytes"
+            ]
+          },
+          "faster": 8,
+          "slower": 1,
+          "ties": 0,
+          "largest_losses_ns": {
+            "c2rpqs/234": 2318848265
+          },
+          "largest_gains_ns": {
+            "c2rpqs/133": -9815327052,
+            "c2rpqs/125": -9230501853,
+            "c2rpqs/132": -9179902827,
+            "c2rpqs/129": -8814005627,
+            "c2rpqs/126": -206794734,
+            "c2rpqs/127": -150015035,
+            "c2rpqs/123": -122636032,
+            "c2rpqs/124": -30917785
+          }
+        }
+      },
+      {
+        "control": "full-crjmain-http-base",
+        "treatment": "full-crj1-http-heuristic",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 13099519,
+            "p95_ns": 681225122,
+            "p99_ns": 3061866914
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 13086055,
+            "p95_ns": 681225122,
+            "p99_ns": 3061866914
+          },
+          "min_changed": 4,
+          "min_displacement_ns": 770463
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 50179394,
+            "p95_ns": 3691021482,
+            "p99_ns": 13913435275
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 50179394,
+            "p95_ns": 3691021482,
+            "p99_ns": 13913435275
+          },
+          "min_changed": 21,
+          "min_displacement_ns": 2699322916
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "timeout/oversized_bytes": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 46325858145,
+            "p50_ns": 1826198278,
+            "p95_ns": 10707705297,
+            "p99_ns": 10707705297
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 9416010614,
+            "p50_ns": 940025888,
+            "p95_ns": 1868806143,
+            "p99_ns": 1868806143
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 46327298157,
+            "p50_ns": 1826343901,
+            "p95_ns": 10707821347,
+            "p99_ns": 10707821347
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 9417298936,
+            "p50_ns": 940158841,
+            "p95_ns": 1868959811,
+            "p99_ns": 1868959811
+          },
+          "changes": {
+            "c2rpqs/143": [
+              "timeout",
+              "oversized_bytes"
+            ]
+          },
+          "faster": 8,
+          "slower": 1,
+          "ties": 0,
+          "largest_losses_ns": {
+            "c2rpqs/126": 193816157
+          },
+          "largest_gains_ns": {
+            "c2rpqs/133": -9767679409,
+            "c2rpqs/132": -9151257020,
+            "c2rpqs/125": -9120153796,
+            "c2rpqs/129": -8748277610,
+            "c2rpqs/123": -146508880,
+            "c2rpqs/127": -82059391,
+            "c2rpqs/234": -48690207,
+            "c2rpqs/124": -39037375
+          }
+        }
+      },
+      {
+        "control": "full-crjmain-http-base",
+        "treatment": "full-crj1-http-independent",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 13099519,
+            "p95_ns": 681225122,
+            "p99_ns": 3061866914
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 13086055,
+            "p95_ns": 681225122,
+            "p99_ns": 3061866914
+          },
+          "min_changed": 7,
+          "min_displacement_ns": 8438524
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 50179394,
+            "p95_ns": 3691021482,
+            "p99_ns": 13913435275
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 50179394,
+            "p95_ns": 3691021482,
+            "p99_ns": 13913435275
+          },
+          "min_changed": 27,
+          "min_displacement_ns": 4443328929
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "timeout/oversized_bytes": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 46325858145,
+            "p50_ns": 1826198278,
+            "p95_ns": 10707705297,
+            "p99_ns": 10707705297
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 9070104015,
+            "p50_ns": 911896732,
+            "p95_ns": 1677823047,
+            "p99_ns": 1677823047
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 46327298157,
+            "p50_ns": 1826343901,
+            "p95_ns": 10707821347,
+            "p99_ns": 10707821347
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 9071452325,
+            "p50_ns": 912025447,
+            "p95_ns": 1677976456,
+            "p99_ns": 1677976456
+          },
+          "changes": {
+            "c2rpqs/143": [
+              "timeout",
+              "oversized_bytes"
+            ]
+          },
+          "faster": 9,
+          "slower": 0,
+          "ties": 0,
+          "largest_losses_ns": {},
+          "largest_gains_ns": {
+            "c2rpqs/133": -9795808565,
+            "c2rpqs/132": -9170232779,
+            "c2rpqs/125": -9132893853,
+            "c2rpqs/129": -8816136029,
+            "c2rpqs/123": -176450477,
+            "c2rpqs/127": -148375231,
+            "c2rpqs/234": -6547982,
+            "c2rpqs/126": -4692866,
+            "c2rpqs/124": -4616348
+          }
+        }
+      },
+      {
+        "control": "full-crjmain-http-base",
+        "treatment": "full-crj1-http-paired",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 13099519,
+            "p95_ns": 681225122,
+            "p99_ns": 3061866914
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 13086055,
+            "p95_ns": 681225122,
+            "p99_ns": 3061866914
+          },
+          "min_changed": 16,
+          "min_displacement_ns": 14202407
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 50179394,
+            "p95_ns": 3691021482,
+            "p99_ns": 13913435275
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 50179394,
+            "p95_ns": 3691021482,
+            "p99_ns": 13913435275
+          },
+          "min_changed": 31,
+          "min_displacement_ns": 3600309745
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "timeout/oversized_bytes": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 46325858145,
+            "p50_ns": 1826198278,
+            "p95_ns": 10707705297,
+            "p99_ns": 10707705297
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 9171993922,
+            "p50_ns": 976168397,
+            "p95_ns": 1820305291,
+            "p99_ns": 1820305291
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 46327298157,
+            "p50_ns": 1826343901,
+            "p95_ns": 10707821347,
+            "p99_ns": 10707821347
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 9173546494,
+            "p50_ns": 976373512,
+            "p95_ns": 1820503586,
+            "p99_ns": 1820503586
+          },
+          "changes": {
+            "c2rpqs/143": [
+              "timeout",
+              "oversized_bytes"
+            ]
+          },
+          "faster": 8,
+          "slower": 1,
+          "ties": 0,
+          "largest_losses_ns": {
+            "c2rpqs/124": 11122584
+          },
+          "largest_gains_ns": {
+            "c2rpqs/133": -9830418779,
+            "c2rpqs/125": -9200271317,
+            "c2rpqs/132": -9101991298,
+            "c2rpqs/129": -8796122018,
+            "c2rpqs/123": -144569964,
+            "c2rpqs/234": -45272189,
+            "c2rpqs/126": -40448255,
+            "c2rpqs/127": -5892987
+          }
+        }
+      },
+      {
+        "control": "full-crjmain-http-base",
+        "treatment": "full-crj1-http-meeting",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 13099519,
+            "p95_ns": 681225122,
+            "p99_ns": 3061866914
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 13086055,
+            "p95_ns": 681225122,
+            "p99_ns": 3061866914
+          },
+          "min_changed": 3,
+          "min_displacement_ns": 49273784
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 50179394,
+            "p95_ns": 3691021482,
+            "p99_ns": 13913435275
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 50179394,
+            "p95_ns": 3691021482,
+            "p99_ns": 13913435275
+          },
+          "min_changed": 20,
+          "min_displacement_ns": 7336150161
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "timeout/oversized_bytes": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 46325858145,
+            "p50_ns": 1826198278,
+            "p95_ns": 10707705297,
+            "p99_ns": 10707705297
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 8731742404,
+            "p50_ns": 944098466,
+            "p95_ns": 1623840567,
+            "p99_ns": 1623840567
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 46327298157,
+            "p50_ns": 1826343901,
+            "p95_ns": 10707821347,
+            "p99_ns": 10707821347
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 8733016973,
+            "p50_ns": 944240555,
+            "p95_ns": 1623968878,
+            "p99_ns": 1623968878
+          },
+          "changes": {
+            "c2rpqs/143": [
+              "timeout",
+              "oversized_bytes"
+            ]
+          },
+          "faster": 9,
+          "slower": 0,
+          "ties": 0,
+          "largest_losses_ns": {},
+          "largest_gains_ns": {
+            "c2rpqs/133": -9823128216,
+            "c2rpqs/125": -9222720071,
+            "c2rpqs/132": -9134061229,
+            "c2rpqs/129": -8820830140,
+            "c2rpqs/127": -202357711,
+            "c2rpqs/123": -157531238,
+            "c2rpqs/126": -143548779,
+            "c2rpqs/234": -49196085,
+            "c2rpqs/124": -40742272
+          }
+        }
+      },
+      {
+        "control": "full-crj1-http-paired",
+        "treatment": "full-crj1-http-meeting",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 14437948,
+            "p95_ns": 703834459,
+            "p99_ns": 3069360791
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 14220152,
+            "p95_ns": 703834459,
+            "p99_ns": 3069360791
+          },
+          "min_changed": 10,
+          "min_displacement_ns": 111760423
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 54049597,
+            "p95_ns": 3813337635,
+            "p99_ns": 13574597412
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 54049597,
+            "p95_ns": 3813337635,
+            "p99_ns": 13574597412
+          },
+          "min_changed": 16,
+          "min_displacement_ns": 2263269729
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "oversized_bytes/oversized_bytes": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 9171993922,
+            "p50_ns": 976168397,
+            "p95_ns": 1820305291,
+            "p99_ns": 1820305291
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 8731742404,
+            "p50_ns": 944098466,
+            "p95_ns": 1623840567,
+            "p99_ns": 1623840567
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 9173546494,
+            "p50_ns": 976373512,
+            "p95_ns": 1820503586,
+            "p99_ns": 1820503586
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 8733016973,
+            "p50_ns": 944240555,
+            "p95_ns": 1623968878,
+            "p99_ns": 1623968878
+          },
+          "changes": {},
+          "faster": 8,
+          "slower": 1,
+          "ties": 0,
+          "largest_losses_ns": {
+            "c2rpqs/133": 7290563
+          },
+          "largest_gains_ns": {
+            "c2rpqs/127": -196464724,
+            "c2rpqs/126": -103100524,
+            "c2rpqs/124": -51864856,
+            "c2rpqs/132": -32069931,
+            "c2rpqs/129": -24708122,
+            "c2rpqs/125": -22448754,
+            "c2rpqs/123": -12961274,
+            "c2rpqs/234": -3923896
+          }
+        }
+      },
+      {
+        "control": "full-crj1-http-independent",
+        "treatment": "full-crj1-http-meeting",
+        "typed": {
+          "outside": 1202,
+          "free": 9,
+          "floor_ns": {
+            "p50_ns": 13490663,
+            "p95_ns": 733049199,
+            "p99_ns": 3193378994
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 13454283,
+            "p95_ns": 733049199,
+            "p99_ns": 3193378994
+          },
+          "min_changed": 2,
+          "min_displacement_ns": 207293669
+        },
+        "attempts": {
+          "outside": 2648,
+          "free": 10,
+          "floor_ns": {
+            "p50_ns": 51842569,
+            "p95_ns": 3804605125,
+            "p99_ns": 13531055479
+          },
+          "all_active_complete_floor_ns": {
+            "p50_ns": 51842569,
+            "p95_ns": 3804605125,
+            "p99_ns": 13531055479
+          },
+          "min_changed": 8,
+          "min_displacement_ns": 960379191
+        },
+        "selected": {
+          "selected": 10,
+          "counts": {
+            "match": 9,
+            "mismatch": 0,
+            "match_rows": 22082,
+            "match_empty": 1,
+            "left_only": 0,
+            "right_only": 0,
+            "neither": 1
+          },
+          "incomplete_status_pairs": {
+            "oversized_bytes/oversized_bytes": 1
+          },
+          "mismatch_ids": [],
+          "gained": [],
+          "lost": [],
+          "left_typed_clock": {
+            "n": 9,
+            "sum_ns": 9070104015,
+            "p50_ns": 911896732,
+            "p95_ns": 1677823047,
+            "p99_ns": 1677823047
+          },
+          "right_typed_clock": {
+            "n": 9,
+            "sum_ns": 8731742404,
+            "p50_ns": 944098466,
+            "p95_ns": 1623840567,
+            "p99_ns": 1623840567
+          },
+          "left_wall": {
+            "n": 9,
+            "sum_ns": 9071452325,
+            "p50_ns": 912025447,
+            "p95_ns": 1677976456,
+            "p99_ns": 1677976456
+          },
+          "right_wall": {
+            "n": 9,
+            "sum_ns": 8733016973,
+            "p50_ns": 944240555,
+            "p95_ns": 1623968878,
+            "p99_ns": 1623968878
+          },
+          "changes": {},
+          "faster": 7,
+          "slower": 2,
+          "ties": 0,
+          "largest_losses_ns": {
+            "c2rpqs/132": 36171550,
+            "c2rpqs/123": 18919239
+          },
+          "largest_gains_ns": {
+            "c2rpqs/126": -138855913,
+            "c2rpqs/125": -89826218,
+            "c2rpqs/127": -53982480,
+            "c2rpqs/234": -42648103,
+            "c2rpqs/124": -36125924,
+            "c2rpqs/133": -27319651,
+            "c2rpqs/129": -4694111
+          }
+        }
+      }
+    ]
+  }
+}

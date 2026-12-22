@@ -220,5 +220,5 @@ Four scheduled passes per arm repeat fifteen assignments per interface. The HTTP
 | [system-sp2-v1/factorial.json](../../bench/results/system-sp2-v1/factorial.json) | `f57f3a51b435984f90f5bc18cdc05e1f02092f2ff5da660b27fbe15a5a744be7` |
 | [system-sp2-v1/requests.json](../../bench/results/system-sp2-v1/requests.json) | `7ce6611f8a6bfe5003a8363a88d83bb511430ccb4ae84b4f7c3456d168c9ad9c` |
 | [system-sp2-v1/comparison.json](../../bench/results/system-sp2-v1/comparison.json) | `68e7f3e0078e87b788f5ca741b121bbc5499feec7cdf407fb8bdaa2f33cae39d` |
-| [crj-corpus/summary.json](../../bench/results/crj-corpus/summary.json) | `191d167caef037a8154edad714b489801d9bdba1288aa7edb9e6b06193e96f4d` |
+| [crj-corpus/summary.json](../../bench/results/crj-corpus/summary.json) | `0a6b3166f0e691b6ba06a88d427ccbc7ca7e1aaae7f5a4809f7dd851789eb7d6` |
 | [crj-corpus/extensions/summary.json](../../bench/results/crj-corpus/extensions/summary.json) | `ed28c5d839de0f16b9eb11f3cd8126e6cba7167306fdb05d74b4e10d67d49b71` |
