@@ -136,3 +136,65 @@ class LocalAlphabet(unittest.TestCase):
             widths=[len({p for _,p,_ in strip}) for strip in frames]
             self.assertEqual(len(widths),128)
             self.assertEqual(set(widths),{8 if name in ('rankmix','densemix') else 1})
+
+    def test_archives_and_projected_controls(self):
+        from collections import Counter
+        from pathlib import Path
+        import axis_panel
+        root=Path(__file__).resolve().parent/"evidence"
+        counts=Counter()
+        comparison=Counter()
+        summaries={}
+        for k,tags in ((30,("rounded",)),(73,("rankgap",)),
+                       (128,("witness","real","skew","wide")),
+                       (129,("boundary","interleave")),(249,("challenge",)),
+                       (256,("ranks","excess","real","skew","wide"))):
+            for tag in tags:
+                def path(mode):
+                    return root/f"inline-{tag}-{k}-{mode}-v49.jsonl.gz"
+
+                for key,mode in {"z":"MinBytes",**inline.MODES}.items():
+                    header=next(axis_panel.records(path(key)))
+                    self.assertEqual((header["revision"],header["binary"]),
+                                     ("e1f453e32bc6eca9b8fbc3436a0ee935ee96f0d2",
+                                      "11b7701860eeeeed5bfa373ec2e13619e3cd83aeb0e9627f084592338794a191"))
+                    self.assertEqual(header["compression"],mode)
+                    counts["ledgers"]+=1
+                    for rec in axis_panel.replay(path(key)):
+                        counts["archives"]+=1
+                        name=(rec["case"],k,key,rec["layout"])
+                        self.assertNotIn(name,summaries)
+                        summaries[name]=rec
+                for old,new in (("z","l"),("z","e"),("z","b"),("l","b"),("e","b")):
+                    paired=inline.compare(axis_panel.records(path(old)),axis_panel.records(path(new)))
+                    counts[old+new]+=sum(section["build"]["attempts"] for section in paired.values())
+                    for arm,section in paired.items():
+                        self.assertEqual(section["scan"]["requests"],section["scan_physical"]["requests"])
+                        self.assertEqual(section["peek"]["requests"],section["peek_physical"]["requests"])
+                        self.assertFalse(section["scan_physical"]["more_file_read_bytes"])
+                        self.assertFalse(section["scan_physical"]["more_file_seeks"])
+                        if (old,new,arm)==("z","b","occurstrict"):
+                            comparison.update(section["peek_physical"])
+                        if arm=="occurrences":
+                            self.assertFalse(section["peek_physical"]["more_bytes"])
+                            self.assertFalse(section["peek_physical"]["more_seeks"])
+                if tag not in ("rankgap","ranks"):
+                    old=root/f"minimum-{tag}-{k}-z-v48.jsonl.gz"
+                    def archives(source):
+                        for row in axis_panel.records(source):
+                            if row.get("task")=="build":
+                                yield row["case"],row["layout"],row["image_sha256"]
+                    for x,y in zip(archives(old),archives(path("z")),strict=True):
+                        self.assertEqual(x,y)
+                        counts["old"]+=1
+        self.assertEqual(counts,Counter(ledgers=56,archives=297,zl=54,ze=54,zb=135,
+                                        lb=54,eb=54,old=100))
+        self.assertEqual((comparison["requests"],comparison["less_bytes"],comparison["more_bytes"],
+                          comparison["rejected_losses"],comparison["extra_bytes"]),
+                         (3240,2297,337,337,431327))
+        for case,k,gain in (("rankgroups",256,24),("rankmirror",256,24),
+                            ("rankdense",256,0),("rankgap",73,6),("rankpatch",73,3)):
+            a,b=[summaries[case,k,key,"occurrences"] for key in ("l","b")]
+            self.assertEqual(a["bytes"]-b["bytes"],gain*128)
+            self.assertEqual(b["inline_carriers"],128 if gain else 0)
+            self.assertEqual(b["inline_unlinked"],128 if k==73 else 0)
