@@ -88,3 +88,17 @@ class Ordered(unittest.TestCase):
         case = next(iter(packet["panels"].values()))
         with self.assertRaises(ValueError):
             replay.trail.decode(case + [case[0]])
+
+    def test_packing_direction_and_joint_costs(self):
+        a = deepcopy(self.row)
+        a.update(search=dict(pairs=7), selection=dict(extra_peak=10))
+        b = deepcopy(a)
+        b["search"]["pairs"] += 3
+        b["selection"]["extra_peak"] -= 1
+        self.assertEqual(replay.isolate(a, b, "packing"),
+                         dict(fewer_visits=0, more_visits=1, saved_pairs=-3, smaller=0,
+                              larger_selection=0, smaller_selection=1, tradeoff=0))
+        a["tables"]["peak_bytes"] -= 1
+        self.assertEqual(replay.isolate(b, a, "packing"),
+                         dict(fewer_visits=1, more_visits=0, saved_pairs=3, smaller=1,
+                              larger_selection=1, smaller_selection=0, tradeoff=1))

@@ -127,6 +127,12 @@ jobs:
           python3 -B -m unittest discover -s bench/vldb/unified/trial -p 'test_roles_guard.py'
           python3 -B -m unittest docs.vldb.test_role_fold docs.vldb.test_role_fold_native
           python3 -B -m docs.vldb.role_fold_native "$d/role-recovery-v9" --manifest "$index" | cmp - "$d/role-prefix-panels/fold-audit.json"
+      - name: Check ordered witness scans and all 6,624 rank masks
+        run: |
+          d=bench/results
+          index=e0b3859359522f631191c78e77fa2450f079b1b67b4743241ce63f3b27f0de52
+          python3 -B -m unittest docs.vldb.test_role_{leaders,overlap,popcount,rank_native,threshold}
+          python3 -B -m docs.vldb.role_rank_native "$d/role-recovery-v10" --manifest "$index" | cmp - "$d/role-prefix-panels/rank-audit.json"
       - name: Replay independently answered operation packets
         run: python3 -B -m unittest bench.vldb.unified.panels.test_positive
       - name: Audit each captured start and replay the exploratory frontiers

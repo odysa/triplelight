@@ -207,8 +207,12 @@ def isolate(first, second, effect):
         require(b["tables"][k] <= a["tables"][k], "charged a new table")
     require(b["history"]["table_transient_bytes"] <= a["history"]["table_transient_bytes"],
             "new table growth")
-    return Counter(fewer_visits=int("search.pairs" in diff), smaller=int("tables.peak_bytes" in diff),
-                   larger_selection=int("selection.extra_peak" in diff))
+    saved = a["search"]["pairs"] - b["search"]["pairs"]
+    extra = b["selection"]["extra_peak"] - a["selection"]["extra_peak"]
+    smaller = "tables.peak_bytes" in diff
+    return Counter(fewer_visits=int(saved > 0), more_visits=int(saved < 0), saved_pairs=saved,
+                   smaller=int(smaller), larger_selection=int(extra > 0),
+                   smaller_selection=int(extra < 0), tradeoff=int(smaller and extra > 0))
 
 
 def compare(collected):

@@ -166,3 +166,25 @@ binary and drivers, verifies every completed attempt available
 there, and reports an incomplete experiment even if all expected
 trials have appeared. The public mode checks the compressed
 inventory and allows no missing rows.
+
+## Measured tradeoffs
+
+All 6,624 trials from the [measured revision](https://github.com/odysa/triplelight/commit/eec45222a686a01d05a115c5eaa3a888908fd7d0)
+passed the independent [audit](../../bench/results/role-prefix-panels/rank-audit.json).
+Use `ARCHIVE=bench/results/role-recovery-v10` and
+`INDEX_SHA256=e0b3859359522f631191c78e77fa2450f079b1b67b4743241ce63f3b27f0de52`
+for the complete command above.
+
+On 552 matched oldest-first Meeting runs, Leaders reduced occupied
+discovery-table peaks in 488 and increased the selection component
+peak in 536. All 488 table reductions coincided with higher selection
+peaks. The component maxima can occur at different times. Subtracting
+them would give an invalid estimate of net memory savings. Pair visits
+fell by 176 over 35 runs and stayed constant on 517.
+
+On the 312 ordinary Meeting runs, reversing the witness list reduced
+total probes from 4,933,388 to 4,502,968 under either representation.
+Each direction won 24 times and 264 runs tied. All 240 supplemental
+comparisons tied. This is a skew-sensitive aggregate saving. It gives
+no per-query dominance or wall-time guarantee. Search schedules and
+weighted answers passed the same exact checks in both directions.

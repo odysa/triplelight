@@ -1,0 +1,295 @@
+{
+  "attempts": 6624,
+  "complete": true,
+  "contrasts": {
+    "extras": {
+      "combined-oldest/combined-newest": {
+        "n": 240,
+        "newest_lower": 0,
+        "oldest_lower": 0,
+        "tied": 240
+      },
+      "combined-oldest/leaders-oldest": {
+        "fewer_visits": 15,
+        "larger_selection": 224,
+        "more_visits": 0,
+        "n": 240,
+        "saved_pairs": 60,
+        "smaller": 176,
+        "smaller_selection": 0,
+        "tradeoff": 176
+      },
+      "leaders-oldest/leaders-newest": {
+        "n": 240,
+        "newest_lower": 0,
+        "oldest_lower": 0,
+        "tied": 240
+      },
+      "leaders/leaders-oldest": {
+        "n": 240,
+        "records": 196
+      },
+      "mask/leaders": {
+        "changed": 78,
+        "n": 960
+      }
+    },
+    "panels": {
+      "combined-oldest/combined-newest": {
+        "n": 312,
+        "newest_lower": 24,
+        "oldest_lower": 24,
+        "tied": 264
+      },
+      "combined-oldest/leaders-oldest": {
+        "fewer_visits": 20,
+        "larger_selection": 312,
+        "more_visits": 0,
+        "n": 312,
+        "saved_pairs": 116,
+        "smaller": 312,
+        "smaller_selection": 0,
+        "tradeoff": 312
+      },
+      "leaders-oldest/leaders-newest": {
+        "n": 312,
+        "newest_lower": 24,
+        "oldest_lower": 24,
+        "tied": 264
+      },
+      "leaders/leaders-oldest": {
+        "n": 312,
+        "records": 312
+      },
+      "mask/leaders": {
+        "changed": 282,
+        "n": 1248
+      }
+    }
+  },
+  "forecast": "7b9bdfe0ca5f67a28beaa4a76cca62bc4387b1bb",
+  "groups": {
+    "extras": {
+      "combined-newest": {
+        "aliases": 0,
+        "capacity": 24,
+        "checks": 6654,
+        "credited": 12,
+        "events": 2486380,
+        "hits": 16,
+        "identities": 4,
+        "n": 240,
+        "pairs": 83471,
+        "probes": 892264,
+        "pushes": 893774,
+        "rejected": 1998477,
+        "rows": 8,
+        "slots": 1040,
+        "tested": 2074878,
+        "wide": 0
+      },
+      "combined-oldest": {
+        "aliases": 0,
+        "capacity": 24,
+        "checks": 6654,
+        "credited": 12,
+        "events": 2486380,
+        "hits": 16,
+        "identities": 4,
+        "n": 240,
+        "pairs": 83471,
+        "probes": 892264,
+        "pushes": 893774,
+        "rejected": 1998477,
+        "rows": 8,
+        "slots": 1040,
+        "tested": 2074878,
+        "wide": 0
+      },
+      "leaders": {
+        "aliases": 9778,
+        "capacity": 142,
+        "checks": 23561,
+        "credited": 101,
+        "events": 11222217,
+        "hits": 118,
+        "identities": 42,
+        "n": 960,
+        "pairs": 328619,
+        "probes": 892264,
+        "pushes": 0,
+        "rejected": 8470230,
+        "rows": 137,
+        "slots": 9451,
+        "tested": 9045280,
+        "wide": 16
+      },
+      "leaders-newest": {
+        "aliases": 2579,
+        "capacity": 44,
+        "checks": 6654,
+        "credited": 32,
+        "events": 2486380,
+        "hits": 36,
+        "identities": 14,
+        "n": 240,
+        "pairs": 83411,
+        "probes": 892264,
+        "pushes": 893774,
+        "rejected": 1998477,
+        "rows": 28,
+        "slots": 1110,
+        "tested": 2074878,
+        "wide": 4
+      },
+      "leaders-oldest": {
+        "aliases": 2579,
+        "capacity": 44,
+        "checks": 6654,
+        "credited": 32,
+        "events": 2486380,
+        "hits": 36,
+        "identities": 14,
+        "n": 240,
+        "pairs": 83411,
+        "probes": 892264,
+        "pushes": 893774,
+        "rejected": 1998477,
+        "rows": 28,
+        "slots": 1110,
+        "tested": 2074878,
+        "wide": 4
+      },
+      "mask": {
+        "aliases": 0,
+        "capacity": 142,
+        "checks": 23561,
+        "credited": 101,
+        "events": 11222217,
+        "hits": 118,
+        "identities": 42,
+        "n": 960,
+        "pairs": 328619,
+        "probes": 892264,
+        "pushes": 0,
+        "rejected": 8470230,
+        "rows": 137,
+        "slots": 9451,
+        "tested": 9045280,
+        "wide": 16
+      }
+    },
+    "panels": {
+      "combined-newest": {
+        "aliases": 0,
+        "capacity": 11364,
+        "checks": 9262,
+        "credited": 3286,
+        "events": 15398096,
+        "hits": 4308,
+        "identities": 0,
+        "n": 312,
+        "pairs": 30888,
+        "probes": 4502968,
+        "pushes": 2781532,
+        "rejected": 14266692,
+        "rows": 3756,
+        "slots": 45516,
+        "tested": 14330550,
+        "wide": 0
+      },
+      "combined-oldest": {
+        "aliases": 0,
+        "capacity": 11364,
+        "checks": 9262,
+        "credited": 3286,
+        "events": 15398096,
+        "hits": 4308,
+        "identities": 0,
+        "n": 312,
+        "pairs": 30888,
+        "probes": 4933388,
+        "pushes": 2781532,
+        "rejected": 14266692,
+        "rows": 3756,
+        "slots": 45516,
+        "tested": 14330550,
+        "wide": 0
+      },
+      "leaders": {
+        "aliases": 1783338,
+        "capacity": 13672,
+        "checks": 24268,
+        "credited": 10908,
+        "events": 859395126,
+        "hits": 13672,
+        "identities": 0,
+        "n": 1248,
+        "pairs": 153968,
+        "probes": 4711026,
+        "pushes": 0,
+        "rejected": 778468736,
+        "rows": 11872,
+        "slots": 151648,
+        "tested": 780994170,
+        "wide": 0
+      },
+      "leaders-newest": {
+        "aliases": 93172,
+        "capacity": 4340,
+        "checks": 9262,
+        "credited": 3306,
+        "events": 15398096,
+        "hits": 4340,
+        "identities": 0,
+        "n": 312,
+        "pairs": 30772,
+        "probes": 4502968,
+        "pushes": 2781532,
+        "rejected": 14174748,
+        "rows": 3788,
+        "slots": 45632,
+        "tested": 14330550,
+        "wide": 0
+      },
+      "leaders-oldest": {
+        "aliases": 93172,
+        "capacity": 4340,
+        "checks": 9262,
+        "credited": 3306,
+        "events": 15398096,
+        "hits": 4340,
+        "identities": 0,
+        "n": 312,
+        "pairs": 30772,
+        "probes": 4933388,
+        "pushes": 2781532,
+        "rejected": 14174748,
+        "rows": 3788,
+        "slots": 45632,
+        "tested": 14330550,
+        "wide": 0
+      },
+      "mask": {
+        "aliases": 0,
+        "capacity": 13672,
+        "checks": 24268,
+        "credited": 10908,
+        "events": 859395126,
+        "hits": 13672,
+        "identities": 0,
+        "n": 1248,
+        "pairs": 153968,
+        "probes": 4673149,
+        "pushes": 0,
+        "rejected": 780229384,
+        "rows": 11872,
+        "slots": 151648,
+        "tested": 780994170,
+        "wide": 0
+      }
+    }
+  },
+  "register": "95f4610834f81b49f489eb0250aff9459f6d56e6",
+  "source": "eec45222a686a01d05a115c5eaa3a888908fd7d0"
+}
