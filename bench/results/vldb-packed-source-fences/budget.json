@@ -1,0 +1,2170 @@
+{
+  "basis": "f09dd8752fefc1dc586475531620cb7b45f562733f61e0cd2df01f3fdedb0dbe",
+  "budget": 589048,
+  "cohort": {
+    "balanced": 107,
+    "short_or_missing": 76,
+    "skew": 248,
+    "tested": 431
+  },
+  "subsets": {
+    "cases": 248,
+    "cells": [
+      {
+        "competing": 0,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": null,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 6171,
+        "granted_bytes": [
+          112793290,
+          114091171
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 8192,
+        "granted_bytes": [
+          112793290,
+          114091171
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 16384,
+        "granted_bytes": [
+          112793290,
+          114091171
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 32768,
+        "granted_bytes": [
+          112793290,
+          114091171
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 65536,
+        "granted_bytes": [
+          112793290,
+          114091171
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 131072,
+        "granted_bytes": [
+          112793290,
+          114091171
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 196608,
+        "granted_bytes": [
+          112793290,
+          114091171
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 229376,
+        "granted_bytes": [
+          112793290,
+          114091171
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 245760,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 262144,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": null,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          18,
+          18
+        ],
+        "floor": 6171,
+        "granted_bytes": [
+          108893898,
+          110191779
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          18,
+          18
+        ],
+        "floor": 8192,
+        "granted_bytes": [
+          108893898,
+          110191779
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          18,
+          18
+        ],
+        "floor": 16384,
+        "granted_bytes": [
+          108893898,
+          110191779
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          18,
+          18
+        ],
+        "floor": 32768,
+        "granted_bytes": [
+          108893898,
+          110191779
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          18,
+          18
+        ],
+        "floor": 65536,
+        "granted_bytes": [
+          108893898,
+          110191779
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          18,
+          18
+        ],
+        "floor": 131072,
+        "granted_bytes": [
+          108893898,
+          110191779
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          18,
+          18
+        ],
+        "floor": 196608,
+        "granted_bytes": [
+          108893898,
+          110191779
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 229376,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 245760,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 262144,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": null,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          39,
+          39
+        ],
+        "floor": 6171,
+        "granted_bytes": [
+          104994506,
+          106292387
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          39,
+          39
+        ],
+        "floor": 8192,
+        "granted_bytes": [
+          104994506,
+          106292387
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          39,
+          39
+        ],
+        "floor": 16384,
+        "granted_bytes": [
+          104994506,
+          106292387
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          39,
+          39
+        ],
+        "floor": 32768,
+        "granted_bytes": [
+          104994506,
+          106292387
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          39,
+          39
+        ],
+        "floor": 65536,
+        "granted_bytes": [
+          104994506,
+          106292387
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          39,
+          39
+        ],
+        "floor": 131072,
+        "granted_bytes": [
+          104994506,
+          106292387
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 196608,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 229376,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 245760,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 262144,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": null,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          112,
+          112
+        ],
+        "floor": 6171,
+        "granted_bytes": [
+          97195722,
+          98493603
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          112,
+          112
+        ],
+        "floor": 8192,
+        "granted_bytes": [
+          97195722,
+          98493603
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          112,
+          112
+        ],
+        "floor": 16384,
+        "granted_bytes": [
+          97195722,
+          98493603
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          112,
+          112
+        ],
+        "floor": 32768,
+        "granted_bytes": [
+          97195722,
+          98493603
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          112,
+          112
+        ],
+        "floor": 65536,
+        "granted_bytes": [
+          97195722,
+          98493603
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 131072,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 196608,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 229376,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 245760,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 262144,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": null,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          478,
+          478
+        ],
+        "floor": 6171,
+        "granted_bytes": [
+          89396938,
+          90694819
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          478,
+          478
+        ],
+        "floor": 8192,
+        "granted_bytes": [
+          89396938,
+          90694819
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          478,
+          478
+        ],
+        "floor": 16384,
+        "granted_bytes": [
+          89396938,
+          90694819
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          478,
+          478
+        ],
+        "floor": 32768,
+        "granted_bytes": [
+          89396938,
+          90694819
+        ],
+        "states": {
+          "full": 129,
+          "trimmed": 119
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 65536,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 131072,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 196608,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 229376,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 245760,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 262144,
+        "granted_bytes": [
+          42696578,
+          43994459
+        ],
+        "states": {
+          "decline": 119,
+          "full": 129
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": null,
+        "granted_bytes": [
+          5720619,
+          6691969
+        ],
+        "states": {
+          "decline": 217,
+          "full": 27,
+          "uncertain": 4
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 6171,
+        "granted_bytes": [
+          5720619,
+          6691969
+        ],
+        "states": {
+          "decline": 217,
+          "full": 27,
+          "uncertain": 4
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 8192,
+        "granted_bytes": [
+          5720619,
+          6691969
+        ],
+        "states": {
+          "decline": 217,
+          "full": 27,
+          "uncertain": 4
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 16384,
+        "granted_bytes": [
+          5720619,
+          6691969
+        ],
+        "states": {
+          "decline": 217,
+          "full": 27,
+          "uncertain": 4
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 32768,
+        "granted_bytes": [
+          5720619,
+          6691969
+        ],
+        "states": {
+          "decline": 217,
+          "full": 27,
+          "uncertain": 4
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 65536,
+        "granted_bytes": [
+          5720619,
+          6691969
+        ],
+        "states": {
+          "decline": 217,
+          "full": 27,
+          "uncertain": 4
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 131072,
+        "granted_bytes": [
+          5720619,
+          6691969
+        ],
+        "states": {
+          "decline": 217,
+          "full": 27,
+          "uncertain": 4
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 196608,
+        "granted_bytes": [
+          5720619,
+          6691969
+        ],
+        "states": {
+          "decline": 217,
+          "full": 27,
+          "uncertain": 4
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 229376,
+        "granted_bytes": [
+          5720619,
+          6691969
+        ],
+        "states": {
+          "decline": 217,
+          "full": 27,
+          "uncertain": 4
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 245760,
+        "granted_bytes": [
+          5720619,
+          6691969
+        ],
+        "states": {
+          "decline": 217,
+          "full": 27,
+          "uncertain": 4
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 262144,
+        "granted_bytes": [
+          5720619,
+          6691969
+        ],
+        "states": {
+          "decline": 217,
+          "full": 27,
+          "uncertain": 4
+        }
+      }
+    ],
+    "fixed": 215,
+    "full_grouped_calls": [
+      312,
+      312
+    ],
+    "max_workspace": 610304,
+    "records_sha256": "3280d2d7f85ff4750a3a5862e215abbe0547ddd77c468382fd80512c27e68f81",
+    "trailing_retry_upper": 248
+  },
+  "whole": {
+    "cases": 170,
+    "cells": [
+      {
+        "competing": 0,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": null,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 6171,
+        "granted_bytes": [
+          72780772,
+          73988155
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 8192,
+        "granted_bytes": [
+          72780772,
+          73988155
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 16384,
+        "granted_bytes": [
+          72780772,
+          73988155
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 32768,
+        "granted_bytes": [
+          72780772,
+          73988155
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 65536,
+        "granted_bytes": [
+          72780772,
+          73988155
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 131072,
+        "granted_bytes": [
+          72780772,
+          73988155
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 196608,
+        "granted_bytes": [
+          72780772,
+          73988155
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          2,
+          2
+        ],
+        "floor": 229376,
+        "granted_bytes": [
+          72780772,
+          73988155
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 245760,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 0,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 262144,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": null,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          12,
+          12
+        ],
+        "floor": 6171,
+        "granted_bytes": [
+          70650852,
+          71858235
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          12,
+          12
+        ],
+        "floor": 8192,
+        "granted_bytes": [
+          70650852,
+          71858235
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          12,
+          12
+        ],
+        "floor": 16384,
+        "granted_bytes": [
+          70650852,
+          71858235
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          12,
+          12
+        ],
+        "floor": 32768,
+        "granted_bytes": [
+          70650852,
+          71858235
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          12,
+          12
+        ],
+        "floor": 65536,
+        "granted_bytes": [
+          70650852,
+          71858235
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          12,
+          12
+        ],
+        "floor": 131072,
+        "granted_bytes": [
+          70650852,
+          71858235
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          12,
+          12
+        ],
+        "floor": 196608,
+        "granted_bytes": [
+          70650852,
+          71858235
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 229376,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 245760,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 32768,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 262144,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": null,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          29,
+          29
+        ],
+        "floor": 6171,
+        "granted_bytes": [
+          68520932,
+          69728315
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          29,
+          29
+        ],
+        "floor": 8192,
+        "granted_bytes": [
+          68520932,
+          69728315
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          29,
+          29
+        ],
+        "floor": 16384,
+        "granted_bytes": [
+          68520932,
+          69728315
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          29,
+          29
+        ],
+        "floor": 32768,
+        "granted_bytes": [
+          68520932,
+          69728315
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          29,
+          29
+        ],
+        "floor": 65536,
+        "granted_bytes": [
+          68520932,
+          69728315
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          29,
+          29
+        ],
+        "floor": 131072,
+        "granted_bytes": [
+          68520932,
+          69728315
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 196608,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 229376,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 245760,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 65536,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 262144,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": null,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          80,
+          80
+        ],
+        "floor": 6171,
+        "granted_bytes": [
+          64261092,
+          65468475
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          80,
+          80
+        ],
+        "floor": 8192,
+        "granted_bytes": [
+          64261092,
+          65468475
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          80,
+          80
+        ],
+        "floor": 16384,
+        "granted_bytes": [
+          64261092,
+          65468475
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          80,
+          80
+        ],
+        "floor": 32768,
+        "granted_bytes": [
+          64261092,
+          65468475
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          80,
+          80
+        ],
+        "floor": 65536,
+        "granted_bytes": [
+          64261092,
+          65468475
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 131072,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 196608,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 229376,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 245760,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 131072,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 262144,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": null,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          328,
+          328
+        ],
+        "floor": 6171,
+        "granted_bytes": [
+          60001252,
+          61208635
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          328,
+          328
+        ],
+        "floor": 8192,
+        "granted_bytes": [
+          60001252,
+          61208635
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          328,
+          328
+        ],
+        "floor": 16384,
+        "granted_bytes": [
+          60001252,
+          61208635
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          328,
+          328
+        ],
+        "floor": 32768,
+        "granted_bytes": [
+          60001252,
+          61208635
+        ],
+        "states": {
+          "full": 105,
+          "trimmed": 65
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 65536,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 131072,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 196608,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 229376,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 245760,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 196608,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 262144,
+        "granted_bytes": [
+          34492652,
+          35700035
+        ],
+        "states": {
+          "decline": 65,
+          "full": 105
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": null,
+        "granted_bytes": [
+          4714895,
+          5638949
+        ],
+        "states": {
+          "decline": 144,
+          "full": 23,
+          "uncertain": 3
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 6171,
+        "granted_bytes": [
+          4714895,
+          5638949
+        ],
+        "states": {
+          "decline": 144,
+          "full": 23,
+          "uncertain": 3
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 8192,
+        "granted_bytes": [
+          4714895,
+          5638949
+        ],
+        "states": {
+          "decline": 144,
+          "full": 23,
+          "uncertain": 3
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 16384,
+        "granted_bytes": [
+          4714895,
+          5638949
+        ],
+        "states": {
+          "decline": 144,
+          "full": 23,
+          "uncertain": 3
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 32768,
+        "granted_bytes": [
+          4714895,
+          5638949
+        ],
+        "states": {
+          "decline": 144,
+          "full": 23,
+          "uncertain": 3
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 65536,
+        "granted_bytes": [
+          4714895,
+          5638949
+        ],
+        "states": {
+          "decline": 144,
+          "full": 23,
+          "uncertain": 3
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 131072,
+        "granted_bytes": [
+          4714895,
+          5638949
+        ],
+        "states": {
+          "decline": 144,
+          "full": 23,
+          "uncertain": 3
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 196608,
+        "granted_bytes": [
+          4714895,
+          5638949
+        ],
+        "states": {
+          "decline": 144,
+          "full": 23,
+          "uncertain": 3
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 229376,
+        "granted_bytes": [
+          4714895,
+          5638949
+        ],
+        "states": {
+          "decline": 144,
+          "full": 23,
+          "uncertain": 3
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 245760,
+        "granted_bytes": [
+          4714895,
+          5638949
+        ],
+        "states": {
+          "decline": 144,
+          "full": 23,
+          "uncertain": 3
+        }
+      },
+      {
+        "competing": 262144,
+        "extra_calls": [
+          0,
+          0
+        ],
+        "floor": 262144,
+        "granted_bytes": [
+          4714895,
+          5638949
+        ],
+        "states": {
+          "decline": 144,
+          "full": 23,
+          "uncertain": 3
+        }
+      }
+    ],
+    "fixed": 142,
+    "full_grouped_calls": [
+      218,
+      218
+    ],
+    "max_workspace": 610304,
+    "records_sha256": "1327eef301cb77e18c067d1ab7cd754d8e55ba11d79567757279b4e08d296ebd",
+    "trailing_retry_upper": 170
+  }
+}
