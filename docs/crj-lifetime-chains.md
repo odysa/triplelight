@@ -21,6 +21,11 @@ corner with all other last-row and last-column cells present still
 admits a factor two with quotes, with no virtual dummy payments or
 delayed physical refunds.
 
+For an arbitrary [partial matching of omissions](crj-lifetime-holes.md),
+at most two extra terminal events need separate handling. An exact
+offline budget test then depends only on the charged records once
+the omissions and incidences have been indexed.
+
 ```mermaid
 flowchart LR
     subgraph Before
