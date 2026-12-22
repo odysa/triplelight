@@ -10,6 +10,7 @@ on:
       - "bench/results/role-prefix-*/**"
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-orders/**"
+      - "bench/results/unified-order-extend/**"
       - ".github/workflows/unified.yml"
   push:
     branches: [main]
@@ -21,6 +22,7 @@ on:
       - "bench/results/role-prefix-*/**"
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-orders/**"
+      - "bench/results/unified-order-extend/**"
       - ".github/workflows/unified.yml"
 
 concurrency:
@@ -73,6 +75,8 @@ jobs:
           bash -n trial/order_build.sh
           bash -n ../../results/unified-orders/wd2-orders-vm
           (cd ../../results/unified-orders && sha256sum -c freeze)
+          bash -n ../../results/unified-order-extend/wd2-extend-vm
+          (cd ../../results/unified-order-extend && sha256sum -c freeze)
       - name: Replay grouping builds and matched dictionary transitions
         run: |
           python3 -B -m unittest docs.vldb.test_role_components
