@@ -1,0 +1,806 @@
+{
+  "capture": "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5",
+  "diagnostic": {
+    "all_debit": 3699088569,
+    "assigned": 481,
+    "attempts": 558,
+    "completed_debit": 2613899130,
+    "statuses": {
+      "count": 408,
+      "cycle": 3,
+      "nested": 2,
+      "no_seed": 3,
+      "searches": 1,
+      "timeout": 141
+    }
+  },
+  "failed_debit": 1501141892,
+  "format": "wd-product-pair-ledger-v1",
+  "measured": {
+    "eligible": {
+      "after_closure": 51,
+      "aliases": 0,
+      "all_private": 17,
+      "avoidable": 112,
+      "competing": 20,
+      "controls": 0,
+      "earlier": 0,
+      "eligible": 1905,
+      "excluded_width": 49,
+      "fixed": 0,
+      "fixed_successes": 472,
+      "forced": 1743,
+      "groups": 1382,
+      "observations": 2377,
+      "positive_pairs": 46,
+      "price": 1743,
+      "single_star": 17,
+      "states": 84,
+      "targets": 1905
+    },
+    "inputs": {
+      "catalog": 1954,
+      "observed": 2377,
+      "positive": 1858,
+      "scaled": 0,
+      "sum": 49,
+      "unsupported": 374
+    },
+    "observed_demand": 1905,
+    "policies": {
+      "endpoint_ties": {
+        "draws": [
+          827,
+          39
+        ],
+        "price": [
+          19726,
+          11
+        ],
+        "requests": [
+          19726,
+          11
+        ],
+        "total_price": [
+          19726,
+          11
+        ]
+      },
+      "label_ties": {
+        "draws": [
+          297,
+          14
+        ],
+        "price": [
+          84283,
+          47
+        ],
+        "requests": [
+          84283,
+          47
+        ],
+        "total_price": [
+          84283,
+          47
+        ]
+      },
+      "minimal": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1794,
+          1
+        ],
+        "requests": [
+          1794,
+          1
+        ],
+        "total_price": [
+          1794,
+          1
+        ]
+      },
+      "order": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1794,
+          1
+        ],
+        "requests": [
+          1794,
+          1
+        ],
+        "total_price": [
+          1794,
+          1
+        ]
+      },
+      "price_optimal": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1793,
+          1
+        ],
+        "requests": [
+          1793,
+          1
+        ],
+        "total_price": [
+          1793,
+          1
+        ]
+      },
+      "priority": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1794,
+          1
+        ],
+        "requests": [
+          1794,
+          1
+        ],
+        "total_price": [
+          1794,
+          1
+        ]
+      },
+      "unary_first": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1793,
+          1
+        ],
+        "requests": [
+          1793,
+          1
+        ],
+        "total_price": [
+          1793,
+          1
+        ]
+      },
+      "uniform_pairs": {
+        "draws": [
+          83,
+          4
+        ],
+        "price": [
+          7173,
+          4
+        ],
+        "requests": [
+          7173,
+          4
+        ],
+        "total_price": [
+          7173,
+          4
+        ]
+      },
+      "unit_optimal": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1793,
+          1
+        ],
+        "requests": [
+          1793,
+          1
+        ],
+        "total_price": [
+          1793,
+          1
+        ]
+      }
+    },
+    "responses_sha256": "d5b754219973397195e9053700fcff41b3223348747cf5a7486b5f7e3eeecb1f",
+    "stages_sha256": "1b871c1e760598e9ed5d2ff7c1883d741e105087824506b1888347d7b5a9805c"
+  },
+  "retained": {
+    "eligible": {
+      "after_closure": 12,
+      "aliases": 0,
+      "all_private": 2,
+      "avoidable": 13,
+      "competing": 4,
+      "controls": 24,
+      "earlier": 0,
+      "eligible": 350,
+      "excluded_width": 10,
+      "fixed": 1784950095,
+      "fixed_successes": 77,
+      "forced": 306,
+      "groups": 250,
+      "observations": 408,
+      "positive_pairs": 12,
+      "price": 1829423269,
+      "single_star": 2,
+      "states": 16,
+      "targets": 331
+    },
+    "inputs": {
+      "catalog": 360,
+      "observed": 408,
+      "positive": 350,
+      "scaled": 0,
+      "sum": 32,
+      "unsupported": 16
+    },
+    "observed_demand": 1914138474,
+    "policies": {
+      "endpoint_ties": {
+        "draws": [
+          4,
+          1
+        ],
+        "price": [
+          1859999678,
+          1
+        ],
+        "requests": [
+          318,
+          1
+        ],
+        "total_price": [
+          3644949773,
+          1
+        ]
+      },
+      "label_ties": {
+        "draws": [
+          4,
+          1
+        ],
+        "price": [
+          1859999678,
+          1
+        ],
+        "requests": [
+          318,
+          1
+        ],
+        "total_price": [
+          3644949773,
+          1
+        ]
+      },
+      "minimal": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1859999678,
+          1
+        ],
+        "requests": [
+          318,
+          1
+        ],
+        "total_price": [
+          3644949773,
+          1
+        ]
+      },
+      "order": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1859999678,
+          1
+        ],
+        "requests": [
+          318,
+          1
+        ],
+        "total_price": [
+          3644949773,
+          1
+        ]
+      },
+      "price_optimal": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1841804010,
+          1
+        ],
+        "requests": [
+          318,
+          1
+        ],
+        "total_price": [
+          3626754105,
+          1
+        ]
+      },
+      "priority": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1861010208,
+          1
+        ],
+        "requests": [
+          318,
+          1
+        ],
+        "total_price": [
+          3645960303,
+          1
+        ]
+      },
+      "unary_first": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1859999678,
+          1
+        ],
+        "requests": [
+          318,
+          1
+        ],
+        "total_price": [
+          3644949773,
+          1
+        ]
+      },
+      "uniform_pairs": {
+        "draws": [
+          4,
+          1
+        ],
+        "price": [
+          1859999678,
+          1
+        ],
+        "requests": [
+          318,
+          1
+        ],
+        "total_price": [
+          3644949773,
+          1
+        ]
+      },
+      "unit_optimal": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1859999678,
+          1
+        ],
+        "requests": [
+          318,
+          1
+        ],
+        "total_price": [
+          3644949773,
+          1
+        ]
+      }
+    },
+    "responses_sha256": "1dec9460fe0a62f2f9e6e1ae8564940e33eabac3df0e9d0f6a1422b2bfb2c57d",
+    "stages_sha256": "ba040bda444fc2df37e9aac2b869cb44815b92616b367739d2065fc5d4804970"
+  },
+  "retained_prior": {
+    "eligible": {
+      "after_closure": 0,
+      "avoidable": 44,
+      "controls": 24,
+      "earlier": 2003,
+      "eligible": 1905,
+      "excluded_width": 49,
+      "fixed": 1793746578,
+      "fixed_successes": 84,
+      "forced": 280,
+      "groups": 231,
+      "observations": 408,
+      "price": 1712766010,
+      "targets": 324
+    },
+    "inputs": {
+      "catalog": 1954,
+      "observed": 2377,
+      "positive": 1858,
+      "scaled": 0,
+      "sum": 49,
+      "unsupported": 374
+    },
+    "observed_demand": 1905341991,
+    "policies": {
+      "endpoint_ties": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1712766010,
+          1
+        ],
+        "requests": [
+          280,
+          1
+        ],
+        "total_price": [
+          3506512588,
+          1
+        ]
+      },
+      "label_ties": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1712766010,
+          1
+        ],
+        "requests": [
+          280,
+          1
+        ],
+        "total_price": [
+          3506512588,
+          1
+        ]
+      },
+      "minimal": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1712766010,
+          1
+        ],
+        "requests": [
+          280,
+          1
+        ],
+        "total_price": [
+          3506512588,
+          1
+        ]
+      },
+      "order": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1712766010,
+          1
+        ],
+        "requests": [
+          280,
+          1
+        ],
+        "total_price": [
+          3506512588,
+          1
+        ]
+      },
+      "price_optimal": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1689238794,
+          1
+        ],
+        "requests": [
+          280,
+          1
+        ],
+        "total_price": [
+          3482985372,
+          1
+        ]
+      },
+      "priority": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1712766010,
+          1
+        ],
+        "requests": [
+          280,
+          1
+        ],
+        "total_price": [
+          3506512588,
+          1
+        ]
+      },
+      "unary_first": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1712766010,
+          1
+        ],
+        "requests": [
+          280,
+          1
+        ],
+        "total_price": [
+          3506512588,
+          1
+        ]
+      },
+      "uniform_pairs": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1712766010,
+          1
+        ],
+        "requests": [
+          280,
+          1
+        ],
+        "total_price": [
+          3506512588,
+          1
+        ]
+      },
+      "unit_optimal": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1712766010,
+          1
+        ],
+        "requests": [
+          280,
+          1
+        ],
+        "total_price": [
+          3506512588,
+          1
+        ]
+      }
+    },
+    "responses_sha256": "d5b754219973397195e9053700fcff41b3223348747cf5a7486b5f7e3eeecb1f",
+    "stages_sha256": "f6827f0fbe5355969f73c0a40eaeef4095b992587828cb49cf5797106b9b331b"
+  },
+  "selected": {
+    "eligible": {
+      "after_closure": 17,
+      "aliases": 0,
+      "all_private": 3,
+      "avoidable": 14,
+      "competing": 5,
+      "controls": 0,
+      "earlier": 0,
+      "eligible": 350,
+      "excluded_width": 10,
+      "fixed": 1778490608,
+      "fixed_successes": 58,
+      "forced": 319,
+      "groups": 262,
+      "observations": 408,
+      "positive_pairs": 16,
+      "price": 1830726083,
+      "single_star": 3,
+      "states": 26,
+      "targets": 350
+    },
+    "inputs": {
+      "catalog": 360,
+      "observed": 408,
+      "positive": 350,
+      "scaled": 0,
+      "sum": 32,
+      "unsupported": 16
+    },
+    "observed_demand": 1920597961,
+    "policies": {
+      "endpoint_ties": {
+        "draws": [
+          21,
+          4
+        ],
+        "price": [
+          1866459164,
+          1
+        ],
+        "requests": [
+          336,
+          1
+        ],
+        "total_price": [
+          3644949772,
+          1
+        ]
+      },
+      "label_ties": {
+        "draws": [
+          71,
+          14
+        ],
+        "price": [
+          1866459164,
+          1
+        ],
+        "requests": [
+          336,
+          1
+        ],
+        "total_price": [
+          3644949772,
+          1
+        ]
+      },
+      "minimal": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1866459164,
+          1
+        ],
+        "requests": [
+          336,
+          1
+        ],
+        "total_price": [
+          3644949772,
+          1
+        ]
+      },
+      "order": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1866459164,
+          1
+        ],
+        "requests": [
+          336,
+          1
+        ],
+        "total_price": [
+          3644949772,
+          1
+        ]
+      },
+      "price_optimal": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1848263496,
+          1
+        ],
+        "requests": [
+          336,
+          1
+        ],
+        "total_price": [
+          3626754104,
+          1
+        ]
+      },
+      "priority": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1867469694,
+          1
+        ],
+        "requests": [
+          336,
+          1
+        ],
+        "total_price": [
+          3645960302,
+          1
+        ]
+      },
+      "unary_first": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1866459164,
+          1
+        ],
+        "requests": [
+          336,
+          1
+        ],
+        "total_price": [
+          3644949772,
+          1
+        ]
+      },
+      "uniform_pairs": {
+        "draws": [
+          26,
+          5
+        ],
+        "price": [
+          1866459164,
+          1
+        ],
+        "requests": [
+          336,
+          1
+        ],
+        "total_price": [
+          3644949772,
+          1
+        ]
+      },
+      "unit_optimal": {
+        "draws": [
+          0,
+          1
+        ],
+        "price": [
+          1866459164,
+          1
+        ],
+        "requests": [
+          336,
+          1
+        ],
+        "total_price": [
+          3644949772,
+          1
+        ]
+      }
+    },
+    "responses_sha256": "1dec9460fe0a62f2f9e6e1ae8564940e33eabac3df0e9d0f6a1422b2bfb2c57d",
+    "stages_sha256": "0b756c6f36f3c89e5085e6766003373343e4b73dcd425a32dcd34f504bef002b"
+  },
+  "syntax_sha256": "b65c4e18a65786f752efa765c9102afc92cea6208943d0c01429dfa8fb5386c8"
+}
