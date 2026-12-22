@@ -194,7 +194,9 @@ impl RootSlots<'_> {
             return self.index.row(group, self.objects.clone(), w, &mut |x, w| {
                 let before = w.read_bytes;
                 let more = emit(x, w);
-                self.space.after(before, w, Some(more)).unwrap()
+                self.space
+                    .after(self.index, row, before, w, Some(more))
+                    .unwrap()
             });
         }
         let credit = &mut self.pages[slot / PAGE].credits[slot % PAGE];

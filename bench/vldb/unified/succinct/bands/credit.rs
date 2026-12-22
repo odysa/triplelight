@@ -346,7 +346,7 @@ impl Credit {
         let mut visit = |o, w: &mut Work| {
             let before = w.read_bytes;
             let result = emit(o, w);
-            let Some(more) = space.after(before, w, result) else {
+            let Some(more) = space.after(index, row, before, w, result) else {
                 return false;
             };
             self.served += 1;
