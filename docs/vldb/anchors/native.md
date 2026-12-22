@@ -43,7 +43,8 @@ On the native worker issue both settings for each of those 38 requests.
 Rebuild a private temporary store with the pinned loader before each
 full pass. Keep every wrong value, missing activation or unexpected
 activation on a negative control. A clean budget row alone cannot
-establish the selected operator.
+establish the selected operator. The [generated evidence](charged.md)
+checks both activation and the earlier predictions of logical work.
 
 ## Evidence and cutoffs
 

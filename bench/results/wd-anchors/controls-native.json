@@ -1,0 +1,21 @@
+{
+  "attempts": 76,
+  "cases": 22,
+  "failures": [],
+  "oracle": "87b4455a57dda4f9da9a6edd924b2232a0625772809309fdad9818570c3889d8",
+  "query_set": "ca2de7b7bed6e46ca5e324b5d514d642fa77562878b5a4dd22f14c907b66917e",
+  "signed": "90dc4153cb6a6191b4baead341287ed483c53bb1f7689efdf501feaa3c33dbd5",
+  "source": {
+    "graph": "a07e2f5587b577ad689e110f261a95825d728663b85ffcc629c7eb72ae3eb7ea",
+    "loader": {
+      "revision": "6970eab1b94a4c56be38da709698a2d6f0930c3f",
+      "sha256": "3c0990ebc4b63d1e9ae0fd407e9b875d874724e9e98f6138a7a6866ebaa50532"
+    },
+    "triples": 12,
+    "worker": {
+      "revision": "cfb075bd660f59c2de7db42e15506e0f99872125",
+      "sha256": "a5cc349978a8860e27fd83c9038dc7c553831c86c32754f6e480549761a2efdc"
+    }
+  },
+  "verified": 76
+}

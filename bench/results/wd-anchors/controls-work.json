@@ -1,0 +1,584 @@
+{
+  "arq": "0ee26dd30c7ff1f22092f6e298119aafe9fda82db25dc69bc21be43dc286444e",
+  "forecast": "84528e70fc5c616ff3691621d4bf8094d164fce6ade694b31db4519819a6cc0e",
+  "native": "727d726ee3ac7431aa170e9a367b61ef8872fa8bf8a4dd28ddf005f838117168",
+  "records": [
+    {
+      "case": "parallel",
+      "charges": {
+        "bare": 6,
+        "cells": 18,
+        "leaf_ids": 0,
+        "nonempty": 1,
+        "rows": 9,
+        "spokes": 0,
+        "witnesses": 6
+      },
+      "count": {
+        "bits": 4,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "select": {
+        "bits": 4,
+        "cells": 18,
+        "components": 2,
+        "counts": 6,
+        "keys": 12,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 12
+      }
+    },
+    {
+      "case": "positive",
+      "charges": {
+        "bare": 6,
+        "cells": 18,
+        "leaf_ids": 0,
+        "nonempty": 1,
+        "rows": 9,
+        "spokes": 0,
+        "witnesses": 6
+      },
+      "count": {
+        "bits": 4,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "select": {
+        "bits": 4,
+        "cells": 18,
+        "components": 2,
+        "counts": 6,
+        "keys": 12,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 12
+      }
+    },
+    {
+      "case": "unknown_step",
+      "charges": {
+        "bare": 4,
+        "cells": 6,
+        "leaf_ids": 0,
+        "nonempty": 1,
+        "rows": 3,
+        "spokes": 0,
+        "witnesses": 4
+      },
+      "count": {
+        "bits": 2,
+        "cells": 0,
+        "components": 2,
+        "counts": 4,
+        "keys": 4,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 4,
+        "passes": 1,
+        "witnesses": 4
+      },
+      "select": {
+        "bits": 2,
+        "cells": 6,
+        "components": 2,
+        "counts": 4,
+        "keys": 8,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 8,
+        "passes": 2,
+        "witnesses": 8
+      }
+    },
+    {
+      "case": "empty",
+      "charges": {
+        "discovery_calls": 0,
+        "empty": 1
+      },
+      "count": {
+        "bits": 0,
+        "cells": 0,
+        "components": 2,
+        "counts": 0,
+        "keys": 0,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 0,
+        "passes": 1,
+        "witnesses": 0
+      },
+      "select": {
+        "bits": 0,
+        "cells": 0,
+        "components": 2,
+        "counts": 0,
+        "keys": 0,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 0,
+        "passes": 1,
+        "witnesses": 0
+      }
+    },
+    {
+      "case": "late_empty",
+      "charges": {
+        "discovery_calls": 6,
+        "empty": 1
+      },
+      "count": {
+        "bits": 0,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 1,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "select": {
+        "bits": 0,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 1,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      }
+    },
+    {
+      "case": "reverse_prefix",
+      "charges": {
+        "bare": 6,
+        "cells": 24,
+        "leaf_ids": 0,
+        "nonempty": 1,
+        "rows": 12,
+        "spokes": 0,
+        "witnesses": 7
+      },
+      "count": {
+        "bits": 4,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 7
+      },
+      "select": {
+        "bits": 4,
+        "cells": 24,
+        "components": 2,
+        "counts": 6,
+        "keys": 12,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 14
+      }
+    },
+    {
+      "case": "reverse_closure",
+      "charges": {
+        "bare": 5,
+        "cells": 24,
+        "leaf_ids": 0,
+        "nonempty": 1,
+        "rows": 12,
+        "spokes": 0,
+        "witnesses": 7
+      },
+      "count": {
+        "bits": 4,
+        "cells": 0,
+        "components": 2,
+        "counts": 5,
+        "keys": 5,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 5,
+        "passes": 1,
+        "witnesses": 7
+      },
+      "select": {
+        "bits": 4,
+        "cells": 24,
+        "components": 2,
+        "counts": 5,
+        "keys": 10,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 10,
+        "passes": 2,
+        "witnesses": 14
+      }
+    },
+    {
+      "case": "reverse_guard",
+      "charges": {
+        "bare": 3,
+        "cells": 18,
+        "leaf_ids": 0,
+        "nonempty": 1,
+        "rows": 9,
+        "spokes": 4,
+        "witnesses": 7
+      },
+      "count": {
+        "bits": 4,
+        "cells": 0,
+        "components": 2,
+        "counts": 7,
+        "keys": 5,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 5,
+        "passes": 1,
+        "witnesses": 7
+      },
+      "select": {
+        "bits": 4,
+        "cells": 18,
+        "components": 2,
+        "counts": 11,
+        "keys": 10,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 10,
+        "passes": 2,
+        "witnesses": 14
+      }
+    },
+    {
+      "case": "reverse_leaf",
+      "charges": {
+        "bare": 3,
+        "cells": 36,
+        "leaf_ids": 4,
+        "nonempty": 1,
+        "rows": 12,
+        "spokes": 4,
+        "witnesses": 7
+      },
+      "count": {
+        "bits": 4,
+        "cells": 0,
+        "components": 2,
+        "counts": 7,
+        "keys": 5,
+        "leaf_ids": 0,
+        "leaves": 1,
+        "links": 5,
+        "passes": 1,
+        "witnesses": 7
+      },
+      "select": {
+        "bits": 4,
+        "cells": 36,
+        "components": 2,
+        "counts": 11,
+        "keys": 10,
+        "leaf_ids": 4,
+        "leaves": 1,
+        "links": 10,
+        "passes": 2,
+        "witnesses": 14
+      }
+    },
+    {
+      "case": "literal_anchor",
+      "charges": {
+        "bare": 4,
+        "cells": 6,
+        "leaf_ids": 0,
+        "nonempty": 1,
+        "rows": 3,
+        "spokes": 0,
+        "witnesses": 4
+      },
+      "count": {
+        "bits": 2,
+        "cells": 0,
+        "components": 2,
+        "counts": 4,
+        "keys": 4,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 4,
+        "passes": 1,
+        "witnesses": 4
+      },
+      "select": {
+        "bits": 2,
+        "cells": 6,
+        "components": 2,
+        "counts": 4,
+        "keys": 8,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 8,
+        "passes": 2,
+        "witnesses": 8
+      }
+    },
+    {
+      "case": "repeat_guard",
+      "charges": {
+        "bare": 3,
+        "cells": 12,
+        "leaf_ids": 0,
+        "nonempty": 1,
+        "rows": 6,
+        "spokes": 5,
+        "witnesses": 6
+      },
+      "count": {
+        "bits": 3,
+        "cells": 0,
+        "components": 2,
+        "counts": 8,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "select": {
+        "bits": 3,
+        "cells": 12,
+        "components": 2,
+        "counts": 13,
+        "keys": 12,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 12
+      }
+    },
+    {
+      "case": "one_leaf",
+      "charges": {
+        "bare": 3,
+        "cells": 72,
+        "leaf_ids": 8,
+        "nonempty": 1,
+        "rows": 24,
+        "spokes": 3,
+        "witnesses": 6
+      },
+      "count": {
+        "bits": 5,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 1,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "select": {
+        "bits": 5,
+        "cells": 72,
+        "components": 2,
+        "counts": 9,
+        "keys": 12,
+        "leaf_ids": 8,
+        "leaves": 1,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 12
+      }
+    },
+    {
+      "case": "cross_leaves",
+      "charges": {
+        "bare": 0,
+        "cells": 256,
+        "leaf_ids": 16,
+        "nonempty": 1,
+        "rows": 64,
+        "spokes": 6,
+        "witnesses": 6
+      },
+      "count": {
+        "bits": 7,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 2,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "select": {
+        "bits": 7,
+        "cells": 256,
+        "components": 2,
+        "counts": 12,
+        "keys": 12,
+        "leaf_ids": 16,
+        "leaves": 2,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 12
+      }
+    },
+    {
+      "case": "same_predicate",
+      "charges": {
+        "bare": 3,
+        "cells": 264,
+        "leaf_ids": 16,
+        "nonempty": 1,
+        "rows": 66,
+        "spokes": 6,
+        "witnesses": 6
+      },
+      "count": {
+        "bits": 7,
+        "cells": 0,
+        "components": 2,
+        "counts": 9,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 2,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "select": {
+        "bits": 7,
+        "cells": 264,
+        "components": 2,
+        "counts": 15,
+        "keys": 12,
+        "leaf_ids": 16,
+        "leaves": 2,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 12
+      }
+    },
+    {
+      "case": "roots_3",
+      "charges": {
+        "bare": 9,
+        "cells": 81,
+        "leaf_ids": 0,
+        "nonempty": 1,
+        "rows": 27,
+        "spokes": 0,
+        "witnesses": 9
+      },
+      "count": {
+        "bits": 5,
+        "cells": 0,
+        "components": 3,
+        "counts": 9,
+        "keys": 9,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 9,
+        "passes": 1,
+        "witnesses": 9
+      },
+      "select": {
+        "bits": 5,
+        "cells": 81,
+        "components": 3,
+        "counts": 9,
+        "keys": 18,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 18,
+        "passes": 2,
+        "witnesses": 18
+      }
+    },
+    {
+      "case": "roots_4",
+      "charges": {
+        "bare": 12,
+        "cells": 324,
+        "leaf_ids": 0,
+        "nonempty": 1,
+        "rows": 81,
+        "spokes": 0,
+        "witnesses": 12
+      },
+      "count": {
+        "bits": 7,
+        "cells": 0,
+        "components": 4,
+        "counts": 12,
+        "keys": 12,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 12,
+        "passes": 1,
+        "witnesses": 12
+      },
+      "select": {
+        "bits": 7,
+        "cells": 324,
+        "components": 4,
+        "counts": 12,
+        "keys": 24,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 24,
+        "passes": 2,
+        "witnesses": 24
+      }
+    }
+  ],
+  "totals": {
+    "bare": 67,
+    "cells": 1159,
+    "discovery_calls": 6,
+    "empty": 2,
+    "leaf_ids": 44,
+    "nonempty": 14,
+    "rows": 337,
+    "spokes": 28,
+    "witnesses": 93
+  }
+}
