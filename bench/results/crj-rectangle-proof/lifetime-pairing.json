@@ -1,0 +1,68 @@
+[
+  {
+    "n": 1,
+    "ratio": "1",
+    "physical": 1,
+    "histories": 1,
+    "successful": 1,
+    "permutations": 1,
+    "words": 2,
+    "sharing": 2,
+    "options": 1,
+    "small": 1
+  },
+  {
+    "n": 2,
+    "ratio": "5/4",
+    "physical": 4,
+    "histories": 6,
+    "successful": 4,
+    "permutations": 2,
+    "words": 12,
+    "sharing": 8,
+    "options": 3,
+    "small": 2
+  },
+  {
+    "n": 3,
+    "ratio": "5/4",
+    "physical": 252,
+    "histories": 504,
+    "successful": 94,
+    "permutations": 6,
+    "words": 120,
+    "sharing": 48,
+    "options": 12,
+    "small": 5
+  },
+  {
+    "n": 4,
+    "ratio": "11/8",
+    "physical": 576576,
+    "histories": 1369368,
+    "successful": 25760,
+    "permutations": 24,
+    "words": 1680,
+    "sharing": 384,
+    "options": 57,
+    "small": 13
+  },
+  {
+    "n": 5,
+    "ratio": "11/8",
+    "permutations": 120,
+    "words": 30240,
+    "sharing": 3840,
+    "options": 314,
+    "small": 34
+  },
+  {
+    "n": 6,
+    "ratio": "23/16",
+    "permutations": 720,
+    "words": 665280,
+    "sharing": 46080,
+    "options": 1998,
+    "small": 89
+  }
+]
