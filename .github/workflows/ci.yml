@@ -469,6 +469,21 @@ jobs:
             python3 -B bench/vldb/layout_report.py "$root" > "$RUNNER_TEMP/layout.json"
             cmp "$root/summary.json" "$RUNNER_TEMP/layout.json"
           done
+      - name: Verify native compressed acquisitions and both descriptor accounting models
+        run: |
+          p=bench/vldb/packed_study
+          w=bench/vldb/wdbench
+          for n in alignment credit bank; do
+            python3 -B -m unittest discover -s "$w" -p "test_$n*.py"
+          done
+          t=$(mktemp -d "$RUNNER_TEMP/acquisition.XXXXXXXX")
+          python3 -B "$p/acquire_release.py" > "$t/native"
+          python3 -B "$w/history_replay.py" > "$t/history"
+          python3 -B "$p/acquire_transfer.py" "$t/history" > "$t/transfer"
+          for n in alignment_exhaustive alignment_replay credit_replay bank_replay; do
+            python3 -B "$w/$n.py" > "$t/$n"
+          done
+          python3 -B "$p/phase_replay.py" > "$t/phase"
       - name: Check POS regret certificates and replay hot-frame witnesses
         run: |
           python3 -B -m unittest discover -s bench/vldb -p test_pos_regret.py
