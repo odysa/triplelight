@@ -1,0 +1,236 @@
+{
+  "protocol": "4d39d54f30140425ce424daa7d559c585debe53a",
+  "sources": {
+    "run_calls.py": "0c2519205bcb4dd76bf099bef287da53d3f53bb510ea1b3811f515601ace860a",
+    "run_calls_worker.py": "4f28fb82d6ac5095c1c8dc07ad45c14db2e858f45bf71682925b2d20a65b3792",
+    "sweep_keys.py": "e7a75d418e82067708096a77b40da753a7d7aedbea09b2894724209310a36e95",
+    "sweep_strict.py": "288c5ee870ddbc208123accddd3c331f48c61b20f027487809cdb88d151c2a65",
+    "carry_cuts.py": "2b9784f702f03dfcec7e506fe55639dd881093280f2aef29f92bc8e1f6ac6c48",
+    "frame_transfer.py": "44459ee0623a6ef5124a8946823415221547046803863d3a45e77194a1480aa7"
+  },
+  "system": "darwin",
+  "python": "3.14.5",
+  "control": {
+    "rows": 1402467,
+    "journal": {
+      "raw": {
+        "bytes": 43832,
+        "sha256": "0b282bd9b4b151f5bfae7d24874aaa79ee058ce99a47ce90caa1f53a1fd08449"
+      },
+      "gzip": {
+        "bytes": 11590,
+        "sha256": "e5d4415310bc9e7237fb654ff0d042f047a86a98cc13037bd32333b36e84297c"
+      }
+    },
+    "caps": [
+      {
+        "cap": 262144,
+        "base": {
+          "stored": 1692841,
+          "references": 0,
+          "bytes": [
+            21604537,
+            1692841
+          ],
+          "calls": [
+            52446,
+            221
+          ]
+        },
+        "active": 3,
+        "maximum": 1275,
+        "prefix_bytes": 16400,
+        "separate_extra": 3,
+        "held_extra": 3,
+        "stats": {
+          "multiple": 0,
+          "positive": 0,
+          "allowance": 0,
+          "coarse": 0,
+          "eligible_width": 1023,
+          "may_carry": 15225,
+          "fresh": 15225,
+          "width_win": 0,
+          "cold": 0,
+          "held": 0
+        },
+        "calls": {
+          "keys": 0,
+          "bridges": 0,
+          "restricted": 0,
+          "upper": 0
+        },
+        "both": {
+          "keys": 0,
+          "bridges": 0,
+          "restricted": 0,
+          "upper": 0
+        },
+        "single_calls": 0,
+        "single_both": 0
+      },
+      {
+        "cap": 249802,
+        "base": {
+          "stored": 1692841,
+          "references": 0,
+          "bytes": [
+            21604537,
+            1692841
+          ],
+          "calls": [
+            52446,
+            221
+          ]
+        },
+        "active": 3,
+        "maximum": 1275,
+        "prefix_bytes": 16400,
+        "separate_extra": 3,
+        "held_extra": 3,
+        "stats": {
+          "multiple": 0,
+          "positive": 0,
+          "allowance": 0,
+          "coarse": 0,
+          "eligible_width": 1023,
+          "may_carry": 15225,
+          "fresh": 15225,
+          "width_win": 0,
+          "cold": 0,
+          "held": 0
+        },
+        "calls": {
+          "keys": 0,
+          "bridges": 0,
+          "restricted": 0,
+          "upper": 0
+        },
+        "both": {
+          "keys": 0,
+          "bridges": 0,
+          "restricted": 0,
+          "upper": 0
+        },
+        "single_calls": 0,
+        "single_both": 0
+      }
+    ]
+  },
+  "main": {
+    "rows": 1253567798,
+    "journal": {
+      "raw": {
+        "bytes": 39174000,
+        "sha256": "91cba3773042f2f14fdc8702a54ee7a28104040296ed592b35240e87d746ad0d"
+      },
+      "gzip": {
+        "bytes": 16597816,
+        "sha256": "6e0ff775d2b3f2fd2d1c0c5a932ac42da65f0cf956be155b573ccb123dedf883"
+      }
+    },
+    "caps": [
+      {
+        "cap": 262144,
+        "base": {
+          "stored": 4546970882,
+          "references": 0,
+          "bytes": [
+            438854533755,
+            4546970882
+          ],
+          "calls": [
+            369687854,
+            3224507
+          ]
+        },
+        "active": 290,
+        "maximum": 1979,
+        "prefix_bytes": 2330032,
+        "separate_extra": 1107,
+        "held_extra": 1105,
+        "stats": {
+          "eligible_width": 430596,
+          "may_carry": 5431955,
+          "fresh": 5431955,
+          "width_win": 2,
+          "cold": 104604,
+          "held": 184316,
+          "multiple": 0,
+          "positive": 11,
+          "allowance": 11,
+          "coarse": 74816,
+          "joint": 97416
+        },
+        "calls": {
+          "keys": 8,
+          "bridges": 0,
+          "restricted": 56817,
+          "upper": 56817
+        },
+        "both": {
+          "keys": 0,
+          "bridges": 0,
+          "restricted": 0,
+          "upper": 0
+        },
+        "single_calls": 0,
+        "single_both": 0
+      },
+      {
+        "cap": 249802,
+        "base": {
+          "stored": 4546970882,
+          "references": 0,
+          "bytes": [
+            438854533755,
+            4546970882
+          ],
+          "calls": [
+            369687920,
+            3224573
+          ]
+        },
+        "active": 303,
+        "maximum": 1979,
+        "prefix_bytes": 2330032,
+        "separate_extra": 1173,
+        "held_extra": 1171,
+        "stats": {
+          "eligible_width": 433039,
+          "may_carry": 5459252,
+          "fresh": 5459252,
+          "width_win": 2,
+          "cold": 12953,
+          "held": 22704,
+          "multiple": 0,
+          "positive": 7,
+          "allowance": 7,
+          "coarse": 47561,
+          "joint": 12952
+        },
+        "calls": {
+          "keys": 5,
+          "bridges": 0,
+          "restricted": 45222,
+          "upper": 45222
+        },
+        "both": {
+          "keys": 0,
+          "bridges": 0,
+          "restricted": 0,
+          "upper": 0
+        },
+        "single_calls": 0,
+        "single_both": 0
+      }
+    ]
+  },
+  "status": "checked",
+  "resources": {
+    "peak_rss": 105529344,
+    "wall_ns": 50352124875,
+    "user": 50.055212,
+    "system": 0.070056
+  }
+}
