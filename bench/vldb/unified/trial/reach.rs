@@ -109,6 +109,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("finger") => Some(Guard::Finger),
         Some("small") => Some(Guard::Small),
         Some("implicit") => Some(Guard::Implicit),
+        Some("borrowed") => Some(Guard::Borrowed),
         _ => return Err(invalid("unknown direct guard")),
     };
     let now = Instant::now();
@@ -185,17 +186,27 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         | Guard::Finger
                         | Guard::Small
                         | Guard::Implicit
+                        | Guard::Borrowed
                 )
             ) {
                 let s = &counters.selection;
                 out["rank_mask"] = json!({"wide":s.wide, "aliases":s.aliases});
-                if matches!(guard, Some(Guard::Small | Guard::Implicit)) {
+                if matches!(
+                    guard,
+                    Some(Guard::Small | Guard::Implicit | Guard::Borrowed)
+                ) {
                     out["rank_mask"]["largest_axis"] = json!(s.largest_axis);
                     out["rank_mask"]["aligned"] = json!(s.aligned());
                 }
                 if matches!(
                     guard,
-                    Some(Guard::Dynamic | Guard::Finger | Guard::Small | Guard::Implicit)
+                    Some(
+                        Guard::Dynamic
+                            | Guard::Finger
+                            | Guard::Small
+                            | Guard::Implicit
+                            | Guard::Borrowed
+                    )
                 ) {
                     let a = &s.lookup;
                     out["lookup"] = json!({
@@ -219,6 +230,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         | Guard::Finger
                         | Guard::Small
                         | Guard::Implicit
+                        | Guard::Borrowed
                 )
             ) {
                 let f = &counters.selection.fold;

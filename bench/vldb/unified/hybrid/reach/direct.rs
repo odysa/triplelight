@@ -24,6 +24,7 @@ pub(super) struct Direct {
 /// The cursor can use immediate credit or a cut-preserving test.
 /// Only immediate credit supports expiry and prepayment.
 pub(super) trait Evidence: Sized {
+    type State: super::row::Pause;
     fn open<const J: bool>(
         nav: &Navigator<J>,
         meet: bool,
@@ -32,7 +33,7 @@ pub(super) trait Evidence: Sized {
     ) -> Self;
     fn slots(&self) -> usize;
     fn bytes(&self, discovery: &Discovery) -> [usize; 4];
-    fn has(&self, goal: Endpoint<'_>, discovery: &Discovery, stats: &mut Stats) -> bool;
+    fn has(&self, goal: Endpoint<'_>, discovery: &Discovery, cut: Key, stats: &mut Stats) -> bool;
     fn register(
         &mut self,
         hit: &Hit,
@@ -46,6 +47,7 @@ pub(super) trait Evidence: Sized {
 }
 
 impl Evidence for Direct {
+    type State = super::row::Separate;
     fn open<const J: bool>(
         nav: &Navigator<J>,
         meet: bool,
@@ -79,7 +81,7 @@ impl Evidence for Direct {
             .bytes([self.keys.len(), self.keys.capacity()].map(|n| n * std::mem::size_of::<Key>()))
     }
 
-    fn has(&self, goal: Endpoint<'_>, discovery: &Discovery, _: &mut Stats) -> bool {
+    fn has(&self, goal: Endpoint<'_>, discovery: &Discovery, _: Key, _: &mut Stats) -> bool {
         self.has_key(goal.key(), goal, discovery)
     }
 
@@ -133,7 +135,7 @@ impl Direct {
         budget: &mut Budget,
         stats: &mut Stats,
     ) {
-        if self.has(goal, discovery, stats) {
+        if self.has(goal, discovery, None, stats) {
             if self.keys.remove(&goal.key()) {
                 budget.used -= 1;
             }

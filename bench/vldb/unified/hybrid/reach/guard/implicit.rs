@@ -23,11 +23,42 @@ impl From<Lanes> for u128 {
     }
 }
 
+use super::super::row::{Pause, Separate, Shared};
+
+pub(in super::super) trait Deadline: Default {
+    type State: Pause;
+    fn save(&mut self, id: u64);
+    fn last(&self, cut: Option<u64>) -> u64;
+}
+
+impl Deadline for u64 {
+    type State = Separate;
+    fn save(&mut self, id: u64) {
+        *self = id;
+    }
+    fn last(&self, _: Option<u64>) -> u64 {
+        *self
+    }
+}
+
+/// The row is live while any recent flag is set. A terminal alias
+/// can provide the cut even with no following interval to resume.
 #[derive(Default)]
-pub(in super::super) struct Implicit<W> {
+pub(in super::super) struct Borrowed;
+
+impl Deadline for Borrowed {
+    type State = Shared;
+    fn save(&mut self, _: u64) {}
+    fn last(&self, cut: Option<u64>) -> u64 {
+        cut.expect("recent certificate requires a live row")
+    }
+}
+
+#[derive(Default)]
+pub(in super::super) struct Implicit<W, C = u64> {
     seen: W,
     flags: W,
-    last: u64,
+    deadline: C,
 }
 
 fn prefix(length: usize) -> u128 {
@@ -36,7 +67,7 @@ fn prefix(length: usize) -> u128 {
         .unwrap_or_default()
 }
 
-impl<W: Default + Copy + Into<u128> + TryFrom<u128>> Implicit<W> {
+impl<C: Deadline, W: Default + Copy + Into<u128> + TryFrom<u128>> Implicit<W, C> {
     fn word(value: u128) -> W {
         W::try_from(value).unwrap_or_else(|_| unreachable!("rank width checked before dispatch"))
     }
@@ -64,12 +95,13 @@ impl<W: Default + Copy + Into<u128> + TryFrom<u128>> Implicit<W> {
             stats.selection.fold.rejected += 1;
         }
         self.flags = Self::word(next_flags);
-        self.last = id;
+        self.deadline.save(id);
         Ok(())
     }
 }
 
-impl<W: Default + Copy + Into<u128> + TryFrom<u128>> Evidence for Implicit<W> {
+impl<C: Deadline, W: Default + Copy + Into<u128> + TryFrom<u128>> Evidence for Implicit<W, C> {
+    type State = C::State;
     fn open<const J: bool>(_: &Navigator<J>, _: bool, _: Option<usize>, stats: &mut Stats) -> Self {
         stats.selection.open(size_of::<Self>());
         Self::default()
@@ -87,13 +119,13 @@ impl<W: Default + Copy + Into<u128> + TryFrom<u128>> Evidence for Implicit<W> {
         discovery.bytes([0, 0])
     }
 
-    fn has(&self, goal: Endpoint<'_>, _: &Discovery, stats: &mut Stats) -> bool {
+    fn has(&self, goal: Endpoint<'_>, _: &Discovery, cut: Option<u64>, stats: &mut Stats) -> bool {
         let bit = goal.sorted_bit();
         if self.seen.into() & bit == 0 {
             false
         } else if self.flags.into() & bit != 0 {
             stats.selection.comparisons += 1;
-            self.last >= goal.literal
+            self.deadline.last(cut) >= goal.literal
         } else {
             true
         }
@@ -113,7 +145,7 @@ impl<W: Default + Copy + Into<u128> + TryFrom<u128>> Evidence for Implicit<W> {
         } else {
             // An alias can cross a literal deadline. It does not probe
             // the roster and must not move the implicit search cut.
-            self.last = hit.id;
+            self.deadline.save(hit.id);
             stats.selection.aliases += 1;
             Ok(())
         }
@@ -124,7 +156,7 @@ impl<W: Default + Copy + Into<u128> + TryFrom<u128>> Evidence for Implicit<W> {
     }
 }
 
-impl<W: Default + Copy + Into<u128> + TryFrom<u128>> Terminal for Implicit<W> {
+impl<C: Deadline, W: Default + Copy + Into<u128> + TryFrom<u128>> Terminal for Implicit<W, C> {
     fn cost(&self) -> usize {
         self.slots()
     }

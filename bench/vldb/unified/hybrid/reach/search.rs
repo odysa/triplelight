@@ -17,19 +17,21 @@ impl Stats {
     }
 }
 
-struct Cursor<D> {
-    order: Order,
+/// A cursor cannot move between endpoint maps. Its physical order is
+/// fixed by the index of its map, even on the final paired step.
+struct Cursor<D: Evidence, const BACK: bool> {
     todo: VecDeque<Key>,
-    current: Option<Row>,
+    current: Option<Row<D::State>>,
     discovered: Discovery,
     reached: D,
 }
 
-impl<D: Evidence> Cursor<D> {
+impl<D: Evidence, const BACK: bool> Cursor<D, BACK> {
+    const ORDER: Order = if BACK { REVERSE } else { FORWARD };
+
     fn acquire<'a, const J: bool>(
         by_root: &'a mut HashMap<Key, Self>,
         root: Endpoint<'_>,
-        order: Order,
         schedule: Schedule,
         nav: &Navigator<J>,
         budget: &mut Budget,
@@ -38,7 +40,7 @@ impl<D: Evidence> Cursor<D> {
         match by_root.entry(root.key()) {
             Entry::Occupied(cursor) => Ok(cursor.into_mut()),
             Entry::Vacant(slot) => {
-                let outer = (order == REVERSE) == (schedule == Schedule::Reverse);
+                let outer = BACK == (schedule == Schedule::Reverse);
                 let meet = schedule == Schedule::Meeting;
                 let unit_classes = J || nav.mode == super::Projection::Raw;
                 let discovered = Discovery::open(
@@ -48,11 +50,10 @@ impl<D: Evidence> Cursor<D> {
                     budget,
                     stats,
                 )?;
-                stats.starts[order[0] / 2] += 1;
+                stats.starts[usize::from(BACK)] += 1;
                 let reached = D::open(nav, meet, outer.then(|| root.epoch()), stats);
                 stats.swap_payload([0; 4], reached.bytes(&discovered));
                 Ok(slot.insert(Self {
-                    order,
                     todo: VecDeque::from([root.key()]),
                     current: None,
                     discovered,
@@ -77,7 +78,12 @@ impl<D: Evidence> Cursor<D> {
     }
 
     fn arrived(&self, target: Endpoint<'_>, stats: &mut Stats) -> bool {
-        self.reached.has(target, &self.discovered, stats)
+        self.reached.has(
+            target,
+            &self.discovered,
+            self.current.as_ref().and_then(Row::cut),
+            stats,
+        )
     }
 
     fn decision(&self, target: Endpoint<'_>, stats: &mut Stats) -> Option<bool> {
@@ -103,10 +109,10 @@ impl<D: Evidence> Cursor<D> {
     ) -> Result<Option<Witness>, Failure> {
         let row = self.current.get_or_insert_with(|| {
             let root = self.todo.pop_front().expect("live FIFO");
-            Row::open(nav, self.order, root, predicate, stats)
+            Row::open(nav, Self::ORDER, root, predicate, stats)
         });
-        let event = row.step(nav, self.order, budget, stats)?;
-        stats.events[self.order[0] / 2] += 1;
+        let event = row.step(nav, Self::ORDER, budget, stats)?;
+        stats.events[usize::from(BACK)] += 1;
         let Some(hit) = event else {
             self.reached.end();
             stats.ends += 1;
@@ -150,7 +156,7 @@ impl<D: Evidence> Cursor<D> {
     }
 }
 
-impl Cursor<Direct> {
+impl<const BACK: bool> Cursor<Direct, BACK> {
     fn expire(&mut self, goal: Endpoint<'_>, budget: &mut Budget, stats: &mut Stats) {
         let before = self.reached.bytes(&self.discovered);
         self.reached.expire(goal, &self.discovered, budget, stats);
@@ -158,11 +164,11 @@ impl Cursor<Direct> {
     }
 }
 
-pub(super) struct Searches<D = Direct> {
+pub(super) struct Searches<D: Evidence = Direct> {
     predicate: u64,
     schedule: Schedule,
-    forward: HashMap<Key, Cursor<D>>,
-    reverse: HashMap<Key, Cursor<D>>,
+    forward: HashMap<Key, Cursor<D, false>>,
+    reverse: HashMap<Key, Cursor<D, true>>,
 }
 
 impl<D: Evidence> Searches<D> {
@@ -186,12 +192,11 @@ impl<D: Evidence> Searches<D> {
 
     /// Call only on the last occurrence of the selected root.
     pub(super) fn retire(&mut self, root: Key, budget: &mut Budget, stats: &mut Stats) {
-        let map = if self.schedule == Schedule::Reverse {
-            &mut self.reverse
-        } else {
-            &mut self.forward
-        };
-        if let Some(cursor) = map.remove(&root) {
+        if self.schedule == Schedule::Reverse {
+            if let Some(cursor) = self.reverse.remove(&root) {
+                cursor.release(budget, stats);
+            }
+        } else if let Some(cursor) = self.forward.remove(&root) {
             cursor.release(budget, stats);
         }
     }
@@ -206,30 +211,14 @@ impl<D: Evidence> Searches<D> {
         let p = self.predicate;
         let t = target.key();
         if self.schedule == Schedule::Reverse {
-            return Cursor::acquire(
-                &mut self.reverse,
-                target,
-                REVERSE,
-                self.schedule,
-                nav,
-                budget,
-                stats,
-            )?
-            .one_way(nav, p, source, budget, stats);
+            return Cursor::acquire(&mut self.reverse, target, self.schedule, nav, budget, stats)?
+                .one_way(nav, p, source, budget, stats);
         }
         if target.settled() {
             // The scalar already includes this cell. The original scan opens
             // the forward cursor before testing reverse evidence unless deferred.
             if !nav.defer {
-                Cursor::acquire(
-                    &mut self.forward,
-                    source,
-                    FORWARD,
-                    self.schedule,
-                    nav,
-                    budget,
-                    stats,
-                )?;
+                Cursor::acquire(&mut self.forward, source, self.schedule, nav, budget, stats)?;
             }
             return Ok(false);
         }
@@ -238,30 +227,14 @@ impl<D: Evidence> Searches<D> {
                 return Ok(result);
             }
         }
-        let f = Cursor::acquire(
-            &mut self.forward,
-            source,
-            FORWARD,
-            self.schedule,
-            nav,
-            budget,
-            stats,
-        )?;
+        let f = Cursor::acquire(&mut self.forward, source, self.schedule, nav, budget, stats)?;
         if self.schedule == Schedule::Forward {
             return f.one_way(nav, p, target, budget, stats);
         }
         if let Some(result) = f.decision(target, stats) {
             return Ok(result);
         }
-        let r = Cursor::acquire(
-            &mut self.reverse,
-            target,
-            REVERSE,
-            self.schedule,
-            nav,
-            budget,
-            stats,
-        )?;
+        let r = Cursor::acquire(&mut self.reverse, target, self.schedule, nav, budget, stats)?;
         if !nav.defer {
             if let Some(result) = r.decision(source, stats) {
                 return Ok(result);
@@ -343,4 +316,47 @@ impl Searches<Direct> {
         cursor.release(budget, stats);
         Ok(true)
     }
+}
+
+#[cfg(all(test, target_pointer_width = "64"))]
+#[test]
+fn pause_and_register_layout_in_a_live_frontier() {
+    use super::guard::{Borrowed, Horizon, Implicit, Lanes};
+    use std::mem::size_of;
+    fn sizes<D: Evidence>() -> [usize; 6] {
+        assert_eq!(size_of::<Cursor<D, false>>(), size_of::<Cursor<D, true>>());
+        [
+            size_of::<D>(),
+            size_of::<D::State>(),
+            size_of::<Row<D::State>>(),
+            size_of::<Option<Row<D::State>>>(),
+            size_of::<Cursor<D, false>>(),
+            size_of::<(Key, Cursor<D, false>)>(),
+        ]
+    }
+    let stored = [
+        sizes::<Implicit<u32>>(),
+        sizes::<Implicit<u64>>(),
+        sizes::<Implicit<Lanes>>(),
+    ];
+    let shared = [
+        sizes::<Implicit<u32, Borrowed>>(),
+        sizes::<Implicit<u64, Borrowed>>(),
+        sizes::<Implicit<Lanes, Borrowed>>(),
+    ];
+    let wide = sizes::<Horizon<true>>();
+    println!("direct, pause, row, optional row, cursor, map entry");
+    println!("stored {stored:?} shared {shared:?} fallback {wide:?}");
+    for ((a, b), bytes) in stored.into_iter().zip(shared).zip([8, 16, 32]) {
+        assert_eq!((b[0], b[1]), (bytes, 40));
+        assert_eq!(a[0], b[0] + 8);
+        assert_eq!(a[1], 48);
+        for i in 2..=3 {
+            assert!(b[i] <= a[i]);
+        }
+        for i in 4..=5 {
+            assert!(b[i] < a[i]);
+        }
+    }
+    assert_eq!((wide[0], wide[1]), (64, 48));
 }
