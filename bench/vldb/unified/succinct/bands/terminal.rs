@@ -189,6 +189,10 @@ impl<'a> Clip<'a> {
         }
         q
     }
+    pub(super) fn split_digit(&self, q: usize) -> (usize, Option<(&'a Bits, usize)>) {
+        let (x, pair) = self.tail.book.split(q);
+        (x, pair.then_some((&self.tail.bits, self.tail.start)))
+    }
     pub(super) fn capacity(&self) -> usize {
         self.tail.book.capacity()
     }

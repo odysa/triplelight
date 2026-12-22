@@ -8,6 +8,7 @@ use crate::contract::Work;
 use routes::Route;
 
 type Leaf<'a, T = u32> = dyn FnMut(u32, &mut [T], &mut Work) -> bool + 'a;
+type Positioned<'a, T = u32> = dyn FnMut(u32, usize, &mut [T], &mut Work) -> bool + 'a;
 
 impl Bits {
     /// Visit the complete runs in a delimiter-aligned span, returning
@@ -326,8 +327,35 @@ impl Matrix {
             tags,
             tmp,
             w,
-            emit,
+            &mut |code, _, tags, w| emit(code, tags, w),
         )
+    }
+
+    /// Expose exactly the next stable digit and its two adjacent cuts.
+    pub(in super::super) fn divide(
+        &self,
+        depth: usize,
+        r: Span,
+        w: &mut Work,
+    ) -> (&Bits, [Span; 2]) {
+        let plane = &self.layers[depth];
+        (plane, plane.split(r, w))
+    }
+
+    /// The caller already paid for the leading radix passes. Preserve
+    /// each terminal coordinate for a possible clipped low digit.
+    pub(in super::super) fn carry_at(
+        &self,
+        prefix: (usize, u32),
+        r: Span,
+        arena: &mut [u32],
+        w: &mut Work,
+        emit: &mut Positioned,
+    ) -> bool {
+        let (depth, label) = prefix;
+        let (tags, tmp) = arena.split_at_mut(r.len());
+        debug_assert!(tmp.len() >= tags.len() / 2);
+        descend(&self.layers[depth..], r, label, tags, tmp, w, emit)
     }
 
     /// Arrive at terminal runs in numeric label order. A terminal run
@@ -358,7 +386,9 @@ impl Matrix {
         w: &mut Work,
         emit: &mut Leaf,
     ) -> bool {
-        descend(&self.layers, r, 0, tags, tmp, w, emit)
+        descend(&self.layers, r, 0, tags, tmp, w, &mut |code, _, tags, w| {
+            emit(code, tags, w)
+        })
     }
 }
 
@@ -369,13 +399,13 @@ fn descend<T: Copy>(
     tags: &mut [T],
     tmp: &mut [T],
     w: &mut Work,
-    emit: &mut Leaf<'_, T>,
+    emit: &mut Positioned<'_, T>,
 ) -> bool {
     if r.is_empty() {
         return true;
     }
     let Some((head, rest)) = layers.split_first() else {
-        return emit(label, tags, w);
+        return emit(label, r.start, tags, w);
     };
     if tags.len() == 1 {
         let mut i = r.start;
@@ -385,7 +415,7 @@ fn descend<T: Copy>(
             code = (code << 1) | b as u32;
             i = j;
         }
-        return emit(code, tags, w);
+        return emit(code, i, tags, w);
     }
     let [zero, one] = head.split(r.clone(), w);
     let k = zero.len();
