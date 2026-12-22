@@ -36,6 +36,9 @@ fn build(policy: &str, path: &str, target: &str) -> io::Result<()> {
         "points" => Policy::Points,
         "anchors" => Policy::Projected(Encoding::Anchors),
         "optimal" => Policy::Projected(Encoding::Optimal),
+        "leading" => Policy::Leading(Encoding::Frame),
+        "leading-anchors" => Policy::Leading(Encoding::Anchors),
+        "leading-optimal" => Policy::Leading(Encoding::Optimal),
         _ => panic!("unknown policy"),
     };
     let rows = source(File::open(path)?);

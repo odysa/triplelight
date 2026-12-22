@@ -32,6 +32,7 @@ pub enum Policy {
     Pairs,
     Greedy,
     Projected(Encoding),
+    Leading(Encoding),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,9 +43,12 @@ pub enum Encoding {
 }
 
 impl Policy {
+    fn leading(self) -> bool {
+        matches!(self, Self::Leading(_))
+    }
     fn encoding(self) -> Encoding {
         match self {
-            Self::Projected(k) => k,
+            Self::Projected(k) | Self::Leading(k) => k,
             _ => Encoding::Frame,
         }
     }

@@ -80,6 +80,19 @@ impl<'a> Column<'a> {
         (prefix(start + n) ^ prefix(start + 1)) & self.starts == 0
     }
 
+    /// The local run crossing a child boundary, or an empty range
+    /// when the two primary values differ.
+    pub fn crossing(self, base: usize, n: usize, cut: usize) -> Range<usize> {
+        let boundary = base + cut;
+        if self.starts & (1 << boundary) != 0 {
+            return cut..cut;
+        }
+        let below = self.starts & prefix(boundary);
+        let first = below.ilog2() as usize;
+        let end = (self.starts & !prefix(boundary)).trailing_zeros() as usize;
+        first.max(base) - base..end.min(base + n) - base
+    }
+
     fn delta(self, index: usize, w: &mut Work) -> u64 {
         if self.bits == 0 {
             return 0;

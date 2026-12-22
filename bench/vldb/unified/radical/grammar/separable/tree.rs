@@ -69,17 +69,48 @@ pub(super) struct Hit {
     pub count: usize,
 }
 
-impl Hit {
-    fn followed(self, width: usize, second: Self) -> Self {
-        if self.count == 0 {
-            return Self {
-                first: width + second.first,
-                count: second.count,
-            };
+/// Swap the adjacent pieces [first,cut) and [cut,end).
+/// Neither child changes its internal order.
+struct Middle {
+    first: usize,
+    cut: usize,
+    end: usize,
+}
+
+impl Middle {
+    fn to_output(&self, i: usize) -> usize {
+        if i < self.first || i >= self.end {
+            i
+        } else if i < self.cut {
+            i + (self.end - self.cut)
+        } else {
+            i - (self.cut - self.first)
         }
-        Self {
-            first: self.first,
-            count: self.count + second.count,
+    }
+    fn from_output(&self, i: usize) -> usize {
+        if i < self.first || i >= self.end {
+            i
+        } else if i - self.first < self.end - self.cut {
+            i + (self.cut - self.first)
+        } else {
+            i - (self.end - self.cut)
+        }
+    }
+    fn merged(self, a: Hit, b: Hit) -> Hit {
+        let left = if a.count == 0 {
+            usize::MAX
+        } else {
+            self.to_output(a.first)
+        };
+        let right = if b.count == 0 {
+            usize::MAX
+        } else {
+            self.to_output(self.cut + b.first)
+        };
+        let count = a.count + b.count;
+        Hit {
+            first: if count == 0 { 0 } else { left.min(right) },
+            count,
         }
     }
 }
@@ -108,17 +139,21 @@ impl<'a> Tree<'a> {
         self.bytes[i]
     }
 
-    fn reversed(self, node: Node, code: u8, order: Order) -> bool {
-        let p = code & 64 != 0;
-        let o = code & 128 != 0;
-        match order {
-            [0, 1, 2] => false,
-            [1, 0, 2] => p,
-            [2, 0, 1] => o,
-            [0, 2, 1] => o && self.roles[0].constant(node.at[0], node.n),
-            [1, 2, 0] => p || o && self.roles[1].constant(node.at[1], node.n),
-            [2, 1, 0] => o || p && self.roles[2].constant(node.at[2], node.n),
-            _ => unreachable!(),
+    fn middle(self, node: Node, code: u8, order: Order) -> Middle {
+        let [x, y, _] = order;
+        let cut = (code & 63) as usize;
+        let flips = code >> 5 & 6;
+        let exchange = if flips & (1 << x) != 0 {
+            0..node.n
+        } else if flips & (1 << y) != 0 {
+            self.roles[x].crossing(node.at[x], node.n, cut)
+        } else {
+            cut..cut
+        };
+        Middle {
+            first: exchange.start,
+            cut,
+            end: exchange.end,
         }
     }
 
@@ -129,10 +164,8 @@ impl<'a> Tree<'a> {
             if code == 0 {
                 return node.at.map(|v| v + offset);
             }
-            let mut pair = node.children(code);
-            if self.reversed(node, code, order) {
-                pair.swap(0, 1);
-            }
+            offset = self.middle(node, code, order).from_output(offset);
+            let pair = node.children(code);
             if offset < pair[0].n {
                 node = pair[0];
             } else {
@@ -179,13 +212,10 @@ impl<'a> Tree<'a> {
                 count: end.saturating_sub(first),
             };
         }
-        let mut pair = node.children(code);
-        if self.reversed(node, code, order) {
-            pair.swap(0, 1);
-        }
+        let pair = node.children(code);
         let a = self.clipped(pair[0], order, bounds, w);
         let b = self.clipped(pair[1], order, bounds, w);
-        a.followed(pair[0].n, b)
+        self.middle(node, code, order).merged(a, b)
     }
     pub fn restrict(self, node: Node, order: Order, lo: Triple, hi: Triple, w: &mut Work) -> Hit {
         let mut bounds: [Range<usize>; 3] = std::array::from_fn(|_| 0..0);
@@ -207,7 +237,13 @@ impl<'a> Tree<'a> {
         (0..3).all(|i| self.roles[i].may_match(lo[i], hi[i]))
     }
 
-    fn legal(self, node: Node, prior: &mut Option<Triple>, w: &mut Work) -> io::Result<bool> {
+    fn legal(
+        self,
+        node: Node,
+        prior: &mut Option<Triple>,
+        w: &mut Work,
+        leading: bool,
+    ) -> io::Result<bool> {
         let code = self.command(node, w);
         if code == 0 {
             for i in 1..node.n.saturating_sub(1) {
@@ -240,19 +276,25 @@ impl<'a> Tree<'a> {
             } else {
                 let l = column.get(a.at[k] + a.n - 1, w);
                 let r = column.get(b.at[k], w);
-                if l > r || mixed && l == r && !column.constant(node.at[k], node.n) {
+                if l > r || !leading && mixed && l == r && !column.constant(node.at[k], node.n) {
                     return Err(invalid());
                 }
             }
         }
-        let left = self.legal(a, prior, w)?;
-        let right = self.legal(b, prior, w)?;
+        let left = self.legal(a, prior, w, leading)?;
+        let right = self.legal(b, prior, w, leading)?;
         if !mixed && !left && !right {
             return Err(invalid());
         }
         Ok(true)
     }
-    pub fn validate(self, root: Node, prior: &mut Option<Triple>, w: &mut Work) -> io::Result<()> {
-        self.legal(root, prior, w).map(drop)
+    pub fn validate(
+        self,
+        root: Node,
+        prior: &mut Option<Triple>,
+        w: &mut Work,
+        leading: bool,
+    ) -> io::Result<()> {
+        self.legal(root, prior, w, leading).map(drop)
     }
 }
