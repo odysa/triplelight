@@ -14,6 +14,7 @@ mod heads;
 mod marks;
 mod row;
 mod search;
+pub use search::Residency;
 #[cfg(test)]
 mod tests;
 
@@ -92,6 +93,7 @@ pub struct Stats {
     pub tables: Tables,
     pub history: History,
     pub selection: Selection,
+    pub residency: Residency,
     pub expired_hits: u64,
     pub skipped_hits: u64,
     pub prepaid_pairs: u64,

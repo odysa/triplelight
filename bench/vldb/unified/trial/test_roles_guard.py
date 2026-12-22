@@ -158,6 +158,7 @@ class GuardTrials(unittest.TestCase):
             "borrowed": ((32, 8), (33, 16), (64, 16), (65, 32), (128, 32), (129, 16)),
             "implicit": ((32, 16), (33, 24), (64, 24), (65, 40), (128, 40), (129, 16)),
         }
+        expected["sealed"] = expected["borrowed"]
         for mode, entries in expected.items():
             for n, cost in entries:
                 self.assert_width(mode, n, cost)
@@ -204,6 +205,52 @@ class GuardTrials(unittest.TestCase):
         row["fold"].update(tested=0, hits=0, capacity=0)
         roles.check_mask(row, mode)
 
+    def test_sealed_cursor_budget_ledger(self):
+        row = {
+            "rank_mask": {"wide": False},
+            "selection": dict(occupied=32, capacity=48, extra_peak=80, cursor_extra=8),
+            "search": dict(starts=[1, 0], ends=2),
+        }
+        paid = dict(
+            pair_bytes=32,
+            body_bytes=336,
+            ends=1,
+            records_returned=3,
+            bytes_returned=40,
+            capacity_returned=72,
+            present=1,
+            active=1,
+            closed=1,
+            boxed=368,
+            boxed_slots=432,
+            boxed_growth=432,
+            with_tables=440,
+            with_slots=552,
+        )
+        roles.check_terminal(dict(row, terminal=paid), "sealed")
+        for key, wrong in (
+            ("body_bytes", 344),
+            ("pair_bytes", 24),
+            ("ends", 2),
+            ("present", 2),
+            ("closed", 0),
+            ("bytes_returned", 16),
+            ("capacity_returned", 39),
+            ("records_returned", 0),
+            ("active", True),
+            ("boxed", 366),
+            ("boxed_slots", 340),
+            ("boxed_growth", 400),
+            ("with_slots", 479),
+            ("with_tables", 399),
+        ):
+            with self.subTest(field=key), self.assertRaises(ValueError):
+                roles.check_terminal(dict(row, terminal={**paid, key: wrong}), "sealed")
+        with self.assertRaises(ValueError):
+            roles.check_terminal(dict(row, terminal=paid), "borrowed")
+        with self.assertRaises(ValueError):
+            roles.check_terminal(row, "sealed")
+
     def test_ranked_charge_partition(self):
         lookup = dict(
             setup_comparisons=6,
@@ -225,7 +272,7 @@ class GuardTrials(unittest.TestCase):
             fold=dict(tested=9, rejected=5),
             lookup=lookup,
         )
-        for mode in ("dynamic", "finger", "small", "implicit", "borrowed"):
+        for mode in ("dynamic", "finger", "small", "implicit", "borrowed", "sealed"):
             roles.check_lookup(row, mode)
             for change in (
                 dict(issued=3),
