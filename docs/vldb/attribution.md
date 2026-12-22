@@ -252,9 +252,44 @@ totals exclude terms. Shared-host clocks provide no isolated
 speed comparison. Equal logical row order does not imply
 identical physical row positions.
 
-## Table 7 and the six-order readers
+## Systematic projection and the six-order readers
 
-Table 7 reports the primary recipes A through F and the two
+The [100 million triple experiment](https://github.com/odysa/triplelight/blob/64a9d1534effeef6bf851f6541a3358083d15e00/bench/results/unified-scale-01/README.md)
+uses a single GCP boot with one Rayon thread. The
+[table checker](scale_table.py) verifies all 22 starts and
+rebuilds two six-dimensional frontiers from their logs. Minimize
+the coordinate-wise maximum index bytes, construction wall time,
+builder peak RSS, sampled temporary storage and sums of the 697
+cold and warm operation times. Cold means the image began with
+no resident pages. Warm means all pages resident. Both exclude
+reopen from the sum. Calls within a packet can warm later calls.
+
+A uses four native orders and B uses six. C permits POS
+references to OSP but saved no space here. D span and D fixed
+use two succinct remapping strategies. E fold adds anchors and
+folded navigation to the strip encoding. F runs uses reverse
+runs on a factored representation. G rank and G joint build
+separate and joint role classes. These names abbreviate the
+exact registered variants in the table checker.
+
+A, B, D fixed, E, E fold, G rank and G joint survive when both
+mixed starts must complete. This set is unchanged on 693 unique
+requests. The four expensive calls in D fixed are two spellings
+of a repeated high-degree request. Removing all four after
+inspection would also admit D span. The main panel retains them.
+
+A separate proof of 58 additional scans requires 791,225,867
+emitted rows per launch. A timeout prevents its cold and warm
+timings entirely. All 696 started scan calls matched, with
+another 1,856 unstarted. Only A, B and C finished both checks.
+A dominates C on the same six costs, leaving A and B.
+Neither this screen nor p99 appears as a seventh cost. These
+figures concern ID operations. They do not estimate total
+store bytes, SELECT completion, or HTTP time.
+
+### YAGO control retained from the previous draft
+
+The following table reports the primary recipes A through F and the two
 codec-matched endpoints from the [YAGO comparison](../../bench/results/unified-yago/README.md).
 Use the expanded ID projection with 1,001,790 distinct triples.
 Each of the eight arms has two launches with identical image
@@ -262,8 +297,24 @@ hashes within an arm and between-run agreement on all reported
 decode counts. The A image adds a 96-byte wrapper around the
 four rebuilt ordered files. It therefore differs from the
 16,089,522-byte native index behind the component comparison.
-All Table 7 totals add the same 10,430,797-byte dictionary and
+The totals here add the same 10,430,797-byte dictionary and
 170-byte original manifest. Navigation is part of each image.
+
+Index and navigation use decimal MB. Total includes terms in
+bytes per triple. Peak uses MiB of build RSS. Decodes count
+triples per packet. Each mirrored start checked 36 intersections,
+17 joins and their scalar versions on sorted integer inputs.
+
+| Layout | Index | Nav | Total | Peak | Decodes |
+|---|---:|---:|---:|---:|---:|
+| A four | 16.09 | 0.56 | 26.47 | 52.4 | 7,624 |
+| B six | 24.95 | 0.85 | 35.32 | 52.8 | 7,624 |
+| C shared | 15.21 | 0.59 | 25.60 | 52.8 | 7,624 |
+| D succinct | 7.83 | 4.99 | 18.23 | 58.6 | 152 |
+| E strips | 7.73 | 2.98 | 18.13 | 93.8 | 152 |
+| F stars | 18.18 | 2.21 | 28.56 | 152.6 | 152 |
+| Plain one | 5.95 | 0.06 | 16.36 | 57.5 | 48,118,872 |
+| Plain six | 69.96 | 0.38 | 80.24 | 121.9 | 30,802 |
 
 The first 755-query pilot included only one nonempty join in 34
 attempts across both views. The positive packet selects its

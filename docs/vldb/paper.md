@@ -16,10 +16,9 @@ by 66%. A cursor on the smaller store read the fewest bytes.
 Materializing packed lists increased those reads by 88% even
 though both plans served the repeat from cache. On a held-out
 synthetic graph, the geometric mean speedup over nine warm HTTP
-queries was 10.34. One intersection slowed slightly. On an
-expanded YAGO projection, an
-experimental class index and packed dictionary reduced component
-size from 26.52 to 11.68 MB. In fourteen timed WDBench sweeps
+queries was 10.34. One intersection slowed slightly. On 100 million triples, one
+index cut the 99th percentile from 72 to 53 ms, yet four
+calls pushed the warm sum from 0.86 to 58.38 s. In fourteen timed WDBench sweeps
 on 1.25 billion triples, the same 1,211 of 2,658 answers
 matched independent typed references. Ten queries reached the
 bound-pair operator in a diagnostic run. On the nine verified
@@ -1259,34 +1258,56 @@ At [wider limits](https://github.com/odysa/triplelight/blob/9e5647aee386466bc624
 627 of 660 attempts matched HDT, 30 exhausted memory and three
 timed out. None changes Table 4.
 
-### 6.8 Do class compression and traversal compose?
+### 6.8 How do smaller indexes change query costs?
 
-On expanded [YAGO](https://doi.org/10.1145/3626772.3657876),
-a single SPO order costs less than every compressed alternative
-in Table 7. The same 106 ID operations then decode over 48
-million triples. D and E use fewer than half the index bytes
-of A, with 152 reported decodes each. Navigation alone takes
-64% of D. F reaches the same decode count with a larger index
-than A. A decoded tuple does not price a rank lookup or a
-grammar expansion.
+A smaller index can improve p99 and still make a workload much
+slower. We sampled 100 million triples systematically from the
+full SPO stream, preserving term IDs while changing degrees.
+Table 7 charges index bytes only. The full graph's 3.09 GB
+dictionary and manifest cover a different population. We built
+no separate dictionary for this sample. We used one thread on
+one GCP boot. A and B store four and six orders, C can share
+subjects, D maps coordinates, E stores strips, F factors stars
+and G groups roles.
 
-**Table 7. [Ordered kernels](../../bench/results/unified-yago/README.md) on 1,001,790 triples.**
-Index MB includes navigation (Nav). Total B/triple adds 10.43 MB
-for terms and manifest. Peak is maximum build RSS in MiB from
-sorted integer input. Each mirrored start checked 36 intersections,
-17 joins and their scalar versions. Decodes count triples per
-packet. These shared-host tests exclude SPARQL and term conversion.
+**Table 7. [Ordered operations](https://github.com/odysa/triplelight/blob/64a9d1534effeef6bf851f6541a3358083d15e00/bench/results/unified-scale-01/README.md) on 100 million triples.**
+Each column takes the worse of two starts in opposite order.
+B/t includes navigation. Build gives seconds from coded input,
+RSS peak GiB. Warm p99 in ms and sum in seconds cover 697 ID
+calls. Scan counts completed checks of 58 additional scans.
+F runs missed one mixed check, so we withhold both clocks.
 
-| Layout | Index | Nav | Total | Peak | Decodes |
-|---|---:|---:|---:|---:|---:|
-| A four | 16.09 | 0.56 | 26.47 | 52.4 | 7,624 |
-| B six | 24.95 | 0.85 | 35.32 | 52.8 | 7,624 |
-| C shared | 15.21 | 0.59 | 25.60 | 52.8 | 7,624 |
-| D succinct | 7.83 | 4.99 | 18.23 | 58.6 | 152 |
-| E strips | 7.73 | 2.98 | 18.13 | 93.8 | 152 |
-| F stars | 18.18 | 2.21 | 28.56 | 152.6 | 152 |
-| Plain one | 5.95 | 0.06 | 16.36 | 57.5 | 48,118,872 |
-| Plain six | 69.96 | 0.38 | 80.24 | 121.9 | 30,802 |
+| Layout | B/t | Build | RSS | p99 | Sum | Scan |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 20.759 | 120.5 | 2.32 | 72.4 | 0.856 | 2 |
+| B | 31.877 | 186.1 | 2.35 | 72.6 | 0.799 | 2 |
+| C | 20.759 | 121.4 | 2.34 | 71.6 | 0.867 | 2 |
+| D span | 5.918 | 117.9 | 5.91 | 54.2 | 58.742 | 0 |
+| D fixed | 5.918 | 117.3 | 5.91 | 52.6 | 58.384 | 0 |
+| E | 11.693 | 60.1 | 4.65 | 363.7 | 5.429 | 0 |
+| E fold | 10.637 | 69.6 | 4.55 | 76.0 | 1.421 | 0 |
+| F | 20.148 | 76.4 | 11.85 | 171.2 | 2.145 | 0 |
+| F runs | 19.182 | 96.2 | 10.91 | -- | -- | 0 |
+| G rank | 5.222 | 217.2 | 4.94 | 9823.4 | 98.169 | 0 |
+| G joint | 5.362 | 203.5 | 11.16 | 10606.0 | 116.313 | 0 |
+
+D fixed beat A at p99. Four calls above that rank each emitted
+2,975,397 IDs. They took over 99% of D fixed's warm time
+on both starts. E fold saved 48.76% of A's index and built
+1.73 times as fast, but nearly doubled build RSS. G rank was
+smallest and took over 98 seconds on one warm batch.
+
+All 22 builds completed. Of 30,668 planned mixed calls, 29,274
+ran and matched. The separate 180 s scan checks finished on
+both starts only for A, B and C. Requiring those checks leaves
+A and B on the [frontier](attribution.md) for index bytes,
+build time, peak RSS, sampled scratch, cold and warm sums.
+
+For a size comparison including terms, we used 1,001,790 triples
+from expanded [YAGO](https://doi.org/10.1145/3626772.3657876).
+A single compressed order was smaller than D or E but decoded
+over 48 million triples on [106 positive operations](../../bench/results/unified-yago/README.md),
+against 152 for either alternative.
 
 On the same IDs, [alphabet cuts](role-components.md) reduce the
 18.26 MB total for D to 13.79 MB. Separate roles save 0.76 MB,
@@ -1296,13 +1317,6 @@ and a 170-byte manifest. Compact YAGO still needs 12.30 bytes
 per triple. These experimental components passed 148 of 152
 primary requests per view. One query accounted for all four
 memory refusals on each.
-
-On ten million skewed triples, a [strip encoding](attribution.md)
-reduced E from 58.76 to 51.58 MB but increased maximum queued
-rows from 263,512 to 406,431. The separate-role builder used
-32-bit ranks and a deletion bitmap to reproduce a 28.68 MB index
-at 487–488 MB peak RSS, down from 1,088–1,090 MB. Both experiments
-start with coded data.
 
 **Table 8. Search after grouping.** Each pair of columns gives
 the exact minimum and paired cost with literal meetings.
@@ -1322,63 +1336,42 @@ for four predicates. Labels differ on compact C and expanded E.
 | Location | 91 | 182 | 57 | 114 | 57 | 114 |
 | Neighbors | 209 | 418 | 196 | 392 | 172 | 344 |
 
-Each of [thirteen panels](role-refinement.md) takes sixteen equally
-spaced edges of one predicate and repeats the first, giving a
-weighted $17\times17$ product. Reverse BFS checks positive distances
-on original IDs. An independent profiler gives feasible prefixes
-and matching lower bounds. Separate classes beat joint classes
-on nine minima and eight paired costs. On all ten YAGO panels
-direct proofs alone tied meetings for both separate-role costs.
-Expanded label flipped the better direction. Forward and reverse
-took 2,252 and 48 raw events, then 32 and 34 filtered.
+Each [panel](role-refinement.md) repeats the first of sixteen
+evenly spaced predicate edges for a weighted $17\times17$ product.
+Reverse BFS checks distances. Separate classes beat joint classes
+on nine minima and eight paired runs. On ten YAGO panels direct
+proofs tied meetings for both separate-role costs.
 
-The [first reader](role-refinement.md) completed 240 of 250
-attempts, the [positional reader](role-exposure.md) 1,056 of
-1,068. Every completed count and logical trace total matched.
-All refusals were reverse skew scans at 4,194,304 query records.
-[Retiring](role-retirement.md) one root at a time completed all
-312 one-way attempts at their predicted peaks. The twelve
-previously refused configurations used at most 1,256,563 records.
+The [positional reader](role-exposure.md) completed 1,056 of
+1,068 attempts. [Retiring](role-retirement.md) each one-way
+cursor rescued the twelve reverse skew scans, using at most
+1,256,563 of 4,194,304 records. Fewer records can cost more
+memory. Storing minima lowered counts in all 156 meeting
+configurations yet raised [occupied bytes](role-worker.md)
+in 35. [Vector conversion](role-vector.md) raised 16 peaks
+despite equal or lower steady capacity.
 
-Peak records can mislead. Across 156 meeting configurations,
-storing minima always lowered record counts. Wider entries
-raised occupied bytes on 35. A [shared vector](role-vector.md)
-for at most eight entries lowered steady capacity on 132 and
-tied on 24, yet conversion exposed 16 higher peaks. These
-[charges](role-worker.md) exclude allocator and process overhead.
+On a weighted [stress case](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard-forecast.md)
+immediate credit predicted 257 paired rounds. Delayed credit
+matched raw search at 130. On a star product, selected
+IDs took nine meeting rounds and raw fallback took 8,536.
+Both counted 113,476.
 
-**Does delayed direct evidence matter?** On a weighted
-two-by-two [stress case](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard-forecast.md)
-the model predicted 257 paired rounds with immediate credit.
-Theorem 2 matched raw search at 130 in the reader. On a star
-product, 17 tests over nine class cells took nine meeting rounds
-against 8,536 with raw fallback, both counting 113,476.
-Restoring partner order corrected five reverse-only reuse counts
-in a [48-job replay](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard-order.md)
-without changing event totals or answers.
-
-An [embedded experiment](https://github.com/odysa/triplelight/blob/71e1a41d1e7567f2569d7a20c9f98ba5ddb75388/bench/results/system-yago-v7/README.md)
-instead varies query options on fixed native snapshots.
-All 27,956 requests passed typed verification. But in separate
-first-pass ID diagnostics, packed intersections ran on only two
-of 106 compact queries and none of 106 expanded queries. Neither
-graph logged a CRJ or weighted count. On expanded YAGO the
-geometric mean control-to-bundle time ratio was 1.121 for IDs and
-0.939 for owned terms. Owned terms lost on 93 pooled medians.
-The change in a bundle of flags cannot establish an operator
-effect, particularly on a shared host.
+A [native YAGO run](https://github.com/odysa/triplelight/blob/71e1a41d1e7567f2569d7a20c9f98ba5ddb75388/bench/results/system-yago-v7/README.md)
+verified 27,956 requests. On expanded YAGO the geometric mean
+control-to-bundle time ratio was 1.121 for IDs and 0.939 for
+owned terms. No first-pass ID diagnostic there used packed
+intersections, CRJ or weighted counting. The bundle offers
+no evidence of an individual operator effect.
 
 ### 6.9 External controls
 
-An [earlier warm comparison](../perf-vldb-wave50.md) predates
-the combined operator. Six paired blocks on one N2 boot used
-24 GiB per arm and no swap. Across BSBM, LUBM and WatDiv, median
-geometric peer-to-TripleLight HTTP ratios ranged from 2.98 to
-12.86 for Oxigraph and 13.94 to 18.78 for Fuseki. We withhold
-QLever on BSBM. After two failed starts, 13 of 20 texts differed
-from the Fuseki reference in every block. A [separate study](../perf-vldb-wave22.md)
-with unequal limits found seven BSBM discrepancies on Virtuoso.
-Explicit string typing mattered.
+An [earlier comparison](../perf-vldb-wave50.md) predates the
+combined operator. Six warm blocks used 24 GiB per arm.
+Across BSBM, LUBM and WatDiv, median geometric peer-to-TripleLight
+HTTP ratios ranged from 2.98 to 12.86 for Oxigraph and 13.94
+to 18.78 for Fuseki. We withhold QLever on BSBM after 13 of
+20 texts differed from Fuseki in every block.
 
 ## 7. Related work
 

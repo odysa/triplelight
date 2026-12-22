@@ -37,7 +37,7 @@ run the following with `PVLDB_TEMPLATE` pointing to that checkout.
 python3 -B -m docs.vldb.example.check
 python3 -B -m docs.vldb.example.aliases
 python3 -B -m unittest docs.vldb.example.test_integrated docs.vldb.example.test_cache
-python3 -B -m unittest docs.vldb.test_pareto docs.vldb.test_delivery
+python3 -B -m unittest docs.vldb.test_pareto docs.vldb.test_delivery docs.vldb.test_scale_table
 python3 -B -m docs.vldb.chasing
 python3 -B -m docs.vldb.sweep
 python3 -B -m docs.vldb.navigation
@@ -84,7 +84,11 @@ before submission.
 
 The [component audit](../role-components.md) compares actual files
 to startup, construction and query receipts. Table 7 checks the
-[YAGO ID kernels](../attribution.md#table-7-and-the-six-order-readers).
+[systematic projection](../attribution.md#systematic-projection-and-the-six-order-readers).
+The [reader](../scale_table.py) rebuilds the two Pareto sets from
+the 22 starts. Run the independent archived replay first, as
+documented in the [scale experiment](../../../bench/results/unified-scale-01/README.md).
+The separate YAGO ID table remains checked in the attribution note.
 Table 8 reads four
 event ledgers and checks the exact minimum for each search. The
 [retirement measurements](../role-retirement.md) compare full
