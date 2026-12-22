@@ -13,10 +13,14 @@ from .physical import budget, paid, probes, requests
 from .protocol import ARMS, RESULTS, indexed, show
 
 
+def line(world):
+    graph, seeds, target = world
+    fields = chain([len(seeds), len(graph), target], seeds, *(chain([len(row)], row) for row in graph))
+    return " ".join(map(str, fields)) + "\n"
+
+
 def request():
-    for (q, _, _), (graph, seeds, target) in indexed():
-        fields = chain([q, len(graph), target], seeds, *(chain([len(row)], row) for row in graph))
-        yield " ".join(map(str, fields)) + "\n"
+    return (line(world) for _, world in indexed())
 
 
 def fingerprint(trace):
@@ -58,20 +62,26 @@ def counters(world, arm, trace):
     )
 
 
-def trial(records, case, world):
+def check(records, case, mode, row, trace):
+    receipt = next(records, None)
+    require(receipt is not None, "incomplete receipt")
+    data = receipt.split("\t")
+    prefix = [str(case), mode, "Complete"]
+    require(data[:3] == prefix, f"trial {case}/{mode} failed or reordered")
+    require(len(data) == len(row) + 4, "wrong number of columns")
+    for key, reported in zip(row, data[3:-1], strict=True):
+        require(reported == str(row[key]), f"trial {case}/{mode} {key}={reported} expected {row[key]}")
+    require(data[-1] == fingerprint(trace), f"trial {case}/{mode} mask or pass count")
+
+
+def trial(records, case, world, traces=None):
     rows = []
     graph, seeds, _ = world
-    for i, trace in enumerate(evaluate(graph, seeds)):
-        line = next(records, None)
-        require(line is not None, "incomplete receipt")
-        data = line.split("\t")
-        prefix = [str(case), NAMES[i], "Complete"]
-        require(data[:3] == prefix, f"trial {case}/{i} failed or reordered")
+    if traces is None:
+        traces = evaluate(graph, seeds)
+    for i, (mode, trace) in enumerate(zip(NAMES, traces, strict=True)):
         row = counters(world, i, trace)
-        require(len(data) == len(row) + 4, "wrong number of columns")
-        for key, reported in zip(row, data[3:-1], strict=True):
-            require(reported == str(row[key]), f"trial {case}/{i} {key}={reported} expected {row[key]}")
-        require(data[-1] == fingerprint(trace), f"trial {case}/{i} mask or pass count")
+        check(records, case, mode, row, trace)
         rows.append(row)
     return rows
 

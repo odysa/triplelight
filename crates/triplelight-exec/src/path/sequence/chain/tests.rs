@@ -7,13 +7,14 @@ mod admission;
 mod limits;
 mod native;
 
-const MODES: [ChainMode; 6] = [
+const MODES: [ChainMode; 7] = [
     ChainMode::Replay,
     ChainMode::Weighted,
     ChainMode::Masked,
     ChainMode::Layered,
     ChainMode::ClosedFifo,
     ChainMode::ClosedLayered,
+    ChainMode::PaidFifo,
 ];
 const THREE: &str = "SELECT * WHERE { ?x :p*/:p*/:p* :a }";
 
@@ -96,11 +97,13 @@ fn counters(limit: &MemoryBudget) -> ChainReport {
             + r.rows
             + r.seed_tests
             + r.alias_work
+            + r.raw_choices
+            + r.closed_choices
     );
     r
 }
 
-fn differential(graph: &MemSnap, text: &str) -> (Vec<Vec<String>>, [ChainReport; 6]) {
+fn differential(graph: &MemSnap, text: &str) -> (Vec<Vec<String>>, [ChainReport; 7]) {
     let expected = bag(graph, text, None, false);
     let reports = MODES.map(|mode| {
         let first = budget(mode);

@@ -76,7 +76,7 @@ impl Fixture {
         }
     }
 
-    fn run(&mut self, case: usize, policy: ChainMode, file: &mut File) {
+    fn trial(&mut self, policy: ChainMode) -> (ChainReport, crate::MemoryReport, String) {
         self.index.visits.fill(0);
         let b = budget(policy);
         let scope = Scope {
@@ -110,8 +110,11 @@ impl Fixture {
             write!(&mut digest, "{byte:02x}").unwrap();
         }
         drop(input);
-        let r = counters(&b);
-        let a = b.report().unwrap();
+        (counters(&b), b.report().unwrap(), digest)
+    }
+
+    fn run(&mut self, case: usize, policy: ChainMode, file: &mut File) {
+        let (r, a, digest) = self.trial(policy);
         write!(file, "{case}\t{policy:?}\t{:?}", r.outcome).unwrap();
         for counter in [
             r.work,
@@ -132,22 +135,77 @@ impl Fixture {
         ] {
             write!(file, "\t{counter}").unwrap();
         }
+        if policy == ChainMode::PaidFifo {
+            for count in [r.raw_choices, r.closed_choices, r.returned] {
+                write!(file, "\t{count}").unwrap();
+            }
+        }
         writeln!(file, "\t{digest}").unwrap();
     }
 }
 
-#[test]
-#[ignore = "replay the four schedules on the public graph panel"]
-fn anchored_chain_layers() {
+fn panel(arms: &[ChainMode]) -> usize {
     let lines = fs::read_to_string(env::var_os("CHAIN_LAYER_INPUT").unwrap()).unwrap();
     let mut out = File::create_new(env::var_os("CHAIN_LAYER_OUTPUT").unwrap()).unwrap();
     let mut attempts = 0;
     for (i, line) in lines.lines().enumerate() {
         let mut trial = Fixture::parse(line);
-        for &policy in &MODES[2..] {
+        for &policy in arms {
             trial.run(i, policy, &mut out);
             attempts += 1;
         }
     }
-    assert_eq!(attempts, 1204);
+    attempts
+}
+
+#[test]
+#[ignore = "replay the four schedules on the public graph panel"]
+fn anchored_chain_layers() {
+    assert_eq!(panel(&MODES[2..6]), 1204);
+}
+
+#[test]
+#[ignore = "replay the paid decision and all four pure schedules"]
+fn anchored_chain_paid() {
+    assert_eq!(panel(&MODES[2..]), 4475);
+}
+
+#[test]
+fn paid_choice_preserves_the_selected_queue_order_and_every_mask() {
+    for (description, h, arm) in [
+        // A forward chain alone needs no second pass.
+        ("4 5 4 0 1 2 3  1 1  1 2  1 3  1 4  0", 0, ChainMode::Masked),
+        // Exactly one reactivation bit in the middle of the queue.
+        (
+            "4 6 5 0 1 2 3  1 4  2 0 4  1 3  1 5  1 5  1 1",
+            1,
+            ChainMode::Masked,
+        ),
+        // Three distinct bits at a single reactivated source.
+        (
+            "4 5 4 0 1 2 3  1 1  1 2  1 3  2 0 4  0",
+            3,
+            ChainMode::ClosedFifo,
+        ),
+        // Two pending source entries, with a direct frontier on both sides.
+        (
+            "4 6 5 0 1 2 3  1 4  1 0  1 1  1 5  1 5  1 1",
+            2,
+            ChainMode::ClosedFifo,
+        ),
+    ] {
+        let mut world = Fixture::parse(description);
+        let (r, memory, trace) = world.trial(ChainMode::PaidFifo);
+        assert_eq!(r.outcome, ChainOutcome::Complete);
+        assert_eq!(r.returned, h);
+        assert_eq!(r.closed_choices, u64::from(arm == ChainMode::ClosedFifo));
+        assert_eq!(r.raw_choices + r.closed_choices, 1);
+        let (fixed, baseline, reference) = world.trial(arm);
+        assert_eq!(memory, baseline);
+        assert_eq!(trace, reference);
+        assert_eq!(
+            (r.seeks, r.arrivals, r.probes),
+            (fixed.seeks, fixed.arrivals, fixed.probes)
+        );
+    }
 }

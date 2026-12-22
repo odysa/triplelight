@@ -20,6 +20,8 @@ pub enum ChainMode {
     ClosedFifo,
     /// Close the paid seed edges before continuing with BFS layers.
     ClosedLayered,
+    /// Decide whether to close the sources after their first FIFO scans.
+    PaidFifo,
 }
 
 /// Last admitted chain attempt. Errors and cancellation abort the query.
@@ -36,7 +38,7 @@ pub enum ChainOutcome {
 }
 
 /// Logical activity for the experiment only. Work counts the sum of
-/// the eleven following fields. Hash initialization is charged per block
+/// the thirteen following fields. Hash initialization is charged per block
 /// of at most 64 slots. Staged rows are discarded unless complete.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -57,6 +59,12 @@ pub struct ChainReport {
     pub seed_tests: u64,
     /// Initial slots, matrix cells and first-frontier mask operations.
     pub alias_work: u64,
+    /// Unit-cost decisions to keep ordinary FIFO or to close the sources.
+    pub raw_choices: u64,
+    pub closed_choices: u64,
+    /// Distinct source bits sent back to a popped source, summed over
+    /// decisions. An observation only, excluded from the work sum.
+    pub returned: u64,
 }
 
 #[derive(Debug)]
@@ -118,6 +126,9 @@ impl MemoryBudget {
                 rows: 0,
                 seed_tests: 0,
                 alias_work: 0,
+                raw_choices: 0,
+                closed_choices: 0,
+                returned: 0,
             },
         })
     }
@@ -135,6 +146,7 @@ pub(crate) enum Charge {
     Row,
     SeedTest,
     Alias,
+    Choose { bits: u32, close: bool },
 }
 
 pub(crate) struct Attempt<'a> {
@@ -171,6 +183,15 @@ impl Attempt<'_> {
             Charge::Row => &mut report.rows,
             Charge::SeedTest => &mut report.seed_tests,
             Charge::Alias => &mut report.alias_work,
+            Charge::Choose { bits, close } => {
+                // These bits already paid a separate Seed unit per batch.
+                report.returned += u64::from(bits);
+                if close {
+                    &mut report.closed_choices
+                } else {
+                    &mut report.raw_choices
+                }
+            }
         };
         *counter += 1;
         report.work += 1;
