@@ -128,3 +128,39 @@ python3 -B -m unittest docs.vldb.cardinality.test_component_audit
 python3 -B -m "$a" profile "$WDBENCH" "$keys" | cmp - "$r/profile-before.json"
 python3 -B -m "$a" profile "$WDBENCH" "$keys" --supplement "$PRIVATE/run"
 ```
+
+## Supplemental result
+
+The plan and worker were frozen at
+`6a73ec4b71bbeb4bc0dd3a68d92ee3d2d3e0d03c` and the audit at
+`6563ad52bd726ac608489d01bfe395f49f46c72c` before reading either
+graph file. The single follow-up finished with one
+[complete numeric record](../bench/results/runtime-accounting/component/reference.out).
+The [checked factors](../bench/results/runtime-accounting/component/reference.json)
+give **7,510 × 5,098,382 = 38,288,848,820 rows**. This implies a
+strict row refusal under the 100,000-row cap. The
+[updated profile](../bench/results/runtime-accounting/component/profile-after.json)
+now has 18 over-limit cases, two positive within-limit cases and
+zero empty cases. The exact upper bound on newly recoverable typed
+answers **through early emptiness alone is zero** on this cohort.
+The 17 joint memory refusals all exceed the row limit. A useful
+optimization on the remaining two controls would have to preserve
+a nonempty answer.
+
+| Attempt | Searches | Visits | Discoveries | Memo lookups | Result |
+|---|---:|---:|---:|---:|---|
+| Frozen secondary, four seconds | 4,343,808 | 5,199,449 | 5,856 | 4,568,856 | Timeout |
+| Supplemental, 90 seconds | 9,663 | 99,668,203 | 5,856 | 0 | Exact size |
+
+The two scans avoided repeated middle lookups at the expense of
+reading a large number of edges and allocating a dictionary-sized
+array. The comparison mixes stopped and completed work, memoization
+and a longer query budget. It isolates neither latency nor a
+universal improvement. The memory-limited engine panel remains a
+separate experiment.
+
+```sh
+python3 -B -m "$p" verify "$r"
+cmp "$r/reference.out" "$PRIVATE/run/reference.out"
+python3 -B -m "$a" profile "$WDBENCH" "$keys" --supplement "$r" | cmp - "$r/profile-after.json"
+```

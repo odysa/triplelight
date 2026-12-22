@@ -1,0 +1,28 @@
+{
+  "by_group": {
+    "controls": {
+      "over": 1,
+      "within": 2
+    },
+    "index_over": {
+      "over": 4
+    },
+    "unresolved": {
+      "over": 13
+    }
+  },
+  "by_source": {
+    "hdt_path_primary": 1,
+    "hdt_path_secondary": 17,
+    "supplement": 1,
+    "two_scans": 1
+  },
+  "cases": 20,
+  "references": {
+    "path_sha256": "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5",
+    "supplement_sha256": "7a6215509cbb3887de9265daed57f51f6e8404694b7792f1efa1f03ee6a5099d",
+    "two_scans": "cb0b57d21e8d59505802c74e73a77ee4a36a826133743273c3fa47a9095684ce"
+  },
+  "selection": "52ec15536a2b6ce9fa4acdb5b92dc10337628f334e2c765ab5f67702ecbc4532",
+  "typed": 1
+}
