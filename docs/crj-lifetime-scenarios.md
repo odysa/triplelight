@@ -29,6 +29,10 @@ flowchart LR
 
 ## Price of a fixed order
 
+The [multiple-pair extension](crj-lifetime-regret.md) permits
+arbitrary charged cells and distinguishes additive from relative
+guarantees when the ticket amounts differ.
+
 Take an ordered `n×n` product with a public matching. Each
 endpoint pays `s≥0` on its first visit and retains `0≤r≤s` on
 retirement. Each matching cell either activates one shared

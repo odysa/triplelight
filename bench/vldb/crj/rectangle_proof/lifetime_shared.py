@@ -32,14 +32,15 @@ class Allocation:
 
 
 class Shared:
-    """At most two suffix updates per allocation. Odd leaves bill before column refunds."""
-    def __init__(self, m, n, objects):
+    """Odd leaves bill before refunds. Optional pair charges depend on first direction."""
+    def __init__(self, m, n, objects, *, directions=()):
         if m < 1 or n < 1:
             raise ValueError("need nonempty axes")
         self.m, self.n = m, n
         self._open = [[] for _ in range(m)]
         self._close = [[] for _ in range(m)]
         self._columns = [0]*(2*n)
+        self._offset = [0]*m
         self._total = self._kept = 0
         for item in objects:
             a, b, r, c = item.corners(m, n)
@@ -52,6 +53,24 @@ class Shared:
                 self._columns[2*c+1] -= refund
             elif refund:
                 self._close[r].append((2*c+2, refund))
+        for i, j, weight, row, col in directions:
+            self._direction(i, j, weight, row, col)
+
+    def _direction(self, i, j, weight, row, col):
+        """An open pair holds weight. Its first release adds a one-move surcharge."""
+        if (not 0 <= i < self.m or not 0 <= j < self.n or
+                not all(isinstance(x, int) and 0 <= x <= weight for x in (weight, row, col))):
+            raise ValueError("invalid pair or surcharge")
+        self._total += weight+max(row, col)
+        self._columns[2*j] += weight+col
+        self._columns[2*j+1] -= col
+        self._open[i].append((2*j+1, weight+row))
+        # Post-release drop is row before column j, col on its trial, weight thereafter.
+        self._offset[i] += row
+        if col != row:
+            self._close[i].append((2*j+1, col-row))
+        if weight != col:
+            self._close[i].append((2*j+2, weight-col))
 
     def _sweep(self, limit, cuts, stats):
         if limit < 0:
@@ -60,7 +79,7 @@ class Shared:
         free = limit
         edge = tree.extend(0, free)
         completed = buys = drops = 0
-        for opens, closes in zip(self._open, self._close, strict=True):
+        for opens, closes, drop in zip(self._open, self._close, self._offset, strict=True):
             for rank, amount in opens:
                 free -= amount
                 tree.suffix(rank, -amount)
@@ -72,6 +91,7 @@ class Shared:
                 raise ArithmeticError("unsettled crossing")
             if cuts is not None:
                 cuts.append(rank//2)
+            free += drop
             for start, amount in closes:
                 tree.suffix(start, -amount)
                 drops += 1
