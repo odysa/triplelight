@@ -53,5 +53,66 @@ class TestPartition(unittest.TestCase):
         self.assertEqual(model.stars((1,1<<63,huge))[0],3)
 
 
+    def test_replay_all_images_and_unchanged_controls(self):
+        import axis_panel
+        import transmit_panel
+        evidence=Path(__file__).resolve().parent/"evidence"
+        schedule={16:["trace"],128:["real"],255:["punctured"],
+                  256:["matrix","degrees","real","carrier","hybrid"]}
+        totals=Counter()
+        shapes=[0]*6
+        for k,names in schedule.items():
+            for name in names:
+                path=evidence/f"partition-{name}-{k}-v54.jsonl.gz"
+                rows=axis_panel.records(path)
+                head=next(rows)
+                self.assertEqual((head["revision"],head["binary"],head["cap"]),
+                    ("944183a9065f331a258629d6bf9af8ace20aba24",
+                     "48dc88386a371cd4f7d6f0e9f51cb327e6bf89dd3550de448c2c0476beb7e064",k))
+                paired=name!="hybrid"
+                if paired:
+                    prior=evidence/f"transmit-{name}-{k}-v53.jsonl.gz"
+                    controls={(r["case"],r["arm"]):r for r in axis_panel.records(prior)
+                              if r.get("task")=="build"}
+                    old={(r["case"],r["layout"],r["method"],r["reader"]):r
+                         for r in transmit_panel.replay(prior)}
+                for entry in rows:
+                    if entry.get("task")=="build":
+                        totals["images"]+=1
+                        if paired:
+                            ref=controls[entry["case"],entry["arm"]]
+                            for key in ("image_sha256","trace_sha256"):
+                                self.assertEqual(entry[key],ref[key])
+                            totals["paired"]+=1
+                results={(r["case"],r["layout"],r["method"],r["reader"]):r for r in panel.replay(path)}
+                totals["packets"]+=len(results)
+                self.assertEqual(len(results),20*len(head["data"]))
+                for key,item in results.items():
+                    case,layout,mode,reader=key
+                    if paired and reader in ("inverse","funded"):
+                        for field,value in old[key].items():
+                            if field not in ("times","peak"):
+                                self.assertEqual(item[field],value)
+                        totals["controls"]+=1
+                    if reader!="cover":
+                        continue
+                    for i,value in enumerate(item["factor_rows"]):
+                        shapes[i]+=value
+                    totals["strict"]+=item["factor_strict"]
+                    if not paired:
+                        self.assertEqual(item["factor_strict"],1)
+                    base=results[case,layout,mode,"funded"]
+                    cost=item["local_read_bytes"]+item["factor_writes"]+item["table_writes"]
+                    reference=base["local_read_bytes"]+base["table_writes"]
+                    self.assertEqual(item["decoded"],base["selected_events"])
+                    totals["higher"]+=int(cost>reference)
+                    if name=="real":
+                        self.assertGreater(cost,reference)
+                        totals["avoided"]+=base["decoded"]-item["decoded"]
+        self.assertTrue(all(shapes))
+        self.assertEqual(totals,dict(images=36,paired=34,packets=360,controls=136,strict=128,
+                                     higher=55,avoided=6144292))
+
+
 if __name__=="__main__":
     unittest.main()

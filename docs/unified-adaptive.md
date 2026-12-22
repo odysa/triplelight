@@ -13473,3 +13473,98 @@ words and bit 63. [Python checks](../bench/vldb/unified/adaptive/test_partition.
 enumerate 4,096 mask triples and verify
 that the ordinary 17-by-17 demand sampler
 produces a strict mixed witness.
+
+### Evidence
+
+The eight [ledgers](../bench/vldb/unified/adaptive/evidence)
+`partition-*-v54.jsonl.gz` contain 18
+dataset and cap combinations, 36 archive
+builds and 720 ordered weighted queries.
+All matched, including the extra negative
+and mixed controls. The 34 earlier images
+and packets reproduced their hashes and
+136 inverse and funded records repeated
+all prior deterministic work fields.
+The checker verifies the measurements
+again after a lossless gzip round trip.
+
+The table sums one observation per
+schedule, with all four schedules,
+two strip caps and two training dumps.
+Every reader accessed 77,345,534 file
+bytes. The last column combines local
+reads with the explicit table and
+factor writes above.
+
+| Reader | Decoded pairs | Term tests | Deposits | Local bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Inverse | 8,382,696 | 0 | 0 | 5,939,649,622 |
+| Funded | 18,938,454 | 0 | 0 | 3,319,012,920 |
+| Classes | 12,794,162 | 65,556,888 | 3,007,480 | 6,281,282,736 |
+| Lanes | 12,794,162 | 36,640,092 | 4,707,412 | 5,228,305,200 |
+| Cover | 12,794,162 | 36,623,184 | 4,639,696 | 5,227,276,016 |
+
+The mixed reader processed 116,974
+ordinary fragments. Their rows included
+20,787,594 plane slots, 6,400 dense
+edges and 14,618 repaired edges. Across
+both directions, 28,548 covers used
+both kinds of term. Only 124 needed
+strictly fewer terms than *either*
+one-sided plan. All 124 occurred on
+citations, with 25 per schedule at
+128 rows and six at 256. The hybrid
+control supplied another four cases.
+Peak charged factor capacity on the
+training schedules was 12,941 bytes.
+
+**Negative result.** The cover removed
+all 6,144,292 ordinary neighbor pair
+expansions relative to funded. It also
+paid for every endpoint, even with a
+sparse frontier. Local charges increased
+on all 16 training schedules and on
+39 of 56 synthetic schedules, matching
+the other 17. The sum of the two
+diagnostic timers increased on 14 of
+16 training schedules and 42 of 56
+synthetic schedules. Shared-host times
+are descriptive. The guaranteed term
+count has little additional value over
+lane grouping on this sample, and neither
+predicts a better default than funded.
+This is an opt-in query experiment.
+### Reproduction
+
+Source pin `944183a9065f331a258629d6bf9af8ace20aba24`
+and macOS binary SHA-256
+`48dc88386a371cd4f7d6f0e9f51cb327e6bf89dd3550de448c2c0476beb7e064`.
+Use the receipt revision for replay.
+Fresh runs use the same registered training
+dumps as revision 52, an unused output path
+per capture and a 15 GiB free-space reserve.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_partition.py
+for ledger in "$d"/evidence/partition-*-v54.jsonl.gz
+do
+    python3 -B "$d/partition_panel.py" "$ledger" --replay
+done
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel55"
+for name in trace-16 real-128 punctured-255 matrix-256 degrees-256 real-256 carrier-256 hybrid-256
+do
+    case "$name" in
+        trace-*) cases=(chain sibling) ;;
+        real-*) cases=(ontology citations) ;;
+        matrix-*) cases=(dense almost hub) ;;
+        degrees-*) cases=(equal unequal varying) ;;
+        punctured-*) cases=(punctured) ;;
+        hybrid-*) cases=(hybrid) ;;
+        carrier-*) cases=(aliases flipped stretches scarce) ;;
+    esac
+    file="$new/partition-$name-v54.jsonl"
+    nice -n 15 python3 -B "$d/partition_panel.py" "$file" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel55" --cap "${name##*-}" --prices 1 1 1 1 --cases "${cases[@]}"
+    python3 -B "$d/partition_panel.py" "$file" --replay
+done
+```
