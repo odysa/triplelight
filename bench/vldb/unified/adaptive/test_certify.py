@@ -91,6 +91,71 @@ class TestCertification(unittest.TestCase):
         with self.assertRaises(ValueError):
             panel.dominates([dict(head,arrival_digest=11),step,step],earlier)
 
+    def test_all_receipts_preserve_training_layouts_and_demands(self):
+        import axis_panel
+        evidence=Path(__file__).resolve().parent/"evidence"
+        schedule={16:{"trace":["chain","sibling"]},128:{"real":["ontology","citations"]},
+                  255:{"punctured":["punctured"]},256:{"matrix":["dense","almost","hub"],
+                    "degrees":["equal","unequal","varying"],"real":["ontology","citations"]}}
+        classic={}
+        for r in axis_panel.records(evidence/"reach-v25.jsonl"):
+            if r.get("task")=="build":
+                classic[r["case"]]=r
+            elif r.get("task")=="reach_neighbors":
+                classic[r["case"],"layers"]=r["events"][1:]
+        totals=Counter()
+        for k,jobs in schedule.items():
+            for tag,names in jobs.items():
+                path=evidence/f"certify-{tag}-{k}-v52.jsonl.gz"
+                rows=axis_panel.records(path)
+                head=next(rows)
+                self.assertEqual((head["revision"],head["binary"]),
+                    ("739f636e2933ebaba29dacccf0d18d722e8d2999",
+                     "161fb860147cc65f856e71753706fe180580e4a2f0ed2d63fadb2c2ec24c3d02"))
+                self.assertEqual((head["cap"],list(head["data"])),(k,names))
+                builds={}
+                if tag=="real":
+                    for r in axis_panel.records(evidence/f"screen-real-{k}-v51.jsonl.gz"):
+                        if r.get("task")=="build":
+                            builds[r["case"],r["arm"]]=r["image_sha256"]
+                for row in rows:
+                    if row.get("task")!="build":
+                        continue
+                    case=row["case"]
+                    totals["archives"]+=1
+                    if tag=="real":
+                        self.assertEqual(row["image_sha256"],builds[case,row["arm"]])
+                        totals["training"]+=1
+                    if case in classic and row["arm"]=="plain":
+                        for key in ("packet","trace_sha256"):
+                            self.assertEqual(row[key],classic[case][key])
+                        self.assertEqual(head["data"][case]["dump_sha256"],classic[case]["dump_sha256"])
+                        actual=row["forecast"]["methods"]["neighbors"]["rounds"]
+                        for r,w in zip(actual,classic[case,"layers"],strict=True):
+                            for key in ("selected","frontier","positions","inserted","reached","exhausted"):
+                                self.assertEqual(r[key],w[key])
+                        totals["packets"]+=1
+                records=list(panel.replay(path))
+                self.assertEqual(len(records),30*len(names))
+                totals["outcomes"]+=len(records)
+                outcomes={(r["case"],r["arm"],r["method"]):r for r in records}
+                for name in names:
+                    for layout in panel.PORTFOLIO:
+                        def method(m):
+                            return outcomes[name,layout,m]
+                        previous=method("neighbors")
+                        later=method("siblings")
+                        if name=="sibling":
+                            self.assertLess(later["leaves"],method("shared_output")["leaves"])
+                        if name=="chain":
+                            self.assertEqual(later["bytes"],previous["bytes"])
+                            self.assertGreater(later["local_read_bytes"],previous["local_read_bytes"])
+                        if name=="dense":
+                            self.assertEqual(later["leaves"],0)
+                            self.assertGreater(later["surplus"],0)
+                            self.assertGreater(later["local_read_bytes"],previous["local_read_bytes"])
+        self.assertEqual(totals,dict(archives=65,training=20,packets=8,outcomes=390))
+
 
 if __name__=="__main__":
     unittest.main()
