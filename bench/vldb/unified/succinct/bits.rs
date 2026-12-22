@@ -3,6 +3,8 @@
 use super::image::{malformed, Decoder, Encoder};
 mod build;
 pub(super) use build::Code;
+mod fold;
+pub(super) use fold::Fold;
 mod sparse;
 pub(super) use sparse::SupportRanks;
 mod lift;
@@ -200,18 +202,25 @@ impl Bits {
 
     #[inline]
     pub(super) fn rank(&self, i: usize, w: &mut Work) -> usize {
+        self.rank_word(i, w).0
+    }
+
+    /// A cut inside a word already purchases the entire payload.
+    /// Return the word only when the ordinary rank would read it.
+    fn rank_word(&self, i: usize, w: &mut Work) -> (usize, Option<u64>) {
         if i == self.n {
-            return self.ones;
+            return (self.ones, None);
         }
         if i == 0 {
-            return 0;
+            return (0, None);
         }
-        let mut count = self.ones_before_word(i / 64, w);
-        if !i.is_multiple_of(64) {
-            count +=
-                (inspect(&self.words, i / 64, w) & ((1 << (i % 64)) - 1)).count_ones() as usize;
+        let count = self.ones_before_word(i / 64, w);
+        if i.is_multiple_of(64) {
+            return (count, None);
         }
-        count
+        let word = inspect(&self.words, i / 64, w);
+        let rest = (word & ((1 << (i % 64)) - 1)).count_ones() as usize;
+        (count + rest, Some(word))
     }
 
     /// Builder-only. Set positions in ordinal order, independent of the
@@ -268,10 +277,14 @@ impl Bits {
     }
 
     fn split(&self, r: Span, w: &mut Work) -> [Span; 2] {
-        let l = self.rank(r.start, w);
+        self.split_word(r, w).0
+    }
+
+    fn split_word(&self, r: Span, w: &mut Work) -> ([Span; 2], Option<u64>) {
+        let (l, word) = self.rank_word(r.start, w);
         let h = self.rank(r.end, w);
         let base = self.n - self.ones;
-        [r.start - l..r.end - h, base + l..base + h]
+        ([r.start - l..r.end - h, base + l..base + h], word)
     }
 
     pub(super) fn select(&self, one: bool, index: usize, w: &mut Work) -> usize {
@@ -440,25 +453,32 @@ pub(super) fn width(sigma: usize) -> usize {
 pub(super) struct Matrix {
     layers: Vec<Bits>,
     lsd: bool,
+    fold: Option<Box<Fold>>,
 }
 
 impl Matrix {
-    pub fn new(mut input: Vec<usize>, sigma: usize, lsd: bool) -> Self {
-        let levels = width(sigma);
+    pub fn new(input: Vec<usize>, sigma: usize, lsd: bool) -> Self {
+        Self::compile(input, sigma, lsd, None)
+    }
+
+    fn compile(mut input: Vec<usize>, sigma: usize, lsd: bool, fold: Option<Fold>) -> Self {
+        let levels = fold.map_or(width(sigma), Fold::levels);
         let mut layers = Vec::with_capacity(levels);
         let mut next = vec![0; input.len()];
         for depth in 0..levels {
             let shift = if lsd { depth } else { levels - 1 - depth };
+            let range = fold.map_or(0..input.len(), |f| f.plane(depth, input.len()));
+            let digits = &input[range.clone()];
             let bits = Bits::starts(
-                input.len(),
-                input
+                digits.len(),
+                digits
                     .iter()
                     .enumerate()
                     .filter_map(|(i, &code)| ((code >> shift) & 1 == 1).then_some(i)),
             );
             if depth + 1 < levels {
-                let mut at = [0, bits.n - bits.ones];
-                for &code in &input {
+                let mut at = [range.start, range.end - bits.ones];
+                for &code in digits {
                     let j = &mut at[(code >> shift) & 1];
                     next[*j] = code;
                     *j += 1;
@@ -467,7 +487,11 @@ impl Matrix {
             }
             layers.push(bits);
         }
-        Self { layers, lsd }
+        Self {
+            layers,
+            lsd,
+            fold: fold.map(Box::new),
+        }
     }
 
     fn shift(&self, d: usize) -> usize {
@@ -487,7 +511,8 @@ impl Matrix {
             return suffix;
         }
         let mut current = vec![0u32; n];
-        for (d, layer) in self.layers.iter().enumerate().rev() {
+        self.seed(&mut suffix, &mut current, w, |x| x as u32);
+        for (d, layer) in self.lower().iter().enumerate().rev() {
             let mut at = [0, n - layer.ones];
             let shift = self.shift(d);
             for (i, chunk) in current.chunks_mut(64).enumerate() {
@@ -502,49 +527,66 @@ impl Matrix {
             w.buffered += n as u64;
             std::mem::swap(&mut current, &mut suffix);
         }
+        self.close(&mut suffix, w, |x| x as u32);
         suffix
     }
 
     pub fn route(&self, mut i: usize, w: &mut Work) -> (usize, usize) {
         let mut code = 0;
-        for (d, bits) in self.layers.iter().enumerate() {
+        for (d, bits) in self.lower().iter().enumerate() {
             let (bit, next) = bits.forward(i, w);
             code |= bit << self.shift(d);
             i = next;
         }
-        (code, i)
+        self.terminal(code, i, w)
     }
 
-    pub fn back(&self, mut i: usize, w: &mut Work) -> (usize, usize) {
-        let mut code = 0;
-        for (d, bits) in self.layers.iter().enumerate().rev() {
+    pub fn back(&self, i: usize, w: &mut Work) -> (usize, usize) {
+        let (mut code, mut i) = self.inverse_start(i, w);
+        for (d, bits) in self.lower().iter().enumerate().rev() {
             let base = bits.n - bits.ones;
             let bit = i >= base;
             code |= (bit as usize) << self.shift(d);
             i = bits.select(bit, if bit { i - base } else { i }, w);
         }
-        (code, i)
+        (self.label(code), i)
     }
 
     /// Absolute terminal cut immediately after all matching labels
     /// in [0, i). Includes the prefix of every other terminal label.
     pub fn boundary(&self, mut i: usize, code: usize, w: &mut Work) -> usize {
-        for (d, layer) in self.layers.iter().enumerate() {
+        let path = self.path(code);
+        for (d, layer) in path.planes.iter().enumerate() {
+            i -= path.shift(d);
             let count = layer.rank(i, w);
-            i = if code >> self.shift(d) & 1 == 0 {
+            i = if path.code >> self.shift(d) & 1 == 0 {
                 i - count
             } else {
                 layer.n - layer.ones + count
             };
         }
-        i
+        i + path.offset
     }
 
-    pub fn map(&self, mut interval: Span, code: usize, w: &mut Work) -> Span {
-        for (d, bits) in self.layers.iter().enumerate() {
-            interval = bits.split(interval, w)[(code >> self.shift(d)) & 1].clone();
+    pub fn map(&self, interval: Span, code: usize, w: &mut Work) -> Span {
+        self.map_by(interval, code, |_, plane, parent, bit| {
+            plane.split(parent, w)[bit].clone()
+        })
+    }
+
+    fn map_by(
+        &self,
+        mut interval: Span,
+        code: usize,
+        mut step: impl FnMut(usize, &Bits, Span, usize) -> Span,
+    ) -> Span {
+        let path = self.path(code);
+        for (d, bits) in path.planes.iter().enumerate() {
+            let offset = path.shift(d);
+            let local = interval.start - offset..interval.end - offset;
+            interval = step(d, bits, local, (path.code >> self.shift(d)) & 1);
         }
-        interval
+        interval.start + path.offset..interval.end + path.offset
     }
 
     /// Number less than the requested code in an arbitrary source interval.
@@ -722,6 +764,7 @@ impl Matrix {
                 .map(|_| Bits::decode(reader, n))
                 .collect::<io::Result<_>>()?,
             lsd,
+            fold: None,
         })
     }
 }

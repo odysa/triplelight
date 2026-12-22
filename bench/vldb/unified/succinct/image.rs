@@ -2,11 +2,13 @@
 //! truncation/corruption. Images from untrusted sources are outside this API.
 use super::alphabet::Alphabet;
 use super::bands::Moved;
-use super::bits::SupportRanks;
+use super::bits::{Fold, SupportRanks};
 use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Terminals};
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const MULTI: &[u8; 8] = b"TLSUCC21";
+const FOLDED: &[u8; 8] = b"TLSUCC20";
 const SPARSE: &[u8; 8] = b"TLSUCC19";
 const SHIFT: &[u8; 8] = b"TLSUCC18";
 const PLANES: &[u8; 8] = b"TLSUCC17";
@@ -57,12 +59,13 @@ impl<'a> Encoder<'a> {
         m: usize,
         projected: bool,
         ranks: SupportRanks,
+        fold: Option<Fold>,
     ) -> io::Result<Self> {
         let mut writer = Self::begin(Some(out));
         if projected {
             writer.header(&[u64::from_le_bytes(*FORKS)])?;
         }
-        writer.dimensions(MAGIC, n, m, ranks)?;
+        writer.dimensions(MAGIC, n, m, ranks, fold)?;
         Ok(writer)
     }
 
@@ -72,11 +75,21 @@ impl<'a> Encoder<'a> {
         n: usize,
         m: usize,
         ranks: SupportRanks,
+        fold: Option<Fold>,
     ) -> io::Result<()> {
-        if ranks.mask() != 0 {
-            if kind != MAGIC {
-                return Err(malformed());
-            }
+        if (fold.is_some() || ranks.mask() != 0) && kind != MAGIC {
+            return Err(malformed());
+        }
+        if let Some(f) = fold {
+            let [profile, cuts] = f.header(ranks);
+            self.header(&[
+                u64::from_le_bytes(if f.multiple() { *MULTI } else { *FOLDED }),
+                profile,
+                cuts,
+                n as u64,
+                m as u64,
+            ])
+        } else if ranks.mask() != 0 {
             self.header(&[
                 u64::from_le_bytes(*SPARSE),
                 ranks.mask(),
@@ -198,6 +211,7 @@ impl Relation {
             self.bands.edges(),
             self.bands.axis().ones(),
             SupportRanks::of(&self.subjects, &self.predicates),
+            self.predicates.fold(),
         )?;
         for d in &self.domain {
             d.encode(&mut writer)?;
@@ -248,7 +262,7 @@ impl Relation {
         let objects = &magic == OBJECTS;
         let paired = &magic == PAIRED;
         let forks = &magic == FORKS;
-        if streamed && !forks && !matches!(&magic, MAGIC | SPARSE) {
+        if streamed && !forks && !matches!(&magic, MAGIC | SPARSE | FOLDED | MULTI) {
             return Err(malformed());
         }
         let moved = match &magic {
@@ -262,7 +276,8 @@ impl Relation {
         let detached = moved.is_some();
         if objects || paired || forks || detached {
             magic = reader.word()?.to_le_bytes();
-            if !(matches!(&magic, MAGIC | FOREST) || (forks && &magic == SPARSE))
+            if !(matches!(&magic, MAGIC | FOREST)
+                || (forks && matches!(&magic, SPARSE | FOLDED | MULTI)))
                 || (streamed && &magic == FOREST)
             {
                 return Err(malformed());
@@ -282,8 +297,13 @@ impl Relation {
             magic = reader.word()?.to_le_bytes();
         }
         let mut sparse = 0;
+        let mut folded = None;
         let layout = match &magic {
             MAGIC => None,
+            FOLDED | MULTI if shift.is_none() && cuts == 0 => {
+                folded = Some([reader.word()?, reader.word()?]);
+                None
+            }
             SPARSE if shift.is_none() && cuts == 0 => {
                 sparse = reader.word()?;
                 if sparse == 0 {
@@ -320,6 +340,15 @@ impl Relation {
             let (starts, matrix, forest) =
                 Forest::decode(&mut reader, domain[0].len(), domain[1].len(), m)?;
             (starts, matrix, Some(forest))
+        } else if let Some(meta) = folded {
+            let (starts, matrix) = Fold::restore(
+                &mut reader,
+                m,
+                [domain[0].len(), domain[1].len()],
+                meta,
+                &magic == MULTI,
+            )?;
+            (starts, matrix, None)
         } else {
             let profile = SupportRanks::checked(sparse, m, domain[1].len())?;
             let (subjects, predicates) =

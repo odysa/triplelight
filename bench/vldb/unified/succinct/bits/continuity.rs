@@ -1,6 +1,6 @@
 //! Stable source walks. A strict miss purchases the original scalar operation.
 //! The optional inverse extension spends only guaranteed savings already earned.
-use super::{inspect, Bits, Matrix, Work};
+use super::{inspect, Bits, Matrix, Span, Work};
 
 const BANKS: usize = 16;
 const LAYERS: usize = 16;
@@ -84,6 +84,12 @@ impl Bits {
 }
 
 impl Matrix {
+    fn clipped_carry(&self, direction: &str) -> bool {
+        self.fold.is_some()
+            && std::env::var("TL_SUCCINCT_FOLD_CARRY")
+                .is_ok_and(|mode| mode == "both" || mode == direction)
+    }
+
     /// Each of the first five layers has a distinct cursor per low-bit
     /// prefix. Subsequent layers multiplex their prefixes modulo BANKS.
     pub(in super::super) fn strict_route(
@@ -92,16 +98,23 @@ impl Matrix {
     ) -> impl FnMut(usize, &mut Work) -> (usize, usize) + '_ {
         debug_assert!(self.lsd && self.layers.len() <= LAYERS);
         let mut banks = [[Forward::default(); BANKS]; LAYERS];
+        let carry = self.clipped_carry("forward");
         w.buffered += (LAYERS * BANKS) as u64;
         move |mut i, w| {
             let mut key = 0;
-            for (d, layer) in self.layers.iter().enumerate() {
+            for (d, layer) in self.lower().iter().enumerate() {
                 let cursor = &mut banks[d][key % BANKS];
                 let (bit, target) = cursor.step(layer, i, w);
                 key |= bit << d;
                 i = target;
             }
-            (key, i)
+            if carry {
+                self.terminal_by(key, i, |d, layer, branch, local| {
+                    banks[d][branch % BANKS].step(layer, local, w)
+                })
+            } else {
+                self.terminal(key, i, w)
+            }
         }
     }
 
@@ -110,21 +123,89 @@ impl Matrix {
         w: &mut Work,
         meter: &'a mut SelectMeter,
     ) -> impl FnMut(usize, &mut Work) -> (usize, usize) + 'a {
+        self.strict_mapped(w, meter, None).1
+    }
+
+    pub(in super::super) fn strict_mapped<'a>(
+        &'a self,
+        w: &mut Work,
+        meter: &'a mut SelectMeter,
+        fixed: Option<(Span, usize)>,
+    ) -> (
+        Option<Span>,
+        impl FnMut(usize, &mut Work) -> (usize, usize) + 'a,
+    ) {
+        let carry = self.clipped_carry("inverse");
+        let policy = carry
+            .then(|| std::env::var("TL_SUCCINCT_FOLD_CREDIT").ok())
+            .flatten();
+        let bind = fixed
+            .as_ref()
+            .and_then(|_| std::env::var("TL_SUCCINCT_PREFIX_BIND").ok());
+        self.back_policy(
+            w,
+            meter,
+            carry,
+            policy.as_deref().unwrap_or_default(),
+            fixed,
+            bind.as_deref().unwrap_or_default(),
+        )
+    }
+
+    fn back_policy<'a>(
+        &'a self,
+        w: &mut Work,
+        meter: &'a mut SelectMeter,
+        carry: bool,
+        policy: &str,
+        fixed: Option<(Span, usize)>,
+        bind: &str,
+    ) -> (
+        Option<Span>,
+        impl FnMut(usize, &mut Work) -> (usize, usize) + 'a,
+    ) {
         debug_assert!(self.layers.len() <= 32);
         let mut cursors = [Inverse::default(); 32];
-        meter.fund_initial(&mut cursors[..self.layers.len()]);
+        let extra = if carry && matches!(policy, "interior" | "both") {
+            self.fold().map_or(0, |f| f.initial_local())
+        } else {
+            0
+        };
+        let initial =
+            meter.fund_initial(&mut cursors[..self.layers.len()], self.lower().len(), extra);
+        let mut relay =
+            carry && initial && self.fold.is_some() && matches!(policy, "relay" | "both");
         w.buffered += cursors.len() as u64;
-        move |mut i, w| {
-            let mut key = 0;
-            for (d, layer) in self.layers.iter().enumerate().rev() {
+        let mapped = fixed.map(|(span, label)| {
+            debug_assert!(!initial);
+            if matches!(bind, "left" | "affine" | "both" | "guarded" | "reserve") {
+                self.map_by(span, label, |d, bits, parent, bit| {
+                    cursors[d].bind(bits, parent, bit, bind, w)
+                })
+            } else {
+                self.map(span, label, w)
+            }
+        });
+        (mapped, move |i, w| {
+            let scalar = (!carry).then(|| self.inverse_start(i, w));
+            let mut select = |d: usize, layer: &Bits, one: bool, rank: usize| {
+                if relay {
+                    debug_assert!(!one);
+                    Inverse::relay(&mut cursors, d, rank);
+                }
+                cursors[d].step(layer, one, rank, meter, w)
+            };
+            let (mut key, mut i) = scalar.unwrap_or_else(|| self.inverse_by(i, &mut select));
+            for (d, layer) in self.lower().iter().enumerate().rev() {
                 let base = layer.n - layer.ones;
                 let one = i >= base;
                 let r = if one { i - base } else { i };
-                i = cursors[d].step(layer, one, r, meter, w);
+                i = select(d, layer, one, r);
                 key |= (one as usize) << self.shift(d);
             }
-            (key, i)
-        }
+            relay = false;
+            (self.label(key), i)
+        })
     }
 }
 

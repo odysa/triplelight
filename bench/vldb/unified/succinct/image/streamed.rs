@@ -260,3 +260,71 @@ fn sparse_support_masks_are_exact_in_both_unsigned_envelopes() {
         }
     }
 }
+
+#[test]
+fn reject_shifted_gaps_crossing_group_cuts_even_with_a_valid_checksum() {
+    let input: Vec<_> = (0..4169).map(|s| [s, s % 9, s % 333]).collect();
+    for axis in [Orientation::Rows, Orientation::Ternary(Some(3))] {
+        let mut index = Relation::place::<u32>(
+            &input,
+            None,
+            vec![],
+            None,
+            "off",
+            None,
+            (Shape { axis, forest: None }, Some("adaptive")),
+        );
+        let sparse = SupportRanks::choose(input.len(), 8, "support");
+        sparse.apply(&mut index.subjects, &mut index.predicates);
+        let mut bytes = vec![];
+        index.write(&mut bytes).unwrap();
+        let mut words = bytes[..bytes.len() - 8]
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|w| u64::from_le_bytes(*w))
+            .collect::<Vec<_>>();
+        let start = usize::from(index.bands.is_forked());
+        assert_eq!(words[start], u64::from_le_bytes(*FOLDED));
+        assert!(framed(&words).is_ok());
+        let profile = words[start + 1];
+        let cuts = words[start + 2];
+        for mask in [
+            profile | (1 << 4),
+            profile | (1 << 31),
+            profile | (1 << 35),
+            profile ^ (1 << 32),
+            u64::MAX,
+        ] {
+            words[start + 1] = mask;
+            assert!(framed(&words).is_err(), "{mask:x}");
+        }
+        words[start + 1] = profile;
+        for metadata in [
+            0,
+            1,
+            u64::MAX,
+            cuts + 1,
+            cuts - 1,
+            cuts ^ (1 << 32),
+            cuts & u64::from(u32::MAX),
+        ] {
+            words[start + 2] = metadata;
+            assert!(framed(&words).is_err(), "{metadata:x}");
+        }
+        words[start + 2] = cuts;
+        for index in [start + 3, start + 4] {
+            let mut bad = words.clone();
+            bad[index] = u64::MAX;
+            assert!(framed(&bad).is_err());
+        }
+        for end in (start + 5..words.len()).step_by(19) {
+            assert!(framed(&words[..end]).is_err());
+        }
+        for magic in [CHAIN, PAIRED, OBJECTS, FOREST, SHIFT] {
+            let mut bad = vec![u64::from_le_bytes(*magic)];
+            bad.extend_from_slice(&words[start..]);
+            assert!(framed(&bad).is_err());
+        }
+    }
+}

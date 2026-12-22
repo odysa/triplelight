@@ -107,16 +107,19 @@ impl<'a> Prefix<'a> {
         w: &mut Work,
     ) -> Option<Self> {
         let (remaining, base) = window;
-        let depth = matrix.layers.len() - remaining;
+        let route = matrix.path(base as usize);
+        let depth = route.planes.len() - remaining;
         let mut gates = [Gate::default(); 32];
         debug_assert!(!matrix.lsd || remaining == 0);
         for (d, gate) in gates[..depth].iter_mut().enumerate() {
-            let plane = &matrix.layers[d];
+            let plane = &route.planes[d];
+            let offset = route.shift(d);
+            interval = interval.start - offset..interval.end - offset;
             gate.at = interval.start;
             if !gate.at.is_multiple_of(64) {
                 gate.word = inspect(&plane.words, gate.at / 64, w);
             }
-            let b = ((base >> matrix.shift(d)) & 1) as usize;
+            let b = (route.code >> matrix.shift(d)) & 1;
             gate.flip = if b == 0 { u64::MAX } else { 0 };
             interval = plane.split(interval, w)[b].clone();
             if interval.is_empty() {
@@ -125,7 +128,7 @@ impl<'a> Prefix<'a> {
             w.buffered += 1;
         }
         Some(Self {
-            planes: &matrix.layers[..depth],
+            planes: &route.planes[..depth],
             gates,
         })
     }

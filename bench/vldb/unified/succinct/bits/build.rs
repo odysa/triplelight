@@ -1,11 +1,15 @@
 //! Builder symbol widths are independent of external RDF IDs. The compact
 //! path counts the next partition while writing the current one.
-use super::{width, Bits, Matrix};
+use super::{width, Bits, Fold, Matrix};
 
 pub(in super::super) trait Code: Copy + Default {
     fn ordinal(x: usize) -> Self;
     fn value(self) -> usize;
-    fn finish(input: Vec<Self>, sigma: usize, lsd: bool) -> Matrix;
+    fn finish(input: Vec<Self>, sigma: usize, lsd: bool) -> Matrix {
+        Self::compile(input, sigma, lsd, None)
+    }
+
+    fn compile(input: Vec<Self>, sigma: usize, lsd: bool, fold: Option<Fold>) -> Matrix;
 }
 
 impl Code for usize {
@@ -17,8 +21,8 @@ impl Code for usize {
         x
     }
 
-    fn finish(input: Vec<Self>, sigma: usize, lsd: bool) -> Matrix {
-        Matrix::new(input, sigma, lsd)
+    fn compile(input: Vec<Self>, sigma: usize, lsd: bool, fold: Option<Fold>) -> Matrix {
+        Matrix::compile(input, sigma, lsd, fold)
     }
 }
 
@@ -32,21 +36,27 @@ impl Code for u32 {
             .expect("compact build requires 32-bit ordinals")
     }
 
-    fn finish(mut input: Vec<Self>, sigma: usize, lsd: bool) -> Matrix {
-        let levels = width(sigma);
+    fn compile(mut input: Vec<Self>, sigma: usize, lsd: bool, fold: Option<Fold>) -> Matrix {
+        let levels = fold.map_or(width(sigma), Fold::levels);
         let mut layers = Vec::with_capacity(levels);
         let n = input.len();
         if levels == 0 {
-            return Matrix { layers, lsd };
+            return Matrix {
+                layers,
+                lsd,
+                fold: fold.map(Box::new),
+            };
         }
         let shift = |d| if lsd { d } else { levels - 1 - d };
         let mut ones: usize = input.iter().map(|v| (v >> shift(0) & 1) as usize).sum();
         let mut next = vec![0; if levels == 1 { 0 } else { n }];
         for d in 0..levels {
-            let mut words = Vec::with_capacity(n.div_ceil(64));
+            let range = fold.map_or(0..n, |f| f.plane(d, n));
+            let length = range.len();
+            let mut words = Vec::with_capacity(length.div_ceil(64));
             let current = shift(d);
             if d + 1 == levels {
-                for chunk in input.chunks(64) {
+                for chunk in input[range].chunks(64) {
                     let mut word = 0;
                     for (i, &v) in chunk.iter().enumerate() {
                         word |= u64::from(v >> current & 1) << i;
@@ -55,9 +65,11 @@ impl Code for u32 {
                 }
             } else {
                 let after = shift(d + 1);
-                let mut cursor = [0, n - ones];
+                // Exterior high digits are encoded as zero, so the lookahead count
+                // is valid even at the first transition to a local plane.
+                let mut cursor = [range.start, range.end - ones];
                 ones = 0;
-                for chunk in input.chunks(64) {
+                for chunk in input[range].chunks(64) {
                     let mut word = 0;
                     for (i, &v) in chunk.iter().enumerate() {
                         let bit = v >> current & 1;
@@ -71,9 +83,13 @@ impl Code for u32 {
                 }
                 std::mem::swap(&mut input, &mut next);
             }
-            layers.push(Bits::from_words(n, words));
+            layers.push(Bits::from_words(length, words));
         }
-        Matrix { layers, lsd }
+        Matrix {
+            layers,
+            lsd,
+            fold: fold.map(Box::new),
+        }
     }
 }
 

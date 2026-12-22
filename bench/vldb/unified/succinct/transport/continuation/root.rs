@@ -155,12 +155,20 @@ impl Relation {
             let mut back = stream.then(|| self.predicates.back_cursor(0, true, w));
             let mut owner = stream.then(|| self.subjects.owner_cursor(w));
             let ranked = plan.source.ranked();
-            let mut strict = ranked.then(|| self.predicates.strict_back(w, &mut meter));
+            let mut prepared = None;
+            let mut strict = ranked.then(|| {
+                let fixed = (!prefix.is_empty() && first.len() == 1)
+                    .then(|| (self.subjects.expand(second.clone(), w), first.start));
+                let (span, cursor) = self.predicates.strict_mapped(w, &mut meter, fixed);
+                prepared = span;
+                cursor
+            });
             let mut current = ranked.then(|| self.subjects.strict_owners(w));
             'outer: for p in first {
-                let span = self
-                    .predicates
-                    .map(self.subjects.expand(second.clone(), w), p, w);
+                let span = prepared.take().unwrap_or_else(|| {
+                    self.predicates
+                        .map(self.subjects.expand(second.clone(), w), p, w)
+                });
                 let end = span.end;
                 for row in span {
                     groups += 1;
