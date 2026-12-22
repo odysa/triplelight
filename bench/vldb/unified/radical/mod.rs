@@ -20,6 +20,7 @@ mod predicates;
 pub use diagnostics::Lines;
 pub use predicates::PredicateMode;
 use predicates::Predicates;
+pub(crate) mod flow;
 pub mod reach;
 mod rect;
 pub use rect::{Cover, GeometryWork, JointGoal, JointReport, Probe, Workload};

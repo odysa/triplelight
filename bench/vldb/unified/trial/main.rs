@@ -23,6 +23,7 @@ mod sparql;
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 #[path = "../radical/mod.rs"]
 pub mod radical;
+use radical::flow;
 #[path = "../succinct/mod.rs"]
 pub mod succinct;
 
