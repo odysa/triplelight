@@ -9,6 +9,7 @@ import platform
 import time
 from types import SimpleNamespace
 
+import owned_lexical as lex
 import owned_releases as releases
 from owned_protocol import ARMS, BINARY, CACHE, CGROUP, Design, STORE, SUITES, encoded, require, revision
 from prepare import cases, digest
@@ -163,9 +164,11 @@ def collect(args, budget, manifest, selected, answers, out):
 
 
 def run(args):
-    design = Design(args.suite, args.mode, args.policy)
+    deployment = getattr(args, "deployment", None)
+    lexical = bool(deployment and deployment.panel["settings"].get("contrast") == "lexical")
+    design = Design(args.suite, args.mode, args.policy, lexical=lexical)
     contract, selected, answers = assignments(args.source, design)
-    if getattr(args, "deployment", None):
+    if deployment:
         contract = releases.bind(contract, args.deployment.panel)
     machine = controls(args)
     budget = ObservedBudget(args.cgroup_parent, CGROUP["memory.max"] >> 20)
@@ -189,7 +192,7 @@ def main(argv=None):
     for key in ("source", "store", "output"):
         parser.add_argument(key, type=Path)
     parser.add_argument("--mode", required=True, choices=BINARY)
-    parser.add_argument("--suite", required=True, choices=SUITES)
+    parser.add_argument("--suite", required=True, choices=(*SUITES, lex.SUITE))
     parser.add_argument("--policy", required=True, choices=(*ARMS, "mirror"))
     parser.add_argument("--revision", help="single engine source commit")
     parser.add_argument("--driver", required=True, help="collector source commit")

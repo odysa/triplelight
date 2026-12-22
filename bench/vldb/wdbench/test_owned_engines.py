@@ -64,9 +64,10 @@ class ResultInterfaces(unittest.TestCase):
     def test_release_controls_reach_each_process(self):
         expected = dict(x1=dict(type="uri", value="urn:b"))
         case, answer = example("<urn:a> <urn:p> ?x1 FILTER(?x1 = <urn:b>)", ["x1"], [expected])
+        lexical = releases.options(json.loads(Path(__file__).with_name("lexical.json").read_bytes()))
         with patch.dict(os.environ, {"RAYON_NUM_THREADS": "4", "TL_CRJ_TRACE": "must-not-escape"}):
             for flags in ({}, {"TL_CRJ": "paired", "TL_PACKED_SOURCE": "all", "TL_REPR_INTERSECT": "packed"},
-                          {"TL_CRJ_SELECT": "bound"}):
+                          {"TL_CRJ_SELECT": "bound"}, lexical):
                 for mode, binary in ENGINES.items():
                     pin = digest(Path(binary).read_bytes()) if "TL_CRJ_SELECT" in flags else None
                     options = SimpleNamespace(**self.options, release_settings=flags, startup_binary=pin)

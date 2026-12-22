@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 
+import owned_lexical as lex
 from audit_pack import parse, require, sha
 from owned_protocol import ARMS, BINARY, revision
 from prepare import digest
@@ -36,7 +37,9 @@ def options(data):
     query = data["query"]
     if "TL_CRJ_SELECT" in query:
         require(query["TL_CRJ_SELECT"] == "bound", "unknown bound selector")
-    if "contrast" in data:
+    if data.get("contrast") == "lexical":
+        require(checksum(data) == lex.SETTINGS, "lexical release policy drift")
+    elif "contrast" in data:
         require(data["contrast"] == "selection" and "TL_CRJ_SELECT" in query, "invalid selection contrast")
     if "TL_PACKED_MIN_ROWS" in query:
         floor = query["TL_PACKED_MIN_ROWS"]
@@ -50,14 +53,18 @@ def options(data):
 def releases(data):
     require(isinstance(data, dict) and data.keys() == ARMS.keys(), "missing deployment")
     for arm, artifact in data.items():
-        labels = {"sysref1", "fresh1", "sys1"} if arm == "base" else {"sys1"}
+        labels = {"sysref1", "fresh1", "sys1", lex.LABEL} if arm == "base" else {"sys1", lex.LABEL}
         require(artifact.keys() == {"label", "revision", "workers"} and artifact["label"] in labels
                 and revision(artifact["revision"]) and artifact["workers"].keys() == BINARY.keys(),
                 "release identity")
         for row in artifact["workers"].values():
             require(row.keys() == {"archive_sha256", "binary_sha256"} and all(sha(v) for v in row.values()),
                     "artifact identity")
-    if data["base"]["label"] == "sys1":
+    if any(r["label"] == lex.LABEL for r in data.values()):
+        require(data["base"] == data["integrated"] and data["base"]["revision"] == lex.REVISION
+                and len({w["archive_sha256"] for w in data["base"]["workers"].values()}) == 1,
+                "lexical release drift")
+    elif data["base"]["label"] == "sys1":
         require(data["base"] == data["integrated"], "same-binary baseline drift")
 
 
@@ -106,6 +113,9 @@ def bind(standard, panel):
         require(checksum(panel[name]) == panel[name + "_sha256"], name + " identity")
     releases(panel["releases"])
     query = options(panel["settings"])
+    lexical = panel["releases"]["integrated"]["label"] == lex.LABEL
+    require(lexical == (panel["settings"].get("contrast") == "lexical"), "different release policy")
+    require(lexical or standard.get("suite") != lex.SUITE, "warm study needs lexical release")
     base = {}
     if panel["settings"].get("contrast") == "selection":
         require(panel["releases"]["base"]["label"] == "sys1", "selection contrast needs identical binaries")

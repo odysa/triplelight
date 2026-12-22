@@ -19,10 +19,12 @@ COUNTERS = {"cpu_usec", "pgmajfault", "read_bytes", "write_bytes", "oom", "oom_k
 
 
 def design(manifest):
-    d = Design(*(manifest[k] for k in ("suite", "mode", "policy")))
+    deployed = manifest["format"] == releases.FORMAT
+    lexical = deployed and manifest["panel"]["settings"].get("contrast") == "lexical"
+    d = Design(*(manifest[k] for k in ("suite", "mode", "policy")), lexical=lexical)
     hashes = manifest["query_sha256"]
     expected = d.contract(hashes)
-    if manifest["format"] == releases.FORMAT:
+    if deployed:
         expected = releases.bind(expected, manifest["panel"])
         identity = IDENTITY - {"revision", "binary_sha256"}
     else:
