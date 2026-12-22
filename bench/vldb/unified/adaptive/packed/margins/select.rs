@@ -15,6 +15,7 @@ use std::io;
 
 #[derive(Default)]
 pub(crate) struct Traversal {
+    pub(crate) local: super::super::axis::Local,
     pub(crate) order: RunOrder,
     pub(crate) peers: u64,
     pub(crate) natural: u64,
@@ -346,7 +347,13 @@ impl Ordered {
         t: &mut Traversal,
         boundaries: impl FnOnce(&mut Input<'a>, usize, usize, &mut Work) -> io::Result<I>,
     ) -> io::Result<Ordered> {
-        match Columns::read(src, n)? {
+        let columns = Columns::read(src, n)?;
+        let local = columns.reading();
+        local.charge(w);
+        // Charge even a filtered-out alphabet, as we do with link masks.
+        t.cursor_bytes += local.memory();
+        t.local.combine(local);
+        match columns {
             Columns::Labels(axes) => Ok(Ordered::Ranked(Endpoints::ranked(axes))),
             Columns::Bound(view) => {
                 let ends = boundaries(src, view.major, view.peer.len(), w)?;

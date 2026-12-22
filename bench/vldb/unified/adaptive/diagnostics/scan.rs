@@ -60,7 +60,7 @@ pub(super) fn projection(s: &Schedule) -> String {
     let c = &s.projection;
     let a = &s.synthesis;
     format!(
-        r#","axis_pages":{},"axis_bytes":{},"axis_ids":{},"axis_rejected":{},"peak_axis_bytes":{},"generated_parts":{},"generated_slots":{},"generated_literals":{},"expanded_slots":{},"link_bytes":{},"representatives":{},"rank_planes":{},"rank_reads":{},"peak_rank_bytes":{},"reorder_reads":{},"reorder_slots":{}"#,
+        r#","axis_pages":{},"axis_bytes":{},"axis_ids":{},"axis_rejected":{},"peak_axis_bytes":{},"generated_parts":{},"generated_slots":{},"generated_literals":{},"expanded_slots":{},"link_bytes":{},"representatives":{},"rank_planes":{},"rank_reads":{},"peak_rank_bytes":{},"reorder_reads":{},"reorder_slots":{},"private_fields":{},"private_bytes":{},"private_ids":{},"private_literals":{},"private_keys":{}"#,
         c.pages,
         c.bytes,
         c.ids,
@@ -76,7 +76,12 @@ pub(super) fn projection(s: &Schedule) -> String {
         a.reads,
         a.peak,
         a.reorder_reads,
-        a.reorder_slots
+        a.reorder_slots,
+        a.local.fields,
+        a.local.bytes,
+        a.local.ids,
+        a.local.literals,
+        a.local.keys,
     )
 }
 
@@ -124,7 +129,7 @@ fn traversal(s: &Schedule) -> String {
         t.peak_stream_bytes,
         t.peak_control_bytes
     ) + &format!(
-        r#","walk_peers":{},"walk_natural":{},"walk_splits":{},"walk_jumps":{},"walk_followed":{},"walk_jump_reads":{},"walk_span":{},"walk_steps":{},"walk_table_reads":{},"walk_table_entries":{},"walk_setup_reads":{},"walk_peak_table_bytes":{}"#,
+        r#","walk_peers":{},"walk_natural":{},"walk_splits":{},"walk_jumps":{},"walk_followed":{},"walk_jump_reads":{},"walk_span":{},"walk_steps":{},"walk_table_reads":{},"walk_table_entries":{},"walk_setup_reads":{},"walk_peak_table_bytes":{},"walk_private_fields":{},"walk_private_bytes":{},"walk_private_ids":{},"walk_private_literals":{},"walk_private_keys":{}"#,
         t.peers,
         t.natural,
         t.splits,
@@ -136,7 +141,12 @@ fn traversal(s: &Schedule) -> String {
         t.table_reads,
         t.table_entries,
         t.setup_reads,
-        t.peak_table_bytes
+        t.peak_table_bytes,
+        t.local.fields,
+        t.local.bytes,
+        t.local.ids,
+        t.local.literals,
+        t.local.keys,
     )
 }
 

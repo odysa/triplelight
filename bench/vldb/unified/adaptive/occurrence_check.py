@@ -68,7 +68,10 @@ def inspect(raw,edges,ordinary,counts,usage,profiles=None,predicate=None,arrange
     (cost,target),columns,labels=(selector or choice)(edges,ordinary)
     if selector:
         selector.record(edges,ordinary,cost,target,counts)
+    inline=selector if selector and selector.inline else None
     if target is None:
+        if inline:
+            inline.charge(usage,0)
         return None
     n=len(edges)
     links=0
@@ -76,7 +79,10 @@ def inspect(raw,edges,ordinary,counts,usage,profiles=None,predicate=None,arrange
     if arrange:
         part=arrange(predicate,edges,target,counts)
         linked=getattr(part,"linked",False)
-        columns[target]=column(part.events,part.cyclic,part.expanded,linked)
+        if inline and inline.ordinal:
+            columns[target]=inline.column(part)
+        else:
+            columns[target]=column(part.events,part.cyclic,part.expanded,linked)
         if linked:
             links=(n+6)//8
             literals=1+sum(part.events[i]!=part.events[i-1] for i in range(1,n))
@@ -102,9 +108,12 @@ def inspect(raw,edges,ordinary,counts,usage,profiles=None,predicate=None,arrange
     usage["representatives"]+=rank_count
     usage["rank_planes"]+=((n+7)//8)*(rank_count-1).bit_length()
     usage["generated_literals"]+=literals
-    usage["scratch"]=max(usage["scratch"],n+literals)
+    if inline:
+        inline.charge(usage,literals)
+    ordinal=bool(inline and inline.ordinal)
+    usage["scratch"]=max(usage["scratch"],n if ordinal else n+literals)
     counts["carrier_s" if target==0 else "carrier_o"]+=n
-    counts["event_bytes"]+=len(columns[target])-13-links
+    counts["event_bytes"]+=part.words if ordinal else len(columns[target])-13-links
     counts["parts"]+=1
     counts["planes"]+=n
     counts["gaps"]+=sum(map(len,columns))-26-links
@@ -117,6 +126,10 @@ def accumulate(counts,usage):
         name="generated_"+key if key in ("parts","slots") else key
         counts[name]+=usage[key]
     peak=usage["representatives"]+usage["rank_planes"]+usage["link_bytes"]+usage["scratch"]
+    for key in ("private_fields","private_bytes","private_ids","private_literals","private_keys","ordinal_reads"):
+        if usage[key]:
+            counts[key]+=usage[key]
+    peak+=8*usage["private_ids"]-usage["private_keys"]
     counts["peak_rank_bytes"]=max(counts["peak_rank_bytes"],peak)
 
 
@@ -126,6 +139,9 @@ def verify(event,actual=None):
         fields+=("generated_literals","expanded_slots","link_bytes")
     if actual is not None:
         require(all(event[key]==actual[key] for key in fields),"generated navigation charge")
+    if actual is not None:
+        for key in ("private_fields","private_bytes","private_ids","private_literals","private_keys"):
+            require(event.get(key,0)==actual.get(key,0),"inline accounting "+key)
     n=event["generated_slots"]
     d=event["representatives"]
     moved=event.get("reorder_slots",0)
@@ -135,11 +151,24 @@ def verify(event,actual=None):
     extra=event.get("expanded_slots",0)
     links=event.get("link_bytes",0)
     require(0<=n-c<=extra<=n and bool(links)==bool(extra)==bool(n-c),"expanded ownership")
-    floor=9*c+reads+(extra-(n-c))+2*links
+    literal=event.get("private_literals",0)
+    keys=event.get("private_keys",0)
+    ids=event.get("private_ids",0)
+    require(0<=keys<=min(ids,d) and keys<=literal<=c,"inline alphabet counts")
+    rank_reads=(5+8*((literal+63)//64)) if literal else 0
+    if actual is not None:
+        rank_reads=actual.get("ordinal_reads",0)
+    floor=9*(c-literal)+reads+(extra-(n-c))+2*links+rank_reads
     require(n>=c>=d>=event["generated_parts"] and event["rank_reads"]>=floor,"sorted ID positions")
-    require(event["sorted"]>=c and event["buffered"]>=n+2*c+extra+d+moved,"transient rank work")
+    if c==literal and actual is not None:
+        require(event["rank_reads"]==floor,"ordinal read charge")
+    require(event["sorted"]>=c-literal and event["buffered"]>=n+2*(c-literal)+extra+d-keys+moved+ids,
+            "transient rank work")
     if not n:
-        require(not any(event[k] for k in (*fields,"rank_reads")),"unexplained synthesis")
+        peak=event["peak_rank_bytes"]
+        require(bool(peak)==bool(ids) and peak<=8*ids,"unexplained sorted support memory")
+        require(not any(event[k] for k in (*fields,"rank_reads") if k!="peak_rank_bytes"),
+                "unexplained synthesis")
 
 
 def compare(trial,base,file=""):
@@ -148,6 +177,8 @@ def compare(trial,base,file=""):
     n=trial["generated_slots"]
     c=trial.get("generated_literals",n)
     extra=trial.get("expanded_slots",0)
+    c-=trial.get("private_literals",0)
+    d=trial["representatives"]-trial.get("private_keys",0)+trial.get("private_ids",0)
     require(trial["sorted"]==base["sorted"]+c,"unexplained ordering")
-    require(trial["buffered"]==base["buffered"]+n+2*c+extra+trial["representatives"]+trial.get("reorder_slots",0),
+    require(trial["buffered"]==base["buffered"]+n+2*c+extra+d+trial.get("reorder_slots",0),
             "unexplained buffering")

@@ -1,3 +1,4 @@
+mod inline;
 use super::*;
 #[test]
 fn sequential_reservoir_charges_each_word_once_at_all_widths() {

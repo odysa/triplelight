@@ -15,6 +15,7 @@ use std::io;
 
 #[derive(Default)]
 pub(crate) struct Natural {
+    pub(crate) local: super::axis::Local,
     pub(crate) parts: u64,
     pub(crate) events: u64,
     pub(crate) peer_rows: u64,
@@ -47,13 +48,21 @@ impl Endpoints {
         stats: &mut Natural,
         boundaries: impl FnOnce(&mut Input<'a>, usize, usize, &mut Work) -> io::Result<I>,
     ) -> io::Result<Option<Endpoints>> {
-        let view = match Columns::read(src, n)? {
-            Columns::Labels(axes) => return Ok(Some(Self::ranked(axes))),
+        let columns = Columns::read(src, n)?;
+        let local = columns.reading();
+        local.charge(work);
+        stats.local.combine(local);
+        let view = match columns {
+            Columns::Labels(axes) => {
+                stats.peak_bytes = stats.peak_bytes.max(local.memory());
+                return Ok(Some(Self::ranked(axes)));
+            }
             Columns::Bound(view) => view,
         };
         let ends = boundaries(src, view.major, view.peer.len(), work)?;
         guard(ends.len() == n)?;
-        view.reduce(ends, selected, out, work, stats)?;
+        let peak = view.reduce(ends, selected, out, work, stats)?;
+        stats.peak_bytes = stats.peak_bytes.max(peak + local.memory());
         Ok(None)
     }
 }
@@ -66,7 +75,7 @@ impl Bound {
         out: &mut [Vec<(u64, u64)>; 2],
         work: &mut Work,
         stats: &mut Natural,
-    ) -> io::Result<()> {
+    ) -> io::Result<u64> {
         let Self {
             major,
             peer,
@@ -97,7 +106,7 @@ impl Bound {
             Ok(())
         })?;
         guard(owners == peer.len())?;
-        stats.peak_bytes = stats.peak_bytes.max(values.link_bytes() as u64);
+        let mut peak = values.link_bytes() as u64;
         stats.parts += 1;
         stats.events += n as u64;
         stats.lists += peer.len() as u64;
@@ -105,12 +114,12 @@ impl Bound {
         stats.ignored += n as u64 * u64::from(owner.is_none() && carrier.is_none());
         if let Some(k) = carrier {
             stats.target_rows += n as u64;
-            merge.finish(&values, base, &mut out[k], &mut packed, stats)?;
+            peak += merge.finish(&values, base, &mut out[k], &mut packed, stats)?;
         }
         stats.packed_reads += packed.read_bytes;
         work.read_bytes += packed.read_bytes + (stats.cache_reads - before);
         work.sorted += packed.sorted;
         work.buffered += packed.buffered;
-        Ok(())
+        Ok(peak)
     }
 }
