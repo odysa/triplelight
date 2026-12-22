@@ -2,13 +2,20 @@
 //! ordered stream. Its deadline is a future row. The stable bucket
 //! ordinal and the column ordinal together recover its position.
 //!
-//! At most one deadline is created per column. A min-heap of future
-//! deadlines grows from the start of one fixed buffer. At row entry,
+//! At most one deadline is created per column. Short ordinals can
+//! use the existing suffix cursor and future credit words in place.
+//! The explicit queue is an independent control and the fallback
+//! for wide supports. Its min-heap of future deadlines grows from
+//! the start of one fixed buffer. At row entry,
 //! pop all due records into the far end in ascending priority. The
 //! current row reads this ordered suffix backwards while new jobs
 //! enter the heap. Each job occupies just one slot in either phase.
-use super::{END, Shore, Space, ledger::Credit};
+mod thread;
+
+use super::ledger::Order;
+use super::{END, Plan, Shore, Space, ledger::Credit};
 use std::{fmt::Write, ops::Range};
+use thread::Roster;
 
 type Job = (u32, u32, u32);
 pub(super) type Position = (usize, usize);
@@ -93,6 +100,8 @@ impl Schedule {
 
 #[derive(Default)]
 pub(super) struct Parking {
+    roster: Option<Roster>,
+    current: Option<u32>,
     schedule: Schedule,
     holes: Vec<u32>,
     declined: bool,
@@ -118,9 +127,20 @@ impl Parking {
         (n * (size_of::<u32>() + size_of::<Job>())) as u64
     }
 
+    /// Short factors support an intrusive directory. Wide factors
+    /// keep the ordinary queue and all its explicit admission checks.
+    pub(super) fn prepare_for(&mut self, m: usize, n: usize, plan: Plan, space: &mut Space<'_>) {
+        if plan != Plan::Park {
+            self.roster = Roster::choose(m, n, plan == Plan::Wide);
+        }
+        if self.roster.is_none() {
+            self.prepare(n, space);
+        }
+    }
+
     /// All additional buffers are optional until the first nomination.
     /// A refusal keeps the fully funded mixed coverage policy.
-    pub(super) fn prepare(&mut self, n: usize, space: &mut Space<'_>) {
+    fn prepare(&mut self, n: usize, space: &mut Space<'_>) {
         let bytes = Self::bytes(n);
         if space.input(bytes).is_none() {
             self.declined = true;
@@ -141,13 +161,25 @@ impl Parking {
         }
     }
 
-    /// At most one saved failure is retested per visit. The rest of
-    /// the proof resumes at its previous second unresolved ordinal.
-    pub(super) fn reconsider(&mut self, j: usize, from: usize, known: impl FnOnce(usize) -> bool) {
-        if self.holes.is_empty() || self.holes[j] == END {
+    /// Read one saved miss along with the ordinary suffix position.
+    /// An unresolved row is written back at the end of this visit.
+    pub(super) fn resume(&mut self, j: usize, word: &mut u32, at: &Credit) {
+        self.current = if let Some(roster) = &self.roster {
+            roster.read(word, at)
+        } else {
+            self.holes.get(j).copied().filter(|&v| v != END)
+        };
+    }
+
+    pub(super) fn reconsider(
+        &mut self,
+        order: &Order<'_>,
+        from: usize,
+        known: impl FnOnce(usize) -> bool,
+    ) {
+        let Some(i) = self.current.map(|k| order.row(k as usize)) else {
             return;
-        }
-        let i = self.holes[j] as usize;
+        };
         if i < from {
             self.expired += 1;
         } else if known(i) {
@@ -155,40 +187,67 @@ impl Parking {
         } else {
             return;
         }
-        self.holes[j] = END;
+        self.current = None;
     }
 
-    pub(super) fn skip_first(&mut self, j: usize, i: usize) -> bool {
-        if self.holes.is_empty() || self.holes[j] != END {
+    pub(super) fn skip_first(&mut self, ordinal: usize) -> bool {
+        if self.declined || self.current.is_some() {
             return false;
         }
-        self.holes[j] = i as u32;
+        self.current = Some(ordinal as u32);
         self.tentative += 1;
         true
     }
 
-    pub(super) fn settle(&mut self, (group, j): Position, remaining: usize) -> Coverage {
-        if self.holes.is_empty() || self.holes[j] == END {
-            return Coverage::Complete;
+    pub(super) fn settle(
+        &mut self,
+        (group, j): Position,
+        remaining: usize,
+        done: bool,
+        word: &mut u32,
+        ledger: &mut [Credit],
+    ) -> Coverage {
+        let hole = self.current.take();
+        if let Some(slot) = self.holes.get_mut(j) {
+            *slot = hole.unwrap_or(END);
         }
-        if remaining <= 1 {
-            return Coverage::Open;
+        let Some(k) = hole.filter(|_| done && remaining > 1) else {
+            if let Some(roster) = &self.roster {
+                roster.save(word, &mut ledger[j], hole);
+            }
+            return if done && hole.is_none() {
+                Coverage::Complete
+            } else {
+                Coverage::Open
+            };
+        };
+        // The saved ordinal belongs to the compact opening, so the
+        // corresponding factor position can exceed 16 bits.
+        let i = Order::new(ledger, ledger.len()).row(k as usize);
+        if let Some(roster) = &self.roster {
+            roster.post(word, (group, j), ledger, i);
+        } else {
+            self.schedule.push((i as u32, group as u32, j as u32));
         }
-        self.schedule.push((self.holes[j], group as u32, j as u32));
         self.parked += 1;
         self.peak = self
             .peak
-            .max(self.schedule.pending + self.schedule.ready.len());
+            .max((self.parked - self.resumed - self.skipped) as usize);
         Coverage::Parked
     }
 
     pub(super) fn enter(
         &mut self,
         i: usize,
-        row: &mut Credit,
+        ledger: &mut [Credit],
         columns: Shore<'_>,
+        words: &mut [u32],
         space: &Space<'_>,
-    ) -> Option<()> {
+    ) -> Option<Credit> {
+        if let Some(roster) = &mut self.roster {
+            return roster.start(i, ledger, columns, words, space);
+        }
+        let row = &mut ledger[i];
         let mut work = 0usize;
         self.schedule.start(i, |j| {
             work += 1;
@@ -196,11 +255,21 @@ impl Parking {
                 space.check();
             }
             row.withdraw(columns.weight(j))
-        })
+        })?;
+        Some(row.clone())
     }
 
-    pub(super) fn before(&mut self, stop: Option<Position>) -> Option<usize> {
-        self.schedule.before(stop)
+    pub(super) fn before(
+        &mut self,
+        stop: Option<Position>,
+        words: &[u32],
+        ledger: &[Credit],
+    ) -> Option<usize> {
+        if let Some(roster) = &mut self.roster {
+            roster.before(stop, words, ledger)
+        } else {
+            self.schedule.before(stop)
+        }
     }
 
     pub(super) fn settled(&mut self, yes: bool) {
@@ -208,20 +277,24 @@ impl Parking {
         self.negative += u64::from(!yes);
     }
 
-    pub(super) fn superseded(&mut self) -> Option<usize> {
-        let column = self.schedule.before(None)?;
+    pub(super) fn superseded(&mut self, words: &[u32], ledger: &[Credit]) -> Option<usize> {
+        let column = self.before(None, words, ledger)?;
         self.skipped += 1;
         Some(column)
     }
 
     pub(super) fn finish(&self) -> Option<()> {
-        (self.schedule.pending == 0
+        (self.roster.as_ref().is_none_or(Roster::empty)
+            && self.schedule.pending == 0
             && self.schedule.ready.is_empty()
             && self.parked == self.resumed + self.skipped)
             .then_some(())
     }
 
-    pub(super) fn record(&self, out: &mut String) {
+    pub(super) fn record(&self, out: &mut String, plan: Plan) {
+        if plan != Plan::Park {
+            Roster::record(self.roster.as_ref(), out, plan == Plan::Wide);
+        }
         write!(
             out,
             r#","park_bytes":{},"park_declined":{},"park_tentative":{},"park_released":{},"park_expired":{}"#,
@@ -238,6 +311,76 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_large_factor_position_can_have_a_short_deadline_ordinal() {
+        use super::super::{TermId, UNBOUND, ledger::arrange};
+        let m = 70000;
+        let mut first = vec![UNBOUND; m];
+        first[m - 1] = TermId(1);
+        first[m - 2] = TermId(1);
+        let mut ledger = vec![Credit::default(); m];
+        let opened = arrange(&mut ledger, &first, || {});
+        assert_eq!(opened, 2);
+        let mut space = Space::new(None, 0, None).unwrap();
+        let mut park = Parking::default();
+        park.prepare_for(opened, 5, Plan::Thread, &mut space);
+        let mut next = 0;
+        park.resume(2, &mut next, &ledger[2]);
+        assert!(park.skip_first(0));
+        next += 1;
+        assert!(matches!(
+            park.settle((1, 2), 2, false, &mut next, &mut ledger),
+            Coverage::Open
+        ));
+        park.resume(2, &mut next, &ledger[2]);
+        park.reconsider(&Order::new(&ledger, opened), m - 2, |i| {
+            assert_eq!(i, m - 1);
+            false
+        });
+        assert!(matches!(
+            park.settle((1, 2), 2, true, &mut next, &mut ledger),
+            Coverage::Parked
+        ));
+        assert_eq!(ledger[m - 1].link_due(0), 3);
+        assert_eq!(space.peak(), 0);
+    }
+
+    #[test]
+    fn wide_openings_fall_back_to_the_explicit_queue() {
+        let mut space = Space::new(None, 0, None).unwrap();
+        let mut park = Parking::default();
+        park.prepare_for(65536, 5, Plan::Thread, &mut space);
+        assert!(park.roster.is_none());
+        assert_eq!(space.peak(), 80);
+    }
+
+    #[test]
+    fn extended_openings_retain_the_explicit_and_no_queue_fallbacks() {
+        for bits in [16, 21] {
+            let plan = if bits == 16 { Plan::Thread } else { Plan::Wide };
+            let limit = 1usize << bits;
+            for opened in [limit - 1, limit, limit + 1] {
+                for cap in [79u64, 80] {
+                    let budget = crate::MemoryBudget::new(cap);
+                    let mut space = Space::new(Some(&budget), 0, None).unwrap();
+                    let mut park = Parking::default();
+                    park.prepare_for(opened, 5, plan, &mut space);
+                    assert_eq!(park.roster.is_some(), opened < limit);
+                    assert_eq!(park.declined, opened >= limit && cap < 80);
+                    assert_eq!(
+                        space.peak(),
+                        if opened >= limit && cap == 80 { 80 } else { 0 }
+                    );
+                    assert_eq!(park.skip_first(2), !park.declined);
+                    park.finish().unwrap();
+                    drop(park);
+                    drop(space);
+                    assert_eq!(budget.used(), 0);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn denied_optional_reservation_leaves_no_obligation() {
         let n = 73;
         let cap = Parking::bytes(n);
@@ -248,7 +391,7 @@ mod tests {
             let mut park = Parking::default();
             park.prepare(n, &mut space);
             assert_eq!(park.declined, limit < cap);
-            assert_eq!(park.skip_first(43, 17), limit == cap);
+            assert_eq!(park.skip_first(17), limit == cap);
             assert_eq!(space.peak(), if limit < cap { 0 } else { cap });
             park.finish().unwrap();
             drop(park);

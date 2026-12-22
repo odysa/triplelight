@@ -2,7 +2,7 @@
 //! arrival can credit an unopened future *position* only when its row
 //! cursor exists. The prelude already settled all unstarted cursors.
 use super::{
-    Meter, Plan, Product, Searches, Space,
+    Meter, Product, Searches, Space,
     exceptions::{Active, Value},
     parking::Coverage,
 };
@@ -152,11 +152,12 @@ impl Product<'_> {
         walks: &mut Searches<'_>,
         i: usize,
         prior: &Credit,
+        ledger: &[Credit],
         space: &Space<'_>,
     ) -> Option<u64> {
-        if self.plan == Plan::Park {
+        if self.plan.parking() {
             let mut skipped = 0usize;
-            while let Some(j) = self.trial.parking.superseded() {
+            while let Some(j) = self.trial.suffix.superseded(ledger) {
                 skipped += 1;
                 if skipped.is_multiple_of(4096) {
                     space.check();
@@ -195,9 +196,6 @@ impl Product<'_> {
                 &self.trial.window,
                 space,
             );
-            if self.plan == Plan::Park && self.trial.suffix.available() {
-                self.trial.parking.prepare(columns.len(), space);
-            }
         }
         for (i, s) in rows.entries().skip(next) {
             if i.is_multiple_of(4096) {
@@ -206,25 +204,24 @@ impl Product<'_> {
             let Some(first) = self.trial.window.begin(i, s, self.reverse, walks, space)? else {
                 continue;
             };
-            if self.plan.grouped_suffix() {
-                self.trial.suffix.enter(&mut ledger[i])?;
-            }
-            if self.plan == Plan::Park {
+            let prior = if self.plan.grouped_suffix() {
                 self.trial
-                    .parking
-                    .enter(i, &mut ledger[i], columns, space)?;
-            }
-            let mass = active.row(s, first, columns, ledger[i].mass(), |at| {
+                    .suffix
+                    .enter(self.plan, i, &mut ledger, columns, space)?
+            } else {
+                ledger[i].clone()
+            };
+            let mass = active.row(s, first, columns, prior.mass(), |at| {
                 // Merge due exceptions into the surviving ordered stream.
                 // None is the boundary after the last active position.
                 let mut extra = 0u64;
-                if self.plan == Plan::Park {
-                    while let Some(j) = self.trial.parking.before(at) {
+                if self.plan.parking() {
+                    while let Some(j) = self.trial.suffix.before(at, &ledger) {
                         let answer = self.visit(walks, i, j, calls, meter, space)?;
                         let (a, b) = self.pair(i, j);
                         let (f, r) = walks.exhausted(a, b);
                         let row = if self.reverse { r } else { f };
-                        self.trial.parking.settled(answer != 0);
+                        self.trial.suffix.settled(answer != 0);
                         if answer == 0 {
                             self.trial.retired.negative();
                         }
@@ -236,7 +233,7 @@ impl Product<'_> {
                             space,
                         )?;
                         if row {
-                            let exact = self.replace_row(walks, i, &ledger[i], space)?;
+                            let exact = self.replace_row(walks, i, &prior, &ledger, space)?;
                             return Some((Value::Row(exact), false));
                         }
                         extra = extra.checked_add(answer)?;
@@ -267,7 +264,7 @@ impl Product<'_> {
                     self.trial.retired.negative();
                 }
                 let coverage = if !column && self.plan.suffix() {
-                    self.saturated(walks, i + 1, (group, j), &ledger, space)?
+                    self.saturated(walks, i + 1, (group, j), &mut ledger, space)?
                 } else {
                     Coverage::Open
                 };
@@ -292,7 +289,7 @@ impl Product<'_> {
                     }
                 }
                 let value = if row {
-                    Value::Row(self.replace_row(walks, i, &ledger[i], space)?)
+                    Value::Row(self.replace_row(walks, i, &prior, &ledger, space)?)
                 } else {
                     Value::Cell(extra.checked_add(answer)?)
                 };
@@ -321,8 +318,8 @@ impl Product<'_> {
                 self.trial.history.release(space)
             }
         }
-        if self.plan == Plan::Park {
-            self.trial.parking.finish()?;
+        if self.plan.parking() {
+            self.trial.suffix.finish()?;
         }
         Some(Linked::Complete(sum))
     }

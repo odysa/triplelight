@@ -43,6 +43,8 @@ pub(in crate::path::crj) enum Plan {
     Labels,
     Mixed,
     Park,
+    Thread,
+    Wide,
     Recover,
     Frontier,
     Pivot,
@@ -59,8 +61,12 @@ pub(in crate::path::crj) enum Plan {
 }
 
 impl Plan {
+    fn parking(self) -> bool {
+        matches!(self, Self::Park | Self::Thread | Self::Wide)
+    }
+
     fn grouped_suffix(self) -> bool {
-        matches!(self, Self::Points | Self::Labels | Self::Mixed | Self::Park)
+        matches!(self, Self::Points | Self::Labels | Self::Mixed) || self.parking()
     }
 
     fn suffix(self) -> bool {
@@ -137,6 +143,8 @@ impl Plan {
             Self::Labels => "labels",
             Self::Mixed => "mixed",
             Self::Park => "park",
+            Self::Thread => "thread",
+            Self::Wide => "wide",
             Self::Recover => "recover",
             Self::Frontier => "frontier",
             Self::Pivot => "pivot",
@@ -392,7 +400,6 @@ struct Trial {
     window: window::Frozen,
     reclamation: reclaim::Garbage,
     suffix: saturation::Suffix,
-    parking: parking::Parking,
     frontier: frontier::Stats,
     prelude: Option<[u64; 2]>,
     prelude_ns: u128,
@@ -432,7 +439,6 @@ impl Trial {
             if plan.windowed() {self.window.record(s);}
             if plan.collects() {self.reclamation.record(s);}
             if plan.suffix() {self.suffix.record(s, plan);}
-            if plan == Plan::Park {self.parking.record(s);}
             if plan.linked() || adaptive || plan.dynamic() {
                 self.retired.record(s);
             }

@@ -49,8 +49,9 @@ pub(super) fn shared_deadline(log: &Path) {
     for (positive, mass) in [(false, 12), (true, 21)] {
         count(&example(positive), QUERY, 13 * 21 + 2 * mass);
     }
-    let parked = std::env::var("TL_CRJ_FACTOR").unwrap() == "contact-park";
-    let plan = if parked { "park" } else { "mixed" };
+    let mode = std::env::var("TL_CRJ_FACTOR").unwrap();
+    let plan = mode.strip_prefix("contact-").unwrap();
+    let parked = plan != "mixed";
     let records = receipts(
         &log.with_extension("dispatch"),
         &format!(r#""contact_policy":"{plan}""#),
@@ -69,6 +70,7 @@ pub(super) fn shared_deadline(log: &Path) {
         check("pairs", if parked { pairs } else { pairs + 22 });
         if parked {
             check("park_count", 4);
+            check("park_bytes", if plan == "park" { 128 } else { 0 });
             check("park_skipped", skipped);
             check("park_resumed", resumed);
             check("park_negative", negative);

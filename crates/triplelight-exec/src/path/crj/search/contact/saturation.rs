@@ -12,6 +12,7 @@ use std::fmt::Write;
 #[derive(Default)]
 pub(super) struct Suffix {
     last: Vec<u32>,
+    parking: Parking,
     hits: u64,
     misses: u64,
     columns: u64,
@@ -78,8 +79,9 @@ impl Pending<'_> {
         space: &Space<'_>,
     ) -> (bool, u64) {
         let order = Order::new(self.ledger, groups.opened);
-        if self.plan == Plan::Park {
-            parking.reconsider(self.at.1, self.from, |i| {
+        if self.plan.parking() {
+            parking.resume(self.at.1, next, &self.ledger[self.at.1]);
+            parking.reconsider(&order, self.from, |i| {
                 self.opening.connects(i, self.column, &has) || has(rows.key(i))
             });
         }
@@ -105,7 +107,7 @@ impl Pending<'_> {
             } else if self.plan != Plan::Labels && has(rows.key(i)) {
                 direct += 1;
                 at += 1;
-            } else if self.plan == Plan::Park && parking.skip_first(self.at.1, i) {
+            } else if self.plan.parking() && parking.skip_first(at) {
                 at += 1;
             } else {
                 break;
@@ -165,6 +167,9 @@ impl Suffix {
                 self.declined = true;
                 return;
             };
+            if plan.parking() {
+                self.parking.prepare_for(opened, n, plan, space);
+            }
             self.groups = Some(Groups {
                 opened,
                 remaining: opened,
@@ -182,16 +187,40 @@ impl Suffix {
 
     /// Call after resume and before the first visit, so columns
     /// settled in this row can only pay later rows.
-    pub(super) fn enter(&mut self, row: &mut Credit) -> Option<()> {
+    pub(super) fn enter(
+        &mut self,
+        plan: Plan,
+        i: usize,
+        ledger: &mut [Credit],
+        columns: Shore<'_>,
+        space: &Space<'_>,
+    ) -> Option<Credit> {
         if let Some(groups) = &mut self.groups {
             groups.remaining = groups.remaining.checked_sub(1)?;
-            row.merge(&groups.closed)?;
+            ledger[i].merge(&groups.closed)?;
+            if plan.parking() {
+                return self
+                    .parking
+                    .enter(i, ledger, columns, &mut self.last, space);
+            }
         }
-        Some(())
+        Some(ledger[i].clone())
     }
 
-    pub(super) fn available(&self) -> bool {
-        self.groups.is_some()
+    pub(super) fn before(&mut self, stop: Option<Position>, ledger: &[Credit]) -> Option<usize> {
+        self.parking.before(stop, &self.last, ledger)
+    }
+
+    pub(super) fn superseded(&mut self, ledger: &[Credit]) -> Option<usize> {
+        self.parking.superseded(&self.last, ledger)
+    }
+
+    pub(super) fn settled(&mut self, yes: bool) {
+        self.parking.settled(yes);
+    }
+
+    pub(super) fn finish(&self) -> Option<()> {
+        self.parking.finish()
     }
 
     pub(super) fn prepay(&mut self, weight: u64, parked: bool) -> Option<u64> {
@@ -211,6 +240,9 @@ impl Suffix {
                 .unwrap_or(&Groups::default())
                 .record(out);
         }
+        if plan.parking() {
+            self.parking.record(out, plan);
+        }
         let bytes = size_of_val(self.last.as_slice());
         write!(out,r#","saturation_bytes":{bytes},"saturation_declined":{},"saturation_columns":{},"saturation_hits":{},"saturation_misses":{}"#,self.declined,self.columns,self.hits,self.misses).unwrap();
     }
@@ -224,7 +256,7 @@ impl Product<'_> {
         walks: &Searches<'_>,
         from: usize,
         at: Position,
-        ledger: &[Credit],
+        ledger: &mut [Credit],
         space: &Space<'_>,
     ) -> Option<Coverage> {
         let (_, j) = at;
@@ -244,19 +276,19 @@ impl Product<'_> {
             column,
         };
         let (done, hits) = if let Some(groups) = &mut coverage.groups {
-            pending.cover(groups, last, &mut self.trial.parking, has, self.rows, space)
+            pending.cover(groups, last, &mut coverage.parking, has, self.rows, space)
         } else {
             pending.direct(last, self.rows, has, space)
         };
         coverage.hits += hits;
-        let result = if !done {
-            Coverage::Open
-        } else if self.plan == Plan::Park {
-            self.trial
+        let result = if self.plan.parking() {
+            coverage
                 .parking
-                .settle(at, coverage.groups.as_ref()?.remaining)
-        } else {
+                .settle(at, coverage.groups.as_ref()?.remaining, done, last, ledger)
+        } else if done {
             Coverage::Complete
+        } else {
+            Coverage::Open
         };
         match result {
             Coverage::Open => coverage.misses += 1,

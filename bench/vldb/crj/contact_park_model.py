@@ -180,9 +180,9 @@ def replay(name, n, column, policy, cut=None):
     return simulate(name, n, column, policy, cut, Receipts())
 
 
-def simulate(name, n, column, policy, cut, receipt):
+def simulate(name, n, column, policy, cut, receipt, *, fixture=None):
     """Walk the entire fixed pair order, without a live list or a queue of jobs."""
-    left, right, edges = graph(name, n)
+    left, right, edges = graph(name, n) if fixture is None else fixture
     if column:
         left, right, edges = right, left, [(v, u) for u, v in edges]
     fwd, rev = defaultdict(list), defaultdict(list)

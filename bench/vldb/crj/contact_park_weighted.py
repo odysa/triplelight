@@ -73,7 +73,7 @@ def fixture(name, policy):
     return trace.rows, bags
 
 
-def deadline(path, mode, query):
+def deadline(path, mode, query, *, reference=None):
     environment = {k: v for k, v in os.environ.items() if not k.startswith("TL_")}
     environment.update(
         TL_TEST_WEIGHTED_PATH="row-park",
@@ -104,7 +104,7 @@ def deadline(path, mode, query):
         lines("stats"),
         strict=True,
     ):
-        expected = fixture(name, mode.removeprefix("contact-"))
+        expected = fixture(name, reference or mode.removeprefix("contact-"))
         mapping = dict(zip(ids(t, bag), ids(*expected), strict=True))
         normalized = dict(bag)
         for field in ("source_ids", "target_ids"):
