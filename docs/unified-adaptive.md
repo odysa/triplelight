@@ -12015,3 +12015,462 @@ do
     done
 done
 ```
+
+## Revision 51. Which absent edges can the directory prove?
+
+Private supports eliminate the old pooled page
+but move its negative membership tests inside
+the strip. In revision 49, 337 of 3,240 short
+requests read more file bytes than the strict
+projected layout. Can the local representation
+recover any of those savings at the old size?
+A complete answer needs both file traffic and
+the additional cost of reading a summary.
+
+A child descriptor has three lower bounds,
+three upper bounds and its byte length. A
+constant predicate occupies two equal words.
+Even with no repeated endpoint, the height of
+a strip subtree already limits its length. This
+revision spends part of that redundancy on
+an occupied grid. An adaptive choice can give
+more resolution to one axis, split the space
+between several axes or represent correlations.
+One diagonal with dense marginals demonstrates
+why the last choice matters.
+
+```text
+Before
+  Strict SPO → adaptive windows → one local relation per strip
+      → 64-way directories with length and three intervals
+      → interval overlap → ordered candidates → leaf readers
+
+After
+  Same adaptive windows and byte-identical local relations
+      → compute seven occupied grids during strip construction
+      → accumulate an exact union per open depth
+      → retain one chosen summary in each 56-byte child record
+      → interval overlap → test the clipped box
+      → fewer or equal candidates with unchanged lower keys
+      → same merge and direct or reconstructed leaf readers
+```
+
+This builds on established forms of filtering.
+[Sidirourgos and Kersten](https://ir.cwi.nl/pub/21383/)
+index cache lines by small bit vectors.
+[Chovanec and Krátký](https://ceur-ws.org/Vol-471/paper14.pdf#page=4)
+describe the Signature R-tree with a per-dimension
+summary hierarchy. Their ESR-tree trades a separate
+structure for the capacity lost to signatures.
+[Šidlauskas et al.](https://heltzi.github.io/publications/ltree.pdf#page=1)
+use geometric cuts to remove empty corners of
+bounding boxes. In RDF, [Zou et al.](https://www.vldb.org/pvldb/vol4/p482-zou.pdf#page=5)
+combine signatures in a tree and aggregate
+edge labels for gStore.
+
+The question here is how to vary a summary's
+coordinates, dimensionality, scale and available
+bits at every child while maintaining exact
+occupancy upward. A parent can choose a joint
+grid even if every child writes only a marginal.
+A fixed memory state per open depth permits
+that independence without revisiting a child.
+The space claim is relative to revision 49's
+existing records. A smaller directory might
+use those same bits to reduce storage instead.
+
+### Record layout and capacity proof
+
+The [builder](../bench/vldb/unified/adaptive/paged/build.rs)
+accepts this option on the private local layout
+with K ≤ 256. Ascending distinct SPO is required.
+There is no external support page. The footer
+starts with `TLMASK01`. The [reader](../bench/vldb/unified/adaptive/paged/read.rs)
+also accepts the earlier files under their
+original identifiers. No production format or
+default changes.
+
+For a part of n ≥ 1 edges an ordinary placement
+is always available. The predicate, count, two
+13-byte support frames and one shape tag take
+39 bytes. Two raw sorted support tails take at
+most 16n bytes, even with 64-bit IDs and word
+rounding. A position layout can use one owner
+boundary vector and at most eight opposing
+planes, costing at most 9⌈n/8⌉ bytes.
+The minimum-size choice thus costs at most
+39 + 16n + 9⌈n/8⌉ ≤ 64n. A complete leaf
+uses at most 28+64K bytes, including checksum.
+A subtree of height h has at most 64ʰ leaves
+and at most (64ʰ−1)/63 internal nodes, each
+at most 64·56+8 bytes. Therefore the byte
+length is strictly below 2¹⁶·64ʰ.
+
+For 0 ≤ h ≤ 6 let W = 16+6h. The
+[record](../bench/vldb/unified/adaptive/paged/screen.rs)
+stores the length in the low W bits of its
+word. The next two bits identify a constant
+field, preferring P, then S, then O, or
+indicate no constant. The next four bits give
+the tag. The remaining 42−6h bits hold the
+low part of the summary. When any field is
+constant its original upper word stores the
+high part instead. Thus the budget B ranges
+from 6 to 106 bits. A decoder restores that
+upper endpoint from its lower endpoint first.
+The parent consumes the same 56 bytes and
+retains fanout 64. Higher records keep the
+original representation.
+
+Tag zero stores no mask. Tags 1 through 7
+select nonempty subsets of S, P and O by bits
+0, 1 and 2. For t selected axes the mask
+concatenates t marginal vectors of m = ⌊B/t⌋
+bits, in S, P, O order after omitting unselected
+axes. Tags 11, 13, 14 and 15 select joint cells
+on the axes in the three low bits. Each uses
+m = ⌊B^(1/t)⌋ buckets per selected dimension
+and a single mask of mᵗ bits. The first selected
+axis varies fastest. All unused bits are zero.
+The decoder checks these restrictions, lengths,
+bounds, nonempty active masks and occupancy at
+both extremes of every represented axis. As
+elsewhere, the checksum detects accidental
+corruption. An untrusted producer could lie
+about an interior bit and recompute a checksum.
+Authenticating an untrusted file would require
+additional protection or a reconstruction pass.
+
+### Exact merging while the parent changes shape
+
+For interval [a,b] and radix m ≥ 2 choose
+the least q such that
+
+```text
+floor(b / 2^q) − floor(a / 2^q) < m.
+```
+
+A value x maps to ⌊x/2ᵠ⌋ − ⌊a/2ᵠ⌋.
+For m = 1 set q = 64. All unselected axes
+have this radix. A shift of 64 uses wider
+arithmetic. For m ≥ 2, start at the bit
+length of ⌊(b−a)/m⌋. Every smaller shift
+fails. The initial difference is at most m,
+so one further halving, if needed, reduces it
+to at most ⌈m/2⌉ < m.
+
+When a child joins a parent, each interval
+can only grow and the available bits can
+only decrease. A field constant in the parent
+is constant in all of its children. The identity
+of the reused word can change without affecting
+this argument. For any fixed shape the radix
+therefore never grows. A coarser dyadic interval
+is an exact union of aligned finer intervals.
+Every occupied child cell maps to exactly one
+parent cell, including a cell clipped at either
+bound. Its lower corner suffices as the image
+representative. OR over these images gives
+precisely the occupied cells of the union.
+This also holds between a partly accumulated
+parent and its enlarged successor.
+
+The [constructor](../bench/vldb/unified/adaptive/paged/screen/build.rs)
+holds seven alternatives for each pending
+aggregate. Three unary masks have B bits each.
+Three square grids and one cube use their own
+maximum radices. Unary masks reproject into
+any requested marginal allocation by the same
+monotonicity. In particular, no parent depends
+on its children's **serialized** choices.
+Once merged, a child's alternatives can be
+discarded. A closed parent starts the same
+process at the next level. Above height six
+all lesser summaries are final.
+
+For N input rows and L = ⌈N/K⌉ strips,
+there are 7N deposits. A union visits at most
+2·7·106 occupied cells, including changes to
+the earlier aggregate. Four marginal candidates
+may visit at most (2+2+2+3)·106 additional
+unary cells. All other candidate masks are
+already available. The fixed-size choices and
+fanout give O(N+L) additional work. Counters
+charge every projected cell, candidate tested
+and deposited row per mask. If the final carry
+fills a root, its computed choice has no parent
+record. It costs work but no serialized bits.
+The state holds six open unions and one current
+summary in a 1,360-byte heap allocation on the
+tested host. Stack temporaries and allocator
+rounding are additional. The original strip
+and tree buffers, external sort count and
+temporary files are unchanged.
+
+### Choosing the retained summary
+
+Independently draw j from 0 through 255 per
+axis and use xⱼ = a + ⌊j(b−a+1)/256⌋. Consider
+all seven equally weighted nonempty choices of
+fixed coordinates. Every such set is a prefix
+in some order. For an unconstrained directory
+the acceptance score is F = 7·256³. For a
+marginal candidate, let yᵢ be the number of
+sample keys in occupied bins, or 256 for an
+omitted axis. Its score is
+
+```text
+(256+y₀)(256+y₁)(256+y₂) − 256³.
+```
+
+For a joint grid, project the occupied cells
+onto each fixed subset, count each projected
+cell once and add the product of its masses.
+Unconstrained or omitted axes contribute 256.
+For a clipped cell [l,r) in one dimension of
+length z = b−a+1, its mass is
+⌈256(r−a)/z⌉ − ⌈256(l−a)/z⌉.
+The score counts all accepted combinations
+exactly without visiting 256³ virtual keys.
+The [geometry](../bench/vldb/unified/adaptive/paged/screen/geometry.rs)
+uses 128-bit integer intermediates, including
+when z = 2⁶⁴.
+
+Try tags 1,2,4 for One, add 3,5,6,7 for Axes,
+use 11,13,14,15 for Joint and concatenate Axes
+and Joint for Best. Start with the empty tag
+and replace it only on a strictly lower score.
+All choices are independent at fixed byte cost.
+Best minimizes the sum of these per-record
+scores over the eleven candidates and the empty
+tag. This objective assumes a uniform local
+workload, including keys absent from the term
+dictionary. It weights every rejection equally,
+without conditioning on earlier tests or the
+number of bytes below the child. It gives no
+optimality guarantee on a real request packet.
+
+### Ordered delivery and measurement
+
+An ordinary bounds test precedes the summary
+test. Intersect the bounds with the fixed
+coordinates and half-open range of the request.
+Skip an unchanged box. On each represented
+axis the remaining bins form a contiguous run.
+For a joint grid, if the run starts at f,
+has length l and uses stride t, form the integer
+
+```text
+2^(ft) (2^(lt)−1) / (2^t−1).
+```
+
+Multiply the three factors. Every exponent
+is a unique mixed-radix cell number, so the
+product has no carries and fits within 106
+bits. Intersect the product with the summary.
+For marginal sets each individual intersection
+must be nonempty. A matching edge necessarily
+survives each test. Rejecting a subtree never
+changes the output. A surviving subtree keeps
+its original lower key and byte offset.
+Consequently the same heap order is valid in
+all six permutations and for early termination.
+Degrees and reachability in this revision can
+read the descriptor but do not use its filter.
+
+For a complete traversal with a whole-strip
+buffer each directory and leaf is read at most
+once. Deleting empty subtrees can only reduce
+these reads. For a first-answer seek let g be
+the least qualifying key and let L be its
+unique leaf. Every surviving node with clipped
+lower bound below g must be processed before g.
+The path to L survives. At a key tied with g,
+the heap breaks ties by unchanged byte offset.
+If the reader can deliver g directly on opening
+L, no outstanding key is below g. Removing
+empty subtrees preserves that condition. If it
+cannot, inserting g into the heap gives priority
+(g, start of L). Only earlier ties can then be
+opened before g. Since other answers exceed g,
+they cannot introduce a new competing priority.
+This proves the same physical bound for the
+tested seeks. For an empty result the complete
+traversal argument applies. These bounds cover
+file reads at batch K. Smaller refill batches
+and other early stops have correctness tests
+but no general repeated-read claim here.
+
+The reader charges eight local bytes per
+covered length and another eight for a reused
+upper word, including inactive summaries.
+This is an accounting charge on top of file
+bytes already read. It excludes arithmetic
+time, memory hierarchy effects and actual
+storage-device traffic. The size of a
+rejected subtree is only an upper bound on
+savings. Later bounds and earlier answers
+may have suppressed part or all of it.
+
+The [independent model](../bench/vldb/unified/adaptive/screen_check.py)
+constructs each subtree directly from the
+original rows. It enumerates bucket tuples and
+the 256 sampled keys per dimension. It does
+not reuse a child summary, the shift formula,
+the mixed-radix multiplication or the inverse
+mass formula. Starting from the plain image,
+it predicts every changed byte, including
+checksums. For early seeks it finds the
+winning key and leaf directly in the raw
+data and simulates lower keys up to that
+winner. The [panel](../bench/vldb/unified/adaptive/screen_panel.py)
+checks every byte during capture and records
+both hashes, expected costs, file traffic and
+per-operation answers. The [small Rust cases](../bench/vldb/unified/adaptive/paged/tests/screening.rs)
+also cover zero rows, one leaf, partial and
+full carries, truncation, repeated input,
+reversed input, maximum IDs and small batches.
+
+### Evidence and limits
+
+The [15 captures](../bench/vldb/unified/adaptive/evidence)
+`screen-*-v51.jsonl.gz` use binary SHA-256
+`fa0be5d1e0eb7c384d59765701eea5bd8f95954dc2a3e3046e52ea8acb65ec55`.
+There are 31 combinations of input and cap
+with five choices per combination. Each of
+155 fresh images serves six full scans and
+120 short requests per route. The two routes
+cover direct physical order and inverse
+reconstruction. This gives 1,860 full scans
+and 37,200 short requests. All matched the
+raw sorted answers and both routes matched
+the same physical predictions. The [receipt
+test](../bench/vldb/unified/adaptive/test_screen.py)
+also matches all 27 old local image hashes,
+request sequences and file costs.
+
+On the matched subset each choice occupies
+25,734,639 bytes for 5,294,396 rows counted
+with repetition across caps. The strict
+projected reference uses 26,861,337 bytes.
+There are 32,587 descriptors, 30,342 with a
+spare word. Best keeps 31,944 active masks,
+including 2,785 joint, for 3,229,548 occupied
+or empty bit positions allocated to summaries.
+Its constructor deposits 37,060,772 row
+projections, maps another 17,943,187 occupied
+cells and evaluates 358,457 candidates.
+Summed single-process build times on this
+shared host were 1.004 s for Plain and 1.482 s
+for Best. No extra bytes were spilled.
+
+Each row below covers the same 3,240 matched
+short queries on the direct route. A win or
+loss compares file bytes with Strict at the
+same query. No arm issues more seeks than
+Strict on this sample.
+
+| Directory | File bytes | Seeks | Wins | Losses | Local bytes read |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Strict projected reference | 30,899,310 | 28,793 | — | — | 6,341,042 |
+| Plain | 31,059,190 | 23,100 | 2,297 | 337 | 13,911,327 |
+| One | 29,088,092 | 21,008 | 2,388 | 246 | 18,327,751 |
+| Axes | 28,628,001 | 20,611 | 2,417 | 217 | 17,748,926 |
+| Joint | 28,866,214 | 21,776 | 2,388 | 246 | 19,159,866 |
+| Best | 27,300,093 | 20,223 | 2,449 | 185 | 17,374,844 |
+
+Best cuts file bytes on 493 requests relative
+to Plain and increases none. It recovers 152
+of the 337 losses against Strict. In 11 further
+losses it narrows the gap. Summing only excess
+bytes on losing requests gives 431,327 for
+Plain and 130,116 for Best. The 3,452 rejected
+subtrees contain 41,826,501 bytes but avoided
+file transfers total only 3,759,097 bytes.
+Choosing the cheapest measured alternative
+separately for each request gives 26,943,762
+bytes, improving 109 times on Best. That
+counterfactual requires foreknowledge and
+does not charge storing multiple directories.
+
+The cost of examining the extra information
+is material. Best charges 5,762,048 metadata
+bytes. On the direct route it increases local
+read charges on 3,145 requests and increases
+elapsed time on 2,443. On the inverse route
+local reads fall from 130,122,076 to 108,784,088
+in total but rise on 2,890 requests. Avoided
+restoration dominates the total there. Across
+the six direct full scans, file bytes remain
+154,407,834, while local bytes read rise from
+2,171,346,513 to 2,174,367,105. Repeated input,
+uncontrolled cache state and shared-host
+single timings preclude throughput claims.
+
+| Input | Cap | Plain file B | Best file B | Strict losses before → after | Plain local B | Best local B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ontology | 128 | 1,107,842 | 1,006,288 | 30 → 8 | 636,076 | 704,012 |
+| Citations | 128 | 2,142,620 | 1,964,743 | 26 → 13 | 752,699 | 1,186,564 |
+| Skew | 128 | 2,761,400 | 2,270,043 | 26 → 12 | 988,995 | 1,293,602 |
+| Wide | 128 | 4,963,938 | 4,303,530 | 45 → 24 | 2,122,925 | 2,385,714 |
+| Ontology | 256 | 1,135,874 | 945,245 | 18 → 0 | 1,411,380 | 1,381,827 |
+| Citations | 256 | 1,780,018 | 1,627,944 | 15 → 8 | 758,782 | 1,088,883 |
+| Skew | 256 | 2,443,116 | 1,949,134 | 18 → 6 | 1,052,179 | 1,249,718 |
+| Wide | 256 | 5,926,716 | 4,435,500 | 45 → 0 | 3,357,863 | 3,395,920 |
+
+The [four additional controls](../bench/vldb/unified/adaptive/evidence/screen-control-256-v51.jsonl.gz)
+use 32,768 rows each and K = 256. A diagonal
+with constant predicate and dense endpoint
+marginals prevents any marginal admission.
+Joint and Best save all 24 miss reads, a total
+of only 1,608 bytes. With eight predicates
+and a crossed object pattern, Axes rejects
+32 subtrees but saves no file reads. Joint and
+Best each save 86,208 bytes. Sparse gaps with
+stride 255 and the entire unsigned range give
+no file savings at all, despite active joint
+masks on all 130 nonroot descriptors in each
+case. All four controls increase local reads.
+Together they rule out recommending unconditional
+directory screening on the strength of its
+aggregate file savings.
+
+### Reproduction
+
+Use source `8c29c25fe91da6ce779b023b722b121aa3f0ee53`
+and an empty output directory. The receipt commit
+adds the matched test against the revision 49
+ledger hashes. `--replay` also accepts gzip
+captures. To reproduce all cases in Bash use
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel52"
+for k in 30 73 128 129 249 256
+do
+    prices=(1 1 1 1)
+    case "$k" in
+        30) tags=(rounded); prices=(1 0 0 0) ;;
+        73) tags=(rankgap) ;;
+        128) tags=(witness real skew wide) ;;
+        129) tags=(boundary interleave) ;;
+        249) tags=(challenge); prices=(1 0 0 0) ;;
+        256) tags=(control ranks excess real skew wide) ;;
+    esac
+    for tag in "${tags[@]}"
+    do
+        packet=("$tag")
+        case "$tag" in
+            witness) packet=(pieces transposed runslots compactids rebid) ;;
+            real) packet=(ontology citations) ;;
+            challenge) packet=(admission windfall slack) ;;
+            ranks) packet=(rankgroups rankmirror rankdense rankmix densemix) ;;
+            rankgap) packet=(rankgap rankpatch) ;;
+            control) packet=(diagonal apart cross extreme) ;;
+        esac
+        name="$new/screen-$tag-$k-v51.jsonl"
+        nice -n 15 python3 -B "$d/screen_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel52" --cap "$k" --prices "${prices[@]}" --cases "${packet[@]}"
+        python3 -B "$d/screen_panel.py" "$name" --replay
+    done
+done
+```
