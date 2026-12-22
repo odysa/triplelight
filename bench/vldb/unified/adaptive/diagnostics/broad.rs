@@ -162,7 +162,7 @@ fn visit(
         fallback,
     } = bill;
     println!(
-        r#"{{"index":{index},"plan":"{plan:?}","rows":{rows},"fold":{fold},"ns":{ns},"decoded":{decoded},"sorted":{sorted},"buffered":{buffered},"read_bytes":{read_bytes},"heads":{heads},"tails":{tails},"heap":{heap},"ties":{ties},"runs":{runs},"bursts":{bursts},"empty":{empty},"probes":{probes},"retired":{retired},"controls":{controls},"inspected":{inspected},"predicates":{predicates},"fallback":{fallback},"band_limit":{limit},"band_live":{live},"band_peak":{peak},"band_allocated":{allocated},"band_writes":{writes},"band_fallback":{band_fallback},"band_direct":{direct},"band_batches":{batches},"band_links":{links},"band_oversized":{oversized},"band_refused":{refused},"band_bits":{bits},"band_segments":{segments},"band_steps":{steps},"band_changes":{changes},"band_crossed":{crossed}}}"#,
+        r#"{{"index":{index},"plan":"{plan:?}","rows":{rows},"fold":{fold},"ns":{ns},"decoded":{decoded},"sorted":{sorted},"buffered":{buffered},"read_bytes":{read_bytes},"heads":{heads},"tails":{tails},"heap":{heap},"ties":{ties},"runs":{runs},"bursts":{bursts},"empty":{empty},"probes":{probes},"retired":{retired},"controls":{controls},"inspected":{inspected},"predicates":{predicates},"fallback":{fallback},"band_limit":{limit},"band_live":{live},"band_peak":{peak},"band_allocated":{allocated},"band_writes":{writes},"band_fallback":{band_fallback},"band_direct":{direct},"band_batches":{batches},"band_links":{links},"band_oversized":{oversized},"band_refused":{refused},"band_bits":{bits},"band_segments":{segments},"band_steps":{steps},"band_changes":{changes},"band_crossed":{crossed},"full_groups":{full_groups},"full_slots":{full_slots},"missing_groups":{missing_groups},"holes":{holes},"local_reads":{local_reads},"full_segments":{full_segments},"full_entries":{full_entries},"search_segments":{search_segments},"search_entries":{search_entries},"search_calls":{search_calls},"search_reads":{search_reads}}}"#,
         limit = space.limit,
         live = space.live,
         peak = space.peak,
@@ -179,6 +179,17 @@ fn visit(
         steps = space.steps,
         changes = space.changes,
         crossed = space.crossed,
+        full_groups = space.full_groups,
+        full_slots = space.full_slots,
+        missing_groups = space.missing_groups,
+        holes = space.holes,
+        local_reads = space.local_reads,
+        full_segments = space.full_segments,
+        full_entries = space.full_entries,
+        search_segments = space.search_segments,
+        search_entries = space.search_entries,
+        search_calls = space.search_calls,
+        search_reads = space.search_reads,
     );
 }
 
@@ -236,11 +247,11 @@ pub(super) fn run(
     drop(image);
     let open_ns = start.elapsed().as_nanos();
     println!(r#"{{"read_ns":{read_ns},"open_ns":{open_ns},"bytes":{bytes}}}"#);
-    if matches!(mode, "proof" | "runs") {
-        let plans: &[SweepPlan] = if mode == "proof" {
-            &SweepPlan::ALL
-        } else {
-            &SweepPlan::RUNS
+    if matches!(mode, "proof" | "runs" | "dense") {
+        let plans: &[SweepPlan] = match mode {
+            "proof" => &SweepPlan::ALL,
+            "runs" => &SweepPlan::RUNS,
+            _ => &SweepPlan::DENSE,
         };
         let source = args.next().unwrap();
         proof(&source, &relation, &queries, cap, plans);
@@ -253,6 +264,7 @@ pub(super) fn run(
         let plan = SweepPlan::ALL
             .into_iter()
             .chain(SweepPlan::RUNS)
+            .chain(SweepPlan::DENSE)
             .find(|p| format!("{p:?}") == mode)
             .ok_or(io::ErrorKind::InvalidInput)?;
         for query in queries {

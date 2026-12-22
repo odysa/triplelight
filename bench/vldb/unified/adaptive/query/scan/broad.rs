@@ -7,7 +7,7 @@ mod runs;
 mod tests;
 use super::{cuts, visit_streams, Order, Part, Relation, Rows, Triple, Work};
 use crate::adaptive::{
-    bands::{BandCursor, Space},
+    bands::{BandCursor, BandRule, Space},
     matrix::Matrix,
 };
 
@@ -20,9 +20,19 @@ pub(crate) enum SweepPlan {
     Batch,
     Deferred,
     Released,
+    Rectangles,
+    Missing,
+    Search,
 }
 
 impl SweepPlan {
+    pub(crate) const DENSE: [Self; 4] = [
+        Self::Combined,
+        Self::Rectangles,
+        Self::Missing,
+        Self::Search,
+    ];
+
     pub(crate) const RUNS: [Self; 5] = [
         Self::Turns,
         Self::Combined,
@@ -195,6 +205,17 @@ impl Relation {
             SweepPlan::Current
         } else {
             plan
+        };
+        bill.space.rule = match plan {
+            SweepPlan::Rectangles => BandRule::Full,
+            SweepPlan::Missing => BandRule::Missing,
+            SweepPlan::Search => BandRule::Search,
+            _ => BandRule::Edges,
+        };
+        let plan = if bill.space.rule == BandRule::Edges {
+            plan
+        } else {
+            SweepPlan::Combined
         };
         let scheduled = matches!(
             plan,
