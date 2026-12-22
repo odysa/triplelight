@@ -1137,10 +1137,13 @@ and two follow-up counts, independent evidence places 1,139
 answers above 100,000 rows. A 768 MiB path counter failed.
 A [post hoc diagnostic](output_limits/path-union.md)
 at 1,280 MiB matched 24 controls. Its 384 other lengths add
-77 exclusions. With another 29 smaller answers containing
-unsupported blanks, at most 1,413 could count as matches.
-Of 752 memory refusals per meeting run, 575 independently
-exceed the row cap. Snapshot arithmetic adds 30 more.
+77 exclusions. [Eight identities](output_limits/path-equalities.md)
+add one. On 73 [dependent OPTIONALs](output_limits/wildcard.md),
+69 exceed the cap, including 17 already counted. All 52 additions
+are memory refusals. In 51, a missing parent leaves a variable free
+to bind across the graph. With 1,269 row exclusions and 29 smaller
+answers containing unsupported blanks, at most 1,360 could match.
+Snapshot arithmetic lowers that ceiling to 1,330.
 
 **Figure 5. Delivery limits on WDBench.** Bars show shares of all
 assignments and of memory refusals in each meeting sweep. Over
@@ -1151,8 +1154,8 @@ limit and cases without a conclusive classification.
 
 | Cases | Typed | Over | Extra | Blank | Other |
 |---|---:|---:|---:|---:|---:|
-| Assigned | 1,211 | 1,216 | 30 | 29 | 172 |
-| Memory | 0 | 575 | 30 | 1 | 146 |
+| Assigned | 1,211 | 1,269 | 30 | 29 | 119 |
+| Memory | 0 | 628 | 30 | 1 | 93 |
 
 Aggregation changes this constraint. On seven disconnected
 OPTIONAL queries that exceeded memory, HDT enumerated 82,508,043
