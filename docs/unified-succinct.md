@@ -9588,3 +9588,124 @@ to 539,039,880. This conditional calculation is
 independent of the sampled input and does not
 establish that either pilot or full image satisfies
 the preconditions.
+
+### A100 exact packed select with sparse samples on both axes
+
+The 167 inversions in the ontology pilot expose a real
+limit of an eight-word walk. A skewed gap can separate
+adjacent subjects by many high words. With
+`TL_SUCCINCT_MONOTONE_DIRECTORY=slab` on the packed
+owner route, two sparse arrays replace the A98 sample
+array. A100 uses the same unary and low fields. This
+option is independent of the A99 leaf census.
+
+```mermaid
+flowchart LR
+    A["A98 each 64th one"] --> B["scan up to eight high words"]
+    B --> C["escape to X on a large gap"]
+    D["A100 each 256th rank"] --> E["bracket the owning slab"]
+    F["first rank at or beyond each 256-bit boundary"] --> G["predecessor inside brackets"]
+    E --> G --> H["select in at most four high words"]
+    H --> I["join with the unchanged low field"]
+```
+
+**Construction.** A posting with `g` subjects and
+`h > 0` high gaps has `u = g+h` high bits. Write
+`x_i` for the bit position of the i-th one. For each
+positive multiple `256k < g` store `floor(x_(256k)/256)`.
+For each positive multiple `256j < u` store the number
+of ones strictly before that bit. Both arrays have
+32-bit entries. The second array can contain repeated
+ranks. A one arriving at position `x_i` closes every
+unfilled boundary at or before that position with
+rank `i`. Any boundaries after the final one receive
+`g`. This writes both directories in one pass. A
+posting with no high bits needs neither array.
+
+**Selection.** The predecessor and successor ordinal
+samples, or the outer endpoints, bracket the 256-bit
+slab containing `x_i`. The last slab start with count
+at most `i` is the correct slab. The count at its
+start removes all preceding ones. At most four high
+words contain the requested residual rank. For any
+representable posting this costs at most two ordinal
+samples, one initial rank and 24 rank comparisons,
+plus those four words and at most two low words.
+Empty runs of slabs are skipped by the predecessor
+search even when every count on the run is equal.
+The construction needs no further access to X when
+decoding the owner. The instrumented tests verify all
+ranks in reverse order on postings with both leading
+and trailing gaps and on full-width subject domains.
+
+**Space.** The total sample count is
+
+```text
+floor((g−1)/256) + floor((g+h−1)/256)
+    ≤ floor((4g−3)/256) = floor((g−1)/64).
+```
+
+Here `h < 2g` follows from the low-width choice. This
+uses at least one fewer sample than `ceil(g/64)` on
+every posting with high bits. Posting headers have
+the same size. The result bounds worst-case select
+without introducing another image or requiring an
+offline distribution model. The extra binary search
+can increase the number of temporary-array reads.
+This is a query scratch design using established
+rank and select techniques.
+
+**Same-image evidence.** At the A93 requests and
+stops, replay both A98 with the new directory alone
+and A99 with the new directory plus the split bound.
+The comparison below uses the latter and the same
+A99 controls. Grants include the whole controller
+reservation. Field access bytes count four bytes
+per directory entry and eight per unary or low
+word touched on a lookup. This excludes bin headers,
+predicate pages and write traffic. The counters
+describe requested fields without modeling cache
+residency, physical transfer or elapsed time.
+
+| Graph | A99 grant B | A100 grant B | Δ immutable B | A99 lookup fields B | A100 lookup fields B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ontology | 565,028 | 564,916 | −35,584 | 418,784 | 652,188 |
+| citations | 974,944 | 974,944 | 0 | 0 | 0 |
+| distributed | 1,858,884 | 1,824,320 | 0 | 5,463,440 | 4,946,000 |
+| wide | 1,591,076 | 1,556,076 | 0 | 4,136,088 | 4,519,560 |
+| ladder | 1,932,284 | 1,897,848 | 0 | 6,980,952 | 7,072,356 |
+| tie | 1,020,776 | 1,020,776 | 0 | 0 | 0 |
+| grid | 908,184 | 908,184 | 0 | 0 | 0 |
+
+The table reports complete streaming-builder OPS
+visits. Of the 17 OPS images, ten have lower grants
+and seven tie. All 167 full ontology inversions
+disappear. Lookup field traffic rises by 233,404
+bytes there and rises on wide and ladder. The
+additional field accesses on ontology exceed the
+immutable read saving. Distributed's many short
+lists often fit in a single slab without samples.
+The 17 fixed-predicate POS comparisons retain the
+prior route. Thus the new directory helps bound
+fallback costs and storage, with substantial
+remaining risks for short lists and latency.
+
+Compile the usual comparator at isolated source
+`2a1a953b507e411a8f1e6695aa41422f64c2e503` and use
+
+```sh
+python3 -B slab_check.py --data "$D" --flat "$FLAT" \
+  --stream "$STREAM" --clip "$CLIP" --driver "$DRIVER" --output "$NEW"
+python3 -B slab_check.py --data "$D"
+python3 -B monotone_failures.py --stream "$STREAM" --driver "$DRIVER" --joint --slab
+python3 -B -m unittest test_slab_check test_census_check
+```
+
+`results/slab-a100` preserves the 816 visited
+prefixes and 24 malformed CLI rejections. The checker
+computes the owning slab from direct uncompressed
+positions, then verifies each predecessor step, high
+and low word count. It also checks exact reductions
+of both construction stores and capacity. In the
+`packed` tuple, the directory count and access fields
+now include both axes.
