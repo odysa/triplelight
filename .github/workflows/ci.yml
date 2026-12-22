@@ -347,6 +347,13 @@ jobs:
           python3 -B -m "$proof.lifetime_checks" | cmp - "$out/lifetime-balance.json"
           python3 -B -m "$proof.lifetime_marker_checks" | cmp - "$out/lifetime-markers.json"
           python3 -B -m "$proof.lifetime_stride_checks" | cmp - "$out/lifetime-stride.json"
+      - name: Check sparse support, weighted clocks and the bounded-degree tree families
+        run: |
+          proof=bench.vldb.crj.rectangle_proof
+          out=bench/results/crj-rectangle-proof
+          python3 -B -m "$proof.lifetime_sparse_checks" | cmp - "$out/lifetime-sparse.json"
+          python3 -B -m "$proof.lifetime_sparse_factors" | cmp - "$out/lifetime-sparse-factors.json"
+          python3 -B -m "$proof.lifetime_sparse_tree" | cmp - "$out/lifetime-sparse-tree.json"
       - name: Replay the simultaneous physical posting frontier
         run: |
           proof=bench.vldb.crj.rectangle_proof
