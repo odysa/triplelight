@@ -8,6 +8,7 @@ pub(super) use sparse::SupportRanks;
 mod lift;
 pub(super) use lift::{scatter, Mask};
 mod continuity;
+pub(super) use continuity::SelectMeter;
 mod transport;
 mod windows;
 use crate::contract::Work;

@@ -5371,3 +5371,115 @@ python3 -B signed_run.py --data "$DATA" --out "$OUT/signed-a69.jsonl" \
   --builder "$OUT/main-a69" --driver "$OUT/transport-a69"
 python3 -B signed_scan.py --result "$OUT/signed-a69.jsonl" --data "$DATA"
 ```
+
+## A74 continuous PSO and prepaid inverse probes
+
+A72's savings cost as much as 35% extra nominal read traffic for a
+first PSO hit. Two independent changes address that failure. One
+removes an ordered traversal of the predicate partition. The other
+uses guaranteed avoided reads to fund short forward probes in
+the inverse selectors. The family derives navigation from the
+existing order of the PSO rows and adds zero stored bytes.
+
+```text
+A71  map each predicate's two endpoints
+     -> inverse select per layer -> owner rank -> predicate-local object packets
+A74  enumerate every PS row by its physical ordinal
+     -> inverse select returns predicate and SP ordinal -> owner rank
+     -> one uninterrupted object packet stream across predicate boundaries
+Both scalar lookup <- insufficient credit or missed neighbor <- paid selector
+```
+
+On an unsigned flat or projected index choose
+`TL_SUCCINCT_CONTINUATION=root`. The values below select
+`TL_SUCCINCT_FRONTIER_SOURCE`. The object ablation remains
+`TL_SUCCINCT_FRONTIER_WINDOW=off|prepaid|refund`.
+
+| Source | Continuous PSO | Reuse funds later probes | Charge omitted first endpoint |
+|---|---|---|---|
+| `rank` | no | no | no |
+| `ordinal` | yes | no | no |
+| `probe` | no | yes | no |
+| `combined` | yes | yes | no |
+| `seeded` | yes | yes | yes |
+
+**Why the ordinal walk is exact.** Stable low-bit-first partition
+of the source predicate codes produces predicate order with
+subject order as the tie break. The inverse wavelet walk returns
+both the predicate and the original SP ordinal. The latter
+determines the subject by rank. Thus for a complete PSO scope
+the two endpoint maps per predicate are redundant. Iterate all
+`m` physical PS rows once. The object axis has precisely these
+row ordinals in the same order. An object packet can cross a
+predicate boundary because its delimiter still identifies the
+next logical row. No query needs to infer the next predicate
+before serving the current row. The exclusive bound on a packet
+is always `m`. Its cursor and budget can survive the transition
+to the next predicate. The consumer can still stop at any
+callback. Clipped ranges and bound predicates retain the separate
+intervals and endpoints. SPO keeps a separate cursor per predicate.
+
+**Inverse probe invariant.** Each selector keeps the remaining
+matching bits from its latest inspected payload word, along with
+the rank of the next occurrence. For a later query of the same
+polarity use the remainder directly when it contains the hit.
+Otherwise subtract the population skipped and scan a bounded
+number of following words. Stop before any probe whose remaining
+capacity cannot contain the requested occurrence. Polarity changes,
+backward jumps and unsuccessful probes use the ordinary exact
+selector, which replaces the saved state. Every skipped match
+is accounted for by population and every returned ordinal is
+the select of the original rank. Zero padding at the final word
+cannot precede a valid occurrence. Valid requests remain in the
+true bit domain.
+
+On these images a packed scalar select reads at least one
+directory sample and one payload word. Each skipped scalar
+select therefore earns two words. A subsequent probe must
+already have a word of credit before inspecting the next word.
+Both successful and failed inspections spend credit. Deposit
+only after a successful lookup. A credit counter saturates at
+eight words in the existing 32-byte selector. SPO also applies
+this rule to its nontrivial subject cuts. Counts at endpoints
+that need no scalar select earn nothing. With `H` same-word
+hits, `J` successful cross-word probes, `Q` probe words and
+`I` initially funded words, every interruption satisfies
+
+```text
+Q ≤ 2(H + J) + I.
+```
+
+**Initial credit.** The first nonempty unbound PSO scope starts
+at predicate code zero. Let `b` be the matrix width. After `d ≥ 1`
+low bits, the all-zero prefix includes at least code zero and
+excludes at least code one whenever `b ≥ 2`. Both codes occur
+because the alphabet is the exact set of predicates. Hence the
+first predicate's ordinary upper endpoint is strictly interior
+at every layer after the first. Each such rank reads at least
+one sample, including aligned positions. On the continuous walk
+`seeded` can use one word per such layer before the first hit,
+for `I = max(0,b−1)`. Other walks set `I=0`. This argument depends
+on the canonical role alphabets and the measured scalar kernel.
+A different scalar map exploiting known endpoints would require
+repricing the initial credit.
+
+**Bound.** Saved selects contribute at least `16(H+J)` bytes and
+the omitted endpoint contributes at least `8I`. Thus the extra
+`8Q` bytes cannot exceed avoided source reads for any prefix.
+The A71 pointwise source guarantee becomes a cumulative prefix
+guarantee. A single step may cost more when a funded probe fails.
+Object continuation now has one contiguous scope for full PSO
+but still buys every speculative read before issuing it. A69's
+proof on that scope gives the same `1.25 R₀` bound against the
+scalar source and scalar object traversal on the **same** image.
+It gives no dominance over the A71 packet controller or over a
+denser image. The source selector array and counters fit the
+existing fixed stack allowance. Packet and directory allocations
+remain charged separately.
+
+Add `--cfg 'feature="ordinal_trace"'` to the A72 comparator.
+The 21 arms include the original nine. The four new sources
+report same-word hits, charged probes, successful probes, initial
+credit, whether spans were joined and how many shared controllers
+became active. `tracked_predicates` still counts reached predicates
+after activation, even if only one slot carries their streams.

@@ -1,6 +1,5 @@
-//! Reuse only already-inspected words on a stable source walk.
-//! Each cache miss purchases at most the original scalar operation.
-//! This matters for short queries where an extra probe cannot amortize.
+//! Stable source walks. A strict miss purchases the original scalar operation.
+//! The optional inverse extension spends only guaranteed savings already earned.
 use super::{inspect, Bits, Matrix, Work};
 
 const BANKS: usize = 16;
@@ -43,44 +42,16 @@ impl Forward {
     }
 }
 
-#[derive(Default, Clone, Copy)]
-struct Inverse {
-    pending: u64,
-    next: usize,
-    base: usize,
-    one: bool,
-}
-
-impl Inverse {
-    /// A gap may be skipped only inside the current word. Even a short
-    /// unsuccessful word scan would exceed the scalar cost on a miss.
-    #[inline]
-    fn step(&mut self, bits: &Bits, one: bool, rank: usize, w: &mut Work) -> usize {
-        let skip = rank.wrapping_sub(self.next);
-        let at = if self.one == one && skip < self.pending.count_ones() as usize {
-            for _ in 0..skip {
-                self.pending &= self.pending - 1;
-            }
-            let at = self.base + self.pending.trailing_zeros() as usize;
-            self.pending &= self.pending - 1;
-            at
-        } else {
-            let (at, word) = bits.selected(one, rank, w);
-            self.base = at & !63;
-            self.one = one;
-            self.pending = (if one { word } else { !word }) & ((u64::MAX << 1) << (at % 64));
-            at
-        };
-        self.next = rank + 1;
-        at
-    }
-}
+mod select;
+use select::Inverse;
+pub(in super::super) use select::SelectMeter;
 
 impl Bits {
-    pub(in super::super) fn strict_cuts(
-        &self,
+    pub(in super::super) fn strict_cuts<'a>(
+        &'a self,
         w: &mut Work,
-    ) -> impl FnMut(usize, &mut Work) -> usize + '_ {
+        meter: &'a mut SelectMeter,
+    ) -> impl FnMut(usize, &mut Work) -> usize + 'a {
         let mut cursor = Inverse::default();
         w.buffered += 1;
         move |s, w| {
@@ -89,7 +60,7 @@ impl Bits {
             } else if s == 0 || self.n == self.ones {
                 s
             } else {
-                cursor.step(self, true, s, w)
+                cursor.step(self, true, s, meter, w)
             }
         }
     }
@@ -134,12 +105,14 @@ impl Matrix {
         }
     }
 
-    pub(in super::super) fn strict_back(
-        &self,
+    pub(in super::super) fn strict_back<'a>(
+        &'a self,
         w: &mut Work,
-    ) -> impl FnMut(usize, &mut Work) -> (usize, usize) + '_ {
+        meter: &'a mut SelectMeter,
+    ) -> impl FnMut(usize, &mut Work) -> (usize, usize) + 'a {
         debug_assert!(self.layers.len() <= 32);
         let mut cursors = [Inverse::default(); 32];
+        meter.fund_initial(&mut cursors[..self.layers.len()]);
         w.buffered += cursors.len() as u64;
         move |mut i, w| {
             let mut key = 0;
@@ -147,7 +120,7 @@ impl Matrix {
                 let base = layer.n - layer.ones;
                 let one = i >= base;
                 let r = if one { i - base } else { i };
-                i = cursors[d].step(layer, one, r, w);
+                i = cursors[d].step(layer, one, r, meter, w);
                 key |= (one as usize) << self.shift(d);
             }
             (key, i)

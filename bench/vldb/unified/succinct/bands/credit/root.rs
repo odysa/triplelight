@@ -118,6 +118,12 @@ impl RootSlots<'_> {
         !page.credits.is_empty()
     }
 
+    /// A continuous PS walk charges one shared controller. The public
+    /// trace still counts individual predicates that reached that state.
+    pub(in super::super::super) fn tracking(&self) -> bool {
+        self.started != 0
+    }
+
     /// Only PSO reuses one credit slot across independent predicates.
     pub(in super::super::super) fn reset(&mut self) {
         if let Some(credit) = self.pages.first_mut().and_then(|p| p.credits.first_mut()) {
