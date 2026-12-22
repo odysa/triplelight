@@ -1,0 +1,47 @@
+{
+  "checked": {
+    "factors": 192,
+    "populations": 968,
+    "promises": 408
+  },
+  "scale": [
+    {
+      "base": 107757504,
+      "bounds": [
+        {
+          "expected_floor": 4,
+          "ratio": "101/100",
+          "weight": 399,
+          "worst": 3697
+        },
+        {
+          "ratio": "2",
+          "worst": 0
+        }
+      ],
+      "d": 5440,
+      "exact": "8189/3",
+      "k": 4095
+    },
+    {
+      "base": 3221274624,
+      "bounds": [
+        {
+          "expected_floor": 1365,
+          "ratio": "101/100",
+          "weight": 1,
+          "worst": 4095
+        },
+        {
+          "expected_floor": 182,
+          "ratio": "2",
+          "weight": 10,
+          "worst": 4086
+        }
+      ],
+      "d": 1073741824,
+      "exact": "8189/3",
+      "k": 4095
+    }
+  ]
+}
