@@ -2,6 +2,9 @@
 //! The production adapters and research formats are only linked in this trial.
 #[path = "../adaptive/mod.rs"]
 pub mod adaptive;
+mod anchor_scan;
+#[path = "../radical/grammar/axial/mod.rs"]
+pub mod axial;
 mod layer;
 #[path = "../adaptive/leaf_check.rs"]
 mod leaf_check;
