@@ -252,6 +252,10 @@ Every endpoint pays 2,192 on first use. Each pair
 `(i,(i+g) mod 64)` pays 5,440 at that event through the final
 endpoint. Residues are zero.
 
+For this charge pattern, the [two-corner formula](crj-lifetime-blocks.md)
+also solves the same shapes analytically. Only a linear number of
+required positions outside the two missing corners suffice.
+
 | Group width | Holes | Residual terminals | Ideals | Trees per decision | Exact peak |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 64 | 0 | 1 | 1 | 287,072 |
