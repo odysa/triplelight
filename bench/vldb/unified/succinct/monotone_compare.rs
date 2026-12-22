@@ -147,7 +147,7 @@ impl Tape {
             };
             self.graph
                 .visit(order, self.key.as_slice(), 0, None, &mut w, &mut sink);
-            [0; 16]
+            [0; 18]
         };
         let [wall, cpu] = timer.elapsed()?;
         if seen != limit || w.decoded != limit as u64 || !valid {
@@ -159,6 +159,8 @@ impl Tape {
                 || trace[11] != cap as u64
                 || trace[13] > trace[0]
                 || trace[14] > w.read_bytes
+                || trace[17] > w.read_bytes
+                || (trace[16] != 0 && trace[16] != limit as u64)
                 || trace[10] != u64::from(limit == self.rows.len())
                 || trace[3].max(trace[4] + trace[6]) + (64 << 10) > trace[2]
             {
@@ -173,13 +175,18 @@ impl Tape {
         let subtree = if std::env::var_os("TL_SUCCINCT_MONOTONE_SUBTREE").is_some()
             || std::env::var_os("TL_SUCCINCT_MONOTONE_ARENA").is_some()
         {
-            format!(r#","subtree":{:?}"#, &trace[12..])
+            format!(r#","subtree":{:?}"#, &trace[12..16])
+        } else {
+            String::new()
+        };
+        let owner = if std::env::var_os("TL_SUCCINCT_MONOTONE_OWNERS").is_some() {
+            format!(r#","owner":{:?}"#, &trace[16..])
         } else {
             String::new()
         };
         let trace = &trace[..12];
         println!(
-            r#"{{"mode":"{label}","limit":{limit},"reads":{},"buffered":{},"sorted":{},"decoded":{},"receipt":{trace:?},"cpu_ns":{cpu},"wall_ns":{wall}{subtree}}}"#,
+            r#"{{"mode":"{label}","limit":{limit},"reads":{},"buffered":{},"sorted":{},"decoded":{},"receipt":{trace:?},"cpu_ns":{cpu},"wall_ns":{wall}{subtree}{owner}}}"#,
             w.read_bytes, w.buffered, w.sorted, w.decoded
         );
         Ok(w)
