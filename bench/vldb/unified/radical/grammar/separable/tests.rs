@@ -308,3 +308,71 @@ fn hostile_lengths_masks_and_commands() {
         assert!(Relation::open(&excessive).is_err());
     }
 }
+
+#[test]
+fn strictly_better_than_both_anchors() {
+    let rows = [[1u64 << 63, 0, 0], [u64::MAX, 0, 0]];
+    let plain = all_orders(&rows, Policy::Greedy);
+    let anchors = all_orders(&rows, Policy::Projected(Encoding::Anchors));
+    let paid = all_orders(&rows, Policy::Projected(Encoding::Optimal));
+    assert_eq!(plain.size(), anchors.size());
+    assert_eq!(plain.size().payload, paid.size().payload + 7);
+    assert_eq!(paid.data[0] & 127, 66);
+    let mut w = Work::default();
+    for t in [0, 1u64 << 63, (1u64 << 63) + 1, u64::MAX - 1, u64::MAX] {
+        let expected = rows.iter().copied().find(|r| r[0] >= t);
+        assert_eq!(paid.seek(ORDERS[0], &[], t, &mut w), expected);
+    }
+    let bytes = paid.data;
+    let mut tag = bytes.clone();
+    *tag.last_mut().unwrap() = b'1';
+    assert!(Relation::open(&tag).is_err());
+    for (offset, word) in [(51, 0u64), (51, u64::MAX), (3, u64::MAX)] {
+        let mut broken = bytes.clone();
+        broken[offset..offset + 8].copy_from_slice(&word.to_le_bytes());
+        assert!(Relation::open(&broken).is_err());
+    }
+}
+
+#[test]
+fn arbitrary_gaps_and_projection_edges() {
+    for modes in [
+        [3, 5, 9, 15, 48, 61],
+        [0, 1, 2, 3, 4, 63],
+        [7, 9, 16, 23, 24, 25],
+    ] {
+        let bitpattern = |value: u64| {
+            modes
+                .iter()
+                .enumerate()
+                .map(|(j, b)| ((value >> j) & 1) << b)
+                .sum::<u64>()
+        };
+        let rows: Vec<_> = (0u64..273)
+            .map(|i| [i, bitpattern(i * 13 % 64), bitpattern(i * 5 % 64) + 13])
+            .collect();
+        let plain = round_trip(&rows, Policy::Greedy);
+        for coding in [Encoding::Anchors, Encoding::Optimal] {
+            let index = all_orders(&rows, Policy::Projected(coding));
+            assert!(index.size().payload < plain.size().payload);
+            let mut w = Work::default();
+            for k in 0..64 {
+                let z = bitpattern(k);
+                for target in [z, z.saturating_sub(1), z + 1, z + 13, z + 14, u64::MAX] {
+                    for (axis, pair) in [(1, [1, 0, 2]), (2, [2, 1, 0])] {
+                        let mut lo = [0; 3];
+                        lo[axis] = target;
+                        let count = rows.iter().filter(|row| row[axis] >= target).count();
+                        assert_eq!(index.count_box(lo, [u64::MAX; 3], &mut w), count as u64);
+                        let point = rows
+                            .iter()
+                            .copied()
+                            .filter(|row| row[axis] >= target)
+                            .min_by_key(|row| pair.map(|i| row[i]));
+                        assert_eq!(index.seek(pair, &[], target, &mut w), point);
+                    }
+                }
+            }
+        }
+    }
+}

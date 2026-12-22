@@ -5,6 +5,7 @@ mod compile;
 mod query;
 #[cfg(test)]
 mod tests;
+mod translation;
 mod tree;
 mod wire;
 
@@ -30,6 +31,23 @@ pub enum Policy {
     Points,
     Pairs,
     Greedy,
+    Projected(Encoding),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Encoding {
+    Frame,
+    Anchors,
+    Optimal,
+}
+
+impl Policy {
+    fn encoding(self) -> Encoding {
+        match self {
+            Self::Projected(k) => k,
+            _ => Encoding::Frame,
+        }
+    }
 }
 
 pub struct Relation {
