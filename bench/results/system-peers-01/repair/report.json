@@ -1,0 +1,2339 @@
+{
+  "all_six_cases": 8,
+  "boot_sha256": "3be0d5dbb4133f9c379feec4581e89ce3a486aecf293ccc71c5c93a901b6abf0",
+  "driver": "f5509886a6e2a69055f1dbfd4f2728cc2d4693f2",
+  "elapsed_ns": 1388435153697,
+  "format": "system-peers-report-v1",
+  "latency_ratios": {
+    "base/candidate": {
+      "all_six": {
+        "by_case": {
+          "clustered/intersection-select": 0.838863,
+          "dense/intersection-select": 1.272202,
+          "interleaved/intersection-select": 1.030947,
+          "overlap/intersection-select": 0.904892,
+          "skew/intersection-select": 1.218693,
+          "skew/inverse-select": 2.048655,
+          "sparse/intersection-select": 1.370788,
+          "sparse/inverse-select": 1.494249
+        },
+        "by_family": {
+          "clustered": 0.838863,
+          "dense": 1.272202,
+          "interleaved": 1.030947,
+          "overlap": 0.904892,
+          "skew": 1.580089,
+          "sparse": 1.431188
+        },
+        "cases": 8,
+        "faster_twice": 4,
+        "geomean": 1.225616,
+        "launch_geomeans": [
+          1.303852,
+          1.152075
+        ],
+        "leave_one_family_out": {
+          "clustered": 1.293832,
+          "dense": 1.219102,
+          "interleaved": 1.256278,
+          "overlap": 1.279903,
+          "skew": 1.126105,
+          "sparse": 1.163877
+        },
+        "slower": [
+          "clustered/intersection-select",
+          "overlap/intersection-select"
+        ],
+        "slower_twice": 1
+      },
+      "strict": {
+        "by_case": {
+          "clustered/intersection-count": 0.945167,
+          "clustered/intersection-select": 0.838863,
+          "clustered/inverse-count": 1.880494,
+          "clustered/inverse-select": 1.975117,
+          "clustered/path-count": 10.265191,
+          "clustered/path-select": 2.190079,
+          "clustered/star-count": 0.994436,
+          "clustered/weighted-count": 15.334487,
+          "clustered/weighted-select": 1.700837,
+          "dense/intersection-count": 1.183192,
+          "dense/intersection-select": 1.272202,
+          "dense/inverse-count": 2.185622,
+          "dense/inverse-select": 2.358665,
+          "dense/path-count": 13.776545,
+          "dense/path-select": 3.411138,
+          "dense/star-count": 1.224152,
+          "dense/weighted-count": 16.213559,
+          "dense/weighted-select": 2.247859,
+          "interleaved/intersection-count": 0.849132,
+          "interleaved/intersection-select": 1.030947,
+          "interleaved/inverse-count": 1.670386,
+          "interleaved/inverse-select": 1.798637,
+          "interleaved/path-count": 9.881403,
+          "interleaved/path-select": 2.295062,
+          "interleaved/star-count": 0.924739,
+          "interleaved/weighted-count": 13.052428,
+          "interleaved/weighted-select": 1.626588,
+          "overlap/intersection-count": 0.752612,
+          "overlap/intersection-select": 0.904892,
+          "overlap/inverse-count": 1.781221,
+          "overlap/inverse-select": 1.850447,
+          "overlap/path-count": 8.932313,
+          "overlap/path-select": 1.953539,
+          "overlap/star-count": 0.816385,
+          "overlap/weighted-count": 12.221121,
+          "overlap/weighted-select": 1.421678,
+          "skew/intersection-count": 1.084511,
+          "skew/intersection-select": 1.218693,
+          "skew/inverse-count": 1.702808,
+          "skew/inverse-select": 2.048655,
+          "skew/path-count": 18.34765,
+          "skew/path-select": 2.602531,
+          "skew/star-count": 1.401904,
+          "skew/weighted-count": 22.85626,
+          "skew/weighted-select": 1.711545,
+          "sparse/intersection-count": 1.450077,
+          "sparse/intersection-select": 1.370788,
+          "sparse/inverse-count": 1.162979,
+          "sparse/inverse-select": 1.494249,
+          "sparse/path-count": 0.956582,
+          "sparse/path-select": 1.426455,
+          "sparse/star-count": 1.163892,
+          "sparse/weighted-count": 1.247179,
+          "sparse/weighted-select": 1.181988
+        },
+        "by_family": {
+          "clustered": 2.287822,
+          "dense": 2.93718,
+          "interleaved": 2.192565,
+          "overlap": 2.01824,
+          "skew": 2.841443,
+          "sparse": 1.261437
+        },
+        "cases": 54,
+        "faster_twice": 39,
+        "geomean": 2.177445,
+        "launch_geomeans": [
+          2.250024,
+          2.107207
+        ],
+        "leave_one_family_out": {
+          "clustered": 2.156017,
+          "dense": 2.050928,
+          "interleaved": 2.174433,
+          "overlap": 2.210762,
+          "skew": 2.064566,
+          "sparse": 2.428642
+        },
+        "slower": [
+          "clustered/intersection-count",
+          "clustered/intersection-select",
+          "clustered/star-count",
+          "interleaved/intersection-count",
+          "interleaved/star-count",
+          "overlap/intersection-count",
+          "overlap/intersection-select",
+          "overlap/star-count",
+          "sparse/path-count"
+        ],
+        "slower_twice": 5
+      }
+    },
+    "fuseki/base": {
+      "all_six": {
+        "by_case": {
+          "clustered/intersection-select": 13.95672,
+          "dense/intersection-select": 10.503305,
+          "interleaved/intersection-select": 12.401332,
+          "overlap/intersection-select": 9.799258,
+          "skew/intersection-select": 12.560684,
+          "skew/inverse-select": 9.266254,
+          "sparse/intersection-select": 10.89216,
+          "sparse/inverse-select": 19.626305
+        },
+        "by_family": {
+          "clustered": 13.95672,
+          "dense": 10.503305,
+          "interleaved": 12.401332,
+          "overlap": 9.799258,
+          "skew": 10.788442,
+          "sparse": 14.620973
+        },
+        "cases": 8,
+        "faster_twice": 8,
+        "geomean": 12.045647,
+        "launch_geomeans": [
+          11.81091,
+          12.285049
+        ],
+        "leave_one_family_out": {
+          "clustered": 11.794891,
+          "dense": 12.283743,
+          "interleaved": 11.995674,
+          "overlap": 12.406103,
+          "skew": 12.496467,
+          "sparse": 11.292274
+        },
+        "slower": [],
+        "slower_twice": 0
+      },
+      "strict": {
+        "by_case": {
+          "clustered/intersection-count": 12.988327,
+          "clustered/intersection-select": 13.95672,
+          "clustered/inverse-count": 16.56773,
+          "clustered/inverse-select": 16.593278,
+          "clustered/path-count": 49.211887,
+          "clustered/path-select": 49.792876,
+          "clustered/star-count": 14.310784,
+          "clustered/weighted-count": 99.050895,
+          "clustered/weighted-select": 117.708723,
+          "dense/intersection-count": 10.467538,
+          "dense/intersection-select": 10.503305,
+          "dense/inverse-count": 38.779774,
+          "dense/inverse-select": 39.50006,
+          "dense/path-count": 102.445944,
+          "dense/path-select": 105.451455,
+          "dense/star-count": 10.804457,
+          "dense/weighted-count": 253.422817,
+          "dense/weighted-select": 271.041149,
+          "interleaved/intersection-count": 10.799472,
+          "interleaved/intersection-select": 12.401332,
+          "interleaved/inverse-count": 16.108171,
+          "interleaved/inverse-select": 16.303316,
+          "interleaved/path-count": 49.607536,
+          "interleaved/path-select": 48.079833,
+          "interleaved/star-count": 11.402096,
+          "interleaved/weighted-count": 107.943366,
+          "interleaved/weighted-select": 119.735411,
+          "overlap/intersection-count": 12.693389,
+          "overlap/intersection-select": 9.799258,
+          "overlap/inverse-count": 19.997249,
+          "overlap/inverse-select": 21.349299,
+          "overlap/path-count": 42.931223,
+          "overlap/path-select": 43.327108,
+          "overlap/star-count": 12.081943,
+          "overlap/weighted-count": 91.823052,
+          "overlap/weighted-select": 107.34634,
+          "skew/intersection-count": 11.365934,
+          "skew/intersection-select": 12.560684,
+          "skew/inverse-count": 9.160952,
+          "skew/inverse-select": 9.266254,
+          "skew/path-count": 52.847431,
+          "skew/path-select": 52.167799,
+          "skew/star-count": 11.018769,
+          "skew/weighted-count": 110.475922,
+          "skew/weighted-select": 129.103977,
+          "sparse/intersection-count": 10.273348,
+          "sparse/intersection-select": 10.89216,
+          "sparse/inverse-count": 18.319291,
+          "sparse/inverse-select": 19.626305,
+          "sparse/path-count": 44.558106,
+          "sparse/path-select": 35.684792,
+          "sparse/star-count": 11.354977,
+          "sparse/weighted-count": 59.408219,
+          "sparse/weighted-select": 67.109468
+        },
+        "by_family": {
+          "clustered": 30.115414,
+          "dense": 47.99059,
+          "interleaved": 28.489088,
+          "overlap": 28.332277,
+          "skew": 25.903526,
+          "sparse": 24.246241
+        },
+        "cases": 54,
+        "faster_twice": 54,
+        "geomean": 30.025117,
+        "launch_geomeans": [
+          29.814494,
+          30.237228
+        ],
+        "leave_one_family_out": {
+          "clustered": 30.00709,
+          "dense": 27.336973,
+          "interleaved": 30.342121,
+          "overlap": 30.375634,
+          "skew": 30.925012,
+          "sparse": 31.336664
+        },
+        "slower": [],
+        "slower_twice": 0
+      }
+    },
+    "fuseki/candidate": {
+      "all_six": {
+        "by_case": {
+          "clustered/intersection-select": 11.707783,
+          "dense/intersection-select": 13.362326,
+          "interleaved/intersection-select": 12.785117,
+          "overlap/intersection-select": 8.867268,
+          "skew/intersection-select": 15.307616,
+          "skew/inverse-select": 18.983359,
+          "sparse/intersection-select": 14.93084,
+          "sparse/inverse-select": 29.32658
+        },
+        "by_family": {
+          "clustered": 11.707783,
+          "dense": 13.362326,
+          "interleaved": 12.785117,
+          "overlap": 8.867268,
+          "skew": 17.046699,
+          "sparse": 20.925355
+        },
+        "cases": 8,
+        "faster_twice": 8,
+        "geomean": 14.763342,
+        "launch_geomeans": [
+          15.39968,
+          14.153299
+        ],
+        "leave_one_family_out": {
+          "clustered": 15.260608,
+          "dense": 14.975136,
+          "interleaved": 15.069901,
+          "overlap": 15.878612,
+          "skew": 14.072335,
+          "sparse": 13.142822
+        },
+        "slower": [],
+        "slower_twice": 0
+      },
+      "strict": {
+        "by_case": {
+          "clustered/intersection-count": 12.276134,
+          "clustered/intersection-select": 11.707783,
+          "clustered/inverse-count": 31.155513,
+          "clustered/inverse-select": 32.773671,
+          "clustered/path-count": 505.169443,
+          "clustered/path-select": 109.050335,
+          "clustered/star-count": 14.231161,
+          "clustered/weighted-count": 1518.894665,
+          "clustered/weighted-select": 200.203352,
+          "dense/intersection-count": 12.385112,
+          "dense/intersection-select": 13.362326,
+          "dense/inverse-count": 84.757916,
+          "dense/inverse-select": 93.167396,
+          "dense/path-count": 1411.351164,
+          "dense/path-select": 359.70943,
+          "dense/star-count": 13.226297,
+          "dense/weighted-count": 4108.88574,
+          "dense/weighted-select": 609.262158,
+          "interleaved/intersection-count": 9.170173,
+          "interleaved/intersection-select": 12.785117,
+          "interleaved/inverse-count": 26.906856,
+          "interleaved/inverse-select": 29.32375,
+          "interleaved/path-count": 490.192036,
+          "interleaved/path-select": 110.346179,
+          "interleaved/star-count": 10.543966,
+          "interleaved/weighted-count": 1408.923001,
+          "interleaved/weighted-select": 194.760198,
+          "overlap/intersection-count": 9.553193,
+          "overlap/intersection-select": 8.867268,
+          "overlap/inverse-count": 35.619526,
+          "overlap/inverse-select": 39.505744,
+          "overlap/path-count": 383.475112,
+          "overlap/path-select": 84.641217,
+          "overlap/star-count": 9.86352,
+          "overlap/weighted-count": 1122.180661,
+          "overlap/weighted-select": 152.611908,
+          "skew/intersection-count": 12.326483,
+          "skew/intersection-select": 15.307616,
+          "skew/inverse-count": 15.599344,
+          "skew/inverse-select": 18.983359,
+          "skew/path-count": 969.626173,
+          "skew/path-select": 135.768312,
+          "skew/star-count": 15.447255,
+          "skew/weighted-count": 2525.066414,
+          "skew/weighted-select": 220.967247,
+          "sparse/intersection-count": 14.897149,
+          "sparse/intersection-select": 14.93084,
+          "sparse/inverse-count": 21.304955,
+          "sparse/inverse-select": 29.32658,
+          "sparse/path-count": 42.623496,
+          "sparse/path-select": 50.90275,
+          "sparse/star-count": 13.215972,
+          "sparse/weighted-count": 74.092707,
+          "sparse/weighted-select": 79.322589
+        },
+        "by_family": {
+          "clustered": 68.898708,
+          "dense": 140.956993,
+          "interleaved": 62.464185,
+          "overlap": 57.181341,
+          "skew": 73.6034,
+          "sparse": 30.585116
+        },
+        "cases": 54,
+        "faster_twice": 54,
+        "geomean": 65.378034,
+        "launch_geomeans": [
+          67.083329,
+          63.716088
+        ],
+        "leave_one_family_out": {
+          "clustered": 64.695788,
+          "dense": 56.066171,
+          "interleaved": 65.976916,
+          "overlap": 67.1533,
+          "skew": 63.846729,
+          "sparse": 76.105527
+        },
+        "slower": [],
+        "slower_twice": 0
+      }
+    },
+    "oxigraph/base": {
+      "all_six": {
+        "by_case": {
+          "clustered/intersection-select": 5.087176,
+          "dense/intersection-select": 5.374795,
+          "interleaved/intersection-select": 5.130823,
+          "overlap/intersection-select": 4.979861,
+          "skew/intersection-select": 5.000733,
+          "skew/inverse-select": 0.371672,
+          "sparse/intersection-select": 2.334661,
+          "sparse/inverse-select": 1.807316
+        },
+        "by_family": {
+          "clustered": 5.087176,
+          "dense": 5.374795,
+          "interleaved": 5.130823,
+          "overlap": 4.979861,
+          "skew": 1.363317,
+          "sparse": 2.054135
+        },
+        "cases": 8,
+        "faster_twice": 7,
+        "geomean": 2.933167,
+        "launch_geomeans": [
+          2.73761,
+          3.142694
+        ],
+        "leave_one_family_out": {
+          "clustered": 2.711278,
+          "dense": 2.690059,
+          "interleaved": 2.707971,
+          "overlap": 2.719548,
+          "skew": 3.786606,
+          "sparse": 3.302981
+        },
+        "slower": [
+          "skew/inverse-select"
+        ],
+        "slower_twice": 1
+      },
+      "strict": {
+        "by_case": {
+          "clustered/intersection-count": 4.42342,
+          "clustered/intersection-select": 5.087176,
+          "clustered/inverse-count": 0.466106,
+          "clustered/inverse-select": 0.478508,
+          "clustered/path-count": 0.908019,
+          "clustered/path-select": 1.210971,
+          "clustered/star-count": 8.249974,
+          "clustered/weighted-count": 1.395655,
+          "clustered/weighted-select": 2.253953,
+          "dense/intersection-count": 4.486664,
+          "dense/intersection-select": 5.374795,
+          "dense/inverse-count": 0.582143,
+          "dense/inverse-select": 0.628556,
+          "dense/path-count": 1.357648,
+          "dense/path-select": 2.149879,
+          "dense/star-count": 8.520049,
+          "dense/weighted-count": 3.190897,
+          "dense/weighted-select": 5.183418,
+          "interleaved/intersection-count": 4.340021,
+          "interleaved/intersection-select": 5.130823,
+          "interleaved/inverse-count": 0.46261,
+          "interleaved/inverse-select": 0.48782,
+          "interleaved/path-count": 0.888287,
+          "interleaved/path-select": 1.167417,
+          "interleaved/star-count": 6.713687,
+          "interleaved/weighted-count": 1.548005,
+          "interleaved/weighted-select": 2.292329,
+          "overlap/intersection-count": 4.510254,
+          "overlap/intersection-select": 4.979861,
+          "overlap/inverse-count": 0.518259,
+          "overlap/inverse-select": 0.644701,
+          "overlap/path-count": 0.809498,
+          "overlap/path-select": 1.041537,
+          "overlap/star-count": 7.873054,
+          "overlap/weighted-count": 1.308743,
+          "overlap/weighted-select": 2.044048,
+          "skew/intersection-count": 4.070643,
+          "skew/intersection-select": 5.000733,
+          "skew/inverse-count": 0.367047,
+          "skew/inverse-select": 0.371672,
+          "skew/path-count": 1.025389,
+          "skew/path-select": 1.289871,
+          "skew/star-count": 6.621904,
+          "skew/weighted-count": 1.52914,
+          "skew/weighted-select": 2.439099,
+          "sparse/intersection-count": 2.138761,
+          "sparse/intersection-select": 2.334661,
+          "sparse/inverse-count": 1.99196,
+          "sparse/inverse-select": 1.807316,
+          "sparse/path-count": 2.478621,
+          "sparse/path-select": 2.437327,
+          "sparse/star-count": 2.742781,
+          "sparse/weighted-count": 2.761009,
+          "sparse/weighted-select": 3.677569
+        },
+        "by_family": {
+          "clustered": 1.736029,
+          "dense": 2.486205,
+          "interleaved": 1.708679,
+          "overlap": 1.722178,
+          "skew": 1.650134,
+          "sparse": 2.436342
+        },
+        "cases": 54,
+        "faster_twice": 41,
+        "geomean": 1.926112,
+        "launch_geomeans": [
+          1.85027,
+          2.005063
+        ],
+        "leave_one_family_out": {
+          "clustered": 1.966557,
+          "dense": 1.830251,
+          "interleaved": 1.972813,
+          "overlap": 1.96971,
+          "skew": 1.986617,
+          "sparse": 1.837682
+        },
+        "slower": [
+          "clustered/inverse-count",
+          "clustered/inverse-select",
+          "clustered/path-count",
+          "dense/inverse-count",
+          "dense/inverse-select",
+          "interleaved/inverse-count",
+          "interleaved/inverse-select",
+          "interleaved/path-count",
+          "overlap/inverse-count",
+          "overlap/inverse-select",
+          "overlap/path-count",
+          "skew/inverse-count",
+          "skew/inverse-select"
+        ],
+        "slower_twice": 13
+      }
+    },
+    "oxigraph/candidate": {
+      "all_six": {
+        "by_case": {
+          "clustered/intersection-select": 4.267446,
+          "dense/intersection-select": 6.837825,
+          "interleaved/intersection-select": 5.289607,
+          "overlap/intersection-select": 4.506235,
+          "skew/intersection-select": 6.094358,
+          "skew/inverse-select": 0.761428,
+          "sparse/intersection-select": 3.200325,
+          "sparse/inverse-select": 2.70058
+        },
+        "by_family": {
+          "clustered": 4.267446,
+          "dense": 6.837825,
+          "interleaved": 5.289607,
+          "overlap": 4.506235,
+          "skew": 2.154162,
+          "sparse": 2.939853
+        },
+        "cases": 8,
+        "faster_twice": 7,
+        "geomean": 3.594938,
+        "launch_geomeans": [
+          3.569439,
+          3.62062
+        ],
+        "leave_one_family_out": {
+          "clustered": 3.507938,
+          "dense": 3.279457,
+          "interleaved": 3.401964,
+          "overlap": 3.480759,
+          "skew": 4.264117,
+          "sparse": 3.844265
+        },
+        "slower": [
+          "skew/inverse-select"
+        ],
+        "slower_twice": 1
+      },
+      "strict": {
+        "by_case": {
+          "clustered/intersection-count": 4.180869,
+          "clustered/intersection-select": 4.267446,
+          "clustered/inverse-count": 0.876509,
+          "clustered/inverse-select": 0.945109,
+          "clustered/path-count": 9.320984,
+          "clustered/path-select": 2.652122,
+          "clustered/star-count": 8.204072,
+          "clustered/weighted-count": 21.401649,
+          "clustered/weighted-select": 3.833606,
+          "dense/intersection-count": 5.308586,
+          "dense/intersection-select": 6.837825,
+          "dense/inverse-count": 1.272345,
+          "dense/inverse-select": 1.482554,
+          "dense/path-count": 18.703697,
+          "dense/path-select": 7.333534,
+          "dense/star-count": 10.429834,
+          "dense/weighted-count": 51.735792,
+          "dense/weighted-select": 11.651589,
+          "interleaved/intersection-count": 3.685249,
+          "interleaved/intersection-select": 5.289607,
+          "interleaved/inverse-count": 0.772737,
+          "interleaved/inverse-select": 0.877412,
+          "interleaved/path-count": 8.777525,
+          "interleaved/path-select": 2.679294,
+          "interleaved/star-count": 6.20841,
+          "interleaved/weighted-count": 20.20522,
+          "interleaved/weighted-select": 3.728675,
+          "overlap/intersection-count": 3.39447,
+          "overlap/intersection-select": 4.506235,
+          "overlap/inverse-count": 0.923133,
+          "overlap/inverse-select": 1.192985,
+          "overlap/path-count": 7.23069,
+          "overlap/path-select": 2.034683,
+          "overlap/star-count": 6.427445,
+          "overlap/weighted-count": 15.994306,
+          "overlap/weighted-select": 2.905977,
+          "skew/intersection-count": 4.414658,
+          "skew/intersection-select": 6.094358,
+          "skew/inverse-count": 0.625011,
+          "skew/inverse-select": 0.761428,
+          "skew/path-count": 18.813477,
+          "skew/path-select": 3.35693,
+          "skew/star-count": 9.283272,
+          "skew/weighted-count": 34.950417,
+          "skew/weighted-select": 4.174627,
+          "sparse/intersection-count": 3.101368,
+          "sparse/intersection-select": 3.200325,
+          "sparse/inverse-count": 2.316608,
+          "sparse/inverse-select": 2.70058,
+          "sparse/path-count": 2.371005,
+          "sparse/path-select": 3.476737,
+          "sparse/star-count": 3.192303,
+          "sparse/weighted-count": 3.443474,
+          "sparse/weighted-select": 4.346843
+        },
+        "by_family": {
+          "clustered": 3.971725,
+          "dense": 7.30243,
+          "interleaved": 3.74639,
+          "overlap": 3.475769,
+          "skew": 4.688763,
+          "sparse": 3.073293
+        },
+        "cases": 54,
+        "faster_twice": 47,
+        "geomean": 4.194003,
+        "launch_geomeans": [
+          4.163153,
+          4.225083
+        ],
+        "leave_one_family_out": {
+          "clustered": 4.23993,
+          "dense": 3.753713,
+          "interleaved": 4.28975,
+          "overlap": 4.354561,
+          "skew": 4.101502,
+          "sparse": 4.46307
+        },
+        "slower": [
+          "clustered/inverse-count",
+          "clustered/inverse-select",
+          "interleaved/inverse-count",
+          "interleaved/inverse-select",
+          "overlap/inverse-count",
+          "skew/inverse-count",
+          "skew/inverse-select"
+        ],
+        "slower_twice": 7
+      }
+    },
+    "qlever/base": {
+      "all_six": {
+        "by_case": {
+          "clustered/intersection-select": 5.783037,
+          "dense/intersection-select": 5.384059,
+          "interleaved/intersection-select": 5.651808,
+          "overlap/intersection-select": 5.067106,
+          "skew/intersection-select": 5.613691,
+          "skew/inverse-select": 0.637301,
+          "sparse/intersection-select": 3.867366,
+          "sparse/inverse-select": 6.321539
+        },
+        "by_family": {
+          "clustered": 5.783037,
+          "dense": 5.384059,
+          "interleaved": 5.651808,
+          "overlap": 5.067106,
+          "skew": 1.891457,
+          "sparse": 4.944462
+        },
+        "cases": 8,
+        "faster_twice": 7,
+        "geomean": 4.087949,
+        "launch_geomeans": [
+          3.91334,
+          4.270349
+        ],
+        "leave_one_family_out": {
+          "clustered": 3.890308,
+          "dense": 3.930241,
+          "interleaved": 3.903086,
+          "overlap": 3.964455,
+          "skew": 5.285368,
+          "sparse": 3.836787
+        },
+        "slower": [
+          "skew/inverse-select"
+        ],
+        "slower_twice": 1
+      },
+      "strict": {
+        "by_case": {
+          "clustered/intersection-select": 5.783037,
+          "clustered/inverse-select": 0.549327,
+          "clustered/path-select": 0.754551,
+          "clustered/weighted-select": 1.478067,
+          "dense/intersection-select": 5.384059,
+          "dense/inverse-select": 0.337964,
+          "dense/path-select": 0.879395,
+          "dense/weighted-select": 2.189059,
+          "interleaved/intersection-select": 5.651808,
+          "interleaved/inverse-select": 0.563574,
+          "interleaved/path-select": 0.687015,
+          "interleaved/weighted-select": 1.562543,
+          "overlap/intersection-select": 5.067106,
+          "overlap/inverse-select": 0.546997,
+          "overlap/path-select": 0.681604,
+          "overlap/weighted-select": 1.557252,
+          "skew/intersection-select": 5.613691,
+          "skew/inverse-select": 0.637301,
+          "skew/path-select": 0.720484,
+          "skew/weighted-select": 1.632978,
+          "sparse/intersection-select": 3.867366,
+          "sparse/inverse-select": 6.321539,
+          "sparse/path-select": 5.977284,
+          "sparse/weighted-select": 18.169565
+        },
+        "by_family": {
+          "clustered": 1.371963,
+          "dense": 1.36806,
+          "interleaved": 1.359829,
+          "overlap": 1.309661,
+          "skew": 1.432351,
+          "sparse": 7.178301
+        },
+        "cases": 24,
+        "faster_twice": 14,
+        "geomean": 1.80313,
+        "launch_geomeans": [
+          1.756197,
+          1.851316
+        ],
+        "leave_one_family_out": {
+          "clustered": 1.904425,
+          "dense": 1.90551,
+          "interleaved": 1.907812,
+          "overlap": 1.922209,
+          "skew": 1.888089,
+          "sparse": 1.367817
+        },
+        "slower": [
+          "clustered/inverse-select",
+          "clustered/path-select",
+          "dense/inverse-select",
+          "dense/path-select",
+          "interleaved/inverse-select",
+          "interleaved/path-select",
+          "overlap/inverse-select",
+          "overlap/path-select",
+          "skew/inverse-select",
+          "skew/path-select"
+        ],
+        "slower_twice": 10
+      }
+    },
+    "qlever/candidate": {
+      "all_six": {
+        "by_case": {
+          "clustered/intersection-select": 4.851179,
+          "dense/intersection-select": 6.849611,
+          "interleaved/intersection-select": 5.826715,
+          "overlap/intersection-select": 4.585183,
+          "skew/intersection-select": 6.841365,
+          "skew/inverse-select": 1.305609,
+          "sparse/intersection-select": 5.301338,
+          "sparse/inverse-select": 9.445952
+        },
+        "by_family": {
+          "clustered": 4.851179,
+          "dense": 6.849611,
+          "interleaved": 5.826715,
+          "overlap": 4.585183,
+          "skew": 2.98867,
+          "sparse": 7.076453
+        },
+        "cases": 8,
+        "faster_twice": 8,
+        "geomean": 5.010258,
+        "launch_geomeans": [
+          5.102417,
+          4.919763
+        ],
+        "leave_one_family_out": {
+          "clustered": 5.033406,
+          "dense": 4.791365,
+          "interleaved": 4.903361,
+          "overlap": 5.074118,
+          "skew": 5.95188,
+          "sparse": 4.46555
+        },
+        "slower": [],
+        "slower_twice": 0
+      },
+      "strict": {
+        "by_case": {
+          "clustered/intersection-select": 4.851179,
+          "clustered/inverse-select": 1.084985,
+          "clustered/path-select": 1.652526,
+          "clustered/weighted-select": 2.51395,
+          "dense/intersection-select": 6.849611,
+          "dense/inverse-select": 0.797143,
+          "dense/path-select": 2.999737,
+          "dense/weighted-select": 4.920695,
+          "interleaved/intersection-select": 5.826715,
+          "interleaved/inverse-select": 1.013666,
+          "interleaved/path-select": 1.576742,
+          "interleaved/weighted-select": 2.541613,
+          "overlap/intersection-select": 4.585183,
+          "overlap/inverse-select": 1.012188,
+          "overlap/path-select": 1.33154,
+          "overlap/weighted-select": 2.213911,
+          "skew/intersection-select": 6.841365,
+          "skew/inverse-select": 1.305609,
+          "skew/path-select": 1.875082,
+          "skew/weighted-select": 2.794916,
+          "sparse/intersection-select": 5.301338,
+          "sparse/inverse-select": 9.445952,
+          "sparse/path-select": 8.526327,
+          "sparse/weighted-select": 21.476209
+        },
+        "by_family": {
+          "clustered": 2.16244,
+          "dense": 2.996249,
+          "interleaved": 2.205704,
+          "overlap": 1.923238,
+          "skew": 2.61569,
+          "sparse": 9.785605
+        },
+        "cases": 24,
+        "faster_twice": 22,
+        "geomean": 2.982264,
+        "launch_geomeans": [
+          3.035103,
+          2.930344
+        ],
+        "leave_one_family_out": {
+          "clustered": 3.180288,
+          "dense": 2.979474,
+          "interleaved": 3.167713,
+          "overlap": 3.255732,
+          "skew": 3.061526,
+          "sparse": 2.35146
+        },
+        "slower": [
+          "dense/inverse-select"
+        ],
+        "slower_twice": 1
+      }
+    },
+    "virtuoso/base": {
+      "all_six": {
+        "by_case": {
+          "clustered/intersection-select": 7.097183,
+          "dense/intersection-select": 7.720484,
+          "interleaved/intersection-select": 6.612539,
+          "overlap/intersection-select": 6.79351,
+          "skew/intersection-select": 6.532122,
+          "skew/inverse-select": 0.222669,
+          "sparse/intersection-select": 2.809045,
+          "sparse/inverse-select": 2.158214
+        },
+        "by_family": {
+          "clustered": 7.097183,
+          "dense": 7.720484,
+          "interleaved": 6.612539,
+          "overlap": 6.79351,
+          "skew": 1.206028,
+          "sparse": 2.462219
+        },
+        "cases": 8,
+        "faster_twice": 7,
+        "geomean": 3.483936,
+        "launch_geomeans": [
+          3.473754,
+          3.494147
+        ],
+        "leave_one_family_out": {
+          "clustered": 3.147205,
+          "dense": 3.109585,
+          "interleaved": 3.179166,
+          "overlap": 3.166928,
+          "skew": 4.96182,
+          "sparse": 3.911272
+        },
+        "slower": [
+          "skew/inverse-select"
+        ],
+        "slower_twice": 1
+      },
+      "strict": {
+        "by_case": {
+          "clustered/intersection-count": 3.365655,
+          "clustered/intersection-select": 7.097183,
+          "clustered/star-count": 3.092817,
+          "dense/intersection-count": 2.451754,
+          "dense/intersection-select": 7.720484,
+          "dense/star-count": 2.744698,
+          "interleaved/intersection-count": 2.7105,
+          "interleaved/intersection-select": 6.612539,
+          "interleaved/star-count": 2.813813,
+          "overlap/intersection-count": 3.624391,
+          "overlap/intersection-select": 6.79351,
+          "overlap/star-count": 3.736341,
+          "skew/intersection-count": 2.676781,
+          "skew/intersection-select": 6.532122,
+          "skew/inverse-count": 0.192192,
+          "skew/inverse-select": 0.222669,
+          "skew/star-count": 2.51539,
+          "sparse/intersection-count": 2.20909,
+          "sparse/intersection-select": 2.809045,
+          "sparse/inverse-count": 2.363949,
+          "sparse/inverse-select": 2.158214,
+          "sparse/star-count": 2.556475
+        },
+        "by_family": {
+          "clustered": 4.196011,
+          "dense": 3.731402,
+          "interleaved": 3.69463,
+          "overlap": 4.514316,
+          "skew": 1.134838,
+          "sparse": 2.407849
+        },
+        "cases": 22,
+        "faster_twice": 20,
+        "geomean": 2.68406,
+        "launch_geomeans": [
+          2.681439,
+          2.686684
+        ],
+        "leave_one_family_out": {
+          "clustered": 2.50123,
+          "dense": 2.548008,
+          "interleaved": 2.551995,
+          "overlap": 2.472519,
+          "skew": 3.457408,
+          "sparse": 2.771174
+        },
+        "slower": [
+          "skew/inverse-count",
+          "skew/inverse-select"
+        ],
+        "slower_twice": 2
+      }
+    },
+    "virtuoso/candidate": {
+      "all_six": {
+        "by_case": {
+          "clustered/intersection-select": 5.953567,
+          "dense/intersection-select": 9.822015,
+          "interleaved/intersection-select": 6.817178,
+          "overlap/intersection-select": 6.147391,
+          "skew/intersection-select": 7.96065,
+          "skew/inverse-select": 0.456173,
+          "sparse/intersection-select": 3.850605,
+          "sparse/inverse-select": 3.224908
+        },
+        "by_family": {
+          "clustered": 5.953567,
+          "dense": 9.822015,
+          "interleaved": 6.817178,
+          "overlap": 6.147391,
+          "skew": 1.905632,
+          "sparse": 3.523897
+        },
+        "cases": 8,
+        "faster_twice": 7,
+        "geomean": 4.269969,
+        "launch_geomeans": [
+          4.529262,
+          4.02552
+        ],
+        "leave_one_family_out": {
+          "clustered": 4.071955,
+          "dense": 3.790901,
+          "interleaved": 3.993917,
+          "overlap": 4.053361,
+          "skew": 5.587531,
+          "sparse": 4.552241
+        },
+        "slower": [
+          "skew/inverse-select"
+        ],
+        "slower_twice": 1
+      },
+      "strict": {
+        "by_case": {
+          "clustered/intersection-count": 3.181105,
+          "clustered/intersection-select": 5.953567,
+          "clustered/star-count": 3.075609,
+          "dense/intersection-count": 2.900896,
+          "dense/intersection-select": 9.822015,
+          "dense/star-count": 3.359928,
+          "interleaved/intersection-count": 2.301571,
+          "interleaved/intersection-select": 6.817178,
+          "interleaved/star-count": 2.602044,
+          "overlap/intersection-count": 2.727759,
+          "overlap/intersection-select": 6.147391,
+          "overlap/star-count": 3.050294,
+          "skew/intersection-count": 2.902999,
+          "skew/intersection-select": 7.96065,
+          "skew/inverse-count": 0.327266,
+          "skew/inverse-select": 0.456173,
+          "skew/star-count": 3.526335,
+          "sparse/intersection-count": 3.203351,
+          "sparse/intersection-select": 3.850605,
+          "sparse/inverse-count": 2.749223,
+          "sparse/inverse-select": 3.224908,
+          "sparse/star-count": 2.975462
+        },
+        "by_family": {
+          "clustered": 3.876402,
+          "dense": 4.574612,
+          "interleaved": 3.44335,
+          "overlap": 3.712042,
+          "skew": 1.648276,
+          "sparse": 3.18041
+        },
+        "cases": 22,
+        "faster_twice": 20,
+        "geomean": 3.052906,
+        "launch_geomeans": [
+          3.169518,
+          2.940585
+        ],
+        "leave_one_family_out": {
+          "clustered": 2.939933,
+          "dense": 2.864051,
+          "interleaved": 2.99544,
+          "overlap": 2.960113,
+          "skew": 3.659687,
+          "sparse": 3.016388
+        },
+        "slower": [
+          "skew/inverse-count",
+          "skew/inverse-select"
+        ],
+        "slower_twice": 2
+      }
+    }
+  },
+  "launches": 84,
+  "peak_observed_filesystem_delta": 914157568,
+  "policy_sha256": "92c30ff07eb84c1937552f11475d077c91842e78e1bb545f41e8b95729da1640",
+  "releases": {
+    "base": {
+      "archive_sha256": "5714d8c890e2f3f403d4cd4c8fb93f8ab4d002a4da56c36f2b9ceb758c892c03",
+      "binary_sha256": "fb0d2b2891b95fd7406c2f677566fc58434a8cdfd19e370af65f1290e189a474",
+      "label": "sysref1",
+      "revision": "b8eba3b6cc6548995546b2e63aed8fdb8034e5a7"
+    },
+    "candidate": {
+      "archive_sha256": "6656d0c5c4278636ec546c4438b4a8baff3de53aff396c6fe34ecd697c08ecbe",
+      "binary_sha256": "24dbe353a182c7ab5a10ba8521030d3550e793167949123bf4dede3d9427e79b",
+      "label": "sys1",
+      "revision": "b936ea84ab187a3485b9511a9ea9c31664bff52d"
+    }
+  },
+  "servers": {
+    "base": {
+      "assigned_cases": 63,
+      "count_terms": {
+        "ok literal http://www.w3.org/2001/XMLSchema#integer": 260
+      },
+      "eligible_cases": 54,
+      "exact_window_qps": 61.406,
+      "exact_windows": 13,
+      "excluded": {
+        "disjoint/intersection-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/intersection-select": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/inverse-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/inverse-select": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/path-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/path-select": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/star-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/weighted-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/weighted-select": [
+          "excluded_launch",
+          "unattempted"
+        ]
+      },
+      "formats": {
+        "MANIFEST=RDFSNAP6 dictionary.unified=RDFDID04 osp=RDFIDX05 pos=RDFIDX05 pso=RDFIDX05 spo=RDFIDX05": 13
+      },
+      "launch_stops": {
+        "time_guard": 1
+      },
+      "launches": 14,
+      "layouts": {
+        "clustered": [
+          {
+            "adaptive_gap_lanes": 0,
+            "bytes_per_triple": 9.302106,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 0
+            },
+            "dictionary_lanes": 0,
+            "frames_per_order": 17,
+            "launch": 0,
+            "logical_bytes": 38427,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 4131
+          },
+          {
+            "adaptive_gap_lanes": 0,
+            "bytes_per_triple": 9.302106,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 0
+            },
+            "dictionary_lanes": 0,
+            "frames_per_order": 17,
+            "launch": 11,
+            "logical_bytes": 38427,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 4131
+          }
+        ],
+        "dense": [
+          {
+            "adaptive_gap_lanes": 0,
+            "bytes_per_triple": 8.867816,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 0
+            },
+            "dictionary_lanes": 0,
+            "frames_per_order": 17,
+            "launch": 39,
+            "logical_bytes": 38575,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 4350
+          },
+          {
+            "adaptive_gap_lanes": 0,
+            "bytes_per_triple": 8.867816,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 0
+            },
+            "dictionary_lanes": 0,
+            "frames_per_order": 17,
+            "launch": 44,
+            "logical_bytes": 38575,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 4350
+          }
+        ],
+        "disjoint": [
+          {
+            "adaptive_gap_lanes": 0,
+            "bytes_per_triple": 9.504641,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 0
+            },
+            "dictionary_lanes": 0,
+            "frames_per_order": 16,
+            "launch": 72,
+            "logical_bytes": 38912,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 4094
+          }
+        ],
+        "interleaved": [
+          {
+            "adaptive_gap_lanes": 0,
+            "bytes_per_triple": 9.330913,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 0
+            },
+            "dictionary_lanes": 0,
+            "frames_per_order": 17,
+            "launch": 17,
+            "logical_bytes": 38546,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 4131
+          },
+          {
+            "adaptive_gap_lanes": 0,
+            "bytes_per_triple": 9.330913,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 0
+            },
+            "dictionary_lanes": 0,
+            "frames_per_order": 17,
+            "launch": 18,
+            "logical_bytes": 38546,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 4131
+          }
+        ],
+        "overlap": [
+          {
+            "adaptive_gap_lanes": 0,
+            "bytes_per_triple": 9.202551,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 0
+            },
+            "dictionary_lanes": 0,
+            "frames_per_order": 16,
+            "launch": 61,
+            "logical_bytes": 36801,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 3999
+          },
+          {
+            "adaptive_gap_lanes": 0,
+            "bytes_per_triple": 9.202551,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 0
+            },
+            "dictionary_lanes": 0,
+            "frames_per_order": 16,
+            "launch": 70,
+            "logical_bytes": 36801,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 3999
+          }
+        ],
+        "skew": [
+          {
+            "adaptive_gap_lanes": 0,
+            "bytes_per_triple": 9.283024,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 0
+            },
+            "dictionary_lanes": 0,
+            "frames_per_order": 15,
+            "launch": 50,
+            "logical_bytes": 35489,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 3823
+          },
+          {
+            "adaptive_gap_lanes": 0,
+            "bytes_per_triple": 9.283024,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 0
+            },
+            "dictionary_lanes": 0,
+            "frames_per_order": 15,
+            "launch": 57,
+            "logical_bytes": 35489,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 3823
+          }
+        ],
+        "sparse": [
+          {
+            "adaptive_gap_lanes": 0,
+            "bytes_per_triple": 10.094644,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 0
+            },
+            "dictionary_lanes": 0,
+            "frames_per_order": 13,
+            "launch": 28,
+            "logical_bytes": 33171,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 3286
+          },
+          {
+            "adaptive_gap_lanes": 0,
+            "bytes_per_triple": 10.094644,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 0
+            },
+            "dictionary_lanes": 0,
+            "frames_per_order": 13,
+            "launch": 31,
+            "logical_bytes": 33171,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 3286
+          }
+        ]
+      },
+      "outcomes": {
+        "probe": {
+          "ok": 13,
+          "unattempted": 1
+        },
+        "timed": {
+          "ok": 351,
+          "unattempted": 27
+        },
+        "warmup": {
+          "ok": 117,
+          "unattempted": 9
+        }
+      },
+      "resources": {
+        "lifetime_peak_bytes": {
+          "maximum": 235065344,
+          "median": 199622656,
+          "observations": 13
+        },
+        "load_s": {
+          "maximum": 0.066,
+          "median": 0.033,
+          "observations": 13
+        },
+        "logical_bytes": {
+          "maximum": 38912,
+          "median": 38427,
+          "observations": 13
+        },
+        "optimization_s": null,
+        "physical_bytes": {
+          "maximum": 57344,
+          "median": 53248,
+          "observations": 13
+        },
+        "ready_bytes": {
+          "maximum": 6029312,
+          "median": 6025216,
+          "observations": 13
+        },
+        "timed_window": {
+          "cpu_usec": {
+            "maximum": 1077312,
+            "median": 405441,
+            "observations": 13
+          },
+          "pgmajfault": {
+            "maximum": 0,
+            "median": 0,
+            "observations": 13
+          },
+          "read_bytes": {
+            "maximum": 0,
+            "median": 0,
+            "observations": 13
+          }
+        }
+      },
+      "strict_timed": {
+        "p50_ns": 14163541,
+        "p95_ns": 65435981,
+        "p99_ns": 80565171,
+        "samples": 324,
+        "service_ns": 5211503045,
+        "service_qps": 62.17
+      },
+      "valid_launches": 13
+    },
+    "candidate": {
+      "assigned_cases": 63,
+      "count_terms": {
+        "ok literal http://www.w3.org/2001/XMLSchema#integer": 260
+      },
+      "eligible_cases": 54,
+      "exact_window_qps": 168.774,
+      "exact_windows": 13,
+      "excluded": {
+        "disjoint/intersection-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/intersection-select": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/inverse-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/inverse-select": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/path-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/path-select": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/star-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/weighted-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/weighted-select": [
+          "excluded_launch",
+          "unattempted"
+        ]
+      },
+      "formats": {
+        "MANIFEST=RDFSNAP6 dictionary.unified=RDFDID04 osp=RDFIDX06 pos=RDFPOS02 pso=RDFIDX06 spo=RDFIDX06": 13
+      },
+      "launch_stops": {
+        "time_guard": 1
+      },
+      "launches": 14,
+      "layouts": {
+        "clustered": [
+          {
+            "adaptive_gap_lanes": 83,
+            "bytes_per_triple": 4.471799,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 4
+            },
+            "dictionary_lanes": 31,
+            "frames_per_order": 17,
+            "launch": 1,
+            "logical_bytes": 18473,
+            "reference_rows": 256,
+            "references": 1,
+            "triples": 4131
+          },
+          {
+            "adaptive_gap_lanes": 83,
+            "bytes_per_triple": 4.471799,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 4
+            },
+            "dictionary_lanes": 31,
+            "frames_per_order": 17,
+            "launch": 10,
+            "logical_bytes": 18473,
+            "reference_rows": 256,
+            "references": 1,
+            "triples": 4131
+          }
+        ],
+        "dense": [
+          {
+            "adaptive_gap_lanes": 87,
+            "bytes_per_triple": 3.785517,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 4
+            },
+            "dictionary_lanes": 34,
+            "frames_per_order": 17,
+            "launch": 40,
+            "logical_bytes": 16467,
+            "reference_rows": 510,
+            "references": 2,
+            "triples": 4350
+          },
+          {
+            "adaptive_gap_lanes": 87,
+            "bytes_per_triple": 3.785517,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 4
+            },
+            "dictionary_lanes": 34,
+            "frames_per_order": 17,
+            "launch": 43,
+            "logical_bytes": 16467,
+            "reference_rows": 510,
+            "references": 2,
+            "triples": 4350
+          }
+        ],
+        "disjoint": [
+          {
+            "adaptive_gap_lanes": 81,
+            "bytes_per_triple": 4.340987,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 4
+            },
+            "dictionary_lanes": 30,
+            "frames_per_order": 16,
+            "launch": 73,
+            "logical_bytes": 17772,
+            "reference_rows": 254,
+            "references": 1,
+            "triples": 4094
+          }
+        ],
+        "interleaved": [
+          {
+            "adaptive_gap_lanes": 78,
+            "bytes_per_triple": 4.419511,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 4
+            },
+            "dictionary_lanes": 29,
+            "frames_per_order": 17,
+            "launch": 12,
+            "logical_bytes": 18257,
+            "reference_rows": 256,
+            "references": 1,
+            "triples": 4131
+          },
+          {
+            "adaptive_gap_lanes": 78,
+            "bytes_per_triple": 4.419511,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 4
+            },
+            "dictionary_lanes": 29,
+            "frames_per_order": 17,
+            "launch": 23,
+            "logical_bytes": 18257,
+            "reference_rows": 256,
+            "references": 1,
+            "triples": 4131
+          }
+        ],
+        "overlap": [
+          {
+            "adaptive_gap_lanes": 75,
+            "bytes_per_triple": 4.726432,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 4
+            },
+            "dictionary_lanes": 30,
+            "frames_per_order": 16,
+            "launch": 62,
+            "logical_bytes": 18901,
+            "reference_rows": 159,
+            "references": 1,
+            "triples": 3999
+          },
+          {
+            "adaptive_gap_lanes": 75,
+            "bytes_per_triple": 4.726432,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 4
+            },
+            "dictionary_lanes": 30,
+            "frames_per_order": 16,
+            "launch": 69,
+            "logical_bytes": 18901,
+            "reference_rows": 159,
+            "references": 1,
+            "triples": 3999
+          }
+        ],
+        "skew": [
+          {
+            "adaptive_gap_lanes": 90,
+            "bytes_per_triple": 3.70102,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 4
+            },
+            "dictionary_lanes": 28,
+            "frames_per_order": 15,
+            "launch": 51,
+            "logical_bytes": 14149,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 3823
+          },
+          {
+            "adaptive_gap_lanes": 90,
+            "bytes_per_triple": 3.70102,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 4
+            },
+            "dictionary_lanes": 28,
+            "frames_per_order": 15,
+            "launch": 56,
+            "logical_bytes": 14149,
+            "reference_rows": 0,
+            "references": 0,
+            "triples": 3823
+          }
+        ],
+        "sparse": [
+          {
+            "adaptive_gap_lanes": 59,
+            "bytes_per_triple": 5.10773,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 4
+            },
+            "dictionary_lanes": 25,
+            "frames_per_order": 13,
+            "launch": 29,
+            "logical_bytes": 16784,
+            "reference_rows": 214,
+            "references": 1,
+            "triples": 3286
+          },
+          {
+            "adaptive_gap_lanes": 59,
+            "bytes_per_triple": 5.10773,
+            "dictionary": {
+              "blocks": 4,
+              "zstd": 4
+            },
+            "dictionary_lanes": 25,
+            "frames_per_order": 13,
+            "launch": 30,
+            "logical_bytes": 16784,
+            "reference_rows": 214,
+            "references": 1,
+            "triples": 3286
+          }
+        ]
+      },
+      "outcomes": {
+        "probe": {
+          "ok": 13,
+          "unattempted": 1
+        },
+        "timed": {
+          "ok": 351,
+          "unattempted": 27
+        },
+        "warmup": {
+          "ok": 117,
+          "unattempted": 9
+        }
+      },
+      "resources": {
+        "lifetime_peak_bytes": {
+          "maximum": 150917120,
+          "median": 126119936,
+          "observations": 13
+        },
+        "load_s": {
+          "maximum": 0.068,
+          "median": 0.035,
+          "observations": 13
+        },
+        "logical_bytes": {
+          "maximum": 18901,
+          "median": 17772,
+          "observations": 13
+        },
+        "optimization_s": null,
+        "physical_bytes": {
+          "maximum": 32768,
+          "median": 28672,
+          "observations": 13
+        },
+        "ready_bytes": {
+          "maximum": 8126464,
+          "median": 6025216,
+          "observations": 13
+        },
+        "timed_window": {
+          "cpu_usec": {
+            "maximum": 299471,
+            "median": 156384,
+            "observations": 13
+          },
+          "pgmajfault": {
+            "maximum": 0,
+            "median": 0,
+            "observations": 13
+          },
+          "read_bytes": {
+            "maximum": 0,
+            "median": 0,
+            "observations": 13
+          }
+        }
+      },
+      "strict_timed": {
+        "p50_ns": 1910947,
+        "p95_ns": 16868220,
+        "p99_ns": 31622376,
+        "samples": 324,
+        "service_ns": 1750458291,
+        "service_qps": 185.094
+      },
+      "valid_launches": 13
+    },
+    "fuseki": {
+      "assigned_cases": 63,
+      "count_terms": {
+        "ok literal http://www.w3.org/2001/XMLSchema#integer": 260
+      },
+      "eligible_cases": 54,
+      "exact_window_qps": 0.638,
+      "exact_windows": 13,
+      "excluded": {
+        "disjoint/intersection-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/intersection-select": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/inverse-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/inverse-select": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/path-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/path-select": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/star-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/weighted-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/weighted-select": [
+          "excluded_launch",
+          "unattempted"
+        ]
+      },
+      "formats": {},
+      "launch_stops": {
+        "time_guard": 1
+      },
+      "launches": 14,
+      "outcomes": {
+        "probe": {
+          "ok": 13,
+          "unattempted": 1
+        },
+        "timed": {
+          "ok": 351,
+          "unattempted": 27
+        },
+        "warmup": {
+          "ok": 117,
+          "unattempted": 9
+        }
+      },
+      "resources": {
+        "lifetime_peak_bytes": {
+          "maximum": 515399680,
+          "median": 491671552,
+          "observations": 13
+        },
+        "load_s": {
+          "maximum": 2.424,
+          "median": 1.823,
+          "observations": 13
+        },
+        "logical_bytes": {
+          "maximum": 201351188,
+          "median": 201349527,
+          "observations": 13
+        },
+        "optimization_s": {
+          "maximum": 1.371,
+          "median": 1.32,
+          "observations": 13
+        },
+        "physical_bytes": {
+          "maximum": 839680,
+          "median": 774144,
+          "observations": 13
+        },
+        "ready_bytes": {
+          "maximum": 252284928,
+          "median": 244609024,
+          "observations": 13
+        },
+        "timed_window": {
+          "cpu_usec": {
+            "maximum": 175035521,
+            "median": 27453711,
+            "observations": 13
+          },
+          "pgmajfault": {
+            "maximum": 0,
+            "median": 0,
+            "observations": 13
+          },
+          "read_bytes": {
+            "maximum": 0,
+            "median": 0,
+            "observations": 13
+          }
+        }
+      },
+      "strict_timed": {
+        "p50_ns": 244275237,
+        "p95_ns": 6836406133,
+        "p99_ns": 20519954985,
+        "samples": 324,
+        "service_ns": 543564433571,
+        "service_qps": 0.596
+      },
+      "valid_launches": 13
+    },
+    "oxigraph": {
+      "assigned_cases": 63,
+      "count_terms": {
+        "ok literal http://www.w3.org/2001/XMLSchema#integer": 260
+      },
+      "eligible_cases": 54,
+      "exact_window_qps": 34.886,
+      "exact_windows": 13,
+      "excluded": {
+        "disjoint/intersection-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/intersection-select": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/inverse-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/inverse-select": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/path-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/path-select": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/star-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/weighted-count": [
+          "excluded_launch",
+          "unattempted"
+        ],
+        "disjoint/weighted-select": [
+          "excluded_launch",
+          "unattempted"
+        ]
+      },
+      "formats": {},
+      "launch_stops": {
+        "time_guard": 1
+      },
+      "launches": 14,
+      "outcomes": {
+        "probe": {
+          "ok": 13,
+          "unattempted": 1
+        },
+        "timed": {
+          "ok": 351,
+          "unattempted": 27
+        },
+        "warmup": {
+          "ok": 117,
+          "unattempted": 9
+        }
+      },
+      "resources": {
+        "lifetime_peak_bytes": {
+          "maximum": 9019392,
+          "median": 8941568,
+          "observations": 13
+        },
+        "load_s": {
+          "maximum": 0.166,
+          "median": 0.165,
+          "observations": 13
+        },
+        "logical_bytes": {
+          "maximum": 994489,
+          "median": 958511,
+          "observations": 13
+        },
+        "optimization_s": {
+          "maximum": 0.115,
+          "median": 0.115,
+          "observations": 13
+        },
+        "physical_bytes": {
+          "maximum": 1028096,
+          "median": 987136,
+          "observations": 13
+        },
+        "ready_bytes": {
+          "maximum": 6443008,
+          "median": 6139904,
+          "observations": 13
+        },
+        "timed_window": {
+          "cpu_usec": {
+            "maximum": 2843683,
+            "median": 510602,
+            "observations": 13
+          },
+          "pgmajfault": {
+            "maximum": 0,
+            "median": 0,
+            "observations": 13
+          },
+          "read_bytes": {
+            "maximum": 0,
+            "median": 0,
+            "observations": 13
+          }
+        }
+      },
+      "strict_timed": {
+        "p50_ns": 7234825,
+        "p95_ns": 130718169,
+        "p99_ns": 382514741,
+        "samples": 324,
+        "service_ns": 9718696614,
+        "service_qps": 33.338
+      },
+      "valid_launches": 13
+    },
+    "qlever": {
+      "assigned_cases": 63,
+      "count_terms": {
+        "count_representation literal http://www.w3.org/2001/XMLSchema#int": 280
+      },
+      "eligible_cases": 28,
+      "exact_window_qps": null,
+      "exact_windows": 0,
+      "excluded": {
+        "clustered/intersection-count": [
+          "count_representation"
+        ],
+        "clustered/inverse-count": [
+          "count_representation"
+        ],
+        "clustered/path-count": [
+          "count_representation"
+        ],
+        "clustered/star-count": [
+          "count_representation"
+        ],
+        "clustered/weighted-count": [
+          "count_representation"
+        ],
+        "dense/intersection-count": [
+          "count_representation"
+        ],
+        "dense/inverse-count": [
+          "count_representation"
+        ],
+        "dense/path-count": [
+          "count_representation"
+        ],
+        "dense/star-count": [
+          "count_representation"
+        ],
+        "dense/weighted-count": [
+          "count_representation"
+        ],
+        "disjoint/intersection-count": [
+          "count_representation"
+        ],
+        "disjoint/inverse-count": [
+          "count_representation"
+        ],
+        "disjoint/path-count": [
+          "count_representation"
+        ],
+        "disjoint/star-count": [
+          "count_representation"
+        ],
+        "disjoint/weighted-count": [
+          "count_representation"
+        ],
+        "interleaved/intersection-count": [
+          "count_representation"
+        ],
+        "interleaved/inverse-count": [
+          "count_representation"
+        ],
+        "interleaved/path-count": [
+          "count_representation"
+        ],
+        "interleaved/star-count": [
+          "count_representation"
+        ],
+        "interleaved/weighted-count": [
+          "count_representation"
+        ],
+        "overlap/intersection-count": [
+          "count_representation"
+        ],
+        "overlap/inverse-count": [
+          "count_representation"
+        ],
+        "overlap/path-count": [
+          "count_representation"
+        ],
+        "overlap/star-count": [
+          "count_representation"
+        ],
+        "overlap/weighted-count": [
+          "count_representation"
+        ],
+        "skew/intersection-count": [
+          "count_representation"
+        ],
+        "skew/inverse-count": [
+          "count_representation"
+        ],
+        "skew/path-count": [
+          "count_representation"
+        ],
+        "skew/star-count": [
+          "count_representation"
+        ],
+        "skew/weighted-count": [
+          "count_representation"
+        ],
+        "sparse/intersection-count": [
+          "count_representation"
+        ],
+        "sparse/inverse-count": [
+          "count_representation"
+        ],
+        "sparse/path-count": [
+          "count_representation"
+        ],
+        "sparse/star-count": [
+          "count_representation"
+        ],
+        "sparse/weighted-count": [
+          "count_representation"
+        ]
+      },
+      "formats": {},
+      "launch_stops": {},
+      "launches": 14,
+      "outcomes": {
+        "probe": {
+          "ok": 14
+        },
+        "timed": {
+          "count_representation": 210,
+          "ok": 168
+        },
+        "warmup": {
+          "count_representation": 70,
+          "ok": 56
+        }
+      },
+      "resources": {
+        "lifetime_peak_bytes": {
+          "maximum": 34967552,
+          "median": 14391296.0,
+          "observations": 14
+        },
+        "load_s": {
+          "maximum": 0.867,
+          "median": 0.366,
+          "observations": 14
+        },
+        "logical_bytes": {
+          "maximum": 60880,
+          "median": 59494.0,
+          "observations": 14
+        },
+        "optimization_s": null,
+        "physical_bytes": {
+          "maximum": 135168,
+          "median": 135168.0,
+          "observations": 14
+        },
+        "ready_bytes": {
+          "maximum": 23289856,
+          "median": 4245504.0,
+          "observations": 14
+        },
+        "timed_window": {
+          "cpu_usec": {
+            "maximum": 939619,
+            "median": 400211.0,
+            "observations": 14
+          },
+          "pgmajfault": {
+            "maximum": 0,
+            "median": 0.0,
+            "observations": 14
+          },
+          "read_bytes": {
+            "maximum": 0,
+            "median": 0.0,
+            "observations": 14
+          }
+        }
+      },
+      "strict_timed": {
+        "p50_ns": 9050131,
+        "p95_ns": 56790359,
+        "p99_ns": 166600081,
+        "samples": 168,
+        "service_ns": 3510546361,
+        "service_qps": 47.856
+      },
+      "valid_launches": 14
+    },
+    "virtuoso": {
+      "assigned_cases": 63,
+      "count_terms": {
+        "mismatch literal http://www.w3.org/2001/XMLSchema#integer": 128,
+        "ok literal http://www.w3.org/2001/XMLSchema#integer": 152
+      },
+      "eligible_cases": 31,
+      "exact_window_qps": 315.67,
+      "exact_windows": 2,
+      "excluded": {
+        "clustered/inverse-count": [
+          "mismatch"
+        ],
+        "clustered/inverse-select": [
+          "mismatch"
+        ],
+        "clustered/path-count": [
+          "mismatch"
+        ],
+        "clustered/path-select": [
+          "mismatch"
+        ],
+        "clustered/weighted-count": [
+          "mismatch"
+        ],
+        "clustered/weighted-select": [
+          "mismatch"
+        ],
+        "dense/inverse-count": [
+          "mismatch"
+        ],
+        "dense/inverse-select": [
+          "mismatch"
+        ],
+        "dense/path-count": [
+          "mismatch"
+        ],
+        "dense/path-select": [
+          "mismatch"
+        ],
+        "dense/weighted-count": [
+          "mismatch"
+        ],
+        "dense/weighted-select": [
+          "mismatch"
+        ],
+        "interleaved/inverse-count": [
+          "mismatch"
+        ],
+        "interleaved/inverse-select": [
+          "mismatch"
+        ],
+        "interleaved/path-count": [
+          "mismatch"
+        ],
+        "interleaved/path-select": [
+          "mismatch"
+        ],
+        "interleaved/weighted-count": [
+          "mismatch"
+        ],
+        "interleaved/weighted-select": [
+          "mismatch"
+        ],
+        "overlap/inverse-count": [
+          "mismatch"
+        ],
+        "overlap/inverse-select": [
+          "mismatch"
+        ],
+        "overlap/path-count": [
+          "mismatch"
+        ],
+        "overlap/path-select": [
+          "mismatch"
+        ],
+        "overlap/weighted-count": [
+          "mismatch"
+        ],
+        "overlap/weighted-select": [
+          "mismatch"
+        ],
+        "skew/path-count": [
+          "mismatch"
+        ],
+        "skew/path-select": [
+          "mismatch"
+        ],
+        "skew/weighted-count": [
+          "mismatch"
+        ],
+        "skew/weighted-select": [
+          "mismatch"
+        ],
+        "sparse/path-count": [
+          "mismatch"
+        ],
+        "sparse/path-select": [
+          "mismatch"
+        ],
+        "sparse/weighted-count": [
+          "mismatch"
+        ],
+        "sparse/weighted-select": [
+          "mismatch"
+        ]
+      },
+      "formats": {},
+      "launch_stops": {},
+      "launches": 14,
+      "outcomes": {
+        "probe": {
+          "ok": 14
+        },
+        "timed": {
+          "mismatch": 192,
+          "ok": 186
+        },
+        "warmup": {
+          "mismatch": 64,
+          "ok": 62
+        }
+      },
+      "resources": {
+        "lifetime_peak_bytes": {
+          "maximum": 4526059520,
+          "median": 4489906176.0,
+          "observations": 14
+        },
+        "load_s": {
+          "maximum": 0.536,
+          "median": 0.5065,
+          "observations": 14
+        },
+        "logical_bytes": null,
+        "optimization_s": null,
+        "physical_bytes": null,
+        "ready_bytes": {
+          "maximum": 4462866432,
+          "median": 4423163904.0,
+          "observations": 14
+        },
+        "timed_window": {
+          "cpu_usec": {
+            "maximum": 5651454,
+            "median": 717964.5,
+            "observations": 14
+          },
+          "pgmajfault": {
+            "maximum": 0,
+            "median": 0.0,
+            "observations": 14
+          },
+          "read_bytes": {
+            "maximum": 0,
+            "median": 0.0,
+            "observations": 14
+          }
+        }
+      },
+      "strict_timed": {
+        "p50_ns": 2596906,
+        "p95_ns": 5132970,
+        "p99_ns": 6852939,
+        "samples": 186,
+        "service_ns": 546915564,
+        "service_qps": 340.089
+      },
+      "valid_launches": 14
+    }
+  },
+  "size": 257,
+  "slots_including_probes": 3108,
+  "split": "train"
+}
