@@ -206,3 +206,56 @@ requests for fixed stride. Service is O(QR+G+L). The worker meters
 actual vector touches and packed probes during planning separately
 from application and serialization, including all failed economic
 cases. The price omits arithmetic and makes no timing prediction.
+
+## Registration and independent controls
+
+The [worker](../../study/points/place.rs) accepts
+`place IMAGE N S P Q R LIMIT window|single|stay`. Each stdin record
+has a u32 source, u32 expected answer and one byte for the direction,
+all little endian. Use zero for direct and one for inverse. The
+[driver](window_points.py) builds each native image from separate SPO
+and POS streams and launches three fresh worker processes at their
+respective exact capacity bounds. Order codes 5, 6 and 7 respectively
+denote Window, Single and Stay. Both optimizing processes report
+the joint optimum's group count in `selected` and the independent
+choice count in `forced`. Physical `switched0` omits decoder-only
+choices and includes only the choices applied by that process.
+
+```sh
+rustc +1.100.0 --edition=2021 -D warnings -C overflow-checks=on -O \
+  --cfg 'feature="orientation"' --cfg 'feature="placement"' \
+  --cfg 'feature="footprint"' study/points.rs -o "$OUT/window"
+python3 -B study/fixtures/window_points.py "$OUT/controls.jsonl" --worker "$OUT/window"
+python3 -B study/fixtures/window_points.py "$OUT/unseen.jsonl" --worker "$OUT/window" --unseen
+```
+
+Freeze [the inputs](window_design.py), [raw-cycle prices](window_oracle.py)
+and driver before launching these panels. The binary source is
+`bd31b2b73f5fcdd18f821ef80ca2f4155bdc6264`. There are 20 structured
+controls and 12 new fixed-seed synthetic transfers, hence 128 primary
+worker calls. Ten controls use earlier deliberate fixtures for direct
+comparison. The remainder include adversarial hashing, separate roles
+on a mark, a single decoder switch, thresholds for sharing, few calls
+on wide nonaligned slots and repeated windows. The new graphs use
+three trace families crossed with four repetition counts. The earlier
+eight synthetic transfers and all real graph panels remain closed.
+Budget and malformed-record smoke checks on `all-gaps` precede both
+runs. As in the original study, require one low-priority worker, 15 GiB
+of free disk, 16 MiB per generated file, a two GiB observed RSS guard
+and 180 s child timeout. Retain every failure. Compare logical service,
+planning, memory, opening and correctness. No timing comparison.
+
+The oracle evaluates every group, including those skipped by Window.
+It independently computes every changed word and the manifest size
+from raw SPO tuples, solves the uncontracted cut, exhaustively tests
+up to twelve positive candidates and quotes the earlier uniform and
+general tagged alternatives. Check total selected and forced counts,
+both passes' reads, stores, line charges, manifests, all probe prices,
+byte equality on restoration and reported capacity. Stay directly
+checks the posting alternative. Whole-image Subject and Tagged are
+oracle prices in this panel. Compare Window after planning to the
+cheaper uniform service without planning. For positive service savings
+G only, report the first strict win under identical reuse as
+floor(planning/G)+1 intervals, still paying movement and restoration
+in each. The binary executes one interval. Do not tune or retrain
+on these observations.
