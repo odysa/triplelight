@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from statistics import geometric_mean, median
 
-from . import delivery, pareto, quantile_bounds, rescore, rescore_full
+from . import delivery, pareto, quantile_bounds, quantile_joint, rescore, rescore_full
 from .example import cache_plot
 
 
@@ -314,6 +314,10 @@ def check():
         require(points == ["| " + " | ".join(row) + " |" for row in source.description()],
                 f"Figure {number} or archived samples changed")
         print(f"Figure {number} matches {len(points)} rows from {source.__name__}")
+    joint = (HERE / "quantile-joint.md").read_text(encoding="utf-8")
+    endpoints = [line for line in joint.splitlines() if line.startswith(("| IDs |", "| HTTP |"))]
+    require(len(endpoints) == 24 and endpoints == list(quantile_joint.table(extended=True)),
+            "joint outside clock bounds")
     note = (HERE / "attribution.md").read_text(encoding="utf-8")
     require("\n".join("| " + " | ".join(row) + " |" for row in quantile_bounds.rows()) in note,
             "outside clock bounds")

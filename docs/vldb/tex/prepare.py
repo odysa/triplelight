@@ -18,7 +18,7 @@ TEMPLATE = {
     "ACM-Reference-Format.bst": "0590db3b8d255a3af91982ab710f3ace5fcaa52434020c9af8a4f141b00b68f3",
 }
 BASE = "https://github.com/odysa/triplelight"
-REVISION = "057375700ba2ed13bc6da3ea3d4a86a3843e77c7"
+REVISION = "2176211f385d6502e418da059dff46ef29a305c8"
 
 
 def convert(markdown):

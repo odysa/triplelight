@@ -343,6 +343,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Recompute manuscript tables, delivery figures and joint latency bounds
+        run: |
+          python3 -B -m unittest docs.vldb.test_dispatch docs.vldb.test_delivery docs.vldb.test_quantile_joint docs.vldb.test_pareto
+          python3 -B -m docs.vldb.evidence
       - name: Check sparse product cuts, first contact and physical bypass
         run: |
           python3 -B -m unittest discover -s bench/vldb/crj/rectangle_proof -t .
