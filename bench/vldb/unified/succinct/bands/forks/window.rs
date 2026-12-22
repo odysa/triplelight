@@ -150,7 +150,7 @@ fn low_bound(n: usize, bits: usize) -> u64 {
 impl Level {
     /// A trit board reads two unaligned slices and a rank. Unary
     /// child runs get no charge because gather bypasses the board.
-    fn merge_bound(&self, groups: usize) -> u64 {
+    pub(super) fn merge_bound(&self, groups: usize) -> u64 {
         let word = match self {
             Self::Both(_) => 0,
             Self::Choice(_) => 16,

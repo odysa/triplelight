@@ -71,7 +71,7 @@ impl<'a> Packets<'a> {
 }
 
 impl Level {
-    fn shape(&self) -> (usize, usize) {
+    pub(super) fn shape(&self) -> (usize, usize) {
         match self {
             Self::Ternary(t) => t.shape(),
             Self::Both(n) => (*n, *n),
@@ -80,7 +80,7 @@ impl Level {
         }
     }
 
-    fn merge_runs(
+    pub(super) fn merge_runs(
         &self,
         values: &mut [u32],
         tmp: &mut [u32],

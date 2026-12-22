@@ -11,6 +11,7 @@ mod compile;
 mod join;
 pub(in super::super) use join::Pull;
 mod query;
+mod report;
 mod restore;
 mod ternary;
 mod window;
@@ -279,7 +280,7 @@ pub(super) struct Projection<'a> {
     suffix: &'a Matrix,
 }
 
-impl Projection<'_> {
+impl<'a> Projection<'a> {
     fn axis(&self) -> super::object::Axis<'_> {
         use super::object::Axis;
         if self.packets.len() == 0 {
@@ -289,7 +290,7 @@ impl Projection<'_> {
         }
     }
 
-    fn clip(&self) -> Option<Clip<'_>> {
+    fn clip(&self) -> Option<Clip<'a>> {
         self.tree
             .clip
             .as_deref()

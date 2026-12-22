@@ -7227,3 +7227,352 @@ A method that continues to issue small inversions to exhaustion
 misses a cheaper way to finish large scans. A future test must
 price a transition to bulk reporting, including any replay
 and the cost of abandoning a partially decoded window.
+
+## A85. Paid completion with the source cursor still live
+
+**Question.** Can an interrupted traversal move to bulk
+reporting once the frontier has already paid a comparable
+cost? A69's last 10M experiment motivates a direct comparison.
+This first protocol buys the entire retained object component,
+including previously delivered rows and unrelated predicates.
+It reuses the live SP or PS source cursor and the moved-column
+merge. It keeps a volatile PS-to-object map for the rest of
+this one call. It never serializes a second order.
+
+```text
+Before     source cursor -> next PS group -> scalar or packet ---> output
+                      moved-column heads ------------------ merge ^
+
+After      source cursor -> next PS group -> same frontier until paid
+                                            | invert retained O once
+                                            | retain labels and cuts
+                                            v
+                      continued PS groups -> transient slice ---> output
+                      original heads ---------------------- merge ^
+```
+
+The classical rent-or-buy threshold is well studied in
+[online algorithms](https://nerva.cs.uni-bonn.de/lib/exe/fetch.php/teaching/ss20/vl-aau/lecturenotes01.pdf).
+[Partial and full wavelet-tree decoding](https://www.sciencedirect.com/science/article/pii/S0166218X18303974)
+are also prior work. The design issue here is how to estimate
+a valid inverse for mixed projected, clipped and detached
+relations while preserving source and direct-column progress,
+memory admission, stopping semantics and observable accounting.
+
+### Cost certificate
+
+For `n` retained labels in `m` retained groups let
+`P(a)=8 ceil(a/64)`. A full matrix layer uses at most
+`P(n)` immutable bytes. For a clipped terminal interval of
+length `h`, first scatter its `P(h)` bytes in terminal order
+into zero-initialized label words. Undo the remaining stable
+partitions in reverse order with their shifts increased by
+one. A high projected level then merges whole row packets.
+Convert from clipped codes only once, after the last merge.
+This works across coarse buckets because every complete
+period has the same paired-prefix mask and label stride.
+An incomplete final bucket is a prefix of that period.
+
+For a projected level with `r` parent groups, charge
+`ceil(r/64)` times 0, 16, 32 or 56 B for both, choice,
+branch or ternary routing, respectively. If the innermost
+packet starts are stored, add `512+16(ceil(n/64)+2)` B
+for one delimiter select and two possibly unaligned runs.
+Higher delimiter sets are query-local. For a flat inverse
+charge just `P(n)` B for the stored starts when `m<n`.
+Every group is nonempty. Thus `m=n` implies unit offsets
+and the offset array can be omitted. These terms sum to
+the read quote `Q`. No estimate depends on the future stop.
+
+Write `V=8(ceil(n/64)+ceil(n/512))` when high levels exist
+and zero otherwise. The held arrays cost `H=4n+4(m+1)[m<n]`
+bytes. The admitted peak is
+
+```text
+max(4(n+floor(n/2))+2V, H+V).
+```
+
+The merge scratch holds only the shorter child. At most two
+successive start vectors overlap. Drop this scratch before
+building the offsets. Reserve the entire peak alongside all
+pending windows, directories, signed-program storage and
+head growth protection. Refusal changes no frontier state and
+is final for that visit. Even a successful transition keeps
+prepaid packets charged until released, including unused
+tails. These are dynamic array bounds. The process, image,
+comparator oracle and bytes in the page cache have separate
+costs.
+
+### Interruption guarantee and exclusion
+
+Fix a source, layout, query bounds, callbacks agreeing on the
+stop position, window policy and grant. Let `F` be the nominal
+immutable read count of this exact frontier through a stop.
+At each retained group boundary let `T` count already paid
+immutable reads for this object path. Exclude all callback
+work, including any direct-column advancement and ID
+translation. For β in {1,4}, buy only at the next retained
+group when `T≥βQ`. Then the observed purchase costs `A≤Q`.
+
+Until purchase all calls match. Afterward only the retained
+object walk changes. The original source labels arrive in
+exactly their original order. Each incoming PS group indexes
+the same sorted list and the same moved-column queue, and a
+stop inside either list terminates immediately. The map
+requires no further immutable reads. Held storage cannot
+change which signed heads fit, because their maximum future
+allocation including overlap remains reserved. Thus, at any
+interruption, including one during the first group after a
+purchase,
+
+```text
+reads ≤ F + A ≤ F + T/β ≤ (1+1/β) F.
+```
+
+Without purchase the reads equal `F`. This guarantee is
+against a matched frontier, including its speculative packet
+cost. A 5/4 bound against a refund frontier does not imply
+a 5/4 bound against that frontier's scalar predecessor.
+
+For just the billed object work, suppose the purchase is
+affordable whenever the threshold is reached. Let `Δ` be
+the largest single group charge observed before the switch
+or stop. The last paid group can overshoot the threshold
+by at most `Δ`. Total object bills are therefore also at
+most `(β+1)Q+Δ`. This statement compares to a quoted full
+inverse, which may cost more than a specific measured
+inverse. There is no factor-two conclusion against the best
+of the two procedures. A single group of 1,025 labels in
+the flat scalar test costs more than 16 times the quote,
+and no second group exists at which to switch. A stricter
+guarantee needs finer checkpoints. Neither bound applies
+to CPU time, heap traffic or a different access order.
+
+### Controls
+
+Use `TL_SUCCINCT_REPORT=off|eager|match|quarter` with
+`TL_SUCCINCT_CONTINUATION=root` or a detached continuation
+with accounted windows. Match and quarter use β=1 and 4.
+Eager forces the first eligible group to attempt purchase
+without a read guarantee. Off remains the default. The
+[comparator](../bench/vldb/unified/succinct/report_compare.rs)
+calls the four policies on the same opened image. The
+frontier cannot see the comparator's expected limits.
+Use `seeded` for unsigned snapshots and `staged` for
+detached ones. Staged uses the ordinary image reader with
+extra room reserved for the serialized image. The detached
+reader's heap metadata is outside the traversal grant.
+
+```sh
+cd bench/vldb/unified/succinct
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' report_compare.rs -o "$OUT/report"
+"$OUT/report" seeded spo "$IMAGE" "$N" 67108864 '*' 1,31,1024 full proof < "$SPO"
+```
+
+### A85 evidence and limits
+
+[All 5,200 visits](../bench/vldb/unified/succinct/results/report-a85/)
+matched independently ordered physical triples, including full
+SPO and PSO, fixed predicates and strict stops. The driver
+source is `836325c62c22cd868df5f991a8c11c2acbe0c96f`.
+The A82 builder supplies unsigned images with the prior
+multi-pivot support policy, with and without clipped object
+composition. The A69 builder supplies detached images. All
+overlapping real controls match the read counts in A83 or
+A69 respectively. Four synthetic fixtures retain the A69
+stress cases. Timing was disabled for these trials.
+
+The following complete visits use the refund controller.
+Each policy has the same image as its control. Units are
+nominal immutable bytes. Eager here buys the object report
+at the first eligible group. The older A69 eager arm instead
+constructs moved-column heads at the first group.
+
+| Graph and order | Layout | Off | Eager | Match | Quarter |
+|---|---|---:|---:|---:|---:|
+| Ontology SPO | Composed | 10,182,496 | 4,922,824 | 5,057,672 | 5,478,656 |
+| Ontology PSO | Composed | 9,015,888 | 5,233,384 | 5,368,568 | 5,792,640 |
+| Ontology PSO | Detached | 22,249,824 | 15,770,928 | 15,950,112 | 16,487,360 |
+| Citations PSO | Unclipped | 48,483,800 | 18,748,976 | 19,742,088 | 22,723,616 |
+| Citations PSO | Composed | 41,583,144 | 18,737,304 | 19,796,344 | 23,081,952 |
+| Citations PSO | Detached | 58,307,744 | 24,758,064 | 25,652,888 | 28,327,760 |
+
+Citations has one predicate, so a full SPO visit and a
+full PSO visit have the same physical triple order.
+On its composed image, the PSO match policy charges 1,059,040 B
+over 102 groups, buys for 852,464 B against a quote of
+1,046,224 B and delivers 350,888 labels after purchase.
+The peak array reservation is 2,216,216 B including live
+state. On detached, it buys 306,896 retained labels and
+delivers 305,083 of them, with peak 1,929,640 B. On ontology
+the fixed predicate ending in 5069 has 2,475 hits, but the
+unclipped reader purchases 71,496 labels. A prior window
+still contains 124 unconsumed labels at that switch.
+Read savings alone cannot establish that reconstructing
+unrelated predicates is worthwhile.
+
+For the 71 dependent ontology limits and predicates on the
+composed image, match saves reads on 33, ties on 28 and loses
+on 10. At unbound PSO 512, 195,304 B becomes 301,048 B.
+Quarter saves on 16, ties on 51 and loses on four. On the
+39 analogous citations cases, match saves on 18, ties on
+18 and loses on three. SPO 2,048 rises from 1,239,512 B to
+2,012,424 B. Quarter saves on 12 and ties on 27. Eager can
+charge 852,552 B against the one-row 1,032 B on this same
+image. The middle pages around the threshold and the cost
+of full inverse construction remain targets for follow-up.
+
+Each `offer` stores the quote, paid reads, prior rent, largest
+group rent, peak and held array requirements, total retained
+edges, reported groups, delivered retained labels, denial
+indicator, abandoned window labels and rented groups. The
+accompanying `trace` retains the A69/A83 counters. After
+purchase no further label is billed to a speculative window.
+
+```sh
+python3 -B report_check.py --data "$DATA" --output "$EMPTY" \
+  --unsigned "$OUT/stream-a82" --moved "$OUT/main-a69" --driver "$OUT/report"
+python3 -B report_check.py --data "$DATA"
+python3 -B -m unittest test_report_check
+```
+
+## A86. Reuse role ranks paid for by translation
+
+On the citations A85 composed PSO traversal, a 19,796,344 B
+visit rents 1,059,040 B and purchases 852,464 B. The source
+meter is zero. Almost all remaining reads go through the role
+alphabets after the report has already resolved object codes.
+This observation suggests testing translation separately from
+any change to the object walk.
+
+```text
+Prior   object ordinal i -> bitmap select(i) -> expose only its ID
+A86     ordinal i -> last certified interval -> optional bucket lookup
+                      miss -> same select(i) -> certify word and interval
+                                                 -> recover ID
+```
+
+The ordinary 64-bit select procedure already obtains the
+complete word `W` containing position `x=select(i)`. Let
+`r=i−popcount(W below x mod 64)` and `c=popcount(W)`.
+This word and its physical index certify all role ordinals
+in `[r,r+c)`. Return the position of bit `j−r` in that
+word, plus its physical base, for any such ordinal `j`.
+Elias–Fano uses this operation on the upper vector and
+retains its usual packed low lookup. An alphabet described
+by omissions can instead keep the interval on which all
+tested partition inequalities hold. The partition count is
+constant there, even when several omissions coincide.
+Uncompressed lists and arithmetic progressions use the
+existing lookup. These are standard rank/select primitives.
+See [Engineering Compact Data Structures for Rank and
+Select](https://www.pasta-toolbox.org/assets/publications/spire_2022.pdf).
+
+**Translation modes.** `TL_SUCCINCT_ROLE=last` keeps the
+last interval for each role. A selector miss exposes the
+same payload word used in the scalar procedure. The optional
+`table` mode adds 256 sets of four entries for objects.
+Each entry stores the payload, first rank and physical word
+number in 16 bytes. Index by the last rank of a certificate,
+`floor((r+c−1)/64) mod 256`. A hit for ordinal `j` implies
+
+```text
+floor(j/64) ≤ floor((r+c−1)/64) ≤ floor(j/64)+1.
+```
+
+Thus even across a boundary, probing two sets suffices,
+without keeping duplicate entries. The exact rank interval
+guards all collisions. Insert on miss, evict the oldest
+of four entries in that set. A nonrepresentable coordinate
+declines insertion. S and P keep one interval each.
+`held` performs exactly the allocation of table but uses
+only last. Off is the default.
+
+**Claim.** Relative to the identical translator using only
+one previous ID per role, last cannot increase immutable
+reads at any stop. Every changed code takes either its
+existing path or a certified shortcut. For table versus
+held, the last intervals always coincide. A table hit
+installs the identical interval that a select would have
+returned. Induct on changed codes. Thus these two comparisons
+cannot add immutable reads, although the cache adds work in
+ordinary memory. This is conditional on the identical object
+and source plan. Held and table both debit 16,384 B from the
+traversal grant before any window or completion admission.
+If the grant cannot support the table they both use last.
+There is no read guarantee for a comparison with a different
+effective traversal grant. The A85 trigger excludes translation
+reads, so changing how IDs are recovered cannot give the
+report an earlier payment on a fixed plan.
+
+**Scope.** No image change, query result cache or scratch
+survives a visit. A direct table test crosses the final
+rank bucket and forces repeated aliasing. Additional tests
+check denial at 4,095 slots, exact admission at 4,096 slots,
+Elias–Fano and consecutive missing positions, and the same
+source, purchase and continuation traces across all modes
+on signed and unsigned fixtures. The fixed last intervals
+are part of the local cursor. The optional heap reservation
+is included in the reported peak. A nominal read bound
+does not establish that two set probes and an in-word select
+are faster than an ordinary lookup on a particular processor.
+
+### A86 paired translation controls
+
+The [15,600 new visits](../bench/vldb/unified/succinct/results/roles-a86/)
+repeat A85 at `c68b84fa2ee056be8951380aea4ff5977a78e348`.
+The checker verifies the independently ordered keys, graph and image
+identities, identical A85 purchases and identical continuation work
+apart from the table reservation. This compares last, held and table
+against the previous A85 archive on six graphs. It includes every
+previous stop, fixed-predicate scope, layout and purchase policy.
+The last and held counts agree throughout. Table never charged more
+immutable reads than held. Every visit was untimed.
+
+Complete visits with the refund controller give the following
+nominal immutable bytes. The first and last columns disable the paid
+completion switch to separate the two contributions.
+
+| Graph, order, layout | Both off | Match | Match and last | Match and table | Table only |
+|---|---:|---:|---:|---:|---:|
+| Ontology SPO composed | 10,182,496 | 5,057,672 | 3,808,888 | 332,056 | 5,456,880 |
+| Ontology PSO composed | 9,015,888 | 5,368,568 | 3,681,776 | 424,056 | 4,071,376 |
+| Ontology PSO detached | 22,249,824 | 15,950,112 | 14,263,320 | 11,005,600 | 17,305,312 |
+| Citations PSO composed | 41,583,144 | 19,796,344 | 16,709,560 | 1,950,560 | 23,737,360 |
+| Citations PSO detached | 58,307,744 | 25,652,888 | 22,566,104 | 7,807,104 | 40,461,960 |
+
+At all ontology and citations stops, including both window policies
+when present, match and table together save on 452, tie on 50 and
+lose on 48 against both off. These 550 cases reuse inputs and stops.
+The cost of premature completion remains visible. On the unclipped
+citations SPO page ending at 2,048 with windows off, the combined
+cost rises from 1,121,792 B to 1,872,144 B. On the unclipped ontology
+PSO page ending at 512 with windows off, it rises from 230,160 B to
+358,032 B. Against match alone, table saves on 500 of the same 550
+cases and ties on 50. There is no evidence here for a default change.
+
+The `roles` vector records heap bytes, S/P/O changes, S/P/O last
+hits, additional table hits, installations, evictions, immutable low
+reads and total immutable translation reads in bytes. In the composed
+citations PSO visit, the 352,768 object changes include 44,860 last
+hits, 307,466 extra table hits, 442 installations and nine evictions.
+At two sets of four 16-byte entries per probe, the 307,908 probes
+could inspect up to 39,412,224 B of reused scratch, in addition to
+initialization and moves at installation. These bytes are outside
+the immutable read metric. Processor, cache and latency effects
+require separate evidence.
+
+Build the driver from the A86 source in the succinct directory,
+with the same two earlier builders as A85. Use an empty output
+directory when regenerating. The second command validates the
+committed archives.
+
+```sh
+rustc +1.100.0 --edition=2021 -Ccodegen-units=1 -O -Dwarnings \
+  --cfg 'feature="frontier_trace"' report_compare.rs -o "$OUT/report-a86"
+python3 -B role_check.py --data "$DATA" --output "$EMPTY" \
+  --unsigned "$OUT/stream-a82" --moved "$OUT/main-a69" --driver "$OUT/report-a86"
+python3 -B role_check.py --data "$DATA"
+python3 -B -m unittest test_role_check test_report_check
+```

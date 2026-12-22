@@ -6,6 +6,8 @@ use super::{
 };
 use crate::contract::Work;
 use std::io;
+mod witness;
+pub(super) use witness::Roles;
 
 mod cuts;
 

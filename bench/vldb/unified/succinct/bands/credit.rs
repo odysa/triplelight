@@ -1,8 +1,11 @@
 //! Query-local reservation for sparse heads and retained packet windows.
 //! Independently of interleaving, a single cursor can have at most one
 //! unfinished window, bounded by the retained outputs it has already sent.
+mod report;
 mod root;
 use super::{forks::Packet, width, Bands, Work};
+pub(in super::super) use report::Purchase;
+pub(super) use report::{Quote, Report};
 use std::mem::size_of;
 use std::ops::Range;
 
@@ -55,6 +58,7 @@ pub(super) struct Space {
     peak: usize,
     headroom: usize,
     count: Meter,
+    buyer: report::Buyer,
 }
 
 impl Space {
@@ -65,6 +69,7 @@ impl Space {
             peak: 0,
             headroom: 0,
             count: Meter::default(),
+            buyer: report::Buyer::default(),
         }
     }
     /// Guard all possible future head-array growth separately from

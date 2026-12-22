@@ -294,7 +294,7 @@ impl Bits {
 
     /// Return the final payload word as well as its exact hit. A cursor
     /// can consume the suffix without re-reading the word on activation.
-    fn selected(&self, one: bool, mut index: usize, w: &mut Work) -> (usize, u64) {
+    pub(super) fn selected(&self, one: bool, mut index: usize, w: &mut Work) -> (usize, u64) {
         let packed = self.n <= u32::MAX as usize;
         let step = if self.sparse { sparse::STEP } else { STEP };
         let prefix = |i: usize, w: &mut Work| {

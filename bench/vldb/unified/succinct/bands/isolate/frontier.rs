@@ -1,7 +1,7 @@
 //! Online merge of moved columns as each predicate first needs them.
 //! A slot receives strictly consecutive PS ordinals. Slots may interleave
 //! in any order. A declined slot immediately reuses ordinary row lookup.
-use super::super::credit::{Credit, Space, WindowMode};
+use super::super::credit::{Credit, Purchase, Space, WindowMode};
 use super::{width, Bands, Detached, Sink, Span, Work};
 use std::cmp::Reverse;
 use std::collections::{binary_heap::PeekMut, BinaryHeap};
@@ -184,16 +184,36 @@ impl Detached {
         if let Some(stream) = credit {
             let owners = self.live.map(&(row..row + 1), w);
             if !owners.is_empty() {
-                stream.map_end(&self.inner, objects.end, space, w, |stop, w| {
-                    self.live.rank(stop, w)
-                });
-            }
-            if !owners.is_empty()
-                && !stream.visit(&self.inner, owners.start, objects, space, w, |o, w| {
-                    advance(o, w, emit).then(|| emit(o, w))
-                })
-            {
-                return false;
+                let mut deliver = |o, w: &mut Work| advance(o, w, emit).then(|| emit(o, w));
+                let mut retained =
+                    |space: &mut Space,
+                     w: &mut Work,
+                     send: &mut dyn FnMut(usize, &mut Work) -> Option<bool>| {
+                        stream.map_end(&self.inner, objects.end, space, w, |stop, w| {
+                            self.live.rank(stop, w)
+                        });
+                        stream.visit(&self.inner, owners.start, objects, space, w, send)
+                    };
+                let more = if !space.licensed() {
+                    retained(space, w, &mut deliver)
+                } else if let Some(reply) = space.report(&self.inner, owners.start, w, &mut deliver)
+                {
+                    reply
+                } else {
+                    let start = w.read_bytes;
+                    let mut outside = 0;
+                    let reply = retained(space, w, &mut |o, w| {
+                        let before = w.read_bytes;
+                        let value = deliver(o, w);
+                        outside += w.read_bytes - before;
+                        value
+                    });
+                    space.rent(w.read_bytes - start - outside);
+                    reply
+                };
+                if !more {
+                    return false;
+                }
             }
         } else {
             let kept = self.internal(&(row..row + 1), w);
@@ -210,6 +230,17 @@ impl Detached {
 }
 
 impl Frontier<'_> {
+    pub(in super::super::super) fn reporting(&mut self, policy: Purchase, window: WindowMode) {
+        // Future heads are protected only in the accounted modes.
+        if window.accounts() && !self.windows.is_empty() {
+            self.space.license(&self.split.inner, policy);
+        }
+    }
+
+    pub(in super::super::super) fn receipt(&self) -> [u64; 12] {
+        self.space.receipt()
+    }
+
     pub(in super::super::super) fn counters(&self) -> [u64; 8] {
         let m = &self.meter;
         [
