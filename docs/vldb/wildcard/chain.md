@@ -307,3 +307,13 @@ python3 -B -m unittest docs.vldb.wildcard.test_chain_pools
 python3 -B -m docs.vldb.wildcard.chain_pools "$CHECKOUT" "$OUT/private" \
   "$OUT/schedule.json" "$OUT/pools.json"
 ```
+
+## Pinned execution source
+
+The [worker schedule](../../../bench/results/wd-chain/schedule.json)
+uses commit `95abebae96eaef164df374dae41237e50dbc41fe`.
+The schedule joins that revision to the earlier frozen order and
+query hashes. Rebuilding the two files from the pinned checkout
+with two distinct Python hash seeds must produce identical bytes.
+A dispatch marker confirms that the worker actually contains the
+selected OPTIONAL code before starting the native screen.
