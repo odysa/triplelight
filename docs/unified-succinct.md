@@ -9360,3 +9360,196 @@ X depth, X allocation bound, observed peak X queue
 bytes and entries appended. `cli.txt` preserves 24
 refusals alongside two accepted probes. All counters
 are structural diagnostics under the A93 conventions.
+
+### A98 random access to ranked subjects during a broad OPS scan
+
+`TL_SUCCINCT_MONOTONE_OWNERS=packed` builds a temporary
+compressed PS owner map. The option is restricted to
+broad OPS. A fixed predicate retains the A93 selector.
+It composes with the separate A96 `split` bound. No
+persistent data or default behavior changes.
+
+```mermaid
+flowchart LR
+    A["A97 X source"] --> B["one u32 per PS group"]
+    C["A98 interval census"] --> D["exact packed grant"]
+    D --> E["A97 X source"]
+    E --> F["store ranked gaps at final PS addresses"]
+    F --> G["temporary low, unary high and select samples"]
+    G --> H{"owner found within eight high words?"}
+    H -->|yes| I["ordered output"]
+    H -->|no| J["original X inverse for one PS rank"]
+    J --> I
+    B --> I
+```
+
+**What is reused.** A33 already exploits monotonicity
+of slack within a predicate for a forward-only tiled
+sweep. Its cumulative high buckets track increasing
+visits with at most 256 predicates. A98 needs random
+PS ordinals in object order. It combines the A97
+source, the existing A93 predicate pages and ordinary
+Elias–Fano select with a single-lookup escape to X.
+The claim here is a change to the layout and execution
+of this temporary map. Subtracting the rank, sampling
+select and Elias–Fano coding are existing techniques.
+
+**Encoding and proof.** A predicate has `g` distinct
+subjects from `0..S`, with zero-based ranks
+`s_0 < ... < s_(g−1)`. Thus `δ_i = s_i − i` lies in
+`[0,S−g]` and is nondecreasing. At width
+
+```text
+b = floor(log2(max(1, floor((S−g+1)/g))))
+h = floor((S−g) / 2^b)
+```
+
+the first field stores `g b` low bits. If `h > 0`
+the second field uses `g+h` bits with ones at
+`i + floor(δ_i / 2^b)`. These positions are strictly
+increasing and below `g+h`. If `h = 0` all high
+digits vanish, so the second field is absent. When
+`g = S` neither field exists.
+
+The A97 leaf order can permute whole postings. Its
+emitter writes each posting at its own assigned offset
+in ascending local rank, checking continuity, subject
+order and slack range. Store the high position of every
+64th one when high digits are present. To recover a
+subject, take the sampled predecessor, mask bits
+preceding it and count set bits in increasing word
+order. When the remaining rank lies in the next word,
+select restores the exact position. Subtracting the
+ordinal recovers the high digit. Joining the two fields
+and adding the ordinal recovers the subject rank.
+Eight high words bound this walk. If they are
+insufficient, the original inverse of X and the
+subject delimiter recover exactly that one PS
+address. The next address can still use the table.
+A 131,072-subject test with an 8,192-member posting
+and a large central gap incurs 63 such misses. All
+8,192 subjects are checked again in descending order.
+
+**Memory.** Let `m` be the sum of group counts `g`.
+Let `W` be the sum of low and high field sizes in whole
+64-bit words, rounding each field separately. Let `A`
+count the 32-bit select samples. Each of the `P`
+postings has a 24-byte header. Including predicate
+pages and their reserved mask capacity, the live
+map and admitted query bytes are
+
+```text
+J = ceil(m/64)
+L = 24P + 4J + 8 min(J,P−1) + 8W + 4A
+grant = 65536 + L + max(Qx,Qy).
+```
+
+The map lives throughout both phases. `Qx` bounds the
+X stream and `Qy` includes the Y queues and dense arena.
+The census prices all postings before declaring
+admission. Building the map repeats the predicate
+interval lookups. Both passes are included in the
+immutable read counter, even if the first externally
+visible row stops the scan.
+
+On the 64-bit worker the 32-bit offsets cover `m` up
+to `2^32−1` and `P` up to 65,536. Each shift is at most
+31, `g+h < 3g`, `W ≤ 34m/64 + 2P` and `A ≤ m/64 + P`.
+Every high position fits since `g+h ≤ S`. Legacy
+stream reader and builder restrictions still apply.
+
+An independent size bound requires no degree census.
+The width proof in A96 applies with list length `g`
+and universe `S−g+1`. For any common low width `k`
+the unrounded size of every posting is at most
+`(1+k)g + floor((S−g)/2^k)`. Omitted high fields
+can only reduce that size. Summing the bounds, adding
+at most 126 padding bits per posting and minimizing,
+
+```text
+64W ≤ 64 ceil((126P + min_k ((1+k)m + floor((PS−m)/2^k))) / 64)
+A ≤ floor((m+63P)/64).
+```
+
+For fixed `P,S` this bound on `L` is nondecreasing
+in `m`. Incrementing `m` adds at least one bit to each
+linear part and removes at most one bit from its
+floored term. Both queue bounds are also nondecreasing.
+This permits integer binary search for a sufficient
+admission boundary. For 1,253,567,798 edges at the
+subject and predicate bounds of 92,498,623 and 8,604,
+use 31 object bits, up to 15 predicate planes, a
+131,072-row dense arena and `split`. A query grant of
+1,792 MiB suffices through **534,057,572** PS groups.
+The bound there is 1,879,048,188 bytes and increases
+to 1,879,048,196 at the next group. Exact postings
+may still fit above this sufficient boundary. At one
+group per edge the conservative upper bound is
+3,128,445,268 bytes. These are query allocation bounds,
+excluding the image and application, with no claim
+about the actual population or runtime of the full
+dataset.
+
+**Same-image results.** Replaying the 17 prior
+images at the same three stops gives 816 checked
+visits with and without `split`, including the public
+route. The table reports the streaming builder's OPS
+requests. All byte columns are per traversal. Delta
+columns use A97 with the same split witness as the
+control. The extra read column includes the repeated
+census and any fallback. A buffered entry can denote
+one packed-word update or an ordinary array assignment.
+
+| Graph | A97 grant B | A98 grant B | A98 live B | Extra reads B | Δ buffered | Inverse calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ontology | 762,048 | 565,028 | 13,020 | 35,680 | −24,022 | 167 |
+| citations | 1,075,156 | 974,944 | 1,592 | 0 | −25,058 | 0 |
+| distributed | 2,121,844 | 1,858,884 | 783,924 | 8,260,720 | +311,118 | 0 |
+| wide | 1,643,316 | 1,591,076 | 546,724 | 8,071,096 | +158,651 | 0 |
+| ladder | 2,375,752 | 1,932,284 | 812,788 | 4,193,512 | +361,166 | 0 |
+| tie | 2,220,752 | 1,020,776 | 18,776 | 0 | −299,999 | 0 |
+| grid | 911,584 | 908,184 | 112 | 0 | −860 | 0 |
+
+All 17 OPS live maps and grants shrink relative to
+A97. Ten full requests read more immutable bytes and
+seven tie. Buffered counts rise in seven and fall in
+ten. Fixed-predicate POS is unchanged. In ontology,
+the 167 individual inversions add 35,584 bytes and
+the census adds 96. In distributed, the extra census
+alone costs over eight million bytes before serving
+even a one-row request. The image bytes read exclude
+temporary-table lookups, which are additional work
+even when immutable reads tie. A graph with 65,536
+singleton postings and the same number of subjects
+makes the packed map larger than the original. The
+per-posting headers alone occupy 1,572,864 bytes.
+These costs preclude a universal speed or memory
+claim.
+
+**Replay.** Use the A93 builders and compile the
+A98 `monotone_compare.rs` at isolated source
+`60209fd429572f5d4b3c4eefa1f7cc1e4ff72536`.
+
+```sh
+rustc +1.100.0 --edition=2021 -Ccodegen-units=1 -O -Dwarnings \
+  --cfg 'feature="monotone_trace"' monotone_compare.rs -o "$DRIVER"
+python3 -B packed_check.py --data "$D" --flat "$FLAT" \
+  --stream "$STREAM" --clip "$CLIP" --driver "$DRIVER" --output "$NEW"
+python3 -B packed_check.py --data "$D"
+python3 -B monotone_failures.py --stream "$STREAM" --driver "$DRIVER" --joint --packed
+python3 -B packed_cost.py
+python3 -B -m unittest test_packed_check test_source_check test_split_check
+```
+
+The checker sorts uncompressed distinct triples
+independently and predicts every sample, high-word
+read, low-word read and fallback from the answer
+order. `results/packed-a98` also retains per-predicate
+counts and the contact totals at each stop. Omitting
+`--data` relies on these saved counts for real graphs.
+The `packed` tuple contains census read bytes, payload
+words, sample count, sample lookups, high words read,
+low words read, fallbacks, inverse bytes and construction
+assignments. These counters exclude operations on stack
+variables and allocator overhead. Construction and
+query charges are separate from file size.
