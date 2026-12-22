@@ -46,6 +46,7 @@ jobs:
           python3 -B -m bench.vldb.component_flow.linear replay
           python3 -B -m unittest bench.vldb.component_flow.test_window
           python3 -B -m unittest bench.vldb.component_flow.test_batch bench.vldb.component_flow.test_batch_cap
+          python3 -B -m unittest bench.vldb.component_flow.test_batch_edge
           python3 -B -m bench.vldb.component_flow.batch_cap_discrete | cmp - bench/results/runtime-accounting/flow/batch-cap-discrete.json
           python3 -B -m bench.vldb.component_flow.window replay
           python3 -B -m bench.vldb.component_flow.linear_check | cmp - bench/results/runtime-accounting/flow/linear-tariff.json
