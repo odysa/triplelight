@@ -12730,3 +12730,119 @@ a 64-bit digest in addition to exact
 round metrics, ordered accepted positions
 and mass. The digest alone is not a proof
 of map equality.
+
+### Where the proof pays
+
+The [six captures](../bench/vldb/unified/adaptive/evidence)
+named `certify-*-v52.jsonl.gz` include
+13 dataset and cap combinations, each in
+five layouts. The [driver](../bench/vldb/unified/adaptive/certify_panel.py)
+runs six strategies then reverses the order
+in separate processes. All 780 weighted
+queries matched. The [receipt test](../bench/vldb/unified/adaptive/test_certify.py)
+also checks all 20 training archive hashes
+against revision 51. Eight overlapping
+requests preserve the revision 25 trace
+hash, matrix and layer schedule, including
+requests on smaller strips. The sibling
+control has its own schema. It sends one
+negative pair with 289 weighted positions
+to isolate the second pass.
+
+The totals below count one execution per
+strategy and archive. Synthetic totals cover
+45 archives. Training totals cover 20 archives,
+including both strip sizes. Totals repeat
+graphs and requests across layouts.
+
+| Strategy | Synthetic file B | Synthetic leaves | Synthetic neighbor decodes | Training file B | Training local B |
+|---|---:|---:|---:|---:|---:|
+| neighbors | 1,812,165 | 8,195 | 1,189,850 | 97,610,505 | 6,903,030,757 |
+| reject | 1,798,827 | 8,152 | 1,189,850 | 96,466,502 | 7,909,237,479 |
+| occupied | 1,798,527 | 8,148 | 1,189,736 | 96,466,502 | 7,909,237,671 |
+| cardinality | 1,545,267 | 4,368 | 262,676 | 96,466,502 | 7,909,987,191 |
+| shared_output | 1,525,247 | 4,180 | 215,163 | 96,466,502 | 8,030,928,503 |
+| siblings | 1,524,688 | 4,173 | 214,590 | 96,466,502 | 9,105,959,895 |
+
+The equal, unequal and varying controls have
+different degrees and the same number of edges
+and strips. On Best each drops from 256 to 16
+leaf reads. The complete square drops from
+15 to zero, but even plain local bytes rise
+from 7,803 to 23,936. The 80%-dense fixture
+on Best drops from 72 to 32 leaf reads and
+from 178,343 to 159,133 local bytes. The
+chain and punctured square save no file
+bytes. On the 45 synthetic archives together,
+the second sibling pass saves seven further
+leaf reads and increases local charges on
+40 archives.
+
+On the two training graphs all file savings
+come from empty products. The positive
+tests publish 17 lane arrivals across 12
+label updates and close no additional
+child. Each strategy expands exactly
+10,478,370 neighbors in total. The sibling
+strategy doubles the frontier record
+inspections of the single pass from
+64,891,488 to 129,782,976. The original
+expansion has no such proof scans.
+Peak retained candidate vectors grow
+from 4,096 to 16,384 bytes.
+
+| Training graph on Best | Strip cap | Neighbor file B | Sibling file B | Neighbor local B | Sibling local B |
+|---|---:|---:|---:|---:|---:|
+| Ontology | 128 | 1,100,143 | 991,489 | 28,111,524 | 26,776,796 |
+| Ontology | 256 | 972,738 | 919,096 | 34,371,802 | 33,782,182 |
+| Citations | 128 | 9,596,665 | 9,448,114 | 719,232,922 | 849,827,673 |
+| Citations | 256 | 7,852,555 | 7,791,967 | 599,085,609 | 764,780,219 |
+
+The sibling strategy reads fewer file bytes in
+51 of 65 comparisons and never more. Local
+read charges improve on 11 and worsen on 54.
+The sum of the two measured query durations
+increases on 39, including all 20 training
+comparisons. These timings are single-worker
+diagnostics on a shared host with no cache
+reset. The logical charges and file requests
+are distinct from physical storage traffic.
+No default change follows. The training
+observations point to the cost of repeatedly
+inspecting large frontiers and reconstructing
+the surviving occurrence fragments.
+
+### Reproduction
+
+Source pin `739f636e2933ebaba29dacccf0d18d722e8d2999`
+and macOS binary SHA-256
+`161fb860147cc65f856e71753706fe180580e4a2f0ed2d63fadb2c2ec24c3d02`.
+Use the evidence revision for replay and
+the source pin to reproduce the executable.
+The scratch and output directories must
+already exist. The input directory contains
+the two registered training dumps. Pass
+an unused ledger name per fresh run.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_certify.py
+for ledger in "$d"/evidence/certify-*-v52.jsonl.gz
+do
+    python3 -B "$d/certify_panel.py" "$ledger" --replay
+done
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel53"
+for name in trace-16 real-128 punctured-255 matrix-256 degrees-256 real-256
+do
+    case "$name" in
+        trace-*) cases=(chain sibling) ;;
+        real-*) cases=(ontology citations) ;;
+        matrix-*) cases=(dense almost hub) ;;
+        degrees-*) cases=(equal unequal varying) ;;
+        punctured-*) cases=(punctured) ;;
+    esac
+    file="$new/certify-$name-v52.jsonl"
+    nice -n 15 python3 -B "$d/certify_panel.py" "$file" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel53" --cap "${name##*-}" --prices 1 1 1 1 --cases "${cases[@]}"
+    python3 -B "$d/certify_panel.py" "$file" --replay
+done
+```
