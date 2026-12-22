@@ -96,7 +96,11 @@ fn check(
 ) -> u64 {
     let (base, original) = query(relation, plan, prefix, reference, stop);
     let mut accepted = 0;
-    for window in [WindowMode::Prepaid, WindowMode::Refund] {
+    for window in [
+        WindowMode::Prepaid,
+        WindowMode::Refund,
+        WindowMode::Observed,
+    ] {
         let (trace, w) = query(relation, Plan { window, ..plan }, prefix, reference, stop);
         if plan.source.ranked() {
             let (baseline, scalar) = query(
@@ -124,6 +128,10 @@ fn check(
         }
         assert_eq!(&trace[8..10], &base[8..10]);
         assert!(trace[21] <= original.read_bytes);
+        if window == WindowMode::Observed {
+            let scalar = trace[21] - trace[25];
+            assert!(scalar + trace[9] + trace[14] + trace[23] <= w.read_bytes);
+        }
         assert!(w.read_bytes + trace[25] <= original.read_bytes + trace[14] + trace[23]);
         assert!(4 * w.read_bytes <= 5 * original.read_bytes);
         if w.decoded <= 64 || plan.budget == 0 {

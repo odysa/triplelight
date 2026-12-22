@@ -6719,3 +6719,62 @@ done
 python3 -B compose_check.py
 python3 -B -m unittest test_compose_check
 ```
+
+## A83. Credit for observed scalar row costs
+
+The A82 citations result exposes a limit of assigning every
+retained edge the same scalar lower bound. Direct row projection
+buys child ranks and two delimiter selects, which a suffix-only
+floor omits. A selective head may pay that penalty repeatedly
+before the controller dares to gather a packet.
+
+```text
+A69  direct or packet delivery -> suffix floor -> read allowance
+A83  completed direct row -> exact charged row reads ─┐
+     delivered packet item -> suffix floor ──────────┴─> allowance
+                          └─> refund for avoided inverse labels
+```
+
+Enable `TL_SUCCINCT_ROOT_CREDIT=observe` on the root refund
+controller. Each scalar row checkpoints the encoded-read counter
+after planning but before the group boundary and object walk.
+Subtract every callback's change to that counter, including
+dictionary and owner translation. This gives a certificate of
+the exact charged scalar object work over the visited prefix
+of the row. Only root streams qualify. Each producer reaches
+exactly the same PS ordinals and row boundaries as its no-window
+control. Their scalar row walks are stateless, so earlier packet
+admissions cannot alter this charge. A stop inside the final row
+uses only reads already performed. No replacement scalar walk
+or empirical prediction enters admission.
+
+### Proof under arbitrary interruption
+
+Let `P` be planning and packet read costs, `D` the sum of the
+observed direct object charges on credited rows, and `R` the
+sum of the earlier scalar unit lower bounds over consumed packet
+outputs. Put `L=D+R`. Let `B` denote the nominal read count of the
+same source mode with windows disabled, at the same stop. The
+direct rows and the skipped packet items are disjoint. Every
+consumed loaded item would buy at least its unit bound. This
+gives `R≤L≤B`, including all stops that leave a partially consumed
+packet resident. The only omissions from `D` are conservative,
+such as initial direct rows before controller activation.
+
+For each scalar row, the old reservation credits a quarter
+of its delivered units. Add only a quarter of the excess direct
+charge, rounded down. The old refund is still issued only for
+actually consumed packet outputs. Guard and worst-case gather
+bounds are unchanged. Within each cursor this maintains
+`P ≤ R+L/4` over all planning, loading, consumption and resets.
+Adding over interleaved cursors preserves the inequality. Actual
+work `A` satisfies `A+R ≤ B+P` because a loaded packet replaces
+at least those scalar reads. Thus `4A ≤ 5B`. The proof measures
+nominal accesses to stored words, excluding caches, CPU and
+allocation. It gives no ratio to a different physical layout.
+
+No per-cursor memory is added. The slot accumulates the new
+quarter-excess with the already available reimbursements.
+The public counters still separate total lower bound `L` and
+refund `R`. Early page and tail acquisition still use their
+original conservative checks.

@@ -50,6 +50,10 @@ impl Bands {
             space: Space::new(words),
             mode: if self.scalar_floor(width(domain)) == 0 {
                 WindowMode::Off
+            } else if mode == WindowMode::Refund
+                && std::env::var("TL_SUCCINCT_ROOT_CREDIT").as_deref() == Ok("observe")
+            {
+                WindowMode::Observed
             } else {
                 mode
             },
