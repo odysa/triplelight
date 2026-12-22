@@ -143,3 +143,48 @@ python3 -B "$W/chain_report.py" replay "$private/real/private.json.gz" \
 The transcript commitments are intentionally fresh on a rerun. Compare
 answers and logical observations separately from process counters and
 openings.
+
+## Synthetic check
+
+The [fixture transcript](../bench/results/runtime-accounting/chain/synthetic.json.gz)
+and [summary](../bench/results/runtime-accounting/chain/synthetic-summary.json)
+use worker and runner `4732a9f4caf6180cfc4fbbd4abfba269014a5e74`.
+All 48 assigned responses passed the independent typed bag formulas.
+Exactly 24 activated the intervention. All four workers reached readiness
+and exited successfully. The largest process high-water mark was 5,390,336
+bytes on Darwin. The four processes reported 2,274 minor faults and no
+major faults. The two connected cases returned eight and four rows.
+The disconnected control returned four.
+
+For each quota and interface, the following sums cover the two connected
+queries. The last column is the higher of the two query ledger peaks.
+The values reproduced across both interfaces and both quotas.
+
+| Arm | Seeds | Posting seeks | Metered events | Peak charged bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Off | uninstrumented | uninstrumented | uninstrumented | 1,800 |
+| Replay | 14 | 46 | 173 | 320 |
+| Weighted | 10 | 34 | 139 | 320 |
+| Masked | 10 | 30 | 131 | 320 |
+
+The tiny graph validates the separate interventions. Weighted transportation
+removes four seed visits. Combining sources then saves four more seeks.
+These are logical costs on one deliberately overlapping graph. Broad or
+disjoint closures may instead pay extra hash and queue costs.
+The two implementations have different charge sites, so a difference in
+query ledger bytes does not establish an equivalent RSS saving.
+
+The [compatibility receipt](../bench/results/runtime-accounting/chain/compatibility.json)
+compares 32 earlier component tickets between release worker
+`379c1e3e17d53a8d5b894cc3c9511d9e0f5fa287` and a debug component build at
+`4732a9f4caf6180cfc4fbbd4abfba269014a5e74`. Four small graphs each cover
+the two interfaces and all four component arms. Every header, counter and
+typed digest agreed. The original real component experiment still runs
+its separately pinned binary.
+
+```sh
+python3 -B "$W/test_chain.py"
+python3 -B "$W/chain_report.py" replay "$A/synthetic.json.gz" \
+  --output "$A/synthetic-summary.json"
+python3 -B "$W/chain_compat.py" "$legacy_component" "$current_component"
+```

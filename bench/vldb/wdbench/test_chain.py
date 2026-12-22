@@ -1,6 +1,7 @@
 """Chain diagnostic invariants. The real graph and query corpus are unnecessary."""
 
 from collections import Counter
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
@@ -8,8 +9,8 @@ import unittest
 from unittest.mock import patch
 
 from chain_driver import FIELDS, Guard, capture, pressure
-from chain_plan import ARMS, QUOTAS, SPACE, open_panel, schedule
-from chain_report import fixture_digest
+from chain_plan import ARMS, QUOTAS, RESULTS, SPACE, open_panel, schedule
+from chain_report import fixture_digest, load, receipts, verify
 from component_driver import METRICS, header
 from component_plan import MODES, stamp
 
@@ -52,6 +53,88 @@ class Registered(unittest.TestCase):
                 self.assertEqual(g.check(), "monitor_error")
             self.assertEqual(g.check(), "monitor_error")
 
+
+class Evidence(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = load(RESULTS / "synthetic.json.gz")
+        cls.plan, cls.jobs, _ = open_panel(None, None)
+
+    def replay(self, record):
+        return receipts(record, self.plan, self.jobs, True)
+
+    def test_real_frame_decoder_and_complete_fixture_bag(self):
+        result = self.replay(self.data)
+        verify(result)
+        self.assertEqual(result["processes"]["clean"], 4)
+        self.assertEqual(sum(v["complete_delivery"] for v in result["cells"].values()), 24)
+        for name, cell in result["cells"].items():
+            self.assertEqual("total" in cell, name.startswith("connected/"))
+
+    def test_disallowed_transcript_edits(self):
+        for mutation in ("delete", "swap", "nonce", "process", "header"):
+            candidate = deepcopy(self.data)
+            rows = candidate["samples"]
+            if mutation == "delete":
+                rows.pop()
+            elif mutation == "swap":
+                rows[:2] = rows[1::-1]
+            elif mutation == "nonce":
+                rows[1]["opening"] = rows[0]["opening"]
+            elif mutation == "process":
+                candidate["processes"].pop()
+            else:
+                rows[0]["metrics"].pop("work")
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                self.replay(candidate)
+
+    def test_wrong_answers_and_resource_regressions_remain_visible(self):
+        for mutation in ("wrong_hash", "length", "leak", "over", "disabled", "sum"):
+            candidate = deepcopy(self.data)
+            first = candidate["samples"][0]
+            if mutation == "wrong_hash":
+                first["typed"][1] = "0"*64
+            elif mutation == "length":
+                first["rows"] += 1
+            elif mutation == "leak":
+                first["metrics"]["reserved"] = 1
+            elif mutation == "over":
+                first["metrics"]["peak"] = (32 << 20) + 1
+            elif mutation == "disabled":
+                first["decision"] = "complete"
+            else:
+                first["metrics"]["work"] += 1
+            result = self.replay(candidate)
+            self.assertTrue(result["issues"])
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                verify(result)
+
+    def test_previous_component_protocol(self):
+        import json
+
+        baseline = json.loads((RESULTS / "compatibility.json").read_bytes())
+        self.assertEqual(baseline["format"], "component-compat-v1")
+        self.assertFalse(baseline["issues"])
+        self.assertEqual(baseline["binaries"][0], "7fd843bd09f43832c2c585f06d5ac7270be1dde289e222144c5dd8c2e79087bb")
+        self.assertEqual(len(set(baseline["binaries"])), 2)
+        self.assertEqual({r["label"] for r in baseline["results"]},
+                         {"gap-small", "first-small", "duplicate-small", "direct-small"})
+        self.assertEqual(len(baseline["results"]), 4)
+        for row in baseline["results"]:
+            self.assertEqual(row["assignments"], 8)
+            self.assertEqual(row["legacy"], row["current"])
+
+    def test_singleton_totals_and_lost_tickets_fail_public_review(self):
+        for field in ("pool", "ticket", "source"):
+            record = self.replay(self.data)
+            if field == "pool":
+                record["cells"]["control/32/ids/off"]["total"] = {}
+            elif field == "ticket":
+                record["commitments"].pop()
+            else:
+                record["metadata"]["plan"] = "a"*64
+            with self.assertRaises(ValueError):
+                verify(record)
 
 if __name__ == "__main__":
     unittest.main()
