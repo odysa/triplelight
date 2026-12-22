@@ -1,0 +1,571 @@
+{
+  "all": {
+    "fence256": {
+      "assignments": 47,
+      "conditional_probes": {
+        "defer": 10936843,
+        "direct": 11278607,
+        "eligible_anchors": 44,
+        "follow": 11034073,
+        "ordered_anchor": 11913937
+      },
+      "observed_ordered": {
+        "complete": 46,
+        "counts": 15549485,
+        "seeks": 15590883
+      },
+      "scenarios": {
+        "basis_incomplete": 9,
+        "predicted": 132
+      }
+    },
+    "fence64": {
+      "assignments": 47,
+      "conditional_probes": {
+        "defer": 12728684,
+        "direct": 13070448,
+        "eligible_anchors": 44,
+        "follow": 12825914,
+        "ordered_anchor": 13705778
+      },
+      "observed_ordered": {
+        "complete": 46,
+        "counts": 16451222,
+        "seeks": 16480987
+      },
+      "scenarios": {
+        "basis_incomplete": 9,
+        "predicted": 132
+      }
+    },
+    "full256": {
+      "assignments": 47,
+      "conditional_probes": {
+        "defer": 12055246,
+        "direct": 12397010,
+        "eligible_anchors": 44,
+        "follow": 12152476,
+        "ordered_anchor": 13032340
+      },
+      "observed_ordered": {
+        "complete": 46,
+        "counts": 16114505,
+        "seeks": 16144266
+      },
+      "scenarios": {
+        "basis_incomplete": 9,
+        "predicted": 132
+      }
+    },
+    "full64": {
+      "assignments": 47,
+      "conditional_probes": {
+        "defer": 12728684,
+        "direct": 13070448,
+        "eligible_anchors": 44,
+        "follow": 12825914,
+        "ordered_anchor": 13705778
+      },
+      "observed_ordered": {
+        "complete": 46,
+        "counts": 16451222,
+        "seeks": 16480987
+      },
+      "scenarios": {
+        "basis_incomplete": 9,
+        "predicted": 132
+      }
+    },
+    "hybrid256": {
+      "assignments": 47,
+      "conditional_probes": {
+        "defer": 11065002,
+        "direct": 11406766,
+        "eligible_anchors": 44,
+        "follow": 11162232,
+        "ordered_anchor": 12042096
+      },
+      "observed_ordered": {
+        "complete": 46,
+        "counts": 15613559,
+        "seeks": 15654968
+      },
+      "scenarios": {
+        "basis_incomplete": 9,
+        "predicted": 132
+      }
+    },
+    "hybrid64": {
+      "assignments": 47,
+      "conditional_probes": {
+        "defer": 12728684,
+        "direct": 13070448,
+        "eligible_anchors": 44,
+        "follow": 12825914,
+        "ordered_anchor": 13705778
+      },
+      "observed_ordered": {
+        "complete": 47,
+        "counts": 25920101,
+        "seeks": 26080864
+      },
+      "scenarios": {
+        "basis_incomplete": 9,
+        "predicted": 132
+      }
+    }
+  },
+  "comparison": "83783789285e321c54485cce21cd8cd112aa1cce4004b171fe2199c8bdf1550d",
+  "controls": "6f4ad39ce3933e70dc46baf822d0008e5782a0e0e681657de7a794748c4a2f56",
+  "hypothesis": "b6a63132a9cc5e9cb7bb9543271e9391bbd5ccf36c04cf337a715ce6360de8d0",
+  "measured_anchors": 282,
+  "tiers": {
+    "blank": {
+      "fence256": {
+        "assignments": 3,
+        "conditional_probes": {
+          "defer": 787424,
+          "direct": 777432,
+          "eligible_anchors": 3,
+          "follow": 804133,
+          "ordered_anchor": 964178
+        },
+        "observed_ordered": {
+          "complete": 3,
+          "counts": 464140,
+          "seeks": 500038
+        },
+        "scenarios": {
+          "predicted": 9
+        }
+      },
+      "fence64": {
+        "assignments": 3,
+        "conditional_probes": {
+          "defer": 848164,
+          "direct": 838172,
+          "eligible_anchors": 3,
+          "follow": 864873,
+          "ordered_anchor": 1024918
+        },
+        "observed_ordered": {
+          "complete": 3,
+          "counts": 494509,
+          "seeks": 530409
+        },
+        "scenarios": {
+          "predicted": 9
+        }
+      },
+      "full256": {
+        "assignments": 3,
+        "conditional_probes": {
+          "defer": 848164,
+          "direct": 838172,
+          "eligible_anchors": 3,
+          "follow": 864873,
+          "ordered_anchor": 1024918
+        },
+        "observed_ordered": {
+          "complete": 3,
+          "counts": 494509,
+          "seeks": 530409
+        },
+        "scenarios": {
+          "predicted": 9
+        }
+      },
+      "full64": {
+        "assignments": 3,
+        "conditional_probes": {
+          "defer": 848164,
+          "direct": 838172,
+          "eligible_anchors": 3,
+          "follow": 864873,
+          "ordered_anchor": 1024918
+        },
+        "observed_ordered": {
+          "complete": 3,
+          "counts": 494509,
+          "seeks": 530409
+        },
+        "scenarios": {
+          "predicted": 9
+        }
+      },
+      "hybrid256": {
+        "assignments": 3,
+        "conditional_probes": {
+          "defer": 846775,
+          "direct": 836783,
+          "eligible_anchors": 3,
+          "follow": 863484,
+          "ordered_anchor": 1023529
+        },
+        "observed_ordered": {
+          "complete": 3,
+          "counts": 493815,
+          "seeks": 529714
+        },
+        "scenarios": {
+          "predicted": 9
+        }
+      },
+      "hybrid64": {
+        "assignments": 3,
+        "conditional_probes": {
+          "defer": 848164,
+          "direct": 838172,
+          "eligible_anchors": 3,
+          "follow": 864873,
+          "ordered_anchor": 1024918
+        },
+        "observed_ordered": {
+          "complete": 3,
+          "counts": 494509,
+          "seeks": 530409
+        },
+        "scenarios": {
+          "predicted": 9
+        }
+      }
+    },
+    "native": {
+      "fence256": {
+        "assignments": 11,
+        "conditional_probes": {
+          "defer": 1287092,
+          "direct": 1537506,
+          "eligible_anchors": 8,
+          "follow": 1361186,
+          "ordered_anchor": 2056270
+        },
+        "observed_ordered": {
+          "complete": 10,
+          "counts": 9263763,
+          "seeks": 12018938
+        },
+        "scenarios": {
+          "basis_incomplete": 9,
+          "predicted": 24
+        }
+      },
+      "fence64": {
+        "assignments": 11,
+        "conditional_probes": {
+          "defer": 2496422,
+          "direct": 2746836,
+          "eligible_anchors": 8,
+          "follow": 2570516,
+          "ordered_anchor": 3265600
+        },
+        "observed_ordered": {
+          "complete": 10,
+          "counts": 9874257,
+          "seeks": 12617774
+        },
+        "scenarios": {
+          "basis_incomplete": 9,
+          "predicted": 24
+        }
+      },
+      "full256": {
+        "assignments": 11,
+        "conditional_probes": {
+          "defer": 2116141,
+          "direct": 2366555,
+          "eligible_anchors": 8,
+          "follow": 2190235,
+          "ordered_anchor": 2885319
+        },
+        "observed_ordered": {
+          "complete": 10,
+          "counts": 9684117,
+          "seeks": 12427633
+        },
+        "scenarios": {
+          "basis_incomplete": 9,
+          "predicted": 24
+        }
+      },
+      "full64": {
+        "assignments": 11,
+        "conditional_probes": {
+          "defer": 2496422,
+          "direct": 2746836,
+          "eligible_anchors": 8,
+          "follow": 2570516,
+          "ordered_anchor": 3265600
+        },
+        "observed_ordered": {
+          "complete": 10,
+          "counts": 9874257,
+          "seeks": 12617774
+        },
+        "scenarios": {
+          "basis_incomplete": 9,
+          "predicted": 24
+        }
+      },
+      "hybrid256": {
+        "assignments": 11,
+        "conditional_probes": {
+          "defer": 1287092,
+          "direct": 1537506,
+          "eligible_anchors": 8,
+          "follow": 1361186,
+          "ordered_anchor": 2056270
+        },
+        "observed_ordered": {
+          "complete": 10,
+          "counts": 9263763,
+          "seeks": 12018938
+        },
+        "scenarios": {
+          "basis_incomplete": 9,
+          "predicted": 24
+        }
+      },
+      "hybrid64": {
+        "assignments": 11,
+        "conditional_probes": {
+          "defer": 2496422,
+          "direct": 2746836,
+          "eligible_anchors": 8,
+          "follow": 2570516,
+          "ordered_anchor": 3265600
+        },
+        "observed_ordered": {
+          "complete": 11,
+          "counts": 19343136,
+          "seeks": 22217651
+        },
+        "scenarios": {
+          "basis_incomplete": 9,
+          "predicted": 24
+        }
+      }
+    },
+    "open": {
+      "fence256": {
+        "assignments": 7,
+        "conditional_probes": {
+          "defer": 8409279,
+          "direct": 8413061,
+          "eligible_anchors": 7,
+          "follow": 8412077,
+          "ordered_anchor": 8417677
+        },
+        "observed_ordered": {
+          "complete": 7,
+          "counts": 5601932,
+          "seeks": 2815745
+        },
+        "scenarios": {
+          "predicted": 21
+        }
+      },
+      "fence64": {
+        "assignments": 7,
+        "conditional_probes": {
+          "defer": 8563970,
+          "direct": 8567752,
+          "eligible_anchors": 7,
+          "follow": 8566768,
+          "ordered_anchor": 8572368
+        },
+        "observed_ordered": {
+          "complete": 7,
+          "counts": 5679274,
+          "seeks": 2893094
+        },
+        "scenarios": {
+          "predicted": 21
+        }
+      },
+      "full256": {
+        "assignments": 7,
+        "conditional_probes": {
+          "defer": 8467471,
+          "direct": 8471253,
+          "eligible_anchors": 7,
+          "follow": 8470269,
+          "ordered_anchor": 8475869
+        },
+        "observed_ordered": {
+          "complete": 7,
+          "counts": 5631025,
+          "seeks": 2844844
+        },
+        "scenarios": {
+          "predicted": 21
+        }
+      },
+      "full64": {
+        "assignments": 7,
+        "conditional_probes": {
+          "defer": 8563970,
+          "direct": 8567752,
+          "eligible_anchors": 7,
+          "follow": 8566768,
+          "ordered_anchor": 8572368
+        },
+        "observed_ordered": {
+          "complete": 7,
+          "counts": 5679274,
+          "seeks": 2893094
+        },
+        "scenarios": {
+          "predicted": 21
+        }
+      },
+      "hybrid256": {
+        "assignments": 7,
+        "conditional_probes": {
+          "defer": 8435228,
+          "direct": 8439010,
+          "eligible_anchors": 7,
+          "follow": 8438026,
+          "ordered_anchor": 8443626
+        },
+        "observed_ordered": {
+          "complete": 7,
+          "counts": 5614905,
+          "seeks": 2828721
+        },
+        "scenarios": {
+          "predicted": 21
+        }
+      },
+      "hybrid64": {
+        "assignments": 7,
+        "conditional_probes": {
+          "defer": 8563970,
+          "direct": 8567752,
+          "eligible_anchors": 7,
+          "follow": 8566768,
+          "ordered_anchor": 8572368
+        },
+        "observed_ordered": {
+          "complete": 7,
+          "counts": 5679274,
+          "seeks": 2893094
+        },
+        "scenarios": {
+          "predicted": 21
+        }
+      }
+    },
+    "typed": {
+      "fence256": {
+        "assignments": 26,
+        "conditional_probes": {
+          "defer": 453048,
+          "direct": 550608,
+          "eligible_anchors": 26,
+          "follow": 456677,
+          "ordered_anchor": 475812
+        },
+        "observed_ordered": {
+          "complete": 26,
+          "counts": 219650,
+          "seeks": 256162
+        },
+        "scenarios": {
+          "predicted": 78
+        }
+      },
+      "fence64": {
+        "assignments": 26,
+        "conditional_probes": {
+          "defer": 820128,
+          "direct": 917688,
+          "eligible_anchors": 26,
+          "follow": 823757,
+          "ordered_anchor": 842892
+        },
+        "observed_ordered": {
+          "complete": 26,
+          "counts": 403182,
+          "seeks": 439710
+        },
+        "scenarios": {
+          "predicted": 78
+        }
+      },
+      "full256": {
+        "assignments": 26,
+        "conditional_probes": {
+          "defer": 623470,
+          "direct": 721030,
+          "eligible_anchors": 26,
+          "follow": 627099,
+          "ordered_anchor": 646234
+        },
+        "observed_ordered": {
+          "complete": 26,
+          "counts": 304854,
+          "seeks": 341380
+        },
+        "scenarios": {
+          "predicted": 78
+        }
+      },
+      "full64": {
+        "assignments": 26,
+        "conditional_probes": {
+          "defer": 820128,
+          "direct": 917688,
+          "eligible_anchors": 26,
+          "follow": 823757,
+          "ordered_anchor": 842892
+        },
+        "observed_ordered": {
+          "complete": 26,
+          "counts": 403182,
+          "seeks": 439710
+        },
+        "scenarios": {
+          "predicted": 78
+        }
+      },
+      "hybrid256": {
+        "assignments": 26,
+        "conditional_probes": {
+          "defer": 495907,
+          "direct": 593467,
+          "eligible_anchors": 26,
+          "follow": 499536,
+          "ordered_anchor": 518671
+        },
+        "observed_ordered": {
+          "complete": 26,
+          "counts": 241076,
+          "seeks": 277595
+        },
+        "scenarios": {
+          "predicted": 78
+        }
+      },
+      "hybrid64": {
+        "assignments": 26,
+        "conditional_probes": {
+          "defer": 820128,
+          "direct": 917688,
+          "eligible_anchors": 26,
+          "follow": 823757,
+          "ordered_anchor": 842892
+        },
+        "observed_ordered": {
+          "complete": 26,
+          "counts": 403182,
+          "seeks": 439710
+        },
+        "scenarios": {
+          "predicted": 78
+        }
+      }
+    }
+  },
+  "unmeasured_scenarios": 846
+}
