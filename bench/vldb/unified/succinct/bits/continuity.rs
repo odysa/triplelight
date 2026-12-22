@@ -1,6 +1,6 @@
 //! Stable source walks. A strict miss purchases the original scalar operation.
 //! The optional inverse extension spends only guaranteed savings already earned.
-use super::{inspect, Bits, Matrix, Work};
+use super::{inspect, Bits, Matrix, Span, Work};
 
 const BANKS: usize = 16;
 const LAYERS: usize = 16;
@@ -123,11 +123,33 @@ impl Matrix {
         w: &mut Work,
         meter: &'a mut SelectMeter,
     ) -> impl FnMut(usize, &mut Work) -> (usize, usize) + 'a {
+        self.strict_mapped(w, meter, None).1
+    }
+
+    pub(in super::super) fn strict_mapped<'a>(
+        &'a self,
+        w: &mut Work,
+        meter: &'a mut SelectMeter,
+        fixed: Option<(Span, usize)>,
+    ) -> (
+        Option<Span>,
+        impl FnMut(usize, &mut Work) -> (usize, usize) + 'a,
+    ) {
         let carry = self.clipped_carry("inverse");
         let policy = carry
             .then(|| std::env::var("TL_SUCCINCT_FOLD_CREDIT").ok())
             .flatten();
-        self.back_policy(w, meter, carry, policy.as_deref().unwrap_or_default())
+        let bind = fixed
+            .as_ref()
+            .and_then(|_| std::env::var("TL_SUCCINCT_PREFIX_BIND").ok());
+        self.back_policy(
+            w,
+            meter,
+            carry,
+            policy.as_deref().unwrap_or_default(),
+            fixed,
+            bind.as_deref().unwrap_or_default(),
+        )
     }
 
     fn back_policy<'a>(
@@ -136,7 +158,12 @@ impl Matrix {
         meter: &'a mut SelectMeter,
         carry: bool,
         policy: &str,
-    ) -> impl FnMut(usize, &mut Work) -> (usize, usize) + 'a {
+        fixed: Option<(Span, usize)>,
+        bind: &str,
+    ) -> (
+        Option<Span>,
+        impl FnMut(usize, &mut Work) -> (usize, usize) + 'a,
+    ) {
         debug_assert!(self.layers.len() <= 32);
         let mut cursors = [Inverse::default(); 32];
         let extra = if carry && matches!(policy, "interior" | "both") {
@@ -149,7 +176,17 @@ impl Matrix {
         let mut relay =
             carry && initial && self.fold.is_some() && matches!(policy, "relay" | "both");
         w.buffered += cursors.len() as u64;
-        move |i, w| {
+        let mapped = fixed.map(|(span, label)| {
+            debug_assert!(!initial);
+            if matches!(bind, "left" | "affine" | "both") {
+                self.map_by(span, label, |d, bits, parent, bit| {
+                    cursors[d].bind(bits, parent, bit, bind, w)
+                })
+            } else {
+                self.map(span, label, w)
+            }
+        });
+        (mapped, move |i, w| {
             let scalar = (!carry).then(|| self.inverse_start(i, w));
             let mut select = |d: usize, layer: &Bits, one: bool, rank: usize| {
                 if relay {
@@ -168,7 +205,7 @@ impl Matrix {
             }
             relay = false;
             (self.label(key), i)
-        }
+        })
     }
 }
 

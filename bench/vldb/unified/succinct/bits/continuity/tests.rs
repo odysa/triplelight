@@ -186,7 +186,9 @@ fn credit_walk(matrix: &Matrix, n: usize, policy: &str, stop: usize) -> [u64; 4]
         span = layer.split(local, &mut Work::default())[0].clone();
     }
     {
-        let mut cursor = matrix.back_policy(&mut actual, &mut meter, true, policy);
+        let mut cursor = matrix
+            .back_policy(&mut actual, &mut meter, true, policy, None, "off")
+            .1;
         for p in 0..stop {
             assert_eq!(cursor(p, &mut actual), matrix.back(p, &mut scalar));
             assert!(actual.read_bytes <= scalar.read_bytes);
@@ -251,6 +253,97 @@ fn initial_transfer_crosses_the_unfunded_first_local_level() {
         } else {
             assert_eq!(interior, [0, 1, 0, 9]);
             assert_eq!(both, interior);
+        }
+    }
+}
+
+#[test]
+fn bind_reuses_only_purchased_cut_words_and_exact_affine_ranges() {
+    let bits = Bits::starts(4097, (0..4097).filter(|&i| i < 2050 || i % 2 == 0));
+    for (span, mode, hit) in [
+        (129..4097, "left", true),
+        (128..4097, "left", false),
+        (129..4097, "affine", false),
+        (128..2050, "affine", true),
+        (128..2050, "both", true),
+    ] {
+        let mut inverse = Inverse::default();
+        let mut actual = Work::default();
+        let mut scalar = Work::default();
+        let mut meter = SelectMeter::new(true, false);
+        let child = inverse.bind(&bits, span.clone(), 1, mode, &mut actual);
+        assert_eq!(child, bits.split(span.clone(), &mut scalar)[1]);
+        let cutoff = actual.read_bytes;
+        assert_eq!(cutoff, scalar.read_bytes);
+        let at = inverse.step(&bits, true, span.start, &mut meter, &mut actual);
+        assert_eq!(at, span.start);
+        assert_eq!(actual.read_bytes == cutoff, hit);
+        for (one, rank) in [
+            (true, 2049),
+            (true, 2050),
+            (true, 0),
+            (false, 0),
+            (true, 1037),
+        ] {
+            let expected = bits.select(one, rank, &mut scalar);
+            assert_eq!(
+                inverse.step(&bits, one, rank, &mut meter, &mut actual),
+                expected
+            );
+        }
+    }
+}
+
+#[test]
+fn bound_inverse_preserves_clipped_ranks_and_all_prefix_budgets() {
+    use super::super::{Fold, SupportRanks};
+    for p in [1, 7, 65, 256, 1024] {
+        let n = 4099 + p;
+        let labels: Vec<_> = (0..p)
+            .chain((p..n).map(|i| if i % 5 == 0 { i * 197 % p } else { p - 1 }))
+            .collect();
+        for pivot in ["off", "multi"] {
+            let f = Fold::requested(pivot, n, p, labels.iter().copied());
+            let mut matrix = Matrix::predicates(labels.clone(), p, f);
+            for sparse in [false, true] {
+                if sparse {
+                    let k = 1 << matrix.lower().len();
+                    SupportRanks::choose(n, k, "predicate")
+                        .apply(&mut Bits::starts(n, 0..1), &mut matrix);
+                }
+                for x in [0, p / 2, p - 1] {
+                    for range in [0..n, 31..n - 1, 64..513, p + 1..p + 4, 2047..2051] {
+                        let expected: Vec<_> = range.clone().filter(|&i| labels[i] == x).collect();
+                        for mode in ["off", "left", "affine", "both"] {
+                            let mut actual = Work::default();
+                            let mut scalar = Work::default();
+                            let mut meter = SelectMeter::new(true, false);
+                            let span = matrix.map(range.clone(), x, &mut scalar);
+                            assert_eq!(expected.len(), span.len());
+                            {
+                                let (mapped, mut back) = matrix.back_policy(
+                                    &mut actual,
+                                    &mut meter,
+                                    true,
+                                    "both",
+                                    Some((range.clone(), x)),
+                                    mode,
+                                );
+                                assert_eq!(mapped, Some(span.clone()));
+                                assert_eq!(actual.read_bytes, scalar.read_bytes);
+                                for (row, g) in span.zip(expected.iter().copied()) {
+                                    assert_eq!(back(row, &mut actual), (x, g));
+                                    assert_eq!(matrix.back(row, &mut scalar), (x, g));
+                                    assert!(actual.read_bytes <= scalar.read_bytes);
+                                }
+                            }
+                            let [saved, spent, hits, initial] = meter.counters();
+                            assert_eq!(initial, 0);
+                            assert!(hits <= spent && spent <= 2 * (saved + hits));
+                        }
+                    }
+                }
+            }
         }
     }
 }

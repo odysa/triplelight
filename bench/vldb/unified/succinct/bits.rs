@@ -202,18 +202,25 @@ impl Bits {
 
     #[inline]
     pub(super) fn rank(&self, i: usize, w: &mut Work) -> usize {
+        self.rank_word(i, w).0
+    }
+
+    /// A cut inside a word already purchases the entire payload.
+    /// Return the word only when the ordinary rank would read it.
+    fn rank_word(&self, i: usize, w: &mut Work) -> (usize, Option<u64>) {
         if i == self.n {
-            return self.ones;
+            return (self.ones, None);
         }
         if i == 0 {
-            return 0;
+            return (0, None);
         }
-        let mut count = self.ones_before_word(i / 64, w);
-        if !i.is_multiple_of(64) {
-            count +=
-                (inspect(&self.words, i / 64, w) & ((1 << (i % 64)) - 1)).count_ones() as usize;
+        let count = self.ones_before_word(i / 64, w);
+        if i.is_multiple_of(64) {
+            return (count, None);
         }
-        count
+        let word = inspect(&self.words, i / 64, w);
+        let rest = (word & ((1 << (i % 64)) - 1)).count_ones() as usize;
+        (count + rest, Some(word))
     }
 
     /// Builder-only. Set positions in ordinal order, independent of the
@@ -270,10 +277,14 @@ impl Bits {
     }
 
     fn split(&self, r: Span, w: &mut Work) -> [Span; 2] {
-        let l = self.rank(r.start, w);
+        self.split_word(r, w).0
+    }
+
+    fn split_word(&self, r: Span, w: &mut Work) -> ([Span; 2], Option<u64>) {
+        let (l, word) = self.rank_word(r.start, w);
         let h = self.rank(r.end, w);
         let base = self.n - self.ones;
-        [r.start - l..r.end - h, base + l..base + h]
+        ([r.start - l..r.end - h, base + l..base + h], word)
     }
 
     pub(super) fn select(&self, one: bool, index: usize, w: &mut Work) -> usize {
@@ -557,12 +568,23 @@ impl Matrix {
         i + path.offset
     }
 
-    pub fn map(&self, mut interval: Span, code: usize, w: &mut Work) -> Span {
+    pub fn map(&self, interval: Span, code: usize, w: &mut Work) -> Span {
+        self.map_by(interval, code, |_, plane, parent, bit| {
+            plane.split(parent, w)[bit].clone()
+        })
+    }
+
+    fn map_by(
+        &self,
+        mut interval: Span,
+        code: usize,
+        mut step: impl FnMut(usize, &Bits, Span, usize) -> Span,
+    ) -> Span {
         let path = self.path(code);
         for (d, bits) in path.planes.iter().enumerate() {
             let offset = path.shift(d);
             let local = interval.start - offset..interval.end - offset;
-            interval = bits.split(local, w)[(path.code >> self.shift(d)) & 1].clone();
+            interval = step(d, bits, local, (path.code >> self.shift(d)) & 1);
         }
         interval.start + path.offset..interval.end + path.offset
     }

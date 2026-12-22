@@ -1,6 +1,6 @@
 //! A packed select costs at least one directory and one payload word.
 //! A saved call can fund at most two additional probes, including misses.
-use super::{inspect, Bits, Work};
+use super::{inspect, Bits, Span, Work};
 
 const MAX: u8 = 8;
 
@@ -58,9 +58,46 @@ pub(super) struct Inverse {
     base: usize,
     one: bool,
     words: u8,
+    affine: bool,
 }
 
 impl Inverse {
+    /// Bind the first suffix already read by a forward rank, or
+    /// represent an all-one-polarity span by an affine inverse.
+    pub(super) fn bind(
+        &mut self,
+        bits: &Bits,
+        parent: Span,
+        bit: usize,
+        mode: &str,
+        w: &mut Work,
+    ) -> Span {
+        let (split, word) = bits.split_word(parent.clone(), w);
+        let child = split[bit].clone();
+        if child.is_empty() {
+            return child;
+        }
+        let one = bit == 1;
+        let first = if one {
+            child.start - (bits.n - bits.ones)
+        } else {
+            child.start
+        };
+        if matches!(mode, "affine" | "both") && child.len() == parent.len() {
+            self.affine = true;
+            self.one = one;
+            self.next = first;
+            self.base = parent.start;
+            self.pending = parent.len() as u64;
+        } else if let Some(word) = word.filter(|_| matches!(mode, "left" | "both")) {
+            self.one = one;
+            self.next = first;
+            self.base = parent.start & !63;
+            self.pending = (if one { word } else { !word }) & (u64::MAX << (parent.start % 64));
+        }
+        child
+    }
+
     /// Only during the first complete-PS inverse. A successful cold
     /// probe returns two words. Transfer one to an adjacent unfunded
     /// selector if its desired occurrence can still be in word zero.
@@ -119,6 +156,13 @@ impl Inverse {
         w: &mut Work,
     ) -> usize {
         debug_assert!(bits.n <= u32::MAX as usize);
+        if self.affine {
+            let offset = rank.wrapping_sub(self.next);
+            if self.one == one && offset < self.pending as usize {
+                return self.base + offset;
+            }
+            *self = Self::default();
+        }
         let skip = rank.wrapping_sub(self.next);
         let saved = self.pending.count_ones() as usize;
         let remaining = if self.one != one {

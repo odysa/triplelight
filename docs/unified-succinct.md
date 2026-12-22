@@ -6123,3 +6123,51 @@ done
 python3 -B initial_check.py
 python3 -B -m unittest test_initial_check
 ```
+
+## A79 invert the rank already purchased by a fixed predicate
+
+A bound predicate changes the opportunities. To enumerate PSO on
+a subject range, the support matrix must map that range down to the
+requested predicate's terminal span, even if the caller will take
+only one answer. A79 uses this pass to initialize the inverse on
+each plane. Activate `TL_SUCCINCT_PREFIX_BIND=left|affine|both`
+with a ranked source under `TL_SUCCINCT_CONTINUATION=root`.
+An unset or unrecognized policy keeps A78. A76 inverse carry is
+needed to reuse local layers on a folded image.
+
+```text
+Before    map ranks -> terminal span -> fresh select per plane
+After     map ranks -> terminal span -> inverse in the same planes
+             |                            ^
+             +---- left word or shift ----+
+```
+
+For one stable partition let the parent positions be `[a,b)`.
+Let `z` count the prior positions of the requested polarity,
+and `h` count matches in the parent. The partition maps matches
+to `[z,z+h)` in polarity-relative coordinates. For a nonempty
+child, two consequences hold.
+
+* If the cut `a` is inside a word, rank has already inspected
+  that entire word. Masking positions below `a` leaves the exact
+  prefix of the selected positions from occurrence `z` onward
+  within that word. For a word boundary or an endpoint this
+  method keeps nothing. Padding in a final word is harmless since
+  only existing occurrences are sought.
+* If `h=b−a`, every position matches. Inversion in that range
+  is `i ↦ a+(i−z)`. An affine cursor tests polarity and interval
+  before use, then clears its state on a miss. It grants no probe
+  credits for these arithmetic results.
+
+Composing these inverses in reverse order recovers the exact
+position, including the translation between global and clipped
+coordinates. The left-word method grants no credit for initialization.
+Each actual suffix hit can still pay for two probes by the A74
+argument. At every prefix, total source reads stay bounded by the
+same-image scalar method. An extra funded probe can miss, so the
+argument does not order two speculative policies. Affine-only
+cannot spend more than off on a fixed span. It changes only planes
+where every subsequent call will use arithmetic, with no relay
+between cursors. A flag fits the existing 32-byte inverse on the
+64-bit test target. There are 32 slots, no added heap allocation,
+and no change to persisted bytes.
