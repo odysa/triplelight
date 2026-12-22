@@ -1,0 +1,37 @@
+{
+  "adapter": "c7c00e5c51eb9df82c383b418adb0e75733a093f27441f7c4f63ca8ed720c5da",
+  "cases": 9,
+  "data": "9b3f6758ce6f8f3d2c534f0b4ad847d65b2fd9619dcc80c206bda4343bdc423c",
+  "graph": {
+    "objects": 11,
+    "predicates": 4,
+    "shared": 4,
+    "subjects": 7,
+    "triples": 16
+  },
+  "normalized": "d7afdcf6a6c272bc50e6d8d37c4d3593579a459922819bf54d789c8ff0cca3fd",
+  "queries": "45294b2211d771525769ed0949628124dcdca8cc3cd64bf47925806ce040fee9",
+  "sizes": [
+    12,
+    12,
+    6,
+    3,
+    0,
+    16,
+    2187,
+    null,
+    6
+  ],
+  "statuses": [
+    "renamed",
+    "renamed",
+    "renamed",
+    "renamed",
+    "typed",
+    "renamed",
+    "typed",
+    "rows",
+    "renamed"
+  ],
+  "syntax": "1a815801b485c96c16d1eb515c0697f4f528d96fb659545469daf863b8542831"
+}

@@ -1,0 +1,44 @@
+{
+  "admitted": 103,
+  "corpus": 2658,
+  "evidence": {
+    "over": 56,
+    "typed": 46,
+    "within": 1
+  },
+  "exclusions": {
+    "anchor": 31,
+    "expression": 757,
+    "no_fixed_component": 294,
+    "predicate": 5,
+    "shared_leaf": 2,
+    "unassigned_or_coupled": 5,
+    "width": 2
+  },
+  "features": {
+    "fixed": {
+      "1": 90,
+      "2": 13
+    },
+    "guards": {
+      "0": 97,
+      "1": 5,
+      "2": 1
+    },
+    "leaves": {
+      "0": 92,
+      "1": 8,
+      "2": 2,
+      "3": 1
+    },
+    "walks": {
+      "1": 103
+    }
+  },
+  "paired_memory": {
+    "over": 22
+  },
+  "paths": 1199,
+  "roster": "dd52e9cf996d88efa3d06442e3e6dcfb3469424c5ff2865336a225ca5e8eb1de",
+  "selected_queries": "34b53502d07ffddddda87ef3db21854c50144872ed247e967f6ebdeb2b549d35"
+}
