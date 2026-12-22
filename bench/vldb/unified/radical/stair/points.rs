@@ -2,10 +2,12 @@
 //! A subject query traverses the sampled inverse. A label query uses it
 //! directly. Each probe merges ascending singletons with path intervals.
 mod directory;
+mod order;
 use super::super::incidence::Permutation;
 use super::{bits, cover::Cell, invalid, Body, Image, Work};
 use crate::contract::Size;
 use directory::Directory;
+pub use order::Breaks;
 use std::{io, ops::Range};
 
 pub(super) struct Points {
@@ -82,6 +84,20 @@ impl Points {
         };
         self.axes[1 - a].coordinate(position, w)
     }
+    pub fn direct(
+        &self,
+        next: &mut [usize],
+        above: &mut [usize],
+        w: &mut Work,
+    ) -> io::Result<Breaks> {
+        let breaks = order::inspect(self.len(), |j| {
+            let i = self.forward.at(j, w);
+            (i, self.axes[0].starts(i, w), self.axes[1].starts(j, w))
+        })?;
+        self.axes[0].require(next, 0, 1, w)?;
+        self.axes[1].require(above, next.len(), 0, w)?;
+        Ok(breaks)
+    }
     pub fn validate(
         &self,
         next: &mut [usize],
@@ -136,6 +152,26 @@ pub(super) struct Barriers<'a> {
     slots: Vec<Range<usize>>,
 }
 impl Barriers<'_> {
+    // The local slots of every row form an interval. Discard them in
+    // slot space and decode only the last residual row above the cut.
+    pub fn direct(&mut self, x: usize, y: usize, prior: usize, w: &mut Work) -> usize {
+        let slots = &mut self.slots[y];
+        if slots.start >= slots.end {
+            return prior;
+        }
+        let axis = &self.points.axes[0];
+        let from = axis.lower(x, w);
+        let mut nearest = None;
+        while slots.end > slots.start {
+            let slot = self.points.forward.at(slots.end - 1, w);
+            if slot < from {
+                break;
+            }
+            nearest = Some(slot);
+            slots.end -= 1;
+        }
+        nearest.map_or(prior, |i| prior.min(axis.coordinate(i, w)))
+    }
     pub fn limit(&mut self, x: usize, y: usize, prior: usize, w: &mut Work) -> usize {
         let slots = &mut self.slots[y];
         let mut stop = prior;

@@ -118,6 +118,29 @@ impl Directory {
         }
         Ok(Self { live, starts })
     }
+    pub fn starts(&self, slot: usize, w: &mut Work) -> bool {
+        self.starts.contains(slot, w)
+    }
+    pub fn lower(&self, x: usize, w: &mut Work) -> usize {
+        self.starts.at(self.live.rank(x, w), w)
+    }
+    pub fn require(
+        &self,
+        seen: &mut [usize],
+        absent: usize,
+        present: usize,
+        w: &mut Work,
+    ) -> io::Result<()> {
+        for (i, state) in seen.iter_mut().enumerate() {
+            if *state == absent {
+                if !self.live.contains(i, w) {
+                    return Err(invalid());
+                }
+                *state = present;
+            }
+        }
+        Ok(())
+    }
     pub fn slots(&self, x: usize, w: &mut Work) -> Range<usize> {
         if !self.live.contains(x, w) {
             return 0..0;

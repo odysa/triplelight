@@ -6,7 +6,7 @@ use super::{
     cover::{self, Cell, Method, Report},
     events::Sweep,
     invalid,
-    points::Points,
+    points::{Breaks, Points},
     Body, Column, Image, Size, Work,
 };
 use std::{io, ops::Range};
@@ -84,6 +84,11 @@ impl Chains {
         paths.points = Points::build(residual, shape);
         (paths, report)
     }
+    pub fn unsplit(cells: Vec<Cell>, shape: Cell, nav: Navigation) -> Self {
+        let mut chains = Builder::default().finish(nav);
+        chains.points = Points::build(cells, shape);
+        chains
+    }
     pub fn flags(&self) -> u8 {
         u8::from(self.sweep.is_some()) | self.points.as_ref().map_or(0, |p| p.flags())
     }
@@ -160,7 +165,13 @@ impl Chains {
     /// Validate every path and the two projected orders directly. In
     /// particular a new chain on a column must end below the previous
     /// chain's *first* row. No expanded graph or second ID stream is kept.
-    pub fn validate(&self, total: usize, shape: Cell, w: &mut Work) -> io::Result<()> {
+    pub fn validate(
+        &self,
+        total: usize,
+        shape: Cell,
+        w: &mut Work,
+        direct: Option<&mut Breaks>,
+    ) -> io::Result<()> {
         let total = total
             .checked_sub(self.points.as_ref().map_or(0, |p| p.len()))
             .ok_or_else(invalid)?;
@@ -182,6 +193,7 @@ impl Chains {
         let mut barriers = self
             .points
             .as_ref()
+            .filter(|_| n != 0 || direct.is_none())
             .map(|p| p.barriers(labels, w))
             .transpose()?;
         for id in 0..n {
@@ -201,7 +213,11 @@ impl Chains {
                 if fresh {
                     ceiling = std::mem::replace(&mut above[y], x);
                     if let Some(scan) = &mut barriers {
-                        ceiling = scan.limit(x, y, ceiling, w);
+                        ceiling = if direct.is_some() {
+                            scan.direct(x, y, ceiling, w)
+                        } else {
+                            scan.limit(x, y, ceiling, w)
+                        };
                     }
                 }
                 if x >= ceiling {
@@ -222,7 +238,11 @@ impl Chains {
         }
         drop(barriers);
         if let Some(points) = &self.points {
-            points.validate(&mut next, &mut above, w)?;
+            if let Some(result) = direct {
+                *result = points.direct(&mut next, &mut above, w)?;
+            } else {
+                points.validate(&mut next, &mut above, w)?;
+            }
         }
         if next.contains(&0) || above.contains(&rows) {
             return Err(invalid());
@@ -321,10 +341,14 @@ mod tests {
             let mut chains = b.finish(Navigation::Scan);
             let shape = [5, 2];
             chains.points = Points::build(vec![[x, 0]], shape);
-            assert_eq!(
-                chains.validate(9, shape, &mut Work::default()).is_ok(),
-                x == 0 || x == 4
-            );
+            for direct in [None, Some(&mut Breaks::default())] {
+                assert_eq!(
+                    chains
+                        .validate(9, shape, &mut Work::default(), direct)
+                        .is_ok(),
+                    x == 0 || x == 4
+                );
+            }
         }
     }
     #[test]
@@ -332,6 +356,10 @@ mod tests {
         let mut chains = Builder::default().finish(Navigation::Scan);
         let shape = [2, 2];
         chains.points = Points::build(vec![[0, 0], [0, 0], [1, 1]], shape);
-        assert!(chains.validate(3, shape, &mut Work::default()).is_err());
+        for direct in [None, Some(&mut Breaks::default())] {
+            assert!(chains
+                .validate(3, shape, &mut Work::default(), direct)
+                .is_err());
+        }
     }
 }

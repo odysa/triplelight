@@ -19,6 +19,7 @@ use crate::contract::{Index, Order, Size, Triple, Work};
 use chains::Chains;
 pub use chains::Navigation;
 pub use cover::{Balance, Method, Report};
+pub use points::Breaks;
 use std::io;
 use terms::Terms;
 
@@ -57,6 +58,14 @@ impl Staircase {
             },
             bill,
         )
+    }
+    /// Force every cell into slot order using the same term catalog.
+    pub fn points(rows: &[Triple], navigation: Navigation) -> Self {
+        let (terms, cells) = Terms::build(rows);
+        let size = cells.len();
+        assert!(usize::BITS == 64 && size <= u32::MAX as usize);
+        let paths = Chains::unsplit(cells, terms.shape(), navigation);
+        Self { terms, paths, size }
     }
     /// Disjoint image charges for residual routing and both directories.
     pub fn residual_size(&self) -> [Size; 2] {
@@ -127,7 +136,22 @@ impl Staircase {
 
     /// Validate against the physical order and independently regenerate
     /// the event matrices. The caller charges this separately from queries.
-    pub fn checked(mut input: &[u8], w: &mut Work) -> io::Result<Self> {
+    pub fn checked(input: &[u8], w: &mut Work) -> io::Result<Self> {
+        Self::read(input, w, None)
+    }
+    /// Check both residual projections by scanning the direct slots.
+    pub fn direct(input: &[u8], w: &mut Work) -> io::Result<(Self, Breaks)> {
+        let mut stats = Breaks::default();
+        let db = Self::read(input, w, Some(&mut stats))?;
+        Ok((db, stats))
+    }
+    #[cfg(feature = "footprint")]
+    pub fn direct_measured(input: &[u8]) -> io::Result<(Self, Breaks, u64)> {
+        let (pair, reads) = super::diagnostics::count(|| Self::direct(input, &mut Work::default()));
+        let (db, stats) = pair?;
+        Ok((db, stats, reads))
+    }
+    fn read(mut input: &[u8], w: &mut Work, direct: Option<&mut Breaks>) -> io::Result<Self> {
         let len = input.len() as u64;
         let mut image = Image::new(&mut input, len);
         let [b'T', b'L', b'S', b'T', b'0', b'1', marker, navigation] = image.fixed()? else {
@@ -142,7 +166,7 @@ impl Staircase {
         let shape = terms.validate(size, w)?;
         let paths = Chains::read(&mut image, navigation, shape, size, w)?;
         image.finish()?;
-        paths.validate(size, shape, w)?;
+        paths.validate(size, shape, w, direct)?;
         Ok(Self { terms, paths, size })
     }
 }

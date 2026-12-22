@@ -12,7 +12,9 @@ fn reopen(index: &Staircase) -> Staircase {
         bytes.len() as u64,
         size.payload + size.navigation + size.framing + size.replicas
     );
-    let copy = Staircase::open(&bytes).unwrap();
+    let reference = Staircase::open(&bytes).unwrap();
+    let (copy, _) = Staircase::direct(&bytes, &mut Work::default()).unwrap();
+    assert_eq!(copy.size(), reference.size());
     let mut restored = Vec::new();
     copy.write(&mut restored).unwrap();
     assert_eq!(restored, bytes);
@@ -138,6 +140,7 @@ fn six_orders_both_navigation_methods_and_all_small_graphs() {
                 assert_eq!(db.chains(), bill.chains);
                 bounds(&rows, &reopen(&db), true);
             }
+            bounds(&rows, &reopen(&Staircase::points(&rows, nav)), true);
             for h in [1, 2, 3, 4, 5, 9] {
                 let (db, plan) = Staircase::priced(&rows, h, nav);
                 assert_eq!(db.chains(), plan.chains);
@@ -248,11 +251,13 @@ fn sampled_inverse_and_interleaved_singletons() {
         ] {
             bytes[i] ^= 0x40;
             assert!(Staircase::open(&bytes).is_err());
+            assert!(Staircase::direct(&bytes, &mut Work::default()).is_err());
             bytes[i] ^= 0x40;
         }
         for mask in [2u8, 4, 8, 16, 32, 64, 128] {
             bytes[7] ^= mask;
             assert!(Staircase::open(&bytes).is_err());
+            assert!(Staircase::direct(&bytes, &mut Work::default()).is_err());
             bytes[7] ^= mask;
         }
     }

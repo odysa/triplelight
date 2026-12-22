@@ -205,6 +205,14 @@ fn priced(rows: &[Triple], toll: u8) -> Staircase {
     db
 }
 fn build(rows: &[Triple], name: &str) -> Staircase {
+    if name == "points" {
+        let db = Staircase::points(rows, Navigation::Sweep);
+        let [routing, directory] = db.residual_size();
+        fields("routing", routing);
+        fields("directory", directory);
+        println!("split toll=0 chains=0 points={} phases=0", rows.len());
+        return db;
+    }
     if let Some(x) = name.strip_prefix("mixed-") {
         return priced(rows, x.parse().unwrap());
     }
@@ -242,10 +250,25 @@ pub fn run(args: Vec<String>) {
     if matches!(name.as_str(), "original" | "guarded" | "mirror") {
         return control(&mut rows, &probes, name);
     }
-    let db = build(&rows, name);
+    let code = name.strip_prefix("direct-");
+    let db = build(&rows, code.unwrap_or(name));
     let bytes = wire(&db, db.term_size());
     drop(db);
     let (copy, reads) = Staircase::open_measured(&bytes).unwrap();
+    let copy = if code.is_some() {
+        drop(copy);
+        let (db, b, words) = Staircase::direct_measured(&bytes).unwrap();
+        println!(
+            "slots reads={} row={} label={} bonds={}",
+            words, b.row, b.label, b.bonds
+        );
+        let mut restored = Vec::new();
+        db.write(&mut restored).unwrap();
+        assert_eq!(restored, bytes);
+        db
+    } else {
+        copy
+    };
     drop(bytes);
     println!("opening reads={reads}");
     let scan = copy.navigation() == Navigation::Scan;
