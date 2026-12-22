@@ -9939,3 +9939,562 @@ do
     done
 done
 ```
+
+## Revision 47. Can lookup intervals own the packed displacements?
+
+Consider a fragment that revision 39 already represents
+by occurrence order. Every edge still has one physical
+position. Equal carrier labels in adjacent positions
+give a contiguous carrier lookup. The same adjacency
+allows those positions to share a stored displacement.
+If the reverse reader has already won a merge with
+that label, the next occurrence can also retain its
+winning tournament path.
+
+```text
+Before
+  admitted owner → price four classes of reads
+                 → one displacement per physical position
+  reverse scan   → refill displacement → update ancestors
+
+After
+  admitted owner and displacement width
+       ├→ ordinary placement and packed words
+       └→ placement with exact whole-word cost
+           → one displacement per equal run and a copy map
+  elected column
+       ├→ native pieces, reverse merge or degree reduction
+       │     copy step → keep displacement and tournament winner
+       └→ sort literal indices → restore ranks → ordinary operators
+```
+
+The result below concerns one selected ownership
+and one fixed partition into peer lists. Projected
+page discounts are disabled in this experiment.
+An alternate page can change both the displacement
+width and which endpoint wins ownership. Existing
+discounts would then price a different payload.
+The ordinary, cyclic and expanded readers retain
+their old byte grammar. The new flag is restricted
+to the experimental occurrence format.
+
+### Prior work and the precise question
+
+A sequence of run symbols and a bit marking each
+run start is classical. See [Mäkinen and Navarro,
+CPM 2005, Definition 1](https://users.dcc.uchile.cl/~gnavarro/ps/cpm05.pdf#page=5).
+[Abadi, Madden and Ferreira on C-Store](https://web.stanford.edu/class/cs245/win2020/readings/c-store-compression.pdf#page=8)
+describe column operators that exploit repetitions
+directly. [Boldi and Vigna on WebGraph](https://vigna.di.unimi.it/ftp/papers/p595-boldi.pdf#page=3)
+exploit similarity between adjacency lists.
+[Lemire, Kaser and Gutarra](https://arxiv.org/pdf/1207.2189#page=6)
+study row orders that reduce runs.
+[Bentley, Gibney and Thankachan](https://drops.dagstuhl.de/storage/00lipics/lipics-vol173-esa2020/LIPIcs.ESA.2020.15/LIPIcs.ESA.2020.15.pdf#page=10)
+already solve the unpriced problem of maximizing
+equal adjacencies across fixed-order tuples.
+The finite-state product of a path algorithm
+and a modular counter is also a general technique.
+
+The question specific to this model is whether
+the two directions of ordered navigation, their
+exact lookups and the *actual packed byte count*
+can all be optimized over every physical order
+inside every peer, while admitting both raw and
+run forms. There is a direct relation between
+the selected lookup intervals, storage offsets,
+query-time key changes and inversion. The same
+solver can optimize those intervals even when
+an extra saved symbol has no immediate byte value.
+
+### A byte-optimal choice can be unsupported by every linear price
+
+Take 28 peers. Their first three carrier lists are
+(2), (0,1,2), (0). Append 25 singletons
+3 + (7i mod 25), i = 0,…,24. Map consecutive
+peer ranks to multiples of 2⁴⁰ and carrier ranks
+to multiples of 257. A 30-row part then uses a
+13-bit span. Including both column headers and excluding
+the common one-byte matrix tag, the local selector
+charges 258 bytes to the ordinary matrix and
+246 to the winning occurrence orientation.
+
+Let e count equal adjacent labels and h count
+native full traversal intervals. Only the two
+boundaries around the three-element list can
+increase e. For e = 0 the sorted list attains
+h = 1. One rotation can attain e = 1 and h = 4.
+Getting both rewards forces (2,1,0), with h = 5.
+These are minima by the six permutations.
+A linear score h − λe can select the middle
+point only if λ ≥ 3 and λ ≤ 1 at once.
+
+At one unit per native interval and one unit per
+encoded displacement byte the result changes.
+There are four bytes of repeat marks whenever
+the run form is selected.
+
+| Equal boundaries e | Min h | Ordinary B | Run B | Best total |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 1 | 56 | ineligible | 57 |
+| 1 | 4 | 56 | 52 | 56 |
+| 2 | 5 | 56 | 52 | 57 |
+
+Thus even exhaustive tuning of a scalar price
+per repetition misses a strict optimum. The next
+equality frees thirteen bits in the final word.
+Its word count stays the same.
+
+### Exact pricing with bounded residue
+
+As in revision 46, let h and q be the full native
+and reverse interval counts, d the total intervals
+for all exact peer lookups and c the corresponding
+total for all exact carrier lookups. For n slots
+in m nonempty lists, c = n − e. A list contains
+distinct labels, so equality is possible only at
+a boundary. The placement objective for a w-bit
+displacement and a storage price F is
+
+```text
+work = A h + B q + D d + C c
+L    = 8 ceil(n w / 64)
+M    = ceil((n−1)/8)
+R    = M + 8 ceil(c w / 64)
+score = work + F min(L,R).
+```
+
+All prices are nonnegative integers. Common bytes
+can be dropped from the comparison. Selecting R
+requires at least one repetition. A zero price
+or a tie on both total score and native head count
+keeps L. In a winning linked order R < L. Otherwise
+that order with L would be at least as good.
+
+**Canonical reduction.** For fixed first and last
+positions in each list, the number of equal
+boundaries is fixed. The interiors of revision 46
+simultaneously minimize the other three interval
+counts, hence minimize the new score for those
+positions. Four pieces still suffice. The pruning
+thresholds based on a constant marginal reward
+need no change for L. The R solver conservatively
+retains every first and last position.
+
+**Residue reduction.** Optimize L once using the
+previous algorithm. For R, multiply the objective
+by eight. The exact bit price becomes
+
+```text
+8 A h + 8 B q + 8 D d + (8 C + F w)c
+    + F (8 M + ((−c w) mod 64)).
+```
+
+Keep the additive terms in the previous placement
+algorithm, carrying e modulo p = 64 / gcd(64,w).
+The remaining padding is constant within a residue.
+For any two partial paths ending at the same last
+position and residue, every continuation has the
+same new work and changes their padding equally.
+Keeping only the cheaper path in each such state
+therefore loses no optimum.
+
+One can bound e by the number of adjacent pairs
+of lists whose label sets intersect, and by n
+minus the number of distinct carrier labels.
+Take their minimum E. If R at e = E still costs
+at least L bytes, skip the second solver. Otherwise
+only s = min(p,E+1) states are needed per slot.
+The first list starts at residue zero. An unreachable
+state initially costs 2⁵⁵. Each transition costs
+at most a small fixed number of scaled u16 prices.
+Even charging eight per slot plus all 64 displacement
+bits at every position keeps the absolute change
+below 2⁴⁰ for n ≤ 256. Multiplying the exact bit
+price by 257 leaves room for the native head count
+as its final tie-breaking digit.
+
+**One pass per layer.** For a candidate first
+value y, take a suffix minimum over previous
+last values x > y. A second pass takes a prefix
+minimum over x < y with the reverse-continuity
+reward. Both keep the residue. Also apply the
+native reward to the original last-to-first
+boundary when its values differ. A merge of
+the two sorted lists locates all x = y transitions.
+For these transitions advance the residue and
+apply the reverse and carrier rewards together,
+plus the native reward on the original boundary.
+The strict inequalities matter. Permitting equality
+in either unchanged transition would let a path
+charge its final padding for a fictitious number
+of repeats.
+
+Each residue independently reuses the two interior
+sweeps. The terminal comparator adds exact word
+padding and the fixed map price. A tie uses smaller
+native head count, then the ordinary form, then
+smaller last position and residue. A tie within
+a layer uses the smaller first position and then
+the smaller predecessor position. Recover the plan
+from right to left. When the two endpoints are
+examined for equality both lists are still in their
+original order. That test recovers the predecessor
+residue. No third witness byte is required.
+
+The [solver](../bench/vldb/unified/adaptive/matrix/position/prefix/repeats.rs)
+takes O(n(1+s)) time. At maximum degree Δ it
+requests at most n + s(2n + 17Δ + 72) dynamic
+bytes beyond the existing arrays for ownership
+and rank construction on the 64-bit test build.
+This includes a saved ordinary order, two witness
+bytes per state and slot, two i64 arrays and a
+byte array per state, plus three vector headers
+per state. The ordinary path runs first and releases
+its own arrays before the second pass. With no
+second pass its 2n + 17Δ bound still applies if
+needed. The distinct-label census uses four scalar
+u64 words. These bounds exclude allocator rounding
+and fixed locals, and differ from measured peak RSS.
+
+### Reader and byte grammar
+
+An occurrence count keeps the physical slot count
+n in the low bits. Bit 31 retains its revision 46
+meaning. Bit 30 selects a bounded repeat map,
+independently of the layout. The ordinary label
+grammar keeps its complete u32 count. Older
+readers reject a linked occurrence count because
+the high bit makes it exceed the slot bound. The new
+[map reader](../bench/vldb/unified/adaptive/packed/axis/links.rs)
+checks n ≤ 256 through the column parser, n ≥ 2,
+a nonempty set of repeat marks and zero tail bits.
+Bit i−1 means that physical slot i takes its value
+from slot i−1, starting at i = 1. Bits are packed
+least significant first, in increasing byte order.
+The map follows the width tag. Its M bytes count
+as navigation. After it come exactly
+ceil((n−popcount(map)) w / 64) little-endian u64
+words of data. These words contain one fixed-width
+displacement per equal run. Original base, span
+and zero-padding checks apply to this shorter field.
+
+A marked stream requires successive literals to
+differ. The checked strictly separated pieces of
+each peer reject every internal repetition.
+Together these conditions make the map uniquely
+determined by the physical sequence. A marked
+fragment is rejected before any ordered answer
+is returned if either check fails. The writer
+emits only strictly profitable masks. Profitability
+belongs to the selection policy and is unnecessary
+for lossless reading.
+
+**Rank synthesis.** Sort indices of the c stored
+literals, breaking ties by index. Use the first
+index in each tie group as the representative for
+that rank. The compact prefix of a byte array
+of length n receives c ranks. Scatter backward
+from the last slot. Pass the same rank through
+each copy and consume another rank at each
+boundary. The next unread rank always lies at
+or before the current output position, because
+each remaining rank must have at least one slot.
+Checking neighboring literal ranks for inequality
+here is equivalent to comparing their original
+offsets. The revision 46 inverse then restores
+the logical peer rows. A rank probe uses a
+representative **literal** index and never scans
+the repeat map.
+
+A linked fragment submits c indices to sorting.
+Beyond the common representative and rotation
+work it charges 2c + 2n transient positions,
+including n backward writes. A plain fragment
+retains the former 3n charge. Link validation
+and expansion add 2M + c logical read bytes.
+The active derived array bound for a leaf
+is the sum of representative, bit-plane and
+repeat-map bytes plus the largest n + c
+temporary rank workspace of an individual part.
+For a plain part take c = n and M = 0 in
+these workspace bounds. This account excludes
+vector headers and allocator overhead.
+
+**Direct access.** The validation pass streams
+the packed words once, checking the repeat map
+and retaining the literal index, slot, value and
+owner at the start of each selected interval.
+A clipped interval can begin on a copy whose
+predecessor was excluded. Its first value has
+already been obtained during validation.
+The original physical head has an unused byte
+on the test platform. It carries the first
+literal index there, keeping the head at 16 B.
+Windows requesting virtual cuts use the physical
+reader on every linked part. This permits only
+adjacent slot advances inside a published head.
+
+A linked part charges two reads of its repeat-map
+bytes during parsing and validation, one for the
+population count and one cached byte per group of
+eight positions. A refill reads one map byte. A
+new literal also reads one cursor byte and the
+required width byte and one or two packed words.
+A copy keeps the displacement and its index.
+In reverse order the tournament key is the pair
+(displacement, run number). After a copy this pair
+is unchanged, and no other run moved. Every cached
+winner therefore remains valid. The new ordinal
+and owner are still delivered. Native order uses
+the same copy mechanism without the tournament.
+
+For k selected slots in r nonempty reverse
+stretches with t copy refills, the validation
+pass costs O(n). Afterward at most k−t terminal
+changes propagate through a tree of height
+ceil(log₂ r). The complete time bound is
+O(n + k + (k−t) log(r+1)). These streams
+still visit each returned occurrence and
+charge its transient update. The direct degree
+reader also uses this shortcut, including at
+u64::MAX. It consumes one event per occurrence.
+The measurements below cover scans and prefixes.
+Degree semantics are checked separately in the
+Rust test suite.
+
+Cursor storage includes the repeat maps of
+all checked parts even when a filter retires
+one immediately. The sum bounds peak live
+map bytes from above. The measured control
+capacity also charges the sizes of the Rust
+cursor and part records. A larger optional
+field can raise that charge even on a query
+using no repeat links.
+
+### Independent checks
+
+The [reference implementation](../bench/vldb/unified/adaptive/coalesced_check.py)
+keeps every reachable pair of exact repeat count
+and final value, including a full reconstruction
+path. It explicitly prices every endpoint
+combination. There are no modular state merges,
+strict-prefix minima or in-place reconstruction
+in that verifier. After rebuilding the physical
+byte string, it predicts all native and reversed
+intervals from explicit row sequences. For a
+linked reverse tournament it removes each run
+of identical adjacent values within a head before
+checking sibling liveness and counting updates.
+Stored byte checks still use full rows. The
+independent upper bounds for early-stop queries
+remain in force.
+
+The Rust permutation tests compare 30,800 choices
+of collection and prices with exhaustive orders
+and both storage forms, then transpose the roles.
+A separate Python test covers 2,058 combinations
+of three lists and prices. The reader tests
+exercise every displacement width, slot 255,
+multiple complete alignment periods, inverted
+ranks, byte-identical rewriting, duplicate source
+rows, all six orders, exact and partial prefixes,
+clipped starts, early exits, both degree directions
+and malformed masks with valid checksums. They
+include repeated extreme labels in fragments
+with each of the three physical layout markers.
+A second check pairs actual placements chosen at
+different fees. Write W and Z for their range
+score and body bytes respectively. If F₁ < F₂,
+adding their two optimality inequalities gives
+Z₁ ≥ Z₂. Substituting back gives
+
+```text
+F₁(Z₁−Z₂) ≤ W₂−W₁ ≤ F₂(Z₁−Z₂).
+```
+
+The [receipt test](../bench/vldb/unified/adaptive/test_coalesced.py)
+checks both inequalities on every eligible build,
+before combining any cases or prices.
+
+The first standalone audit found that the
+residue planner initialized input scores itself
+and read a predecessor score while crossing
+layers. The layer type now owns both the seed
+and every matched and unmatched transition.
+The outer procedure asks for a complete period
+step, solves the interior and selects a terminal
+state. The isolated structural audit and Clippy
+then passed with no new exceptions. Repository
+deslop retained its one baseline finding.
+
+```text
+Before
+  planner → seed score cells
+          → read costs and transfer between residues
+  layer   → strict boundaries and list interiors
+
+After
+  planner → request one boundary step
+  layer   → seed or combine strict and equal paths
+          → solve list interiors
+  planner → compare complete placements
+```
+
+### Results on the fixed-owner controls
+
+Source `86c612c39e6b6bcdd8b0f218dc8e1763359381ab` produced
+[39 ledgers](../bench/vldb/unified/adaptive/evidence)
+using binary SHA-256
+`032ca41d683a4e1df7425c16c28bfa9ef37aa37347513eb535de5f9aa4d0437c`.
+There were 128 complete archive builds and
+two readers, each with 768 full scans and
+15,360 short requests. The raw ledgers matched
+their gzip round trips and replayed answers.
+Twenty overlapping zero-fee archives matched
+revision 46 by digest. For each build the
+same source, tree, projection policy and
+occurrence owners apply across prices.
+The two real inputs are training data. The
+skew and wide stress controls have a million
+rows each. File sizes here include the entire
+numeric index. A shared RDF dictionary is
+additional, unchanged across these arms.
+
+**No savings appeared on either real input or
+either million-row control.** At K = 128 and
+K = 256 the local owner decisions left zero
+profitable candidates even under the optimistic
+repeat bound. This is visible in the
+[training](../bench/vldb/unified/adaptive/evidence/coalesced-real-256-r4-v47.jsonl.gz),
+[skew](../bench/vldb/unified/adaptive/evidence/coalesced-skew-256-r4-v47.jsonl.gz)
+and [wide](../bench/vldb/unified/adaptive/evidence/coalesced-wide-256-r4-v47.jsonl.gz)
+receipts. No variant here supports a general
+storage or throughput claim.
+
+The smaller constructed inputs do separate the
+mechanisms. The numbers below use the occurrence
+arms. Each cell includes every strip. The last
+three columns in the second table sum the six
+full scans for the [same placement](../bench/vldb/unified/adaptive/evidence/coalesced-witness-128-u4-v47.jsonl.gz)
+before and after enabling links. Local read
+bytes count logical accesses. They do not
+estimate transferred cache lines or elapsed time.
+
+| Case | K | F | Literal archive | Pack after placement | Joint archive | Copies | Map bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Rounded](../bench/vldb/unified/adaptive/evidence/coalesced-rounded-30-r1-v47.jsonl.gz) | 30 | 1 | 375,744 | 375,744 | 371,376 | 1,092 | 4,368 |
+| [Pieces](../bench/vldb/unified/adaptive/evidence/coalesced-witness-128-r4-v47.jsonl.gz) | 128 | 4 | 177,188 | 177,188 | 175,140 | 3,328 | 4,096 |
+| Transposed | 128 | 4 | 177,188 | 177,188 | 175,140 | 3,328 | 4,096 |
+| Widely spaced subject IDs | 128 | 4 | 283,684 | 283,684 | 283,684 | 0 | 0 |
+| Consecutive subject IDs | 128 | 4 | 93,220 | 91,172 | 91,172 | 4,096 | 4,096 |
+
+| Case | Direct read bytes | Tournament updates | Inverse read bytes |
+|---|---:|---:|---:|
+| Rounded | 15,862,392 → 15,914,808 | 343,980 → 334,152 | 35,190,792 → 34,365,240 |
+| Pieces | 19,848,192 → 18,946,560 | 678,144 → 618,240 | 54,956,544 → 49,614,336 |
+| Transposed | 19,848,192 → 18,946,560 | 678,144 → 618,240 | 54,956,544 → 49,614,336 |
+| Widely spaced | 21,135,360 → 21,135,360 | 561,408 → 561,408 | 67,464,192 → 67,464,192 |
+| Consecutive | 18,674,688 → 17,187,840 | 646,656 → 572,928 | 48,445,440 → 49,127,424 |
+
+The short reads show an additional loss. Over
+the four K = 128 witnesses, including their
+unchanged repair controls, 354 of 960 direct
+requests consumed more local bytes and none
+consumed fewer. Their total rose from 603,000
+to 605,884. Inverse requests improved in
+240 cases and worsened in 114. The total fell
+from 11,412,702 to 10,617,414. Each linked
+reader still validates a whole part before
+returning a partial answer. At K = 30 only
+four direct short requests changed, each
+reading six additional bytes. A lower number
+of winner changes alone is insufficient to
+predict a lower total read count.
+
+For the first three rows the joint solver
+improved both the priced score and the stored
+length over [packing afterward](../bench/vldb/unified/adaptive/evidence/coalesced-witness-128-p4-v47.jsonl.gz).
+At fee one the K = 128 pieces and their
+transpose retain ordinary storage. The largest
+observed DP used 17 states with 6,860 requested
+bytes under the array accounting above.
+
+**Why the two ID spacings differ.** Each
+128-slot strip of the final two cases has
+112 distinct objects, 16 repeated adjacencies
+and 15-bit object values relative to its
+minimum. With subjects spaced by 2⁴⁰ the
+ordinary subject carrier costs 752 + 216 + 16
+bytes. Objects cost 240 + 752. After packing,
+objects would tie the incumbent at 216 + 16
++ 752. The old choice therefore exposes no
+repeated subject value. Consecutive subject
+IDs change those ordinary alternatives to
+112 + 216 + 16 and 240 + 0. The latter wins.
+Its linked body saves eight bytes per strip.
+This example motivates evaluating both
+orientations before selecting one.
+
+### Reproducing the placement and execution controls
+
+Use Bash with an empty output directory `$new`
+and a writable temporary directory `$scratch`.
+The two pilot dumps follow the earlier folder
+convention under `$registered_dumps`. Use
+`--replay` directly on a checked-in `.jsonl.gz`
+file to verify its recorded events.
+
+The 30-slot witness prices native subject scans
+at one and sets the remaining range prices to
+zero. The other packets price all four range
+counts equally at one. The `r` arm prices
+actual storage during placement. At zero fee
+it reproduces literal-only placement. The `p`
+control first optimizes ranges, then encodes
+runs only for strict byte savings. The `u`
+control uses exactly the selected order of the
+matching `r` arm and emits the ordinary body.
+An independent digest of the complete physical
+pair stream must match between `u` and `r`.
+The implied ranks, copy map and packed words
+are verified against the input before the
+temporary archive is retired.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel48"
+for k in 30 128 256
+do
+    modes=(r0 r1 p4 u4 r4)
+    prices=(1 1 1 1)
+    tags=(real skew wide)
+    if [ "$k" = 128 ]; then tags=(witness real skew wide); fi
+    if [ "$k" = 30 ]; then
+        modes=(r0 p1 u1 r1)
+        prices=(1 0 0 0)
+        tags=(rounded)
+    fi
+    for mode in "${modes[@]}"
+    do
+        for tag in "${tags[@]}"
+        do
+            packet=("$tag")
+            if [ "$tag" = real ]; then packet=(ontology citations); fi
+            if [ "$tag" = witness ]; then packet=(pieces transposed runslots compactids); fi
+            prefix="$new/coalesced-$tag-$k"
+            name="$prefix-$mode-v47.jsonl"
+            nice -n 15 python3 -B "$d/axis_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel48" --caps "$k" --cases "${packet[@]}" --prefix-prices "${prices[@]}" --run-mode "${mode:0:1}" --run-fee "${mode:1}"
+            python3 -B "$d/axis_panel.py" "$name" --replay
+            bases=()
+            if [ "$mode" = r1 ] || [ "$mode" = r4 ]; then bases=(r0); fi
+            if [ "$mode" = r4 ] || { [ "$mode" = r1 ] && [ "$k" = 30 ]; }; then
+                bases+=("p${mode:1}" "u${mode:1}")
+            fi
+            for base in "${bases[@]}"
+            do
+                python3 -B "$d/axis_panel.py" "$name" --replay --against "$prefix-$base-v47.jsonl"
+            done
+        done
+    done
+done
+```
