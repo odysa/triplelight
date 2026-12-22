@@ -4,7 +4,6 @@ import argparse
 import gzip
 import hashlib
 import json
-from itertools import islice
 from collections import Counter
 from fractions import Fraction
 from pathlib import Path
@@ -43,13 +42,24 @@ def generate():
                     yield encode(row)
 
 
-def prior_prefix():
-    with gzip.open(ROOT / "batch-scalar-incomplete.jsonl.gz", "rb") as fh:
-        partial = fh.read()
-    received = hashlib.sha256(partial).hexdigest()
-    prove(received == "4a282dafa92ad41eae9f9439200db1e9293f22b6a8ae07f0f72aa6b9d94baccd", "partial digest")
-    prove(partial == b"".join(islice(generate(), 271)), "changed prefix")
-    return received
+def preserved(lines):
+    """The first attempt stopped. The second appended a redundant null to every legal schedule."""
+    first = hashlib.sha256()
+    second = hashlib.sha256()
+    with gzip.open(ROOT / "batch-scalar-incomplete.jsonl.gz", "rb") as old:
+        with gzip.open(ROOT / "batch-scalar-extra-field.jsonl.gz", "rb") as extra:
+            for n, line in enumerate(lines, 1):
+                if n <= 271:
+                    prove(line == old.readline(), "changed prefix")
+                    first.update(line)
+                arm, key, row = json.loads(line)
+                expected = encode((arm, key, [*row, None])) if arm in ("coupled", "shift", "separated") else line
+                prove(expected == extra.readline(), "different second attempt")
+                second.update(expected)
+                yield line
+            prove(not old.read(1) and not extra.read(1), "missing records")
+    prove(first.hexdigest() == "4a282dafa92ad41eae9f9439200db1e9293f22b6a8ae07f0f72aa6b9d94baccd", "partial digest")
+    prove(second.hexdigest() == "16a9c9e52295742c302d5412b7b5b4c9eff2c1a7220b492f4b6caeef1942bc59", "second digest")
 
 
 def summarize(lines):
@@ -63,7 +73,7 @@ def summarize(lines):
     checks, counts, status = Counter(), Counter(), Counter()
     digest = hashlib.sha256()
     effects, strict, limits = {}, [], {}
-    for line in lines:
+    for line in preserved(lines):
         digest.update(line)
         arm, key, row = json.loads(line)
         label = "/".join(map(str, key[:3]))
@@ -79,9 +89,9 @@ def summarize(lines):
             prove(Fraction(row[0]) == TARGET, "shifted bound")
             checks["replies"] += row[1]
         elif arm in ("separated", "coupled", "shift", "forced"):
-            target, ref, aligned, old, observed, forced = row
-            prove((forced is not None) == (arm == "forced"), "missing forced control")
-            checks["direct_bills"] += 3 + int(aligned is not None) + int(forced is not None)
+            target, ref, aligned, old, observed, *forced = row
+            prove(len(forced) == int(arm == "forced"), "missing forced control")
+            checks["direct_bills"] += 3 + int(aligned is not None) + len(forced)
             if aligned:
                 checks["optimal" if total(ref) == total(aligned) else "costlier"] += 1
             compare(effects, f"k{key[1]}/{arm}/{key[-1]}", total(observed), total(old))
@@ -95,7 +105,7 @@ def summarize(lines):
         schema=1,
         ordered_sha256=digest.hexdigest(),
         previous=PREVIOUS,
-        retained_prefix=prior_prefix(),
+        retained_prefix=271,
         records=counts,
         checks=checks,
         minimax=status,
