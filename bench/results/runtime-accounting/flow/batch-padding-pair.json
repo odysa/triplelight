@@ -1,0 +1,28 @@
+{
+  "comparisons": {
+    "lower": 51,
+    "tied": 17
+  },
+  "delta": {
+    "observations": 68,
+    "original": 2640,
+    "reciprocal": -510
+  },
+  "examples": [
+    [
+      2,
+      45,
+      53,
+      48,
+      47
+    ],
+    [
+      16,
+      185,
+      249,
+      216,
+      201
+    ]
+  ],
+  "ordered_sha256": "6ed1bf40a27f654c28a5093c642541d6d378e4e5c7576f632180a7140bfb820d"
+}
