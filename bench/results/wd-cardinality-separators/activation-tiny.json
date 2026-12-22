@@ -1,0 +1,766 @@
+{
+  "assignment": {
+    "complete": 2081,
+    "enumerated": 15,
+    "labels": {
+      "depends": 16,
+      "entry": 2081,
+      "later": 952,
+      "none": 371,
+      "unsupported": 12
+    },
+    "positive": 2834
+  },
+  "assignment_sha256": "c1b564bc92496a80d720a65f02d11a7cb9ac7b0dd92b457ed55e1c0802ca75eb",
+  "duplicates": 107,
+  "fixture_sha256": "62df7793ba1e8f269949a46a011821ed51cf7426c831ad2375f9cd641b95c48a",
+  "format": "separator-activation-tiny-v1",
+  "memo_transitions": {
+    "movement": {
+      "equal/equal": 481,
+      "less/less": 461,
+      "mixed/less": 37,
+      "mixed/mixed": 283,
+      "mixed/more": 210,
+      "more/equal": 1,
+      "more/less": 36,
+      "more/mixed": 13,
+      "more/more": 1898,
+      "unpaired/unpaired": 12
+    },
+    "state": {
+      "absent/absent": 379,
+      "activated/activated": 2954,
+      "compiled_only/compiled_only": 87,
+      "unsupported/unsupported": 12
+    }
+  },
+  "reports": {
+    "collide": {
+      "all_facts_sha256": "2d9c6475b21fe875d48f659bb754bac4944981f8dd561623c0e76c1ff82f1f31",
+      "discrepancies": {},
+      "excluding_delayed": {
+        "assigned": 3425,
+        "assigned_counters": {
+          "single": {
+            "calls": 81904,
+            "fallbacks": 11805,
+            "folded": 27449,
+            "hits": 3757,
+            "plans": 29413,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 41382,
+            "visits": 61360
+          },
+          "split": {
+            "calls": 94183,
+            "fallbacks": 11770,
+            "folded": 22583,
+            "hits": 2206,
+            "plans": 33820,
+            "product_nodes": 4747,
+            "products": 9200,
+            "searches": 38739,
+            "visits": 51428
+          }
+        },
+        "common_changes": {
+          "calls": {
+            "decreased": 370,
+            "increased": 2403,
+            "largest_increases": [
+              [
+                151,
+                27
+              ],
+              [
+                62,
+                3410
+              ],
+              [
+                56,
+                151
+              ]
+            ]
+          },
+          "searches": {
+            "decreased": 816,
+            "increased": 141,
+            "largest_increases": [
+              [
+                18,
+                151
+              ],
+              [
+                12,
+                27
+              ],
+              [
+                8,
+                134
+              ]
+            ]
+          },
+          "visits": {
+            "decreased": 780,
+            "increased": 107,
+            "largest_increases": [
+              [
+                32,
+                98
+              ],
+              [
+                21,
+                27
+              ],
+              [
+                18,
+                151
+              ]
+            ]
+          }
+        },
+        "common_counters": {
+          "single": {
+            "calls": 81904,
+            "fallbacks": 11805,
+            "folded": 27449,
+            "hits": 3757,
+            "plans": 29413,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 41382,
+            "visits": 61360
+          },
+          "split": {
+            "calls": 94183,
+            "fallbacks": 11770,
+            "folded": 22583,
+            "hits": 2206,
+            "plans": 33820,
+            "product_nodes": 4747,
+            "products": 9200,
+            "searches": 38739,
+            "visits": 51428
+          }
+        },
+        "jointly_exact": 3413,
+        "label": {
+          "depends": 16,
+          "entry": 2081,
+          "later": 946,
+          "none": 370,
+          "unsupported": 12
+        },
+        "movement": {
+          "equal": 481,
+          "less": 528,
+          "mixed": 296,
+          "more": 2108,
+          "unpaired": 12
+        },
+        "movement_by_state": {
+          "absent/equal": 378,
+          "activated/equal": 16,
+          "activated/less": 528,
+          "activated/mixed": 296,
+          "activated/more": 2108,
+          "compiled_only/equal": 87,
+          "unsupported/unpaired": 12
+        },
+        "outcomes": {
+          "algebra/algebra": 3,
+          "blank_pattern/blank_pattern": 1,
+          "count/count": 3413,
+          "empty_arm/empty_arm": 1,
+          "path/path": 1,
+          "predicate_join/predicate_join": 4,
+          "projection/projection": 1,
+          "width/width": 1
+        },
+        "prediction_observed": {
+          "depends/absent": 8,
+          "depends/activated": 6,
+          "depends/compiled_only": 2,
+          "entry/activated": 2081,
+          "later/activated": 861,
+          "later/compiled_only": 85,
+          "none/absent": 370,
+          "unsupported/unsupported": 12
+        },
+        "state": {
+          "absent": 378,
+          "activated": 2948,
+          "compiled_only": 87,
+          "unsupported": 12
+        }
+      },
+      "full": {
+        "assigned": 3432,
+        "assigned_counters": {
+          "single": {
+            "calls": 409585,
+            "fallbacks": 48214,
+            "folded": 282312,
+            "hits": 3757,
+            "plans": 30909,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 157958,
+            "visits": 345346
+          },
+          "split": {
+            "calls": 94603,
+            "fallbacks": 11798,
+            "folded": 22779,
+            "hits": 2206,
+            "plans": 34023,
+            "product_nodes": 4768,
+            "products": 9221,
+            "searches": 38921,
+            "visits": 51743
+          }
+        },
+        "common_changes": {
+          "calls": {
+            "decreased": 376,
+            "increased": 2403,
+            "largest_increases": [
+              [
+                151,
+                27
+              ],
+              [
+                62,
+                3410
+              ],
+              [
+                56,
+                151
+              ]
+            ]
+          },
+          "searches": {
+            "decreased": 822,
+            "increased": 141,
+            "largest_increases": [
+              [
+                18,
+                151
+              ],
+              [
+                12,
+                27
+              ],
+              [
+                8,
+                134
+              ]
+            ]
+          },
+          "visits": {
+            "decreased": 786,
+            "increased": 107,
+            "largest_increases": [
+              [
+                32,
+                98
+              ],
+              [
+                21,
+                27
+              ],
+              [
+                18,
+                151
+              ]
+            ]
+          }
+        },
+        "common_counters": {
+          "single": {
+            "calls": 409585,
+            "fallbacks": 48214,
+            "folded": 282312,
+            "hits": 3757,
+            "plans": 30909,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 157958,
+            "visits": 345346
+          },
+          "split": {
+            "calls": 94603,
+            "fallbacks": 11798,
+            "folded": 22779,
+            "hits": 2206,
+            "plans": 34023,
+            "product_nodes": 4768,
+            "products": 9221,
+            "searches": 38921,
+            "visits": 51743
+          }
+        },
+        "jointly_exact": 3420,
+        "label": {
+          "depends": 16,
+          "entry": 2081,
+          "later": 952,
+          "none": 371,
+          "unsupported": 12
+        },
+        "movement": {
+          "equal": 482,
+          "less": 534,
+          "mixed": 296,
+          "more": 2108,
+          "unpaired": 12
+        },
+        "movement_by_state": {
+          "absent/equal": 379,
+          "activated/equal": 16,
+          "activated/less": 534,
+          "activated/mixed": 296,
+          "activated/more": 2108,
+          "compiled_only/equal": 87,
+          "unsupported/unpaired": 12
+        },
+        "outcomes": {
+          "algebra/algebra": 3,
+          "blank_pattern/blank_pattern": 1,
+          "count/count": 3420,
+          "empty_arm/empty_arm": 1,
+          "path/path": 1,
+          "predicate_join/predicate_join": 4,
+          "projection/projection": 1,
+          "width/width": 1
+        },
+        "prediction_observed": {
+          "depends/absent": 8,
+          "depends/activated": 6,
+          "depends/compiled_only": 2,
+          "entry/activated": 2081,
+          "later/activated": 867,
+          "later/compiled_only": 85,
+          "none/absent": 371,
+          "unsupported/unsupported": 12
+        },
+        "state": {
+          "absent": 379,
+          "activated": 2954,
+          "compiled_only": 87,
+          "unsupported": 12
+        }
+      }
+    },
+    "fixture": {
+      "all_facts_sha256": "936345a30f25cc527e0e349d5fa13cd0f3675e28f8c8abf66e77993849857ac3",
+      "discrepancies": {},
+      "excluding_delayed": {
+        "assigned": 3425,
+        "assigned_counters": {
+          "single": {
+            "calls": 75384,
+            "fallbacks": 10394,
+            "folded": 25103,
+            "hits": 6331,
+            "plans": 29413,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 38813,
+            "visits": 58264
+          },
+          "split": {
+            "calls": 86093,
+            "fallbacks": 9753,
+            "folded": 20486,
+            "hits": 5937,
+            "plans": 33820,
+            "product_nodes": 4747,
+            "products": 9032,
+            "searches": 35636,
+            "visits": 49077
+          }
+        },
+        "common_changes": {
+          "calls": {
+            "decreased": 322,
+            "increased": 2477,
+            "largest_increases": [
+              [
+                135,
+                27
+              ],
+              [
+                62,
+                3410
+              ],
+              [
+                56,
+                151
+              ]
+            ]
+          },
+          "searches": {
+            "decreased": 978,
+            "increased": 83,
+            "largest_increases": [
+              [
+                14,
+                151
+              ],
+              [
+                8,
+                27
+              ],
+              [
+                8,
+                134
+              ]
+            ]
+          },
+          "visits": {
+            "decreased": 934,
+            "increased": 78,
+            "largest_increases": [
+              [
+                28,
+                98
+              ],
+              [
+                21,
+                27
+              ],
+              [
+                18,
+                151
+              ]
+            ]
+          }
+        },
+        "common_counters": {
+          "single": {
+            "calls": 75384,
+            "fallbacks": 10394,
+            "folded": 25103,
+            "hits": 6331,
+            "plans": 29413,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 38813,
+            "visits": 58264
+          },
+          "split": {
+            "calls": 86093,
+            "fallbacks": 9753,
+            "folded": 20486,
+            "hits": 5937,
+            "plans": 33820,
+            "product_nodes": 4747,
+            "products": 9032,
+            "searches": 35636,
+            "visits": 49077
+          }
+        },
+        "jointly_exact": 3413,
+        "label": {
+          "depends": 16,
+          "entry": 2081,
+          "later": 946,
+          "none": 370,
+          "unsupported": 12
+        },
+        "movement": {
+          "equal": 480,
+          "less": 455,
+          "mixed": 530,
+          "more": 1948,
+          "unpaired": 12
+        },
+        "movement_by_state": {
+          "absent/equal": 378,
+          "activated/equal": 15,
+          "activated/less": 455,
+          "activated/mixed": 530,
+          "activated/more": 1948,
+          "compiled_only/equal": 87,
+          "unsupported/unpaired": 12
+        },
+        "outcomes": {
+          "algebra/algebra": 3,
+          "blank_pattern/blank_pattern": 1,
+          "count/count": 3413,
+          "empty_arm/empty_arm": 1,
+          "path/path": 1,
+          "predicate_join/predicate_join": 4,
+          "projection/projection": 1,
+          "width/width": 1
+        },
+        "prediction_observed": {
+          "depends/absent": 8,
+          "depends/activated": 6,
+          "depends/compiled_only": 2,
+          "entry/activated": 2081,
+          "later/activated": 861,
+          "later/compiled_only": 85,
+          "none/absent": 370,
+          "unsupported/unsupported": 12
+        },
+        "state": {
+          "absent": 378,
+          "activated": 2948,
+          "compiled_only": 87,
+          "unsupported": 12
+        }
+      },
+      "full": {
+        "assigned": 3432,
+        "assigned_counters": {
+          "single": {
+            "calls": 315945,
+            "fallbacks": 35913,
+            "folded": 203736,
+            "hits": 28147,
+            "plans": 30909,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 122719,
+            "visits": 266020
+          },
+          "split": {
+            "calls": 86513,
+            "fallbacks": 9781,
+            "folded": 20682,
+            "hits": 5937,
+            "plans": 34023,
+            "product_nodes": 4768,
+            "products": 9053,
+            "searches": 35818,
+            "visits": 49392
+          }
+        },
+        "common_changes": {
+          "calls": {
+            "decreased": 328,
+            "increased": 2477,
+            "largest_increases": [
+              [
+                135,
+                27
+              ],
+              [
+                62,
+                3410
+              ],
+              [
+                56,
+                151
+              ]
+            ]
+          },
+          "searches": {
+            "decreased": 984,
+            "increased": 83,
+            "largest_increases": [
+              [
+                14,
+                151
+              ],
+              [
+                8,
+                27
+              ],
+              [
+                8,
+                134
+              ]
+            ]
+          },
+          "visits": {
+            "decreased": 940,
+            "increased": 78,
+            "largest_increases": [
+              [
+                28,
+                98
+              ],
+              [
+                21,
+                27
+              ],
+              [
+                18,
+                151
+              ]
+            ]
+          }
+        },
+        "common_counters": {
+          "single": {
+            "calls": 315945,
+            "fallbacks": 35913,
+            "folded": 203736,
+            "hits": 28147,
+            "plans": 30909,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 122719,
+            "visits": 266020
+          },
+          "split": {
+            "calls": 86513,
+            "fallbacks": 9781,
+            "folded": 20682,
+            "hits": 5937,
+            "plans": 34023,
+            "product_nodes": 4768,
+            "products": 9053,
+            "searches": 35818,
+            "visits": 49392
+          }
+        },
+        "jointly_exact": 3420,
+        "label": {
+          "depends": 16,
+          "entry": 2081,
+          "later": 952,
+          "none": 371,
+          "unsupported": 12
+        },
+        "movement": {
+          "equal": 481,
+          "less": 461,
+          "mixed": 530,
+          "more": 1948,
+          "unpaired": 12
+        },
+        "movement_by_state": {
+          "absent/equal": 379,
+          "activated/equal": 15,
+          "activated/less": 461,
+          "activated/mixed": 530,
+          "activated/more": 1948,
+          "compiled_only/equal": 87,
+          "unsupported/unpaired": 12
+        },
+        "outcomes": {
+          "algebra/algebra": 3,
+          "blank_pattern/blank_pattern": 1,
+          "count/count": 3420,
+          "empty_arm/empty_arm": 1,
+          "path/path": 1,
+          "predicate_join/predicate_join": 4,
+          "projection/projection": 1,
+          "width/width": 1
+        },
+        "prediction_observed": {
+          "depends/absent": 8,
+          "depends/activated": 6,
+          "depends/compiled_only": 2,
+          "entry/activated": 2081,
+          "later/activated": 867,
+          "later/compiled_only": 85,
+          "none/absent": 371,
+          "unsupported/unsupported": 12
+        },
+        "state": {
+          "absent": 379,
+          "activated": 2954,
+          "compiled_only": 87,
+          "unsupported": 12
+        }
+      }
+    }
+  },
+  "syntax": {
+    "algebra": 3,
+    "blank_pattern": 1,
+    "empty_arm": 1,
+    "parsed": 3420,
+    "path": 1,
+    "predicate_join": 4,
+    "projection": 1,
+    "width": 1
+  },
+  "witness": {
+    "degrees": [
+      [
+        1,
+        1
+      ],
+      [
+        4,
+        2
+      ]
+    ],
+    "observations": {
+      "collide": {
+        "single": {
+          "activity": {
+            "calls": 28,
+            "fallbacks": 0,
+            "folded": 14,
+            "hits": 0,
+            "plans": 7,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 17,
+            "visits": 21
+          },
+          "size": 9,
+          "status": "count"
+        },
+        "split": {
+          "activity": {
+            "calls": 26,
+            "fallbacks": 0,
+            "folded": 8,
+            "hits": 0,
+            "plans": 8,
+            "product_nodes": 1,
+            "products": 2,
+            "searches": 14,
+            "visits": 15
+          },
+          "size": 9,
+          "status": "count"
+        }
+      },
+      "fixture": {
+        "single": {
+          "activity": {
+            "calls": 22,
+            "fallbacks": 0,
+            "folded": 8,
+            "hits": 3,
+            "plans": 7,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 14,
+            "visits": 15
+          },
+          "size": 9,
+          "status": "count"
+        },
+        "split": {
+          "activity": {
+            "calls": 26,
+            "fallbacks": 0,
+            "folded": 8,
+            "hits": 0,
+            "plans": 8,
+            "product_nodes": 1,
+            "products": 2,
+            "searches": 14,
+            "visits": 15
+          },
+          "size": 9,
+          "status": "count"
+        }
+      }
+    },
+    "ordinal": 427,
+    "sha256": "5b46e1f6634271f3737e009b24e7c2edb73e69a8625b71a2cc06d1f6c75399b3"
+  }
+}

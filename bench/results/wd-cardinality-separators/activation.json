@@ -1,0 +1,1596 @@
+{
+  "assignment_sha256": "2e0f8703273d8dc3947a3b5629fd2558d17db816bd09df57af3da121b1eeb960",
+  "assignments": [
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "unsupported",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "depends",
+      "orders": 3,
+      "productive_orders": 2,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 1,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 1,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "depends",
+      "orders": 13,
+      "productive_orders": 9,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "unsupported",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "depends",
+      "orders": 13,
+      "productive_orders": 4,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "none",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": false
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "entry",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": true,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    },
+    {
+      "label": "later",
+      "orders": 0,
+      "productive_orders": 0,
+      "required_if_complete": false,
+      "required_if_positive": true
+    }
+  ],
+  "format": "separator-activation-v1",
+  "groups": {
+    "assignment": {
+      "complete": 59,
+      "enumerated": 5,
+      "labels": {
+        "depends": 3,
+        "entry": 59,
+        "later": 115,
+        "none": 41,
+        "unsupported": 2
+      },
+      "positive": 172
+    },
+    "comparison": {
+      "complete": 10,
+      "enumerated": 1,
+      "labels": {
+        "depends": 1,
+        "entry": 10,
+        "later": 18,
+        "none": 25,
+        "unsupported": 1
+      },
+      "positive": 28
+    },
+    "controls": {
+      "complete": 2,
+      "enumerated": 0,
+      "labels": {
+        "entry": 2,
+        "later": 3,
+        "none": 8,
+        "unsupported": 1
+      },
+      "positive": 5
+    },
+    "focus": {
+      "complete": 49,
+      "enumerated": 4,
+      "labels": {
+        "depends": 2,
+        "entry": 49,
+        "later": 97,
+        "none": 16,
+        "unsupported": 1
+      },
+      "positive": 144
+    }
+  },
+  "registered": "bb46e084c194a9fa4b6a657d28db3e3be527082043f86272df9bdc9bb3a56f89"
+}
