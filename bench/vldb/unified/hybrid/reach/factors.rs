@@ -180,7 +180,7 @@ impl<const J: bool> Navigator<'_, J> {
             }
             let width = demand.left.len().max(demand.right.len());
             stats.selection.largest_axis = width;
-            use Guard::{Clipped, Combined, Dynamic, Finger, Leaders, Narrow, Small};
+            use Guard::{Clipped, Combined, Dynamic, Finger, Leaders, Narrow, Safe, Small};
             let mode = self
                 .guard
                 .expect("selected product requires an explicit policy");
@@ -190,6 +190,7 @@ impl<const J: bool> Navigator<'_, J> {
                 Dynamic
                     | Finger
                     | Clipped
+                    | Safe
                     | Small
                     | Guard::Implicit
                     | Guard::Borrowed
@@ -213,7 +214,7 @@ impl<const J: bool> Navigator<'_, J> {
                 (Guard::Implicit, 65..=128) => Product::evaluate::<J, Implicit<Lanes>>,
                 (Small, 0..=16) => Product::evaluate::<J, Mask<true, u16>>,
                 (Guard::Mask, _) if fits => Product::evaluate::<J, Mask<false>>,
-                (Leaders | Dynamic | Finger | Clipped | Small, _) if fits => {
+                (Leaders | Dynamic | Finger | Clipped | Safe | Small, _) if fits => {
                     Product::evaluate::<J, Mask<true>>
                 }
                 (Narrow | Combined, _) => Product::evaluate::<J, Horizon<true>>,

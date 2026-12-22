@@ -1,6 +1,6 @@
 use super::*;
 
-const ARMS: [Guard; 12] = [
+const ARMS: [Guard; 13] = [
     Guard::Narrow,
     Guard::Fold,
     Guard::Combined,
@@ -9,6 +9,7 @@ const ARMS: [Guard; 12] = [
     Guard::Dynamic,
     Guard::Finger,
     Guard::Clipped,
+    Guard::Safe,
     Guard::Small,
     Guard::Implicit,
     Guard::Borrowed,
@@ -118,6 +119,7 @@ fn an_unreachable_overflow_must_not_disappear_in_the_skipped_suffix() {
         Guard::Dynamic,
         Guard::Finger,
         Guard::Clipped,
+        Guard::Safe,
         Guard::Small,
         Guard::Implicit,
         Guard::Borrowed,
@@ -180,6 +182,7 @@ fn rank_127_and_a_wide_opposite_factor() {
                     Guard::Dynamic,
                     Guard::Finger,
                     Guard::Clipped,
+                    Guard::Safe,
                     Guard::Small,
                     Guard::Implicit,
                     Guard::Borrowed,
@@ -231,6 +234,7 @@ fn alias_of_an_unrelated_owner_must_cross_a_demanded_threshold() {
         Guard::Dynamic,
         Guard::Finger,
         Guard::Clipped,
+        Guard::Safe,
         Guard::Small,
         Guard::Implicit,
         Guard::Borrowed,
@@ -262,6 +266,7 @@ fn two_terms_fit_the_last_owner_without_sharing_a_cut() {
             Guard::Dynamic,
             Guard::Finger,
             Guard::Clipped,
+            Guard::Safe,
             Guard::Small,
             Guard::Implicit,
             Guard::Borrowed,

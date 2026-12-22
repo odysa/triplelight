@@ -108,6 +108,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("dynamic") => Some(Guard::Dynamic),
         Some("finger") => Some(Guard::Finger),
         Some("clipped") => Some(Guard::Clipped),
+        Some("safe") => Some(Guard::Safe),
         Some("small") => Some(Guard::Small),
         Some("implicit") => Some(Guard::Implicit),
         Some("borrowed") => Some(Guard::Borrowed),
@@ -187,6 +188,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         | Guard::Dynamic
                         | Guard::Finger
                         | Guard::Clipped
+                        | Guard::Safe
                         | Guard::Small
                         | Guard::Implicit
                         | Guard::Borrowed
@@ -208,6 +210,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         Guard::Dynamic
                             | Guard::Finger
                             | Guard::Clipped
+                            | Guard::Safe
                             | Guard::Small
                             | Guard::Implicit
                             | Guard::Borrowed
@@ -215,6 +218,13 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     )
                 ) {
                     let a = &s.lookup;
+                    if guard == Some(Guard::Safe) {
+                        let (bytes, roots, nodes) = a.schedule();
+                        out["decision_table"] = json!({
+                            "bytes":bytes, "roots":roots, "nodes":nodes,
+                            "logical_bytes": 2 * u128::from(roots) + 5 * u128::from(nodes)
+                        });
+                    }
                     out["lookup"] = json!({
                         "setup_comparisons":a.setup_comparisons,"setup_moves":a.setup_moves,
                         "slot_bytes":a.slot_bytes,"owner_slots":a.owner_slots,
@@ -235,6 +245,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         | Guard::Dynamic
                         | Guard::Finger
                         | Guard::Clipped
+                        | Guard::Safe
                         | Guard::Small
                         | Guard::Implicit
                         | Guard::Borrowed

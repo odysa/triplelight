@@ -60,6 +60,7 @@ impl<'a> Fold<'a> {
                         | Guard::Dynamic
                         | Guard::Finger
                         | Guard::Clipped
+                        | Guard::Safe
                         | Guard::Small
                         | Guard::Implicit
                         | Guard::Borrowed

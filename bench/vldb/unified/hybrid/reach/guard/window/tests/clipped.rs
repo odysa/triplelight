@@ -5,7 +5,16 @@ fn take(f: &Factor, seen: u128, start: u8, id: u64, mode: Guard) -> (Option<usiz
     w.next = if mode == Guard::Dynamic { 0 } else { start };
     let mut bill = Lookup::default();
     let rank = w.find(f.roster(), seen, id, &mut bill);
-    (rank, w.next, bill.comparisons + bill.probes)
+    let cost = bill.comparisons + bill.probes;
+    if mode == Guard::Safe {
+        let (bytes, roots, nodes) = bill.schedule();
+        assert_eq!(bytes, 88_977);
+        let live = (!seen & (u128::MAX >> (128 - f.roster().len())))
+            & u128::MAX.checked_shl(start.into()).unwrap_or(0);
+        assert_eq!(roots, u64::from(live.count_ones() > 2));
+        assert_eq!(nodes, if roots == 0 { 0 } else { cost });
+    }
+    (rank, w.next, cost)
 }
 
 #[test]
@@ -30,11 +39,14 @@ fn check(f: &Factor, seen: u128, start: u8) {
     for id in 2 * u64::from(start)..=2 * n {
         let expect = (id % 2 == 1 && seen & (1 << (id / 2)) == 0).then_some((id / 2) as usize);
         let (old, _, limit) = take(f, seen, start, id, Guard::Dynamic);
-        let (finger, next, _) = take(f, seen, start, id, Guard::Finger);
+        let (finger, next, suffix) = take(f, seen, start, id, Guard::Finger);
         let (rank, cut, cost) = take(f, seen, start, id, Guard::Clipped);
         assert_eq!((old, finger, rank), (expect, expect, expect));
         assert_eq!(cut, next);
         assert!(cost <= limit);
+        let (scheduled, from, dag) = take(f, seen, start, id, Guard::Safe);
+        assert_eq!((scheduled, from), (finger, next));
+        assert!(dag <= limit && dag <= suffix + 2);
     }
 }
 
