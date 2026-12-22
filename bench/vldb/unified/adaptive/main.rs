@@ -9,10 +9,84 @@ use contract::{Index, Work, ORDERS};
 fn main() {
     let rows = [[0, 0, u64::MAX], [0, 0, u64::MAX], [1, 0, 3], [1, 1, 4]];
     let pure = [[0, 0, 0], [0, 0, 7], [1, 0, u64::MAX]];
-    let proposal = adaptive::Projection::prepare(&pure).unwrap();
+    let proposal = adaptive::Projection::prepare(&pure, adaptive::Strategy::Occurrences).unwrap();
     assert_eq!(proposal.offer(1).0, [0, 7, u64::MAX]);
     let local = proposal.finish(Some(1));
     assert_eq!(local.count(ORDERS[0], &[1, 0, 2], &mut Work::default()), 1);
+    // A pattern without a profitable repair must keep its exact image.
+    let [plain, priced, weighted, joint, late, unpacked, minimum, maximal, held] = [
+        adaptive::Strategy::Occurrences,
+        adaptive::Strategy::Turned(256),
+        adaptive::Strategy::Prefixes {
+            prices: [1; 4],
+            cyclic_only: false,
+        },
+        adaptive::Strategy::Coalesced {
+            prices: [1; 4],
+            fee: 1,
+            mode: adaptive::Coalescing::Joint,
+        },
+        adaptive::Strategy::Coalesced {
+            prices: [1; 4],
+            fee: 1,
+            mode: adaptive::Coalescing::AfterPlacement,
+        },
+        adaptive::Strategy::Coalesced {
+            prices: [1; 4],
+            fee: 1,
+            mode: adaptive::Coalescing::Unpacked,
+        },
+        adaptive::Strategy::Minimum {
+            prices: [1; 4],
+            policy: adaptive::Compression::MinBytes,
+        },
+        adaptive::Strategy::Minimum {
+            prices: [1; 4],
+            policy: adaptive::Compression::MaxRepeats,
+        },
+        adaptive::Strategy::Minimum {
+            prices: [1; 4],
+            policy: adaptive::Compression::KeepOwner,
+        },
+    ]
+    .map(|strategy| {
+        let policy = adaptive::Policy {
+            strategy,
+            ..Default::default()
+        };
+        let candidate = Relation::with_policy(&pure, policy, |_, _, _| 1);
+        assert_eq!(candidate.count(ORDERS[0], &[1], &mut Work::default()), 1);
+        let mut image = Vec::new();
+        candidate.write(&mut image).unwrap();
+        image
+    });
+    assert_eq!(plain, priced);
+    assert_eq!(plain, weighted);
+    assert_eq!(plain, joint);
+    assert_eq!(plain, late);
+    assert_eq!(plain, unpacked);
+    assert_eq!(plain, minimum);
+    assert_eq!(plain, maximal);
+    assert_eq!(plain, held);
+    for policy in [
+        adaptive::Compression::PrivateLabels,
+        adaptive::Compression::PrivateEvents,
+        adaptive::Compression::PrivateBoth,
+    ] {
+        let local = adaptive::Policy {
+            strategy: adaptive::Strategy::Minimum {
+                prices: [1; 4],
+                policy,
+            },
+            ..Default::default()
+        };
+        let candidate = Relation::with_policy(&pure, local, |_, _, _| 1);
+        let mut image = vec![];
+        candidate.write(&mut image).unwrap();
+        assert!(image.len() <= minimum.len());
+        let reopened = Relation::open(&image).unwrap();
+        assert_eq!(reopened.count(ORDERS[0], &[0], &mut Work::default()), 2);
+    }
     let relation = Relation::build(&rows);
     let mut bytes = Vec::new();
     relation.write(&mut bytes).unwrap();
@@ -22,6 +96,7 @@ fn main() {
         adaptive::RunOrder::Rotated,
         adaptive::RunOrder::Minimum,
         adaptive::RunOrder::Forward,
+        adaptive::RunOrder::Physical,
     ] {
         let mut suffix = Vec::new();
         adaptive::OrderedRequest::new(ORDERS[0], &[], 0, None, Some([0, 0, u64::MAX]))
@@ -41,15 +116,25 @@ fn main() {
             .unwrap();
         assert_eq!(suffix, rows[2..]);
     }
-    let mut native = adaptive::Natural::default();
-    let margins = Relation::natural_degrees(
-        &bytes,
-        [Some((0, false)), Some((0, true))],
-        &mut Work::default(),
-        &mut native,
-    )
-    .unwrap();
-    assert_eq!(margins, [vec![(0, 1), (1, 1)], vec![(3, 1), (u64::MAX, 1)]]);
+    for grouping in [
+        adaptive::Grouping::Runs,
+        adaptive::Grouping::Histogram,
+        adaptive::Grouping::Static,
+        adaptive::Grouping::Adaptive,
+    ] {
+        let mut native = adaptive::Natural {
+            grouping,
+            ..Default::default()
+        };
+        let margins = Relation::natural_degrees(
+            &bytes,
+            [Some((0, false)), Some((0, true))],
+            &mut Work::default(),
+            &mut native,
+        )
+        .unwrap();
+        assert_eq!(margins, [vec![(0, 1), (1, 1)], vec![(3, 1), (u64::MAX, 1)]]);
+    }
     let mut work = Work::default();
     println!(
         "{} metered={} bytes={:?}",

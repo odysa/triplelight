@@ -1,6 +1,7 @@
 //! Select the smallest head of each maximal nondecreasing stretch.
 //! Only one offset per live stretch is cached. No position permutation.
-use super::{guard, Occurrences, Work};
+use super::{guard, Work};
+use crate::adaptive::packed::axis::{Occurrences, Slot};
 use std::io;
 
 const EMPTY: u16 = u16::MAX;
@@ -13,6 +14,7 @@ const EMPTY: u16 = u16::MAX;
 struct Head {
     value: u64,
     slot: u8,
+    literal: u8,
     last: u8,
     owner: u8,
     skips: [[u8; 2]; 2],
@@ -23,9 +25,17 @@ impl Head {
         Self {
             value,
             slot: at as u8,
+            literal: at as u8,
             last: at as u8,
             owner: owner as u8,
             skips: [[u8::MAX, 0]; 2],
+        }
+    }
+
+    fn from_slot(slot: &Slot) -> Self {
+        Self {
+            literal: slot.literal,
+            ..Self::new(slot.index, slot.owner, slot.value)
         }
     }
 
@@ -48,9 +58,18 @@ impl Head {
     }
 }
 
+mod native;
+pub(super) use native::Native;
 mod planner;
 pub(super) use planner::Planner;
 pub(crate) use planner::RunOrder;
+
+#[derive(PartialEq)]
+pub(super) enum Advance {
+    Retired,
+    Literal,
+    Copy,
+}
 
 #[derive(Default)]
 pub(super) struct Merge {
@@ -71,6 +90,18 @@ impl Merge {
         self.jumps |= jumps > 0;
         self.heads.push(head);
         (length, jumps)
+    }
+
+    /// Adjacent ranges are contiguous in native order even across
+    /// a fall in the carrier value when the owner has advanced.
+    fn native(&mut self, head: Head) {
+        if let Some(last) = self.heads.last_mut() {
+            if usize::from(last.last) + 1 == usize::from(head.slot) {
+                last.last = head.last;
+                return;
+            }
+        }
+        self.heads.push(head);
     }
 
     /// A split changes two adjacent end positions. A closure retires
@@ -105,11 +136,12 @@ impl Merge {
         Ok(((count + 1) as u64, span, jumps))
     }
 
-    pub(super) fn start(&mut self, at: usize, n: usize, value: u64) {
+    pub(super) fn start(&mut self, slot: &Slot, n: usize) {
+        let at = slot.index;
         if let Some(last) = self.heads.last_mut() {
             last.last = (at - 1) as u8;
         }
-        let mut head = Head::new(at, 0, value);
+        let mut head = Head::from_slot(slot);
         head.last = (n - 1) as u8;
         self.heads.push(head);
     }
@@ -139,19 +171,14 @@ impl Merge {
 
     /// The intersection with one nondecreasing stretch is contiguous.
     /// During validation extend its last slot or start a new head.
-    pub(super) fn accept(
-        &mut self,
-        at: usize,
-        owner: usize,
-        value: u64,
-        continuing: bool,
-    ) -> io::Result<()> {
+    pub(super) fn accept(&mut self, slot: &Slot, continuing: bool) -> io::Result<()> {
+        let at = slot.index;
         if continuing {
             let last = self.heads.last_mut().unwrap();
             guard(usize::from(last.last) + 1 == at)?;
             last.last = at as u8;
         } else {
-            self.heads.push(Head::new(at, owner, value));
+            self.heads.push(Head::from_slot(slot));
         }
         Ok(())
     }
@@ -186,7 +213,7 @@ impl Merge {
         column: &Occurrences,
         advance: impl FnOnce(usize, Option<usize>, bool) -> (usize, usize),
         w: &mut Work,
-    ) -> Option<(u64, usize, bool)> {
+    ) -> Option<(u64, usize, Advance)> {
         let transposed = !self.tree.is_empty();
         let r = self.heads.len();
         let j = if transposed {
@@ -196,14 +223,20 @@ impl Merge {
         };
         let head = self.heads.get_mut(j)?;
         let item = (head.value, usize::from(head.owner));
-        let refill = head.slot < head.last;
-        if refill {
+        let mut outcome = Advance::Retired;
+        if head.slot < head.last {
             let skip = if self.jumps { head.skip() } else { None };
             let (next, ends) = advance(usize::from(head.slot), skip, self.jumps);
             debug_assert!(next > usize::from(head.slot) && next <= usize::from(head.last));
             head.owner += ends as u8;
             head.slot = next as u8;
-            head.value = column.offset(next, w);
+            let Some(value) = column.refill(next, &mut head.literal, w) else {
+                // The winner key (offset,run) did not change. Every
+                // other head is untouched, so all cached winners stand.
+                return Some((item.0, item.1, Advance::Copy));
+            };
+            head.value = value;
+            outcome = Advance::Literal;
         } else if transposed {
             self.tree[r + j] = EMPTY;
         } else {
@@ -216,7 +249,7 @@ impl Merge {
                 i /= 2;
             }
         }
-        Some((item.0, item.1, refill))
+        Some((item.0, item.1, outcome))
     }
 
     pub(super) fn finish(
@@ -226,11 +259,13 @@ impl Merge {
         out: &mut Vec<(u64, u64)>,
         w: &mut Work,
         usage: &mut super::Natural,
-    ) -> io::Result<()> {
+    ) -> io::Result<u64> {
         let r = self.prepare(true);
         guard(r > 0)?;
         let mut emitted = 0u64;
-        while let Some((value, _, _)) = self.next(column, |i, _, _| (i + 1, 0), w) {
+        let mut copies = 0;
+        while let Some((value, _, step)) = self.next(column, |i, _, _| (i + 1, 0), w) {
+            copies += u64::from(step == Advance::Copy);
             let id = base + value;
             if let Some((_, mass)) = out.last_mut().filter(|p| p.0 == id) {
                 *mass += 1;
@@ -239,18 +274,27 @@ impl Merge {
             }
             emitted += 1;
         }
-        let peak = self.memory();
-        usage.peak_bytes = usage.peak_bytes.max(peak as u64);
         usage.active_runs += r as u64;
-        usage.refills += emitted - r as u64;
+        let refills = emitted - r as u64;
+        usage.refills += refills;
+        usage.copies += copies;
+        if column.link_bytes() > 0 {
+            usage.literal_reads += refills - copies;
+            usage.cache_reads += refills - copies;
+        }
         usage.keys += out.len() as u64;
         usage.matches += self.matches;
         usage.duels += self.duels;
         // One winner ID and one root index per output occurrence.
         // Charge both child indices per match and two keys per duel.
         usage.cache_reads += 10 * emitted + 4 * self.matches + 16 * self.duels;
-        w.sorted += emitted * u64::from(r > 1);
+        w.sorted += (emitted - copies) * u64::from(r > 1);
         w.buffered += emitted + 2 * r as u64 - 1;
-        Ok(())
+        Ok(self.memory() as u64)
     }
+}
+
+#[test]
+fn one_byte_literal_cursor_fits_the_existing_head() {
+    assert_eq!(size_of::<Head>(), 16);
 }

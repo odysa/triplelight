@@ -776,7 +776,7 @@ fn projection_credit_matches_all_three_independent_builds() {
         };
         let local = value(rows);
         for side in [None, Some(0), Some(1)] {
-            let plan = Projection::prepare(rows).unwrap();
+            let plan = Projection::prepare(rows, Strategy::Occurrences).unwrap();
             let mut expected = rows.to_vec();
             let mut credit = 0;
             if let Some(j) = side {
@@ -825,7 +825,97 @@ fn projection_credit_matches_all_three_independent_builds() {
         }
     }
     assert_eq!(changed, [true, true]);
-    assert!(Projection::prepare(&[]).is_none());
-    assert!(Projection::prepare(&[[0, 1, 2], [1, 2, 3]]).is_none());
-    assert!(Projection::prepare(&(0..257).map(|i| [i, 0, i]).collect::<Vec<_>>()).is_none());
+    assert!(Projection::prepare(&[], Strategy::Occurrences).is_none());
+    assert!(Projection::prepare(&[[0, 1, 2], [1, 2, 3]], Strategy::Occurrences).is_none());
+    assert!(Projection::prepare(
+        &(0..257).map(|i| [i, 0, i]).collect::<Vec<_>>(),
+        Strategy::Occurrences
+    )
+    .is_none());
+}
+
+#[test]
+fn projection_recomputes_both_owner_prices_at_the_packed_floor() {
+    use crate::adaptive::{Coalescing, Compression, Projection};
+
+    let mut high = vec![];
+    for j in 0..53u64 {
+        let rank = 19 * j % 33;
+        for _ in 0..4 + usize::from(j < 37) {
+            high.push([
+                high.len() as u64,
+                13,
+                if rank == 32 { 1 << 62 } else { rank },
+            ]);
+        }
+    }
+    let low: Vec<_> = (0..256u64)
+        .map(|i| {
+            let rank = (2 * i + (i >> 7) + 1) % 256;
+            [i, 13, if rank == 255 { (1 << 63) + 255 } else { rank }]
+        })
+        .collect();
+    for strategy in [
+        Strategy::Minimum {
+            prices: [1; 4],
+            policy: Compression::KeepOwner,
+        },
+        Strategy::Coalesced {
+            prices: [1; 4],
+            fee: 4,
+            mode: Coalescing::Joint,
+        },
+    ] {
+        assert!(Projection::prepare(&high, strategy).is_none());
+    }
+    for (mut rows, expected, before) in [(high, 377, 448), (low, 1792, 2048)] {
+        for side in [1, 0] {
+            if side == 0 {
+                for row in &mut rows {
+                    row.swap(0, 2);
+                }
+                rows.sort_unstable();
+            }
+            for policy in [Compression::MinBytes, Compression::MaxRepeats] {
+                let strategy = Strategy::Minimum {
+                    prices: [65535; 4],
+                    policy,
+                };
+                let encode = |projection: bool| {
+                    let plan = Projection::prepare(&rows, strategy).unwrap();
+                    let (labels, credit) = plan.offer(side);
+                    assert_eq!(credit, expected);
+                    let mut projected = rows.clone();
+                    if projection {
+                        for row in &mut projected {
+                            let x = &mut row[2 * side];
+                            *x = labels.binary_search(x).unwrap() as u64;
+                        }
+                    }
+                    let mut image = vec![];
+                    plan.finish(projection.then_some(side))
+                        .write(&mut image)
+                        .unwrap();
+                    let mut local = vec![];
+                    let policy = Policy {
+                        strategy,
+                        ..Policy::default()
+                    };
+                    Relation::with_policy(&projected, policy, |_, _, _| 1)
+                        .write(&mut local)
+                        .unwrap();
+                    assert_eq!(image, local);
+                    let restored = Relation::open(&image).unwrap();
+                    for order in ORDERS {
+                        compare(&restored, &projected, order, &[], 0, None);
+                    }
+                    image.len()
+                };
+                // Leaf header, part, both axis headers, matrix tag and checksum.
+                let framing = 20 + 12 + 2 * 13 + 1 + 8;
+                assert_eq!(encode(false), before + framing);
+                assert_eq!(encode(true), before + framing - expected);
+            }
+        }
+    }
 }

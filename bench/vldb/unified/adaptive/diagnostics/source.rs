@@ -1,7 +1,7 @@
 //! Dedicated file-source probe. The construction timer includes input
 //! reads. Exact verification consumes a second pass after serialization.
 use crate::{
-    adaptive::{Policy, Relation, Strategy},
+    adaptive::{Coalescing, Compression, Policy, Relation, Strategy},
     contract::{Index, Triple, Work, ORDERS},
     paged::{self, Archive, Plan, Query, Traffic},
 };
@@ -42,8 +42,145 @@ fn rows(mut file: impl BufRead) -> impl Iterator<Item = io::Result<Triple>> {
     })
 }
 
+/// Optional one-price or four-price prefix on the occurrence layouts.
+/// A leading c restricts the weighted optimizer to cyclic placements.
+/// A leading r, p or u adds a fifth price per byte on local arms.
+/// A leading z, x or y sets a minimum-byte policy with four prices.
+/// A leading l, e or b admits a private alphabet on labels, events or both.
+fn physical(cap: &str) -> io::Result<(&str, Strategy)> {
+    let invalid = || {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid occurrence layout, mode or prices",
+        )
+    };
+    let Some((raw, arm)) = cap.split_once('@') else {
+        return Ok((cap, Strategy::Occurrences));
+    };
+    if !arm.starts_with("occur") {
+        return Err(invalid());
+    }
+    if !raw.contains('+') {
+        let price = raw.parse::<u16>().map_err(|_| invalid())?;
+        return Ok((
+            arm,
+            if price == 0 {
+                Strategy::Occurrences
+            } else {
+                Strategy::Turned(price)
+            },
+        ));
+    }
+    let cyclic_only = raw.starts_with('c');
+    let mode = match raw.as_bytes().first() {
+        Some(b'r') => Some(Coalescing::Joint),
+        Some(b'p') => Some(Coalescing::AfterPlacement),
+        Some(b'u') => Some(Coalescing::Unpacked),
+        _ => None,
+    };
+    let storage = match raw.as_bytes().first() {
+        Some(b'z') => Some(Compression::MinBytes),
+        Some(b'x') => Some(Compression::MaxRepeats),
+        Some(b'y') => Some(Compression::KeepOwner),
+        Some(b'l') => Some(Compression::PrivateLabels),
+        Some(b'e') => Some(Compression::PrivateEvents),
+        Some(b'b') => Some(Compression::PrivateBoth),
+        _ => None,
+    };
+    let tagged = cyclic_only || mode.is_some() || storage.is_some();
+    let mut tokens = raw[usize::from(tagged)..].split('+');
+    let mut prices = [0; 4];
+    for price in &mut prices {
+        *price = tokens
+            .next()
+            .ok_or_else(invalid)?
+            .parse()
+            .map_err(|_| invalid())?;
+    }
+    let policy = if let Some(mode) = mode {
+        if !arm.starts_with("occurrences") {
+            return Err(invalid());
+        }
+        let fee = tokens
+            .next()
+            .ok_or_else(invalid)?
+            .parse()
+            .map_err(|_| invalid())?;
+        Strategy::Coalesced { prices, fee, mode }
+    } else if let Some(policy) = storage {
+        let selection = Strategy::Minimum { prices, policy };
+        if selection.local_only() && !arm.starts_with("occurrences") {
+            return Err(invalid());
+        }
+        selection
+    } else {
+        Strategy::Prefixes {
+            prices,
+            cyclic_only,
+        }
+    };
+    if tokens.next().is_some() {
+        return Err(invalid());
+    }
+    Ok((arm, policy))
+}
+
+fn screening(input: &str) -> io::Result<(&str, Option<paged::Screening>)> {
+    use paged::Screening;
+    let Some((tag, fields)) = input.split_once('~') else {
+        return Ok((input, None));
+    };
+    let mode = match tag {
+        "one" => Screening::One,
+        "axes" => Screening::Axes,
+        "joint" => Screening::Joint,
+        "best" => Screening::Best,
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "unknown directory policy",
+            ))
+        }
+    };
+    Ok((fields, Some(mode)))
+}
+
 pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::Result<()> {
+    let (cap, screen) = screening(cap)?;
+    let (cap, placement) = physical(cap)?;
+    if screen.is_some()
+        && !matches!(
+            placement,
+            Strategy::Minimum {
+                policy: Compression::PrivateBoth,
+                ..
+            }
+        )
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "directory requires both local supports",
+        ));
+    }
+    let mut estimate = paged::Estimate::default();
     let mut scratch = File::create_new(scratch)?;
+    let mut run = String::new();
+    let (turn_price, prefix_prices, cyclic_only) = match placement {
+        Strategy::Coalesced { prices, fee, mode } => {
+            run = format!(r#","run_fee":{fee},"run_mode":"{mode:?}""#);
+            (0, format!("{prices:?}"), false)
+        }
+        Strategy::Minimum { prices, policy } => {
+            run = format!(r#","compression":"{policy:?}""#);
+            (0, format!("{prices:?}"), false)
+        }
+        Strategy::Turned(price) => (price, "null".to_string(), false),
+        Strategy::Prefixes {
+            prices,
+            cyclic_only,
+        } => (0, format!("{prices:?}"), cyclic_only),
+        _ => (0, "null".to_string(), false),
+    };
     let full = cap == "loaded";
     let schedule = [
         "auto",
@@ -103,7 +240,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
             "products" => Strategy::Products,
             "aligned" | "maplate" | "mapstrict" => Strategy::Aligned,
             "repaired" | "fixlate" | "fixstrict" => Strategy::Repaired,
-            "occurrences" | "occurlate" | "occurstrict" | "occurpriced" => Strategy::Occurrences,
+            "occurrences" | "occurlate" | "occurstrict" | "occurpriced" => placement,
             _ => Strategy::Anchors,
         },
         ..Policy::default()
@@ -138,7 +275,17 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     let (index, size, build, write) = if plan.is_some() || cap.starts_with("pages") {
         let mut sink = BufWriter::with_capacity(BUFFER, File::create_new(output)?);
         let size = if let Some(r) = plan {
-            if let Some(fee) = deferred {
+            if let Some(selection) = screen {
+                paged::screened(
+                    source,
+                    &mut sink,
+                    limit,
+                    r,
+                    policy,
+                    selection,
+                    &mut estimate,
+                )?
+            } else if let Some(fee) = deferred {
                 paged::deferred(source, &mut sink, limit, r, fee, policy.strategy)?
             } else if let Some(h) = group {
                 paged::grouped(source, &mut sink, limit, r, h)?
@@ -195,7 +342,9 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         let q = Query::new(ORDERS[0], &[], 0, None)?;
         let format = if plan.is_some() {
             file.buffered(q, limit, &mut charge, &mut compare)?;
-            if deferred.is_some() {
+            if screen.is_some() {
+                "TLMASK01"
+            } else if deferred.is_some() {
                 "TLAXIS02"
             } else if group.is_some() {
                 "TLAXIS01"
@@ -234,8 +383,26 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         replicas,
     } = size;
     let factor = factor.unwrap_or(0);
+    if let Some(selection) = screen {
+        let paged::Estimate {
+            planned,
+            candidates,
+            occupied,
+            projected,
+            records,
+            active,
+            joint,
+            redundant,
+            stored,
+            expected,
+            heap,
+        } = estimate;
+        run += &format!(
+            r#","screening":"{selection:?}","mask_planned":{planned},"mask_candidates":{candidates},"mask_deposits":{occupied},"mask_projections":{projected},"mask_records":{records},"mask_active":{active},"mask_joint":{joint},"mask_spare":{redundant},"mask_bits":{stored},"mask_accepts":{expected},"mask_heap":{heap}"#
+        );
+    }
     println!(
-        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}{extra}}}"#
+        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","turn_price":{turn_price},"prefix_prices":{prefix_prices},"cyclic_only":{cyclic_only}{run},"scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}{extra}}}"#
     );
     Ok(())
 }
@@ -251,5 +418,78 @@ fn source_reader_reports_all_partial_rows() {
             io::ErrorKind::UnexpectedEof
         );
         assert!(input.next().is_none());
+    }
+}
+
+#[cfg(test)]
+mod price_tests {
+    use super::*;
+    #[test]
+    fn parse_only_complete_physical_prices() {
+        for s in [
+            "@occurrences128",
+            "1+2@occurrences128",
+            "c1@occurlate128",
+            "1+2+3+65536@occurstrict128",
+            "4@late128",
+            "r1+2+3+4+5@occurstrict128",
+            "u1+2+3+4@occurrences128",
+            "p1+2+3+4+5+6@occurrences128",
+            "r1+2+3+4+65536@occurrences128",
+            "1+2+3+4+5@occurrences128",
+            "z1+2+3+4+5@occurrences128",
+            "y1+2+3+4@occurstrict128",
+            "l1+2+3+4@occurstrict128",
+            "e1+2+3+4@occurpriced128",
+            "b1+2+3+4@occurlate128",
+            "x1+2+3+65536@occurlate128",
+            "z1+2+3@occurlate128",
+        ] {
+            assert!(physical(s).is_err());
+        }
+        assert_eq!(
+            physical("c0+1+2+65535@occurstrict256").unwrap(),
+            (
+                "occurstrict256",
+                Strategy::Prefixes {
+                    prices: [0, 1, 2, 65535],
+                    cyclic_only: true
+                }
+            )
+        );
+        assert_eq!(
+            physical("r1+2+3+4+5@occurrences128").unwrap(),
+            (
+                "occurrences128",
+                Strategy::Coalesced {
+                    prices: [1, 2, 3, 4],
+                    fee: 5,
+                    mode: Coalescing::Joint
+                }
+            )
+        );
+        for (tag, policy, arm) in [
+            ("z", Compression::MinBytes, "occurstrict128"),
+            ("x", Compression::MaxRepeats, "occurlate128"),
+            ("y", Compression::KeepOwner, "occurrences128"),
+            ("l", Compression::PrivateLabels, "occurrences128"),
+            ("e", Compression::PrivateEvents, "occurrences128"),
+            ("b", Compression::PrivateBoth, "occurrences128"),
+        ] {
+            assert_eq!(
+                physical(&format!("{tag}1+2+3+4@{arm}")).unwrap(),
+                (
+                    arm,
+                    Strategy::Minimum {
+                        prices: [1, 2, 3, 4],
+                        policy
+                    }
+                )
+            );
+        }
+        assert_eq!(
+            physical("256@occurrences128").unwrap(),
+            ("occurrences128", Strategy::Turned(256))
+        );
     }
 }

@@ -6,10 +6,12 @@ pub(in crate::adaptive) use authority::Assignment;
 mod cycles;
 mod fit;
 mod mask;
+mod prefix;
 mod repair;
 mod shape;
 #[cfg(test)]
 mod tests;
+mod turn;
 
 use crate::adaptive::image::{guard, Field, Input, Sink};
 use crate::adaptive::Strategy;

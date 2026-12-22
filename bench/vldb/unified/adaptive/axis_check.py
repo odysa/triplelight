@@ -113,7 +113,8 @@ def original(body,entry,lent,axis):
     for side in (0,2):
         first,n,bits=struct.unpack_from("<QIB",body,at)
         if bits&128:
-            require(lent is None and n==count and 1<=bits&127<=64,"unexpected occurrence axis")
+            require(lent is None and n&0x3fffffff==count<=256 and
+                    (n<1<<31 or 129<=bits<=192),"unexpected occurrence axis")
             return body,None,count
         if axis==side:
             require((first,n,bits)==(0,len(lent),0),"ordinal axis")

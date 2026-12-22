@@ -2,12 +2,14 @@
 //! A matched pair always advances both endpoints. The two roles of
 //! an ID are independent. Every row retains its input position.
 mod cache;
+mod certificate;
 use super::{Archive, Entry, Span, Traffic};
 use crate::{
     adaptive::{Expansion, Flow},
     contract::Work,
 };
 pub(crate) use cache::{retained, Account, Billing, Epoch, Tariff};
+pub(crate) use certificate::{Claims, Propagation};
 use std::{
     collections::BTreeMap,
     io::{self, Read, Seek},
@@ -42,6 +44,7 @@ pub(crate) struct Proofs {
     pub(crate) accepted: Vec<usize>,
     pub(crate) rounds: Vec<Round>,
     pub(crate) flow: Flow,
+    pub(crate) claims: Claims,
 }
 
 struct Direction {
@@ -280,7 +283,9 @@ impl Layer {
         archive: &mut Archive<R>,
         span: Span,
         t: &mut Traffic,
-        flow: &mut Flow,
+        transcript: &mut Proofs,
+        plan: Propagation,
+        held: usize,
     ) -> io::Result<()> {
         if span.rows == 0 {
             return Ok(());
@@ -292,15 +297,19 @@ impl Layer {
                 &self.frontier,
                 self.search.expansion,
                 &mut t.local,
-                flow,
+                &mut transcript.flow,
                 &mut self.output,
             );
+        } else if plan != Propagation::Bounds {
+            self.resolve(archive, span, t, transcript, plan, held)?;
         } else {
             let children = archive.select(span, t, |entry, child| {
                 self.intersects(entry).then_some(child)
             })?;
+            let retained_bytes = held + children.capacity() * size_of::<Span>();
+            transcript.claims.peak = transcript.claims.peak.max(retained_bytes);
             for span in children {
-                self.visit(archive, span, t, flow)?;
+                self.visit(archive, span, t, transcript, plan, retained_bytes)?;
             }
         }
         Ok(())
@@ -313,6 +322,16 @@ pub(crate) fn reach<R: Read + Seek>(
     pairs: &[[u64; 2]],
     t: &mut Traffic,
 ) -> io::Result<Proofs> {
+    proved(archive, search, pairs, Propagation::Bounds, t)
+}
+
+pub(crate) fn proved<R: Read + Seek>(
+    archive: &mut Archive<R>,
+    search: Search,
+    pairs: &[[u64; 2]],
+    plan: Propagation,
+    t: &mut Traffic,
+) -> io::Result<Proofs> {
     let mut demands = Demands::new(pairs, search.star, &mut t.local)?;
     let mut result = Proofs::default();
     loop {
@@ -323,7 +342,23 @@ pub(crate) fn reach<R: Read + Seek>(
         }
         let mut layer = demands.take(search, active, &mut round, &mut t.local);
         let before = (t.directory + t.images, t.leaves, t.schedule.directory_calls);
-        layer.visit(archive, archive.root, t, &mut result.flow)?;
+        layer.visit(archive, archive.root, t, &mut result, plan, 0)?;
+        // Include positive returns to already seen vertices before duplicate
+        // elimination. Compare the resulting digest with a raw-edge replay.
+        for arrivals in &layer.output {
+            result.claims.arrivals += arrivals.len() as u64;
+            let mut record = |x: u64| {
+                result.claims.digest = (result.claims.digest ^ x)
+                    .rotate_left(23)
+                    .wrapping_mul(0x9e3779b97f4a7c15)
+            };
+            record(arrivals.len() as u64);
+            for (&id, &lanes) in arrivals {
+                t.local.read_bytes += 16;
+                record(id);
+                record(lanes);
+            }
+        }
         round.bytes = t.directory + t.images - before.0;
         round.leaves = t.leaves - before.1;
         round.blocks = round.leaves + t.schedule.directory_calls - before.2;

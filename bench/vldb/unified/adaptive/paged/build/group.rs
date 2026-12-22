@@ -30,13 +30,11 @@ impl Strip {
         for &row in rows {
             entry.extend(row)
         }
-        if strategy == Strategy::Occurrences {
-            if let Some(plan) = Projection::prepare(rows) {
-                return Self {
-                    entry,
-                    source: Source::Ranked(Box::new(plan)),
-                };
-            }
+        if let Some(plan) = Projection::prepare(rows, strategy) {
+            return Self {
+                entry,
+                source: Source::Ranked(Box::new(plan)),
+            };
         }
         let mut labels = [vec![], vec![]];
         if entry.low[1] == entry.high[1] {
@@ -236,6 +234,9 @@ pub(crate) fn deferred(
     fee: Option<usize>,
     strategy: Strategy,
 ) -> io::Result<Size> {
+    // Only strategies repricing both owners on every projected
+    // alphabet can certify the saving offered to the page.
+    guard(!strategy.local_only())?;
     transfer(
         input,
         out,
@@ -259,7 +260,7 @@ fn transfer(
     mut placement: Placement,
 ) -> io::Result<Size> {
     guard((1..=ARITY).contains(&placement.limit))?;
-    let mut writer = Writer::new(out, cap, Policy::default(), magic)?;
+    let mut writer = Writer::new(out, cap, Policy::default(), super::Directory::Base(magic))?;
     let mut pending = Vec::with_capacity(ARITY);
     let count = partition::partition(input, cap, plan, |strip| {
         pending.push(Strip::new(strip, placement.strategy));

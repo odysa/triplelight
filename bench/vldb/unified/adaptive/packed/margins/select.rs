@@ -1,7 +1,7 @@
 //! Clip lexical suffixes and endpoint intervals on the packed values.
 //! Both coordinates are nondecreasing until the occurrence value falls.
 use super::{
-    merge::{Merge, Planner, RunOrder},
+    merge::{Advance, Merge, Native, Planner, RunOrder},
     Bound, Columns,
 };
 use crate::{
@@ -15,6 +15,7 @@ use std::io;
 
 #[derive(Default)]
 pub(crate) struct Traversal {
+    pub(crate) local: super::super::axis::Local,
     pub(crate) order: RunOrder,
     pub(crate) peers: u64,
     pub(crate) natural: u64,
@@ -33,10 +34,14 @@ pub(crate) struct Traversal {
     pub(crate) runs: u64,
     pub(crate) chosen: u64,
     pub(crate) intervals: u64,
+    /// Physical interval census after additionally fixing the leading ID.
+    pub(crate) prefix_intervals: u64,
     pub(crate) trees: u64,
     pub(crate) native: u64,
     pub(crate) reverse: u64,
     pub(crate) refills: u64,
+    pub(crate) copies: u64,
+    pub(crate) literal_reads: u64,
     pub(crate) comparisons: u64,
     pub(crate) updates: u64,
     pub(crate) packed_reads: u64,
@@ -67,8 +72,7 @@ struct Clipped {
 impl Clipped {
     /// Map only the bounds. Neither a global ID per slot nor a rank
     /// for every repeated target is needed to compare a candidate.
-    fn new(query: Window, source: &Bound, w: &mut Work) -> Self {
-        let minimum = source.values.minimum();
+    fn new(query: Window, source: &Bound, minimum: u64, w: &mut Work) -> Self {
         let mut map = |j: usize, x: u64| {
             if j == source.major {
                 if x == 0 {
@@ -187,10 +191,16 @@ impl Cursor {
         t.packed_reads += packed.read_bytes;
         w.read_bytes += packed.read_bytes;
         t.cache(9 + 2 * u64::from(self.reverse) + steps + jump_reads, w);
-        if refill {
+        if refill != Advance::Retired {
+            if refill == Advance::Copy {
+                t.copies += 1;
+            } else if self.source.values.link_bytes() != 0 {
+                t.literal_reads += 1;
+                t.cache(1, w);
+            }
             t.refills += 1;
             w.buffered += 1;
-            w.sorted += u64::from(self.ordering);
+            w.sorted += u64::from(self.ordering && refill == Advance::Literal);
         }
         if self.reverse {
             t.reverse += 1;
@@ -216,14 +226,27 @@ impl Cursor {
         t: &mut Traversal,
     ) -> io::Result<Option<Cursor>> {
         let n = ends.len();
-        let filter = request.map(|q| Clipped::new(q, &source, w));
+        let (minimum, rearranged) = source.values.scan_header();
+        let filter = request.map(|q| Clipped::new(q, &source, minimum, w));
         let reverse = filter.as_ref().is_some_and(|f| f.leading != source.major);
         let mut merge = Merge::default();
-        let mut planner = Planner::new(if reverse { t.order } else { RunOrder::Stored }, n);
+        // A rearranged list is already in its physical
+        // reverse-merge order. Only sorted lists support virtual cuts.
+        let list_order = rearranged || t.order == RunOrder::Physical;
+        let mut native = (!reverse && list_order).then(Native::default);
+        let mut planner = Planner::new(
+            if reverse && !list_order {
+                t.order
+            } else {
+                RunOrder::Stored
+            },
+            n,
+        );
         let arranged = planner.is_some();
         let mut mask = Vec::new();
         let mut packed = Work::default();
         let mut active = false;
+        let mut previous = None;
         let (base, owners) = source.values.validated(ends, &mut packed, |slot| {
             if slot.fresh {
                 t.runs += 1;
@@ -233,6 +256,10 @@ impl Cursor {
             pair[source.major] = slot.owner as u64;
             let keep = filter.as_ref().is_some_and(|f| f.keep(pair));
             t.chosen += u64::from(keep);
+            if reverse && list_order {
+                t.prefix_intervals += u64::from(keep && previous != Some(slot.value));
+                previous = keep.then_some(slot.value);
+            }
             if let Some(plan) = planner.as_mut() {
                 plan.accept(&slot, keep, &mut merge)?;
                 if keep && mask.is_empty() {
@@ -247,14 +274,20 @@ impl Cursor {
                         mask[i / 4] |= 1 << (2 * (i % 4));
                     }
                 }
-            } else if keep {
-                if mask.is_empty() {
-                    mask = vec![0u8; n.div_ceil(8)];
+            } else {
+                if let Some(native) = native.as_mut() {
+                    t.prefix_intervals += native.accept(&slot, keep, &mut merge)?;
+                } else if keep {
+                    merge.accept(&slot, active)?;
+                    active = true;
                 }
-                merge.accept(slot.index, slot.owner, slot.value, active)?;
-                active = true;
-                if slot.end {
-                    mask[slot.index / 8] |= 1 << (slot.index % 8);
+                if keep {
+                    if mask.is_empty() {
+                        mask = vec![0u8; n.div_ceil(8)];
+                    }
+                    if slot.end {
+                        mask[slot.index / 8] |= 1 << (slot.index % 8);
+                    }
                 }
             }
             Ok(())
@@ -279,6 +312,9 @@ impl Cursor {
         t.packed_reads += packed.read_bytes;
         t.slots += n as u64;
         t.parts += 1;
+        // Include transient link storage even on a filtered-out part.
+        // Summing across the leaf gives an upper bound when dropped.
+        t.cursor_bytes += source.values.link_bytes() as u64;
         let r = merge.prepare(reverse);
         if r == 0 {
             return Ok(None);
@@ -311,7 +347,13 @@ impl Ordered {
         t: &mut Traversal,
         boundaries: impl FnOnce(&mut Input<'a>, usize, usize, &mut Work) -> io::Result<I>,
     ) -> io::Result<Ordered> {
-        match Columns::read(src, n)? {
+        let columns = Columns::read(src, n)?;
+        let local = columns.reading();
+        local.charge(w);
+        // Charge even a filtered-out alphabet, as we do with link masks.
+        t.cursor_bytes += local.memory();
+        t.local.combine(local);
+        match columns {
             Columns::Labels(axes) => Ok(Ordered::Ranked(Endpoints::ranked(axes))),
             Columns::Bound(view) => {
                 let ends = boundaries(src, view.major, view.peer.len(), w)?;

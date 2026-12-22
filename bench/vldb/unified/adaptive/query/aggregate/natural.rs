@@ -1,6 +1,6 @@
-//! Degree projection from transmitted values. At a peer boundary the
-//! next value may fall. Inside a peer it must strictly increase. Split
-//! only at the falls and merge those stretches for the opposite side.
+//! Degree projection from transmitted values. A fall can occur at an
+//! owner boundary or inside a verified physical placement. Split at
+//! every fall and merge those stretches for the opposite side.
 #[cfg(test)]
 mod tests;
 
@@ -39,10 +39,10 @@ impl Request<'_> {
         else {
             return Ok(());
         };
-        let grid = Matrix::open(src, axes.each_ref().map(Axis::len), n, None)?;
+        let grid = Matrix::open(src, axes.both().each_ref().map(Axis::len), n, None)?;
         for (side, k) in self.selected.into_iter().enumerate() {
             if let Some(k) = k {
-                degrees(&axes, &grid, n, side, self.work, |id, m| {
+                degrees(axes.both(), &grid, n, side, self.work, |id, m| {
                     self.out[k].push((id, m))
                 });
             }

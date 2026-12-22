@@ -9,18 +9,127 @@ from panel import require
 MODES=("rotated","minimum")
 FIELDS=("peers","natural","splits","jumps","followed","jump_reads","span","steps",
         "table_reads","table_entries","setup_reads","peak_table_bytes")
+
+
+def endpoint_fixture(shape):
+    """Disjoint endpoint witnesses plus nonmonotone singleton lists.
+    At K=128 each independent block occupies exactly one part.
+    """
+    three=((2,),(0,1,2),(0,))
+    four=((1,),(0,1,2,3),(2,))
+    if shape=="three":
+        gadgets=(three,)*8
+    elif shape=="four":
+        gadgets=(four,)*8
+    else:
+        gadgets=(three,four)*4
+    out=[]
+    base=0
+    for pattern in gadgets:
+        out.extend(tuple(base+x for x in row) for row in pattern)
+        base+=len(pattern[1])
+    left=128-sum(map(len,out))
+    out.extend((base+67*x%left,) for x in range(left))
+    return tuple(out)
+
+
+# Same edge order and repeat opportunities. Only the numerical
+# spacing of subject IDs changes in the compact companion.
+_CLUSTERED=tuple(((x//2 if x<32 else 16+67*(x-32)%96),) for x in range(128))
+
+def packet(n,d):
+    """The last rank supplies the same high endpoint for every strip."""
+    return tuple((37*j%d,) for j in range(d) for _ in range(1+int(j<n-d)))
+
+
+def edge_case(slack):
+    """Force a maximal lost equality at the last nontrivial list."""
+    flips=slack+1
+    tail=(-3*slack-5)%32
+    rows=[(3,)]*(249-3*flips-4-tail)
+    for j in range(flips+1):
+        value=3-j%2
+        rows.extend(((value,),(j%2,value)))
+    rows.append((value,))
+    rows.extend((j%2,) for j in range(tail))
+    return tuple(rows)
+
+
+def selected_pair(name,i,v):
+    if name=="excess":
+        return i,((1<<63)+255 if v==255 else v)
+    if name=="windfall":
+        return i,(1<<62 if v==32 else v)
+    if name=="rebid":
+        return (2048 if i==127 else i),257*v
+    n,d=(129,116) if name=="boundary" else (249,218)
+    return (2047 if i==n-1 else i),(1024+v if v==d-1 else v)
+
+
 PATTERNS={
+    "rebid":packet(128,104),
+    "boundary":packet(129,116),
+    "interleave":packet(129,116),
+    "admission":packet(249,218),
+    "slack":edge_case(0),
+    "excess":tuple(((2*i+i//128+1)%256,) for i in range(256)),
+    "windfall":tuple((19*j%33,) for j in range(53) for _ in range(4+int(j<37))),
+    "rounded":((2,),(0,1,2),(0,),*((3+(i*7)%25,) for i in range(25))),
+    "runslots":_CLUSTERED,
+    "compactids":_CLUSTERED,
+    "threepiece":endpoint_fixture("three"),
+    "fourpiece":endpoint_fixture("four"),
+    "pieces":endpoint_fixture("both"),
+    "transposed":endpoint_fixture("both"),
     # The two four-edge gadgets have equal degrees and alphabets.
     "split":((2,),(0,3),(1,)),
     "idle":((1,),(0,2),(3,)),
     # Neither of the two interior peers repairs the whole chain alone.
     "chain":((4,),(2,5),(0,3),(1,),(6,),(7,)),
+    # The cheapest single repair overlaps both members of the optimal pair.
+    "exchange":((6,),(3,10),(0,8),(1,9),(5,11),(2,7),(4,),(12,),(13,),(14,),(15,)),
+    # Only the first start can survive a chain of 63 interior lists.
+    "linked":((126,),*((126-2*i,129-2*i) for i in range(1,64)),(1,)),
 }
 
 
 def write(out,name):
     pattern=PATTERNS[name]
     width=sum(map(len,pattern))
+    if name in ("boundary","admission","rebid","windfall","excess","interleave"):
+        # Distinct predicates keep a pair of overlapping O domains in
+        # separate strips. The one-predicate control lets POS mix them.
+        isolates=name not in ("interleave","rebid")
+        blocks=2 if isolates else 256
+        stride=4096 if name=="rebid" else 2048
+        for block in range(blocks):
+            for i,(v,) in enumerate(pattern):
+                s,o=selected_pair("boundary" if name=="interleave" else name,i,v)
+                key=o+65536*block if name=="rebid" else o
+                out.write(struct.pack("<3Q",stride*block+s,13+block*isolates,key))
+        return
+    if name=="slack":
+        for block in range(128):
+            for i,row in enumerate(edge_case(block%32)):
+                for v in row:
+                    out.write(struct.pack("<3Q",block*256+i,13,v+block*4))
+        return
+    if name in ("rounded","runslots","compactids"):
+        shift=0 if name=="compactids" else 40
+        for block in range(32768//width):
+            for i,row in enumerate(pattern):
+                for j in row:
+                    out.write(struct.pack("<3Q",((block*len(pattern)+i)<<shift),13,(block*width+j)*257))
+        return
+    if name in ("threepiece","fourpiece","pieces","transposed"):
+        for block in range(32768//width):
+            pairs=[((block*len(pattern)+i)*65537,(block*width+j)*257)
+                   for i,row in enumerate(pattern) for j in row]
+            if name=="transposed":
+                pairs=sorted((y,x) for x,y in pairs)
+            for s,o in pairs:
+                out.write(struct.pack("<3Q",s,13,o))
+        return
     for block in range(32768//width):
         for i,values in enumerate(pattern):
             for j in values:

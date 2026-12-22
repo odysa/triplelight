@@ -11,13 +11,37 @@ mod query;
 pub(crate) use query::{Access, OrderedRequest, Owners, Registry, Residency, Stored};
 mod routing;
 mod streamed;
-pub(crate) use packed::{Natural, RunOrder, Synthesis, Traversal};
+pub(crate) use packed::{Grouping, Natural, RunOrder, Synthesis, Traversal};
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use image::{guard, Field, Input, Sink};
 use matrix::Matrix;
 use packed::{Axis, Endpoints};
 use std::io;
+
+/// The two ablations separate the cost of choosing an order from
+/// the cost of storing and consuming adjacent equal displacements.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Coalescing {
+    Joint,
+    AfterPlacement,
+    Unpacked,
+}
+
+/// Owner selection and order restrictions for a storage-first build.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Compression {
+    /// Minimum bytes, then best range cost at that byte count.
+    MinBytes,
+    /// Require the most repeated slots even if padding absorbs the difference.
+    MaxRepeats,
+    /// Local control retaining the former occurrence owner.
+    KeepOwner,
+    /// Private coordinate substitutions within a single leaf.
+    PrivateLabels,
+    PrivateEvents,
+    PrivateBoth,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Strategy {
@@ -39,9 +63,78 @@ pub enum Strategy {
     Aligned,
     Repaired,
     Occurrences,
+    /// Price of one reverse run in native-interval units.
+    Turned(u16),
+    /// Subject and object full scans, then exact subject and object
+    /// prefixes. The optional restriction forces cyclic choices only.
+    Prefixes {
+        prices: [u16; 4],
+        cyclic_only: bool,
+    },
+    /// Local occurrence ownership only. Prices cover ranges and
+    /// the fee multiplies actual encoded displacement bytes.
+    Coalesced {
+        prices: [u16; 4],
+        fee: u16,
+        mode: Coalescing,
+    },
+    Minimum {
+        prices: [u16; 4],
+        policy: Compression,
+    },
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum OccurrenceOrder {
+    Price(u16),
+    Prefixes {
+        prices: [u16; 4],
+        cyclic_only: bool,
+    },
+    Coalesced {
+        prices: [u16; 4],
+        fee: u16,
+        mode: Coalescing,
+    },
+    Minimum {
+        prices: [u16; 4],
+        policy: Compression,
+    },
 }
 
 impl Strategy {
+    pub(crate) fn occurrence_order(self) -> Option<OccurrenceOrder> {
+        match self {
+            Self::Occurrences => Some(OccurrenceOrder::Price(0)),
+            Self::Turned(price) => Some(OccurrenceOrder::Price(price)),
+            Self::Minimum { prices, policy } => Some(OccurrenceOrder::Minimum { prices, policy }),
+            Self::Coalesced { prices, fee, mode } => {
+                Some(OccurrenceOrder::Coalesced { prices, fee, mode })
+            }
+            Self::Prefixes {
+                prices,
+                cyclic_only,
+            } => Some(OccurrenceOrder::Prefixes {
+                prices,
+                cyclic_only,
+            }),
+            _ => None,
+        }
+    }
+
+    /// Late encoding can invalidate a quoted saving. A private
+    /// dictionary already pays for local access to that coordinate.
+    /// Neither family participates in sibling page selection.
+    pub(crate) fn local_only(self) -> bool {
+        match self {
+            Self::Coalesced { .. } => true,
+            Self::Minimum { policy, .. } => {
+                !matches!(policy, Compression::MinBytes | Compression::MaxRepeats)
+            }
+            _ => false,
+        }
+    }
+
     fn addressed(self) -> bool {
         [Self::Anchors, Self::Pruned].contains(&self)
     }
@@ -113,8 +206,8 @@ impl Part {
         );
         let (labels, pairs) = streamed::coordinates(edges.iter().copied());
         drop(edges);
-        if policy.strategy == Strategy::Occurrences {
-            if let Some((axes, grid)) = Matrix::owned(&labels, &pairs) {
+        if let Some(order) = policy.strategy.occurrence_order() {
+            if let Some((axes, grid)) = Matrix::owned(&labels, &pairs, order) {
                 return Self {
                     predicate,
                     count,
@@ -149,7 +242,7 @@ impl Part {
         let count = src.u32()?;
         let (axes, recovered) = Endpoints::open(src, count, usage)?;
         let dims = axes.both().each_ref().map(Axis::len);
-        let grid = Matrix::open(src, dims, count, recovered)?;
+        let grid = Matrix::open(src, dims, count, recovered.map(|r| (r, usage)))?;
         Ok(Self {
             predicate,
             count,

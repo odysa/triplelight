@@ -4,13 +4,13 @@
 mod axis;
 mod margins;
 pub(super) use margins::{Cursor, Ordered, Window};
-pub(crate) use margins::{Natural, RunOrder, Traversal};
+pub(crate) use margins::{Grouping, Natural, RunOrder, Traversal};
 #[cfg(test)]
 mod tests;
 use super::image::{guard, Field, Input, Sink};
 use crate::contract::Work;
 pub(crate) use axis::Synthesis;
-pub(super) use axis::{Axis, Endpoints, SlotRanks};
+pub(super) use axis::{local_bytes, Axis, Endpoints, Layout, SlotRanks};
 use std::io;
 
 #[derive(PartialEq, Eq)]
@@ -90,12 +90,23 @@ impl Packed {
     }
 
     pub(super) fn save(&self, sink: &mut Sink, role: Field) -> io::Result<()> {
-        self.save_ordered(sink, role, false)
+        self.save_tagged(sink, role, (self.len, self.width as u8), &[])
     }
 
-    fn save_ordered(&self, sink: &mut Sink, role: Field, events: bool) -> io::Result<()> {
-        sink.u32(self.len)?;
-        sink.put(&[self.width as u8 | (u8::from(events) << 7)], Field::Frame)?;
+    fn save_tagged(
+        &self,
+        sink: &mut Sink,
+        role: Field,
+        (count, tag): (usize, u8),
+        links: &[u8],
+    ) -> io::Result<()> {
+        sink.u32(count)?;
+        sink.put(&[tag], Field::Frame)?;
+        sink.put(links, Field::Index)?;
+        self.save_words(sink, role)
+    }
+
+    fn save_words(&self, sink: &mut Sink, role: Field) -> io::Result<()> {
         for w in &self.words {
             sink.put(&w.to_le_bytes(), role)?;
         }

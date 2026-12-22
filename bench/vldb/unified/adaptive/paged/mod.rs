@@ -4,11 +4,14 @@
 mod atlas;
 mod build;
 mod read;
+mod screen;
+pub(super) use screen::{Estimate, Screening};
 #[cfg(test)]
 mod tests;
-pub(super) use build::{deferred, grid, grouped, write, Plan};
+pub(super) use build::{deferred, grid, grouped, screened, write, Plan};
 pub(super) use read::reach::{
-    reach, retained, Account, Billing, Epoch, Proofs, Round, Search, Tariff,
+    proved, reach, retained, Account, Billing, Claims, Epoch, Proofs, Propagation, Round, Search,
+    Tariff,
 };
 pub(super) use read::{
     batch, degree_join, endpoint_counts, Archive, Batch, DegreePlan, DegreeStats, Join, Query,
@@ -82,10 +85,18 @@ impl Entry {
     }
 
     fn read(data: &[u8]) -> io::Result<Self> {
+        Self::parse(data).checked()
+    }
+
+    fn parse(data: &[u8]) -> Self {
         let bytes = read_word(data);
         let low = std::array::from_fn(|i| read_word(&data[8 * (i + 1)..]));
         let high = std::array::from_fn(|i| read_word(&data[8 * (i + 4)..]));
-        guard(bytes > 0 && low.iter().zip(&high).all(|(a, b)| a <= b))?;
-        Ok(Self { bytes, low, high })
+        Self { bytes, low, high }
+    }
+
+    fn checked(self) -> io::Result<Self> {
+        guard(self.bytes > 0 && self.low.iter().zip(&self.high).all(|(a, b)| a <= b))?;
+        Ok(self)
     }
 }

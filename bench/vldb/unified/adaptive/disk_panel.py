@@ -210,6 +210,12 @@ def inputs(args, tmp):
             with path.open("xb") as out:
                 (natural_check.write_runs if name in natural_check.RUNS else route_check.write)(out,name)
             info=dict(pattern=name,rows=path.stat().st_size//24,dump_sha256=sha(path))
+        elif name in ("rankgroups","rankmirror","rankdense","rankgap","rankpatch","rankmix","densemix"):
+            import private_check
+            path=tmp/(name+".bin")
+            with path.open("xb") as out:
+                private_check.fixture(out,name)
+            info=dict(pattern=name,rows=path.stat().st_size//24,dump_sha256=sha(path))
         elif name == "wide":
             path = tmp / "wide.bin"
             info = stream_panel.wide(path)

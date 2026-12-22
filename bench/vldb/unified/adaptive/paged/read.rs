@@ -9,7 +9,9 @@ mod join;
 mod merge;
 mod projection;
 pub(crate) mod reach;
-use super::{checksum, guard, read_word, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
+use super::{
+    checksum, guard, read_word, screen, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC,
+};
 use crate::{
     adaptive::Relation,
     contract::{Order, Triple, Work, ORDERS},
@@ -33,6 +35,7 @@ pub(crate) struct Schedule {
     pub(crate) synthesis: crate::adaptive::Synthesis,
     pub(crate) traversal: Option<crate::adaptive::Traversal>,
     pub(crate) projection: AxisBill,
+    pub(crate) screening: screen::Visits,
     pub(crate) directory_calls: u64,
     pub(crate) reopened: u64,
     pub(crate) repeated_bytes: u64,
@@ -91,6 +94,24 @@ impl<'a> Query<'a> {
         })
     }
 
+    /// A successful lower-bound test has already established an
+    /// intersection. Clip the same prefix and half-open range on both
+    /// ends without raising the key used by the merge queue.
+    fn clipped(self, e: Entry) -> (Triple, Triple) {
+        let (mut lo, mut hi) = (e.low, e.high);
+        for (&v, &k) in self.prefix.iter().zip(&self.order) {
+            lo[k] = v;
+            hi[k] = v;
+        }
+        if let Some(&k) = self.order.get(self.prefix.len()) {
+            lo[k] = lo[k].max(self.lo);
+            if let Some(end) = self.hi {
+                hi[k] = hi[k].min(end - 1);
+            }
+        }
+        (lo, hi)
+    }
+
     fn lower(&self, e: &Entry) -> Option<Triple> {
         let mut low = e.low;
         for (&v, &k) in self.prefix.iter().zip(&self.order) {
@@ -122,6 +143,7 @@ pub(crate) struct Archive<R> {
     root: Span,
     cap: u64,
     source_order: bool,
+    screened: bool,
     atlas: bool,
     lazy: bool,
 }
@@ -137,10 +159,11 @@ impl<R: Read + Seek> Archive<R> {
         let source_order = &head[..8] == MAGIC;
         let lazy = &head[..8] == super::LAZY;
         let atlas = lazy || &head[..8] == super::ATLAS;
-        guard((source_order || atlas || &head[..8] == GRID) && checksum(head) == tail)?;
+        let screened = &head[..8] == screen::MAGIC;
+        guard((source_order || atlas || screened || &head[..8] == GRID) && checksum(head) == tail)?;
         let rows = read_word(&head[8..]);
         let cap = u64::from(u32::from_le_bytes(head[16..].try_into().unwrap()));
-        guard(cap != 0 && (bytes == 0) == (rows == 0))?;
+        guard(cap != 0 && (!screened || cap <= 256) && (bytes == 0) == (rows == 0))?;
         let mut remaining = rows.div_ceil(cap);
         let mut height = 0;
         while remaining > 1 {
@@ -151,6 +174,7 @@ impl<R: Read + Seek> Archive<R> {
             source,
             cap,
             source_order,
+            screened,
             atlas,
             lazy,
             root: Span {
@@ -184,7 +208,7 @@ impl<R: Read + Seek> Archive<R> {
         q: Query<'_>,
         t: &mut Traffic,
     ) -> io::Result<Vec<(Triple, Span)>> {
-        self.select(span, t, |entry, child| {
+        self.select_for(span, t, Some(q), |entry, child| {
             q.lower(&entry).map(|key| (key, child))
         })
     }
@@ -218,7 +242,38 @@ impl<R: Read + Seek> Archive<R> {
         &mut self,
         span: Span,
         t: &mut Traffic,
+        keep: impl FnMut(Entry, Span) -> Option<T>,
+    ) -> io::Result<Vec<T>> {
+        self.select_for(span, t, None, keep)
+    }
+
+    fn select_for<T>(
+        &mut self,
+        span: Span,
+        t: &mut Traffic,
+        query: Option<Query<'_>>,
         mut keep: impl FnMut(Entry, Span) -> Option<T>,
+    ) -> io::Result<Vec<T>> {
+        let query = query.filter(|_| self.screened);
+        self.classify(span, t, |entry, child, filter, visits| {
+            let item = keep(entry, child)?;
+            if let Some(q) = query {
+                let (lo, hi) = q.clipped(entry);
+                if visits.reject(filter, entry, child.rows, lo, hi) {
+                    return None;
+                }
+            }
+            Some(item)
+        })
+    }
+
+    /// Decode the common descriptor exactly once. Consumers decide whether
+    /// to retain the summary beyond this callback and account for that state.
+    fn classify<T>(
+        &mut self,
+        span: Span,
+        t: &mut Traffic,
+        mut decide: impl FnMut(Entry, Span, screen::Screen, &mut screen::Visits) -> Option<T>,
     ) -> io::Result<Vec<T>> {
         if self.atlas && span.height == 1 {
             return Err(io::Error::new(
@@ -231,7 +286,13 @@ impl<R: Read + Seek> Archive<R> {
         let mut out = Vec::new();
         let (mut start, mut remaining) = (span.start, span.rows);
         for raw in entries.as_chunks::<DESCRIPTOR>().0 {
-            let entry = Entry::read(raw)?;
+            let (entry, filter) = if self.screened {
+                t.schedule
+                    .screening
+                    .read(raw, height as usize, &mut t.local.read_bytes)?
+            } else {
+                (Entry::read(raw)?, screen::Screen::default())
+            };
             guard(entry.bytes <= at - start)?;
             let rows = remaining.min(width);
             let child = Span {
@@ -240,7 +301,7 @@ impl<R: Read + Seek> Archive<R> {
                 rows,
                 height,
             };
-            if let Some(item) = keep(entry, child) {
+            if let Some(item) = decide(entry, child, filter, &mut t.schedule.screening) {
                 out.push(item);
                 t.local.buffered += 1;
             }

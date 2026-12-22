@@ -6,6 +6,7 @@ import axis_check
 import page_check
 import occurrence_check as occurrence
 import joint_check
+import private_check
 import repair_check as repair
 from panel import require
 
@@ -154,11 +155,12 @@ def decode(data,n,dims):
     return mode,sorted(pairs),at
 
 
-def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None,walk=None):
+def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None,walk=None,arrange=None,selector=None):
     require(arm in ALL and k<=256,"expected small rank matrices")
     counts=Counter(parts=0,rows=0,body=0,gaps=0,**{x:0 for x in SHAPES})
     supports=Counter()
     direct=arm==DIRECT or arm in JOINT
+    inline=bool(direct and selector and selector.inline)
     require(arm not in JOINT or reference is not None,"joint arms require paired local leaves")
     with raw.open("rb") as source:
         strips=page_check.adaptive(source,n,k,"auto",Counter())
@@ -182,15 +184,16 @@ def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None,walk=
                     dims=tuple(map(len,labels))
                     pairs=sorted((labels[0][s],labels[1][o]) for s,o in edges)
                     ordinary=costs(pairs,dims,DIRECT)
-                    used=occurrence.inspect(memoryview(payload)[at:],edges,ordinary,counts,usage,profiles,predicate)
+                    used=occurrence.inspect(memoryview(payload)[at:],edges,ordinary,counts,usage,profiles,
+                                            predicate,arrange,selector)
                     if used is not None:
                         at+=used
                         covered+=size
                         continue
                 ranks=[]
-                for values in zip(*edges):
+                for j,values in enumerate(zip(*edges)):
                     labels=sorted(set(values))
-                    encoded=axis_check.words(labels)
+                    encoded=selector.sorted_field(j,labels) if inline else axis_check.words(labels)
                     require(payload[at:at+len(encoded)]==encoded,"wrong labels")
                     counts["gaps"]+=len(encoded)-13
                     at+=len(encoded)
@@ -219,6 +222,8 @@ def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None,walk=
             require(len(payload)==at and covered==rows,"body framing")
             if direct:
                 occurrence.accumulate(counts,usage)
+                if inline and profiles is not None:
+                    profiles.append(private_check.Leaf(usage))
             if capture:
                 capture(tuple(profiles))
             if profiles and walk:
@@ -226,9 +231,12 @@ def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None,walk=
             counts["rows"]+=rows
 
         options=dict(inspect=inspect)
+        if inline:
+            require(reference is None and arm==DIRECT,"no private external projection")
+            options["restore"]=private_check.local_leaf
         if reference is not None:
             require(direct,"paired occurrence arm")
-            paired=joint_check.Reference(reference,arm==DIRECT,counts)
+            paired=joint_check.Reference(reference,arm==DIRECT,counts,selector)
             def restore(payload,entry,labels,axis):
                 local=next(strips)
                 prior,fields,transformed=paired.recover(payload,entry,labels,axis,local,costs)
