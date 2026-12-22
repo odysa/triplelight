@@ -110,6 +110,28 @@ impl Relation {
         if fixed.is_none() && win.low == 0 && win.high.is_none() {
             return 0..n;
         }
+        if axis == 1 && self.p.mode() != super::PredicateMode::Flat {
+            if let Some(p) = fixed {
+                let span = self.p.range(p, w);
+                let hi = span.end;
+                let lo = if win.low == 0 {
+                    span.start
+                } else {
+                    partition(span, |t| self.o.get(t, w) < win.low)
+                };
+                return lo..win
+                    .high
+                    .map_or(hi, |stop| partition(lo..hi, |t| self.o.get(t, w) < stop));
+            }
+            let lo = if win.low == 0 {
+                0
+            } else {
+                self.p.range(win.low, w).start
+            };
+            return lo..win
+                .high
+                .map_or(n, |stop| lo.max(self.p.range(stop, w).start));
+        }
         let floor = fixed.map_or([win.low, 0], |x| [x, win.low]);
         let start = partition(0..n, |i| key(i, w) < floor);
         let end = partition(start..n, |i| {

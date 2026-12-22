@@ -158,7 +158,7 @@ impl Relation {
             subjects: Column::increasing(subjects),
             ranges,
             receivers,
-            p: Column::new(&p),
+            p: Column::new(&p).into(),
             o: Column::new(&o),
             by_label: Column::increasing(&starts),
             mapping: mapping.finish(),

@@ -1,7 +1,9 @@
 //! Conservative vector and final-file envelopes from maximum input
 //! dimensions, independent of the number and extent of (P,O) labels.
-use super::{exceeded, merge, Triple, SECTION};
-use crate::radical::packed::HEADER;
+mod census;
+use super::{exceeded, merge, Bounds, MigrationWork, Triple, SECTION};
+use crate::radical::{packed::HEADER, PredicateMode};
+use census::Census;
 use std::io;
 
 fn growth(n: usize) -> usize {
@@ -42,6 +44,8 @@ pub struct WirePlan {
     subjects: usize,
     predicates: usize,
     cap: usize,
+    evidence: Option<Census>,
+    mode: PredicateMode,
 }
 
 impl WirePlan {
@@ -60,7 +64,49 @@ impl WirePlan {
             subjects,
             predicates,
             cap,
+            evidence: None,
+            mode: PredicateMode::Flat,
         })
+    }
+
+    /// Strict census receipts for the same immutable snapshot as the
+    /// two scans. Only disk uses the tighter shape. Vector inventory
+    /// remains conservative under any input admitted by the row guards.
+    pub fn from_census(cap: usize, spo: impl io::Read, pos: impl io::Read) -> io::Result<Self> {
+        let facts = Census::parse(cap, spo, pos)?;
+        let [n, s, p] = facts.limits();
+        let mut plan = Self::new(n, s, p, cap)?;
+        plan.evidence = Some(facts);
+        Ok(plan)
+    }
+
+    /// Select the predicate representation before admission and input.
+    pub fn with_predicates(mut self, mode: PredicateMode) -> Self {
+        self.mode = mode;
+        self
+    }
+    pub(super) fn mode(self) -> PredicateMode {
+        self.mode
+    }
+
+    pub(super) fn measured(&self) -> bool {
+        self.evidence.is_some()
+    }
+    pub(super) fn check_outline(
+        &self,
+        report: &MigrationWork,
+        bounds: Bounds,
+    ) -> io::Result<Option<usize>> {
+        self.evidence
+            .as_ref()
+            .map(|facts| facts.owners(report, bounds))
+            .transpose()
+    }
+    pub(super) fn check_postings(&self, report: &MigrationWork) -> io::Result<()> {
+        if let Some(facts) = &self.evidence {
+            facts.postings(report)?;
+        }
+        Ok(())
     }
 
     /// Peak vector envelope and final file envelope, in bytes. Include
@@ -71,6 +117,8 @@ impl WirePlan {
             subjects: s,
             predicates: p,
             cap: b,
+            evidence,
+            mode,
         } = self;
         let h = head_limit(n, s);
         let rank_bytes = 12 * (16 * s).div_ceil(64);
@@ -110,8 +158,18 @@ impl WirePlan {
         .max()
         .unwrap()
             + fixed;
-        let disk = 16 + 13 * HEADER + (complete + 16 * n + positions) as u64;
-        [memory as u64, disk]
+        let predicate = mode.envelope(n, p);
+        let extra = if mode == PredicateMode::Flat {
+            0
+        } else {
+            // Boxed run metadata and the short prefix registration list.
+            predicate + 4096
+        };
+        let disk = 16 + 12 * HEADER + predicate + (complete + 8 * n + positions) as u64;
+        [
+            memory as u64 + extra,
+            evidence.as_ref().map_or(disk, |c| c.image(mode)),
+        ]
     }
 
     pub(super) fn degrees(self) -> (usize, usize) {

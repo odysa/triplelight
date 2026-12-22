@@ -33,3 +33,18 @@ check_evidence scans/walk scans/walk-
 python3 -B -m unittest discover -s study/fixtures -p 'test_native_budget.py'
 python3 -B study/fixtures/counted.py "$out/ingest" "$out/census"
 python3 -B study/fixtures/wire.py results/spans/routing/wire-large.jsonl
+
+"${rust[@]}" -Coverflow-checks=on --cfg 'feature="footprint"' --test study/paired.rs -o "$out/test"
+"$out/test" --test-threads=1
+"${rust[@]}" -Coverflow-checks=on --cfg 'feature="footprint"' study/paired.rs -o "$out/paired"
+"${rust[@]}" -Coverflow-checks=on study/fixtures/registry.rs -o "$out/oracle"
+(
+    cd study/fixtures/head_pairs
+    R=../../../results/spans/heads
+    HEAD_EXE="$out/paired" HEAD_ORACLE="$out/oracle" python3 -B -m unittest discover
+    python3 -B outcomes.py "$R/primary.jsonl" "$R/extra.jsonl" --higher "$R/larger.jsonl" >"$out/outcomes.tsv"
+    python3 -B paged.py "$R/paged.jsonl" --exe-sha256 20af12d5120a7a9068f8ded88f8adab127388165cb089efda1db1a18edb68417
+    python3 -B serial.py "$R/serial.jsonl" --exe-sha256 2658fbbef8ee415f621721987090263ec3aa56ac7bcd301122adb510be6d1cef
+    python3 -B transfer.py "$R/transfer.jsonl"
+    python3 -B transfer_table.py "$R/transfer.jsonl" | cmp - "$R/transfer.tsv"
+)

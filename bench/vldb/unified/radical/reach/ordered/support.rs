@@ -125,3 +125,9 @@ impl Targets {
             .map(|row| row.1)
     }
 }
+
+#[test]
+fn admission_widths_cover_group_headers() {
+    assert!(std::mem::size_of::<Class>() <= 64);
+    println!("class={}", std::mem::size_of::<Class>());
+}

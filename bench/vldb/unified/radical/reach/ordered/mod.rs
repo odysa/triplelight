@@ -3,8 +3,11 @@
 //! one concrete interior path valid for all its source-target pairs.
 mod budget;
 mod frontier;
+mod funded;
 mod neighbors;
+pub mod paired;
 mod shared;
+mod steps;
 mod support;
 
 use super::{Failure, Relation};

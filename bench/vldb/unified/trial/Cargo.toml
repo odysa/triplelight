@@ -11,6 +11,7 @@ publish = false
 [features]
 fiber = []
 footprint = []
+clock-profile = ["footprint"]
 
 [[bin]]
 name = "relation-trial"

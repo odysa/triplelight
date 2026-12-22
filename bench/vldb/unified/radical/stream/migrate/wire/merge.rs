@@ -1,10 +1,10 @@
 //! One independently buffered object stream per predicate. Runs are
 //! already in ascending predicate order, which resolves ties on O.
+use super::output::Output;
 use super::{mismatch, words::Format, WireWork, SECTION};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
-use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::io::{self, SeekFrom};
 
 const WINDOW: usize = 16384;
 
@@ -43,7 +43,7 @@ impl Cursor {
         }
     }
 
-    fn read_word(&mut self, input: &mut File, work: &mut WireWork) -> io::Result<u64> {
+    fn read_word(&mut self, input: &mut impl Output, work: &mut WireWork) -> io::Result<u64> {
         if self.position == self.block.len() {
             let n = self.block.len().min((self.limit - self.offset) as usize);
             if n == 0 {
@@ -63,7 +63,7 @@ impl Cursor {
     }
     fn pop(
         &mut self,
-        input: &mut File,
+        input: &mut impl Output,
         layout: Format,
         work: &mut WireWork,
     ) -> io::Result<Option<(u64, usize)>> {
@@ -84,7 +84,7 @@ impl Cursor {
     }
 }
 
-fn append(file: &mut File, output: &mut Vec<u8>) -> io::Result<()> {
+fn append(file: &mut impl Output, output: &mut Vec<u8>) -> io::Result<()> {
     file.seek(SeekFrom::End(0))?;
     file.write_all(output)?;
     output.clear();
@@ -92,7 +92,7 @@ fn append(file: &mut File, output: &mut Vec<u8>) -> io::Result<()> {
 }
 
 pub(super) fn opposite(
-    file: &mut File,
+    file: &mut impl Output,
     base: u64,
     len: usize,
     runs: &[(u64, usize)],

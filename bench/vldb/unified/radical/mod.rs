@@ -11,8 +11,11 @@ pub use incidence::{
     Certificate, CycleCheck, Routing, SampleAudit, ScanMethod, ScanWork, Validation,
 };
 mod packed;
+mod predicates;
 #[cfg(feature = "footprint")]
 pub use diagnostics::Lines;
+pub use predicates::PredicateMode;
+use predicates::Predicates;
 pub mod reach;
 mod rect;
 pub use rect::{Cover, GeometryWork, JointGoal, JointReport, Probe, Workload};
@@ -35,7 +38,7 @@ pub struct Relation {
     subjects: Column,
     ranges: Spans,
     receivers: Spans,
-    p: Column,
+    p: Predicates,
     o: Column,
     by_label: Column,
     mapping: incidence::Map,
@@ -66,8 +69,10 @@ fn write_header(
     receivers: &Spans,
     layout: SubjectOrder,
     route: Routing,
+    predicates: PredicateMode,
 ) -> io::Result<()> {
     let mut version = *b"TLRAD001";
+    version[3] = predicates.marker();
     if !receivers.implicit() {
         version[4] = if receivers.crossing() { b'Y' } else { b'X' };
     }
@@ -98,6 +103,20 @@ impl Relation {
         Self::encode(&subjects, rules, routing)
     }
 
+    /// Select a separate representation for the predicate of each PO label.
+    pub fn catalogued(
+        sorted: &[Triple],
+        shape: Shape,
+        routing: Routing,
+        mode: PredicateMode,
+    ) -> Self {
+        let (subjects, rules) = grammar::factorize(sorted, shape);
+        Self::encode_catalog(&subjects, rules, routing, mode)
+    }
+    pub fn predicate_mode(&self) -> PredicateMode {
+        self.p.mode()
+    }
+
     /// Minimize terminal occurrences using one extra residue order.
     /// A forced candidate with no savings retains ordinary runs.
     pub fn strided(sorted: &[Triple], route: Routing, force: Option<usize>) -> Self {
@@ -124,6 +143,14 @@ impl Relation {
         subjects: &[u64],
         rules: impl Iterator<Item = grammar::Production>,
         routing: Routing,
+    ) -> Self {
+        Self::encode_catalog(subjects, rules, routing, PredicateMode::Flat)
+    }
+    fn encode_catalog(
+        subjects: &[u64],
+        rules: impl Iterator<Item = grammar::Production>,
+        routing: Routing,
+        mode: PredicateMode,
     ) -> Self {
         let mut total = 0;
         let mut starts = Vec::new();
@@ -165,7 +192,7 @@ impl Relation {
             subjects: Column::increasing(subjects),
             ranges,
             receivers: Spans::build(&[], &[]),
-            p: Column::new(&p),
+            p: Predicates::build(&p, mode),
             o: Column::new(&o),
             by_label: Column::increasing(&labels),
             mapping: mapping.finish(),
@@ -190,6 +217,12 @@ impl Relation {
     }
 
     fn terminal(&self, key: [u64; 2], w: &mut Work) -> Option<usize> {
+        if self.p.mode() != PredicateMode::Flat {
+            let span = self.p.range(key[0], w);
+            let end = span.end;
+            let t = partition(span, |i| self.o.get(i, w) < key[1]);
+            return (t < end && self.o.get(t, w) == key[1]).then_some(t);
+        }
         let t = partition(0..self.p.len(), |i| self.pair(i, w) < key);
         (t < self.p.len() && self.pair(t, w) == key).then_some(t)
     }
@@ -295,7 +328,8 @@ impl Relation {
         let mut body = packed::Body::default();
         body.payload([&self.subjects]);
         self.ranges.payload(&mut body);
-        body.payload([&self.p, &self.o, &self.by_label]);
+        self.p.register(&mut body);
+        body.payload([&self.o, &self.by_label]);
         self.mapping.payload(&mut body);
         self.ranges.links(&mut body);
         body.navigation([&self.reversed]);
@@ -368,7 +402,7 @@ impl Relation {
     }
 
     fn decode_image(mut image: Image<'_>, check: CycleCheck) -> io::Result<Self> {
-        let [b'T', b'L', b'R', b'A', kind, left, right, version] = image.fixed::<8>()? else {
+        let [b'T', b'L', b'R', marker, kind, left, right, version] = image.fixed::<8>()? else {
             return Err(invalid());
         };
         if !(b'1'..=b'8').contains(&version) {
@@ -390,7 +424,8 @@ impl Relation {
         let subjects = read()?;
         let starts = read()?;
         let lengths = read()?;
-        let p = read()?;
+        let p = Predicates::read(&mut image, marker, total)?;
+        let mut read = || image.column();
         let o = read()?;
         let by_label = read()?;
         let direct = read()?;
@@ -551,6 +586,7 @@ impl Index for Relation {
             &self.receivers,
             self.layout,
             self.mapping.routing(),
+            self.p.mode(),
         )?;
         self.body().write(out)
     }

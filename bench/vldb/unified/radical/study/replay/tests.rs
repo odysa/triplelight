@@ -155,3 +155,52 @@ fn reopening_rejects_permuted_pos_and_ops_while_lengths_still_fit() {
         assert!(reopen(&mut file, len).is_err());
     }
 }
+
+#[test]
+fn compact_predicate_modes_check_physical_and_logical_streams() {
+    use radical::{stream::WirePlan, PredicateMode};
+    let rows: Vec<_> = (0..1607)
+        .map(|i| [i / 7, if i % 9 == 0 { 0 } else { u64::MAX }, i])
+        .collect();
+    let mut left = rows.clone();
+    left.sort_unstable();
+    let mut right = rows.clone();
+    right.sort_unstable_by_key(|&[s, p, o]| [p, o, s]);
+    for mode in [
+        PredicateMode::Guarded,
+        PredicateMode::Sampled,
+        PredicateMode::Cuts,
+    ] {
+        let mut file = image(&[]);
+        let policy = WirePlan::new(rows.len(), 230, 2, 128)
+            .unwrap()
+            .with_predicates(mode);
+        let bill = Relation::migrate_wire(
+            left.iter().copied().map(Ok),
+            right.iter().copied().map(Ok),
+            &mut file,
+            policy,
+            policy.required(),
+        )
+        .unwrap();
+        let blocked = Plan::inspect(&mut file, bill.bytes + 4095, 1 << 20, 128).unwrap();
+        assert!(blocked.admit(false).is_err());
+        let plan = Plan::inspect(&mut file, u64::MAX, 1 << 20, 128).unwrap();
+        let (len, n, scan) = plan.admit(true).unwrap();
+        assert_eq!(n, rows.len());
+        let db = reopen(&mut file, len).unwrap();
+        assert_eq!(db.predicate_mode(), bill.predicate_mode);
+        for (name, index) in [
+            ("spo", 0),
+            ("pos", 3),
+            ("ops", 5),
+            ("native-pos", 3),
+            ("native-ops", 5),
+        ] {
+            let data = feed(&rows, ORDERS[index], name.starts_with("native-"));
+            let route = OrderCheck::parse(name).unwrap();
+            route.verify(&db, &data[..], n, scan).unwrap();
+            assert!(route.verify(&db, &data[24..], n, scan).is_err());
+        }
+    }
+}

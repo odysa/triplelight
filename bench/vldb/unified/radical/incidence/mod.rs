@@ -140,10 +140,43 @@ impl Map {
         Ok(Self { direct, lookup })
     }
 
+    /// The direct reverse layout maps a posting to a local slot.
+    /// Its inverse recovers the ordered label from a local slot.
+    pub async fn funded_group(
+        &self,
+        pos: usize,
+        offsets: &Column,
+        posting: bool,
+        fee: &crate::radical::packed::Permit,
+    ) -> usize {
+        let Lookup::Reverse(table) = &self.lookup else {
+            unreachable!("funded reverse layout");
+        };
+        let id = if posting {
+            fee.get(&self.direct, pos).await as usize
+        } else {
+            table.funded_inverse(&self.direct, pos, fee).await
+        };
+        let count = offsets.len() - 1;
+        if count == self.len() {
+            return id;
+        }
+        let (mut lo, mut hi) = (0, count);
+        while hi - lo > 1 {
+            let mid = lo + (hi - lo) / 2;
+            if fee.at(offsets, mid).await <= id as u64 {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        lo
+    }
+
     pub fn owner(&self, pos: usize, offsets: &Column, w: &mut Work) -> usize {
         let local = match &self.lookup {
             Lookup::Mirrored(_) => return self.direct.get(pos, w) as usize,
-            Lookup::Forward(table) => table.inverse(&self.direct, pos, w),
+            Lookup::Forward(table) => table.within(&self.direct, pos, 0, w),
             Lookup::Reverse(_) => self.direct.get(pos, w) as usize,
             Lookup::Grid(grid) => grid.local(&self.direct, pos, w),
         };
@@ -154,7 +187,7 @@ impl Map {
         let post = match &self.lookup {
             Lookup::Mirrored(inverse) => return inverse.get(pos, w) as usize,
             Lookup::Forward(_) => self.direct.get(pos, w) as usize,
-            Lookup::Reverse(table) => table.inverse(&self.direct, pos, w),
+            Lookup::Reverse(table) => table.within(&self.direct, pos, 0, w),
             Lookup::Grid(grid) => grid.post(&self.direct, pos, w),
         };
         group(offsets, self.len(), post, w)

@@ -2,10 +2,13 @@
 //! parent. Otherwise an implicit interval tree prunes by largest end.
 mod directory;
 mod fold;
+mod funded;
+mod point;
 use super::packed::{invalid, Body, Column, Scatter};
 use crate::contract::Work;
 use directory::Directory;
 pub use directory::SpanIndex;
+pub(super) use point::Point;
 use std::cmp::Reverse;
 use std::io;
 use std::ops::Range;

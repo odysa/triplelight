@@ -3937,3 +3937,122 @@ The new modes use declared input bounds and charge vector growth,
 overlapping relocation and run-boundary reloads. They need no exact
 label count. The [counted variant](../bench/vldb/unified/radical/study/fixtures/census.md)
 remains useful for a machine that can retain all three columns.
+
+## Shortest positive paths from two retained cursors
+
+[The weighted paired operator](../bench/vldb/unified/radical/study/fixtures/paired.md)
+runs over grammar heads in either direction. It keeps the stored
+index unchanged and uses the terminal-to-owner order to enumerate
+predecessors directly. Earlier one-way routes stay independently
+available. Scalar and ordered-witness calls use the same admission
+accounting and return errors on overflow.
+
+```text
+Before   signature → forward head traversal → selected target hits
+After    two signatures → reusable forward and reverse head queues
+                        → distance certificate → weighted rectangles
+```
+
+## Charging the two-ended search without cardinality estimates
+
+[Measured service](../bench/vldb/unified/radical/study/fixtures/head_pairs/credit.md)
+retains the unused packed-byte charge of a physical expansion across
+subsequent requests. The shortest-path proof still applies if the
+reader pauses before finishing a head. The complete expansion remains
+an available baseline on the same image.
+
+```text
+Before    two whole heads → one shortest-path check
+After     one paid step → check → retain unused charge on that cursor
+                    ↳ full head or restartable part of a head
+```
+
+## An exact covering price at the packed-column boundary
+
+The [funded reader](../bench/vldb/unified/radical/study/fixtures/head_pairs/funded.md)
+can stop *before* loading a value. Its bit width and position give the
+exact nominal price of 8, 16 or 24 bytes. Both waiting cursors receive
+equal funding and a fully paid cursor takes one step. Any remainder
+stays on the corresponding cursor across different partners.
+
+```text
+Before   a finished slice → known price → retain paid work
+After    a pending lookup → known price → fund both active slots
+                             └→ spend on one lookup → check again
+```
+
+For an admitted deterministic search, total expansion charges plus
+remaining funds never exceed twice the least cost of a joint prefix
+certificate. A five-triple graph attains equality. Exhaustive tests
+over all 512 digraphs on three vertices confirmed the bound in each
+case. This result excludes setup, memory and CPU overhead and needs
+prices fixed by each individual tape. A [shared LRU counterexample](../bench/vldb/unified/radical/study/fixtures/head_pairs/cache_limit.md)
+shows why replacing charge by cache misses needs a separate argument.
+
+The [original endpoint study](../bench/vldb/unified/radical/results/spans/heads/README.md)
+preserves its pre-funded revisions. A [separately registered transfer](../bench/vldb/unified/radical/study/fixtures/head_pairs/transfer.md)
+changes both endpoint populations and, where available, the predicate.
+
+## Compact first discoveries
+
+Two reverse searches refused the original 256 MiB workspace. Their
+completion under a higher allowance gives an independent witness
+sequence for [the paged replay](../bench/vldb/unified/radical/study/fixtures/head_pairs/paged.md).
+A bounded image head ordinal is sufficient for a queued head,
+its transition depth and its predecessor. The raw crossing ID
+retains all 64 bits. Page tails, directory growth and visited
+positions remain chargeable. A single visited head can now cost more.
+
+```text
+Before   FIFO and predecessor arrays → replace both on growth
+After    pointer directories → stable 256-record pages
+                            ↳ depth and predecessor use head bounds
+```
+
+## Retiring independent endpoint searches
+
+When the opposite endpoints stay passive, the other searches cannot
+change a clock's input sequence. The [serial layout](../bench/vldb/unified/radical/study/fixtures/head_pairs/serial.md)
+completes each active clock, copies just the ancestors of its winning
+chains and clears the occupied keys before serving the next one. The
+expired visited table doubles as a compact-rank dictionary.
+
+```text
+Earlier   independent endpoint banks → all predecessor records
+Serial    one active clock + passive seeds → expired ranks → witness union
+                    ↑_________________________reset___________|
+```
+
+Forward preserves packed address order. Reverse can change that order
+and needs to sort returned rectangles. Both retain the same nominal
+packed work and witness chains. A singleton return through an entire
+cycle can pay more because the live trace and retained chain overlap.
+
+### Scheduling the lifetimes of ordered searches
+
+```text
+Before    ordered product → fixed traversal → cumulative allocation allowance
+After     ordered product → local partner orders → row and column prefixes
+                                                → close clock at last partner
+                                                → retain trace if requested
+```
+
+The [lifetime bounds](../bench/vldb/unified/radical/study/fixtures/head_pairs/clock-bounds.md)
+compare the least possible peak across orders with an online
+rule that uses only incurred charges. The [replay and checks](../bench/vldb/unified/radical/study/fixtures/head_pairs/clock-tests.md)
+preserve same-clock partner order, shortest positive distances,
+weighted hits and witnesses. The result applies to monotone private
+reservations, measured before terminal refunds. It gives no such
+guarantee about operating-system memory or cache traffic.
+
+### Predicate catalog variant
+
+```text
+Before    PO label → one packed P and O
+After     PO label → sampled run ordinal → one distinct P and the same O
+```
+
+The [run catalog](../bench/vldb/unified/radical/study/fixtures/predicates.md)
+replaces only the P column. Its [checks](../bench/vldb/unified/radical/results/catalog/README.md)
+include homogeneous and fully mixed blocks, checked opening, modeled
+cache misses and the extra cost of reading arbitrary object ranges.
