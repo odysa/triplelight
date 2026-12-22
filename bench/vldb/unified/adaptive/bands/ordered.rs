@@ -209,6 +209,17 @@ impl BandCursor<'_> {
         }
     }
 
+    /// Only subject groups can be forgotten before advancing the
+    /// predicate. Reverse counters describe interleaved future bands.
+    pub(in crate::adaptive) fn retire(&mut self, next: usize, space: &mut Space) -> bool {
+        if self.side == 0 && next.is_multiple_of(1 << self.grid.bits) {
+            self.release(space);
+            true
+        } else {
+            false
+        }
+    }
+
     pub(in crate::adaptive) fn release(&mut self, space: &mut Space) {
         match &mut self.route {
             Route::Stripe => (),

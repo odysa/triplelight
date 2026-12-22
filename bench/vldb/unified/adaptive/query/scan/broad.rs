@@ -2,6 +2,7 @@
 //! ordered tail. The scheduler orders the ranks across predicates and
 //! orders their tails together only when the requested key requires it.
 mod merge;
+mod runs;
 #[cfg(test)]
 mod tests;
 use super::{cuts, visit_streams, Order, Part, Relation, Rows, Triple, Work};
@@ -16,9 +17,20 @@ pub(crate) enum SweepPlan {
     Ranks,
     Turns,
     Combined,
+    Batch,
+    Deferred,
+    Released,
 }
 
 impl SweepPlan {
+    pub(crate) const RUNS: [Self; 5] = [
+        Self::Turns,
+        Self::Combined,
+        Self::Batch,
+        Self::Deferred,
+        Self::Released,
+    ];
+
     pub(crate) const ALL: [Self; 4] = [Self::Current, Self::Ranks, Self::Turns, Self::Combined];
 }
 
@@ -41,6 +53,11 @@ pub(crate) struct SweepBill {
     pub(crate) tails: u64,
     pub(crate) heap: u64,
     pub(crate) ties: u64,
+    pub(crate) runs: u64,
+    pub(crate) bursts: u64,
+    pub(crate) empty: u64,
+    pub(crate) probes: u64,
+    pub(crate) retired: u64,
 }
 
 impl SweepBill {
@@ -82,6 +99,18 @@ impl<'a> Series<'a> {
     fn peek(&self, w: &mut Work) -> Option<u64> {
         let support = &self.part.axes[self.outer];
         (self.next < support.len()).then(|| support.id(self.next, w))
+    }
+
+    /// A deferred rank can release its subject slab once the old
+    /// group is exhausted. Object order carries state between ranks.
+    fn resume(&mut self, release: bool, w: &mut Work, bill: &mut SweepBill) -> Option<u64> {
+        let id = self.peek(w)?;
+        if release && self.outer == 0 {
+            bill.probes += 1;
+            w.read_bytes += 1;
+            bill.retired += u64::from(self.cursor.retire(self.next, &mut bill.space));
+        }
+        Some(id)
     }
 
     fn start(&mut self, id: u64, w: &mut Work, s: &mut Space) {
@@ -167,11 +196,17 @@ impl Relation {
         } else {
             plan
         };
-        let turn = matches!(plan, SweepPlan::Turns | SweepPlan::Combined);
+        let scheduled = matches!(
+            plan,
+            SweepPlan::Batch | SweepPlan::Deferred | SweepPlan::Released
+        );
+        let turn = scheduled || matches!(plan, SweepPlan::Turns | SweepPlan::Combined);
         let levels = matches!(plan, SweepPlan::Ranks | SweepPlan::Combined);
         let merge = (p != 0).then_some(order);
         let before = w.sorted;
-        if levels && merge.is_some() && parts.len() > 1 {
+        if scheduled && merge.is_some() && parts.len() > 1 {
+            runs::visit(parts, side, order, plan, w, bill, emit);
+        } else if levels && merge.is_some() && parts.len() > 1 {
             merge::visit(parts, side, p, turn, w, bill, emit);
         } else if turn {
             visit_streams(
