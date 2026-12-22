@@ -50,7 +50,15 @@ fn verify(index: &Relation, rows: &[Triple], pair: [u64; 2], bounds: (u64, Optio
     expected.dedup();
     for stop in [1, 2, 63, 64, 65, 97, 288, usize::MAX] {
         let mut base = None;
-        for policy in ["off", "pull", "carry", "paid", "quarter"] {
+        for policy in [
+            "off",
+            "pull",
+            "carry",
+            "paid",
+            "quarter",
+            "tree",
+            "tree-quarter",
+        ] {
             let mut i = 0;
             let mut w = Work::default();
             let trace = index
@@ -75,8 +83,8 @@ fn verify(index: &Relation, rows: &[Triple], pair: [u64; 2], bounds: (u64, Optio
                 assert_eq!(trace[4] + trace[7], trace[5]);
             }
             let beta = match policy {
-                "paid" => 1,
-                "quarter" => 4,
+                "paid" | "tree" => 1,
+                "quarter" | "tree-quarter" => 4,
                 _ => continue,
             };
             assert!(beta * w.read_bytes <= (beta + 1) * baseline.read_bytes);
@@ -216,4 +224,55 @@ fn one_far_hit_defeats_the_uncharged_stream() {
     assert!(pull.read_bytes > 8 * off.read_bytes);
     assert_eq!(off, run("paid"));
     eprintln!("single far hit {} -> {}", off.read_bytes, pull.read_bytes);
+}
+
+#[test]
+fn dense_certificates_pay_only_for_navigation_before_an_external_stop() {
+    let n = 2049;
+    let rows = (0..n)
+        .flat_map(|s| {
+            let mut row = vec![[s, 0, s + 1]];
+            if s % 3 != 1 {
+                row.push([s, 5, MAX]);
+            }
+            if s != n - 2 {
+                row.push([s, 7, 0]);
+            }
+            if s < n / 2 {
+                row.push([s, 8, 0]);
+            }
+            row
+        })
+        .collect::<Vec<_>>();
+    for axis in [
+        Orientation::Rows,
+        Orientation::Binary,
+        Orientation::Ternary(Some(4)),
+        Orientation::Terminal(Terminal::First),
+    ] {
+        let index = build(&rows, axis);
+        for pair in [[MAX, 5], [0, 7], [0, 8]] {
+            verify(&index, &rows, pair, (0, None));
+            verify(&index, &rows, pair, (19, Some(n - 1)));
+            let mut first = Work::default();
+            let early = index
+                .reverse_probe(pair, (0, None), "tree", &mut first, &mut |_| false)
+                .unwrap();
+            assert_eq!(early[0], 1);
+            assert_eq!(early[2], 1);
+            assert_eq!(&early[4..10], &[0; 6]);
+            let mut full = Work::default();
+            let bill = index
+                .reverse_probe(pair, (0, None), "tree", &mut full, &mut |_| true)
+                .unwrap();
+            if pair == [MAX, 5] {
+                assert_eq!(bill[6], 1);
+                assert_eq!(bill[4] + bill[7], bill[5]);
+                assert_eq!(bill[2] + bill[9], bill[1]);
+            } else if pair == [0, 8] {
+                assert_eq!(bill[4], 0);
+                assert_eq!(bill[2], bill[1]);
+            }
+        }
+    }
 }

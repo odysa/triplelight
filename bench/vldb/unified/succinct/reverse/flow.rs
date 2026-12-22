@@ -19,6 +19,8 @@ pub(super) enum Method {
     Pull,
     Paid,
     Quarter,
+    Tree,
+    TreeQuarter,
 }
 
 impl Method {
@@ -29,6 +31,8 @@ impl Method {
             "pull" => Self::Pull,
             "paid" => Self::Paid,
             "quarter" => Self::Quarter,
+            "tree" => Self::Tree,
+            "tree-quarter" => Self::TreeQuarter,
             _ => return None,
         })
     }
@@ -46,8 +50,8 @@ impl Method {
 
     fn factor(self) -> u64 {
         match self {
-            Self::Paid => 1,
-            Self::Quarter => 4,
+            Self::Paid | Self::Tree => 1,
+            Self::Quarter | Self::TreeQuarter => 4,
             _ => 0,
         }
     }
@@ -93,8 +97,10 @@ impl Relation {
             || self.terminals.is_some()
             || (self.bands.flat().is_none() && !self.bands.is_forked() && !self.bands.is_clipped())
             || self.bands.edges() > u32::MAX as usize
-            || (method.factor() > 0
-                && (q.len() == band.len() || (q.len() >= 16 && q.len() >= band.len().div_ceil(4))))
+            || (method.factor() > 0 && q.len() == band.len())
+            || (matches!(method, Method::Paid | Method::Quarter)
+                && q.len() >= 16
+                && q.len() >= band.len().div_ceil(4))
         {
             return self.reverse_run(&q, band, w, emit);
         }
@@ -131,7 +137,7 @@ impl Relation {
     }
 
     /// Probe at most once. If the quote still exceeds the available
-    /// credit, ordinary endpoints continue while the stream is dormant.
+    /// credit, ordinary subject navigation continues while the stream is dormant.
     #[inline(never)]
     fn pull_subjects(
         &self,
@@ -142,42 +148,53 @@ impl Relation {
         emit: &mut SubjectSink,
         bill: &mut Bill,
     ) -> bool {
-        let mut resume = band.start;
-        let mut seed = None;
-        let mut price = OPEN;
-        let mut ordinal = q.span.start;
-        while ordinal < q.span.end {
-            if seed.is_none() && bill.spent >= beta * price {
-                let at = w.read_bytes;
-                let (flow, terminal, pending) =
-                    SubjectFlow::seed(self, resume..band.end, q.p, q.o, w)
-                        .expect("admitted nonempty subject projection");
-                assert_eq!(terminal, ordinal..q.span.end);
-                bill.open = w.read_bytes - at;
-                assert!(bill.open <= OPEN);
-                price = bill.open + pending;
-                bill.offered = price;
-                seed = Some(flow);
-            }
-            if bill.spent >= beta * price {
-                break;
-            }
+        let end = band.end;
+        let offer = |first: usize, w: &mut Work, bill: &mut Bill| {
             let at = w.read_bytes;
-            let (s, p) = self.endpoints(ordinal, w);
-            debug_assert_eq!(p, q.p);
-            debug_assert!(s >= resume && s < band.end);
-            bill.spent += w.read_bytes - at;
-            bill.rented += 1;
-            ordinal += 1;
-            if !emit(s, w) {
-                return false;
+            let (flow, terminal, pending) = SubjectFlow::seed(self, first..end, q.p, q.o, w)
+                .expect("admitted nonempty subject projection");
+            assert_eq!(terminal, q.span.start + bill.rented..q.span.end);
+            bill.open = w.read_bytes - at;
+            assert!(bill.open <= OPEN);
+            bill.offered = bill.open + pending;
+            flow
+        };
+        let mut resume = band.start;
+        let mut seed = if beta == 0 {
+            offer(resume, w, bill)
+        } else {
+            // A bisection can certify many hits, or find an empty child.
+            // Charge only the ranks and selections up to this hit. Pause
+            // the ordinary walk on acceptance, after the external sink
+            // has agreed to take more. A stop cannot pay for a switch.
+            let mut last = w.read_bytes;
+            let mut pending = None;
+            let mut purchased = false;
+            let done = self.reverse_run(&q, band, w, &mut |s, w| {
+                bill.spent += w.read_bytes - last;
+                bill.rented += 1;
+                debug_assert!(s >= resume && s < end);
+                if !emit(s, w) {
+                    return false;
+                }
+                resume = s + 1;
+                if bill.rented < bill.support && bill.spent >= beta * OPEN {
+                    pending.get_or_insert_with(|| offer(resume, w, bill));
+                    if bill.spent >= beta * bill.offered {
+                        purchased = true;
+                        return false;
+                    }
+                }
+                last = w.read_bytes;
+                true
+            });
+            if !purchased {
+                return done;
             }
-            resume = s + 1;
-        }
-        if ordinal == q.span.end {
-            return true;
-        }
-        let mut seed = seed.unwrap();
+            debug_assert!(!done);
+            pending.unwrap()
+        };
+        let price = bill.offered;
         bill.bought = true;
         loop {
             let at = w.read_bytes;
