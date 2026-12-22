@@ -1,0 +1,134 @@
+{
+  "protocol": "c8fe2ba711e8e969b3d6a9cbf1ea96f325ceed69",
+  "sources": {
+    "carry_cuts.py": "2b9784f702f03dfcec7e506fe55639dd881093280f2aef29f92bc8e1f6ac6c48",
+    "wd_cut_worker.py": "9071685b22f4fbe475e9612907dde80981b61431c9c1d8aed01b5c140b84c462",
+    "frame_transfer.py": "44459ee0623a6ef5124a8946823415221547046803863d3a45e77194a1480aa7",
+    "sweep_worker.py": "67edb6d943eb04f8c9641390abb4e161d23d5d8527f87cd4d87920faadc80233",
+    "sweep_budget.py": "7e6ffd3b3ccd44300ae3d080eb2a2e6c9babc5e597371590fdd5f877f0dd0607",
+    "sweep_keys.py": "e7a75d418e82067708096a77b40da753a7d7aedbea09b2894724209310a36e95",
+    "reset_dual.py": "9ec3d7adbd8734da943295f36c4ba0df042cae631fbe0f6b075e567409b044d6",
+    "reset_integer.py": "fe48c0d25f06b6192fe9604b26badf336872feba1a7e5d978fc761f82280d3e6",
+    "reset_integer_worker.py": "21cab42d4a32caef2546095c71a8c0e5154358a3a66c4ef4f5e7d5ce9e32ff48",
+    "reset_integer_check.py": "10d3cf721ff6cef1946f3bcbc1941d85dc08d6819cafbd1cad589d5bedd97e39",
+    "reset_whole.py": "969458fc77d682eac3a18fe4323a89c2ba823c400b8884e2757d10374666067e",
+    "reset_whole_worker.py": "cc3322a8929005266e3178fc6d2400a90669bf23e81c000f76343fa231ae286e",
+    "reset_whole_check.py": "19507445f0d6c22b496bdbf232fb7152bff1fb0dbcab54004a9d9f723e17518c",
+    "reset_coupled.py": "ff139655016b00a559b263960278ef2b331a434478195d57a84fd0297b43495d",
+    "reset_coupled_worker.py": "0ca20932d0d31f00bb845d7fd2a23a6a761b4c350ae844d929a9238c377e4efb"
+  },
+  "system": "darwin",
+  "python": "3.14.5",
+  "rows": 1253567798,
+  "journal": {
+    "raw": {
+      "bytes": 39174000,
+      "sha256": "91cba3773042f2f14fdc8702a54ee7a28104040296ed592b35240e87d746ad0d"
+    },
+    "gzip": {
+      "bytes": 16597816,
+      "sha256": "6e0ff775d2b3f2fd2d1c0c5a932ac42da65f0cf956be155b573ccb123dedf883"
+    }
+  },
+  "probes": [
+    {
+      "mode": "common",
+      "status": "priced",
+      "g": 80,
+      "score": -325799793,
+      "ceiling": 1,
+      "worst": -181652,
+      "lowest": 1,
+      "mask": "ba1e53a86689dc440bf950a0461ec9035b941e6248517f13fadf6d84678e6de1",
+      "work": {
+        "forward_peak": 40,
+        "reverse_peak": 13,
+        "forward_trials": 3343075,
+        "reverse_trials": 2100677,
+        "tape": 601554
+      },
+      "saved": 2421477,
+      "weight": -181588,
+      "calls": 1
+    },
+    {
+      "mode": "fewest",
+      "status": "priced",
+      "g": 80,
+      "score": -325799793,
+      "ceiling": 1,
+      "worst": -181652,
+      "lowest": 1,
+      "mask": "ba1e53a86689dc440bf950a0461ec9035b941e6248517f13fadf6d84678e6de1",
+      "work": {
+        "forward_peak": 40,
+        "reverse_peak": 13,
+        "forward_trials": 3343075,
+        "reverse_trials": 2100677,
+        "tape": 601554
+      },
+      "saved": 2421477,
+      "weight": -181588,
+      "calls": 1
+    }
+  ],
+  "allowance": 64,
+  "outer": {
+    "seed": 2388101,
+    "credit": 187156,
+    "incumbent": 3788250,
+    "allowance": 325794673,
+    "margin": 5087,
+    "upper": 3788250,
+    "fixed": 3719923,
+    "capacity": 12075,
+    "types": 12,
+    "items": 220,
+    "steps": 338128,
+    "tape": 42266,
+    "chunks": 28,
+    "status": "solved",
+    "candidate": 3788250,
+    "remaining": 3,
+    "before": 653,
+    "kept": 224,
+    "dropped": 209,
+    "actual": {
+      "mask": "f6c35efc94188c4b06cb0f29270a77601ff79aa8e6c62ff2a656b6c9cfdc4c1b",
+      "bill": {
+        "stored": 4543182632,
+        "references": 4210,
+        "bytes": [
+          438804393584,
+          4546668031
+        ],
+        "calls": [
+          369956340,
+          3228716
+        ]
+      },
+      "costs": {
+        "keys": 369686747,
+        "separate": -32957067,
+        "full": -33475,
+        "worst": -3,
+        "best": -32990539,
+        "adverse": 1981,
+        "peak": 7912,
+        "loss": 184823
+      }
+    },
+    "pattern": {
+      "saved": 3788250,
+      "weight": 61,
+      "calls": 1
+    }
+  },
+  "status": "checked",
+  "resources": {
+    "peak_rss": 97550336,
+    "wall_ns": 38289164083,
+    "user": 38.204099,
+    "system": 0.038012
+  }
+}
