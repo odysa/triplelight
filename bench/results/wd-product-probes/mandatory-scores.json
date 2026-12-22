@@ -1,0 +1,399 @@
+{
+  "after": {
+    "catalog_sha256": "d610ff99843837155f9490baba8edb93353cac5f38db53b064a49275272d7a26",
+    "counts": {
+      "compulsory": 92,
+      "grammar": 2059,
+      "groups": 79,
+      "implied": 4,
+      "inputs": 2658,
+      "observed": 1954,
+      "optional": 9,
+      "outside": 599,
+      "positive_witness": 8,
+      "splits": 0,
+      "zero_witness": 7
+    },
+    "width": {
+      "1": 71,
+      "2": 33,
+      "3": 1
+    }
+  },
+  "basis": {
+    "all_debit": 3699088569,
+    "assigned": 481,
+    "attempts": 558,
+    "completed_debit": 2613899130,
+    "statuses": {
+      "count": 408,
+      "cycle": 3,
+      "nested": 2,
+      "no_seed": 3,
+      "searches": 1,
+      "timeout": 141
+    }
+  },
+  "capture": "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5",
+  "failures_debit": 1501141892,
+  "format": "mandatory-probes-v1",
+  "plan": "e83880d9a7b9bdb0688e08533082dd2ffd7d2195",
+  "scenarios": {
+    "controls": {
+      "available_prior": 0,
+      "known": 19,
+      "methods": {
+        "atoms": {
+          "excess": 10744687,
+          "inferred": {
+            "checked": 14,
+            "digest_sha256": "3ebb30da77c186502fb175985b036706a029c114d0b7806a4890d2da499239c1",
+            "failed_without_credit": 0
+          },
+          "optional_debit": 166203143,
+          "order_sha256": "fc916002f43b536bdb4350d39bc71e25a94294a367c55a5c84b27b7709afd6e0",
+          "requests": 327,
+          "selected_sha256": "0e8a7df25b0dba39ad997ab7dec391e87662d2cd3ec314cae70813c99beb144b",
+          "total_debit": 3636250975,
+          "total_successes": 394,
+          "unavailable": 2
+        },
+        "chronology": {
+          "excess": 9962609,
+          "inferred": {
+            "checked": 14,
+            "digest_sha256": "04b572cb08483b789926ef312414b4655e6beca614425d61403b59a5bb665ac3",
+            "failed_without_credit": 0
+          },
+          "optional_debit": 165421065,
+          "order_sha256": "605fb645447a48f6fe8ea8cb79d862442735507763083d94a499e5f11ca732f3",
+          "requests": 327,
+          "selected_sha256": "75d7c30060f067a552398be249d1750de5008675ba667e5c4e97495731f8014e",
+          "total_debit": 3635468897,
+          "total_successes": 394,
+          "unavailable": 2
+        },
+        "label": {
+          "excess": 18195668,
+          "inferred": {
+            "checked": 14,
+            "digest_sha256": "bbb7c4711c9e0eca25fc661e547b91323e34d6388a153e5657dc3ec6a1408f44",
+            "failed_without_credit": 0
+          },
+          "optional_debit": 173654124,
+          "order_sha256": "9b3a839741d131fa93ed37d4133c675ae52581b0692a67c26ad4056de939a89b",
+          "requests": 327,
+          "selected_sha256": "82777c341206f2fc66c49d45a2c4c31250924cdc0fdb017de4695b6ac8e3dd2c",
+          "total_debit": 3643701956,
+          "total_successes": 394,
+          "unavailable": 2
+        },
+        "rows": {
+          "excess": 10744687,
+          "inferred": {
+            "checked": 14,
+            "digest_sha256": "3ebb30da77c186502fb175985b036706a029c114d0b7806a4890d2da499239c1",
+            "failed_without_credit": 0
+          },
+          "optional_debit": 166203143,
+          "order_sha256": "32184c708cf2566c57203cad4a27b471819b685765f08b3135fb3708f39a4926",
+          "requests": 327,
+          "selected_sha256": "0e8a7df25b0dba39ad997ab7dec391e87662d2cd3ec314cae70813c99beb144b",
+          "total_debit": 3636250975,
+          "total_successes": 394,
+          "unavailable": 2
+        },
+        "work": {
+          "excess": 10744687,
+          "inferred": {
+            "checked": 14,
+            "digest_sha256": "3ebb30da77c186502fb175985b036706a029c114d0b7806a4890d2da499239c1",
+            "failed_without_credit": 0
+          },
+          "optional_debit": 166203143,
+          "order_sha256": "cec9f81acdb583f907c5ca7439bd9b727cceaad6eead5f6f418027a38d2d663d",
+          "requests": 327,
+          "selected_sha256": "0e8a7df25b0dba39ad997ab7dec391e87662d2cd3ec314cae70813c99beb144b",
+          "total_debit": 3636250975,
+          "total_successes": 394,
+          "unavailable": 2
+        }
+      },
+      "optimum": {
+        "optional_debit": 155458456,
+        "purchases_sha256": "deab7dc8a23c8470dbaf3ad2701d0fa096e9667ad49f76c1bff17520536e8e04",
+        "requests": 327,
+        "total_debit": 3625506288,
+        "total_successes": 394
+      },
+      "prefix": {
+        "compulsory_sha256": "7897fec7511a99dfd7d3225174023ff897c4d5a94ab8cedbb40ac1faf2247972",
+        "credit": {
+          "checked": 0,
+          "digest_sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+          "failed_without_credit": 0
+        },
+        "optional_sha256": "9b3a839741d131fa93ed37d4133c675ae52581b0692a67c26ad4056de939a89b",
+        "paid_debit": 1688641226,
+        "totals": {
+          "bought": 270,
+          "groups": 302,
+          "inferred": 0,
+          "left": 73,
+          "stalled": 12,
+          "unavailable": 56
+        },
+        "unavailable_sha256": "ffd26e2af89f363a6433c84b0dbe91c1ddd550545dbe947c005f55adc0a20470",
+        "waves": [
+          {
+            "blockers": 3,
+            "implied": 0,
+            "known": 7,
+            "live": 402,
+            "mandatory": 294,
+            "opt_positive": 37,
+            "opt_zero": 105,
+            "optional": 105,
+            "pending": 399,
+            "purchased": 242,
+            "rank_reuse": 0,
+            "rank_systems": 302,
+            "rows": 406,
+            "support_states": 156,
+            "unavailable": 52
+          },
+          {
+            "blockers": 1,
+            "implied": 0,
+            "known": 22,
+            "live": 79,
+            "mandatory": 32,
+            "opt_positive": 16,
+            "opt_zero": 27,
+            "optional": 27,
+            "pending": 59,
+            "purchased": 28,
+            "rank_reuse": 0,
+            "rank_systems": 22,
+            "rows": 81,
+            "support_states": 42,
+            "unavailable": 4
+          }
+        ]
+      },
+      "required_debit": 1781406606,
+      "residual_successes": 71,
+      "residual_zeros": 0,
+      "reuse": 0,
+      "successes_fixed": 67,
+      "target_successes": 341,
+      "targets": 399,
+      "training": {
+        "factors": 431,
+        "known": 289,
+        "sizes": 253,
+        "trained": 279,
+        "work": 300
+      }
+    },
+    "prior": {
+      "available_prior": 2003,
+      "known": 1620,
+      "methods": {
+        "atoms": {
+          "excess": 10862471,
+          "inferred": {
+            "checked": 29,
+            "digest_sha256": "e42a6b5467ad552f93680805a72c4c5b22e8d92d7ea34ad27f354e1bbb33a1ae",
+            "failed_without_credit": 1
+          },
+          "optional_debit": 113135685,
+          "order_sha256": "bb708fc46fe889189bdb9610de16675480177a18e0c67b07b123f54ae1e8f5e5",
+          "requests": 288,
+          "selected_sha256": "78b8d7d430900b9cea82c51e7d579da7d2cac42d50914e16033afc808c96a582",
+          "total_debit": 3480426709,
+          "total_successes": 355,
+          "unavailable": 4
+        },
+        "chronology": {
+          "excess": 10617262,
+          "inferred": {
+            "checked": 29,
+            "digest_sha256": "08f2cb997ee4a2536efae6b430cd18f9d6f13cf2ab057d48563a007452df3b8e",
+            "failed_without_credit": 1
+          },
+          "optional_debit": 112890476,
+          "order_sha256": "7aee7bb0f35dcddd55fdfff08d2a68d36395cf87efb5b91400d923ee75148d12",
+          "requests": 288,
+          "selected_sha256": "9c4aabfaaeeb9588a0bbee96bfd02a26d3a8c3b7bb4a98cfc4c1b24a3665ee2d",
+          "total_debit": 3480181500,
+          "total_successes": 355,
+          "unavailable": 4
+        },
+        "label": {
+          "excess": 23527216,
+          "inferred": {
+            "checked": 29,
+            "digest_sha256": "1d362c2302b5cecb954d425ef6df8e618892006a95e7c8a9885eeff8b2396283",
+            "failed_without_credit": 0
+          },
+          "optional_debit": 125800430,
+          "order_sha256": "d28903bbcd282880f758ccd5acbf3c76373dcc8f547326959a5708c341d3aeb9",
+          "requests": 288,
+          "selected_sha256": "59d7042fb3c5f2cc2490cdfd52fcbdb99489f8b9f5ddc4d264e83858c439ff2b",
+          "total_debit": 3493091454,
+          "total_successes": 355,
+          "unavailable": 5
+        },
+        "rows": {
+          "excess": 10862471,
+          "inferred": {
+            "checked": 29,
+            "digest_sha256": "e42a6b5467ad552f93680805a72c4c5b22e8d92d7ea34ad27f354e1bbb33a1ae",
+            "failed_without_credit": 1
+          },
+          "optional_debit": 113135685,
+          "order_sha256": "198fa095ae6553f855693b2e04c10b561648dea8c71308e3529f4b4219954e3e",
+          "requests": 288,
+          "selected_sha256": "78b8d7d430900b9cea82c51e7d579da7d2cac42d50914e16033afc808c96a582",
+          "total_debit": 3480426709,
+          "total_successes": 355,
+          "unavailable": 4
+        },
+        "work": {
+          "excess": 10862471,
+          "inferred": {
+            "checked": 29,
+            "digest_sha256": "e42a6b5467ad552f93680805a72c4c5b22e8d92d7ea34ad27f354e1bbb33a1ae",
+            "failed_without_credit": 1
+          },
+          "optional_debit": 113135685,
+          "order_sha256": "e8a0a2e140e74c42b40f09f8a6688c339a3d2855d2dd353254b6c03d012a5ee8",
+          "requests": 288,
+          "selected_sha256": "78b8d7d430900b9cea82c51e7d579da7d2cac42d50914e16033afc808c96a582",
+          "total_debit": 3480426709,
+          "total_successes": 355,
+          "unavailable": 4
+        }
+      },
+      "optimum": {
+        "optional_debit": 102273214,
+        "purchases_sha256": "90dcc8e51312173d252971a21b8df8777eab294e90d20e02ea325517b5395623",
+        "requests": 288,
+        "total_debit": 3469564238,
+        "total_successes": 355
+      },
+      "prefix": {
+        "compulsory_sha256": "029bf485e984f6d95db5270d8e32207768e80dfeef58d0e620e510b5792e0246",
+        "credit": {
+          "checked": 17,
+          "digest_sha256": "33368ceb8296edd1c06378262156b145577dcb1e31ebc496f76d91d6ec87d3bd",
+          "failed_without_credit": 2
+        },
+        "optional_sha256": "d28903bbcd282880f758ccd5acbf3c76373dcc8f547326959a5708c341d3aeb9",
+        "paid_debit": 1585884418,
+        "totals": {
+          "bought": 247,
+          "groups": 277,
+          "inferred": 19,
+          "left": 75,
+          "stalled": 7,
+          "unavailable": 49
+        },
+        "unavailable_sha256": "8eaae5c2a729117f4d2fe073135dca9ad782049a2ca62d5d3b92a79d755bc2d8",
+        "waves": [
+          {
+            "blockers": 12,
+            "implied": 19,
+            "known": 400,
+            "live": 775,
+            "mandatory": 281,
+            "opt_positive": 57,
+            "opt_zero": 90,
+            "optional": 90,
+            "pending": 371,
+            "purchased": 233,
+            "rank_reuse": 0,
+            "rank_systems": 273,
+            "rows": 790,
+            "support_states": 96,
+            "unavailable": 48
+          },
+          {
+            "blockers": 11,
+            "implied": 0,
+            "known": 398,
+            "live": 459,
+            "mandatory": 15,
+            "opt_positive": 47,
+            "opt_zero": 60,
+            "optional": 60,
+            "pending": 75,
+            "purchased": 14,
+            "rank_reuse": 0,
+            "rank_systems": 12,
+            "rows": 473,
+            "support_states": 64,
+            "unavailable": 1
+          },
+          {
+            "blockers": 11,
+            "implied": 0,
+            "known": 389,
+            "live": 435,
+            "mandatory": 0,
+            "opt_positive": 47,
+            "opt_zero": 60,
+            "optional": 60,
+            "pending": 60,
+            "rank_reuse": 0,
+            "rank_systems": 1,
+            "rows": 449,
+            "support_states": 64
+          }
+        ]
+      },
+      "required_debit": 1781406606,
+      "residual_successes": 70,
+      "residual_zeros": 0,
+      "reuse": 7,
+      "successes_fixed": 67,
+      "target_successes": 334,
+      "targets": 390,
+      "training": {
+        "factors": 1969,
+        "known": 1867,
+        "sizes": 1692,
+        "trained": 258,
+        "work": 279
+      }
+    }
+  },
+  "syntax": {
+    "catalog_sha256": "d610ff99843837155f9490baba8edb93353cac5f38db53b064a49275272d7a26",
+    "counts": {
+      "compulsory": 1442,
+      "grammar": 2059,
+      "groups": 1448,
+      "implied": 0,
+      "inputs": 2658,
+      "observed": 0,
+      "optional": 617,
+      "outside": 599,
+      "pair_groups": 1442,
+      "pair_rows": 1552,
+      "positive_witness": 269,
+      "splits": 0,
+      "star_groups": 1419,
+      "star_rows": 1482,
+      "zero_witness": 617
+    },
+    "width": {
+      "1": 1485,
+      "2": 524,
+      "3": 47,
+      "4": 3
+    }
+  },
+  "syntax_sha256": "b65c4e18a65786f752efa765c9102afc92cea6208943d0c01429dfa8fb5386c8"
+}

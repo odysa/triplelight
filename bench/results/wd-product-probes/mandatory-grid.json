@@ -1,0 +1,73 @@
+{
+  "complete": [
+    {
+      "checks": {
+        "catalogs": 63,
+        "completions": 324,
+        "inferred": 1932,
+        "labels": 4593,
+        "necessary": 969,
+        "optional": 1692,
+        "probes": 297,
+        "stalled": 199,
+        "transcripts": 2653,
+        "universal": 31
+      },
+      "exhaustive_transcripts": true,
+      "transcript_sha256": "4e19722dbf38c4f2aaea77747e3e2743c118211a4ffff452486363b7a7235661",
+      "unary": true,
+      "variables": 3
+    },
+    {
+      "checks": {
+        "catalogs": 63,
+        "completions": 424,
+        "inferred": 1560,
+        "labels": 5322,
+        "necessary": 1434,
+        "optional": 2328,
+        "probes": 408,
+        "stalled": 272,
+        "transcripts": 3191,
+        "universal": 25
+      },
+      "exhaustive_transcripts": true,
+      "transcript_sha256": "33fbed3b3ea16b286ed21822c820171fec58b070e140d750171b469c34a1102a",
+      "unary": false,
+      "variables": 4
+    },
+    {
+      "checks": {
+        "catalogs": 1023,
+        "completions": 10600,
+        "probes": 5276,
+        "stalled": 9456,
+        "universal": 170
+      },
+      "exhaustive_transcripts": false,
+      "transcript_sha256": "3d7c555b724a3423ce58b2d081d9b0d5698e7c156905a77822990dfe5bc1f5dd",
+      "unary": true,
+      "variables": 4
+    }
+  ],
+  "format": "product-mandatory-v1",
+  "reductions": {
+    "checks": {
+      "blockers": 237,
+      "known": 307,
+      "labels": 1573,
+      "live": 1336,
+      "no": 1,
+      "pending": 1266,
+      "rank_reuse": 0,
+      "rank_splits": 147,
+      "rank_systems": 329,
+      "rows": 1573,
+      "support_states": 2392,
+      "variables": 1116,
+      "yes": 34
+    },
+    "maximum_solves": 31,
+    "transcript_sha256": "464b7ba4cbe9773ea7fbfce1d316d1152b05f01b8d120706eca365af22548eae"
+  }
+}
