@@ -142,14 +142,14 @@ def reassemble(plain, build, labels, spec):
     return out
 
 
-def visits(args, image, n, cases, fp):
+def visits(args, image, n, cases, fp, env=None):
     fields = None
     for desc, tape in cases:
         emit(fp, desc)
         prefix = "*" if desc["prefix"] is None else str(desc["prefix"])
         limits = ",".join(str(r[0]) for r in desc["goals"])
         cmd = [args.driver, desc["order"], image, str(n), str(GRANT), prefix, limits, "full", "proof"]
-        for line in launch(cmd, tape, {}, fp):
+        for line in launch(cmd, tape, env or {}, fp):
             row = json.loads(line)
             if row["type"] == "visit":
                 if fields != sorted(row):

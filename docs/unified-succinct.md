@@ -5795,3 +5795,48 @@ No lower-layer credit changes. This bounds cumulative clipped
 source reads by the corresponding A75 scalar cost for every prefix.
 It cannot undo changes in the lower-level permutation relative to
 an unfolded image. Elapsed time and processor effects remain open.
+
+### A76 four-way controls
+
+The [A76 receipts](../bench/vldb/unified/succinct/results/carry-a76/)
+use the A75 stream writer with mixed inventory, adaptive pivot and
+support sampling. Every emitted image is identical to its A75
+control. The reader pin is `c6ffc40ff88354d00832fce11c14e2f4f4e0f444`.
+Every query runs once in each of the four cursor configurations.
+Across 12,852 ordered visits the two directions are independent.
+All work fields of the unaffected direction match the disabled
+control. The two-way arm reproduces the active direction, and the
+change in total nominal reads equals the change in source bytes.
+
+| Graph | A72 PSO B | A75 PSO B | A76 PSO B | A72 SPO B | A76 SPO B |
+|---|---:|---:|---:|---:|---:|
+| Ontology | 9,568,192 | 9,706,272 | 9,554,336 | 11,401,496 | 11,393,528 |
+| Citations | 55,809,464 | 55,809,464 | 55,809,464 | 55,809,464 | 55,809,464 |
+| Wide | 150,520,424 | 154,107,568 | 153,948,480 | 141,978,496 | 139,651,928 |
+| Gapped | 132,614,008 | 132,773,048 | 132,616,104 | 129,755,240 | 127,890,728 |
+| Flat three | 11,730,000 | 11,952,696 | 11,729,496 | 11,725,856 | 11,725,320 |
+| Near | 7,757,744 | 7,757,744 | 7,757,744 | 7,658,048 | 7,658,048 |
+| Bookends | 73,085,664 | 74,306,672 | 74,283,080 | 77,025,720 | 69,630,648 |
+| Multiplicity | 15,086,352 | 15,133,072 | 15,083,616 | 15,060,720 | 15,059,080 |
+
+The A72 column names refer to the unfolded support images read by the
+same seeded/refund controller. These are complete scans. Across all
+153 dependent limits, A76 saves reads in 39 against A75 and ties 114.
+Against the unfolded support control it wins 108, ties 35 and loses
+10. Of six admitted graph shapes, complete PSO now beats the unfolded
+baseline on three and still loses on three. Wide incurs 2.28% extra
+reads. The first fixed bookends PSO regression is unchanged. All these
+comparisons are structural. They omit processor time and cache hits.
+
+Use the previous stream executable, build `prefix_compare.rs` at
+the A76 pin with the same flags as A75 and replay as follows.
+
+```sh
+for g in ontology citations wide gapped flat-three near bookends multiplicity
+do
+  python3 -B carry_check.py --graph "$g" --builder "$TMP/stream" \
+    --driver "$TMP/prefix76" --data "$DATA" --output "$TMP/carry"
+done
+python3 -B carry_check.py
+python3 -B -m unittest test_carry_check test_pivot_check
+```
