@@ -12,8 +12,12 @@ from acquire_model import CAPS, CASES, fixture, phases, prices
 from acquire_release import check, load, same
 from phase_collect import PROTOCOL
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "wdbench"))
-from bank_phases import explain
+_search = sys.path.copy()
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "wdbench"))
+    from bank_phases import explain
+finally:
+    sys.path[:] = _search
 
 
 ROOT = Path(__file__).resolve().parents[2] / "results/vldb-packed-acquire"
