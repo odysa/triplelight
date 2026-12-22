@@ -108,3 +108,28 @@ r=$(mktemp -d)
 nice -n 19 python3 -B "$p/run_contact_worker.py" "$s/journal/frames.gz" "$r/contact.json"
 python3 -B "$p/run_contact_check.py" --compare "$r/contact.json"
 ```
+
+### Independent rerun of the revised worker
+
+Ruff flagged the endpoint variable `l` in the measured source (E741).
+The release names the two savings and their selected sum. A fresh
+pass over the full private journal completed, then the original
+`--compare` gate rejected it as `unregistered worker`. The changed
+`run_contact.py` hash was the only difference in the nine source
+commitments. [This separate capture](../bench/results/vldb-pos-wd-v1/run-contact-replay.json)
+preserves that rejected run. Its control and main panels agree in
+every field with the original. Resource counters differ. The primary
+validator must still reject it.
+
+For the measured run use the source at
+`33eaa1debd70df2a07457a1355a5435802947ad5` and the original
+`run_contact_check.py --compare` command above. For the revised
+code use the commands below. The second check binds its own
+worker digest and compares against the original validated panels.
+This check was added after observing the refusal.
+
+```sh
+python3 -B "$p/run_contact_replay.py"
+nice -n 19 python3 -B "$p/run_contact_worker.py" "$s/journal/frames.gz" "$r/revised.json"
+python3 -B "$p/run_contact_replay.py" "$r/revised.json"
+```

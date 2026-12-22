@@ -2,6 +2,7 @@
 from copy import deepcopy
 import unittest
 
+from run_contact_replay import COPY, compare
 from run_contact_check import ROOT, check, load, panel_check, validate
 
 
@@ -47,6 +48,13 @@ class ContactReceipts(unittest.TestCase):
         altered["bounds"]["262144"]["256"][2][-1] -= 1
         with self.assertRaisesRegex(ValueError, "incorrect intersection"):
             panel_check(altered, self.old)
+
+    def test_distinct_release_identity(self):
+        with self.assertRaisesRegex(ValueError, "unregistered worker"):
+            validate(load(COPY))
+        compare(COPY)
+        with self.assertRaisesRegex(ValueError, "replay source"):
+            compare(ROOT/"run-contact.json")
 
     def test_worker_guard(self):
         altered = deepcopy(self.doc)
