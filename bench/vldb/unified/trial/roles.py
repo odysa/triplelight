@@ -74,7 +74,7 @@ def expected_mass(q, *, star, active_identities):
     return expected, diagonal
 
 
-RANKED = {"dynamic", "finger", "small"}
+RANKED = {"dynamic", "finger", "small", "implicit"}
 MASKS = {"mask", "leaders", *RANKED}
 
 
@@ -181,7 +181,7 @@ def check_mask(row, mode):
         require("rank_mask" not in row, "unexpected mask")
         return
     fields = {"wide", "aliases"}
-    if mode == "small":
+    if mode in {"small", "implicit"}:
         fields.update(("largest_axis", "aligned"))
     require(isinstance(data, dict) and set(data) == fields, "mask charges")
     aliases = data["aliases"]
@@ -198,7 +198,7 @@ def check_mask(row, mode):
         not wide or max(row["selection"]["left"], row["selection"]["right"]) > 128,
         "incorrect wide fallback",
     )
-    if mode == "small":
+    if mode in {"small", "implicit"}:
         n = data["largest_axis"]
         require(type(n) is int and n >= 0 and wide == (n > 128), "dispatch")
         sel = row["selection"]
@@ -214,7 +214,11 @@ def check_mask(row, mode):
             )
         else:
             require(not active and not row["lookup"]["owner_slots"], "inactive factor")
-        billed = 48 if 16 < n <= 128 else 16
+        billed = 16
+        if mode == "small" and 16 < n <= 128:
+            billed = 48
+        if mode == "implicit" and 32 < n <= 128:
+            billed = 24 if n <= 64 else 40
         require(sel["cursor_extra"] == (billed if active else 0), "mask width")
         peak = data["aligned"]
         require(
@@ -466,6 +470,7 @@ def parse_args(argv=None):
             "dynamic",
             "finger",
             "small",
+            "implicit",
         ),
     )
     p.add_argument("--star", action="store_true")

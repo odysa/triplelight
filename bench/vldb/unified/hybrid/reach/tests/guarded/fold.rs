@@ -1,6 +1,6 @@
 use super::*;
 
-const ARMS: [Guard; 8] = [
+const ARMS: [Guard; 9] = [
     Guard::Narrow,
     Guard::Fold,
     Guard::Combined,
@@ -9,6 +9,7 @@ const ARMS: [Guard; 8] = [
     Guard::Dynamic,
     Guard::Finger,
     Guard::Small,
+    Guard::Implicit,
 ];
 
 pub(super) fn same_steps(old: &Stats, new: &Stats) {
@@ -114,6 +115,7 @@ fn an_unreachable_overflow_must_not_disappear_in_the_skipped_suffix() {
         Guard::Dynamic,
         Guard::Finger,
         Guard::Small,
+        Guard::Implicit,
     ] {
         let nav = select(&db, Projection::Marks).guard(mode);
         let mut stats = Stats::default();
@@ -172,6 +174,7 @@ fn rank_127_and_a_wide_opposite_factor() {
                     Guard::Dynamic,
                     Guard::Finger,
                     Guard::Small,
+                    Guard::Implicit,
                 ] {
                     let nav = select(&db, Projection::Raw).guard(arm);
                     let mut now = Stats::default();
@@ -219,6 +222,7 @@ fn alias_of_an_unrelated_owner_must_cross_a_demanded_threshold() {
         Guard::Dynamic,
         Guard::Finger,
         Guard::Small,
+        Guard::Implicit,
     ] {
         let mut now = Stats::default();
         let nav = select(&db, Projection::Marks).guard(arm);
@@ -235,7 +239,7 @@ fn alias_of_an_unrelated_owner_must_cross_a_demanded_threshold() {
 /// moment at which the class certifies that literal.
 #[test]
 fn two_terms_fit_the_last_owner_without_sharing_a_cut() {
-    for last in [16, 17, 18, 129, 130] {
+    for last in [16, 17, 18, 33, 34, 65, 66, 129, 130] {
         let mut graph = vec![[1, 7, 1], [1, 7, 2]];
         graph.extend((3..=last).map(|x| [1000 + x, 8, x]));
         let db = Fibers::<false>::build(&graph);
@@ -246,6 +250,7 @@ fn two_terms_fit_the_last_owner_without_sharing_a_cut() {
             Guard::Dynamic,
             Guard::Finger,
             Guard::Small,
+            Guard::Implicit,
         ] {
             let nav = select(&db, Projection::Marks).guard(arm);
             let mut stats = Stats::default();
@@ -267,6 +272,16 @@ fn two_terms_fit_the_last_owner_without_sharing_a_cut() {
                 assert_eq!(
                     s.cursor_extra,
                     if (18..=129).contains(&last) { 48 } else { 16 }
+                );
+            }
+            if arm == Guard::Implicit {
+                assert_eq!(
+                    s.cursor_extra,
+                    match last {
+                        34..=65 => 24,
+                        66..=129 => 40,
+                        _ => 16,
+                    }
                 );
             }
             assert_eq!(s.fold.hits, 1);
