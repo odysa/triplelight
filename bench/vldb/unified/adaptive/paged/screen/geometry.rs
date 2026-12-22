@@ -5,7 +5,7 @@ use super::{Entry, Triple};
 pub(super) const FULL: u64 = 7 * 256 * 256 * 256;
 
 #[derive(Clone, Copy)]
-struct Axis {
+pub(super) struct Axis {
     shift: u32,
     start: u64,
     lo: u64,
@@ -33,12 +33,19 @@ impl Axis {
         }
     }
 
-    fn bucket(self, id: u64) -> u32 {
+    pub(super) fn bucket(self, id: u64) -> u32 {
         ((u128::from(id) >> self.shift) - u128::from(self.start)) as u32
     }
 
     fn left(self, rank: u32) -> u128 {
         (u128::from(self.start) + u128::from(rank)) << self.shift
+    }
+
+    pub(super) fn interval(self, rank: u32) -> [u64; 2] {
+        let lo = self.left(rank).max(u128::from(self.lo));
+        let hi = (self.left(rank + 1) - 1).min(u128::from(self.hi));
+        debug_assert!(lo <= hi);
+        [lo as u64, hi as u64]
     }
 
     fn mass(self, rank: u32) -> u64 {
@@ -89,7 +96,11 @@ impl Grid {
         1u128 << index
     }
 
-    fn digit(&self, index: u32, i: usize) -> u32 {
+    pub(super) fn axis(&self, k: usize) -> Axis {
+        self.axes[k]
+    }
+
+    pub(super) fn digit(&self, index: u32, i: usize) -> u32 {
         (index / self.scale[i]) % self.radix[i]
     }
 

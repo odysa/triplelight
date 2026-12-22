@@ -1,5 +1,7 @@
 #[path = "paths/blocks.rs"]
 mod blocks;
+#[path = "paths/certified.rs"]
+mod certified;
 use super::{packed, Archive, Cursor, Plan, Traffic};
 use crate::{
     adaptive::Expansion,

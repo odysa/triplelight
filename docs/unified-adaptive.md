@@ -12474,3 +12474,259 @@ do
     done
 done
 ```
+
+## Revision 52. Can incomplete edge information prove exact arrivals?
+
+A complete edge list is more information than
+a Boolean layer needs. Suppose both 0 and 1
+carry the same active lane. Between these
+sources and targets 6 and 7, three of the
+four edges exist. No individual edge is
+certain. Both targets must receive that lane.
+The same conclusion can hold for one target
+of a sparse child when an occupied cell
+touches only that target.
+
+```text
+Before
+  Active forward and reverse lanes
+    → interval overlap → read candidate strips
+    → expand each matching neighbor → Boolean union
+
+After
+  Same lanes and files
+    → interval overlap → bound the Boolean product of each child
+    → publish guaranteed lane arrivals
+    → can all possible arrivals already be proved in this layer?
+        yes → continue with the next child
+        no  → descend and resolve the remaining uncertainty
+    → same meetings, exhaustion flags and ordered result positions
+```
+
+This is a query over the same archive as
+revision 51. No extra byte, build pass, support
+page, edge copy or closure index is required.
+All six logical scans remain available. The
+reader is opt-in and uses the ordinary
+reconstructed neighbor path on unresolved
+leaves. This revision can still build an
+inverse inside that path. It does not yet
+exercise the direct join reader of revision 50.
+
+The broader ideas have precedents.
+[Navlakha et al.](https://navlakhalab.net/pubs/sigmod2008.pdf#page=2)
+combine a graph summary with edge corrections.
+[Fan et al.](https://www.pure.ed.ac.uk/ws/portalfiles/portal/17753436/Fan_Li_ET_AL_2012_Query_Preserving_Graph_Compression.pdf#page=5)
+compress a graph using a reachability
+equivalence. [Arroyuelo et al.](https://arxiv.org/pdf/2307.14930#page=16)
+compute restricted Boolean products and
+closures on compressed adjacency matrices.
+The narrower question here concerns the
+tightest per-lane conclusions of the existing
+occupancy and cardinality fields, and whether
+these conclusions let one physical subtree
+pay for another's uncertainty. The experiment
+does not establish priority.
+
+### What a directory entry can prove
+
+Fix the current predicate p. For one direction
+let X index the source column, Y the target,
+and F(x) be the active lane mask of x. Use
+the opposite orientation for reverse expansion.
+An ID outside the frontier carries mask zero.
+Define each answer bit by the existence of
+an edge to y from a source carrying that bit.
+The real layer will OR these products over
+all contributing subtrees.
+
+The [product extractor](../bench/vldb/unified/adaptive/paged/screen/regions.rs)
+first restricts to the predicate bucket. An
+absent bucket contributes nothing. A joint
+grid groups its occupied source bins by
+target bin. Marginals give one product of
+the unions of marked source and target bins.
+An omitted axis contributes its entire
+interval as one bin. For a plain descriptor
+both axes use this convention. A region
+(X,Y) denotes the complete Cartesian product
+of its two unions of clipped intervals.
+Different regions have disjoint target sets.
+
+Every y in Y has upper mask U, the OR of
+F(x) over x in X. Mixed predicates use
+lower mask zero. With a constant matching
+predicate, all N distinct edges lie in the
+union of the regions. Calculate
+
+```text
+V = sum over regions of |X| times |Y|
+D = V − N.
+```
+
+For a lane i and y in Y let a be the number
+of x in the region carrying i. If a > D then
+lane i must reach y. Avoiding y would require
+at least a distinct missing edges. This proof
+uses the total deficit, even when a region's
+own count is unavailable. The unsigned square
+can contain 2^128 points. Saturation at
+2^128−1 in that single case preserves the
+test since D still exceeds every feasible
+frontier size. Subtraction checks N ≤ V.
+
+A second lower bound uses occupation. When
+the target bin consists of y alone, any
+occupied joint cell for which the entire
+source bin carries i guarantees i at y.
+With marginals, requiring i throughout X
+suffices. If the entire target axis consists
+of y, any completely active occupied source
+bin suffices again. The implementation takes
+the union of these lower bounds, L.
+
+For pure joint masks, these conclusions are
+exact for each (i,y) in the following relaxed
+model. Allow any N distinct pairs covering
+every marked cell and no unmarked cell.
+Disregard extra constraints from global
+extrema, ordering, descendants and neighboring
+entries. To realize U, choose a witnessing
+pair inside a marked cell, one pair in each
+other cell and enough arbitrary distinct
+remaining pairs to reach N. This is feasible
+because the actual graph witnesses feasibility
+of the counts. To avoid a lane, remove the a
+pairs from its sources to y. Some cell becomes
+empty precisely in the singleton-target case
+covered by the occupation test. Otherwise
+one can choose one pair from each remaining
+cell and fill to N exactly when a ≤ D.
+The result is a pointwise characterization.
+Possible bits need not all coexist in one
+world. No tightness claim covers marginals,
+mixed predicates or the unrelaxed model.
+
+### When to read the payload
+
+The [transfer](../bench/vldb/unified/adaptive/paged/read/reach/certificate.rs)
+computes both directions in one recursive
+visit. In the following order each strategy
+can only remove physical reads from its
+predecessor on the same file.
+
+| Strategy | Safe reason to finish a child |
+|---|---|
+| neighbors | Bounds rule out the child |
+| reject | No possible arrival |
+| occupied | Every possible bit is forced by occupation |
+| cardinality | Add the deficit proof |
+| shared_output | Also accept upper bits already reached in this layer |
+| siblings | Publish all sibling guarantees before resolving the survivors |
+
+The [layer loop](../bench/vldb/unified/adaptive/paged/read/reach.rs)
+retains separate output maps for the two
+directions. Before processing an entry, every
+published bit is a true arrival in this layer.
+Publishing L preserves this invariant. If
+the remaining U bits are already present
+in the corresponding maps, this entry
+cannot change either result. Otherwise
+the exact recursion supplies every missing
+bit. A redundant publication is harmless
+under OR. This proves exact equality before
+duplicate elimination, including positive
+returns to already visited roots. Reusing
+the entire visited set here would change
+those returns.
+
+For siblings, first test the candidates in
+directory order, keeping the unresolved
+ones. Test their upper masks a second time
+against the accumulated outputs just before
+descending into each. At the point when the
+ordinary depth-first traversal would process
+a survivor, both algorithms have all true
+contributions from earlier children. The
+sibling version additionally has the lower
+bounds of later children. Thus any child
+the first traversal can discharge is also
+discharged by the second, possibly during
+its first pass. Apply the argument inductively
+inside every opened child. The simpler
+strategies follow by inclusion of their
+tests. Files have unchanged offsets and the
+schedules see identical outputs at round
+boundaries. The resulting containment applies
+to each layer's directory and leaf reads.
+There is no corresponding local-work bound.
+
+The scheduler is the paired matching from
+revision 25. A query has at most 64 distinct
+roots on each side. Layer purchase and
+exhaustion remain unchanged, so the same
+two-competitive layer bound applies. This
+is not an event-order, read-byte or runtime
+competitive ratio. The skip rule evaluates
+Boolean products within a layer. It cannot
+count distinct proofs, parallel edges or
+multiplicity by summing L. The batch instead
+maps each accepted endpoint pair back to
+every original demand and sums its weight.
+
+### Cost and checks
+
+For each direction a descriptor yields at
+most ten joint target regions or one marginal
+region. The number of occupied cells or
+marginal bits is bounded by 106. Each
+source interval starts an ordered map range
+and each output coverage check starts at
+most one. A range costs logarithmic setup
+plus returned keys. Coverage stops at the
+first missing lane and fails immediately
+when an interval is wider than the output
+map. A positive publication interval has
+length at most N. Each deficit check scans
+the active bits in matching input records
+and 64 counters, and runs only if D is
+smaller than the number of frontier keys.
+The second pass needs no counts. Up to
+64 candidates per open level are retained.
+The reported peak is the sum of live child
+vector capacities in bytes. Products,
+the fixed 512-byte count array, raw
+directory buffers, maps and allocator
+overhead are outside this counter. The
+separate process peak includes them.
+
+The logical local charge includes 16 bytes
+per input lane record read, output record
+checked, label publication and arrival
+fingerprinted, eight per counted active bit,
+512 per completed count vector, and the
+revision 51 metadata charge. These are
+logical accesses. Tree comparisons, pointer
+traffic and cache misses are unpriced.
+The timer includes constructing the ordered
+arrival digest for every method. It excludes
+trace parsing and process startup.
+
+The [small-world proof test](../bench/vldb/unified/adaptive/paged/read/reach/certificate/tests.rs)
+enumerates 4,095 nonempty 4×3 relations,
+groups them by joint mask and count, and
+checks both bounds on every source subset
+in each orientation. The [graph tests](../bench/vldb/unified/adaptive/paged/tests/paths/certified.rs)
+cover all 512 three-vertex relations,
+duplicate demands, star and strictly
+positive paths, a mixed predicate and a
+witness where a later sibling closes an
+earlier uncertainty. The [second implementation](../bench/vldb/unified/adaptive/certify_check.py)
+constructs each product from raw SPO and
+a reconstructed directory. It requires
+full map equality against raw adjacency
+in both directions. The Rust receipt uses
+a 64-bit digest in addition to exact
+round metrics, ordered accepted positions
+and mass. The digest alone is not a proof
+of map equality.

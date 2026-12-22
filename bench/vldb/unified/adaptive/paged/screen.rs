@@ -1,12 +1,14 @@
 //! Lossless filters for a hierarchy of aligned occupancy summaries.
-//! A positive result always goes to the ordinary relation. A negative
-//! result can suppress an entire child without changing its sort key.
+//! A negative result can suppress a child without changing its sort key.
+//! Boolean propagation may also use the guaranteed occupied cells.
 mod build;
 mod geometry;
+mod regions;
 use super::{guard, read_word, Entry, Triple};
 pub(super) use build::Cascade;
 pub(crate) use build::{Estimate, Screening};
 use geometry::{Grid, FULL};
+pub(super) use regions::Extent;
 use std::io;
 
 pub(super) const MAGIC: &[u8; 8] = b"TLMASK01";
