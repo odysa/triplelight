@@ -1,0 +1,163 @@
+{
+  "games": [
+    {
+      "n": 2,
+      "orders": 2,
+      "worst": 2,
+      "opt": 1,
+      "blocked": 1364
+    },
+    {
+      "n": 3,
+      "orders": 42,
+      "worst": 3,
+      "opt": 1,
+      "blocked": 1364
+    }
+  ],
+  "late": [
+    {
+      "size": 2,
+      "opt": 2,
+      "exposed": 5
+    },
+    {
+      "size": 3,
+      "opt": 3,
+      "exposed": 8
+    },
+    {
+      "size": 10,
+      "opt": 10,
+      "exposed": 29
+    },
+    {
+      "size": 100,
+      "opt": 100,
+      "exposed": 299
+    },
+    {
+      "size": 1000,
+      "opt": 1000,
+      "exposed": 2999
+    }
+  ],
+  "archived": [
+    {
+      "n": 4,
+      "keep": 0,
+      "opt": 98294,
+      "exposed": [
+        103734,
+        103734
+      ],
+      "blind": [
+        103734,
+        105926
+      ],
+      "priced": [
+        103734,
+        105926
+      ],
+      "rounded": [
+        103734,
+        105926
+      ]
+    },
+    {
+      "n": 8,
+      "keep": 0,
+      "opt": 117278,
+      "exposed": [
+        119310,
+        119310
+      ],
+      "blind": [
+        119310,
+        119310
+      ],
+      "priced": [
+        119310,
+        119310
+      ],
+      "rounded": [
+        119310,
+        119310
+      ]
+    },
+    {
+      "n": 32,
+      "keep": 0,
+      "opt": 332878,
+      "exposed": [
+        332878,
+        332878
+      ],
+      "blind": [
+        332878,
+        332878
+      ],
+      "priced": [
+        332878,
+        332878
+      ],
+      "rounded": [
+        332878,
+        332878
+      ]
+    },
+    {
+      "n": 32,
+      "keep": 3216,
+      "opt": 632134,
+      "exposed": [
+        632134,
+        632134
+      ],
+      "blind": [
+        632134,
+        632134
+      ],
+      "priced": [
+        632134,
+        632134
+      ],
+      "rounded": [
+        632134,
+        632134
+      ]
+    }
+  ],
+  "general": {
+    "orders": 347106,
+    "profiles": 38552,
+    "partial_both": 6635,
+    "forced": 930218,
+    "exposed": 77104,
+    "charged_steps": 1245008,
+    "blind": 77104,
+    "priced": 77104,
+    "rounded": 77104,
+    "updates": 635520,
+    "delayed": 683,
+    "quotes": 198039,
+    "overlap_items": 2121
+  },
+  "private": {
+    "orders": 826686,
+    "profiles": 19683,
+    "partial_both": 292572,
+    "forced": 661446,
+    "delayed": 0,
+    "exposed": 39366,
+    "charged_steps": 1417176,
+    "blind": 39366,
+    "quotes": 418176,
+    "priced": 39366,
+    "rounded": 39366,
+    "updates": 944784,
+    "sharp_exposed": 756,
+    "sharp_priced": 416,
+    "sharp_blind": 16
+  }
+}
