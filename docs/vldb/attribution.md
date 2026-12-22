@@ -252,6 +252,39 @@ totals exclude terms. Shared-host clocks provide no isolated
 speed comparison. Equal logical row order does not imply
 identical physical row positions.
 
+## Table 7 and the six-order readers
+
+Table 7 reports the primary recipes A through F and the two
+codec-matched endpoints from the [YAGO comparison](../../bench/results/unified-yago/README.md).
+Use the expanded ID projection with 1,001,790 distinct triples.
+Each of the eight arms has two launches with identical image
+hashes within an arm and between-run agreement on all reported
+decode counts. The A image adds a 96-byte wrapper around the
+four rebuilt ordered files. It therefore differs from the
+16,089,522-byte native index behind the component comparison.
+All Table 7 totals add the same 10,430,797-byte dictionary and
+170-byte original manifest. Navigation is part of each image.
+
+The first 755-query pilot included only one nonempty join in 34
+attempts across both views. The positive packet selects its
+arguments from the data independently of the readers, then
+checks the whole ordered result. On the expanded view the
+36 intersections return 159 IDs and the 17 joins return
+65 witness pairs. Their corresponding scalar kernels add
+53 answers. Each start thus covers 106 operations returning
+277 records. The verifier checks the same workload for each
+layout and includes both launches in its image and result checks.
+The [probe contract](unified.md) details the additional costs
+of sorting synthesized orders.
+
+The table covers neither wall-clock SPARQL nor physical reads.
+For example, plain SPO and six plain permutations report 5,426
+and zero sorted positions respectively. D and E report zero,
+yet use different search operations. F reports 164 positions.
+The separate [G study](role-components.md) reuses the graph and
+IDs and changes storage components in stages. It does not supply
+a ninth arm with the same launch and probe conditions.
+
 ## Where a local saving reappears
 
 **Build scheduling.** The separate study at `3df10b17a` fixes
@@ -314,10 +347,10 @@ this calculation.
 ### Same-completion comparisons across search policies
 
 Use only the first CRJ deployment on the billion-triple graph.
-The two control sweeps used `8627e703`. Five policies used one
-binary of `83c9f768` per interface, once per policy. The ID
-observer at `25b1457a` is a thirteenth, diagnostic job on the
-same boot. Each job attempted 2,658 queries. All agreed with
+The two control sweeps used `8627e703`. Six policies used one
+binary of `83c9f768` per interface, once per policy. An ID
+observer at `25b1457a` ran on the same boot as these fourteen
+timed jobs. Each job attempted 2,658 queries. All agreed with
 independent references on the same 1,211 complete typed bags,
 covering 8,880,047 rows. No capped, timed-out, memory-limited
 or unsupported result enters the latency comparison.
@@ -348,6 +381,8 @@ interface has a tie in these comparisons.
 | HTTP | heuristic | 387 | 824 | 318.217 | 9.416 | 0.9731 | 3.7335 | 0.9634 |
 | HTTP | paired | 319 | 892 | 324.641 | 9.172 | 0.9380 | 3.4903 | 0.9288 |
 | HTTP | meeting | 483 | 728 | 307.356 | 8.732 | 1.0043 | 4.0066 | 0.9939 |
+| IDs | independent | 690 | 521 | 252.082 | 9.057 | 1.3020 | 2.8136 | 1.2945 |
+| HTTP | independent | 379 | 832 | 320.582 | 9.070 | 0.9617 | 2.8634 | 0.9539 |
 
 For group geometric means $G_9$ and $G_{1202}$ the overall
 mean is $G_9^{9/1211}G_{1202}^{1202/1211}$. With every other
@@ -360,6 +395,15 @@ The observer marks a separate run. One sweep per policy cannot
 separate execution effects from process starts, order, earlier
 failures, other code changes or cache history.
 
+The last two rows are later sweeps with independent paired search.
+For HTTP all nine observed completions improved. Total elapsed
+query time on the 1,211 matches fell from 353.084 s to 320.582 s.
+The geometric mean ratio was 0.9617. Of the remaining 1,202
+individual comparisons, 832 took longer than control.
+Only `c2rpqs/143` changed status on either interface, from timeout
+to a row cap for IDs and a byte cap for HTTP. Keep the fresh
+deployment on the other VM separate, even for a shared query text.
+
 The [replay](dispatch.py) first applies [independent scoring](rescore_full.py).
 It keeps all attempts and their observed status, every assigned
 duration and each available count-only disagreement in the
@@ -368,10 +412,110 @@ matches, even if two wrong results would agree. Run with
 `--cases` for all 2,658 eligibility records and per-arm statuses.
 Use `--large "$deployment"` to read verified original transfers
 or `--published "$logs"` for the public compressed archives.
-The command reports absent arms. Use `--table` only with all
-ten candidate archives, the observer and both controls. The
-separate instrumented study in Table 6 includes independent
-paired search under its own measurement protocol.
+The command reports absent arms. Use `--table` for the initial
+ten candidate comparisons and `--extended-table` for all twelve.
+The latter checks all fifteen case-set digests, including the
+observer and both controls. Table 6 measures traversal under
+a separate instrumented protocol.
+
+### Which clocks must have changed?
+
+Use only the control and meeting runs in Table 4. An independent
+[rank check](quantile_bounds.py) keeps the outside population fixed
+and allows every observer-eligible clock to change arbitrarily.
+Typed uses the 1,211 matched query clocks with nine eligible cases.
+All uses the 2,658 request wall times, including every failure,
+with ten eligible cases. Each row has three separate bounds.
+
+| API | Population | Outside | Changes | Displacement, ns | Best p99, s |
+|---|---|---:|---:|---:|---:|
+| IDs | Typed | 1,202 | 39 | 252,240,823 | 3.417 |
+| IDs | All | 2,648 | 89 | 13,959,586,108 | 18.555 |
+| HTTP | Typed | 1,202 | 3 | 49,273,784 | 3.062 |
+| HTTP | All | 2,648 | 20 | 7,336,150,161 | 13.913 |
+
+Changes minimizes the number of outside clocks that must differ
+from control to reproduce *all three* observed meeting quantiles
+at the exact nanosecond. Displacement independently minimizes the
+sum of their absolute changes. Best p99 instead keeps all outside
+clocks fixed and sets all ten eligible cases to zero, allowing even
+the previously censored case to complete. Its typed denominator is
+then 1,212. On each interface the meeting p99 in Table 5 lies below
+that floor. This rules out explaining the quantiles solely by
+changing the observer cohort. It cannot distinguish clock noise,
+cache effects and broader execution changes.
+
+The three nearest ranks prescribe three singleton values. The
+other four groups of slots admit any value between consecutive
+prescriptions, including ties and the two unbounded tails. Times
+are nonnegative. An unchanged clock can use any containing group.
+Enumerate all subsets of the seven groups. For each, subtract
+its total slot capacity from the number of outside clocks confined
+to it. The maximum is the unmatched count by Hall's theorem.
+Any unused slots can be filled at admissible times, sorting
+inside each group. For absolute displacement a sorted assignment
+is optimal by uncrossing two assignments. A dynamic program chooses
+how many sorted outside clocks to put in each successive group,
+using prefix sums of distance to the interval. It leaves exactly
+the eligible count of slots free. The last interval may be
+truncated at the largest input or prescribed time.
+
+**Why two different minima?** For a four-point control
+$(0,0,0,2)$ with no free observations, prescribe ranks two and
+four as 1 and 5. This fixes p50, p95 and p99, with both high
+percentiles at rank four. Keeping a zero and the two gives
+$(0,1,2,5)$ with two changes and displacement six. Any two-change
+solution must keep these values. The cheapest displacement is
+five, attained by $(0,1,1,5)$ with three changes. A statement
+that both lower bounds hold is weaker than a claim that one
+reconstruction attains both.
+
+The [joint audit](quantile-joint.md) checks attainability directly.
+On all ID attempts, 89 outside changes require 55.493 seconds
+of movement. Reaching the minimum movement of 13.960 seconds
+requires at least 94 changes. For the other three Meeting
+comparisons a single reconstruction attains both minima.
+
+The change objective is a version of the
+[inverse sensitivity distance](https://proceedings.neurips.cc/paper_files/paper/2020/file/a267f936e54d7c10a2bb70dbe6ad7a89-Paper.pdf#page=2)
+with a designated set of free coordinates. The matching step
+specializes [Glover's interval matching](https://onlinelibrary.wiley.com/doi/abs/10.1002/nav.3800140304).
+[JointExp](https://proceedings.mlr.press/v139/gillenwater21a/gillenwater21a.pdf#page=3)
+also scores several quantiles together using adjacent interval
+populations. Here a stated rank must equal the recorded value.
+In particular merely getting the count below it right need not
+place any observation on that value. For displacement,
+[Il Idrissi et al., Propositions 1–2](https://arxiv.org/pdf/2209.11539#page=13)
+study projections under multiple quantile constraints with
+quadratic transport costs. Our audit uses absolute time changes,
+integer observation slots and a known number of free jobs. It
+requires no distributional assumptions and offers no inference
+about what caused a change.
+
+## Historical warm controls
+
+These [external comparisons](../perf-vldb-wave50.md) predate the
+combined product plan. At `b1ee041a` one N2 boot assigned 24 GiB
+without swap to each arm. Six paired process starts alternated
+order, each with a warm and a timed pass. The containerized
+QLever cleared its result cache per request. Other engines ran
+natively. HTTP drained SELECT JSON. The owned interface built RDF
+terms. Each entry gives the median of six within-block geometric
+mean peer times divided by TripleLight times. BSBM pc28500 and
+WatDiv SF100 had twenty distinct texts each. LUBM 100 had fourteen
+labels and twelve distinct texts.
+
+| Peer and interface | BSBM | LUBM | WatDiv |
+|---|---:|---:|---:|
+| Oxigraph 0.5.14 HTTP | 2.983 | 11.224 | 12.855 |
+| Fuseki 6.4.0 HTTP | 14.186 | 18.783 | 13.942 |
+| QLever `173d20c` HTTP | Withheld | 12.030 | 21.024 |
+| Oxigraph 0.5.14 owned | 5.088 | 25.534 | 34.657 |
+
+The BSBM QLever arm had two failures at startup or metadata
+collection. On its completed attempt, 13 texts differed from the
+strict Fuseki reference on all twelve responses per text. The
+checker requires those 156 mismatches to remain visible.
 
 ## Replay
 

@@ -1,0 +1,26 @@
+% Share of each cohort, with exact counts even for narrow slices.
+\begin{tikzpicture}[x=1mm,y=1mm,font=\sffamily\footnotesize,text=ink,
+    col/.style={inner sep=0pt,anchor=east},
+    line/.style={inner sep=0pt,anchor=west}]
+  \definecolor{slice0}{HTML}{016952}
+  \definecolor{slice1}{HTML}{165678}
+  \definecolor{slice2}{HTML}{73A9C8}
+  \definecolor{slice3}{HTML}{A65B19}
+  \definecolor{slice4}{HTML}{D8DFE1}
+  \newcommand{\deliveryrow}[3]{%
+    \node[line] at (0,#1+2.0) {#2};
+    \node[line,text=muted] at (0,#1-1.3) {#3};
+    \node[line] at (0,#1*.58-15) {#2};}
+  \newcommand{\segment}[5]{%
+    \fill[slice#2] (17+#3,#1-2.1) rectangle (17+#4,#1+2.1);
+    \node[col] at ({27+#2*13.7},#1*.58-15) {#5};}
+  \foreach \i/\name in {0/Typed,1/Over,2/Extra,3/Blank,4/Other}{
+    \fill[slice\i] ({17+\i*13.7},-7.6) rectangle ({27+\i*13.7},-7);
+    \node[col] at ({27+\i*13.7},-5.1) {\name};
+  }
+  \input{delivery-data}
+\end{tikzpicture}
+\Description{Two distributions with different denominators. The first
+covers all assignments and the second restricts to memory refusals in
+each meeting sweep. Independent row exclusions account for 555
+of the 752 refusals. The snapshot adds another 34.}

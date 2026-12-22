@@ -5,8 +5,9 @@ paragraphs, formulas, examples and quantitative tables together.
 [prepare.py](prepare.py) maps primary-source links to entries in
 [references.bib](references.bib), converts the Markdown with Pandoc and
 substitutes vector drawings for the two Mermaid figures, the
-[measured Pareto frontiers](../attribution.md) and the
-[two-pass query comparison](../example/README.md). Edit captions
+[measured Pareto frontiers](../attribution.md), the
+[two-pass query comparison](../example/README.md) and the
+[delivery limits](../output_limits/calibrated.md). Edit captions
 in the manuscript. If a diagram changes, revise its TikZ rendering as
 well. The bibliography uses the source URL in the comment immediately
 before each entry as its key.
@@ -14,8 +15,8 @@ before each entry as its key.
 The layout uses the [official PVLDB Volume 20 files](https://github.com/vldbproceedings/VLDB-Template/tree/39c95f5c6fcbe652a83be24e4eff8f2134cd3fbc)
 without modifications. Keep a separate checkout of this revision.
 The preparation step checks the three file digests and
-[all eight tables](../evidence.py), the five layout points and the
-eight weighted-query rows before typesetting, including
+[all eight tables](../evidence.py), the five layout points,
+eight weighted-query rows and two delivery cohorts before typesetting. It includes
 the four [independent answer replays](../rescore.md) behind Tables
 4 and 5. It writes only to
 `tmp/pdfs/triplelight-vldb`. Ordinary repository links in the PDF target
@@ -29,7 +30,7 @@ run the following with `PVLDB_TEMPLATE` pointing to that checkout.
 python3 -B -m docs.vldb.example.check
 python3 -B -m docs.vldb.example.aliases
 python3 -B -m unittest docs.vldb.example.test_integrated docs.vldb.example.test_cache
-python3 -B -m unittest docs.vldb.test_pareto
+python3 -B -m unittest docs.vldb.test_pareto docs.vldb.test_delivery
 python3 -B -m docs.vldb.chasing
 python3 -B -m docs.vldb.sweep
 python3 -B -m docs.vldb.navigation
@@ -75,7 +76,9 @@ before submission.
 ## Checks specific to the class reader
 
 The [component audit](../role-components.md) compares actual files
-to startup, construction and query receipts. Table 7 reads four
+to startup, construction and query receipts. Table 7 checks the
+[YAGO ID kernels](../attribution.md#table-7-and-the-six-order-readers).
+Table 8 reads four
 event ledgers and checks the exact minimum for each search. The
 [retirement measurements](../role-retirement.md) compare full
 peaks to earlier predictions, keeping the 96 later baselines

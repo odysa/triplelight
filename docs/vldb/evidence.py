@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from statistics import geometric_mean, median
 
-from . import pareto, rescore, rescore_full
+from . import delivery, pareto, quantile_bounds, quantile_joint, rescore, rescore_full
 from .example import cache_plot
 
 
@@ -243,6 +243,37 @@ def traversals():
                f"{work['scheduler_ns'] / 1e6:,.2f}"]
 
 
+def layouts():
+    """Check the common 106-request positive packet on the expanded YAGO view."""
+    data = read("unified-yago/report.json")["expanded"]
+    base = data["base"]
+    rows = base["rows"]
+    extra = base["dictionary_bytes"] + base["manifest_bytes"]
+    require((rows, extra, data["proofs"]) == (1001790, 10430967, 5300), "coded input")
+    counts = {"aggregate": 17, "intersect": 36, "intersect_count": 36, "join": 17}
+    for arm, label in (("A", "A four"), ("B", "B six"), ("C", "C shared"),
+                       ("D", "D succinct"), ("E", "E strips"), ("F", "F stars"),
+                       ("one", "Plain one"), ("six", "Plain six")):
+        runs = [row for row in data["matrix"] if row["arm"] == arm]
+        require([r["start"] for r in runs] == [0, 1], arm)
+        stats = data["summaries"][arm]
+        parts = runs[0]["parts"]
+        decoded = runs[0]["overall"]["decoded"]
+        for run in runs:
+            require(run["parts"] == parts and run["image"] == runs[0]["image"], arm)
+            require(sum(parts.values()) == stats["index"] == run["index_bytes"], arm)
+            require(stats["index"] + extra == run["total_bytes"] == stats["total"], arm)
+            ops = run["operators"]
+            require({k: v["requests"] for k, v in ops.items()} == counts, arm)
+            for field, expected in (("requests", 106), ("rows", 277), ("decoded", decoded)):
+                require(run["overall"][field] == sum(v[field] for v in ops.values()) == expected,
+                        (arm, field))
+        peak = max(r["build_rss"] for r in runs)
+        require(peak == stats["build_rss"], arm)
+        yield [label, f"{stats['index']/1e6:.2f}", f"{parts['navigation']/1e6:.2f}",
+               f"{stats['total']/rows:.2f}", f"{peak/2**20:.1f}", f"{decoded:,}"]
+
+
 def peers():
     for label, peer, api in [
         ("Oxigraph 0.5.14 HTTP", "oxigraph", "http"),
@@ -276,14 +307,23 @@ def check():
     """Require the same named rows, in the same order, in all quantitative tables."""
     independent_bags()
     text = (HERE / "paper.md").read_text(encoding="utf-8")
-    for number, source in ((3, pareto), (4, cache_plot)):
+    for number, source in ((3, pareto), (4, cache_plot), (5, delivery)):
         _, caption, tail = text.partition(f"**Figure {number}.")
         require(caption and caption not in tail, f"figure {number} caption")
         points = tail.split("\n\n", 2)[1].splitlines()[2:]
         require(points == ["| " + " | ".join(row) + " |" for row in source.description()],
                 f"Figure {number} or archived samples changed")
         print(f"Figure {number} matches {len(points)} rows from {source.__name__}")
-    tables = (pareto.table, packed, labels, outcomes, clocks, traversals, projections, peers)
+    joint = (HERE / "quantile-joint.md").read_text(encoding="utf-8")
+    endpoints = [line for line in joint.splitlines() if line.startswith(("| IDs |", "| HTTP |"))]
+    require(len(endpoints) == 24 and endpoints == list(quantile_joint.table(extended=True)),
+            "joint outside clock bounds")
+    note = (HERE / "attribution.md").read_text(encoding="utf-8")
+    require("\n".join("| " + " | ".join(row) + " |" for row in quantile_bounds.rows()) in note,
+            "outside clock bounds")
+    require("\n".join("| " + " | ".join(row) + " |" for row in peers()) in note,
+            "historical controls")
+    tables = (pareto.table, packed, labels, outcomes, clocks, traversals, layouts, projections)
     for number, source in enumerate(tables, 1):
         _, caption, tail = text.partition(f"**Table {number}.")
         require(caption and caption not in tail, f"table {number} caption")

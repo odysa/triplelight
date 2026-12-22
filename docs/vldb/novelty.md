@@ -324,6 +324,59 @@ first-occurrence order of distinct pairs. The resulting traversal
 counts support a producer claim only. Returning 709,993 rows still
 exceeds the historical 100,000-row answer cap.
 
+### Peak memory with fixed partner orders
+
+The [interleaving result](https://github.com/odysa/triplelight/blob/e68e708594c001a6c09bab9b8bf9fae10b4eff36/docs/crj-lifetime-balance.md)
+in §5.4 compares the peak of a fixed set of visits. This objective
+is distinct from retained event purchases and from finding a good
+order of partners. Only independent visits can change places.
+
+| Prior model | What carries over | What still needs a separate proof |
+|---|---|---|
+| [Minimum open stacks](https://users.monash.edu/~mbanda/papers/informsjoc.pdf) and [weighted pathwidth](https://www.univ-orleans.fr/lifo/Members/todinca/PS/pwdhard.pdf#page=3) | With a fixed fee from first through last use and no retention, a schedule induces intersecting row and column intervals. | A search can grow at every partner and leave paid witness data when it closes. |
+| [Gottschau et al., §4.2](https://arxiv.org/pdf/1905.13740#page=16) and [Jin et al., Definition 2.1 and Lemma 4.3](https://arxiv.org/pdf/2312.13526#page=7) | The realized objective is a peak of cumulative signed jobs. Immediate refunds are safe. The convex reduction below places even polynomial offline solvability within existing work. | Without advance costs a policy cannot pick its next step from a solved cost profile. |
+| [Blelloch, Gibbons and Matias, JACM 1999](https://www.cs.cmu.edu/~guyb/papers/jacm99.pdf#page=21) | Online scheduling already considers dynamically disclosed computations, allocation and deallocation. | Their nested parallel scheduler compares with a sequential baseline with processor and depth overhead. Here the comparison ranges over all sequential interleavings preserving both partner orders. |
+| [Babcock et al., VLDB Journal](https://vldb.org/vldb_journal/index.php/component/article_manager/article/905) | Query operators can be scheduled to limit peak memory as data arrive. | The chain analysis addresses stream queues under bursty arrivals. Here a full product is given in advance, but committing a pair can reveal two unknown capacity increments. |
+
+**Exact offline reduction.** Give each cell $(i,j)$ one job of cost
+equal to the sum of its two increments. A row closes on its last
+partner. Its released amount is a negative job $R_k$ with all cells
+in rows $i\le k$ as prerequisites. Similarly $C_l$ requires every
+cell in columns $j\le l$. Omit zero refunds. The successors of an
+acquisition form an interval in $R_1,\ldots,R_m,C_n,\ldots,C_1$,
+even after these deletions. Thus the instance is convex on the
+negative shore in the sense of Definition 26 of Gottschau et al.
+Their Corollary 30 applies.
+
+A legal product schedule places each acquisition before the refunds
+it enables. Conversely, follow any budget schedule's refund order.
+For each requested refund, serve only its remaining prerequisites,
+in a topological order of the grid, applying every refund immediately
+upon eligibility. Each required rectangle contains all predecessors
+of its cells. Acquisition costs paid through this stage come from a
+subset of those preceding that refund in the budget order, and all
+earlier refunds have already been received. The peak cannot grow.
+The remaining cells at the end have no further refunds, so their
+peak is bounded by the common final balance. This establishes
+equality of the optima without assuming that a budget solver
+respects the two partner orders.
+
+**Information available online.** Consider the first unfinished row
+and column. Serve their common cell if still outstanding. Once it
+has run, compare the retained fees of earlier rows plus the live
+fees of later columns against the same sum with roles exchanged.
+Extend the row if its sum is smaller or equal, otherwise the column.
+The two current cursors' own growth is excluded from this comparison
+and included in the peak. The sharp deterministic factor of two
+uses monotone reservations until last use and charges both increments
+before releasing either cursor. The two-by-two lower bound hides
+which direction will force overlap until the first discretionary
+visit. Even on a known graph, a cost predictor or an extra probe
+might reveal that direction. The lower bound assumes neither.
+The proof does not cover general transient allocations, a sparse
+request relation, changed partner orders or an access sequence
+that affects the next charge through a shared cache.
+
 ## 4. Tests that would change the paper
 
 1. **Remove a physical dependency.** Within one binary and one graph, hold

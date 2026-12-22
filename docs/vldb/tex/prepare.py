@@ -18,7 +18,7 @@ TEMPLATE = {
     "ACM-Reference-Format.bst": "0590db3b8d255a3af91982ab710f3ace5fcaa52434020c9af8a4f141b00b68f3",
 }
 BASE = "https://github.com/odysa/triplelight"
-REVISION = "8bbf0645a2fcdcf1101176fc418d6bcaabc22969"
+REVISION = "2176211f385d6502e418da059dff46ef29a305c8"
 
 
 def convert(markdown):
@@ -87,9 +87,12 @@ def illustrations(match):
     elif number == "4":
         if not content.startswith("| Layout | Policy |"):
             raise ValueError("expected the checked cache comparison")
+    elif number == "5":
+        if not content.startswith("| Cases | Typed |"):
+            raise ValueError("expected the checked delivery limits")
     elif not content.startswith("```mermaid"):
         raise ValueError(f"expected a diagram for figure {number}")
-    drawing = {"1": "weights", "2": "plan", "3": "pareto", "4": "cache"}[number]
+    drawing = {"1": "weights", "2": "plan", "3": "pareto", "4": "cache", "5": "delivery"}[number]
     return (r"\begin{figure}[tb]" + "\n" + r"\centering\input{" + drawing + "}\n" +
             r"\caption{" + caption + "}\n" + r"\end{figure}")
 
@@ -121,9 +124,11 @@ def prepare(template):
         if hashlib.sha256(path.read_bytes()).hexdigest() != checksum:
             raise ValueError(f"unexpected template version for {name}")
         shutil.copyfile(path, OUT / name)
-    for name in ("weights.tex", "plan.tex", "pareto.tex", "cache.tex", "references.bib"):
+    for name in ("weights.tex", "plan.tex", "pareto.tex", "cache.tex", "delivery.tex",
+                 "references.bib"):
         shutil.copyfile(HERE / name, OUT / name)
-    for figure, source in (("pareto", "pareto"), ("cache", "example.cache_plot")):
+    for figure, source in (("pareto", "pareto"), ("cache", "example.cache_plot"),
+                           ("delivery", "delivery")):
         with (OUT / f"{figure}-data.tex").open("w", encoding="utf-8") as data:
             subprocess.run([sys.executable, "-B", "-m", "docs.vldb." + source], check=True,
                            stdout=data, cwd=ROOT)

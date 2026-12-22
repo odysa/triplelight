@@ -154,24 +154,33 @@ def report(root=ARCHIVE, *, raw=False, cases=False):
     return result
 
 
-def table(report):
-    """Rows for the ten registered candidate comparisons in the paper supplement."""
+def table(report, *, extended=False):
+    """Keep the first ten rows stable, optionally checking both later independent arms."""
     policies = ("forward", "reverse", "heuristic", "paired", "meeting")
+    names = {"ids": "IDs", "http": "HTTP"}
+    requested = [(m, p) for m in names for p in policies]
+    if extended:
+        requested.extend((m, "independent") for m in names)
     pairs_by_mode = report["matched_pairs"]
-    missing = [f"{mode}/{policy}" for mode in ("ids", "http") for policy in policies
+    missing = [f"{mode}/{policy}" for mode, policy in requested
                if "base/" + policy not in pairs_by_mode[mode]]
     require(not missing, f"missing table comparisons: {', '.join(missing)}")
-    for mode, interface in (("ids", "IDs"), ("http", "HTTP")):
-        pairs = pairs_by_mode[mode]
-        for policy in policies:
-            item = pairs["base/" + policy]
-            whole, active, other = (item[group] for group in ("common", "observed", "outside"))
-            require([g["queries"] for g in (whole, active, other)] == [1211, 9, 1202],
-                    "different matched denominators")
-            fields = [interface, policy, str(whole["faster"]), str(whole["slower"]),
-                      *(f'{g["second_ns"]/1e9:.3f}' for g in (whole, active)),
-                      *(f'{g["geometric"]:.4f}' for g in (whole, active, other))]
-            yield "| " + " | ".join(fields) + " |"
+    if extended:
+        runs = report["coverage"]
+        cohorts = [x["scores"]["matched"] for x in runs.values()]
+        require(len(runs) == 15 and OBSERVER in runs
+                and len({c["cases_sha256"] for c in cohorts}) == 1
+                and all((c["queries"], c["rows"]) == (1211, 8880047) for c in cohorts),
+                "different matched cohort")
+    for mode, policy in requested:
+        item = pairs_by_mode[mode]["base/" + policy]
+        whole, active, other = (item[group] for group in ("common", "observed", "outside"))
+        require([g["queries"] for g in (whole, active, other)] == [1211, 9, 1202],
+                "different matched denominators")
+        fields = [names[mode], policy, str(whole["faster"]), str(whole["slower"]),
+                  *(f'{g["second_ns"]/1e9:.3f}' for g in (whole, active)),
+                  *(f'{g["geometric"]:.4f}' for g in (whole, active, other))]
+        yield "| " + " | ".join(fields) + " |"
 
 
 if __name__ == "__main__":
@@ -179,13 +188,14 @@ if __name__ == "__main__":
     source = p.add_mutually_exclusive_group()
     source.add_argument("--published", type=Path, default=ARCHIVE)
     source.add_argument("--large", type=Path, help="original verified deployment root")
-    p.add_argument("--cases", action="store_true", help="also emit every query and status")
-    p.add_argument("--table", action="store_true", help="check and print the ten supplemental rows")
+    output_format = p.add_mutually_exclusive_group()
+    output_format.add_argument("--cases", action="store_true", help="also emit every query and status")
+    output_format.add_argument("--table", action="store_true", help="check the first ten supplemental rows")
+    output_format.add_argument("--extended-table", action="store_true", help="check all twelve comparisons")
     args = p.parse_args()
-    require(not (args.cases and args.table), "choose one report format")
     output = report(args.large or args.published, raw=args.large is not None, cases=args.cases)
-    if args.table:
-        block = "\n".join(table(output))
+    if args.table or args.extended_table:
+        block = "\n".join(table(output, extended=args.extended_table))
         require(block in Path(__file__).with_name("attribution.md").read_text(), "unmatched table")
         print(block)
     else:

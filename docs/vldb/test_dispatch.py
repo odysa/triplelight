@@ -2,7 +2,7 @@
 
 import unittest
 
-from . import dispatch
+from . import dispatch, quantile_bounds
 from .full_logs import Attempt
 
 
@@ -37,6 +37,20 @@ class MatchedCoverage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing table comparisons: ids/forward.*http/meeting"):
             next(dispatch.table({"matched_pairs": pairs}))
 
+    def test_independent_pair_does_not_cross_deployments(self):
+        candidates = ("forward", "reverse", "heuristic", "paired", "meeting")
+        pairs = {m: {"base/" + k: {} for k in candidates} for m in ("ids", "http")}
+        pairs["ids"]["base/independent"] = {}
+        with self.assertRaisesRegex(ValueError, "missing table comparisons: http/independent"):
+            next(dispatch.table({"matched_pairs": pairs}, extended=True))
+        pairs["http"]["base/independent"] = {}
+        jobs = [dispatch.OBSERVER, *range(14)]
+        coverage = {n: {"scores": {"matched": dict(queries=1211, rows=8880047, cases_sha256="a")}}
+                    for n in jobs}
+        coverage[2]["scores"]["matched"]["cases_sha256"] = "b"
+        with self.assertRaisesRegex(ValueError, "different matched cohort"):
+            next(dispatch.table(dict(matched_pairs=pairs, coverage=coverage), extended=True))
+
     def test_primary_archives(self):
         result = dispatch.report(cases=True)
         data = result["eligibility"]
@@ -51,6 +65,13 @@ class MatchedCoverage(unittest.TestCase):
             self.assertEqual(primary["common"]["slower"], losses)
             self.assertEqual([primary[k]["queries"] for k in ("common", "observed", "outside")],
                              [1211, 9, 1202])
+
+    def test_distinct_objectives_and_shared_rank(self):
+        # Median and maximum can be restored by a single displaced clock.
+        self.assertEqual(quantile_bounds.bounds([0, 1, 2, 3], [1, 2, 3, 4], 0), (1, 2, 3))
+        # Two more free slots move the median off the first tied group.
+        self.assertEqual(quantile_bounds.bounds([2]*100, [1]*50+[2]*48+[7]*2, 0), (52, 60, 2))
+        self.assertEqual(quantile_bounds.bounds([2]*100, [1]*50+[2]*48+[7]*4, 2), (0, 0, 2))
 
 
 if __name__ == "__main__":
