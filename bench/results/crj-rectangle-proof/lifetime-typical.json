@@ -1,0 +1,146 @@
+{
+  "binary": [
+    {
+      "cuts": 17,
+      "distinct": 5,
+      "height": 1,
+      "max_table": 1,
+      "peak": 2,
+      "requests": 1,
+      "trials": 2,
+      "words": 5
+    },
+    {
+      "cuts": 177,
+      "distinct": 35,
+      "height": 2,
+      "max_table": 2,
+      "peak": 3,
+      "requests": 5,
+      "trials": 3,
+      "words": 26
+    },
+    {
+      "cuts": 1289,
+      "distinct": 193,
+      "height": 3,
+      "max_table": 2,
+      "peak": 4,
+      "requests": 13,
+      "trials": 4,
+      "words": 104
+    },
+    {
+      "cuts": 4080,
+      "distinct": 461,
+      "height": 4,
+      "max_table": 3,
+      "peak": 4,
+      "requests": 29,
+      "trials": 4,
+      "words": 209
+    },
+    {
+      "cuts": 36269,
+      "distinct": 1578,
+      "height": 5,
+      "max_table": 5,
+      "peak": 5,
+      "requests": 61,
+      "trials": 5,
+      "words": 591
+    },
+    {
+      "cuts": 73370,
+      "distinct": 3178,
+      "height": 6,
+      "max_table": 5,
+      "peak": 5,
+      "requests": 125,
+      "trials": 5,
+      "words": 1154
+    },
+    {
+      "cuts": 184794,
+      "distinct": 7619,
+      "height": 7,
+      "max_table": 5,
+      "peak": 6,
+      "requests": 253,
+      "trials": 5,
+      "words": 2376
+    },
+    {
+      "cuts": 369791,
+      "distinct": 15160,
+      "height": 8,
+      "max_table": 5,
+      "peak": 6,
+      "requests": 509,
+      "trials": 5,
+      "words": 4636
+    },
+    {
+      "cuts": 740109,
+      "distinct": 30064,
+      "height": 9,
+      "max_table": 5,
+      "peak": 7,
+      "requests": 1021,
+      "trials": 5,
+      "words": 9071
+    }
+  ],
+  "hidden": [
+    {
+      "cuts": 700,
+      "distinct": 134,
+      "height": 3,
+      "max_table": 2,
+      "peak": 2,
+      "requests": 21,
+      "trials": 3,
+      "words": 116
+    },
+    {
+      "cuts": 11900,
+      "distinct": 2018,
+      "height": 7,
+      "max_table": 2,
+      "peak": 2,
+      "requests": 381,
+      "trials": 3,
+      "words": 1789
+    },
+    {
+      "cuts": 187107,
+      "distinct": 31438,
+      "height": 11,
+      "max_table": 2,
+      "peak": 2,
+      "requests": 6141,
+      "trials": 3,
+      "words": 28203
+    }
+  ],
+  "interleaving": {
+    "optimum": 2,
+    "serial": 3
+  },
+  "sequences": {
+    "irreducible": 112,
+    "length": 7,
+    "words": 87380
+  },
+  "small": {
+    "cuts": 169197,
+    "cyclic": 148,
+    "distinct": 35515,
+    "forests": 179,
+    "max_table": 2,
+    "positive_retention": 1752,
+    "profiles": 2043,
+    "trials": 4381,
+    "words": 32718
+  }
+}
