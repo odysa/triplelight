@@ -10,6 +10,8 @@ publish = false
 
 [features]
 frontier_trace = []
+reverse_trace = []
+monotone_trace = []
 fiber = []
 footprint = []
 clock-profile = ["footprint"]

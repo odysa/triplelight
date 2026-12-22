@@ -8,13 +8,17 @@ use super::{malformed, width, Bands, Bits, Decoder, Encoder, Head, Matrix, Strea
 use std::io;
 mod carry;
 mod compile;
+mod flow;
 mod join;
+mod monotone;
 pub(in super::super) use join::Pull;
+pub(in super::super) use monotone::{Monotone, MonotoneWork};
 mod query;
 mod report;
 mod restore;
 mod ternary;
 mod window;
+pub(super) use report::Remainder;
 use ternary::Ternary;
 pub(super) use window::{Packet, Walk};
 #[cfg(test)]

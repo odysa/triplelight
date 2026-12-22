@@ -9,7 +9,7 @@ pub(super) use fold::Fold;
 mod sparse;
 pub(super) use sparse::SupportRanks;
 mod lift;
-pub(super) use lift::{scatter, Mask};
+pub(super) use lift::{scatter, Mask, RowPath, SubjectFlow};
 mod continuity;
 pub(super) use continuity::SelectMeter;
 mod packet;

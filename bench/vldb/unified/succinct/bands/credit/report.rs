@@ -1,6 +1,7 @@
 //! Query-local ski rental at retained rows or callbacks. Only immutable
 //! object work contributes to the buy threshold. The caller keeps its
 //! source position and any detached-column merge heads across the switch.
+use super::super::forks::Remainder;
 use super::{Bands, Packet, Space, Work};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -14,6 +15,8 @@ pub(in super::super::super) enum Purchase {
     Cautious,
     Remaining,
     Reserved,
+    Fit,
+    FitQuarter,
 }
 
 impl Purchase {
@@ -27,12 +30,18 @@ impl Purchase {
             "callback-quarter" => Self::Cautious,
             "remaining" => Self::Remaining,
             "remaining-quarter" => Self::Reserved,
+            "fit" => Self::Fit,
+            "fit-quarter" => Self::FitQuarter,
             _ => return None,
         })
     }
 
+    fn constrained(self) -> bool {
+        matches!(self, Self::Fit | Self::FitQuarter)
+    }
+
     fn scoped(self) -> bool {
-        matches!(self, Self::Remaining | Self::Reserved)
+        self.constrained() || matches!(self, Self::Remaining | Self::Reserved)
     }
 
     fn partial(self) -> bool {
@@ -43,8 +52,8 @@ impl Purchase {
         match self {
             Self::Off => u64::MAX,
             Self::Eager => 0,
-            Self::Match | Self::Callback | Self::Remaining => quote,
-            Self::Quarter | Self::Cautious | Self::Reserved => 4 * quote,
+            Self::Match | Self::Callback | Self::Remaining | Self::Fit => quote,
+            Self::Quarter | Self::Cautious | Self::Reserved | Self::FitQuarter => 4 * quote,
         }
     }
 
@@ -134,6 +143,26 @@ pub(super) struct Buyer {
     range: [u64; 9],
 }
 
+struct Reservation {
+    peak: usize,
+    part: Option<Remainder>,
+}
+
+impl Buyer {
+    /// The fit policy permits only an independently certified interval
+    /// if the whole inverse is unaffordable. Both decisions are made
+    /// from immutable dimensions before interrupting an active reader.
+    fn reserve(&self, index: &Bands, row: usize, room: usize) -> Option<Reservation> {
+        let q = self.quote;
+        if q.peak > room && !self.policy.constrained() {
+            return None;
+        }
+        let part = self.end.and_then(|end| index.remainder(row..end, q));
+        let peak = part.as_ref().map_or(q.peak, Remainder::peak);
+        (peak <= room).then_some(Reservation { peak, part })
+    }
+}
+
 impl Space {
     pub(in super::super) fn license(&mut self, index: &Bands, policy: Purchase) {
         if policy != Purchase::Off {
@@ -190,6 +219,8 @@ impl Space {
     /// No scratch can grow on that path. It can only be returned.
     pub(in super::super) fn after(
         &mut self,
+        index: &Bands,
+        row: usize,
         before: u64,
         w: &Work,
         result: Option<bool>,
@@ -222,11 +253,13 @@ impl Space {
             b.range[2] = b.end.unwrap() as u64;
             return result;
         }
-        if b.quote.peak > room {
+        if b.quote.peak > room && b.reserve(index, row, room).is_none() {
+            // Denial is sticky. A later retry could change which
+            // callback funded the purchase and its overshoot bound.
             b.denied = true;
             return result;
         }
-        r.paused = true;
+        b.current.paused = true;
         Some(false)
     }
 
@@ -268,14 +301,12 @@ impl Space {
         if b.policy == Purchase::Off || b.spent < b.policy.threshold(q.reads) || b.denied {
             return;
         }
-        // Require the same admission as the full control before
-        // considering the metadata-only smaller reservation.
-        if q.peak > self.window_bytes() {
+        // Unwinding can release scratch. The reservation cannot grow
+        // because its interval depends only on immutable dimensions.
+        let Some(Reservation { peak, part }) = b.reserve(index, row, self.window_bytes()) else {
             self.buyer.denied = true;
             return;
-        }
-        let part = b.end.and_then(|end| index.remainder(row..end, q));
-        let peak = part.as_ref().map_or(q.peak, |p| p.peak());
+        };
         assert!(peak <= q.peak && self.permit(peak));
         let start = w.read_bytes;
         let result = if let Some(part) = part {

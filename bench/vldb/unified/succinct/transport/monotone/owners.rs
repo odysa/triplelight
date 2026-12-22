@@ -1,0 +1,119 @@
+//! Stream outputs hold local PS ordinals. A fixed P needs only S.
+//! Across all P, the first predicate on a 64-row page and the mask of
+//! internal predicate changes decode any owner in constant time.
+use super::{Relation, Selection, Work};
+
+enum Predicates {
+    Fixed(u32),
+    Pages { first: Vec<u32>, masks: Vec<u64> },
+}
+
+pub(super) struct Owners {
+    subjects: Vec<u32>,
+    predicates: Predicates,
+}
+
+fn pages(m: usize) -> usize {
+    m.div_ceil(64)
+}
+
+fn masks(m: usize, p: usize) -> usize {
+    pages(m).min(p - 1)
+}
+
+impl Owners {
+    /// Peak while constructing owners, then live alongside the queues.
+    pub(super) fn charge(index: &Relation, selection: Option<&Selection>) -> (usize, usize) {
+        let m = index.subjects.len();
+        if let Some(selection) = selection {
+            let count = selection.count();
+            if count == index.domain[0].len() {
+                return (0, 0);
+            }
+            let masks = selection.masks(m);
+            // Include both extra guard words and at most 32 saved
+            // (span, polarity) records used by the mask selector.
+            let extra = if masks == 0 { 0 } else { 4 + 32 * 6 };
+            return (count + masks + extra, count);
+        }
+        let p = index.domain[1].len();
+        let live = m + pages(m) + 2 * masks(m, p);
+        (live.max(m + m / 2), live)
+    }
+
+    pub(super) fn new(
+        index: &Relation,
+        selection: Option<Selection>,
+        w: &mut Work,
+    ) -> Option<Self> {
+        if let Some(selected) = selection {
+            let p = selected.predicate() as u32;
+            let mut subjects = vec![];
+            if selected.count() != index.domain[0].len() {
+                subjects = vec![0; selected.count()];
+                selected.fill(index, &mut subjects, w);
+            }
+            return Some(Self {
+                subjects,
+                predicates: Predicates::Fixed(p),
+            });
+        }
+        let m = index.subjects.len();
+        let p = index.domain[1].len();
+        let mut subjects = vec![0u32; m];
+        index.owner_tags(&mut subjects, &mut vec![0u32; m / 2], w);
+        let mut first = vec![0u32; pages(m)];
+        let mut changes = Vec::<u64>::with_capacity(masks(m, p));
+        let mut end = 0;
+        for i in 0..p {
+            let span = index.p_rows(i, w);
+            if span.start != end || span.is_empty() || span.end > m {
+                return None;
+            }
+            end = span.end;
+            first[pages(span.start)..pages(end)].fill(i as u32);
+            if !span.start.is_multiple_of(64) {
+                let header = &mut first[span.start / 64];
+                if *header >> 16 == 0 {
+                    changes.push(0);
+                    *header |= (changes.len() as u32) << 16;
+                }
+                *changes.last_mut().unwrap() |= 1 << (span.start % 64);
+            }
+        }
+        if end != m {
+            return None;
+        }
+        w.buffered += (first.len() + changes.len() + p - 1) as u64;
+        Some(Self {
+            subjects,
+            predicates: Predicates::Pages {
+                first,
+                masks: changes,
+            },
+        })
+    }
+
+    #[inline]
+    pub(super) fn resolve(&self, ordinal: u32, object: u32) -> [u32; 3] {
+        let i = ordinal as usize;
+        let s = if self.subjects.is_empty() {
+            ordinal
+        } else {
+            self.subjects[i]
+        };
+        let p = match &self.predicates {
+            Predicates::Fixed(value) => *value,
+            Predicates::Pages { first, masks } => {
+                let word = first[i / 64];
+                let one_based = (word >> 16) as usize;
+                if one_based == 0 {
+                    word
+                } else {
+                    (word & 65535) + (masks[one_based - 1] << (63 - i % 64)).count_ones()
+                }
+            }
+        };
+        [s, p, object]
+    }
+}
