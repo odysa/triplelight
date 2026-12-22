@@ -71,11 +71,12 @@ def lookup(rows, graph):
         yield dict(key=[o, p], length=n, stops=limits, tape=sha256(tape).hexdigest()), tape
 
 
-def record(graph, config, *, pin=PIN, flat=False):
-    rows = rows_for(graph, config.data)
+def record(graph, config, *, pin=PIN, flat=False, run="proof", rows=None, requests=lookup):
+    if rows is None:
+        rows = rows_for(graph, config.data)
     n = len(rows)
     subjects = len({s for s, _, _ in rows})
-    postings = list(lookup(rows, graph))
+    postings = list(requests(rows, graph))
     pos = keys(sorted((p, o, s) for s, p, o in rows))
     with tempfile.TemporaryDirectory() as folder, (config.output/f"{graph}.jsonl").open("x") as fp:
         path, image = Path(folder)/"spo", Path(folder)/"image"
@@ -98,7 +99,7 @@ def record(graph, config, *, pin=PIN, flat=False):
                 emit(fp, query)
                 o, p = query["key"]
                 cmd = [config.driver, image, str(n), str(GRANT), str(o), str(p), str(query["length"]),
-                       ",".join(map(str, query["stops"])), "proof"]
+                       ",".join(map(str, query["stops"])), run]
                 for raw in launch(cmd, tape, {}, fp):
                     emit(fp, json.loads(raw))
             image.unlink()
@@ -144,7 +145,8 @@ def supported(layout, query, mode, subjects):
              (hits != subjects and (hits < 16 or 4 * hits < subjects))))
 
 
-def validate(path, layout, graph, rows, *, pin=PIN, admits=supported, checker=verify, methods=MODES):
+def validate(path, layout, graph, rows, *, pin=PIN, admits=supported, checker=verify,
+             methods=MODES, requests=lookup):
     source = path / layout / f"{graph}.jsonl"
     with source.open() as fp:
         stream = map(json.loads, fp)
@@ -161,7 +163,7 @@ def validate(path, layout, graph, rows, *, pin=PIN, admits=supported, checker=ve
             require(sha256(keys(rows)).hexdigest() == header["spo"], header)
             pos = sorted((p, o, s) for s, p, o in rows)
             require(sha256(keys(pos)).hexdigest() == header["pos"], header)
-            descriptions = [desc for desc, _ in lookup(rows, graph)]
+            descriptions = [desc for desc, _ in requests(rows, graph)]
         fixtures = {}
         builds = {}
         queries = 6 if graph in DUMPS else 1
