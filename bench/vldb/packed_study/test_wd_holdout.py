@@ -1,7 +1,6 @@
 """Holdout integrity checks with no dependency on private graph or frame files."""
 from copy import deepcopy
 import gzip
-import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
