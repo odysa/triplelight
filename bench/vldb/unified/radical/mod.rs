@@ -59,6 +59,35 @@ fn run(col: &Column, id: usize, w: &mut Work) -> Range<usize> {
     col.at(id, w) as usize..col.at(id + 1, w) as usize
 }
 
+fn write_header(
+    out: &mut dyn io::Write,
+    total: u64,
+    ranges: &Spans,
+    receivers: &Spans,
+    layout: SubjectOrder,
+    route: Routing,
+) -> io::Result<()> {
+    let mut version = *b"TLRAD001";
+    if !receivers.implicit() {
+        version[4] = if receivers.crossing() { b'Y' } else { b'X' };
+    }
+    if layout.step().is_some() {
+        version[4] = if layout.split() { b'Q' } else { b'P' };
+    }
+    version[5] = ranges.code();
+    version[6] = receivers.code();
+    version[7] += match route {
+        Routing::Grid => 6 + u8::from(ranges.crossing()),
+        other => other as u8 + 3 * u8::from(ranges.crossing()),
+    };
+    out.write_all(&version)?;
+    out.write_all(&total.to_le_bytes())?;
+    if let Some(step) = layout.step() {
+        out.write_all(&(step as u64).to_le_bytes())?;
+    }
+    Ok(())
+}
+
 impl Relation {
     pub fn build_with(sorted: &[Triple], shape: Shape) -> Self {
         Self::routed(sorted, shape, Routing::Mirrored)
@@ -515,28 +544,14 @@ impl Index for Relation {
         size
     }
     fn write(&self, out: &mut dyn io::Write) -> io::Result<()> {
-        let mut version = *b"TLRAD001";
-        if !self.receivers.implicit() {
-            version[4] = if self.receivers.crossing() {
-                b'Y'
-            } else {
-                b'X'
-            };
-        }
-        if self.stride().is_some() {
-            version[4] = if self.layout.split() { b'Q' } else { b'P' };
-        }
-        version[5] = self.ranges.code();
-        version[6] = self.receivers.code();
-        version[7] += match self.mapping.routing() {
-            Routing::Grid => 6 + u8::from(self.ranges.crossing()),
-            other => other as u8 + 3 * u8::from(self.ranges.crossing()),
-        };
-        out.write_all(&version)?;
-        out.write_all(&self.total.to_le_bytes())?;
-        if let Some(step) = self.stride() {
-            out.write_all(&(step as u64).to_le_bytes())?;
-        }
+        write_header(
+            out,
+            self.total,
+            &self.ranges,
+            &self.receivers,
+            self.layout,
+            self.mapping.routing(),
+        )?;
         self.body().write(out)
     }
     fn open(image: &[u8]) -> io::Result<Self> {

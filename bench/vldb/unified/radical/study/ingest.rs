@@ -317,8 +317,68 @@ fn checked(mode: &str, path: &str) -> io::Result<Relation> {
     Ok(db)
 }
 
+fn wire(args: &[String]) -> io::Result<()> {
+    let (block, limits, streams) = match args {
+        [mode,block,n,s,p] if mode=="wire-plan" => (block,[n,s,p],None),
+        [mode,kind,source,block,pos,image,n,s,p,memory,disk] if kind=="file" && mode!="wire-plan" => {
+            (block,[n,s,p],Some((mode,source,pos,image,memory,disk)))
+        }
+        _=>return Err(io::Error::other("wire-plan CAP N S P or pair-wire|native-wire file SPO CAP POS IMAGE N S P VECTOR_BYTES DISK_BYTES")),
+    };
+    let count = |text: &String| text.parse::<usize>().map_err(io::Error::other);
+    let [n, s, p] = limits;
+    let plan = radical::stream::WirePlan::new(count(n)?, count(s)?, count(p)?, count(block)?)?;
+    let [vectors, bytes] = plan.required();
+    println!("vector_ceiling={vectors} image_ceiling={bytes}");
+    let Some((mode, source, pos, image, memory, disk)) = streams else {
+        return Ok(());
+    };
+    let available = [count(memory)? as u64, count(disk)? as u64];
+    if available[0] < vectors || available[1] < bytes {
+        return Err(io::Error::other("insufficient native migration budget"));
+    }
+    if source == "-" && pos == "-" {
+        return Err(io::Error::other("two streams need separate inputs"));
+    }
+    let spo = input("file", source)?;
+    let labels = input("file", pos)?.map(|item| {
+        item.map(|mut row| {
+            if mode == "native-wire" {
+                row.rotate_right(1);
+            }
+            row
+        })
+    });
+    let mut file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(image)?;
+    let result = Relation::migrate_wire(spo, labels, &mut file, plan, available)?;
+    file.sync_data()?;
+    let w = result.build;
+    let c = &w.counts;
+    println!("source={} pos_source={} rows={} subjects={} heads={} labels={} predicates={} tokens={} giants={}",c.source,w.pos_source,c.distinct,c.subjects,c.heads,c.labels,c.predicates,c.tokens,c.giant_stars);
+    println!(
+        "bytes={} moved={} object_reads={} refills={} lookup_bytes={} label_mask_bytes={}",
+        result.bytes,
+        result.moved,
+        result.object_reads,
+        result.refills,
+        w.lookup_bytes,
+        w.label_mask_bytes
+    );
+    Ok(())
+}
+
 fn main() -> io::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if args
+        .first()
+        .is_some_and(|m| matches!(m.as_str(), "wire-plan" | "pair-wire" | "native-wire"))
+    {
+        return wire(&args);
+    }
     if let [mode, path] = args.as_slice() {
         return checked(mode, path).map(drop);
     }
@@ -349,11 +409,18 @@ fn main() -> io::Result<()> {
     }
     let [mode, kind, source, block, scratch, output, options @ ..] = args.as_slice() else {
         return Err(io::Error::other(
-            "carry|grid|journal|pages|cut|whole|pair|native|prepare|verify|verify-spo|cycle-spo|blocks-spo|scatter-spo|smaller-spo GRAPH|file N|SPO.bin BLOCK SPILL|POS.bin IMAGE [MAX_LABELS]",
+            "carry|grid|journal|pages|cut|whole|pair|native|pair-counted|native-counted|prepare|verify|verify-spo|cycle-spo|blocks-spo|scatter-spo|smaller-spo GRAPH|file N|SPO.bin BLOCK SPILL|POS.bin IMAGE [LABELS]",
         ));
     };
     let label_limit = match (mode.as_str(), options) {
-        ("journal", [limit]) => limit.parse::<usize>().map_err(io::Error::other)?,
+        ("journal" | "pair-counted" | "native-counted", [limit]) => {
+            limit.parse::<usize>().map_err(io::Error::other)?
+        }
+        ("pair-counted" | "native-counted", _) => {
+            return Err(io::Error::other(
+                "counted migration requires the exact distinct POS label count",
+            ))
+        }
         ("journal", _) => {
             return Err(io::Error::other(
                 "journal requires the maximum distinct label count",
@@ -380,19 +447,25 @@ fn main() -> io::Result<()> {
     let begin = Instant::now();
     let rows = input(kind, source)?;
     let (db, work) = match mode.as_str() {
-        "native" | "pair" => {
+        "native" | "pair" | "native-counted" | "pair-counted" => {
             if source == "-" && scratch == "-" {
                 return Err(io::Error::other("two streams need separate inputs"));
             }
             let pos = input("file", scratch)?.map(|item| {
                 item.map(|mut row| {
-                    if mode == "native" {
+                    if matches!(mode.as_str(), "native" | "native-counted") {
                         row.rotate_right(1);
                     }
                     row
                 })
             });
-            let (db, w) = Relation::migrate(rows, pos, block)?;
+            let (db, w) = if matches!(mode.as_str(), "pair-counted" | "native-counted") {
+                let result = Relation::migrate_counted(rows, pos, block, label_limit)?;
+                println!("expected_labels={label_limit}");
+                result
+            } else {
+                Relation::migrate(rows, pos, block)?
+            };
             println!("pos_source={} rank_bytes={} lookup_bytes={} label_mask_bytes={} largest_star={} largest_bucket={}",w.pos_source,w.rank_bytes,w.lookup_bytes,w.label_mask_bytes,w.largest_star,w.largest_bucket);
             (db, Some(w.counts))
         }

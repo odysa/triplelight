@@ -9,6 +9,12 @@ incidence stream and a separately charged transpose of rule memberships.
 That transpose is redundant information. A strict single-copy claim would
 require eliminating or reducing it.
 
+The [paired search proof](../bench/vldb/unified/radical/study/fixtures/prefix_debt/README.md)
+identifies which earlier contacts an ordered graph representation
+must preserve. It compares cumulative rounds under independent fixed
+tapes. A reduction preserving only shortest walks can cost arbitrarily
+more rounds even on a single positive pair.
+
 ## Closest work and the question left open
 
 | Primary work | Established technique relevant to this experiment |
@@ -3909,3 +3915,25 @@ reads at seven lengths.
 python3 -B study/fixtures/scans/walk.py "$OUT/walk-panel.jsonl" --exe "$OUT/open"
 python3 -B study/fixtures/scans/walk.py "$OUT/walk-large.jsonl" --exe "$OUT/open" --large --image "$IMAGE" --rows "$SPO"
 ```
+
+## A native construction path without resident label columns
+
+[The direct writer](../bench/vldb/unified/radical/study/fixtures/wire.md)
+keeps the canonical reverse representation. One SPO scan supplies the
+owner intervals. A same-snapshot POS scan provides already sorted object
+runs. The writer stages packed object values in the final private file
+and regenerates predicate IDs from run lengths. A bounded merge writes
+the opposite order with one cursor per predicate.
+
+```text
+Before   paired streams → resident P, O, OP and posting map → image
+
+After    paired streams → owner intervals and posting map
+                      └→ object words in private output plus run starts
+                             └→ relocate O, stream P, merge OP → same image
+```
+
+The new modes use declared input bounds and charge vector growth,
+overlapping relocation and run-boundary reloads. They need no exact
+label count. The [counted variant](../bench/vldb/unified/radical/study/fixtures/census.md)
+remains useful for a machine that can retain all three columns.

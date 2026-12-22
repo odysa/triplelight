@@ -338,3 +338,50 @@ establishes no latency result. Verify from the radical directory with
 python3 -B study/fixtures/pages.py results/spans/routing/pages-panel.jsonl
 python3 -B study/fixtures/pages.py results/spans/routing/pages-large.jsonl --large
 ```
+
+## Direct migration into the final file
+
+The [wire trial](wire-large.jsonl) used the [direct builder](../../../study/fixtures/wire.md)
+from `b0d7756e3f2c3268fa4f3c4d382a7c1345d7ddeb` with the same
+10M split-skew source and star cap 65,536. The [pinned harness](../../../study/fixtures/wire.py)
+first checked every generated POS key and identified all 128 runs.
+Both the POS hash and all twelve common structural counters agreed
+with [the earlier paired build](dual-large.jsonl). The builder wrote
+the same 42,515,517 bytes as the archived reverse index,
+`a81c1a01f0750dabdf7e58e7d24bcfbf30913609897626b914995ef6b577287c`.
+A fresh `walk-smaller-spo` worker checked all 10,000,000 ordered triples
+against the original source. These checks are specific to this input.
+
+| Stage | Child peak RSS B |
+|---|---:|
+| Wire plan | 2,031,616 |
+| Generating POS | 243,908,608 |
+| Direct migration | 54,476,800 |
+| Ordered comparison | 64,028,672 |
+
+The size-only plan returned 112,781,080 bytes for requested vectors
+and 289,814,837 bytes for the file ceiling. Both overestimate this
+instance. Like the paired route, the builder needs no separate
+scratch file when both streams already exist. Here input generation
+added a 240,000,000-byte POS file overlapping the image for
+282,515,517 bytes. The maximum child peak was during input generation.
+The paired builder alone had previously peaked at 56,950,784 bytes.
+
+For the two feeds, the builder moved L = 3,302,752 bytes of object
+payload within the final file. Replaying the object column in OP
+order took 301 refills, reading 3,303,744 bytes. The 992-byte excess
+lies within the 1,016-byte boundary-word allowance. At the same
+boundary used for the earlier comparison, this costs 480,000,000
+bytes of input, 45,818,269 bytes of output including provisional
+writes and 6,606,496 bytes of internal reads. Total traffic was
+532,424,765 bytes, up 9,909,248 from the paired route. This omits
+input creation, validation and the rest of the file-system stack.
+RSS on a shared desktop does not imply allocator safety elsewhere.
+There is no elapsed-time or full-data measurement here.
+
+```sh
+python3 -B study/fixtures/wire.py results/spans/routing/wire-large.jsonl
+```
+
+The ledger SHA-256 is
+`2ef8dce089d42affbe0429e87b64a8325fd057b4993c2995674a7d1d35f9c204`.
