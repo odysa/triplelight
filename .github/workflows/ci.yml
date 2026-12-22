@@ -135,6 +135,21 @@ jobs:
           python3 -B -m unittest docs.vldb.cardinality.test_volume_anchor docs.vldb.cardinality.test_volume_correlation docs.vldb.cardinality.test_volume_images
           sha256sum -c bench/results/wd-cardinality-paths/correlated/SHA256SUMS
           cargo test --locked --test query --features rdf-12 paths::
+      - name: Check symbolic path projections and disjoint delivery limits
+        run: |
+          r=bench/results/wd-path-projections
+          sha256sum -c "$r/SHA256SUMS"
+          sha256sum -c "$r/checked.SHA256SUMS"
+          python3 -B -m unittest docs.vldb.injection.test_projection docs.vldb.injection.test_projection_comparison docs.vldb.output_limits.test_path_union
+      - name: Replay HDT path diagnostics and failed heap-limited counter separately
+        run: |
+          r=bench/results/wd-cardinality-paths
+          p=docs.vldb.cardinality
+          sha256sum -c "$r/SHA256SUMS"
+          sha256sum -c "$r/actual.SHA256SUMS"
+          python3 -B -m unittest "$p.test_volume" "$p.test_volume_checked"
+          python3 -B -m "$p.volume_comparison" | cmp - "$r/verified.json"
+          python3 -B -m "$p.volume_checked" | cmp - "$r/cumulative.json"
       - name: Check WDBench direct cardinalities and retain the original failed controls
         run: |
           r=bench/results/wd-cardinality-hdt

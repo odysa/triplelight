@@ -1,0 +1,1402 @@
+{
+  "controls": {
+    "assigned": 24,
+    "failures": {},
+    "passed": 24
+  },
+  "focus": {
+    "c2rpqs": {
+      "cases": {
+        "assigned": 110,
+        "hdt_path_primary": 58,
+        "hdt_path_repeat": 45,
+        "incomplete_count": 103
+      },
+      "disagreements": {},
+      "no_reference": [
+        "c2rpqs/164",
+        "c2rpqs/450",
+        "c2rpqs/284",
+        "c2rpqs/270",
+        "c2rpqs/507",
+        "c2rpqs/504",
+        "c2rpqs/539"
+      ],
+      "reference_rows": {
+        "hdt_path_primary": 86491033,
+        "hdt_path_repeat": 122042336
+      }
+    },
+    "paths": {
+      "cases": {
+        "assigned": 196,
+        "hdt_path_primary": 172,
+        "hdt_path_repeat": 24,
+        "incomplete_count": 196
+      },
+      "disagreements": {},
+      "no_reference": [],
+      "reference_rows": {
+        "hdt_path_primary": 420543168,
+        "hdt_path_repeat": 385211320
+      }
+    }
+  },
+  "format": "wd-path-sizes-v1",
+  "ledger": {
+    "anchor_agreements": {
+      "blank_526": 1,
+      "challenge_464": 1,
+      "earlier_hdt_only": 4,
+      "jena": 24,
+      "jena_blank": 4
+    },
+    "anchor_disagreements": {},
+    "available": {
+      "blank_526": 1,
+      "challenge_464": 1,
+      "earlier_hdt_only": 15,
+      "hdt_path_primary": 226,
+      "hdt_path_repeat": 68,
+      "hdt_path_secondary": 80,
+      "jena": 1065,
+      "jena_blank": 28,
+      "supplement": 138
+    },
+    "classes": {
+      "eligible": 10,
+      "ineligible": 230,
+      "no_hook": 2418
+    },
+    "format": "wd-cardinality-scores-v1",
+    "jobs": {
+      "full-crj1-http-forward": {
+        "attempts": 2658,
+        "cross_interface": {
+          "array_agreement": {
+            "queries": 116,
+            "rows": 26245186
+          },
+          "array_disagreement": {},
+          "http_by_ids": {
+            "memory_limit": {
+              "memory_limit": 751
+            },
+            "ok": {
+              "ok": 1211
+            },
+            "oversized_bytes": {
+              "oversized_bytes": 1,
+              "oversized_rows": 530,
+              "timeout": 1
+            },
+            "oversized_rows": {
+              "oversized_rows": 116
+            },
+            "timeout": {
+              "timeout": 4
+            },
+            "unsupported_bnode": {
+              "unsupported_bnode": 44
+            }
+          },
+          "no_id_count": []
+        },
+        "http_array_only": {
+          "conflicts": {},
+          "independent": {
+            "hdt_path_primary": {
+              "queries": 71,
+              "rows": 15266442
+            },
+            "hdt_path_repeat": {
+              "queries": 10,
+              "rows": 2422244
+            }
+          },
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 101
+          },
+          "no_size_reference": {
+            "queries": 35,
+            "rows": 8556500
+          },
+          "observed": {
+            "oversized_rows": {
+              "queries": 116,
+              "rows": 26245186
+            }
+          }
+        },
+        "ids_count_only": {
+          "conflicts": {},
+          "independent": {},
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 0
+          },
+          "no_size_reference": {
+            "queries": 0,
+            "rows": 0
+          },
+          "observed": {}
+        },
+        "incomplete": 1447,
+        "matched": {
+          "queries": 1211,
+          "rows": 8880047
+        },
+        "observer_strata": {
+          "eligible": {
+            "ok": 9,
+            "oversized_bytes": 1
+          },
+          "ineligible": {
+            "memory_limit": 66,
+            "ok": 128,
+            "oversized_bytes": 25,
+            "oversized_rows": 7,
+            "timeout": 2,
+            "unsupported_bnode": 2
+          },
+          "no_hook": {
+            "memory_limit": 685,
+            "ok": 1074,
+            "oversized_bytes": 506,
+            "oversized_rows": 109,
+            "timeout": 2,
+            "unsupported_bnode": 42
+          }
+        },
+        "typed_mismatches": {},
+        "typed_unscored": {}
+      },
+      "full-crj1-http-heuristic": {
+        "attempts": 2658,
+        "http_array_only": {
+          "conflicts": {},
+          "independent": {
+            "hdt_path_primary": {
+              "queries": 71,
+              "rows": 15266442
+            },
+            "hdt_path_repeat": {
+              "queries": 10,
+              "rows": 2422244
+            }
+          },
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 101
+          },
+          "no_size_reference": {
+            "queries": 35,
+            "rows": 8556500
+          },
+          "observed": {
+            "oversized_rows": {
+              "queries": 116,
+              "rows": 26245186
+            }
+          }
+        },
+        "ids_count_only": {
+          "conflicts": {},
+          "independent": {},
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 0
+          },
+          "no_size_reference": {
+            "queries": 0,
+            "rows": 0
+          },
+          "observed": {}
+        },
+        "incomplete": 1447,
+        "matched": {
+          "queries": 1211,
+          "rows": 8880047
+        },
+        "missing_ids_job": "full-crj1-ids-heuristic",
+        "observer_strata": {
+          "eligible": {
+            "ok": 9,
+            "oversized_bytes": 1
+          },
+          "ineligible": {
+            "memory_limit": 66,
+            "ok": 128,
+            "oversized_bytes": 25,
+            "oversized_rows": 7,
+            "timeout": 2,
+            "unsupported_bnode": 2
+          },
+          "no_hook": {
+            "memory_limit": 686,
+            "ok": 1074,
+            "oversized_bytes": 506,
+            "oversized_rows": 109,
+            "timeout": 1,
+            "unsupported_bnode": 42
+          }
+        },
+        "typed_mismatches": {},
+        "typed_unscored": {}
+      },
+      "full-crj1-http-meeting": {
+        "attempts": 2658,
+        "cross_interface": {
+          "array_agreement": {
+            "queries": 116,
+            "rows": 26245186
+          },
+          "array_disagreement": {},
+          "http_by_ids": {
+            "memory_limit": {
+              "memory_limit": 752
+            },
+            "ok": {
+              "ok": 1211
+            },
+            "oversized_bytes": {
+              "oversized_bytes": 1,
+              "oversized_rows": 530,
+              "timeout": 1
+            },
+            "oversized_rows": {
+              "oversized_rows": 116
+            },
+            "timeout": {
+              "timeout": 3
+            },
+            "unsupported_bnode": {
+              "unsupported_bnode": 44
+            }
+          },
+          "no_id_count": []
+        },
+        "http_array_only": {
+          "conflicts": {},
+          "independent": {
+            "hdt_path_primary": {
+              "queries": 71,
+              "rows": 15266442
+            },
+            "hdt_path_repeat": {
+              "queries": 10,
+              "rows": 2422244
+            }
+          },
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 101
+          },
+          "no_size_reference": {
+            "queries": 35,
+            "rows": 8556500
+          },
+          "observed": {
+            "oversized_rows": {
+              "queries": 116,
+              "rows": 26245186
+            }
+          }
+        },
+        "ids_count_only": {
+          "conflicts": {},
+          "independent": {},
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 0
+          },
+          "no_size_reference": {
+            "queries": 0,
+            "rows": 0
+          },
+          "observed": {}
+        },
+        "incomplete": 1447,
+        "matched": {
+          "queries": 1211,
+          "rows": 8880047
+        },
+        "observer_strata": {
+          "eligible": {
+            "ok": 9,
+            "oversized_bytes": 1
+          },
+          "ineligible": {
+            "memory_limit": 66,
+            "ok": 128,
+            "oversized_bytes": 25,
+            "oversized_rows": 7,
+            "timeout": 2,
+            "unsupported_bnode": 2
+          },
+          "no_hook": {
+            "memory_limit": 686,
+            "ok": 1074,
+            "oversized_bytes": 506,
+            "oversized_rows": 109,
+            "timeout": 1,
+            "unsupported_bnode": 42
+          }
+        },
+        "typed_mismatches": {},
+        "typed_unscored": {}
+      },
+      "full-crj1-http-paired": {
+        "attempts": 2658,
+        "cross_interface": {
+          "array_agreement": {
+            "queries": 116,
+            "rows": 26245186
+          },
+          "array_disagreement": {},
+          "http_by_ids": {
+            "memory_limit": {
+              "memory_limit": 751
+            },
+            "ok": {
+              "ok": 1211
+            },
+            "oversized_bytes": {
+              "oversized_bytes": 1,
+              "oversized_rows": 530,
+              "timeout": 1
+            },
+            "oversized_rows": {
+              "oversized_rows": 116
+            },
+            "timeout": {
+              "timeout": 4
+            },
+            "unsupported_bnode": {
+              "unsupported_bnode": 44
+            }
+          },
+          "no_id_count": []
+        },
+        "http_array_only": {
+          "conflicts": {},
+          "independent": {
+            "hdt_path_primary": {
+              "queries": 71,
+              "rows": 15266442
+            },
+            "hdt_path_repeat": {
+              "queries": 10,
+              "rows": 2422244
+            }
+          },
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 101
+          },
+          "no_size_reference": {
+            "queries": 35,
+            "rows": 8556500
+          },
+          "observed": {
+            "oversized_rows": {
+              "queries": 116,
+              "rows": 26245186
+            }
+          }
+        },
+        "ids_count_only": {
+          "conflicts": {},
+          "independent": {},
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 0
+          },
+          "no_size_reference": {
+            "queries": 0,
+            "rows": 0
+          },
+          "observed": {}
+        },
+        "incomplete": 1447,
+        "matched": {
+          "queries": 1211,
+          "rows": 8880047
+        },
+        "observer_strata": {
+          "eligible": {
+            "ok": 9,
+            "oversized_bytes": 1
+          },
+          "ineligible": {
+            "memory_limit": 66,
+            "ok": 128,
+            "oversized_bytes": 25,
+            "oversized_rows": 7,
+            "timeout": 2,
+            "unsupported_bnode": 2
+          },
+          "no_hook": {
+            "memory_limit": 685,
+            "ok": 1074,
+            "oversized_bytes": 506,
+            "oversized_rows": 109,
+            "timeout": 2,
+            "unsupported_bnode": 42
+          }
+        },
+        "typed_mismatches": {},
+        "typed_unscored": {}
+      },
+      "full-crj1-http-reverse": {
+        "attempts": 2658,
+        "cross_interface": {
+          "array_agreement": {
+            "queries": 116,
+            "rows": 26245186
+          },
+          "array_disagreement": {},
+          "http_by_ids": {
+            "memory_limit": {
+              "memory_limit": 751,
+              "timeout": 1
+            },
+            "ok": {
+              "ok": 1211
+            },
+            "oversized_bytes": {
+              "oversized_bytes": 1,
+              "oversized_rows": 531
+            },
+            "oversized_rows": {
+              "oversized_rows": 116
+            },
+            "timeout": {
+              "timeout": 3
+            },
+            "unsupported_bnode": {
+              "unsupported_bnode": 44
+            }
+          },
+          "no_id_count": []
+        },
+        "http_array_only": {
+          "conflicts": {},
+          "independent": {
+            "hdt_path_primary": {
+              "queries": 71,
+              "rows": 15266442
+            },
+            "hdt_path_repeat": {
+              "queries": 10,
+              "rows": 2422244
+            }
+          },
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 101
+          },
+          "no_size_reference": {
+            "queries": 35,
+            "rows": 8556500
+          },
+          "observed": {
+            "oversized_rows": {
+              "queries": 116,
+              "rows": 26245186
+            }
+          }
+        },
+        "ids_count_only": {
+          "conflicts": {},
+          "independent": {},
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 0
+          },
+          "no_size_reference": {
+            "queries": 0,
+            "rows": 0
+          },
+          "observed": {}
+        },
+        "incomplete": 1447,
+        "matched": {
+          "queries": 1211,
+          "rows": 8880047
+        },
+        "observer_strata": {
+          "eligible": {
+            "ok": 9,
+            "oversized_bytes": 1
+          },
+          "ineligible": {
+            "memory_limit": 66,
+            "ok": 128,
+            "oversized_bytes": 25,
+            "oversized_rows": 7,
+            "timeout": 2,
+            "unsupported_bnode": 2
+          },
+          "no_hook": {
+            "memory_limit": 686,
+            "ok": 1074,
+            "oversized_bytes": 506,
+            "oversized_rows": 109,
+            "timeout": 1,
+            "unsupported_bnode": 42
+          }
+        },
+        "typed_mismatches": {},
+        "typed_unscored": {}
+      },
+      "full-crj1-ids-forward": {
+        "attempts": 2658,
+        "http_array_only": {
+          "conflicts": {},
+          "independent": {},
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 0
+          },
+          "no_size_reference": {
+            "queries": 0,
+            "rows": 0
+          },
+          "observed": {}
+        },
+        "ids_count_only": {
+          "conflicts": {},
+          "independent": {
+            "blank_526": {
+              "queries": 1,
+              "rows": 1193507
+            },
+            "earlier_hdt_only": {
+              "queries": 1,
+              "rows": 709993
+            },
+            "hdt_path_primary": {
+              "queries": 226,
+              "rows": 506954519
+            },
+            "hdt_path_repeat": {
+              "queries": 68,
+              "rows": 506060149
+            },
+            "jena_blank": {
+              "queries": 28,
+              "rows": 532355
+            }
+          },
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 478
+          },
+          "no_size_reference": {
+            "queries": 367,
+            "rows": 2340029205
+          },
+          "observed": {
+            "oversized_bytes": {
+              "queries": 1,
+              "rows": 87054
+            },
+            "oversized_rows": {
+              "queries": 646,
+              "rows": 3354523517
+            },
+            "unsupported_bnode": {
+              "queries": 44,
+              "rows": 869157
+            }
+          }
+        },
+        "incomplete": 1447,
+        "matched": {
+          "queries": 1211,
+          "rows": 8880047
+        },
+        "observer_strata": {
+          "eligible": {
+            "ok": 9,
+            "oversized_rows": 1
+          },
+          "ineligible": {
+            "memory_limit": 66,
+            "ok": 128,
+            "oversized_bytes": 1,
+            "oversized_rows": 31,
+            "timeout": 2,
+            "unsupported_bnode": 2
+          },
+          "no_hook": {
+            "memory_limit": 685,
+            "ok": 1074,
+            "oversized_rows": 614,
+            "timeout": 3,
+            "unsupported_bnode": 42
+          }
+        },
+        "typed_mismatches": {},
+        "typed_unscored": {}
+      },
+      "full-crj1-ids-meeting": {
+        "attempts": 2658,
+        "http_array_only": {
+          "conflicts": {},
+          "independent": {},
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 0
+          },
+          "no_size_reference": {
+            "queries": 0,
+            "rows": 0
+          },
+          "observed": {}
+        },
+        "ids_count_only": {
+          "conflicts": {},
+          "independent": {
+            "blank_526": {
+              "queries": 1,
+              "rows": 1193507
+            },
+            "earlier_hdt_only": {
+              "queries": 1,
+              "rows": 709993
+            },
+            "hdt_path_primary": {
+              "queries": 226,
+              "rows": 506954519
+            },
+            "hdt_path_repeat": {
+              "queries": 68,
+              "rows": 506060149
+            },
+            "jena_blank": {
+              "queries": 28,
+              "rows": 532355
+            }
+          },
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 478
+          },
+          "no_size_reference": {
+            "queries": 367,
+            "rows": 2340029205
+          },
+          "observed": {
+            "oversized_bytes": {
+              "queries": 1,
+              "rows": 87054
+            },
+            "oversized_rows": {
+              "queries": 646,
+              "rows": 3354523517
+            },
+            "unsupported_bnode": {
+              "queries": 44,
+              "rows": 869157
+            }
+          }
+        },
+        "incomplete": 1447,
+        "matched": {
+          "queries": 1211,
+          "rows": 8880047
+        },
+        "observer_strata": {
+          "eligible": {
+            "ok": 9,
+            "oversized_rows": 1
+          },
+          "ineligible": {
+            "memory_limit": 66,
+            "ok": 128,
+            "oversized_bytes": 1,
+            "oversized_rows": 31,
+            "timeout": 2,
+            "unsupported_bnode": 2
+          },
+          "no_hook": {
+            "memory_limit": 686,
+            "ok": 1074,
+            "oversized_rows": 614,
+            "timeout": 2,
+            "unsupported_bnode": 42
+          }
+        },
+        "typed_mismatches": {},
+        "typed_unscored": {}
+      },
+      "full-crj1-ids-paired": {
+        "attempts": 2658,
+        "http_array_only": {
+          "conflicts": {},
+          "independent": {},
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 0
+          },
+          "no_size_reference": {
+            "queries": 0,
+            "rows": 0
+          },
+          "observed": {}
+        },
+        "ids_count_only": {
+          "conflicts": {},
+          "independent": {
+            "blank_526": {
+              "queries": 1,
+              "rows": 1193507
+            },
+            "earlier_hdt_only": {
+              "queries": 1,
+              "rows": 709993
+            },
+            "hdt_path_primary": {
+              "queries": 226,
+              "rows": 506954519
+            },
+            "hdt_path_repeat": {
+              "queries": 68,
+              "rows": 506060149
+            },
+            "jena_blank": {
+              "queries": 28,
+              "rows": 532355
+            }
+          },
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 478
+          },
+          "no_size_reference": {
+            "queries": 367,
+            "rows": 2340029205
+          },
+          "observed": {
+            "oversized_bytes": {
+              "queries": 1,
+              "rows": 87054
+            },
+            "oversized_rows": {
+              "queries": 646,
+              "rows": 3354523517
+            },
+            "unsupported_bnode": {
+              "queries": 44,
+              "rows": 869157
+            }
+          }
+        },
+        "incomplete": 1447,
+        "matched": {
+          "queries": 1211,
+          "rows": 8880047
+        },
+        "observer_strata": {
+          "eligible": {
+            "ok": 9,
+            "oversized_rows": 1
+          },
+          "ineligible": {
+            "memory_limit": 66,
+            "ok": 128,
+            "oversized_bytes": 1,
+            "oversized_rows": 31,
+            "timeout": 2,
+            "unsupported_bnode": 2
+          },
+          "no_hook": {
+            "memory_limit": 685,
+            "ok": 1074,
+            "oversized_rows": 614,
+            "timeout": 3,
+            "unsupported_bnode": 42
+          }
+        },
+        "typed_mismatches": {},
+        "typed_unscored": {}
+      },
+      "full-crj1-ids-reverse": {
+        "attempts": 2658,
+        "http_array_only": {
+          "conflicts": {},
+          "independent": {},
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 0
+          },
+          "no_size_reference": {
+            "queries": 0,
+            "rows": 0
+          },
+          "observed": {}
+        },
+        "ids_count_only": {
+          "conflicts": {},
+          "independent": {
+            "blank_526": {
+              "queries": 1,
+              "rows": 1193507
+            },
+            "earlier_hdt_only": {
+              "queries": 1,
+              "rows": 709993
+            },
+            "hdt_path_primary": {
+              "queries": 226,
+              "rows": 506954519
+            },
+            "hdt_path_repeat": {
+              "queries": 68,
+              "rows": 506060149
+            },
+            "jena_blank": {
+              "queries": 28,
+              "rows": 532355
+            }
+          },
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 479
+          },
+          "no_size_reference": {
+            "queries": 368,
+            "rows": 2349221874
+          },
+          "observed": {
+            "oversized_bytes": {
+              "queries": 1,
+              "rows": 87054
+            },
+            "oversized_rows": {
+              "queries": 647,
+              "rows": 3363716186
+            },
+            "unsupported_bnode": {
+              "queries": 44,
+              "rows": 869157
+            }
+          }
+        },
+        "incomplete": 1447,
+        "matched": {
+          "queries": 1211,
+          "rows": 8880047
+        },
+        "observer_strata": {
+          "eligible": {
+            "ok": 9,
+            "oversized_rows": 1
+          },
+          "ineligible": {
+            "memory_limit": 66,
+            "ok": 128,
+            "oversized_bytes": 1,
+            "oversized_rows": 31,
+            "timeout": 2,
+            "unsupported_bnode": 2
+          },
+          "no_hook": {
+            "memory_limit": 685,
+            "ok": 1074,
+            "oversized_rows": 615,
+            "timeout": 2,
+            "unsupported_bnode": 42
+          }
+        },
+        "typed_mismatches": {},
+        "typed_unscored": {}
+      },
+      "full-crjmain-http-base": {
+        "attempts": 2658,
+        "cross_interface": {
+          "array_agreement": {
+            "queries": 116,
+            "rows": 26245186
+          },
+          "array_disagreement": {},
+          "http_by_ids": {
+            "memory_limit": {
+              "memory_limit": 751,
+              "timeout": 1
+            },
+            "ok": {
+              "ok": 1211
+            },
+            "oversized_bytes": {
+              "oversized_bytes": 1,
+              "oversized_rows": 529,
+              "timeout": 1
+            },
+            "oversized_rows": {
+              "oversized_rows": 116
+            },
+            "timeout": {
+              "timeout": 4
+            },
+            "unsupported_bnode": {
+              "unsupported_bnode": 44
+            }
+          },
+          "no_id_count": []
+        },
+        "http_array_only": {
+          "conflicts": {},
+          "independent": {
+            "hdt_path_primary": {
+              "queries": 71,
+              "rows": 15266442
+            },
+            "hdt_path_repeat": {
+              "queries": 10,
+              "rows": 2422244
+            }
+          },
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 101
+          },
+          "no_size_reference": {
+            "queries": 35,
+            "rows": 8556500
+          },
+          "observed": {
+            "oversized_rows": {
+              "queries": 116,
+              "rows": 26245186
+            }
+          }
+        },
+        "ids_count_only": {
+          "conflicts": {},
+          "independent": {},
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 0
+          },
+          "no_size_reference": {
+            "queries": 0,
+            "rows": 0
+          },
+          "observed": {}
+        },
+        "incomplete": 1447,
+        "matched": {
+          "queries": 1211,
+          "rows": 8880047
+        },
+        "observer_strata": {
+          "eligible": {
+            "ok": 9,
+            "timeout": 1
+          },
+          "ineligible": {
+            "memory_limit": 66,
+            "ok": 128,
+            "oversized_bytes": 25,
+            "oversized_rows": 7,
+            "timeout": 2,
+            "unsupported_bnode": 2
+          },
+          "no_hook": {
+            "memory_limit": 686,
+            "ok": 1074,
+            "oversized_bytes": 506,
+            "oversized_rows": 109,
+            "timeout": 1,
+            "unsupported_bnode": 42
+          }
+        },
+        "typed_mismatches": {},
+        "typed_unscored": {}
+      },
+      "full-crjmain-ids-base": {
+        "attempts": 2658,
+        "http_array_only": {
+          "conflicts": {},
+          "independent": {},
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 0
+          },
+          "no_size_reference": {
+            "queries": 0,
+            "rows": 0
+          },
+          "observed": {}
+        },
+        "ids_count_only": {
+          "conflicts": {},
+          "independent": {
+            "blank_526": {
+              "queries": 1,
+              "rows": 1193507
+            },
+            "hdt_path_primary": {
+              "queries": 226,
+              "rows": 506954519
+            },
+            "hdt_path_repeat": {
+              "queries": 68,
+              "rows": 506060149
+            },
+            "jena_blank": {
+              "queries": 28,
+              "rows": 532355
+            }
+          },
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 478
+          },
+          "no_size_reference": {
+            "queries": 367,
+            "rows": 2340029205
+          },
+          "observed": {
+            "oversized_bytes": {
+              "queries": 1,
+              "rows": 87054
+            },
+            "oversized_rows": {
+              "queries": 645,
+              "rows": 3353813524
+            },
+            "unsupported_bnode": {
+              "queries": 44,
+              "rows": 869157
+            }
+          }
+        },
+        "incomplete": 1447,
+        "matched": {
+          "queries": 1211,
+          "rows": 8880047
+        },
+        "observer_strata": {
+          "eligible": {
+            "ok": 9,
+            "timeout": 1
+          },
+          "ineligible": {
+            "memory_limit": 66,
+            "ok": 128,
+            "oversized_bytes": 1,
+            "oversized_rows": 31,
+            "timeout": 2,
+            "unsupported_bnode": 2
+          },
+          "no_hook": {
+            "memory_limit": 685,
+            "ok": 1074,
+            "oversized_rows": 614,
+            "timeout": 3,
+            "unsupported_bnode": 42
+          }
+        },
+        "typed_mismatches": {},
+        "typed_unscored": {}
+      },
+      "full-crjobserve-ids-observe": {
+        "attempts": 2658,
+        "http_array_only": {
+          "conflicts": {},
+          "independent": {},
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 0
+          },
+          "no_size_reference": {
+            "queries": 0,
+            "rows": 0
+          },
+          "observed": {}
+        },
+        "ids_count_only": {
+          "conflicts": {},
+          "independent": {
+            "blank_526": {
+              "queries": 1,
+              "rows": 1193507
+            },
+            "hdt_path_primary": {
+              "queries": 226,
+              "rows": 506954519
+            },
+            "hdt_path_repeat": {
+              "queries": 68,
+              "rows": 506060149
+            },
+            "jena_blank": {
+              "queries": 28,
+              "rows": 532355
+            }
+          },
+          "jena_row_threshold": {
+            "conflicts": {},
+            "consistent": 478
+          },
+          "no_size_reference": {
+            "queries": 367,
+            "rows": 2340029205
+          },
+          "observed": {
+            "oversized_bytes": {
+              "queries": 1,
+              "rows": 87054
+            },
+            "oversized_rows": {
+              "queries": 645,
+              "rows": 3353813524
+            },
+            "unsupported_bnode": {
+              "queries": 44,
+              "rows": 869157
+            }
+          }
+        },
+        "incomplete": 1447,
+        "matched": {
+          "queries": 1211,
+          "rows": 8880047
+        },
+        "observer_strata": {
+          "eligible": {
+            "ok": 9,
+            "timeout": 1
+          },
+          "ineligible": {
+            "memory_limit": 66,
+            "ok": 128,
+            "oversized_bytes": 1,
+            "oversized_rows": 31,
+            "timeout": 2,
+            "unsupported_bnode": 2
+          },
+          "no_hook": {
+            "memory_limit": 685,
+            "ok": 1074,
+            "oversized_rows": 614,
+            "timeout": 3,
+            "unsupported_bnode": 42
+          }
+        },
+        "typed_mismatches": {},
+        "typed_unscored": {}
+      }
+    },
+    "main_count_cases_sha256": "0e171e7cad1a9655099609ed9edc70183c30efa07b2092c0a61975132fe7077b",
+    "main_counts_by_family": {
+      "c2rpqs": 110,
+      "multiple_bgps": 146,
+      "opts": 164,
+      "paths": 196,
+      "single_bgps": 74
+    },
+    "observation_sha256": "01387e6e291766435c55a4b78a4d58d63624141fd297b5d83dafa2afb1750a0b",
+    "observer_job": "full-crjobserve-ids-observe",
+    "reference_identity": {
+      "blank_526": {
+        "blank_cells": 1,
+        "blank_nodes": 1,
+        "normalized_bag_sha256": "4f6ddaada159b5771cd863a228430a31e74db870ae91978a55e2b9a3459ac12c",
+        "rows": 1193507
+      },
+      "earlier_hdt_sha256": "b8ed9f5dc288638e25713609962b21265cc6b31f0b50ce505b90e9ca4c2fd94c",
+      "jena_counts_sha256": "fbb698a6b6eaa30792e25b517d708a6743b99af1b128a0693acad65a9fe047e9",
+      "jena_sha256": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+      "ordinary": {
+        "challenge_464": 1,
+        "earlier_hdt_only": 15,
+        "jena": 1065,
+        "supplement": 138
+      },
+      "supplement_sha256": "7a6215509cbb3887de9265daed57f51f6e8404694b7792f1efa1f03ee6a5099d"
+    }
+  },
+  "main": {
+    "queries": 367,
+    "rows": 2340029205
+  },
+  "phases": {
+    "primary": {
+      "activity": {
+        "discoveries": 123056166,
+        "hits": 10605153,
+        "lookups": 83380038,
+        "peak_live": 9187386,
+        "searches": 154039813,
+        "traversals": 1905500,
+        "visits": 795187085,
+        "writes": 72774739
+      },
+      "attempts": 330,
+      "statuses": {
+        "count": 253,
+        "timeout": 77
+      }
+    },
+    "repeat": {
+      "activity": {
+        "discoveries": 83645469,
+        "hits": 20891600,
+        "lookups": 299692995,
+        "peak_live": 9354941,
+        "searches": 476267617,
+        "traversals": 2692117,
+        "visits": 953976398,
+        "writes": 278801379
+      },
+      "attempts": 77,
+      "statuses": {
+        "count": 70,
+        "searches": 1,
+        "timeout": 6
+      }
+    },
+    "secondary": {
+      "activity": {
+        "discoveries": 315733342,
+        "hits": 154041530,
+        "lookups": 218440445,
+        "peak_live": 35004415,
+        "searches": 165353903,
+        "traversals": 13441963,
+        "visits": 1154263195,
+        "writes": 64398865
+      },
+      "attempts": 151,
+      "statuses": {
+        "count": 85,
+        "cycle": 3,
+        "nested": 2,
+        "no_seed": 3,
+        "timeout": 58
+      }
+    }
+  },
+  "prior": {
+    "exact": 34,
+    "row_threshold": 242,
+    "row_threshold_conflicts": {},
+    "size_conflicts": {}
+  },
+  "receipt": {
+    "graph": {
+      "objects": 305877616,
+      "predicates": 8604,
+      "shared": 33580954,
+      "subjects": 92498623,
+      "triples": 1253567798
+    },
+    "paths_sha256": "686a4ec916f190ffa77aa4ff36407e66bea99e78eae55a22f3ee1179fea9cc27",
+    "plan": "f94ce55ddc292c36695a332a856de8d9f64d76d5ce681eab8f257fd29c77c081"
+  },
+  "secondary": {
+    "c2rpqs": {
+      "cases": {
+        "above_row_cap": 61,
+        "assigned": 95,
+        "hdt_path_secondary": 68,
+        "missing_worker_count": 68,
+        "positive_in_row_cap": 5,
+        "zero": 2
+      },
+      "disagreements": {},
+      "no_reference": [
+        "c2rpqs/308",
+        "c2rpqs/446",
+        "c2rpqs/295",
+        "c2rpqs/304",
+        "c2rpqs/290",
+        "c2rpqs/455",
+        "c2rpqs/525",
+        "c2rpqs/313",
+        "c2rpqs/438",
+        "c2rpqs/432",
+        "c2rpqs/303",
+        "c2rpqs/509",
+        "c2rpqs/459",
+        "c2rpqs/331",
+        "c2rpqs/433",
+        "c2rpqs/483",
+        "c2rpqs/293",
+        "c2rpqs/143",
+        "c2rpqs/151",
+        "c2rpqs/480",
+        "c2rpqs/469",
+        "c2rpqs/346",
+        "c2rpqs/147",
+        "c2rpqs/486",
+        "c2rpqs/338",
+        "c2rpqs/478",
+        "c2rpqs/296"
+      ],
+      "reference_rows": {
+        "hdt_path_secondary": 277007662759085
+      }
+    },
+    "paths": {
+      "cases": {
+        "above_row_cap": 15,
+        "assigned": 56,
+        "hdt_path_secondary": 17,
+        "missing_worker_count": 17,
+        "positive_in_row_cap": 2
+      },
+      "disagreements": {},
+      "no_reference": [
+        "paths/447",
+        "paths/188",
+        "paths/120",
+        "paths/653",
+        "paths/142",
+        "paths/308",
+        "paths/621",
+        "paths/630",
+        "paths/114",
+        "paths/197",
+        "paths/422",
+        "paths/134",
+        "paths/606",
+        "paths/450",
+        "paths/406",
+        "paths/341",
+        "paths/290",
+        "paths/124",
+        "paths/201",
+        "paths/601",
+        "paths/451",
+        "paths/132",
+        "paths/202",
+        "paths/152",
+        "paths/623",
+        "paths/208",
+        "paths/212",
+        "paths/144",
+        "paths/366",
+        "paths/319",
+        "paths/540",
+        "paths/131",
+        "paths/352",
+        "paths/622",
+        "paths/420",
+        "paths/207",
+        "paths/633",
+        "paths/153",
+        "paths/129"
+      ],
+      "reference_rows": {
+        "hdt_path_secondary": 1118495367
+      }
+    }
+  }
+}

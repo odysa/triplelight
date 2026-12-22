@@ -1,0 +1,15 @@
+{
+  "contradictions": [],
+  "format": "wd-projection-fixtures-v1",
+  "patterns": 55,
+  "records_sha256": "16fb8cffd93951b30f2da17a6448bd6fe1804cfe5b296b4bbc451480e88e2046",
+  "totals": {
+    "attempts": 14300,
+    "covered": 10141,
+    "exact": 4571,
+    "graphs": 260,
+    "only_half_integral_exact": 30,
+    "tighter": 469,
+    "uncovered": 4159
+  }
+}
