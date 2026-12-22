@@ -147,13 +147,18 @@ impl Tape {
             };
             self.graph
                 .visit(order, self.key.as_slice(), 0, None, &mut w, &mut sink);
-            [0; 22]
+            [0; 31]
         };
         let [wall, cpu] = timer.elapsed()?;
         if seen != limit || w.decoded != limit as u64 || !valid {
             return Err(invalid("answer mismatch"));
         }
         if let Some((cap, grant)) = method {
+            let base = if std::env::var("TL_SUCCINCT_MONOTONE_OWNERS").as_deref() == Ok("packed") {
+                trace[4]
+            } else {
+                4 * trace[1]
+            };
             if trace[2] != grant as u64
                 || trace[5] != 1
                 || trace[11] != cap as u64
@@ -161,7 +166,9 @@ impl Tape {
                 || trace[14] > w.read_bytes
                 || trace[17] > w.read_bytes
                 || trace[20] > trace[19]
-                || (trace[21] > 0 && 4 * trace[1] + trace[20] > trace[3])
+                || (trace[21] > 0 && base + trace[20] > trace[3])
+                || trace[22] + trace[29] > w.read_bytes
+                || trace[28] > limit as u64
                 || (trace[16] != 0 && trace[16] != limit as u64)
                 || trace[10] != u64::from(limit == self.rows.len())
                 || trace[3].max(trace[4] + trace[6]) + (64 << 10) > trace[2]
@@ -184,6 +191,11 @@ impl Tape {
         let owner = match std::env::var("TL_SUCCINCT_MONOTONE_OWNERS").as_deref() {
             Ok("direct") => format!(r#","owner":{:?}"#, &trace[16..18]),
             Ok("stream") => format!(r#","source":{:?}"#, &trace[18..22]),
+            Ok("packed") => format!(
+                r#","source":{:?},"packed":{:?}"#,
+                &trace[18..22],
+                &trace[22..31]
+            ),
             _ => String::new(),
         };
         let trace = &trace[..12];
