@@ -317,7 +317,7 @@ fn checked(mode: &str, path: &str) -> io::Result<Relation> {
     Ok(db)
 }
 
-fn wire(args: &[String]) -> io::Result<()> {
+fn wire(args: &[String], predicates: radical::PredicateMode) -> io::Result<()> {
     use radical::stream::WirePlan;
     let count = |text: &String| text.parse::<usize>().map_err(io::Error::other);
     let usage = || {
@@ -351,6 +351,7 @@ fn wire(args: &[String]) -> io::Result<()> {
         (false, [n, s, p]) => WirePlan::new(count(n)?, count(s)?, count(p)?, cap)?,
         _ => return Err(usage()),
     };
+    let plan = plan.with_predicates(predicates);
     let [vectors, bytes] = plan.required();
     println!("vector_ceiling={vectors} image_ceiling={bytes}");
     let Some((source, pos, image, memory, disk)) = streams else {
@@ -380,6 +381,9 @@ fn wire(args: &[String]) -> io::Result<()> {
         .open(image)?;
     let result = Relation::migrate_wire(spo, labels, &mut file, plan, available)?;
     file.sync_data()?;
+    if predicates != radical::PredicateMode::Flat {
+        println!("predicate_mode={:?}", result.predicate_mode);
+    }
     let w = result.build;
     let c = &w.counts;
     if measured {
@@ -403,7 +407,25 @@ fn wire(args: &[String]) -> io::Result<()> {
 
 fn main() -> io::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
-    if args.first().is_some_and(|m| {
+    let mut predicates = radical::PredicateMode::Flat;
+    let commands = match args.as_slice() {
+        [command, label, rest @ ..] if command == "catalog" => {
+            predicates = match label.as_str() {
+                "flat" => radical::PredicateMode::Flat,
+                "cuts" => radical::PredicateMode::Cuts,
+                "sampled" => radical::PredicateMode::Sampled,
+                "guarded" => radical::PredicateMode::Guarded,
+                _ => {
+                    return Err(io::Error::other(
+                        "catalog flat|cuts|sampled|guarded plus a wire or bounded operation",
+                    ))
+                }
+            };
+            rest
+        }
+        _ => args.as_slice(),
+    };
+    if commands.first().is_some_and(|m| {
         matches!(
             m.as_str(),
             "wire-plan"
@@ -414,7 +436,7 @@ fn main() -> io::Result<()> {
                 | "native-bounded"
         )
     }) {
-        return wire(&args);
+        return wire(commands, predicates);
     }
     if let [mode, path] = args.as_slice() {
         return checked(mode, path).map(drop);

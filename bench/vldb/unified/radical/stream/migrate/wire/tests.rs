@@ -339,3 +339,5 @@ fn full_width_receipt_arithmetic_never_wraps_on_extreme_fields() {
     assert!(ram > 0 && bytes > 0);
     assert!(parse(&a.replace(&format!("rows={n}"), &format!("rows={top}")), &b).is_err());
 }
+
+mod catalog;

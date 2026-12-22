@@ -7,6 +7,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 #[derive(Debug)]
 pub(super) struct Plan {
     bytes: u64,
+    headers: usize,
     n: usize,
     opens: usize,
     scan: usize,
@@ -66,16 +67,22 @@ impl Plan {
         file.rewind()?;
         let mut header = [0u8; 16];
         file.read_exact(&mut header)?;
-        if !matches!(&header[..8], b"TLRAD003" | b"TLRAD006") {
+        if &header[..3] != b"TLR" || !matches!(&header[4..8], b"D003" | b"D006") {
             return Err(invalid("expected ordinary reverse image"));
         }
+        let extra = match header[3] {
+            b'A' => 0,
+            b'B' => 1,
+            b'C' => 2,
+            _ => return Err(invalid("unknown predicate layout")),
+        };
         let n = u64_at(&header[8..]) as usize;
         if n > u32::MAX as usize {
             return Err(invalid("excess rows"));
         }
-        let mut columns = [0; 13];
+        let mut columns = [0usize; 15];
         let mut at = 16u64;
-        for count in &mut columns {
+        for count in &mut columns[..13 + extra] {
             file.seek(SeekFrom::Start(at))?;
             let mut field = [0u8; 17];
             file.read_exact(&mut field)?;
@@ -90,8 +97,17 @@ impl Plan {
                 return Err(invalid("truncated payload"));
             }
         }
-        let [s, starts, lengths, d, o, label_end, c, links, op, head_end, words, prefix, previous] =
-            columns;
+        let d = columns[4 + extra];
+        let p = columns[3];
+        if (extra == 0 && p != d)
+            || (extra > 0 && (p > d || (p == 0) != (d == 0) || columns[4] != p + 1))
+            || (extra == 2 && columns[5] != d.div_ceil(512))
+        {
+            return Err(invalid("invalid predicate counts"));
+        }
+        let [s, starts, lengths] = [columns[0], columns[1], columns[2]];
+        let [label_end, c, links, op, head_end, words, prefix, previous]: [usize; 8] =
+            columns[5 + extra..13 + extra].try_into().unwrap();
         let h = head_end
             .checked_sub(1)
             .ok_or_else(|| invalid("no head sentinel"))?;
@@ -101,7 +117,6 @@ impl Plan {
             || d > c
             || h > c
             || (n > 0 && (s == 0 || d == 0 || h == 0))
-            || d != o
             || d != op
             || label_end != d + 1
             || starts != lengths
@@ -125,6 +140,7 @@ impl Plan {
         file.rewind()?;
         Ok(Self {
             bytes,
+            headers: 16 + 17 * (13 + extra),
             n,
             opens,
             scan,
@@ -132,12 +148,23 @@ impl Plan {
             scan_limit,
         })
     }
+    fn descriptor(&self) -> u64 {
+        if self.headers > 237 {
+            4096
+        } else {
+            0
+        }
+    }
     fn permitted(&self, spo: bool) -> bool {
         let need = self.opens.max(if spo { self.scan } else { 0 });
-        (!spo || self.scan <= self.scan_limit) && self.bytes + need as u64 <= self.available
+        (!spo || self.scan <= self.scan_limit)
+            && self.bytes + need as u64 + self.descriptor() <= self.available
     }
     pub fn announce(&self) {
-        println!("headers=237 image={} rows={} open_extra={} sweep_extra={} allow_spo={} allow_pos={} allow_ops={}",self.bytes,self.n,self.opens,self.scan,usize::from(self.permitted(true)),usize::from(self.permitted(false)),usize::from(self.permitted(false)));
+        if self.descriptor() != 0 {
+            println!("catalog_extra={}", self.descriptor());
+        }
+        println!("headers={} image={} rows={} open_extra={} sweep_extra={} allow_spo={} allow_pos={} allow_ops={}",self.headers,self.bytes,self.n,self.opens,self.scan,usize::from(self.permitted(true)),usize::from(self.permitted(false)),usize::from(self.permitted(false)));
     }
     pub fn admit(&self, spo: bool) -> io::Result<(u64, usize, usize)> {
         if self.permitted(spo) {

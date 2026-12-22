@@ -37,20 +37,29 @@ impl PredicateMode {
             Self::Guarded => unreachable!("serializer needs an actual layout"),
         }
     }
+    /// Envelope over 1..=n rows, at most k predicates and arbitrary u64
+    /// IDs. Includes the empty case. The run directory need not survive
+    /// in memory when Flat is selected.
+    pub(super) fn envelope(self, n: usize, k: usize) -> u64 {
+        debug_assert!(k <= n && n <= u32::MAX as usize);
+        let [flat, cuts, sampled] = prices(n, k, u64::MAX, u64::MAX, n as u64)
+            .expect("u32 upper bounds fit")
+            .map(|x| x as u64);
+        match self {
+            Self::Flat => flat,
+            Self::Cuts => cuts,
+            Self::Sampled => sampled,
+            Self::Guarded => sampled.min(flat),
+        }
+    }
+
     /// Physical layout and exact serialized bytes of its columns.
     /// n = PO labels, k = distinct P, y = max(P) - min(P).
     pub fn quote(self, n: usize, k: usize, y: u64) -> io::Result<(Self, u64)> {
         if k > n || (k == 0) != (n == 0) || (k <= 1 && y != 0) || y < k.saturating_sub(1) as u64 {
             return Err(invalid());
         }
-        let bytes = |count: usize, extent: u64| {
-            let width = u64::BITS - extent.leading_zeros();
-            u128::from(HEADER) + 8 * ((count as u128) * u128::from(width)).div_ceil(64)
-        };
-        let flat = bytes(n, y);
-        let runs = bytes(k, y - k.saturating_sub(1) as u64)
-            + bytes(k.checked_add(1).ok_or_else(invalid)?, (n - k) as u64);
-        let pages = runs + bytes(n.div_ceil(BLOCK), page_limit(k)?);
+        let [flat, runs, pages] = prices(n, k, y, y - k.saturating_sub(1) as u64, (n - k) as u64)?;
         let mode = match self {
             Self::Guarded if k == n && runs < flat => Self::Cuts,
             Self::Guarded if pages < flat => Self::Sampled,
@@ -67,11 +76,46 @@ impl PredicateMode {
     }
 }
 
+// One source of truth for the serialized layout. Exact quotes use
+// measured extents. Upper envelopes deliberately decouple the number
+// of runs from the largest possible gap in the boundary sequence.
+fn prices(n: usize, k: usize, plain: u64, keys: u64, cuts: u64) -> io::Result<[u128; 3]> {
+    let bytes = |count: usize, extent: u64| {
+        let width = u64::BITS - extent.leading_zeros();
+        u128::from(HEADER) + 8 * ((count as u128) * u128::from(width)).div_ceil(64)
+    };
+    let table = bytes(k, keys) + bytes(k.checked_add(1).ok_or_else(invalid)?, cuts);
+    let pages = bytes(n.div_ceil(BLOCK), page_limit(k)?);
+    Ok([bytes(n, plain), table, table + pages])
+}
+
 fn page_limit(k: usize) -> io::Result<u64> {
     (k as u64)
         .checked_mul(2)
         .map(|x| x.saturating_sub(1))
         .ok_or_else(invalid)
+}
+
+// Validate before allocating or consulting the byte guard. One scan
+// suffices for the count, both extrema and a strict positive partition.
+fn run_shape(runs: impl Iterator<Item = (u64, usize)>, n: usize) -> io::Result<(usize, [u64; 2])> {
+    let mut count = 0;
+    let mut low = 0;
+    let mut previous = None;
+    for (p, t) in runs {
+        if t >= n || (count == 0 && t != 0) || previous.is_some_and(|(q, u)| q >= p || u >= t) {
+            return Err(invalid());
+        }
+        if count == 0 {
+            low = p;
+        }
+        count += 1;
+        previous = Some((p, t));
+    }
+    if (n == 0) != (count == 0) {
+        return Err(invalid());
+    }
+    Ok((count, [low, previous.map_or(0, |x| x.0)]))
 }
 
 pub(super) enum Predicates {
@@ -105,9 +149,7 @@ impl Predicates {
         if mode == PredicateMode::Flat {
             return Ok(None);
         }
-        let k = runs.clone().count();
-        let lo = runs.clone().next().map_or(0, |x| x.0);
-        let hi = runs.clone().last().map_or(0, |x| x.0);
+        let (k, [lo, hi]) = run_shape(runs.clone(), n)?;
         let (physical, _) = mode.quote(n, k, hi.checked_sub(lo).ok_or_else(invalid)?)?;
         if physical == PredicateMode::Flat {
             return Ok(None);

@@ -113,3 +113,5 @@ rustc +1.100.0 --edition=2021 -D warnings -O -C overflow-checks=on \
   --test study/paired.rs -o "$OUT/test"
 "$OUT/test" --test-threads=1
 ```
+
+[Bounded migration, external costs and verification](catalog_wire.md)

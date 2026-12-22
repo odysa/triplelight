@@ -1,7 +1,7 @@
 //! Preflight only the ordinary reverse encoding. Bound the framing and
 //! every packed payload independently, then recheck the pricing inputs.
 use super::{packed, Bounds, MigrationWork};
-use crate::radical::packed::HEADER;
+use crate::radical::{packed::HEADER, PredicateMode};
 use std::io::{self, Read};
 
 fn invalid() -> io::Error {
@@ -149,8 +149,11 @@ impl Census {
         [self.n.max(1), self.s.max(1), self.p.max(1)]
     }
 
-    pub fn image(&self) -> u64 {
-        let framing = 16 + 13 * HEADER;
+    pub fn image(&self, mode: PredicateMode) -> u64 {
+        let (_, predicate) = mode
+            .quote(self.d, self.p, self.extent[1])
+            .expect("validated census dimensions");
+        let framing = 16 + 12 * HEADER + predicate;
         if self.n == 0 {
             return framing;
         }
@@ -163,7 +166,7 @@ impl Census {
             extent,
             ..
         } = *self;
-        let [x, y, z] = extent.map(|a| a as usize);
+        let [x, _, z] = extent.map(|a| a as usize);
         let geometry = if span == 1 {
             0
         } else {
@@ -172,7 +175,7 @@ impl Census {
         let marks = 2 * c / 17;
         let words = c.div_ceil(64);
         let subjects = packed(s, x - (s - 1));
-        let labels = packed(d, y) + packed(d, z) + packed(d, d - 1);
+        let labels = packed(d, z) + packed(d, d - 1);
         let incidence = packed(h + 1, c - h) + packed(d + 1, c - d) + packed(c, c - 1);
         let samples = 8 * words + packed(words, marks) + packed(marks, c - 1);
         framing + (subjects + geometry + labels + incidence + samples) as u64
