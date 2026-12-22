@@ -1,0 +1,93 @@
+{
+  "checks": {
+    "bills": 51480,
+    "direct_bills": 896,
+    "optimal": 180,
+    "replies": 16365
+  },
+  "failed_extrapolations": [
+    {
+      "actual": 6167,
+      "arm": "coupled",
+      "key": [
+        4,
+        3,
+        2,
+        16,
+        false,
+        "scalar"
+      ],
+      "optimum": 2842
+    }
+  ],
+  "largest": {
+    "before": "19/9",
+    "cross": "11/5"
+  },
+  "minimax": {
+    "new": 11,
+    "open": 1,
+    "prior": 2164
+  },
+  "ordered_sha256": "88e7d75e7003197bd3ef24acba99e6dac5cd0d64265e7e748efb67fe85d32a86",
+  "previous": "1db8696700e7379276f5edab22f9932ead406ab562ce0eadda41099b7b73cef9",
+  "records": {
+    "before": 11,
+    "coupled": 48,
+    "cross": 671,
+    "forced": 44,
+    "lower": 11,
+    "price": 2176,
+    "separated": 44,
+    "shift": 88
+  },
+  "retained_prefix": 271,
+  "scalar_vs_saturation": {
+    "k2/coupled/saturation": {
+      "higher": 0,
+      "lower": 22,
+      "tied": 0
+    },
+    "k2/coupled/scalar": {
+      "higher": 22,
+      "lower": 0,
+      "tied": 0
+    },
+    "k2/forced/saturation": {
+      "higher": 0,
+      "lower": 0,
+      "tied": 22
+    },
+    "k2/forced/scalar": {
+      "higher": 2,
+      "lower": 0,
+      "tied": 20
+    },
+    "k2/separated/both": {
+      "higher": 44,
+      "lower": 0,
+      "tied": 0
+    },
+    "k2/shift/saturation": {
+      "higher": 0,
+      "lower": 44,
+      "tied": 0
+    },
+    "k2/shift/scalar": {
+      "higher": 44,
+      "lower": 0,
+      "tied": 0
+    },
+    "k3/coupled/saturation": {
+      "higher": 0,
+      "lower": 2,
+      "tied": 0
+    },
+    "k3/coupled/scalar": {
+      "higher": 2,
+      "lower": 0,
+      "tied": 0
+    }
+  },
+  "schema": 1
+}
