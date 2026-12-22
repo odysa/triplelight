@@ -203,4 +203,5 @@ python3 -B -m bench.vldb.crj.rectangle_proof.lifetime_channel_checks \
 This is a result on explicitly ordered queues. The
 [paired traversal model](crj-lifetime-gate.md) has separate
 endpoint refunds, additional order constraints, and a trial peak
-before either release. Its transfer needs separate accounting.
+before either release. The [degree-three transfer](crj-lifetime-degree.md)
+gives separate accounting for all of those costs.
