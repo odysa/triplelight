@@ -27,7 +27,7 @@ def accounting(d, *, compact=False):
         mixed.witness(d, n)
         require("park_bytes" not in d, "unexpected debt capacity")
         return
-    require(d["contact_policy"] in ("park", "thread"), "wrong plan")
+    require(d["contact_policy"] in ("park", "thread", "wide"), "wrong plan")
     p = {k: d["park_" + k] for k in COUNTERS}
     require(all(type(v) is int and v >= 0 for v in p.values()), "negative debt counter")
     admitted = live and not d["park_declined"]
