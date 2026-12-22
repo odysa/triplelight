@@ -7994,3 +7994,97 @@ python3 -B remaining_check.py --data "$DATA"
 python3 -B -m unittest test_remaining_check test_callback_check test_packet_check \
   test_role_check test_report_check
 ```
+
+## A90. A suffix that fits when the whole inverse cannot
+
+A89 uses the full inverse's array ceiling for admission.
+It can reject an interval whose complete proof already fits.
+A90 adds two explicit `TL_SUCCINCT_REPORT` choices `fit`
+and `fit-quarter`. The probe driver maps `TL_SUCCINCT_CHECKPOINT=fit`
+to these two policies. The prior policies keep their admission rule.
+
+```text
+A89   paid threshold -> whole peak fits? -> choose whole or suffix
+                           | no
+                           v
+                     retain scalar reader
+
+A90   paid threshold -> choose whole or certified suffix -> chosen peak fits?
+                                                          | yes         | no
+                                                          v             v
+                                              pause after callback    stay scalar
+                                                  -> restore         (sticky)
+                                                  -> resume
+```
+
+Let `Q` be the price of the full inverse and `β` equal one
+or four. At the first continuing checkpoint after the
+retained reader has paid `βQ`, use A89's interval bound
+only if its immutable upper bound is no larger than the
+mandatory whole-inverse reads and its array upper bound
+fits. Recheck the same dimensions after unwinding the
+reader. No eligible row can discover a larger reservation
+during that unwind. Outstanding buffers remain charged,
+head growth is protected separately, and only released
+scratch can increase the allowance. Rejecting a proposal
+is final for this scan.
+
+The proof is against the same no-purchase reader at the
+same allowance. If `F` is its total immutable bill and
+`I` our additional purchase, the scalar prefix implies
+`βQ ≤ F` and the chosen certificate implies `I ≤ Q`.
+The target therefore pays at most `(1 + 1/β)F`. If no
+purchase occurs, its immutable bill equals `F`. External
+stops retain priority. This guarantee permits regressions
+against A89 whenever A89 would have declined to switch.
+
+The synthetic grant test has one small predicate under
+321 subjects and a second under all 8,193 subjects. The
+first successful reservation costs 2,872 B, one four-byte
+slot below it is rejected, and the ordinary whole peak
+is 68,192 B. Reads fall from 123,464 to 32,000 B for the
+complete first predicate. Every stop was checked for both
+thresholds, including the first row.
+
+The fixed study in `results/fit-a90` pairs A89 and A90
+at 128, 256 and 512 KiB on ontology and citations, plus
+256 KiB on the four synthetic controls. These are limits
+on query array scratch. The immutable image, opener and
+independent reference tape retain their outer allowances.
+The cap cannot enlarge those allowances. Each case uses
+priced packets, the table role reader, the same final image
+as A89, and its own capped no-purchase and eager controls.
+The independent verifier checks every newly admitted
+interval's mandatory bound against the uncapped eager bill.
+
+Across 19,200 visits, 35 A90 outcomes differ from A89.
+All differences are on fixed-predicate ontology PSO with
+composed labels. The 128 KiB tier admitted no new interval.
+
+| Allowance | Threshold β | Fewer reads | More reads | A89 B | A90 B |
+|---:|---:|---:|---:|---:|---:|
+| 256 KiB | 1 | 21 | 3 | 10,634,480 | 5,206,240 |
+| 256 KiB | 4 | 9 | 0 | 10,704,496 | 5,603,504 |
+| 512 KiB | 4 | 1 | 1 | 1,529,336 | 1,519,120 |
+
+These sums are restricted to the changed visits. Without
+packet windows, predicate 1152921504606885069 at all 2,475
+rows improves from 1,077,984 to 227,344 B. With refund
+windows at 512 rows, three new purchases lose. The worst
+is predicate 1152921504606885071 at 170,208 to 206,432 B.
+Its 48,328 B purchase helps only 128 remaining outputs.
+A fourth loss occurs at 512 KiB, threshold four and stop
+32,768, from 727,824 to 749,608 B. This finding is about
+logical reads only. Neither a latency claim nor a change
+to any default follows.
+
+Source `fa9fc39c9ddad0aeaf8c57e2fb0845c7501d405f` passed
+249 default tests and five forced runs of 136 tests.
+Compile the driver as in A88 from that source.
+
+```sh
+python3 -B fit_check.py --data "$DATA" --output "$EMPTY" \
+  --unsigned "$OUT/stream-a82" --moved "$OUT/main-a69" --driver "$OUT/report-a90"
+python3 -B fit_check.py --data "$DATA"
+python3 -B -m unittest test_fit_check test_remaining_check test_callback_check
+```
