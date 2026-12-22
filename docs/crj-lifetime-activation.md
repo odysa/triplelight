@@ -19,6 +19,10 @@ take quadratic work.
 
 We can also [recover an optimal release order](crj-lifetime-release.md)
 at a feasible budget while keeping the same linear space bound.
+The later [Monge frontier](crj-lifetime-monge.md) replaces tiling
+with a single sweep and improves the worst-case decision time to
+`O(n+(m+q) log(2+n))`. Both implementations remain available for
+independent comparison.
 
 ```mermaid
 flowchart LR

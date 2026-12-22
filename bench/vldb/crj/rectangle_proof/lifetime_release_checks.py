@@ -61,8 +61,8 @@ def _physical(m, n, word, values, rest):
     return high
 
 
-def _obtain(m, n, points, target, stats, rest=None):
-    model = Activation(m, n, points, rest)
+def _obtain(m, n, points, target, stats, rest=None, *, solver=Activation):
+    model = solver(m, n, points, rest)
     word = model.word(target, stats=stats)
     if not word or word.count("r") != m or word.count("c") != n:
         raise ArithmeticError("missing word")
@@ -71,7 +71,7 @@ def _obtain(m, n, points, target, stats, rest=None):
     return word
 
 
-def _small():
+def _small(solver=Activation):
     stats = Counter()
 
     def check(m, n, values, rest):
@@ -79,7 +79,7 @@ def _small():
         profile = Profile(d, values, rest)
         points = [(*cell, *cost) for cell, cost in values.items() if sum(cost)]
         target = profile.oracle()
-        word = _obtain(m, n, points, target, stats, rest)
+        word = _obtain(m, n, points, target, stats, rest, solver=solver)
         normalized = commands(word).lower()+"rc"
         if (list(pairs(word)) != list(pairs(normalized)) or
                 peak(normalized, points, rest) != target):
@@ -118,7 +118,7 @@ def _summary(word):
                 sha256=sha256(word.encode("ascii")).hexdigest())
 
 
-def _path(n, mode):
+def _path(n, mode, solver=Activation):
     job, bag = _job(n, mode)
     row, actual = _Trace(job), _Trace(job)
     points = []
@@ -126,9 +126,9 @@ def _path(n, mode):
         x, y = row.pay(i, j)[:2]
         if x+y:
             points.append((i, j, x, y))
-    target = Activation(n, n, points).exact()
+    target = solver(n, n, points).exact()
     stats = Counter()
-    word = _obtain(n, n, points, target, stats)
+    word = _obtain(n, n, points, target, stats, solver=solver)
     for i, j in pairs(word):
         actual.pay(i, j)
     count = actual.complete()
@@ -139,7 +139,7 @@ def _path(n, mode):
                 word=_summary(word), construction=stats)
 
 
-def _large(n, mode):
+def _large(n, mode, solver=Activation):
     stats = Counter()
     if mode == "hub":
         points, target = list(_hub(n)), 2*n-1
@@ -147,7 +147,7 @@ def _large(n, mode):
         diagonal = mode == "diagonal"
         points = [(i, i if diagonal else n-i-1, 1, 1) for i in range(n)]
         target = 2 if diagonal else n+1
-    word = _obtain(n, n, points, target, stats)
+    word = _obtain(n, n, points, target, stats, solver=solver)
     return dict(mode=mode, n=n, peak=target, q=len(points),
                 word=_summary(word), construction=stats)
 
