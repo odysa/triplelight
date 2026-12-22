@@ -1,7 +1,7 @@
 //! Necessary supports for each binding of the current active graph.
 //! A successful lookup never establishes a join. A missing successor can
 //! rule one out, even when the projected variable is part of a cycle.
-use super::{Bgp, MAX_PATTERNS, Perm, Slot, Snapshot, TermId, Trace, UNBOUND, storage_failure};
+use super::{Bgp, MAX_PATTERNS, Slot, Snapshot, TermId, Trace, UNBOUND};
 
 #[cfg(test)]
 mod capture;
@@ -209,26 +209,8 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
             return Err(Stop::Budget);
         }
         self.check();
-        let fixed = |slot| match slot {
-            Slot::Const(id) => id,
-            Slot::Var(v) => (row[v] != UNBOUND).then_some(row[v]),
-        };
-        let predicate = fixed(p[1]).expect("fixed predicate");
-        let (perm, prefix, len, exact) = match (fixed(p[0]), fixed(p[2])) {
-            (Some(s), o) => (Perm::Spo, [s, predicate], 2, o),
-            (None, Some(o)) => (Perm::Pos, [predicate, o], 2, None),
-            (None, None) => (
-                if object { Perm::Pos } else { Perm::Pso },
-                [predicate, UNBOUND],
-                1,
-                None,
-            ),
-        };
         work.seeks += 1;
-        self.snap
-            .seek(perm, &prefix[..len], exact.unwrap_or(lower))
-            .unwrap_or_else(|e| storage_failure(e))
-            .filter(|&v| exact.is_none_or(|expected| v == expected))
+        self.projected_successor(p, row, object, lower)
             .ok_or(Stop::Empty)
     }
 }

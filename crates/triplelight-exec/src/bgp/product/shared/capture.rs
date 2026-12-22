@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     bgp::sorted_probe_tests::Triples,
-    model::TripleBatch,
+    model::{Perm, TripleBatch},
     storage::{Dictionary, StorageError},
 };
 use std::{
