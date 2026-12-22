@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Refuse to touch an old output or a source with an unrecognized manifest.
+set -euo pipefail
+umask 077
+tag=$1
+action=$2
+pin=$3
+[[ "$tag" =~ ^l4-bridge-01$ && "$pin" =~ ^[a-f0-9]{64}$ ]]
+cd "$HOME/evaluation/$tag"
+[[ "$(realpath .)" == "$HOME/evaluation/$tag" ]]
+store="$HOME/evaluation/wd/store"
+parent="$HOME/evaluation/l4-scale-01"
+primary="$parent/result"
+suite="$PWD/suite"
+test -d "$store"
+test -f "$primary/host.json"
+echo "5555a25627d0ac37a133aec8041d21ace3dd713bc645d9348b574b7323144c04  $parent/protocol.json" | sha256sum --quiet -c -
+echo 0f8526e0-ba36-4f90-80e2-2f842399fff2 | cmp - /proc/sys/kernel/random/boot_id
+echo "$pin  transfer.sha256" | sha256sum -c --quiet -
+export LC_ALL=C RAYON_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+ulimit -c 0
+ulimit -v 25165824
+t=bench/vldb/unified/trial
+if [[ "$action" = install ]];then
+    test ! -e installed
+    sha256sum -c --quiet transfer.sha256
+    tar -xzf driver.tgz
+    tar -xzf suite.tgz
+    chmod 700 suite/*
+    sha256sum --quiet -c drivers.sha256
+    mkdir output
+    python3 -B - "$suite" "$store" "$primary" <<'PY'
+from pathlib import Path
+import sys
+sys.path[:0]=['bench/vldb/unified/trial','bench/vldb']
+from bridge_run import Study
+from order_receipts import strict
+if sys.version_info<(3,11): raise ValueError("requires Python 3.11")
+Study(*map(Path,sys.argv[1:])).check(strict(Path("protocol.json")))
+PY
+    (cd "$t"; python3 -Werror -B -m unittest test_order_physical test_order_residency)
+    cat /proc/sys/kernel/random/boot_id >boot
+    lscpu >cpu
+    uname -a >kernel
+    df -PB1 . >available
+    cat available
+    echo "$pin" >installed
+    exit 0
+fi
+echo "$pin" | cmp - installed
+cmp boot /proc/sys/kernel/random/boot_id
+sha256sum --quiet -c drivers.sha256
+sha256sum -c --quiet transfer.sha256
+[[ "$action" =~ ^[APDEF]$ ]]
+directory="output/$action"
+test ! -e "$directory"
+cmd=(python3 -B "$t/bridge_run.py" "$action" protocol.json "$PWD/output" --execute "$suite" "$store" "$primary")
+test ! -e "$action.log"
+date -u +%FT%TZ >"$action.start"
+df -PB1 . >"$action.before"
+cat "$action.start"
+status=0
+"${cmd[@]}" >"$action.log" 2>&1 || status=$?
+cmp boot /proc/sys/kernel/random/boot_id || status=122
+date -u +%FT%TZ >"$action.end"
+df -PB1 . >"$action.after"
+echo "$status" >"$action.status"
+# Keep every large artifact intact on this VM. Export a full inventory
+# with digests for files omitted from the portable receipt archive.
+python3 -B - "$action" "$directory" <<'PY'
+from pathlib import Path
+import json,hashlib,sys,tarfile
+stage,root=sys.argv[1],Path(sys.argv[2])
+manifest={}
+def record(t, f, include):
+ if f.is_symlink() or not f.is_file(): raise ValueError(str(f))
+ with f.open("rb") as src: digest=hashlib.file_digest(src,"sha256").hexdigest()
+ manifest[str(f)]={"bytes":f.stat().st_size,"sha256":digest,"included":include}
+ if include: t.add(f,arcname=str(f),recursive=False)
+with tarfile.open(stage+".tgz","x:gz") as tar:
+ for name in ["protocol.json","drivers.sha256","transfer.sha256","boot","kernel","cpu","available"]:
+  record(tar, Path(name),True)
+ for ext in ("start","before","log","end","after","status"):
+  record(tar, Path(stage+"."+ext),True)
+ for f in sorted(root.rglob("*")):
+  if f.is_symlink(): raise ValueError(str(f))
+  if f.is_dir():continue
+  include=f.name!="image" and f.stat().st_size<48*2**20
+  record(tar,f,include)
+ out=Path(stage+".inventory")
+ out.write_text(json.dumps(manifest,sort_keys=True,indent=2)+"\n")
+ tar.add(out,arcname=str(out))
+PY
+tail -8 "$action.log" | cut -c1-176
+sha256sum "$action.tgz"
+echo "end $action status=$status $(date -u)"
+exit "$status"
