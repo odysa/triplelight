@@ -281,6 +281,11 @@ jobs:
       - name: Check V5 live source grants against mandatory WDBench fences
         run: |
           python3 -B -m unittest discover -s bench/vldb/wdbench -p 'test_source*.py'
+      - name: Replay placement and paid-history limits on shared compressed sources
+        run: |
+          for suite in frame_cache cache_replay lifetime placement causal history; do
+            python3 -B -m unittest discover -s bench/vldb/wdbench -p "test_$suite*.py"
+          done
       - name: Check vectored POS page writes and partial-write recovery
         run: |
           TL_POS_VECTOR=preserve cargo test --locked -p triplelight-storage \
