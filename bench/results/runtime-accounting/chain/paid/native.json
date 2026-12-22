@@ -1,0 +1,1049 @@
+{
+  "attempts": 4475,
+  "choices": {
+    "all": {
+      "closed": 556,
+      "raw": 339,
+      "returned": 9281
+    },
+    "delay": {
+      "closed": 116,
+      "raw": 118,
+      "returned": 1884
+    },
+    "fixed": {
+      "closed": 240,
+      "raw": 0,
+      "returned": 3960
+    },
+    "fixed.chain": {
+      "closed": 60,
+      "raw": 0,
+      "returned": 990
+    },
+    "fixed.earliest": {
+      "closed": 60,
+      "raw": 0,
+      "returned": 990
+    },
+    "fixed.fan": {
+      "closed": 60,
+      "raw": 0,
+      "returned": 990
+    },
+    "fixed.split": {
+      "closed": 60,
+      "raw": 0,
+      "returned": 990
+    },
+    "forward": {
+      "closed": 0,
+      "raw": 30,
+      "returned": 0
+    },
+    "prior": {
+      "closed": 127,
+      "raw": 174,
+      "returned": 2162
+    },
+    "prior.chain": {
+      "closed": 2,
+      "raw": 58,
+      "returned": 60
+    },
+    "prior.earliest": {
+      "closed": 60,
+      "raw": 0,
+      "returned": 990
+    },
+    "prior.failed": {
+      "closed": 1,
+      "raw": 0,
+      "returned": 2
+    },
+    "prior.fan": {
+      "closed": 2,
+      "raw": 58,
+      "returned": 60
+    },
+    "prior.reverse": {
+      "closed": 60,
+      "raw": 0,
+      "returned": 990
+    },
+    "prior.split": {
+      "closed": 2,
+      "raw": 58,
+      "returned": 60
+    },
+    "random": {
+      "closed": 73,
+      "raw": 17,
+      "returned": 1275
+    },
+    "random.15": {
+      "closed": 27,
+      "raw": 3,
+      "returned": 471
+    },
+    "random.40": {
+      "closed": 30,
+      "raw": 0,
+      "returned": 515
+    },
+    "random.5": {
+      "closed": 16,
+      "raw": 14,
+      "returned": 289
+    }
+  },
+  "complete": 4475,
+  "input_sha256": "4502207c38d8dc6f4cea409ecc970baf0f7a0881738b3b6e525ca366430b3fc7",
+  "paid_relative_to": {
+    "all": {
+      "closed_fifo": {
+        "seeks_equal": 653,
+        "seeks_higher": 185,
+        "seeks_lower": 57,
+        "work_higher": 636,
+        "work_lower": 259
+      },
+      "fifo": {
+        "seeks_equal": 340,
+        "seeks_higher": 51,
+        "seeks_lower": 504,
+        "work_higher": 707,
+        "work_lower": 188
+      }
+    },
+    "delay": {
+      "closed_fifo": {
+        "seeks_equal": 176,
+        "seeks_higher": 58,
+        "work_higher": 187,
+        "work_lower": 47
+      },
+      "fifo": {
+        "seeks_equal": 118,
+        "seeks_lower": 116,
+        "work_higher": 201,
+        "work_lower": 33
+      }
+    },
+    "fixed": {
+      "closed_fifo": {
+        "seeks_equal": 240,
+        "work_higher": 240
+      },
+      "fifo": {
+        "seeks_higher": 51,
+        "seeks_lower": 189,
+        "work_higher": 189,
+        "work_lower": 51
+      }
+    },
+    "fixed.chain": {
+      "closed_fifo": {
+        "seeks_equal": 60,
+        "work_higher": 60
+      },
+      "fifo": {
+        "seeks_lower": 60,
+        "work_higher": 52,
+        "work_lower": 8
+      }
+    },
+    "fixed.earliest": {
+      "closed_fifo": {
+        "seeks_equal": 60,
+        "work_higher": 60
+      },
+      "fifo": {
+        "seeks_lower": 60,
+        "work_higher": 30,
+        "work_lower": 30
+      }
+    },
+    "fixed.fan": {
+      "closed_fifo": {
+        "seeks_equal": 60,
+        "work_higher": 60
+      },
+      "fifo": {
+        "seeks_lower": 60,
+        "work_higher": 50,
+        "work_lower": 10
+      }
+    },
+    "fixed.split": {
+      "closed_fifo": {
+        "seeks_equal": 60,
+        "work_higher": 60
+      },
+      "fifo": {
+        "seeks_higher": 51,
+        "seeks_lower": 9,
+        "work_higher": 57,
+        "work_lower": 3
+      }
+    },
+    "forward": {
+      "closed_fifo": {
+        "seeks_equal": 30,
+        "work_lower": 30
+      },
+      "fifo": {
+        "seeks_equal": 30,
+        "work_higher": 30
+      }
+    },
+    "prior": {
+      "closed_fifo": {
+        "seeks_equal": 127,
+        "seeks_higher": 117,
+        "seeks_lower": 57,
+        "work_higher": 133,
+        "work_lower": 168
+      },
+      "fifo": {
+        "seeks_equal": 174,
+        "seeks_lower": 127,
+        "work_higher": 220,
+        "work_lower": 81
+      }
+    },
+    "prior.chain": {
+      "closed_fifo": {
+        "seeks_equal": 2,
+        "seeks_higher": 58,
+        "work_higher": 8,
+        "work_lower": 52
+      },
+      "fifo": {
+        "seeks_equal": 58,
+        "seeks_lower": 2,
+        "work_higher": 60
+      }
+    },
+    "prior.earliest": {
+      "closed_fifo": {
+        "seeks_equal": 60,
+        "work_higher": 60
+      },
+      "fifo": {
+        "seeks_lower": 60,
+        "work_higher": 35,
+        "work_lower": 25
+      }
+    },
+    "prior.failed": {
+      "closed_fifo": {
+        "seeks_equal": 1,
+        "work_higher": 1
+      },
+      "fifo": {
+        "seeks_lower": 1,
+        "work_higher": 1
+      }
+    },
+    "prior.fan": {
+      "closed_fifo": {
+        "seeks_equal": 2,
+        "seeks_higher": 58,
+        "work_higher": 2,
+        "work_lower": 58
+      },
+      "fifo": {
+        "seeks_equal": 58,
+        "seeks_lower": 2,
+        "work_higher": 60
+      }
+    },
+    "prior.reverse": {
+      "closed_fifo": {
+        "seeks_equal": 60,
+        "work_higher": 60
+      },
+      "fifo": {
+        "seeks_lower": 60,
+        "work_higher": 4,
+        "work_lower": 56
+      }
+    },
+    "prior.split": {
+      "closed_fifo": {
+        "seeks_equal": 2,
+        "seeks_higher": 1,
+        "seeks_lower": 57,
+        "work_higher": 2,
+        "work_lower": 58
+      },
+      "fifo": {
+        "seeks_equal": 58,
+        "seeks_lower": 2,
+        "work_higher": 60
+      }
+    },
+    "random": {
+      "closed_fifo": {
+        "seeks_equal": 80,
+        "seeks_higher": 10,
+        "work_higher": 76,
+        "work_lower": 14
+      },
+      "fifo": {
+        "seeks_equal": 18,
+        "seeks_lower": 72,
+        "work_higher": 67,
+        "work_lower": 23
+      }
+    },
+    "random.15": {
+      "closed_fifo": {
+        "seeks_equal": 29,
+        "seeks_higher": 1,
+        "work_higher": 29,
+        "work_lower": 1
+      },
+      "fifo": {
+        "seeks_equal": 3,
+        "seeks_lower": 27,
+        "work_higher": 23,
+        "work_lower": 7
+      }
+    },
+    "random.40": {
+      "closed_fifo": {
+        "seeks_equal": 30,
+        "work_higher": 30
+      },
+      "fifo": {
+        "seeks_equal": 1,
+        "seeks_lower": 29,
+        "work_higher": 14,
+        "work_lower": 16
+      }
+    },
+    "random.5": {
+      "closed_fifo": {
+        "seeks_equal": 21,
+        "seeks_higher": 9,
+        "work_higher": 17,
+        "work_lower": 13
+      },
+      "fifo": {
+        "seeks_equal": 14,
+        "seeks_lower": 16,
+        "work_higher": 30
+      }
+    }
+  },
+  "protocol": "cdd98c964c7d9c1ba8f5d5bc6ee818bd8ce7930187a067b786f80b32c7cb8597",
+  "raw_sha256": "ca75eda28ca5fca946c025f080ef60c4b6382bde5110b18ef306b97564dade2c",
+  "source": "86ede8132f7a2e7c188ad79a65aa2ed4cfe33869",
+  "totals": {
+    "all": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 895,
+        "seed_tests": 0,
+        "seeks": 1255608,
+        "work": 4239053
+      },
+      "closed_barrier": {
+        "alias_work": 483256,
+        "attempts": 895,
+        "seed_tests": 144503,
+        "seeks": 1116188,
+        "work": 4534355
+      },
+      "closed_fifo": {
+        "alias_work": 483256,
+        "attempts": 895,
+        "seed_tests": 144503,
+        "seeks": 843741,
+        "work": 3883524
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 895,
+        "seed_tests": 0,
+        "seeks": 905282,
+        "work": 3386941
+      },
+      "paid_fifo": {
+        "alias_work": 345436,
+        "attempts": 895,
+        "seed_tests": 144503,
+        "seeks": 824396,
+        "work": 3702334
+      }
+    },
+    "delay": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 234,
+        "seed_tests": 0,
+        "seeks": 81814,
+        "work": 315918
+      },
+      "closed_barrier": {
+        "alias_work": 80316,
+        "attempts": 234,
+        "seed_tests": 8182,
+        "seeks": 77002,
+        "work": 394788
+      },
+      "closed_fifo": {
+        "alias_work": 80316,
+        "attempts": 234,
+        "seed_tests": 8182,
+        "seeks": 53704,
+        "work": 350133
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 234,
+        "seed_tests": 0,
+        "seeks": 75472,
+        "work": 303466
+      },
+      "paid_fifo": {
+        "alias_work": 59584,
+        "attempts": 234,
+        "seed_tests": 8182,
+        "seeks": 59002,
+        "work": 339806
+      }
+    },
+    "fixed": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 240,
+        "seed_tests": 0,
+        "seeks": 695710,
+        "work": 2378014
+      },
+      "closed_barrier": {
+        "alias_work": 176160,
+        "attempts": 240,
+        "seed_tests": 75080,
+        "seeks": 649150,
+        "work": 2506481
+      },
+      "closed_fifo": {
+        "alias_work": 176160,
+        "attempts": 240,
+        "seed_tests": 75080,
+        "seeks": 504760,
+        "work": 2140350
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 240,
+        "seed_tests": 0,
+        "seeks": 512420,
+        "work": 1910643
+      },
+      "paid_fifo": {
+        "alias_work": 180840,
+        "attempts": 240,
+        "seed_tests": 75080,
+        "seeks": 504760,
+        "work": 2145270
+      }
+    },
+    "fixed.chain": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 149940,
+        "work": 510862
+      },
+      "closed_barrier": {
+        "alias_work": 44040,
+        "attempts": 60,
+        "seed_tests": 18770,
+        "seeks": 139770,
+        "work": 546370
+      },
+      "closed_fifo": {
+        "alias_work": 44040,
+        "attempts": 60,
+        "seed_tests": 18770,
+        "seeks": 91180,
+        "work": 424664
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 101590,
+        "work": 389778
+      },
+      "paid_fifo": {
+        "alias_work": 45210,
+        "attempts": 60,
+        "seed_tests": 18770,
+        "seeks": 91180,
+        "work": 425894
+      }
+    },
+    "fixed.earliest": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 158340,
+        "work": 564001
+      },
+      "closed_barrier": {
+        "alias_work": 44040,
+        "attempts": 60,
+        "seed_tests": 18770,
+        "seeks": 143730,
+        "work": 588765
+      },
+      "closed_fifo": {
+        "alias_work": 44040,
+        "attempts": 60,
+        "seed_tests": 18770,
+        "seeks": 130860,
+        "work": 560937
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 153840,
+        "work": 552892
+      },
+      "paid_fifo": {
+        "alias_work": 45210,
+        "attempts": 60,
+        "seed_tests": 18770,
+        "seeks": 130860,
+        "work": 562167
+      }
+    },
+    "fixed.fan": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 225610,
+        "work": 759282
+      },
+      "closed_barrier": {
+        "alias_work": 44040,
+        "attempts": 60,
+        "seed_tests": 18770,
+        "seeks": 214720,
+        "work": 793316
+      },
+      "closed_fifo": {
+        "alias_work": 44040,
+        "attempts": 60,
+        "seed_tests": 18770,
+        "seeks": 139770,
+        "work": 597181
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 150660,
+        "work": 563164
+      },
+      "paid_fifo": {
+        "alias_work": 45210,
+        "attempts": 60,
+        "seed_tests": 18770,
+        "seeks": 139770,
+        "work": 598411
+      }
+    },
+    "fixed.split": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 161820,
+        "work": 543869
+      },
+      "closed_barrier": {
+        "alias_work": 44040,
+        "attempts": 60,
+        "seed_tests": 18770,
+        "seeks": 150930,
+        "work": 578030
+      },
+      "closed_fifo": {
+        "alias_work": 44040,
+        "attempts": 60,
+        "seed_tests": 18770,
+        "seeks": 142950,
+        "work": 557568
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 106330,
+        "work": 404809
+      },
+      "paid_fifo": {
+        "alias_work": 45210,
+        "attempts": 60,
+        "seed_tests": 18770,
+        "seeks": 142950,
+        "work": 558798
+      }
+    },
+    "forward": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 30,
+        "seed_tests": 0,
+        "seeks": 12485,
+        "work": 33875
+      },
+      "closed_barrier": {
+        "alias_work": 12545,
+        "attempts": 30,
+        "seed_tests": 525,
+        "seeks": 1080,
+        "work": 24630
+      },
+      "closed_fifo": {
+        "alias_work": 12545,
+        "attempts": 30,
+        "seed_tests": 525,
+        "seeks": 1080,
+        "work": 24630
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 30,
+        "seed_tests": 0,
+        "seeks": 1080,
+        "work": 11560
+      },
+      "paid_fifo": {
+        "alias_work": 1050,
+        "attempts": 30,
+        "seed_tests": 525,
+        "seeks": 1080,
+        "work": 13165
+      }
+    },
+    "prior": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 301,
+        "seed_tests": 0,
+        "seeks": 419496,
+        "work": 1344053
+      },
+      "closed_barrier": {
+        "alias_work": 174670,
+        "attempts": 301,
+        "seed_tests": 51846,
+        "seeks": 372890,
+        "work": 1473213
+      },
+      "closed_fifo": {
+        "alias_work": 174670,
+        "attempts": 301,
+        "seed_tests": 51846,
+        "seeks": 268546,
+        "work": 1234161
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 301,
+        "seed_tests": 0,
+        "seeks": 285062,
+        "work": 1033716
+      },
+      "paid_fifo": {
+        "alias_work": 61790,
+        "attempts": 301,
+        "seed_tests": 51846,
+        "seeks": 243664,
+        "work": 1066651
+      }
+    },
+    "prior.chain": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 93840,
+        "work": 295777
+      },
+      "closed_barrier": {
+        "alias_work": 40830,
+        "attempts": 60,
+        "seed_tests": 15920,
+        "seeks": 87720,
+        "work": 338247
+      },
+      "closed_fifo": {
+        "alias_work": 40830,
+        "attempts": 60,
+        "seed_tests": 15920,
+        "seeks": 48060,
+        "work": 248467
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 54180,
+        "work": 205997
+      },
+      "paid_fifo": {
+        "alias_work": 2152,
+        "attempts": 60,
+        "seed_tests": 15920,
+        "seeks": 54150,
+        "work": 224059
+      }
+    },
+    "prior.earliest": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 41530,
+        "work": 163294
+      },
+      "closed_barrier": {
+        "alias_work": 27070,
+        "attempts": 60,
+        "seed_tests": 3030,
+        "seeks": 39310,
+        "work": 188950
+      },
+      "closed_fifo": {
+        "alias_work": 27070,
+        "attempts": 60,
+        "seed_tests": 3030,
+        "seeks": 28420,
+        "work": 168060
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 39010,
+        "work": 158312
+      },
+      "paid_fifo": {
+        "alias_work": 28180,
+        "attempts": 60,
+        "seed_tests": 3030,
+        "seeks": 28420,
+        "work": 169230
+      }
+    },
+    "prior.failed": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 1,
+        "seed_tests": 0,
+        "seeks": 26,
+        "work": 90
+      },
+      "closed_barrier": {
+        "alias_work": 20,
+        "attempts": 1,
+        "seed_tests": 6,
+        "seeks": 20,
+        "work": 104
+      },
+      "closed_fifo": {
+        "alias_work": 20,
+        "attempts": 1,
+        "seed_tests": 6,
+        "seeks": 16,
+        "work": 98
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 1,
+        "seed_tests": 0,
+        "seeks": 22,
+        "work": 84
+      },
+      "paid_fifo": {
+        "alias_work": 24,
+        "attempts": 1,
+        "seed_tests": 6,
+        "seeks": 16,
+        "work": 103
+      }
+    },
+    "prior.fan": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 155150,
+        "work": 492584
+      },
+      "closed_barrier": {
+        "alias_work": 40830,
+        "attempts": 60,
+        "seed_tests": 15920,
+        "seeks": 151820,
+        "work": 541564
+      },
+      "closed_fifo": {
+        "alias_work": 40830,
+        "attempts": 60,
+        "seed_tests": 15920,
+        "seeks": 98630,
+        "work": 414407
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 101960,
+        "work": 365427
+      },
+      "paid_fifo": {
+        "alias_work": 2152,
+        "attempts": 60,
+        "seed_tests": 15920,
+        "seeks": 101936,
+        "work": 383503
+      }
+    },
+    "prior.reverse": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 33370,
+        "work": 89474
+      },
+      "closed_barrier": {
+        "alias_work": 25090,
+        "attempts": 60,
+        "seed_tests": 1050,
+        "seeks": 2640,
+        "work": 55144
+      },
+      "closed_fifo": {
+        "alias_work": 25090,
+        "attempts": 60,
+        "seed_tests": 1050,
+        "seeks": 2640,
+        "work": 55144
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 33370,
+        "work": 89474
+      },
+      "paid_fifo": {
+        "alias_work": 27130,
+        "attempts": 60,
+        "seed_tests": 1050,
+        "seeks": 2640,
+        "work": 57244
+      }
+    },
+    "prior.split": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 95580,
+        "work": 302834
+      },
+      "closed_barrier": {
+        "alias_work": 40830,
+        "attempts": 60,
+        "seed_tests": 15920,
+        "seeks": 91380,
+        "work": 349204
+      },
+      "closed_fifo": {
+        "alias_work": 40830,
+        "attempts": 60,
+        "seed_tests": 15920,
+        "seeks": 90780,
+        "work": 347985
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 60,
+        "seed_tests": 0,
+        "seeks": 56520,
+        "work": 214422
+      },
+      "paid_fifo": {
+        "alias_work": 2152,
+        "attempts": 60,
+        "seed_tests": 15920,
+        "seeks": 56502,
+        "work": 232512
+      }
+    },
+    "random": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 90,
+        "seed_tests": 0,
+        "seeks": 46103,
+        "work": 167193
+      },
+      "closed_barrier": {
+        "alias_work": 39565,
+        "attempts": 90,
+        "seed_tests": 8870,
+        "seeks": 16066,
+        "work": 135243
+      },
+      "closed_fifo": {
+        "alias_work": 39565,
+        "attempts": 90,
+        "seed_tests": 8870,
+        "seeks": 15651,
+        "work": 134250
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 90,
+        "seed_tests": 0,
+        "seeks": 31248,
+        "work": 127556
+      },
+      "paid_fifo": {
+        "alias_work": 42172,
+        "attempts": 90,
+        "seed_tests": 8870,
+        "seeks": 15890,
+        "work": 137442
+      }
+    },
+    "random.15": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 30,
+        "seed_tests": 0,
+        "seeks": 15134,
+        "work": 56705
+      },
+      "closed_barrier": {
+        "alias_work": 13050,
+        "attempts": 30,
+        "seed_tests": 2177,
+        "seeks": 4809,
+        "work": 44823
+      },
+      "closed_fifo": {
+        "alias_work": 13050,
+        "attempts": 30,
+        "seed_tests": 2177,
+        "seeks": 4617,
+        "work": 44335
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 30,
+        "seed_tests": 0,
+        "seeks": 9829,
+        "work": 42800
+      },
+      "paid_fifo": {
+        "alias_work": 14727,
+        "attempts": 30,
+        "seed_tests": 2177,
+        "seeks": 4633,
+        "work": 46078
+      }
+    },
+    "random.40": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 30,
+        "seed_tests": 0,
+        "seeks": 24066,
+        "work": 86163
+      },
+      "closed_barrier": {
+        "alias_work": 13888,
+        "attempts": 30,
+        "seed_tests": 5961,
+        "seeks": 8536,
+        "work": 61984
+      },
+      "closed_fifo": {
+        "alias_work": 13888,
+        "attempts": 30,
+        "seed_tests": 5961,
+        "seeks": 8511,
+        "work": 61919
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 30,
+        "seed_tests": 0,
+        "seeks": 16593,
+        "work": 65000
+      },
+      "paid_fifo": {
+        "alias_work": 16329,
+        "attempts": 30,
+        "seed_tests": 5961,
+        "seeks": 8511,
+        "work": 64390
+      }
+    },
+    "random.5": {
+      "barrier": {
+        "alias_work": 0,
+        "attempts": 30,
+        "seed_tests": 0,
+        "seeks": 6903,
+        "work": 24325
+      },
+      "closed_barrier": {
+        "alias_work": 12627,
+        "attempts": 30,
+        "seed_tests": 732,
+        "seeks": 2721,
+        "work": 28436
+      },
+      "closed_fifo": {
+        "alias_work": 12627,
+        "attempts": 30,
+        "seed_tests": 732,
+        "seeks": 2523,
+        "work": 27996
+      },
+      "fifo": {
+        "alias_work": 0,
+        "attempts": 30,
+        "seed_tests": 0,
+        "seeks": 4826,
+        "work": 19756
+      },
+      "paid_fifo": {
+        "alias_work": 11116,
+        "attempts": 30,
+        "seed_tests": 732,
+        "seeks": 2746,
+        "work": 26974
+      }
+    }
+  }
+}

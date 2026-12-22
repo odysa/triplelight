@@ -226,3 +226,130 @@ controls. It estimates neither workload prevalence nor latency.
   counter and charged byte. Account for the cost of observing the
   prefix even when closure is declined. Use the same isolated
   synthetic cut as V37. No WDBench arm is added or changed.
+
+## Native implementation
+
+Paid observations have long guided graph traversal. For example,
+[Beamer, Asanović and Patterson](https://scottbeamer.net/pubs/beamer-sc2012.pdf)
+switch between top-down and bottom-up BFS. Our rule keeps the
+direction fixed, compares two initial source relations and needs a
+reversible representation of one shared FIFO prefix. Its bound
+concerns complete posting passes within this restricted comparator.
+
+
+Before
+
+```text
+supplied mode ─┬→ ordinary FIFO
+               └→ capture one-hot contacts → close → propagate
+```
+
+After
+
+```text
+explicit PaidFifo
+      ↓
+q source scans and direct arrivals
+      ↓
+record P, pending R, bitwise union H
+      ├→ restore P and leave the queue untouched
+      └→ close P ∪ R and remove only seed reactivations
+                               ↓
+                         ordinary FIFO
+```
+
+The first scans use the same low-plane source tags as V37. A source
+that has not yet popped receives its earlier neighbors' bits in the
+local source columns. An already popped source queues any fresh return
+bits in its own existing pending word. The H accumulator is updated
+by a word OR, so repeated receipts of one bit count once. A group uses
+the same 32-byte cells, one intrusive queue and at most 272 bytes of
+explicit local contact state. The synchronous and asynchronous
+controls and the WDBench roster keep their earlier policies. A single
+source bypasses the decision in native execution because its
+continuations are identical.
+
+Both outcomes pay the q source setups, one test per source adjacency,
+one decision operation and q installed source masks. With closure,
+also count q checks of pending source entries, q² matrix cells,
+one inspection per queued vertex including removed entries, and
+one expansion per applicable direct bit in the retained frontier.
+All incidence and queue bookkeeping within a word operation are
+included in that operation. The distinct-returned-bit count is an
+observation, excluded from the work sum. Speculative memory refusal,
+overflow, cancellation and incomplete work still publish no partial
+answer. The complete source-order tests cover each individual work
+cap on a strongly connected example, including refusals partway
+through the matrix.
+
+## Results and limits
+
+The [finite certificate checks](../bench/results/runtime-accounting/chain/paid/checks.json)
+validated all 15,872 tiny instances and 495 exact-delay cases. They
+also checked 48 two-copy completions across six widths and all 9,348
+changed inverse ranks, including the two public extrema at each end
+of each list. The one-source entries in the tiny proof use the formal
+threshold, even though the implementation can bypass that choice.
+
+The [audit](../bench/results/runtime-accounting/chain/paid/native.json)
+covered 4,475 complete native runs. Rust and Python agreed on all
+masks, visits, counters and charged capacities. The original four
+policies reproduced all 1,204 earlier receipt lines byte for byte.
+The candidate resumed F in 339 cases and used A in 556.
+
+| Roster | Cases | Closed | F seeks | A seeks | Paid seeks | F work | A work | Paid work |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| V37 | 301 | 127 | 285,062 | 268,546 | 243,664 | 1,033,716 | 1,234,161 | 1,066,651 |
+| Common prefix | 240 | 240 | 512,420 | 504,760 | 504,760 | 1,910,643 | 2,140,350 | 2,145,270 |
+| Delayed returns | 234 | 116 | 75,472 | 53,704 | 59,002 | 303,466 | 350,133 | 339,806 |
+| Increasing chain | 30 | 0 | 1,080 | 1,080 | 1,080 | 11,560 | 24,630 | 13,165 |
+| Cyclic controls | 90 | 73 | 31,248 | 15,651 | 15,890 | 127,556 | 134,250 | 137,442 |
+| Total | 895 | 556 | 905,282 | 843,741 | 824,396 | 3,386,941 | 3,883,524 | 3,702,334 |
+
+For completeness, B incurred 1,255,608 seeks and 4,239,053 work units.
+C incurred 1,116,188 seeks and 4,534,355 units. The adaptive rule
+saved 80,886 seeks against F, with 504 improvements, 340 ties and
+51 regressions. Its 144,503 source tests, 345,436 alias units and
+895 decisions still left it with 315,393 more total work units than
+F. Work improved on 188 cases and increased on 707. Against A,
+the rule saved 19,345 seeks overall yet improved on just 57 cases,
+tied on 653 and lost on 185. Its work improved in 259 cases and
+increased in 636.
+
+The selection effect is particularly visible in the Split cases.
+On the original 60 cases the gate avoided 58 closures and nearly
+matched F's seek total. On the 60 versions with common prefix
+information it chose closure every time. These cost 142,950 seeks
+and 558,798 total units against 106,330 and 404,809 for F. Both
+dimensions regressed. Conversely the 60 earlier reverse chains
+fell from 33,370 seeks to 2,640 and 89,474 work units to 57,244.
+
+As an explicitly post hoc sensitivity, set every nonseek unit to one
+and price a seek at p. On this roster the adaptive rule beats F in
+aggregate only if `p > 1 + 315393/80886`, about 4.90. No such price
+helps on the common-prefix Split group. None of these units measures
+disk reads, CPU time or response latency. The paired losses give no
+basis to enable the option by default.
+
+## Reproduction
+
+The public panel and formulas were frozen at
+`387936ff1667f19c749e535c08e9249f849e43c9`. The native worker is
+`86ede8132f7a2e7c188ad79a65aa2ed4cfe33869`. The [raw lines](../bench/results/runtime-accounting/chain/paid/native.tsv.gz)
+use the same format and power-of-two input weights as V37. Only
+the PaidFifo line adds the raw and closed decision counts and h before
+the final digest. Run with Python 3.11 or newer and Rust 1.100.0.
+
+```sh
+out=$(mktemp -d)
+p=bench/results/runtime-accounting/chain/paid
+python3 -B -m bench.vldb.chain.paid_plan | cmp - "$p/protocol.json"
+python3 -B -m bench.vldb.chain.paid | cmp - "$p/checks.json"
+python3 -B -m bench.vldb.chain.paid_native input >"$out/requests"
+CHAIN_LAYER_INPUT="$out/requests" CHAIN_LAYER_OUTPUT="$out/answers" \
+  cargo +1.100.0 test --offline --locked -p triplelight-exec --lib \
+  anchored_chain_paid -- --ignored --nocapture
+gzip -cd "$p/native.tsv.gz" | cmp - "$out/answers"
+python3 -B -m bench.vldb.chain.paid_native replay | cmp - "$p/native.json"
+python3 -B -m unittest bench.vldb.chain.test_paid
+```
