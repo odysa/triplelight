@@ -242,12 +242,23 @@ impl<'g> Side<'g> {
         &mut self, id: u32, y: Option<TermId>, pair: Pair, reverse: bool,
         meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<Option<TermId>> {
+        self.deliver_with(id, y, pair, reverse, meter, space, |table, arrival, budget| table.intern(arrival, budget))
+    }
+
+    // Keep event delivery and FIFO maintenance identical across
+    // directory policies. Only the private contact experiment
+    // supplies a different arrival assignment.
+    fn deliver_with(
+        &mut self, id: u32, y: Option<TermId>, pair: Pair, reverse: bool,
+        meter: &mut Meter, space: &mut Space<'_>,
+        insert: impl FnOnce(&mut Discoveries<Arrival>, Arrival, &mut Space<'_>) -> Option<(u32, bool)>,
+    ) -> Option<Option<TermId>> {
         let c = self.roots.edit(id);
         c.work += 1;
         if let Some(value) = y {
             c.last = value;
             meter.event(pair, reverse, c.work, y, false, space)?;
-            Self::append_arrival(&mut self.seen, c, id, value, space)?;
+            Self::append_arrival(&mut self.seen, c, id, value, space, insert)?;
         } else {
             c.last = UNBOUND;
             // A return is a valid witness but never a second expansion.
@@ -265,8 +276,11 @@ impl<'g> Side<'g> {
         Some(y)
     }
 
-    fn append_arrival(seen: &mut Discoveries<Arrival>, c: &mut Cursor, id: u32, value: TermId, space: &mut Space<'_>) -> Option<()> {
-        let (ix, new) = seen.intern(Arrival { origin: id, value, next: END }, space)?;
+    fn append_arrival(
+        seen: &mut Discoveries<Arrival>, c: &mut Cursor, id: u32, value: TermId, space: &mut Space<'_>,
+        insert: impl FnOnce(&mut Discoveries<Arrival>, Arrival, &mut Space<'_>) -> Option<(u32, bool)>,
+    ) -> Option<()> {
+        let (ix, new) = insert(seen, Arrival { origin: id, value, next: END }, space)?;
         // Include a real nonempty return to the root in discovery
         // order. The root seed alone is never an arrival.
         if new {
@@ -303,7 +317,7 @@ impl<'g> Side<'g> {
             return Some(());
         }
         c.last = first;
-        Self::append_arrival(&mut self.seen, c, id, first, space)
+        Self::append_arrival(&mut self.seen, c, id, first, space, |table, arrival, budget| table.intern(arrival, budget))
     }
 
     fn directory_size(&self) -> u64 {

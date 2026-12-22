@@ -64,6 +64,7 @@ fn policy() -> Option<Policy> {
         Ok("contact-reclaim") => Some(Policy::Count(rectangle::Strategy::ContactReclaim)),
         Ok("contact-stream") => Some(Policy::Count(rectangle::Strategy::ContactStream)),
         Ok("contact-trim") => Some(Policy::Count(rectangle::Strategy::ContactTrim)),
+        Ok("contact-robin") => Some(Policy::Count(rectangle::Strategy::ContactRobin)),
         Ok("contact-saturate") => Some(Policy::Count(rectangle::Strategy::ContactSaturate)),
         Ok("contact-points") => Some(Policy::Count(rectangle::Strategy::ContactPoints)),
         Ok("contact-labels") => Some(Policy::Count(rectangle::Strategy::ContactLabels)),

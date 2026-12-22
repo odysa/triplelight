@@ -1,3 +1,5 @@
+mod robin;
+
 use super::*;
 use std::collections::BTreeMap;
 

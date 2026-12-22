@@ -1,7 +1,9 @@
-//! Append-only directories with dense ordinals. Both the records and
-//! the empty hash slots are explicit, including during growth. All
-//! allocations are local to one speculative batch and die with it.
+//! Ordinal directories for a speculative batch. Ordinary users append
+//! records and can request stable sweeps. A private unordered directory
+//! can instead relinquish slots with their complete retired tape.
+//! Charges include empty slots and overlap during growth.
 use crate::{Interrupt, MemoryBudget, Reservation, id_hash::IdState};
+use std::fmt::Write;
 use std::hash::{BuildHasher, Hash};
 
 pub(super) const END: u32 = u32::MAX;
@@ -117,9 +119,9 @@ pub(super) trait Record {
     fn key(&self) -> Self::Key;
 }
 
-/// Slot values are ordinals into the insertion-ordered record array.
-/// Keys never change, so linear probing needs neither tombstones nor
-/// per-record control bytes.
+/// Slot values are ordinals into the record array. A key is immutable
+/// while indexed. The ordinary append path and the optional shifted
+/// deletion path both leave probe sequences free of tombstones.
 pub(super) struct Table<T> {
     records: Vec<T>,
     slots: Vec<u32>,
@@ -136,9 +138,13 @@ impl<T: Record> Table<T> {
     pub(super) fn get(&self, i: u32) -> &T { &self.records[i as usize] }
     pub(super) fn edit(&mut self, i: u32) -> &mut T { &mut self.records[i as usize] }
 
+    fn home(&self, key: T::Key) -> usize {
+        self.hash.hash_one(key) as usize & (self.slots.len() - 1)
+    }
+
     fn slot(&self, key: T::Key) -> usize {
         let mask = self.slots.len() - 1;
-        let mut i = (self.hash.hash_one(key) as usize) & mask;
+        let mut i = self.home(key);
         while self.slots[i] != END && self.get(self.slots[i]).key() != key {
             i = (i + 1) & mask;
         }
@@ -151,19 +157,29 @@ impl<T: Record> Table<T> {
         (id != END).then_some(id)
     }
 
-    fn rehash(&mut self, first: usize, space: &mut Space<'_>) -> Option<()> {
-        let capacity = self.slots.len().checked_mul(2)?.max(8);
+    /// The same threshold and old/new overlap govern ordered tails
+    /// and private hash queues. An unused ordinal needs no new payload
+    /// and guarantees a spare seat at the existing load bound.
+    fn slot_growth(&self, first: usize) -> Option<usize> {
+        (self.len() - first >= self.slots.len() / 4 * 3)
+            .then(|| (self.slots.len() * 2).max(8))
+    }
+
+    fn grow_slots(&mut self, capacity: usize, space: &mut Space<'_>) -> Option<()> {
         space.grow(&mut self.slots, capacity)?;
-        self.reindex(first, capacity, space);
+        self.reset_slots(capacity, space);
         Some(())
     }
 
-    fn reindex(&mut self, first: usize, capacity: usize, space: &Space<'_>) {
+    fn reset_slots(&mut self, capacity: usize, space: &Space<'_>) {
         self.slots.clear();
         for _ in 0..capacity.div_ceil(4096) {
             space.check();
             self.slots.resize(capacity.min(self.slots.len() + 4096), END);
         }
+    }
+
+    fn fill_tail(&mut self, first: usize, space: &Space<'_>) {
         for i in first..self.len() {
             if i.is_multiple_of(4096) { space.check() }
             let slot = self.slot(self.records[i].key());
@@ -200,7 +216,8 @@ impl<T: Record> Table<T> {
         self.records.truncate(written);
         *first = sorted;
         let slots = self.slots.len();
-        self.reindex(sorted, slots, space);
+        self.reset_slots(slots, space);
+        self.fill_tail(sorted, space);
         Some((n, slots))
     }
 
@@ -208,10 +225,7 @@ impl<T: Record> Table<T> {
     /// Old and new vectors may coexist until each allocation succeeds.
     fn next_growth(&self, first: usize) -> u64 {
         let count = self.len();
-        let slots = self.slots.len();
-        let keys = if count - first >= slots / 4 * 3 {
-            (2 * slots).max(8) * size_of::<u32>()
-        } else { 0 };
+        let keys = self.slot_growth(first).unwrap_or(0) * size_of::<u32>();
         let data = if count == self.records.capacity() {
             (2 * count).max(4) * size_of::<T>()
         } else { 0 };
@@ -230,8 +244,9 @@ impl<T: Record> Table<T> {
             i
         };
         if self.len() >= END as usize { return None }
-        let slot = if self.len() - first >= self.slots.len() / 4 * 3 {
-            self.rehash(first, space)?;
+        let slot = if let Some(capacity) = self.slot_growth(first) {
+            self.grow_slots(capacity, space)?;
+            self.fill_tail(first, space);
             self.slot(key)
         } else { slot };
         let id = self.append(value, limited, space)?;
@@ -386,6 +401,351 @@ impl<T: Record> Discoveries<T> where T::Key: Ord {
 
     pub(super) fn residency(&self) -> [u64; 4] {
         self.entries.residency(self.sorted)
+    }
+}
+
+// Private ordinal recycling. A moving hash slot keeps the ordinal of
+// its live arrival, preserving the intrusive traversal order. All load,
+// reservation and payload growth decisions use Table's ordinary path.
+//
+// Robin Hood insertion orders homes through each occupied cluster.
+// Deletion moves every following displaced key one step towards its
+// home until the first home occupant or empty seat. Erasure consumes
+// previous displacement, including displacement acquired on a rebuild.
+#[derive(Default)]
+struct Placements {
+    count: u64,
+    displaced: u64,
+    swapped: u64,
+    longest: u64,
+}
+
+impl Placements {
+    fn record(&self, out: &mut String, phase: &str) {
+        write!(
+            out,
+            r#","robin_{phase}":{},"robin_{phase}_steps":{},"robin_{phase}_swaps":{},"robin_{phase}_max":{}"#,
+            self.count, self.displaced, self.swapped, self.longest
+        ).unwrap();
+    }
+}
+
+/// A vacant index belongs to the caller's intrusive free list.
+/// The directory verifies its exact cardinality before growth.
+#[derive(Default)]
+pub(super) struct Robin {
+    insert: Placements,
+    rebuild: Placements,
+    duplicates: u64,
+    duplicate_reads: u64,
+    preflight: u64,
+    reset: u64,
+    current: u64,
+    clear: u64,
+    removed: u64,
+    shifted: u64,
+    located: u64,
+    longest: u64,
+    reused: u64,
+    sampled: u64,
+    cluster: u64,
+    timed: bool,
+}
+
+struct Seat {
+    slot: usize,
+    depth: usize,
+    resident: u32,
+    distance: usize,
+}
+
+enum Location {
+    Existing(u32, usize),
+    Available(Seat),
+}
+
+impl<T: Record> Table<T> {
+    /// A duplicate would already have passed this slot in its own
+    /// probe sequence. Encountering a shorter displacement proves
+    /// absence before we displace the first incumbent.
+    fn locate(&self, key: T::Key, space: &Space<'_>) -> Location {
+        let mask = self.slots.len() - 1;
+        let mut slot = self.home(key);
+        let mut depth = 0;
+        loop {
+            let resident = self.slots[slot];
+            if resident == END {
+                return Location::Available(Seat {
+                    slot,
+                    depth,
+                    resident,
+                    distance: 0,
+                });
+            }
+            let other = self.get(resident).key();
+            if other == key {
+                return Location::Existing(resident, depth);
+            }
+            let distance = slot.wrapping_sub(self.home(other)) & mask;
+            if distance < depth {
+                return Location::Available(Seat {
+                    slot,
+                    depth,
+                    resident,
+                    distance,
+                });
+            }
+            depth += 1;
+            if depth.is_multiple_of(4096) {
+                space.check();
+            }
+            slot = (slot + 1) & mask;
+        }
+    }
+
+    /// Continue from the saved first vacancy or first displacement.
+    /// A handoff changes only the key in flight. Its next step starts
+    /// one slot beyond the displaced key's previous location.
+    fn install(
+        &mut self,
+        mut id: u32,
+        seat: Seat,
+        totals: &mut Placements,
+        space: &Space<'_>,
+    ) -> u64 {
+        let mask = self.slots.len() - 1;
+        let Seat {
+            mut slot,
+            depth,
+            mut resident,
+            mut distance,
+        } = seat;
+        let mut incoming = depth;
+        let mut steps = depth as u64;
+        while resident != END {
+            if distance < incoming {
+                self.slots[slot] = id;
+                id = resident;
+                incoming = distance;
+                totals.swapped += 1;
+            }
+            slot = (slot + 1) & mask;
+            steps += 1;
+            incoming += 1;
+            if steps.is_multiple_of(4096) {
+                space.check()
+            }
+            resident = self.slots[slot];
+            if resident != END {
+                distance = slot.wrapping_sub(self.home(self.get(resident).key())) & mask;
+            }
+        }
+        self.slots[slot] = id;
+        totals.count += 1;
+        totals.displaced += steps;
+        totals.longest = totals.longest.max(steps + 1);
+        steps
+    }
+
+    /// Sample wrapped clusters at allocation boundaries and close.
+    fn observe_clusters(&self, counters: &mut Robin, space: &Space<'_>) {
+        if !counters.timed {
+            return;
+        }
+        let slots = &self.slots;
+        let mut first = None;
+        let mut run = 0;
+        for block in slots.chunks(4096) {
+            space.check();
+            for &item in block {
+                if item == END {
+                    first.get_or_insert(run);
+                    counters.cluster = counters.cluster.max(run);
+                    run = 0;
+                } else {
+                    run += 1;
+                }
+            }
+        }
+        counters.cluster = counters.cluster.max(run + first.unwrap_or(0));
+        counters.sampled += slots.len() as u64;
+    }
+
+    fn expand_recycled(
+        &mut self,
+        capacity: usize,
+        counters: &mut Robin,
+        space: &mut Space<'_>,
+    ) -> Option<()> {
+        // Callers first drain every vacancy. All records now have
+        // live keys, so dictionary order is irrelevant on growth.
+        self.observe_clusters(counters, space);
+        self.grow_slots(capacity, space)?;
+        counters.clear += capacity as u64;
+        counters.reset += std::mem::take(&mut counters.current);
+        for i in 0..self.len() {
+            if i.is_multiple_of(4096) {
+                space.check()
+            }
+            let Location::Available(at) = self.locate(self.get(i as u32).key(), space) else {
+                return None;
+            };
+            counters.current += self.install(i as u32, at, &mut counters.rebuild, space);
+        }
+        Some(())
+    }
+
+    fn enroll(
+        &mut self,
+        counters: &mut Robin,
+        value: T,
+        vacant: Option<u32>,
+        space: &mut Space<'_>,
+    ) -> Option<(u32, bool)> {
+        let key = value.key();
+        let available = if self.slots.is_empty() {
+            None
+        } else {
+            match self.locate(key, space) {
+                Location::Existing(h, depth) => {
+                    counters.duplicates += 1;
+                    counters.duplicate_reads += depth as u64 + 1;
+                    return Some((h, false));
+                }
+                Location::Available(at) => Some(at),
+            }
+        };
+        let inspect = available.as_ref().map_or(0, |a| a.depth as u64 + 1);
+        let bucket = if let Some(capacity) = self.slot_growth(0).filter(|_| vacant.is_none()) {
+            counters.preflight += inspect;
+            if counters.removed != counters.reused {
+                return None;
+            }
+            self.expand_recycled(capacity, counters, space)?;
+            let Location::Available(at) = self.locate(key, space) else {
+                return None;
+            };
+            at
+        } else {
+            available?
+        };
+        let id = if let Some(id) = vacant {
+            if counters.reused >= counters.removed {
+                return None;
+            }
+            *self.edit(id) = value;
+            counters.reused += 1;
+            id
+        } else {
+            let Some(id) = self.append(value, false, space) else {
+                counters.preflight += bucket.depth as u64 + 1;
+                return None;
+            };
+            id
+        };
+        counters.current += self.install(id, bucket, &mut counters.insert, space);
+        Some((id, true))
+    }
+
+    /// The hash table relinquishes a single ordinal to the caller.
+    /// The record itself still carries the next old FIFO link.
+    fn unlink(&mut self, counters: &mut Robin, id: u32, space: &Space<'_>) -> Option<()> {
+        let mask = self.slots.len() - 1;
+        let key = self.get(id).key();
+        let home = self.home(key);
+        let mut hole = home;
+        // Identity is known, so a locator need only compare ordinals.
+        while self.slots[hole] != id {
+            if self.slots[hole] == END {
+                return None;
+            }
+            hole = (hole + 1) & mask;
+            if hole.is_multiple_of(4096) {
+                space.check()
+            }
+        }
+        let depth = (hole.wrapping_sub(home) & mask) as u64;
+        let mut shifted = 0u64;
+        loop {
+            let next = (hole + 1) & mask;
+            let following = self.slots[next];
+            if following == END || self.home(self.get(following).key()) == next {
+                break;
+            }
+            self.slots[hole] = following;
+            shifted += 1;
+            hole = next;
+            if shifted.is_multiple_of(4096) {
+                space.check()
+            }
+        }
+        self.slots[hole] = END;
+        counters.removed += 1;
+        counters.located += depth;
+        counters.shifted += shifted;
+        counters.longest = counters.longest.max(depth + shifted + 2);
+        counters.current = counters.current.checked_sub(depth + shifted)?;
+        Some(())
+    }
+}
+
+/// A private queue can borrow erasure rights only on a hash-only
+/// stream. Callers never obtain a mutable table or a sorted prefix.
+/// The lease exposes whole-key operations, leaving payload movement
+/// and the home-order invariant entirely inside this module.
+pub(super) struct Erasable<'a, T>(&'a mut Table<T>);
+
+impl<T> Discoveries<T> {
+    pub(super) fn erasable(&mut self) -> Option<Erasable<'_, T>> {
+        (self.layout == Layout::Hash).then_some(Erasable(&mut self.entries))
+    }
+}
+
+impl<T: Record> Erasable<'_, T> {
+    pub(super) fn start(self, timed: bool) -> Option<Robin> {
+        (self.0.len() == 0).then_some(Robin {
+            timed,
+            ..Robin::default()
+        })
+    }
+    pub(super) fn finish(self, counters: &mut Robin, space: &Space<'_>) {
+        self.0.observe_clusters(counters, space)
+    }
+    pub(super) fn enroll(
+        self,
+        counters: &mut Robin,
+        value: T,
+        vacant: Option<u32>,
+        space: &mut Space<'_>,
+    ) -> Option<(u32, bool)> {
+        if vacant.is_some_and(|id| id as usize >= self.0.len()) {
+            return None;
+        }
+        self.0.enroll(counters, value, vacant, space)
+    }
+    pub(super) fn unlink(
+        self,
+        counters: &mut Robin,
+        id: u32,
+        space: &Space<'_>,
+    ) -> Option<()> {
+        if id as usize >= self.0.len() {
+            return None;
+        }
+        self.0.unlink(counters, id, space)
+    }
+}
+
+impl Robin {
+    pub(super) fn record(&self, out: &mut String) {
+        self.insert.record(out, "insert");
+        self.rebuild.record(out, "rebuild");
+        write!(out,r#","robin_duplicates":{},"robin_duplicate_reads":{},"robin_preflight":{},"robin_initializations":{}"#,
+               self.duplicates,self.duplicate_reads,self.preflight,self.clear).unwrap();
+        write!(out,r#","robin_erased":{},"robin_reused":{},"robin_located":{},"robin_shifted":{},"robin_erase_max":{}"#,
+               self.removed,self.reused,self.located,self.shifted,self.longest).unwrap();
+        write!(out,r#","robin_reset":{},"robin_remaining":{},"robin_sample_reads":{},"robin_cluster_sample":{}"#,
+               self.reset,self.current,self.sampled,self.cluster).unwrap();
     }
 }
 

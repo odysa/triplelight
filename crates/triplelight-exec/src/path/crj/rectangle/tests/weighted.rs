@@ -62,6 +62,7 @@ fn every_directed_three_node_graph_matches_the_bag_join_in_both_orders() {
                     Strategy::ContactReclaim,
                     Strategy::ContactStream,
                     Strategy::ContactTrim,
+                    Strategy::ContactRobin,
                     Strategy::ContactSaturate,
                     Strategy::ContactPoints,
                     Strategy::ContactLabels,

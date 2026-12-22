@@ -37,6 +37,7 @@ pub(in crate::path::crj) enum Plan {
     Reclaim,
     Stream,
     Trim,
+    Robin,
     Saturate,
     Points,
     Labels,
@@ -74,11 +75,11 @@ impl Plan {
     }
 
     fn streamed(self) -> bool {
-        matches!(self, Self::Stream | Self::Trim) || self.suffix()
+        matches!(self, Self::Stream | Self::Trim | Self::Robin) || self.suffix()
     }
 
     fn collects(self) -> bool {
-        matches!(self, Self::Reclaim | Self::Trim) || self.suffix()
+        matches!(self, Self::Reclaim | Self::Trim | Self::Robin) || self.suffix()
     }
 
     fn windowed(self) -> bool {
@@ -138,6 +139,7 @@ impl Plan {
             Self::Reclaim => "reclaim",
             Self::Stream => "stream",
             Self::Trim => "trim",
+            Self::Robin => "robin",
             Self::Saturate => "saturate",
             Self::Points => "points",
             Self::Labels => "labels",
@@ -438,7 +440,7 @@ impl Trial {
                 self.frontier.record(s);
             }
             if plan.windowed() {self.window.record(s);}
-            if plan.collects() {self.reclamation.record(s);}
+            if plan.collects() {self.reclamation.record(s, plan == Plan::Robin);}
             if plan.suffix() {self.suffix.record(s, plan);}
             if plan.linked() || adaptive || plan.dynamic() {
                 self.retired.record(s);
@@ -583,16 +585,19 @@ impl Searches<'_> {
     fn contact_step(
         &mut self,
         pivot: Pivot,
-        anchor: bool,
+        column: Option<&mut reclaim::Garbage>,
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<Option<TermId>> {
-        let reverse = pivot.reverse ^ anchor;
+        let reverse = pivot.reverse ^ column.is_some();
         let (side, id) = if reverse {
             (&mut self.reverse, pivot.roots.1)
         } else {
             (&mut self.forward, pivot.roots.0)
         };
+        if let Some(column) = column {
+            return column.step(side, id, self.p?, pivot.pair, reverse, meter, space);
+        }
         side.step(id, self.p?, pivot.pair, reverse, meter, space)
     }
 
@@ -734,8 +739,8 @@ impl<'a> Product<'a> {
         for i in 0..n {
             let pivot = walks.contact_pivot(self.pair(i, i), self.reverse, space)?;
             meter.round(space);
-            walks.contact_step(pivot, false, meter, space)?;
-            let first = walks.contact_step(pivot, true, meter, space)?;
+            walks.contact_step(pivot, None, meter, space)?;
+            let first = walks.contact_step(pivot, Some(&mut self.trial.reclamation), meter, space)?;
             self.groups.add(first, self.columns.weight(i))?;
             self.trial.matched += 1;
             if self.plan.streamed() {
@@ -779,7 +784,7 @@ impl<'a> Product<'a> {
             };
             let pivot = walks.contact_pivot(self.pair(i, j), self.reverse, space)?;
             meter.round(space);
-            let row = walks.contact_step(pivot, false, meter, space)?;
+            let row = walks.contact_step(pivot, None, meter, space)?;
             self.trial.probes += 1;
             if self.plan.streamed() {
                 self.prepaid[i] = END;
@@ -794,7 +799,7 @@ impl<'a> Product<'a> {
                 // Even an empty row must buy a fresh partner. The final
                 // end marker is never prepaid, so this loop terminates.
                 loop {
-                    let x = walks.contact_step(pivot, true, meter, space)?;
+                    let x = walks.contact_step(pivot, Some(&mut self.trial.reclamation), meter, space)?;
                     if !self.redeem(j, x) {
                         break;
                     }
@@ -903,11 +908,11 @@ impl<'a> Product<'a> {
                 self.trial.guard.request(0);
             }
             meter.round(space);
-            let anchor = walks.contact_step(pivot, true, meter, space)?;
+            let anchor = walks.contact_step(pivot, Some(&mut self.trial.reclamation), meter, space)?;
             let row = if self.redeem(column, anchor) {
                 None
             } else {
-                walks.contact_step(pivot, false, meter, space)?
+                walks.contact_step(pivot, None, meter, space)?
             };
             recent = Some([row, anchor]);
         }
@@ -1078,6 +1083,9 @@ impl Product<'_> {
     ) -> Option<[u64; 3]> {
         let mut product = Product::orient(plan, axes);
         let start = meter.begin();
+        if plan == Plan::Robin {
+            product.trial.reclamation = walks.column_collector(!product.reverse, start.is_some());
+        }
         let accepted = product
             .open(walks, meter, space)
             .map(|_| product.certificate(walks, space));
@@ -1107,6 +1115,9 @@ impl Product<'_> {
                 Some([total, cells.checked_sub(*calls as u64)?, *calls as u64])
             }
         });
+        if plan == Plan::Robin {
+            walks.finish_columns(!product.reverse, &mut product.trial.reclamation, space);
+        }
         product
             .trial
             .report(meter, plan, product.reverse, cardinalities, result);

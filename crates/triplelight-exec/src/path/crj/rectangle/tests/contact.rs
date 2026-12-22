@@ -4,6 +4,7 @@ mod mixed;
 mod park;
 mod ranks;
 mod reclaim;
+mod robin;
 mod rent;
 mod transfer;
 mod twin;

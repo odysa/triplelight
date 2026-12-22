@@ -38,6 +38,7 @@ pub(in crate::path) enum Strategy {
     ContactReclaim,
     ContactStream,
     ContactTrim,
+    ContactRobin,
     ContactSaturate,
     ContactPoints,
     ContactLabels,
@@ -73,7 +74,7 @@ impl Strategy {
         matches!(
             self,
             Self::ContactSorted | Self::ContactCompact | Self::ContactReclaim
-                | Self::ContactStream | Self::ContactTrim | Self::ContactSaturate
+                | Self::ContactStream | Self::ContactTrim | Self::ContactRobin | Self::ContactSaturate
                 | Self::ContactPoints | Self::ContactLabels | Self::ContactMixed
                 | Self::ContactPark | Self::ContactThread | Self::ContactWide
                 | Self::ContactTwin | Self::ContactRecover
@@ -99,6 +100,7 @@ impl Strategy {
             Self::ContactReclaim => Some(ContactPlan::Reclaim),
             Self::ContactStream => Some(ContactPlan::Stream),
             Self::ContactTrim => Some(ContactPlan::Trim),
+            Self::ContactRobin => Some(ContactPlan::Robin),
             Self::ContactSaturate => Some(ContactPlan::Saturate),
             Self::ContactPoints => Some(ContactPlan::Points),
             Self::ContactLabels => Some(ContactPlan::Labels),
