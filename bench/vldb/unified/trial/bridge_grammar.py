@@ -13,16 +13,17 @@ GRANT = 23 << 30
 SWEEP = 6 << 30
 
 
-def inspect(path):
+def grammar_count(magic):
+    require(magic[:3] == b"TLR" and magic[4:] in (b"D003", b"D006"), "grammar layout")
+    return {"Flat": 13, "Cuts": 14, "Sampled": 15}[LAYOUTS[magic[3:4]]]
+
+
+def inspect(path, count=grammar_count):
     """Capture descriptors and file offsets without materializing any column."""
     with path.open("rb") as src:
         magic, rows = FILE.unpack(src.read(FILE.size))
-        require(
-            magic[:3] == b"TLR" and magic[4:] in (b"D003", b"D006"), "grammar layout"
-        )
-        mode = LAYOUTS[magic[3:4]]
         fields = []
-        for _ in range({"Flat": 13, "Cuts": 14, "Sampled": 15}[mode]):
+        for _ in range(count(magic)):
             offset = src.tell()
             n, base, width = COLUMN.unpack(src.read(COLUMN.size))
             require(n <= rows + 1 and width <= 64, "integer extent")
@@ -58,29 +59,9 @@ def components(frame, build):
         "prefix",
         "previous",
     ]
-    size = dict(framing=FILE.size, payload=0, navigation=0, replicas=0)
-    counts = {}
-    offset = FILE.size
-    for name, col in zip(tags, frame["columns"], strict=True):
-        k, w = col["length"], col["width"]
-        require(
-            all(integer(x) for x in col.values())
-            and col["offset"] == offset
-            and k <= n + 1
-            and w <= 64
-            and col["base"] < 1 << 64,
-            "column descriptor",
-        )
-        body = 8 * ((k * w + 63) // 64)
-        role = "payload"
-        if name in {"pages", "links", "reverse", "head_ends", "marks", "prefix"}:
-            role = "navigation"
-        if name == "previous":
-            role = "replicas"
-        counts[name] = k
-        size["framing"] += COLUMN.size
-        size[role] += body
-        offset += COLUMN.size + body
+    size, counts = bill(
+        frame, tags, {"pages", "links", "reverse", "head_ends", "marks", "prefix"}
+    )
     d, c, h = build["labels"], build["tokens"], build["heads"]
     links = counts["links"]
     preds = build["predicates"]
@@ -99,7 +80,7 @@ def components(frame, build):
         and counts["head_ends"] == h + 1
         and counts["marks"] == counts["prefix"] == (c + 63) // 64
         and counts["previous"] <= 2 * c // 17
-        and offset == sum(size.values()) == build["bytes"],
+        and sum(size.values()) == build["bytes"],
         "inconsistent grammar shape",
     )
     return size
@@ -148,3 +129,32 @@ def validate_build(result, census, plan, frame, length):
         "object merge traffic",
     )
     return components(frame, result)
+
+
+def bill(frame, tags, navigation):
+    n = frame["rows"]
+    size = dict(framing=FILE.size, payload=0, navigation=0, replicas=0)
+    counts = {}
+    offset = FILE.size
+    for name, col in zip(tags, frame["columns"], strict=True):
+        k, w = col["length"], col["width"]
+        require(
+            all(integer(x) for x in col.values())
+            and col["offset"] == offset
+            and k <= n + 1
+            and w <= 64
+            and col["base"] < 1 << 64,
+            "column descriptor",
+        )
+        body = 8 * ((k * w + 63) // 64)
+        role = "payload"
+        if name in navigation:
+            role = "navigation"
+        if name == "previous":
+            role = "replicas"
+        counts[name] = k
+        size["framing"] += COLUMN.size
+        size[role] += body
+        offset += COLUMN.size + body
+    require(offset == sum(size.values()), "physical coverage")
+    return size, counts

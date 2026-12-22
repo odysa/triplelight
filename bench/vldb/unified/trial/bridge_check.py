@@ -1,6 +1,7 @@
 """Audit a physical comparison from small, portable receipts alone."""
 
 import bridge_grammar as grammar
+import bridge_points as points
 import bridge_limits as limits
 from bridge_plan import ORDERS, GRAMMAR, schedule
 from flow_checks import cache_start, integer, reconstruction
@@ -13,6 +14,8 @@ from scale_policy import require
 
 def constructed(folder, phase, source):
     sig = audit.image(strict(folder / "image.json"))
+    if phase.arm == "P":
+        return points.build(folder, source, sig)
     if phase.arm == "D":
         row = audit.construction(folder, phase)
         header = row["header"]
@@ -127,6 +130,8 @@ def scanned(folder, phase, build, feeds):
             "incomplete adaptive reader",
         )
         return fields
+    if phase.arm == "P":
+        return points.scan(folder, phase, build)
     return grammar_scan(folder, phase, build)
 
 
@@ -146,7 +151,7 @@ def assess(folder, phase, source, known, build):
     )
     require(not (folder / "stderr").read_bytes(), "worker warnings")
     if phase.action == "build":
-        if phase.arm in ("D", "F"):
+        if phase.arm in ("D", "F", "P"):
             limits.check(phase.arm, source, folder)
         row.update(constructed(folder, phase, source))
     else:

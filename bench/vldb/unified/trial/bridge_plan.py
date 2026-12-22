@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import bridge_grammar as grammar
+import bridge_points as points
 import order_policy as prior
 from order_siblings import SIBLINGS, GROUP_GRANT
 from resources import identity
@@ -11,11 +12,18 @@ from scale_policy import require
 
 ORDERS = ("spo", "pos", "pso", "osp", "sop", "ops")
 GRAMMAR = ("spo", "pos", "ops")
-BUILD = {"A": (), "D": ("pos", "spo"), "E": ("spo",), "F": ("spo", "pos")}
+BUILD = {
+    "A": (),
+    "D": ("pos", "spo"),
+    "E": ("spo",),
+    "P": ("spo", "pos"),
+    "F": ("spo", "pos"),
+}
 TOOLS = {
     "A": ("production-feed",),
     "D": ("stream", "d-replay"),
     "E": ("tile",),
+    "P": ("points",),
     "F": ("ingest", "f-replay"),
 }
 MIXED = {
@@ -27,6 +35,7 @@ SOURCES = (
     *prior.SOURCES,
     "order_siblings.py",
     "bridge_grammar.py",
+    "bridge_points.py",
     "bridge_plan.py",
     "bridge_limits.py",
     "bridge_check.py",
@@ -85,6 +94,19 @@ class Phase:
                 n,
                 str(prior.GRANT),
             )
+        if self.arm == "P":
+            args = [*map(str, points.dimensions(source)), str(grammar.GRANT)]
+            if self.action == "build":
+                return [
+                    suite / "points",
+                    "native",
+                    "-",
+                    "@second",
+                    image,
+                    *args,
+                    str(source["limits"]["P"]["image_ceiling"]),
+                ]
+            return [suite / "points", "native-" + self.action, image, *args, "-"]
         cap = str(grammar.CAP)
         if self.action == "build":
             limits = source["limits"]["F"]

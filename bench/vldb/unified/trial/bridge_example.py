@@ -9,6 +9,7 @@ import subprocess
 
 import bridge_check as audit
 import bridge_grammar as grammar
+import bridge_points as points
 import bridge_limits as limits
 import bridge_plan as plan
 import flow_meter
@@ -101,13 +102,13 @@ def inputs(suite, root):
             census[order] = grammar.counters(f / "stdout")
             require(census[order]["rows"] == n, "census drift")
     bounds = {}
-    for arm in ("D", "F"):
+    for arm in ("D", "F", "P"):
         folder = root / ("plan-" + arm)
         folder.mkdir()
         bounds[arm] = limits.measure(
             arm, suite, root, dict(store=info, census=census), folder
         )
-        limits.check(arm, dict(limits=bounds), folder)
+        limits.check(arm, dict(limits=bounds, store=info, census=census), folder)
     return dict(
         store=info,
         feeds=feeds,
@@ -145,8 +146,13 @@ def panel(suite, root, arm, source):
             )
         if phase.action == "build":
             save(folder / "image.json", identity(image))
-            if arm == "F":
-                save(folder / "columns.json", grammar.inspect(image))
+            if arm in ("F", "P"):
+                save(
+                    folder / "columns.json",
+                    grammar.inspect(
+                        image, points.count if arm == "P" else grammar.grammar_count
+                    ),
+                )
             built = audit.constructed(folder, phase, source)
             built["header"].pop("ns", None)
         else:
@@ -174,7 +180,7 @@ def main():
         source=source,
         A=audit.storage(source["store"], None),
     )
-    for arm in ("D", "E", "F"):
+    for arm in ("D", "E", "F", "P"):
         summary[arm] = panel(suite, root, arm, source)
     save(root / "example.json", summary)
 

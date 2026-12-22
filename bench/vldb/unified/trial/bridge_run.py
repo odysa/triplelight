@@ -11,6 +11,7 @@ from subprocess import TimeoutExpired
 
 import bridge_check as audit
 import bridge_grammar as grammar
+import bridge_points as points
 import bridge_limits as limits
 import bridge_plan as plan
 from flow_checks import cache_start
@@ -87,7 +88,7 @@ class Study:
         )
 
     def measure(self, folder, phase, source, image):
-        if phase.action == "build" and phase.arm in ("D", "F"):
+        if phase.action == "build" and phase.arm in ("D", "F", "P"):
             limits.measure(phase.arm, self.suite, self.primary / "feed", source, folder)
             limits.check(phase.arm, source, folder)
         paths = [image if k == "image" else self.store / k for k in phase.inputs]
@@ -113,8 +114,14 @@ class Study:
         save(folder / "resources.json", usage)
         if phase.action == "build" and usage["status"] == "ok":
             save(folder / "image.json", identity(image))
-            if phase.arm == "F":
-                save(folder / "columns.json", grammar.inspect(image))
+            if phase.arm in ("F", "P"):
+                save(
+                    folder / "columns.json",
+                    grammar.inspect(
+                        image,
+                        points.count if phase.arm == "P" else grammar.grammar_count,
+                    ),
+                )
 
     def attempt(self, output, arm, protocol):
         source = protocol["source"]

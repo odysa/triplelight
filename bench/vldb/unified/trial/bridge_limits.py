@@ -4,6 +4,7 @@ import os
 import subprocess
 
 import bridge_grammar as grammar
+import bridge_points as points
 from bridge_plan import configured, MIXED
 import order_policy as prior
 from order_receipts import strict
@@ -20,6 +21,8 @@ def command(arm, suite, feed, source):
             str(source["census"]["spo"]["subjects"]),
             str(prior.MIB),
         )
+    if arm == "P":
+        return [suite / "points", "plan", *map(str, points.dimensions(source))]
     require(arm == "F", "no planner")
     return [
         suite / "ingest",
@@ -56,7 +59,13 @@ def read(arm, folder):
 def check(arm, source, folder):
     result = read(arm, folder)
     require(result == source["limits"][arm], "preflight changed")
-    if arm == "D":
+    if arm == "P":
+        require(
+            result == points.envelope(*points.dimensions(source))
+            and result["vector_ceiling"] <= grammar.GRANT,
+            "point preflight mismatch",
+        )
+    elif arm == "D":
         require(
             result["eligible"] is True
             and result["grant"] == prior.GRANT
