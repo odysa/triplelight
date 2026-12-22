@@ -832,6 +832,13 @@ impl Columns {
 }
 
 impl Endpoints {
+    pub(in crate::adaptive) fn gaps(fields: [(u64, Packed); 2]) -> Self {
+        Self(fields.map(|(first, offsets)| Axis {
+            first,
+            storage: Storage::Gaps(offsets),
+        }))
+    }
+
     pub(super) fn ranked(axes: [Axis; 2]) -> Self {
         Self(axes)
     }

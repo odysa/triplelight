@@ -1,7 +1,7 @@
 //! One weighted batch with explicit duplicate replay and layer receipts.
 use super::{Archive, Meter, Traffic};
 use crate::{
-    adaptive::{Access, Expansion, Flow, Residency},
+    adaptive::{Access, Delivery, Expansion, Flow, Residency, Totals},
     paged::{
         proved, reach, retained, Account, Billing, Claims, Epoch, Proofs, Propagation, Round,
         Search, Tariff,
@@ -18,6 +18,22 @@ fn number(bytes: &[u8]) -> u64 {
 }
 
 pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
+    let (method, delivery) = match method.split_once('+') {
+        None => (method, None),
+        Some((base, suffix)) => {
+            let plan = match suffix {
+                "events" => Delivery::Events,
+                "segments" => Delivery::Segments,
+                "compact" => Delivery::Compact,
+                "funded" => Delivery::Funded,
+                "classes" => Delivery::Classes,
+                "lanes" => Delivery::Lanes,
+                "cover" => Delivery::Cover,
+                _ => return Err(io::ErrorKind::InvalidInput.into()),
+            };
+            (base, Some(plan))
+        }
+    };
     let data = fs::read(trace)?;
     assert!(data.len() >= 16);
     let predicate = number(&data);
@@ -100,6 +116,7 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
         _ => None,
     };
     let strategy = match method {
+        "reach_neighbors" if delivery.is_some() => Some(Propagation::Bounds),
         "reach_reject" => Some(Propagation::Reject),
         "reach_occupied" => Some(Propagation::Occupied),
         "reach_cardinality" => Some(Propagation::Cardinality),
@@ -107,41 +124,48 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
         "reach_siblings" => Some(Propagation::Siblings),
         _ => None,
     };
-    let (accepted, flow, rounds, epochs, residency, claims) = if let Some(plan) = billing {
-        let Account {
-            accepted,
-            epochs,
-            residency,
-            flow,
-        } = retained(&mut archive, search, &pairs, plan, &mut t)?;
-        (
-            accepted,
-            flow,
-            Vec::new(),
-            epochs,
-            residency,
-            Claims::default(),
-        )
-    } else {
-        let Proofs {
-            accepted,
-            rounds,
-            flow,
-            claims,
-        } = if let Some(plan) = strategy {
-            proved(&mut archive, search, &pairs, plan, &mut t)?
+    if delivery.is_some() && strategy.is_none() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let (accepted, flow, rounds, epochs, residency, claims, transmission) =
+        if let Some(plan) = billing {
+            let Account {
+                accepted,
+                epochs,
+                residency,
+                flow,
+            } = retained(&mut archive, search, &pairs, plan, &mut t)?;
+            (
+                accepted,
+                flow,
+                Vec::new(),
+                epochs,
+                residency,
+                Claims::default(),
+                Totals::default(),
+            )
         } else {
-            reach(&mut archive, search, &pairs, &mut t)?
+            let Proofs {
+                accepted,
+                rounds,
+                flow,
+                claims,
+                transmission,
+            } = if let Some(plan) = strategy {
+                proved(&mut archive, search, &pairs, plan, delivery, &mut t)?
+            } else {
+                reach(&mut archive, search, &pairs, &mut t)?
+            };
+            (
+                accepted,
+                flow,
+                rounds,
+                Vec::new(),
+                Residency::default(),
+                claims,
+                transmission,
+            )
         };
-        (
-            accepted,
-            flow,
-            rounds,
-            Vec::new(),
-            Residency::default(),
-            claims,
-        )
-    };
     let mass: u128 = accepted
         .iter()
         .map(|&i| u128::from(number(&rows[i][16..])))
@@ -152,6 +176,9 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
     } else {
         String::new()
     };
+    if delivery.is_some() {
+        extra.push_str(&events(transmission));
+    }
     let Meter {
         bytes,
         reads,
@@ -282,5 +309,48 @@ fn receipt(claims: Claims, t: &Traffic) -> String {
     let records = t.schedule.screening.records;
     format!(
         r#","examined":{examined},"reconsidered":{reconsidered},"empty":{empty},"certain":{certain},"covered":{covered},"skipped_subtree_bytes":{subtrees},"skipped_rows":{rows},"regions":{regions},"intervals":{intervals},"inputs":{inputs},"counts":{counters},"counted":{counted},"arrival_digest":{digest},"arrivals":{arrivals},"checked":{checked},"labels":{labels},"implied":{implied},"surplus":{surplus},"peak_children":{peak},"screen_metadata":{metadata},"screen_records":{records}"#
+    )
+}
+
+fn events(stats: Totals) -> String {
+    let Totals {
+        event_parts,
+        selected,
+        ignored,
+        ordinary,
+        contacts,
+        emitted,
+        probes,
+        groups,
+        tables,
+        cached,
+        hits,
+        reads,
+        writes,
+        peak,
+        matrix,
+    } = stats;
+    format!(
+        r#","event_parts":{event_parts},"selected_events":{selected},"ignored_events":{ignored},"ordinary":{ordinary},"contacts":{contacts},"emitted":{emitted},"probes":{probes},"groups":{groups:?},"tables":{tables},"cached":{cached},"hits":{hits},"table_reads":{reads},"table_writes":{writes},"peak_table":{peak},"factor_parts":{factor_parts},"factor_rows":{factor_rows:?},"factor_ranks":{factor_ranks},"factor_updates":{factor_updates},"factor_active":{factor_active},"factor_classes":{factor_classes},"factor_columns":{factor_columns},"factor_chosen":{factor_chosen},"factor_row_terms":{factor_row_terms},"factor_hybrid":{factor_hybrid},"factor_strict":{factor_strict},"factor_deposits":{factor_deposits},"factor_tests":{factor_tests},"factor_arcs":{factor_arcs},"factor_frozen":{factor_frozen},"factor_planning":{factor_planning},"factor_splits":{factor_splits},"factor_reads":{factor_reads},"factor_writes":{factor_writes},"factor_peak":{factor_peak}"#,
+        factor_parts = matrix.parts,
+        factor_rows = matrix.rows,
+        factor_ranks = matrix.ranks,
+        factor_updates = matrix.updates,
+        factor_active = matrix.active,
+        factor_classes = matrix.classes,
+        factor_columns = matrix.columns,
+        factor_chosen = matrix.chosen,
+        factor_row_terms = matrix.row_terms,
+        factor_hybrid = matrix.hybrid,
+        factor_strict = matrix.strict,
+        factor_deposits = matrix.deposits,
+        factor_tests = matrix.tests,
+        factor_arcs = matrix.arcs,
+        factor_frozen = matrix.frozen,
+        factor_planning = matrix.planning,
+        factor_splits = matrix.splits,
+        factor_reads = matrix.reads,
+        factor_writes = matrix.writes,
+        factor_peak = matrix.peak,
     )
 }

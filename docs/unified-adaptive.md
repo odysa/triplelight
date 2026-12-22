@@ -12846,3 +12846,1555 @@ do
     python3 -B "$d/certify_panel.py" "$file" --replay
 done
 ```
+
+## Revision 53. Two Boolean transfers from one occurrence order
+
+A surviving fragment may store a sequence
+of neighboring values attached to ordered
+lists. The old traversal first rebuilt
+the opposing dictionary and rank planes.
+A Boolean product can instead consume
+physical events, even if the stored order
+cuts a list into several monotone pieces.
+The question is how much reuse survives
+without transposing, sorting or keeping
+an output buffer for every local endpoint.
+
+```text
+Before
+  One surviving leaf → restore every compressed fragment
+    → derive ranks and the opposing index for occurrences
+    → forward and reverse neighbor queries
+    → OR into the two layer outputs
+
+After
+  Same leaf → validate each predicate and column
+    ├─ ordinary matrix → existing directional queries
+    └─ occurrence → align owner boundaries and carrier values
+         → contract both run partitions during validation
+         → optional mask table on carrier codes
+         → OR each nonempty run into the same layer outputs
+```
+
+[Buluç et al.](https://www.fftw.org/~athena/papers/csb.pdf#page=1)
+support direct and transposed products on
+compressed sparse blocks. [Kozický and Šimeček](https://doi.org/10.1002/cpe.6236)
+compute both in one operation with compressed
+row and column indices. [CSR5](https://arxiv.org/pdf/1503.05032#page=2)
+uses segmented reduction. These are
+precedents for combining directions and
+reusing run boundaries. This study tests
+a more specific property. A placement
+chosen for byte count and ordered prefixes
+also bounds the number of repeated frontier
+lookups. We can derive that bound from the
+existing occurrence descriptor and decide
+before reading its codes whether to keep
+query-local lane masks. No claim of priority
+or general matrix-product speedup follows.
+
+### Paired run partitions
+
+Consider one matching fragment of n distinct
+edges. The [reader](../bench/vldb/unified/adaptive/packed/messages.rs)
+has two streams. Each owner label a occurs
+in one contiguous interval. A carrier b may
+start several runs, where a run means a
+maximal consecutive interval of *equal*
+labels. A repeated carrier can cross owner
+boundaries. A change of both labels can
+happen at the same position. The owner
+direction can be either subject or object.
+
+Let M be the number of owners and R the
+number of carrier runs. The intersection
+of any owner interval and carrier run has
+size at most one, since the edge set is
+distinct. Each of the n−1 gaps has a change
+on at least one side. Therefore
+
+```text
+n+1 ≤ M+R ≤ 2n.
+```
+
+The lower limit is attained when every
+gap changes just one side. The upper is
+attained when both labels change each
+time. With a copy bitmap, R is exactly
+the number of transmitted literals. A
+validated bitmap marks every continuation
+and no change. Without one, R ≥ n−M+1
+even if equal labels occur consecutively.
+No sorting or trial probe is required for
+either bound.
+
+The [product](../bench/vldb/unified/adaptive/query/reach/transmit.rs)
+keeps two live records. Each holds an
+endpoint, its active input mask and an
+initially empty OR result. When a label
+changes, send its accumulated mask to the
+opposite direction's output at that label,
+if nonzero. Begin the next record with one
+frontier lookup. At every slot OR each
+record's input into the other's accumulator.
+Flush both records at the end. Each slot
+contributes exactly once to each directional
+union. Separate runs with a repeated
+destination commute because publication
+is also OR. Thus the method gives the two
+Boolean products before the layer's
+duplicate handling, including cycles.
+
+The algorithm visits every selected event
+and charges one decoded pair for it, even
+for a double miss. It allocates no edge
+array or inverse for occurrence fields.
+A skipped predicate is still validated.
+The validation result precedes publication
+of any answer to the caller. A malformed
+leaf aborts the query and discards private
+layer maps. Ordinary matrix fragments retain
+their original neighbor path. Their matching
+pairs are charged separately. Preceding
+directory actions are unchanged.
+
+### When a temporary table pays for itself
+
+For the active roots on the carrier side,
+let A be the bit mask selected by layer
+matching. All frontier masks are subsets
+of A. For nonzero A remove its trailing
+zero bits and call the result B. Choose
+the smallest byte width w for which
+
+```text
+B < 256^w − 1.
+```
+
+This reserves all-ones for a missing entry
+and leaves zero available for a known miss.
+If all 64 roots are active, or none is
+active, the [table](../bench/vldb/unified/adaptive/query/reach/transmit/table.rs)
+is disabled. Otherwise 1 ≤ w ≤ 8. No root
+renumbering is needed. A touched entry
+recovers its original lane positions by a
+single left shift.
+
+Use d classes for the carrier. A private
+dictionary supplies its exact length. For
+a raw displacement of width b ≤ 8, take
+d = 2^b. Reject larger raw widths. Let q
+be the number of distinct classes accessed,
+with q ≤ d. A table lives only through
+this fragment and needs dw ≤ 2,048 bytes.
+It keeps no reverse links or output masks.
+Each run reads a table word. On first
+touch, read the original frontier record
+and fill the slot. No other global lookup
+of that carrier in this fragment is needed,
+even if the original lookup missed.
+
+For this diagnostic one probe or update
+of a map with a 64-bit key and value
+costs 16 logical bytes. A failed lookup
+has the same charge. Tree comparisons and
+cache-line transfers are outside this model.
+Carrier lookup costs without and with
+the table, including its writes, are
+
+```text
+direct     = 16R
+with table = wR + 16q + w(d+q).
+```
+
+Let H be the literal count if copy marks
+are present, or n−M+1 otherwise. The funded
+plan admits a table only when
+
+```text
+(16−w)H ≥ (16+2w)d.
+```
+
+Substituting q ≤ d and H ≤ R proves
+`with table ≤ direct`. Owner and publication
+charges do not change. This is a per-fragment
+bound against segmented lookup. It does not
+compare arithmetic, time, branch prediction,
+allocator behavior or the previous inverse
+reader. The compact plan takes every eligible
+table, so the cost of bypassing
+this test is observable. The event control
+starts two records per slot. Segmentation
+never increases its lookup or publication
+count. The maximum savings without the
+table are n−1 probes per fragment. Thus
+run contraction alone cannot reduce endpoint
+lookups below linear in n.
+
+### Implementation and independent checks
+
+The raw command `reach_neighbors` keeps
+the previous inverse path. Append `+events`,
+`+segments`, `+compact` or `+funded` to
+select direct transfer. These suffixes also
+work on the five directory strategies of
+revision 52. The [driver](../bench/vldb/unified/adaptive/transmit_panel.py)
+tests plain bounds and the Best directory
+with bounds, rejection and sibling proofs.
+It mirrors each schedule in the same file.
+The local read counter includes map probes,
+map updates for events, table reads and the
+existing physical field charges. Table
+writes are reported separately. Inverse
+queries retain their original accounting.
+For example, the new streaming fragment
+loop charges a 12-byte predicate/count
+header instead of the prior predicate
+lookup. A query with one ordinary matrix
+can differ by five logical bytes per leaf
+even when no occurrence code is present.
+
+The [replay](../bench/vldb/unified/adaptive/transmit_check.py)
+prices ordinary versus event ownership in
+both directions, reconstructs every private
+support and ordered carrier sequence from
+raw SPO, and checks the resulting fields
+against the file. For each predicted strip
+visit it forms the two run partitions
+independently, counts nonempty contributions
+from the two frontiers, and prices all table
+accesses. The event and grouped paths must
+have identical local costs after removing
+their explicit map and table charges. Every
+activation and read schedule must match the
+inverse path. The [bounded tests](../bench/vldb/unified/adaptive/query/reach/transmit/tests.rs)
+include both owners, three-by-three relations
+with encodable event columns, shifted and
+full lane masks, nonempty and empty probes,
+linked and literal carriers and malformed
+trailing fragments. All four paths also
+run through the existing [conformance
+check](../bench/vldb/unified/adaptive/leaf_check.rs).
+
+### Evidence
+
+The [seven ledgers](../bench/vldb/unified/adaptive/evidence)
+`transmit-*-v53.jsonl.gz` cover 17 dataset
+and strip-cap combinations. Each has two
+layouts and four total directory schedules.
+Each schedule runs the previous inverse
+reader and four alternatives in both
+measurement orders. All 680 weighted
+queries matched and the file schedules
+coincided. The [regression test](../bench/vldb/unified/adaptive/test_transmit.py)
+also checks all 26 overlapping image hashes
+and the 52 earlier work receipts.
+
+Across the 68 schedules each reader requests
+78,849,733 file bytes. The totals below
+include one of the two process executions
+per reader. The 16 training schedules cover
+both training graphs and strip sizes, with
+four directory schedules apiece. They
+repeat the same demands across layouts.
+
+| Training reader | Decoded pairs | Event map probes | Event updates | Table writes B | Local reads B |
+|---|---:|---:|---:|---:|---:|
+| Inverse | 8,382,696 | n/a | n/a | 0 | 5,939,649,622 |
+| Events | 18,938,454 | 25,588,324 | 2,238,404 | 0 | 3,411,151,592 |
+| Segments | 18,938,454 | 20,468,966 | 1,954,228 | 0 | 3,324,695,048 |
+| Compact | 18,938,454 | 18,993,252 | 1,954,228 | 6,115,740 | 3,305,871,580 |
+| Funded | 18,938,454 | 19,899,250 | 1,954,228 | 1,561,464 | 3,317,451,456 |
+
+The dominant change precedes caching. Reading
+events directly removes a repeated rank
+construction, at the expense of examining
+12,794,162 selected event slots for 2,238,404
+directional contacts. Ordinary matrix paths
+account for the remaining 6,144,292 decoded
+pairs. Another 42,324 event slots belong to
+ignored predicates. This operator still visits
+individual occurrence pairs. It demonstrates
+no reduction in pair decodes.
+
+The funded reader uses 7,708 temporary tables
+on the training schedules with a peak of
+357 bytes per table and 569,716 hits. Counting
+table writes as well, local charges improve
+over segmentation on 32 of 68 schedules
+and tie on the rest. Compact is cheaper
+in aggregate but costs more than segmentation
+on all four scarce-reuse controls. On the
+plain control it saves 496 map probes but
+reads 12,288 table bytes and writes 23,088.
+The funded test declines the table there.
+
+The directory savings still come at a cost.
+On Citations at cap 256, direct funded
+transfer with Best reads 7,852,555 file
+bytes and 327,102,724 local bytes using
+bounds alone. Sibling proofs reduce file
+bytes to 7,791,967 and raise local reads
+to 493,919,813. On Ontology at cap 128
+rejection improves both measures relative
+to the same Best reader with bounds alone.
+
+Funded transfer increases the two-run time
+sum against the inverse reader in nine
+of 68 comparisons, including one of the
+16 training cases. On plain Citations at
+cap 128 the two means are 744.6 and 650.7 ms
+respectively. These are single-worker,
+shared-host diagnostics. The panel does
+not control cache temperature or contention
+and supports no deployment speedup claim.
+
+### Reproduction
+
+Source pin `8e2b0c1cba74fedc59aa88e0b2b7b8cdedd86c7f`
+and macOS binary SHA-256
+`3c41c719aecbb204ac5b7ba8be65d76aab037370d86b342ba059c9c69f349354`.
+Use the receipt revision for replay.
+Fresh runs use the same registered training
+dumps as revision 52, an unused output path
+per capture and a 15 GiB free-space reserve.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_transmit.py
+for ledger in "$d"/evidence/transmit-*-v53.jsonl.gz
+do
+    python3 -B "$d/transmit_panel.py" "$ledger" --replay
+done
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel54"
+for name in trace-16 real-128 punctured-255 matrix-256 degrees-256 real-256 carrier-256
+do
+    case "$name" in
+        trace-*) cases=(chain sibling) ;;
+        real-*) cases=(ontology citations) ;;
+        matrix-*) cases=(dense almost hub) ;;
+        degrees-*) cases=(equal unequal varying) ;;
+        punctured-*) cases=(punctured) ;;
+        carrier-*) cases=(aliases flipped stretches scarce) ;;
+    esac
+    file="$new/transmit-$name-v53.jsonl"
+    nice -n 15 python3 -B "$d/transmit_panel.py" "$file" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel54" --cap "${name##*-}" --prices 1 1 1 1 --cases "${cases[@]}"
+    python3 -B "$d/transmit_panel.py" "$file" --replay
+done
+```
+
+## Revision 54. A minimum set of stars on compressed coordinates
+
+The previous transfer addressed ordered
+occurrences. Its other path still published
+pairs from small matrices. Here both
+directions of such a matrix share a
+coordinate system during a layer. The
+representation of active labels on that
+coordinate can be optimized independently
+of the bytes used to store edges.
+
+```text
+Before
+  Chosen predicate
+    ├─ events → revision 53
+    └─ ordinary → two directional neighbor expansions
+                  → one insertion per matching pair
+
+After
+  Same selected fragment and validation
+    ├─ events → same funded reader
+    ├─ slots or bands → same directional fallback
+    └─ positions → gather both frontier label vectors
+                 → compile two covers on one coordinate
+                 → project both directions
+                 → at most one insertion per target rank
+```
+
+[Minimum vertex cover for sparse matrix communication](https://www.cs.bilkent.edu.tr/~aykanat/lib/exe/fetch.php?media=siam-2018.pdf#page=14)
+assigns nonzeros to either endpoint.
+[Work on biclique partitions](https://drops.dagstuhl.de/storage/00lipics/lipics-vol338-sea2025/html/LIPIcs.SEA.2025.18/LIPIcs.SEA.2025.18.html)
+uses one-sided stars as starting solutions.
+The [Dulmage–Mendelsohn decomposition](https://arxiv.org/pdf/1606.08246#page=3)
+describes minimum covers and alternating
+reachability. [Incremental matching](https://arxiv.org/pdf/1707.06063#page=15)
+relates saturation to the absence of
+augmenting tails. We use established
+machinery. The specific experiment asks
+whether selecting stars on a *frontier*
+after grouping identical masks and lanes
+gives an economical two-way product on
+each of six existing fragment shapes.
+
+### One coordinate, two independent products
+
+For opposite rank sets X and Y, represent
+each rank by a subset P(x) or Q(y) of
+an at-most-256-element coordinate.
+The condition for an edge is
+
+```text
+x ~ y    iff    P(x) ∩ Q(y) ≠ ∅.
+```
+
+The [coordinate reader](../bench/vldb/unified/adaptive/matrix/position/product.rs)
+chooses these subsets directly from the
+validated layout.
+
+- For complete, interval, dense, circularly
+  aligned and repaired fragments, X denotes
+  subjects. P(x) is the stored or implied
+  row and Q(y) is a singleton object rank.
+  A packed dense row needs up to four
+  pieces of at most nine bytes each,
+  including both partially covered ends.
+  The existing circular reader still
+  visits the repair list when producing
+  a corrected stripe.
+- For bit planes, Y denotes owners on
+  either side. Q(y) is its run of slots.
+  P(x) is the set of slots with carrier
+  code x. Read up to eight bit planes
+  once each. Split all slots by the high
+  bit, then split each nonempty subset by
+  the next bit. After q splits along a
+  path, that set contains exactly the slots
+  with the path's q-bit prefix, by induction.
+  At full depth the subset names one rank.
+  Empty code words are absent. A single
+  carrier needs no plane. Visiting all
+  runs reads a marked boundary vector
+  once per sweep or uses equal lengths.
+
+For each direction first compile routes
+from the frontier. Sweep Q to accumulate
+terms for propagation from Y. During
+the sole P sweep, test the completed
+Y terms at each x and deposit P(x)
+into terms for propagation from X.
+A second Q sweep produces the result
+at y. Publication takes the global ID
+of the target and the lane namespace of
+the source. Directions and predicates
+remain independent. Validation can still
+inspect every arc, including arcs in
+unselected fragments. The new product
+eliminates the later expansion of a
+position matrix into neighbor pairs.
+The event path continues to count each
+selected event as a decoded pair.
+
+### Cover and certificate
+
+A rank carries a bit mask of at most
+64 roots. Drop empty masks and group
+equal nonempty masks into classes.
+Partition the active bits into columns
+with identical sets of incident classes.
+The [compiler](../bench/vldb/unified/adaptive/matrix/position/product/basis.rs)
+starts with one column and refines
+it by each distinct mask. Two bits
+stay together exactly while every mask
+seen so far agrees on their membership.
+
+A term has a label mask and a union
+of coordinate sets. The allowed stars
+are one class or one column. If a
+class is selected, deposit the positions
+of its ranks in one term carrying that
+class's full labels. Each remaining
+class deposits its positions in each
+incident column term, carrying that
+column's labels. A valid choice is exactly
+a vertex cover of the reduced incidence
+graph. For each target, OR the labels
+of every term whose union intersects
+the target's set. Each source incidence
+appears once, and intersection with a
+union witnesses an intersection with
+a contributing source. This is precisely
+the required Boolean product, including
+multiple contributing sources for a bit.
+
+The controls choose every row or every
+column. The [mixed policy](../bench/vldb/unified/adaptive/matrix/position/product/matching.rs)
+freezes the column partition, then inserts
+class rows one at a time into a matching.
+An alternating depth-first search skips
+previously forced columns. Success matches
+one more row without dropping any matched
+row. On failure, force every newly
+reached column and deselect its mate.
+Only successful searches change mates.
+
+**Permanence.** Let B be the previously
+forced columns, C the newly reached ones
+and R the failed root and mates of C.
+All of C is matched or the search would
+have succeeded. Every neighbor of R is
+in B or C. For any nonempty T within C,
+its neighbors in R include the distinct
+mates of T and at least one more row.
+Consider the first discovered member of T.
+The row that discovered it was either the
+root or the mate of a previously discovered
+column outside T. Suppose a minimum cover
+of any extension by rows omits exactly T
+from C. It includes all those neighboring
+rows. Add T and remove those rows, whose
+neighbors are now all covered, since B
+remains forced by induction. This strictly
+shrinks the cover, a contradiction.
+This proof needs fixed column signatures
+and unchanged old incidences.
+
+**Optimality.** At every prefix, the
+chosen rows and forced columns cover
+all edges. Each selected vertex charges
+a distinct matched edge and accounts for
+every matched edge. Thus no smaller
+cover exists. Every rejected row sees
+only forced columns, so no minimum cover
+selects it. The algorithm therefore
+selects every row available in any minimum
+cover. With r classes, c columns and d
+targets, a cover with t vertices costs
+
+```text
+tests    = d t
+deposits = Σ f(i) · (1 if row i selected else degree(i))
+```
+
+where f counts source ranks per class.
+The mixed policy minimizes tests, then
+deposits among minimum covers using
+these routes, since every nonempty class
+has degree at least one. In either
+direction t ≤ min(r,c). For masks
+1, 2, 3, 20 and 24 there are five
+classes and five columns. Selecting
+the first two bit columns and the
+last two classes needs four terms.
+Unrestricted rectangles, graph-specific
+coincidences between targets, runtime
+and total logical traffic lie outside
+this guarantee.
+
+### Charges and verification
+
+For m active ranks, class compilation
+uses O(m log m + rc) work before routing
+on a 64-bit machine. Each of r alternating
+searches visits at most c columns, each
+once. Deposits find a route by binary
+search on classes. Position masks have
+four words. With h carrier codes the
+number of nonempty internal radix nodes
+is the sum of ceil(h / 2^j) for j from
+one through the code width. Valid
+carrier ranks have contiguous support.
+Each plane need only be read from the
+image once per product after validation.
+
+All three policies build both partitions
+to isolate the cost of the final choice.
+The [diagnostics](../bench/vldb/unified/adaptive/diagnostics/reach.rs)
+record shape volumes in dense, complete,
+interval, planes, coupled, patched order.
+For each rank we charge a 16-byte map
+lookup, an eight-byte input and output
+access and 16 more bytes per nonzero
+output publication. Factor reads include
+the input access, one shape byte, stripe
+and plane payload reads and the following
+logical reference budget.
+
+```text
+8 · (planning + arcs) + 32 · (deposits + splits) + 40 · tests
+```
+
+Planning counts mask inspection, sorting
+comparisons by operands, refinement,
+graph construction, route setup and
+lookups. Arcs count visited search
+columns. The budget charges a whole
+term for every test. Factor writes count
+one logical initialization for each ID,
+input and output, collected nonzero
+mask, column, graph word, row selection
+byte, route and term, plus 32 bytes per
+deposit. This excludes intermediate sort
+moves, stack temporaries, map internals
+and instruction-level effects. As in
+revision 53, separately add table and
+factor writes to local reads when
+comparing logical traffic.
+
+Factor peak sums live vector capacities
+for the two gathers, the two outputs,
+both term sets and routes and temporary
+planning vectors. It excludes allocation
+overhead, reallocations in flight, stack
+frames, maps, archive and validation.
+The stack includes arrays of up to 64
+indices, eight planes and recursion on
+at most 64 columns or eight plane bits.
+The [panel](../bench/vldb/unified/adaptive/partition_panel.py)
+records process RSS separately. The
+query uses no additional persistent
+index or scratch file.
+
+The [independent check](../bench/vldb/unified/adaptive/partition_check.py)
+takes ordinary rank sets and incidences
+from the SPO dump while comparing them
+against the image. It reconstructs column
+supports by sets, then solves a unit
+flow network with hard incidence arcs.
+Reachable columns and unreachable rows
+give a minimum cover. Every minimum
+source side contains the source-reachable
+residual vertices, giving the same
+row-maximal cover. It checks active
+ranks, terms, deposits, target tests,
+strict improvements, nonempty updates,
+shape volumes, splits and logical vector
+writes. The comparison keeps every
+arrival digest, weighted result, ordered
+round and file read schedule fixed.
+
+The [matching test](../bench/vldb/unified/adaptive/matrix/position/product/matching.rs)
+compares every ordered four-by-four
+incidence matrix and every prefix with
+enumeration. [Product tests](../bench/vldb/unified/adaptive/matrix/position/product/tests.rs)
+cover both plane orientations on every
+nonempty three-by-three relation, all
+six shapes, repairs, unaligned packed
+words and bit 63. [Python checks](../bench/vldb/unified/adaptive/test_partition.py)
+enumerate 4,096 mask triples and verify
+that the ordinary 17-by-17 demand sampler
+produces a strict mixed witness.
+
+### Evidence
+
+The eight [ledgers](../bench/vldb/unified/adaptive/evidence)
+`partition-*-v54.jsonl.gz` contain 18
+dataset and cap combinations, 36 archive
+builds and 720 ordered weighted queries.
+All matched, including the extra negative
+and mixed controls. The 34 earlier images
+and packets reproduced their hashes and
+136 inverse and funded records repeated
+all prior deterministic work fields.
+The checker verifies the measurements
+again after a lossless gzip round trip.
+
+The table sums one observation per
+schedule, with all four schedules,
+two strip caps and two training dumps.
+Every reader accessed 77,345,534 file
+bytes. The last column combines local
+reads with the explicit table and
+factor writes above.
+
+| Reader | Decoded pairs | Term tests | Deposits | Local bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Inverse | 8,382,696 | 0 | 0 | 5,939,649,622 |
+| Funded | 18,938,454 | 0 | 0 | 3,319,012,920 |
+| Classes | 12,794,162 | 65,556,888 | 3,007,480 | 6,281,282,736 |
+| Lanes | 12,794,162 | 36,640,092 | 4,707,412 | 5,228,305,200 |
+| Cover | 12,794,162 | 36,623,184 | 4,639,696 | 5,227,276,016 |
+
+The mixed reader processed 116,974
+ordinary fragments. Their rows included
+20,787,594 plane slots, 6,400 dense
+edges and 14,618 repaired edges. Across
+both directions, 28,548 covers used
+both kinds of term. Only 124 needed
+strictly fewer terms than *either*
+one-sided plan. All 124 occurred on
+citations, with 25 per schedule at
+128 rows and six at 256. The hybrid
+control supplied another four cases.
+Peak charged factor capacity on the
+training schedules was 12,941 bytes.
+
+**Negative result.** The cover removed
+all 6,144,292 ordinary neighbor pair
+expansions relative to funded. It also
+paid for every endpoint, even with a
+sparse frontier. Local charges increased
+on all 16 training schedules and on
+39 of 56 synthetic schedules, matching
+the other 17. The sum of the two
+diagnostic timers increased on 14 of
+16 training schedules and 42 of 56
+synthetic schedules. Shared-host times
+are descriptive. The guaranteed term
+count has little additional value over
+lane grouping on this sample, and neither
+predicts a better default than funded.
+This is an opt-in query experiment.
+### Reproduction
+
+Source pin `944183a9065f331a258629d6bf9af8ace20aba24`
+and macOS binary SHA-256
+`48dc88386a371cd4f7d6f0e9f51cb327e6bf89dd3550de448c2c0476beb7e064`.
+Use the receipt revision for replay.
+Fresh runs use the same registered training
+dumps as revision 52, an unused output path
+per capture and a 15 GiB free-space reserve.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_partition.py
+for ledger in "$d"/evidence/partition-*-v54.jsonl.gz
+do
+    python3 -B "$d/partition_panel.py" "$ledger" --replay
+done
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel55"
+for name in trace-16 real-128 punctured-255 matrix-256 degrees-256 real-256 carrier-256 hybrid-256
+do
+    case "$name" in
+        trace-*) cases=(chain sibling) ;;
+        real-*) cases=(ontology citations) ;;
+        matrix-*) cases=(dense almost hub) ;;
+        degrees-*) cases=(equal unequal varying) ;;
+        punctured-*) cases=(punctured) ;;
+        hybrid-*) cases=(hybrid) ;;
+        carrier-*) cases=(aliases flipped stretches scarce) ;;
+    esac
+    file="$new/partition-$name-v54.jsonl"
+    nice -n 15 python3 -B "$d/partition_panel.py" "$file" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel55" --cap "${name##*-}" --prices 1 1 1 1 --cases "${cases[@]}"
+    python3 -B "$d/partition_panel.py" "$file" --replay
+done
+```
+
+## Revision 55. Ordered scans from one band representation
+
+The external 100-million-row diagnostic
+motivated a separate test of broad reads.
+The [broad packet](https://github.com/odysa/triplelight/blob/efe11246ef4e61ee3ebce64889eab725fee167ad/bench/vldb/unified/trial/scale_scans.py)
+requests 791,225,867 rows over 58 scans.
+Seven scan the entire relation, including
+OPS twice. Individual subject, predicate
+and object masks add 69, 85,251,183 and
+5,974,615 rows. Each of the two
+`E-anchors-fold` proof launches reached
+the **180-second** cutoff. The [697-operation panel](https://github.com/odysa/triplelight/blob/efe11246ef4e61ee3ebce64889eab725fee167ad/bench/vldb/unified/trial/scale_policy.py)
+has a separate **360-second** limit.
+The broad receipts identify no failing
+order, elapsed time to completion or
+timed phase for that arm. This revision
+uses only those diagnostics to motivate
+a new training experiment. It makes no
+extrapolation to a completed large run.
+
+The two receipt identities for this
+motivation are `scans/plan.json` SHA-256
+`0d981a481bbd8e6dc837396f920a9a38b705fa32b786b9557d141a1371f4b2a8`
+and `scan-results.json` SHA-256
+`0578a6a1bf694264a2c6ad7543087a4d24ecf623ef6dd1f607505d607008e1ec`.
+They belong to the separate scale
+campaign. The local study below has
+its own inputs, query generator, oracle
+and timings.
+
+```text
+Before
+  Subject rank → search the band's planes for that row
+  Object rank  → locate each segment by anchor search
+    → competing predicates enter one heap per edge
+
+After
+  Same compressed bands and inverse tags
+    ├─ subjects → local ordinal lists in bounded scratch
+    └─ objects  → consecutive slots with packed counters
+  Predicate first → concatenate
+  Endpoint first  → merge one key per endpoint rank
+                         └─ competing last-predicate tails
+                            → local second heap
+```
+
+The [query](../bench/vldb/unified/adaptive/query/scan/broad.rs)
+is opt-in. Complete scans in every order
+and complete predicate slices of
+unfragmented band images are eligible.
+Fixed endpoints, clipped ranges, split
+predicates and other matrices retain the
+original reader. All formation, placement
+and persisted size costs are unchanged.
+The benchmark isolates two independent
+questions, local enumeration and ordering
+between predicates. Its four arms
+`Current`, `Ranks`, `Turns`, `Combined`
+enable neither, just ordering, just local
+enumeration or both. Every callback can
+stop immediately.
+
+Prior designs include [RDFCSA](https://arxiv.org/abs/2009.10045)
+for circular RDF navigation, [compressed
+sparse blocks](https://www.fftw.org/~athena/papers/csb.pdf#page=1)
+for direct and transposed products, and
+[CSR transpose](https://www.tristandyer.com/dyer-correctness-2019.pdf#page=6)
+for reordering sparse entries. Splitting
+positions into high and low parts is
+standard in [monotone integer compression](https://pages.di.unipi.it/pibiri/papers/inverted_index_compression.pdf#page=6).
+Here the high part changes *during*
+a scan and many streams are interleaved.
+The test is whether temporary counters
+can use the physical block boundaries
+as addresses, with no additional
+pointer array, while ordered visits
+consume the existing low parts. No
+priority claim is needed.
+
+### Packed progress over inverse tags
+
+Consider the n edges of a predicate
+in rank form. A band consists of up
+to 2^b consecutive subject ranks.
+The sole occurrence stream groups
+by band, object rank and local subject
+rank, in that order. A terminal bit
+marks the end of each occupied band
+and object segment. The inverse
+directory lists band tags in order of
+object rank, then band. A tag holds
+the band number and k low bits of the
+segment's start. The point reader can
+recover the high part by searching the
+anchor samples. With no anchors take
+k = 0 and the tag names only the band.
+
+**Consecutive segments.** During a full
+object-major visit, restrict the tag
+sequence to any one band. It now lists
+all its occupied objects in increasing
+order, exactly their order in the
+physical stream. Thus the start of
+each such segment is the preceding
+segment's exclusive end in that band.
+The first segment starts at the band's
+first slot. Interleaved visits to
+other bands preserve this invariant.
+
+**Boundary space.** Put L = 2^k. A band
+covering slots [a,z) spans blocks q
+through q+h, with
+
+```text
+q = floor(a/L)
+h = floor((z−1)/L) − q.
+```
+
+Store the high block of the next start
+relative to q. This takes d = ceil(log2(h+1))
+bits, including zero when h is zero.
+Place the field *at bit q* in a shared
+bit array per predicate. Since 2^h ≥ h+1,
+d ≤ h. The next band starts at a block
+index at least q+h, even if it shares
+the previous band's last block. Hence
+the fields cannot overlap. They fit
+within F = floor((n−1)/L) bits rounded
+up once to 64-bit words.
+
+Initialize every counter to zero.
+The [decoder](../bench/vldb/unified/adaptive/bands/ordered/carry.rs)
+adds the current field to q, shifts
+by k and combines with the tag's low
+bits. By the segment invariant this
+is the exact start. Read through the
+next terminal bit. If another segment
+of the band remains, record its new
+block only when it differs. A segment
+may cross many blocks. The positive
+increments sum to at most h per band,
+hence at most F over the predicate.
+No field is needed past a band's final
+segment, including an end exactly on
+a block boundary.
+
+Each decoded segment emits increasing
+local ranks. Band order gives increasing
+full subject ranks for each object. No
+inverse sample or search for a distinct
+target is needed after admission. The
+method depends on starting at the first
+object and never dropping a segment.
+A refused predicate uses ordinary
+stripes throughout. Starting the
+counter partway could lose a carry.
+
+### Subject order with bounded links
+
+The previous stripe method may read
+the same plane words for each row in a
+band. Instead visit its m slots in
+reverse. Begin at the end of the band's
+t distinct object ranks and decrement
+the ordinal on every terminal. Each
+slot then knows its relative target
+ordinal, including the last slot of
+each segment. Prepend that slot to the
+list headed by its local subject.
+Each list is now in increasing target
+order because a subject occurs at most
+once in each target segment.
+
+A [temporary slot](../bench/vldb/unified/adaptive/bands/ordered/scatter.rs)
+contains that ordinal above a one-based
+next link with zero reserved for the end.
+For H subject ranks the representation
+requires 4(m+H) bytes when
+
+```text
+ceil(log2(m+1)) + ceil(log2(t)) ≤ 32.
+```
+
+A one-row band can iterate the stored
+targets directly. If the inequality
+fails or space is unavailable, the
+entire band uses ordinary stripes.
+The two-row, 65,536-distinct-target
+fixture forces 17 + 16 bits. Even
+ample scratch must decline that group.
+
+The [allocator](../bench/vldb/unified/adaptive/bands/ordered.rs)
+charges capacity across all active
+predicates. A first allocation is exact.
+A growing row buffer may round up to
+a power of two, clipped by the free
+budget. It drops the previous slab
+before allocating the next one. Buffers
+are released after the last rank or
+when a callback stops the query. A
+cap of 16 bytes per input edge covers
+even doubled row buffers because H ≤ m
+and band spans are disjoint. This is
+an upper bound, independent of the
+queue and cursor allocation discussed
+below. The object side needs at most
+the sum of 8 ceil(F/64) over predicates.
+
+### Ordering across predicates
+
+For PSO and POS, or a single predicate,
+concatenate the local streams. Otherwise
+the [outer heap](../bench/vldb/unified/adaptive/query/scan/broad/merge.rs)
+keeps one first endpoint per live
+predicate. Predicate indices preserve
+predicate ID order. For SPO and OPS,
+drain an entire rank after removing its
+minimum key, then offer the next rank.
+For SOP and OSP, do the same when the
+first endpoint belongs to one predicate.
+On a tie, remove all predicates sharing
+that first endpoint and merge just their
+tails by second endpoint and predicate
+index. Each successor outer key is
+strictly greater than the tied endpoint.
+All pending tails thus precede it. No
+comparison between predicates needs a
+complete pending triple in these heaps.
+
+For N edges and K > 1 participating
+predicates, let U count distinct
+(predicate, first endpoint) pairs.
+Let C count edges whose first endpoint
+occurs in at least two predicates.
+
+| Order | Current and Turns pushes | Ranks and Combined pushes |
+| --- | ---: | ---: |
+| PSO or POS | 0 | 0 |
+| SPO or OPS | N | U |
+| SOP or OSP | N | U+C |
+
+The last row can be worse, up to 2N.
+The time for merging is bounded by
+O((U+C) log K) and queue storage is
+O(K). When every band is admitted,
+a direct subject pass processes each
+slot once for ordering and each link
+once for output. A column pass reads
+each tag once. Terminal searches touch
+O(number of tags + n/64) words in
+total because segments are disjoint.
+A local rank still needs up to b plane
+reads, b ≤ 10. These bounds concern
+enumeration after loading the relation.
+Every refused band retains its previous
+read and time complexity.
+
+### Measurement protocol
+
+The [one-worker driver](../bench/vldb/unified/adaptive/sweep_panel.py)
+builds one immutable image per case
+and charges its input loading, construction,
+serialization, byte categories and process
+RSS. It uses the original unfragmented
+constructor. A small query working set
+does not imply a lower construction peak.
+The sum of cursor and queue capacities
+is separate from the band budget. It
+excludes allocation overhead and stack
+frames. Reopening copies the file into
+the in-memory representation. Peak
+process RSS includes simultaneous
+residency of both during that operation.
+
+Each local 58-query packet includes
+17 draws with replacement for each of
+S, P and O using seed 0x5501, followed
+by six complete ranges and another
+unbound OPS visit. The order for each
+mask follows the common last-maximum
+prefix convention. These are new local
+training packets. The [oracle](../bench/vldb/unified/adaptive/diagnostics/broad.rs)
+compares each returned row against
+a sorted raw reference for every arm
+before separate measurements. Timed
+workers consume the same rotate-and-add
+fold as the common driver. All plans
+run forward, then in reverse plan and
+request order. The paired deterministic
+fields and folds must repeat exactly.
+
+The [independent census](../bench/vldb/unified/adaptive/sweep_check.py)
+reads widths, counts and anchor spacing
+from the file. From raw pairs it rebuilds
+band supports, segment lengths, counter
+jumps, link eligibility, rank collisions
+and heap pushes. Local byte counts are
+logical reads of the representation
+and explicit scratch accesses. We report
+band writes separately from capacity
+allocated. Initialization of linked
+heads, stores to heads and links, zeroing
+of carry words and changed words are
+charged. No estimate is made of allocator
+zeroing, heap comparisons or cache traffic.
+The sort count includes all linked
+positions and queue pushes, with every
+retained cursor additionally buffered.
+[Small tests](../bench/vldb/unified/adaptive/query/scan/broad/tests.rs)
+include cancellation, clipped and fixed
+ranges, repeated rows, zero and maximal
+IDs, memory pressure and mixed ownership.
+[Band tests](../bench/vldb/unified/adaptive/bands/ordered/tests.rs)
+vary the width from zero through ten,
+anchor policy, odd boundaries and
+allocation failures.
+
+### Evidence
+
+The [replay test](../bench/vldb/unified/adaptive/test_sweep.py)
+covers 28 builds, 6,496 row-checked
+queries and 12,992 timed queries.
+Four zero-budget builds reproduce
+the corresponding anchor images byte
+for byte. The nine inputs agree on
+query results across all their layouts.
+All controls and both mirrored passes
+are retained, including pressure and
+word overflow. Only the training dumps
+and the explicitly generated fixtures
+participate.
+
+Here are six complete orders, one
+pass per order and no masked calls.
+Traffic sums logical reads and scratch
+writes. Capacity takes the largest
+sum of band, cursor and queue bytes
+within a query. Each pair compares
+Current and Combined.
+
+| Anchor input | Triples | Image B | Traffic B | Heap pushes | Capacity B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Mixture](../bench/vldb/unified/adaptive/evidence/sweep-mixture-anchors-v55.jsonl.gz) | 1,000,000 | 3,650,916 | 2,865,154,461 / 784,764,030 | 4,000,000 / 2,327,917 | 32,768 / 1,103,360 |
+| [Citations](../bench/vldb/unified/adaptive/evidence/sweep-citations-anchors-v55.jsonl.gz) | 352,807 | 1,026,112 | 1,183,381,512 / 276,719,763 | 0 / 0 | 0 / 131,072 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/sweep-ontology-anchors-v55.jsonl.gz) | 71,496 | 345,976 | 246,565,569 / 61,929,510 | 285,984 / 209,857 | 2,048 / 59,184 |
+| [Dense](../bench/vldb/unified/adaptive/evidence/sweep-dense-anchors-v55.jsonl.gz) | 131,072 | 108,144 | 37,360,389 / 50,077,485 | 0 / 0 | 0 / 32,832 |
+| [Shared](../bench/vldb/unified/adaptive/evidence/sweep-shared-anchors-v55.jsonl.gz) | 196,608 | 381,212 | 483,610,098 / 140,210,592 | 786,432 / 622,976 | 16,384 / 1,072,128 |
+| [Disjoint](../bench/vldb/unified/adaptive/evidence/sweep-disjoint-anchors-v55.jsonl.gz) | 65,536 | 534,688 | 29,185,581 / 24,380,559 | 262,144 / 262,144 | 32,768 / 25,728 |
+
+The million-row ablation separates
+the local and queue effects. Sorting
+work includes linked slots as well as
+heap pushes, so fewer heap operations
+can coincide with *more* sorted rows.
+This also happens on the ontology.
+The two durations sum the six per-query
+timers separately for each pass, in
+milliseconds on a shared macOS host.
+They are diagnostic and exclude open.
+
+| Plan | Reads B | Scratch writes B | Heap pushes | Sorted rows | Pass 1 ms | Pass 2 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Current | 2,865,154,461 | 0 | 4,000,000 | 4,000,000 | 1835.66 | 1688.75 |
+| Ranks | 2,865,155,229 | 0 | 2,327,917 | 2,327,917 | 1495.92 | 1517.42 |
+| Turns | 754,374,942 | 30,389,088 | 4,000,000 | 7,000,000 | 487.01 | 468.92 |
+| Combined | 754,374,942 | 30,389,088 | 2,327,917 | 5,327,917 | 367.03 | 310.73 |
+
+In this mixture, each forward order
+falls from 797,064,397 to 137,557,672
+traffic bytes. Each reverse order
+falls from 157,987,090 to 124,030,338.
+SOP increases heap pushes from one
+million to 1.4 million, while OPS falls
+to 138,970. Across the 168 order and
+build pairs, Combined increases traffic
+in 27 and pushes in 25. The dense
+16-row bands need only 5,202,528
+original bytes per forward order,
+against 9,851,799 with links. The
+[extreme IDs](../bench/vldb/unified/adaptive/evidence/sweep-extreme-anchors-v55.jsonl.gz)
+also increase aggregate traffic.
+A [wide overflow case](../bench/vldb/unified/adaptive/evidence/sweep-overflow-wide-v55.jsonl.gz)
+declines all three forward transposes.
+There are 492 further refusals due to
+the zero capacity controls. A separate
+[one-row layout](../bench/vldb/unified/adaptive/evidence/sweep-citations-one-v55.jsonl.gz)
+reduces Combined traffic on citations
+to 126,887,820 bytes but requires
+1,844,688 stored bytes.
+
+Adding the other 52 calls gives these
+whole packet results. The repeated
+unbound OPS counts again. Per-process
+RSS takes the larger timed worker in
+each arm. Build RSS includes the raw
+source and construction temporaries.
+It varies independently of scan space.
+
+| Anchor input | Rows emitted | Current ms | Combined ms | Timed RSS B, Current / Combined | Build RSS B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mixture | 11,409,016 | 2194.61 / 2041.83 | 575.40 / 504.93 | 10,518,528 / 11,730,944 | 89,915,392 |
+| Citations | 8,468,366 | 875.05 / 741.99 | 279.99 / 279.24 | 4,521,984 / 4,685,824 | 34,848,768 |
+| Ontology | 1,269,206 | 180.21 / 183.90 | 60.23 / 52.91 | 3,293,184 / 3,473,408 | 8,552,448 |
+| Dense | 3,158,784 | 48.06 / 49.92 | 56.21 / 60.74 | 2,621,440 / 2,736,128 | 13,205,504 |
+
+This supports a mechanism for avoiding
+repeated decompression and redundant
+heap entries in many training queries.
+The large receipt cannot isolate their
+contributions to its timeout. It also
+cannot establish how many row buffers
+would be refused under the local cap.
+A fresh, separately registered comparison
+at that scale is necessary.
+
+### Reproduction
+
+The source pin is
+`0b6ae4db34c57ab9818b7af56a6c6262ba6c87fb`.
+The macOS panel binary SHA-256 is
+`a935fd40e193ccc1da6ea10490b2c783993249f81b37e76da4a76e6f92354bb2`.
+Use the receipt revision for replay.
+Capture from the source pin using
+an empty output directory and the
+training dumps registered in revision
+52. The scratch volume needs 15 GiB
+free throughout the experiment.
+Each worker has a 180-second deadline.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_sweep.py
+for ledger in "$d"/evidence/sweep-*-v55.jsonl.gz
+do
+    python3 -B "$d/sweep_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel56b"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+for label in anchors bands one wide zero
+do
+    layout="$label"
+    budget=16777216
+    case "$label" in
+        anchors) cases=(mixture ontology citations dense shared disjoint ragged overflow extreme) ;;
+        bands) cases=(ontology citations shared disjoint ragged) ;;
+        one|wide) cases=(citations dense shared ragged overflow) ;;
+        zero) cases=(citations shared ragged overflow)
+              layout=anchors
+              budget=0 ;;
+    esac
+    for name in "${cases[@]}"
+    do
+        file="$new/sweep-$name-$label-v55.jsonl"
+        nice -n 15 python3 -B "$d/sweep_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --layout "$layout" --budget "$budget"
+        python3 -B "$d/sweep_panel.py" "$file" --replay
+    done
+done
+```
+
+## Revision 56. Build both directions in the packed output
+
+Revision 55 changes only queries.
+Its million-row constructor still
+peaks at 89,915,392 process bytes
+for a 3,650,916-byte image. This
+experiment asks whether **the final
+compressed directories themselves**
+can place occurrences and reverse
+references during construction.
+
+```text
+Before
+  SPO → per-predicate (subject, object) vectors
+      → sorted column labels and searched rank pairs
+      → profile, chains, count arrays and unpacked tags
+      → packed image
+
+After
+  SPO census → support bounds → per-predicate integer keys
+  SPO ranks  → packed subject gaps       │
+                sorted (object, rank) ←─┘
+                  ├─ consecutive ranks → all width costs
+                  ├─ segment counts → final two packed directories
+                  └─ replay segments → advance both directories
+                                     → planes, targets and inverse tags
+                                       in their final locations
+```
+
+The image and row order are identical
+for the same band policy. The new
+[constructor](../bench/vldb/unified/adaptive/streamed/direct.rs)
+is opt-in, takes a borrowed ascending
+SPO slice and collapses equal rows.
+It rejects descents, more than
+2^32−1 input positions, widths above
+10 and policies other than Anchors
+or Bands. Empty input is valid.
+The streaming and external builders
+are unchanged. This algorithm still
+requires the input to be in memory.
+
+Vertical partitioning appears in
+[TripleBit](https://istc-cc.cmu.edu/publications/papers/2013/p517-yuan.pdf#page=3).
+[Quesadilla](https://willowahrens.net/assets/documents/mueller_sparse_2020-1.pdf#page=1)
+uses input order to reduce partial
+sorts, while [TACO](https://compilers.stanford.edu/publications/taco-formats.pdf#page=12)
+separates coordinate insertion from
+appending. Histogram, prefix sum and
+scatter are established [sparse matrix
+transpose](https://synergy.cs.vt.edu/pubs/papers/wang-transposition-ics16.pdf#page=3)
+steps. Even reusing the destination
+pointers as counters has a direct
+precedent in [SciPy's CSR conversion](https://github.com/scipy/scipy/blob/main/scipy/sparse/sparsetools/csr.h#L408-L449).
+The narrower question here is whether
+*two differently sized, gap-compressed
+prefixes* can do this together at their
+final field widths. The algorithm below
+shares their single first-segment flag
+and ends with both fields already in
+the persisted form.
+
+### Sorting and choosing a band width
+
+A first pass counts distinct triples
+and subject ranks per predicate and
+records endpoint extrema. For a
+predicate with R distinct subjects,
+let r = ceil(log2 R), and let a and z
+be its smallest and largest object
+IDs. A second pass assigns subject
+ranks x in order. The first appearance
+of x writes the final subject gap
+s − first − x. Because each predicate
+subsequence is already in SO order,
+the rank increments precisely when
+the subject changes.
+
+For each distinct edge form the
+[integer key](../bench/vldb/unified/adaptive/streamed/direct/slots.rs)
+
+```text
+((object − a) << r) | x
+```
+
+when r + bit_length(z−a) ≤ 64. Ordering
+these keys by value orders (object, x)
+lexicographically. Every key is unique.
+Fit takes the first sufficient width
+among 16, 32 and 64. Wide always
+uses 64 bits where sufficient. For a
+larger span, both store the source
+ordinal above the 32-bit subject rank,
+sorting by the referenced object and
+then the rank. Ordinal forces that
+indirection even when a smaller key
+would work. All three perform a local
+unstable sort for each predicate.
+
+A [single pass](../bench/vldb/unified/adaptive/bands/assembly.rs)
+over the ordered keys counts C objects
+and computes the segment count T for
+each candidate width b. The first rank
+of an object always opens a segment.
+For consecutive distinct ranks x and y
+of that object, the boundary remains
+exactly for b ≤ floor(log2(x XOR y)).
+A reverse prefix sum over the eleven
+buckets gives the counts for all
+widths. These are the same consecutive
+ranks encountered in source order by
+the original per-object table. Thus
+the existing price function and tie
+rule choose the identical width.
+Fixed b bypasses that choice.
+
+### One shared bit for two prefixes
+
+Write n for predicate edges and
+G = ceil(R / 2^b) for occupied subject
+bands. Let aᵢ count occurrences in
+band i and tᵢ count its distinct objects.
+Band ranks come from occupied subjects,
+so aᵢ ≥ tᵢ ≥ 1. The two final directories
+store inclusive excesses
+
+```text
+Aᵢ = sum over j ≤ i of (aⱼ − 1)
+Dᵢ = sum over j ≤ i of (tⱼ − 1).
+```
+
+Their respective widths are
+bit_length(n−G) and bit_length(T−G).
+Each may independently be zero.
+The [builder](../bench/vldb/unified/adaptive/bands/assembly/place.rs)
+initializes both to zero, with one
+additional zero bit per band.
+
+An occupied (object, band i) segment
+of length m increments the two fields
+by (m−1+h, h), where h is the previous
+seen bit for i. Set that bit. The first
+segment contributes m−1 occurrences
+and zero targets. Every later segment
+contributes m and one target. Thus a
+complete pass leaves local excesses
+(aᵢ−1, tᵢ−1). Convert these in place to
+*exclusive* prefix sums, using constant
+temporary state, then clear the bits.
+
+Replay exactly the same segments and
+increments. With u and v the newly
+updated fields for i, assign
+
+```text
+occurrence slots   [i+1+u−m, i+1+u)
+target slot        i+v.
+```
+
+For the first segment u equals the
+preceding bands' excess plus m−1.
+Its start is therefore the total
+preceding occurrence count. Likewise
+the first target slot is the number
+of preceding targets. Subsequent
+updates advance the right ends by
+m and one. This proves disjointness
+and complete coverage even as bands
+interleave. At completion the fields
+are exactly Aᵢ and Dᵢ. During counting
+they never exceed the final totals.
+During replay they are prefixes plus
+a partial local excess, again bounded
+by those totals. All intermediate
+values fit the [packed fields](../bench/vldb/unified/adaptive/packed/draft.rs)
+without widening or relocating them.
+
+Within a band, segments arrive in
+object order and members in subject
+rank order. Write the target rank and
+vertical planes at the assigned slots.
+In object order, append the object gap
+and its inverse segment count prefix.
+For each segment write its band and
+low start bits directly to the next
+[inverse tag](../bench/vldb/unified/adaptive/bands/inverse.rs).
+The sample at a physical block end
+is assigned by the unique segment
+containing that slot. Terminal bits
+and their prefix counts follow the
+[same stream order](../bench/vldb/unified/adaptive/bands/stream.rs).
+This proves byte equality for both
+anchor and plain images, including
+the framing and empty-width columns.
+
+### Costs and controls
+
+For M input positions, N distinct
+triples, K predicates and nₚ edges
+per predicate, two ordered map passes
+take O(M log(K+1)) time. Local sorts
+take O(sum nₚ log(nₚ+1)). Subsequent
+work is linear in N for bounded b
+plus the small width price search per
+predicate. Indirect comparisons can
+make two unrelated reads of the raw
+source per comparison. Integer keys
+avoid those reads after formation.
+Direct packed increments require
+one or two words per nonzero-width
+field and can cause scattered writes.
+The cost model counts actual key
+capacities and the seen arrays. It
+makes no assumption of cache hits.
+
+For key width wₚ in bytes, slot space
+is S = sum wₚ nₚ, bounded by 8N.
+Source positions still occupy 24M
+bytes. Subject gap arrays already
+belong to the final image. While
+constructing p in increasing predicate
+order the explicit staging capacity is
+
+```text
+sum over j ≥ p of wⱼ nⱼ  +  8 ceil(Gₚ / 64).
+```
+
+The maximum may occur after the first
+predicate. Completed slot vectors are
+dropped before the next one starts.
+The formula excludes the O(K) map and
+part descriptors, the immutable input,
+the final image in memory, sort stack
+and allocator overhead. A large K can
+overwhelm the slot savings. Timed worker
+RSS includes all of them, loading and
+serialization. No constructor opens a
+scratch file. The driver retains one
+reference plus the candidate during
+each bytewise comparison.
+
+The [comparison](../bench/vldb/unified/adaptive/assemble_panel.py)
+runs Current, Ordinal, Wide, Fit, then
+the same arms in reverse. Every arm
+uses a fresh one-worker process on
+the same input. It checks the files
+byte for byte, records SHA-256, and
+independently counts the supports,
+segments, staging widths and peaks from
+the raw source and stored band widths.
+The [small checks](../bench/vldb/unified/adaptive/streamed/direct/tests.rs)
+cover duplicate input, all 512 subsets
+of a three-by-three relation, all
+candidate band widths and both storage
+policies. They reopen the images and
+verify all six enumerations, including
+maximal IDs and indirect sort keys.
+
+### Evidence
+
+All 232 workers across 29 case and
+layout pairs produced byte-identical
+images against the first Current
+build of each pair. [Replay](../bench/vldb/unified/adaptive/test_assemble.py)
+also matches the source and image
+hashes of all 24 shared cases from
+revision 55. That previous experiment
+checked scan output. The additional
+five construction fixtures here test
+image equality and counts.
+
+The table reports the maximum process
+RSS across two launches, in bytes.
+Staging is the maximum of the explicit
+Fit capacity formula. Input, allocator
+and part memory are included only in
+process RSS. These workers use the
+[panel loader](../bench/vldb/unified/adaptive/panel.rs)
+which first reads the file and collects
+decoded triples into a new vector. Both
+24N-byte allocations can be live during
+loading. This differs from streaming
+the file into a pre-sized vector.
+
+| Anchor input | Edges | Image B | Fit staging B | Current RSS B | Fit RSS B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Mixture](../bench/vldb/unified/adaptive/evidence/assemble-mixture-anchors-v56.jsonl.gz) | 1,000,000 | 3,650,916 | 4,000,016 | 89,456,640 | 58,933,248 |
+| [Citations](../bench/vldb/unified/adaptive/evidence/assemble-citations-anchors-v56.jsonl.gz) | 352,807 | 1,026,112 | 1,411,236 | 36,995,072 | 22,085,632 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/assemble-ontology-anchors-v56.jsonl.gz) | 71,496 | 345,976 | 285,992 | 9,011,200 | 6,799,360 |
+| [Single subject](../bench/vldb/unified/adaptive/evidence/assemble-hub-anchors-v56.jsonl.gz) | 262,144 | 800,376 | 1,048,584 | 31,948,800 | 17,022,976 |
+| [Diagonal](../bench/vldb/unified/adaptive/evidence/assemble-diagonal-anchors-v56.jsonl.gz) | 262,144 | 1,390,184 | 2,129,920 | 37,519,360 | 18,661,376 |
+| [Sparse 64-bit IDs](../bench/vldb/unified/adaptive/evidence/assemble-span-anchors-v56.jsonl.gz) | 262,144 | 4,273,768 | 2,129,920 | 42,926,080 | 21,594,112 |
+| [32,768 predicates](../bench/vldb/unified/adaptive/evidence/assemble-many-anchors-v56.jsonl.gz) | 65,536 | 3,591,396 | 131,080 | 32,800,768 | 40,894,464 |
+
+All three new arms reduce RSS in both
+passes on 28 of 29 pairs. They lose
+on 32,768 two-edge predicates. The
+131,080-byte Fit working arrays there
+coexist with 32,768 pending records and
+many tiny allocations. Counting only
+the arrays would badly understate the
+peak. In the [boundary fixture](../bench/vldb/unified/adaptive/evidence/assemble-boundary-anchors-v56.jsonl.gz)
+Fit uses all four cases in a single
+build, with 512 short keys and 1,024
+each in the three other classes.
+
+For the million-row mixture, the 128
+predicates contain 400,000 subject and
+138,970 object ranks, 446 bands and
+518,524 segments in total. All keys
+fit 32 bits. The following constructor
+times exclude loading and serialization.
+Process CPU includes both. These are
+shared macOS host diagnostics.
+
+| Plan | Staging B | Max RSS B | Constructor ms, two passes | Process CPU ms, two passes |
+| --- | ---: | ---: | ---: | ---: |
+| Current | unmetered | 89,456,640 | 158.98 / 113.35 | 159.73 / 134.49 |
+| Ordinal | 8,000,016 | 62,914,560 | 222.94 / 161.52 | 202.60 / 185.95 |
+| Wide | 8,000,016 | 62,783,488 | 134.60 / 104.92 | 146.43 / 128.55 |
+| Fit | 4,000,016 | 58,933,248 | 143.31 / 107.99 | 143.58 / 133.26 |
+
+Forcing indirect comparisons increases
+constructor time in 40 of 58 paired
+launches. Fit is slower in 17, including
+both passes for [dense anchor](../bench/vldb/unified/adaptive/evidence/assemble-dense-anchors-v56.jsonl.gz)
+and for four one-row layouts. The
+million-row input favors Wide on time
+and Fit on measured space. Neither
+conclusion establishes an end-to-end
+ingest rate at scale.
+
+### Reproduction
+
+The source pin is
+`eff3cbdcd63f005b35632aa37eb4bfaeec60b81e`.
+The macOS panel binary SHA-256 is
+`4b2d5e0384852c8e80881683152176d73583783927eede5ce29cbfb137c1432b`.
+Use the receipt revision to replay
+and the source pin for new captures.
+The registered training paths and
+15 GiB free-space reserve are the same
+as in revision 55.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_assemble.py
+for ledger in "$d"/evidence/assemble-*-v56.jsonl.gz
+do
+    python3 -B "$d/assemble_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel57"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+for layout in anchors bands one wide
+do
+    case "$layout" in
+        anchors) cases=(mixture ontology citations dense shared disjoint ragged overflow extreme many span hub diagonal boundary) ;;
+        bands) cases=(ontology citations shared disjoint ragged) ;;
+        one|wide) cases=(citations dense shared ragged overflow) ;;
+    esac
+    for name in "${cases[@]}"
+    do
+        file="$new/assemble-$name-$layout-v56.jsonl"
+        nice -n 15 python3 -B "$d/assemble_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --layout "$layout"
+        python3 -B "$d/assemble_panel.py" "$file" --replay
+    done
+done
+```

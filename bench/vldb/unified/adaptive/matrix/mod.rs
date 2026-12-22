@@ -15,7 +15,7 @@ use super::{
 };
 use crate::contract::Work;
 use directory::Directory;
-pub(super) use position::{Assignment, LIMIT};
+pub(super) use position::{Assignment, FactorCost, Partition, LIMIT};
 
 use std::{io, ops::Range};
 

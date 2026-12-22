@@ -3,11 +3,14 @@
 mod adaptive;
 #[path = "../contract.rs"]
 mod contract;
+#[path = "diagnostics/sweep_check.rs"]
+mod sweep_check;
 use adaptive::Relation;
 use contract::{Index, Work, ORDERS};
 
 fn main() {
     let rows = [[0, 0, u64::MAX], [0, 0, u64::MAX], [1, 0, 3], [1, 1, 4]];
+    assert!(sweep_check::verify(&rows));
     let pure = [[0, 0, 0], [0, 0, 7], [1, 0, u64::MAX]];
     let proposal = adaptive::Projection::prepare(&pure, adaptive::Strategy::Occurrences).unwrap();
     assert_eq!(proposal.offer(1).0, [0, 7, u64::MAX]);
@@ -199,6 +202,26 @@ fn main() {
         let mut cost = adaptive::Flow::default();
         loaded.expand(0, &frontier, mode, &mut work, &mut cost, &mut discovered);
         assert_eq!(discovered, [[(u64::MAX, 1)].into(), [(1, 2)].into()]);
+    }
+    for plan in [
+        adaptive::Delivery::Events,
+        adaptive::Delivery::Segments,
+        adaptive::Delivery::Compact,
+        adaptive::Delivery::Funded,
+        adaptive::Delivery::Classes,
+        adaptive::Delivery::Lanes,
+        adaptive::Delivery::Cover,
+    ] {
+        let mut out = Default::default();
+        let request = adaptive::Exchange {
+            plan,
+            predicate: 0,
+            front: &frontier,
+            active: [1, 2],
+            out: &mut out,
+        };
+        Relation::transmit(&bytes, request, &mut work, &mut adaptive::Totals::default()).unwrap();
+        assert_eq!(out, [[(u64::MAX, 1)].into(), [(1, 2)].into()]);
     }
     for access in [
         adaptive::Access::Local,

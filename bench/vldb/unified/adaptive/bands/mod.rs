@@ -1,8 +1,11 @@
 //! Distinct targets per subject band. The only complete edge stream
 //! consists of these targets and their ordered occurrence segments.
 //! An inverse route lists occupied bands, with no local row positions.
+mod assembly;
 mod choice;
 mod inverse;
+mod ordered;
+pub(super) use ordered::{BandCursor, Space};
 mod owners;
 mod pruning;
 mod rectangle;

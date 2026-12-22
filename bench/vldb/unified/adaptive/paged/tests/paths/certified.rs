@@ -1,6 +1,6 @@
 use super::{Archive, Cursor, Expansion, Plan, Proofs, Search, Traffic};
 use crate::{
-    adaptive::{Access, Compression, Policy, Strategy},
+    adaptive::{Access, Compression, Delivery, Policy, Strategy},
     contract::Triple,
     paged::{proved, screened, Estimate, Propagation, Screening},
 };
@@ -28,6 +28,30 @@ fn image(rows: &[Triple], k: usize, screen: Screening) -> Vec<u8> {
 }
 
 fn layers(data: &[u8], roots: &[[u64; 2]], star: bool, mode: Propagation) -> Proofs {
+    let result = execute(data, roots, star, mode, None);
+    for plan in [
+        Delivery::Events,
+        Delivery::Segments,
+        Delivery::Compact,
+        Delivery::Funded,
+        Delivery::Classes,
+        Delivery::Lanes,
+        Delivery::Cover,
+    ] {
+        let direct = execute(data, roots, star, mode, Some(plan));
+        compare(&result, &direct);
+        compare(&direct, &result);
+    }
+    result
+}
+
+fn execute(
+    data: &[u8],
+    roots: &[[u64; 2]],
+    star: bool,
+    mode: Propagation,
+    delivery: Option<Delivery>,
+) -> Proofs {
     let request = Search {
         access: Access::Local,
         predicate: 7,
@@ -37,7 +61,7 @@ fn layers(data: &[u8], roots: &[[u64; 2]], star: bool, mode: Propagation) -> Pro
     };
     let mut t = Traffic::default();
     let mut archive = Archive::open(Cursor::new(data), &mut t).unwrap();
-    proved(&mut archive, request, roots, mode, &mut t).unwrap()
+    proved(&mut archive, request, roots, mode, delivery, &mut t).unwrap()
 }
 
 fn compare(before: &Proofs, after: &Proofs) {

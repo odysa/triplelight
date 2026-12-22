@@ -13,6 +13,8 @@ mod permutations;
 mod scan_meter;
 #[path = "diagnostics/source.rs"]
 mod stream_meter;
+#[path = "diagnostics/broad.rs"]
+mod sweep_meter;
 use adaptive::{Policy, Relation, Strategy};
 use contract::{Index, Triple, Work, ORDERS};
 use operations::{aggregate, contains, forward, neighbors, predicates, reverse, scan, triangles};
@@ -499,8 +501,14 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let data = args.next().unwrap();
     let arm = args.next().unwrap();
+    if let Some(mode) = arm.strip_prefix("sweep_") {
+        sweep_meter::run(&data, mode, args).unwrap();
+        return;
+    }
     if matches!(
-        arm.as_str(),
+        arm.split_once('+')
+            .filter(|(base, _)| base.starts_with("reach_"))
+            .map_or(arm.as_str(), |(base, _)| base),
         "reach_neighbors"
             | "reach_reject"
             | "reach_occupied"
