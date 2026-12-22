@@ -66,7 +66,9 @@ fn compare(mut rows: Vec<Triple>) -> bool {
     let mut sorted = rows.clone();
     sorted.dedup();
     let n = sorted.len();
-    let plan = Builder::new(n, usize::MAX).unwrap();
+    let mut plan = Builder::new(n, usize::MAX).unwrap();
+    // This control compares byte for byte with the classic ternary writer.
+    plan.terminal = None;
     let grant = plan.array_bytes().into_iter().max().unwrap();
     let mut stamp = None;
     let mut bill = None;
@@ -306,3 +308,5 @@ fn adaptive_support_streams_retain_the_classic_projection_bytes() {
     }
     compare(rows);
 }
+
+mod terminal;

@@ -106,7 +106,7 @@ impl Relation {
         let shape = if budget == 0 && quotient.is_none() && chain == "off" {
             Shape {
                 forest: forest.as_deref(),
-                axis: Orientation::requested(),
+                axis: Orientation::requested(forest.is_none() && input.len() <= O_LIMIT),
             }
         } else {
             Shape::default()
@@ -257,6 +257,7 @@ impl Relation {
                     | Orientation::BranchPrice
                     | Orientation::BranchDepth(_)
                     | Orientation::Ternary(_)
+                    | Orientation::Terminal(_)
             ) {
             pivot.and_then(|mode| Fold::requested(mode, m, sigma, labels.iter().map(|p| p.value())))
         } else {
@@ -330,7 +331,7 @@ impl Relation {
         if self.forest.is_none()
             && self.terminals.is_none()
             && self.quotients.is_none()
-            && (self.bands.flat().is_some() || self.bands.is_forked())
+            && (self.bands.flat().is_some() || self.bands.is_forked() || self.bands.is_clipped())
         {
             let alphabet = self
                 .predicates

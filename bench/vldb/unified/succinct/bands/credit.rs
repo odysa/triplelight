@@ -21,11 +21,13 @@ pub(in super::super) enum WindowMode {
     Ranked,
     Prepaid,
     Refund,
+    // Only the unsplit root path can attribute every scalar row.
+    Observed,
 }
 
 impl WindowMode {
     pub(super) fn accounts(self) -> bool {
-        matches!(self, Self::Prepaid | Self::Refund)
+        matches!(self, Self::Prepaid | Self::Refund | Self::Observed)
     }
 }
 
@@ -115,7 +117,7 @@ pub(super) struct Credit {
     served: usize,
     skip: usize,
     expense: u64,
-    recovered: u64,
+    rebate: u64,
     seen: usize,
     retry: usize,
     pending: bool,
@@ -146,7 +148,7 @@ impl Credit {
                 served: 0,
                 skip: 0,
                 expense: 0,
-                recovered: 0,
+                rebate: 0,
                 seen: 0,
                 retry: 0,
                 pending: false,
@@ -206,7 +208,7 @@ impl Credit {
         self.served = 0;
         self.skip = 0;
         self.expense = 0;
-        self.recovered = 0;
+        self.rebate = 0;
         self.seen = 0;
         self.retry = 0;
         self.pending = false;
@@ -241,7 +243,7 @@ impl Credit {
         let bits = width(objects);
         let floor = index.scalar_floor(bits);
         let total = if self.mode == WindowMode::Ranked || self.mode.accounts() {
-            self.served as u64 * floor / 4 + self.recovered
+            self.served as u64 * floor / 4 + self.rebate
         } else {
             u64::MAX
         };
@@ -320,14 +322,15 @@ impl Credit {
         self.seen += 1;
         let loaded = !self.packet.empty();
         let unit = index.scalar_floor(width(objects.end));
+        let prior = self.served;
         let mut visit = |o, w: &mut Work| {
             let Some(more) = emit(o, w) else {
                 return false;
             };
             self.served += 1;
             space.count.lower += unit;
-            if loaded && self.mode == WindowMode::Refund {
-                self.recovered += unit;
+            if loaded && matches!(self.mode, WindowMode::Refund | WindowMode::Observed) {
+                self.rebate += unit;
                 space.count.recovered += unit;
             }
             space.count.delivered += 1;
@@ -335,7 +338,30 @@ impl Credit {
             more
         };
         if !loaded {
-            return index.row(index.axis().group(row, w), objects.clone(), w, &mut visit);
+            if self.mode != WindowMode::Observed {
+                return index.row(index.axis().group(row, w), objects.clone(), w, &mut visit);
+            }
+            // Only the scalar walk for this row is guaranteed on the
+            // unsplit control. Never bank planning, callback or dictionary
+            // reads. An interrupted walk gets credit only up to the stop.
+            let start = w.read_bytes;
+            let mut outside = 0;
+            let range = index.axis().group(row, w);
+            let more = index.row(range, objects.clone(), w, &mut |o, w| {
+                let before = w.read_bytes;
+                let send = visit(o, w);
+                outside += w.read_bytes - before;
+                send
+            });
+            let paid = w.read_bytes - start - outside;
+            let basic = (self.served - prior) as u64 * unit;
+            debug_assert!(paid >= basic);
+            let surplus = paid.saturating_sub(basic);
+            // Keep the same slot size. The meter distinguishes the
+            // measured scalar top-up from loaded-plane reimbursements.
+            self.rebate += surplus / 4;
+            space.count.lower += surplus;
+            return more;
         }
         let more = self.packet.group().all(|o| visit(o, w));
         if self.packet.empty() {

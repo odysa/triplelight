@@ -51,10 +51,16 @@ impl Write for Compare {
 }
 
 fn write_receipt(mode: &str, receipt: Receipt, bounds: [u64; 3], grant: u64) {
-    let inventory = receipt
+    let mut inventory = receipt
         .inventory
         .map(|cost| format!(",\"inventory\":{cost}"))
         .unwrap_or_default();
+    if receipt.singleton {
+        inventory.push_str(",\"singleton\":true");
+    }
+    if receipt.clipped {
+        inventory.push_str(",\"clipped\":true");
+    }
     let size = receipt.size;
     let total = size.payload + size.navigation + size.replicas + size.framing;
     println!(

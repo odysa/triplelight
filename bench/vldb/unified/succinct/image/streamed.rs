@@ -328,3 +328,133 @@ fn reject_shifted_gaps_crossing_group_cuts_even_with_a_valid_checksum() {
         }
     }
 }
+
+#[test]
+fn clipped_prefix_recovers_its_interval_and_rejects_malformed_metadata() {
+    let clipped = u64::from_le_bytes(*CLIPPED);
+    let flat = u64::from_le_bytes(*MAGIC);
+    let sample = 1 | (1 << 10) | (1 << 20);
+    // A single row with labels 0,1,2. q is 0,0,1. The first two
+    // labels alone supply the final digit.
+    let good = [
+        clipped, flat, 3, 1, 1, 1, 0, 1, 1, 0, 1, 3, 0, 1, sample, 0, 1, sample, 4, sample, 2,
+        sample,
+    ];
+    let index = framed(&good).unwrap();
+    assert_eq!(index.count([0, 1, 2], &[], &mut Work::default()), 3);
+    for (at, value) in [
+        (1, clipped),
+        (1, u64::from_le_bytes(*FOREST)),
+        (1, u64::from_le_bytes(*FORKS)),
+        (2, u64::MAX),
+        (3, 4),
+        (11, 2),
+        (11, 4),
+        (15, u64::MAX),
+        (15, 2),
+        (15, 1),
+        (16, 2),
+        (17, 0),
+        (18, 8),
+        (19, 0),
+        (20, 4),
+        (21, 0),
+    ] {
+        let mut changed = good;
+        changed[at] = value;
+        assert!(framed(&changed).is_err(), "slot {at}: {value}");
+    }
+    for n in 0..good.len() {
+        assert!(framed(&good[..n]).is_err());
+    }
+    let mut extra = good.to_vec();
+    extra.push(0);
+    assert!(framed(&extra).is_err());
+}
+
+#[test]
+fn composed_image_validates_the_outer_domain_and_the_terminal_residue_interval() {
+    use super::super::bands::Terminal;
+    let rows: Vec<_> = (0..130).map(|x| [0, 0, x]).collect();
+    let data = encoded(&rows, Orientation::Terminal(Terminal::Project));
+    let mut words: Vec<_> = data
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .copied()
+        .map(u64::from_le_bytes)
+        .collect();
+    words.pop();
+    assert_eq!(words[0], u64::from_le_bytes(*COMPOSED));
+    assert_eq!(words[11], 130);
+    assert_eq!(&words[15..18], &[1, 0, 0]);
+    assert!(framed(&words).is_ok());
+    // Adjacent alphabet sizes 129 and 130 have identical local radix 65.
+    // A decoder looking only at complete low labels accepts the forbidden
+    // highest ordinal in the second bucket.
+    for (at, value) in [
+        (0, u64::from_le_bytes(*FORKS)),
+        (0, u64::from_le_bytes(*CLIPPED)),
+        (1, u64::from_le_bytes(*COMPOSED)),
+        (11, 129),
+        (11, 128),
+        (15, 0),
+        (15, 2),
+        (15, u64::MAX),
+        (16, 8),
+        (17, 64),
+        (17, u64::MAX),
+        (18, 0),
+    ] {
+        let mut changed = words.clone();
+        changed[at] = value;
+        assert!(framed(&changed).is_err(), "slot {at}: {value}");
+    }
+    for end in 0..words.len() {
+        assert!(framed(&words[..end]).is_err());
+    }
+}
+
+#[test]
+fn singleton_images_require_complete_packet_coverage_even_with_a_valid_checksum() {
+    use super::super::bands::Terminal;
+    let rows: Vec<_> = (0..1025).map(|i| [i, 0, i]).collect();
+    let bytes = encoded(&rows, Orientation::Terminal(Terminal::Singleton));
+    let mut words: Vec<_> = bytes
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .copied()
+        .map(u64::from_le_bytes)
+        .collect();
+    words.pop();
+    assert_eq!(words[0], u64::from_le_bytes(*SINGLETON));
+    assert_eq!(words[1], u64::from_le_bytes(*MAGIC));
+    assert!(framed(&words).is_ok());
+    let cut = 13 + 17 + 3;
+    assert_eq!(words[cut], 0);
+    for (at, value) in [
+        (0, u64::from_le_bytes(*COMPOSED)),
+        (0, u64::from_le_bytes(*CLIPPED)),
+        (0, u64::from_le_bytes(*FORKS)),
+        (cut, 2),
+        (cut, u64::MAX),
+        (cut + 1, u64::MAX),
+    ] {
+        let mut changed = words.clone();
+        changed[at] = value;
+        assert!(framed(&changed).is_err(), "slot {at}: {value}");
+    }
+    let mixed: Vec<_> = (0..130).map(|x| [0, 0, x]).collect();
+    let bytes = encoded(&mixed, Orientation::Terminal(Terminal::Project));
+    let mut words: Vec<_> = bytes
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .copied()
+        .map(u64::from_le_bytes)
+        .collect();
+    words.pop();
+    words[0] = u64::from_le_bytes(*SINGLETON);
+    assert!(framed(&words).is_err());
+}

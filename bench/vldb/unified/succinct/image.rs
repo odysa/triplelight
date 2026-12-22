@@ -1,12 +1,15 @@
 //! The research image is little-endian. A final checksum detects accidental
 //! truncation/corruption. Images from untrusted sources are outside this API.
 use super::alphabet::Alphabet;
-use super::bands::Moved;
+use super::bands::{Moved, StreamKind};
 use super::bits::{Fold, SupportRanks};
 use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Terminals};
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const SINGLETON: &[u8; 8] = b"TLSUCC24";
+const COMPOSED: &[u8; 8] = b"TLSUCC23";
+const CLIPPED: &[u8; 8] = b"TLSUCC22";
 const MULTI: &[u8; 8] = b"TLSUCC21";
 const FOLDED: &[u8; 8] = b"TLSUCC20";
 const SPARSE: &[u8; 8] = b"TLSUCC19";
@@ -57,13 +60,17 @@ impl<'a> Encoder<'a> {
         out: &'a mut dyn Write,
         n: usize,
         m: usize,
-        projected: bool,
+        shape: StreamKind,
         ranks: SupportRanks,
         fold: Option<Fold>,
     ) -> io::Result<Self> {
         let mut writer = Self::begin(Some(out));
-        if projected {
-            writer.header(&[u64::from_le_bytes(*FORKS)])?;
+        match shape {
+            StreamKind::Singleton => writer.header(&[u64::from_le_bytes(*SINGLETON)])?,
+            StreamKind::Composed => writer.header(&[u64::from_le_bytes(*COMPOSED)])?,
+            StreamKind::Projected => writer.header(&[u64::from_le_bytes(*FORKS)])?,
+            StreamKind::Clipped => writer.header(&[u64::from_le_bytes(*CLIPPED)])?,
+            StreamKind::Flat => (),
         }
         writer.dimensions(MAGIC, n, m, ranks, fold)?;
         Ok(writer)
@@ -185,6 +192,12 @@ impl Relation {
                 Moved::Planes => PLANES,
             };
             writer.header(&[u64::from_le_bytes(*tag)])?;
+        } else if self.bands.is_singleton() {
+            writer.header(&[u64::from_le_bytes(*SINGLETON)])?;
+        } else if self.bands.is_forked() && self.bands.is_clipped() {
+            writer.header(&[u64::from_le_bytes(*COMPOSED)])?;
+        } else if self.bands.is_clipped() {
+            writer.header(&[u64::from_le_bytes(*CLIPPED)])?;
         } else if self.bands.is_forked() {
             writer.header(&[u64::from_le_bytes(*FORKS)])?;
         } else if self.bands.is_paired() {
@@ -261,8 +274,11 @@ impl Relation {
         let mut magic = reader.word()?.to_le_bytes();
         let objects = &magic == OBJECTS;
         let paired = &magic == PAIRED;
-        let forks = &magic == FORKS;
-        if streamed && !forks && !matches!(&magic, MAGIC | SPARSE | FOLDED | MULTI) {
+        let singleton = &magic == SINGLETON;
+        let composed = singleton || &magic == COMPOSED;
+        let forks = composed || &magic == FORKS;
+        let clipped = composed || &magic == CLIPPED;
+        if streamed && !forks && !clipped && !matches!(&magic, MAGIC | SPARSE | FOLDED | MULTI) {
             return Err(malformed());
         }
         let moved = match &magic {
@@ -274,10 +290,13 @@ impl Relation {
             _ => None,
         };
         let detached = moved.is_some();
-        if objects || paired || forks || detached {
+        if objects || paired || forks || clipped || detached {
             magic = reader.word()?.to_le_bytes();
+            if clipped && !matches!(&magic, MAGIC | SPARSE | FOLDED | MULTI) {
+                return Err(malformed());
+            }
             if !(matches!(&magic, MAGIC | FOREST)
-                || (forks && matches!(&magic, SPARSE | FOLDED | MULTI)))
+                || ((forks || clipped) && matches!(&magic, SPARSE | FOLDED | MULTI)))
                 || (streamed && &magic == FOREST)
             {
                 return Err(malformed());
@@ -358,7 +377,16 @@ impl Relation {
         let bands = if let Some(mode) = moved {
             Bands::decode_isolated(&mut reader, n, m, domain[2].len(), mode)?
         } else if forks {
-            Bands::decode_tree(&mut reader, n, m, domain[2].len())?
+            let kind = if singleton {
+                StreamKind::Singleton
+            } else if composed {
+                StreamKind::Composed
+            } else {
+                StreamKind::Projected
+            };
+            Bands::decode_tree(&mut reader, n, m, domain[2].len(), kind)?
+        } else if clipped {
+            Bands::decode_clip(&mut reader, n, m, domain[2].len(), false)?
         } else if paired {
             Bands::decode_pair(&mut reader, n, m, domain[2].len())?
         } else if objects {

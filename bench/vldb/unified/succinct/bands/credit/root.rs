@@ -39,7 +39,7 @@ impl Bands {
         if slots > 1 << 16
             || objects > 1 << 31
             || self.edges() > u32::MAX as usize
-            || !(self.flat().is_some() || self.is_forked())
+            || !(self.flat().is_some() || self.is_forked() || self.is_clipped())
             || !(mode.accounts() || mode == WindowMode::Off)
         {
             return None;
@@ -50,6 +50,10 @@ impl Bands {
             space: Space::new(words),
             mode: if self.scalar_floor(width(domain)) == 0 {
                 WindowMode::Off
+            } else if mode == WindowMode::Refund
+                && std::env::var("TL_SUCCINCT_ROOT_CREDIT").as_deref() == Ok("observe")
+            {
+                WindowMode::Observed
             } else {
                 mode
             },

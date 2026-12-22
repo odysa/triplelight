@@ -36,36 +36,50 @@ impl Projection<'_> {
                 w.buffered += rows.len() as u64;
                 return rows.len();
             }
-            let edges = self.packets.expand(rows.clone(), w);
+            let edges = self.axis().expand(rows.clone(), w);
             let n = edges.len();
-            self.suffix.decode_window(
-                edges.clone(),
-                remaining,
-                base,
-                &mut out[..n],
-                &mut tmp[..n],
-                w,
-            );
-            self.packets.runs(edges, w, |relative, _| {
-                out[relative.start] |= FIRST;
-                true
-            });
+            if let Some(clip) = self.clip() {
+                clip.gather(edges.clone(), &mut out[..n], &mut tmp[..n], w);
+                for x in &mut out[..n] {
+                    *x += base;
+                }
+                w.buffered += n as u64;
+            } else {
+                self.suffix.decode_window(
+                    edges.clone(),
+                    remaining,
+                    base,
+                    &mut out[..n],
+                    &mut tmp[..n],
+                    w,
+                );
+            }
+            if self.packets.len() == 0 {
+                for code in &mut out[..n] {
+                    *code |= FIRST;
+                }
+            } else {
+                self.packets.runs(edges, w, |relative, _| {
+                    out[relative.start] |= FIRST;
+                    true
+                });
+            }
             w.buffered += rows.len() as u64;
             return n;
         };
         let left = level.child(&rows, false, w);
         let right = level.child(&rows, true, w);
-        let bit = 1 << (self.tree.levels.len() + self.tree.suffix - depth - 1);
+        let bit = (self.unit() << (self.tree.levels.len() - depth - 1)) as u32;
         if right.is_empty() {
             return self.gather((depth + 1, base), left, out, tmp, w);
         }
         if left.is_empty() {
-            return self.gather((depth + 1, base | bit), right, out, tmp, w);
+            return self.gather((depth + 1, base + bit), right, out, tmp, w);
         }
         let mid = self.gather((depth + 1, base), left, tmp, out, w);
         let size = mid
             + self.gather(
-                (depth + 1, base | bit),
+                (depth + 1, base + bit),
                 right,
                 &mut tmp[mid..],
                 &mut out[mid..],
@@ -170,13 +184,17 @@ impl Projection<'_> {
             let n = if self.tree.suffix == 0 {
                 rows.len()
             } else {
-                self.packets.expand(rows, w).len()
+                self.axis().expand(rows, w).len()
             };
             return (n <= cap).then(|| {
                 (
                     n,
                     if PREPAY {
-                        low_bound(n, self.tree.suffix)
+                        if self.tree.composed() {
+                            low_bound(n, self.tree.suffix - 1) + 8 * n as u64
+                        } else {
+                            low_bound(n, self.tree.suffix)
+                        }
                     } else {
                         0
                     },
@@ -231,7 +249,25 @@ impl Bands {
     /// Each scalar suffix route must read its data word and directory
     /// sample at each level. High projection levels provide no credit.
     pub(in super::super) fn scalar_floor(&self, bits: usize) -> u64 {
-        self.tree().map_or(bits, |tree| tree.suffix) as u64 * 16
+        if let Some(clip) = self.clip() {
+            // Singleton prefixes avoid the terminal word entirely.
+            return if clip.gathers() {
+                (bits - 1) as u64 * 16
+            } else {
+                0
+            };
+        }
+        if let Some(tree) = self.branch() {
+            if let Some(clip) = tree.clip() {
+                return if clip.gathers() {
+                    (tree.tree.suffix - 1) as u64 * 16
+                } else {
+                    0
+                };
+            }
+            return tree.tree.suffix as u64 * 16;
+        }
+        bits as u64 * 16
     }
 
     /// Both arguments use logical PS group ordinals. A flat matrix
@@ -250,6 +286,9 @@ impl Bands {
         let first = rows.start;
         let mut groups = rows.len().min(capacity);
         if let Some(tree) = self.branch() {
+            if tree.clip().is_some_and(|clip| !clip.gathers()) {
+                return None;
+            }
             while groups != 0 && affordable(w, ceiling) {
                 rows.end = first + groups;
                 let start = w.read_bytes;
@@ -264,7 +303,9 @@ impl Bands {
             }
             return None;
         }
-        self.flat()?;
+        if !self.clip().is_some_and(|c| c.gathers()) {
+            self.flat()?;
+        }
         if groups == 0 {
             return None;
         }
@@ -279,7 +320,12 @@ impl Bands {
         }
         let n = self.starts.cut(rows.end, w) - first_edge;
         let guard = if PREPAY {
-            low_bound(n, bits) + (w.read_bytes - start)
+            let labels = if self.is_clipped() {
+                low_bound(n, bits - 1) + 8 * n as u64
+            } else {
+                low_bound(n, bits)
+            };
+            labels + (w.read_bytes - start)
         } else {
             0
         };
@@ -300,9 +346,13 @@ impl Bands {
             debug_assert_eq!(used, n);
         } else {
             let range = self.starts.expand(rows.clone(), w);
-            self.flat()
-                .unwrap()
-                .decode_window(range.clone(), bits, 0, &mut codes, &mut tmp, w);
+            if let Some(clip) = self.clip() {
+                clip.gather(range.clone(), &mut codes, &mut tmp, w)
+            } else {
+                self.flat()
+                    .unwrap()
+                    .decode_window(range.clone(), bits, 0, &mut codes, &mut tmp, w);
+            }
             self.starts.runs(range, w, |r, _| {
                 codes[r.start] |= FIRST;
                 true

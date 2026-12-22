@@ -6418,3 +6418,596 @@ python3 -B bind_check.py --panel binding --graph drain
 python3 -B bind_check.py --panel reserve --graph drain
 python3 -B -m unittest test_bind_check
 ```
+
+## A80 shorten the final object digit in physical order
+
+A77 clips a predicate matrix that is partitioned from the least
+significant digit. In the object matrix the most significant digit
+comes first, so numeric intervals in a prefix alphabet can be
+scattered across the final plane. A80 chooses pairs whose **reversed
+prefix residues** are consecutive. This permits one compact final
+plane and preserves numeric traversal without an object-sized map.
+
+```text
+Before   PS rows -> b stable full MSD planes -> terminal ordinal
+
+After    PS rows -> b−1 stable full MSD planes -> prefix ordinal
+                                                |         |
+                                           singleton    pair
+                                                |         |
+                                                |   local final digit
+                                                +-----> terminal ordinal
+```
+
+Let `O` be the object alphabet, `b=ceil(log₂ O)`, `K=2^(b−1)`
+and `C=min(K,64)`. The candidate requires `O≥3` and
+`R=ceil((O−K)/(K/C))<C`. For each block of `C+R` adjacent labels,
+emit `C` ordered prefixes. A prefix with local number `i` receives
+two consecutive labels exactly when the reversal of its `log₂ C`
+bits falls in `[t,t+R)`. The others receive one. The last block can
+end early. At most `K` high prefixes are needed. Store transformed
+digits `(q,bit)` with the first of a pair or a singleton receiving
+bit zero. Lexicographic order is preserved and every label maps to
+one distinct code. For direct translation, a 128-bit mask of
+first-label positions maps a local ordinal to its prefix by popcount.
+A 64-bit mask of paired prefixes maps a prefix back to the first
+local ordinal. Both are derived from `O,t`.
+
+### Why just one interval works
+
+After the high planes have been stably partitioned, the leading
+sort key is the reversal of the low `log₂ C` prefix bits. All
+positions with the optional digit therefore lie in one contiguous
+interval. The two bounding positions are recoverable from at most
+six rank operations each. Start at coordinate zero and follow the
+corresponding low-bit residue through the last `log₂ C` high
+planes. Skipping the earlier planes is valid because all their
+positions are still present before those final partitions.
+
+Partition only this interval by the optional digit. Outside the
+interval every terminal position is fixed. Within it, ordinary
+rank and select in local coordinates give both directions. For
+ordered expansion apply the original high-digit traversal and split
+each paired leaf by one local rank interval. Intersection now
+retains the full high-prefix spans on both sides. Each prefix
+contributes one or two possible matches, found by intersecting the
+presence of each digit. This also handles two adjacent objects in
+one PS row. Reverse ownership inverts the optional local partition
+first. No query constructs another relation.
+
+### Exact minimization in this family
+
+A histogram of edge frequencies modulo `C+R` suffices to price
+every `t`. Let `H_t` be the weight of the paired residues. Including
+the PS row bitmap, new magic and a word for `t`, the exact object
+charge is `b V(n) + V(H_t) + 16` with the A63 vector cost.
+Minimizing `H_t` minimizes bytes by monotonicity. The price policy
+uses an existing ternary or flat candidate on ties. Work is
+`O(n+C²)` beyond ordinary construction for pricing, remapping,
+and shifting the final payload in place. The last plane is built
+in full before trimming, so construction admission remains based on
+the original full cost. At most 128 histogram counters and a few
+machine words of resident codebook state fit the previous metadata
+allowance. Reopening reads only the compact final plane. The standard
+framing and sample checks also reject an unsupported tag, invalid
+last prefix, set padding or a nonexistent final member.
+
+`TL_SUCCINCT_TERMINAL=price` activates the candidate on the stream
+builder or on an ordinary unsigned `TL_SUCCINCT_AXIS=ternary-price`
+build without a forest. `force` chooses the lightest legal interval
+even on a byte loss. `first` and `last` are fixed-placement controls.
+Unsupported shapes leave the prior construction in place. The image
+magic is `TLSUCC22`, followed by the existing support descriptor and
+data. The object body stores `t`, row starts, high matrix and final
+plane. In this revision clipped images support all six orders and
+the direct A79 source cursors. Object-window gathering and bulk
+transport decline the new shape. Their fallback costs matter.
+
+### A finite worst-case certificate
+
+For `2²⁸<O≤305,877,616` the period is 64 and `1≤R≤9`. For each R
+enumerate the legal windows. Count how many times each local label
+in the block belongs to a pair, using the position of the label
+**after** inserting the extra members. For R=9, the maximum is
+18 among 56 windows. For each smaller R the fraction is no larger.
+This finite arithmetic check runs in the Rust tests. Every edge
+therefore participates in at most `9/28` of the windows. By summing
+over edges and averaging, the lightest interval contains at most
+`floor(9n/28)` edges under any frequency distribution.
+
+For `n=1,253,567,798` this bounds the final plane at 402,932,506
+positions. Relative to `30V(n)` the object ceiling falls by at least
+119,620,568 bytes including the extra header. At `O≤2²⁸` the prior
+flat shape already saves one entire plane. Under the A75 support
+and census assumptions the **conditional image ceiling** becomes
+8,597,784,792 bytes, or 11,683,962,214 with the same dictionary and
+manifest allowance. The actual graph can have much cheaper ternary
+projections. This arithmetic does not imply that a measured image
+will shrink at all.
+
+Reversed wavelet codes, alphabetic variable lengths and rank/select
+navigation are established. See the prior-work discussion at A75.
+The narrower experimental question is how much capacity a repeated
+alphabetic block can recover subject to a single addressable terminal
+interval, constant-size translation and a distribution-free bound.
+
+### A80 structural results and a window regression
+
+Source `58eb8346ac72402ede15d461729099ef6447b929` builds both
+workers. The independent checker constructs sorted PSO, counts
+occupied high prefixes and right children for the A47 alternative,
+and re-encodes every clipped body from the block mapping, alongside
+the unchanged SP section and checksum. Forty image receipts include
+first, last, force, price and disabled settings on eight graphs.
+Identical images reuse the first visit trace. The checker validated
+11,088 prefix visits. The source uses A77 multi with sampled support,
+A76 carry, A78 both, and A79b reserve. All amounts are bytes.
+
+| Graph | Prior image | Force | Price | Active under force |
+|---|---:|---:|---:|---:|
+| Ontology | 181,080 | 174,216 | 174,216 | 3,707 |
+| Citations | 598,680 | 784,344 | 598,680 | 204,576 |
+| Thin | 43,464 | 42,856 | 42,856 | 5,050 |
+| Pairs | 41,624 | 42,552 | 41,624 | 5,050 |
+| Skew | 114,736 | 114,008 | 114,008 | 5,050 |
+| Dense | 3,864 | 54,440 | 3,864 | 10,112 |
+| Tiny | 168 | 184 | 168 | 2 |
+| Power | 16,264 | unavailable | 16,264 | — |
+
+Thin and pairs have the same object frequencies and identical
+clipped plane sizes. Their PS row groupings change the A47 cost
+and reverse the choice. A fixed first interval on skew needs
+116,352 bytes. Choosing the lightest interval turns this increase
+into a 728-byte saving.
+
+Of 147 dependent seeded limits with object windows off, price
+reduces nominal reads in 60 and ties the rest. For example on thin,
+full PSO drops from 23,027,808 to 6,317,616 bytes. This comparison
+also changes from A47 projected navigation to direct navigation.
+With refund windows enabled, price wins 54, ties 87 and loses six,
+all on ontology. First-principles diagnosis points to the absent
+gather path. Full PSO with windows off falls from 38,374,520 to
+32,175,024. Against the windowed control, the same 32,175,024 is
+a **3.37× regression** from 9,547,912. A smaller image does not
+justify enabling the new format. Forced clipping on the dense
+fixture pays 3.80× at the 128-row SPO prefix even with windows off.
+
+Use the A75 worker build instructions at the source pin above.
+Receipts are in `results/terminal-a80`. Only ontology and citations
+are real training graphs. No cold/warm timing is inferred.
+
+```sh
+for g in ontology citations thin pairs skew dense tiny power
+do
+  python3 -B terminal_check.py --graph "$g" --builder "$TMP/stream" \
+    --driver "$TMP/prefix" --data "$DATA" --output "$TMP/terminal"
+done
+python3 -B terminal_check.py
+python3 -B -m unittest test_terminal_check
+```
+
+## A81 complete the last object bit before inverting a window
+
+The A80 ontology loss arises even though direct ordinal navigation
+is cheaper. The clipped shape was ineligible for the packet kernel.
+A81 supplies the missing terminal operation at the precise point
+where high-prefix inversion has both the prefix and its local
+position available. This removes any need for a second rank walk
+or a permutation buffer.
+
+```text
+A80  one row -> one high-label walk per edge -> conditional digit
+A81  packet -> restricted stable branches -> terminal completion
+                                          -> merge to source order
+```
+
+`TL_SUCCINCT_TERMINAL_GATHER=direct` inspects a bit only on a
+paired prefix. The `carry` arm retains the last terminal word and
+its index for the life of that packet. All other settings use the
+A80 path. For a fixed packet, each high-symbol terminal address
+is already known. Carry reads at most the words direct would
+inspect, with no speculative read. Every completed label is merged
+back through the original high partitions using the same two packet
+buffers. The carry is two machine words on the stack and is covered
+by existing stack allowances.
+
+For `b` object bits the direct scalar walk buys a data word and
+directory word on each of `b−1` planes. Singleton prefixes buy no
+extra word. Use `16(b−1)` bytes as the only guaranteed scalar saving.
+The upper bound for a packet of `a` edges is A68's ordinary
+`low_bound(a,b−1) + 8a` plus the existing two group cuts. A
+nonempty high-prefix leaf or small direct subproblem inspects
+at most one optional word per edge. High packets obey the existing
+proof on ordinary dense rank. The consumed and speculative balances
+are otherwise unchanged. The same-image quarter-overhead guarantee
+follows. An earlier packet that saves work can allow a later packet
+to be admitted, so packetwise dominance need not imply prefixwise
+dominance over direct gathering.
+
+### Recovery and independent flat control
+
+The `results/gather-a81` archive pins the same A80 stream builder
+and A81 prefix comparator `82aceb51fe95772c1d8a5cde606c5f4f721d8220`.
+The clipped builder hashes are checked against A80 force. For each
+of the seven clippable graphs a separate Python writer replaces
+the complete object section with ordinary unprojected MSD planes
+and recomputes the checksum. That image is a read control, with no
+ingestion comparison. The checker validates 10,836 visits including
+all off rows against A80.
+
+| Full seeded/refund reads | A47 prior | A80 clipped | A81 direct | A81 carry | Plain MSD |
+|---|---:|---:|---:|---:|---:|
+| Ontology SPO | 11,383,584 | 31,864,464 | 10,575,856 | 10,560,656 | 10,707,584 |
+| Ontology PSO | 9,547,912 | 32,175,024 | 9,162,432 | 9,145,136 | 8,992,920 |
+| Citations PSO | 55,809,464 | 123,215,576 | 28,417,376 | 27,097,656 | 28,555,440 |
+| Thin PSO | 23,027,808 | 6,317,616 | 1,167,712 | 1,148,400 | 1,415,144 |
+| Skew PSO | 47,336,664 | 14,029,144 | 2,667,360 | 2,647,664 | 2,917,000 |
+
+On ontology, both complete orders now save nominal reads against
+the previous space-selected layout. Plain MSD still wins full PSO
+by 152,216 bytes. At the 1,024-answer ontology PSO stop, carry
+spends 402,960 compared with 395,208 for A80. Counting all 129
+dependent seeded/refund limits, carry wins 41 and loses six
+against A80, wins 42 and ties 87 against direct, and wins 118 and
+loses eleven against plain MSD. The largest loss to plain MSD is
+5.76% at 16,384 ontology SPO. Forced clipping improves full
+citations PSO reads but expands its object storage. Keeping the
+byte gate would select the original layout for citations. Applying
+the gate to the archived carry results across this panel gives
+60 wins, 69 ties and zero losses against A47 at these limits.
+This is a replay of the deterministic size rule over trained
+fixtures, without a claim about unseen graphs, latency or throughput.
+
+```sh
+for g in ontology citations thin pairs skew dense tiny
+do
+  python3 -B gather_check.py --graph "$g" --builder "$TMP/stream" \
+    --driver "$TMP/prefix" --data "$DATA" --output "$TMP/gather"
+done
+python3 -B gather_check.py
+python3 -B -m unittest test_gather_check
+```
+
+## A82. Projected source rows with a clipped object suffix
+
+A80 makes one global choice between projecting sorted PS rows
+and clipping a low plane of the object matrix. Citations has
+many multi-object rows. Its preferred shape projects several
+levels, making the extra bits of forced unprojected labels
+too expensive. The next question is whether both savings
+can hold on one image.
+
+```text
+A80  choose one  ┌─ projected rows ─ ordinary low matrix
+                 └─ flat rows ────── clipped low matrix
+
+A82  PS rows ─ projected active rows ─ clipped low matrix
+           exact high groups             one shared terminal interval
+```
+
+### Separation of prices and reconstruction
+
+Let a clipping book of period `C=64` and `R` paired prefixes
+use `C+R` labels per block. Restrict the high row projection to
+`1 ≤ d ≤ b−7`, where `b` is the object width. Each high bucket
+then has capacity `U=(64+R)·2^(b−7−d)` labels. For raw label `x`
+the high projected code is `floor(x/U)` for **every** interval
+offset `t`. Indeed each bucket contains an integral number of
+complete blocks, except for a possible final partial block,
+and the encoding of each complete block spans 128 digit slots.
+The low code equals the same book applied to `x mod U`.
+The partial bucket requires no extra table. Every low label
+occurs at least in the first bucket since `U≤2^(b−1)<O`.
+
+Projection preserves one active row per occupied high bucket
+of an original PS row. Stable high partitions permute whole
+packets while keeping their contents in order. The low matrix
+therefore inverts into the original ordered lists with the
+ordinary projected row merge and an additive bucket base.
+In a reverse lookup, resolve the low occurrence to its packet
+and reverse the projected row ranks exactly once. Low clipped
+intersection and range traversal use bucket-local raw bounds,
+with the bucket base added on output. Every edge still
+has one terminal occurrence. All six orders share the same
+PS incidence and the same object packet collection.
+
+Changing `t` affects low pair membership only. Each eligible depth
+retains the same terminal mass `H(t)` because no edge is removed.
+Every terminal interval is contiguous in low matrix order since
+the six residue bits remain present. If `T(d)` is A47's ternary
+projection charge on the monotone encoded digits, then the mixed
+charge is
+
+```text
+T(d) − V(n) + V(H(t)) + 8.
+```
+
+This replaces the ordinary last plane and adds a single word
+for `t`. The format `TLSUCC23` replaces the prior outer tag.
+The minimization separates exactly into an independent high
+depth choice and a histogram scan of legal intervals. Two
+projection profiles and the clipping histogram suffice. The
+builder transforms input digits in place after the decision,
+uses ordinary stable high splits and clips only after the last
+split scratch has gone out of scope. The direct reader recovers
+`U`, validates the clipped body, and checks the truncated final
+bucket for any ordinal outside the global alphabet before
+acceptance. The two temporary packet columns and A81 upper
+bound apply at every projected leaf with width `b−d`. Legacy
+all-order bulk kernels for power-of-two bucket bases decline
+this image. Scalar traversal remains available.
+
+`TL_SUCCINCT_TERMINAL=project` forces this family where legal,
+otherwise retaining A47. `compose` admits it only on a strict
+whole-image byte win over the A80 byte policy. Controls and
+defaults retain the previous images. This minimum applies to
+the enumerated code family and depth range.
+
+### Construction bound including forced projection
+
+The A60 array grant still suffices even for `project`. At depth
+one the projected high level costs at most two full planes,
+and the remaining clipped low section at most `b` full planes
+including its delimiter. Thus the forced minimum uses at most
+`(b+2)V(n)≤33V(n)` in planes, since every permitted depth costs
+at least as many header words as depth one. The final low section
+uses at least seven full planes. Before reaching it, the retained
+high levels occupy at most `26V(n)`, leaving ample space for
+A60's six transient split vectors. During low construction
+at most one further complete plane is live before clipping.
+Its old samples are freed before computing the smaller directory,
+and A80 reuses the existing word allocation. The original
+`8n + 38V(n)` object array cap and metadata allowance cover
+both paths. The width count assumes 31 object bits or fewer
+as required by the packed stream builder.
+
+### Independent tied and losing controls
+
+The A82 source `ac10ec34b36422870084f6e675951f28e6f5699a`
+is paired with `results/compose-a82`. The Python reference
+writer reconstructs the entire modified section from explicit
+high packets, bitmaps and stable low-digit partitions. It
+prices the high prefix from the leftmost interval and
+reconstructs using the weighted best interval. All eight
+earlier graphs retain their A80 control digests. Three new
+synthetics use `(x mod a, 0, x)` for `0 ≤ x < 65·256`, with
+`a=65,64,67` for aligned, binary and drift. The fixed object
+alphabet has 256 complete 65-label blocks. The aligned
+schedule makes all high projections split to both children.
+
+| Graph | A80 priced B | Forced A82 B | A82 selected B | A80 reads | Forced A82 reads |
+|---|---:|---:|---:|---:|---:|
+| Aligned | 16,280 | 16,696 | 16,280 | 9,618,432 | 2,036,096 |
+| Binary | 14,976 | 16,688 | 14,976 | 8,282,848 | 2,968,424 |
+| Drift | 16,400 | 17,976 | 16,400 | 9,673,056 | 3,368,808 |
+| Ontology | 174,216 | 174,808 | 174,216 | 9,145,136 | 9,528,432 |
+| Citations | 598,680 | 596,464 | 596,464 | 55,809,464 | 87,327,296 |
+| Dense | 3,864 | 38,608 | 3,864 | 2,043,136 | 1,507,136 |
+
+Reads count the full PSO seeded/refund traversal with A81
+carry and the earlier predicate controls. These are nominal
+encoded accesses. The 44 builds give 9,576 checked visits
+after identical-image reuse. Across 210 dependent seeded/refund
+stops, forced projection wins 84, ties 32 and loses 94. With
+the strict space decision, 189 stops tie and 21 lose. The only
+strict space selection is citations, where a 2,216-byte saving
+costs 56.47% more nominal PSO reads. Both the extra work and
+the missing wins on aligned synthetic data count against the
+byte-only admission policy.
+
+On citations the high cut at seven leaves seven ordinary
+suffix planes and a clipped terminal. The scalar full-order
+control spends 204,522,456 versus 189,608,392 bytes. The
+retained packet count falls from 307,517 to 245,794 edges,
+with seven refused plans versus six. The scalar floor
+credits only 112 bytes per object, far below the observed
+cost on these projected rows. On aligned data every projected
+packet already has one label, yet the forced layout still
+pays for an entire packet boundary vector. These are separate
+opportunities in query scheduling and representation.
+
+```sh
+for g in aligned binary drift ontology citations thin pairs skew dense tiny power
+do
+  python3 -B compose_check.py --graph "$g" --builder "$TMP/stream" \
+    --driver "$TMP/prefix" --data "$DATA" --output "$TMP/compose"
+done
+python3 -B compose_check.py
+python3 -B -m unittest test_compose_check
+```
+
+## A83. Credit for observed scalar row costs
+
+The A82 citations result exposes a limit of assigning every
+retained edge the same scalar lower bound. Direct row projection
+buys child ranks and two delimiter selects, which a suffix-only
+floor omits. A selective head may pay that penalty repeatedly
+before the controller dares to gather a packet.
+
+```text
+A69  direct or packet delivery -> suffix floor -> read allowance
+A83  completed direct row -> exact charged row reads ─┐
+     delivered packet item -> suffix floor ──────────┴─> allowance
+                          └─> refund for avoided inverse labels
+```
+
+Enable `TL_SUCCINCT_ROOT_CREDIT=observe` on the root refund
+controller. Each scalar row checkpoints the encoded-read counter
+after planning but before the group boundary and object walk.
+Subtract every callback's change to that counter, including
+dictionary and owner translation. This gives a certificate of
+the exact charged scalar object work over the visited prefix
+of the row. Only root streams qualify. Each producer reaches
+exactly the same PS ordinals and row boundaries as its no-window
+control. Their scalar row walks are stateless, so earlier packet
+admissions cannot alter this charge. A stop inside the final row
+uses only reads already performed. No replacement scalar walk
+or empirical prediction enters admission.
+
+### Proof under arbitrary interruption
+
+Let `P` be planning and packet read costs, `D` the sum of the
+observed direct object charges on credited rows, and `R` the
+sum of the earlier scalar unit lower bounds over consumed packet
+outputs. Put `L=D+R`. Let `B` denote the nominal read count of the
+same source mode with windows disabled, at the same stop. The
+direct rows and the skipped packet items are disjoint. Every
+consumed loaded item would buy at least its unit bound. This
+gives `R≤L≤B`, including all stops that leave a partially consumed
+packet resident. The only omissions from `D` are conservative,
+such as initial direct rows before controller activation.
+
+For each scalar row, the old reservation credits a quarter
+of its delivered units. Add only a quarter of the excess direct
+charge, rounded down. The old refund is still issued only for
+actually consumed packet outputs. Guard and worst-case gather
+bounds are unchanged. Within each cursor this maintains
+`P ≤ R+L/4` over all planning, loading, consumption and resets.
+Adding over interleaved cursors preserves the inequality. Actual
+work `A` satisfies `A+R ≤ B+P` because a loaded packet replaces
+at least those scalar reads. Thus `4A ≤ 5B`. The proof measures
+nominal accesses to stored words, excluding caches, CPU and
+allocation. It gives no ratio to a different physical layout.
+
+No per-cursor memory is added. The slot accumulates the new
+quarter-excess with the already available reimbursements.
+The public counters still separate total lower bound `L` and
+refund `R`. Early page and tail acquisition still use their
+original conservative checks.
+
+### A83 paired ablation
+
+Builder `ac10ec34b36422870084f6e675951f28e6f5699a` and comparator
+`72f64dc2794d19275703220d1915e312ddb2ed66` checked all 9,576
+visits against the same A82 image digests. Off and prepaid rows
+must equal their earlier receipts in every field. The independent
+audit constrains `D` by the non-source, non-planning and non-loading
+spending and requires `R` to equal the old scalar floor times the
+consumed item count. The first aligned audit incorrectly required
+a rank-specific field on scalar arms. Its traceback is preserved
+with the private checkout prefix removed. The corrected audit
+matches optional rank fields against their exact earlier presence
+and values, using the original unchanged aligned receipt.
+
+| Citations full PSO | A69 refund | A83 observed | A69 loaded items | A83 loaded items |
+|---|---:|---:|---:|---:|
+| Prior projected | 55,809,464 | 48,483,800 | 307,517 | 319,774 |
+| Projected and clipped | 87,327,296 | 41,583,144 | 245,794 | 332,069 |
+
+A83 recovers the A82 full-order loss on citations. The 596,464-byte
+layout now uses 14.2% fewer nominal reads than the 598,680-byte
+layout under the same controller. At 1,024 answers the new
+combination spends 644,160 against 561,616 for the original pair.
+On ontology's selected clipped image full PSO improves from
+9,145,136 to 9,015,888. Full SPO improves from 10,560,656 to
+10,182,496. At 1,024 ontology SPO answers, the same image goes
+from 404,432 to 406,344.
+
+Over the same 210 dependent seeded/refund stops, observation on
+the A82 space-selected image wins 27, ties 179 and loses four,
+with a 6.36% largest regression. Comparing the new combination
+to the A80 byte gate with A81 carry gives 27 wins, 167 ties and
+16 losses. The largest is 14.70% on citations. On forced mixed
+images, observation gives 55 wins, 139 ties and 16 losses.
+Extra credit can admit a packet just before interruption.
+The A83 proof applies relative to the same-image, same-source
+scalar control. These observations alone do not support turning
+on either switch by default.
+
+```sh
+for g in aligned binary drift ontology citations thin pairs skew dense tiny power
+do
+  python3 -B observed_check.py --graph "$g" --builder "$TMP/stream-a82" \
+    --driver "$TMP/prefix-a83" --data "$DATA" --output "$TMP/observed"
+done
+python3 -B observed_check.py
+python3 -B -m unittest test_observed_check test_compose_check test_gather_check
+```
+
+## A84. Derive packet boundaries from projection counts
+
+A clipped suffix ordinarily uses a bit vector marking the
+first edge of each surviving high packet. On aligned A82 every
+packet contains a single label. Neither build nor open needs
+to materialize a boundary vector in that case.
+
+```text
+A82  d high projections -> m active rows -> start bitmap -> low labels
+A84  d high projections -> n active rows ─ identity ──────> low labels
+```
+
+For `n` distinct edges and `m(d)` active rows after depth `d`,
+every active row contains at least one edge and row lengths
+sum to `n`. Thus `m(d)=n` certifies that every length is one.
+Counts already computed by the projection profile decide this
+exactly. If the criterion holds at one depth, it holds at every
+deeper split because each singleton has exactly one nonempty
+child. At every such split the next projected level stores
+one routing plane and one header, replacing a single ordinary
+low plane. The book's final clipped mass is independent of `d`
+by A82. Therefore among eligible depths of the marker-free
+family the first one is optimal, and each extra depth costs
+eight bytes. At depth zero the sole additional word records
+the empty projection. At positive depth the saved charge is
+exactly `V(n)` compared with A82 at that depth.
+
+`TL_SUCCINCT_TERMINAL=singleton` prices this option on top of
+the A82 candidate family. `TLSUCC24` represents the marker-free
+shape, including an optional empty high projection. The reader
+derives the packet count by validating every high level, and
+rejects any disagreement with the edge count. Forward cut and
+reverse owner are identity maps. Packet inversion marks every
+decoded label as a new group. The A82 reserve bound still applies
+because the new arm removes delimiter work. The A60 construction
+grant still covers the transient high split vectors. The count
+certificate avoids retaining, writing, reading and decoding the
+final boundary vector. A positive-depth builder still creates
+the last transient start vector as part of the standard split.
+
+### Marker-free controls and limits
+
+The A84 source `5e14ef0f6ca9b5448285d428799557eee8774249`
+has 14,868 checked visits on the eleven A82 graphs plus
+three controls. Identity gives every object its own subject
+on an 18,689-label alphabet. Straddle identifies the first and
+last subjects of that relation. Offset drops the last three
+labels from aligned. The controller uses the original A69 refund
+to isolate layout effects. Existing graphs must match the
+entire corresponding A82 trace on all previous arms.
+
+| Graph | A82 selected B | Forced projected B | A84 B | A82 reads | Forced projected reads | A84 reads |
+|---|---:|---:|---:|---:|---:|---:|
+| Aligned | 16,280 | 16,696 | 14,352 | 9,618,432 | 2,036,096 | 2,000,896 |
+| Drift | 16,400 | 17,976 | 15,632 | 9,673,056 | 3,368,808 | 3,364,552 |
+| Pairs | 41,624 | 43,544 | 40,904 | 22,102,240 | 1,150,056 | 1,148,200 |
+| Identity | 42,272 | 42,880 | 40,232 | 22,285,440 | 1,149,880 | 1,114,792 |
+| Offset | 16,280 | 17,872 | 15,528 | 9,620,672 | 2,708,520 | 2,696,048 |
+| Straddle | 42,592 | 44,176 | 41,536 | 22,376,992 | 1,156,216 | 1,153,560 |
+
+All reads are full seeded PSO nominal accesses. Most of the
+gain against A82 selected comes from making a previously
+rejected shape competitive on bytes. On aligned, drift and
+offset the forced projected control differs only in delimiter
+representation at the same depth. The exact 2,344-byte saving
+includes rank rounding. Identity alone uses depth zero.
+The six winning synthetic graphs account for 123 wins across
+273 dependent seeded/refund limits, with 150 ties and no losses
+against A82 selected. Neither real graph chooses this shape.
+The result says little about the prevalence of singleton
+certificates in independent workloads.
+
+An initial Rust test assumed stride 64 would also succeed for
+65 labels per bucket. It failed. One repeated subject per
+bucket makes that impossible. The original failed assertion is
+retained and the binary case now explicitly checks unchanged
+layout. All later tests include that denial.
+
+```sh
+for g in aligned binary drift ontology citations thin pairs skew dense tiny power identity offset straddle
+do
+  python3 -B singleton_check.py --graph "$g" --builder "$TMP/stream-a84" \
+    --driver "$TMP/prefix-a84" --data "$DATA" --output "$TMP/singleton"
+done
+python3 -B singleton_check.py
+python3 -B -m unittest test_singleton_check test_observed_check test_compose_check
+```
