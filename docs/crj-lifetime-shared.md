@@ -28,6 +28,11 @@ flowchart LR
 
 ## Scope
 
+When charges are hidden, the
+[online schedules](crj-lifetime-visible.md) give sharp factors of
+three with receipts alone and two with immediate purchase quotes.
+A single ownership bit suffices for a broad class of paired tickets.
+
 Every cell of an `m×n` product is mandatory. Both axes see their
 partners in increasing order. There is a fixed set of objects.
 An object has positive integer size `w`, permanent residue
