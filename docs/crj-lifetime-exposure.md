@@ -218,7 +218,9 @@ release. Thus even an oblivious input gives limiting ratio three.
 The missing action is access to an **interior** release. From
 `(0,1)` the virtual policy cannot choose `(1,2)` while the top
 row and column one remain unfinished. Merely reweighting the
-special charge does not introduce that action.
+special charge does not introduce that action. The [one-step
+price experiment](crj-lifetime-offers.md) considers every legal
+next cell and exposes a separate limitation.
 
 ## A different bound for narrow demands
 
