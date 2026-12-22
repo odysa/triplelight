@@ -12,7 +12,7 @@ pub(crate) mod prefix;
 pub(crate) mod reach;
 use crate::{
     contract::{Triple, Work, ORDERS},
-    paged::{Archive, Query, Schedule, Traffic},
+    paged::{Archive, Query, Retain, Schedule, Traffic},
     Digest,
 };
 use std::{
@@ -187,14 +187,17 @@ pub(super) fn probe(path: &str, rank: usize, batch: usize, arm: &str) -> io::Res
         bytes: 0,
     };
     let mut traffic = Traffic::default();
-    traffic.schedule.traversal = variant(arm);
+    let hold = Retain::parse(arm);
+    if hold.is_none() {
+        traffic.schedule.traversal = variant(arm);
+    }
     let mut digest = Digest::default();
     let mut previous = None;
     let query = Query::new(order, &[], 0, None)?;
     let before = storage_bytes();
     let start = Instant::now();
     let mut archive = Archive::open(&mut meter, &mut traffic)?;
-    archive.buffered(query, batch, &mut traffic, &mut |row| {
+    let mut emit = |row: Triple| {
         let key = order.map(|i| row[i]);
         assert!(
             previous.is_none_or(|last| last < key),
@@ -202,7 +205,20 @@ pub(super) fn probe(path: &str, rank: usize, batch: usize, arm: &str) -> io::Res
         );
         previous = Some(key);
         digest.row(row)
-    })?;
+    };
+    let held = if let Some(plan) = hold {
+        Some(crate::paged::retained_scan(
+            &mut archive,
+            query,
+            batch,
+            &mut traffic,
+            plan,
+            &mut emit,
+        )?)
+    } else {
+        archive.buffered(query, batch, &mut traffic, &mut emit)?;
+        None
+    };
     let ns = start.elapsed().as_nanos();
     let storage = before
         .and_then(|n| storage_bytes()?.checked_sub(n))
@@ -223,7 +239,10 @@ pub(super) fn probe(path: &str, rank: usize, batch: usize, arm: &str) -> io::Res
         buffered,
         sorted,
     } = local;
-    let extra = projection(&schedule) + &traversal(&schedule);
+    let mut extra = projection(&schedule) + &traversal(&schedule);
+    if let Some(report) = held {
+        extra += &report.summary();
+    }
     let Schedule {
         directory_calls,
         reopened,
