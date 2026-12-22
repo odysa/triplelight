@@ -1,0 +1,161 @@
+{
+  "composition_counts": {
+    "above": 2145180,
+    "below": 64134,
+    "tied": 12990
+  },
+  "direct_bills": {
+    "concentrated": 546,
+    "shifted": 1248,
+    "uncertain_optima": 72,
+    "uncertain_partitions": 32192,
+    "uncertain_phases": 232
+  },
+  "first_weaker_composition": [
+    4,
+    1,
+    3,
+    2,
+    "7/4"
+  ],
+  "largest_greedy_overlap": {
+    "1": 5944,
+    "2": 10357,
+    "3": 29
+  },
+  "largest_width_bound_difference": "2/3",
+  "ordered_sha256": "99fd9cd98153e2920e4c1defb9511a4a8a9141876cf2fd39d792352e3e530985",
+  "randomized_examples": [
+    [
+      4,
+      1,
+      3,
+      "21/16",
+      "13/10"
+    ],
+    [
+      4,
+      2,
+      3,
+      "3/2",
+      "3/2"
+    ],
+    [
+      4,
+      4,
+      4,
+      "7/4",
+      "7/4"
+    ],
+    [
+      4,
+      8,
+      4,
+      "2",
+      "2"
+    ],
+    [
+      4,
+      16,
+      4,
+      "11/5",
+      "11/5"
+    ],
+    [
+      8,
+      1,
+      5,
+      "35/24",
+      "25/18"
+    ],
+    [
+      8,
+      2,
+      5,
+      "25/14",
+      "17/10"
+    ],
+    [
+      8,
+      4,
+      6,
+      "9/4",
+      "13/6"
+    ],
+    [
+      8,
+      8,
+      7,
+      "14/5",
+      "11/4"
+    ],
+    [
+      8,
+      16,
+      7,
+      "77/23",
+      "10/3"
+    ],
+    [
+      16,
+      1,
+      7,
+      "203/128",
+      "49/34"
+    ],
+    [
+      16,
+      2,
+      8,
+      "41/20",
+      "11/6"
+    ],
+    [
+      16,
+      4,
+      9,
+      "36/13",
+      "5/2"
+    ],
+    [
+      16,
+      8,
+      11,
+      "143/38",
+      "7/2"
+    ],
+    [
+      16,
+      16,
+      13,
+      "143/29",
+      "19/4"
+    ]
+  ],
+  "records": {
+    "concentrated": 273,
+    "envelope": 256,
+    "profile": 16330,
+    "shifted": 416,
+    "unseen": 9,
+    "widths": 2176
+  },
+  "regimes": {
+    "no_additional_lanes": 256,
+    "one_posting": 120,
+    "outside_selected_regimes": 853,
+    "sufficient_shift": 947
+  },
+  "reverse_minus_greedy_batches": {
+    "-1": 29,
+    "0": 13771,
+    "1": 1938,
+    "2": 495,
+    "3": 81,
+    "4": 16
+  },
+  "schema": 1,
+  "shifted_cases": {
+    "alignment_optimal": 416
+  }
+}

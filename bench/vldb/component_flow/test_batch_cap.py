@@ -5,6 +5,8 @@ from fractions import Fraction
 
 from .batch_cap import Capacity, hidden, pieces, unit
 from .batch_cap_cases import overlap
+from .batch_cap_discrete import derive
+from .batch_cap_receipts import ROOT, replay
 from .batch_cap_verify import envelope, sharp, shifted_trial, widths
 
 
@@ -44,3 +46,20 @@ class CapacityTest(unittest.TestCase):
         curve, active, maximum = envelope(16, 1)
         self.assertLess(active, 16)
         self.assertEqual(curve[active - 1], maximum)
+
+    def test_pinned_price_panel(self):
+        report = replay(ROOT, full=False)
+        self.assertEqual(
+            report["ordered_sha256"],
+            "99fd9cd98153e2920e4c1defb9511a4a8a9141876cf2fd39d792352e3e530985",
+        )
+        self.assertEqual(sum(report["records"].values()), 19460)
+        self.assertEqual(sum(report["direct_bills"].values()), 34290)
+
+    def test_independent_count_excludes_the_one_posting_shift(self):
+        table = derive()
+        self.assertEqual(table["status"]["open"], 780)
+        formal = table["composition_counts"]["formal"]
+        self.assertEqual((formal["cells"], formal["below"]), (66, 59180))
+        self.assertEqual(table["composition_counts"]["residual"]["below"], 4954)
+        self.assertEqual(table["composition_counts"]["frozen"]["below"], 0)
