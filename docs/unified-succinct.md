@@ -8463,3 +8463,275 @@ python3 -B projection_pipe.py --data "$DATA" --output "$EMPTY" \
 python3 -B projection_pipe.py --data "$DATA"
 python3 -B -m unittest test_pipe_check test_projection_pipe
 ```
+
+## A93. Compressed sibling queues for ordered reporting
+
+Two scans put pressure on different parts of the image. OPS
+must cross all predicates before returning the same object.
+POS restricted to one predicate already knows the predicate
+but may span millions of distinct objects. Both preserve the
+order of PS owners **within** each object. The old dense
+transport carries 32-bit tags and a temporary partition
+plane. The new traversal keeps an implicit root range, passes
+monotone subsequences to the children, and stores only the
+current path and its pending right siblings. This changes
+temporary representation only. No image bytes change.
+
+```text
+Before    PS ordinals -> edge-sized tags + partition plane -> O runs
+After     PS ordinals -> compressed left and right queues
+                              |                  |
+                     process left now      retain on stack
+                              |
+                    bounded dense suffix or final O run
+                              |
+                 resolve PS ordinals -> emit canonical SPO
+```
+
+**Prior art.** [Vigna's quasi-succinct indices](https://arxiv.org/abs/1206.4300)
+describe monotone integer sequences, unary high differences
+and fixed low digits. [Partitioned Elias–Fano](https://pages.di.unipi.it/rossano/assets/pdf/papers/SIGIR14.pdf)
+exploits locality inside inverted lists. Other relevant work
+includes [binary relation wavelet trees](https://journals.sagepub.com/doi/abs/10.1089/cmb.2019.0324)
+and [external-memory wavelet construction](https://kurpicz.org/publications/parallel-external-memory-wavelet-tree-and-wavelet-matrix-construction-SPIRE-2019/).
+The encoding, stable radix traversal and reporting by value
+are established techniques. The specific idea examined here
+is applying an output-disjointness bound to temporary owner
+lists even when **source rows are shared**. We do not
+claim priority for succinct queues or a lower bound.
+
+**Ordering argument.** Number the PS groups within the
+selected predicate interval from zero. The initial list is
+an implicit increasing range. At each projected level a
+group goes left, right, or to both. Appending the parent
+ordinal to each selected child in input order preserves
+monotonicity, including when sibling lists overlap. At
+the cut, repeat each group ordinal by the number of
+remaining edges in its packet. The suffix has one child
+per edge at each level. Append in the same stable order.
+The terminal run is thus sorted by PS ordinal, with no
+repetition for a particular O by RDF distinctness. Visit
+left before right. A clipped pair requires one forward
+pass per residual digit, retaining ordinal order. A dense
+suffix may use the same stable split and pass its exact
+terminal position to that step. Every emitted row belongs
+to one terminal, and every terminal row is emitted once
+unless the caller stops. No tie list has to fit in a
+fixed-size local batch.
+
+**Space argument.** Let `n` be this query's edge count,
+`m ≤ n` its number of groups and `d ≤ 32` the object
+digit width. A list of `k` owners uses
+
+```text
+b = max(0, floor(log₂(m/k)))
+k·b low bits and k + floor((m−1)/2ᵇ) high bits
+high marker i at i + floor(owner[i]/2ᵇ).
+```
+
+When `k ≤ m`, set `x = m/(k·2ᵇ)`. On `1 ≤ x ≤ 2`
+the chord of the concave logarithm gives `x−1 ≤ log₂ x`.
+Total payload is at most `k(2 + log₂(m/k))` bits.
+For `k > m` duplication increases the list length but
+its unary vector uses at most `2k` bits. In both cases
+`k(2 + log₂(n/k))` suffices, plus at most 126 bits to
+round the two bitstreams to whole words.
+
+Every position of a pending sibling stands for at least
+one unreported output edge. Distinct siblings have
+disjoint object intervals. Their chosen edges, including
+the active child, are distinct, hence the sum `t` of
+their lengths is at most `n`. There are at most `d+1`
+such lists. Concavity gives an aggregate of at most
+`t(2 + log₂((d+1)n/t))` bits before rounding, an
+increasing expression up to `t=n`. While splitting, the
+old parent coexists with the two new children, contributing
+at most another `2n` bits by the same argument for one
+list. A packet expansion also retains at most one old
+parent and adds no sibling. We reserve
+
+```text
+8 · (ceil(n·(4 + ceil(log₂(d+1)))/64) + 2·(d+2)) bytes
+```
+
+for the queues. At most `10n` bits plus rounding are
+required under the 32-bit ordinal limit. The check in the
+reader measures the actual simultaneous queue capacities
+including the temporarily retained parent. A count of
+input groups alone would be unsafe. One shared high-level
+row can produce many descendants.
+
+**Whole-query accounting.** One dense suffix arena adds
+`4(a + floor(a/2))` bytes for `a = min(n, cap)`. The
+caller reserves a further 64 KiB for the bounded stack
+and control records. All arrays use the requested capacities.
+Allocator overhead, the opened image, parser allowance
+and independent comparator memory are separate. Denote
+the combined queue and dense allowance in u32 slots by `F`.
+An OPS owner pass reorders one subject per PS group, then
+discards its temporary plane before building an array of
+64-group pages. A page stores its first P in 16 bits and
+a one-based reference to the mask of internal P changes
+in another 16 bits. Empty masks need no storage. With
+nonempty predicates in ascending order each change
+increments P by one. A masked popcount therefore returns
+the exact P. A directory construction that finds missing
+or out-of-order predicate spans declines before output.
+For `P ≤ 65,536` and `J = ceil(m/64)` the grant in
+bytes including owners is
+
+```text
+live = m + J + 2 min(J, P−1)
+OPS  = 65536 + 4 max(m + floor(m/2), live + F).
+```
+
+A bound predicate needs at most `m` subject ordinals
+and none when every subject participates. The table
+selector streams positions directly. With this selector
+`65536 + 4(m+F)` bytes suffice. Alternative selectors
+charge their transient masks, guard words and cut array
+before reserving the frontier. No bulk allocation or output
+is needed to reject an insufficient grant.
+Computing the exact predicate mass can still read the
+projected tree on rejection. These reads are charged.
+
+At 100,000,000 distinct triples with at most 8,604
+predicates and `cap=131072`, even using `m=n` and
+`d=32` gives at most 600,065,536 B for the unbound
+OPS grant. A selected predicate of 20,134,879 triples
+needs at most 106,560,628 B with the table selector.
+At 1,253,567,798 triples the OPS bound is 7,521,472,324 B
+under the same assumptions. The owner phase dominates
+the worst case. These are analytical grants. They say
+nothing about elapsed time or availability of physical
+memory on a particular machine.
+
+**Controls and limitations.** `TL_SUCCINCT_MONOTONE`
+is unset by default. A decimal u32 enables this path
+only on OPS without bindings or POS with a fixed P
+and an unrestricted next component. Zero keeps the
+entire frontier compressed. Positive values bound the
+number of edges that may switch to the dense **suffix**
+kernel. In A93 a full-depth projected tree never reaches
+that kernel, even when the grant includes its arena.
+The existing `TL_SUCCINCT_SWEEP` threshold and
+`TL_SUCCINCT_SWEEP_MIB` still govern eligibility.
+Forests, detached rows, transposed and signed images,
+and unpriced shapes retain their earlier paths.
+The method is unsuitable for first-answer latency on
+arbitrarily large scans. A first-row request may buy
+the full owner pass and every partition above that row.
+A long projected path can rewrite owner queues at each
+level. Their total traffic is not bounded by peak space.
+
+The earlier one-predicate SOP test assumed a run had
+to be materialized. An integrated forced run with
+`TL_SUCCINCT_SOURCE=bounded` exposed a valid direct
+stream at the same grant. The repaired test requires
+the old materialization refusal, checks every bounded
+row and verifies refusal at one slot less. An initial
+negative fixture also tried to open a transposed image
+through the unsigned stream-only reader. Its rejection
+is now tested separately before checking ordinary
+image admission.
+
+**Signed results.** The structural probe source is
+`5ed580a119ee347df2f6eea3d0c85d6f1dfaad2d`.
+The panel in `results/monotone-a93` has 17 images,
+34 complete queries and 68 externally stopped prefixes.
+The verifier checks every triple against a full independent
+OPS tape, every direct grant at one byte below and exactly
+at admission, and public dispatch against direct probes
+at `cap=131072`. Counts include 612 visits across these
+repeated controls. The flat and streamed builders use
+ordinary suffixes and the same multi-pivot and source-rank
+request. The clipped arm explicitly requests singleton
+elision, with eligibility decided by the builder.
+
+The table reports minimum **admitted** bytes. These are
+computed bounds including the 64 KiB reserve. The control
+uses the earlier unblocked carry admission, with wide
+ordinals and compact pages on demand. For a table selector
+its narrow charge is `65536 + 4(n + floor(n/2))`.
+A wide OPS additionally reserves an owner directory. For
+Ladder this is `150000 + 4688 + 57083` u32 slots.
+Clipped controls did not have the bulk path, so they
+are omitted from this comparison.
+
+| Input | Query | Earlier | Compressed | Cap 131,072 |
+|---|---|---:|---:|---:|
+| Ontology | OPS | 494,512 | 375,700 | 776,320 |
+| Citations | OPS | 2,182,376 | 520,420 | 1,306,852 |
+| Citations | Fixed POS | 2,182,376 | 418,616 | 1,205,048 |
+| Distributed | OPS | 1,565,536 | 1,565,536 | 2,180,428 |
+| Ladder | OPS | 2,712,620 | 1,865,536 | 2,446,048 |
+| Ladder | Fixed POS | 427,964 | 375,436 | 737,864 |
+| Tie | Fixed POS | 1,865,536 | 215,568 | 1,002,000 |
+| Grid | OPS | 1,389,568 | 289,880 | 1,076,312 |
+
+Among 28 nonclipped completions, the zero-cap bound
+improves 24 and ties four. Cap 8,192 improves 20 and
+regresses on four. Cap 131,072 improves ten but
+regresses on 18. For the streamed Distributed OPS case,
+the latter reserves a 786,432 B arena and never uses
+it. It appends 4,484,999 compressed ordinals for 250,000
+outputs. This is an adverse example for any inference
+from peak bytes to total traffic.
+
+With cap 131,072, nominal immutable reads over all 34
+completions improve ten times, tie 18 times and regress
+six times. The largest increase is 17,792 B on flat
+Citations POS. The clipped Citations OPS case goes from
+1,090,276,640 B on scalar dispatch to 16,939,544 B.
+The clearest risk is an early stop. On clipped Ladder
+OPS, returning **one** row rises from 2,088 B to
+4,887,752 B. A first-result budget needs separate
+treatment. None of the counters measures elapsed time.
+
+The archive also keeps the two initial test failures
+described above. After their fixes, default and five
+forced standalone suites passed 259 and 146 tests
+respectively. All 294 tests passed separately in each
+of three integrated hybrid configurations with forced
+role cuts. The driver rejects 24 malformed cases across
+both orders. Timing mode is explicit, and structural
+mode reads neither clock.
+
+```sh
+rustc +1.100.0 --edition=2021 -O -Dwarnings -Ccodegen-units=1 \
+  --cfg 'feature="monotone_trace"' monotone_compare.rs -o "$OUT/mono-a93"
+python3 -B monotone_check.py --data "$DATA" --output "$EMPTY" \
+  --flat "$OUT/main-a91" --stream "$OUT/stream-a82" \
+  --clip "$OUT/stream-a84" --driver "$OUT/mono-a93"
+python3 -B monotone_check.py --data "$DATA"
+python3 -B -m unittest test_monotone_check
+```
+
+**Independent old-image test.** `legacy_03.sh` exports the
+recorded `a44025e88490064349b08208b640163865b54dde`
+writer and a selected later reader. It generates two
+65,536-triple images with duplicates in the input and
+external IDs at both u64 limits. A gap of almost the
+entire u64 domain forces a real subject map with alphabet
+tag 6 under span cuts. The other image uses tag 5.
+Ordinary and bounded opens must each reserialize the
+same bytes. Independently sorted input rows check all
+six whole orders plus fixed PSO, POS and the two
+directions of the same bound `(P,O)` key.
+
+The integrated A93 reader passed all ten orders or
+prefixes in five configurations on each image. The
+span image is 274,336 B, the plain image 583,216 B.
+The generated span posting contains 2,341 hits. Paid
+projection changes its nominal accesses from 4,393,600
+to 294,856 B. The generated 49,152-row span POS query
+regresses slightly from 5,094,192 B under dense carry
+to 5,094,264 B under the compressed frontier.
+This checks version compatibility on generated data
+only. Keep both the image digest and a full answer
+oracle when replaying any earlier large image.
+
+```sh
+bash legacy_03.sh "$INTEGRATED_READER" > "$OUT/legacy_03.txt"
+cmp "$OUT/legacy_03.txt" results/monotone-a93/legacy_03.txt
+```
