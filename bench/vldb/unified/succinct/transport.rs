@@ -6,6 +6,7 @@ use crate::contract::{Order, Triple, Work};
 use std::sync::OnceLock;
 
 mod continuation;
+mod monotone;
 mod pos;
 mod projected;
 mod scale;
@@ -182,9 +183,7 @@ impl Relation {
         w: &mut Work,
         out: &mut dyn FnMut(Triple) -> bool,
     ) -> bool {
-        if self.bands.is_clipped()
-            || self.terminals.is_some()
-            || !(prefix.is_empty() || (order[0] == 1 && prefix.len() == 1))
+        if self.terminals.is_some() || !(prefix.is_empty() || (order[0] == 1 && prefix.len() == 1))
         {
             return false;
         }
@@ -196,6 +195,12 @@ impl Relation {
                 Ok("carry") => (1 << 15, false),
                 _ => (usize::MAX, false),
             });
+        if threshold != usize::MAX && self.try_monotone(order, prefix, threshold, w, out) {
+            return true;
+        }
+        if self.bands.is_clipped() {
+            return false;
+        }
         if (self.bands.is_forked() || self.bands.is_detached()) && threshold != usize::MAX {
             return self.try_fork_sweep(order, prefix, threshold, w, out);
         }
