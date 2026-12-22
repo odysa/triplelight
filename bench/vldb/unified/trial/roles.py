@@ -74,7 +74,7 @@ def expected_mass(q, *, star, active_identities):
     return expected, diagonal
 
 
-RANKED = {"dynamic", "finger", "small", "implicit", "borrowed", "sealed"}
+RANKED = {"dynamic", "finger", "clipped", "small", "implicit", "borrowed", "sealed"}
 MASKS = {"mask", "leaders", *RANKED}
 
 
@@ -541,6 +541,7 @@ def parse_args(argv=None):
             "leaders",
             "dynamic",
             "finger",
+            "clipped",
             "small",
             "implicit",
             "borrowed",

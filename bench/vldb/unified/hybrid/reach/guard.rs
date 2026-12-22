@@ -22,6 +22,7 @@ pub enum Guard {
     Leaders,
     Dynamic,
     Finger,
+    Clipped,
     Small,
     Implicit,
     Borrowed,
