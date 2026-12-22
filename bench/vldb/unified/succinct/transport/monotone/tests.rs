@@ -232,3 +232,30 @@ fn ordered_source_frontiers_keep_numeric_ps_addresses_through_folded_layers() {
     }
     assert!(folded);
 }
+
+#[test]
+fn packed_subjects_pay_for_the_exact_missing_owner_then_resume() {
+    let mut rows = vec![];
+    for s in 0..131072 {
+        rows.push([s, 0, s % 89]);
+        if s <= 4096 || s >= 126977 {
+            rows.push([s, 1, s % 89]);
+        }
+    }
+    let index = build(&rows, Orientation::Rows);
+    let mut w = Work::default();
+    let mut cost = Cost::default();
+    let (stage, live) = Packed::charge(&index, &mut w).unwrap();
+    let packed = Packed::new(&index, live, &mut cost, &mut w).unwrap();
+    assert_eq!(stage * 4, live * 4 + cost.bound as usize);
+    assert!(cost.peak <= cost.bound && stage * 4 < 4 * rows.len());
+    let before = w.read_bytes;
+    rows.sort_unstable_by_key(|&[s, p, _]| (p, s));
+    for (i, &[s, p, o]) in rows.iter().enumerate().rev() {
+        let actual = packed.resolve(&index, i as u32, o as u32, &mut cost, &mut w);
+        assert_eq!(actual, [s as u32, p as u32, o as u32]);
+    }
+    assert_eq!(cost.packed.fallback, 63);
+    assert_eq!(cost.packed.anchors, 8192);
+    assert!(cost.packed.reads > 0 && w.read_bytes - before == cost.packed.reads);
+}
