@@ -1,0 +1,20 @@
+{
+  "cases": 2380,
+  "chooser": "heads if c>=r-1, returns if 2c<=r-1, otherwise heads iff r*(r-c)<=E",
+  "direct": 15872,
+  "families": {
+    "fork": 495,
+    "heads": 495,
+    "prior": 895,
+    "saturated": 495
+  },
+  "format": "return-pivot-v1",
+  "paid_geometry": "one unit to select plus r if counted",
+  "policies": [
+    "paid_fifo",
+    "paid_heads",
+    "paid_returns",
+    "paid_pivots"
+  ],
+  "sha256": "051344044af6dbf920ebb0683d2b7f2112469e78a8d527772fac351652e738b1"
+}
