@@ -46,6 +46,11 @@ pub(super) fn lane_deposit(mut packed: u64, mut available: u64) -> u64 {
     word
 }
 
+/// A nonaligned initial word has already been charged when its gate opened.
+pub(super) fn future(range: &Span) -> u64 {
+    8 * (range.end.div_ceil(64) - range.start.div_ceil(64)) as u64
+}
+
 #[derive(Default, Clone, Copy)]
 pub(super) struct Gate {
     at: usize,
@@ -66,6 +71,14 @@ impl Gate {
             flip: 0,
         }
     }
+    pub(super) fn binary(bits: &Bits, pos: usize, keep_one: bool, w: &mut Work) -> Self {
+        let mut gate = Self::at(bits, pos, w);
+        if !keep_one {
+            gate.flip = u64::MAX;
+        }
+        gate
+    }
+
     /// Cursor positions need not be aligned. Keep the last inspected
     /// word when a parent consumed only part of its stream.
     #[inline]

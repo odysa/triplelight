@@ -8362,3 +8362,104 @@ python3 -B pipe_check.py --data "$DATA" --output "$EMPTY" \
 python3 -B pipe_check.py --data "$DATA"
 python3 -B -m unittest test_pipe_check
 ```
+
+## A92. Pull through projected rows and clipped final digits
+
+A91 rejected every streamed image in that study. This reader
+adds no persistent data and uses the same opt-in methods.
+The ordinary reader and original flat query costs stay
+fixed. For a projected image the carry comparator uses the
+ordinary object inverse with the existing P and S cursors.
+
+```text
+A91   SP groups -> P filter -> PS groups   -> edges -> O filter
+A92   SP groups -> P filter -> PS groups   -> surviving packets
+                                          -> edges -> low O -> final digit
+      S flags   <- owner    <- restored PS <- scatter <- edge owner
+```
+
+**Transfer rule.** A particular object chooses one branch
+per projected level. A row with both children contributes
+one position on that branch. Compute child endpoints by
+the existing two rank cuts. Equal lengths certify a local
+identity and the next interval can have a different origin.
+Otherwise stream the selected digit on choice levels or
+the selected presence bits on two-plane levels. A ternary
+level with exception mask `X` has two cases. A direct
+choice uses `X` itself. For the other choices every
+nonexception survives. Read `popcount(X)` residual digits
+at the rank of the first exception and scatter the
+omissions back onto `X`. The polarity follows the level's
+stored default. Each mask below this one is requested only
+for surviving positions. This is stable projection by
+induction on depth.
+
+The low matrix applies to edges inside those packets.
+A clipped final plane consumes only hits on a paired
+label, beginning at the high matrix's terminal cut minus
+the plane's global base. Its output cut includes this
+base again. Each surviving packet contains at most one
+hit for the requested object. The ordinary borrow through
+the next delimiter therefore still works across arbitrarily
+long packets. Singleton packets and a projection reaching
+the last digit need no marker stream. Returning through
+the masks in reverse restores one flag per PS group,
+so A91's SP expansion and final borrow remain unchanged.
+
+The first charge is still bounded by 16 KiB under the
+admission test. At most 32 predicate levels each need
+two possibly sparse ranks of up to nine words each
+and one initial word. A projected object level needs
+at most six dense ranks of up to three words each and two
+initial words, including repeated exception ranks.
+The high projection, suffix and possible clipped digit
+together occupy at most 32 levels. Four selects of at
+most 36 words each plus two initial delimiter words give
+`8(32·19 + 32·20 + 4·36 + 2) = 11,152 B`. Subsequent
+reads account separately for the exception and residual
+ranges. A91's price and external-stop proof then apply
+to each unchanged comparator. On the tested 64-bit ABI
+the puller occupies 3,840 B and uses a local 256 B mask
+array. This is live state, excluding compiler stack
+temporaries, translated IDs and the verifier's answer tape.
+
+**Evidence.** Source `1fc9c995fd34a421023709cddd97a791e6026130`.
+The same graph bytes, per-build image digests, reference
+tapes and stops are verified against A91 for all nine inputs.
+The checker also requires identical work on all 1,070 flat
+visits and all projected scalar controls. The table gives
+nominal immutable bytes for the first complete projected
+posting with ordinary ranks. It excludes CPU cost.
+
+| Input | Scalar | Carry | Pull | Paid | Quarter |
+|---|---:|---:|---:|---:|---:|
+| Ontology | 604,360 | 554,648 | 97,144 | 146,928 | 266,592 |
+| Citations | 6,684,520 | 6,636,472 | 220,928 | 242,560 | 301,304 |
+| Distributed | 17,440,248 | 8,963,160 | 526,240 | 636,776 | 961,872 |
+| Last | 17,273,408 | 8,693,160 | 526,240 | 449,336 | 498,688 |
+| Rare | 2,688 | 2,800 | 99,416 | 2,688 | 2,688 |
+| Dispersed | 343,232 | 324,832 | 117,744 | 208,416 | 417,120 |
+| Wide | 27,997,904 | 19,134,040 | 792,880 | 27,997,904 | 27,997,904 |
+
+Across 38 projected completions the paid arm improves
+26 with 12 ties. It improves 88 of 176 intermediate
+stops but regresses on 18. The worst paid increase there
+is 6,440 B at stop 64 on Dispersed. Quarter loses two
+completions. The unguarded puller loses six completions,
+including the 37× rare example. The existing dense
+bisection exclusion discards the large opportunity on
+Wide. On Last the rented prefix avoids reading the
+earliest, largely inactive blocks. This ordering benefit
+cannot be assumed on arbitrary graphs. All 2,140 visits
+are archived under `results/pipe-a92`. There were 255
+default and five forced 142-test passes. Preserve the
+A91 and A82 builders for replay.
+
+```sh
+rustc +1.100.0 --edition=2021 -O -Dwarnings -Ccodegen-units=1 \
+  --cfg 'feature="reverse_trace"' reverse_pipe.rs -o "$OUT/pipe-a92"
+python3 -B projection_pipe.py --data "$DATA" --output "$EMPTY" \
+  --stream "$OUT/stream-a82" --flat "$OUT/main-a91" --driver "$OUT/pipe-a92"
+python3 -B projection_pipe.py --data "$DATA"
+python3 -B -m unittest test_pipe_check test_projection_pipe
+```

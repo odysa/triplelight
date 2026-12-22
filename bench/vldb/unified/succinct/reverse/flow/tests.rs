@@ -1,4 +1,4 @@
-use super::super::super::{Orientation, Shape};
+use super::super::super::{bands::Terminal, Orientation, Shape};
 use super::{Relation, Work, OPEN};
 use crate::contract::{Index, Triple};
 
@@ -118,10 +118,55 @@ fn constant_gates_and_marker_elision_cover_each_word_tail() {
 }
 
 #[test]
-fn unsupported_layers_use_the_original_reader() {
+fn row_projections_and_clipped_final_planes_emit_the_same_stable_cuts() {
     let rows = graph(399);
-    let index = build(&rows, Orientation::Ternary(Some(3)));
-    verify(&index, &rows, [MAX, 0], (0, None));
+    for axis in [
+        Orientation::Binary,
+        Orientation::BranchDepth(3),
+        Orientation::Ternary(Some(3)),
+        Orientation::Ternary(Some(usize::MAX)),
+        Orientation::Terminal(Terminal::First),
+        Orientation::Terminal(Terminal::Last),
+        Orientation::Terminal(Terminal::Project),
+    ] {
+        let index = build(&rows, axis);
+        assert!(index.bands.is_forked() || index.bands.is_clipped());
+        let trace = index
+            .reverse_probe(
+                [MAX, 0],
+                (0, None),
+                "pull",
+                &mut Work::default(),
+                &mut |_| true,
+            )
+            .unwrap();
+        assert_eq!(trace[0], 1);
+        assert_eq!(trace[9], trace[1]);
+        for pair in [
+            [MAX, 0],
+            [0, MAX],
+            [0, 0],
+            [32, 0],
+            [33, 0],
+            [262, 0],
+            [0, 2],
+        ] {
+            verify(&index, &rows, pair, (0, None));
+            verify(&index, &rows, pair, (11, Some(2099)));
+        }
+    }
+}
+
+#[test]
+fn markerless_packets_have_identity_owner_but_nontrivial_low_digits() {
+    let rows = (0..4107)
+        .map(|i| [i, i % 3, i * 37 % 271])
+        .collect::<Vec<_>>();
+    let index = build(&rows, Orientation::Terminal(Terminal::Singleton));
+    assert!(index.bands.is_singleton());
+    for value in [0, 1, 2, 3, 16, 127, 270] {
+        verify(&index, &rows, [value, 1], (5, Some(4021)));
+    }
 }
 
 #[test]

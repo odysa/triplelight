@@ -5,9 +5,11 @@ use super::super::bits::SubjectFlow;
 use super::{Relation, Reverse, Span, SubjectSink, Work};
 use std::sync::OnceLock;
 
-// At most 64 digit planes, each with two rank cuts and one initial
-// word. A sparse rank costs <= 9 reads. Four packed delimiter selects
-// cost <= 36 reads each. Two delimiter cursors can seed one word each.
+// At most 32 source planes at 2 sparse ranks and 1 initial word,
+// then 32 object levels at <= 6 dense ranks and 2 initial words.
+// The ternary case repeats two exception ranks. Sparse ranks read
+// <= 9 words and dense ranks <= 3. Four packed selects read <= 36
+// each and the two delimiter cursors seed <= 1 word each.
 const OPEN: u64 = 16 << 10;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -89,7 +91,7 @@ impl Relation {
             || q.len() == 0
             || self.forest.is_some()
             || self.terminals.is_some()
-            || self.bands.flat().is_none()
+            || (self.bands.flat().is_none() && !self.bands.is_forked() && !self.bands.is_clipped())
             || self.bands.edges() > u32::MAX as usize
             || (method.factor() > 0
                 && (q.len() == band.len() || (q.len() >= 16 && q.len() >= band.len().div_ceil(4))))
@@ -100,16 +102,23 @@ impl Relation {
         if method == Method::Carry {
             // Existing monotone cursor control. Each new ordinal can
             // still perform a random select at every depth.
-            let mut object = self.bands.flat().unwrap().back_cursor(0, true, w);
+            // A projected O leg keeps its ordinary owner search.
+            let mut object = self.bands.flat().map(|m| m.back_cursor(0, true, w));
             let mut row = self.bands.starts().owner_cursor(w);
             let mut predicate = self.predicates.back_cursor(0, true, w);
             let mut subject = self.subjects.owner_cursor(w);
             for y in q.span {
                 let before = w.read_bytes;
-                let (o, edge) = object(y, w);
-                let (p, group) = predicate(row(edge, w), w);
+                let ps = if let Some(lookup) = &mut object {
+                    let (o, edge) = lookup(y, w);
+                    debug_assert_eq!(o, q.o);
+                    row(edge, w)
+                } else {
+                    self.bands.owner(y, w)
+                };
+                let (p, group) = predicate(ps, w);
                 let s = subject(group, w);
-                debug_assert_eq!((p, o), (q.p, q.o));
+                debug_assert_eq!(p, q.p);
                 bill.spent += w.read_bytes - before;
                 bill.rented += 1;
                 if !emit(s, w) {
