@@ -42,7 +42,22 @@ def endpoint_bound(groups):
         yield current
 
 
+def least_gap(d,w):
+    span=max(d-1,1<<(w-1))
+    return (span+1-d).bit_length()
+
+
 class ExactFloor(unittest.TestCase):
+    def test_least_gap_crosses_the_next_width_boundary(self):
+        self.assertEqual(least_gap(128,8),1)
+        for d in range(2,257):
+            table={}
+            for span in range(d-1,256):
+                width=span.bit_length()
+                table[width]=min(table.get(width,64),(span+1-d).bit_length())
+            for width,gap in table.items():
+                self.assertEqual(least_gap(d,width),gap)
+
     def test_last_label_frontier(self):
         cases=[tuple(i for i in range(3) if x>>i&1) for x in range(1,8)]
         for groups in product(cases,repeat=4):
@@ -127,7 +142,7 @@ class ExactFloor(unittest.TestCase):
                     if step*b-projected<=120:
                         break
                     for w in range(b,65):
-                        gap=0 if w==b else w-1
+                        gap=least_gap(d,w)
                         upper=min(step*b,body(w)-words.words(d,gap))-projected
                         if upper>120:
                             large.append((upper,n,d,c,w,gap))
@@ -157,3 +172,51 @@ class ExactFloor(unittest.TestCase):
         self.assertEqual(len(axis_check.words(plans[2][0]))-13,2048)
         self.assertEqual(axis_check.cost(256,1<<63),1836)
         self.assertEqual(axis_check.savings([fields],64),0)
+
+    def test_controls_share_sources_and_meet_their_own_page_budget(self):
+        from collections import Counter
+        from pathlib import Path
+        import axis_panel
+
+        root=Path(__file__).resolve().parent/"evidence"
+        results={}
+        counts=Counter()
+        for k,tags in ((30,("rounded",)),(128,("witness","real","skew","wide")),
+                       (129,("boundary","interleave")),(249,("challenge",)),
+                       (256,("excess","real","skew","wide"))):
+            for tag in tags:
+                def path(mode):
+                    return root/f"minimum-{tag}-{k}-{mode}-v48.jsonl.gz"
+
+                for key,policy in floor_check.MODES.items():
+                    header=next(axis_panel.records(path(key)))
+                    self.assertEqual((header["revision"],header["binary"]),
+                                     ("f0a418638ccd1f90aefd5aa827a71a7e1adc9946",
+                                      "e828af06e8e4840881e55e60e13fc68cd9ad05fe85f342e0e1a188d822f8045e"))
+                    self.assertEqual(header["compression"],policy)
+                    counts["ledgers"]+=1
+                    for record in axis_panel.replay(path(key)):
+                        counts["archives"]+=1
+                        name=record["case"],k,record["layout"],key
+                        self.assertNotIn(name,results)
+                        results[name]=record
+                for a,b in (("o","y"),("o","z"),("y","z"),("x","z")):
+                    pair=floor_check.compare(axis_panel.records(path(a)),axis_panel.records(path(b)))
+                    counts[a+b]+=sum(data["build"]["attempts"] for data in pair.values())
+                    for summary in pair.values():
+                        self.assertEqual(summary["scan"]["requests"],summary["scan_physical"]["requests"])
+                        self.assertEqual(summary["peek"]["requests"],summary["peek_physical"]["requests"])
+        self.assertEqual(counts,Counter(ledgers=48,archives=340,oy=40,oz=100,yz=40,xz=100))
+        for case,k,arm,expected in (
+            ("boundary",129,"occurrences",(1004,1002)),
+            ("boundary",129,"occurlate",(844,844)),
+            ("boundary",129,"occurstrict",(844,848)),
+            ("admission",249,"occurpriced",(1274,1276)),
+            ("windfall",249,"occurpriced",(1178,934)),
+            ("interleave",129,"occurstrict",(90260,90260)),
+        ):
+            self.assertEqual(tuple(results[case,k,arm,key]["bytes"] for key in ("o","z")),expected)
+        x,z=[results["slack",249,"occurrences",key] for key in ("x","z")]
+        self.assertEqual((x["run_states"],z["run_states"]),(1,32))
+        self.assertEqual((x["priced_after"],z["priced_after"]),(6464,512))
+        self.assertEqual(x["bytes"],z["bytes"])
