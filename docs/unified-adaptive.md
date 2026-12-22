@@ -15125,3 +15125,271 @@ capture_dense wide wide 16777216 citations dense shared ragged overflow pinhole 
 capture_dense zero anchors 0 citations shared ragged overflow dense pinhole rescue
 capture_dense none wide 0 dense pinhole rescue
 ```
+
+## Revision 59. Let a live predicate hold its competitors' mask
+
+The previous dense shortcut changes
+no logical bytes on the two training
+graphs. In a sparse predicate, most
+endpoint ranks may have very short
+tails. Then even revision 55 can visit
+a heap once per result. This experiment
+changes the temporary representation
+of the next ranks in a multi-predicate
+scan. It keeps both compressed axes
+and the single band payload intact.
+
+```text
+Before
+  All next first endpoints → heap of (ID, predicate rank)
+                             → emit ordered tails
+
+After
+  First ID or new ID interval → far heap ────────┐
+  Same interval successor     → low-ID rows ────┤
+       └─ nonempty group of up to 64 predicates   │
+            ├─ direct mask or                     ├─ compare two minima
+            └─ offset to one predicate's slot     │
+  Minimum group → detach its 64-bit mask ────────┘
+                    └─ emit ordered tails, reusing freed slots
+```
+
+[BitMat](https://ceur-ws.org/Vol-401/iswc2008pd_submission_16.pdf#page=1)
+encodes RDF with bit matrices.
+[TripleBit](https://www.vldb.org/pvldb/vol6/p517-yuan.pdf#page=6)
+uses a blocked ID–predicate bitmap
+to find the predicates of a given
+subject or object. [Radix heaps](https://www.princeton.edu/~alaink/Orf467F11/AhujaRadixHeap.pdf#page=1)
+exploit integer priorities,
+[Eiffel](https://www.usenix.org/system/files/nsdi19spring_saeed_prepub.pdf#page=5)
+tracks bucket occupancy with bitmaps,
+and
+[Lucene's BooleanScorer](https://github.com/apache/lucene/blob/main/lucene/core/src/java/org/apache/lucene/search/BooleanScorer.java)
+batches matching lists by document
+window and can collect through a bit
+set. These are substantial precedents.
+The narrower question here is whether
+the **current live predicates** can hold
+all masks of a temporary ID–predicate
+relation, while an ordered scan frees
+a mask before its first member needs
+a new position.
+
+### The two minima
+
+Number K predicate streams in ID
+order starting at zero. A lane i
+offers one next endpoint x at a time.
+For power-of-two W write q(x) = floor(x/W)
+and r(x) = x mod W. Place each lane's
+first rank in a heap ordered by (x,i).
+After a rank drains, send its next
+rank to that heap only on a quotient
+change. Call a successor within the
+same quotient a follower. Represent
+it by bit i of temporary row r(x).
+
+At all times every follower shares
+one quotient. Initially none exists.
+A quotient cannot be left until
+every pending key in it has been
+popped. When the last key in the
+old quotient drains, every row is
+free before any successor can enter
+a new quotient as a follower. Hence
+the low row number identifies its
+endpoint within the active quotient,
+even when IDs have arbitrarily large
+gaps. The implementation uses no
+successor beyond the largest u64.
+
+Take the smaller of heap and temporary
+minima. This yields the same next
+(x,i) as the single outer heap of
+revision 55. Predicate-middle order
+drains that lane's whole tail.
+Predicate-last order with a tie
+first gathers all lanes for x and
+then merges their tails in the same
+inner queue as before. All new
+first endpoints are strictly larger
+than x. Induction therefore recovers
+the same order, including ties and
+the sequence of band admissions.
+Predicate-first orders and isolated
+predicates bypass both queues. The
+[shared merge](../bench/vldb/unified/adaptive/query/scan/broad/merge.rs)
+supports cancellation at any emitted
+row and preserves the prefix and
+range fallback of revision 55.
+
+### Who owns a live mask?
+
+Divide predicate ranks into groups
+g = floor(i/64). Within low endpoint
+row r and group g use one bit per
+active follower. A group summary marks
+each occupied (r,g). The direct arm
+stores every possible 64-bit mask.
+The [owner arm](../bench/vldb/unified/adaptive/query/scan/broad/window.rs)
+allocates one such word per predicate.
+
+On the first insertion into (r,g),
+use the slot of that predicate i.
+Store i mod 64 in a one-byte address
+at (r,g). The high bits of the slot
+number are already g. Further inserts
+OR their bits into that slot. Distinct
+live groups cannot share an owner.
+The owner belongs to the group and
+each predicate has just one offered
+rank. An address need only be valid
+while its occupancy bit is set.
+
+The delicate case is reuse. A member
+can win, advance and offer another
+follower before the group's remaining
+members have emitted anything. As soon
+as the smallest temporary row x is
+no larger than the heap's first ID,
+detach its lowest group into one
+held word and clear that group's
+occupancy. From this moment no lane
+can insert another key at x. All
+earlier first IDs have drained and
+the next support within each lane is
+strictly increasing. Thus the held
+word is final. Its owner may reuse
+the old slot immediately upon winning.
+The lowest bit still competes with
+heap predicates of the same x. Once
+all its bits drain, take the next
+group, or the next row.
+
+A premature detach can lose this
+property. If a heap lane still at 10
+can advance to 12, a temporary group
+at 12 must accept it even if that
+group is already smallest among
+followers. [Tests](../bench/vldb/unified/adaptive/query/scan/broad/window.rs)
+cover this order, reuse of an owner's
+slot while the old group is held,
+u64 boundaries and repeated transitions
+across the 64 and 4,096 lane thresholds.
+
+### Exact cost of the additional representation
+
+Use G = ceil(K/64), Z = ceil(G/64)
+and U = 1 if Z > 1, zero otherwise.
+For each row keep Z group summary
+words and, if U = 1, one summary of
+those words. A row presence vector
+and one scalar root identify the next
+occupied low ID. The two alternatives
+allocate the following **extra** bytes
+beyond the original heap capacities.
+
+```text
+S = 8W(Z+U) + W/8
+Direct = S + 8WG
+Owner  = S + WG + 8K
+```
+
+The difference 7WG − 8K can be
+negative with a short window and
+many dense predicate groups. The
+[driver](../bench/vldb/unified/adaptive/owner_panel.py)
+compares Direct1024, Owner64,
+Owner1024 and Owner4096 against
+Combined. Each dynamic table has
+its own limit of 1 MiB. Reject before
+allocation when this is exceeded or
+Z > 64. The fallback is Combined.
+Even without the table the two
+standard heaps, all live cursors
+and their band arrays are charged.
+For example the boundary for the
+tested 4,096-row direct allocation
+is 1,920 predicates. The next group
+would require 1,049,088 bytes.
+This direct width is a unit test,
+outside the timed plans.
+
+Let H count (x,i) pairs, T count
+competing tails submitted to the
+inner heap and R count distinct
+(q(x),i) pairs. Exactly R head
+positions reach the heap. The
+remaining F = H − R positions use
+the table. Combined submits H + T
+positions to heaps. The new arms
+submit R + T. Every placement counts
+toward sorted and buffered work
+in either case. Band links are
+additional as before. With bounded
+table depth, the new queue work is
+O(H + (R+T) log K) after allocation.
+This bound says nothing about the
+benefit of the replacement when R
+is close to H or ties dominate.
+
+### Independent traffic check
+
+Among followers count distinct (x,g)
+cells C, distinct (x,floor(g/64))
+pairs J and distinct rows X. Let A
+count rows whose last group detaches
+while a larger temporary row is live.
+Let B be the extra allocation above,
+and O equal 1 for the owner variant
+and 0 for the direct variant. The
+additional logical bytes are
+
+```text
+reads  = 8(2F + C + 2X + A + U(J+C)) + OF
+writes = B + 8(F + 2C + 2X + 2UJ) + OC
+```
+
+Each occupied cell receives one
+initial mask write. Further members
+read and update, and detaching reads
+the mask once. This gives F mask
+reads and F writes. Compact addresses
+add one byte read per mask read and
+one byte write per new cell. The
+group directory reads at each follower
+insert and cell detach, writing twice
+per cell. Each row sets and clears
+one occupancy bit. A further read
+finds the next occupied row exactly
+A times. With multiple directory
+words, their summary is read at J
+first contacts and C detaches, and
+written twice per occupied word.
+B includes vector initialization.
+Heap traffic retains its separate
+event charge. These are logical
+array accesses, without estimates of
+hardware cache misses or register
+and scalar traffic.
+
+The [raw model](../bench/vldb/unified/adaptive/owner_check.py)
+constructs same-quotient transitions
+u → v between consecutive support
+labels of each predicate. At x the
+condition counted by A holds when
+some transition has u < x < v.
+There is one more possibility in
+predicate-middle order. If x has
+multiple follower groups, the scan
+can already have advanced all lanes
+up through the last member of the
+penultimate group before detaching
+the final one. Any such lane offering
+another follower makes the condition
+true. No later lane can do so by
+the time of detachment. Predicate-last
+order gathers all competing heads
+before advancing any of them. An
+[independent set simulation](../bench/vldb/unified/adaptive/test_owner.py)
+checks this distinction directly.

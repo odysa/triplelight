@@ -5,6 +5,7 @@ mod merge;
 mod runs;
 #[cfg(test)]
 mod tests;
+mod window;
 use super::{cuts, visit_streams, Order, Part, Relation, Rows, Triple, Work};
 use crate::adaptive::{
     bands::{BandCursor, BandRule, Space},
@@ -23,9 +24,31 @@ pub(crate) enum SweepPlan {
     Rectangles,
     Missing,
     Search,
+    Direct1024,
+    Owner64,
+    Owner1024,
+    Owner4096,
 }
 
 impl SweepPlan {
+    pub(crate) const WINDOWS: [Self; 5] = [
+        Self::Combined,
+        Self::Direct1024,
+        Self::Owner64,
+        Self::Owner1024,
+        Self::Owner4096,
+    ];
+
+    fn window(self) -> Option<(usize, bool)> {
+        match self {
+            Self::Direct1024 => Some((1024, false)),
+            Self::Owner64 => Some((64, true)),
+            Self::Owner1024 => Some((1024, true)),
+            Self::Owner4096 => Some((4096, true)),
+            _ => None,
+        }
+    }
+
     pub(crate) const DENSE: [Self; 4] = [
         Self::Combined,
         Self::Rectangles,
@@ -55,6 +78,7 @@ pub(crate) struct Sweep<'a> {
 #[derive(Default)]
 pub(crate) struct SweepBill {
     pub(crate) space: Space,
+    pub(crate) window: window::Cost,
     pub(crate) fallback: bool,
     pub(crate) predicates: usize,
     pub(crate) inspected: u64,
@@ -221,14 +245,15 @@ impl Relation {
             plan,
             SweepPlan::Batch | SweepPlan::Deferred | SweepPlan::Released
         );
-        let turn = scheduled || matches!(plan, SweepPlan::Turns | SweepPlan::Combined);
-        let levels = matches!(plan, SweepPlan::Ranks | SweepPlan::Combined);
+        let windows = plan.window().is_some();
+        let turn = scheduled || windows || matches!(plan, SweepPlan::Turns | SweepPlan::Combined);
+        let levels = windows || matches!(plan, SweepPlan::Ranks | SweepPlan::Combined);
         let merge = (p != 0).then_some(order);
         let before = w.sorted;
         if scheduled && merge.is_some() && parts.len() > 1 {
             runs::visit(parts, side, order, plan, w, bill, emit);
         } else if levels && merge.is_some() && parts.len() > 1 {
-            merge::visit(parts, side, p, turn, w, bill, emit);
+            merge::visit(parts, side, p, plan, w, bill, emit);
         } else if turn {
             visit_streams(
                 merge,
@@ -252,6 +277,7 @@ impl Relation {
         }
         // Early cancellation drops every local vector along with the cursors.
         bill.space.live = 0;
-        bill.heap = w.sorted - before - bill.space.links;
+        bill.heap = w.sorted - before - bill.space.links - bill.window.followers;
+        w.read_bytes += bill.window.reads;
     }
 }
