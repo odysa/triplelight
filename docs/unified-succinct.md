@@ -6434,3 +6434,58 @@ navigation are established. See the prior-work discussion at A75.
 The narrower experimental question is how much capacity a repeated
 alphabetic block can recover subject to a single addressable terminal
 interval, constant-size translation and a distribution-free bound.
+
+### A80 structural results and a window regression
+
+Source `58eb8346ac72402ede15d461729099ef6447b929` builds both
+workers. The independent checker constructs sorted PSO, counts
+occupied high prefixes and right children for the A47 alternative,
+and re-encodes every clipped body from the block mapping, alongside
+the unchanged SP section and checksum. Forty image receipts include
+first, last, force, price and disabled settings on eight graphs.
+Identical images reuse the first visit trace. The checker validated
+11,088 prefix visits. The source uses A77 multi with sampled support,
+A76 carry, A78 both, and A79b reserve. All amounts are bytes.
+
+| Graph | Prior image | Force | Price | Active under force |
+|---|---:|---:|---:|---:|
+| Ontology | 181,080 | 174,216 | 174,216 | 3,707 |
+| Citations | 598,680 | 784,344 | 598,680 | 204,576 |
+| Thin | 43,464 | 42,856 | 42,856 | 5,050 |
+| Pairs | 41,624 | 42,552 | 41,624 | 5,050 |
+| Skew | 114,736 | 114,008 | 114,008 | 5,050 |
+| Dense | 3,864 | 54,440 | 3,864 | 10,112 |
+| Tiny | 168 | 184 | 168 | 2 |
+| Power | 16,264 | unavailable | 16,264 | — |
+
+Thin and pairs have the same object frequencies and identical
+clipped plane sizes. Their PS row groupings change the A47 cost
+and reverse the choice. A fixed first interval on skew needs
+116,352 bytes. Choosing the lightest interval turns this increase
+into a 728-byte saving.
+
+Of 147 dependent seeded limits with object windows off, price
+reduces nominal reads in 60 and ties the rest. For example on thin,
+full PSO drops from 23,027,808 to 6,317,616 bytes. This comparison
+also changes from A47 projected navigation to direct navigation.
+With refund windows enabled, price wins 54, ties 87 and loses six,
+all on ontology. First-principles diagnosis points to the absent
+gather path. Full PSO with windows off falls from 38,374,520 to
+32,175,024. Against the windowed control, the same 32,175,024 is
+a **3.37× regression** from 9,547,912. A smaller image does not
+justify enabling the new format. Forced clipping on the dense
+fixture pays 3.80× at the 128-row SPO prefix even with windows off.
+
+Use the A75 worker build instructions at the source pin above.
+Receipts are in `results/terminal-a80`. Only ontology and citations
+are real training graphs. No cold/warm timing is inferred.
+
+```sh
+for g in ontology citations thin pairs skew dense tiny power
+do
+  python3 -B terminal_check.py --graph "$g" --builder "$TMP/stream" \
+    --driver "$TMP/prefix" --data "$DATA" --output "$TMP/terminal"
+done
+python3 -B terminal_check.py
+python3 -B -m unittest test_terminal_check
+```
