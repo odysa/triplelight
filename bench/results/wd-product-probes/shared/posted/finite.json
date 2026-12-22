@@ -1,0 +1,427 @@
+{
+  "clique": [
+    {
+      "centers": 2,
+      "counters": {
+        "actions": 6,
+        "leaves": 4,
+        "nondeterministic": 2,
+        "states": 8
+      },
+      "deterministic_max": [
+        4,
+        1
+      ],
+      "leaves": 1,
+      "mean_each": [
+        7,
+        2
+      ],
+      "optimum": 3,
+      "spread": 1
+    },
+    {
+      "centers": 2,
+      "counters": {
+        "actions": 6,
+        "leaves": 4,
+        "nondeterministic": 2,
+        "states": 8
+      },
+      "deterministic_max": [
+        36,
+        1
+      ],
+      "leaves": 1,
+      "mean_each": [
+        55,
+        2
+      ],
+      "optimum": 19,
+      "spread": 17
+    },
+    {
+      "centers": 2,
+      "counters": {
+        "actions": 18,
+        "leaves": 12,
+        "nondeterministic": 6,
+        "states": 24
+      },
+      "deterministic_max": [
+        8,
+        1
+      ],
+      "leaves": 3,
+      "mean_each": [
+        13,
+        2
+      ],
+      "optimum": 5,
+      "spread": 1
+    },
+    {
+      "centers": 2,
+      "counters": {
+        "actions": 18,
+        "leaves": 12,
+        "nondeterministic": 6,
+        "states": 24
+      },
+      "deterministic_max": [
+        104,
+        1
+      ],
+      "leaves": 3,
+      "mean_each": [
+        157,
+        2
+      ],
+      "optimum": 53,
+      "spread": 17
+    },
+    {
+      "centers": 4,
+      "counters": {
+        "actions": 80,
+        "leaves": 32,
+        "nondeterministic": 28,
+        "states": 64
+      },
+      "deterministic_max": [
+        8,
+        1
+      ],
+      "leaves": 1,
+      "mean_each": [
+        13,
+        2
+      ],
+      "optimum": 5,
+      "spread": 1
+    },
+    {
+      "centers": 4,
+      "counters": {
+        "actions": 80,
+        "leaves": 32,
+        "nondeterministic": 28,
+        "states": 64
+      },
+      "deterministic_max": [
+        72,
+        1
+      ],
+      "leaves": 1,
+      "mean_each": [
+        93,
+        2
+      ],
+      "optimum": 21,
+      "spread": 17
+    },
+    {
+      "centers": 4,
+      "counters": {
+        "actions": 240,
+        "leaves": 96,
+        "nondeterministic": 84,
+        "states": 192
+      },
+      "deterministic_max": [
+        16,
+        1
+      ],
+      "leaves": 3,
+      "mean_each": [
+        23,
+        2
+      ],
+      "optimum": 7,
+      "spread": 1
+    },
+    {
+      "centers": 4,
+      "counters": {
+        "actions": 240,
+        "leaves": 96,
+        "nondeterministic": 84,
+        "states": 192
+      },
+      "deterministic_max": [
+        208,
+        1
+      ],
+      "leaves": 3,
+      "mean_each": [
+        263,
+        2
+      ],
+      "optimum": 55,
+      "spread": 17
+    },
+    {
+      "centers": 6,
+      "counters": {
+        "actions": 672,
+        "leaves": 192,
+        "nondeterministic": 186,
+        "states": 384
+      },
+      "deterministic_max": [
+        12,
+        1
+      ],
+      "leaves": 1,
+      "mean_each": [
+        19,
+        2
+      ],
+      "optimum": 7,
+      "spread": 1
+    },
+    {
+      "centers": 6,
+      "counters": {
+        "actions": 672,
+        "leaves": 192,
+        "nondeterministic": 186,
+        "states": 384
+      },
+      "deterministic_max": [
+        108,
+        1
+      ],
+      "leaves": 1,
+      "mean_each": [
+        131,
+        2
+      ],
+      "optimum": 23,
+      "spread": 17
+    },
+    {
+      "centers": 6,
+      "counters": {
+        "actions": 2016,
+        "leaves": 576,
+        "nondeterministic": 558,
+        "states": 1152
+      },
+      "deterministic_max": [
+        24,
+        1
+      ],
+      "leaves": 3,
+      "mean_each": [
+        33,
+        2
+      ],
+      "optimum": 9,
+      "spread": 1
+    },
+    {
+      "centers": 6,
+      "counters": {
+        "actions": 2016,
+        "leaves": 576,
+        "nondeterministic": 558,
+        "states": 1152
+      },
+      "deterministic_max": [
+        312,
+        1
+      ],
+      "leaves": 3,
+      "mean_each": [
+        369,
+        2
+      ],
+      "optimum": 57,
+      "spread": 17
+    },
+    {
+      "centers": 8,
+      "counters": {
+        "actions": 4608,
+        "leaves": 1024,
+        "nondeterministic": 1016,
+        "states": 2048
+      },
+      "deterministic_max": [
+        16,
+        1
+      ],
+      "leaves": 1,
+      "mean_each": [
+        25,
+        2
+      ],
+      "optimum": 9,
+      "spread": 1
+    },
+    {
+      "centers": 8,
+      "counters": {
+        "actions": 4608,
+        "leaves": 1024,
+        "nondeterministic": 1016,
+        "states": 2048
+      },
+      "deterministic_max": [
+        144,
+        1
+      ],
+      "leaves": 1,
+      "mean_each": [
+        169,
+        2
+      ],
+      "optimum": 25,
+      "spread": 17
+    },
+    {
+      "centers": 8,
+      "counters": {
+        "actions": 13824,
+        "leaves": 3072,
+        "nondeterministic": 3048,
+        "states": 6144
+      },
+      "deterministic_max": [
+        32,
+        1
+      ],
+      "leaves": 3,
+      "mean_each": [
+        43,
+        2
+      ],
+      "optimum": 11,
+      "spread": 1
+    },
+    {
+      "centers": 8,
+      "counters": {
+        "actions": 13824,
+        "leaves": 3072,
+        "nondeterministic": 3048,
+        "states": 6144
+      },
+      "deterministic_max": [
+        416,
+        1
+      ],
+      "leaves": 3,
+      "mean_each": [
+        475,
+        2
+      ],
+      "optimum": 59,
+      "spread": 17
+    }
+  ],
+  "five": {
+    "largest_ratio": {
+      "inverse": [
+        673,
+        403
+      ],
+      "minimum": [
+        121,
+        85
+      ],
+      "square": [
+        121,
+        85
+      ],
+      "tuned": [
+        121,
+        85
+      ]
+    },
+    "stats": {
+      "actions": 22819,
+      "catalogs": 1023,
+      "distinct": 1510,
+      "independent_answers": 15311,
+      "leaves": 47443,
+      "nondeterministic": 5826,
+      "omitted": 3270,
+      "overlap_graphs": 336,
+      "repair_graphs": 916,
+      "runs": 45933,
+      "states": 64436
+    },
+    "trace": "96ae27d934dd6b52c4123482ce3e75c5e3370d990c3409599dbdb2764a4b407b"
+  },
+  "format": "posted-factors-v1",
+  "four": {
+    "largest_ratio": {
+      "inverse": [
+        79,
+        52
+      ],
+      "minimum": [
+        3,
+        2
+      ],
+      "square": [
+        3,
+        2
+      ],
+      "tuned": [
+        3,
+        2
+      ]
+    },
+    "stats": {
+      "actions": 2901,
+      "catalogs": 1023,
+      "distinct": 37,
+      "independent_answers": 10600,
+      "leaves": 31837,
+      "nondeterministic": 349,
+      "omitted": 4064,
+      "overlap_graphs": 264,
+      "repair_graphs": 359,
+      "runs": 31800,
+      "states": 34389
+    },
+    "trace": "f8526207cbf610030defbc0a14528d4664f3484065b69b01ad9edcdca00348f3"
+  },
+  "six": {
+    "largest_ratio": {
+      "inverse": [
+        1691,
+        800
+      ],
+      "minimum": [
+        5,
+        3
+      ],
+      "square": [
+        5,
+        3
+      ],
+      "tuned": [
+        5,
+        3
+      ]
+    },
+    "stats": {
+      "actions": 3346,
+      "catalogs": 200,
+      "distinct": 119,
+      "independent_answers": 6402,
+      "leaves": 19332,
+      "nondeterministic": 672,
+      "omitted": 3058,
+      "overlap_graphs": 64,
+      "repair_graphs": 129,
+      "runs": 19206,
+      "states": 21953
+    },
+    "trace": "8869efb0c0f2bba0511603aa0e14f254245c12713d4e138d6d698f9ccbfd2706"
+  }
+}

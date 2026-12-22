@@ -16,7 +16,7 @@ flowchart LR
   end
   subgraph "Posted prices"
     D["Graph and all factor prices"] --> E["Expose a cover via whole products"]
-    E --> F["Partition the search into overlapping groups"]
+    E --> F["Construct overlapping search groups"]
     F --> G["Open free labels and neighbors of known positive centers"]
     G --> H["Choose a group by remaining price"]
     H --> G
@@ -359,6 +359,13 @@ integer has vanishing relative loss, and $s_*=1$ when
 $\kappa\ge n$.
 
 ## 8. Interpretation
+
+The comparison to a cheapest sufficient proof is standard in
+[priced information](https://www.cs.princeton.edu/courses/archive/spr04/cos598B/bib/CharikarFGKRS.pdf).
+Here the object being learned is an entire vector of products.
+Opening a label pays once for each of its operands, while only
+the complete answer is revealed. The [separate measured comparison](../../../../../bench/results/wd-product-probes/shared/posted/README.md)
+found almost no avoidable first uses in its WDBench subset.
 
 The primal-dual cover, greedy cover and bipartite matching
 steps are standard. The question here concerns the price of

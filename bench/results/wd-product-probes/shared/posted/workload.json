@@ -1,0 +1,389 @@
+{
+  "all_answers": {
+    "first_use": 1863,
+    "input_sha256": "62a801d587281ea72cc30a98c10bae28c0e6a1ba71cf3e4cddbbf038c686a206",
+    "prices": {
+      "1": 884,
+      "2": 572,
+      "3": 205,
+      "4": 114,
+      "5": 47,
+      "6": 25,
+      "7": 8,
+      "8": 3,
+      "9": 4,
+      "11": 1
+    },
+    "scenarios": {
+      "atoms": {
+        "refused": [],
+        "scores": {
+          "all": {
+            "first_use": 1863,
+            "posted": 3611,
+            "probes": 1905,
+            "scalar": 1905,
+            "total_scalar": 2377
+          },
+          "closure": {
+            "first_use": 1862,
+            "posted": 3610,
+            "probes": 1904,
+            "scalar": 1904,
+            "total_scalar": 2376
+          },
+          "inverse": {
+            "first_use": 1862,
+            "posted": 3610,
+            "probes": 1904,
+            "scalar": 1904,
+            "total_scalar": 2376
+          },
+          "minimum": {
+            "first_use": 1862,
+            "posted": 3610,
+            "probes": 1904,
+            "scalar": 1904,
+            "total_scalar": 2376
+          },
+          "optimum": {
+            "first_use": 1862,
+            "posted": 3610,
+            "probes": 1793,
+            "scalar": 1793,
+            "total_scalar": 2265
+          },
+          "square": {
+            "first_use": 1862,
+            "posted": 3610,
+            "probes": 1904,
+            "scalar": 1904,
+            "total_scalar": 2376
+          },
+          "stable": {
+            "first_use": 1863,
+            "posted": 3611,
+            "probes": 1794,
+            "scalar": 1794,
+            "total_scalar": 2266
+          },
+          "tuned": {
+            "first_use": 1862,
+            "posted": 3610,
+            "probes": 1904,
+            "scalar": 1904,
+            "total_scalar": 2376
+          }
+        },
+        "stats": {
+          "actions": 1,
+          "centers": 1583,
+          "groups": 1382,
+          "initially_outside": 280,
+          "labels": 1905,
+          "leaves": 1382,
+          "nondeterministic": 0,
+          "optional": 1,
+          "optional_outside": 1,
+          "overlap": 2,
+          "repairs": 44,
+          "sponsors": 113,
+          "states": 1383
+        },
+        "trace": "2a2754f29ee20f0f897f13ce49a6421a8d967fd936896ac23e41e966449d6b6d"
+      },
+      "unit": {
+        "refused": [],
+        "scores": {
+          "all": {
+            "first_use": 1863,
+            "posted": 1863,
+            "probes": 1905,
+            "scalar": 1905,
+            "total_scalar": 2377
+          },
+          "closure": {
+            "first_use": 1862,
+            "posted": 1862,
+            "probes": 1904,
+            "scalar": 1904,
+            "total_scalar": 2376
+          },
+          "inverse": {
+            "first_use": 1862,
+            "posted": 1862,
+            "probes": 1904,
+            "scalar": 1904,
+            "total_scalar": 2376
+          },
+          "minimum": {
+            "first_use": 1862,
+            "posted": 1862,
+            "probes": 1904,
+            "scalar": 1904,
+            "total_scalar": 2376
+          },
+          "optimum": {
+            "first_use": 1862,
+            "posted": 1862,
+            "probes": 1793,
+            "scalar": 1793,
+            "total_scalar": 2265
+          },
+          "square": {
+            "first_use": 1862,
+            "posted": 1862,
+            "probes": 1904,
+            "scalar": 1904,
+            "total_scalar": 2376
+          },
+          "stable": {
+            "first_use": 1863,
+            "posted": 1863,
+            "probes": 1794,
+            "scalar": 1794,
+            "total_scalar": 2266
+          },
+          "tuned": {
+            "first_use": 1862,
+            "posted": 1862,
+            "probes": 1904,
+            "scalar": 1904,
+            "total_scalar": 2376
+          }
+        },
+        "stats": {
+          "actions": 1,
+          "centers": 1586,
+          "groups": 1382,
+          "initially_outside": 277,
+          "labels": 1905,
+          "leaves": 1382,
+          "nondeterministic": 0,
+          "optional": 1,
+          "optional_outside": 1,
+          "overlap": 2,
+          "repairs": 0,
+          "sponsors": 111,
+          "states": 1383
+        },
+        "trace": "540fcdecd25a5ac502690b86c19f72612767d4bcba35ffb7e6f76221ec5d3dcf"
+      }
+    },
+    "scope": {
+      "catalog": 1954,
+      "controls": 0,
+      "failure_debit": 0,
+      "fixed_debit": 472,
+      "fixed_successes": 472,
+      "input_debit": 2377,
+      "observed": 2377,
+      "pairs": 1905,
+      "positive": 1858,
+      "scaled": 0,
+      "sum": 49,
+      "unsupported": 374,
+      "wider": 49
+    }
+  },
+  "format": "posted-workload-v1",
+  "historical": {
+    "all_debit": 3699088569,
+    "assigned": 481,
+    "attempts": 558,
+    "completed_debit": 2613899130,
+    "statuses": {
+      "count": 408,
+      "cycle": 3,
+      "nested": 2,
+      "no_seed": 3,
+      "searches": 1,
+      "timeout": 141
+    }
+  },
+  "paths": {
+    "first_use": 339,
+    "input_sha256": "d68a33aabde7b8281e4881f2d8343b4d2679b3aa265b0033fa3518a61a136219",
+    "prices": {
+      "1": 121,
+      "2": 136,
+      "3": 49,
+      "4": 18,
+      "5": 4,
+      "6": 7,
+      "7": 1,
+      "8": 1,
+      "9": 1,
+      "11": 1
+    },
+    "scenarios": {
+      "atoms": {
+        "refused": [],
+        "scores": {
+          "all": {
+            "first_use": 339,
+            "posted": 709,
+            "probes": 331,
+            "scalar": 1914138474,
+            "total_scalar": 3699088569
+          },
+          "closure": {
+            "first_use": 339,
+            "posted": 709,
+            "probes": 331,
+            "scalar": 1914138474,
+            "total_scalar": 3699088569
+          },
+          "inverse": {
+            "first_use": 339,
+            "posted": 709,
+            "probes": 331,
+            "scalar": 1914138474,
+            "total_scalar": 3699088569
+          },
+          "minimum": {
+            "first_use": 339,
+            "posted": 709,
+            "probes": 331,
+            "scalar": 1914138474,
+            "total_scalar": 3699088569
+          },
+          "optimum": {
+            "first_use": 339,
+            "posted": 709,
+            "probes": 318,
+            "scalar": 1841804010,
+            "total_scalar": 3626754105
+          },
+          "square": {
+            "first_use": 339,
+            "posted": 709,
+            "probes": 331,
+            "scalar": 1914138474,
+            "total_scalar": 3699088569
+          },
+          "stable": {
+            "first_use": 339,
+            "posted": 709,
+            "probes": 318,
+            "scalar": 1859999678,
+            "total_scalar": 3644949773
+          },
+          "tuned": {
+            "first_use": 339,
+            "posted": 709,
+            "probes": 331,
+            "scalar": 1914138474,
+            "total_scalar": 3699088569
+          }
+        },
+        "stats": {
+          "centers": 291,
+          "groups": 250,
+          "initially_outside": 48,
+          "labels": 331,
+          "leaves": 250,
+          "optional": 0,
+          "optional_outside": 0,
+          "overlap": 2,
+          "repairs": 14,
+          "sponsors": 32,
+          "states": 250
+        },
+        "trace": "b3aab10652aa5cf11827526c8d56d43b559bc27ed728df704f0306a29daf74c4"
+      },
+      "unit": {
+        "refused": [],
+        "scores": {
+          "all": {
+            "first_use": 339,
+            "posted": 339,
+            "probes": 331,
+            "scalar": 1914138474,
+            "total_scalar": 3699088569
+          },
+          "closure": {
+            "first_use": 339,
+            "posted": 339,
+            "probes": 331,
+            "scalar": 1914138474,
+            "total_scalar": 3699088569
+          },
+          "inverse": {
+            "first_use": 339,
+            "posted": 339,
+            "probes": 331,
+            "scalar": 1914138474,
+            "total_scalar": 3699088569
+          },
+          "minimum": {
+            "first_use": 339,
+            "posted": 339,
+            "probes": 331,
+            "scalar": 1914138474,
+            "total_scalar": 3699088569
+          },
+          "optimum": {
+            "first_use": 339,
+            "posted": 339,
+            "probes": 318,
+            "scalar": 1841804010,
+            "total_scalar": 3626754105
+          },
+          "square": {
+            "first_use": 339,
+            "posted": 339,
+            "probes": 331,
+            "scalar": 1914138474,
+            "total_scalar": 3699088569
+          },
+          "stable": {
+            "first_use": 339,
+            "posted": 339,
+            "probes": 318,
+            "scalar": 1859999678,
+            "total_scalar": 3644949773
+          },
+          "tuned": {
+            "first_use": 339,
+            "posted": 339,
+            "probes": 331,
+            "scalar": 1914138474,
+            "total_scalar": 3699088569
+          }
+        },
+        "stats": {
+          "centers": 295,
+          "groups": 250,
+          "initially_outside": 44,
+          "labels": 331,
+          "leaves": 250,
+          "optional": 0,
+          "optional_outside": 0,
+          "overlap": 2,
+          "repairs": 0,
+          "sponsors": 30,
+          "states": 250
+        },
+        "trace": "d132d93e9fecc84595e59472c7edce74f6715d3621eaf1ed3f2472631d3f979c"
+      }
+    },
+    "scope": {
+      "catalog": 341,
+      "controls": 24,
+      "failure_debit": 1501141892,
+      "fixed_debit": 1784950095,
+      "fixed_successes": 77,
+      "input_debit": 3699088569,
+      "observed": 384,
+      "pairs": 331,
+      "positive": 339,
+      "scaled": 0,
+      "sum": 27,
+      "unsupported": 16,
+      "wider": 10
+    }
+  },
+  "plan": "e82266fa74912aa5fb9326a8316eec24ed84d644",
+  "syntax": "b65c4e18a65786f752efa765c9102afc92cea6208943d0c01429dfa8fb5386c8"
+}
