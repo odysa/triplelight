@@ -1,0 +1,81 @@
+2026-12-22 02:29:19.372940+00:00 launch bench/vldb/unified/succinct/shift_repeat.py --graph exchange-0 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --output RUNS/shift-a58r
+exchange-0 0 planes 1465760
+exchange-0 1 shift 1465760
+exchange-0 2 shift 1465760
+exchange-0 3 planes 1465760
+exchange-0 {'reason': 'outside', 'saved': 0}
+exchange-0 planes {'build': 146216834, 'rss': 81494016, 'cross-join': 12833, 'within-join': 354, 'inactive-count': 354, 'active-join': 354, 'within-count': 354, 'frequent-seek': 562, 'active-seek': 1854, 'active-scan': 2958, 'cross-count': 12730, 'active-count': 354, 'scan': 679512083}
+exchange-0 shift {'build': 140728938, 'rss': 82870272, 'cross-join': 12792, 'within-join': 354, 'inactive-count': 334, 'active-join': 354, 'within-count': 354, 'frequent-seek': 542, 'active-seek': 1854, 'active-scan': 2896, 'cross-count': 12708, 'active-count': 354, 'scan': 699486917}
+2026-12-22 02:29:34.101735+00:00 exit 0
+2026-12-22 02:29:34.101891+00:00 launch bench/vldb/unified/succinct/shift_repeat.py --graph exchange-1 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --output RUNS/shift-a58r
+exchange-1 0 planes 1557816
+exchange-1 1 shift 1465824
+exchange-1 2 shift 1465824
+exchange-1 3 planes 1557816
+exchange-1 {'before': 418264, 'cost': 326272, 'd': 100000, 'digest': 'b123eb998415c915c41f692a4ec138d910a52414a7b1a3cfd8f9306c7fc49c0d', 'directory': 1088, 'edits': 4, 'g': 4, 'k': 256, 'payload': 300096, 'reason': 'accepted', 'recovered': 400000, 'samples': 25088, 'saved': 91992, 't': 400000}
+exchange-1 planes {'build': 138870834, 'rss': 81321984, 'cross-join': 29938, 'within-join': 29646, 'inactive-count': 396, 'active-join': 25375, 'within-count': 30323, 'frequent-seek': 521, 'active-seek': 5292, 'active-scan': 27510, 'cross-count': 30010, 'active-count': 25334, 'scan': 685309374}
+exchange-1 shift {'build': 144924062, 'rss': 83615744, 'cross-join': 23291, 'within-join': 375, 'inactive-count': 292, 'active-join': 375, 'within-count': 375, 'frequent-seek': 562, 'active-seek': 1604, 'active-scan': 2542, 'cross-count': 23167, 'active-count': 354, 'scan': 648049040}
+2026-12-22 02:29:47.364287+00:00 exit 0
+2026-12-22 02:29:47.364420+00:00 launch bench/vldb/unified/succinct/shift_repeat.py --graph exchange-8 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --output RUNS/shift-a58r
+exchange-8 0 planes 1557816
+exchange-8 1 shift 1466048
+exchange-8 2 shift 1466048
+exchange-8 3 planes 1557816
+exchange-8 {'before': 418264, 'cost': 326496, 'd': 100000, 'digest': 'be462d3edc965a88b534ba33832350b0d330a56300a58deb7a9e68e6753d35b6', 'directory': 1312, 'edits': 32, 'g': 4, 'k': 256, 'payload': 300096, 'reason': 'accepted', 'recovered': 400000, 'samples': 25088, 'saved': 91768, 't': 400000}
+exchange-8 planes {'build': 145819792, 'rss': 82247680, 'cross-join': 31646, 'within-join': 31458, 'inactive-count': 521, 'active-join': 27500, 'within-count': 31896, 'frequent-seek': 542, 'active-seek': 6594, 'active-scan': 31126, 'cross-count': 32271, 'active-count': 27666, 'scan': 683537624}
+exchange-8 shift {'build': 145446208, 'rss': 82927616, 'cross-join': 23854, 'within-join': 500, 'inactive-count': 396, 'active-join': 458, 'within-count': 520, 'frequent-seek': 604, 'active-seek': 2666, 'active-scan': 3750, 'cross-count': 23677, 'active-count': 438, 'scan': 710096833}
+2026-12-22 02:30:00.888579+00:00 exit 0
+2026-12-22 02:30:00.888720+00:00 launch bench/vldb/unified/succinct/shift_repeat.py --graph exchange-64 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --output RUNS/shift-a58r
+exchange-64 0 planes 1557816
+exchange-64 1 shift 1467840
+exchange-64 2 shift 1467840
+exchange-64 3 planes 1557816
+exchange-64 {'before': 418264, 'cost': 328288, 'd': 100000, 'digest': '6fb23189ad31f2fa5e76d5e5257c4f25f122389d821e252d03f211bb0ff3a24b', 'directory': 3104, 'edits': 256, 'g': 4, 'k': 256, 'payload': 300096, 'reason': 'accepted', 'recovered': 400000, 'samples': 25088, 'saved': 89976, 't': 400000}
+exchange-64 planes {'build': 154316333, 'rss': 82460672, 'cross-join': 31615, 'within-join': 31333, 'inactive-count': 480, 'active-join': 27250, 'within-count': 32020, 'frequent-seek': 542, 'active-seek': 6365, 'active-scan': 30364, 'cross-count': 31833, 'active-count': 27542, 'scan': 723277355}
+exchange-64 shift {'build': 154510479, 'rss': 81043456, 'cross-join': 28188, 'within-join': 1032, 'inactive-count': 354, 'active-join': 480, 'within-count': 1031, 'frequent-seek': 656, 'active-seek': 2166, 'active-scan': 3239, 'cross-count': 28042, 'active-count': 458, 'scan': 736697583}
+2026-12-22 02:30:15.422758+00:00 exit 0
+2026-12-22 02:30:15.422936+00:00 launch bench/vldb/unified/succinct/shift_repeat.py --graph exchange-512 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --output RUNS/shift-a58r
+exchange-512 0 planes 1557816
+exchange-512 1 shift 1482176
+exchange-512 2 shift 1482176
+exchange-512 3 planes 1557816
+exchange-512 {'before': 418264, 'cost': 342624, 'd': 100000, 'digest': '723f245019f6bbca240cc7a0018321253e154b69a80bfdd787d8f665860ce967', 'directory': 17440, 'edits': 2048, 'g': 4, 'k': 256, 'payload': 300096, 'reason': 'accepted', 'recovered': 400000, 'samples': 25088, 'saved': 75640, 't': 400000}
+exchange-512 planes {'build': 183010292, 'rss': 81944576, 'cross-join': 35886, 'within-join': 35646, 'inactive-count': 542, 'active-join': 30646, 'within-count': 36334, 'frequent-seek': 625, 'active-seek': 7209, 'active-scan': 34417, 'cross-count': 36344, 'active-count': 30969, 'scan': 822911686}
+exchange-512 shift {'build': 180590646, 'rss': 81190912, 'cross-join': 39208, 'within-join': 5552, 'inactive-count': 416, 'active-join': 583, 'within-count': 5323, 'frequent-seek': 750, 'active-seek': 2479, 'active-scan': 3688, 'cross-count': 39104, 'active-count': 562, 'scan': 791501000}
+2026-12-22 02:30:31.137824+00:00 exit 0
+2026-12-22 02:30:31.138058+00:00 launch bench/vldb/unified/succinct/shift_repeat.py --graph exchange-2048 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --output RUNS/shift-a58r
+exchange-2048 0 planes 1557816
+exchange-2048 1 shift 1531328
+exchange-2048 2 shift 1531328
+exchange-2048 3 planes 1557816
+exchange-2048 {'before': 418264, 'cost': 391776, 'd': 100000, 'digest': '6e4467b379c95ae7f62330a4ad1b02d6d3d32cbd38033ec2f32eca33601d0184', 'directory': 66592, 'edits': 8192, 'g': 4, 'k': 256, 'payload': 300096, 'reason': 'accepted', 'recovered': 400000, 'samples': 25088, 'saved': 26488, 't': 400000}
+exchange-2048 planes {'build': 157516376, 'rss': 83599360, 'cross-join': 32583, 'within-join': 32480, 'inactive-count': 500, 'active-join': 28166, 'within-count': 33188, 'frequent-seek': 583, 'active-seek': 6438, 'active-scan': 31406, 'cross-count': 32875, 'active-count': 28479, 'scan': 743407292}
+exchange-2048 shift {'build': 150859125, 'rss': 82190336, 'cross-join': 66959, 'within-join': 18146, 'inactive-count': 480, 'active-join': 646, 'within-count': 18802, 'frequent-seek': 770, 'active-seek': 3208, 'active-scan': 4542, 'cross-count': 66876, 'active-count': 626, 'scan': 728777605}
+2026-12-22 02:30:46.204161+00:00 exit 0
+2026-12-22 02:30:46.204301+00:00 launch bench/vldb/unified/succinct/shift_repeat.py --graph exchange-2875 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --output RUNS/shift-a58r
+exchange-2875 0 planes 1557816
+exchange-2875 1 shift 1557792
+exchange-2875 2 shift 1557792
+exchange-2875 3 planes 1557816
+exchange-2875 {'before': 418264, 'cost': 418240, 'd': 100000, 'digest': '9202fde8554e8b3c17a9c5cf55f381a96d5df5932702eacff148471764374e11', 'directory': 93056, 'edits': 11500, 'g': 4, 'k': 256, 'payload': 300096, 'reason': 'accepted', 'recovered': 400000, 'samples': 25088, 'saved': 24, 't': 400000}
+exchange-2875 planes {'build': 154346312, 'rss': 80912384, 'cross-join': 29687, 'within-join': 29729, 'inactive-count': 438, 'active-join': 25896, 'within-count': 30219, 'frequent-seek': 520, 'active-seek': 5750, 'active-scan': 28656, 'cross-count': 30021, 'active-count': 25958, 'scan': 687350624}
+exchange-2875 shift {'build': 152052646, 'rss': 82698240, 'cross-join': 72187, 'within-join': 23865, 'inactive-count': 437, 'active-join': 604, 'within-count': 23813, 'frequent-seek': 688, 'active-seek': 3124, 'active-scan': 4396, 'cross-count': 72052, 'active-count': 604, 'scan': 721631666}
+2026-12-22 02:31:00.790435+00:00 exit 0
+2026-12-22 02:31:00.790581+00:00 launch bench/vldb/unified/succinct/shift_repeat.py --graph exchange-2876 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --output RUNS/shift-a58r
+exchange-2876 0 planes 1557816
+exchange-2876 1 shift 1557816
+exchange-2876 2 shift 1557816
+exchange-2876 3 planes 1557816
+exchange-2876 {'before': 418264, 'cost': 418272, 'd': 100000, 'directory': 93088, 'edits': 11504, 'g': 4, 'k': 256, 'payload': 300096, 'reason': 'price', 'samples': 25088, 'saved': 0, 't': 400000}
+exchange-2876 planes {'build': 147570771, 'rss': 80830464, 'cross-join': 30833, 'within-join': 31031, 'inactive-count': 458, 'active-join': 26844, 'within-count': 31542, 'frequent-seek': 542, 'active-seek': 6052, 'active-scan': 29750, 'cross-count': 30656, 'active-count': 27114, 'scan': 721244292}
+exchange-2876 shift {'build': 152858687, 'rss': 82313216, 'cross-join': 31448, 'within-join': 31364, 'inactive-count': 448, 'active-join': 27218, 'within-count': 31958, 'frequent-seek': 542, 'active-seek': 6042, 'active-scan': 30334, 'cross-count': 31646, 'active-count': 27458, 'scan': 686490814}
+2026-12-22 02:31:14.041713+00:00 exit 0
+2026-12-22 02:31:14.041844+00:00 launch bench/vldb/unified/succinct/shift_repeat.py --graph exchange-4096 --builder RUNS/main-a58 --driver RUNS/lane-probe-a58 --sweep RUNS/transport-a58 --output RUNS/shift-a58r
+exchange-4096 0 planes 1557816
+exchange-4096 1 shift 1557816
+exchange-4096 2 shift 1557816
+exchange-4096 3 planes 1557816
+exchange-4096 {'before': 418264, 'cost': 457312, 'd': 100000, 'directory': 132128, 'edits': 16384, 'g': 4, 'k': 256, 'payload': 300096, 'reason': 'price', 'samples': 25088, 'saved': 0, 't': 400000}
+exchange-4096 planes {'build': 147037792, 'rss': 80896000, 'cross-join': 30865, 'within-join': 31021, 'inactive-count': 417, 'active-join': 26958, 'within-count': 31604, 'frequent-seek': 542, 'active-seek': 5906, 'active-scan': 29667, 'cross-count': 31176, 'active-count': 27062, 'scan': 698194396}
+exchange-4096 shift {'build': 153041083, 'rss': 85172224, 'cross-join': 30344, 'within-join': 30396, 'inactive-count': 417, 'active-join': 27010, 'within-count': 30834, 'frequent-seek': 542, 'active-seek': 5886, 'active-scan': 29729, 'cross-count': 31073, 'active-count': 27240, 'scan': 957967938}
+2026-12-22 02:31:28.902286+00:00 exit 0

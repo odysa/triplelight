@@ -6967,3 +6967,77 @@ original real controls once and the corrected synthetic suite
 separately. Use `shift_repeat.py` for the corrected panel.
 The registration at `shift_panel.py` remains available with
 its original source by default.
+
+### A58 and A58R exchange outcomes
+
+The [original experiment](../bench/vldb/unified/succinct/results/shift-a58-correlated/)
+uses registration `ef5a27ee256368a6bf48b0bb44be225972a45b56`.
+All nine synthetic runs failed the registration audit. In
+all nine, neither layout assigned the intended lanes and
+their images were identical. Regenerating their correlated
+sources independently confirmed each point answer and all six
+ordered digests. This is evidence of design sensitivity,
+excluded from the registered exchange curve. The original real
+controls were unaffected. Both rejected the chart. On ontology
+its component cost 388,744 B against 5,368 B, and on citations
+280,536 B against 40,768 B. Their full relation images stayed
+at 197,336 and 575,112 B respectively.
+
+The [correction](../bench/vldb/unified/succinct/results/shift-a58r/)
+follows `4964f4479bdcbb921606bb4dcffbfe2572a87566` with the
+same A58 executables. Every source, six-order digest and point
+reference was also regenerated from scratch after measurement.
+Each nine-graph suite has 184,320 point calls, 108 ordered
+proof visits and 216 timed full scans. The proof checks ordered
+SHA-256 and a rolling fold. Timed scans check the fold and the
+same nominal work. For point requests the reference checks
+output cardinality and fold (cardinality only for COUNT).
+All graph ledgers preserve the first probe cycle. The logs
+replace absolute temporary paths by `DATA` and `RUNS`.
+
+| Exchanges | Edits | A56 B | A58 B | Saving B | Active join B, old → new | Across lanes B, old → new |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 0 | 1,465,760 | 1,465,760 | 0 | 110,448 → 110,448 | 19,385,056 → 19,385,056 |
+| 1 | 4 | 1,557,816 | 1,465,824 | 91,992 | 2,425,904 → 124,768 | 3,689,792 → 31,408,912 |
+| 8 | 32 | 1,557,816 | 1,466,048 | 91,768 | 2,425,880 → 137,168 | 3,689,792 → 31,496,928 |
+| 64 | 256 | 1,557,816 | 1,467,840 | 89,976 | 2,425,808 → 149,456 | 3,689,792 → 34,521,088 |
+| 512 | 2,048 | 1,557,816 | 1,482,176 | 75,640 | 2,425,112 → 161,808 | 3,689,392 → 39,468,320 |
+| 2,048 | 8,192 | 1,557,816 | 1,531,328 | 26,488 | 2,423,816 → 169,920 | 3,688,312 → 57,094,904 |
+| 2,875 | 11,500 | 1,557,816 | 1,557,792 | 24 | 2,421,408 → 174,256 | 3,687,752 → 66,454,744 |
+| 2,876 | 11,504 | 1,557,816 | 1,557,816 | 0 | 2,421,368 → 2,421,368 | 3,687,752 → 3,687,752 |
+| 4,096 | 16,384 | 1,557,816 | 1,557,816 | 0 | 2,423,528 → 2,423,528 | 3,686,712 → 3,686,712 |
+
+The last two columns sum nominal immutable reads over the
+128 active forward intersections and 128 cross-lane reverse
+intersections of one probe cycle. Every repeat has identical
+counters. The component above the existing 300,096 B payload
+and 25,088 B samples costs 1,056 + 32e B against 418,264 B
+for the independent alternative. Thus a single exchange
+changes the zero-dose image by only 64 B under A58. The
+counterfactual proposal at 2,876 costs eight bytes too much,
+in agreement with the observed rejection. Each admitted
+chart recovered all 400,000 lane entries.
+
+The low forward work hides real reverse regressions. At 2,875
+exchanges the median over the two within-run active-join
+p50s goes from 25,896 ns to 604 ns. For cross-lane joins it
+goes from 29,687 ns to 72,187 ns, with corresponding p99s
+33,292 and 79,812 ns. Those summaries omit only the first
+cycle of each build. At that dose the two-build median of
+`build_ns` is 154.35 vs 152.05 ms, median process peak RSS
+80,912,384 vs 82,698,240 B, and the six complete visits
+cost 670,128,656 vs 763,961,104 nominal B. The corresponding
+medians are 687.35 and 721.63 ms. Every admitted change
+raised total full-scan reads by about 14%. At 4,096 even
+the identical images gave full-scan observations of 698.19
+vs 957.97 ms. Local elapsed time is diagnostic on this
+shared host. A byte-only gate is insufficient for a mixed
+workload.
+
+```sh
+python3 -B -m unittest test_shift_packets test_shift_regular
+python3 -B shift_correlated.py --replay
+python3 -B shift_repeat.py --replay
+python3 -B shift_repeat.py --builder "$MAIN58" --driver "$PROBES58" \
+  --sweep "$SWEEP58" --output "$EMPTY"
+```
