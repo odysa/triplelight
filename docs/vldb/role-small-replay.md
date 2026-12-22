@@ -65,3 +65,36 @@ python3 -B -m unittest docs.vldb.test_role_small docs.vldb.test_role_small_nativ
 python3 -B -m docs.vldb.role_small_native "$COMPACT" "$ORDERED" \
   --manifest "$COMPACT_PIN" --reference-manifest "$ORDERED_PIN"
 ```
+
+## Observed cuts
+
+All 2,208 compact requests completed and agreed with the independent
+answers. The [audit](../../bench/results/role-prefix-panels/small-audit.json)
+preserves the 48 ordinary Meeting probe-count differences. There were
+none on the supplemental requests. Every other non-clock field outside
+the specified accounting changes reproduced the Finger control.
+
+| Requests | Price | Lower | Tied | Compact sum B | Saved B | Reduction |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1,248 ordinary | Occupied | 1,248 | 0 | 310,333,872 | 205,312 | 0.0661% |
+| 1,248 ordinary | Capacity | 1,144 | 104 | 441,868,544 | 201,984 | 0.0457% |
+| 960 supplemental | Occupied | 704 | 256 | 37,970,192 | 39,008 | 0.1026% |
+| 960 supplemental | Capacity | 704 | 256 | 63,435,808 | 39,008 | 0.0615% |
+
+Each sum adds separately measured request maxima. It is a weighted
+description of the panel, with large traversals receiving more weight
+than short ones. It cannot estimate the peak of a concurrent workload.
+The useful information is how rarely a smaller register moves the
+combined bill by much. Discovery storage and fixed selection often
+dominate. A setup maximum can erase the entire reduction. Keep this
+as an opt-in ablation.
+
+From the repository root, replay the archived and pinned pair.
+
+```sh
+d=bench/results
+old=aeade0b80646b1da357e6e318f6b9a734fb558ce703abac02741fc905673a674
+new=83153c86a93b7d2e34dc1d631e6d774698cc84660ab59564b13431fd3869c29f
+python3 -B -m unittest docs.vldb.test_role_small docs.vldb.test_role_small_native
+python3 -B -m docs.vldb.role_small_native "$d/role-recovery-v12" "$d/role-recovery-v11" --manifest "$new" --reference-manifest "$old" | cmp - "$d/role-prefix-panels/small-audit.json"
+```
