@@ -8639,3 +8639,171 @@ oracle when replaying any earlier large image.
 bash legacy_03.sh "$INTEGRATED_READER" > "$OUT/legacy_03.txt"
 cmp "$OUT/legacy_03.txt" results/monotone-a93/legacy_03.txt
 ```
+
+## A94. A bounded switch from ordered lists to dense subtrees
+
+A93's suffix arena can sit idle for an entire projected
+tree. For a prefix with one very popular predicate,
+sorting owners at every lower wavelet split can also
+consume more traffic than the resident array would
+suggest. Can the execution kernel switch **before**
+reaching the ordinary matrix without a new index or a
+scratch overrun?
+
+`TL_SUCCINCT_MONOTONE_SUBTREE=bound` permits an early
+switch inside an ordinary projected tree.
+`TL_SUCCINCT_MONOTONE_SUBTREE=once` additionally permits
+one exact mass query along a root-to-leaf path.
+Both require an explicit `TL_SUCCINCT_MONOTONE` budget.
+A clipped projected tree keeps its A93 route because
+its terminal label mapping is different.
+
+```mermaid
+flowchart TD
+    A["A93 high split"] --> B["ordered child lists"]
+    B --> C["low matrix or individual leaf"]
+    C --> D["optional dense matrix suffix"]
+    E["A94 high split"] --> F["test both mass bounds"]
+    F -->|uncertain| G["optional exact mass once on this path"]
+    G -->|too large| H["ordered child lists"]
+    H --> F
+    G -->|fits| I["reuse ordinary dense subtree"]
+    F -->|fits| I
+    F -->|too many rows| H
+    I --> J["resume pending sibling"]
+```
+
+**Safe handoff.** At a nonempty node let `r` be its
+number of projected rows, `m` its hidden number of
+edges, `b` the number of possible remaining labels,
+and `U` an upper bound on `m`. The root knows its
+exact mass. The two children have disjoint edges.
+Every row in the opposite child accounts for at
+least one edge, even for a row present in both
+children. Thus one may subtract that child's row
+count from the parent bound. A distinct RDF triple
+set also implies at most one occurrence of each
+remaining object label per PS row. Tightening to
+`min(U,r*b)` is safe. Neither bound presumes
+disjoint row sets or a uniform degree distribution.
+
+If `U + floor(U/2)` ordinal slots fit, unpack the
+current list into an array with room for `U`
+ordinals. A dense split of `l` left and `r'` right
+rows reserves the upper `r'` slots for the right
+sibling. At least the true left mass remains free.
+The auxiliary slice of `floor(U/2)` slots holds the
+smaller child since `l+r' <= m <= U`. Move the right
+sibling to the beginning only after the left subtree
+has completed. The usual packet expansion and stable
+low digits then preserve PS tie order. Every fork or
+expansion charges the increase in row count. Adding
+the entering row count telescopes to the mass on a
+completed handoff. An interrupted handoff charges
+only the expansions actually performed, which can
+include many deferred right siblings.
+
+With `once`, a probe occurs only if the **row count**
+fits and its edge upper bound still fails. A probed
+node forbids another probe in each descendant.
+The probed nodes therefore form an antichain, and
+the sum of their probed masses is at most the input
+edge count. This does **not** imply linear nominal
+bytes. Counting may traverse many narrow projected
+ranges and repeat ranks before the actual output
+visit. A losing probe can also forfeit useful
+information lower on that path.
+
+**Separate admission control.** `TL_SUCCINCT_MONOTONE_ARENA=fit`
+limits the requested arena to slots left after
+paying for the owner map and the full compressed
+frontier. For `a` remaining u32 slots the largest
+whole mass is `floor((2a+1)/3)`. This follows by
+checking all three residues of `a` modulo three.
+For owner-construction peak `H`, live owner plus
+frontier charge `L` and query mass `n`, the combined
+grant in u32 slots is at most
+`max(H,L,n+floor(n/2))` plus the unchanged 64 KiB
+reserve. Large live owner tables can still dominate.
+This cap does not inspect the distribution or the
+number of rows the caller will request.
+
+**Signed structural panel.** Source
+`b4d120acb1505bdcf69bd5cb08bffef321bc14d5` reuses
+all 17 A93 images byte for byte. The independent tapes,
+unmodified public controls and direct runs at caps
+8,192 and 131,072 are bound to the prior receipts.
+There are 34 complete queries, 34 first rows and 34
+pages of 16,384 rows per policy. For each stop the
+driver runs three visits with the configured frontier
+disabled at dispatch, then two visits checking public
+dispatch against the explicit cap 131,072. The four
+policies thus contribute 2,040 visits with repeated
+controls. Every refusal is also checked at grant zero
+and exactly one byte below admission. No clocks run
+during these visits.
+
+The following counts compare cap 131,072 against the
+same A93 cap over **all 34 complete queries**. Entries
+give decreases, ties and increases. Queue appends count
+compressed ordinals. Buffered slots include the writes
+in the dense kernel as well.
+
+| Policy | Admitted bytes | Queue appends | Buffered slots | Immutable reads |
+|---|---:|---:|---:|---:|
+| Fitted arena | 24 / 10 / 0 | 0 / 19 / 15 | 15 / 19 / 0 | 0 / 23 / 11 |
+| Upper bound | 0 / 34 / 0 | 10 / 24 / 0 | 0 / 24 / 10 | 0 / 32 / 2 |
+| Bound plus one census | 0 / 34 / 0 | 12 / 22 / 0 | 0 / 22 / 12 | 0 / 30 / 4 |
+| Fitted arena plus one census | 24 / 10 / 0 | 10 / 9 / 15 | 15 / 9 / 10 | 0 / 19 / 15 |
+
+Relative to the earlier dense admission floor on
+the 28 nonclipped queries, fitting improves 12 grants
+and ties 16. The strongest result here is memory
+admission. Neither fewer compressed appends nor fewer
+live bytes establish faster execution.
+
+* Distributed streamed OPS drops from 2,180,428 to
+  1,565,536 admitted bytes with both switches. Queue
+  appends fall from 4,484,999 to 986,813 across 15
+  handoffs. Buffered slots rise from 12,804,538 to
+  16,441,836 at equal nominal reads of 67,714,096 B.
+* Citations streamed OPS probes two subtrees for
+  22,800 B. One fits, reducing queue appends from
+  1,169,846 to 810,109. Ontology's fitted grant has
+  the opposite effect, with appends rising from
+  123,712 to 265,006.
+* Wide streamed OPS is an adverse case for exact
+  counting. Two probes cover 250,000 edges for
+  18,946,176 B. Full reads grow from 76,326,896 to
+  95,273,064 B. A single first-row probe reads
+  10,236,976 B, raising the total from 8,483,240 to
+  18,720,216 B. At cap 8,192 the same completion
+  performs 34 smaller probes, still 18,943,200 B.
+  With only the upper bound at cap 131,072, the
+  largest full read increase in this panel is 1,096 B.
+  The census remains a separate research control.
+
+```sh
+rustc +1.100.0 --edition=2021 -O -Dwarnings -Ccodegen-units=1 \
+  --cfg 'feature="monotone_trace"' monotone_compare.rs -o "$OUT/mono-a94"
+python3 -B handoff_check.py --data "$DATA" --output "$EMPTY" \
+  --flat "$OUT/main-a91" --stream "$OUT/stream-a82" \
+  --clip "$OUT/stream-a84" --driver "$OUT/mono-a94"
+python3 -B handoff_check.py --data "$DATA"
+python3 -B -m unittest test_monotone_check test_handoff_check
+```
+
+The old and new workers both reject the same 24
+malformed controls with an error return and no stdout.
+The standalone suite passed 261 tests plus five forced
+runs of 148 tests. The integrated hybrid driver passed
+296 tests in each of three role-cut configurations.
+
+```sh
+python3 -B monotone_failures.py --stream "$OUT/stream-a82" \
+  --driver "$OUT/mono-a93" > "$OUT/rejections-a93"
+python3 -B monotone_failures.py --stream "$OUT/stream-a82" \
+  --driver "$OUT/mono-a94" --joint > "$OUT/rejections-a94"
+cmp "$OUT/rejections-a93" results/monotone-a93/cli.txt
+cmp "$OUT/rejections-a94" results/handoff-a94/cli.txt
+```
