@@ -1,0 +1,87 @@
+{
+  "gates": [
+    {
+      "bits": [
+        0
+      ],
+      "distinct": 3578,
+      "front": 4,
+      "gaps": 7880,
+      "largest": 86,
+      "peak": 4,
+      "priced": 1357,
+      "saved": 2140,
+      "scans": 13
+    },
+    {
+      "bits": [
+        1
+      ],
+      "distinct": 10905,
+      "front": 5,
+      "gaps": 22338,
+      "largest": 419,
+      "peak": 5,
+      "priced": 2116,
+      "saved": 5107,
+      "scans": 10
+    },
+    {
+      "bits": [
+        0,
+        0
+      ],
+      "distinct": 7830,
+      "front": 4,
+      "gaps": 16258,
+      "largest": 130,
+      "peak": 4,
+      "priced": 2707,
+      "saved": 4623,
+      "scans": 21
+    },
+    {
+      "bits": [
+        0,
+        1
+      ],
+      "distinct": 26975,
+      "front": 5,
+      "gaps": 52272,
+      "largest": 267,
+      "peak": 5,
+      "priced": 4356,
+      "saved": 12851,
+      "scans": 24
+    },
+    {
+      "bits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "distinct": 42350,
+      "front": 4,
+      "gaps": 84670,
+      "largest": 156,
+      "peak": 4,
+      "priced": 9541,
+      "saved": 23575,
+      "scans": 49
+    }
+  ],
+  "small": {
+    "decisions": 24068,
+    "distinct": 347611,
+    "front": 7,
+    "gaps": 440091,
+    "largest": 1260,
+    "priced": 198825,
+    "profiles": 3109,
+    "saved": 259103,
+    "scans": 22093,
+    "supports": 327
+  }
+}
