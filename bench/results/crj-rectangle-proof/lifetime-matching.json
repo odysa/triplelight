@@ -1,0 +1,236 @@
+{
+  "small": {
+    "permutations": 7650,
+    "hit": 3989,
+    "loss": 10901,
+    "swaps": 14150
+  },
+  "archive": [
+    {
+      "side": 4,
+      "retained": 0,
+      "worst": 109174,
+      "fixed": 71014,
+      "best": 95046,
+      "optimum": 103734,
+      "diagonal_policy": 109174
+    },
+    {
+      "side": 8,
+      "retained": 0,
+      "worst": 147646,
+      "fixed": 78958,
+      "best": 120526,
+      "optimum": 120526,
+      "diagonal_policy": 124750
+    },
+    {
+      "side": 32,
+      "retained": 0,
+      "worst": 441198,
+      "fixed": 189342,
+      "best": 336126,
+      "optimum": 336126,
+      "diagonal_policy": 336126
+    },
+    {
+      "side": 32,
+      "retained": 3216,
+      "worst": 740454,
+      "fixed": 282774,
+      "best": 635382,
+      "optimum": 635382,
+      "diagonal_policy": 635382
+    }
+  ],
+  "measured_parameters": [
+    {
+      "n": 6,
+      "keep": 0,
+      "permutations": 720,
+      "hit": 121,
+      "loss": 3188336,
+      "swaps": 1800
+    },
+    {
+      "n": 6,
+      "keep": 3216,
+      "permutations": 720,
+      "hit": 103,
+      "loss": 3568144,
+      "swaps": 1800
+    },
+    {
+      "n": 7,
+      "keep": 0,
+      "permutations": 5040,
+      "hit": 701,
+      "loss": 24050880,
+      "swaps": 15120
+    },
+    {
+      "n": 7,
+      "keep": 3216,
+      "permutations": 5040,
+      "hit": 587,
+      "loss": 25829856,
+      "swaps": 15120
+    },
+    {
+      "n": 8,
+      "keep": 0,
+      "permutations": 40320,
+      "hit": 4651,
+      "loss": 202455056,
+      "swaps": 141120
+    },
+    {
+      "n": 8,
+      "keep": 3216,
+      "permutations": 40320,
+      "hit": 4117,
+      "loss": 211257648,
+      "swaps": 141120
+    }
+  ],
+  "fixed_orders": [
+    {
+      "side": 1,
+      "permutations": 1,
+      "words": 2,
+      "prices": 2,
+      "ratio": "1",
+      "minimizing": 2
+    },
+    {
+      "side": 2,
+      "permutations": 2,
+      "words": 6,
+      "prices": 12,
+      "ratio": "1",
+      "minimizing": 4
+    },
+    {
+      "side": 3,
+      "permutations": 6,
+      "words": 20,
+      "prices": 120,
+      "ratio": "4/3",
+      "minimizing": 8
+    },
+    {
+      "side": 4,
+      "permutations": 24,
+      "words": 70,
+      "prices": 1680,
+      "ratio": "4/3",
+      "minimizing": 16
+    },
+    {
+      "side": 5,
+      "permutations": 120,
+      "words": 252,
+      "prices": 30240,
+      "ratio": "3/2",
+      "minimizing": 72
+    },
+    {
+      "side": 6,
+      "permutations": 720,
+      "words": 924,
+      "prices": 665280,
+      "ratio": "3/2",
+      "minimizing": 144
+    }
+  ],
+  "mirror": [
+    {
+      "side": 4,
+      "shift": 1,
+      "price": 3,
+      "ratio": "7/6",
+      "words": 70,
+      "cuts": 5
+    },
+    {
+      "side": 5,
+      "shift": 1,
+      "price": 3,
+      "ratio": "7/6",
+      "words": 252,
+      "cuts": 6
+    },
+    {
+      "side": 6,
+      "shift": 1,
+      "price": 3,
+      "ratio": "7/6",
+      "words": 924,
+      "cuts": 7
+    },
+    {
+      "side": 7,
+      "shift": 2,
+      "price": 4,
+      "ratio": "11/8",
+      "words": 3432,
+      "cuts": 8
+    },
+    {
+      "side": 8,
+      "shift": 2,
+      "price": 4,
+      "ratio": "11/8",
+      "words": 12870,
+      "cuts": 9
+    },
+    {
+      "side": 9,
+      "shift": 2,
+      "price": 4,
+      "ratio": "11/8",
+      "words": 48620,
+      "cuts": 10
+    },
+    {
+      "side": 10,
+      "shift": 3,
+      "price": 5,
+      "ratio": "3/2",
+      "words": 184756,
+      "cuts": 11
+    },
+    {
+      "side": 31,
+      "shift": 10,
+      "price": 12,
+      "ratio": "43/24",
+      "words": 0,
+      "cuts": 32
+    },
+    {
+      "side": 64,
+      "shift": 21,
+      "price": 23,
+      "ratio": "87/46",
+      "words": 0,
+      "cuts": 65
+    },
+    {
+      "side": 127,
+      "shift": 42,
+      "price": 44,
+      "ratio": "171/88",
+      "words": 0,
+      "cuts": 128
+    },
+    {
+      "side": 512,
+      "shift": 170,
+      "price": 172,
+      "ratio": "683/344",
+      "words": 0,
+      "cuts": 513
+    }
+  ]
+}
