@@ -1,0 +1,16 @@
+--- VolumeMeter.java
++++ VolumeMeter.java
+@@ -9,0 +10,10 @@
++    private long checks;
++    private long stop;
++
++    long checks() { return checks; }
++
++    void arm(long nanos, long stop) {
++        checks = 0;
++        this.stop = stop;
++        begin(nanos);
++    }
+@@ -17,0 +28,2 @@
++        checks++;
++        if (checks == stop) throw new Refused("recorded_timeout");

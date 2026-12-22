@@ -1,0 +1,48 @@
+{
+  "aborts": 1,
+  "answers": 109,
+  "baseline": {
+    "java": {
+      "AnchorIndex.java": "887ee0939952059f2ab4d770de88575a3adaa016f6afe80651458dbf022b38f3",
+      "HydratedCount.java": "f9bd31334bb203328b6c2719da5161247d6ad8feedf298fc0bbb8558a25d9fa1",
+      "HydratedCount.patch": "60beb1886b036a26b0ed5fc585dcc6895041a80c6b858ac5397ce5cfd5d0eaf0",
+      "SeedOutline.java": "9dd79c2acc96fd78f84d19b91d54dbd7c5f5b3dc17cb1fb126c7e5fcb20206f3",
+      "TraceCheck.java": "90a65b692a6b208ec2c0e1eedc9ffcf55d3231a55ffbaf43446b469137d62d36"
+    },
+    "registration": "f94ce55ddc292c36695a332a856de8d9f64d76d5ce681eab8f257fd29c77c081",
+    "release": "openjdk version \"21.0.1\" 2023-10-17"
+  },
+  "changes": {
+    "CountChecks.patch": "315e3636e25a28477b0cda55568cf06322a8452cc335d6679584806b951795e6",
+    "HydratedCount.java": "e0a3b87b55d89e26383808a3188e4fe7819f4a5f8ef8484d42a6123dc8e76897",
+    "OtherBranches.patch": "0b3a6723829e2ae5b53f07cacda0c5d388b34349880e5026b4d935630198e842",
+    "Snapshot.java": "3671b9e7b836a903a20b993ef73b34f0d46e34bfc2613e42de4d507bb7fd0965",
+    "TraceArm.java": "653ef8d58f6133da75f3cd2bad5de2410cc15763841a73378049e86191929674",
+    "TraceInput.java": "dfd1c30bec753bebe298fdd87cf8819ebfe9746196b7fb3df286749c7ee96414",
+    "VolumeMeter.java": "a49544cbdd1d7d7de269fc2a6b9212a1c988d2bde71dc7620ef667129c269fc6"
+  },
+  "comparisons": {
+    "exact": 100,
+    "lower": 161,
+    "observed": 161,
+    "positive": 12,
+    "queries": 102,
+    "upper": 169
+  },
+  "declined": {
+    "bad": "nonpositive hint",
+    "extra": "wrong hint layout",
+    "nested": "nested cache",
+    "stale": "inconsistent root"
+  },
+  "format": "cache-control-fixtures-v1",
+  "graph": "bf10352bb3252b308d13dcf23df38e6cb09f70d915a4ef2002274b57648c83db",
+  "live": 58,
+  "query": "7d230230584ef2ed17086d0cf1785b328f7abf3fd1426296b5c692919ef26cda",
+  "signatures": {
+    "BASE": "9f63e1de8374a70c02ee466e555e53a76d078f3109f8b8a7404ea5414d30e823",
+    "LIVE_BASE": "2b98961c6119fb230aa75b352460104401b46949f6a4b379a8941fa48aeb9d97",
+    "LIVE_HINT": "ec8e62075a41f1edd52d66d647eedace534d3748fbfb3ee9d838e71a861a6662",
+    "REPLAY": "090f05e400cdfc27f7ec155cec647cec1ba82d756368a3b14f4c69f9a80f41b0"
+  }
+}

@@ -1,0 +1,17 @@
+--- HydratedCount.java
++++ HydratedCount.java
+@@ -127,0 +128,14 @@
++    long ordinary(PathTree query) {
++        long answer = 0;
++        for (var branch : query.branches()) {
++            long weight = 1;
++            for (var seed : branch) {
++                weight = multiplyExact(weight, component(seed, -1));
++                if (weight == 0) break;
++            }
++            answer = addExact(answer, weight);
++        }
++        meter.check();
++        return answer;
++    }
++
