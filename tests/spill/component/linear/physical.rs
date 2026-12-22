@@ -70,6 +70,28 @@ fn registered_window() -> std::io::Result<()> {
     capture(true)
 }
 
+fn panel(windows: bool) -> &'static [&'static str] {
+    const ARMS: [&str; 9] = [
+        "off",
+        "count",
+        "linear-count",
+        "align",
+        "linear-align",
+        "batch",
+        "linear-batch",
+        "window-batch",
+        "window-linear-batch",
+    ];
+    if windows { &ARMS } else { &ARMS[..7] }
+}
+
+#[test]
+fn both_window_index_pairings_are_active() {
+    assert_eq!(panel(true).len(), 9);
+    assert_eq!(&panel(true)[..7], panel(false));
+    assert_eq!(&panel(true)[7..], ["window-batch", "window-linear-batch"]);
+}
+
 fn capture(windows: bool) -> std::io::Result<()> {
     let dir = PathBuf::from(std::env::var_os("WDBENCH_LINEAR_DIR").unwrap());
     let input = File::open(dir.join("matrix.tsv"))?;
@@ -109,15 +131,7 @@ fn capture(windows: bool) -> std::io::Result<()> {
             Vec::new()
         };
         for (raw, delivery) in [(true, "ids"), (false, "owned")] {
-            for arm in [
-                "off",
-                "count",
-                "linear-count",
-                "align",
-                "linear-align",
-                "batch",
-                "linear-batch",
-            ] {
+            for &arm in panel(windows) {
                 let b = setup(arm, bytes, vertices, work);
                 let status = match evaluate(graph, &text, &b, raw) {
                     Ok(result) => {
