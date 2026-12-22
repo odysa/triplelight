@@ -272,26 +272,8 @@ jobs:
           python3 -B -m unittest discover -s bench/vldb/yago
           python3 -B -m unittest discover -s bench/vldb/yago_demand
           bash -n bench/vldb/yago/replay.sh
-      - name: Verify paired layout receipts and projected graph storage
+      - name: Verify projected graph storage
         run: |
-          python3 -B -m unittest discover -s bench/vldb -p test_layout_report.py
-          python3 -B -m unittest discover -s bench/vldb -p test_hdt_layout.py
-          python3 -B -m unittest discover -s bench/vldb -p test_hdt_mirror.py
-          failed=bench/results/hdt-mirror-v1/attempt-01
-          python3 -B bench/vldb/hdt_layout_check.py --failures "$failed" | cmp - "$failed/failure.json"
-          bash -n bench/vldb/hdt_workers.sh
-          python3 -B -m unittest discover -s bench/vldb -p test_check_packed.py
-          for panel in shared-layout-v2 shared-layout-v3 shared-layout-v4 shared-layout-v5; do
-            python3 -B bench/vldb/layout_study.py "$panel" > "$RUNNER_TEMP/paired-layout.json"
-            cmp "bench/results/$panel/summary.json" "$RUNNER_TEMP/paired-layout.json"
-          done
-          python3 -B -m unittest discover -s bench/vldb/packed_study
-          bash -n bench/vldb/packed_study/run.sh
-          for suite in watdiv bsbm lubm; do
-            root="bench/results/shared-layout-v1/$suite"
-            python3 -B bench/vldb/layout_report.py "$root" > "$RUNNER_TEMP/layout.json"
-            cmp "$root/summary.json" "$RUNNER_TEMP/layout.json"
-          done
           TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
       - name: Check V5 live source grants against mandatory WDBench fences
         run: |
@@ -305,13 +287,6 @@ jobs:
         run: |
           TL_POS_VECTOR=preserve cargo test --locked -p triplelight-storage \
             --features pos-vectored --lib disk_index::transpose::stream::schedule::pool::
-      - name: Check POS regret certificates and replay hot-frame witnesses
-        run: |
-          python3 -B -m unittest discover -s bench/vldb -p test_pos_regret.py
-          python3 -B bench/vldb/pos_regret_study.py > "$RUNNER_TEMP/pos-regret.json"
-          cmp bench/results/pos-regret-v1/summary.json "$RUNNER_TEMP/pos-regret.json"
-          python3 -B bench/vldb/pos_regret_audit.py > "$RUNNER_TEMP/pos-regret-audit.json"
-          cmp bench/results/pos-regret-v1/audit.json "$RUNNER_TEMP/pos-regret-audit.json"
       - name: Replay V5 intersections and typed WDBench controls
         run: |
           python3 -B -m unittest discover -s bench/vldb -p 'test_packed*.py'
@@ -467,6 +442,35 @@ jobs:
           python3 -B -m bench.vldb.crj.eviction.study | cmp - bench/results/crj-eviction/study.json
           python3 -B -m bench.vldb.crj.eviction.checks
           python3 -B -m bench.vldb.crj.eviction.price_checks | cmp - bench/results/crj-eviction/intervals.json
+      - name: Select the repository toolchain for standalone storage probes
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Verify paired layout receipts and standalone packed probes
+        run: |
+          python3 -B -m unittest discover -s bench/vldb -p test_layout_report.py
+          python3 -B -m unittest discover -s bench/vldb -p test_hdt_layout.py
+          python3 -B -m unittest discover -s bench/vldb -p test_hdt_mirror.py
+          failed=bench/results/hdt-mirror-v1/attempt-01
+          python3 -B bench/vldb/hdt_layout_check.py --failures "$failed" | cmp - "$failed/failure.json"
+          bash -n bench/vldb/hdt_workers.sh
+          python3 -B -m unittest discover -s bench/vldb -p test_check_packed.py
+          for panel in shared-layout-v2 shared-layout-v3 shared-layout-v4 shared-layout-v5; do
+            python3 -B bench/vldb/layout_study.py "$panel" > "$RUNNER_TEMP/paired-layout.json"
+            cmp "bench/results/$panel/summary.json" "$RUNNER_TEMP/paired-layout.json"
+          done
+          python3 -B -m unittest discover -s bench/vldb/packed_study
+          bash -n bench/vldb/packed_study/run.sh
+          for suite in watdiv bsbm lubm; do
+            root="bench/results/shared-layout-v1/$suite"
+            python3 -B bench/vldb/layout_report.py "$root" > "$RUNNER_TEMP/layout.json"
+            cmp "$root/summary.json" "$RUNNER_TEMP/layout.json"
+          done
+      - name: Check POS regret certificates and replay hot-frame witnesses
+        run: |
+          python3 -B -m unittest discover -s bench/vldb -p test_pos_regret.py
+          python3 -B bench/vldb/pos_regret_study.py > "$RUNNER_TEMP/pos-regret.json"
+          cmp bench/results/pos-regret-v1/summary.json "$RUNNER_TEMP/pos-regret.json"
+          python3 -B bench/vldb/pos_regret_audit.py > "$RUNNER_TEMP/pos-regret-audit.json"
+          cmp bench/results/pos-regret-v1/audit.json "$RUNNER_TEMP/pos-regret-audit.json"
       - name: Verify reachability workloads, trial receipts and reference framing
         run: |
           python3 -B -m unittest discover -s bench/vldb/crj -p test_trials.py
