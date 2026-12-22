@@ -317,3 +317,7 @@ query hashes. Rebuilding the two files from the pinned checkout
 with two distinct Python hash seeds must produce identical bytes.
 A dispatch marker confirms that the worker actually contains the
 selected OPTIONAL code before starting the native screen.
+
+The [generated comparison](chain-order.md#generated-measurements) reports
+both fresh process series, the pre-run probe predictions and the
+adverse cases that explain the aggregate.

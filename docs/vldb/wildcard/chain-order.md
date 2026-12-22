@@ -104,3 +104,93 @@ python3 -B -m unittest docs.vldb.wildcard.test_chain_predict
 python3 -B -m docs.vldb.wildcard.chain_predict "$OUT/probes.json"
 cmp "$OUT/probes.json" bench/results/wd-chain/probes.json
 ```
+
+## Generated measurements
+
+Each of two runs started 90 fresh processes on one generated graph
+of 1,156 triples. The [retained receipt](../../../bench/results/wd-chain/calibration.json)
+was byte-identical across runs, with SHA-256
+`259c70c0c0c0341b6f449a724e421f1e9c11726a1438c69dfe4ffe2e4a0acc27`.
+Each of 18 cases has an explicit bag oracle, the original executor,
+two forced directions, the race and the race with a packed root
+source. All 90 typed scalar answers matched each time. Every opt-in
+attempt activated its intended route. The original 18 stayed off.
+The [checks](test_chain_calibration.py) verify ordering, worker,
+generated graph, ledger, complete process shutdown, observed
+strategies, probe identities and the possible prices above.
+
+The following totals include common setup. Subtract the shared
+column for comparison with the correction-only predictions. All ten
+forced price pairs and race prices agreed with the pre-run relation
+calculation. The late case paid the higher of the two feasible prices.
+
+| Case | Shared | Forward | Reverse | Race | Lower forced price |
+|---|---:|---:|---:|---:|---:|
+| blank | 7 | 9 | 12 | 11 | 9 |
+| bound_only | 7 | 11 | 14 | 15 | 11 |
+| empty | 0 | 0 | 0 | 0 | 0 |
+| global_only | 7 | 7 | 7 | 7 | 7 |
+| heavy | 131 | 259 | 390 | 387 | 259 |
+| late | 7 | 13 | 12 | 16 | 12 |
+| lexical | 7 | 11 | 16 | 15 | 11 |
+| many_owners | 5 | 9 | 517 | 13 | 9 |
+| missing_link | 5 | 5 | 5 | 5 | 5 |
+| missing_tail | 6 | 6 | 6 | 6 | 6 |
+| ordinary | 7 | 11 | 14 | 15 | 11 |
+| private | 9 | 13 | 17 | 17 | 13 |
+| rare | 5 | 517 | 10 | 10 | 10 |
+| repeated | 9 | 13 | 17 | 17 | 13 |
+| reused | 7 | 11 | 12 | 15 | 11 |
+| reversed | 7 | 11 | 14 | 15 | 11 |
+| tie | 5 | 9 | 9 | 9 | 9 |
+| two_light | 5 | 517 | 9 | 9 | 9 |
+| All 18 | 236 | 1,432 | 1,081 | 582 | 416 |
+
+The race used fewer probes than forward in **two** cases, more in
+**eleven**, with five ties. Against reverse it won four, lost five
+and tied nine. It matched the cheaper forced price in seven cases
+and exceeded it in eleven. The common-setup bound gives
+`2 × 416 − 236 = 596` probes. The observed total was 582.
+
+Three cases explain the aggregate. Removing `rare`, `two_light`
+and `many_owners` after inspection gives 389 forward, 545 reverse
+and **550** race probes on the other 15. Separately, the shared
+heavy owner accounts for 128 of the 166 probes paid above the
+per-case minimum. Even after removing that case, the race used
+195 probes against 157 for the per-case minimum. These omissions
+describe concentration only. All 18 cases remain in the results.
+
+The packed variant kept the same forward and reverse corrections
+in every case. Sixteen admitted requests delivered 90 root IDs.
+The ordinary race had paid one seek per key and one final miss per
+request. Substituting the packed iterator removed 106 counted seeks.
+This leaves 476 scalar probes **plus** the packed operations. These
+numbers cannot establish time or bytes saved in the decoder.
+
+The four enabled modes each reserved 32 or 64 bytes at their peak
+for root descriptors. The ordinary query ledger ranged from zero
+on `empty` to 132,608 bytes on `heavy`. The ordinary peak was smaller
+on `empty`. Query reservations exclude fixed stack state, storage
+pools and result serialization. They cannot be read as process
+resident memory. This generated comparison has no latency claim.
+
+### Reproduction
+
+Use the [pinned worker](chain.md#pinned-execution-source) and loader
+`6970eab1b94a4c56be38da709698a2d6f0930c3f`, a fresh private folder
+for each process series and a separate output path for each. Archive
+both outcomes even on failure. The supplied receipt fixes the binary
+and generated store hashes. A new build or platform may change those
+hashes. Compare the ordered attempt records and work separately from
+the binary provenance.
+
+```sh
+SHA=95abebae96eaef164df374dae41237e50dbc41fe
+for sample in one two
+do
+    python3 -B -m docs.vldb.wildcard.chain_fixture "$OUT/$sample.json" \
+        --worker "$WORKER" --loader "$LOADER" --revision "$SHA" --private "$OUT/$sample"
+done
+cmp "$OUT/one.json" "$OUT/two.json"
+python3 -B -m unittest docs.vldb.wildcard.test_chain_calibration
+```
