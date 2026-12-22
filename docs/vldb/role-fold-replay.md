@@ -73,17 +73,53 @@ traversal and payload counts that charge each stored literal.
 The report preserves the two observed values in `probe_changes`
 instead of attributing a favorable or unfavorable change to an arm.
 
+## Complete replay
+
+The [index](../../bench/results/role-recovery-v9/index.json) covers
+368 compressed panels and 44,528 original files. All 8,832 attempts
+completed. The [audit](../../bench/results/role-prefix-panels/fold-audit.json)
+from the archive matched the independent replay of the original files
+byte for byte. Each peak column counts jobs whose logical high-water
+mark decreased from Selected. Fold jobs used at least one closed suffix.
+
+| Inputs | Arm | Jobs | Explicit tests | Fold jobs | Lower peaks | More probes | Fewer probes |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Ordinary | Selected | 1,248 | 305,616 | 0 | 0 | 0 | 0 |
+| Ordinary | Narrow | 1,248 | 305,616 | 0 | 1,128 | 29 | 19 |
+| Ordinary | Fold | 1,248 | 195,212 | 780 | 0 | 29 | 19 |
+| Ordinary | Combined | 1,248 | 154,200 | 856 | 1,128 | 22 | 26 |
+| Additional | Selected | 960 | 338,028 | 0 | 0 | 0 | 0 |
+| Additional | Narrow | 960 | 338,028 | 0 | 456 | 0 | 0 |
+| Additional | Fold | 960 | 331,847 | 41 | 0 | 0 | 0 |
+| Additional | Combined | 960 | 328,799 | 41 | 456 | 0 | 0 |
+
+Projection and folding interact. Projection alone removed no explicit
+tests. With folding active it removed another 41,012 ordinary and 3,048
+additional tests by reducing the cost of inspecting a closed horizon.
+On the additional inputs the combined arm covered 9,241 suffix slots,
+of which 12 were skipped identities. Subtracting all slots from the
+control would overstate the reduction.
+
+The ordinary and additional cohorts paid 859,395,126 and 11,222,217
+traversal events **per arm**. Both projected arms additionally tested
+780,994,170 and 9,045,280 arrivals against demand. In particular, a
+smaller number of pair tests alone is weak evidence about CPU time.
+All 80 probe increases and 64 decreases remain in the audit. This
+comparison supplies no justification for changing a default.
+
 ## Replay
 
 The pinned forecast is `b9d2f05bf247f6e7f0f9724b6732d2b3828281b6`.
 The worker source is `19ea09492d0bc2d21b74e728a04e0c09177d0d57`
 and the binary SHA-256 is
 `0cab90bee1bfbeca2bfe914ec526bbcabff0cb6f7640c97e6e49aa78cd9b2899`.
-Supply the published index checksum for a complete compressed archive.
+From the repository root, replay the published index and compare the report.
 
 ```sh
 python3 -B -m unittest docs.vldb.test_role_fold docs.vldb.test_role_fold_native
-python3 -B -m docs.vldb.role_fold_native "$archive" --manifest "$index"
+archive=bench/results/role-recovery-v9
+index=5a17c40c1feeb1096d84d35b179329934796197329ad416417524ecb2eec322d
+python3 -B -m docs.vldb.role_fold_native "$archive" --manifest "$index" | cmp - bench/results/role-prefix-panels/fold-audit.json
 ```
 
 For a local copy of the original folders omit `--manifest` and its
