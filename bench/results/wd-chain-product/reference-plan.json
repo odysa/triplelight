@@ -1,0 +1,103 @@
+{
+  "cohort": {
+    "controls": "9226fbaac1b324db7ae3a26b7f7ccb4325d233ce8699cebc8d3f24426d094e51",
+    "coverage": [
+      {
+        "branches": 2,
+        "lower_bits": 59,
+        "upper_bits": 60
+      },
+      {
+        "branches": 3,
+        "lower_bits": 82,
+        "upper_bits": 84
+      }
+    ],
+    "identities": {
+      "bounds": "e68532b7ddeb8bead64131274034947c6741fa0caf1a7874a99049134482afcc",
+      "history": "c281b4511220839c0dd609b7a1a967aa32b53c50814b07ff9d6bdc820c52a05a",
+      "projection": {
+        "assignments": 73,
+        "bounds": "07327db25e9ad7be338c5e95662a6bae02f60cabe185db77c7682cb7081d6a8a",
+        "checked": 16,
+        "graph": {
+          "filters": 137,
+          "legs": 185,
+          "objects": 305877616,
+          "predicates": 8604,
+          "shared": 33580954,
+          "subjects": 92498623,
+          "triples": 1253567798
+        },
+        "measurements": 184,
+        "plan": "91c9c6656c5016da975f5907d64c7e6f2f8596ef9c971faee9b82bdc5f4d3a1e",
+        "raw": "aa7a96889d76071173f7e317f4fea9e9b1219c7d079e81973859c919ffb3aea5",
+        "vector": "c474a17d85a07f0ac9412607450abdf3e9ac6069837d1295adb20d20de8059e4"
+      }
+    },
+    "order": "2f5ffbd71a620dbf2bd1964c012bbb85053309a039ec4b3359625330160476d8",
+    "phases": [
+      [
+        "multiple",
+        2
+      ],
+      [
+        "controls",
+        4
+      ],
+      [
+        "further",
+        31
+      ]
+    ],
+    "predicates": 65,
+    "questions": 37,
+    "sequence": "a7aaf6667d747c0b33ba58092b934db0fb82acac56e4002422aed97f9ea4f568",
+    "totals": "bfe88e09c9bbc009f9e499737cf0a655f71703f705b256174d8d95b9055604ec"
+  },
+  "dependencies": "0f86a46c071a161358501338d8e8e56ab2e87437e8722ca8d17cd60e83daf540",
+  "graph": {
+    "dataset": "10.5281/zenodo.13741626",
+    "expected_subjects": 92498623,
+    "expected_triples": 1253567798,
+    "graph_variant": "derived-55-v1",
+    "hdt_md5": "c52900d339bd9fe7a9ee6130577ccd9b",
+    "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "index_sha256": "7379f2c2fc052512364c0bc48e45b1dbf40dd438cec478e4dcc84b10608c24ce",
+    "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+  },
+  "java": {
+    "vldb/crj/reference/branches/BranchScan.java": "78fe43c05a42a95650fd598463794fcd6ec40bea180621d643fe1559c863431c",
+    "vldb/crj/reference/branches/BranchShape.java": "0ff6eb92487e2f5e657ea222dcb208d7f376911f3c1adcd2ee95d47b79b756b6",
+    "vldb/crj/reference/branches/HdtBranchSizes.java": "da381546d9f03a0c315d25f4602a07cabe8ac966c663829ff56614e3aaf7641b",
+    "vldb/crj/reference/sizes/BindingCount.java": "f123bce590da54dcfeed8f33c0adfd17dfeda4389cedafcd5cee8eb8aa16200e",
+    "vldb/crj/reference/sizes/HdtSizes.java": "1789674c03890c2432f507e34c3580e173eec9fc322019d87ff742c878c50b25",
+    "vldb/crj/reference/sizes/SizeShape.java": "fd394ae3eeef6068cb7d90b1190421103a626d14f6ed4c6c3a72cdbbc4781c91",
+    "vldb/crj/reference/sizes/SubjectSweep.java": "95945db9382eb9fd0ec051c9d6e2d2b500b5c0cc7b8b8c7ee72aa60cf9b33d0d",
+    "vldb/crj/reference/volume/VolumeMeter.java": "a6908a159b77d0d40f92bf10653c57d1dcf8c0941e3f925cc22e0f038db2589e",
+    "vldb/wdbench/jena/HdtIndex.java": "75ec4d35e3b5e6d8089fec3bc26f435389ed45866df90479c5f04696a268c1c5",
+    "vldb/wdbench/jena/HdtReference.java": "0b8ae862f0d5bf0fcec4452dd8c26727680bf26074b848356fbc42e026f848cb",
+    "vldb/wdbench/jena/HdtVariant.java": "b1acf855403d5efcbacb69e30e9621ae323733f7631b6740a49000353d3b88ea",
+    "vldb/wdbench/jena/TinyHdt.java": "421a9deed88576dc618a02dfa0371156c97eefe04177afbf421e779e0c00d9dd"
+  },
+  "jdk": "openjdk version \"21.0.1\" 2023-10-17",
+  "limits": {
+    "children": 2097152,
+    "early_seconds": 25,
+    "later_seconds": 11,
+    "panel_seconds": 510,
+    "roots": 2097152,
+    "searches": 20000000,
+    "visits": 150000000
+  },
+  "process": {
+    "free": 16173236224,
+    "heap_mib": 1280,
+    "margin": 30,
+    "processors": 1,
+    "seconds": 555,
+    "verify": 180
+  },
+  "protocol": "independent-branch-coefficients-v1",
+  "syntax": "38b16e689cd10d608840879016a6b61a56fef0eb15245b602b9d220991755d84"
+}
