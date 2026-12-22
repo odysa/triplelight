@@ -17,6 +17,31 @@ class Price:
     wait: int
 
 
+def project(item, parts, owner, ranks):
+    """Check each individual trigger and return a single compressed price record."""
+    if (not item.triggers or not isinstance(item.size, int) or
+            not isinstance(item.keep, int) or item.size <= 0 or
+            not 0 <= item.keep <= item.size):
+        raise ValueError("expected valid prices and at least one trigger")
+    ends, wait = [-1, -1], 0
+    for axis, owners in enumerate((item.rows, item.cols)):
+        for v in owners:
+            s, rank = owner(axis, v)
+            if s < 2:
+                ends[s] = max(ends[s], rank)
+            else:
+                wait |= 1 << (s-2)
+
+    row, col, started = len(parts[0]), len(parts[1]), 0
+    for cell in item.triggers:
+        a, b, mask = ranks(cell)
+        if a > ends[0] and b > ends[1] and not mask & wait:
+            raise ValueError("a trigger need not precede any owner")
+        row = min(row, a)
+        col = min(col, b)
+        started |= mask
+    return Price(item.size, item.size-item.keep, row, col, started, *ends, wait)
+
 class _Layer:
     """Settle one exceptional subset, possibly withholding one incoming refund."""
     def __init__(self, shape, subset, before):
@@ -75,7 +100,7 @@ class _Layer:
 
 class Layers:
     """A decision uses all subsets of the exceptional terminals."""
-    def __init__(self, m, n, exceptions, prices):
+    def __init__(self, m, n, exceptions, prices, *, descendants=None):
         records = tuple(prices)
         self._lengths = m, n
         rows = sorted({i for p in records for i in (p.row, p.last_row) if 0 <= i < m})
@@ -84,20 +109,53 @@ class Layers:
         self.m, self.n = len(rows), len(cols)
         a = {u: i for i, u in enumerate(rows)}
         b = {v: j for j, v in enumerate(cols)}
-        self._count = 1 << exceptions
+        self._full = (1 << exceptions)-1
+        self._descendants = descendants
+        self._states = None
         self.prices = tuple(Price(p.size, p.refund, a.get(p.row, self.m),
                                   b.get(p.col, self.n), p.start,
                                   a.get(p.last_row, -1), b.get(p.last_col, -1), p.wait)
                             for p in records)
 
+    def _incoming(self, subset):
+        """A removable terminal has no completed successor other than itself."""
+        pending = subset
+        while pending:
+            token = pending & -pending
+            bit = token.bit_length()-1
+            if self._descendants is None or self._descendants[bit] & subset == token:
+                yield bit
+            pending ^= token
+
+    def _layers(self):
+        if self._states is None:
+            if self._descendants is None:
+                self._states = range(self._full+1)
+            else:
+                # Reverse breadth-first levels put every predecessor layer first.
+                queue, seen = [self._full], {self._full}
+                for subset in queue:
+                    for bit in self._incoming(subset):
+                        prior = subset ^ (1 << bit)
+                        if prior not in seen:
+                            seen.add(prior)
+                            queue.append(prior)
+                self._states = tuple(reversed(queue))
+        return self._states
+
+    def layout(self):
+        """Number of projected states and incoming exceptional moves."""
+        levels = self._layers()
+        return len(levels), sum(1 for s in levels for _ in self._incoming(s))
+
     def _run(self, limit, trace, stats):
         if limit < 0:
             return False
-        front = []
-        for subset in range(self._count):
+        front = {}
+        for subset in self._layers():
             main = _Layer(self, subset, subset)
             arrivals = {bit: _Layer(self, subset, subset ^ (1 << bit))
-                        for bit in range(subset.bit_length()) if subset >> bit & 1}
+                        for bit in self._incoming(subset)}
             current = []
             for i in range(self.m+1):
                 ingress, via = -1, 0
@@ -118,12 +176,12 @@ class Layers:
                 current.append(main.finish(ingress, limit))
                 if trace is not None:
                     trace[subset, i] = via, ingress
-            front.append(current)
+            front[subset] = current
             if stats is not None:
                 main.record(stats)
                 for layer in arrivals.values():
                     layer.record(stats)
-        return front[-1][-1] == self.n
+        return front[self._full][-1] == self.n
 
     def possible(self, limit, *, stats=None):
         return self._run(limit, None, stats)
@@ -144,7 +202,7 @@ class Layers:
         trace = {}
         if not self._run(limit, trace, stats):
             return None
-        subset, i, j = self._count-1, self.m, self.n
+        subset, i, j = self._full, self.m, self.n
         reversed_word = []
         while i or subset:
             via, ingress = trace[subset, i]

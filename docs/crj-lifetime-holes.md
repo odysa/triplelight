@@ -19,6 +19,10 @@ one word per coordinate, index or accumulated charge and take
 arithmetic on these words as unit cost. The reference Python code
 uses machine-sized sequence lengths.
 
+For [arbitrary omissions](crj-lifetime-scattered.md) there is also
+a sparse graph construction. The number of remaining order ideals
+then governs the cost of the sweep.
+
 ```mermaid
 flowchart LR
     subgraph Before

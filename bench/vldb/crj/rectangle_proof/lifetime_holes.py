@@ -1,5 +1,5 @@
 """Implicit terminal rank map for a dense ordered product minus a partial matching."""
-from .lifetime_layers import Layers, Price
+from .lifetime_layers import Layers, project
 
 
 class _Border:
@@ -85,33 +85,9 @@ class Holes:
                       if self.reaches(cell, p))
         return a, b, started
 
-    def _price(self, item):
-        if (not item.triggers or not isinstance(item.size, int) or
-                not isinstance(item.keep, int) or item.size <= 0 or
-                not 0 <= item.keep <= item.size):
-            raise ValueError("expected valid prices and at least one trigger")
-        ends, wait = [-1, -1], 0
-        for axis, owners in enumerate((item.rows, item.cols)):
-            for v in owners:
-                s, rank = self._position(axis, v)
-                if s < 2:
-                    ends[s] = max(ends[s], rank)
-                else:
-                    wait |= 1 << (s-2)
-
-        row, col, started = len(self.parts[0]), len(self.parts[1]), 0
-        for cell in item.triggers:
-            a, b, mask = self.ranks(cell)
-            if a > ends[0] and b > ends[1] and not mask & wait:
-                raise ValueError("a trigger need not precede any owner")
-            row = min(row, a)
-            col = min(col, b)
-            started |= mask
-        return Price(item.size, item.size-item.keep, row, col, started, *ends, wait)
-
     def prices(self, objects):
         return Layers(len(self.parts[0]), len(self.parts[1]), len(self.parts)-2,
-                      (self._price(item) for item in objects))
+                      (project(item, self.parts, self._position, self.ranks) for item in objects))
 
     def terminals(self, word):
         positions = [0]*len(self.parts)

@@ -1,0 +1,256 @@
+{
+  "ideals": {
+    "states": 26680,
+    "templates": 15
+  },
+  "literal": {
+    "budgets": 68462,
+    "orders": 12680,
+    "profiles": 2692,
+    "replays": 11466,
+    "supports": 673
+  },
+  "packing": {
+    "graphs": 1099,
+    "marked_sets": 33866
+  },
+  "routes": {
+    "comparisons": 224612,
+    "grids": 21297
+  },
+  "scale": {
+    "blocks": [
+      {
+        "expanded": 4032,
+        "fees": 192,
+        "graph": {
+          "arcs": 2939,
+          "built": 1372,
+          "cols": 64,
+          "covered": 126,
+          "links": 3067,
+          "longest": 63,
+          "marked": 311,
+          "omitted": 64,
+          "probes": 3024,
+          "rows": 64,
+          "singles": 311,
+          "singletons": 0,
+          "spans": 121,
+          "vertices": 1308,
+          "writes": 1056
+        },
+        "group": 1,
+        "m": 64,
+        "moves": 0,
+        "n": 64,
+        "peak": 287072,
+        "releases": 126,
+        "states": 1,
+        "sweep": {
+          "changes": 2510,
+          "probes": 933,
+          "trees": 1
+        }
+      },
+      {
+        "expanded": 3968,
+        "fees": 192,
+        "graph": {
+          "arcs": 3024,
+          "built": 1386,
+          "cols": 64,
+          "covered": 124,
+          "links": 3152,
+          "longest": 62,
+          "marked": 310,
+          "omitted": 128,
+          "probes": 3206,
+          "rows": 64,
+          "singles": 339,
+          "singletons": 2,
+          "spans": 119,
+          "vertices": 1322,
+          "writes": 1044
+        },
+        "group": 2,
+        "m": 64,
+        "moves": 4,
+        "n": 64,
+        "peak": 290320,
+        "releases": 126,
+        "states": 4,
+        "sweep": {
+          "changes": 7155,
+          "probes": 3154,
+          "trees": 8
+        }
+      },
+      {
+        "expanded": 3840,
+        "fees": 192,
+        "graph": {
+          "arcs": 3146,
+          "built": 1419,
+          "cols": 64,
+          "covered": 120,
+          "links": 3274,
+          "longest": 60,
+          "marked": 310,
+          "omitted": 256,
+          "probes": 3472,
+          "rows": 64,
+          "singles": 351,
+          "singletons": 6,
+          "spans": 145,
+          "vertices": 1355,
+          "writes": 1038
+        },
+        "group": 4,
+        "m": 64,
+        "moves": 24,
+        "n": 64,
+        "peak": 296816,
+        "releases": 126,
+        "states": 16,
+        "sweep": {
+          "changes": 25427,
+          "probes": 12920,
+          "trees": 40
+        }
+      },
+      {
+        "expanded": 3584,
+        "fees": 192,
+        "graph": {
+          "arcs": 3120,
+          "built": 1410,
+          "cols": 64,
+          "covered": 112,
+          "links": 3248,
+          "longest": 56,
+          "marked": 310,
+          "omitted": 512,
+          "probes": 3528,
+          "rows": 64,
+          "singles": 351,
+          "singletons": 14,
+          "spans": 153,
+          "vertices": 1346,
+          "writes": 1020
+        },
+        "group": 8,
+        "m": 64,
+        "moves": 112,
+        "n": 64,
+        "peak": 309808,
+        "releases": 126,
+        "states": 64,
+        "sweep": {
+          "changes": 88075,
+          "probes": 52895,
+          "trees": 176
+        }
+      },
+      {
+        "expanded": 3072,
+        "fees": 192,
+        "graph": {
+          "arcs": 2920,
+          "built": 1353,
+          "cols": 64,
+          "covered": 96,
+          "links": 3048,
+          "longest": 48,
+          "marked": 310,
+          "omitted": 1024,
+          "probes": 3388,
+          "rows": 64,
+          "singles": 339,
+          "singletons": 30,
+          "spans": 145,
+          "vertices": 1289,
+          "writes": 982
+        },
+        "group": 16,
+        "m": 64,
+        "moves": 480,
+        "n": 64,
+        "peak": 335792,
+        "releases": 126,
+        "states": 256,
+        "sweep": {
+          "changes": 233329,
+          "probes": 211177,
+          "trees": 736
+        }
+      }
+    ],
+    "stretched": [
+      {
+        "expanded": 4148,
+        "fees": 30,
+        "graph": {
+          "arcs": 516,
+          "built": 241,
+          "cols": 31,
+          "covered": 25,
+          "links": 646,
+          "longest": 17,
+          "marked": 58,
+          "omitted": 12,
+          "probes": 702,
+          "rows": 18,
+          "singles": 65,
+          "singletons": 4,
+          "spans": 52,
+          "vertices": 183,
+          "writes": 194
+        },
+        "m": 64,
+        "moves": 10,
+        "n": 65,
+        "peak": 42704,
+        "releases": 29,
+        "states": 8,
+        "sweep": {
+          "changes": 2015,
+          "probes": 983,
+          "trees": 18
+        }
+      },
+      {
+        "expanded": 0,
+        "fees": 30,
+        "graph": {
+          "arcs": 516,
+          "built": 241,
+          "cols": 31,
+          "covered": 25,
+          "links": 646,
+          "longest": 17,
+          "marked": 58,
+          "omitted": 12,
+          "probes": 702,
+          "rows": 18,
+          "singles": 65,
+          "singletons": 4,
+          "spans": 52,
+          "vertices": 183,
+          "writes": 194
+        },
+        "m": 1099511627776,
+        "moves": 10,
+        "n": 1099511627777,
+        "peak": 42704,
+        "releases": 29,
+        "states": 8,
+        "sweep": {
+          "changes": 2015,
+          "probes": 983,
+          "trees": 18
+        }
+      }
+    ]
+  }
+}
