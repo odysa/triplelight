@@ -188,6 +188,40 @@ fn control(rows: &mut [Triple], probes: &[Probe], name: &str) {
     full(&copy, rows);
 }
 
+fn priced(rows: &[Triple], toll: u8) -> Staircase {
+    let (db, b) = Staircase::priced(rows, toll, Navigation::Sweep);
+    let [routing, directory] = db.residual_size();
+    fields("routing", routing);
+    fields("directory", directory);
+    println!(
+        "split toll={toll} chains={} points={} phases={}",
+        b.chains, b.points, b.phases
+    );
+    print!("costs");
+    for (i, v) in b.costs.iter().enumerate() {
+        print!(" h{}={v}", i + 1);
+    }
+    println!();
+    db
+}
+fn build(rows: &[Triple], name: &str) -> Staircase {
+    if let Some(x) = name.strip_prefix("mixed-") {
+        return priced(rows, x.parse().unwrap());
+    }
+    let (method, nav) = match name {
+        "pair-scan" => (Method::Pair, Navigation::Scan),
+        "pair-sweep" => (Method::Pair, Navigation::Sweep),
+        "exact-scan" => (Method::Exact, Navigation::Scan),
+        "exact-sweep" => (Method::Exact, Navigation::Sweep),
+        _ => panic!("unknown arm"),
+    };
+    let (db, b) = Staircase::assemble(rows, method, nav);
+    let [right, down, across] = b.candidates;
+    let [a, b2, c] = b.pair_savings;
+    println!("cover right={right} down={down} across={across} omit_right={a} omit_down={b2} omit_across={c} filled={} phases={} chains={} constraints={}",b.filled,b.phases,b.chains,b.constraints);
+    db
+}
+
 pub fn run(args: Vec<String>) {
     let [name, input @ ..] = args.as_slice() else {
         panic!("missing method")
@@ -205,24 +239,16 @@ pub fn run(args: Vec<String>) {
         probes.iter().map(|p| p.size).sum::<u64>(),
         probes.iter().map(|p| p.common).sum::<u64>()
     );
-    let (method, nav) = match name.as_str() {
-        "original" | "guarded" | "mirror" => return control(&mut rows, &probes, name),
-        "pair-scan" => (Method::Pair, Navigation::Scan),
-        "pair-sweep" => (Method::Pair, Navigation::Sweep),
-        "exact-scan" => (Method::Exact, Navigation::Scan),
-        "exact-sweep" => (Method::Exact, Navigation::Sweep),
-        _ => panic!("unknown arm"),
-    };
-    let (db, b) = Staircase::assemble(&rows, method, nav);
-    let [right, down, across] = b.candidates;
-    let [a, b2, c] = b.pair_savings;
-    println!("cover right={right} down={down} across={across} omit_right={a} omit_down={b2} omit_across={c} filled={} phases={} chains={} constraints={}",b.filled,b.phases,b.chains,b.constraints);
+    if matches!(name.as_str(), "original" | "guarded" | "mirror") {
+        return control(&mut rows, &probes, name);
+    }
+    let db = build(&rows, name);
     let bytes = wire(&db, db.term_size());
     drop(db);
     let (copy, reads) = Staircase::open_measured(&bytes).unwrap();
     drop(bytes);
     println!("opening reads={reads}");
-    let scan = nav == Navigation::Scan;
+    let scan = copy.navigation() == Navigation::Scan;
     if scan && copy.chains() > 65536 {
         let mut w = Work::default();
         issue(&copy, &probes, &mut w);

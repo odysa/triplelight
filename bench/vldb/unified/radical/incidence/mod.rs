@@ -2,6 +2,8 @@
 //! For a single mapping, recover group IDs from slot boundaries.
 mod cycle;
 mod grid;
+mod permutation;
+pub(super) use permutation::Permutation;
 mod proof;
 pub use proof::{Certificate, Validation};
 mod scan;

@@ -275,3 +275,8 @@ SPARQL engine and an external-memory builder remain unsupported.
 
 [The exact frontier](../../results/staircase/README.md) gives commands
 and the negative result for very small graphs.
+
+[The mixed extension](mixed.md) retains long paths and prices
+individual points against their own slot permutation. It includes
+an exact packing certificate and a case where the recovered
+layout increases physical bytes.

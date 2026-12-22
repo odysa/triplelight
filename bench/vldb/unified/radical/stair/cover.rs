@@ -1,6 +1,8 @@
 //! Unit steps allow one staircase to visit adjacent occupied cells
 //! without crossing another. Matching chooses independent predecessor
 //! and successor slots. The physical order comes from both axes.
+mod price;
+pub use price::Balance;
 use std::collections::VecDeque;
 
 pub(super) type Cell = [usize; 2];
@@ -26,7 +28,7 @@ pub struct Report {
     pub constraints: usize,
 }
 
-struct Neighbors(Vec<[usize; 3]>);
+struct Neighbors<const WIDTH: usize = 3>(Vec<[usize; WIDTH]>);
 
 impl Neighbors {
     fn new(cells: &[Cell], bill: &mut Report) -> Self {
@@ -74,8 +76,10 @@ impl Neighbors {
         bill.filled = seed.savings;
         seed
     }
+}
 
-    fn complete(&self, links: &mut Links, bill: &mut Report) {
+impl<const WIDTH: usize> Neighbors<WIDTH> {
+    fn complete(&self, links: &mut Links, bill: &mut Report) -> Vec<usize> {
         let n = self.0.len();
         let mut distance = vec![NONE; n];
         let mut queue = VecDeque::new();
@@ -108,7 +112,7 @@ impl Neighbors {
                 }
             }
             if finish == NONE {
-                break;
+                return distance;
             }
             bill.phases += 1;
             for x in 0..n {
@@ -131,7 +135,7 @@ impl Neighbors {
     ) {
         stack.push((root, 0));
         while let Some((x, edge)) = stack.pop() {
-            if edge == 3 {
+            if edge == WIDTH {
                 distance[x] = NONE;
                 continue;
             }
@@ -242,7 +246,7 @@ impl Links {
 
 /// Emit maximal paths in one common order. The callback must consume
 /// each path before returning. A single cell buffer suffices.
-pub(super) fn emit(cells: &[Cell], method: Method, mut path: impl FnMut(&[Cell])) -> Report {
+pub(super) fn emit(cells: &[Cell], method: Method, path: impl FnMut(&[Cell])) -> Report {
     debug_assert!(cells.windows(2).all(|a| a[0] < a[1]));
     let mut bill = Report {
         cells: cells.len(),
@@ -254,7 +258,40 @@ pub(super) fn emit(cells: &[Cell], method: Method, mut path: impl FnMut(&[Cell])
         near.complete(&mut links, &mut bill);
     }
     drop(near);
-    let order = links.starts(cells, &mut bill);
+    deliver(links, cells, &mut bill, path);
+    bill
+}
+
+pub(super) fn mixed(
+    cells: &[Cell],
+    toll: u8,
+    mut path: impl FnMut(&[Cell]),
+    mut residual: impl FnMut(&[Cell]),
+) -> Balance {
+    assert!(toll > 0);
+    let mut info = Report::default();
+    let near = Neighbors::new(cells, &mut info);
+    let (links, mut result) = price::solve(near, toll, &mut info);
+    deliver(links, cells, &mut info, |chain| {
+        if chain.len() >= toll as usize {
+            result.chains += 1;
+            path(chain);
+        } else {
+            assert_eq!(chain.len(), 1);
+            result.points += 1;
+            residual(chain);
+        }
+    });
+    result.phases = info.phases;
+    assert_eq!(
+        result.chains * toll as usize + result.points,
+        *result.costs.last().unwrap()
+    );
+    result
+}
+
+fn deliver(links: Links, cells: &[Cell], bill: &mut Report, mut path: impl FnMut(&[Cell])) {
+    let order = links.starts(cells, bill);
     let mut active = Vec::new();
     for mut v in order {
         active.clear();
@@ -264,7 +301,6 @@ pub(super) fn emit(cells: &[Cell], method: Method, mut path: impl FnMut(&[Cell])
         }
         path(&active);
     }
-    bill
 }
 
 #[cfg(test)]

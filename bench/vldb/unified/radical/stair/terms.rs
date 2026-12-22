@@ -48,6 +48,9 @@ impl Terms {
         )
     }
 
+    pub fn shape(&self) -> Cell {
+        [self.subjects.len(), self.degree()]
+    }
     pub fn marker(&self) -> u8 {
         self.predicates.mode().marker()
     }
@@ -67,8 +70,7 @@ impl Terms {
     }
 
     pub fn validate(&self, total: usize, w: &mut Work) -> io::Result<Cell> {
-        let s = self.subjects.len();
-        let d = self.predicates.len();
+        let [s, d] = self.shape();
         if s > total
             || d > total
             || self.op.len() != d

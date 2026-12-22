@@ -185,3 +185,95 @@ fn two_interleaved_paths_defeat_all_three_seeds() {
         assert_eq!(exact.chains, 2);
     }
 }
+
+// Enumerate all legal paths from the lexicographically first
+// remaining cell, or pay for a residual there. No matching involved.
+fn by_budget(cells: &[Cell]) -> Vec<usize> {
+    let n = cells.len();
+    let mut best = vec![vec![n + 1; n + 1]; 1 << n];
+    best[0][0] = 0;
+    for bits in 1usize..1 << n {
+        let first = bits.trailing_zeros() as usize;
+        let rest = bits ^ (1 << first);
+        for k in 0..=n {
+            best[bits][k] = 1 + best[rest][k];
+        }
+        let mut stack = vec![(first, rest)];
+        while let Some((u, left)) = stack.pop() {
+            for k in 1..=n {
+                best[bits][k] = best[bits][k].min(best[left][k - 1]);
+            }
+            for v in u + 1..n {
+                if left & (1 << v) != 0 && direction(cells[u], cells[v]).is_some() {
+                    stack.push((v, left ^ (1 << v)));
+                }
+            }
+        }
+    }
+    best.pop().unwrap()
+}
+
+#[test]
+fn every_short_partition_with_point_escape() {
+    let mut budgets = 0;
+    let mut gap = 0;
+    let mut example = None;
+    for mask in 0..512 {
+        let cells = occupied(3, mask);
+        let frontier = by_budget(&cells);
+        let mut expected = Vec::new();
+        for h in 1..=9 {
+            let optimum = frontier
+                .iter()
+                .enumerate()
+                .map(|(k, &r)| r + h * k)
+                .min()
+                .unwrap();
+            expected.push(optimum);
+            let mut fixed = 0;
+            emit(&cells, Method::Exact, |p| fixed += p.len().min(h));
+            let mut long = Vec::new();
+            let mut singles = Vec::new();
+            let result = mixed(
+                &cells,
+                h as u8,
+                |p| long.push(p.to_owned()),
+                |p| singles.extend_from_slice(p),
+            );
+            assert!(long.iter().all(|p| p.len() >= h));
+            let mut all: Vec<_> = long.iter().flatten().copied().collect();
+            let mut expected_long = all.clone();
+            expected_long.sort_unstable();
+            ordered(&expected_long, &long);
+            all.extend_from_slice(&singles);
+            all.sort_unstable();
+            assert_eq!(all, cells);
+            assert_eq!(result.costs, expected);
+            assert_eq!(result.chains, long.len());
+            assert_eq!(result.points, singles.len());
+            assert_eq!(long.len() * h + singles.len(), expected[h - 1]);
+            assert!(fixed >= expected[h - 1]);
+            let prior = if h == 1 { 0 } else { expected[h - 2] };
+            assert_eq!(optimum - prior, result.chains);
+            assert_eq!(frontier[result.chains], result.points);
+            gap += usize::from(fixed > expected[h - 1]);
+            if fixed > expected[h - 1] && example.is_none() {
+                example = Some((mask, h, fixed, expected[h - 1]));
+            }
+        }
+        for (k, &r) in frontier.iter().enumerate() {
+            let price = expected
+                .iter()
+                .enumerate()
+                .map(|(h, &c)| c.saturating_sub((h + 1) * k))
+                .max()
+                .unwrap();
+            assert_eq!(r, price);
+            budgets += 1;
+        }
+    }
+    println!("weighted=4608 budgets={budgets} gap={gap} example={example:?}");
+    assert_eq!(gap, 215);
+    assert_eq!(example, Some((15, 2, 4, 3)));
+    assert_eq!(budgets, 2816);
+}

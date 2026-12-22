@@ -8,6 +8,7 @@ mod cover;
 #[cfg(any(test, feature = "stair-frontier"))]
 mod enumerate;
 mod events;
+mod points;
 mod terms;
 
 use super::{
@@ -17,7 +18,7 @@ use super::{
 use crate::contract::{Index, Order, Size, Triple, Work};
 use chains::Chains;
 pub use chains::Navigation;
-pub use cover::{Method, Report};
+pub use cover::{Balance, Method, Report};
 use std::io;
 use terms::Terms;
 
@@ -40,6 +41,26 @@ impl Staircase {
             },
             bill,
         )
+    }
+
+    /// Minimize residual cells + toll * paths, retaining ties as paths.
+    /// The positive integer toll is an explicit model parameter.
+    pub fn priced(rows: &[Triple], toll: u8, navigation: Navigation) -> (Self, Balance) {
+        let (terms, cells) = Terms::build(rows);
+        assert!(usize::BITS == 64 && cells.len() <= u32::MAX as usize);
+        let (paths, bill) = Chains::priced(&cells, terms.shape(), toll, navigation);
+        (
+            Self {
+                terms,
+                paths,
+                size: cells.len(),
+            },
+            bill,
+        )
+    }
+    /// Disjoint image charges for residual routing and both directories.
+    pub fn residual_size(&self) -> [Size; 2] {
+        self.paths.residual()
     }
 
     /// Each valid ordered partition is emitted with both navigation
@@ -112,20 +133,15 @@ impl Staircase {
         let [b'T', b'L', b'S', b'T', b'0', b'1', marker, navigation] = image.fixed()? else {
             return Err(invalid());
         };
-        let navigation = match navigation {
-            0 => Navigation::Scan,
-            1 => Navigation::Sweep,
-            _ => return Err(invalid()),
-        };
         let n = image.integer()?;
         if usize::BITS != 64 || n > u32::MAX as u64 {
             return Err(invalid());
         }
         let size = n as usize;
         let terms = Terms::read(&mut image, marker, size)?;
-        let paths = Chains::read(&mut image, navigation)?;
-        image.finish()?;
         let shape = terms.validate(size, w)?;
+        let paths = Chains::read(&mut image, navigation, shape, size, w)?;
+        image.finish()?;
         paths.validate(size, shape, w)?;
         Ok(Self { terms, paths, size })
     }
@@ -145,7 +161,7 @@ impl Index for Staircase {
     fn write(&self, out: &mut dyn io::Write) -> io::Result<()> {
         let mut header = *b"TLST0100";
         header[6] = self.terms.marker();
-        header[7] = u8::from(self.paths.mode() == Navigation::Sweep);
+        header[7] = self.paths.flags();
         out.write_all(&header)?;
         out.write_all(&(self.size as u64).to_le_bytes())?;
         self.body().write(out)

@@ -5,7 +5,9 @@ use super::{
     bits,
     cover::{self, Cell, Method, Report},
     events::Sweep,
-    invalid, Body, Column, Image, Work,
+    invalid,
+    points::Points,
+    Body, Column, Image, Size, Work,
 };
 use std::{io, ops::Range};
 
@@ -41,6 +43,7 @@ impl Builder {
             steps: self.step.map(|b| b.finish()),
             offsets: Column::new(&self.offsets),
             sweep: None,
+            points: None,
         };
         if nav == Navigation::Sweep {
             chains.sweep = Some(Box::new(chains.events(&mut Work::default())));
@@ -54,6 +57,7 @@ pub(super) struct Chains {
     steps: [bits::Bits; 2],
     offsets: Column,
     sweep: Option<Box<[Sweep; 2]>>,
+    points: Option<Box<Points>>,
 }
 
 impl Chains {
@@ -61,6 +65,32 @@ impl Chains {
         let mut builder = Builder::default();
         let report = cover::emit(cells, mode, |path| builder.path(path));
         (builder.finish(nav), report)
+    }
+    pub fn priced(
+        cells: &[Cell],
+        shape: Cell,
+        toll: u8,
+        nav: Navigation,
+    ) -> (Self, cover::Balance) {
+        let mut builder = Builder::default();
+        let mut residual = Vec::new();
+        let report = cover::mixed(
+            cells,
+            toll,
+            |path| builder.path(path),
+            |single| residual.extend_from_slice(single),
+        );
+        let mut paths = builder.finish(nav);
+        paths.points = Points::build(residual, shape);
+        (paths, report)
+    }
+    pub fn flags(&self) -> u8 {
+        u8::from(self.sweep.is_some()) | self.points.as_ref().map_or(0, |p| p.flags())
+    }
+    pub fn residual(&self) -> [Size; 2] {
+        self.points
+            .as_ref()
+            .map_or_else(Default::default, |p| p.sizes())
     }
     pub fn len(&self) -> usize {
         self.anchor[0].len()
@@ -82,17 +112,27 @@ impl Chains {
                 index.register(body);
             }
         }
+        if let Some(points) = &self.points {
+            points.register(body);
+        }
     }
-    pub fn read(image: &mut Image<'_>, nav: Navigation) -> io::Result<Self> {
+    pub fn read(
+        image: &mut Image<'_>,
+        flags: u8,
+        shape: Cell,
+        total: usize,
+        w: &mut Work,
+    ) -> io::Result<Self> {
         Ok(Self {
             anchor: [image.column()?, image.column()?],
             offsets: image.column()?,
             steps: [bits::Bits::read(image)?, bits::Bits::read(image)?],
-            sweep: if nav == Navigation::Sweep {
+            sweep: if flags & 1 != 0 {
                 Some(Box::new([Sweep::read(image)?, Sweep::read(image)?]))
             } else {
                 None
             },
+            points: Points::read(image, flags & !1, shape, total, w)?,
         })
     }
 
@@ -121,6 +161,9 @@ impl Chains {
     /// particular a new chain on a column must end below the previous
     /// chain's *first* row. No expanded graph or second ID stream is kept.
     pub fn validate(&self, total: usize, shape: Cell, w: &mut Work) -> io::Result<()> {
+        let total = total
+            .checked_sub(self.points.as_ref().map_or(0, |p| p.len()))
+            .ok_or_else(invalid)?;
         let n = self.len();
         if n > total
             || self.anchor[1].len() != n
@@ -136,6 +179,11 @@ impl Chains {
         let [rows, labels] = shape;
         let mut next = vec![0; rows];
         let mut above = vec![rows; labels];
+        let mut barriers = self
+            .points
+            .as_ref()
+            .map(|p| p.barriers(labels, w))
+            .transpose()?;
         for id in 0..n {
             let [start, end] = self.bounds(id, w);
             if start > end || end > total - n {
@@ -152,6 +200,9 @@ impl Chains {
                 next[x] = y + 1;
                 if fresh {
                     ceiling = std::mem::replace(&mut above[y], x);
+                    if let Some(scan) = &mut barriers {
+                        ceiling = scan.limit(x, y, ceiling, w);
+                    }
                 }
                 if x >= ceiling {
                     return Err(invalid());
@@ -168,6 +219,10 @@ impl Chains {
                 y += dy;
                 fresh = dy != 0;
             }
+        }
+        drop(barriers);
+        if let Some(points) = &self.points {
+            points.validate(&mut next, &mut above, w)?;
         }
         if next.contains(&0) || above.contains(&rows) {
             return Err(invalid());
@@ -227,6 +282,21 @@ impl Chains {
         w: &mut Work,
         mut emit: impl FnMut(Range<usize>, &mut Work) -> bool,
     ) -> bool {
+        let Some(points) = &self.points else {
+            return self.spans(axis, x, w, emit);
+        };
+        let mut cursor = points.cursor(axis, x, w);
+        self.spans(axis, x, w, |span, w| {
+            cursor.before(span.start, w, &mut emit) && emit(span, w)
+        }) && cursor.before(usize::MAX, w, &mut emit)
+    }
+    fn spans(
+        &self,
+        axis: usize,
+        x: usize,
+        w: &mut Work,
+        mut emit: impl FnMut(Range<usize>, &mut Work) -> bool,
+    ) -> bool {
         let mut visit =
             |id, w: &mut Work| self.slice(id, axis, x, w).is_none_or(|span| emit(span, w));
         if let Some(sweep) = &self.sweep {
@@ -236,5 +306,32 @@ impl Chains {
         } else {
             (0..self.len()).rev().all(|i| visit(i, w))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn residual_collisions_inside_a_vertical_run_are_rejected() {
+        for x in 0..5 {
+            let mut b = Builder::default();
+            b.path(&[[1, 0], [2, 0], [3, 0]]);
+            b.path(&[[0, 1], [1, 1], [2, 1], [3, 1], [4, 1]]);
+            let mut chains = b.finish(Navigation::Scan);
+            let shape = [5, 2];
+            chains.points = Points::build(vec![[x, 0]], shape);
+            assert_eq!(
+                chains.validate(9, shape, &mut Work::default()).is_ok(),
+                x == 0 || x == 4
+            );
+        }
+    }
+    #[test]
+    fn duplicate_residual_slots_are_rejected() {
+        let mut chains = Builder::default().finish(Navigation::Scan);
+        let shape = [2, 2];
+        chains.points = Points::build(vec![[0, 0], [0, 0], [1, 1]], shape);
+        assert!(chains.validate(3, shape, &mut Work::default()).is_err());
     }
 }

@@ -5,10 +5,12 @@ fn reopen(index: &Staircase) -> Staircase {
     let mut bytes = Vec::new();
     index.write(&mut bytes).unwrap();
     let size = index.size();
-    assert_eq!(size.replicas, 0);
+    let [routing, directory] = index.residual_size();
+    assert_eq!(size.replicas, routing.replicas);
+    assert_eq!(directory.replicas, 0);
     assert_eq!(
         bytes.len() as u64,
-        size.payload + size.navigation + size.framing
+        size.payload + size.navigation + size.framing + size.replicas
     );
     let copy = Staircase::open(&bytes).unwrap();
     let mut restored = Vec::new();
@@ -136,6 +138,12 @@ fn six_orders_both_navigation_methods_and_all_small_graphs() {
                 assert_eq!(db.chains(), bill.chains);
                 bounds(&rows, &reopen(&db), true);
             }
+            for h in [1, 2, 3, 4, 5, 9] {
+                let (db, plan) = Staircase::priced(&rows, h, nav);
+                assert_eq!(db.chains(), plan.chains);
+                assert_eq!(plan.points == 0, db.residual_size() == [Size::default(); 2]);
+                bounds(&rows, &reopen(&db), true);
+            }
         }
     }
 }
@@ -210,4 +218,63 @@ fn intersection_only_buffers_runs() {
     assert_eq!(n, 4096);
     assert_eq!(w.decoded, 0);
     assert!(w.buffered <= db.chains() as u64);
+}
+
+#[test]
+fn sampled_inverse_and_interleaved_singletons() {
+    let mut rows: Vec<_> = (0..521)
+        .flat_map(|x| [[x, 0, x], [x, 0, (199 * x + 13) % 521], [x, 1, 6 * x % 17]])
+        .collect();
+    rows.sort_unstable();
+    for nav in [Navigation::Scan, Navigation::Sweep] {
+        let (db, plan) = Staircase::priced(&rows, 8, nav);
+        assert!(plan.points > 521 && plan.chains > 0, "{plan:?}");
+        assert!(db.size().replicas > 0);
+        let copy = reopen(&db);
+        bounds(&rows, &copy, false);
+        let mut bytes = Vec::new();
+        db.write(&mut bytes).unwrap();
+        let [routing, dir] = copy.residual_size();
+        let wire = |s: Size| s.payload + s.navigation + s.replicas + s.framing;
+        let fixed = bytes.len() - (wire(routing) + wire(dir)) as usize;
+        let before_dir = fixed + wire(routing) as usize;
+        for i in [
+            fixed,
+            fixed + 16,
+            before_dir - 1,
+            before_dir,
+            before_dir + 16,
+            bytes.len() - 1,
+        ] {
+            bytes[i] ^= 0x40;
+            assert!(Staircase::open(&bytes).is_err());
+            bytes[i] ^= 0x40;
+        }
+        for mask in [2u8, 4, 8, 16, 32, 64, 128] {
+            bytes[7] ^= mask;
+            assert!(Staircase::open(&bytes).is_err());
+            bytes[7] ^= mask;
+        }
+    }
+}
+
+#[test]
+fn a_single_outlier_charges_the_full_rank_domain() {
+    let mut rows: Vec<_> = (0..4096).map(|x| [x, 7, x]).collect();
+    rows.insert(1, [0, 7, 4095]);
+    let exact = Staircase::build(&rows);
+    let (mixed, bill) = Staircase::priced(&rows, 4, Navigation::Sweep);
+    assert_eq!((exact.chains(), bill.chains, bill.points), (2, 1, 1));
+    let mut a = Vec::new();
+    let mut b = Vec::new();
+    exact.write(&mut a).unwrap();
+    mixed.write(&mut b).unwrap();
+    println!(
+        "outlier exact={} mixed={} detail={:?}",
+        a.len(),
+        b.len(),
+        mixed.residual_size()
+    );
+    assert!(a.len() < b.len());
+    bounds(&rows, &reopen(&mixed), false);
 }
