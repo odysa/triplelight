@@ -1,4 +1,4 @@
-"""Replay 24 malformed controls against A93 or the A94 subtree worker."""
+"""Replay 24 malformed controls against A93, A94 or A96."""
 
 import argparse
 from pathlib import Path
@@ -9,7 +9,7 @@ from evidence import require
 from root_check import keys
 
 
-def replay(builder, driver, joint):
+def replay(builder, driver, joint, direct=False):
     rows = sorted({(i,p,(i*11+j)%67) for i in range(701) for p in (1,21) for j in range(3)})
     n = len(rows)
     env = dict(TL_SUCCINCT_SWEEP="all", TL_SUCCINCT_FORK_SCAN="merge",
@@ -17,6 +17,8 @@ def replay(builder, driver, joint):
                TL_SUCCINCT_SELECT="table", TL_SUCCINCT_MONOTONE="64")
     if joint:
         env.update(TL_SUCCINCT_MONOTONE_SUBTREE="once", TL_SUCCINCT_MONOTONE_ARENA="fit")
+    if direct:
+        env.update(TL_SUCCINCT_MONOTONE_FRONTIER="split", TL_SUCCINCT_MONOTONE_OWNERS="direct")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         image, spo = root/"image", root/"spo"
@@ -52,5 +54,6 @@ if __name__ == "__main__":
     parser.add_argument("--stream",type=Path,required=True)
     parser.add_argument("--driver",type=Path,required=True)
     parser.add_argument("--joint",action="store_true")
+    parser.add_argument("--direct",action="store_true")
     options = parser.parse_args()
-    replay(options.stream,options.driver,options.joint)
+    replay(options.stream,options.driver,options.joint,options.direct)
