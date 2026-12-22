@@ -14,10 +14,14 @@ pub(super) fn leaf(parts: &[Spec]) -> Vec<u8> {
 /// Use rows in their supplied physical within-owner order. This also
 /// allows checksummed, intentionally ill-formed ordered fixtures.
 pub(super) fn prescribed(rows: &[[u64; 2]], major: usize, marked: bool, layout: Layout) -> Vec<u8> {
-    assemble(&[(17, rows, Some((major, marked)))], Some(layout))
+    assemble(&[(17, rows, Some((major, marked)))], Some((layout, false)))
 }
 
-fn assemble(parts: &[Spec], layout: Option<Layout>) -> Vec<u8> {
+pub(super) fn linked(rows: &[[u64; 2]], major: usize, marked: bool, layout: Layout) -> Vec<u8> {
+    assemble(&[(17, rows, Some((major, marked)))], Some((layout, true)))
+}
+
+fn assemble(parts: &[Spec], layout: Option<(Layout, bool)>) -> Vec<u8> {
     let n = parts.iter().map(|part| part.1.len() as u64).sum::<u64>();
     let mut body = Vec::new();
     let mut sink = Sink::new(Some(&mut body)).unwrap();
@@ -42,7 +46,7 @@ fn direct(
     rows: &[[u64; 2]],
     major: usize,
     marked: bool,
-    layout: Option<Layout>,
+    layout: Option<(Layout, bool)>,
 ) {
     let minor = 1 - major;
     let mut edges = rows.to_vec();
@@ -62,7 +66,8 @@ fn direct(
         .iter()
         .map(|e| labels[minor].binary_search(&e[minor]).unwrap() as u8)
         .collect();
-    let axes = Endpoints::new(&labels, Some((minor, &ranks, layout.unwrap_or_default())));
+    let (placement, coalesced) = layout.unwrap_or_default();
+    let axes = Endpoints::new(&labels, Some((minor, &ranks, placement, coalesced)));
     sink.put(&p.to_le_bytes(), Field::Data).unwrap();
     sink.u32(n).unwrap();
     axes.save(sink).unwrap();

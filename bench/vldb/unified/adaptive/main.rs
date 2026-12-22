@@ -14,12 +14,27 @@ fn main() {
     let local = proposal.finish(Some(1));
     assert_eq!(local.count(ORDERS[0], &[1, 0, 2], &mut Work::default()), 1);
     // A pattern without a profitable repair must keep its exact image.
-    let [plain, priced, weighted] = [
+    let [plain, priced, weighted, joint, late, unpacked] = [
         adaptive::Strategy::Occurrences,
         adaptive::Strategy::Turned(256),
         adaptive::Strategy::Prefixes {
             prices: [1; 4],
             cyclic_only: false,
+        },
+        adaptive::Strategy::Coalesced {
+            prices: [1; 4],
+            fee: 1,
+            mode: adaptive::Coalescing::Joint,
+        },
+        adaptive::Strategy::Coalesced {
+            prices: [1; 4],
+            fee: 1,
+            mode: adaptive::Coalescing::AfterPlacement,
+        },
+        adaptive::Strategy::Coalesced {
+            prices: [1; 4],
+            fee: 1,
+            mode: adaptive::Coalescing::Unpacked,
         },
     ]
     .map(|strategy| {
@@ -35,6 +50,9 @@ fn main() {
     });
     assert_eq!(plain, priced);
     assert_eq!(plain, weighted);
+    assert_eq!(plain, joint);
+    assert_eq!(plain, late);
+    assert_eq!(plain, unpacked);
     let relation = Relation::build(&rows);
     let mut bytes = Vec::new();
     relation.write(&mut bytes).unwrap();

@@ -1,6 +1,6 @@
 """Predict clipped direct streams from raw edges, including crossing reads."""
 from collections import Counter, defaultdict
-from itertools import permutations
+from itertools import groupby, permutations
 
 import natural_check
 import route_check
@@ -27,7 +27,11 @@ def account(bill,part,first,selected=None):
     bill["parts"]+=1
     bill["slots"]+=n
     bill["runs"]+=part.runs
-    bill["packed_reads"]+=13+part.words
+    linked=getattr(part,"linked",False)
+    mask=(n+6)//8 if linked else 0
+    bill["cursor_bytes"]+=mask
+    bill["packed_reads"]+=13+part.words+2*mask
+    copies=literal_reads=0
     if selected is None:
         m,r=part.n,part.runs
         refill_cost=part.refills
@@ -37,8 +41,20 @@ def account(bill,part,first,selected=None):
             return
         m=sum(map(len,chains))
         r=len(chains)
-        refill_cost=sum(9+8*int((i*width)%64+width>64)
-                        for chain in chains for _,i in chain[1:])
+        positions=(i for chain in chains for _,i in chain[1:])
+        if linked:
+            refill_cost=m-r
+            for i in positions:
+                j=part.literal[i]
+                if j==part.literal[i-1]:
+                    copies+=1
+                else:
+                    literal_reads+=1
+                    refill_cost+=9+8*int((j*width)%64+width>64)
+            bill["copies"]+=copies
+            bill["literal_reads"]+=literal_reads
+        else:
+            refill_cost=sum(9+8*int((i*width)%64+width>64) for i in positions)
     reverse=part.carrier==first
     bill["intervals"]+=r
     bill["chosen"]+=m
@@ -51,11 +67,14 @@ def account(bill,part,first,selected=None):
         if selected is None:
             updates,duels=part.matches,part.duels
         else:
-            updates,duels=natural_check.tournament([[v for v,_ in chain] for chain in chains])
+            groups=[[v for v,_ in chain] for chain in chains]
+            if linked:
+                groups=[[key for key,_ in groupby(group)] for group in groups]
+            updates,duels=natural_check.tournament(groups)
         bill["updates"]+=updates
         bill["comparisons"]+=duels
-    bill["cache_reads"]+=(11 if reverse else 9)*m+m-r+4*updates+16*duels
-    bill["ordered"]+=m*int(reverse and r>1)
+    bill["cache_reads"]+=(11 if reverse else 9)*m+m-r+literal_reads+4*updates+16*duels
+    bill["ordered"]+=(m-copies)*int(reverse and r>1)
     bill["held"]+=m+(2*r-1 if reverse else 0)
     bill["cursor_bytes"]+=16*max(4,1<<(r-1).bit_length())+(4*r if reverse else 0)+(n+7)//8
 
@@ -161,12 +180,16 @@ def check(actual,reference,plan,full,routed=False,physical=False):
         require(actual[key]==reference[key],"changed output or physical schedule: "+key)
     for field in ("generated_parts","generated_slots","representatives","rank_planes","rank_reads","peak_rank_bytes"):
         require(actual[field]==0,"retained inverse: "+field)
+    for field in ("expanded_slots","generated_literals","link_bytes"):
+        require(not actual.get(field,0),"retained linked inverse: "+field)
     if physical:
         for name in ("reorder_slots","reorder_reads"):
             bound=plan.get(name,0)
             require(actual[name]==0 and (reference[name]<=bound if early else reference[name]==bound),
                     "inverse normalization "+name)
     metrics=KEYS+route_check.FIELDS if routed else KEYS
+    if "walk_copies" in actual:
+        metrics+=("copies","literal_reads")
     t={k:actual["walk_"+k] for k in (*metrics,*PEAKS)}
     for name in metrics:
         bound=plan.get(name,0)
@@ -191,6 +214,8 @@ def check(actual,reference,plan,full,routed=False,physical=False):
                 and t["span"]<=2*t["slots"],"jump bounds")
         require(early or t["followed"]==t["jumps"],"unfollowed skip")
         controls=t["steps"]+t["jump_reads"]+t["table_reads"]
+    require(t.get("copies",0)+t.get("literal_reads",0)<=t["refills"],"excess linked updates")
+    controls+=t.get("literal_reads",0)
     require(t["cache_reads"]==9*consumed+2*t["reverse"]+controls+4*t["updates"]+16*t["comparisons"]
             and actual["local_read_bytes"]>=t["cache_reads"]+t["packed_reads"],"unreported read work")
     require(max(t["peak_cursor_bytes"],t["peak_stream_bytes"],t["peak_parts_bytes"])<=t["peak_control_bytes"]
@@ -201,8 +226,10 @@ def check(actual,reference,plan,full,routed=False,physical=False):
     else:
         require(actual["rows"]<=actual["decoded"]<=reference["decoded"],"early emission")
     if full:
-        require(actual["sorted"]+t["slots"]==reference["sorted"]+plan.get("ordered",0),"hidden sort")
-        require(actual["buffered"]+3*t["slots"]+reference["representatives"]+reference.get("reorder_slots",0)==
+        c=reference.get("generated_literals",t["slots"])
+        n=t["slots"]+2*c+reference.get("expanded_slots",0)
+        require(actual["sorted"]+c==reference["sorted"]+plan.get("ordered",0),"hidden sort")
+        require(actual["buffered"]+n+reference["representatives"]+reference.get("reorder_slots",0)==
                 reference["buffered"]+plan.get("held",0),"hidden buffer")
 
 
@@ -234,6 +261,8 @@ def reduce(pairs,routed=False):
         for index,name in enumerate(("after","before")):
             result[name+"_"+key]=sum(p[index][key] for p in pairs)
     metrics=KEYS+route_check.FIELDS if routed else KEYS
+    if "walk_copies" in pairs[0][0]:
+        metrics+=("copies","literal_reads")
     for key in (*metrics,*PEAKS):
         collect=max if key.startswith("peak_") else sum
         result[key]=collect(a["walk_"+key] for a,_ in pairs)

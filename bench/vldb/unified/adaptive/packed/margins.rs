@@ -24,6 +24,8 @@ pub(crate) struct Natural {
     pub(crate) runs: u64,
     pub(crate) active_runs: u64,
     pub(crate) refills: u64,
+    pub(crate) copies: u64,
+    pub(crate) literal_reads: u64,
     pub(crate) keys: u64,
     pub(crate) matches: u64,
     pub(crate) duels: u64,
@@ -82,7 +84,7 @@ impl Bound {
             if slot.fresh {
                 stats.runs += 1;
                 if carrier.is_some() {
-                    merge.start(slot.index, n, slot.value);
+                    merge.start(&slot, n);
                 }
             }
             mass += 1;
@@ -95,6 +97,7 @@ impl Bound {
             Ok(())
         })?;
         guard(owners == peer.len())?;
+        stats.peak_bytes = stats.peak_bytes.max(values.link_bytes() as u64);
         stats.parts += 1;
         stats.events += n as u64;
         stats.lists += peer.len() as u64;

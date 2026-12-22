@@ -60,7 +60,7 @@ pub(super) fn projection(s: &Schedule) -> String {
     let c = &s.projection;
     let a = &s.synthesis;
     format!(
-        r#","axis_pages":{},"axis_bytes":{},"axis_ids":{},"axis_rejected":{},"peak_axis_bytes":{},"generated_parts":{},"generated_slots":{},"representatives":{},"rank_planes":{},"rank_reads":{},"peak_rank_bytes":{},"reorder_reads":{},"reorder_slots":{}"#,
+        r#","axis_pages":{},"axis_bytes":{},"axis_ids":{},"axis_rejected":{},"peak_axis_bytes":{},"generated_parts":{},"generated_slots":{},"generated_literals":{},"expanded_slots":{},"link_bytes":{},"representatives":{},"rank_planes":{},"rank_reads":{},"peak_rank_bytes":{},"reorder_reads":{},"reorder_slots":{}"#,
         c.pages,
         c.bytes,
         c.ids,
@@ -68,6 +68,9 @@ pub(super) fn projection(s: &Schedule) -> String {
         c.peak,
         a.parts,
         a.rows,
+        a.literals,
+        a.expanded,
+        a.link_bytes,
         a.representatives,
         a.planes,
         a.reads,
@@ -98,7 +101,7 @@ fn traversal(s: &Schedule) -> String {
         return String::new();
     };
     format!(
-        r#","walk_parts":{},"walk_slots":{},"walk_runs":{},"walk_chosen":{},"walk_intervals":{},"walk_prefix_intervals":{},"walk_trees":{},"walk_native":{},"walk_reverse":{},"walk_refills":{},"walk_comparisons":{},"walk_updates":{},"walk_packed_reads":{},"walk_cache_reads":{},"walk_cursor_bytes":{},"walk_peak_cursor_bytes":{},"walk_peak_parts_bytes":{},"walk_peak_stream_bytes":{},"walk_peak_control_bytes":{}"#,
+        r#","walk_parts":{},"walk_slots":{},"walk_runs":{},"walk_chosen":{},"walk_intervals":{},"walk_prefix_intervals":{},"walk_trees":{},"walk_native":{},"walk_reverse":{},"walk_refills":{},"walk_copies":{},"walk_literal_reads":{},"walk_comparisons":{},"walk_updates":{},"walk_packed_reads":{},"walk_cache_reads":{},"walk_cursor_bytes":{},"walk_peak_cursor_bytes":{},"walk_peak_parts_bytes":{},"walk_peak_stream_bytes":{},"walk_peak_control_bytes":{}"#,
         t.parts,
         t.slots,
         t.runs,
@@ -109,6 +112,8 @@ fn traversal(s: &Schedule) -> String {
         t.native,
         t.reverse,
         t.refills,
+        t.copies,
+        t.literal_reads,
         t.comparisons,
         t.updates,
         t.packed_reads,

@@ -4,6 +4,8 @@
 use super::LIMIT;
 use crate::adaptive::packed::Layout;
 
+mod repeats;
+pub(super) use repeats::choose;
 const SCALE: i64 = 257;
 type Choice = (i64, usize);
 
@@ -185,9 +187,21 @@ pub(super) fn optimize(
     prices: [u16; 4],
     cyclic_only: bool,
 ) -> Layout {
-    let rates = Prices::new(major, prices);
+    literal(xs, ends, &Prices::new(major, prices), cyclic_only).0
+}
+
+/// Exclude the common m*(A+B+D)+n*C from the score. There are
+/// m owner lists and n slots before applying any boundary rewards.
+fn literal(xs: &mut [u8], ends: &[usize], rates: &Prices, cyclic_only: bool) -> (Layout, i64) {
     if ends.len() < 3 || rates.reverse + 2 * rates.carrier <= 3 * rates.native + rates.peer {
-        return Layout::Ascending;
+        let reward = ends
+            .iter()
+            .copied()
+            .skip(1)
+            .take_while(|&i| i < xs.len())
+            .map(|i| rates.boundary(xs[i - 1], xs[i]))
+            .sum::<i64>();
+        return (Layout::Ascending, -reward);
     }
     debug_assert!(xs.len() <= LIMIT);
     let pieces = rates.allowed(xs.len(), cyclic_only);
@@ -197,19 +211,19 @@ pub(super) fn optimize(
     let mut start = 0;
     for w in ends.windows(2) {
         if w[0] > 0 {
-            dp.connect(&xs[start..w[0]], &xs[w[0]..w[1]], &rates);
+            dp.connect(&xs[start..w[0]], &xs[w[0]..w[1]], rates);
         }
-        dp.solve(&mut plan[w[0]..w[1]], &rates, pieces);
+        dp.solve(&mut plan[w[0]..w[1]], rates, pieces);
         start = w[0];
     }
     let mut result = Layout::Ascending;
-    let mut last = dp.winner(xs.len() - start).1;
+    let (score, mut last) = dp.winner(xs.len() - start);
     for w in ends.windows(2).rev() {
         let [u, previous] = plan[w[0] + last].map(usize::from);
         result = result.max(arrange(&mut xs[w[0]..w[1]], u, last));
         last = previous;
     }
-    result
+    (result, score)
 }
 
 #[cfg(test)]
@@ -400,5 +414,127 @@ mod tests {
             xs.sort_unstable();
             assert!(xs.iter().copied().eq(0..=255));
         }
+    }
+    fn rounded(
+        counts: [usize; 4],
+        prices: [u16; 4],
+        fee: u16,
+        n: usize,
+        width: usize,
+        coalesced: bool,
+    ) -> (usize, usize, bool) {
+        let (work, h) = cost(counts, prices);
+        let bytes = if coalesced {
+            (n - 1).div_ceil(8) + 8 * (counts[3] * width).div_ceil(64)
+        } else {
+            8 * (n * width).div_ceil(64)
+        };
+        (work + bytes * usize::from(fee), h, coalesced)
+    }
+
+    #[test]
+    fn rounded_words_agree_with_every_order_and_both_forms() {
+        let mut checked = 0;
+        for m in 1..=4 {
+            for mut key in 0..7usize.pow(m) {
+                let mut xs = vec![];
+                let mut ends = vec![0];
+                for _ in 0..m {
+                    let mask = key % 7 + 1;
+                    key /= 7;
+                    xs.extend((0..3).filter(|x| mask & (1 << x) != 0));
+                    ends.push(xs.len());
+                }
+                let mut all = vec![];
+                options(&mut xs, &ends, 0, &mut all);
+                for (width, prices, fee) in [
+                    (1, [0; 4], 0),
+                    (7, [1, 1, 1, 5], 1),
+                    (8, [1, 0, 0, 0], 1),
+                    (13, [3, 11, 2, 0], 2),
+                    (21, [4, 1, 3, 10], 1),
+                    (32, [0; 4], 1),
+                    (37, [0, 0, 0, 5], 1),
+                    (48, [1, 5, 3, 1], 3),
+                    (63, [5, 0, 1, 6], 1),
+                    (64, [0, 0, 1, 0], 1),
+                    (64, [65535; 4], 65535),
+                ] {
+                    let measure =
+                        |stats, linked| rounded(stats, prices, fee, xs.len(), width, linked);
+                    let best = all
+                        .iter()
+                        .flat_map(|&stats| [measure(stats, false), measure(stats, true)])
+                        .min()
+                        .unwrap();
+                    let mut body = xs.clone();
+                    let (layout, linked) = choose(&mut body, &ends, 0, prices, fee, width);
+                    assert_eq!(measure(score(&body, &ends), linked), best);
+                    assert_eq!(layout == Layout::Ascending, body == xs);
+                    let mut transpose = xs.clone();
+                    assert_eq!(
+                        choose(
+                            &mut transpose,
+                            &ends,
+                            1,
+                            transpose_points(prices),
+                            fee,
+                            width
+                        ),
+                        (layout, linked)
+                    );
+                    assert_eq!(body, transpose);
+                    checked += 1;
+                }
+            }
+        }
+        assert_eq!(checked, 30800);
+    }
+
+    #[test]
+    fn rounding_selects_a_point_missed_by_all_linear_repeat_prices() {
+        let (mut xs, mut ends) = assemble(&[&[2], &[0, 1, 2], &[0]]);
+        for i in 0u16..25 {
+            xs.push(3 + (7 * i % 25) as u8);
+            ends.push(xs.len());
+        }
+        let mut all = vec![];
+        options(&mut xs, &ends, 0, &mut all);
+        let mut frontier = [usize::MAX; 3];
+        for values in all {
+            let e = 30 - values[3];
+            frontier[e] = frontier[e].min(values[0]);
+        }
+        assert_eq!(frontier, [1, 4, 5]);
+        let prices = [1, 0, 0, 0];
+        let (layout, linked) = choose(&mut xs, &ends, 0, prices, 1, 13);
+        assert_eq!((layout, linked), (Layout::Cyclic, true));
+        assert_eq!(score(&xs, &ends)[3], 29);
+        assert_eq!(
+            rounded(score(&xs, &ends), prices, 1, 30, 13, linked),
+            (56, 4, true)
+        );
+    }
+
+    #[test]
+    fn period_can_wrap_repeatedly_and_reconstruction_keeps_maximum_rank() {
+        // Adjacent singleton lists have a unique feasible predecessor.
+        // The long equal stretch tests many complete residue cycles.
+        let mut xs: Vec<_> = (0..256)
+            .map(|i| if i == 0 || i == 255 { 255 } else { 0 })
+            .collect();
+        let mut ends: Vec<_> = (0..=256).collect();
+        for width in 2..=64 {
+            let (layout, linked) = choose(&mut xs, &ends, 0, [65535; 4], 65535, width);
+            assert_eq!((layout, linked), (Layout::Ascending, true));
+            assert_eq!(score(&xs, &ends), [1, 2, 256, 3]);
+        }
+        let mut xs: Vec<_> = (0..=255).collect();
+        ends.truncate(1);
+        ends.push(256);
+        assert_eq!(
+            choose(&mut xs, &ends, 0, [0; 4], 65535, 64),
+            (Layout::Ascending, false)
+        );
     }
 }

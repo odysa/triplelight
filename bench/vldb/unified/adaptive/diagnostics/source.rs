@@ -1,7 +1,7 @@
 //! Dedicated file-source probe. The construction timer includes input
 //! reads. Exact verification consumes a second pass after serialization.
 use crate::{
-    adaptive::{Policy, Relation, Strategy},
+    adaptive::{Coalescing, Policy, Relation, Strategy},
     contract::{Index, Triple, Work, ORDERS},
     paged::{self, Archive, Plan, Query, Traffic},
 };
@@ -44,11 +44,12 @@ fn rows(mut file: impl BufRead) -> impl Iterator<Item = io::Result<Triple>> {
 
 /// Optional one-price or four-price prefix on the occurrence layouts.
 /// A leading c restricts the weighted optimizer to cyclic placements.
+/// A leading r, p or u adds a fifth price per byte on local arms.
 fn physical(cap: &str) -> io::Result<(&str, Strategy)> {
     let invalid = || {
         io::Error::new(
             io::ErrorKind::InvalidInput,
-            "expected an occurrence layout and one or four unsigned prices",
+            "invalid occurrence layout, mode or prices",
         )
     };
     let Some((raw, arm)) = cap.split_once('@') else {
@@ -69,7 +70,13 @@ fn physical(cap: &str) -> io::Result<(&str, Strategy)> {
         ));
     }
     let cyclic_only = raw.starts_with('c');
-    let mut tokens = raw.strip_prefix('c').unwrap_or(raw).split('+');
+    let mode = match raw.as_bytes().first() {
+        Some(b'r') => Some(Coalescing::Joint),
+        Some(b'p') => Some(Coalescing::AfterPlacement),
+        Some(b'u') => Some(Coalescing::Unpacked),
+        _ => None,
+    };
+    let mut tokens = raw[usize::from(cyclic_only || mode.is_some())..].split('+');
     let mut prices = [0; 4];
     for price in &mut prices {
         *price = tokens
@@ -78,22 +85,37 @@ fn physical(cap: &str) -> io::Result<(&str, Strategy)> {
             .parse()
             .map_err(|_| invalid())?;
     }
-    if tokens.next().is_some() {
-        return Err(invalid());
-    }
-    Ok((
-        arm,
+    let policy = if let Some(mode) = mode {
+        if !arm.starts_with("occurrences") {
+            return Err(invalid());
+        }
+        let fee = tokens
+            .next()
+            .ok_or_else(invalid)?
+            .parse()
+            .map_err(|_| invalid())?;
+        Strategy::Coalesced { prices, fee, mode }
+    } else {
         Strategy::Prefixes {
             prices,
             cyclic_only,
-        },
-    ))
+        }
+    };
+    if tokens.next().is_some() {
+        return Err(invalid());
+    }
+    Ok((arm, policy))
 }
 
 pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::Result<()> {
     let (cap, placement) = physical(cap)?;
     let mut scratch = File::create_new(scratch)?;
+    let mut run = String::new();
     let (turn_price, prefix_prices, cyclic_only) = match placement {
+        Strategy::Coalesced { prices, fee, mode } => {
+            run = format!(r#","run_fee":{fee},"run_mode":"{mode:?}""#);
+            (0, format!("{prices:?}"), false)
+        }
         Strategy::Turned(price) => (price, "null".to_string(), false),
         Strategy::Prefixes {
             prices,
@@ -292,7 +314,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     } = size;
     let factor = factor.unwrap_or(0);
     println!(
-        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","turn_price":{turn_price},"prefix_prices":{prefix_prices},"cyclic_only":{cyclic_only},"scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}{extra}}}"#
+        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","turn_price":{turn_price},"prefix_prices":{prefix_prices},"cyclic_only":{cyclic_only}{run},"scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}{extra}}}"#
     );
     Ok(())
 }
@@ -322,6 +344,10 @@ mod price_tests {
             "c1@occurlate128",
             "1+2+3+65536@occurstrict128",
             "4@late128",
+            "r1+2+3+4+5@occurstrict128",
+            "u1+2+3+4@occurrences128",
+            "p1+2+3+4+5+6@occurrences128",
+            "r1+2+3+4+65536@occurrences128",
             "1+2+3+4+5@occurrences128",
         ] {
             assert!(physical(s).is_err());
@@ -333,6 +359,17 @@ mod price_tests {
                 Strategy::Prefixes {
                     prices: [0, 1, 2, 65535],
                     cyclic_only: true
+                }
+            )
+        );
+        assert_eq!(
+            physical("r1+2+3+4+5@occurrences128").unwrap(),
+            (
+                "occurrences128",
+                Strategy::Coalesced {
+                    prices: [1, 2, 3, 4],
+                    fee: 5,
+                    mode: Coalescing::Joint
                 }
             )
         );

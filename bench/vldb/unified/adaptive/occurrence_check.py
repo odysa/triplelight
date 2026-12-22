@@ -26,15 +26,22 @@ def choice(edges,ordinary):
     return best,columns,labels
 
 
-def column(ids,cyclic=False,expanded=False):
+def column(ids,cyclic=False,expanded=False,linked=False):
     """The high header bit switches from sorted labels to all occurrences."""
     base=min(ids)
     width=(max(ids)-base).bit_length()
-    packed=sum((x-base)<<(width*i) for i,x in enumerate(ids))
+    literals=ids
+    links=b""
+    if linked:
+        repeat=[i for i in range(len(ids)-1) if ids[i+1]==ids[i]]
+        require(bool(repeat),"empty repetition mask")
+        links=sum(1<<i for i in repeat).to_bytes((len(ids)+6)//8,"little")
+        literals=[x for i,x in enumerate(ids) if not i or x!=ids[i-1]]
+    packed=sum((x-base)<<(width*i) for i,x in enumerate(literals))
     tag=128+width if not cyclic else (128 if width==64 else 192+width)
     require(not (cyclic and expanded),"two occurrence markers")
-    size=len(ids)|(int(expanded)<<31)
-    return struct.pack("<QIB",base,size,tag)+packed.to_bytes(8*((width*len(ids)+63)//64),"little")
+    size=len(ids)|(int(expanded)<<31)|(int(linked)<<30)
+    return struct.pack("<QIB",base,size,tag)+links+packed.to_bytes(8*((width*len(literals)+63)//64),"little")
 
 
 def matrix(edges,labels,target):
@@ -61,9 +68,20 @@ def inspect(raw,edges,ordinary,counts,usage,profiles=None,predicate=None,arrange
     if target is None:
         return None
     n=len(edges)
+    links=0
+    literals=n
     if arrange:
         part=arrange(predicate,edges,target,counts)
-        columns[target]=column(part.events,part.cyclic,part.expanded)
+        linked=getattr(part,"linked",False)
+        columns[target]=column(part.events,part.cyclic,part.expanded,linked)
+        if linked:
+            links=(n+6)//8
+            literals=1+sum(part.events[i]!=part.events[i-1] for i in range(1,n))
+            adjustment=8*((n*part.width+63)//64)-links-8*((literals*part.width+63)//64)
+            require(adjustment>0,"unprofitable repeat mask")
+            cost-=adjustment
+            usage["expanded_slots"]+=n
+            usage["link_bytes"]+=links
         profiles.append(part)
     else:
         event=[pair[target] for pair in sorted(edges,key=lambda pair:(pair[1-target],pair[target]))]
@@ -79,26 +97,29 @@ def inspect(raw,edges,ordinary,counts,usage,profiles=None,predicate=None,arrange
     usage["slots"]+=n
     usage["representatives"]+=rank_count
     usage["rank_planes"]+=((n+7)//8)*(rank_count-1).bit_length()
-    usage["scratch"]=max(usage["scratch"],2*n)
+    usage["generated_literals"]+=literals
+    usage["scratch"]=max(usage["scratch"],n+literals)
     counts["carrier_s" if target==0 else "carrier_o"]+=n
-    counts["event_bytes"]+=len(columns[target])-13
+    counts["event_bytes"]+=len(columns[target])-13-links
     counts["parts"]+=1
     counts["planes"]+=n
-    counts["gaps"]+=sum(map(len,columns))-26
+    counts["gaps"]+=sum(map(len,columns))-26-links
     counts["body"]+=len(matrix_bytes)-1
     return len(expected)
 
 
 def accumulate(counts,usage):
-    for key in ("parts","slots","representatives","rank_planes"):
+    for key in ("parts","slots","representatives","rank_planes","generated_literals","expanded_slots","link_bytes"):
         name="generated_"+key if key in ("parts","slots") else key
         counts[name]+=usage[key]
-    peak=usage["representatives"]+usage["rank_planes"]+usage["scratch"]
+    peak=usage["representatives"]+usage["rank_planes"]+usage["link_bytes"]+usage["scratch"]
     counts["peak_rank_bytes"]=max(counts["peak_rank_bytes"],peak)
 
 
 def verify(event,actual=None):
     fields=("generated_parts","generated_slots","representatives","rank_planes","peak_rank_bytes")
+    if "generated_literals" in event:
+        fields+=("generated_literals","expanded_slots","link_bytes")
     if actual is not None:
         require(all(event[key]==actual[key] for key in fields),"generated navigation charge")
     n=event["generated_slots"]
@@ -106,8 +127,13 @@ def verify(event,actual=None):
     moved=event.get("reorder_slots",0)
     reads=event.get("reorder_reads",0)
     require(0<=moved<=2*n and moved<=reads<=2*n+moved and bool(reads)==bool(moved),"rank restoration")
-    require(n>=d>=event["generated_parts"] and event["rank_reads"]>=9*n+reads,"sorted ID positions")
-    require(event["sorted"]>=n and event["buffered"]>=3*n+d+moved,"transient rank work")
+    c=event.get("generated_literals",n)
+    extra=event.get("expanded_slots",0)
+    links=event.get("link_bytes",0)
+    require(0<=n-c<=extra<=n and bool(links)==bool(extra)==bool(n-c),"expanded ownership")
+    floor=9*c+reads+(extra-(n-c))+2*links
+    require(n>=c>=d>=event["generated_parts"] and event["rank_reads"]>=floor,"sorted ID positions")
+    require(event["sorted"]>=c and event["buffered"]>=n+2*c+extra+d+moved,"transient rank work")
     if not n:
         require(not any(event[k] for k in (*fields,"rank_reads")),"unexplained synthesis")
 
@@ -116,6 +142,8 @@ def compare(trial,base,file=""):
     require(trial[file+"bytes"]<=base[file+"bytes"] and trial[file+"seeks"]==base[file+"seeks"],
             "added physical traffic")
     n=trial["generated_slots"]
-    require(trial["sorted"]==base["sorted"]+n,"unexplained ordering")
-    require(trial["buffered"]==base["buffered"]+3*n+trial["representatives"]+trial.get("reorder_slots",0),
+    c=trial.get("generated_literals",n)
+    extra=trial.get("expanded_slots",0)
+    require(trial["sorted"]==base["sorted"]+c,"unexplained ordering")
+    require(trial["buffered"]==base["buffered"]+n+2*c+extra+trial["representatives"]+trial.get("reorder_slots",0),
             "unexplained buffering")

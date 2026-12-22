@@ -208,6 +208,63 @@ mod tests {
     }
 
     #[test]
+    fn word_rounding_can_select_a_different_exact_lookup_plan() {
+        use crate::adaptive::{Coalescing, Policy, Strategy};
+        let mut rows = vec![
+            [0, 13, 514],
+            [1 << 40, 13, 0],
+            [1 << 40, 13, 257],
+            [1 << 40, 13, 514],
+            [2 << 40, 13, 0],
+        ];
+        rows.extend((0..25).map(|j| [(3 + j) << 40, 13, (3 + 7 * j % 25) * 257]));
+        for flip in [false, true] {
+            let mut counts = vec![];
+            for mode in [
+                Coalescing::AfterPlacement,
+                Coalescing::Joint,
+                Coalescing::Unpacked,
+            ] {
+                let mut prices = [0u16; 4];
+                prices[usize::from(flip)] = 1;
+                let strategy = Strategy::Coalesced {
+                    prices,
+                    fee: 1,
+                    mode,
+                };
+                let policy = Policy {
+                    strategy,
+                    ..Default::default()
+                };
+                let mut repeated = rows.clone();
+                repeated.extend_from_slice(&rows);
+                repeated.sort_unstable();
+                let relation = Relation::with_policy(&repeated, policy, |_, _, _| 1);
+                let mut archive = vec![];
+                relation.write(&mut archive).unwrap();
+                check(&archive, &mut rows.clone(), &mut Work::default()).unwrap();
+                let stat = relation.size();
+                let mut inverse = crate::adaptive::Synthesis::default();
+                Relation::restore(&archive, &mut Work::default(), &mut inverse).unwrap();
+                counts.push((
+                    archive.len(),
+                    stat.navigation,
+                    inverse.literals,
+                    inverse.reorder_slots,
+                ));
+            }
+            assert_eq!(counts[0].1, 0);
+            assert_eq!(counts[1], (counts[0].0 - 4, 4, 29, 3));
+            assert_eq!(counts[2], (counts[0].0, 0, 30, 3));
+            assert_eq!(counts[0].3, 0);
+            for row in &mut rows {
+                row.swap(0, 2);
+            }
+            rows.sort_unstable();
+        }
+    }
+
+    #[test]
     fn repeated_labels_extreme_keys_and_fragment_boundaries() {
         let mut rows: Vec<_> = (0..130)
             .flat_map(|i| [[2 * i, 9, 0], [2 * i, 9, i + 1], [2 * i, 9, u64::MAX]])

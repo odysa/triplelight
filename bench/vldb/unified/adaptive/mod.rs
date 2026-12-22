@@ -19,6 +19,15 @@ use matrix::Matrix;
 use packed::{Axis, Endpoints};
 use std::io;
 
+/// The two ablations separate the cost of choosing an order from
+/// the cost of storing and consuming adjacent equal displacements.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Coalescing {
+    Joint,
+    AfterPlacement,
+    Unpacked,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Strategy {
     Auto,
@@ -47,12 +56,27 @@ pub enum Strategy {
         prices: [u16; 4],
         cyclic_only: bool,
     },
+    /// Local occurrence ownership only. Prices cover ranges and
+    /// the fee multiplies actual encoded displacement bytes.
+    Coalesced {
+        prices: [u16; 4],
+        fee: u16,
+        mode: Coalescing,
+    },
 }
 
 #[derive(Clone, Copy)]
 pub(crate) enum OccurrenceOrder {
     Price(u16),
-    Prefixes { prices: [u16; 4], cyclic_only: bool },
+    Prefixes {
+        prices: [u16; 4],
+        cyclic_only: bool,
+    },
+    Coalesced {
+        prices: [u16; 4],
+        fee: u16,
+        mode: Coalescing,
+    },
 }
 
 impl Strategy {
@@ -60,6 +84,9 @@ impl Strategy {
         match self {
             Self::Occurrences => Some(OccurrenceOrder::Price(0)),
             Self::Turned(price) => Some(OccurrenceOrder::Price(price)),
+            Self::Coalesced { prices, fee, mode } => {
+                Some(OccurrenceOrder::Coalesced { prices, fee, mode })
+            }
             Self::Prefixes {
                 prices,
                 cyclic_only,

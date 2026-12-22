@@ -90,7 +90,7 @@ impl Packed {
     }
 
     pub(super) fn save(&self, sink: &mut Sink, role: Field) -> io::Result<()> {
-        self.save_tagged(sink, role, (self.len, self.width as u8))
+        self.save_tagged(sink, role, (self.len, self.width as u8), &[])
     }
 
     fn save_tagged(
@@ -98,9 +98,11 @@ impl Packed {
         sink: &mut Sink,
         role: Field,
         (count, tag): (usize, u8),
+        links: &[u8],
     ) -> io::Result<()> {
         sink.u32(count)?;
         sink.put(&[tag], Field::Frame)?;
+        sink.put(links, Field::Index)?;
         for w in &self.words {
             sink.put(&w.to_le_bytes(), role)?;
         }
