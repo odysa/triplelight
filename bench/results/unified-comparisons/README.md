@@ -99,7 +99,12 @@ construction from native streams separately from raw RDF ingestion.
 Charge F's prior source census separately before quoting a total.
 
 Cold and warm label the named index inputs and the candidate image at
-entry, verified with Linux page residency. Neither policy controls CPU
+entry. The Linux observer maps at most 16,384 pages at a time,
+64 MiB with the registered page size. It counts the final partial
+page and closes one window before starting the next. This avoids
+charging an entire relation against the observer's address-space
+limit. The count spans the sampling interval and can change as
+soon as each window closes. Neither policy controls CPU
 or device caches. Compare the two treatments separately. A checksum
 pipeline and a pipeline with a concurrent reconstruction worker can
 overlap I/O differently. Subtracting their wall times cannot isolate

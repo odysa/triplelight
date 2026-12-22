@@ -280,19 +280,33 @@ def parity(ledger, name, files):
 
 
 def resident_pages(fd):
-    """Linux mincore on a private file mapping, without reading its pages."""
-    with mmap.mmap(fd, 0, access=mmap.ACCESS_COPY) as view:
-        size = len(view)
-        pages = (size + mmap.PAGESIZE - 1) // mmap.PAGESIZE
+    """Count file residency without mapping an entire relation at once.
+
+    The cache observer inherits the worker's address-space ceiling.
+    Keep only one page-aligned window mapped and count the short tail once.
+    Sampling over multiple windows is not an atomic snapshot.
+    """
+    size = os.fstat(fd).st_size
+    if not size:
+        return 0
+    mincore = ctypes.CDLL(None, use_errno=True).mincore
+    mincore.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_ubyte))
+    mincore.restype = ctypes.c_int
+    span = 16384 * mmap.PAGESIZE
+    total = 0
+    for offset in range(0, size, span):
+        length = min(span, size - offset)
+        pages = (length + mmap.PAGESIZE - 1) // mmap.PAGESIZE
         bits = (ctypes.c_ubyte * pages)()
-        mincore = ctypes.CDLL(None, use_errno=True).mincore
-        mincore.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_ubyte))
-        mincore.restype = ctypes.c_int
-        address = ctypes.addressof(ctypes.c_char.from_buffer(view))
-        if mincore(address, size, bits) != 0:
-            error = ctypes.get_errno()
-            raise OSError(error, os.strerror(error))
-        return sum(x & 1 for x in bits)
+        with mmap.mmap(fd, length, access=mmap.ACCESS_COPY, offset=offset) as view:
+            address = ctypes.addressof(ctypes.c_char.from_buffer(view))
+            if mincore(address, length, bits) != 0:
+                error = ctypes.get_errno()
+                raise OSError(error, os.strerror(error))
+        total += sum(x & 1 for x in bits)
+    if os.fstat(fd).st_size != size:
+        raise ValueError("cache input changed during observation")
+    return total
 
 
 def evict(store):
