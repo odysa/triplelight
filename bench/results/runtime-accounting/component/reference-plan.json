@@ -1,0 +1,40 @@
+{
+  "cache_entries": 0,
+  "diagnostic": "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5",
+  "discoveries": 150000000,
+  "format": "component-reference-v1",
+  "graph": {
+    "objects": 305877616,
+    "predicates": 8604,
+    "shared": 33580954,
+    "subjects": 92498623,
+    "triples": 1253567798
+  },
+  "heap_mib": 1280,
+  "id_sha256": "cadd25216d8d6ebba89988459a515668e57348a69986229344f91b951a13f16e",
+  "java_seconds": 130,
+  "live": 67108864,
+  "max_shared": 134217727,
+  "ordinal": 444,
+  "previous_seconds": 4,
+  "previous_timeout": {
+    "discoveries": 5856,
+    "hits": 228853,
+    "lookups": 4568856,
+    "peak_live": 5856,
+    "searches": 4343808,
+    "traversals": 1,
+    "visits": 5199449,
+    "writes": 4340002
+  },
+  "processors": 1,
+  "query_seconds": 90,
+  "searches": 20000000,
+  "visits": 150000000,
+  "worker": {
+    "acquisition": "428ef1938796246b144b9e506f3afbb02613d0a5d5fcae58cb10c410ac0ef7b9",
+    "dependencies": "f94ce55ddc292c36695a332a856de8d9f64d76d5ce681eab8f257fd29c77c081",
+    "jdk": "openjdk version \"21.0.1\" 2023-10-17",
+    "reference": "0bcadc199a1792bbcd7d2eaffd378620c8f953d9aae366cd58ce69aa78a67d84"
+  }
+}

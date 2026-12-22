@@ -1,0 +1,30 @@
+{
+  "direct": 15872,
+  "direct_sha256": "8657f211aac2d6e14393b72750f61dfb798dfe41add7a4fc8dc8dbe6a659c6f1",
+  "format": "chain-rounds-v1",
+  "game_widths": [
+    1,
+    128
+  ],
+  "initial_control": "failed_earliest_length_i",
+  "leaves": [
+    0,
+    8
+  ],
+  "measured_widths": [
+    3,
+    32
+  ],
+  "native_modes": 4,
+  "native_witnesses": 301,
+  "policies": [
+    "fifo",
+    "barrier",
+    "closed_fifo",
+    "closed_barrier"
+  ],
+  "reference_strategy": "fixed_source_order",
+  "weight": "outdegree_plus_one",
+  "witness_sha256": "4fe08afa3a3a467b31cc16ba4983f3cfcf75a7f7cf212224c16d5f97161a136c",
+  "witnesses": 301
+}

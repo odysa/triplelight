@@ -1,0 +1,176 @@
+{
+  "direct": {
+    "by_size": {
+      "3/1": 1536,
+      "3/2": 3072,
+      "3/3": 3072,
+      "4/3": 4096,
+      "4/4": 4096
+    },
+    "digest": "31355a320f909a4a1fbe1a86cd84da8f91e9f07192aecce6469d6ff140603e7f",
+    "graphs": 15872,
+    "higher_logical_seeks": {
+      "barrier_above_closed_barrier": 13455,
+      "barrier_above_fifo": 11442,
+      "closed_above_fifo": 0,
+      "closed_barrier_above_barrier": 0,
+      "fifo_above_barrier": 0,
+      "fifo_above_closed_fifo": 11750
+    }
+  },
+  "examples": {
+    "16/closed": {
+      "dual": {
+        "fan": "1/15",
+        "split": "14/15"
+      },
+      "p": [
+        "0",
+        "14/15",
+        "1/15"
+      ],
+      "ratio": "113/15"
+    },
+    "16/precommit": {
+      "dual": {
+        "earliest": "91/496",
+        "fan": "209/496",
+        "split": "49/124"
+      },
+      "p": [
+        "83/496",
+        "77/124",
+        "105/496"
+      ],
+      "ratio": "3233/496"
+    },
+    "2/closed": {
+      "dual": {
+        "fan": "1"
+      },
+      "p": [
+        "0",
+        "1",
+        "0"
+      ],
+      "ratio": "1"
+    },
+    "2/precommit": {
+      "dual": {
+        "fan": "1"
+      },
+      "p": [
+        "0",
+        "1",
+        "0"
+      ],
+      "ratio": "1"
+    },
+    "3/closed": {
+      "dual": {
+        "chain": "1/5",
+        "fan": "4/5"
+      },
+      "p": [
+        "0",
+        "4/5",
+        "1/5"
+      ],
+      "ratio": "7/5"
+    },
+    "3/precommit": {
+      "dual": {
+        "chain": "1/5",
+        "fan": "4/5"
+      },
+      "p": [
+        "0",
+        "4/5",
+        "1/5"
+      ],
+      "ratio": "7/5"
+    },
+    "32/closed": {
+      "dual": {
+        "fan": "1/31",
+        "split": "30/31"
+      },
+      "p": [
+        "0",
+        "30/31",
+        "1/31"
+      ],
+      "ratio": "481/31"
+    },
+    "32/precommit": {
+      "dual": {
+        "earliest": "435/2264",
+        "fan": "929/2264",
+        "split": "225/566"
+      },
+      "p": [
+        "419/2264",
+        "345/566",
+        "465/2264"
+      ],
+      "ratio": "29249/2264"
+    },
+    "4/closed": {
+      "dual": {
+        "chain": "1/4",
+        "fan": "3/4"
+      },
+      "p": [
+        "0",
+        "3/4",
+        "1/4"
+      ],
+      "ratio": "7/4"
+    },
+    "4/precommit": {
+      "dual": {
+        "chain": "1/4",
+        "fan": "3/4"
+      },
+      "p": [
+        "0",
+        "3/4",
+        "1/4"
+      ],
+      "ratio": "7/4"
+    },
+    "5/closed": {
+      "dual": {
+        "fan": "1/4",
+        "split": "3/4"
+      },
+      "p": [
+        "0",
+        "3/4",
+        "1/4"
+      ],
+      "ratio": "17/8"
+    },
+    "5/precommit": {
+      "dual": {
+        "earliest": "3/23",
+        "fan": "11/23",
+        "split": "9/23"
+      },
+      "p": [
+        "1/46",
+        "33/46",
+        "6/23"
+      ],
+      "ratio": "97/46"
+    }
+  },
+  "law_hash": "1e203d4f95e8d1891b3dcc00d884d4ce9041f0bf0ab22b9f80396ac6ad70b99e",
+  "laws": 256,
+  "protocol": "d1e5f0bdbd2d3a05c2d7bac9a3f4b99e532cc15bfb84583f24322551532ed12d",
+  "witnesses": {
+    "digest": "beb0d565799e15b5a83f388123dec3fd31c16fa6181991c8357a26fc199f1075",
+    "instances": 301,
+    "shared_rosters": 60
+  }
+}

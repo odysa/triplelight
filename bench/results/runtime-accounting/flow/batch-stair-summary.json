@@ -1,0 +1,112 @@
+{
+  "exact": {
+    "new": 1,
+    "old": 2175
+  },
+  "finite_by_q": {
+    "1": {
+      "below_limit": 2353,
+      "bills": 7059,
+      "costlier": 1507,
+      "cross_end": 936,
+      "distinct_histories": 22741,
+      "interior_empties": 1560,
+      "matched": 846
+    },
+    "2": {
+      "at_or_above_limit": 96,
+      "below_limit": 2257,
+      "bills": 7059,
+      "costlier": 1507,
+      "cross_end": 936,
+      "distinct_histories": 22741,
+      "interior_empties": 1560,
+      "matched": 846
+    },
+    "4": {
+      "at_or_above_limit": 1674,
+      "below_limit": 679,
+      "bills": 7059,
+      "costlier": 1507,
+      "cross_end": 936,
+      "distinct_histories": 22741,
+      "interior_empties": 1560,
+      "matched": 846
+    }
+  },
+  "ordered_sha256": "fa2c5e4d3cbaa6b45bc72410f6d980a8e209207b5d88b2b2ae61fb2ed5a8c026",
+  "previous": "88e7d75e7003197bd3ef24acba99e6dac5cd0d64265e7e748efb67fe85d32a86",
+  "records": {
+    "history": 3,
+    "margin": 4,
+    "price": 2176,
+    "scan": 7059
+  },
+  "scaled_margins": {
+    "10/13/18": [
+      0,
+      167,
+      12,
+      12,
+      156,
+      156,
+      156,
+      156,
+      300,
+      300,
+      300,
+      300,
+      444,
+      66
+    ],
+    "2/2/2": [
+      0,
+      40,
+      8,
+      -24,
+      16,
+      56,
+      24,
+      -8,
+      32,
+      72,
+      40,
+      8,
+      48,
+      6
+    ],
+    "2/3/3": [
+      0,
+      29,
+      17,
+      5,
+      -7,
+      53,
+      41,
+      29,
+      17,
+      77,
+      65,
+      53,
+      41,
+      -22
+    ],
+    "2/3/4": [
+      0,
+      29,
+      6,
+      14,
+      22,
+      30,
+      38,
+      46,
+      54,
+      62,
+      70,
+      78,
+      86,
+      2
+    ]
+  },
+  "schema": 1
+}

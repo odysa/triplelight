@@ -1,0 +1,769 @@
+{
+  "attempts": 48,
+  "cells": {
+    "connected/1024/ids/masked": {
+      "assigned": 2,
+      "complete_delivery": 2,
+      "decisions": {
+        "complete": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 320,
+      "total": {
+        "admitted": 1120,
+        "arrivals": 19,
+        "flat": 0,
+        "initialization": 5,
+        "lookups": 11,
+        "materialized": 0,
+        "probes": 20,
+        "reductions": 17,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 10,
+        "seeks": 30,
+        "staged": 12,
+        "transfers": 7,
+        "unwound": 0,
+        "work": 131
+      },
+      "valid_typed": 2
+    },
+    "connected/1024/ids/off": {
+      "assigned": 2,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 1800,
+      "total": {
+        "admitted": 7192,
+        "arrivals": 0,
+        "flat": 0,
+        "initialization": 0,
+        "lookups": 0,
+        "materialized": 68,
+        "probes": 0,
+        "reductions": 0,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 0,
+        "seeks": 0,
+        "staged": 0,
+        "transfers": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "valid_typed": 2
+    },
+    "connected/1024/ids/replay": {
+      "assigned": 2,
+      "complete_delivery": 2,
+      "decisions": {
+        "complete": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 320,
+      "total": {
+        "admitted": 1120,
+        "arrivals": 27,
+        "flat": 0,
+        "initialization": 5,
+        "lookups": 11,
+        "materialized": 0,
+        "probes": 28,
+        "reductions": 23,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 14,
+        "seeks": 46,
+        "staged": 12,
+        "transfers": 7,
+        "unwound": 0,
+        "work": 173
+      },
+      "valid_typed": 2
+    },
+    "connected/1024/ids/weighted": {
+      "assigned": 2,
+      "complete_delivery": 2,
+      "decisions": {
+        "complete": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 320,
+      "total": {
+        "admitted": 1120,
+        "arrivals": 21,
+        "flat": 0,
+        "initialization": 5,
+        "lookups": 11,
+        "materialized": 0,
+        "probes": 22,
+        "reductions": 17,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 10,
+        "seeks": 34,
+        "staged": 12,
+        "transfers": 7,
+        "unwound": 0,
+        "work": 139
+      },
+      "valid_typed": 2
+    },
+    "connected/1024/owned/masked": {
+      "assigned": 2,
+      "complete_delivery": 2,
+      "decisions": {
+        "complete": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 320,
+      "total": {
+        "admitted": 1120,
+        "arrivals": 19,
+        "flat": 0,
+        "initialization": 5,
+        "lookups": 11,
+        "materialized": 0,
+        "probes": 20,
+        "reductions": 17,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 10,
+        "seeks": 30,
+        "staged": 12,
+        "transfers": 7,
+        "unwound": 0,
+        "work": 131
+      },
+      "valid_typed": 2
+    },
+    "connected/1024/owned/off": {
+      "assigned": 2,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 1800,
+      "total": {
+        "admitted": 7192,
+        "arrivals": 0,
+        "flat": 0,
+        "initialization": 0,
+        "lookups": 0,
+        "materialized": 68,
+        "probes": 0,
+        "reductions": 0,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 0,
+        "seeks": 0,
+        "staged": 0,
+        "transfers": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "valid_typed": 2
+    },
+    "connected/1024/owned/replay": {
+      "assigned": 2,
+      "complete_delivery": 2,
+      "decisions": {
+        "complete": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 320,
+      "total": {
+        "admitted": 1120,
+        "arrivals": 27,
+        "flat": 0,
+        "initialization": 5,
+        "lookups": 11,
+        "materialized": 0,
+        "probes": 28,
+        "reductions": 23,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 14,
+        "seeks": 46,
+        "staged": 12,
+        "transfers": 7,
+        "unwound": 0,
+        "work": 173
+      },
+      "valid_typed": 2
+    },
+    "connected/1024/owned/weighted": {
+      "assigned": 2,
+      "complete_delivery": 2,
+      "decisions": {
+        "complete": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 320,
+      "total": {
+        "admitted": 1120,
+        "arrivals": 21,
+        "flat": 0,
+        "initialization": 5,
+        "lookups": 11,
+        "materialized": 0,
+        "probes": 22,
+        "reductions": 17,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 10,
+        "seeks": 34,
+        "staged": 12,
+        "transfers": 7,
+        "unwound": 0,
+        "work": 139
+      },
+      "valid_typed": 2
+    },
+    "connected/32/ids/masked": {
+      "assigned": 2,
+      "complete_delivery": 2,
+      "decisions": {
+        "complete": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 320,
+      "total": {
+        "admitted": 1120,
+        "arrivals": 19,
+        "flat": 0,
+        "initialization": 5,
+        "lookups": 11,
+        "materialized": 0,
+        "probes": 20,
+        "reductions": 17,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 10,
+        "seeks": 30,
+        "staged": 12,
+        "transfers": 7,
+        "unwound": 0,
+        "work": 131
+      },
+      "valid_typed": 2
+    },
+    "connected/32/ids/off": {
+      "assigned": 2,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 1800,
+      "total": {
+        "admitted": 7192,
+        "arrivals": 0,
+        "flat": 0,
+        "initialization": 0,
+        "lookups": 0,
+        "materialized": 68,
+        "probes": 0,
+        "reductions": 0,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 0,
+        "seeks": 0,
+        "staged": 0,
+        "transfers": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "valid_typed": 2
+    },
+    "connected/32/ids/replay": {
+      "assigned": 2,
+      "complete_delivery": 2,
+      "decisions": {
+        "complete": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 320,
+      "total": {
+        "admitted": 1120,
+        "arrivals": 27,
+        "flat": 0,
+        "initialization": 5,
+        "lookups": 11,
+        "materialized": 0,
+        "probes": 28,
+        "reductions": 23,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 14,
+        "seeks": 46,
+        "staged": 12,
+        "transfers": 7,
+        "unwound": 0,
+        "work": 173
+      },
+      "valid_typed": 2
+    },
+    "connected/32/ids/weighted": {
+      "assigned": 2,
+      "complete_delivery": 2,
+      "decisions": {
+        "complete": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 320,
+      "total": {
+        "admitted": 1120,
+        "arrivals": 21,
+        "flat": 0,
+        "initialization": 5,
+        "lookups": 11,
+        "materialized": 0,
+        "probes": 22,
+        "reductions": 17,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 10,
+        "seeks": 34,
+        "staged": 12,
+        "transfers": 7,
+        "unwound": 0,
+        "work": 139
+      },
+      "valid_typed": 2
+    },
+    "connected/32/owned/masked": {
+      "assigned": 2,
+      "complete_delivery": 2,
+      "decisions": {
+        "complete": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 320,
+      "total": {
+        "admitted": 1120,
+        "arrivals": 19,
+        "flat": 0,
+        "initialization": 5,
+        "lookups": 11,
+        "materialized": 0,
+        "probes": 20,
+        "reductions": 17,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 10,
+        "seeks": 30,
+        "staged": 12,
+        "transfers": 7,
+        "unwound": 0,
+        "work": 131
+      },
+      "valid_typed": 2
+    },
+    "connected/32/owned/off": {
+      "assigned": 2,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 1800,
+      "total": {
+        "admitted": 7192,
+        "arrivals": 0,
+        "flat": 0,
+        "initialization": 0,
+        "lookups": 0,
+        "materialized": 68,
+        "probes": 0,
+        "reductions": 0,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 0,
+        "seeks": 0,
+        "staged": 0,
+        "transfers": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "valid_typed": 2
+    },
+    "connected/32/owned/replay": {
+      "assigned": 2,
+      "complete_delivery": 2,
+      "decisions": {
+        "complete": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 320,
+      "total": {
+        "admitted": 1120,
+        "arrivals": 27,
+        "flat": 0,
+        "initialization": 5,
+        "lookups": 11,
+        "materialized": 0,
+        "probes": 28,
+        "reductions": 23,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 14,
+        "seeks": 46,
+        "staged": 12,
+        "transfers": 7,
+        "unwound": 0,
+        "work": 173
+      },
+      "valid_typed": 2
+    },
+    "connected/32/owned/weighted": {
+      "assigned": 2,
+      "complete_delivery": 2,
+      "decisions": {
+        "complete": 2
+      },
+      "frames": 2,
+      "outcomes": {
+        "ok": 2
+      },
+      "peak_max": 320,
+      "total": {
+        "admitted": 1120,
+        "arrivals": 21,
+        "flat": 0,
+        "initialization": 5,
+        "lookups": 11,
+        "materialized": 0,
+        "probes": 22,
+        "reductions": 17,
+        "refusals": 0,
+        "refused": 0,
+        "seeds": 10,
+        "seeks": 34,
+        "staged": 12,
+        "transfers": 7,
+        "unwound": 0,
+        "work": 139
+      },
+      "valid_typed": 2
+    },
+    "control/1024/ids/masked": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/1024/ids/off": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/1024/ids/replay": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/1024/ids/weighted": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/1024/owned/masked": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/1024/owned/off": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/1024/owned/replay": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/1024/owned/weighted": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/32/ids/masked": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/32/ids/off": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/32/ids/replay": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/32/ids/weighted": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/32/owned/masked": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/32/owned/off": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/32/owned/replay": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    },
+    "control/32/owned/weighted": {
+      "assigned": 1,
+      "complete_delivery": 0,
+      "decisions": {
+        "none": 1
+      },
+      "frames": 1,
+      "outcomes": {
+        "ok": 1
+      },
+      "valid_typed": 1
+    }
+  },
+  "commitments": [
+    "054fb9e2e11494c08ff5ed8692b07153b6765bf662038bb9be9d5784f925d3db",
+    "065077b6acb84ecb09bc90225316c4dd59c100661099ea8878a6b0b19c007547",
+    "071d23bab0d9bf50f868311a0652e6c324b6866a5c4ffe24cdd9f9d005f2b5b8",
+    "0a4a173fb880c73bfbe1738d629ffae348dd00dd834fec9337c339e9113b2381",
+    "13f84d064e3880785d4da6c05e484f57e2d63cca734ef5046bb0e973a8ff53c4",
+    "14a953b4d82e41a7ce60123c97a35ac2d784bbba9a33a6f4e14ea771e5016d6b",
+    "2336ed9d0adae70b5af9716cb940cade0aed1584f4e5c2e66aca8f17d978511d",
+    "29295169049c0ef764f7d5c9df4338002081fdb4d1f2f81ac702b28eddb7aafb",
+    "31b906aebcf491b11aefa6a9119bb9530ecf96f64e63cb2f341fe4c288a7cfe0",
+    "3e47ee0e866a14a838e3b9c523a0c1b30ce3ceeca2715e94a183cbe640d9e19f",
+    "408caf6417a616b3628cc10a41024cc173e2e269f05303c0f7cc82977f3a5565",
+    "43d56d0f9656d984c73e0660623e77fa827a913a45d989ee4eb21d051cd252ff",
+    "451c55d8b3b119958ca1083d6832f9d2ff906a30f300ed17451d3460288907cc",
+    "461a4a53c723d7d76445ccc44c7a0d94a8588e8e18035a7809f30e698e5ad8a6",
+    "5a3b45882d0fedfd3882426dbe6c34cd1092ef3021b44c16969afefe0d4aa6ca",
+    "5cfcfe2325b25c9c464bdd3fbb9c3c813ab6e969b2be004dfccfb668ad29f7b6",
+    "62042caa14b1992bbd7c07929452b5d048ecfa50fa1c02a6c9fbc40fb03c3732",
+    "62d6d5717d1369adf294728701fba15b9269a6e39efdbdee90a8fe383708bfd0",
+    "6582f76a16ffc6ef6040eb66e716ed63fd53d839b0f8d77fa67fb16b02ab8229",
+    "6f96a9fa78fe25bc5a255d49f19091376729d122a64bc4cc32ad53b069813aef",
+    "73c76e013906f67166d165bb76dcd7084f893ba3805c4f02cd20c8460bc33bb4",
+    "7550da64203f4d270b5597d725354351b26b7664e28e9742374815f6b61627c6",
+    "7711a837bd26d912b2f90dbd4cffc369200fadc3e4134ada521cf68f4d0165ab",
+    "78b7da2cce948ec14fc87024b4bb264036965a0e310146841b5711d49b13cf0e",
+    "7c831d5102bcbcb1a1790f765597e023f88eb17846f001aa77a10a2a5f0640ed",
+    "828836380f99672af89f87439a02de0518428ed5e066b3f50584368a75052a2d",
+    "8efc1256f39820eabe7e55262a3ec02d7be9390d03f1c083bdf00677106ef2d7",
+    "907b36579985132aa85c1e7114c91f7d7158f6639e829a1f0c5ebd2c2419ef56",
+    "912bfb7e1ba4d153af9c337ff469667001966ccdcebfa57bae2a453a2cfc9e07",
+    "952b2602e5cc32a07802681e583b5c9fe68674cae0542116bcee79c23207bad8",
+    "9970a2b2cc923da50e88c3f6074a7d51dbc4b65375f512d2981eeaff94290dfe",
+    "9e1f14e19298a82d9310d6c3dedadda42e957a69eaa007922f8787303bab1f99",
+    "a20872d0b67628aafff6c853e415c9e49a14e9010ef5dedba33f107b1bec8a93",
+    "a233eb1eea337ed682e12dec45d603cc51a5ce4434cdce59560d5575a95de322",
+    "a2ffa7ff86222d2868c419a46e6ec06f2cdc22ff71c0b058ac2394510cc18968",
+    "a6146db033f9191d4c714ab738e88ee713b3a5067767022fe4d77659abf57585",
+    "a79772e6e244d9154c761e107f5c147073ddf99a42feeca53a89cc91f36fb7d0",
+    "a91e19468bf5936e9bc38db3c660b357895ebbf8ed368c5cbe10f86486ba3bf4",
+    "b6503d9ea38fbd48e8c4093904a800b0f84ffc15868db3da81d806d0f09594f9",
+    "bb303f894d102b3af4ae0be598fb233620d53a064bae0819707bdfefcf21ee31",
+    "c3f91aa8d15370d3ec26cf5d93be729f866421aa6f9b702ae6b7b8933682b354",
+    "c77e78361788f036fad56c5a1d71796f6d3bc9ffa41f0b13655119c6d6324ffc",
+    "ceb52dda7edb82bba7bf955a2576eeb8cc36098f090ce4040414ed61a2682c94",
+    "d4b14559e2185397490e3bec2d63fd0d83416ab9d1de738ee48323f9fbcb18b0",
+    "e923edb4442a7f86e150333f252e8a6c4a2844d69d9d333bdd44726ce52ffff4",
+    "eceefed0aecffa4feae0f0485f346d1bee81163c6fc9fc8719c4ab7675a535e8",
+    "ed7dcecf12142e48519647744541b296f42c4ab33d55fce2c7831bf57526b6b0",
+    "f1cd808da20a4f3f173fd8e360e0b7176a7d94a9e88b4c53bebc8940e9faac14"
+  ],
+  "format": "chain-results-v1",
+  "issues": {},
+  "metadata": {
+    "binary": "bb9a0cfcc67174f46d6a12b79696b80ae2ab81f85f61bd6354c15d671ee11e15",
+    "host": "shared",
+    "latched": null,
+    "machine": "arm64",
+    "plan": "6e06f8fb71053749d26618fe2cafde0d9d56e56a630291348250d26502a7ca93",
+    "pressure_checks": 48,
+    "rss_unit": "bytes",
+    "runner": "4732a9f4caf6180cfc4fbbd4abfba269014a5e74",
+    "system": "Darwin",
+    "worker": "4732a9f4caf6180cfc4fbbd4abfba269014a5e74"
+  },
+  "processes": {
+    "assigned": 4,
+    "clean": 4,
+    "exit": {
+      "0": 4
+    },
+    "faults_major": 0,
+    "faults_minor": 2274,
+    "maxrss": 5390336,
+    "ready": 4
+  },
+  "synthetic": true
+}

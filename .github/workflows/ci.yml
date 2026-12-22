@@ -34,10 +34,28 @@ jobs:
       - name: Check query-local reservations and worker diagnostics
         run: |
           cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bins
-          cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bins --features runtime-probe,owned,burst,spill-probe,component
+          cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bins --features runtime-probe,owned,burst,spill-probe,component,chain
           python3 -B bench/vldb/wdbench/test_component.py
+          python3 -B bench/vldb/wdbench/test_chain.py
+          python3 -B bench/vldb/wdbench/chain_report.py replay bench/results/runtime-accounting/chain/synthetic.json.gz --output bench/results/runtime-accounting/chain/synthetic-summary.json
+          python3 -B -m unittest bench.vldb.chain.test_layers
+          python3 -B -m bench.vldb.chain.protocol | cmp - bench/results/runtime-accounting/chain/layers/protocol.json
+          python3 -B -m bench.vldb.chain.verify | cmp - bench/results/runtime-accounting/chain/layers/checks.json
+          python3 -B -m bench.vldb.chain.native replay | cmp - bench/results/runtime-accounting/chain/layers/native.json
+          python3 -B -m unittest bench.vldb.chain.test_paid
+          python3 -B -m bench.vldb.chain.paid_plan | cmp - bench/results/runtime-accounting/chain/paid/protocol.json
+          python3 -B -m bench.vldb.chain.paid | cmp - bench/results/runtime-accounting/chain/paid/checks.json
+          python3 -B -m bench.vldb.chain.paid_native replay | cmp - bench/results/runtime-accounting/chain/paid/native.json
+          python3 -B -m unittest bench.vldb.chain.test_pivot
+          python3 -B -m bench.vldb.chain.pivot_plan | cmp - bench/results/runtime-accounting/chain/pivots/protocol.json
+          python3 -B -m bench.vldb.chain.pivot | cmp - bench/results/runtime-accounting/chain/pivots/checks.json
+          python3 -B -m bench.vldb.chain.pivot_native replay | cmp - bench/results/runtime-accounting/chain/pivots/native.json
+          python3 -B -m bench.vldb.chain.pivot_pricing | cmp - bench/results/runtime-accounting/chain/pivots/pricing.json
           python3 -B bench/vldb/wdbench/component_plan.py | cmp - bench/results/runtime-accounting/component/plan.json
           python3 -B bench/vldb/wdbench/component_verify.py replay bench/results/runtime-accounting/component/synthetic.json.gz --output bench/results/runtime-accounting/component/synthetic-summary.json
+          python3 -B -m unittest docs.vldb.cardinality.test_component_reference docs.vldb.cardinality.test_component_audit
+          python3 -B -m docs.vldb.cardinality.component_reference plan | cmp - bench/results/runtime-accounting/component/reference-plan.json
+          python3 -B -m docs.vldb.cardinality.component_reference verify bench/results/runtime-accounting/component
           python3 -B -m unittest discover -s bench/vldb/wdbench -p test_runtime_probe.py
           python3 -B -m unittest bench.vldb.crj.test_bound_selection
           python3 -B -m unittest bench.vldb.component_flow.test_flow
@@ -45,6 +63,13 @@ jobs:
           python3 -B -m bench.vldb.component_flow.physical replay
           python3 -B -m bench.vldb.component_flow.linear replay
           python3 -B -m unittest bench.vldb.component_flow.test_window
+          python3 -B -m unittest bench.vldb.component_flow.test_batch bench.vldb.component_flow.test_batch_cap
+          python3 -B -m unittest bench.vldb.component_flow.test_batch_edge bench.vldb.component_flow.test_batch_padding
+          python3 -B -m bench.vldb.component_flow.batch_padding_pair | cmp - bench/results/runtime-accounting/flow/batch-padding-pair.json
+          python3 -B -m unittest bench.vldb.component_flow.test_batch_sponsor bench.vldb.component_flow.test_batch_scalar
+          python3 -B -m unittest bench.vldb.component_flow.test_batch_stair bench.vldb.component_flow.test_batch_universal
+          python3 -B -m unittest bench.vldb.component_flow.test_batch_residue
+          python3 -B -m bench.vldb.component_flow.batch_cap_discrete | cmp - bench/results/runtime-accounting/flow/batch-cap-discrete.json
           python3 -B -m bench.vldb.component_flow.window replay
           python3 -B -m bench.vldb.component_flow.linear_check | cmp - bench/results/runtime-accounting/flow/linear-tariff.json
           python3 -B bench/vldb/wdbench/runtime_probe.py report bench/results/runtime-accounting/receipt.json > "$RUNNER_TEMP/runtime-report.json"

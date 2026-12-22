@@ -1,0 +1,34 @@
+{
+  "binaries": [
+    "7fd843bd09f43832c2c585f06d5ac7270be1dde289e222144c5dd8c2e79087bb",
+    "dce630305463ccf11225732d11f8c664d30e3a96fb9880a2c1316909b68a2e8a"
+  ],
+  "format": "component-compat-v1",
+  "issues": {},
+  "results": [
+    {
+      "assignments": 8,
+      "current": "9d25818611e69acbfca0058cc25a34b1247562a027357ebe7a57dd14788fa03f",
+      "label": "gap-small",
+      "legacy": "9d25818611e69acbfca0058cc25a34b1247562a027357ebe7a57dd14788fa03f"
+    },
+    {
+      "assignments": 8,
+      "current": "9192cc70ab2e6b8590de8bc9f8a9192f52bacfed46b519e871d590272081d3f5",
+      "label": "first-small",
+      "legacy": "9192cc70ab2e6b8590de8bc9f8a9192f52bacfed46b519e871d590272081d3f5"
+    },
+    {
+      "assignments": 8,
+      "current": "8ac30f3cce97148ca41815380d51f1a9fe071bbf14480c80d958597a32f3aa45",
+      "label": "duplicate-small",
+      "legacy": "8ac30f3cce97148ca41815380d51f1a9fe071bbf14480c80d958597a32f3aa45"
+    },
+    {
+      "assignments": 8,
+      "current": "b171ab9b63efc07664dd33ee6f4c4931a4efda2798154a28b5796a76860cca01",
+      "label": "direct-small",
+      "legacy": "b171ab9b63efc07664dd33ee6f4c4931a4efda2798154a28b5796a76860cca01"
+    }
+  ]
+}
