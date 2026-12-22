@@ -1,0 +1,455 @@
+{
+  "controls": 16,
+  "counters": "2ca1177cb0cb60a713e47a8a078a0209d925a85d0f7cfbe1234187f03cb44cfb",
+  "details": [
+    {
+      "count": {
+        "bits": 4,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "label": "parallel",
+      "rows": 9,
+      "select": {
+        "bits": 4,
+        "cells": 18,
+        "components": 2,
+        "counts": 6,
+        "keys": 12,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 12
+      }
+    },
+    {
+      "count": {
+        "bits": 4,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "label": "positive",
+      "rows": 9,
+      "select": {
+        "bits": 4,
+        "cells": 18,
+        "components": 2,
+        "counts": 6,
+        "keys": 12,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 12
+      }
+    },
+    {
+      "count": {
+        "bits": 2,
+        "cells": 0,
+        "components": 2,
+        "counts": 4,
+        "keys": 4,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 4,
+        "passes": 1,
+        "witnesses": 4
+      },
+      "label": "unknown_step",
+      "rows": 3,
+      "select": {
+        "bits": 2,
+        "cells": 6,
+        "components": 2,
+        "counts": 4,
+        "keys": 8,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 8,
+        "passes": 2,
+        "witnesses": 8
+      }
+    },
+    {
+      "count": {
+        "bits": 0,
+        "cells": 0,
+        "components": 2,
+        "counts": 0,
+        "keys": 0,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 0,
+        "passes": 1,
+        "witnesses": 0
+      },
+      "label": "empty",
+      "rows": 0,
+      "select": {
+        "bits": 0,
+        "cells": 0,
+        "components": 2,
+        "counts": 0,
+        "keys": 0,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 0,
+        "passes": 1,
+        "witnesses": 0
+      }
+    },
+    {
+      "count": {
+        "bits": 0,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 1,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "label": "late_empty",
+      "rows": 0,
+      "select": {
+        "bits": 0,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 1,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      }
+    },
+    {
+      "count": {
+        "bits": 4,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 7
+      },
+      "label": "reverse_prefix",
+      "rows": 12,
+      "select": {
+        "bits": 4,
+        "cells": 24,
+        "components": 2,
+        "counts": 6,
+        "keys": 12,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 14
+      }
+    },
+    {
+      "count": {
+        "bits": 4,
+        "cells": 0,
+        "components": 2,
+        "counts": 5,
+        "keys": 5,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 5,
+        "passes": 1,
+        "witnesses": 7
+      },
+      "label": "reverse_closure",
+      "rows": 12,
+      "select": {
+        "bits": 4,
+        "cells": 24,
+        "components": 2,
+        "counts": 5,
+        "keys": 10,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 10,
+        "passes": 2,
+        "witnesses": 14
+      }
+    },
+    {
+      "count": {
+        "bits": 4,
+        "cells": 0,
+        "components": 2,
+        "counts": 7,
+        "keys": 5,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 5,
+        "passes": 1,
+        "witnesses": 7
+      },
+      "label": "reverse_guard",
+      "rows": 9,
+      "select": {
+        "bits": 4,
+        "cells": 18,
+        "components": 2,
+        "counts": 11,
+        "keys": 10,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 10,
+        "passes": 2,
+        "witnesses": 14
+      }
+    },
+    {
+      "count": {
+        "bits": 4,
+        "cells": 0,
+        "components": 2,
+        "counts": 7,
+        "keys": 5,
+        "leaf_ids": 0,
+        "leaves": 1,
+        "links": 5,
+        "passes": 1,
+        "witnesses": 7
+      },
+      "label": "reverse_leaf",
+      "rows": 12,
+      "select": {
+        "bits": 4,
+        "cells": 36,
+        "components": 2,
+        "counts": 11,
+        "keys": 10,
+        "leaf_ids": 4,
+        "leaves": 1,
+        "links": 10,
+        "passes": 2,
+        "witnesses": 14
+      }
+    },
+    {
+      "count": {
+        "bits": 2,
+        "cells": 0,
+        "components": 2,
+        "counts": 4,
+        "keys": 4,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 4,
+        "passes": 1,
+        "witnesses": 4
+      },
+      "label": "literal_anchor",
+      "rows": 3,
+      "select": {
+        "bits": 2,
+        "cells": 6,
+        "components": 2,
+        "counts": 4,
+        "keys": 8,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 8,
+        "passes": 2,
+        "witnesses": 8
+      }
+    },
+    {
+      "count": {
+        "bits": 3,
+        "cells": 0,
+        "components": 2,
+        "counts": 8,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "label": "repeat_guard",
+      "rows": 6,
+      "select": {
+        "bits": 3,
+        "cells": 12,
+        "components": 2,
+        "counts": 13,
+        "keys": 12,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 12
+      }
+    },
+    {
+      "count": {
+        "bits": 5,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 1,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "label": "one_leaf",
+      "rows": 24,
+      "select": {
+        "bits": 5,
+        "cells": 72,
+        "components": 2,
+        "counts": 9,
+        "keys": 12,
+        "leaf_ids": 8,
+        "leaves": 1,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 12
+      }
+    },
+    {
+      "count": {
+        "bits": 7,
+        "cells": 0,
+        "components": 2,
+        "counts": 6,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 2,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "label": "cross_leaves",
+      "rows": 64,
+      "select": {
+        "bits": 7,
+        "cells": 256,
+        "components": 2,
+        "counts": 12,
+        "keys": 12,
+        "leaf_ids": 16,
+        "leaves": 2,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 12
+      }
+    },
+    {
+      "count": {
+        "bits": 7,
+        "cells": 0,
+        "components": 2,
+        "counts": 9,
+        "keys": 6,
+        "leaf_ids": 0,
+        "leaves": 2,
+        "links": 6,
+        "passes": 1,
+        "witnesses": 6
+      },
+      "label": "same_predicate",
+      "rows": 66,
+      "select": {
+        "bits": 7,
+        "cells": 264,
+        "components": 2,
+        "counts": 15,
+        "keys": 12,
+        "leaf_ids": 16,
+        "leaves": 2,
+        "links": 12,
+        "passes": 2,
+        "witnesses": 12
+      }
+    },
+    {
+      "count": {
+        "bits": 5,
+        "cells": 0,
+        "components": 3,
+        "counts": 9,
+        "keys": 9,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 9,
+        "passes": 1,
+        "witnesses": 9
+      },
+      "label": "roots_3",
+      "rows": 27,
+      "select": {
+        "bits": 5,
+        "cells": 81,
+        "components": 3,
+        "counts": 9,
+        "keys": 18,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 18,
+        "passes": 2,
+        "witnesses": 18
+      }
+    },
+    {
+      "count": {
+        "bits": 7,
+        "cells": 0,
+        "components": 4,
+        "counts": 12,
+        "keys": 12,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 12,
+        "passes": 1,
+        "witnesses": 12
+      },
+      "label": "roots_4",
+      "rows": 81,
+      "select": {
+        "bits": 7,
+        "cells": 324,
+        "components": 4,
+        "counts": 12,
+        "keys": 24,
+        "leaf_ids": 0,
+        "leaves": 0,
+        "links": 24,
+        "passes": 2,
+        "witnesses": 24
+      }
+    }
+  ],
+  "rows": 337
+}
