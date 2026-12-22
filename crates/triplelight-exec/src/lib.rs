@@ -420,6 +420,7 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
     let sol = match ctx.try_flat_select(pattern, &vars)
         .or_else(|| ctx.try_path_ids(pattern))
         .or_else(|| ctx.try_product_count(pattern))
+        .or_else(|| ctx.try_anchor_product(pattern, opts))
     {
         Some(sol) => sol,
         None => {
@@ -691,12 +692,14 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         }
     }
     /// No graph substitutions or user extensions during a speculative
-    /// mandatory-component check. Only whole SELECTs call this gate.
+    /// whole SELECT on the original snapshot.
+    fn simple_select(&self, opts: &Options<'_>) -> bool {
+        self.dataset.is_none() && self.data.get().is_none() && self.functions.is_none()
+            && opts.entailment == Entailment::Simple && !self.force_wide_tables
+    }
     fn component_budget(&self, opts: &Options<'_>) -> Option<&'a MemoryBudget> {
         let budget = self.budget?;
-        (budget.checks_component() && self.dataset.is_none() && self.data.get().is_none()
-            && self.functions.is_none() && opts.entailment == Entailment::Simple
-            && !self.force_wide_tables).then_some(budget)
+        (budget.checks_component() && self.simple_select(opts)).then_some(budget)
     }
     fn empty_row(&self) -> Row { vec![UNBOUND; self.vars.len()] }
     /// Stops the query here if it was cancelled or is past its deadline (`Interrupt`).

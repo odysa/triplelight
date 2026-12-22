@@ -6,49 +6,11 @@ use crate::{
     Ctx, IdSolutions, bgp,
     pattern::Slot,
     phase, plan_trace,
-    sparql::{
-        AggregateExpression, Expression, GraphPattern, NamedNodePattern, TermPattern, TriplePattern,
-    },
+    sparql::{GraphPattern, NamedNodePattern, TermPattern, TriplePattern},
     storage::Snapshot,
     storage_failure,
 };
 use triplelight_rdf::Variable;
-
-fn terminal(pattern: &GraphPattern) -> Option<(&Variable, &GraphPattern)> {
-    let GraphPattern::Project { inner, variables } = pattern else {
-        return None;
-    };
-    let [projected] = variables.as_slice() else {
-        return None;
-    };
-    let GraphPattern::Extend {
-        inner,
-        variable,
-        expression: Expression::Variable(source),
-    } = inner.as_ref()
-    else {
-        return None;
-    };
-    if projected != variable || source == variable {
-        return None;
-    }
-    let GraphPattern::Group {
-        inner,
-        variables,
-        aggregates,
-    } = inner.as_ref()
-    else {
-        return None;
-    };
-    let [(output, AggregateExpression::CountSolutions { distinct: false })] = aggregates.as_slice()
-    else {
-        return None;
-    };
-    if !variables.is_empty() || source != output {
-        return None;
-    }
-    Some((projected, inner))
-}
 
 /// A representable zero can follow an unrepresentable prefix. Keep
 /// overflow separate from u128::MAX until all factors have been checked.
@@ -67,10 +29,7 @@ fn product(counts: impl IntoIterator<Item = u64>) -> Option<u128> {
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     pub(crate) fn try_product_count(&self, pattern: &GraphPattern) -> Option<IdSolutions> {
-        if !self.count_pushdown {
-            return None;
-        }
-        let (projected, inner) = terminal(pattern)?;
+        let (projected, inner) = self.terminal_count(pattern)?;
         let GraphPattern::Bgp { patterns } = inner else {
             return None;
         };
