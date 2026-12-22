@@ -19,7 +19,7 @@ impl Monotone {
         subjects: &Bits,
         predicates: &Matrix,
         w: &mut Work,
-        mut visit: impl FnMut(usize, u32),
+        mut visit: impl FnMut(usize, &Span, usize, u32),
     ) -> MonotoneWork {
         let m = subjects.len();
         let plan = Self {
@@ -52,7 +52,7 @@ impl Monotone {
         if predicates.remaining() != 0 {
             w.sorted += m as u64;
         }
-        arena.source(predicates, 0, 0..m, root, w, &mut visit);
+        arena.source(predicates, (0, 0), 0..m, root, w, &mut visit);
         debug_assert_eq!(arena.live, 0);
         arena.stats.heap_bytes = arena.stats.queue_bytes;
         arena.stats.finished = true;
@@ -90,28 +90,36 @@ impl Frontier<'_> {
     fn source(
         &mut self,
         matrix: &Matrix,
-        depth: usize,
+        (depth, code): (usize, usize),
         rows: Span,
         owners: Queue,
         w: &mut Work,
-        visit: &mut impl FnMut(usize, u32),
+        visit: &mut impl FnMut(usize, &Span, usize, u32),
     ) {
         debug_assert_eq!(rows.len(), owners.len());
         let Some((plane, first, [left, right])) = matrix.owner_step(depth, &rows, w) else {
-            for (row, s) in rows.zip(owners.values()) {
-                visit(row, s);
+            let p = matrix.label(code);
+            for (row, s) in rows.clone().zip(owners.values()) {
+                visit(p, &rows, row, s);
             }
             self.release(owners);
             return;
         };
         if left.is_empty() {
-            return self.source(matrix, depth + 1, right, owners, w, visit);
+            return self.source(
+                matrix,
+                (depth + 1, code | (1 << depth)),
+                right,
+                owners,
+                w,
+                visit,
+            );
         }
         if right.is_empty() {
-            return self.source(matrix, depth + 1, left, owners, w, visit);
+            return self.source(matrix, (depth + 1, code), left, owners, w, visit);
         }
         let [a, b] = self.partition(plane, first, [left.len(), right.len()], owners, w);
-        self.source(matrix, depth + 1, left, a, w, visit);
-        self.source(matrix, depth + 1, right, b, w, visit);
+        self.source(matrix, (depth + 1, code), left, a, w, visit);
+        self.source(matrix, (depth + 1, code | (1 << depth)), right, b, w, visit);
     }
 }
