@@ -260,7 +260,7 @@ fn transfer(
     mut placement: Placement,
 ) -> io::Result<Size> {
     guard((1..=ARITY).contains(&placement.limit))?;
-    let mut writer = Writer::new(out, cap, Policy::default(), magic)?;
+    let mut writer = Writer::new(out, cap, Policy::default(), super::Directory::Base(magic))?;
     let mut pending = Vec::with_capacity(ARITY);
     let count = partition::partition(input, cap, plan, |strip| {
         pending.push(Strip::new(strip, placement.strategy));

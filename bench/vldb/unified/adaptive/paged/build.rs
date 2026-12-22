@@ -1,6 +1,6 @@
 mod group;
 mod partition;
-use super::{checksum, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
+use super::{checksum, screen, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
 use crate::{
     adaptive::{Policy, Relation},
     contract::{Index, Size, Triple},
@@ -12,8 +12,14 @@ use std::io::{self, Write};
 struct Writer<'a> {
     out: &'a mut dyn Write,
     levels: Vec<Vec<Entry>>,
+    layout: Directory<'a>,
     size: Size,
-    magic: &'static [u8; 8],
+}
+
+/// The wire identifier and its descriptor rules must change together.
+enum Directory<'a> {
+    Base(&'static [u8; 8]),
+    Occupancy(Box<screen::Cascade<'a>>),
 }
 
 impl<'a> Writer<'a> {
@@ -21,7 +27,7 @@ impl<'a> Writer<'a> {
         out: &'a mut dyn Write,
         cap: usize,
         policy: Policy,
-        magic: &'static [u8; 8],
+        layout: Directory<'a>,
     ) -> io::Result<Self> {
         if !(1..=u32::MAX as usize).contains(&cap) || policy.route_fragments {
             return Err(io::Error::new(
@@ -32,8 +38,8 @@ impl<'a> Writer<'a> {
         Ok(Self {
             out,
             levels: Vec::new(),
+            layout,
             size: Size::default(),
-            magic,
         })
     }
 
@@ -42,19 +48,27 @@ impl<'a> Writer<'a> {
         let mut parent = Entry::empty();
         let mut data = Vec::with_capacity(entries.len() * DESCRIPTOR);
         for child in entries.drain(..) {
-            parent.extend(child.low);
-            parent.extend(child.high);
-            let physical =
-                if (self.magic == super::ATLAS || self.magic == super::LAZY) && depth == 0 {
-                    super::atlas::Header::physical(child.bytes)?
-                } else {
-                    child.bytes
-                };
+            let actual = match &mut self.layout {
+                Directory::Occupancy(state) => state.publish(child, depth)?,
+                Directory::Base(_) => child,
+            };
+            parent.extend(actual.low);
+            parent.extend(actual.high);
+            let physical = if depth == 0
+                && matches!(self.layout, Directory::Base(super::ATLAS | super::LAZY))
+            {
+                super::atlas::Header::physical(child.bytes)?
+            } else {
+                actual.bytes
+            };
             parent.bytes = parent
                 .bytes
                 .checked_add(physical)
                 .ok_or_else(|| io::Error::other("page tree size overflow"))?;
             child.append(&mut data);
+        }
+        if let Directory::Occupancy(state) = &mut self.layout {
+            state.close(depth);
         }
         self.out.write_all(&data)?;
         self.out.write_all(&checksum(&data))?;
@@ -71,6 +85,9 @@ impl<'a> Writer<'a> {
         loop {
             if self.levels.len() == depth {
                 self.levels.push(Vec::new());
+            }
+            if let Directory::Occupancy(state) = &mut self.layout {
+                entry = state.place(entry, depth)?;
             }
             self.levels[depth].push(entry);
             if self.levels[depth].len() < ARITY {
@@ -123,7 +140,10 @@ impl<'a> Writer<'a> {
             self.collapse(depth)?;
         }
         let mut footer = Vec::with_capacity(FOOTER - CHECK);
-        footer.extend(self.magic);
+        footer.extend(match self.layout {
+            Directory::Base(magic) => magic,
+            Directory::Occupancy(_) => screen::MAGIC,
+        });
         footer.extend(rows.to_le_bytes());
         footer.extend(limit.to_le_bytes());
         self.out.write_all(&footer)?;
@@ -142,7 +162,7 @@ pub(crate) fn write(
     policy: Policy,
     demand: impl Fn(u64, bool, u64) -> u16,
 ) -> io::Result<Size> {
-    let mut writer = Writer::new(out, cap, policy, MAGIC)?;
+    let mut writer = Writer::new(out, cap, policy, Directory::Base(MAGIC))?;
     let mut source = input.into_iter().fuse();
     let mut previous = None;
     let mut count = 0u64;
@@ -187,14 +207,60 @@ pub(crate) fn grid(
     policy: Policy,
     demand: impl Fn(u64, bool, u64) -> u16,
 ) -> io::Result<Size> {
-    let mut writer = Writer::new(out, cap, policy, GRID)?;
-    let count = partition::partition(input, cap, plan, |strip| {
-        let mut entry = Entry::empty();
-        let data = strip.iter().copied().map(|row| {
-            entry.extend(row);
-            Ok(row)
-        });
-        writer.leaf(Relation::streamed(data, None, cap, policy, &demand)?, entry)
-    })?;
-    writer.finish(count, cap as u32)
+    let writer = Writer::new(out, cap, policy, Directory::Base(GRID))?;
+    writer.strips(input, cap, plan, policy, demand)
+}
+
+/// Only independent local archives at the bounded strip capacity.
+pub(crate) fn screened(
+    input: impl IntoIterator<Item = io::Result<Triple>>,
+    out: &mut dyn Write,
+    cap: usize,
+    plan: Plan,
+    policy: Policy,
+    mode: screen::Screening,
+    estimate: &mut screen::Estimate,
+) -> io::Result<Size> {
+    if cap > 256
+        || !matches!(
+            policy.strategy,
+            crate::adaptive::Strategy::Minimum {
+                policy: crate::adaptive::Compression::PrivateBoth,
+                ..
+            }
+        )
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "screened layout needs private supports and at most 256 rows per strip",
+        ));
+    }
+    let layout = Directory::Occupancy(screen::Cascade::new(mode, estimate));
+    let writer = Writer::new(out, cap, policy, layout)?;
+    writer.strips(input, cap, plan, policy, |_, _, _| 1)
+}
+
+impl Writer<'_> {
+    fn strips(
+        mut self,
+        input: impl IntoIterator<Item = io::Result<Triple>>,
+        cap: usize,
+        plan: Plan,
+        policy: Policy,
+        demand: impl Fn(u64, bool, u64) -> u16,
+    ) -> io::Result<Size> {
+        let count = partition::partition(input, cap, plan, |strip| {
+            let mut entry = Entry::empty();
+            let data = strip.iter().copied().map(|row| {
+                entry.extend(row);
+                Ok(row)
+            });
+            let relation = Relation::streamed(data, None, cap, policy, &demand)?;
+            if let Directory::Occupancy(state) = &mut self.layout {
+                state.leaf(entry, strip);
+            }
+            self.leaf(relation, entry)
+        })?;
+        self.finish(count, cap as u32)
+    }
 }

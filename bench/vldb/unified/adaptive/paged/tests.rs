@@ -2,6 +2,7 @@ mod degree;
 mod join;
 #[path = "tests/paths.rs"]
 mod paths;
+mod screening;
 use super::*;
 use crate::{
     adaptive::{Policy, Strategy},

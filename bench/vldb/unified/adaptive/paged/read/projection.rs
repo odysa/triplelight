@@ -119,7 +119,9 @@ impl<R: Read + Seek> Archive<R> {
         t: &mut Traffic,
     ) -> io::Result<Vec<Candidate>> {
         if !self.atlas || span.height > 1 {
-            return self.select(span, t, |e, s| q.lower(&e).map(|key| (key, s, None)));
+            return self.select_for(span, t, Some(q), |e, s| {
+                q.lower(&e).map(|key| (key, s, None))
+            });
         }
         let mut out = Vec::new();
         for child in self.sections(span, t)? {
