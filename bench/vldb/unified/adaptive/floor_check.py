@@ -47,6 +47,8 @@ def body(edges,target,width):
 class Bids:
     """Recompute local and projected offers from actual endpoint values."""
 
+    inline=False
+
     def __init__(self,mode):
         self.mode=mode
         self.repriced=mode in ("MaxRepeats","MinBytes")
@@ -148,10 +150,12 @@ def measure(out,key,a,b):
     out["max_after_"+key]=max(out["max_after_"+key],b)
 
 
-def response(out,task,x,y):
+def response(out,task,x,y,same_queue=True):
     full=task.startswith("scan")
     fixed=("window_reads","ranges","reopened","batch") if full else ("sample","kind")
-    require(all(x[k]==y[k] for k in (*fixed,"order","hash","rows","peak_pending_rows")),
+    if same_queue:
+        fixed+=("peak_pending_rows",)
+    require(all(x[k]==y[k] for k in (*fixed,"order","hash","rows")),
             "different answer or window")
     out["requests"]+=1
     read="file_read_bytes" if full else "bytes"

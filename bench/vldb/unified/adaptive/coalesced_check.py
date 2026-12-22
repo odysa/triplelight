@@ -101,13 +101,15 @@ def solve(groups,weights,width,fee,mode):
 
 
 class Placed(turn_check.Arrangement):
-    def __init__(self,predicate,edges,target,profile,counts,solver=solve):
+    def __init__(self,predicate,edges,target,profile,counts,solver=solve,ranked=False):
         prices,fee,mode=profile
         primary=1-target
         indexes=(primary,target,2+primary,2+target)
         weights=tuple(prices[i] for i in indexes)
         original,ordinal,labels=turn_check.partition(edges,target)
         width=(max(x[target] for x in edges)-min(x[target] for x in edges)).bit_length()
+        if ranked:
+            width=(len({x[target] for x in edges})-1).bit_length()
         best,orders,self.linked,states=solver(labels,weights,width,fee,mode)
         placed=[[row[i] for i in order] for row,order in zip(ordinal,orders,strict=True)]
         before,after=prefix_check.metrics(ordinal),prefix_check.metrics(placed)
@@ -139,6 +141,9 @@ class Placed(turn_check.Arrangement):
                     counts["prefix_four"]+=int(0<u<v<len(perm)-1)
         super().__init__(predicate,target,original,placed,moved,expanded)
         self.words=words(c,width)
+        self.ordinal=ranked
+        self.literal_count=c
+        self.width=width
         if self.linked:
             self.literal=[0]
             for x,y in pairwise(self.events):

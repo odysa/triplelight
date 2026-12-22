@@ -10,7 +10,7 @@ mod tests;
 use super::image::{guard, Field, Input, Sink};
 use crate::contract::Work;
 pub(crate) use axis::Synthesis;
-pub(super) use axis::{Axis, Endpoints, Layout, SlotRanks};
+pub(super) use axis::{local_bytes, Axis, Endpoints, Layout, SlotRanks};
 use std::io;
 
 #[derive(PartialEq, Eq)]
@@ -103,6 +103,10 @@ impl Packed {
         sink.u32(count)?;
         sink.put(&[tag], Field::Frame)?;
         sink.put(links, Field::Index)?;
+        self.save_words(sink, role)
+    }
+
+    fn save_words(&self, sink: &mut Sink, role: Field) -> io::Result<()> {
         for w in &self.words {
             sink.put(&w.to_le_bytes(), role)?;
         }

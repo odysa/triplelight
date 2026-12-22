@@ -17,6 +17,7 @@ import turn_check
 import prefix_check
 import coalesced_check
 import floor_check
+import private_check
 import natural_check
 import disk_panel as disk
 import page_check
@@ -46,10 +47,11 @@ TURN="tl-axis-placement-10"
 PREFIX="tl-axis-placement-11"
 RUNS="tl-axis-placement-12"
 FLOOR="tl-axis-placement-13"
+PRIVATE="tl-axis-placement-14"
 RUN_ARMS=["repaired",position.DIRECT]
 TURN_ARMS=["repaired",position.DIRECT,"occurlate","occurstrict"]
 FLOOR_ARMS=[*TURN_ARMS,"occurpriced"]
-READERS={ORDERED:("direct",),ROUTES:("direct",*route_check.MODES),FORWARD:("direct",*route_check.MODES,"forward"),TURN:("physical",),PREFIX:("physical",),RUNS:("physical",),FLOOR:("physical",)}
+READERS={ORDERED:("direct",),ROUTES:("direct",*route_check.MODES),FORWARD:("direct",*route_check.MODES,"forward"),TURN:("physical",),PREFIX:("physical",),RUNS:("physical",),FLOOR:("physical",),PRIVATE:("physical",)}
 PAIRED=[*OWN,*position.JOINT]
 FEES={"late":None,"strict":0,"priced":64}
 LATE=[*list(LAYOUTS)[:3],*FEES]
@@ -145,10 +147,11 @@ def measure(args):
         prefixing=args.prefix_prices is not None
         runs=args.run_fee is not None
         compact=args.compression is not None
-        held=args.compression=="y"
+        inline=args.private is not None
+        held=args.compression=="y" or inline
         turning=args.turn_price is not None or prefixing
         ordered=args.ordered or args.routes or args.forward or turning
-        head=dict(format=FLOOR if compact else RUNS if runs else PREFIX if prefixing else TURN if turning else FORWARD if args.forward else ROUTES if args.routes else ORDERED if args.ordered else JOINT if args.joint else DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
+        head=dict(format=PRIVATE if inline else FLOOR if compact else RUNS if runs else PREFIX if prefixing else TURN if turning else FORWARD if args.forward else ROUTES if args.routes else ORDERED if args.ordered else JOINT if args.joint else DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
                   boot=panel.boot(),os=platform.system(),kernel=platform.release(),machine=platform.machine(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
@@ -157,6 +160,8 @@ def measure(args):
                   deadline=args.deadline,reserve_gib=args.reserve_gib)
         if prefixing:
             head["prefix_prices"]=args.prefix_prices
+            if inline:
+                head["compression"]=private_check.MODES[args.private]
             if compact:
                 head["compression"]=floor_check.MODES[args.compression]
             if runs:
@@ -182,6 +187,8 @@ def measure(args):
                     if turning and arm!="repaired":
                         if prefixing:
                             price=("c" if args.cyclic_only else "")+"+".join(map(str,args.prefix_prices))+"@"
+                            if inline:
+                                price=args.private+price
                             if compact and args.compression!="o":
                                 price=args.compression+price
                             if runs:
@@ -203,8 +210,9 @@ def measure(args):
                         paired=not (runs or held) and (args.joint or ordered) and (arm==position.DIRECT or arm in position.JOINT)
                         walk=None
                         selector=None
-                        if compact:
-                            walk=floor_check.Forecast(samples,args.prefix_prices,head["compression"])
+                        if compact or inline:
+                            checks=private_check if inline else floor_check
+                            walk=checks.Forecast(samples,args.prefix_prices,head["compression"])
                             selector=walk.selector
                         elif runs:
                             walk=coalesced_check.Forecast(samples,(args.prefix_prices,args.run_fee,head["run_mode"]))
@@ -329,8 +337,10 @@ def records(path):
 
 def replay(path):
     head,*rows,footer=records(path)
-    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH],DIRECT:[OWN],JOINT:[PAIRED],ORDERED:[PAIRED],ROUTES:[PAIRED],FORWARD:[PAIRED],TURN:[TURN_ARMS],PREFIX:[TURN_ARMS],RUNS:[RUN_ARMS],FLOOR:[RUN_ARMS,FLOOR_ARMS]}
+    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH],DIRECT:[OWN],JOINT:[PAIRED],ORDERED:[PAIRED],ROUTES:[PAIRED],FORWARD:[PAIRED],TURN:[TURN_ARMS],PREFIX:[TURN_ARMS],RUNS:[RUN_ARMS],FLOOR:[RUN_ARMS,FLOOR_ARMS],PRIVATE:[RUN_ARMS]}
     require(footer["complete"] and head["arms"] in arms[head["format"]],"panel")
+    if head["format"]==PRIVATE:
+        require(head["compression"] in private_check.MODES.values(),"unknown inline policy")
     if head["format"]==FLOOR:
         require(head["compression"] in floor_check.MODES.values() and
                 head["arms"]==(RUN_ARMS if head["compression"]=="KeepOwner" else FLOOR_ARMS),
@@ -359,7 +369,7 @@ def replay(path):
             event,=build["events"]
             peak=peak_axis=queued=scan_ns=0
             if head["format"] in READERS:
-                physical=head["format"] in (TURN,PREFIX,RUNS,FLOOR)
+                physical=head["format"] in (TURN,PREFIX,RUNS,FLOOR,PRIVATE)
                 key="physical" if physical else "direct"
                 plans=build["walk"] if head["format"] in (ROUTES,FORWARD) else {key:build["walk"]}
                 pair={name:ordered_check.Pair(plans[name],name!=key,physical) for name in READERS[head["format"]]}
@@ -392,6 +402,8 @@ def replay(path):
                     coalesced_check.report(rec,head,build)
                 elif head["format"]==FLOOR:
                     floor_check.report(rec,head,build)
+                elif head["format"]==PRIVATE:
+                    private_check.report(rec,head,build)
                 pending_peek=None
                 yield rec
             continue
@@ -487,9 +499,10 @@ def main():
     mode.add_argument("--prefix-prices",nargs=4,type=int,metavar=("S","O","BY_S","BY_O"))
     p.add_argument("--cyclic-only",action="store_true")
     p.add_argument("--compression",choices=tuple(floor_check.MODES),help="o literal, y keep owner, x max repeats, z minimum bytes")
+    p.add_argument("--private",choices=tuple(private_check.MODES),help="l sorted labels, e rank events, b both")
     p.add_argument("--run-fee",type=int,help="price each actual displacement byte, local arms only")
     p.add_argument("--run-mode",choices=tuple(coalesced_check.MODES),help="r joint, p after placement, u unpacked control")
-    p.add_argument("--cases",nargs="+",choices=(*CASES,*position.SHAPED,*natural_check.RUNS,*route_check.PATTERNS),default=list(CASES))
+    p.add_argument("--cases",nargs="+",choices=(*CASES,*position.SHAPED,*natural_check.RUNS,*route_check.PATTERNS,*private_check.PATTERNS),default=list(CASES))
     p.add_argument("--caps",type=int,nargs="+",default=[128])
     p.add_argument("--deadline",type=int,default=120)
     p.add_argument("--reserve-gib",type=int,default=15)
@@ -501,7 +514,8 @@ def main():
         require(args.prefix_prices is not None and not args.cyclic_only and
                 0<=args.run_fee<65536,"invalid run fee or candidate set")
     require(args.run_mode is None or args.run_fee is not None,"missing run fee")
-    if args.compression:
+    require(not (args.compression and args.private),"choose one family")
+    if args.compression or args.private:
         require(args.prefix_prices is not None and not args.cyclic_only and args.run_fee is None,
                 "compression requires four prices only")
     if args.against:
@@ -509,7 +523,7 @@ def main():
         for path in (args.against,args.ledger):
             for _ in replay(path):
                 pass
-        verifier={RUNS:coalesced_check,FLOOR:floor_check}.get(next(records(args.ledger))["format"],turn_check)
+        verifier={RUNS:coalesced_check,FLOOR:floor_check,PRIVATE:private_check}.get(next(records(args.ledger))["format"],turn_check)
         summary=verifier.compare(records(args.against),records(args.ledger))
         if next(records(args.ledger))["format"]==PREFIX:
             summary["workload"]=prefix_check.compare(records(args.against),records(args.ledger))

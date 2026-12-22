@@ -266,6 +266,75 @@ mod tests {
     }
 
     #[test]
+    fn both_private_roles_support_every_order_and_preserve_the_control_bytes() {
+        use crate::adaptive::{Compression, Policy, Strategy, Synthesis};
+        let mut totals = [0; 3];
+        for flip in [false, true] {
+            for stride in [1u64, 33, 65537, 1 << 48] {
+                for d in [2usize, 3, 7, 19, 35, 128, 256] {
+                    let mut rows: Vec<_> = (0..256)
+                        .map(|i| {
+                            let key = if d == 128 {
+                                if i < 128 {
+                                    i / 2
+                                } else {
+                                    64 + i % 64
+                                }
+                            } else {
+                                i % d
+                            };
+                            let subject = if d == 128 { i as u64 } else { (i as u64) << 48 };
+                            let mut row = [subject, u64::MAX, ((key * 37) % d) as u64 * stride];
+                            if flip {
+                                row.swap(0, 2);
+                            }
+                            row
+                        })
+                        .collect();
+                    rows.sort_unstable();
+                    let encode = |policy| {
+                        let strategy = Strategy::Minimum {
+                            prices: [1; 4],
+                            policy,
+                        };
+                        let spec = Policy {
+                            strategy,
+                            ..Default::default()
+                        };
+                        let index = Relation::with_policy(&rows, spec, |_, _, _| 1);
+                        let mut image = vec![];
+                        index.write(&mut image).unwrap();
+                        image
+                    };
+                    let old = encode(Compression::MinBytes);
+                    let labels = encode(Compression::PrivateLabels);
+                    let events = encode(Compression::PrivateEvents);
+                    let both = encode(Compression::PrivateBoth);
+                    assert!(both.len() <= labels.len() && labels.len() <= old.len());
+                    assert!(both.len() <= events.len() && events.len() <= old.len());
+                    for (i, image) in [labels, events, both].iter().enumerate() {
+                        check(image, &mut rows.clone(), &mut Work::default()).unwrap();
+                        let mut bill = Synthesis::default();
+                        let restored =
+                            Relation::restore(image, &mut Work::default(), &mut bill).unwrap();
+                        let mut copy = vec![];
+                        restored.write(&mut copy).unwrap();
+                        assert_eq!(&copy, image);
+                        totals[i] += bill.local.fields;
+                        if i == 0 {
+                            assert_eq!(bill.local.keys, 0);
+                        }
+                        if i == 1 {
+                            assert_eq!(bill.local.keys, bill.local.ids);
+                        }
+                    }
+                }
+            }
+        }
+        assert!(totals.into_iter().all(|n| n > 0));
+    }
+
+    #[test]
     fn repeated_labels_extreme_keys_and_fragment_boundaries() {
         let mut rows: Vec<_> = (0..130)
             .flat_map(|i| [[2 * i, 9, 0], [2 * i, 9, i + 1], [2 * i, 9, u64::MAX]])

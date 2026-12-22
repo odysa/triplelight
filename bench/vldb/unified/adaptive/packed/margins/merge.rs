@@ -259,7 +259,7 @@ impl Merge {
         out: &mut Vec<(u64, u64)>,
         w: &mut Work,
         usage: &mut super::Natural,
-    ) -> io::Result<()> {
+    ) -> io::Result<u64> {
         let r = self.prepare(true);
         guard(r > 0)?;
         let mut emitted = 0u64;
@@ -274,8 +274,6 @@ impl Merge {
             }
             emitted += 1;
         }
-        let peak = self.memory() + column.link_bytes();
-        usage.peak_bytes = usage.peak_bytes.max(peak as u64);
         usage.active_runs += r as u64;
         let refills = emitted - r as u64;
         usage.refills += refills;
@@ -292,7 +290,7 @@ impl Merge {
         usage.cache_reads += 10 * emitted + 4 * self.matches + 16 * self.duels;
         w.sorted += (emitted - copies) * u64::from(r > 1);
         w.buffered += emitted + 2 * r as u64 - 1;
-        Ok(())
+        Ok(self.memory() as u64)
     }
 }
 

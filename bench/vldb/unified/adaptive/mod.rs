@@ -37,6 +37,10 @@ pub enum Compression {
     MaxRepeats,
     /// Local control retaining the former occurrence owner.
     KeepOwner,
+    /// Private coordinate substitutions within a single leaf.
+    PrivateLabels,
+    PrivateEvents,
+    PrivateBoth,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,17 +122,17 @@ impl Strategy {
         }
     }
 
-    /// Only these local controls can change the byte length after
-    /// the owner comparison. They cannot make a binding page offer.
+    /// Late encoding can invalidate a quoted saving. A private
+    /// dictionary already pays for local access to that coordinate.
+    /// Neither family participates in sibling page selection.
     pub(crate) fn local_only(self) -> bool {
-        matches!(
-            self,
-            Self::Coalesced { .. }
-                | Self::Minimum {
-                    policy: Compression::KeepOwner,
-                    ..
-                }
-        )
+        match self {
+            Self::Coalesced { .. } => true,
+            Self::Minimum { policy, .. } => {
+                !matches!(policy, Compression::MinBytes | Compression::MaxRepeats)
+            }
+            _ => false,
+        }
     }
 
     fn addressed(self) -> bool {

@@ -46,6 +46,7 @@ fn rows(mut file: impl BufRead) -> impl Iterator<Item = io::Result<Triple>> {
 /// A leading c restricts the weighted optimizer to cyclic placements.
 /// A leading r, p or u adds a fifth price per byte on local arms.
 /// A leading z, x or y sets a minimum-byte policy with four prices.
+/// A leading l, e or b admits a private alphabet on labels, events or both.
 fn physical(cap: &str) -> io::Result<(&str, Strategy)> {
     let invalid = || {
         io::Error::new(
@@ -81,6 +82,9 @@ fn physical(cap: &str) -> io::Result<(&str, Strategy)> {
         Some(b'z') => Some(Compression::MinBytes),
         Some(b'x') => Some(Compression::MaxRepeats),
         Some(b'y') => Some(Compression::KeepOwner),
+        Some(b'l') => Some(Compression::PrivateLabels),
+        Some(b'e') => Some(Compression::PrivateEvents),
+        Some(b'b') => Some(Compression::PrivateBoth),
         _ => None,
     };
     let tagged = cyclic_only || mode.is_some() || storage.is_some();
@@ -104,10 +108,11 @@ fn physical(cap: &str) -> io::Result<(&str, Strategy)> {
             .map_err(|_| invalid())?;
         Strategy::Coalesced { prices, fee, mode }
     } else if let Some(policy) = storage {
-        if policy == Compression::KeepOwner && !arm.starts_with("occurrences") {
+        let selection = Strategy::Minimum { prices, policy };
+        if selection.local_only() && !arm.starts_with("occurrences") {
             return Err(invalid());
         }
-        Strategy::Minimum { prices, policy }
+        selection
     } else {
         Strategy::Prefixes {
             prices,
@@ -368,6 +373,9 @@ mod price_tests {
             "1+2+3+4+5@occurrences128",
             "z1+2+3+4+5@occurrences128",
             "y1+2+3+4@occurstrict128",
+            "l1+2+3+4@occurstrict128",
+            "e1+2+3+4@occurpriced128",
+            "b1+2+3+4@occurlate128",
             "x1+2+3+65536@occurlate128",
             "z1+2+3@occurlate128",
         ] {
@@ -398,6 +406,9 @@ mod price_tests {
             ("z", Compression::MinBytes, "occurstrict128"),
             ("x", Compression::MaxRepeats, "occurlate128"),
             ("y", Compression::KeepOwner, "occurrences128"),
+            ("l", Compression::PrivateLabels, "occurrences128"),
+            ("e", Compression::PrivateEvents, "occurrences128"),
+            ("b", Compression::PrivateBoth, "occurrences128"),
         ] {
             assert_eq!(
                 physical(&format!("{tag}1+2+3+4@{arm}")).unwrap(),

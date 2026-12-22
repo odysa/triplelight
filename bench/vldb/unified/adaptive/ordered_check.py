@@ -31,6 +31,9 @@ def account(bill,part,first,selected=None):
     mask=(n+6)//8 if linked else 0
     bill["cursor_bytes"]+=mask
     bill["packed_reads"]+=13+part.words+2*mask
+    ordinal=getattr(part,"ordinal",False)
+    if ordinal:
+        bill["packed_reads"]+=8*part.literal_count
     copies=literal_reads=0
     if selected is None:
         m,r=part.n,part.runs
@@ -62,6 +65,8 @@ def account(bill,part,first,selected=None):
     bill["reverse" if reverse else "native"]+=m
     bill["refills"]+=m-r
     bill["packed_reads"]+=refill_cost
+    if ordinal:
+        bill["packed_reads"]+=8*(m-r-copies)
     updates=duels=0
     if reverse:
         if selected is None:
@@ -188,6 +193,11 @@ def check(actual,reference,plan,full,routed=False,physical=False):
             require(actual[name]==0 and (reference[name]<=bound if early else reference[name]==bound),
                     "inverse normalization "+name)
     metrics=KEYS+route_check.FIELDS if routed else KEYS
+    if "walk_private_fields" in actual:
+        private=("private_fields","private_bytes","private_ids","private_literals","private_keys")
+        metrics+=private
+        for name in private:
+            require(actual[name]==0 and actual["walk_"+name]==reference[name],"inline opening "+name)
     if "walk_copies" in actual:
         metrics+=("copies","literal_reads")
     t={k:actual["walk_"+k] for k in (*metrics,*PEAKS)}
@@ -226,9 +236,10 @@ def check(actual,reference,plan,full,routed=False,physical=False):
     else:
         require(actual["rows"]<=actual["decoded"]<=reference["decoded"],"early emission")
     if full:
-        c=reference.get("generated_literals",t["slots"])
+        c=reference.get("generated_literals",t["slots"])-reference.get("private_literals",0)
         n=t["slots"]+2*c+reference.get("expanded_slots",0)
         require(actual["sorted"]+c==reference["sorted"]+plan.get("ordered",0),"hidden sort")
+        n-=reference.get("private_keys",0)
         require(actual["buffered"]+n+reference["representatives"]+reference.get("reorder_slots",0)==
                 reference["buffered"]+plan.get("held",0),"hidden buffer")
 

@@ -3,7 +3,7 @@
 use super::{ends, mark, write_ends, Positions, Shape, Strategy, LIMIT};
 use crate::adaptive::{
     image::{guard, Input},
-    packed::{Endpoints, Layout, SlotRanks, Synthesis},
+    packed::{local_bytes, Endpoints, Layout, SlotRanks, Synthesis},
     Coalescing, Compression, OccurrenceOrder,
 };
 use std::io;
@@ -27,6 +27,12 @@ fn ranked(pairs: &[[u32; 2]], target: usize, cuts: &[usize]) -> Vec<u8> {
         *i += 1;
     }
     ranks
+}
+
+struct Offer {
+    bytes: usize,
+    target: Option<usize>,
+    private: [bool; 2],
 }
 
 /// Hold the ordinary matrix decision while either alphabet may move
@@ -71,7 +77,7 @@ impl Assignment {
 
     /// Total variable bytes and occurrence side, if any. The header
     /// charge is invariant across local and projected choices.
-    fn price(&self, labels: &[Vec<u64>; 2], projected: Option<usize>) -> (usize, Option<usize>) {
+    fn price(&self, labels: &[Vec<u64>; 2], projected: Option<usize>) -> Offer {
         let n = *self.cuts[0].last().unwrap();
         let dims = labels.each_ref().map(Vec::len);
         let span = [0, 1].map(|j| {
@@ -81,8 +87,42 @@ impl Assignment {
                 labels[j].last().unwrap() - labels[j][0]
             }
         });
-        let gaps = [0, 1].map(|j| packed(dims[j], span[j] - (dims[j] as u64 - 1)));
-        let mut best = (gaps[0] + gaps[1] + self.shape.bytes(dims, n), None);
+        let (dictionary, events) = match self.order {
+            OccurrenceOrder::Minimum {
+                policy: Compression::PrivateLabels,
+                ..
+            } => (true, false),
+            OccurrenceOrder::Minimum {
+                policy: Compression::PrivateEvents,
+                ..
+            } => (false, true),
+            OccurrenceOrder::Minimum {
+                policy: Compression::PrivateBoth,
+                ..
+            } => (true, true),
+            _ => (false, false),
+        };
+        let local = [0, 1].map(|j| {
+            if dictionary || events {
+                local_bytes(dims[j], span[j])
+            } else {
+                None
+            }
+        });
+        let mut gaps = [0, 1].map(|j| packed(dims[j], span[j] - (dims[j] as u64 - 1)));
+        let sorted = [0, 1].map(|j| {
+            if let Some(size) = local[j].filter(|&v| dictionary && v < gaps[j]) {
+                gaps[j] = size;
+                true
+            } else {
+                false
+            }
+        });
+        let mut best = Offer {
+            bytes: gaps[0] + gaps[1] + self.shape.bytes(dims, n),
+            target: None,
+            private: sorted,
+        };
         for (j, x) in span.into_iter().enumerate() {
             if x == 0 {
                 continue;
@@ -95,17 +135,27 @@ impl Assignment {
                 }
                 _ => packed(n, x),
             };
-            let direct = body + gaps[1 - j] + runs;
-            if direct < best.0 {
-                best = (direct, Some(j));
+            let rank_cost = local[j].filter(|_| events).map(|size| {
+                let width = (usize::BITS - (dims[j] - 1).leading_zeros()) as usize;
+                size + super::prefix::floor(n, width, self.maxima[j]).0
+            });
+            let direct = rank_cost.map_or(body, |v| v.min(body)) + gaps[1 - j] + runs;
+            if direct < best.bytes {
+                let mut private = sorted;
+                private[j] = rank_cost.is_some_and(|v| v < body);
+                best = Offer {
+                    bytes: direct,
+                    target: Some(j),
+                    private,
+                };
             }
         }
         best
     }
 
     pub(in crate::adaptive) fn credits(&self, labels: &[Vec<u64>; 2]) -> [usize; 2] {
-        let local = self.price(labels, None).0;
-        [0, 1].map(|j| local - self.price(labels, Some(j)).0)
+        let local = self.price(labels, None).bytes;
+        [0, 1].map(|j| local - self.price(labels, Some(j)).bytes)
     }
 
     pub(in crate::adaptive) fn encode(
@@ -115,7 +165,9 @@ impl Assignment {
     ) -> (Endpoints, Positions) {
         let n = pairs.len();
         let dims = labels.each_ref().map(Vec::len);
-        let target = self.price(labels, None).1;
+        let Offer {
+            target, private, ..
+        } = self.price(labels, None);
         let Self {
             cuts: ends,
             shape,
@@ -125,7 +177,7 @@ impl Assignment {
         } = self;
         let Some(minor) = target else {
             return (
-                Endpoints::new(labels, None),
+                Endpoints::install(labels, None, private),
                 Positions::assemble(pairs, dims, ends, shape, extra),
             );
         };
@@ -142,7 +194,11 @@ impl Assignment {
         let mut coalesced = false;
         let layout = match order {
             OccurrenceOrder::Minimum { prices, policy } => {
-                let span = labels[minor].last().unwrap() - labels[minor][0];
+                let span = if private[minor] {
+                    (dims[minor] - 1) as u64
+                } else {
+                    labels[minor].last().unwrap() - labels[minor][0]
+                };
                 let (layout, linked) = super::prefix::cheapest(
                     &mut ranks,
                     &ends[major],
@@ -184,7 +240,7 @@ impl Assignment {
                 cyclic_only,
             } => super::prefix::optimize(&mut ranks, &ends[major], major, prices, cyclic_only),
         };
-        let axes = Endpoints::new(labels, Some((minor, &ranks, layout, coalesced)));
+        let axes = Endpoints::install(labels, Some((minor, &ranks, layout, coalesced)), private);
         (axes, grid)
     }
 }

@@ -68,6 +68,25 @@ fn main() {
     assert_eq!(plain, minimum);
     assert_eq!(plain, maximal);
     assert_eq!(plain, held);
+    for policy in [
+        adaptive::Compression::PrivateLabels,
+        adaptive::Compression::PrivateEvents,
+        adaptive::Compression::PrivateBoth,
+    ] {
+        let local = adaptive::Policy {
+            strategy: adaptive::Strategy::Minimum {
+                prices: [1; 4],
+                policy,
+            },
+            ..Default::default()
+        };
+        let candidate = Relation::with_policy(&pure, local, |_, _, _| 1);
+        let mut image = vec![];
+        candidate.write(&mut image).unwrap();
+        assert!(image.len() <= minimum.len());
+        let reopened = Relation::open(&image).unwrap();
+        assert_eq!(reopened.count(ORDERS[0], &[0], &mut Work::default()), 2);
+    }
     let relation = Relation::build(&rows);
     let mut bytes = Vec::new();
     relation.write(&mut bytes).unwrap();
