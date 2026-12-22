@@ -7,6 +7,7 @@ from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
 import audit
 import campaign
@@ -14,9 +15,22 @@ import paged
 import resident
 
 
+def cycle_worker(args, parse=audit.fields):
+    """Real worker and RSS with test-only values for the Darwin envelope.
+
+    The cycle tests exercise result and admission checks. They never
+    persist these records or feed a measured replay.
+    """
+    row = campaign.command(args, parse)
+    return dict(row, footprint=1, group_rss=0, samples=0, virtual=0)
+
+
 class PageTest(TestCase):
     @classmethod
     def setUpClass(cls):
+        # Use the same portable fixture on both platforms. Keep the
+        # Darwin observer and its signed real-data receipts unchanged.
+        cls.enterClassContext(patch.object(resident, "worker", cycle_worker))
         temp = TemporaryDirectory()
         cls.addClassCleanup(temp.cleanup)
         root = Path(temp.name)
@@ -73,6 +87,7 @@ class PageTest(TestCase):
 
     def test_either_form_of_excess_memory_fails(self):
         row = self.cases["paired_cache"]
+        paged.timing_guard(row)
         for key in ["peak", "footprint", "group_rss"]:
             with self.assertRaises(ValueError):
                 paged.timing_guard({**row, key: audit.RSS})
