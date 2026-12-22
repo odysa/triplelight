@@ -2,7 +2,10 @@
 use super::{Archive, Meter, Traffic};
 use crate::{
     adaptive::{Access, Expansion, Flow, Residency},
-    paged::{reach, retained, Account, Billing, Epoch, Proofs, Round, Search, Tariff},
+    paged::{
+        proved, reach, retained, Account, Billing, Claims, Epoch, Proofs, Propagation, Round,
+        Search, Tariff,
+    },
 };
 use std::{
     fs::{self, File},
@@ -27,10 +30,29 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
     assert!(tail.is_empty());
     let pairs: Vec<_> = rows.iter().map(|r| [number(r), number(&r[8..])]).collect();
     let expansion = match method {
-        "reach_neighbors" | "reach_cache" | "reach_pair" | "reach_shared" | "reach_prune"
-        | "reach_choose" | "reach_forced" | "joint_cache" | "joint_delay" | "joint_layer"
-        | "joint_label" | "joint_line" | "route_local" | "route_handles" | "route_links"
-        | "route_light" | "route_full" | "route_strict" => Expansion::Neighbors,
+        "reach_neighbors"
+        | "reach_reject"
+        | "reach_occupied"
+        | "reach_cardinality"
+        | "reach_shared_output"
+        | "reach_siblings"
+        | "reach_cache"
+        | "reach_pair"
+        | "reach_shared"
+        | "reach_prune"
+        | "reach_choose"
+        | "reach_forced"
+        | "joint_cache"
+        | "joint_delay"
+        | "joint_layer"
+        | "joint_label"
+        | "joint_line"
+        | "route_local"
+        | "route_handles"
+        | "route_links"
+        | "route_light"
+        | "route_full"
+        | "route_strict" => Expansion::Neighbors,
         "reach_split" => Expansion::Split,
         "reach_exact" | "reach_packed" | "reach_fold" | "joint_exact" | "route_packed" => {
             Expansion::Exact
@@ -77,27 +99,59 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
         "joint_line" | "joint_exact" => Some(Billing::Combined(Tariff::Position(64))),
         _ => None,
     };
-    let (accepted, flow, rounds, epochs, residency) = if let Some(plan) = billing {
+    let strategy = match method {
+        "reach_reject" => Some(Propagation::Reject),
+        "reach_occupied" => Some(Propagation::Occupied),
+        "reach_cardinality" => Some(Propagation::Cardinality),
+        "reach_shared_output" => Some(Propagation::Shared),
+        "reach_siblings" => Some(Propagation::Siblings),
+        _ => None,
+    };
+    let (accepted, flow, rounds, epochs, residency, claims) = if let Some(plan) = billing {
         let Account {
             accepted,
             epochs,
             residency,
             flow,
         } = retained(&mut archive, search, &pairs, plan, &mut t)?;
-        (accepted, flow, Vec::new(), epochs, residency)
+        (
+            accepted,
+            flow,
+            Vec::new(),
+            epochs,
+            residency,
+            Claims::default(),
+        )
     } else {
         let Proofs {
             accepted,
             rounds,
             flow,
-        } = reach(&mut archive, search, &pairs, &mut t)?;
-        (accepted, flow, rounds, Vec::new(), Residency::default())
+            claims,
+        } = if let Some(plan) = strategy {
+            proved(&mut archive, search, &pairs, plan, &mut t)?
+        } else {
+            reach(&mut archive, search, &pairs, &mut t)?
+        };
+        (
+            accepted,
+            flow,
+            rounds,
+            Vec::new(),
+            Residency::default(),
+            claims,
+        )
     };
     let mass: u128 = accepted
         .iter()
         .map(|&i| u128::from(number(&rows[i][16..])))
         .sum();
     let ns = started.elapsed().as_nanos();
+    let mut extra = if strategy.is_some() || method == "reach_neighbors" {
+        receipt(claims, &t)
+    } else {
+        String::new()
+    };
     let Meter {
         bytes,
         reads,
@@ -133,7 +187,7 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
             .sum::<usize>();
     let count = rounds.len() + epochs.len();
     let route = method.starts_with("route_");
-    let extra = if route {
+    if route {
         let Residency {
             vertices,
             slots,
@@ -150,12 +204,10 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
             setup,
             allowance,
         } = residency;
-        format!(
+        extra = format!(
             r#","vertices":{vertices},"slots":{slots},"links":{links},"groups":{groups},"retained":{retained},"lookups":{lookups},"probes":{probes},"hits":{hits},"ranks":{ranks},"emitted":{emitted},"considered":{considered},"floor":{floor},"setup":{setup},"allowance":{allowance}"#
-        )
-    } else {
-        String::new()
-    };
+        );
+    }
     println!(
         r#"{{"ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"images":{images},"directory":{directory},"leaves":{leaves},"layers":{layers},"rounds":{count},"mass":{mass},"accepted":{accepted:?},"words":{words},"budget":{budget},"terminals":{terminals},"tested":{tested},"direct":{direct},"complete":{complete},"pruned":{pruned},"thresholds":{thresholds},"entries":{entries},"decoded":{},"sorted":{},"buffered":{},"local_read_bytes":{}{extra}}}"#,
         w.decoded, w.sorted, w.buffered, w.read_bytes
@@ -202,4 +254,33 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
         );
     }
     Ok(())
+}
+
+fn receipt(claims: Claims, t: &Traffic) -> String {
+    let Claims {
+        examined,
+        reconsidered,
+        empty,
+        certain,
+        covered,
+        subtrees,
+        rows,
+        regions,
+        intervals,
+        inputs,
+        counters,
+        counted,
+        digest,
+        arrivals,
+        checked,
+        labels,
+        implied,
+        surplus,
+        peak,
+    } = claims;
+    let metadata = t.schedule.screening.metadata;
+    let records = t.schedule.screening.records;
+    format!(
+        r#","examined":{examined},"reconsidered":{reconsidered},"empty":{empty},"certain":{certain},"covered":{covered},"skipped_subtree_bytes":{subtrees},"skipped_rows":{rows},"regions":{regions},"intervals":{intervals},"inputs":{inputs},"counts":{counters},"counted":{counted},"arrival_digest":{digest},"arrivals":{arrivals},"checked":{checked},"labels":{labels},"implied":{implied},"surplus":{surplus},"peak_children":{peak},"screen_metadata":{metadata},"screen_records":{records}"#
+    )
 }

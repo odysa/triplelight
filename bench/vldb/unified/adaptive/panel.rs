@@ -502,6 +502,11 @@ fn main() {
     if matches!(
         arm.as_str(),
         "reach_neighbors"
+            | "reach_reject"
+            | "reach_occupied"
+            | "reach_cardinality"
+            | "reach_shared_output"
+            | "reach_siblings"
             | "reach_split"
             | "reach_exact"
             | "reach_density"

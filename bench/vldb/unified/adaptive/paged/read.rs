@@ -254,6 +254,27 @@ impl<R: Read + Seek> Archive<R> {
         query: Option<Query<'_>>,
         mut keep: impl FnMut(Entry, Span) -> Option<T>,
     ) -> io::Result<Vec<T>> {
+        let query = query.filter(|_| self.screened);
+        self.classify(span, t, |entry, child, filter, visits| {
+            let item = keep(entry, child)?;
+            if let Some(q) = query {
+                let (lo, hi) = q.clipped(entry);
+                if visits.reject(filter, entry, child.rows, lo, hi) {
+                    return None;
+                }
+            }
+            Some(item)
+        })
+    }
+
+    /// Decode the common descriptor exactly once. Consumers decide whether
+    /// to retain the summary beyond this callback and account for that state.
+    fn classify<T>(
+        &mut self,
+        span: Span,
+        t: &mut Traffic,
+        mut decide: impl FnMut(Entry, Span, screen::Screen, &mut screen::Visits) -> Option<T>,
+    ) -> io::Result<Vec<T>> {
         if self.atlas && span.height == 1 {
             return Err(io::Error::new(
                 io::ErrorKind::Unsupported,
@@ -280,16 +301,7 @@ impl<R: Read + Seek> Archive<R> {
                 rows,
                 height,
             };
-            if let Some(item) = keep(entry, child).filter(|_| {
-                if !self.screened {
-                    return true;
-                }
-                let Some(q) = query else {
-                    return true;
-                };
-                let (lo, hi) = q.clipped(entry);
-                !t.schedule.screening.reject(filter, entry, rows, lo, hi)
-            }) {
+            if let Some(item) = decide(entry, child, filter, &mut t.schedule.screening) {
                 out.push(item);
                 t.local.buffered += 1;
             }

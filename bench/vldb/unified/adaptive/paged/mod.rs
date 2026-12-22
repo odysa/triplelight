@@ -10,7 +10,8 @@ pub(super) use screen::{Estimate, Screening};
 mod tests;
 pub(super) use build::{deferred, grid, grouped, screened, write, Plan};
 pub(super) use read::reach::{
-    reach, retained, Account, Billing, Epoch, Proofs, Round, Search, Tariff,
+    proved, reach, retained, Account, Billing, Claims, Epoch, Proofs, Propagation, Round, Search,
+    Tariff,
 };
 pub(super) use read::{
     batch, degree_join, endpoint_counts, Archive, Batch, DegreePlan, DegreeStats, Join, Query,
