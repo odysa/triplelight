@@ -1,0 +1,310 @@
+use super::*;
+use crate::contract::ORDERS;
+use std::collections::BTreeSet;
+
+const POLICIES: [Policy; 3] = [Policy::Greedy, Policy::Points, Policy::Pairs];
+
+fn round_trip(rows: &[Triple], policy: Policy) -> Relation {
+    let (view, report) = Relation::construct(rows, policy);
+    let mut bytes = Vec::new();
+    view.write(&mut bytes).unwrap();
+    assert_eq!(report.bytes(), bytes.len() as u64);
+    let (again, stats) = Relation::audited(&bytes).unwrap();
+    assert_eq!(report.bytes(), stats.bytes());
+    assert_eq!(again.size(), view.size());
+    assert_eq!(again.data, bytes);
+    again
+}
+
+fn all_orders(rows: &[Triple], policy: Policy) -> Relation {
+    let index = round_trip(rows, policy);
+    let mut expect = rows.to_vec();
+    expect.dedup();
+    for order in ORDERS {
+        expect.sort_unstable_by_key(|v| order.map(|r| v[r]));
+        let mut work = Work::default();
+        let mut n = 0;
+        index.visit(order, &[], 0, None, &mut work, &mut |row| {
+            assert_eq!(row, expect[n]);
+            n += 1;
+            true
+        });
+        assert_eq!(n, expect.len());
+        assert_eq!(work.decoded, n as u64);
+        let mut stop = 0;
+        index.visit(order, &[], 0, None, &mut work, &mut |row| {
+            assert_eq!(row, expect[0]);
+            stop += 1;
+            false
+        });
+        assert_eq!(stop, usize::from(!expect.is_empty()));
+    }
+    index
+}
+
+#[test]
+fn empty_duplicate_and_stream_errors() {
+    for policy in POLICIES {
+        let index = all_orders(&[], policy);
+        assert_eq!(index.data.len(), 24);
+        assert_eq!(index.rows, 0);
+        let mut rows = vec![[0; 3]; PAGE + 1];
+        rows.extend([[u64::MAX; 3]; PAGE + 1]);
+        let index = all_orders(&rows, policy);
+        assert_eq!(index.rows, 2);
+        assert_eq!(
+            index.data,
+            all_orders(&[[0; 3], [u64::MAX; 3]], policy).data
+        );
+        rows.reverse();
+        assert!(write_sorted(rows.into_iter().map(Ok), policy, &mut Vec::new()).is_err());
+        let source = (0..PAGE as u64).map(|x| Ok([x; 3])).chain([Err(invalid())]);
+        let mut partial = Vec::new();
+        assert!(write_sorted(source, policy, &mut partial).is_err());
+        assert!(Relation::open(&partial).is_err());
+    }
+}
+
+#[test]
+fn width_and_alignment() {
+    for bits in 0..=64 {
+        let maximum = prefix(bits);
+        for policy in POLICIES {
+            let rows: Vec<_> = (0..139u64)
+                .map(|x| {
+                    [
+                        x,
+                        (x.wrapping_mul(0x76bc_e27a_6659_9de9)) & maximum,
+                        if x == 0 { maximum } else { x & maximum },
+                    ]
+                })
+                .collect();
+            let index = all_orders(&rows, policy);
+            assert_eq!(index.data[2] & 127, bits as u8);
+            let mut work = Work::default();
+            assert_eq!(
+                index.count_box([0, 0, maximum], [u64::MAX; 3], &mut work),
+                rows.iter().filter(|row| row[2] == maximum).count() as u64
+            );
+            assert_eq!(work.decoded, 0);
+        }
+    }
+}
+
+// Independent definition of separability. Test all cross pairs
+// under all six orders, then all split locations with dynamic programming.
+fn optimum(rows: &[Triple]) -> Vec<usize> {
+    let n = rows.len();
+    let mut ok = vec![vec![false; n + 1]; n];
+    let mut reach = vec![0; n + 1];
+    for r in 1..=n {
+        ok[r - 1][r] = true;
+        for l in (0..r - 1).rev() {
+            ok[l][r] = (l + 1..r).any(|m| {
+                if !ok[l][m] || !ok[m][r] {
+                    return false;
+                }
+                ORDERS.iter().all(|axis| {
+                    let key = |v: Triple| axis.map(|i| v[i]);
+                    let precedes = key(rows[l]) < key(rows[m]);
+                    rows[l..m]
+                        .iter()
+                        .all(|&x| rows[m..r].iter().all(|&y| (key(x) < key(y)) == precedes))
+                })
+            });
+        }
+    }
+    for l in (0..n).rev() {
+        reach[l] = (l + 1..=n)
+            .filter(|&r| ok[l][r])
+            .map(|r| 1 + reach[r])
+            .min()
+            .unwrap();
+    }
+    reach
+}
+
+fn check_shape(universe: &[Triple]) {
+    for mask in 1..1usize << universe.len() {
+        let rows: Vec<_> = universe
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| mask & (1 << i) != 0)
+            .map(|(_, &r)| r)
+            .collect();
+        let index = all_orders(&rows, Policy::Greedy);
+        let page = index.directory().page(0, &mut Work::default());
+        let best = optimum(&rows);
+        let mut blocks = best[0];
+        for i in page.starts() {
+            assert_eq!(best[i], blocks);
+            blocks -= 1;
+        }
+        assert_eq!(blocks, 0);
+        let mut work = Work::default();
+        for a in universe {
+            for b in universe {
+                let expected = rows
+                    .iter()
+                    .filter(|r| (0..3).all(|i| a[i] <= r[i] && r[i] <= b[i]))
+                    .count();
+                assert_eq!(index.count_box(*a, *b, &mut work), expected as u64);
+            }
+        }
+        assert_eq!(work.decoded + work.sorted + work.buffered, 0);
+    }
+}
+
+#[test]
+fn every_subset_ties() {
+    check_shape(
+        &(0..8)
+            .map(|x| [x / 4, x / 2 % 2, x % 2])
+            .collect::<Vec<_>>(),
+    );
+    for axis in 0..3 {
+        let mut plane: Vec<_> = (0..9)
+            .map(|x| {
+                let mut v = [x / 3, x % 3, u64::MAX];
+                v.swap(axis, 2);
+                v
+            })
+            .collect();
+        plane.sort_unstable();
+        check_shape(&plane);
+    }
+}
+
+#[test]
+fn sparse_dense_and_deep_commands() {
+    let deep: Vec<_> = (0..64u64)
+        .map(|i| {
+            [
+                i,
+                0,
+                if i % 2 == 0 {
+                    i / 2
+                } else {
+                    64 - i.div_ceil(2)
+                },
+            ]
+        })
+        .collect();
+    let index = all_orders(&deep, Policy::Greedy);
+    assert_eq!(index.data[2] & 128, 128);
+    assert_eq!(index.data[0] & 128, 0);
+    assert_eq!(index.data[1] & 128, 0);
+    let mut nearly: Vec<_> = (0..64u64).map(|i| [i, 0, i]).collect();
+    let blank = all_orders(&nearly, Policy::Greedy);
+    assert_eq!(blank.data[1] & 128, 128);
+    nearly[0][2] = 1;
+    nearly[1][2] = 0;
+    let sparse = all_orders(&nearly, Policy::Greedy);
+    assert_eq!(sparse.data[0] & 128, 128);
+}
+
+#[test]
+fn every_intersection_and_endpoint() {
+    let ids = (0..=130).chain([u64::MAX]);
+    let rows: Vec<_> = ids
+        .flat_map(|x| [[3, 1, x], [x, 3, 1], [3, x, 1], [x, 2, x]])
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    for policy in POLICIES {
+        let index = all_orders(&rows, policy);
+        let mut tails = Vec::new();
+        for order in ORDERS {
+            let key = |row: &Triple| [row[order[0]], row[order[1]]];
+            for head in [[1, 3], [3, 1], [3, 3], [u64::MAX, 2]] {
+                let expected: BTreeSet<_> = rows
+                    .iter()
+                    .filter(|r| key(r) == head)
+                    .map(|r| r[order[2]])
+                    .collect();
+                let mut work = Work::default();
+                assert_eq!(index.count(order, &head, &mut work), expected.len() as u64);
+                assert_eq!(work.decoded, 0);
+                for low in [0, 60, 61, 129, 130, u64::MAX] {
+                    for high in [Some(0), Some(61), Some(130), Some(u64::MAX), None] {
+                        let mut received = Vec::new();
+                        index.visit(order, &head, low, high, &mut work, &mut |row| {
+                            assert_eq!(key(&row), head);
+                            received.push(row[order[2]]);
+                            true
+                        });
+                        let ans = expected
+                            .iter()
+                            .copied()
+                            .filter(|&id| id >= low && high.is_none_or(|stop| id < stop));
+                        assert!(received.into_iter().eq(ans));
+                    }
+                }
+                assert_eq!(work.sorted + work.buffered, 0);
+                tails.push(((order, head), expected));
+            }
+        }
+        let mut w = Work::default();
+        for (a, x) in &tails {
+            for (b, y) in &tails {
+                let expected: Vec<_> = x.intersection(y).copied().collect();
+                assert_eq!(index.intersect_count(*a, *b, &mut w), expected.len() as u64);
+                for stop in [1, usize::MAX] {
+                    let mut seen = Vec::new();
+                    index.intersect(*a, *b, &mut w, &mut |v| {
+                        seen.push(v);
+                        seen.len() < stop
+                    });
+                    assert_eq!(seen, expected[..stop.min(expected.len())]);
+                }
+            }
+        }
+        assert_eq!(w.decoded + w.sorted + w.buffered, 0);
+    }
+}
+
+#[test]
+fn hostile_lengths_masks_and_commands() {
+    for sample in [
+        (0..79).map(|x| [x, 0, 79 - x]).collect::<Vec<_>>(),
+        (0..64)
+            .map(|x| [x, x, if x < 2 { 1 - x } else { x }])
+            .collect(),
+        (0..50).map(|x| [x, x % 5, x % 3]).collect(),
+    ] {
+        let bytes = Relation::build(&sample).data;
+        for n in 0..bytes.len() {
+            assert!(Relation::open(&bytes[..n]).is_err());
+        }
+        for i in 0..bytes.len() {
+            let mut bad = bytes.clone();
+            for bit in 0..8 {
+                bad[i] = bytes[i] ^ (1 << bit);
+                // A changed payload can be another valid relation.
+                // If accepted, strict SPO and all derived orders must hold.
+                if let Ok(view) = Relation::open(&bad) {
+                    let mut rows = Vec::new();
+                    view.visit(ORDERS[0], &[], 0, None, &mut Work::default(), &mut |r| {
+                        rows.push(r);
+                        true
+                    });
+                    assert!(rows.windows(2).all(|r| r[0] < r[1]));
+                    for order in ORDERS {
+                        rows.sort_unstable_by_key(|v| order.map(|r| v[r]));
+                        let mut i = 0;
+                        view.visit(order, &[], 0, None, &mut Work::default(), &mut |r| {
+                            assert_eq!(r, rows[i]);
+                            i += 1;
+                            true
+                        });
+                        assert_eq!(i, rows.len());
+                    }
+                }
+            }
+        }
+        let mut excessive = bytes.clone();
+        let n = excessive.len() - 16;
+        excessive[n..n + 8].fill(255);
+        assert!(Relation::open(&excessive).is_err());
+    }
+}
