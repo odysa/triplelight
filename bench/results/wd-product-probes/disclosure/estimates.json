@@ -1,0 +1,100 @@
+{
+  "arithmetic": {
+    "direct": 1200,
+    "inner": {
+      "checked": 13824,
+      "exact": 5664
+    },
+    "terminal": {
+      "checked": 24960,
+      "exact": 928
+    }
+  },
+  "format": "anonymous-cache-estimates-v1",
+  "historical": {
+    "controls": {
+      "attempts_agreeing_with_prior": 408,
+      "comparison_sha256": "4837c263d912fffd4e094a8ce24b15cb0338802ea0ca34c7a380ce2fd79dcee5",
+      "distinct": 408,
+      "historical_overlap": 408,
+      "repeats": 0,
+      "typed_controls": {
+        "assigned": 24,
+        "failures": {},
+        "passed": 24
+      }
+    },
+    "earlier_width": 134665,
+    "initial": {
+      "digest": "b8d9f8fbe3401c5a88fa1002f9fd1b85164a4aedb73562f7fa3f7bc7d75ad64c",
+      "forecasts": "515ad138dd1eb623e235332cc18f278c65163ac99c9e33e16e7f739959477e8d",
+      "kinds": {
+        "earlier_partial": 26,
+        "full": 10,
+        "new_partial": 22
+      },
+      "totals": {
+        "exact": 43,
+        "lower": 175018615,
+        "queries": 58,
+        "upper": 175153280
+      }
+    },
+    "tightened": {
+      "exact": 45,
+      "lower": 175075479,
+      "queries": 58,
+      "upper": 175107378
+    },
+    "transfers": [
+      {
+        "attempt": 385,
+        "chain": "dD",
+        "previous": [
+          0,
+          2
+        ],
+        "refined": [
+          1,
+          1
+        ]
+      },
+      {
+        "attempt": 532,
+        "chain": "Dsd",
+        "previous": [
+          0,
+          46340
+        ],
+        "refined": [
+          46340,
+          46340
+        ]
+      },
+      {
+        "attempt": 538,
+        "chain": "sdD",
+        "previous": [
+          23956,
+          112253
+        ],
+        "refined": [
+          34479,
+          66352
+        ]
+      }
+    ],
+    "width": 31899
+  },
+  "opaque_placement": {
+    "both_witnesses": 1032,
+    "decisive_edges": 25,
+    "gadget_endpoints": 9,
+    "graphs": 1099,
+    "known_only": 67,
+    "max_vertices": 5,
+    "palette_assignments": 3125,
+    "terminal_colors": 100
+  },
+  "registration": "f8476e94d4766723ac2fb1984bb28dd3a3065cc936015714228e7d3439ea9c07"
+}

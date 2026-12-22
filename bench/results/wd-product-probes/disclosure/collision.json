@@ -1,0 +1,385 @@
+{
+  "build": {
+    "java": {
+      "AnchorIndex.java": "887ee0939952059f2ab4d770de88575a3adaa016f6afe80651458dbf022b38f3",
+      "HydratedCount.java": "f9bd31334bb203328b6c2719da5161247d6ad8feedf298fc0bbb8558a25d9fa1",
+      "HydratedCount.patch": "60beb1886b036a26b0ed5fc585dcc6895041a80c6b858ac5397ce5cfd5d0eaf0",
+      "SeedOutline.java": "9dd79c2acc96fd78f84d19b91d54dbd7c5f5b3dc17cb1fb126c7e5fcb20206f3",
+      "TraceCheck.java": "90a65b692a6b208ec2c0e1eedc9ffcf55d3231a55ffbaf43446b469137d62d36"
+    },
+    "registration": "f94ce55ddc292c36695a332a856de8d9f64d76d5ce681eab8f257fd29c77c081",
+    "release": "openjdk version \"21.0.1\" 2023-10-17"
+  },
+  "degree": 8,
+  "format": "anonymous-role-collision-v1",
+  "instrumentation": {
+    "CountChecks.patch": "315e3636e25a28477b0cda55568cf06322a8452cc335d6679584806b951795e6",
+    "HydratedCount.java": "e0a3b87b55d89e26383808a3188e4fe7819f4a5f8ef8484d42a6123dc8e76897",
+    "OtherBranches.patch": "0b3a6723829e2ae5b53f07cacda0c5d388b34349880e5026b4d935630198e842",
+    "Snapshot.java": "3671b9e7b836a903a20b993ef73b34f0d46e34bfc2613e42de4d507bb7fd0965",
+    "TraceArm.java": "653ef8d58f6133da75f3cd2bad5de2410cc15763841a73378049e86191929674",
+    "TraceInput.java": "dfd1c30bec753bebe298fdd87cf8819ebfe9746196b7fb3df286749c7ee96414",
+    "VolumeMeter.java": "a49544cbdd1d7d7de269fc2a6b9212a1c988d2bde71dc7620ef667129c269fc6"
+  },
+  "lookup": "ad5b53e03905bd69b4093a951076c5c8d8fd007172d47c7b9a10dee97f8466e3",
+  "worlds": [
+    {
+      "candidate": [
+        {
+          "checks": 1,
+          "key": 0,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 0,
+            "lookups": 1,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "primary",
+          "rows": 8,
+          "status": "count"
+        },
+        {
+          "checks": 1,
+          "key": 1,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 0,
+            "lookups": 1,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "abort",
+          "rows": null,
+          "status": "recorded_timeout"
+        },
+        {
+          "checks": 1,
+          "key": 2,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 0,
+            "lookups": 1,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "primary",
+          "rows": 8,
+          "status": "count"
+        },
+        {
+          "checks": 1,
+          "key": 3,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 1,
+            "lookups": 2,
+            "peak_live": 0,
+            "searches": 0,
+            "traversals": 0,
+            "visits": 0,
+            "writes": 1
+          },
+          "phase": "primary",
+          "rows": 64,
+          "status": "count"
+        }
+      ],
+      "data": "6eb9d2c72f881f5bfe4c3083505f17f105bf853fb598b3e04a274e0b4d9220ef",
+      "effect": {
+        "exact": 0,
+        "lower": 0,
+        "observed": 9,
+        "positive": 1,
+        "queries": 1,
+        "upper": 9
+      },
+      "graph": {
+        "objects": 8,
+        "predicates": 1,
+        "shared": 0,
+        "subjects": 2855,
+        "triples": 2876
+      },
+      "images": [
+        "962882e1feaa370be7ab0d38c1028fc851d86dea1578b2d817758a9e53f12d57",
+        "125ebf0215afed12fae11b192773398136bfa2c9a8048e046e10a3c13e62a3d3",
+        "b22b86a135a52445f61fbf5dd989a7af064a2b84819259b7fd6a0944e38dd2fb",
+        "be5d81342aeccef42c134e4a38595d27393a537c6dfe61f58ca223c5ca4ec217"
+      ],
+      "layout": [
+        [
+          356,
+          1789758
+        ],
+        [
+          683,
+          1389052
+        ],
+        [
+          2409,
+          1789758
+        ]
+      ],
+      "original": [
+        {
+          "checks": 1,
+          "key": 0,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 0,
+            "lookups": 1,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "primary",
+          "rows": 8,
+          "status": "count"
+        },
+        {
+          "checks": 1,
+          "key": 1,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 0,
+            "lookups": 1,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "abort",
+          "rows": null,
+          "status": "timeout"
+        },
+        {
+          "checks": 1,
+          "key": 2,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 0,
+            "lookups": 1,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "primary",
+          "rows": 8,
+          "status": "count"
+        },
+        {
+          "checks": 1,
+          "key": 3,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 1,
+            "lookups": 2,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "primary",
+          "rows": 64,
+          "status": "count"
+        }
+      ],
+      "questions": "a00d61aaea464c925a37dc0f47f80715ad13521f404398907f43fd33eaa97b55"
+    },
+    {
+      "candidate": [
+        {
+          "checks": 1,
+          "key": 0,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 0,
+            "lookups": 1,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "primary",
+          "rows": 8,
+          "status": "count"
+        },
+        {
+          "checks": 1,
+          "key": 1,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 0,
+            "lookups": 1,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "abort",
+          "rows": null,
+          "status": "recorded_timeout"
+        },
+        {
+          "checks": 1,
+          "key": 2,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 0,
+            "lookups": 1,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "primary",
+          "rows": 8,
+          "status": "count"
+        },
+        {
+          "checks": 1,
+          "key": 3,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 1,
+            "lookups": 2,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "primary",
+          "rows": 64,
+          "status": "count"
+        }
+      ],
+      "data": "eaf277cad6c3834bab6fe9441be10af935683aafd842e51673e57addaa2fbe37",
+      "effect": {
+        "exact": 0,
+        "lower": 0,
+        "observed": 0,
+        "positive": 0,
+        "queries": 1,
+        "upper": 9
+      },
+      "graph": {
+        "objects": 8,
+        "predicates": 1,
+        "shared": 0,
+        "subjects": 2855,
+        "triples": 2876
+      },
+      "images": [
+        "962882e1feaa370be7ab0d38c1028fc851d86dea1578b2d817758a9e53f12d57",
+        "125ebf0215afed12fae11b192773398136bfa2c9a8048e046e10a3c13e62a3d3",
+        "ea58d1e3290eabb4f372f276a698b87756362ab6fc807bb1b92f8e118c03c37f",
+        "84fd87a36cd5a904fca8ebb5ab418f3b8c5349420c9a1088b487f5a557680644"
+      ],
+      "layout": [
+        [
+          356,
+          1789758
+        ],
+        [
+          683,
+          1389052
+        ],
+        [
+          2855,
+          1389052
+        ]
+      ],
+      "original": [
+        {
+          "checks": 1,
+          "key": 0,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 0,
+            "lookups": 1,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "primary",
+          "rows": 8,
+          "status": "count"
+        },
+        {
+          "checks": 1,
+          "key": 1,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 0,
+            "lookups": 1,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "abort",
+          "rows": null,
+          "status": "timeout"
+        },
+        {
+          "checks": 1,
+          "key": 2,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 0,
+            "lookups": 1,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "primary",
+          "rows": 8,
+          "status": "count"
+        },
+        {
+          "checks": 1,
+          "key": 3,
+          "metrics": {
+            "discoveries": 0,
+            "hits": 1,
+            "lookups": 2,
+            "peak_live": 0,
+            "searches": 1,
+            "traversals": 0,
+            "visits": 8,
+            "writes": 1
+          },
+          "phase": "primary",
+          "rows": 64,
+          "status": "count"
+        }
+      ],
+      "questions": "a00d61aaea464c925a37dc0f47f80715ad13521f404398907f43fd33eaa97b55"
+    }
+  ]
+}
