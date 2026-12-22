@@ -13,6 +13,7 @@ For exactly this ledger we obtain the following boundary.
 | Maximum number of partners | Complexity |
 | --- | --- |
 | Two on both sides | Linear time, optimum at most three |
+| Two on either one side alone | Polynomial time by the [forest algorithm](crj-lifetime-typical.md) |
 | Three on both sides | NP-complete to decide a given threshold |
 
 The lower bound holds for all-positive inputs of one fixed path
