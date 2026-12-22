@@ -1,0 +1,160 @@
+{
+  "checks": {
+    "costlier": 14,
+    "crossings": 430457,
+    "direct_bills": 1320,
+    "earlier_required": 75,
+    "endpoints_differ": 6,
+    "exact_differs": 1,
+    "intervals": 619,
+    "old": 2176,
+    "optimal": 206,
+    "shifted_bounds": 282693
+  },
+  "examples": {
+    "104/2/24": [
+      "38/13",
+      [
+        "onset"
+      ],
+      6,
+      [
+        25,
+        30
+      ]
+    ],
+    "134/2/30": [
+      "56/19",
+      [
+        "onset"
+      ],
+      12,
+      [
+        32,
+        42
+      ]
+    ]
+  },
+  "grid_policies": {
+    "largest": 143184,
+    "largest+onset": 106,
+    "onset": 708,
+    "single": 4873,
+    "single+largest": 111,
+    "single+largest+onset": 2,
+    "single+onset": 8
+  },
+  "ordered_sha256": "d59c3bd77f045fa228597c208aa5c2d5bae83c4ffa579236e3a668cac9616142",
+  "paired_by_candidate_control_target": {
+    "high/exact/exact": {
+      "higher": 0,
+      "lower": 21,
+      "tied": 23
+    },
+    "high/exact/high": {
+      "higher": 28,
+      "lower": 0,
+      "tied": 16
+    },
+    "high/exact/identical": {
+      "higher": 28,
+      "lower": 0,
+      "tied": 16
+    },
+    "high/exact/largest": {
+      "higher": 0,
+      "lower": 21,
+      "tied": 23
+    },
+    "high/exact/low": {
+      "higher": 4,
+      "lower": 18,
+      "tied": 22
+    },
+    "high/largest/exact": {
+      "higher": 8,
+      "lower": 21,
+      "tied": 15
+    },
+    "high/largest/high": {
+      "higher": 36,
+      "lower": 0,
+      "tied": 8
+    },
+    "high/largest/identical": {
+      "higher": 36,
+      "lower": 0,
+      "tied": 8
+    },
+    "high/largest/largest": {
+      "higher": 0,
+      "lower": 27,
+      "tied": 17
+    },
+    "high/largest/low": {
+      "higher": 12,
+      "lower": 18,
+      "tied": 14
+    },
+    "low/exact/exact": {
+      "higher": 0,
+      "lower": 3,
+      "tied": 41
+    },
+    "low/exact/high": {
+      "higher": 4,
+      "lower": 0,
+      "tied": 40
+    },
+    "low/exact/identical": {
+      "higher": 4,
+      "lower": 0,
+      "tied": 40
+    },
+    "low/exact/largest": {
+      "higher": 0,
+      "lower": 3,
+      "tied": 41
+    },
+    "low/exact/low": {
+      "higher": 4,
+      "lower": 0,
+      "tied": 40
+    },
+    "low/largest/exact": {
+      "higher": 8,
+      "lower": 3,
+      "tied": 33
+    },
+    "low/largest/high": {
+      "higher": 12,
+      "lower": 0,
+      "tied": 32
+    },
+    "low/largest/identical": {
+      "higher": 12,
+      "lower": 0,
+      "tied": 32
+    },
+    "low/largest/largest": {
+      "higher": 0,
+      "lower": 9,
+      "tied": 35
+    },
+    "low/largest/low": {
+      "higher": 12,
+      "lower": 0,
+      "tied": 32
+    }
+  },
+  "previous": "fa2c5e4d3cbaa6b45bc72410f6d980a8e209207b5d88b2b2ae61fb2ed5a8c026",
+  "records": {
+    "band": 2365,
+    "cuts": 11,
+    "extra": 2,
+    "grid": 148992,
+    "late": 619,
+    "scan": 220
+  },
+  "schema": 1
+}
