@@ -155,6 +155,7 @@ class GuardTrials(unittest.TestCase):
     def test_dispatch_uses_the_larger_factor_before_promotion(self):
         expected = {
             "small": ((16, 16), (17, 48), (128, 48), (129, 16)),
+            "borrowed": ((32, 8), (33, 16), (64, 16), (65, 32), (128, 32), (129, 16)),
             "implicit": ((32, 16), (33, 24), (64, 24), (65, 40), (128, 40), (129, 16)),
         }
         for mode, entries in expected.items():
@@ -185,7 +186,7 @@ class GuardTrials(unittest.TestCase):
         )
         roles.check_mask(row, mode)
         for section, field, value in (
-            ("selection", "cursor_extra", 64 - cost),
+            ("selection", "cursor_extra", cost + 8),
             ("lookup", "owner_slots", n + 2),
             ("rank_mask", "largest_axis", n + 1),
             ("rank_mask", "largest_axis", True),
@@ -224,7 +225,7 @@ class GuardTrials(unittest.TestCase):
             fold=dict(tested=9, rejected=5),
             lookup=lookup,
         )
-        for mode in ("dynamic", "finger", "small", "implicit"):
+        for mode in ("dynamic", "finger", "small", "implicit", "borrowed"):
             roles.check_lookup(row, mode)
             for change in (
                 dict(issued=3),

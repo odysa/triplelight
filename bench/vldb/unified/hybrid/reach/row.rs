@@ -6,7 +6,11 @@ use std::{
     collections::{BinaryHeap, HashSet},
 };
 
-enum Pending {
+mod pause;
+pub(super) use pause::{Pause, Separate, Shared};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Pending {
     Head(u64),
     Alias(usize, usize, u64),
 }
@@ -19,15 +23,18 @@ pub(super) struct Hit {
 
 type Tails = BinaryHeap<Reverse<(u64, u64, usize, usize)>>;
 
-pub(super) struct Row {
+pub(super) struct Row<P> {
     heads: Heads,
-    next: Key,
-    pending: Option<Pending>,
+    position: P,
     tails: Tails,
     marked: HashSet<u64>,
 }
 
-impl Row {
+impl<P: Pause> Row<P> {
+    pub(super) fn cut(&self) -> Key {
+        self.position.cut()
+    }
+
     pub(super) fn open<const J: bool>(
         nav: &Navigator<J>,
         order: Order,
@@ -48,8 +55,7 @@ impl Row {
         });
         Self {
             heads: Heads::open(nav, order, prefix, stats),
-            next: None,
-            pending: None,
+            position: P::default(),
             tails: Tails::new(),
             marked: HashSet::new(),
         }
@@ -66,11 +72,12 @@ impl Row {
         order: Order,
         budget: &mut Budget,
         stats: &mut Stats,
-    ) -> Result<(), Failure> {
+    ) -> Result<Key, Failure> {
         let db = nav.db;
         let d = db.directory(order[2]).unwrap();
         let mask = &nav.masks[order[2] / 2];
-        if let Some(pending) = self.pending.take() {
+        let (pending, next) = self.position.resume();
+        if let Some(pending) = pending {
             let (span, head) = match pending {
                 Pending::Head(head) => (d.span(head, 0, None, &mut stats.work), head),
                 Pending::Alias(i, end, head) => (i..end, head),
@@ -84,25 +91,20 @@ impl Row {
                 stats.work.buffered += 1;
             }
         }
-        if self.next.is_none() {
-            self.next = self.heads.next(nav, order, stats);
-        }
-        Ok(())
+        Ok(next.or_else(|| self.heads.next(nav, order, stats)))
     }
 
-    fn smallest(&mut self, budget: &mut Budget) -> Option<(u64, u64)> {
+    fn smallest(&mut self, next: Key, budget: &mut Budget) -> Option<(u64, u64)> {
         if let Some(&Reverse((id, head, i, end))) = self.tails.peek() {
-            if self.next.is_none_or(|x| id < x) {
+            if next.is_none_or(|x| id < x) {
                 self.tails.pop();
                 budget.used -= 1;
-                if i + 1 < end {
-                    self.pending = Some(Pending::Alias(i + 1, end, head));
-                }
+                self.position.alias(id, head, i + 1, end, next);
                 return Some((id, head));
             }
         }
-        let head = self.next.take()?;
-        self.pending = Some(Pending::Head(head));
+        let head = next?;
+        self.position.head(head);
         Some((head, head))
     }
 
@@ -114,8 +116,8 @@ impl Row {
         stats: &mut Stats,
     ) -> Result<Option<Hit>, Failure> {
         loop {
-            self.resume(nav, order, budget, stats)?;
-            let Some((id, head)) = self.smallest(budget) else {
+            let next = self.resume(nav, order, budget, stats)?;
+            let Some((id, head)) = self.smallest(next, budget) else {
                 budget.used -= self.marked.len();
                 return Ok(None);
             };

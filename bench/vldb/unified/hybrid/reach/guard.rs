@@ -24,6 +24,7 @@ pub enum Guard {
     Finger,
     Small,
     Implicit,
+    Borrowed,
 }
 
 /// Diagnostics for demand filtering and final suffix aggregation. The
@@ -104,7 +105,7 @@ impl Selection {
 }
 
 mod implicit;
-pub(super) use implicit::{Implicit, Lanes};
+pub(super) use implicit::{Borrowed, Implicit, Lanes};
 mod window;
 use window::{Lookup, Window};
 
@@ -117,6 +118,7 @@ pub(super) struct Horizon<const NARROW: bool> {
 }
 
 impl<const NARROW: bool> Evidence for Horizon<NARROW> {
+    type State = super::row::Separate;
     fn open<const J: bool>(_: &Navigator<J>, _: bool, _: Option<usize>, stats: &mut Stats) -> Self {
         stats
             .selection
@@ -142,7 +144,7 @@ impl<const NARROW: bool> Evidence for Horizon<NARROW> {
         )
     }
 
-    fn has(&self, goal: Endpoint<'_>, _: &Discovery, stats: &mut Stats) -> bool {
+    fn has(&self, goal: Endpoint<'_>, _: &Discovery, _: Option<u64>, stats: &mut Stats) -> bool {
         let Some(origin) = goal.key().and_then(|k| self.first.get(&k)) else {
             return false;
         };
@@ -235,6 +237,7 @@ impl<const LEADERS: bool, W> Evidence for Mask<LEADERS, W>
 where
     W: Copy + Default + Into<u128> + TryFrom<u128>,
 {
+    type State = super::row::Separate;
     fn open<const J: bool>(
         nav: &Navigator<J>,
         _: bool,
@@ -263,7 +266,7 @@ where
         discovery.bytes([0, 0])
     }
 
-    fn has(&self, goal: Endpoint<'_>, _: &Discovery, stats: &mut Stats) -> bool {
+    fn has(&self, goal: Endpoint<'_>, _: &Discovery, _: Option<u64>, stats: &mut Stats) -> bool {
         let bit = if self.window.is_some() {
             goal.sorted_bit()
         } else {

@@ -3,7 +3,7 @@
 //! diagonal masses, then enumerate the outer product in first-use order.
 use super::{axis::Factor, search::Searches, Budget, Failure, Key, Navigator, Schedule, Stats};
 use super::{
-    guard::{Horizon, Implicit, Lanes, Mask},
+    guard::{Borrowed, Horizon, Implicit, Lanes, Mask},
     Guard, Projection, Reuse, Support,
 };
 use std::collections::HashMap;
@@ -175,101 +175,38 @@ impl<const J: bool> Navigator<'_, J> {
             }
             let width = demand.left.len().max(demand.right.len());
             stats.selection.largest_axis = width;
+            use Guard::{Combined, Dynamic, Finger, Leaders, Narrow, Small};
+            let mode = self
+                .guard
+                .expect("selected product requires an explicit policy");
             let fits = width <= u128::BITS as usize;
-            return match self.guard {
-                Some(Guard::Mask) if fits => {
-                    plan.evaluate::<J, Mask<false>>(&demand, self, p, schedule, &mut budget, stats)
+            let ranked = matches!(
+                mode,
+                Dynamic | Finger | Small | Guard::Implicit | Guard::Borrowed
+            );
+            if fits && ranked {
+                stats.selection.lookup.prepare(&mut demand.left);
+                stats.selection.lookup.prepare(&mut demand.right);
+            }
+            stats.selection.wide = !fits && (ranked || matches!(mode, Guard::Mask | Leaders));
+            // Choose the complete cursor type once, before constructing either frontier.
+            let evaluate = match (mode, width) {
+                (Guard::Borrowed, 0..=32) => Product::evaluate::<J, Implicit<u32, Borrowed>>,
+                (Guard::Borrowed, 33..=64) => Product::evaluate::<J, Implicit<u64, Borrowed>>,
+                (Guard::Borrowed, 65..=128) => Product::evaluate::<J, Implicit<Lanes, Borrowed>>,
+                (Guard::Implicit, 0..=32) => Product::evaluate::<J, Implicit<u32>>,
+                (Guard::Implicit, 33..=64) => Product::evaluate::<J, Implicit<u64>>,
+                (Guard::Implicit, 65..=128) => Product::evaluate::<J, Implicit<Lanes>>,
+                (Small, 0..=16) => Product::evaluate::<J, Mask<true, u16>>,
+                (Guard::Mask, _) if fits => Product::evaluate::<J, Mask<false>>,
+                (Leaders | Dynamic | Finger | Small, _) if fits => {
+                    Product::evaluate::<J, Mask<true>>
                 }
-                Some(
-                    Guard::Leaders
-                    | Guard::Dynamic
-                    | Guard::Finger
-                    | Guard::Small
-                    | Guard::Implicit,
-                ) if fits => {
-                    if self.guard != Some(Guard::Leaders) {
-                        stats.selection.lookup.prepare(&mut demand.left);
-                        stats.selection.lookup.prepare(&mut demand.right);
-                    }
-                    if self.guard == Some(Guard::Implicit) {
-                        return match width {
-                            0..=32 => plan.evaluate::<J, Implicit<u32>>(
-                                &demand,
-                                self,
-                                p,
-                                schedule,
-                                &mut budget,
-                                stats,
-                            ),
-                            33..=64 => plan.evaluate::<J, Implicit<u64>>(
-                                &demand,
-                                self,
-                                p,
-                                schedule,
-                                &mut budget,
-                                stats,
-                            ),
-                            _ => plan.evaluate::<J, Implicit<Lanes>>(
-                                &demand,
-                                self,
-                                p,
-                                schedule,
-                                &mut budget,
-                                stats,
-                            ),
-                        };
-                    }
-                    if self.guard == Some(Guard::Small) && width <= u16::BITS as usize {
-                        return plan.evaluate::<J, Mask<true, u16>>(
-                            &demand,
-                            self,
-                            p,
-                            schedule,
-                            &mut budget,
-                            stats,
-                        );
-                    }
-                    plan.evaluate::<J, Mask<true>>(&demand, self, p, schedule, &mut budget, stats)
-                }
-                Some(
-                    Guard::Narrow
-                    | Guard::Combined
-                    | Guard::Mask
-                    | Guard::Leaders
-                    | Guard::Dynamic
-                    | Guard::Finger
-                    | Guard::Small
-                    | Guard::Implicit,
-                ) => {
-                    stats.selection.wide = matches!(
-                        self.guard,
-                        Some(
-                            Guard::Mask
-                                | Guard::Leaders
-                                | Guard::Dynamic
-                                | Guard::Finger
-                                | Guard::Small
-                                | Guard::Implicit
-                        )
-                    );
-                    plan.evaluate::<J, Horizon<true>>(
-                        &demand,
-                        self,
-                        p,
-                        schedule,
-                        &mut budget,
-                        stats,
-                    )
-                }
-                _ => plan.evaluate::<J, Horizon<false>>(
-                    &demand,
-                    self,
-                    p,
-                    schedule,
-                    &mut budget,
-                    stats,
-                ),
+                (Narrow | Combined, _) => Product::evaluate::<J, Horizon<true>>,
+                _ if stats.selection.wide => Product::evaluate::<J, Horizon<true>>,
+                _ => Product::evaluate::<J, Horizon<false>>,
             };
+            return evaluate(&plan, &demand, self, p, schedule, &mut budget, stats);
         }
         let mut searches = Searches::<super::direct::Direct>::new(p, schedule);
         // Column-major pivots for a reverse-only search permute independent
