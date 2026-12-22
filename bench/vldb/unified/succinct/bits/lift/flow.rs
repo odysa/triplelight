@@ -2,13 +2,9 @@
 //! boundary collapses accepted edges to PS groups. The predicate gate then
 //! expands these flags into SP order. A second boundary collapses to S.
 //! Intermediates cross the unequal lengths through one 127-bit queue.
-use super::stream::{Gate, Prefix};
+use super::stream::{future, Gate, Prefix};
+use super::RowPath;
 use super::{extract, low, scatter, Bits, Relation, Span, Work};
-
-/// The word containing a non-aligned start has already been charged.
-fn future(range: &Span) -> u64 {
-    8 * (range.end.div_ceil(64) - range.start.div_ceil(64)) as u64
-}
 
 struct Ends<'a> {
     bits: &'a Bits,
@@ -66,6 +62,7 @@ impl<'a> Ends<'a> {
 
 struct EdgeFlags<'a> {
     objects: Prefix<'a>,
+    residue: Option<(&'a Bits, Gate)>,
     rows: Ends<'a>,
     left: usize,
     pending: u128,
@@ -80,7 +77,13 @@ impl EdgeFlags<'_> {
         while self.width < n {
             let k = self.left.min(64);
             assert_ne!(k, 0);
-            let mask = self.objects.take::<true>(k, w);
+            let mut mask = self.objects.take::<true>(k, w);
+            if mask != 0 {
+                if let Some((bits, gate)) = &mut self.residue {
+                    let keep = gate.read(bits, mask.count_ones() as usize, w);
+                    mask = scatter(keep, mask);
+                }
+            }
             self.left -= k;
             let (bits, count) = self.rows.collapse(mask, k, self.left == 0, w);
             self.pending |= (bits as u128) << self.width;
@@ -96,6 +99,7 @@ impl EdgeFlags<'_> {
 
 pub(in super::super::super) struct SubjectFlow<'a> {
     source: Prefix<'a>,
+    path: RowPath<'a>,
     subjects: Ends<'a>,
     flags: EdgeFlags<'a>,
     groups: usize,
@@ -112,7 +116,7 @@ impl<'a> SubjectFlow<'a> {
         object: usize,
         w: &mut Work,
     ) -> Option<(Self, Span, u64)> {
-        let objects = index.bands.flat()?;
+        let mut path = RowPath::default();
         let mut pending = 0;
         let groups = index.subjects.expand(subjects.clone(), w);
         let (source, rows) = Prefix::seed(
@@ -122,14 +126,21 @@ impl<'a> SubjectFlow<'a> {
             w,
             |span| pending += future(span),
         )?;
+        let (rows, objects, label) = index.bands.flag_path(rows, object, &mut path, w)?;
         let delimiters = index.bands.starts();
-        let edges = delimiters.expand(rows.clone(), w);
-        let (objects, terminal) =
-            Prefix::seed(objects, edges.clone(), (0, object as u32), w, |span| {
+        let edges = if delimiters.len() == 0 {
+            rows.clone()
+        } else {
+            delimiters.expand(rows.clone(), w)
+        };
+        let (objects, mut terminal) =
+            Prefix::seed(objects, edges.clone(), (0, label as u32), w, |span| {
                 pending += future(span)
             })?;
+        let residue = path.finish(&mut terminal, &mut pending, w);
         let flags = EdgeFlags {
             objects,
+            residue,
             rows: Ends::new(delimiters, &edges, rows.len(), &mut pending, w),
             left: edges.len(),
             pending: 0,
@@ -137,6 +148,7 @@ impl<'a> SubjectFlow<'a> {
         };
         let stream = Self {
             source,
+            path,
             subjects: Ends::new(&index.subjects, &groups, subjects.len(), &mut pending, w),
             flags,
             groups: groups.len(),
@@ -153,7 +165,7 @@ impl<'a> SubjectFlow<'a> {
             let k = self.groups.min(64);
             let allowed = self.source.take::<true>(k, w);
             let n = allowed.count_ones() as usize;
-            let selected = self.flags.take(n, w);
+            let selected = self.path.pull(n, w, |k, w| self.flags.take(k, w));
             let hits = if selected == 0 {
                 0
             } else if selected == low(n) {

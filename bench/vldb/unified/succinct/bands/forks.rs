@@ -8,6 +8,7 @@ use super::{malformed, width, Bands, Bits, Decoder, Encoder, Head, Matrix, Strea
 use std::io;
 mod carry;
 mod compile;
+mod flow;
 mod join;
 pub(in super::super) use join::Pull;
 mod query;

@@ -1,7 +1,7 @@
 //! A projected row can have three outcomes. Use the most frequent as
 //! the default. Rank residual outcomes only among exceptions. No child
 //! bitmaps, child count directories or selector tables survive packing.
-use super::super::super::bits::scatter;
+use super::super::super::bits::{scatter, RowPath, Span};
 use super::super::Code;
 use super::{malformed, Bits, Decoder, Encoder, Level, Work};
 use std::io;
@@ -179,6 +179,30 @@ impl Ternary {
             self.sizes()[0] + count
         } else {
             count
+        }
+    }
+
+    /// Called only on a proper, nonempty subset of the source rows.
+    pub(super) fn gate<'a>(
+        &'a self,
+        rows: &Span,
+        right: bool,
+        path: &mut RowPath<'a>,
+        w: &mut Work,
+    ) {
+        if self.basis.direct(right) {
+            path.push(&self.exceptions, rows, true, w);
+        } else {
+            let omit_one = self.basis == Basis::Both && !right;
+            path.reject(
+                &self.exceptions,
+                self.residual
+                    .as_ref()
+                    .expect("proper child requires residual"),
+                rows,
+                omit_one,
+                w,
+            );
         }
     }
 
