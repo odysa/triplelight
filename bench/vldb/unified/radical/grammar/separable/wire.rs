@@ -8,8 +8,37 @@ use super::{invalid, prefix, Encoding, Policy, Relation, PAGE};
 use crate::contract::{Size, Triple, Work};
 use std::io::{self, Write};
 
-const TAG: &[u8; 8] = b"TLSG0001";
-const PROJECTED: &[u8; 8] = b"TLSG0002";
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Version {
+    Original,
+    Projected,
+    Leading,
+}
+
+impl Version {
+    fn tag(self) -> &'static [u8; 8] {
+        match self {
+            Self::Original => b"TLSG0001",
+            Self::Projected => b"TLSG0002",
+            Self::Leading => b"TLSG0003",
+        }
+    }
+    fn for_policy(policy: Policy) -> Self {
+        if policy.leading() {
+            Self::Leading
+        } else if policy.encoding() == Encoding::Frame {
+            Self::Original
+        } else {
+            Self::Projected
+        }
+    }
+    fn read(data: &[u8]) -> io::Result<Self> {
+        [Self::Original, Self::Projected, Self::Leading]
+            .into_iter()
+            .find(|v| data.ends_with(v.tag()))
+            .ok_or_else(invalid)
+    }
+}
 
 #[derive(Default)]
 pub struct Report {
@@ -195,11 +224,7 @@ where
         number(output, x)?;
     }
     number(output, stats.rows)?;
-    output.write_all(if policy.encoding() == Encoding::Frame {
-        TAG
-    } else {
-        PROJECTED
-    })?;
+    output.write_all(Version::for_policy(policy).tag())?;
     Ok(stats.finish(effort))
 }
 
@@ -238,7 +263,7 @@ impl<'a> Page<'a> {
         mut raw: &'a [u8],
         n: usize,
         w: &mut Work,
-        audit: Option<(&mut Report, &mut Option<Triple>, bool)>,
+        audit: Option<(&mut Report, &mut Option<Triple>, Version)>,
     ) -> io::Result<Self> {
         let len = raw.len();
         let fields = pop(&mut raw, 3)?;
@@ -259,7 +284,7 @@ impl<'a> Page<'a> {
             let projection = if field <= 64 {
                 Projection::dense(base, field)
             } else {
-                if matches!(audit, Some((_, _, false))) {
+                if matches!(audit, Some((_, _, Version::Original))) {
                     return Err(invalid());
                 }
                 let mask = bits(pop(&mut raw, 8)?);
@@ -286,7 +311,7 @@ impl<'a> Page<'a> {
         }
         let tree = Tree::new(roles, explicit, raw);
         let page = Self { tree, roots, n };
-        if let Some((stats, prior, _)) = audit {
+        if let Some((stats, prior, version)) = audit {
             let used = raw.iter().filter(|&&v| v != 0).count();
             if (used == 0) != implicit
                 || compact != (used > 0 && used + 8 < count)
@@ -298,7 +323,7 @@ impl<'a> Page<'a> {
                 role.validate(n, roots)?;
             }
             for i in page.starts() {
-                tree.validate(page.block(i), prior, w)?;
+                tree.validate(page.block(i), prior, w, version == Version::Leading)?;
             }
             let ids = roles.iter().map(|c| c.bytes()).sum();
             stats.page(
@@ -332,8 +357,8 @@ impl Relation {
     }
 
     pub fn audited(data: &[u8]) -> io::Result<(Self, Report)> {
-        let projected = data.ends_with(PROJECTED);
-        if usize::BITS != 64 || data.len() < 24 || (!projected && !data.ends_with(TAG)) {
+        let version = Version::read(data)?;
+        if usize::BITS != 64 || data.len() < 24 {
             return Err(invalid());
         }
         let rows = bits(&data[data.len() - 16..]) as usize;
@@ -354,12 +379,7 @@ impl Relation {
             let hi = bits(&directory[8 * i + 8..]) as usize;
             let n = (rows - i * PAGE).min(PAGE);
             let bytes = body.get(lo..hi).ok_or_else(invalid)?;
-            Page::parse(
-                bytes,
-                n,
-                &mut bill,
-                Some((&mut stats, &mut prior, projected)),
-            )?;
+            Page::parse(bytes, n, &mut bill, Some((&mut stats, &mut prior, version)))?;
         }
         let stats = stats.finish(Effort::default());
         if stats.bytes() != data.len() as u64 || stats.rows != rows as u64 {

@@ -2,7 +2,8 @@ use super::*;
 use crate::contract::ORDERS;
 use std::collections::BTreeSet;
 
-const POLICIES: [Policy; 3] = [Policy::Greedy, Policy::Points, Policy::Pairs];
+const LEAD: Policy = Policy::Leading(Encoding::Frame);
+const POLICIES: [Policy; 4] = [Policy::Greedy, Policy::Points, Policy::Pairs, LEAD];
 
 fn round_trip(rows: &[Triple], policy: Policy) -> Relation {
     let (view, report) = Relation::construct(rows, policy);
@@ -92,8 +93,8 @@ fn width_and_alignment() {
 }
 
 // Independent definition of separability. Test all cross pairs
-// under all six orders, then all split locations with dynamic programming.
-fn optimum(rows: &[Triple]) -> Vec<usize> {
+// under the indicated orders, then every binary split by dynamic programming.
+fn optimum(rows: &[Triple], orders: &[Order]) -> Vec<usize> {
     let n = rows.len();
     let mut ok = vec![vec![false; n + 1]; n];
     let mut reach = vec![0; n + 1];
@@ -104,7 +105,7 @@ fn optimum(rows: &[Triple]) -> Vec<usize> {
                 if !ok[l][m] || !ok[m][r] {
                     return false;
                 }
-                ORDERS.iter().all(|axis| {
+                orders.iter().all(|axis| {
                     let key = |v: Triple| axis.map(|i| v[i]);
                     let precedes = key(rows[l]) < key(rows[m]);
                     rows[l..m]
@@ -132,26 +133,29 @@ fn check_shape(universe: &[Triple]) {
             .filter(|(i, _)| mask & (1 << i) != 0)
             .map(|(_, &r)| r)
             .collect();
-        let index = all_orders(&rows, Policy::Greedy);
-        let page = index.directory().page(0, &mut Work::default());
-        let best = optimum(&rows);
-        let mut blocks = best[0];
-        for i in page.starts() {
-            assert_eq!(best[i], blocks);
-            blocks -= 1;
-        }
-        assert_eq!(blocks, 0);
-        let mut work = Work::default();
-        for a in universe {
-            for b in universe {
-                let expected = rows
-                    .iter()
-                    .filter(|r| (0..3).all(|i| a[i] <= r[i] && r[i] <= b[i]))
-                    .count();
-                assert_eq!(index.count_box(*a, *b, &mut work), expected as u64);
+        let leading = [ORDERS[0], ORDERS[2], ORDERS[4]];
+        for (policy, orders) in [(Policy::Greedy, &ORDERS[..]), (LEAD, &leading[..])] {
+            let index = all_orders(&rows, policy);
+            let page = index.directory().page(0, &mut Work::default());
+            let best = optimum(&rows, orders);
+            let mut blocks = best[0];
+            for i in page.starts() {
+                assert_eq!(best[i], blocks);
+                blocks -= 1;
             }
+            assert_eq!(blocks, 0);
+            let mut work = Work::default();
+            for a in universe {
+                for b in universe {
+                    let expected = rows
+                        .iter()
+                        .filter(|r| (0..3).all(|i| a[i] <= r[i] && r[i] <= b[i]))
+                        .count();
+                    assert_eq!(index.count_box(*a, *b, &mut work), expected as u64);
+                }
+            }
+            assert_eq!(work.decoded + work.sorted + work.buffered, 0);
         }
-        assert_eq!(work.decoded + work.sorted + work.buffered, 0);
     }
 }
 
@@ -374,5 +378,114 @@ fn arbitrary_gaps_and_projection_edges() {
                 }
             }
         }
+    }
+}
+
+fn slice_cases(rows: &[Triple], mode: Policy) {
+    let index = all_orders(rows, mode);
+    let mut w = Work::default();
+    let mut sorted = rows.to_vec();
+    for order in ORDERS {
+        let key = |v: &Triple| order.map(|k| v[k]);
+        sorted.sort_by_key(key);
+        for line in &sorted {
+            let keys = key(line);
+            for len in 0..=2 {
+                let head = &keys[..len];
+                let lo = keys[len];
+                for hi in [lo.checked_add(1), None] {
+                    let expected = sorted.iter().filter(|t| {
+                        let other = key(t);
+                        other[..len] == *head
+                            && other[len] >= lo
+                            && hi.is_none_or(|r| other[len] < r)
+                    });
+                    let mut got = Vec::new();
+                    index.visit(order, head, lo, hi, &mut w, &mut |r| {
+                        got.push(r);
+                        true
+                    });
+                    assert!(got.iter().eq(expected));
+                }
+            }
+            assert_eq!(index.count(order, &keys, &mut w), 1);
+        }
+    }
+}
+
+#[test]
+fn partial_primary_ties() {
+    for source in [
+        vec![[0, 0, 2], [1, 0, 0], [2, 1, 1]],
+        vec![[0, 0, 2], [0, 1, 0], [1, 2, 1]],
+        vec![[0, 2, 0], [1, 0, 0], [2, 1, 1]],
+    ] {
+        for mode in [LEAD, Policy::Leading(Encoding::Optimal)] {
+            slice_cases(&source, mode);
+        }
+    }
+    for k in 1..=21 {
+        let repeated: Vec<_> = (0..k)
+            .flat_map(|i| {
+                [
+                    [3 * i, 2 * i, 3 * i + 2],
+                    [3 * i + 1, 2 * i, 3 * i],
+                    [3 * i + 2, 2 * i + 1, 3 * i + 1],
+                ]
+            })
+            .collect();
+        let original = all_orders(&repeated, Policy::Greedy);
+        let relaxed = all_orders(&repeated, LEAD);
+        let blocks = |v: &Relation| v.directory().page(0, &mut Work::default()).starts().count();
+        assert_eq!(blocks(&original), k as usize + 1);
+        assert_eq!(blocks(&relaxed), 1);
+        let mut illegal = relaxed.data;
+        *illegal.last_mut().unwrap() = b'2';
+        assert!(Relation::open(&illegal).is_err());
+    }
+    for m in 2u64..=32 {
+        let n = 2 * m;
+        let inside: Vec<_> = (0..n)
+            .map(|s| {
+                [
+                    s,
+                    u64::from(s >= m),
+                    if s < m { 2 * s } else { 2 * (n - 1 - s) + 1 },
+                ]
+            })
+            .collect();
+        slice_cases(&inside, LEAD);
+        let index = Relation::construct(&inside, LEAD).0;
+        assert_eq!(
+            index
+                .directory()
+                .page(0, &mut Work::default())
+                .starts()
+                .count(),
+            1
+        );
+    }
+}
+
+#[test]
+fn crossing_multiple_groups() {
+    let mut state = 0x4524bd661012ea4du64;
+    let mut draw = || {
+        state = state.wrapping_mul(0x4f60bf39dbadd7c7).wrapping_add(711);
+        state >> 48
+    };
+    for _ in 0..8 {
+        let rows: Vec<_> = (0..287)
+            .map(|_| {
+                [
+                    draw() % 13,
+                    (draw() % 8) << 59,
+                    ((draw() % 6) << 60) + (draw() % 3),
+                ]
+            })
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        slice_cases(&rows, Policy::Leading(Encoding::Optimal));
     }
 }

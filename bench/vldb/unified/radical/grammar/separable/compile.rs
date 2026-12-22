@@ -34,14 +34,14 @@ impl Window {
         (0..3).all(|i| self.low[i] <= value[i] as i128 && value[i] as i128 <= self.high[i])
     }
 
-    fn adding(mut self, e: Extrema, signs: [i8; 3]) -> Self {
-        let mixed = signs.contains(&-1);
+    fn adding(mut self, e: Extrema, signs: [i8; 3], leading: bool) -> Self {
+        let mixed = !leading && signs.contains(&-1);
         for (i, sign) in signs.into_iter().enumerate() {
             if sign >= 0 {
                 let open = mixed && sign > 0;
                 self.low[i] = self.low[i].max(e.high[i] as i128 + i128::from(open));
             }
-            if mixed && sign <= 0 {
+            if sign < 0 || mixed && sign == 0 {
                 self.high[i] = self.high[i].min(e.low[i] as i128 - i128::from(sign < 0));
             }
         }
@@ -136,7 +136,7 @@ impl Forest {
         let limit = match mode {
             Policy::Points => 1,
             Policy::Pairs => 2,
-            Policy::Greedy | Policy::Projected(_) => PAGE,
+            Policy::Greedy | Policy::Projected(_) | Policy::Leading(_) => PAGE,
         };
         let mut result = Self {
             roots: 0,
@@ -159,7 +159,7 @@ impl Forest {
                         break;
                     }
                     if !Window::ALL
-                        .adding(nodes[prior.id].extent, signs)
+                        .adding(nodes[prior.id].extent, signs, mode.leading())
                         .accepts(next)
                     {
                         possible = false;
@@ -169,7 +169,7 @@ impl Forest {
                 }
                 if possible {
                     let inherited = path.last().map_or(Window::ALL, |x| x.window);
-                    let window = inherited.adding(nodes[tree].extent, signs);
+                    let window = inherited.adding(nodes[tree].extent, signs, mode.leading());
                     debug_assert!(window.accepts(next));
                     path.push(Frame {
                         id: tree,
