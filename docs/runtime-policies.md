@@ -1,10 +1,13 @@
 # Spill policy selection and evidence map
 
 **Keep the released default for general workloads.** These experiments
-target blocking compatible-mapping joins on a narrow synthetic panel.
-They do not establish end-to-end HTTP or embedded latency, process RSS
-or representative completion rates. Every new switch is per query
-and opt-in. There is no change to the persistent database format.
+target blocking compatible-mapping joins. The [WDBench activation
+study](runtime-real.md) excludes this operator on all 2,658 originals.
+A separate diagnostic returned 96 verified original and 352 verified
+projected answers, plus 96 projected memory refusals. Every failure
+preceded a scratch write. No candidate added a completion. The synthetic
+panels below isolate implementation effects. Every new switch is per
+query and opt-in. There is no change to the persistent database format.
 
 For the next controlled comparison, use streaming with both reusable
 scratch rows, inline-aware runs and a gated retained index. Use staged
