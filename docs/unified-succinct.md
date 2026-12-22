@@ -6664,3 +6664,58 @@ and A80 reuses the existing word allocation. The original
 `8n + 38V(n)` object array cap and metadata allowance cover
 both paths. The width count assumes 31 object bits or fewer
 as required by the packed stream builder.
+
+### Independent tied and losing controls
+
+The A82 source `ac10ec34b36422870084f6e675951f28e6f5699a`
+is paired with `results/compose-a82`. The Python reference
+writer reconstructs the entire modified section from explicit
+high packets, bitmaps and stable low-digit partitions. It
+prices the high prefix from the leftmost interval and
+reconstructs using the weighted best interval. All eight
+earlier graphs retain their A80 control digests. Three new
+synthetics use `(x mod a, 0, x)` for `0 ≤ x < 65·256`, with
+`a=65,64,67` for aligned, binary and drift. The fixed object
+alphabet has 256 complete 65-label blocks. The aligned
+schedule makes all high projections split to both children.
+
+| Graph | A80 priced B | Forced A82 B | A82 selected B | A80 reads | Forced A82 reads |
+|---|---:|---:|---:|---:|---:|
+| Aligned | 16,280 | 16,696 | 16,280 | 9,618,432 | 2,036,096 |
+| Binary | 14,976 | 16,688 | 14,976 | 8,282,848 | 2,968,424 |
+| Drift | 16,400 | 17,976 | 16,400 | 9,673,056 | 3,368,808 |
+| Ontology | 174,216 | 174,808 | 174,216 | 9,145,136 | 9,528,432 |
+| Citations | 598,680 | 596,464 | 596,464 | 55,809,464 | 87,327,296 |
+| Dense | 3,864 | 38,608 | 3,864 | 2,043,136 | 1,507,136 |
+
+Reads count the full PSO seeded/refund traversal with A81
+carry and the earlier predicate controls. These are nominal
+encoded accesses. The 44 builds give 9,576 checked visits
+after identical-image reuse. Across 210 dependent seeded/refund
+stops, forced projection wins 84, ties 32 and loses 94. With
+the strict space decision, 189 stops tie and 21 lose. The only
+strict space selection is citations, where a 2,216-byte saving
+costs 56.47% more nominal PSO reads. Both the extra work and
+the missing wins on aligned synthetic data count against the
+byte-only admission policy.
+
+On citations the high cut at seven leaves seven ordinary
+suffix planes and a clipped terminal. The scalar full-order
+control spends 204,522,456 versus 189,608,392 bytes. The
+retained packet count falls from 307,517 to 245,794 edges,
+with seven refused plans versus six. The scalar floor
+credits only 112 bytes per object, far below the observed
+cost on these projected rows. On aligned data every projected
+packet already has one label, yet the forced layout still
+pays for an entire packet boundary vector. These are separate
+opportunities in query scheduling and representation.
+
+```sh
+for g in aligned binary drift ontology citations thin pairs skew dense tiny power
+do
+  python3 -B compose_check.py --graph "$g" --builder "$TMP/stream" \
+    --driver "$TMP/prefix" --data "$DATA" --output "$TMP/compose"
+done
+python3 -B compose_check.py
+python3 -B -m unittest test_compose_check
+```
