@@ -14028,3 +14028,261 @@ do
     done
 done
 ```
+
+## Revision 56. Build both directions in the packed output
+
+Revision 55 changes only queries.
+Its million-row constructor still
+peaks at 89,915,392 process bytes
+for a 3,650,916-byte image. This
+experiment asks whether **the final
+compressed directories themselves**
+can place occurrences and reverse
+references during construction.
+
+```text
+Before
+  SPO → per-predicate (subject, object) vectors
+      → sorted column labels and searched rank pairs
+      → profile, chains, count arrays and unpacked tags
+      → packed image
+
+After
+  SPO census → support bounds → per-predicate integer keys
+  SPO ranks  → packed subject gaps       │
+                sorted (object, rank) ←─┘
+                  ├─ consecutive ranks → all width costs
+                  ├─ segment counts → final two packed directories
+                  └─ replay segments → advance both directories
+                                     → planes, targets and inverse tags
+                                       in their final locations
+```
+
+The image and row order are identical
+for the same band policy. The new
+[constructor](../bench/vldb/unified/adaptive/streamed/direct.rs)
+is opt-in, takes a borrowed ascending
+SPO slice and collapses equal rows.
+It rejects descents, more than
+2^32−1 input positions, widths above
+10 and policies other than Anchors
+or Bands. Empty input is valid.
+The streaming and external builders
+are unchanged. This algorithm still
+requires the input to be in memory.
+
+Vertical partitioning appears in
+[TripleBit](https://istc-cc.cmu.edu/publications/papers/2013/p517-yuan.pdf#page=3).
+[Quesadilla](https://willowahrens.net/assets/documents/mueller_sparse_2020-1.pdf#page=1)
+uses input order to reduce partial
+sorts, while [TACO](https://compilers.stanford.edu/publications/taco-formats.pdf#page=12)
+separates coordinate insertion from
+appending. Histogram, prefix sum and
+scatter are established [sparse matrix
+transpose](https://synergy.cs.vt.edu/pubs/papers/wang-transposition-ics16.pdf#page=3)
+steps. Even reusing the destination
+pointers as counters has a direct
+precedent in [SciPy's CSR conversion](https://github.com/scipy/scipy/blob/main/scipy/sparse/sparsetools/csr.h#L408-L449).
+The narrower question here is whether
+*two differently sized, gap-compressed
+prefixes* can do this together at their
+final field widths. The algorithm below
+shares their single first-segment flag
+and ends with both fields already in
+the persisted form.
+
+### Sorting and choosing a band width
+
+A first pass counts distinct triples
+and subject ranks per predicate and
+records endpoint extrema. For a
+predicate with R distinct subjects,
+let r = ceil(log2 R), and let a and z
+be its smallest and largest object
+IDs. A second pass assigns subject
+ranks x in order. The first appearance
+of x writes the final subject gap
+s − first − x. Because each predicate
+subsequence is already in SO order,
+the rank increments precisely when
+the subject changes.
+
+For each distinct edge form the
+[integer key](../bench/vldb/unified/adaptive/streamed/direct/slots.rs)
+
+```text
+((object − a) << r) | x
+```
+
+when r + bit_length(z−a) ≤ 64. Ordering
+these keys by value orders (object, x)
+lexicographically. Every key is unique.
+Fit takes the first sufficient width
+among 16, 32 and 64. Wide always
+uses 64 bits where sufficient. For a
+larger span, both store the source
+ordinal above the 32-bit subject rank,
+sorting by the referenced object and
+then the rank. Ordinal forces that
+indirection even when a smaller key
+would work. All three perform a local
+unstable sort for each predicate.
+
+A [single pass](../bench/vldb/unified/adaptive/bands/assembly.rs)
+over the ordered keys counts C objects
+and computes the segment count T for
+each candidate width b. The first rank
+of an object always opens a segment.
+For consecutive distinct ranks x and y
+of that object, the boundary remains
+exactly for b ≤ floor(log2(x XOR y)).
+A reverse prefix sum over the eleven
+buckets gives the counts for all
+widths. These are the same consecutive
+ranks encountered in source order by
+the original per-object table. Thus
+the existing price function and tie
+rule choose the identical width.
+Fixed b bypasses that choice.
+
+### One shared bit for two prefixes
+
+Write n for predicate edges and
+G = ceil(R / 2^b) for occupied subject
+bands. Let aᵢ count occurrences in
+band i and tᵢ count its distinct objects.
+Band ranks come from occupied subjects,
+so aᵢ ≥ tᵢ ≥ 1. The two final directories
+store inclusive excesses
+
+```text
+Aᵢ = sum over j ≤ i of (aⱼ − 1)
+Dᵢ = sum over j ≤ i of (tⱼ − 1).
+```
+
+Their respective widths are
+bit_length(n−G) and bit_length(T−G).
+Each may independently be zero.
+The [builder](../bench/vldb/unified/adaptive/bands/assembly/place.rs)
+initializes both to zero, with one
+additional zero bit per band.
+
+An occupied (object, band i) segment
+of length m increments the two fields
+by (m−1+h, h), where h is the previous
+seen bit for i. Set that bit. The first
+segment contributes m−1 occurrences
+and zero targets. Every later segment
+contributes m and one target. Thus a
+complete pass leaves local excesses
+(aᵢ−1, tᵢ−1). Convert these in place to
+*exclusive* prefix sums, using constant
+temporary state, then clear the bits.
+
+Replay exactly the same segments and
+increments. With u and v the newly
+updated fields for i, assign
+
+```text
+occurrence slots   [i+1+u−m, i+1+u)
+target slot        i+v.
+```
+
+For the first segment u equals the
+preceding bands' excess plus m−1.
+Its start is therefore the total
+preceding occurrence count. Likewise
+the first target slot is the number
+of preceding targets. Subsequent
+updates advance the right ends by
+m and one. This proves disjointness
+and complete coverage even as bands
+interleave. At completion the fields
+are exactly Aᵢ and Dᵢ. During counting
+they never exceed the final totals.
+During replay they are prefixes plus
+a partial local excess, again bounded
+by those totals. All intermediate
+values fit the [packed fields](../bench/vldb/unified/adaptive/packed/draft.rs)
+without widening or relocating them.
+
+Within a band, segments arrive in
+object order and members in subject
+rank order. Write the target rank and
+vertical planes at the assigned slots.
+In object order, append the object gap
+and its inverse segment count prefix.
+For each segment write its band and
+low start bits directly to the next
+[inverse tag](../bench/vldb/unified/adaptive/bands/inverse.rs).
+The sample at a physical block end
+is assigned by the unique segment
+containing that slot. Terminal bits
+and their prefix counts follow the
+[same stream order](../bench/vldb/unified/adaptive/bands/stream.rs).
+This proves byte equality for both
+anchor and plain images, including
+the framing and empty-width columns.
+
+### Costs and controls
+
+For M input positions, N distinct
+triples, K predicates and nₚ edges
+per predicate, two ordered map passes
+take O(M log(K+1)) time. Local sorts
+take O(sum nₚ log(nₚ+1)). Subsequent
+work is linear in N for bounded b
+plus the small width price search per
+predicate. Indirect comparisons can
+make two unrelated reads of the raw
+source per comparison. Integer keys
+avoid those reads after formation.
+Direct packed increments require
+one or two words per nonzero-width
+field and can cause scattered writes.
+The cost model counts actual key
+capacities and the seen arrays. It
+makes no assumption of cache hits.
+
+For key width wₚ in bytes, slot space
+is S = sum wₚ nₚ, bounded by 8N.
+Source positions still occupy 24M
+bytes. Subject gap arrays already
+belong to the final image. While
+constructing p in increasing predicate
+order the explicit staging capacity is
+
+```text
+sum over j ≥ p of wⱼ nⱼ  +  8 ceil(Gₚ / 64).
+```
+
+The maximum may occur after the first
+predicate. Completed slot vectors are
+dropped before the next one starts.
+The formula excludes the O(K) map and
+part descriptors, the immutable input,
+the final image in memory, sort stack
+and allocator overhead. A large K can
+overwhelm the slot savings. Timed worker
+RSS includes all of them, loading and
+serialization. No constructor opens a
+scratch file. The driver retains one
+reference plus the candidate during
+each bytewise comparison.
+
+The [comparison](../bench/vldb/unified/adaptive/assemble_panel.py)
+runs Current, Ordinal, Wide, Fit, then
+the same arms in reverse. Every arm
+uses a fresh one-worker process on
+the same input. It checks the files
+byte for byte, records SHA-256, and
+independently counts the supports,
+segments, staging widths and peaks from
+the raw source and stored band widths.
+The [small checks](../bench/vldb/unified/adaptive/streamed/direct/tests.rs)
+cover duplicate input, all 512 subsets
+of a three-by-three relation, all
+candidate band widths and both storage
+policies. They reopen the images and
+verify all six enumerations, including
+maximal IDs and indirect sort keys.

@@ -1,6 +1,8 @@
 //! Consume a strictly ascending SPO source in bounded windows. Each
 //! window contributes disjoint source-ordered predicate fragments.
 //! Only the compressed output survives a window. No scratch is used.
+mod direct;
+pub(crate) use direct::{BuildBill, SortPlan};
 mod projection;
 use super::{Part, Policy, Relation};
 use crate::contract::{Triple, Work};

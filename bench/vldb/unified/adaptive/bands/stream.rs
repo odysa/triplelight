@@ -4,7 +4,7 @@
 //! exactly through the end of its own target, even across chunks.
 use super::super::{
     image::{guard, Field, Input, Sink},
-    packed::{lower, Packed},
+    packed::{lower, Draft, Packed},
 };
 use super::pruning::Mask;
 use super::selector::{Circuit, Projection};
@@ -34,6 +34,22 @@ impl Writer {
             if row >> bit & 1 != 0 {
                 self.data[base + 1 + bit] |= mask;
             }
+        }
+    }
+
+    /// The symbolic pass has already counted all terminal bits.
+    pub(super) fn finish_known(self, terminals: usize) -> Stream {
+        let mut ends = Draft::blank(self.data.len() / (self.bits + 1), terminals as u64);
+        let mut sum = 0u64;
+        for (i, words) in self.data.chunks_exact(self.bits + 1).enumerate() {
+            sum += u64::from(words[0].count_ones());
+            ends.put(i, sum);
+        }
+        debug_assert_eq!(sum, terminals as u64);
+        Stream {
+            bits: self.bits,
+            data: self.data,
+            ends: ends.finish(),
         }
     }
 
