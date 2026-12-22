@@ -1,6 +1,7 @@
 //! An opt-in anchored chain over a whole SELECT. Each cut carries
 //! exact prefix multiplicities. Only the terminal atom emits bindings.
 //! No candidate rows escape on a resource refusal.
+mod contacts;
 mod plan;
 #[cfg(test)]
 mod tests;
@@ -11,9 +12,10 @@ use super::Scope;
 use crate::limits::chain::{Attempt, Charge};
 use crate::storage::{Probe, StorageError};
 use crate::{ChainMode, ChainOutcome, IdSolutions, Options, storage_failure};
+use contacts::Contacts;
 use plan::{Columns, Link, Plan, Step};
 use triplelight_rdf::Term;
-use wave::{Contacts, Wave};
+use wave::Wave;
 
 type Trial<T> = Result<T, ChainOutcome>;
 
@@ -150,7 +152,8 @@ impl Stage<'_, '_> {
             })?;
         }
         self.wave.seal(&mut contacts, meter)?;
-        for (&Seed(id, _), (slot, bits)) in seeds.iter().zip(contacts.masks()) {
+        for (&Seed(id, _), slot) in seeds.iter().zip(contacts.slots()) {
+            let bits = self.wave.sent(slot);
             self.reduce_bits(seeds, id, slot, bits, meter)?;
         }
         Ok(())
@@ -169,10 +172,7 @@ impl Stage<'_, '_> {
             self.wave.arrive(seed.0, 1 << i, meter)?;
         }
         if seeds.len() > 1
-            && matches!(
-                meter.mode(),
-                ChainMode::ClosedFifo | ChainMode::ClosedLayered | ChainMode::PaidFifo
-            )
+            && meter.mode().contacts()
             && let Some(p) = predicate
         {
             self.seed_layer(seeds, index, p, meter)?;

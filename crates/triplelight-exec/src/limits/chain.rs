@@ -22,6 +22,24 @@ pub enum ChainMode {
     ClosedLayered,
     /// Decide whether to close the sources after their first FIFO scans.
     PaidFifo,
+    /// When closure wins, pivot only on reactivated sources.
+    PaidHeads,
+    /// Instead close the return relation and apply its columns.
+    PaidReturns,
+    /// Price both sparse matrices before choosing one.
+    PaidPivots,
+}
+
+impl ChainMode {
+    pub(crate) fn sparse(self) -> bool {
+        matches!(self, Self::PaidHeads | Self::PaidReturns | Self::PaidPivots)
+    }
+    pub(crate) fn paid(self) -> bool {
+        self == Self::PaidFifo || self.sparse()
+    }
+    pub(crate) fn contacts(self) -> bool {
+        matches!(self, Self::ClosedFifo | Self::ClosedLayered) || self.paid()
+    }
 }
 
 /// Last admitted chain attempt. Errors and cancellation abort the query.
@@ -38,7 +56,7 @@ pub enum ChainOutcome {
 }
 
 /// Logical activity for the experiment only. Work counts the sum of
-/// the thirteen following fields. Hash initialization is charged per block
+/// the fourteen following fields. Hash initialization is charged per block
 /// of at most 64 slots. Staged rows are discarded unless complete.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -62,9 +80,14 @@ pub struct ChainReport {
     /// Unit-cost decisions to keep ordinary FIFO or to close the sources.
     pub raw_choices: u64,
     pub closed_choices: u64,
+    /// Matrix selection decisions and paid incidence observations.
+    pub price_work: u64,
     /// Distinct source bits sent back to a popped source, summed over
     /// decisions. An observation only, excluded from the work sum.
     pub returned: u64,
+    /// Selected sparse matrices. These observations have no extra unit.
+    pub head_matrices: u64,
+    pub return_matrices: u64,
 }
 
 #[derive(Debug)]
@@ -129,6 +152,9 @@ impl MemoryBudget {
                 raw_choices: 0,
                 closed_choices: 0,
                 returned: 0,
+                price_work: 0,
+                head_matrices: 0,
+                return_matrices: 0,
             },
         })
     }
@@ -146,6 +172,7 @@ pub(crate) enum Charge {
     Row,
     SeedTest,
     Alias,
+    Price,
     Choose { bits: u32, close: bool },
 }
 
@@ -158,6 +185,15 @@ pub(crate) struct Attempt<'a> {
 impl Attempt<'_> {
     pub(crate) fn mode(&self) -> ChainMode {
         self.policy.mode
+    }
+
+    pub(crate) fn record_matrix(&mut self, heads: bool) {
+        // At most one such observation per paid closure decision.
+        if heads {
+            self.report.head_matrices += 1;
+        } else {
+            self.report.return_matrices += 1;
+        }
     }
 
     pub(crate) fn charge(&mut self, kind: Charge) -> Result<(), ChainOutcome> {
@@ -183,6 +219,7 @@ impl Attempt<'_> {
             Charge::Row => &mut report.rows,
             Charge::SeedTest => &mut report.seed_tests,
             Charge::Alias => &mut report.alias_work,
+            Charge::Price => &mut report.price_work,
             Charge::Choose { bits, close } => {
                 // These bits already paid a separate Seed unit per batch.
                 report.returned += u64::from(bits);
