@@ -36,7 +36,7 @@ class Split(unittest.TestCase):
                     # This and the independent Rust unit both charge an
                     # arbitrary partition of the child mass. At depth d,
                     # only d-1 pending siblings can precede a binary split.
-                    children = max(size(m,l)+size(m,mass-l) for l in range(mass+1))
+                    children = max(size(m, left) + size(m, mass - left) for left in range(mass + 1))
                     self.assertLessEqual(pending[n-mass]+size(m,mass)+children,upper)
                 pending = [max(pending[k-j]+size(m,j) for j in range(k+1)) for k in range(n+1)]
 
