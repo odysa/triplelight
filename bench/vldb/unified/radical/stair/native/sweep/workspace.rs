@@ -4,6 +4,11 @@
 use super::{invalid, Points, Sweep, Work};
 use std::{io, ops::Range};
 
+pub(super) enum Labels {
+    Consecutive(Range<usize>),
+    Stored(usize),
+}
+
 pub(super) struct Workspace {
     words: Vec<u64>,
     loads: u64,
@@ -35,8 +40,11 @@ impl Workspace {
         bill.stores = self.stores;
         bill.comparisons = self.comparisons;
     }
+    pub fn capacity(&self) -> usize {
+        self.words.len() / 2
+    }
     pub fn fits(&self, runs: usize) -> bool {
-        2 * runs <= self.words.len()
+        runs <= self.capacity()
     }
     fn load(&mut self, i: usize) -> u64 {
         self.loads += 1;
@@ -52,9 +60,14 @@ impl Workspace {
     pub fn stage(&mut self, k: usize, slots: Range<usize>) {
         self.put(2 * k + 1, pair(slots.start, slots.end));
     }
+    pub fn stage_opposite(&mut self, k: usize, y: usize, slots: Range<usize>) {
+        self.put(2 * k, y as u64);
+        self.stage(k, slots);
+    }
     fn less(&mut self, a: usize, b: usize) -> bool {
         self.comparisons += 1;
-        self.load(2 * a) < self.load(2 * b)
+        let (x, y) = (self.load(2 * a), self.load(2 * b));
+        x < y || (x == y && self.load(2 * a + 1) < self.load(2 * b + 1))
     }
     fn swap(&mut self, a: usize, b: usize) {
         self.loads += 4;
@@ -81,12 +94,19 @@ impl Workspace {
     pub fn merge(
         &mut self,
         points: &Points,
-        labels: Range<usize>,
+        labels: Labels,
         w: &mut Work,
         mut emit: impl FnMut(usize, usize, &mut Work) -> io::Result<()>,
     ) -> io::Result<()> {
-        let mut n = labels.len();
-        for (k, y) in labels.enumerate() {
+        let mut n = match &labels {
+            Labels::Consecutive(ids) => ids.len(),
+            Labels::Stored(len) => *len,
+        };
+        for k in 0..n {
+            let y = match &labels {
+                Labels::Consecutive(ids) => ids.start + k,
+                Labels::Stored(_) => self.load(2 * k) as usize,
+            };
             let (start, end) = unpack(self.load(2 * k + 1));
             let i = points.local(start, w);
             self.put(2 * k, pair(i, y));
@@ -114,24 +134,60 @@ impl Workspace {
         Ok(())
     }
 
-    /// No per-subject table. Distinct posting slots map to distinct
-    /// local slots. Iterate set bits in ascending local order.
-    pub fn scatter(
+    /// A small subject sorts pairs of (object,PO label). For a fixed
+    /// object, label order is predicate order. The object is a full ID.
+    pub fn order(
+        &mut self,
+        slots: Range<usize>,
+        w: &mut Work,
+        mut key: impl FnMut(usize, &mut Work) -> (u64, usize),
+        mut emit: impl FnMut(u64, usize, &mut Work) -> io::Result<()>,
+    ) -> io::Result<()> {
+        let n = slots.len();
+        for (k, i) in slots.enumerate() {
+            let (object, y) = key(i, w);
+            self.put(2 * k, object);
+            self.put(2 * k + 1, y as u64);
+        }
+        for k in (0..n / 2).rev() {
+            self.sift(k, n);
+        }
+        for end in (0..n).rev() {
+            emit(self.load(0), self.load(1) as usize, w)?;
+            if end != 0 {
+                self.swap(0, end);
+                self.sift(0, end);
+            }
+        }
+        Ok(())
+    }
+
+    pub fn clear(&mut self, n: usize) -> io::Result<()> {
+        let need = n.div_ceil(64);
+        if need > self.words.len() {
+            return Err(invalid());
+        }
+        self.words[..need].fill(0);
+        self.stores += need as u64;
+        Ok(())
+    }
+    pub fn mark(&mut self, i: usize) {
+        let marked = self.load(i / 64);
+        self.put(i / 64, marked | (1 << (i % 64)));
+    }
+    pub fn contains(&mut self, i: usize) -> bool {
+        self.load(i / 64) & (1 << (i % 64)) != 0
+    }
+    /// Distinct posting slots map to distinct local slots. Recover
+    /// the label of each set bit in ascending local order.
+    pub fn drain(
         &mut self,
         points: &Points,
-        slots: Range<usize>,
         w: &mut Work,
         mut emit: impl FnMut(usize, usize, &mut Work) -> io::Result<()>,
     ) -> io::Result<()> {
         if self.words.len() != points.len().div_ceil(64) {
             return Err(invalid());
-        }
-        self.words.fill(0);
-        self.stores += self.words.len() as u64;
-        for j in slots {
-            let i = points.local(j, w);
-            let marked = self.load(i / 64);
-            self.put(i / 64, marked | (1 << (i % 64)));
         }
         for k in 0..self.words.len() {
             let mut bits = self.load(k);

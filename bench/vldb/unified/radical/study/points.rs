@@ -27,7 +27,7 @@ fn usage() -> io::Error {
     invalid(concat!(
         "plan N S P | native|pair SPO POS IMAGE N S P VECTORS DISK | ",
         "gate|open IMAGE N S P VECTORS | ",
-        "[native-]spo|sop|pso|pso-sweep|pos|osp|ops IMAGE N S P VECTORS SOURCE"
+        "[native-]spo|sop[-sweep]|pso[-sweep]|pos|osp[-sweep]|ops IMAGE N S P VECTORS SOURCE"
     ))
 }
 fn number<T: std::str::FromStr>(text: &str) -> io::Result<T> {
@@ -88,9 +88,12 @@ fn scan_order(mode: &str) -> io::Result<Option<Order>> {
         return Ok(None);
     }
     let name = mode.strip_prefix("native-").unwrap_or(mode);
-    if name == "pso-sweep" {
-        return Ok(Some([1, 0, 2]));
-    }
+    let name = match name {
+        "sop-sweep" => "sop",
+        "pso-sweep" => "pso",
+        "osp-sweep" => "osp",
+        _ => name,
+    };
     let i = NAMES.iter().position(|&t| t == name).ok_or_else(usage)?;
     Ok(Some(ORDERS[i]))
 }
@@ -107,7 +110,7 @@ fn read(mode: &str, args: &[String]) -> io::Result<()> {
     let file = File::open(path)?;
     let bytes = file.metadata()?.len();
     report(plan, bytes)?;
-    let sweep = matches!(mode, "native-pso-sweep" | "pso-sweep");
+    let sweep = mode.ends_with("-sweep");
     if plan.read_limit(bytes, if sweep { None } else { order })? > vectors {
         return Err(invalid("insufficient read allowance"));
     }
@@ -128,7 +131,7 @@ fn read(mode: &str, args: &[String]) -> io::Result<()> {
         };
         let mut source = Source::open(&rest[0], layout)?;
         let work = if sweep {
-            let (work, b) = source.sweep(&db)?;
+            let (work, b) = source.sweep(&db, key)?;
             println!("sweep_vectors={} scratch={} loads={} stores={} comparisons={} staged={} peak_runs={}",plan.read_limit(bytes,None)?,b.scratch,b.loads,b.stores,b.comparisons,b.staged,b.peak_runs);
             println!("inline_keys={} inline_rows={} local_rows={} heap_keys={} heap_rows={} bitmap_keys={} bitmap_rows={}",b.inline_keys,b.inline_rows,b.local_rows,b.heap_keys,b.heap_rows,b.bitmap_keys,b.bitmap_rows);
             work

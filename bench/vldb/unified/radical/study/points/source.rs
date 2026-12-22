@@ -35,8 +35,8 @@ impl Source {
     pub fn compare(&mut self, db: &PointIndex, order: Order) -> io::Result<Work> {
         self.verify(order, |sink| db.scan(order, sink))
     }
-    pub fn sweep(&mut self, db: &PointIndex) -> io::Result<(Work, Sweep)> {
-        self.verify([1, 0, 2], |sink| db.sweep_pso(sink))
+    pub fn sweep(&mut self, db: &PointIndex, order: Order) -> io::Result<(Work, Sweep)> {
+        self.verify(order, |sink| db.sweep(order, sink))
     }
     fn verify<T>(
         &mut self,

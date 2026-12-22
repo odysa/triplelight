@@ -8,6 +8,101 @@ use crate::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+fn dual(db: &PointIndex, rows: &[Triple], p: usize) {
+    let n = rows.len();
+    let words = n.div_ceil(64);
+    let k = words / 2;
+    let mut subs = BTreeMap::<u64, usize>::new();
+    let mut objects = BTreeMap::<u64, (BTreeSet<u64>, usize)>::new();
+    for &[s, p, o] in rows {
+        *subs.entry(s).or_default() += 1;
+        let group = objects.entry(o).or_default();
+        group.0.insert(p);
+        group.1 += 1;
+    }
+    let d: usize = objects.values().map(|x| x.0.len()).sum();
+    for order in [[0, 2, 1], [2, 0, 1]] {
+        let mut expected = rows.to_vec();
+        expected.sort_unstable_by_key(|r| order.map(|i| r[i]));
+        let mut next = expected.iter();
+        let (work, b) = db
+            .sweep(order, |row| {
+                assert_eq!(next.next(), Some(&row));
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(next.next(), None);
+        assert_eq!(work.decoded, n as u64);
+        assert!(b.scratch <= 8 * words);
+        assert_eq!(work.sorted, b.bitmap_rows + b.heap_rows);
+        assert_eq!(work.buffered, work.sorted + b.staged);
+        assert!(b.bitmap_keys < 128);
+        if n > 0 {
+            let mut stop = 0;
+            assert!(db
+                .sweep(order, |row| {
+                    assert_eq!(expected[stop], row);
+                    stop += 1;
+                    if stop == n / 2 + 1 {
+                        Err(io::Error::other("stop"))
+                    } else {
+                        Ok(())
+                    }
+                })
+                .is_err());
+            assert_eq!(stop, n / 2 + 1);
+        }
+        if p <= 1 || objects.len() <= 1 || subs.len() <= 1 {
+            assert_eq!(b.scratch, 0);
+            assert_eq!(b.local_rows, n as u64);
+            continue;
+        }
+        let is_row = order[0] == 0;
+        let groups: Vec<_> = if is_row {
+            subs.values().map(|&n| (n, n)).collect()
+        } else {
+            objects.values().map(|(keys, n)| (keys.len(), *n)).collect()
+        };
+        let (mut staged, mut max) = (0, 0);
+        let mut counts = [[0u64; 2]; 3];
+        for (degree, edges) in groups {
+            let id = if degree == 1 {
+                0
+            } else if degree <= k {
+                1
+            } else {
+                2
+            };
+            counts[id][0] += 1;
+            counts[id][1] += edges as u64;
+            if id == 1 {
+                max = max.max(degree);
+                if !is_row {
+                    staged += degree;
+                }
+            }
+        }
+        assert_eq!(b.scratch, 8 * words.min(2 * if is_row { d } else { p }));
+        assert_eq!(b.staged, staged as u64);
+        assert_eq!(b.peak_runs, max);
+        assert_eq!(b.local_rows, 0);
+        assert_eq!([b.inline_keys, b.inline_rows], counts[0]);
+        assert_eq!([b.heap_keys, b.heap_rows], counts[1]);
+        assert_eq!([b.bitmap_keys, b.bitmap_rows], counts[2]);
+        if b.heap_rows == 0 {
+            let scan = if is_row { d } else { words };
+            let clear = if is_row { d.div_ceil(64) } else { words };
+            assert_eq!(b.loads, b.bitmap_rows + b.bitmap_keys * scan as u64);
+            assert_eq!(
+                b.stores,
+                (b.scratch / 8) as u64 + b.bitmap_rows + b.bitmap_keys * clear as u64
+            );
+            assert_eq!(b.comparisons, 0);
+        }
+    }
+    assert!(db.sweep([0, 0, 2], |_| Ok(())).is_err());
+}
+
 fn check(mut source: Vec<Triple>) -> (Work, Sweep) {
     source.sort_unstable();
     let mut raw = Vec::new();
@@ -28,6 +123,7 @@ fn check(mut source: Vec<Triple>) -> (Work, Sweep) {
     let bytes = raw.len() as u64;
     let charge = plan.read_limit(bytes, None).unwrap();
     let (db, _) = plan.open(&mut raw.as_slice(), bytes, charge).unwrap();
+    dual(&db, &source, keys.len());
     source.sort_unstable_by_key(|&[s, p, o]| [p, s, o]);
     let mut output = Vec::new();
     let (work, stats) = db
@@ -188,4 +284,30 @@ fn dense_trigger_is_sharp_for_whole_sweeps() {
     assert_eq!(c.heap_keys, 128);
     assert_eq!(c.heap_rows, n);
     assert_eq!(c.bitmap_keys, 0);
+}
+
+#[test]
+fn on_and_off_the_alternate_capacity_boundaries() {
+    for size in [127u64, 128] {
+        let n = 127 * 128;
+        check((0..n).map(|i| [i / size, i % size, u64::MAX - i]).collect());
+        check((0..n).map(|i| [u64::MAX - i, i % size, i / size]).collect());
+    }
+}
+
+#[test]
+fn heap_tie_resolutions_use_full_secondary_ids() {
+    for cap in [2, 3, 5, 127] {
+        let n = cap * 128 + 1;
+        let mut rows = Vec::new();
+        for i in 0..n {
+            let subject = i / cap;
+            let predicate = [0, u64::MAX, 1 << 63][(i % 3) as usize];
+            let object = u64::MAX - (i / 3) % ((cap + 2) / 3);
+            rows.push([subject, predicate, object]);
+        }
+        check(rows);
+    }
+    check((0..1025).map(|i| [i % 2, u64::MAX - i, 17]).collect());
+    check((0..1025).map(|i| [13, u64::MAX - i, i % 7]).collect());
 }

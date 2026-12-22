@@ -79,7 +79,9 @@ fn alias_sweep_matches_direct_and_canonical_sources() {
     for (mode, fields) in [("native-pso-sweep", ORDERS[2]), ("pso-sweep", ORDERS[0])] {
         assert_eq!(scan_order(mode).unwrap(), Some(ORDERS[2]));
         let mut data = bytes(&rows, fields);
-        let check = |data| Source::new(Box::new(Split(Cursor::new(data), 17)), fields).sweep(&db);
+        let check = |data| {
+            Source::new(Box::new(Split(Cursor::new(data), 17)), fields).sweep(&db, ORDERS[2])
+        };
         let (w, b) = check(data.clone()).unwrap();
         assert_eq!(w.decoded, 1301);
         assert!(b.scratch as u64 <= budget - n - (16 << 20));
@@ -88,5 +90,5 @@ fn alias_sweep_matches_direct_and_canonical_sources() {
         data.extend([0; 25]);
         assert!(check(data).is_err());
     }
-    assert!(scan_order("native-sop-sweep").is_err());
+    assert!(scan_order("native-pos-sweep").is_err());
 }
