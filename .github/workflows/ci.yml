@@ -175,6 +175,15 @@ jobs:
           python3 -B -m docs.vldb.rescore_full > "$RUNNER_TEMP/replay-completions.json"
           python3 -B -m docs.vldb.corpus_tables "$RUNNER_TEMP/replay-completions.json" | cmp - docs/vldb/corpus-tables.md
           python3 -B -m docs.vldb.directory_four_check
+      - name: Verify SPARQL product identities, typed controls and chronological debit
+        run: |
+          p=docs.vldb.injection
+          d=bench/results/wd-path-projections
+          sha256sum --quiet -c "$d/equations.SHA256SUMS"
+          python3 -B -m unittest "$p.test_factor_counts" "$p.test_product_probes" docs.vldb.output_limits.test_path_equalities
+          python3 -B -m unittest docs.vldb.anchors.test_bindings docs.vldb.anchors.test_scope docs.vldb.anchors.test_native
+          python3 -B -m "$p.factor_tiny" | cmp - "$d/equation-fixtures.json"
+          python3 -B -m "$p.product_receipts"
       - name: Check SPARQL binding scope, volatile evaluations and independent output bounds
         run: |
           for f in bench/results/wd-injection-bounds/SHA256SUMS bench/results/wd-injection-bounds/*/SHA256SUMS; do
