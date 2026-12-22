@@ -9,6 +9,7 @@ on:
       - "docs/vldb/*role*"
       - "bench/results/role-prefix-*/**"
       - "bench/results/role-recovery-*/**"
+      - "bench/results/unified-scale-01/**"
       - "bench/results/unified-orders/**"
       - "bench/results/unified-order-extend/**"
       - "bench/results/unified-bridge/**"
@@ -22,6 +23,7 @@ on:
       - "docs/vldb/*role*"
       - "bench/results/role-prefix-*/**"
       - "bench/results/role-recovery-*/**"
+      - "bench/results/unified-scale-01/**"
       - "bench/results/unified-orders/**"
       - "bench/results/unified-order-extend/**"
       - "bench/results/unified-bridge/**"
@@ -69,6 +71,7 @@ jobs:
           python3 -B -m unittest discover -s trial -p 'test_field.py'
           python3 -W error -B -m unittest discover -s trial -p 'test_*flow*.py'
           bash -n ../../results/unified-scale-01/wd2-field-vm
+          bash -n ../../results/unified-scale-01/wd2-field-receipts
           bash -n trial/scale_linux.sh
           for worker in order_feed succinct_replay; do
             rustc -Dwarnings --edition=2021 --test "trial/$worker.rs" -o "$RUNNER_TEMP/$worker-tests"
