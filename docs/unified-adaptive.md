@@ -15763,3 +15763,133 @@ and adds the scalar row in Cached1024
 and Cached4096. The first two chain
 variants use the array for every
 pending row.
+### Evidence
+
+The [replay](../bench/vldb/unified/adaptive/test_chains.py)
+checks 46 combinations of input, layout
+and budget. It covers 16,008 calls
+checked against sorted triples and
+32,016 separate timed calls. The 43
+previous combinations preserve the
+earlier image hashes and 4,988
+deterministic Combined and Owner1024
+records. The
+[citations case](../bench/vldb/unified/adaptive/evidence/chains-citations-anchors-v60.jsonl.gz)
+again needs no merge.
+
+In all 136 full scans that merge
+competing lanes, Cached1024 preserves
+Owner1024's heap count and reduces
+its dynamic table size. It adds 48
+fixed bytes relative to Owner1024
+on this build. Traffic falls in 103
+scans and rises in 33. There are
+126 scans with fewer pushes than
+Combined. Exactly 126 use the scalar
+row, including 92 in which it hosts
+every follower. Only 53 rebuild
+any row. Respecting natural order
+reduces traffic in 108 scans against
+forced replay. Adding the scalar
+row then reduces traffic in 126.
+Extending the window to 4,096
+removes further pushes in 56 and
+reduces traffic in none.
+
+Here are four endpoint-first full
+scans summed at the standard anchors
+and 16 MiB band budget. Space is the
+maximum dynamic table size in a
+single call. Traffic includes logical
+reads, band writes and queue writes.
+Owner and Cached abbreviate the
+1,024-wide variants.
+
+| Input | Owner B | Cached B | Combined traffic B | Owner traffic B | Cached traffic B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Skew](../bench/vldb/unified/adaptive/evidence/chains-skew-anchors-v60.jsonl.gz) | 211,848 | 9,312 | 194,316,220 | 296,241,940 | 194,477,900 |
+| [Mixture](../bench/vldb/unified/adaptive/evidence/chains-mixture-anchors-v60.jsonl.gz) | 11,392 | 8,344 | 523,176,020 | 562,234,054 | 574,732,244 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/chains-ontology-anchors-v60.jsonl.gz) | 9,384 | 8,336 | 41,286,340 | 52,145,746 | 50,041,540 |
+| [7,777 predicates](../bench/vldb/unified/adaptive/evidence/chains-many-anchors-v60.jsonl.gz) | 211,848 | 9,312 | 11,255,678 | 17,736,134 | 18,869,470 |
+| [16,385 predicates](../bench/vldb/unified/adaptive/evidence/chains-capacity-anchors-v60.jsonl.gz) | 443,528 | 10,416 | 23,715,390 | 37,355,382 | 39,718,414 |
+| [Large gaps](../bench/vldb/unified/adaptive/evidence/chains-distant-anchors-v60.jsonl.gz) | 11,384 | 8,344 | 17,559,378 | 17,604,914 | 17,594,786 |
+
+Skew illustrates the gain available
+from recognizing a serial dependency.
+All 886,652 followers avoid the heap
+and use the scalar row. Extra reads
+are zero. Initializing the arrays
+and charging four bytes per lane adds
+40,420 bytes of writes per order.
+Traffic for Replay1024, Chain1024
+and Cached1024 falls in turn from
+307,969,356 to 251,223,628 and
+194,477,900 bytes. At the other
+extreme, large gaps produce zero
+followers and still pay initialization.
+The mixture rebuilds 791,065 members,
+and even Cached1024 spends 12,498,190
+bytes more than Owner1024.
+
+The [unordered input](../bench/vldb/unified/adaptive/evidence/chains-unordered-anchors-v60.jsonl.gz)
+further separates storage and order.
+The scalar row receives all followers
+in SPO and SOP. Of 131,327 members
+per order, none require rebuilding
+in SPO and all require it in SOP.
+The [reverse input](../bench/vldb/unified/adaptive/evidence/chains-reverse-anchors-v60.jsonl.gz)
+rebuilds none across all four orders.
+The [crossing input](../bench/vldb/unified/adaptive/evidence/chains-crossing-anchors-v60.jsonl.gz)
+uses the scalar row for only 128
+of 32,896 followers despite rebuilding
+none. These are independent decisions.
+
+Time is a local diagnostic. The skew
+pair was 233.95 / 255.56 ms for
+Combined, 285.35 / 235.44 ms for
+Owner1024 and 284.84 / 210.64 ms
+for Cached1024. With 7,777 predicates
+the same three pairs were 33.19 /
+31.44, 21.41 / 21.04 and 24.06 /
+23.90 ms. The 256-byte fixed queue
+increase, preserved heap capacity
+and extra ordering work remain costs.
+No policy is selected for production.
+
+### Reproduction
+
+The source pin is
+`98d8a8b930f1004c8874a3db8f351c9c18bd1f32`.
+The macOS panel binary SHA-256 is
+`2bf419eff1a91fc144fe003f6a208e5711672a36808397cd4ffe16d481d67985`.
+Use the receipt revision for replay,
+the source pin for new measurements
+and the registered dumps of revision
+52. Each run keeps a 15 GiB reserve.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_chains.py
+for ledger in "$d"/evidence/chains-*-v60.jsonl.gz
+do
+    python3 -B "$d/chains_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel61"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+capture_chains() {
+    local label="$1" layout="$2" budget="$3" name file
+    shift 3
+    for name in "$@"
+    do
+        file="$new/chains-$name-$label-v60.jsonl"
+        nice -n 15 python3 -B "$d/chains_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --layout "$layout" --budget "$budget"
+        python3 -B "$d/chains_panel.py" "$file" --replay
+    done
+}
+capture_chains anchors anchors 16777216 mixture ontology citations dense shared disjoint ragged overflow extreme skew many capacity distant boundary apart stair weave stacks unordered reverse crossing
+capture_chains bands bands 16777216 ontology citations shared disjoint ragged
+capture_chains one one 16777216 citations dense shared ragged overflow
+capture_chains wide wide 16777216 citations dense shared ragged overflow apart stair weave stacks
+capture_chains zero anchors 0 citations shared ragged overflow many boundary
+```
