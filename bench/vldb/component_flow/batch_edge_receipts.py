@@ -29,14 +29,20 @@ def generate():
 
 def summarize(lines):
     source = json.loads((ROOT / "batch-cap-discrete.json").read_text())
-    pending = {tuple(key): Fraction(gap) for key, gap in source["open_bound_differences"]}
+    prove(source["cell_order"] == "h/k/d", "unexpected width key order")
+    pending = {
+        tuple(map(int, key.split("/"))): Fraction(gap)
+        for gap, keys in source["open_bound_differences"].items()
+        for key in keys
+    }
+    prove(len(pending) == source["status"]["open"], "width labels missing or duplicate")
     digest = hashlib.sha256()
     counts = Counter()
     shapes = Counter()
     results = Counter()
     scans = Counter()
     adverse = []
-    open_cells = []
+    open_cells = {}
     for line in lines:
         digest.update(line)
         arm, key, data = json.loads(line)
@@ -54,13 +60,13 @@ def summarize(lines):
                 results["new_equalities"] += 1
             else:
                 results["narrower" if new < old else "unchanged"] += 1
-                open_cells.append([key, str(new - lower)])
+                open_cells.setdefault(str(new - lower), []).append("/".join(map(str, key)))
             if predicted:
                 results["sufficient_condition"] += 1
             if "coupled" in direct:
                 regular = max(Fraction(direct[name]) for name in ("ordinary", "boundary"))
                 if Fraction(direct["coupled"]) > regular:
-                    adverse.append(key)
+                    adverse.append("/".join(map(str, key)))
         else:
             _, n, optimum, comparison, actual = data
             for cost in (optimum, comparison, actual):
@@ -78,6 +84,7 @@ def summarize(lines):
         records=counts,
         geometry=shapes,
         minimax=results,
+        cell_order="h/k/d",
         coupled_strict=adverse,
         open_bound_differences=open_cells,
         checks=scans,
