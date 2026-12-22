@@ -8,6 +8,8 @@ use triplelight::exec::{ComponentFlow, MemoryBudget, QueryErrorKind};
 use triplelight::storage::MemorySnapshot;
 
 fn setup(arm: &str, bytes: u64, vertices: usize, work: u64) -> MemoryBudget {
+    let window = arm.starts_with("window-");
+    let arm = arm.strip_prefix("window-").unwrap_or(arm);
     let b = MemoryBudget::new(bytes).with_accounting();
     let select = match arm {
         "off" => return b,
@@ -17,6 +19,11 @@ fn setup(arm: &str, bytes: u64, vertices: usize, work: u64) -> MemoryBudget {
             b.with_component_flow(vertices, work, 8, ComponentFlow::Aligned { width: 1 })
         }
         _ => panic!("unknown arm"),
+    };
+    let select = if window {
+        select.with_component_window()
+    } else {
+        select
     };
     if arm.starts_with("linear-") {
         select.with_component_linear_frontier()
@@ -54,6 +61,16 @@ fn counters(b: &MemoryBudget) -> (String, [u64; 15]) {
 #[test]
 #[ignore = "registered synthetic FIFO experiment"]
 fn registered() -> std::io::Result<()> {
+    capture(false)
+}
+
+#[test]
+#[ignore = "registered synthetic window diagnostic"]
+fn registered_window() -> std::io::Result<()> {
+    capture(true)
+}
+
+fn capture(windows: bool) -> std::io::Result<()> {
     let dir = PathBuf::from(std::env::var_os("WDBENCH_LINEAR_DIR").unwrap());
     let input = File::open(dir.join("matrix.tsv"))?;
     let mut out = BufWriter::new(File::create_new(dir.join("output.tsv"))?);
@@ -134,6 +151,12 @@ fn registered() -> std::io::Result<()> {
                 )?;
                 for v in guard.into_iter().chain(ledger) {
                     write!(out, "\t{v}")?;
+                }
+                if windows {
+                    let reads = b
+                        .component_report()
+                        .map_or([0, 0], |r| [r.window_reads, r.window_directory]);
+                    write!(out, "\t{}\t{}", reads[0], reads[1])?;
                 }
                 writeln!(out)?;
                 out.flush()?;

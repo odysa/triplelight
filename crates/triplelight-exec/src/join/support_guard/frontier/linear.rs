@@ -74,6 +74,14 @@ impl<'a> Segment<'a> {
         ))
     }
 
+    fn resident_len(&self) -> usize {
+        self.entries.len()
+    }
+
+    fn retained_id(&self, offset: usize) -> TermId {
+        self.entries[offset].entries_from_here().0
+    }
+
     fn resident(&self, i: usize) -> &Entry {
         &self.entries[i - self.start]
     }
@@ -234,6 +242,20 @@ impl<'a> Table<'a> {
         }
         self.prepend(bucket(id, self.len), added);
         meter.add_vertex()
+    }
+
+    pub(super) fn resident_len(&self, part: usize) -> Option<usize> {
+        self.parts[..self.used]
+            .get(part)?
+            .as_ref()
+            .map(Segment::resident_len)
+    }
+
+    pub(super) fn resident(&self, part: usize, offset: usize) -> TermId {
+        self.parts[part]
+            .as_ref()
+            .expect("retained segment")
+            .retained_id(offset)
     }
 
     pub(super) fn pop(&mut self) -> Option<TermId> {

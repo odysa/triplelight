@@ -23,6 +23,10 @@ fn parse_postings(rows: &str, max_rows: usize) -> Vec<Vec<usize>> {
 }
 
 fn configured(arm: &str, n: usize) -> MemoryBudget {
+    let window = arm.starts_with("window-");
+    let arm = arm.strip_prefix("window-").unwrap_or(arm);
+    let linear = arm.starts_with("linear-");
+    let arm = arm.strip_prefix("linear-").unwrap_or(arm);
     let b = MemoryBudget::new(32 << 20).with_accounting();
     let mode = match arm {
         "off" => return b,
@@ -41,7 +45,13 @@ fn configured(arm: &str, n: usize) -> MemoryBudget {
         "coin-max" => Mode::Calibrated { seed: u64::MAX },
         _ => panic!("unknown flow arm"),
     };
-    b.with_component_flow(n + 1, 1 << 22, n, mode)
+    let b = b.with_component_flow(n + 1, 1 << 22, n, mode);
+    let b = if linear {
+        b.with_component_linear_frontier()
+    } else {
+        b
+    };
+    if window { b.with_component_window() } else { b }
 }
 
 fn counters(b: &MemoryBudget) -> (String, [u64; 13]) {
@@ -71,6 +81,16 @@ fn counters(b: &MemoryBudget) -> (String, [u64; 13]) {
 #[test]
 #[ignore = "registered synthetic support diagnostic"]
 fn registered() -> std::io::Result<()> {
+    capture(false)
+}
+
+#[test]
+#[ignore = "registered synthetic window diagnostic"]
+fn registered_window() -> std::io::Result<()> {
+    capture(true)
+}
+
+fn capture(windows: bool) -> std::io::Result<()> {
     let input = File::open(std::env::var_os("WDBENCH_FLOW_INPUT").unwrap())?;
     let mut out = BufWriter::new(File::create_new(
         std::env::var_os("WDBENCH_FLOW_OUTPUT").unwrap(),
@@ -130,6 +150,12 @@ fn registered() -> std::io::Result<()> {
                 write!(out, "{id}\t{label}\t{arm}\t{status}\t{count}\t{decision}")?;
                 for v in guard.into_iter().chain(ledger) {
                     write!(out, "\t{v}")?;
+                }
+                if windows {
+                    let reads = b
+                        .component_report()
+                        .map_or([0, 0], |r| [r.window_reads, r.window_directory]);
+                    write!(out, "\t{}\t{}", reads[0], reads[1])?;
                 }
                 writeln!(out)?;
                 out.flush()?;

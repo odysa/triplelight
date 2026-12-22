@@ -6,31 +6,44 @@ use crate::model::Perm;
 use crate::{ComponentFlow as Mode, ComponentOutcome as Stop, Reservation, TermId, UNBOUND};
 use std::cmp::Reverse;
 
-struct Cursor {
-    vertex: TermId,
-    // Valid storage IDs are nonzero. UNBOUND therefore marks exhaustion
-    // without reserving a real ID at the top of the domain.
-    head: TermId,
+mod lanes;
+use lanes::{Copied, Cursor, Owners, Window};
+
+pub(super) fn walk(
+    search: &mut Search<'_>,
+    rule: &Star<TermId>,
+    queue: &mut Queue<'_>,
+    leading: TermId,
+    width: usize,
+    mode: Mode,
+) -> Result<bool, Stop> {
+    if search.meter.window() {
+        Batch::new(search, leading, width, mode, Window::default())?.scan(search, rule, queue)
+    } else {
+        Batch::new(search, leading, width, mode, Copied)?.scan(search, rule, queue)
+    }
 }
 
-pub(super) struct Batch<'a> {
+struct Batch<'a, S: Owners> {
     leading: TermId,
     mode: Mode,
-    cursors: Vec<Cursor>,
+    owners: S,
+    cursors: Vec<Cursor<S::Saved>>,
     _charge: Reservation<'a>,
 }
 
-impl<'a> Batch<'a> {
-    pub(super) fn new(
+impl<'a, S: Owners> Batch<'a, S> {
+    fn new(
         search: &mut Search<'a>,
         leading: TermId,
         width: usize,
         mode: Mode,
+        owners: S,
     ) -> Result<Self, Stop> {
         // Width is 1..=16 and the zero-vertex case was rejected before
         // entering the walk. Keep this grant live across all queue growth.
         let width = width.min(search.meter.vertex_limit());
-        let bytes = (width * size_of::<Cursor>()) as u64;
+        let bytes = (width * size_of::<Cursor<S::Saved>>()) as u64;
         let grant = search
             .budget
             .try_charge(bytes)
@@ -46,38 +59,43 @@ impl<'a> Batch<'a> {
         Ok(Self {
             leading,
             mode,
+            owners,
             cursors,
             _charge: grant,
         })
     }
 
-    pub(super) fn gather(&mut self, first: TermId, queue: &mut Queue<'_>) {
-        self.cursors.clear();
-        self.cursors.push(Cursor {
-            vertex: first,
-            head: UNBOUND,
-        });
-        while self.cursors.len() < self.cursors.capacity() {
-            let Some(vertex) = queue.pop() else { break };
-            self.cursors.push(Cursor {
-                vertex,
-                head: UNBOUND,
-            });
+    fn scan(
+        &mut self,
+        search: &mut Search<'_>,
+        rule: &Star<TermId>,
+        queue: &mut Queue<'_>,
+    ) -> Result<bool, Stop> {
+        loop {
+            self.owners
+                .gather(queue, &mut search.meter, &mut self.cursors);
+            if self.cursors.is_empty() {
+                return Ok(false);
+            }
+            if self.witness(search, rule, queue)? {
+                return Ok(true);
+            }
+            for (i, cursor) in self.cursors.iter().enumerate() {
+                let vertex = self.owners.vertex(queue, &mut search.meter, i, cursor);
+                search.expand(rule.closure, vertex, queue)?;
+            }
         }
-    }
-
-    pub(super) fn vertices(&self) -> impl Iterator<Item = TermId> + '_ {
-        self.cursors.iter().map(|cursor| cursor.vertex)
     }
 
     fn move_heads(
         &mut self,
         search: &mut Search<'_>,
+        queue: &Queue<'_>,
         from: TermId,
         minimum: TermId,
     ) -> Result<bool, Stop> {
         let mut multiple = false;
-        for cursor in &mut self.cursors {
+        for (i, cursor) in self.cursors.iter_mut().enumerate() {
             if from != UNBOUND {
                 if cursor.head == UNBOUND || cursor.head >= from {
                     continue;
@@ -85,25 +103,22 @@ impl<'a> Batch<'a> {
                 // The minimum itself moves on every finite step.
                 multiple |= cursor.head != minimum;
             }
+            let vertex = self.owners.vertex(queue, &mut search.meter, i, cursor);
             cursor.head = search
-                .seek(
-                    Step::Leading,
-                    Perm::Pos,
-                    [self.leading, cursor.vertex],
-                    from,
-                )?
+                .seek(Step::Leading, Perm::Pos, [self.leading, vertex], from)?
                 .unwrap_or(UNBOUND);
         }
         Ok(multiple)
     }
 
-    pub(super) fn witness(
+    fn witness(
         &mut self,
         search: &mut Search<'_>,
         rule: &Star<TermId>,
+        queue: &Queue<'_>,
     ) -> Result<bool, Stop> {
         search.meter.batch();
-        self.move_heads(search, UNBOUND, UNBOUND)?;
+        self.move_heads(search, queue, UNBOUND, UNBOUND)?;
         let mut probes = Probes::new(rule, self.cursors.len());
         // Only the cursor movement knows whether a step consumed more
         // than one distinct key. Its evidence expires at the next step.
@@ -119,7 +134,7 @@ impl<'a> Batch<'a> {
             match decision {
                 Gap::Infinite => return Ok(false),
                 Gap::Jump(y, Reverse(winner)) => {
-                    eligible = self.move_heads(search, y, center)?.then_some(winner);
+                    eligible = self.move_heads(search, queue, y, center)?.then_some(winner);
                 }
                 Gap::Hit | Gap::Reject => {
                     if decision == Gap::Hit && search.supports(rule, center, true)? {
@@ -128,7 +143,7 @@ impl<'a> Batch<'a> {
                     let Some(next) = center.0.checked_add(1) else {
                         break;
                     };
-                    self.move_heads(search, TermId(next), center)?;
+                    self.move_heads(search, queue, TermId(next), center)?;
                     eligible = None;
                 }
             }
