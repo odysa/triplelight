@@ -98,6 +98,16 @@ impl PointIndex {
         }
         crate::contract::Index::write(&self.table, output)
     }
+    #[cfg(feature = "placement")]
+    pub fn exercise(
+        &mut self,
+        batch: crate::radical::placement::Batch<'_>,
+    ) -> io::Result<crate::radical::placement::Outcome> {
+        match self.table.paths.exclusive_points(self.table.size)? {
+            Some(point) => point.exercise(batch),
+            None => batch.empty(),
+        }
+    }
     #[cfg(test)]
     pub fn table(&self) -> &Staircase {
         &self.table

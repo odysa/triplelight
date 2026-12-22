@@ -59,12 +59,16 @@ impl Damage {
         bill.scratch_writes += 8 * (self.dirty.len() as u64 + self.lines);
     }
 }
-struct Segment {
+pub(super) struct Segment {
     path: [usize; STRIDE + 1],
     len: usize,
 }
 impl Segment {
-    fn members(&self) -> &[usize] {
+    #[cfg(feature = "placement")]
+    pub(super) fn terminal(&self) -> usize {
+        self.path[self.len]
+    }
+    pub(super) fn members(&self) -> &[usize] {
         &self.path[..self.len]
     }
     fn rewrite(&self, col: &mut Column, damage: &mut Damage, w: &mut Work, bill: &mut Transition) {
@@ -103,7 +107,7 @@ impl Shortcuts {
         unreachable!("validated gap exceeded its stride")
     }
 
-    fn segment(&self, col: &Column, slot: usize, w: &mut Work) -> Segment {
+    pub(super) fn segment(&self, col: &Column, slot: usize, w: &mut Work) -> Segment {
         let mut path = [0usize; STRIDE + 1];
         path[0] = self.owner(col, slot, w);
         for k in 1..=STRIDE {
@@ -120,6 +124,15 @@ impl Shortcuts {
         state: &mut State,
         col: &mut Column,
         target: Orientation,
+    ) -> Transition {
+        self.change(state, col, target, |a| a % 2 == 0)
+    }
+    pub(super) fn change(
+        &self,
+        state: &mut State,
+        col: &mut Column,
+        target: Orientation,
+        mut select: impl FnMut(usize) -> bool,
     ) -> Transition {
         let mut w = Work::default();
         let mut b = Transition::default();
@@ -158,7 +171,7 @@ impl Shortcuts {
             let reversed = match target {
                 Orientation::Posting => false,
                 Orientation::Subject => true,
-                Orientation::Even => anchor % 2 == 0,
+                Orientation::Even => select(anchor),
             };
             for &x in group.members() {
                 debug_assert_eq!(seen[x / 64] & bit(x), 0);

@@ -24,7 +24,7 @@ impl<R: BufRead> Write for Same<R> {
     }
 }
 
-fn bill(i: usize, t: Transition) {
+pub(super) fn bill(i: usize, t: Transition) {
     println!(
         "gaps{i}={} cycles{i}={} eligible{i}={} switched{i}={} fields{i}={}",
         t.gaps, t.cycles, t.eligible, t.switched, t.fields
@@ -85,6 +85,14 @@ pub(super) fn run(args: &[String]) -> io::Result<()> {
     if !io::stdin().lock().fill_buf()?.is_empty() {
         return Err(invalid("excess reference bytes"));
     }
+    compare(&db, path, bytes)
+}
+
+pub(super) fn compare(
+    db: &crate::radical::stair::PointIndex,
+    path: &str,
+    bytes: u64,
+) -> io::Result<()> {
     let mut compare = Same(BufReader::with_capacity(1 << 20, File::open(path)?));
     db.restored(&mut compare)?;
     if !compare.0.fill_buf()?.is_empty() {

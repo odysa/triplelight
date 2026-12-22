@@ -68,6 +68,13 @@ impl Points {
     pub(super) fn canonical(&self) -> bool {
         self.forward.canonical()
     }
+    #[cfg(feature = "placement")]
+    pub(super) fn exercise(
+        &mut self,
+        batch: crate::radical::placement::Batch<'_>,
+    ) -> io::Result<crate::radical::placement::Outcome> {
+        self.forward.exercise(batch)
+    }
     pub fn flags(&self) -> u8 {
         2 | (self.axes[0].flags() << 2) | (self.axes[1].flags() << 4)
     }

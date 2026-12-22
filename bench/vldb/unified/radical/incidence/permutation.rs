@@ -54,6 +54,13 @@ impl Permutation {
             state: State::default(),
         })
     }
+    #[cfg(feature = "placement")]
+    pub fn exercise(
+        &mut self,
+        batch: crate::radical::placement::Batch<'_>,
+    ) -> io::Result<crate::radical::placement::Outcome> {
+        batch.execute(&self.lookup, &mut self.state, &mut self.direct)
+    }
     pub fn at(&self, i: usize, work: &mut Work) -> usize {
         #[cfg(feature = "orientation")]
         if self.state.layout() != Orientation::Posting {

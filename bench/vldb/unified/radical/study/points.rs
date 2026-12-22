@@ -3,6 +3,9 @@
 //! before use even if both construction feeds report the same counts.
 #[path = "../../contract.rs"]
 pub mod contract;
+#[cfg(feature = "placement")]
+#[path = "points/place.rs"]
+mod place;
 #[path = "../mod.rs"]
 pub mod radical;
 #[path = "points/source.rs"]
@@ -159,6 +162,8 @@ fn run(args: &[String]) -> io::Result<()> {
     match mode.as_str() {
         #[cfg(feature = "orientation")]
         "orient" => turns::run(rest),
+        #[cfg(feature = "placement")]
+        "place" => place::run(rest),
         "plan" => {
             let [n, s, p] = rest else {
                 return Err(usage());

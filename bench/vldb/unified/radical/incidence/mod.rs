@@ -9,6 +9,8 @@ pub use proof::{Certificate, Validation};
 mod scan;
 use super::packed::{invalid, Body, Column, Image, Writer};
 use crate::contract::Work;
+#[cfg(feature = "placement")]
+pub use cycle::orientation::placement;
 #[cfg(feature = "orientation")]
 pub use cycle::orientation::{Orientation, Transition};
 use cycle::Shortcuts;

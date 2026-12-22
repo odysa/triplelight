@@ -3,6 +3,8 @@
 //! marks in their canonical order. Only the interior of a gap moves.
 //! A cycle with no marks is reversible in its entirety.
 mod movement;
+#[cfg(feature = "placement")]
+pub mod placement;
 
 use super::{bit, rank, Column, Shortcuts, Work, STRIDE};
 pub use movement::Transition;

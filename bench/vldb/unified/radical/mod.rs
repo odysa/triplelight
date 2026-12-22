@@ -7,6 +7,8 @@ mod diagnostics;
 mod grammar;
 mod incidence;
 pub use grammar::Shape;
+#[cfg(feature = "placement")]
+pub use incidence::placement;
 pub use incidence::{
     Certificate, CycleCheck, Routing, SampleAudit, ScanMethod, ScanWork, Validation,
 };
