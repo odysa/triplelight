@@ -9231,3 +9231,711 @@ do
     done
 done
 ```
+
+## Revision 46. Can one placement serve both ordered scans and exact prefixes?
+
+On the same occurrences, a full reverse scan can
+benefit from joining an increasing pair of *different*
+IDs. A lookup of one ID only benefits from a boundary
+where those IDs are *equal*. A native request depends
+on consecutive physical slots in its logical output.
+These are different rewards on the same possible
+adjacencies. They can change the class of physical
+layouts worth considering.
+
+```text
+Before
+  sorted lists → price two full scans → cyclic turns
+  reader → validate turns → two native pieces or reverse merge
+
+After
+  sorted lists → price scans and exact prefixes together
+       ├→ retain sorted order
+       ├→ use only cyclic turns
+       └→ allow three or four pieces where needed
+  reader → one validation pass ┬→ deliver native pieces
+                               ├→ merge reverse runs
+                               ├→ count exact lookup intervals
+                               └→ restore ranks only for inverse queries
+```
+
+The physical decision follows assignment of each
+predicate part to its axes. Peer and carrier mean
+the original major endpoint and the other endpoint
+respectively. A part has m nonempty peer lists with
+n slots in all. Their strictly increasing carrier
+labels are known locally. Peer order is immutable.
+An alternative layout may arbitrarily permute the
+slots **inside** each list. The result below does
+not assume a bound on the number of pieces of that
+permutation.
+
+### The two transition rules
+
+Consider a workload of nonnegative integer prices.
+Each request selects one contiguous interval of
+lexical ranks per list. Any interval can be empty.
+For a native request count the physically consecutive,
+increasing ranges of slots when emitting in peer,
+carrier order. For a reverse request count the
+physically consecutive stretches of selected slots
+with nondecreasing carrier labels. Tied carriers
+already have increasing peers. A hole in physical
+positions prevents either kind of coalescing.
+
+In both cases start with one charge per selected
+slot and deduct one for each qualifying physical
+adjacency. Inside a list a native adjacency is
+between consecutive lexical ranks. At a boundary
+the last physical rank in the preceding peer must
+be the greatest selected rank and the first in the
+next must be the least selected there. A reverse
+adjacency, within or between lists, requires both
+slots selected and labels in nondecreasing order.
+These tests include the dependence between neighboring
+lists and depend on no more distant list.
+
+The [general reference solver](../bench/vldb/unified/adaptive/interval_sweep.py)
+can optimize arbitrary such requests. A physical
+reader does not currently accept arbitrary lists of
+intervals. Its lexical range, prefix and continuation
+queries satisfy the interval restriction within
+each list. The [Rust producer](../bench/vldb/unified/adaptive/matrix/position/prefix.rs)
+optimizes the scan and exact-prefix specialization
+below.
+
+### Four pieces suffice simultaneously for all interval workloads
+
+Hold the first and last physical ranks u,v of
+a list of degree d fixed. Use inclusive intervals
+and omit empty pieces. For d = 1 there is no choice.
+For d ≥ 2, u and v are distinct. If u = 0 and
+v = d−1, sorting attains one range for every
+nonempty interval in either direction.
+
+For u > v use the following order.
+
+```text
+H = [u,d−1]   M = [v+1,u−1]   L = [0,v]
+physical   H M L
+logical    L M H
+```
+
+Every permutation with these endpoints misses the
+native adjacency entering u and the one leaving v.
+These may be the same adjacency. The displayed
+order misses exactly those. For the reverse cost
+an interval meeting H and M contains u at the start
+and a smaller rank later, forcing a split. One
+meeting L and M forces a split in the other direction
+because v is last. An interval meeting H and L
+contains u, v and every rank in M. No rank in M
+can share an increasing stretch with either
+endpoint. This proves the lower bound of one
+stretch per nonempty intersected piece, attained
+by the display.
+
+For u < v other than the two outermost endpoints,
+some consecutive ranks t,t+1 with u ≤ t < v
+cannot occur in that order at adjacent physical
+positions. Otherwise [u,v] would occupy the entire
+list despite at least one exterior slot. Use any
+such t.
+
+```text
+L = [0,u−1]   A = [u,t]   B = [t+1,v]   H = [v+1,d−1]
+physical   A H L B
+logical    L A B H
+```
+
+The lost native adjacencies are the chosen gap
+and the forced gaps at the exterior pieces.
+Each was already lost. The display has exactly
+one descent. A selected interval intersecting
+[u,v] and L contains u before a smaller rank.
+One intersecting [u,v] and H contains v after
+a larger rank. Either requires two reverse
+stretches, which suffice in the display. An
+interval contained in [u,v] crossing gap t
+cannot fit in one increasing physical stretch
+because t,t+1 are missing as an adjacency.
+All other nonempty intervals use one stretch.
+
+Thus a single replacement weakly improves both
+local costs for **every** interval and leaves
+all boundary rewards unchanged. Applying the
+replacement independently to each peer proves
+the claim. Distinctness per peer matters in this
+argument. The in-memory constructor removes duplicate
+triples first. The strict SPO stream rejects them.
+
+### Optimizing arbitrary lexical clips
+
+Number a gap by the rank **after** it. At a list
+of degree d the interior gaps are 1 through d−1.
+External gaps 0 and d have weight zero. Charge one
+per nonempty peer selection per request as a
+constant. Let E(s) be total native plus reverse
+weight crossing gap s. Let R(s,t) be the reverse
+weight crossing both s and t. For a preceding
+optimal suffix rank x and new first rank u,
+subtract all eligible boundary rewards before
+optimizing the interior. Denote this best incoming
+cost by I(u).
+
+* For u > v add E(u) and E(v+1) to I(u), charging
+  a coincident gap once.
+* For u < v in the second display set s = t+1.
+  The additional cost is
+  E(u)+E(s)+E(v+1)−R(u,s)−R(s,v+1). A reverse
+  interval that crosses several of these ordered
+  gaps pays only once. Crossing both outer gaps
+  implies crossing the middle gap.
+* The sorted option adds zero at u = 0, v = d−1.
+
+The [table checker](../bench/vldb/unified/adaptive/interval_check.py)
+uses rectangle differences for the reverse
+boundary rewards, point entries for the native
+boundaries and a table of joint cut prices. It
+minimizes the left part over u < s once per s,
+then the right part over s ≤ v once per v. For
+Q requests it costs O(n²+Qm) work. The following
+sweeps avoid building a quadratic table.
+
+1. Sweep u. Each reverse boundary has one active
+   interval of new ranks and adds a reward on an
+   interval of previous ranks. Maintain previous
+   costs under range addition. Query their minimum
+   up to the largest previous label ≤ the new label.
+   An unadjusted global minimum covers the other
+   ranks because all rewards are nonnegative.
+   Native rewards apply to individual rank pairs.
+   Evaluate each such point at its u, using the
+   adjusted value only for a previous rank inside
+   the eligible reverse prefix.
+2. For a vector V compute, for all t, the minimum
+   of V(s)−R(s,t) over s < t. A reverse clip [a,b)
+   covers gaps a+1 through b−1. Initially deduct
+   its price on the suffix s ≥ a+1. Restore the
+   price at t = b. The prefix query s < t ensures
+   that no early start can be counted. Skip clips
+   with fewer than two slots.
+3. Apply this sweep first to I+E and then to the
+   result plus E on interior gaps. Adding E(v+1)
+   gives the optimum for the second display.
+   For the first display use suffix minima with a
+   separate cyclic case. Keep the sorted alternative
+   explicitly. Save a predecessor, first rank and
+   interior gap per terminal rank.
+
+With a range-add minimum tree the total work is
+O((n+Qm) log(1+dₘₐₓ)). Auxiliary space is
+O(n+Q+dₘₐₓ) beyond the supplied clips. A generator
+of Q requests in the reference implementation
+is materialized to allow repeated access. Neither
+solver needs a global RDF alphabet.
+
+The interior gap really can matter. With peers
+(1), (0,1,2,3,4), (3), price the reverse lookup
+of each of 1 and 3 at three, and the native
+interval [1,2] in the middle peer at one. Storing
+(1,2,4,0,3) between the singleton peers costs
+seven. Using (1,4,0,2,3) instead costs eight.
+The exact-prefix specialization can fix t = u.
+Doing so for the general problem would be wrong.
+
+### Linear placement for full scans and exact endpoint prefixes
+
+Let A and B price a complete native and reverse
+scan. Charge D for each distinct peer lookup
+and C for each distinct carrier lookup. These
+lookups fix exactly the specified leading endpoint.
+At construction the caller supplies four u16
+prices in global order, full S, full O, exact S,
+exact O. The writer maps roles separately for
+each part. Every part has a fixed list of owners
+and carriers, so no physical choice changes
+which prefix values exist.
+
+A single peer of degree d has starting cost
+A+B+D+dC. Set H = A+D. Inside a list, a carrier
+lookup cannot coalesce distinct labels. Each
+missing native adjacency costs H. Each descent
+costs B. For u < v all allowed interior gaps
+therefore tie, and the writer chooses t = u.
+
+| First, last | Additional cost |
+|---|---:|
+| 0,d−1 | 0 |
+| u = v+1 | H+B |
+| u > v+1 | 2H+2B |
+| u < v with exactly one exterior piece | 2H+B |
+| 0 < u < v < d−1 | 3H+B |
+
+Before each new peer take the least preceding
+cost for every possible first rank u after these
+rewards. Deduct A for a transition between the
+two original boundary positions, B when carrier
+labels do not decrease and C on equality. A
+sorted two-pointer sweep maintains the best
+preceding position eligible for the B discount.
+Only one position can earn C. Explicitly test
+the old physical boundary for the A discount
+with all other applicable rewards. A previous
+unadjusted minimum covers all remaining pairs.
+
+At each last rank v, cases in the table refer
+to one designated first rank, a prefix minimum
+or a suffix minimum. Thus an entire layer costs
+linear time in its two list sizes, for O(n)
+work total. Backtracking records two ranks per
+slot, with three rolling vectors of 8, 8 and 1
+bytes per position of maximum degree. These
+payload counts exclude vector headers and the
+input. Each of the n slots fits in a byte index
+even at n = 256. Multiply the price by 257 and
+add the native full cost as the tie break. The
+secondary score is at most 256. Signed 64-bit
+arithmetic easily covers the resulting costs.
+
+The price is per occurrence part and covers
+only the number of ranges. The writer does
+not retune axis placement, width, queue shape,
+shared pages or dictionary. The per-part costs
+add for these local cursors. A global selection
+might choose other placements if allowed to
+change those objects.
+
+### Exact price regimes, including the effect of the strip cap
+
+For a class of parts with at most K slots,
+K ≥ 6, the following strict conditions are
+necessary and sufficient for *some* member to
+require the indicated feature. They do not
+imply every such part uses that feature.
+
+| What a best placement can require | Condition |
+|---|---|
+| Any change from sorted lists | B+2C > 3A+D |
+| A change beyond cyclic rotations | C > 2A+D |
+| Four pieces of a single list | C > 2H and B+⌊(K−2)/2⌋(C−2A−D) > H |
+
+Take a maximal chain of t changed lists. Write
+b for the number of internal native breaks,
+s for the number of new internal descents,
+d for the number of disturbed boundaries,
+and y for the number of formerly descending
+boundaries now nondecreasing. A sorted boundary
+has the old maximum on the left and minimum on
+the right. Any change lowers the former or
+raises the latter. A new equality can therefore
+occur only on one of the y repaired boundaries.
+The net gain over sorting the chain is at most
+
+```text
+(B+C)y − Bs − Ad − Hb
+b ≥ t,   s ≥ t,   y ≤ d ≤ t+1 ≤ 2t.
+```
+
+**Sorted lists.** For B+C ≤ A the first and
+third terms together are nonpositive. Otherwise
+replace y and d by 2t in their combined upper
+bound. No positive gain is possible unless the
+first condition holds. The lists (1), (0,1), (0)
+attain equality in the bound when the middle
+list turns. On a tie keep the smaller native cost.
+
+**Cyclic rotations.** Suppose C ≤ 2A+D = A+H.
+A chain with y ≤ t cannot profit, by substitution
+above. Neither can any containing a three-piece
+descending order H M L with M nonempty, since
+then s,b ≥ t+1. For an ascending endpoint pair
+u < v with only one exterior piece, sorting the
+list removes two internal breaks and one descent
+at a possible cost of at most B+C on one boundary.
+With two exterior pieces replace its order by a
+rotation with the same first rank and new last
+rank u−1. The outgoing label only decreases.
+The full reverse reward cannot fall. The only
+possible loss is C on that boundary, against
+two internal native breaks saved. These exchanges
+prove sufficiency of rotations. Conversely,
+(2), (0,1,2), (0) with the middle list reversed
+gains 2C−4A−2D. The best rotation gains at most
+max(0,C−3A−D). Beyond the threshold reversing
+strictly wins.
+
+**Four pieces.** The preceding rotation exchange
+also excludes a fourth piece whenever C ≤ 2H.
+Otherwise put g = C−A−H, so g > D. A changed
+chain containing a four-piece list has b ≥ t+2
+and s ≥ t. For y = t+1 there are two bracketing
+unchanged peers, so the part needs at least
+2t+4 slots. For y ≤ t it needs at least 2t+2
+slots. Either way y ≤ ⌊(K−2)/2⌋, and the gain
+bound is at most B+yg−H. This proves necessity
+of both inequalities in the last row.
+
+For sufficiency set T = ⌊(K−6)/2⌋. Use the
+following 2T+6 slots in fixed peer order.
+
+```text
+(T+1)
+(i,i+1)           for i = T down through 1
+(0,1,T+2,T+3)
+(T+2)
+```
+
+Reverse each pair. Store the long list as
+(1,T+3,0,T+2). All T+2 boundaries now match.
+The gain is (T+2)g+B−H, strictly positive by
+assumption. Matching both boundaries incident
+to the long list forces these same endpoints
+and hence four native pieces.
+
+To exclude a cheaper alternative, let e count
+equal boundaries and r count reversed pairs.
+Every repaired boundary away from the long
+list requires its right-hand pair reversed.
+If the long list is unchanged, both incident
+boundaries still descend, full reverse gain
+is nonpositive and e ≤ r. Any changed pair
+disturbs at least one further boundary without
+a match, at the right of the last changed pair.
+Thus the gain is at most Tg−A for any such
+change, strictly below the displayed solution
+by at least 2g+B−D. Sorting everything gains zero.
+
+If the long list changes and at most one of its
+boundaries matches, full reverse gain is at most
+B and e ≤ r+1 ≤ T+1. A cyclic long list disturbs
+both endpoints, so d ≥ e+1 and b ≥ e. A different
+change gives b ≥ r+2 ≥ e+1 and d ≥ e. Since H ≥ A,
+either gain is at most (T+1)g+B−A, below the
+displayed solution by C−2H. This proves sharpness.
+
+With A = 126, B = D = 0 and C = 253, no part
+through 255 slots needs a fourth piece. For
+T = 125 the 256-slot witness costs 64,894
+with up to three pieces versus 64,893 with four.
+Its full native range count rises from one
+to 256. A win on that demand can be a severe
+loss on another.
+
+### Reading the new placements
+
+Only an actual noncyclic part sets bit 31 of
+the existing event count under a width tag in
+129 through 192. Other counts, widths and
+payload lengths are unchanged. Ordinary sorted
+columns and revision 45 turns retain their bytes.
+A previous reader rejects the new count. This
+remains an opt-in benchmark encoding.
+
+The [parser](../bench/vldb/unified/adaptive/packed/axis/cycle.rs)
+recognizes the canonical forms in one pass.
+Keep the first value and the second, if any,
+of the initial increasing stretch. Before the
+first descent distinguish the first slot from
+the rest. After a descent mark values below and
+above the first value as separate pieces. A
+further descent is legal only if all of the
+middle stretch lies strictly below the first
+value and the final stretch lies strictly below
+the middle minimum. Reject adjacent equality,
+any later repetition of the first value and a
+third descent. For a single descent ending above
+the initial value, require the second value
+of the initial stretch, if present, to exceed
+the final value. These tests make the pieces
+strictly separated, including nonadjacent ones.
+The maximum class seen across the part must
+match its marker.
+
+At most four partial heads per peer are needed
+during validation. The native reader emits them
+in lexical piece order and coalesces adjacent
+physical positions. The reverse reader uses
+the original increasing-stretch merge. Counting
+heads separately per peer gives the total for
+every exact native prefix. In reverse order,
+each equal-label physical stretch contributes
+one head to a single carrier prefix. Count
+these during the same validation pass. An
+independent observer compares the two totals
+to raw physical adjacencies and the complete
+range pricing vector.
+
+The inverse reader reconstructs ascending
+ranks with at most two rotations per list.
+For H M L, rotate the whole list to L H M,
+then the remaining suffix to M H. For A H L B,
+where A is a singleton, rotate the first three
+pieces to L A H, then the last two to B H.
+Empty moves cost zero. Charge one logical read
+and write for each slot in each executed rotation,
+besides reading the ranks and applicable marks.
+A slot can be charged twice. The forward writer
+performs the inverse operations. Dynamic memory
+meters exclude scalar parser state and the
+four temporary heads.
+
+### Keeping ownership inside the paired decoder
+
+The initial version exposed the classification
+of a physical list and left each reader to
+choose the owner independently. The structure
+audit flagged the column interface. The parser
+now reads a complete endpoint pair before
+admitting either two ordinary alphabets or a
+single owner with an event stream. Two competing
+owners are rejected before synthesizing ranks.
+Physical consumers receive the order in which
+to deliver pieces. Details of cuts and restoration
+stay private to the column reader. A first
+refactor made the physical parser depend on the
+materialized wrapper that used it, creating a
+cycle. The ordinary case now supplies two checked
+alphabets to the wrapper. The parser has no
+dependency on the eventual use of those axes.
+
+```text
+Before
+  two raw columns ┬→ margin and scan orientation checks
+                  └→ separate inverse orientation checks
+  physical cut → decide delivery in native reader
+
+After
+  paired parser ┬→ ordinary endpoints
+                └→ owner and events ┬→ ordered and count consumers
+                                    └→ materialized ranks
+  validated list → delivery order → pending heads
+```
+
+### Closest precedents
+
+With only C positive the objective is already
+[Tuple Ordering, Problem 16 and §5.2 of Bentley,
+Gibney and Thankachan, ESA 2020](https://drops.dagstuhl.de/storage/00lipics/lipics-vol173-esa2020/LIPIcs.ESA.2020.15/LIPIcs.ESA.2020.15.pdf#page=10).
+The ordered tuples there have distinct symbols
+in each tuple. Their run count is exactly our
+number of physical carrier-prefix intervals.
+Their first and last symbol graph and linear
+algorithm apply directly to that special case.
+[Bertola et al.](https://drops.dagstuhl.de/storage/00lipics/lipics-vol296-cpm2024/LIPIcs.CPM.2024.7/LIPIcs.CPM.2024.7.pdf#page=5)
+discuss related interval orderings for string
+collections. On general tables, [Lemire, Kaser
+and Gutarra](https://arxiv.org/pdf/1207.2189#page=6)
+study row ordering for run-length compression
+under a Hamming-distance objective.
+
+[Kou](https://doi.org/10.1137/0206004)
+studies how record duplication affects the number
+of consecutive retrieval blocks.
+[Iterated local search for consecutive block minimization](https://www.sciencedirect.com/science/article/pii/S0305054821000654)
+considers a general binary incidence objective.
+[Çela, Deineko and Woeginger](https://arxiv.org/pdf/2009.14746#page=1)
+use fixed-endpoint paths under symmetric costs.
+A native request here can reward i→i+1 without
+rewarding i+1→i. A reverse request also rewards
+some increasing nonconsecutive pairs, and some
+requests can omit both positions. The results
+specific to this model are simultaneous domination
+on intervals under both ordered transitions, the
+tight price regimes and the corresponding bounded
+placement and recognition algorithms.
+
+### Matched demands, shifts and failed predictions
+
+Source `5718711d12e039e700668979e1cb4081cd50aab1` and panel
+`2dbc853b8eb743c2bff2c926977d45a9b252e9da725f3e379092bb21307f341f`
+produced 36 [ledgers](../bench/vldb/unified/adaptive/evidence/)
+and 256 archives including 48 zero-price builds.
+There are four build arms, the repaired matrix,
+local occurrences, untaxed projected occurrences
+and strict projected occurrences. Prices in order
+are full S, full O, exact S and exact O. For the
+128-slot packet the skewed prices each also have
+an independent cyclic-only control. The real
+inputs are ontology and citations. Skew and wide
+each have one million rows. Four 32,768-edge
+patterns repeat the first three-piece and
+four-piece witnesses, mix them, or transpose
+the mixture. The 256-slot packet omits these
+constructed witnesses. The inputs overlap
+between arms and prices, so these totals describe
+registered requests and have no independence
+interpretation.
+
+[Raw-edge verification](../bench/vldb/unified/adaptive/prefix_check.py)
+prices every first and last pair per list, checks
+each resulting column byte for byte and predicts
+the physical reader's costs from explicit rows.
+The observer does not use the producer sweeps
+or piece pruning. [Replay](../bench/vldb/unified/adaptive/test_prefix.py)
+checks the captured requests against their controls
+and matches 32 overlapping archive digests to the
+zero-price writer in revision 45. The wider Rust
+matrix includes 2,800 collections of one to four
+nonempty subsets of three labels, exhaustive
+permutation optima for twelve price vectors and
+their transposes, both marker forms, the 256-slot
+threshold and malformed lists. The grammar test
+enumerates every list permutation through degree
+eight and short repeated-label words. All candidate
+and control outcomes agree on full and selective
+answer hashes, rows and physical schedules. Archive
+sizes are unchanged under the new physical order.
+
+The first comparison pairs each nonzero-price
+build with the sorted one. The number of cheaper
+builds uses the candidate's prices on both
+interval vectors. Savings are in those units.
+The direct scan delta is candidate minus control
+logical read bytes, summed over all six orders.
+The last field counts individual scans reading
+less or more respectively. A leading c restricts
+placement to cyclic turns.
+
+| K | Prices | Cheaper builds | Saved | Four pieces | Direct B delta | Less / more |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 128 | 1155 | 6 / 32 | 1,289 | 0 | -82,212 | 30 / 6 |
+| 128 | c1115 | 15 / 32 | 39,790 | 0 | -3,583,482 | 81 / 9 |
+| 128 | 1115 | 15 / 32 | 76,902 | 9,234 | -4,489,656 | 81 / 9 |
+| 128 | c1151 | 12 / 32 | 16,620 | 0 | -1,921,818 | 72 / 0 |
+| 128 | 1151 | 12 / 32 | 29,046 | 3,074 | -2,118,324 | 72 / 0 |
+| 256 | 1155 | 5 / 16 | 952 | 0 | -71,256 | 24 / 6 |
+| 256 | 1115 | 5 / 16 | 12,038 | 12 | -1,140,792 | 30 / 0 |
+| 256 | 1151 | 9 / 16 | 5,967 | 4 | -708,894 | 54 / 0 |
+
+There are 79 strictly cheaper builds
+in 208 comparisons. Across those comparisons the
+largest requested rolling arrays plus witnesses
+occupy 3,487 bytes. The writer charges 388,134
+slot writes to rearrange the lists. Full restoration
+charges 2,329,896 moved ranks across the six
+orders. The following table pairs actual local
+read totals by physical request. Early termination
+retains its earlier upper-bound checks.
+
+| Reader | Requests | Before B | After B | Less | More |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct scans | 1,248 | 39,484,398,285 | 39,470,281,851 | 444 | 30 |
+| Direct short | 24,960 | 139,749,442 | 139,731,796 | 228 | 15 |
+| Inverse scans | 1,248 | 107,526,274,353 | 107,568,190,881 | 42 | 432 |
+| Inverse short | 24,960 | 2,616,510,328 | 2,619,196,166 | 924 | 3,627 |
+
+The direct full reader publishes 773,373
+additional heads. The packed reload and tournament
+changes can favor more heads at this cost metric.
+Charging another 16 bytes of setup per head
+changes the overall direct full read delta from
+-14,116,434 to -1,742,466 bytes.
+At 64 bytes it is 35,379,438 bytes.
+These two prices are sensitivity checks. The
+timings remain shared-host diagnostics.
+
+**How much does the fourth piece matter?** Compare
+only the paired cyclic-restricted and unrestricted
+orders at 128 slots, under the same two skewed
+requests. The price difference includes improvements
+from both three-piece forms and from four pieces.
+The final column counts lists on which all four
+pieces were used. All costs below
+are weighted physical intervals.
+
+| Input group | Cheaper builds | Cyclic cost | Unrestricted cost | Four pieces |
+| --- | ---: | ---: | ---: | ---: |
+| Constructed | 12 / 32 | 4,829,184 | 4,780,032 | 12,288 |
+| Real pilots | 6 / 16 | 12,254,199 | 12,253,826 | 20 |
+| Skew | 1 / 8 | 21,246,951 | 21,246,938 | 0 |
+| Wide | 0 / 8 | 23,782,290 | 23,782,290 | 0 |
+
+Across 64 paired builds, 49,152 of the 49,538
+weighted interval savings come from the constructed
+inputs. The unrestricted case on the real pilots
+saves 373 units over cyclic. At the same time
+the direct six-order total on these pilots decreases
+by just 636 logical bytes, with 27 individual
+scans reading less, nine reading more and the
+rest unchanged. The corresponding direct short
+requests do not change total reads. The inverse
+full reader adds 70,866 bytes. On skew the direct
+full reader adds 3,876 bytes despite reducing
+interval price by 13. This comparison establishes
+the value of allowing all four pieces together.
+It does not isolate the fourth piece from the
+third.
+
+**Changing demand.** The following values subtract
+the chosen cost from the sorted cost on the *same*
+eight 128-slot real builds. Each row uses the exact
+stored order selected for its training prices, then
+recomputes the linear score for the demands across
+columns from its four observed interval counts.
+Positive values favor the chosen order. No new
+reader timings or request frequencies enter these
+calculations.
+
+| Training prices | (1,1,5,5) | (1,1,1,5) | (1,1,5,1) |
+| --- | ---: | ---: | ---: |
+| [Balanced](../bench/vldb/unified/adaptive/evidence/prefix-real-128-1155-v46.jsonl.gz) | 1,289 | 2,357 | −1,535 |
+| [Object-heavy](../bench/vldb/unified/adaptive/evidence/prefix-real-128-1115-v46.jsonl.gz) | −16,790 | 12,366 | −47,370 |
+| [Subject-heavy](../bench/vldb/unified/adaptive/evidence/prefix-real-128-1151-v46.jsonl.gz) | −12,670 | −32,502 | 6,930 |
+
+The object-heavy placement can thus lose almost
+four times its training gain after a switch in
+demand. Balanced demand changes six real builds,
+yet changes neither million-edge input at this
+limit. A conditional structural optimum does
+not establish a safe default placement.
+
+At 256 slots on the same eight real builds,
+the object-heavy policy saves 12,038 in its own
+units and loses 49,194 under subject-heavy demand.
+The subject-heavy policy saves 5,267 and loses
+25,229 under the reciprocal shift.
+
+### Reproduction
+
+The four prices in order refer to full S,
+full O, exact S, exact O. Append the cyclic
+restriction only when collecting its own
+matched control. The build transforms only
+the admitted occurrence columns. `repaired`
+is kept as a negative control.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel47"
+for k in 128 256
+do
+    profiles=(0000 1155 c1115 1115 c1151 1151)
+    if [ "$k" = 256 ]; then profiles=(0000 1155 1115 1151); fi
+    for profile in "${profiles[@]}"
+    do
+        args=()
+        prices="${profile#c}"
+        if [ "$prices" != "$profile" ]; then args+=(--cyclic-only); fi
+        for tag in witness real skew wide
+        do
+            packet=("$tag")
+            if [ "$tag" = real ]; then packet=(ontology citations); fi
+            if [ "$tag" = witness ]; then
+                if [ "$k" = 256 ]; then continue; fi
+                packet=(threepiece fourpiece pieces transposed)
+            fi
+            prefix="$new/prefix-$tag-$k"
+            name="$prefix-$profile-v46.jsonl"
+            nice -n 15 python3 -B "$d/axis_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel47" --caps "$k" --cases "${packet[@]}" --prefix-prices "${prices:0:1}" "${prices:1:1}" "${prices:2:1}" "${prices:3:1}" "${args[@]}"
+            python3 -B "$d/axis_panel.py" "$name" --replay
+            if [ "$profile" != 0000 ]; then
+                python3 -B "$d/axis_panel.py" "$name" --replay --against "$prefix-0000-v46.jsonl"
+            fi
+            if [ "$k" = 128 ] && { [ "$profile" = 1115 ] || [ "$profile" = 1151 ]; }; then
+                python3 -B "$d/axis_panel.py" "$name" --replay --against "$prefix-c$profile-v46.jsonl"
+            fi
+        done
+    done
+done
+```
