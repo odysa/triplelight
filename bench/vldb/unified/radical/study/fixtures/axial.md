@@ -258,3 +258,149 @@ lexicographic sorting.
 ```sh
 python3 -B study/fixtures/axial_model.py
 ```
+
+## Rust format and verification
+
+[The standalone worker](../axial.rs) uses [the experimental
+grammar](../../grammar/axial/mod.rs) through the common index
+contract. It requires a 64-bit host. All policies share the same
+reader and `TLAR0001` wire version. The grammar is fixed at 256
+distinct points per page except the last page of each tile.
+The low-bit choices above use the known scale panel ranges. They
+are fixed here, so a repeat on that panel tests execution and
+correctness, not generalization.
+
+| Policy | Construction |
+|---|---|
+| literal | Keep each 46-bit low word as a six-byte singleton |
+| posting | Group every S line in the page |
+| single | Take the best single axis by exact saved bytes |
+| universal | Start with single. Test all two-axis optima, a crossing-free recut if a strictly improving candidate is cyclic, and disjoint missing-axis bonds on the original candidate. Accept only common physical orders |
+| scheduled | As above, allowing cyclic candidates and omitting the recut |
+
+An all-compatible page can take all bonds directly. In any tie the
+earlier incumbent stays, with S then P then O for one axis, followed
+by SP, SO, PO for pairs. An omitted axis can add successive bonds
+on one path, so its compatibility test excludes only the endpoints
+of the initial pair selection. The unrestricted guarantee above
+applies to scheduled. Universal must save at least as much as
+single. It need not attain the best acyclic selection.
+
+The builder takes ascending SPO, removes duplicate triples, counts
+tile occupancies and scatters packed low words into a contiguous
+array. It sorts each nonempty tile once in low POS order before page
+selection. It compares high IDs by binary search in each axis catalog.
+The input vector, 8N packed bytes, arrays of lengths and offsets,
+and six bytes per point plus metadata reserved for the emitted body
+can coexist. No second permutation is sorted or persisted across
+tiles. The number of crossing tests and arcs in a page-local cut
+can grow quadratically. Their cost belongs to construction. RSS includes allocator
+rounding, the page workspace, code and any growth slack.
+
+Let Hᵣ be the number of distinct high bases of role r. Use the full
+Cartesian table of T=HₛHₚHₒ entries only for T≤max(4096,N/2) and
+pair products at most 2¹⁸. For other geometries a sorted list of T
+nonempty high triples replaces the catalogs. The fallback constructs
+that list by collecting and sorting all N high triples, then reducing
+equal runs. It scans the list at request time and sorts matching
+reconstructed triples for emission. It can use much more time and
+scratch than the dense implementation, even for a seek.
+
+All scalars below are little endian. Besides its eight-byte
+signature the header has five u64 words for N, three high counts
+and body length. Counts (T,0,0) with T>0 denote the sparse case.
+The dense empty image uses three zero counts. The remaining fields
+are the high bases, T counts, T+1 offsets and the exact body.
+Each nonempty tile contains a mode byte per page. A tile with more
+than one page also has a directory of 14 bytes per page, consisting
+of its eight-byte exclusive end and a six-byte copy of its maximum
+low POS key. The maximum refers to POS order before rearrangement.
+For L pages and M pages belonging to multipage tiles, report
+
+    payload    = high bases + 6N − selected saving
+    navigation = 16T + 8 + 8M
+    replicas   = 6M
+    framing    = 48 + L
+
+The copies are charged even though they only guide searches. They
+never emit answers. Every point has just one producing run. The
+header, all counts, offsets and modes are charged. Parsing an image
+copies the encoded body into resident memory and reconstructs the
+arrays from their wire columns. For a sparse image the transient
+flat words of the high triples can coexist with the decoded table.
+A separate size report iterates the tile sizes to charge the pages
+and fences.
+
+Opening checks the catalogs, lengths, offsets, total count and all
+chunks, including unused bits and termination. It checks strict POS
+for modes 0 (literal) and 1 (S runs). For modes 2 (one physical
+order) and 3 (scheduled) it checks strict increase along every line
+of each projection using a fixed page-local table with linear probing.
+Mode 3 sorts descriptor spans by their first value on that axis for
+this check. It verifies page extrema against each other and the
+fences. Page scratch includes 256 low words, 256 pairs of u16 and
+512 projection slots, 7,168 bytes before stack overhead. These are
+local structural and ordering checks, not a checksum. Verify image
+identity separately. No answers, full permutation, or global inverse
+is rebuilt at open time.
+
+### Traversal counters
+
+In a dense ABC traversal, use the primary high base and retain the
+other two high ranks together in the upper 18 bits of an eight-byte
+scratch word. Group within each high A,B pair by low B, then within
+high A by low A. For a one-term prefix flush after the B grouping.
+Two and three fixed terms need no grouping. The scratch vectors hold
+at most a primary stripe each, before capacity slack. There are at
+most 1,024 bucket cursors. The implementation detects already sorted
+groups. Otherwise it uses a stable small sort through 20 records,
+then one or two stable radix passes, at most ten bits per pass.
+
+* `read_bytes` charges index fields read, including each inspected
+  high-catalog entry, size, offset, fence field, mode, run header
+  and continuation. It includes repeat reads, even the two high
+  lookups when flushing a buffered point. It excludes scratch,
+  CPU instructions, resident vector metadata and cache effects.
+* `decoded` counts complete triples reconstructed, including any
+  buffered in the sparse fallback. Filtering a local value, reading
+  a chunk length or accumulating a count is distinct from expanding
+  a full triple.
+* `sorted` counts inputs to each nontrivial grouping pass, to a
+  fallback sort and to each scheduled descriptor sort.
+  `buffered` counts appended records and scheduled descriptors,
+  scatter writes and copies back. It excludes internal comparisons,
+  bucket counters, allocator movement and internal library-sort
+  scratch. A sort and a write may charge the same point.
+* Intersection uses the common materialized-left fallback.
+  Visit, range and seek preserve the stop signal at emission.
+  Constructing a stripe or schedule may precede the first answer.
+
+### Reproduction
+
+Run in `bench/vldb/unified/radical`. Source rows for this standalone
+check must be strictly ascending SPO, headerless triples of u64
+little endian. The library also accepts duplicates. A build creates
+a new path. Open validates without reading the original source.
+Check reopens and reserializes the image, compares every output in
+all six orders against separately sorted source triples, then tests
+the lexicographically first longest length-two prefix of each order.
+The tests include count, three lower-bound seeks, membership and
+self-intersection.
+
+```sh
+rustc +1.100.0 --edition=2021 -O -D warnings -C overflow-checks=on --test study/axial.rs -o "$OUT/tests"
+"$OUT/tests" --test-threads=1
+rustc +1.100.0 --edition=2021 -O -D warnings -C overflow-checks=on study/axial.rs -o "$OUT/axial"
+"$OUT/axial"
+"$OUT/axial" build universal "$SPO" "$OUT/image"
+"$OUT/axial" open "$OUT/image"
+"$OUT/axial" check "$SPO" "$OUT/image"
+```
+
+The seven Rust tests include an independent exhaustive optimum for
+all two-axis choices on all nonempty subsets of a cube and plane,
+the three-axis savings guarantee, the skew-rod cycle, every chunk
+boundary, multipage fences, sparse and dense u64 extremes, duplicate
+inputs, range clipping, early stop, truncation and invalid headers.
+The standalone common validator reports 262 datasets. These tests
+exercise the format and logical answers, not scale deadlines.
