@@ -1,0 +1,304 @@
+{
+  "protocol": "4807f0936db9cdb4f50b0c97d00c40c83710c467",
+  "sources": {
+    "sweep_worker.py": "67edb6d943eb04f8c9641390abb4e161d23d5d8527f87cd4d87920faadc80233",
+    "sweep_budget.py": "7e6ffd3b3ccd44300ae3d080eb2a2e6c9babc5e597371590fdd5f877f0dd0607",
+    "sweep_keys.py": "e7a75d418e82067708096a77b40da753a7d7aedbea09b2894724209310a36e95",
+    "sweep_strict.py": "288c5ee870ddbc208123accddd3c331f48c61b20f027487809cdb88d151c2a65",
+    "wd_cut_worker.py": "9071685b22f4fbe475e9612907dde80981b61431c9c1d8aed01b5c140b84c462",
+    "carry_cuts.py": "2b9784f702f03dfcec7e506fe55639dd881093280f2aef29f92bc8e1f6ac6c48",
+    "frame_transfer.py": "44459ee0623a6ef5124a8946823415221547046803863d3a45e77194a1480aa7"
+  },
+  "system": "darwin",
+  "python": "3.14.5",
+  "journal": {
+    "raw": {
+      "bytes": 39174000,
+      "sha256": "91cba3773042f2f14fdc8702a54ee7a28104040296ed592b35240e87d746ad0d"
+    },
+    "gzip": {
+      "bytes": 16597816,
+      "sha256": "6e0ff775d2b3f2fd2d1c0c5a932ac42da65f0cf956be155b573ccb123dedf883"
+    }
+  },
+  "rows": 1253567798,
+  "base": {
+    "stored": 4546970882,
+    "references": 0,
+    "bytes": [
+      438854533755,
+      4546970882
+    ],
+    "calls": [
+      369687854,
+      3224507
+    ]
+  },
+  "active": 290,
+  "overlap": 290,
+  "recoverable": 557,
+  "max_allowance": 1,
+  "contact_bytes": 1165016,
+  "strict": {
+    "calls": {
+      "mask": "393c93bbbaf9774c0df9d36362a17c883a785d3466543c8c53e5b9424f9b6eff",
+      "bill": {
+        "stored": 4546970882,
+        "references": 0,
+        "bytes": [
+          438854533755,
+          4546970882
+        ],
+        "calls": [
+          369687854,
+          3224507
+        ]
+      },
+      "costs": {
+        "keys": 369686747,
+        "separate": 0,
+        "full": 0,
+        "worst": 0,
+        "best": 0,
+        "adverse": 0,
+        "peak": 0,
+        "loss": 0
+      },
+      "selection": {
+        "eligible": 0,
+        "bridges": 0,
+        "covered": 0,
+        "unresolved": 0,
+        "selected": 0,
+        "saving": 0,
+        "upper": 0
+      }
+    },
+    "both": {
+      "mask": "393c93bbbaf9774c0df9d36362a17c883a785d3466543c8c53e5b9424f9b6eff",
+      "bill": {
+        "stored": 4546970882,
+        "references": 0,
+        "bytes": [
+          438854533755,
+          4546970882
+        ],
+        "calls": [
+          369687854,
+          3224507
+        ]
+      },
+      "costs": {
+        "keys": 369686747,
+        "separate": 0,
+        "full": 0,
+        "worst": 0,
+        "best": 0,
+        "adverse": 0,
+        "peak": 0,
+        "loss": 0
+      },
+      "selection": {
+        "eligible": 0,
+        "bridges": 0,
+        "covered": 0,
+        "unresolved": 0,
+        "selected": 0,
+        "saving": 0,
+        "upper": 0
+      }
+    }
+  },
+  "robust": {
+    "0": {
+      "local": {
+        "mask": "af9d67e11d109eb38530ba8ba094632b3733b465b13f45076e2c49a78188ae42",
+        "bill": {
+          "stored": 4543804332,
+          "references": 3038,
+          "bytes": [
+            438804195865,
+            4546616364
+          ],
+          "calls": [
+            369959355,
+            3227545
+          ]
+        },
+        "costs": {
+          "keys": 369686747,
+          "separate": -50337890,
+          "full": -354518,
+          "worst": -354518,
+          "best": -50337890,
+          "adverse": 0,
+          "peak": 0,
+          "loss": 0
+        }
+      },
+      "quota": {
+        "mask": "39370d17fabc666844d61b2dcb5f3dca364eba4de9cc1afdd54f933edffffc63",
+        "bill": {
+          "stored": 4541397038,
+          "references": 7332,
+          "bytes": [
+            438804550343,
+            4546966420
+          ],
+          "calls": [
+            369963847,
+            3231835
+          ]
+        },
+        "costs": {
+          "keys": 369686747,
+          "separate": -49983412,
+          "full": -4462,
+          "worst": -40,
+          "best": -49987834,
+          "adverse": 1281,
+          "peak": 6996,
+          "loss": 350430
+        }
+      },
+      "selection": {
+        "reserve": 354518,
+        "prefix": 5573391,
+        "saving": 5573844,
+        "residue": 40,
+        "safe_upper": 5573932,
+        "true_upper": 5573932,
+        "extra": 0
+      }
+    },
+    "64": {
+      "local": {
+        "mask": "978ecfc43a20fbc67b9c3d1e185acce83a2c8eb000ee4e7ce1c41764c9278794",
+        "bill": {
+          "stored": 4544582781,
+          "references": 2241,
+          "bytes": [
+            438804416415,
+            4546640366
+          ],
+          "calls": [
+            369953060,
+            3226748
+          ]
+        },
+        "costs": {
+          "keys": 369686747,
+          "separate": -33144156,
+          "full": -187092,
+          "worst": -187092,
+          "best": -33144156,
+          "adverse": 0,
+          "peak": 0,
+          "loss": 0
+        }
+      },
+      "quota": {
+        "mask": "76f641018fb04d29f14199175853ce310570a117499d953a1017a66290cc955b",
+        "bill": {
+          "stored": 4543183164,
+          "references": 4206,
+          "bytes": [
+            438804393034,
+            4546667815
+          ],
+          "calls": [
+            369956347,
+            3228712
+          ]
+        },
+        "costs": {
+          "keys": 369686747,
+          "separate": -32957169,
+          "full": -33947,
+          "worst": -105,
+          "best": -32991011,
+          "adverse": 1992,
+          "peak": 7912,
+          "loss": 184721
+        }
+      },
+      "selection": {
+        "reserve": 187092,
+        "prefix": 3787718,
+        "saving": 3787718,
+        "residue": 41,
+        "safe_upper": 3787949,
+        "true_upper": 3980702,
+        "extra": 35648
+      }
+    },
+    "256": {
+      "local": {
+        "mask": "cf8cd323cf74b97c7e2613b597abbfb846839ff2adff4ebe40bababa29c8a78c",
+        "bill": {
+          "stored": 4546969789,
+          "references": 1,
+          "bytes": [
+            438854439803,
+            4546970515
+          ],
+          "calls": [
+            369688110,
+            3224508
+          ]
+        },
+        "costs": {
+          "keys": 369686747,
+          "separate": -28416,
+          "full": -111,
+          "worst": -111,
+          "best": -28416,
+          "adverse": 0,
+          "peak": 0,
+          "loss": 0
+        }
+      },
+      "quota": {
+        "mask": "cf8cd323cf74b97c7e2613b597abbfb846839ff2adff4ebe40bababa29c8a78c",
+        "bill": {
+          "stored": 4546969789,
+          "references": 1,
+          "bytes": [
+            438854439803,
+            4546970515
+          ],
+          "calls": [
+            369688110,
+            3224508
+          ]
+        },
+        "costs": {
+          "keys": 369686747,
+          "separate": -28416,
+          "full": -111,
+          "worst": -111,
+          "best": -28416,
+          "adverse": 0,
+          "peak": 0,
+          "loss": 0
+        }
+      },
+      "selection": {
+        "reserve": 111,
+        "prefix": 1093,
+        "saving": 1093,
+        "residue": 111,
+        "safe_upper": 1439,
+        "true_upper": 402583,
+        "extra": 142592
+      }
+    }
+  },
+  "status": "checked",
+  "resources": {
+    "peak_rss": 97632256,
+    "wall_ns": 81886809333,
+    "user": 80.514394,
+    "system": 0.207042
+  }
+}
