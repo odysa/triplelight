@@ -1,0 +1,1085 @@
+{
+  "counter_boxes": 2916,
+  "fixture_sha256": "62df7793ba1e8f269949a46a011821ed51cf7426c831ad2375f9cd641b95c48a",
+  "format": "separator-censor-checks-v1",
+  "modes": {
+    "collide": {
+      "artificial": {
+        "10": {
+          "independent": {
+            "cases": 3420,
+            "net_less_minus_more": [
+              -3267,
+              2486
+            ],
+            "options": {
+              "equal": 118,
+              "equal/more": 34,
+              "less": 8,
+              "less/equal/mixed/more": 2858,
+              "mixed": 19,
+              "mixed/more": 3,
+              "more": 380
+            },
+            "subsets": {
+              "equal": [
+                118,
+                3010
+              ],
+              "equal/mixed": [
+                137,
+                3032
+              ],
+              "equal/mixed/more": [
+                554,
+                3412
+              ],
+              "equal/more": [
+                532,
+                3393
+              ],
+              "less": [
+                8,
+                2866
+              ],
+              "less/equal": [
+                126,
+                3018
+              ],
+              "less/equal/mixed": [
+                145,
+                3040
+              ],
+              "less/equal/mixed/more": [
+                3420,
+                3420
+              ],
+              "less/equal/more": [
+                540,
+                3401
+              ],
+              "less/mixed": [
+                27,
+                2888
+              ],
+              "less/mixed/more": [
+                410,
+                3302
+              ],
+              "less/more": [
+                388,
+                3283
+              ],
+              "mixed": [
+                19,
+                2880
+              ],
+              "mixed/more": [
+                402,
+                3294
+              ],
+              "more": [
+                380,
+                3275
+              ]
+            }
+          },
+          "open_arms": {
+            "0": 432,
+            "1": 130,
+            "2": 2858
+          },
+          "stable": {
+            "cases": 3420,
+            "net_less_minus_more": [
+              -2950,
+              2169
+            ],
+            "options": {
+              "equal": 435,
+              "equal/more": 34,
+              "less": 8,
+              "less/equal/mixed/more": 2541,
+              "mixed": 19,
+              "mixed/more": 3,
+              "more": 380
+            },
+            "subsets": {
+              "equal": [
+                435,
+                3010
+              ],
+              "equal/mixed": [
+                454,
+                3032
+              ],
+              "equal/mixed/more": [
+                871,
+                3412
+              ],
+              "equal/more": [
+                849,
+                3393
+              ],
+              "less": [
+                8,
+                2549
+              ],
+              "less/equal": [
+                443,
+                3018
+              ],
+              "less/equal/mixed": [
+                462,
+                3040
+              ],
+              "less/equal/mixed/more": [
+                3420,
+                3420
+              ],
+              "less/equal/more": [
+                857,
+                3401
+              ],
+              "less/mixed": [
+                27,
+                2571
+              ],
+              "less/mixed/more": [
+                410,
+                2985
+              ],
+              "less/more": [
+                388,
+                2966
+              ],
+              "mixed": [
+                19,
+                2563
+              ],
+              "mixed/more": [
+                402,
+                2977
+              ],
+              "more": [
+                380,
+                2958
+              ]
+            }
+          },
+          "truth": {
+            "equal": 482,
+            "less": 534,
+            "mixed": 296,
+            "more": 2108
+          }
+        },
+        "1000": {
+          "independent": {
+            "cases": 3420,
+            "net_less_minus_more": [
+              -1574,
+              -1574
+            ],
+            "options": {
+              "equal": 482,
+              "less": 534,
+              "mixed": 296,
+              "more": 2108
+            },
+            "subsets": {
+              "equal": [
+                482,
+                482
+              ],
+              "equal/mixed": [
+                778,
+                778
+              ],
+              "equal/mixed/more": [
+                2886,
+                2886
+              ],
+              "equal/more": [
+                2590,
+                2590
+              ],
+              "less": [
+                534,
+                534
+              ],
+              "less/equal": [
+                1016,
+                1016
+              ],
+              "less/equal/mixed": [
+                1312,
+                1312
+              ],
+              "less/equal/mixed/more": [
+                3420,
+                3420
+              ],
+              "less/equal/more": [
+                3124,
+                3124
+              ],
+              "less/mixed": [
+                830,
+                830
+              ],
+              "less/mixed/more": [
+                2938,
+                2938
+              ],
+              "less/more": [
+                2642,
+                2642
+              ],
+              "mixed": [
+                296,
+                296
+              ],
+              "mixed/more": [
+                2404,
+                2404
+              ],
+              "more": [
+                2108,
+                2108
+              ]
+            }
+          },
+          "open_arms": {
+            "0": 3416,
+            "1": 4
+          },
+          "stable": {
+            "cases": 3420,
+            "net_less_minus_more": [
+              -1574,
+              -1574
+            ],
+            "options": {
+              "equal": 482,
+              "less": 534,
+              "mixed": 296,
+              "more": 2108
+            },
+            "subsets": {
+              "equal": [
+                482,
+                482
+              ],
+              "equal/mixed": [
+                778,
+                778
+              ],
+              "equal/mixed/more": [
+                2886,
+                2886
+              ],
+              "equal/more": [
+                2590,
+                2590
+              ],
+              "less": [
+                534,
+                534
+              ],
+              "less/equal": [
+                1016,
+                1016
+              ],
+              "less/equal/mixed": [
+                1312,
+                1312
+              ],
+              "less/equal/mixed/more": [
+                3420,
+                3420
+              ],
+              "less/equal/more": [
+                3124,
+                3124
+              ],
+              "less/mixed": [
+                830,
+                830
+              ],
+              "less/mixed/more": [
+                2938,
+                2938
+              ],
+              "less/more": [
+                2642,
+                2642
+              ],
+              "mixed": [
+                296,
+                296
+              ],
+              "mixed/more": [
+                2404,
+                2404
+              ],
+              "more": [
+                2108,
+                2108
+              ]
+            }
+          },
+          "truth": {
+            "equal": 482,
+            "less": 534,
+            "mixed": 296,
+            "more": 2108
+          }
+        },
+        "10000": {
+          "independent": {
+            "cases": 3420,
+            "net_less_minus_more": [
+              -1574,
+              -1574
+            ],
+            "options": {
+              "equal": 482,
+              "less": 534,
+              "mixed": 296,
+              "more": 2108
+            },
+            "subsets": {
+              "equal": [
+                482,
+                482
+              ],
+              "equal/mixed": [
+                778,
+                778
+              ],
+              "equal/mixed/more": [
+                2886,
+                2886
+              ],
+              "equal/more": [
+                2590,
+                2590
+              ],
+              "less": [
+                534,
+                534
+              ],
+              "less/equal": [
+                1016,
+                1016
+              ],
+              "less/equal/mixed": [
+                1312,
+                1312
+              ],
+              "less/equal/mixed/more": [
+                3420,
+                3420
+              ],
+              "less/equal/more": [
+                3124,
+                3124
+              ],
+              "less/mixed": [
+                830,
+                830
+              ],
+              "less/mixed/more": [
+                2938,
+                2938
+              ],
+              "less/more": [
+                2642,
+                2642
+              ],
+              "mixed": [
+                296,
+                296
+              ],
+              "mixed/more": [
+                2404,
+                2404
+              ],
+              "more": [
+                2108,
+                2108
+              ]
+            }
+          },
+          "open_arms": {
+            "0": 3417,
+            "1": 3
+          },
+          "stable": {
+            "cases": 3420,
+            "net_less_minus_more": [
+              -1574,
+              -1574
+            ],
+            "options": {
+              "equal": 482,
+              "less": 534,
+              "mixed": 296,
+              "more": 2108
+            },
+            "subsets": {
+              "equal": [
+                482,
+                482
+              ],
+              "equal/mixed": [
+                778,
+                778
+              ],
+              "equal/mixed/more": [
+                2886,
+                2886
+              ],
+              "equal/more": [
+                2590,
+                2590
+              ],
+              "less": [
+                534,
+                534
+              ],
+              "less/equal": [
+                1016,
+                1016
+              ],
+              "less/equal/mixed": [
+                1312,
+                1312
+              ],
+              "less/equal/mixed/more": [
+                3420,
+                3420
+              ],
+              "less/equal/more": [
+                3124,
+                3124
+              ],
+              "less/mixed": [
+                830,
+                830
+              ],
+              "less/mixed/more": [
+                2938,
+                2938
+              ],
+              "less/more": [
+                2642,
+                2642
+              ],
+              "mixed": [
+                296,
+                296
+              ],
+              "mixed/more": [
+                2404,
+                2404
+              ],
+              "more": [
+                2108,
+                2108
+              ]
+            }
+          },
+          "truth": {
+            "equal": 482,
+            "less": 534,
+            "mixed": 296,
+            "more": 2108
+          }
+        }
+      },
+      "compiler_limit": [
+        {
+          "discrepancies": [],
+          "independent": [
+            "less",
+            "equal",
+            "mixed",
+            "more"
+          ],
+          "linked": false,
+          "ordinal": 11,
+          "partition": "censored",
+          "stable": [
+            "less",
+            "equal",
+            "mixed",
+            "more"
+          ],
+          "statuses": "plans/count"
+        },
+        {
+          "discrepancies": [],
+          "independent": [
+            "less",
+            "equal",
+            "mixed",
+            "more"
+          ],
+          "linked": false,
+          "ordinal": 30,
+          "partition": "censored",
+          "stable": [
+            "less",
+            "equal",
+            "mixed",
+            "more"
+          ],
+          "statuses": "plans/count"
+        }
+      ]
+    },
+    "fixture": {
+      "artificial": {
+        "10": {
+          "independent": {
+            "cases": 3420,
+            "net_less_minus_more": [
+              -3267,
+              2487
+            ],
+            "options": {
+              "equal": 118,
+              "equal/more": 34,
+              "less": 8,
+              "less/equal/mixed/more": 2858,
+              "mixed": 19,
+              "mixed/more": 4,
+              "more": 379
+            },
+            "subsets": {
+              "equal": [
+                118,
+                3010
+              ],
+              "equal/mixed": [
+                137,
+                3033
+              ],
+              "equal/mixed/more": [
+                554,
+                3412
+              ],
+              "equal/more": [
+                531,
+                3393
+              ],
+              "less": [
+                8,
+                2866
+              ],
+              "less/equal": [
+                126,
+                3018
+              ],
+              "less/equal/mixed": [
+                145,
+                3041
+              ],
+              "less/equal/mixed/more": [
+                3420,
+                3420
+              ],
+              "less/equal/more": [
+                539,
+                3401
+              ],
+              "less/mixed": [
+                27,
+                2889
+              ],
+              "less/mixed/more": [
+                410,
+                3302
+              ],
+              "less/more": [
+                387,
+                3283
+              ],
+              "mixed": [
+                19,
+                2881
+              ],
+              "mixed/more": [
+                402,
+                3294
+              ],
+              "more": [
+                379,
+                3275
+              ]
+            }
+          },
+          "open_arms": {
+            "0": 432,
+            "1": 130,
+            "2": 2858
+          },
+          "stable": {
+            "cases": 3420,
+            "net_less_minus_more": [
+              -2950,
+              2170
+            ],
+            "options": {
+              "equal": 435,
+              "equal/more": 34,
+              "less": 8,
+              "less/equal/mixed/more": 2541,
+              "mixed": 19,
+              "mixed/more": 4,
+              "more": 379
+            },
+            "subsets": {
+              "equal": [
+                435,
+                3010
+              ],
+              "equal/mixed": [
+                454,
+                3033
+              ],
+              "equal/mixed/more": [
+                871,
+                3412
+              ],
+              "equal/more": [
+                848,
+                3393
+              ],
+              "less": [
+                8,
+                2549
+              ],
+              "less/equal": [
+                443,
+                3018
+              ],
+              "less/equal/mixed": [
+                462,
+                3041
+              ],
+              "less/equal/mixed/more": [
+                3420,
+                3420
+              ],
+              "less/equal/more": [
+                856,
+                3401
+              ],
+              "less/mixed": [
+                27,
+                2572
+              ],
+              "less/mixed/more": [
+                410,
+                2985
+              ],
+              "less/more": [
+                387,
+                2966
+              ],
+              "mixed": [
+                19,
+                2564
+              ],
+              "mixed/more": [
+                402,
+                2977
+              ],
+              "more": [
+                379,
+                2958
+              ]
+            }
+          },
+          "truth": {
+            "equal": 481,
+            "less": 461,
+            "mixed": 530,
+            "more": 1948
+          }
+        },
+        "1000": {
+          "independent": {
+            "cases": 3420,
+            "net_less_minus_more": [
+              -1487,
+              -1487
+            ],
+            "options": {
+              "equal": 481,
+              "less": 461,
+              "mixed": 530,
+              "more": 1948
+            },
+            "subsets": {
+              "equal": [
+                481,
+                481
+              ],
+              "equal/mixed": [
+                1011,
+                1011
+              ],
+              "equal/mixed/more": [
+                2959,
+                2959
+              ],
+              "equal/more": [
+                2429,
+                2429
+              ],
+              "less": [
+                461,
+                461
+              ],
+              "less/equal": [
+                942,
+                942
+              ],
+              "less/equal/mixed": [
+                1472,
+                1472
+              ],
+              "less/equal/mixed/more": [
+                3420,
+                3420
+              ],
+              "less/equal/more": [
+                2890,
+                2890
+              ],
+              "less/mixed": [
+                991,
+                991
+              ],
+              "less/mixed/more": [
+                2939,
+                2939
+              ],
+              "less/more": [
+                2409,
+                2409
+              ],
+              "mixed": [
+                530,
+                530
+              ],
+              "mixed/more": [
+                2478,
+                2478
+              ],
+              "more": [
+                1948,
+                1948
+              ]
+            }
+          },
+          "open_arms": {
+            "0": 3416,
+            "1": 4
+          },
+          "stable": {
+            "cases": 3420,
+            "net_less_minus_more": [
+              -1487,
+              -1487
+            ],
+            "options": {
+              "equal": 481,
+              "less": 461,
+              "mixed": 530,
+              "more": 1948
+            },
+            "subsets": {
+              "equal": [
+                481,
+                481
+              ],
+              "equal/mixed": [
+                1011,
+                1011
+              ],
+              "equal/mixed/more": [
+                2959,
+                2959
+              ],
+              "equal/more": [
+                2429,
+                2429
+              ],
+              "less": [
+                461,
+                461
+              ],
+              "less/equal": [
+                942,
+                942
+              ],
+              "less/equal/mixed": [
+                1472,
+                1472
+              ],
+              "less/equal/mixed/more": [
+                3420,
+                3420
+              ],
+              "less/equal/more": [
+                2890,
+                2890
+              ],
+              "less/mixed": [
+                991,
+                991
+              ],
+              "less/mixed/more": [
+                2939,
+                2939
+              ],
+              "less/more": [
+                2409,
+                2409
+              ],
+              "mixed": [
+                530,
+                530
+              ],
+              "mixed/more": [
+                2478,
+                2478
+              ],
+              "more": [
+                1948,
+                1948
+              ]
+            }
+          },
+          "truth": {
+            "equal": 481,
+            "less": 461,
+            "mixed": 530,
+            "more": 1948
+          }
+        },
+        "10000": {
+          "independent": {
+            "cases": 3420,
+            "net_less_minus_more": [
+              -1487,
+              -1487
+            ],
+            "options": {
+              "equal": 481,
+              "less": 461,
+              "mixed": 530,
+              "more": 1948
+            },
+            "subsets": {
+              "equal": [
+                481,
+                481
+              ],
+              "equal/mixed": [
+                1011,
+                1011
+              ],
+              "equal/mixed/more": [
+                2959,
+                2959
+              ],
+              "equal/more": [
+                2429,
+                2429
+              ],
+              "less": [
+                461,
+                461
+              ],
+              "less/equal": [
+                942,
+                942
+              ],
+              "less/equal/mixed": [
+                1472,
+                1472
+              ],
+              "less/equal/mixed/more": [
+                3420,
+                3420
+              ],
+              "less/equal/more": [
+                2890,
+                2890
+              ],
+              "less/mixed": [
+                991,
+                991
+              ],
+              "less/mixed/more": [
+                2939,
+                2939
+              ],
+              "less/more": [
+                2409,
+                2409
+              ],
+              "mixed": [
+                530,
+                530
+              ],
+              "mixed/more": [
+                2478,
+                2478
+              ],
+              "more": [
+                1948,
+                1948
+              ]
+            }
+          },
+          "open_arms": {
+            "0": 3418,
+            "1": 2
+          },
+          "stable": {
+            "cases": 3420,
+            "net_less_minus_more": [
+              -1487,
+              -1487
+            ],
+            "options": {
+              "equal": 481,
+              "less": 461,
+              "mixed": 530,
+              "more": 1948
+            },
+            "subsets": {
+              "equal": [
+                481,
+                481
+              ],
+              "equal/mixed": [
+                1011,
+                1011
+              ],
+              "equal/mixed/more": [
+                2959,
+                2959
+              ],
+              "equal/more": [
+                2429,
+                2429
+              ],
+              "less": [
+                461,
+                461
+              ],
+              "less/equal": [
+                942,
+                942
+              ],
+              "less/equal/mixed": [
+                1472,
+                1472
+              ],
+              "less/equal/mixed/more": [
+                3420,
+                3420
+              ],
+              "less/equal/more": [
+                2890,
+                2890
+              ],
+              "less/mixed": [
+                991,
+                991
+              ],
+              "less/mixed/more": [
+                2939,
+                2939
+              ],
+              "less/more": [
+                2409,
+                2409
+              ],
+              "mixed": [
+                530,
+                530
+              ],
+              "mixed/more": [
+                2478,
+                2478
+              ],
+              "more": [
+                1948,
+                1948
+              ]
+            }
+          },
+          "truth": {
+            "equal": 481,
+            "less": 461,
+            "mixed": 530,
+            "more": 1948
+          }
+        }
+      },
+      "compiler_limit": [
+        {
+          "discrepancies": [],
+          "independent": [
+            "less",
+            "equal",
+            "mixed",
+            "more"
+          ],
+          "linked": false,
+          "ordinal": 11,
+          "partition": "censored",
+          "stable": [
+            "less",
+            "equal",
+            "mixed",
+            "more"
+          ],
+          "statuses": "plans/count"
+        },
+        {
+          "discrepancies": [],
+          "independent": [
+            "less",
+            "equal",
+            "mixed",
+            "more"
+          ],
+          "linked": false,
+          "ordinal": 30,
+          "partition": "censored",
+          "stable": [
+            "less",
+            "equal",
+            "mixed",
+            "more"
+          ],
+          "statuses": "plans/count"
+        }
+      ]
+    }
+  },
+  "regions": {
+    "candidates_per_problem": 20,
+    "problems": 680
+  }
+}
