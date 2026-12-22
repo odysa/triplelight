@@ -154,6 +154,11 @@ still takes `mn` visits.
 
 ## A restricted storage comparison
 
+For unit tickets at publicly known matching positions, the
+[hidden sharing game](crj-lifetime-pairing.md) gives an exact
+ratio even when the schedule learns whether each object can
+be shared only after committing to that visit.
+
 Suppose a charged pair owns two equally priced copies of size `w`.
 Both start at that pair and each drops when its own endpoint
 retires. Consider replacing the copies by one object released when
