@@ -1,0 +1,65 @@
+{
+  "attempts": 68,
+  "budget": {
+    "cache_mb": 64,
+    "grace": 2,
+    "margin": 90,
+    "max_bytes": 67108864,
+    "max_rows": 100000,
+    "memory_mb": 128,
+    "minimum_free": 16106127360,
+    "scratch": 67108864,
+    "startup_timeout": 60,
+    "timeout": 12
+  },
+  "controls": [
+    "off",
+    "product"
+  ],
+  "format": "wd-anchors-v1",
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "numerical": "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5",
+  "order": "a01fbc2ce85eee2d2b7029ec9383a2d2c463a2b76e1d39b4b20254a732f4d269",
+  "scope": {
+    "assigned": 1199,
+    "eligibility": "3109600988c36acb60c9d387f202e58f2c97fa7d5ce6b8c544e6e5eb05df9660",
+    "eligible": 8,
+    "excluded": {
+      "anchor": 31,
+      "coupled": 3,
+      "path": 757,
+      "predicate": 5,
+      "repeated": 1,
+      "width": 394
+    },
+    "features": {
+      "bare": {
+        "0": 1,
+        "1": 7
+      },
+      "components": {
+        "2": 8
+      },
+      "guards": {
+        "0": 6,
+        "1": 2
+      },
+      "leaves": {
+        "0": 2,
+        "1": 4,
+        "3": 1,
+        "6": 1
+      }
+    },
+    "groups": {
+      "control": 16,
+      "eligible": 8,
+      "other_small": 2
+    },
+    "membership": "2093772d2e4fc1624966f81688724f66be32fe1f66673fc461fa733db46fd78a",
+    "over": 7
+  },
+  "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "triples": 1253567798,
+  "typed_plan": "3e606275069cfe932525052b71fe32d787b90ea7d4a0b69bd4dcf8d9b8153eeb"
+}

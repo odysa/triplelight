@@ -1,0 +1,42 @@
+{
+  "cases": 12,
+  "data": "a07e2f5587b577ad689e110f261a95825d728663b85ffcc629c7eb72ae3eb7ea",
+  "graph": {
+    "objects": 8,
+    "predicates": 3,
+    "shared": 3,
+    "subjects": 5,
+    "triples": 12
+  },
+  "normalized": "1ff6ca7fa48be1fb7e8d69c9e0719df7e7fd502a2fcf304adf6a8f524267833f",
+  "queries": "0bc491e43f81e23f90b6c3e55a322e738fd938c737f2902e710410407b994884",
+  "sizes": [
+    3,
+    3,
+    2,
+    7,
+    10,
+    1,
+    0,
+    3,
+    8,
+    24,
+    null,
+    2
+  ],
+  "statuses": [
+    "typed",
+    "typed",
+    "typed",
+    "typed",
+    "typed",
+    "typed",
+    "typed",
+    "typed",
+    "renamed",
+    "renamed",
+    "rows",
+    "typed"
+  ],
+  "syntax": "cb3f812fe50915752622b1b78eb9c3ddc2724bb506884bc078f2d053ac0fadf8"
+}
