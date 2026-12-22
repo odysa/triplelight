@@ -70,7 +70,8 @@ def scans(h, k, d):
             elif q == 16 and scalar:
                 prove(observed.total > target * aligned.total, "expected adverse extension")
             key = h, k, d, q, terminal, "scalar" if scalar else "saturation"
-            yield arm, key, (target, ref, aligned, old, observed, None if matches else assigned)
+            bills = (target, ref, aligned, old, observed)
+            yield arm, key, bills if matches else (*bills, assigned)
 
     if k == 2:
         base = fan(h, h * 3, h - 1)
@@ -82,4 +83,4 @@ def scans(h, k, d):
             prove(old == Oracle(online, data).cost(online.greedy()), "identical bill")
             prove(observed.fixed == 2 * old.fixed == 2 * k * q, "extra fixed work")
             prove(observed.total <= target * ref.total, "scalar rule on identical keys")
-            yield "separated", (h, k, d, q, terminal, "both"), (target, ref, None, old, observed, None)
+            yield "separated", (h, k, d, q, terminal, "both"), (target, ref, None, old, observed)
