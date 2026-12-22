@@ -1,6 +1,6 @@
 //! Intersecting chords conflict, including two sharing an endpoint.
 //! Freeze segment-tree ranges as directed subgraphs only when requested.
-use super::flow::Network;
+use super::super::flow::Network;
 use super::GeometryWork;
 
 pub(super) type Chord = (usize, usize, usize);

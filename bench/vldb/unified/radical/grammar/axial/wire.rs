@@ -13,8 +13,11 @@ fn vec64(input: &mut &[u8], n: usize) -> io::Result<Vec<u64>> {
     let (data, rest) = input.split_at(n * 8);
     *input = rest;
     Ok(data
-        .chunks_exact(8)
-        .map(|s| u64::from_le_bytes(s.try_into().unwrap()))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .copied()
+        .map(u64::from_le_bytes)
         .collect())
 }
 
@@ -85,12 +88,7 @@ impl Relation {
         }
         let geometry = if dims[0] > 0 && dims[1] == 0 && dims[2] == 0 {
             let words = vec64(&mut input, dims[0].checked_mul(3).ok_or_else(invalid)?)?;
-            Geometry::Sparse(
-                words
-                    .chunks_exact(3)
-                    .map(|v| v.try_into().unwrap())
-                    .collect(),
-            )
+            Geometry::Sparse(words.as_chunks::<3>().0.to_vec())
         } else {
             Geometry::Dense([
                 vec64(&mut input, dims[0])?,

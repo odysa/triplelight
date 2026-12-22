@@ -4,6 +4,8 @@
 pub mod axial;
 #[path = "../../contract.rs"]
 pub mod contract;
+#[path = "../flow.rs"]
+mod flow;
 #[path = "../../operations.rs"]
 pub mod operations;
 #[path = "../../verify.rs"]

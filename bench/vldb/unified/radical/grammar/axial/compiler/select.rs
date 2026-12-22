@@ -2,11 +2,9 @@
 //! Endpoint conflicts suffice for storage. For two axes geometric
 //! crossing conflicts additionally guarantee a common execution order.
 
-#[path = "../../../rect/flow.rs"]
-mod flow;
 use super::super::word::low;
 use super::{saving, Bond, Construction};
-use flow::Network;
+use crate::flow::Network;
 
 fn intersects(raw: &[u64], a: Bond, b: Bond) -> bool {
     let [l, r] = [raw[a.first], raw[a.last]];

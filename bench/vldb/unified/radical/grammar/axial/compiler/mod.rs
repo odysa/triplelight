@@ -175,8 +175,8 @@ pub(super) fn encode(raw: &[u64], policy: Policy, out: &mut Vec<u8>, bill: &mut 
         let all = Lines::discover(raw);
         let best_axis = all.best();
         let single = weight(all.axis(best_axis));
-        for axis in 0..3 {
-            bill.discovered[axis] += all.axis(axis).len() as u64;
+        for (axis, total) in bill.discovered.iter_mut().enumerate() {
+            *total += all.axis(axis).len() as u64;
         }
         bill.savings[0] += single as u64;
         let mut best = Best {
