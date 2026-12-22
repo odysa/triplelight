@@ -46,7 +46,7 @@ def synthetic(n, reverse):
     return row
 
 
-def _paths(n, mode):
+def _job(n, mode):
     ids = range(1, n+1)
     if mode == "ring":
         edges = {(x, x % n+1) for x in ids}
@@ -67,6 +67,11 @@ def _paths(n, mode):
     job, free = _compile(graph, pairs, "Raw", False)
     if free:
         raise ArithmeticError("expected positive path")
+    return job, pairs
+
+
+def _paths(n, mode):
+    job, pairs = _job(n, mode)
     ref, trial = _Trace(job), _Trace(job)
     points = []
     for i, j in ref.grid.positions():
