@@ -1,0 +1,27 @@
+{
+  "signals": {
+    "digraphs": 4165,
+    "largest": 12,
+    "paired": 399,
+    "parts": 272,
+    "solved": 133,
+    "states": 139544
+  },
+  "small": {
+    "groups": 12142,
+    "largest": 17,
+    "parts": 4043,
+    "profiles": 3109,
+    "states": 709952,
+    "supports": 327,
+    "units": 17792
+  },
+  "wide": {
+    "groups": 4096,
+    "largest": 4,
+    "parts": 1024,
+    "peak": 3298534883328,
+    "states": 16384,
+    "units": 4503599627370496
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "scale": {
+    "cycle": {
+      "edges": 1024,
+      "labels": 19456,
+      "peak": 4,
+      "queues": 14336,
+      "vertices": 1024
+    },
+    "ladder": {
+      "edges": 1534,
+      "labels": 25576,
+      "peak": 4,
+      "queues": 18416,
+      "vertices": 1024
+    },
+    "path": {
+      "edges": 1023,
+      "labels": 19444,
+      "peak": 3,
+      "queues": 14328,
+      "vertices": 1024
+    }
+  },
+  "single_path": {
+    "directed_width": 1,
+    "fifo_peak": 2,
+    "separation": 1
+  },
+  "small": {
+    "directed_cases": 11,
+    "directed_states": 72295,
+    "fifo_cases": 10,
+    "fifo_states": 60936,
+    "graphs": 75,
+    "schedules": 1589
+  }
+}

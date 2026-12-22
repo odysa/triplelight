@@ -1,0 +1,61 @@
+{
+  "rdf": [
+    {
+      "axis": 112,
+      "block": 9,
+      "constructive": 14,
+      "edges": 0,
+      "events": 224,
+      "modes": 6,
+      "row": 40,
+      "true": 256,
+      "vertices": 1,
+      "width": 0
+    },
+    {
+      "axis": 726,
+      "block": 17,
+      "constructive": 42,
+      "edges": 1,
+      "events": 1452,
+      "modes": 6,
+      "row": 246,
+      "true": 1678,
+      "vertices": 2,
+      "width": 1
+    },
+    {
+      "axis": 2634,
+      "block": 29,
+      "constructive": 100,
+      "edges": 3,
+      "events": 5268,
+      "modes": 6,
+      "row": 884,
+      "true": 6114,
+      "vertices": 3,
+      "width": 2
+    },
+    {
+      "axis": 7060,
+      "block": 45,
+      "constructive": 200,
+      "edges": 6,
+      "events": 14120,
+      "modes": 1,
+      "row": 2362,
+      "true": 16420,
+      "vertices": 4,
+      "width": 3
+    }
+  ],
+  "thin": {
+    "2": 33,
+    "3": 118
+  },
+  "transfer": {
+    "graphs": 75,
+    "other_orders": 225,
+    "upper_orders": 1589
+  }
+}

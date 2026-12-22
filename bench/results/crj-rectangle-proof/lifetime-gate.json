@@ -1,0 +1,66 @@
+{
+  "large": [
+    {
+      "column": 8197,
+      "events": 32774,
+      "k": 4095,
+      "n": 16387,
+      "ones": 0,
+      "paid_sha256": "38fbef81a3092d82f400b12c26a95c69c4893286dbcbe3e78ee819281fb0b37d",
+      "peak": 4,
+      "row": 8194,
+      "true": 40963
+    },
+    {
+      "column": 8197,
+      "events": 32774,
+      "k": 4095,
+      "n": 16387,
+      "ones": 1,
+      "paid_sha256": "38fbef81a3092d82f400b12c26a95c69c4893286dbcbe3e78ee819281fb0b37d",
+      "peak": 5,
+      "row": 8194,
+      "true": 40963
+    },
+    {
+      "column": 8197,
+      "events": 32774,
+      "k": 4095,
+      "n": 16387,
+      "ones": 2047,
+      "paid_sha256": "38fbef81a3092d82f400b12c26a95c69c4893286dbcbe3e78ee819281fb0b37d",
+      "peak": 2051,
+      "row": 8194,
+      "true": 40963
+    },
+    {
+      "column": 8197,
+      "events": 32774,
+      "k": 4095,
+      "n": 16387,
+      "ones": 4095,
+      "paid_sha256": "38fbef81a3092d82f400b12c26a95c69c4893286dbcbe3e78ee819281fb0b37d",
+      "peak": 4099,
+      "row": 8194,
+      "true": 40963
+    }
+  ],
+  "small": {
+    "paid": {
+      "1": "5d6eb07a883d70b94061414113952a35e840c056d7c59ca805be24d804d78102",
+      "2": "043c9d83d0e97ec59699d6a90511c8381d29ca3467118e9da7924376750bda19",
+      "3": "cff4b1125ce8995d5618b60409f8fd7ed126b99ba070c2ee853f7e23e620b7e2",
+      "4": "dc7075c284a9d6c69d6bd6cc7a7a8e8555183d15edd06d8a42594b25acb8e9ad",
+      "5": "a92c8254feb9c73447a5a58168da08435bf60bb3cff2a43d0fc8c44a97c3b15d",
+      "6": "27c3dbff84271d2d05fdd99d376fa9a843ed237777260171d09bce03f37a67bb",
+      "7": "8952f441b3e24ab60c67e4a333d5eb3eb577f26027b7d5182b97a11ac5f4e5c7"
+    },
+    "stats": {
+      "full_ideals": 6,
+      "masks": 254,
+      "orders": 4572,
+      "rejected": 30,
+      "visited": 419494
+    }
+  }
+}
