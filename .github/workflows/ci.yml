@@ -46,6 +46,11 @@ jobs:
           python3 -B -m bench.vldb.chain.paid_plan | cmp - bench/results/runtime-accounting/chain/paid/protocol.json
           python3 -B -m bench.vldb.chain.paid | cmp - bench/results/runtime-accounting/chain/paid/checks.json
           python3 -B -m bench.vldb.chain.paid_native replay | cmp - bench/results/runtime-accounting/chain/paid/native.json
+          python3 -B -m unittest bench.vldb.chain.test_pivot
+          python3 -B -m bench.vldb.chain.pivot_plan | cmp - bench/results/runtime-accounting/chain/pivots/protocol.json
+          python3 -B -m bench.vldb.chain.pivot | cmp - bench/results/runtime-accounting/chain/pivots/checks.json
+          python3 -B -m bench.vldb.chain.pivot_native replay | cmp - bench/results/runtime-accounting/chain/pivots/native.json
+          python3 -B -m bench.vldb.chain.pivot_pricing | cmp - bench/results/runtime-accounting/chain/pivots/pricing.json
           python3 -B bench/vldb/wdbench/component_plan.py | cmp - bench/results/runtime-accounting/component/plan.json
           python3 -B bench/vldb/wdbench/component_verify.py replay bench/results/runtime-accounting/component/synthetic.json.gz --output bench/results/runtime-accounting/component/synthetic-summary.json
           python3 -B -m unittest docs.vldb.cardinality.test_component_reference docs.vldb.cardinality.test_component_audit
