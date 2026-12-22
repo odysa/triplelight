@@ -139,3 +139,187 @@ OPTIONAL scopes.
 cargo test --locked -p triplelight-exec --lib bgp::product
 cargo test --locked -p triplelight-exec --lib --features rdf-12 bgp::product
 ```
+
+## Original SELECT assignments
+
+Use `f83f9305fa48ba67a707c5ad04e82cb87aca7475` for all native invocations.
+The [registration](mandatory_panel.py) fixes membership before
+attempting the new guard on the research graph. Use the original
+2,658 queries and preserve the two earlier meeting runs. Of the 752
+queries whose earlier executions both exhausted query memory,
+the [subject-scan reference](output_limits/subject.md) still had
+154 unresolved and eight ordinary cases within the row limit.
+Freeze this historical stage even when later references become
+available.
+
+Apply only syntactic admission to the mandatory body of every
+original `multiple_bgps` and `opts` SELECT. A later OPTIONAL can
+contain other graph patterns. The original SELECT is unchanged,
+including its projection, and the timing caps apply to the entire
+query. Neither this selection nor any reference answer is visible
+to the native operator.
+
+| Frozen cohort | One shared variable | Two separate | Two linked | Total |
+|---|---:|---:|---:|---:|
+| Unknown, no positive floor | 24 | 4 | 20 | 48 |
+| Unknown, positive native floor | 29 | 4 | 0 | 33 |
+| Prior refusal, known empty | 0 | 1 | 0 | 1 |
+| Earlier complete positive bag | 141 | 0 | 21 | 162 |
+| Earlier complete empty bag | 22 | 1 | 1 | 24 |
+| All | 216 | 10 | 42 | 268 |
+
+All 81 unknowns lie inside the separate 220-assignment HDT
+reference registration, with its digest in the new schedule.
+An earlier native lower bound above zero would rule out mandatory
+emptiness if sound, so retain those 33 as adverse controls.
+Never take the lower bound as an independently confirmed answer.
+The remaining 48 are opportunities to test, with no assumption
+that any is actually empty or that its plan reaches this check.
+One independently empty original SELECT tests recovery after a
+historical refusal. The 186 controls each completed with the
+reference bag in all four earlier full runs. They expose wasted
+probes, new refusals and any loss of a previously correct answer.
+The archived agreement and syntax conditions determine all
+assignments before the new panel runs.
+
+### Capture rules
+
+Run two primary arms on all 268, first setting no disjoint
+control and then setting only `TL_CRJ_DISJOINT=mandatory`, with
+the arm order reversed on the other rank stride. Keep the existing
+[schedule](../../bench/vldb/wdbench/factor_verified.py) over the
+pinned checkout order. Register a separate 268-attempt
+`TL_CRJ_DISJOINT=minimal` arm and start it only if all 536 primary
+assignments were attempted and neither resource guard has fired.
+The supplemental arm is later in time. Never pool its status
+denominator with the primary pair.
+
+Use a fresh embedded ID process per attempt, one Rayon thread
+and one supervisor worker. File cache remains shared between
+processes. Run one job at a time against the same read-only
+four-order derived snapshot with 1,253,567,798 triples. Check the
+manifest, query and worker identities under the
+[existing capture protocol](../../bench/vldb/wdbench/factor_compressed_trials.py).
+Use 1,024 MiB of query memory, 64 MiB of cache, a 100,000-row
+and 32 MiB result cap, 60 seconds for startup, three seconds
+for the query and two seconds for transport grace. Preserve a
+15 GiB free-space floor plus 64 MiB of supervisor scratch and
+stop issuing new work 90 seconds before the cutoff. The short
+query budget and host differ from the earlier meetings. Preserve
+unstarted assignments, late replies, storage errors, refusals
+and aborted processes. Do not compare elapsed times from this
+shared machine.
+
+### Scoring
+
+The [reviewer](mandatory_review.py) requires complete projected
+columns, bound mandatory positions, valid typed cells and agreement
+on the unordered bag with multiplicities. Keep an answer with an
+unsupported blank node separate. An independent zero suffices to
+reconstruct the complete typed signature because a bag of zero
+rows contains only the projected names, which were
+[independently checked](output_limits/columns.py). A positive
+exact length verifies size only. Independent references arriving
+after registration are a separate comparison. They leave the
+frozen assignment, earlier open statuses and native records
+unchanged.
+
+Count all completed existence checks per SELECT, including those
+before a later failure. Distinguish an empty BGP from an empty
+final bag, including when a nested right side has no matches.
+Report unsuccessful checks on the positive controls and keep
+the probe cost of witnesses and cutoffs. Compare query
+reservations, flat rows and materialized rows on pairs whose
+replies both match the independent typed answer. Report every
+status transition, including remaining failures. Memory ledgers
+and sampled process peaks have different scopes. RSS and physical
+footprint samples include the executable and file mappings.
+Sampling can miss peaks and is unavailable after some abrupt
+exits. A missing counter carries no zero-work implication.
+
+## Generated reference controls
+
+The [fixture](mandatory_fixture.py) fixes fourteen triples and
+twenty original SELECTs with hand-derived bags. The first draft
+used the short namespace `urn:`. All twenty queries returned
+errors under each of four pinned ARQ 4.3.2 in-memory settings.
+The [draft record](../../bench/results/wd-mandatory/reference-draft.json)
+preserves those failures. Replacing only the namespace with
+`https://example.org/` gives a portable
+[base record](../../bench/results/wd-mandatory/reference-base.json).
+All nested OPTIONAL cases now match each hand-derived bag,
+including a right operand sharing a variable only with the outer
+scope. All four evaluators disagree with one probe of literal
+identity.
+
+The [extended controls](../../bench/results/wd-mandatory/reference-extended.json)
+keep the twenty cases and add four probes to understand this
+difference. One resource has the literal `"01"^^xsd:integer`.
+A different resource has `"1"^^xsd:integer`. A separate guard
+selects only the former resource. All four evaluators reproduce
+the two spellings when projecting the literal. All four also
+return the guarded resource for a fixed object equal to the
+second spelling, regardless of atom order.
+
+[Literal term equality](https://www.w3.org/TR/rdf11-concepts/#section-Graph-Literal)
+requires identical lexical forms as well as matching datatype
+and language. Under [BGP matching](https://www.w3.org/TR/sparql11-query/#BasicGraphPatterns)
+these two spellings remain distinct. The expected result for
+the fixed second spelling is therefore empty. The
+[sameTerm filter](https://www.w3.org/TR/sparql11-query/#func-sameTerm)
+also expects no match. Numeric comparison expects one match.
+
+| In-memory ARQ mode | Base agreements out of 20 | Extended out of 24 | Fixed second spelling | sameTerm | Numeric comparison |
+|---|---:|---:|---:|---:|---:|
+| Default | 19 | 21 | 1 | 1 | 1 |
+| Optimizer disabled | 19 | 22 | 1 | 0 | 1 |
+| Index join strategy disabled | 19 | 21 | 1 | 1 | 1 |
+| Reference evaluation | 19 | 22 | 1 | 0 | 1 |
+| Hand-derived target | 20 | 24 | 0 | 0 | 1 |
+
+Use the hand-derived term identities for native scoring, keeping
+every external nonmatch. This is a result on the pinned memory
+model only. It cannot diagnose any particular HDT query. The
+2,658 pinned SELECT texts contain no quoted literals or explicit
+datatype markers. That syntax observation is separate from the
+types of data returned in their bindings.
+
+## Reproduction
+
+Follow the [worker build recipe](diagonal.md) at the mandatory
+worker revision above. Return to this artifact revision for the
+commands below. Supply the pinned Jena dependency directory as
+`TOOL` and use a fresh output root. Keep individual query text,
+answers and execution traces in private storage. Generated
+examples use no benchmark graph or query records.
+
+```sh
+P=bench/results/wd-mandatory
+python3 -B -m unittest docs.vldb.test_diagonal_selection docs.vldb.test_mandatory
+for sample in draft base extended
+do
+    python3 -B -m docs.vldb.mandatory_fixture "$OUT/arq-$sample" \
+        "$OUT/reference-$sample.json" --tool "$TOOL" --sample "$sample"
+    cmp "$P/reference-$sample.json" "$OUT/reference-$sample.json"
+done
+python3 -B -m docs.vldb.mandatory_panel register "$CHECKOUT" "$OUT/schedule.json"
+cmp "$P/schedule.json" "$OUT/schedule.json"
+for run in first second
+do
+    python3 -B -m docs.vldb.mandatory_fixture "$OUT/$run" "$OUT/$run.json" \
+        --loader "$LOADER" --worker "$WORKER"
+done
+```
+
+Run each of the three policies on all 24 generated cases twice.
+Compare the typed transcript including route, work and peak
+query reservations, excluding process samples. The original
+panel requires a separate read-only store window. Set `STOP`
+in UTC with format `YYYY-MM-DDTHH:MM:SS`.
+
+```sh
+nice -n 10 python3 -B -m docs.vldb.mandatory_panel capture \
+    "$CHECKOUT" "$OUT/schedule.json" --private "$OUT/private" \
+    --store "$STORE" --worker "$WORKER" --stop "$STOP"
+python3 -B -m docs.vldb.mandatory_review "$CHECKOUT" "$OUT/private" "$OUT/report.json"
+```

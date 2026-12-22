@@ -1,0 +1,477 @@
+{
+  "attempts": 20,
+  "dependency": "b532ec34fb944fe8141f526c3517a3237729bd7fc813aa2f2dd957c14ebe75fb",
+  "graph": "9ae3f75357c9f2bbe048f8ea112e237c9bcbf69b474c426ede0aca9758ba0908",
+  "matrix": "3b34a2a51d1e89c2be045e623ff1876b5c85fd22c9473b9a59264e2ab9b22f2c",
+  "packet": "09b8856333f87bafde297c199395fb91448cde7304e01ce8bda973c3bbc5641b",
+  "settings": {
+    "default": {
+      "calls": 20,
+      "failed_operations": {
+        "mandatory": 20
+      },
+      "failed_projections": {
+        "bag": 20
+      },
+      "failed_shapes": {
+        "detached": 1,
+        "detached_live": 1,
+        "duplicates": 1,
+        "edge": 1,
+        "free_inner": 1,
+        "free_match": 1,
+        "ground": 1,
+        "inner_dead": 1,
+        "inverse": 1,
+        "linked": 1,
+        "nested_dead": 1,
+        "nested_live": 1,
+        "outer_dead": 1,
+        "parallel": 1,
+        "repeated": 1,
+        "right_dead": 1,
+        "right_live": 1,
+        "term": 1,
+        "term_live": 1,
+        "values": 1
+      },
+      "failures": {
+        "case/mandatory/detached/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/detached_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/duplicates/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/edge/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/free_inner/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/free_match/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/ground/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/inner_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/inverse/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/linked/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/nested_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/nested_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/outer_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/parallel/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/repeated/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/right_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/right_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/term/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/term_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/values/bag": [
+          "error",
+          null
+        ]
+      },
+      "sequence_sha256": "139d64d20f061106c4fa3aa4f0098228ba3496475e2c97e80c50d43bd4fa4d2e",
+      "statuses": {
+        "error": 20
+      }
+    },
+    "disabled": {
+      "calls": 20,
+      "failed_operations": {
+        "mandatory": 20
+      },
+      "failed_projections": {
+        "bag": 20
+      },
+      "failed_shapes": {
+        "detached": 1,
+        "detached_live": 1,
+        "duplicates": 1,
+        "edge": 1,
+        "free_inner": 1,
+        "free_match": 1,
+        "ground": 1,
+        "inner_dead": 1,
+        "inverse": 1,
+        "linked": 1,
+        "nested_dead": 1,
+        "nested_live": 1,
+        "outer_dead": 1,
+        "parallel": 1,
+        "repeated": 1,
+        "right_dead": 1,
+        "right_live": 1,
+        "term": 1,
+        "term_live": 1,
+        "values": 1
+      },
+      "failures": {
+        "case/mandatory/detached/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/detached_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/duplicates/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/edge/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/free_inner/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/free_match/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/ground/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/inner_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/inverse/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/linked/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/nested_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/nested_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/outer_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/parallel/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/repeated/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/right_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/right_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/term/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/term_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/values/bag": [
+          "error",
+          null
+        ]
+      },
+      "sequence_sha256": "139d64d20f061106c4fa3aa4f0098228ba3496475e2c97e80c50d43bd4fa4d2e",
+      "statuses": {
+        "error": 20
+      }
+    },
+    "index-off": {
+      "calls": 20,
+      "failed_operations": {
+        "mandatory": 20
+      },
+      "failed_projections": {
+        "bag": 20
+      },
+      "failed_shapes": {
+        "detached": 1,
+        "detached_live": 1,
+        "duplicates": 1,
+        "edge": 1,
+        "free_inner": 1,
+        "free_match": 1,
+        "ground": 1,
+        "inner_dead": 1,
+        "inverse": 1,
+        "linked": 1,
+        "nested_dead": 1,
+        "nested_live": 1,
+        "outer_dead": 1,
+        "parallel": 1,
+        "repeated": 1,
+        "right_dead": 1,
+        "right_live": 1,
+        "term": 1,
+        "term_live": 1,
+        "values": 1
+      },
+      "failures": {
+        "case/mandatory/detached/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/detached_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/duplicates/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/edge/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/free_inner/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/free_match/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/ground/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/inner_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/inverse/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/linked/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/nested_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/nested_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/outer_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/parallel/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/repeated/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/right_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/right_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/term/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/term_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/values/bag": [
+          "error",
+          null
+        ]
+      },
+      "sequence_sha256": "139d64d20f061106c4fa3aa4f0098228ba3496475e2c97e80c50d43bd4fa4d2e",
+      "statuses": {
+        "error": 20
+      }
+    },
+    "reference": {
+      "calls": 20,
+      "failed_operations": {
+        "mandatory": 20
+      },
+      "failed_projections": {
+        "bag": 20
+      },
+      "failed_shapes": {
+        "detached": 1,
+        "detached_live": 1,
+        "duplicates": 1,
+        "edge": 1,
+        "free_inner": 1,
+        "free_match": 1,
+        "ground": 1,
+        "inner_dead": 1,
+        "inverse": 1,
+        "linked": 1,
+        "nested_dead": 1,
+        "nested_live": 1,
+        "outer_dead": 1,
+        "parallel": 1,
+        "repeated": 1,
+        "right_dead": 1,
+        "right_live": 1,
+        "term": 1,
+        "term_live": 1,
+        "values": 1
+      },
+      "failures": {
+        "case/mandatory/detached/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/detached_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/duplicates/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/edge/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/free_inner/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/free_match/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/ground/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/inner_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/inverse/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/linked/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/nested_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/nested_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/outer_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/parallel/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/repeated/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/right_dead/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/right_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/term/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/term_live/bag": [
+          "error",
+          null
+        ],
+        "case/mandatory/values/bag": [
+          "error",
+          null
+        ]
+      },
+      "sequence_sha256": "139d64d20f061106c4fa3aa4f0098228ba3496475e2c97e80c50d43bd4fa4d2e",
+      "statuses": {
+        "error": 20
+      }
+    }
+  }
+}

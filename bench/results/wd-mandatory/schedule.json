@@ -1,0 +1,301 @@
+{
+  "primary": {
+    "assigned": 268,
+    "assignments": "d7359eeac50a14210082f097e3bdcfb1c71ee7abe7cda5c2f6880222b88454c6",
+    "attempts": 536,
+    "cohorts": {
+      "empty_control": 24,
+      "known_empty": 1,
+      "open": 48,
+      "positive_control": 162,
+      "positive_floor": 33
+    },
+    "controls": [
+      "off",
+      "mandatory"
+    ],
+    "domain": 2658,
+    "fresh_process": true,
+    "independent_plan": "bb46e084c194a9fa4b6a657d28db3e3be527082043f86272df9bdc9bb3a56f89",
+    "limits": {
+      "cache_mb": 64,
+      "grace": 2,
+      "max_bytes": 33554432,
+      "max_rows": 100000,
+      "memory_mb": 1024,
+      "minimum_free": 16106127360,
+      "scratch": 67108864,
+      "startup_timeout": 60,
+      "stop_margin": 90,
+      "timeout": 3
+    },
+    "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+    "refused_both": 752,
+    "residual": "c3759b1057878b528c4c7be6074202789a9ac80613d0b81413739874a99a27f3",
+    "schedule": "29c1b6aa6ca568a467effa7a109f0af5f6b2e940c2d7dd610ce75a6328e17cef",
+    "shapes": [
+      [
+        "empty_control",
+        "multiple_bgps",
+        "linked",
+        1
+      ],
+      [
+        "empty_control",
+        "multiple_bgps",
+        "one",
+        12
+      ],
+      [
+        "empty_control",
+        "multiple_bgps",
+        "two",
+        1
+      ],
+      [
+        "empty_control",
+        "opts",
+        "one",
+        10
+      ],
+      [
+        "known_empty",
+        "multiple_bgps",
+        "two",
+        1
+      ],
+      [
+        "open",
+        "multiple_bgps",
+        "linked",
+        11
+      ],
+      [
+        "open",
+        "multiple_bgps",
+        "one",
+        2
+      ],
+      [
+        "open",
+        "multiple_bgps",
+        "two",
+        4
+      ],
+      [
+        "open",
+        "opts",
+        "linked",
+        9
+      ],
+      [
+        "open",
+        "opts",
+        "one",
+        22
+      ],
+      [
+        "positive_control",
+        "multiple_bgps",
+        "linked",
+        18
+      ],
+      [
+        "positive_control",
+        "multiple_bgps",
+        "one",
+        104
+      ],
+      [
+        "positive_control",
+        "opts",
+        "linked",
+        3
+      ],
+      [
+        "positive_control",
+        "opts",
+        "one",
+        37
+      ],
+      [
+        "positive_floor",
+        "multiple_bgps",
+        "one",
+        3
+      ],
+      [
+        "positive_floor",
+        "multiple_bgps",
+        "two",
+        3
+      ],
+      [
+        "positive_floor",
+        "opts",
+        "one",
+        26
+      ],
+      [
+        "positive_floor",
+        "opts",
+        "two",
+        1
+      ]
+    ],
+    "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+    "subject": "95619ab19207c8c417af3204b0a7f3e39b6fa75340a3cb876f8160ff13397598",
+    "threads": 1,
+    "triples": 1253567798,
+    "worker": "f83f9305fa48ba67a707c5ad04e82cb87aca7475"
+  },
+  "supplement": {
+    "assigned": 268,
+    "assignments": "d7359eeac50a14210082f097e3bdcfb1c71ee7abe7cda5c2f6880222b88454c6",
+    "attempts": 268,
+    "cohorts": {
+      "empty_control": 24,
+      "known_empty": 1,
+      "open": 48,
+      "positive_control": 162,
+      "positive_floor": 33
+    },
+    "controls": [
+      "minimal"
+    ],
+    "domain": 2658,
+    "fresh_process": true,
+    "independent_plan": "bb46e084c194a9fa4b6a657d28db3e3be527082043f86272df9bdc9bb3a56f89",
+    "limits": {
+      "cache_mb": 64,
+      "grace": 2,
+      "max_bytes": 33554432,
+      "max_rows": 100000,
+      "memory_mb": 1024,
+      "minimum_free": 16106127360,
+      "scratch": 67108864,
+      "startup_timeout": 60,
+      "stop_margin": 90,
+      "timeout": 3
+    },
+    "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+    "refused_both": 752,
+    "residual": "c3759b1057878b528c4c7be6074202789a9ac80613d0b81413739874a99a27f3",
+    "schedule": "d0ce1608da7a03463d3f3209520b90ad9b758c7a9c21109ebd2370d94377b444",
+    "shapes": [
+      [
+        "empty_control",
+        "multiple_bgps",
+        "linked",
+        1
+      ],
+      [
+        "empty_control",
+        "multiple_bgps",
+        "one",
+        12
+      ],
+      [
+        "empty_control",
+        "multiple_bgps",
+        "two",
+        1
+      ],
+      [
+        "empty_control",
+        "opts",
+        "one",
+        10
+      ],
+      [
+        "known_empty",
+        "multiple_bgps",
+        "two",
+        1
+      ],
+      [
+        "open",
+        "multiple_bgps",
+        "linked",
+        11
+      ],
+      [
+        "open",
+        "multiple_bgps",
+        "one",
+        2
+      ],
+      [
+        "open",
+        "multiple_bgps",
+        "two",
+        4
+      ],
+      [
+        "open",
+        "opts",
+        "linked",
+        9
+      ],
+      [
+        "open",
+        "opts",
+        "one",
+        22
+      ],
+      [
+        "positive_control",
+        "multiple_bgps",
+        "linked",
+        18
+      ],
+      [
+        "positive_control",
+        "multiple_bgps",
+        "one",
+        104
+      ],
+      [
+        "positive_control",
+        "opts",
+        "linked",
+        3
+      ],
+      [
+        "positive_control",
+        "opts",
+        "one",
+        37
+      ],
+      [
+        "positive_floor",
+        "multiple_bgps",
+        "one",
+        3
+      ],
+      [
+        "positive_floor",
+        "multiple_bgps",
+        "two",
+        3
+      ],
+      [
+        "positive_floor",
+        "opts",
+        "one",
+        26
+      ],
+      [
+        "positive_floor",
+        "opts",
+        "two",
+        1
+      ]
+    ],
+    "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+    "subject": "95619ab19207c8c417af3204b0a7f3e39b6fa75340a3cb876f8160ff13397598",
+    "threads": 1,
+    "triples": 1253567798,
+    "worker": "f83f9305fa48ba67a707c5ad04e82cb87aca7475"
+  }
+}
