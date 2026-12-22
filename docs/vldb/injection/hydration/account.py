@@ -60,14 +60,22 @@ def claim(seeds, hints, row):
                 anchored=anchors, lower=bounds[0], upper=bounds[1], original=debit(row))
 
 
-def run(forms, prior, registration, plans, attempts):
+def forecasts(forms, prior, registration, plans, attempts):
     book = Prefix(forms, prior, registration, plans)
-    totals, reasons = Counter(), Counter()
-    scopes = {}
-    trace = sha256()
     for row in attempts:
         key = row["key"]
         method, forecast, hints = book.propose(key)
+        yield row, method, forecast, hints
+        if row["status"] == "count":
+            book.accept(key, row["rows"])
+
+
+def run(forms, prior, registration, plans, attempts):
+    totals, reasons = Counter(), Counter()
+    scopes = {}
+    trace = sha256()
+    for row, method, forecast, hints in forecasts(forms, prior, registration, plans, attempts):
+        key = row["key"]
         trace.update(canonical([key, method, forecast, hints]))
         totals.update(attempts=1, original=debit(row), hinted=any(hints))
         if row["status"] != "count":
@@ -76,7 +84,6 @@ def run(forms, prior, registration, plans, attempts):
             continue
         amount = row["rows"]
         require(forecast is None or forecast == amount, "full forecast disagreement")
-        book.accept(key, amount)
         if forecast is not None:
             totals.update(earlier=1, earlier_debit=debit(row),
                           earlier_writes=row["metrics"]["writes"] > 0)

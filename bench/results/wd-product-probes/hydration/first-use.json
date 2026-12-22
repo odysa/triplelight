@@ -1,0 +1,110 @@
+{
+  "binding": {
+    "build": {
+      "java": {
+        "AnchorIndex.java": "887ee0939952059f2ab4d770de88575a3adaa016f6afe80651458dbf022b38f3",
+        "HydratedCount.java": "f9bd31334bb203328b6c2719da5161247d6ad8feedf298fc0bbb8558a25d9fa1",
+        "HydratedCount.patch": "60beb1886b036a26b0ed5fc585dcc6895041a80c6b858ac5397ce5cfd5d0eaf0",
+        "SeedOutline.java": "9dd79c2acc96fd78f84d19b91d54dbd7c5f5b3dc17cb1fb126c7e5fcb20206f3",
+        "TraceCheck.java": "90a65b692a6b208ec2c0e1eedc9ffcf55d3231a55ffbaf43446b469137d62d36"
+      },
+      "registration": "f94ce55ddc292c36695a332a856de8d9f64d76d5ce681eab8f257fd29c77c081",
+      "release": "openjdk version \"21.0.1\" 2023-10-17"
+    },
+    "input_sha256": "e6d7af0f554776c7447b232a3211232404f945f7a511e293fd0fe21473633574",
+    "layout_sha256": "9e60188588d54c95317bd27e0b90a79c2622d24985df7808e31af00688838b4c",
+    "private_sha256": "3da815f0e97d361a62c6d29d8f95640e5bda0e6344419cf4d9b0338f8a9565c2"
+  },
+  "earlier": "ddc5073080c1582bbdc61ab672bb70b64095e61dbbd43570ad4b107e6107d029",
+  "format": "root-substitution-v2",
+  "root_classes": 437,
+  "scenarios": {
+    "alone": {
+      "scopes": {
+        "earlier_partial": {
+          "cold": 0,
+          "cold_gain": 0,
+          "kept_gain": 0,
+          "lower": 0,
+          "queries": 5,
+          "retained": 5,
+          "upper": 1694684
+        },
+        "full": {
+          "cold": 2,
+          "cold_gain": 0,
+          "kept_gain": 0,
+          "lower": 129756,
+          "queries": 2,
+          "retained": 0,
+          "upper": 129756
+        },
+        "new_partial": {
+          "cold": 8,
+          "cold_gain": 0,
+          "kept_gain": 2,
+          "lower": 26205163,
+          "queries": 9,
+          "retained": 9,
+          "upper": 32679454
+        }
+      },
+      "totals": {
+        "cold": 10,
+        "cold_gain": 0,
+        "kept_gain": 2,
+        "lower": 26334919,
+        "original": 3699088569,
+        "queries": 16,
+        "remaining_lower": 3664584675,
+        "remaining_upper": 3672753650,
+        "retained": 14,
+        "upper": 34503894
+      }
+    },
+    "prior": {
+      "scopes": {
+        "earlier_partial": {
+          "cold": 12,
+          "cold_gain": 6646139,
+          "kept_gain": 6,
+          "lower": 27844281,
+          "queries": 26,
+          "retained": 26,
+          "upper": 48851139
+        },
+        "full": {
+          "cold": 9,
+          "cold_gain": 0,
+          "kept_gain": 0,
+          "lower": 84006678,
+          "queries": 10,
+          "retained": 0,
+          "upper": 84006678
+        },
+        "new_partial": {
+          "cold": 28,
+          "cold_gain": 6,
+          "kept_gain": 1508728,
+          "lower": 53012984,
+          "queries": 22,
+          "retained": 26,
+          "upper": 73615973
+        }
+      },
+      "totals": {
+        "cold": 49,
+        "cold_gain": 6646145,
+        "kept_gain": 1508734,
+        "lower": 164863943,
+        "original": 3699088569,
+        "queries": 58,
+        "remaining_lower": 3492614779,
+        "remaining_upper": 3534224626,
+        "retained": 52,
+        "upper": 206473790
+      }
+    }
+  },
+  "syntax": "b65c4e18a65786f752efa765c9102afc92cea6208943d0c01429dfa8fb5386c8"
+}

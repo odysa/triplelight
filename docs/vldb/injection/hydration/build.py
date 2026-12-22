@@ -10,7 +10,7 @@ SOURCE = volume_io.SOURCES.parent / "hydration"
 SIG = "1 << 21"
 
 
-def compile_private(tool: Path, folder: Path, record, *, narrow=False):
+def compile_private(tool: Path, folder: Path, record, *, narrow=False, audit=False):
     require(record["java_sha256"] == volume_io.commitments() and volume_io.version() == record["jdk"],
             "changed path reader")
     folder.mkdir()
@@ -20,7 +20,9 @@ def compile_private(tool: Path, folder: Path, record, *, narrow=False):
     candidate = folder / "HydratedCount.java"
     subprocess.run(["patch", "-s", "-f", "-o", candidate, volume, patch], check=True, timeout=15)
     require(record["java_sha256"] == volume_io.commitments(), "source touched by patch")
-    files = [*sorted(SOURCE.glob("*.java")), candidate]
+    files = [SOURCE / "SeedOutline.java", SOURCE / "TraceCheck.java", candidate]
+    if audit:
+        files.append(SOURCE / "AnchorIndex.java")
     if narrow:
         # Deliberate collision stress only. Replace the capacity on both sides.
         for path in (volume, candidate):
