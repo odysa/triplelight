@@ -4816,3 +4816,277 @@ python3 -B credit_check.py --panel a69
 python3 -B credit_check.py --panel a69 --data "$DATA" --builder "$OUT/build" \
   --driver "$OUT/probe" --output "$OUT/prepaid"
 ```
+
+## A70 · Prefix comparison on a single unsigned image
+
+A60's flat and projected unsigned images can use the A69 bound
+directly. Opt in with `TL_SUCCINCT_CONTINUATION=root`,
+`TL_SUCCINCT_FRONTIER_SOURCE=scalar|stream` and
+`TL_SUCCINCT_FRONTIER_WINDOW=off|prepaid|refund`. No new
+bits are serialized. Signed programs, detached or terminal
+encodings, non-source orders, and ineligible query shapes retain
+their old dispatch. Ordinary SPO and PSO ranges and one-key
+PSO prefixes are eligible. The benchmark's explicit probe
+returns a refusal for unsupported shapes.
+
+```text
+Unsigned object bands       A63 whole sweep
+                            or ordinary row-at-a-time
+
+A70 optional scan           ordinary or streaming SP/PS navigation
+                              -> first 64 deliveries without windows
+                              -> isolated lazy predicate pages
+                              -> A69 packet certificate
+                              -> ordered u64 translation and checked sink
+```
+
+The scalar source obtains subject ownership by ordinary
+select and rank. The streaming source visits SP ordinals in
+order for SPO, retaining the previous subject word. For PSO
+it carries one inverse selector per predicate-matrix layer
+plus that owner word. A changed polarity, backward jump
+or large gap anchors an ordinary select. Both sources preserve
+the same increasing PS ordinal subsequence for every predicate.
+The `off` window setting isolates these navigation changes.
+Source choice itself carries no 1.25× guarantee across sources.
+
+A prefix ending within the first 64 deliveries uses no dynamic
+directory storage. At the next group, slots are allocated only
+on reached pages of 64 predicates. A denied page remains on
+the scalar route. PSO reuses one slot and discards its credit
+at every predicate transition. The initial deliveries earn no
+credit. Fully projected roots bypass the directory since `b=0`.
+The object width, edge bound and SPO slot cap are unchanged
+from A69. When a predicate's first credit can pay 608 bytes
+and 64 locally tracked labels have been delivered, acquire
+its exclusive PS boundary. In SPO this costs at most 28 packed
+select words and 16 three-word ranks, hence `8·(28+3·16)` bytes.
+In PSO the source already has the endpoint. Charge actual
+bytes to the same planning balance. All further speculation
+uses the A69 rule without a moved-column queue. Thus the
+prefix theorem holds relative to `off` with the same source,
+including queries with no room for even the first page.
+
+### Reproduce the independent comparator
+
+Build from the repository root. No Cargo dependencies are needed.
+The process clock binding in the standalone driver targets
+64-bit Linux or macOS. Use the same root image across all
+arms and an independently ordered reference. The default
+`proof` run takes no timing samples. `measure` records process
+CPU and wall time for loading, reading the oracle, each visit
+and the comparator overall. It rotates arm order per limit
+then immediately mirrors it and requires identical logical
+work. Repeated probes reuse the open image. They do not model
+cold storage latency.
+
+```sh
+src=bench/vldb/unified/succinct/prefix_compare.rs
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' "$src" -o "$OUT/prefix-compare"
+rustc +1.100.0 --edition=2021 -Dwarnings --test -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' "$src" -o "$OUT/prefix-tests"
+"$OUT/prefix-tests" --test-threads=1
+"$OUT/prefix-compare" spo "$IMAGE" "$N" "$GRANT_BYTES" '*' \
+  1,31,64,1024,16384,65536 full proof <"$SPO"
+"$OUT/prefix-compare" pso "$IMAGE" "$N" "$GRANT_BYTES" "$P" \
+  1,31,64,1024,16384 page measure <"$PSO_P_PAGE"
+```
+
+`N` is the distinct triple count of the entire image. The
+calculator checks it against the restored relation and accounts
+for all serialized bytes. The standard input consists of exactly
+24 bytes per key in **physical** u64 little-endian field order.
+For `spo` this means S,P,O and for `pso` it means P,S,O.
+The scope `'*'` selects all predicates. A decimal u64 predicate
+is supported in PSO. Use one to 64 strictly increasing limits in
+1 through 1,048,576. The full mode drains all `N` keys, verifies
+strict ordering, EOF, and scope cardinality, and retains only
+the requested prefix. A short scope must exhaust the query.
+The page mode accepts exactly the largest limit of in-scope
+keys followed by EOF. Establish page provenance separately by
+capturing the first matching keys of an independent ordered
+producer, recording its revision, exit status, and file digest.
+Page validation cannot establish completeness of the suffix.
+A prefix mismatch, duplicate, length error, changed counter
+under reversed arm order, or accounting violation fails the run.
+Require a successful exit and final `verified` record.
+
+The admitted grant reserves image length plus one MiB for
+opening, one MiB for feed buffering, one MiB of driver allowance
+and 32 bytes per retained reference position, including the
+independent predicate census. The rest is the window ceiling.
+The driver rejects optional live or routing structures outside
+this accounting. Process RSS and address-space caps remain
+separate external measurements. The verified record reports
+physical input bytes separately from total nominal index reads
+summed over all visits. Sink equality checks are inside the
+per-visit measurement. The oracle read, census and serialization
+are outside it. The clock covers the comparator process and
+excludes any independent upstream producer.
+
+### A70 pilot evidence
+
+The [raw ledger](../bench/vldb/unified/succinct/results/root-a70/)
+uses comparator and streaming construction sources at
+`ad406b6952b7a02d88385ac955f0266ee8b5a662`. The 64 MiB
+controls are two original training inputs plus four A69 adversarial
+inputs. Each image was built from POS and SPO. A separate physical
+oracle was sorted in Python. Every run in this panel used proof
+mode. Full references include 118 unique graph, order, scope and
+limit combinations, tested in six arms each. Another 540 checks
+use exact short reference pages, giving 1,248 comparisons.
+
+| Graph | Order | Scalar off | Stream off | Scalar refund | Stream refund |
+|---|---|---:|---:|---:|---:|
+| Ontology | SPO | 45,782,800 | 41,155,472 | 19,103,600 | 14,476,272 |
+| Ontology | PSO | 46,669,960 | 38,359,360 | 19,981,904 | 11,671,304 |
+| Citations | SPO | 189,608,392 | 189,608,392 | 55,809,464 | 55,809,464 |
+| Citations | PSO | 190,106,312 | 189,608,392 | 56,307,384 | 55,809,464 |
+
+Numbers are nominal index bytes for exhausting the whole scope.
+On the 118 full-reference limits, stream with refund has
+101 lower, 11 higher and 6 identical observations relative to
+scalar off. The largest increase is 600 to 648 bytes on the first
+PSO row in pure. Within a source, the largest guarded increase
+is 550,240 to 561,616 bytes for citations SPO at 1,024. Fully
+projected synthetic inputs again buy no windows. An early page
+can expose the cost of anchoring a selector even when a whole
+PSO sweep is cheaper.
+
+The initial audit made a further mistake, preserved in the
+[incident](../bench/vldb/unified/succinct/results/root-a70/audit-incident.json).
+It required identical nominal reads for a callback that stops on
+the final key and a callback that asks the source to prove the
+scope exhausted. For pure's last predicate the page stopped at
+640 keys and 404,864 bytes. Proving exhaustion cost 405,096 bytes.
+Projection may still inspect an empty sibling after the last hit.
+The repaired audit requires exact counter equality before the
+scope boundary. At the boundary it permits the page to omit
+reads, checking all other work fields exactly. Among 540
+comparisons, 18 boundary cases omit up to 264 bytes. The first
+three graph ledgers replay byte-for-byte. Their hashes and the
+failed check are retained.
+
+```sh
+cd bench/vldb/unified/succinct
+python3 -B root_check.py
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  stream.rs -o "$OUT/stream"
+python3 -B root_check.py --data "$DATA" --builder "$OUT/stream" \
+  --driver "$OUT/prefix-compare" --output "$OUT/a70"
+```
+
+## A71 · Prefix dominance through a monotone source cursor
+
+The A70 streaming source can pay more than scalar navigation on a
+short page. Some first probes load the selected payload word twice.
+A new opt-in `TL_SUCCINCT_FRONTIER_SOURCE=rank` on the unsigned
+`root` path retains bits already bought by a scalar operation.
+It makes the read guarantee relative to scalar source and
+scalar object lookup together. This is a nominal immutable-index
+traffic result. Dynamic packet storage, CPU and controller memory
+are accounted separately. A71 changes no stored bytes.
+
+```text
+SPO scalar   two cuts per subject -> predicate route -> PS row
+SPO rank     reuse preceding cut -> low-prefix cursors -> same PS row
+PSO scalar   PS row -> inverse selects -> subject rank
+PSO rank     PS row -> retained word suffixes -> guarded owner rank
+Both         PS row -> independent scalar or A69 object controller
+```
+
+**Forward direction.** A stable partition preserves the consecutive
+ranks of a parent's visits to either of its children. At level `d`,
+SPO navigation knows the first `d` low predicate bits. A bank
+indexed by those bits modulo 16 holds the expected next physical
+position, cumulative number of ones up to that position and the
+unconsumed suffix of its payload word. A matching position within
+the same word needs no index read. At the next word boundary
+only the new payload word is read. At any other position the
+operation uses the scalar forward rank directly and replaces
+the cell. The initial position zero has known rank zero.
+Cells belong to a single matrix layer. A matching position
+uniquely determines the required state even after a collision.
+
+For the first five layers there are at most 16 distinct low
+prefixes per layer. Consequently each visited prefix visits a
+contiguous interval without collisions. With `g` consecutive
+source groups and `b ≤ 5` layers, predicate navigation costs
+at most `8bg/64 + 32·(2^b−1)` nominal bytes. Each prefix
+starts with at most a 24-byte rank and needs at most the
+length divided by 64 plus one additional word. Later layers
+can lose this stronger bound to collisions. They retain the
+pointwise scalar bound. The bank reserves 256 cells of 16 bytes
+on the query stack. Subject cuts reuse the preceding end when
+there is one. The final subject cut is never bought in advance.
+
+**Inverse direction.** The ordinary select returns its final
+word along with the hit. The cursor saves its unused suffix.
+A hit of the same polarity with a rank known to be present
+in the suffix needs no extra word. A polarity switch, backward
+jump or unrepresented rank goes back to the ordinary select
+without sampling the next word. The same rule handles subject
+cuts. PSO's owner rank can reuse the current subject word or
+carry its population to the next word. A terminal rank or
+exact word boundary uses ordinary rank, since it can cost less
+than fetching the payload. The 32 inverse selectors occupy
+1,024 bytes on this 64-bit target. Both cursor arrays fit the
+existing fixed stack allowance.
+
+**Guarantee.** Denote scalar/off traffic by `R₀`. Every new
+source request either uses part of an already read word,
+performs at most its ordinary rank or select, or omits a
+redundant cut. All group ordinals and externally visible
+IDs agree. For any interruption, source traffic cannot exceed
+that of the corresponding scalar source request sequence.
+Packet grants and retained label credit are independent of
+source choice. Thus rank/off costs at most `R₀`, and rank
+with either guarded packet policy costs at most `1.25 R₀`.
+The proof applies separately to each fixed image. It gives
+no bound across changes to the physical rank directory.
+
+The underlying stable-partition technique is established in
+[the wavelet matrix](https://www.sciencedirect.com/science/article/pii/S0306437914000945).
+The experiment isolates the interaction of bounded cursor reuse,
+strict interruption and speculative reconstruction for the two
+RDF source orders. The comparator adds three arms when compiled
+with `--cfg 'feature="rank_trace"'` alongside the A70 flags.
+The A70 six-arm build remains available independently.
+
+### A71 replay and the cost of refusing extra probes
+
+The [A71 pilot](../bench/vldb/unified/succinct/results/root-a71/)
+uses the A70 images and `a6bd208a0108f093dfa2239cfe6295a40c83c890`
+comparator. Its independent Python auditor requires the original
+1,248 A70 work records unchanged, apart from position in the
+rotated schedule. It adds 624 checks of the rank source.
+The original A70 audit incident references the checker text at
+`40f0e12d33b628f775cf7bb9411bac35df65276e`.
+
+Across 118 full-reference limits, rank/off uses fewer nominal
+bytes than scalar/off in 111 cases and ties in seven. For the
+pure fixture's first PSO row, costs are 600 bytes for scalar/off,
+648 for stream/off and 592 for rank/off. With refund, rank
+wins in 111 cases, ties in four and loses in three against
+scalar/off. The three losses reach 2.07% on citations at
+1,024 positions.
+
+The broader comparison is mixed. Against A70 stream/refund,
+rank/refund wins 54, loses 43 and ties 21. On ontology the
+full SPO sweep falls from 14,476,272 to 11,436,584 bytes, while
+the full PSO sweep rises from 11,671,304 to 11,957,880.
+For the last ontology predicate's 2,820 hits it rises from
+877,744 to 944,352 bytes. The pointwise rule sacrifices cheap
+successful probes beyond the current word. No CPU or deployment
+recommendation follows from this structural test.
+
+```sh
+cd bench/vldb/unified/succinct
+python3 -B root_check.py --panel a71
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' --cfg 'feature="rank_trace"' \
+  prefix_compare.rs -o "$OUT/rank-compare"
+python3 -B root_check.py --panel a71 --data "$DATA" --builder "$OUT/stream" \
+  --driver "$OUT/rank-compare" --output "$OUT/a71"
+```

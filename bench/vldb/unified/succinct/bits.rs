@@ -5,6 +5,7 @@ mod build;
 pub(super) use build::Code;
 mod lift;
 pub(super) use lift::{scatter, Mask};
+mod continuity;
 mod transport;
 mod windows;
 use crate::contract::Work;
@@ -265,7 +266,13 @@ impl Bits {
         [r.start - l..r.end - h, base + l..base + h]
     }
 
-    pub(super) fn select(&self, one: bool, mut index: usize, w: &mut Work) -> usize {
+    pub(super) fn select(&self, one: bool, index: usize, w: &mut Work) -> usize {
+        self.selected(one, index, w).0
+    }
+
+    /// Return the final payload word as well as its exact hit. A cursor
+    /// can consume the suffix without re-reading the word on activation.
+    fn selected(&self, one: bool, mut index: usize, w: &mut Work) -> (usize, u64) {
         let packed = self.n <= u32::MAX as usize;
         let prefix = |i: usize, w: &mut Work| {
             let sample = inspect(&self.samples, i, w);
@@ -343,7 +350,7 @@ impl Bits {
                 for _ in 0..index {
                     candidates &= candidates - 1;
                 }
-                return j * 64 + candidates.trailing_zeros() as usize;
+                return (j * 64 + candidates.trailing_zeros() as usize, word);
             }
             index -= pop;
         }

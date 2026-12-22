@@ -1,0 +1,168 @@
+//! Unsplit PS coordinates allow a cheaper, late-starting directory.
+//! A small interruption leaves the whole allocation untouched. Once the
+//! scan advances, only reached pages buy per-predicate window state.
+use super::{size_of, width, Bands, Credit, Space, WindowMode, Work, MIN};
+use std::ops::Range;
+
+const PAGE: usize = 64;
+
+// An SPO endpoint needs <= 28 select words and <= 16 three-word
+// predicate ranks. PSO already knows the endpoint. See the A70 proof.
+const END_BOUND: u64 = 608;
+
+#[derive(Default)]
+struct Page {
+    tried: bool,
+    credits: Vec<Credit>,
+}
+
+pub(in super::super::super) struct RootSlots<'a> {
+    index: &'a Bands,
+    space: Space,
+    mode: WindowMode,
+    slots: usize,
+    pages: Vec<Page>,
+    objects: Range<usize>,
+    initial: u64,
+    started: u64,
+    allocated: u64,
+    direct: u64,
+}
+
+impl Bands {
+    pub(in super::super::super) fn root_slots(
+        &self,
+        slots: usize,
+        objects: usize,
+        words: usize,
+        mode: WindowMode,
+        w: &Work,
+    ) -> Option<RootSlots<'_>> {
+        if slots > 1 << 16
+            || objects > 1 << 31
+            || self.edges() > u32::MAX as usize
+            || !(self.flat().is_some() || self.is_forked())
+            || !(mode.accounts() || mode == WindowMode::Off)
+        {
+            return None;
+        }
+        let domain = 1 << width(objects);
+        Some(RootSlots {
+            index: self,
+            space: Space::new(words),
+            mode: if self.scalar_floor(width(domain)) == 0 {
+                WindowMode::Off
+            } else {
+                mode
+            },
+            slots,
+            pages: Vec::new(),
+            objects: 0..domain,
+            initial: w.decoded,
+            started: 0,
+            allocated: 0,
+            direct: 0,
+        })
+    }
+}
+
+impl Credit {
+    /// For the root index the PS end is already a retained coordinate.
+    /// Acquire it only when the predicate can pay even for a sparse cut.
+    fn bind_root(
+        &mut self,
+        end: impl FnOnce(&mut Work) -> usize,
+        floor: u64,
+        space: &mut Space,
+        w: &mut Work,
+    ) {
+        if self.end != 0 {
+            return;
+        }
+        self.pending = true;
+        if self.served < MIN || self.served as u64 * floor / 4 < END_BOUND {
+            return;
+        }
+        let before = w.read_bytes;
+        self.end = end(w);
+        self.pending = false;
+        let bytes = w.read_bytes - before;
+        debug_assert!(bytes <= END_BOUND && self.expense == 0);
+        self.expense += bytes;
+        space.count.plan_reads += bytes;
+    }
+}
+
+impl RootSlots<'_> {
+    fn admit(&mut self, slot: usize, w: &mut Work) -> bool {
+        if self.mode == WindowMode::Off || w.decoded - self.initial < MIN as u64 {
+            return false;
+        }
+        if self.pages.is_empty() {
+            let n = self.slots.div_ceil(PAGE);
+            if !self.space.permit(n * size_of::<Page>()) {
+                self.mode = WindowMode::Off;
+                self.space.count.denied += 1;
+                return false;
+            }
+            self.pages = (0..n).map(|_| Page::default()).collect();
+            w.buffered += n as u64;
+        }
+        let page = &mut self.pages[slot / PAGE];
+        if !page.tried {
+            let n = PAGE.min(self.slots - slot / PAGE * PAGE);
+            page.tried = true;
+            page.credits = Credit::directory(n, self.mode, self.objects.end, &mut self.space, w);
+            self.allocated += u64::from(!page.credits.is_empty());
+        }
+        !page.credits.is_empty()
+    }
+
+    /// Only PSO reuses one credit slot across independent predicates.
+    pub(in super::super::super) fn reset(&mut self) {
+        if let Some(credit) = self.pages.first_mut().and_then(|p| p.credits.first_mut()) {
+            credit.reset(&mut self.space);
+        }
+    }
+
+    pub(in super::super::super) fn row(
+        &mut self,
+        slot: usize,
+        row: usize,
+        end: impl FnOnce(&mut Work) -> usize,
+        w: &mut Work,
+        emit: &mut dyn FnMut(usize, &mut Work) -> bool,
+    ) -> bool {
+        if !self.admit(slot, w) {
+            self.direct += 1;
+            return self.index.row(
+                self.index.axis().group(row, w),
+                self.objects.clone(),
+                w,
+                emit,
+            );
+        }
+        let credit = &mut self.pages[slot / PAGE].credits[slot % PAGE];
+        self.started += u64::from(credit.seen == 0);
+        let floor = self.index.scalar_floor(width(self.objects.end));
+        credit.bind_root(end, floor, &mut self.space, w);
+        credit.visit(
+            self.index,
+            row,
+            &self.objects,
+            &mut self.space,
+            w,
+            |o, w| Some(emit(o, w)),
+        )
+    }
+
+    pub(in super::super::super) fn counters(&self) -> [u64; 28] {
+        let mut trace = [0; 28];
+        trace[0] = self.started;
+        trace[1] = self.direct;
+        trace[2] = self.allocated;
+        trace[7] = self.space.peak();
+        trace[13..].copy_from_slice(&self.space.counters());
+        trace
+    }
+}

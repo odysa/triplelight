@@ -1,6 +1,7 @@
 //! Query-local reservation for sparse heads and retained packet windows.
 //! Independently of interleaving, a single cursor can have at most one
 //! unfinished window, bounded by the retained outputs it has already sent.
+mod root;
 use super::{forks::Packet, width, Bands, Work};
 use std::mem::size_of;
 use std::ops::Range;
