@@ -1,0 +1,24 @@
+{
+  "contradictions": [],
+  "format": "wd-equation-graphs-v1",
+  "queries": 85,
+  "records_sha256": "a784ff95df8fe4b09f85ff4ee43775a38e0ee1b7b64a8a90197d0c76f79b1101",
+  "summary": {
+    "linear": {
+      "attempts": 18720,
+      "positive": 8255,
+      "proved": 9853
+    },
+    "products": {
+      "attempts": 18720,
+      "positive": 8241,
+      "proved": 9834
+    },
+    "semantic": {
+      "attempts": 18720,
+      "positive": 9093,
+      "proved": 10893
+    }
+  },
+  "supported": 72
+}
