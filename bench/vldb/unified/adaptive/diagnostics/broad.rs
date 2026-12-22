@@ -1,0 +1,218 @@
+//! Build once, then verify all four readers row by row against sorted
+//! raw SPO before measuring any separate reader and packet order.
+use crate::{
+    adaptive::{Policy, Relation, Strategy, Sweep, SweepBill, SweepPlan},
+    contract::{Index, Triple, Work, ORDERS},
+};
+use std::{
+    fs,
+    io::{self, BufWriter, Write},
+    time::Instant,
+};
+
+#[derive(Clone, Copy)]
+struct Request {
+    index: usize,
+    rank: usize,
+    value: Option<u64>,
+}
+
+fn trace(path: &str) -> io::Result<Vec<Request>> {
+    let bytes = fs::read(path)?;
+    let (records, rest) = bytes.as_chunks::<24>();
+    assert!(!records.is_empty() && rest.is_empty());
+    Ok(records
+        .iter()
+        .enumerate()
+        .map(|(index, raw)| {
+            let [rank, n, value]: Triple = std::array::from_fn(|j| {
+                u64::from_le_bytes(raw[8 * j..8 * j + 8].try_into().unwrap())
+            });
+            assert!(rank < 6 && n <= 1 && (n != 0 || value == 0));
+            Request {
+                index,
+                rank: rank as usize,
+                value: (n == 1).then_some(value),
+            }
+        })
+        .collect())
+}
+
+fn build(data: &str, layout: &str, dest: &str) -> io::Result<()> {
+    let input = Instant::now();
+    let rows = crate::source(data);
+    let load_ns = input.elapsed().as_nanos();
+    let count = rows.len();
+    let (strategy, band_bits) = match layout {
+        "anchors" => (Strategy::Anchors, None),
+        "bands" => (Strategy::Bands, None),
+        "one" => (Strategy::Anchors, Some(0)),
+        "wide" => (Strategy::Anchors, Some(10)),
+        _ => return Err(io::ErrorKind::InvalidInput.into()),
+    };
+    let policy = Policy {
+        strategy,
+        band_bits,
+        ..Default::default()
+    };
+    let start = Instant::now();
+    let index = Relation::with_policy(&rows, policy, |_, _, _| 1);
+    let constructor_ns = start.elapsed().as_nanos();
+    drop(rows);
+    let mut out = BufWriter::new(fs::File::create_new(dest)?);
+    let start = Instant::now();
+    index.write(&mut out)?;
+    out.flush()?;
+    let write_ns = start.elapsed().as_nanos();
+    let size = index.size();
+    let bytes = out.get_ref().metadata()?.len();
+    assert_eq!(
+        bytes,
+        size.payload + size.navigation + size.framing + size.replicas
+    );
+    println!(
+        r#"{{"load_ns":{load_ns},"constructor_ns":{constructor_ns},"write_ns":{write_ns},"rows":{count},"bytes":{bytes},"payload":{},"navigation":{},"framing":{},"replicas":{}}}"#,
+        size.payload, size.navigation, size.framing, size.replicas
+    );
+    Ok(())
+}
+
+fn visit(
+    relation: &Relation,
+    query: Request,
+    plan: SweepPlan,
+    cap: usize,
+    reference: Option<&[Triple]>,
+) {
+    let order = ORDERS[query.rank];
+    let request = Sweep {
+        order,
+        prefix: query.value.as_slice(),
+        lo: 0,
+        hi: None,
+        plan,
+    };
+    let mut w = Work::default();
+    let mut bill = SweepBill::new(cap);
+    let mut fold = 0u64;
+    let mut rows = 0;
+    let start = Instant::now();
+    relation.sweep(request, &mut w, &mut bill, &mut |row| {
+        if let Some(expected) = reference {
+            assert_eq!(expected[rows], row);
+        }
+        rows += 1;
+        for id in row {
+            fold = fold.rotate_left(7).wrapping_add(id);
+        }
+        true
+    });
+    let ns = start.elapsed().as_nanos();
+    let index = query.index;
+    if let Some(expected) = reference {
+        assert_eq!(rows, expected.len());
+        println!(r#"{{"index":{index},"plan":"{plan:?}","rows":{rows},"fold":{fold}}}"#);
+        return;
+    }
+    let Work {
+        decoded,
+        sorted,
+        buffered,
+        read_bytes,
+    } = w;
+    let SweepBill {
+        space,
+        heads,
+        tails,
+        heap,
+        ties,
+        controls,
+        inspected,
+        predicates,
+        fallback,
+    } = bill;
+    println!(
+        r#"{{"index":{index},"plan":"{plan:?}","rows":{rows},"fold":{fold},"ns":{ns},"decoded":{decoded},"sorted":{sorted},"buffered":{buffered},"read_bytes":{read_bytes},"heads":{heads},"tails":{tails},"heap":{heap},"ties":{ties},"controls":{controls},"inspected":{inspected},"predicates":{predicates},"fallback":{fallback},"band_limit":{limit},"band_live":{live},"band_peak":{peak},"band_allocated":{allocated},"band_writes":{writes},"band_fallback":{band_fallback},"band_direct":{direct},"band_batches":{batches},"band_links":{links},"band_oversized":{oversized},"band_refused":{refused},"band_bits":{bits},"band_segments":{segments},"band_steps":{steps},"band_changes":{changes},"band_crossed":{crossed}}}"#,
+        limit = space.limit,
+        live = space.live,
+        peak = space.peak,
+        allocated = space.allocated,
+        writes = space.writes,
+        band_fallback = space.fallback,
+        direct = space.direct,
+        batches = space.batches,
+        links = space.links,
+        oversized = space.oversized,
+        refused = space.refused,
+        bits = space.bits,
+        segments = space.segments,
+        steps = space.steps,
+        changes = space.changes,
+        crossed = space.crossed,
+    );
+}
+
+fn proof(source: &str, relation: &Relation, queries: &[Request], cap: usize) {
+    let mut rows = crate::source(source);
+    let mut current = 0;
+    for &query in queries {
+        let order = ORDERS[query.rank];
+        if query.rank != current {
+            rows.sort_unstable_by_key(|r| order.map(|c| r[c]));
+            current = query.rank;
+        }
+        let target = if let Some(id) = query.value {
+            let start = rows.partition_point(|r| r[order[0]] < id);
+            let end = rows.partition_point(|r| r[order[0]] <= id);
+            &rows[start..end]
+        } else {
+            &rows[..]
+        };
+        for plan in SweepPlan::ALL {
+            visit(relation, query, plan, cap, Some(target));
+        }
+    }
+}
+
+pub(super) fn run(
+    path: &str,
+    mode: &str,
+    mut args: impl Iterator<Item = String>,
+) -> io::Result<()> {
+    let setting = args.next().unwrap();
+    let file = args.next().unwrap();
+    if mode == "build" {
+        assert!(args.next().is_none());
+        return build(path, &setting, &file);
+    }
+    let cap = setting.parse().unwrap();
+    let mut queries = trace(&file)?;
+    let start = Instant::now();
+    let image = fs::read(path)?;
+    let bytes = image.len();
+    let read_ns = start.elapsed().as_nanos();
+    let start = Instant::now();
+    let relation = Relation::open(&image)?;
+    drop(image);
+    let open_ns = start.elapsed().as_nanos();
+    println!(r#"{{"read_ns":{read_ns},"open_ns":{open_ns},"bytes":{bytes}}}"#);
+    if mode == "proof" {
+        let source = args.next().unwrap();
+        proof(&source, &relation, &queries, cap);
+    } else {
+        match args.next().as_deref() {
+            Some("forward") => (),
+            Some("reverse") => queries.reverse(),
+            _ => return Err(io::ErrorKind::InvalidInput.into()),
+        }
+        let plan = SweepPlan::ALL
+            .into_iter()
+            .find(|p| format!("{p:?}") == mode)
+            .ok_or(io::ErrorKind::InvalidInput)?;
+        for query in queries {
+            visit(&relation, query, plan, cap, None);
+        }
+    }
+    assert!(args.next().is_none());
+    Ok(())
+}

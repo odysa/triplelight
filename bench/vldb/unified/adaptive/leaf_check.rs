@@ -6,6 +6,9 @@ use crate::{
 };
 use std::{collections::BTreeMap, io};
 
+#[path = "diagnostics/sweep_check.rs"]
+mod sweep_check;
+
 fn mismatch() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidData,
@@ -150,6 +153,9 @@ pub(super) fn verify(rows: &[Triple], limit: usize) -> io::Result<(usize, Work)>
         ));
     }
     let mut work = Work::default();
+    if !sweep_check::verify(&rows[..limit.min(rows.len())]) {
+        return Err(mismatch());
+    }
     let mut count = 0;
     for run in rows.chunk_by(|a, b| a[1] == b[1]) {
         for strip in run.chunks(limit) {

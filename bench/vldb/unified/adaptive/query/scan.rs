@@ -1,6 +1,8 @@
 //! Deleting the predicate from any permutation leaves one of two
 //! directions. A multi-predicate heap is needed only while an unfixed
 //! coordinate precedes the predicate in the requested order.
+mod broad;
+pub(crate) use broad::{Sweep, SweepBill, SweepPlan};
 mod ordered;
 use super::super::matrix::Stripe;
 use super::{Part, RangeIds, Relation};

@@ -3,11 +3,14 @@
 mod adaptive;
 #[path = "../contract.rs"]
 mod contract;
+#[path = "diagnostics/sweep_check.rs"]
+mod sweep_check;
 use adaptive::Relation;
 use contract::{Index, Work, ORDERS};
 
 fn main() {
     let rows = [[0, 0, u64::MAX], [0, 0, u64::MAX], [1, 0, 3], [1, 1, 4]];
+    assert!(sweep_check::verify(&rows));
     let pure = [[0, 0, 0], [0, 0, 7], [1, 0, u64::MAX]];
     let proposal = adaptive::Projection::prepare(&pure, adaptive::Strategy::Occurrences).unwrap();
     assert_eq!(proposal.offer(1).0, [0, 7, u64::MAX]);

@@ -7,7 +7,7 @@ mod reach;
 pub(crate) use aggregate::Owners;
 pub(crate) use reach::{Access, Delivery, Exchange, Registry, Residency, Stored, Totals};
 mod scan;
-pub(crate) use scan::OrderedRequest;
+pub(crate) use scan::{OrderedRequest, Sweep, SweepBill, SweepPlan};
 mod tail;
 
 use super::{

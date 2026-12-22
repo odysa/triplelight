@@ -13568,3 +13568,320 @@ do
     python3 -B "$d/partition_panel.py" "$file" --replay
 done
 ```
+
+## Revision 55. Ordered scans from one band representation
+
+The external 100-million-row diagnostic
+motivated a separate test of broad reads.
+The [broad packet](https://github.com/odysa/triplelight/blob/efe11246ef4e61ee3ebce64889eab725fee167ad/bench/vldb/unified/trial/scale_scans.py)
+requests 791,225,867 rows over 58 scans.
+Seven scan the entire relation, including
+OPS twice. Individual subject, predicate
+and object masks add 69, 85,251,183 and
+5,974,615 rows. Each of the two
+`E-anchors-fold` proof launches reached
+the **180-second** cutoff. The [697-operation panel](https://github.com/odysa/triplelight/blob/efe11246ef4e61ee3ebce64889eab725fee167ad/bench/vldb/unified/trial/scale_policy.py)
+has a separate **360-second** limit.
+The broad receipts identify no failing
+order, elapsed time to completion or
+timed phase for that arm. This revision
+uses only those diagnostics to motivate
+a new training experiment. It makes no
+extrapolation to a completed large run.
+
+The two receipt identities for this
+motivation are `scans/plan.json` SHA-256
+`0d981a481bbd8e6dc837396f920a9a38b705fa32b786b9557d141a1371f4b2a8`
+and `scan-results.json` SHA-256
+`0578a6a1bf694264a2c6ad7543087a4d24ecf623ef6dd1f607505d607008e1ec`.
+They belong to the separate scale
+campaign. The local study below has
+its own inputs, query generator, oracle
+and timings.
+
+```text
+Before
+  Subject rank → search the band's planes for that row
+  Object rank  → locate each segment by anchor search
+    → competing predicates enter one heap per edge
+
+After
+  Same compressed bands and inverse tags
+    ├─ subjects → local ordinal lists in bounded scratch
+    └─ objects  → consecutive slots with packed counters
+  Predicate first → concatenate
+  Endpoint first  → merge one key per endpoint rank
+                         └─ competing last-predicate tails
+                            → local second heap
+```
+
+The [query](../bench/vldb/unified/adaptive/query/scan/broad.rs)
+is opt-in. Complete scans in every order
+and complete predicate slices of
+unfragmented band images are eligible.
+Fixed endpoints, clipped ranges, split
+predicates and other matrices retain the
+original reader. All formation, placement
+and persisted size costs are unchanged.
+The benchmark isolates two independent
+questions, local enumeration and ordering
+between predicates. Its four arms
+`Current`, `Ranks`, `Turns`, `Combined`
+enable neither, just ordering, just local
+enumeration or both. Every callback can
+stop immediately.
+
+Prior designs include [RDFCSA](https://arxiv.org/abs/2009.10045)
+for circular RDF navigation, [compressed
+sparse blocks](https://www.fftw.org/~athena/papers/csb.pdf#page=1)
+for direct and transposed products, and
+[CSR transpose](https://www.tristandyer.com/dyer-correctness-2019.pdf#page=6)
+for reordering sparse entries. Splitting
+positions into high and low parts is
+standard in [monotone integer compression](https://pages.di.unipi.it/pibiri/papers/inverted_index_compression.pdf#page=6).
+Here the high part changes *during*
+a scan and many streams are interleaved.
+The test is whether temporary counters
+can use the physical block boundaries
+as addresses, with no additional
+pointer array, while ordered visits
+consume the existing low parts. No
+priority claim is needed.
+
+### Packed progress over inverse tags
+
+Consider the n edges of a predicate
+in rank form. A band consists of up
+to 2^b consecutive subject ranks.
+The sole occurrence stream groups
+by band, object rank and local subject
+rank, in that order. A terminal bit
+marks the end of each occupied band
+and object segment. The inverse
+directory lists band tags in order of
+object rank, then band. A tag holds
+the band number and k low bits of the
+segment's start. The point reader can
+recover the high part by searching the
+anchor samples. With no anchors take
+k = 0 and the tag names only the band.
+
+**Consecutive segments.** During a full
+object-major visit, restrict the tag
+sequence to any one band. It now lists
+all its occupied objects in increasing
+order, exactly their order in the
+physical stream. Thus the start of
+each such segment is the preceding
+segment's exclusive end in that band.
+The first segment starts at the band's
+first slot. Interleaved visits to
+other bands preserve this invariant.
+
+**Boundary space.** Put L = 2^k. A band
+covering slots [a,z) spans blocks q
+through q+h, with
+
+```text
+q = floor(a/L)
+h = floor((z−1)/L) − q.
+```
+
+Store the high block of the next start
+relative to q. This takes d = ceil(log2(h+1))
+bits, including zero when h is zero.
+Place the field *at bit q* in a shared
+bit array per predicate. Since 2^h ≥ h+1,
+d ≤ h. The next band starts at a block
+index at least q+h, even if it shares
+the previous band's last block. Hence
+the fields cannot overlap. They fit
+within F = floor((n−1)/L) bits rounded
+up once to 64-bit words.
+
+Initialize every counter to zero.
+The [decoder](../bench/vldb/unified/adaptive/bands/ordered/carry.rs)
+adds the current field to q, shifts
+by k and combines with the tag's low
+bits. By the segment invariant this
+is the exact start. Read through the
+next terminal bit. If another segment
+of the band remains, record its new
+block only when it differs. A segment
+may cross many blocks. The positive
+increments sum to at most h per band,
+hence at most F over the predicate.
+No field is needed past a band's final
+segment, including an end exactly on
+a block boundary.
+
+Each decoded segment emits increasing
+local ranks. Band order gives increasing
+full subject ranks for each object. No
+inverse sample or search for a distinct
+target is needed after admission. The
+method depends on starting at the first
+object and never dropping a segment.
+A refused predicate uses ordinary
+stripes throughout. Starting the
+counter partway could lose a carry.
+
+### Subject order with bounded links
+
+The previous stripe method may read
+the same plane words for each row in a
+band. Instead visit its m slots in
+reverse. Begin at the end of the band's
+t distinct object ranks and decrement
+the ordinal on every terminal. Each
+slot then knows its relative target
+ordinal, including the last slot of
+each segment. Prepend that slot to the
+list headed by its local subject.
+Each list is now in increasing target
+order because a subject occurs at most
+once in each target segment.
+
+A [temporary slot](../bench/vldb/unified/adaptive/bands/ordered/scatter.rs)
+contains that ordinal above a one-based
+next link with zero reserved for the end.
+For H subject ranks the representation
+requires 4(m+H) bytes when
+
+```text
+ceil(log2(m+1)) + ceil(log2(t)) ≤ 32.
+```
+
+A one-row band can iterate the stored
+targets directly. If the inequality
+fails or space is unavailable, the
+entire band uses ordinary stripes.
+The two-row, 65,536-distinct-target
+fixture forces 17 + 16 bits. Even
+ample scratch must decline that group.
+
+The [allocator](../bench/vldb/unified/adaptive/bands/ordered.rs)
+charges capacity across all active
+predicates. A first allocation is exact.
+A growing row buffer may round up to
+a power of two, clipped by the free
+budget. It drops the previous slab
+before allocating the next one. Buffers
+are released after the last rank or
+when a callback stops the query. A
+cap of 16 bytes per input edge covers
+even doubled row buffers because H ≤ m
+and band spans are disjoint. This is
+an upper bound, independent of the
+queue and cursor allocation discussed
+below. The object side needs at most
+the sum of 8 ceil(F/64) over predicates.
+
+### Ordering across predicates
+
+For PSO and POS, or a single predicate,
+concatenate the local streams. Otherwise
+the [outer heap](../bench/vldb/unified/adaptive/query/scan/broad/merge.rs)
+keeps one first endpoint per live
+predicate. Predicate indices preserve
+predicate ID order. For SPO and OPS,
+drain an entire rank after removing its
+minimum key, then offer the next rank.
+For SOP and OSP, do the same when the
+first endpoint belongs to one predicate.
+On a tie, remove all predicates sharing
+that first endpoint and merge just their
+tails by second endpoint and predicate
+index. Each successor outer key is
+strictly greater than the tied endpoint.
+All pending tails thus precede it. No
+comparison between predicates needs a
+complete pending triple in these heaps.
+
+For N edges and K > 1 participating
+predicates, let U count distinct
+(predicate, first endpoint) pairs.
+Let C count edges whose first endpoint
+occurs in at least two predicates.
+
+| Order | Current and Turns pushes | Ranks and Combined pushes |
+| --- | ---: | ---: |
+| PSO or POS | 0 | 0 |
+| SPO or OPS | N | U |
+| SOP or OSP | N | U+C |
+
+The last row can be worse, up to 2N.
+The time for merging is bounded by
+O((U+C) log K) and queue storage is
+O(K). When every band is admitted,
+a direct subject pass processes each
+slot once for ordering and each link
+once for output. A column pass reads
+each tag once. Terminal searches touch
+O(number of tags + n/64) words in
+total because segments are disjoint.
+A local rank still needs up to b plane
+reads, b ≤ 10. These bounds concern
+enumeration after loading the relation.
+Every refused band retains its previous
+read and time complexity.
+
+### Measurement protocol
+
+The [one-worker driver](../bench/vldb/unified/adaptive/sweep_panel.py)
+builds one immutable image per case
+and charges its input loading, construction,
+serialization, byte categories and process
+RSS. It uses the original unfragmented
+constructor. A small query working set
+does not imply a lower construction peak.
+The sum of cursor and queue capacities
+is separate from the band budget. It
+excludes allocation overhead and stack
+frames. Reopening copies the file into
+the in-memory representation. Peak
+process RSS includes simultaneous
+residency of both during that operation.
+
+Each local 58-query packet includes
+17 draws with replacement for each of
+S, P and O using seed 0x5501, followed
+by six complete ranges and another
+unbound OPS visit. The order for each
+mask follows the common last-maximum
+prefix convention. These are new local
+training packets. The [oracle](../bench/vldb/unified/adaptive/diagnostics/broad.rs)
+compares each returned row against
+a sorted raw reference for every arm
+before separate measurements. Timed
+workers consume the same rotate-and-add
+fold as the common driver. All plans
+run forward, then in reverse plan and
+request order. The paired deterministic
+fields and folds must repeat exactly.
+
+The [independent census](../bench/vldb/unified/adaptive/sweep_check.py)
+reads widths, counts and anchor spacing
+from the file. From raw pairs it rebuilds
+band supports, segment lengths, counter
+jumps, link eligibility, rank collisions
+and heap pushes. Local byte counts are
+logical reads of the representation
+and explicit scratch accesses. We report
+band writes separately from capacity
+allocated. Initialization of linked
+heads, stores to heads and links, zeroing
+of carry words and changed words are
+charged. No estimate is made of allocator
+zeroing, heap comparisons or cache traffic.
+The sort count includes all linked
+positions and queue pushes, with every
+retained cursor additionally buffered.
+[Small tests](../bench/vldb/unified/adaptive/query/scan/broad/tests.rs)
+include cancellation, clipped and fixed
+ranges, repeated rows, zero and maximal
+IDs, memory pressure and mixed ownership.
+[Band tests](../bench/vldb/unified/adaptive/bands/ordered/tests.rs)
+vary the width from zero through ten,
+anchor policy, odd boundaries and
+allocation failures.

@@ -73,6 +73,10 @@ pub(super) struct Inverse {
 }
 
 impl Inverse {
+    pub(super) fn shift(&self) -> usize {
+        self.k
+    }
+
     pub(super) fn tag(&self, i: usize, w: &mut Work) -> usize {
         self.tags.get(i, w) as usize
     }
