@@ -11,6 +11,7 @@ on:
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-orders/**"
       - "bench/results/unified-order-extend/**"
+      - "bench/results/unified-bridge/**"
       - ".github/workflows/unified.yml"
   push:
     branches: [main]
@@ -23,6 +24,7 @@ on:
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-orders/**"
       - "bench/results/unified-order-extend/**"
+      - "bench/results/unified-bridge/**"
       - ".github/workflows/unified.yml"
 
 concurrency:
@@ -77,6 +79,15 @@ jobs:
           (cd ../../results/unified-orders && sha256sum -c freeze)
           bash -n ../../results/unified-order-extend/wd2-extend-vm
           (cd ../../results/unified-order-extend && sha256sum -c freeze)
+          d=../../results/unified-bridge
+          bash -n "$d/wd2-bridge-vm"
+          (
+            cd "$d"
+            sha256sum -c freeze
+            grep -E '  drivers[.]sha256$' transfer.sha256 | sha256sum -c -
+            python3 -B -c 'import json; print(json.load(open("protocol.json"))["offline"], " recheck-bridge.py")' | sha256sum -c -
+            python3 -B recheck-bridge.py --help >/dev/null
+          )
       - name: Replay grouping builds and matched dictionary transitions
         run: |
           python3 -B -m unittest docs.vldb.test_role_components
