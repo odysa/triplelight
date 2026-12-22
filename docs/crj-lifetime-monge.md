@@ -246,6 +246,10 @@ can still take `mn` operations or more.
 
 ## Connections
 
+[Shared allocations](crj-lifetime-shared.md) extend this sweep
+to a first purchase at any of several triggers and a conditional
+refund after the last designated owner retires.
+
 The nonzero entries of the density matrix of `L` coincide exactly
 with the positive ledger. This is the core size parameter described
 by [Gawrychowski, Gorbachev and Kociumaka](https://drops.dagstuhl.de/storage/00lipics/lipics-vol351-esa2025/html/LIPIcs.ESA.2025.74/LIPIcs.ESA.2025.74.html)

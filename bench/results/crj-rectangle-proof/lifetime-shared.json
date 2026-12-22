@@ -1,0 +1,129 @@
+{
+  "exhaustive": {
+    "unsafe_rejected": 58,
+    "valid_shapes": 234,
+    "witnesses": 38630,
+    "profiles": 37984,
+    "schedules": 75234,
+    "budgets": 151924
+  },
+  "random": {
+    "witnesses": 967,
+    "profiles": 568,
+    "schedules": 271872,
+    "budgets": 9528
+  },
+  "controls": [
+    {
+      "n": 4,
+      "keep": 0,
+      "split": 103734,
+      "shared": 98294,
+      "gap": 5440
+    },
+    {
+      "n": 8,
+      "keep": 0,
+      "split": 120526,
+      "shared": 117278,
+      "gap": 3248
+    },
+    {
+      "n": 32,
+      "keep": 0,
+      "split": 336126,
+      "shared": 332878,
+      "gap": 3248
+    },
+    {
+      "n": 32,
+      "keep": 3216,
+      "split": 635382,
+      "shared": 632134,
+      "gap": 3248
+    }
+  ],
+  "permutations": 873,
+  "mispriced": [
+    {
+      "n": 2,
+      "forced_column": 7,
+      "row_first": 5,
+      "waiting": 2,
+      "independent": 1
+    },
+    {
+      "n": 3,
+      "forced_column": 13,
+      "row_first": 7,
+      "waiting": 3,
+      "independent": 1
+    },
+    {
+      "n": 8,
+      "forced_column": 73,
+      "row_first": 17,
+      "waiting": 8,
+      "independent": 1
+    },
+    {
+      "n": 32,
+      "forced_column": 1057,
+      "row_first": 65,
+      "waiting": 32,
+      "independent": 1
+    },
+    {
+      "n": 128,
+      "forced_column": 16513,
+      "row_first": 257,
+      "waiting": 128,
+      "independent": 1
+    }
+  ],
+  "early": [
+    {
+      "n": 2,
+      "diagonal": 1,
+      "strip_prefix": 1,
+      "full_row_sweep": 1
+    },
+    {
+      "n": 3,
+      "diagonal": 1,
+      "strip_prefix": 2,
+      "full_row_sweep": 2
+    },
+    {
+      "n": 8,
+      "diagonal": 1,
+      "strip_prefix": 7,
+      "full_row_sweep": 7
+    },
+    {
+      "n": 32,
+      "diagonal": 1,
+      "strip_prefix": 31,
+      "full_row_sweep": 31
+    },
+    {
+      "n": 128,
+      "diagonal": 1,
+      "strip_prefix": 127,
+      "full_row_sweep": 127
+    }
+  ],
+  "sparse": {
+    "n": 32768,
+    "cells": 1073741824,
+    "identity": 1,
+    "reversal": 32768,
+    "decisions": 4,
+    "leaves": 262148,
+    "completed": 98303,
+    "buys": 98305,
+    "refunds": 98303,
+    "probes": 4030436,
+    "changes": 4522043
+  }
+}
