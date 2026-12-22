@@ -12,6 +12,31 @@ MAX_LABELS = 1024
 MAX_TAPE = 24 << 20
 
 
+class Trace:
+    """Reuse dead rank metadata, then keep a bounded high-water buffer across components."""
+    def __init__(self, storage=()):
+        self.first = storage
+        self.more = array("H")
+        self.used = 0
+
+    def reset(self):
+        self.used = 0
+
+    def append(self, token):
+        require((self.used+1)*2 <= MAX_TAPE, "witness tape limit")
+        index = self.used-len(self.first)
+        if index < 0:
+            self.first[self.used] = token
+        elif index < len(self.more):
+            self.more[index] = token
+        else:
+            self.more.append(token)
+        self.used += 1
+
+    def __getitem__(self, i):
+        return self.first[i] if i < len(self.first) else self.more[i-len(self.first)]
+
+
 @dataclass(frozen=True)
 class Price:
     q: int
@@ -72,15 +97,17 @@ def regions(words, cap=CAP):
                                                                      default=0))
 
 
-def local(words, price):
+def local(words, price, scratch=None):
     a, b, q, k = price.factors
-    choices = bytearray(len(words))
+    choices = scratch if scratch is not None else bytearray(len(words))
     for i, word in enumerate(words):
         donor = word >> 45 & 16383
         if donor:
             copies = a*((word >> 36 & 255)+1)+b
             saving = (word >> 23 & 8191)-22
             choices[i] = saving*(1000*(a+b)+q*copies) > copies*(q*donor+k)
+        else:
+            choices[i] = 0
     return choices
 
 
@@ -121,13 +148,13 @@ def invoice(words, selected, cap=CAP, lo=0, hi=None):
                 calls=[cold_calls, full_calls])
 
 
-def reverse(words, span, selected, price, cap, work):
+def reverse(words, span, selected, price, cap, work, tape):
     """Price a suffix by its empty cost and minimum room that saves one primary call."""
     lo, hi = span
     a, b, q, k = price.factors
     bound = price.bound
     frontier = [(cap, 0)]
-    tape = array("H")
+    tape.reset()
     for i in range(hi-1, lo-1, -1):
         word = words[i]
         m, donor = (word >> 36 & 255)+1, (word >> 45 & 16383)
@@ -156,12 +183,11 @@ def reverse(words, span, selected, price, cap, work):
         n = len(frontier)
         require(0 < n <= bound and n <= MAX_LABELS, "reverse frontier limit")
         tape.append(n)
-        require(len(tape)*tape.itemsize <= MAX_TAPE, "witness tape limit")
         work["reverse_peak"] = max(work["reverse_peak"], n)
-    work["tape_bytes"] = max(work["tape_bytes"], len(tape)*tape.itemsize)
+    work["tape_bytes"] = max(work["tape_bytes"], tape.used*2)
     require(len(frontier) == 1, "component lacks reset")
     child = 0
-    end = len(tape)
+    end = tape.used
     for i in range(lo, hi):
         n = tape[end-1]
         end -= n+1
@@ -223,13 +249,15 @@ def forward(words, span, price, cap, work):
     return states[0][0]
 
 
-def solve(words, spans, selected, price, cap=CAP):
+def solve(words, spans, selected, price, cap=CAP, tape=None):
     """Reprice only active components and verify each selected witness in both directions."""
     work = dict(forward_trials=0, reverse_trials=0, forward_peak=0, reverse_peak=0,
                 tape_bytes=0, differences=0, improvements=0, saving=0)
+    if tape is None:
+        tape = Trace()
     for span in spans:
         initial = price.charge(invoice(words, selected, cap, *span))
-        exact = reverse(words, span, selected, price, cap, work)
+        exact = reverse(words, span, selected, price, cap, work, tape)
         checked = forward(words, span, price, cap, work)
         witness = price.charge(invoice(words, selected, cap, *span))
         require(checked == exact == witness <= initial, "different component optimum")
