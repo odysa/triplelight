@@ -16,7 +16,8 @@ under all of the following conditions.
 * The sequence digraph is an orientation of the line graph of a
   simple bipartite graph. Both in- and out-degrees are at most eight.
 
-This answers the hardness question in Section 6(b) of
+The reduction gives an affirmative answer to the hardness question
+in Section 6(b) of
 [Gurski, Rehs and Rethmann, *Characterizations and Directed
 Path-Width of Sequence Digraphs*](https://link.springer.com/article/10.1007/s00224-022-10104-w).
 Their `d_Q` counts the maximum number of queues containing a type

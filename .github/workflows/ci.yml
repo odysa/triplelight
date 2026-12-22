@@ -531,6 +531,15 @@ jobs:
       - name: Check V5 live source grants against mandatory WDBench fences
         run: |
           python3 -B -m unittest discover -s bench/vldb/wdbench -p 'test_source*.py'
+      - name: Rebuild ordered queue, sparse retention and directed width certificates
+        run: |
+          out=bench/results/crj-rectangle-proof
+          for spec in arrival:arrivals gate:gate channel:channels degree:degree \
+              typical:typical cut:cuts interval:intervals positive:positive; do
+            stem=${spec%:*}
+            name=${spec#*:}
+            python3 -B -m "bench.vldb.crj.rectangle_proof.lifetime_${stem}_checks" | cmp - "$out/lifetime-$name.json"
+          done
       - name: Replay placement and paid-history limits on shared compressed sources
         run: |
           for suite in frame_cache cache_replay lifetime placement causal history; do
