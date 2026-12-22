@@ -144,7 +144,7 @@ impl Stage<'_, '_> {
                 .pop()
                 .expect("one queued entry per distinct source");
             debug_assert_eq!((target, bits), (id, 1 << i));
-            contacts.source(i, slot, meter)?;
+            let bits = contacts.source(i, slot, meter)?;
             neighbors(index, [p, target], meter, |y, m| {
                 self.wave.contact(&mut contacts, y, bits, m)
             })?;
@@ -171,7 +171,7 @@ impl Stage<'_, '_> {
         if seeds.len() > 1
             && matches!(
                 meter.mode(),
-                ChainMode::ClosedFifo | ChainMode::ClosedLayered
+                ChainMode::ClosedFifo | ChainMode::ClosedLayered | ChainMode::PaidFifo
             )
             && let Some(p) = predicate
         {

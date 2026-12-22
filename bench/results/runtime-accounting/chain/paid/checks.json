@@ -1,0 +1,25 @@
+{
+  "delays": {
+    "cases": 495,
+    "choices": {
+      "closed": 240,
+      "raw": 255
+    },
+    "sha256": "8515c1c203443e65a7cad8f62da8343a7100dc2067fe1c9a7fa36dbd28c78c4c"
+  },
+  "fragments": {
+    "changed_ranks": 9348,
+    "instances": 48,
+    "sha256": "f4d2f6ee0c1af9e3286dc4913ba507bfc7b66cb844f7917e283d33bca2b60323",
+    "vertices": 76288
+  },
+  "protocol": "cdd98c964c7d9c1ba8f5d5bc6ee818bd8ce7930187a067b786f80b32c7cb8597",
+  "tiny": {
+    "choices": {
+      "closed": 13075,
+      "raw": 2797
+    },
+    "orders": 15872,
+    "sha256": "4fd29b6bd0ba336ef9ed6dbfd1a9c92a12696c6645bd98c83f5c4683ec24976d"
+  }
+}

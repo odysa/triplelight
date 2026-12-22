@@ -114,7 +114,10 @@ impl<'a> Wave<'a> {
         debug_assert_eq!(self.first, NONE);
         self.layer = matches!(
             mode,
-            ChainMode::Layered | ChainMode::ClosedFifo | ChainMode::ClosedLayered
+            ChainMode::Layered
+                | ChainMode::ClosedFifo
+                | ChainMode::ClosedLayered
+                | ChainMode::PaidFifo
         )
         .then_some(Layer {
             odd: false,
@@ -211,29 +214,65 @@ impl<'a> Wave<'a> {
         if owner == 0 {
             self.receive(slot, source);
         } else {
-            contacts.edge(source, owner);
+            let fresh = contacts.edge(source, owner, meter.mode() == ChainMode::PaidFifo);
+            if fresh != 0 {
+                self.receive(slot, fresh);
+            }
         }
         Ok(())
     }
 
     pub(super) fn seal(&mut self, contacts: &mut Contacts, meter: &mut Attempt<'_>) -> Trial<()> {
-        if meter.mode() == ChainMode::ClosedFifo {
+        let provisional = meter.mode() == ChainMode::PaidFifo;
+        if provisional || meter.mode() == ChainMode::ClosedFifo {
             self.layer = None;
         }
-        // Skip both matrix and frontier passes without cross-seed arcs.
-        if !contacts.close(meter)? {
-            return Ok(());
+        let fold = if provisional {
+            contacts.decide(|slot| self.cells[slot as usize].pending, meter)?
+        } else {
+            true
+        };
+        let closed = fold && contacts.close(meter)?;
+        // The ordinary continuation restores the sent masks. The
+        // recorded pending seed bits and their queue order remain intact.
+        if provisional || closed {
+            for (slot, bits) in contacts.masks() {
+                meter.charge(Charge::Alias)?;
+                self.cells.values[slot as usize].low = bits;
+            }
         }
-        for (slot, bits) in contacts.masks() {
-            meter.charge(Charge::Alias)?;
-            self.cells.values[slot as usize].low = bits;
+        if closed {
+            self.expand(contacts, provisional, meter)?;
         }
+        Ok(())
+    }
+
+    fn expand(
+        &mut self,
+        contacts: &Contacts,
+        remove_seeds: bool,
+        meter: &mut Attempt<'_>,
+    ) -> Trial<()> {
         let mut next = self.first;
+        if remove_seeds {
+            self.first = NONE;
+        }
         while next != NONE {
-            let cell = &mut self.cells.values[next as usize];
-            debug_assert_eq!(cell.low, 0);
-            cell.pending = contacts.expand(cell.pending, meter)?;
+            let slot = next;
+            let cell = &mut self.cells.values[slot as usize];
             next = cell.next;
+            if cell.low != 0 {
+                // A reactivated seed. Its updates are already in the
+                // closure, so no second read of this seed is needed.
+                debug_assert!(remove_seeds);
+                meter.charge(Charge::Alias)?;
+                cell.pending = 0;
+            } else {
+                cell.pending = contacts.expand(cell.pending, meter)?;
+                if remove_seeds {
+                    self.enqueue(slot);
+                }
+            }
         }
         Ok(())
     }
@@ -310,6 +349,7 @@ pub(super) struct Contacts {
     slots: [u32; 32],
     ancestors: [u32; 32],
     changed: u32,
+    returned: u32,
     width: usize,
 }
 
@@ -320,23 +360,51 @@ impl Contacts {
             slots: [NONE; 32],
             ancestors: [0; 32],
             changed: 0,
+            returned: 0,
             width,
         }
     }
 
-    pub(super) fn source(&mut self, i: usize, slot: u32, meter: &mut Attempt<'_>) -> Trial<()> {
+    pub(super) fn source(&mut self, i: usize, slot: u32, meter: &mut Attempt<'_>) -> Trial<u32> {
         meter.charge(Charge::Alias)?;
         self.slots[i] = slot;
         self.ancestors[i] |= 1 << i;
-        Ok(())
+        Ok(if meter.mode() == ChainMode::PaidFifo {
+            self.ancestors[i]
+        } else {
+            1 << i
+        })
     }
 
-    fn edge(&mut self, source: u32, owner: u32) {
+    /// Forward arrivals join their seed's first pop. Only an arrival
+    /// after that pop can require a second queue entry for the seed.
+    fn edge(&mut self, source: u32, owner: u32, provisional: bool) -> u32 {
         debug_assert!(owner.is_power_of_two());
+        let i = owner.trailing_zeros() as usize;
         if source != owner {
-            self.ancestors[owner.trailing_zeros() as usize] |= source;
             self.changed |= owner;
         }
+        if provisional && self.slots[i] != NONE {
+            let late = source & !self.ancestors[i];
+            self.returned |= late;
+            late
+        } else {
+            self.ancestors[i] |= source;
+            0
+        }
+    }
+
+    fn decide(&mut self, pending: impl Fn(u32) -> u32, meter: &mut Attempt<'_>) -> Trial<bool> {
+        let bits = self.returned.count_ones();
+        let close = 2 * (1 + bits as usize) > self.width;
+        meter.charge(Charge::Choose { bits, close })?;
+        if close {
+            for i in 0..self.width {
+                meter.charge(Charge::Alias)?;
+                self.ancestors[i] |= pending(self.slots[i]);
+            }
+        }
+        Ok(close)
     }
 
     fn close(&mut self, meter: &mut Attempt<'_>) -> Trial<bool> {

@@ -226,7 +226,11 @@ fn barrier_preserves_early_arrivals_for_the_following_layer() {
 fn every_mid_matrix_refusal_releases_all_cells_and_allows_fallback() {
     let g = all_reachable();
     let reference = bag(&g, THREE, None, false);
-    for mode in [ChainMode::ClosedFifo, ChainMode::ClosedLayered] {
+    for mode in [
+        ChainMode::ClosedFifo,
+        ChainMode::ClosedLayered,
+        ChainMode::PaidFifo,
+    ] {
         let marker = budget(mode);
         assert_eq!(bag(&g, THREE, Some(&marker), true), reference);
         let complete = counters(&marker);
