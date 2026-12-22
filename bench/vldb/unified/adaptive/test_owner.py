@@ -85,6 +85,80 @@ class Owners(unittest.TestCase):
                 self.assertEqual(model.occupation(events,4096),(0,)*6)
         self.assertEqual(list(model.generated("boundary")),sorted(set(model.generated("boundary"))))
 
+    def test_registered_images_and_replayed_ownership(self):
+        from collections import Counter
+        import axis_panel
+        import frontier_panel
+        import owner_panel
+        evidence=Path(__file__).resolve().parent/"evidence"
+        specs=[
+            ("anchors","anchors",16777216,"mixture ontology citations dense shared disjoint ragged overflow extreme skew many capacity distant boundary apart stair weave stacks"),
+            ("bands","bands",16777216,"ontology citations shared disjoint ragged"),
+            ("one","one",16777216,"citations dense shared ragged overflow"),
+            ("wide","wide",16777216,"citations dense shared ragged overflow apart stair weave stacks"),
+            ("zero","anchors",0,"citations shared ragged overflow many boundary"),
+        ]
+        counts=Counter()
+        images={}
+        for label,layout,cap,cases in specs:
+            for name in cases.split():
+                path=evidence/f"owner-{name}-{label}-v59.jsonl.gz"
+                head,image,*_=axis_panel.records(path)
+                self.assertEqual((head["revision"],head["binary"],head["case"],head["layout"],
+                                  head["budget"]),("8a3422206bacb53580e461edc2cc61e3c17846cb","affd0969a2a4f6216561dcaff9fbf7683bfd10fc83c5873c09d4ba3f75236833",name,layout,cap))
+                key=(name,layout)
+                self.assertEqual(images.setdefault(key,image["sha256"]),image["sha256"])
+                counts["cases"]+=1
+                rows={(r["index"],r["plan"]):r for r in owner_panel.replay(path)}
+                self.assertEqual(len(rows),290)
+                counts["queries"]+=len(rows)
+                if (label=="wide" or label in ("anchors","bands","one") and name in sweep_panel.CASES
+                    or label=="zero" and name in ("citations","shared","ragged","overflow")):
+                    old=evidence/f"frontier-{name}-{label}-v57.jsonl.gz"
+                    previous,control,*_=axis_panel.records(old)
+                    self.assertEqual(previous["data"],head["data"])
+                    self.assertEqual(previous["trace_sha256"],head["trace_sha256"])
+                    self.assertEqual(control["sha256"],image["sha256"])
+                    counts["prior"]+=1
+                    for prior in frontier_panel.replay(old):
+                        if prior["plan"]=="Combined":
+                            actual=rows[prior["index"],prior["plan"]]
+                            for field,value in prior.items():
+                                if field not in ("times","controls"):
+                                    self.assertEqual(actual[field],value)
+                            self.assertEqual(actual["controls"],prior["controls"]+
+                                             (32*actual["predicates"] if actual["heads"] else 0))
+                            counts["checks"]+=1
+                for (i,plan),item in rows.items():
+                    if plan!="Owner1024" or item["kind"]!="full" or not item["heads"]:
+                        continue
+                    old=rows[i,"Combined"]
+                    direct=rows[i,"Direct1024"]
+                    wide=rows[i,"Owner4096"]
+                    small=rows[i,"Owner64"]
+                    def cost(event):
+                        return event["read_bytes"]+event["band_writes"]+event["win_writes"]
+                    self.assertLessEqual(item["heap"],old["heap"])
+                    if not item["win_refused"]:
+                        self.assertLessEqual(item["heap"],small["heap"])
+                        self.assertEqual(item["win_fixed"],208)
+                    if not wide["win_refused"]:
+                        self.assertLessEqual(wide["heap"],item["heap"])
+                    counts["merges"]+=1
+                    counts["saves"]+=int(item["heap"]<old["heap"])
+                    counts["half"]+=int(item["heap"]*2<=old["heap"])
+                    counts["traffic"]+=int(cost(item)<cost(direct))
+                    counts["space"]+=int(item["win_bytes"]<direct["win_bytes"])
+                    counts["small"]+=int(small["heap"]<old["heap"])
+                    counts["wide"]+=int(wide["heap"]<old["heap"])
+                    counts["direct_refused"]+=int(direct["win_refused"])
+                    counts["owner_refused"]+=int(item["win_refused"])
+                    counts["wide_refused"]+=int(wide["win_refused"])
+        self.assertEqual(counts,dict(cases=43,queries=12470,prior=32,checks=1856,
+                                     merges=124,saves=116,half=65,traffic=40,space=120,
+                                     small=116,wide=112,direct_refused=4,
+                                     owner_refused=0,wide_refused=4))
+
 
 if __name__=="__main__":
     unittest.main()
