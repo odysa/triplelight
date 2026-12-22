@@ -16148,3 +16148,147 @@ sorted full-order digests. A forward
 and reverse launch pair uses one
 unchanged image. Each child runs in
 a fresh process.
+### Evidence
+
+All 48 combinations passed, giving
+288 complete orders and 3,456
+timed child scans. Each comparison
+uses the same verified image and
+independent raw sort. The checks
+match file reads and seeks, nominal
+local bytes, output count and order
+digest, staging, pushes, all width
+buckets and simultaneous allocation
+peaks. Exactly 276 orders stage rows.
+
+Against the old queue, the slack
+variant at least halves dynamic
+queue bytes in 200 orders. Against
+raw indexed followers, it improves
+the peak in 246. Much of that
+advantage already comes from the
+rectangle control. Late binding to
+the first blocked key lowers follower
+writes in 88 cases and the peak in
+24. Subtracting the mandatory later
+rows lowers writes in 111
+comparisons with the upper variant
+and lowers the peak in 61. These
+sets overlap. Across the two steps
+combined, 72 peaks improve relative
+to the rectangle. A zero-width
+suffix occurs in 42 orders. At
+least one raw fallback occurs in 47.
+Padded shifts increase writes in
+142 comparisons with exact slack.
+
+Each peak in this table is the
+largest single-call dynamic queue
+across six orders. Total writes
+are summed over one pass of those
+six orders, with an equal number
+of bytes read on consumption.
+
+| Input and layout | Old peak B | Indexed peak B | Rectangle peak B | Slack peak B | Shift peak B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Mixture, auto](../bench/vldb/unified/adaptive/evidence/residual-mixture-auto-v61.jsonl.gz) | 1,923,072 | 1,850,480 | 723,174 | 723,174 | 735,881 |
+| [Ontology, auto](../bench/vldb/unified/adaptive/evidence/residual-ontology-auto-v61.jsonl.gz) | 368,640 | 358,840 | 112,382 | 112,382 | 112,634 |
+| [Citations, auto](../bench/vldb/unified/adaptive/evidence/residual-citations-auto-v61.jsonl.gz) | 479,232 | 445,480 | 285,570 | 285,570 | 285,570 |
+| [Skew, auto](../bench/vldb/unified/adaptive/evidence/residual-skew-auto-v61.jsonl.gz) | 1,425,408 | 1,401,416 | 395,727 | 395,727 | 395,727 |
+| [Dense, auto](../bench/vldb/unified/adaptive/evidence/residual-dense-auto-v61.jsonl.gz) | 215,040 | 206,200 | 77,007 | 71,134 | 71,146 |
+| [Unbroken, fixed](../bench/vldb/unified/adaptive/evidence/residual-unbroken-fixed-v61.jsonl.gz) | 135,168 | 130,304 | 36,832 | 32,768 | 32,768 |
+| [Punctured, large](../bench/vldb/unified/adaptive/evidence/residual-punctured-large-v61.jsonl.gz) | 215,040 | 212,224 | 32,704 | 24,544 | 24,544 |
+| [Scattered, online](../bench/vldb/unified/adaptive/evidence/residual-scattered-online-v61.jsonl.gz) | 264,192 | 260,224 | 260,224 | 260,224 | 260,224 |
+
+| Input and layout | Indexed writes B | Rectangle writes B | Upper writes B | Slack writes B | Shift writes B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mixture, auto | 140,634,096 | 16,323,072 | 16,306,868 | 16,300,243 | 17,937,723 |
+| Dense, auto | 17,853,696 | 1,477,200 | 880,044 | 604,776 | 733,296 |
+| Unbroken, fixed | 4,681,728 | 195,072 | 195,072 | 0 | 0 |
+| Punctured, large | 4,700,160 | 391,680 | 391,680 | 195,840 | 195,840 |
+| Scattered, online | 3,492,744 | 3,492,744 | 3,492,744 | 3,492,744 | 3,492,744 |
+
+The unbroken case has 195,072
+followers implied by the first losing
+triples. Introducing a hole every
+thirteen subject IDs breaks that
+inference. With the larger strips
+the slack proof still halves the
+payload. Scattered identifiers defeat
+every bounded code here. The online
+layout falls back on 574 strips
+across the six orders.
+
+On the million-row mixture the
+5,777,056-byte image is read once
+per order. The SPO peak alone falls
+from 1,351,680 to 229,546 bytes
+with exact slack. The six-order
+maximum is higher because OPS
+reaches 3,891 visible heads even
+though its peak of 34,242 waiting
+rows is below SPO's 51,899.
+The new queue changes neither
+the 3,729,675 pushes nor the
+874,491,958 nominal local bytes
+summed across orders.
+
+Across the two launches of each
+order, slack's larger process RSS
+exceeds the old reader's larger RSS
+in 11 of 288 comparisons. It takes
+longer in both directions in 103.
+On the mixture, the sums of reader
+time across six launches were
+1,172.34 / 1,184.85 ms for the old
+queue, 1,139.39 / 1,107.73 ms
+for indexed, 1,250.84 / 1,216.87 ms
+for slack and 1,241.10 / 1,171.78 ms
+for shifts. These local diagnostics
+do not justify a universal speed
+claim. Repeated selection among
+overlapping active strips remains
+unaddressed.
+
+### Reproduction
+
+The source pin is
+`cc9b9df5ad4a98826e2c7d8618ec18f8d8e3fdc4`.
+The local panel SHA-256 is
+`1e25c586971f0af180f42278f5b54c22c3b3adae95d8e9a7e236326f928f4246`.
+Use the receipt revision for replay
+and the source pin for measurement.
+Set the dump root as in revision 52
+and use a fresh output directory.
+The allocation checks explicitly
+pin the 64-bit record sizes and
+growth rules of this build.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_residual.py
+for ledger in "$d"/evidence/residual-*-v61.jsonl.gz
+do
+    python3 -B "$d/residual_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel62"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+capture_grid() {
+    local label="$1" mode="$2" cap="$3" factor="$4" name file
+    shift 4
+    for name in "$@"
+    do
+        file="$new/residual-$name-$label-v61.jsonl"
+        nice -n 15 python3 -B "$d/residual_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --mode "$mode" --cap "$cap" --factor "$factor"
+        python3 -B "$d/residual_panel.py" "$file" --replay
+    done
+}
+capture_grid auto auto 256 0 mixture ontology citations disjoint shared dense ragged skew many capacity distant boundary unbroken punctured scattered last
+capture_grid monge monge 256 0 ontology citations shared skew punctured scattered
+capture_grid online online 256 0 ontology citations shared skew punctured scattered
+capture_grid rolling rolling 256 0 ontology citations shared skew punctured scattered
+capture_grid fixed fixed 256 16 ontology citations shared skew unbroken punctured scattered last
+capture_grid small fixed 8 4 extreme boundary last
+capture_grid large fixed 512 8 unbroken punctured dense
+```
