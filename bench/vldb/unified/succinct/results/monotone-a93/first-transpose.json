@@ -1,0 +1,26 @@
+{
+  "sha256": "3484c5fe5b1674b8d2d59ca1ed38a29f5c3f333aabcbea6b660dd2fbda031b0d",
+  "lines": [
+    "\n",
+    "running 7 tests\n",
+    "test succinct::bands::forks::monotone::queue::tests::lists_cross_every_alignment_and_replicate_owners ... ok\n",
+    "test succinct::bands::isolate::tests::dense_and_monotone_hits_boundaries_merge_and_short_circuit ... ok\n",
+    "test succinct::bands::terminal::book::tests::all_small_codebooks_are_monotone_and_invertible ... ok\n",
+    "test succinct::transport::monotone::tests::absent_keys_and_unpriced_layouts_decline_before_output ... \n",
+    "thread 'succinct::transport::monotone::tests::absent_keys_and_unpriced_layouts_decline_before_output' (1077580484) panicked at transport/monotone/tests.rs:19:72:\n",
+    "called `Result::unwrap()` on an `Err` value: Custom { kind: InvalidData, error: \"invalid succinct index\" }\n",
+    "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
+    "FAILED\n",
+    "test succinct::transport::monotone::tests::an_exact_grant_covers_canonical_and_projected_streams_after_reopen ... ok\n",
+    "test succinct::transport::monotone::tests::large_equal_keys_and_absent_markers_do_not_require_an_output_sized_run ... ok\n",
+    "test succinct::transport::tests::monotone_tiles_cover_large_ties_small_ranges_and_early_stop ... ok\n",
+    "\n",
+    "failures:\n",
+    "\n",
+    "failures:\n",
+    "    succinct::transport::monotone::tests::absent_keys_and_unpriced_layouts_decline_before_output\n",
+    "\n",
+    "test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 248 filtered out; finished in 0.59s\n",
+    "\n"
+  ]
+}
