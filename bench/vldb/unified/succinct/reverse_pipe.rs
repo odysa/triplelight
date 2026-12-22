@@ -19,7 +19,15 @@ fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
 
-const METHODS: [&str; 5] = ["off", "carry", "pull", "paid", "quarter"];
+const METHODS: [&str; 7] = [
+    "off",
+    "carry",
+    "pull",
+    "paid",
+    "quarter",
+    "tree",
+    "tree-quarter",
+];
 
 struct Request {
     image: String,
@@ -29,13 +37,14 @@ struct Request {
     hits: usize,
     stops: Vec<usize>,
     measure: bool,
+    tree: bool,
 }
 
 impl Request {
     fn parse(args: &[String]) -> io::Result<Self> {
         let [image, n, grant, o, p, hits, stops, run] = args else {
             return Err(invalid(
-                "expected IMAGE N GRANT_BYTES O P HITS STOPS proof|measure",
+                "expected IMAGE N GRANT_BYTES O P HITS STOPS proof|measure|proof-tree|measure-tree",
             ));
         };
         let number = |s: &str| s.parse::<u64>().map_err(|_| invalid("expected u64"));
@@ -58,9 +67,11 @@ impl Request {
                 "expected increasing stops ending at the full cardinality",
             ));
         }
-        let measure = match run.as_str() {
-            "proof" => false,
-            "measure" => true,
+        let (measure, tree) = match run.as_str() {
+            "proof" => (false, false),
+            "measure" => (true, false),
+            "proof-tree" => (false, true),
+            "measure-tree" => (true, true),
             _ => return Err(invalid("unknown run type")),
         };
         Ok(Self {
@@ -71,6 +82,7 @@ impl Request {
             hits,
             stops,
             measure,
+            tree,
         })
     }
 
@@ -152,9 +164,10 @@ impl Panel<'_> {
     fn record(&self, stop: usize) -> io::Result<()> {
         let public = self.run("public", stop)?.0.work;
         let mut trial = [Ledger::default(); METHODS.len()];
+        let count = if self.req.tree { METHODS.len() } else { 5 };
         for pass in 0..=usize::from(self.req.measure) {
-            for j in 0..METHODS.len() {
-                let i = if pass == 0 { j } else { METHODS.len() - 1 - j };
+            for j in 0..count {
+                let i = if pass == 0 { j } else { count - 1 - j };
                 let name = METHODS[i];
                 let (ledger, [wall, cpu]) = self.run(name, stop)?;
                 if pass == 0 {
@@ -164,8 +177,8 @@ impl Panel<'_> {
                 }
                 let w = ledger.work;
                 let beta = match name {
-                    "paid" => 1,
-                    "quarter" => 4,
+                    "paid" | "tree" => 1,
+                    "quarter" | "tree-quarter" => 4,
                     _ => 0,
                 };
                 if (name == "off" && w != public)
