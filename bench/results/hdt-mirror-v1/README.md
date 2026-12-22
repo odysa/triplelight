@@ -146,3 +146,10 @@ syscall count is inferred. Require at least one complete live sample, a
 positive input count for both cold phases, positive output for import,
 and no observed byte maximum above the corresponding exit total. The
 protocol can reject a run on a different filesystem or accounting model.
+
+[Attempt 02](hdt-mirror-02.json) registers this change before replay.
+The [new release and driver pins](hdt-mirror-02.freeze) keep the first
+attempt's release binaries, order, flags, deadlines, reference, boot,
+query schedule and resource settings. Three driver files change to
+select, capture and recheck exit accounting. Registration is not evidence
+of a successful import.
