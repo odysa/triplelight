@@ -314,7 +314,9 @@ retains all 48,312 old inputs in order, followed by the 350 matching
 adversaries at six probabilities. The [summary](../bench/results/runtime-accounting/flow/minimax-summary.json)
 uses rational ratios throughout.
 
-Both forward optima agreed on all 35,203 archived negative instances.
+For each endpoint policy the forward DP agreed with its own earlier
+oracle on all 35,203 archived negative instances. The clipped and
+whole costs differed from one another on 374 of them.
 The other 13,109 were recognized as supported. The revised expected
 cost met every stated bound and agreed with unmerged coin trees on
 all negative instances in the small exhaustive domain. Every one of

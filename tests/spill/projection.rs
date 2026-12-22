@@ -172,3 +172,41 @@ fn a_right_chain_never_holds_extra_ancestor_inputs_at_a_join() {
         }
     }
 }
+
+/// Both experimental selectors share the whole-query boundary. Activating
+/// one must not spend any of the other selector's work or scratch quota.
+#[test]
+fn projection_preserves_spills_with_a_fully_configured_component_policy() {
+    use triplelight::exec::ComponentFlow;
+
+    let scratch = Scratch::new("projection-coexistence");
+    let f = Fixture::new(&[(0, 128), (8, 120), (16, 96), (64, 72)]);
+    for ids in [false, true] {
+        let policy = || {
+            MemoryBudget::new(2 << 20)
+                .with_accounting()
+                .with_scratch_dir(&scratch.0)
+                .with_spill_rows(0)
+                .with_streaming_join_scratch(true, true)
+                .with_projection_order(Order::SmallerBottom)
+        };
+        let solo = policy();
+        let both = policy()
+            .with_component_flow(16, 1 << 16, 8, ComponentFlow::Omit)
+            .with_component_linear_frontier()
+            .with_component_window();
+        let expected = f.run(&solo, ids).unwrap();
+        assert_eq!(f.run(&both, ids).unwrap(), expected);
+        assert!(both.component_report().is_none());
+        let r = both.report().unwrap();
+        assert_eq!((r.projection_counts, r.projection_joins), (2, 3));
+        assert!(r.spill_bytes > 0);
+        assert_eq!(r.spill_bytes, solo.report().unwrap().spill_bytes);
+        assert_eq!(
+            (r.reserved_bytes, r.live_spill_bytes, r.cleanup_failures),
+            (0, 0, 0)
+        );
+        assert_eq!(scratch.entries(), 0);
+        assert_eq!(both.used(), 0);
+    }
+}

@@ -8,6 +8,8 @@ projected answers, plus 96 projected memory refusals. Every failure
 preceded a scratch write. No candidate added a completion. The synthetic
 panels below isolate implementation effects. Every new switch is per
 query and opt-in. There is no change to the persistent database format.
+The [integration guide](runtime-integration.md) separates input residency,
+spilling and whole-query component checks.
 
 For the next controlled comparison, use streaming with both reusable
 scratch rows, inline-aware runs and a gated retained index. Use staged

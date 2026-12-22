@@ -182,3 +182,42 @@ fn an_unknown_iri_including_the_closure_predicate_is_no_absence_proof() {
         }
     }
 }
+
+/// Neither unsupported outer syntax nor speculative refusal may reach
+/// the projection scheduler through a nested fallback evaluation.
+#[test]
+fn dual_policy_keeps_proofs_witnesses_and_quota_fallback_disjoint() {
+    use triplelight::exec::{ComponentFlow, ProjectionOrder};
+
+    for hit in [false, true] {
+        let db = store(&chain(10, hit));
+        for raw in [false, true] {
+            let q = query(BODY);
+            for (text, work, stop) in [
+                (q.clone(), 0, Some(Stop::WorkLimit)),
+                (
+                    q.clone(),
+                    u64::MAX,
+                    Some(if hit { Stop::Witness } else { Stop::Empty }),
+                ),
+                (format!("{q} LIMIT 1"), u64::MAX, None),
+            ] {
+                let old = evaluate(&db, &text, &MemoryBudget::new(1 << 20), raw);
+                assert!(old.is_ok());
+                let budget = MemoryBudget::new(1 << 20)
+                    .with_component_flow(10, work, 4, ComponentFlow::Omit)
+                    .with_component_linear_frontier()
+                    .with_component_window()
+                    .with_projection_order(ProjectionOrder::SmallerBottom)
+                    .with_accounting();
+                assert_eq!(evaluate(&db, &text, &budget, raw), old);
+                assert_eq!(budget.component_report().map(|r| r.outcome), stop);
+                let r = budget.report().unwrap();
+                assert_eq!((r.projection_counts, r.projection_joins), (0, 0));
+                if stop == Some(Stop::Empty) {
+                    assert_eq!(r.materialized_rows, 0);
+                }
+            }
+        }
+    }
+}

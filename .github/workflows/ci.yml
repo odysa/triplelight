@@ -33,6 +33,7 @@ jobs:
         run: cargo test --locked --workspace --features server,async
       - name: Check query-local reservations and worker diagnostics
         run: |
+          cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bins
           cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bins --features runtime-probe,owned,burst,spill-probe,component
           python3 -B bench/vldb/wdbench/test_component.py
           python3 -B bench/vldb/wdbench/component_plan.py | cmp - bench/results/runtime-accounting/component/plan.json
@@ -86,6 +87,8 @@ jobs:
           python3 -B -m bench.vldb.spill.reprice | cmp - bench/results/runtime-accounting/stream/reprice-plan.tsv
           python3 -B -m bench.vldb.spill.reprice_report | cmp - bench/results/runtime-accounting/stream/reprice-summary.json
           python3 -B -m unittest bench.vldb.spill.test_scope
+          python3 -B -m bench.vldb.spill.scope_plan | cmp - bench/results/runtime-accounting/stream/scope-plan.tsv
+          python3 -B -m bench.vldb.spill.scope_bound | cmp - bench/results/runtime-accounting/stream/scope-bound.json
           python3 -B -m unittest bench.vldb.spill.test_observed
           python3 -B -m unittest bench.vldb.spill.test_selection
           python3 -B -m bench.vldb.spill.publication verify bench/results/runtime-accounting/stream/real-plan.json bench/results/runtime-accounting/stream/real-public.json

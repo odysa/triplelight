@@ -194,8 +194,8 @@ def one_switch(leaves):
     start_small = int(leaves[-2] <= leaves[-1])
     if 5*small <= 2*total:
         return {(0,)*(n-2)+(start_small,): Fraction(1)}
-    m, big = Fraction(small, total), Fraction(large, total)
-    upper = [Fraction(l, total) for l in leaves[:-2]]
+    big = Fraction(large, total)
+    upper = [Fraction(size, total) for size in leaves[:-2]]
 
     def last_under(bound, end):
         return next((j for j in range(end-1, -1, -1) if upper[j] < bound), None)
