@@ -13885,3 +13885,146 @@ IDs, memory pressure and mixed ownership.
 vary the width from zero through ten,
 anchor policy, odd boundaries and
 allocation failures.
+
+### Evidence
+
+The [replay test](../bench/vldb/unified/adaptive/test_sweep.py)
+covers 28 builds, 6,496 row-checked
+queries and 12,992 timed queries.
+Four zero-budget builds reproduce
+the corresponding anchor images byte
+for byte. The nine inputs agree on
+query results across all their layouts.
+All controls and both mirrored passes
+are retained, including pressure and
+word overflow. Only the training dumps
+and the explicitly generated fixtures
+participate.
+
+Here are six complete orders, one
+pass per order and no masked calls.
+Traffic sums logical reads and scratch
+writes. Capacity takes the largest
+sum of band, cursor and queue bytes
+within a query. Each pair compares
+Current and Combined.
+
+| Anchor input | Triples | Image B | Traffic B | Heap pushes | Capacity B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Mixture](../bench/vldb/unified/adaptive/evidence/sweep-mixture-anchors-v55.jsonl.gz) | 1,000,000 | 3,650,916 | 2,865,154,461 / 784,764,030 | 4,000,000 / 2,327,917 | 32,768 / 1,103,360 |
+| [Citations](../bench/vldb/unified/adaptive/evidence/sweep-citations-anchors-v55.jsonl.gz) | 352,807 | 1,026,112 | 1,183,381,512 / 276,719,763 | 0 / 0 | 0 / 131,072 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/sweep-ontology-anchors-v55.jsonl.gz) | 71,496 | 345,976 | 246,565,569 / 61,929,510 | 285,984 / 209,857 | 2,048 / 59,184 |
+| [Dense](../bench/vldb/unified/adaptive/evidence/sweep-dense-anchors-v55.jsonl.gz) | 131,072 | 108,144 | 37,360,389 / 50,077,485 | 0 / 0 | 0 / 32,832 |
+| [Shared](../bench/vldb/unified/adaptive/evidence/sweep-shared-anchors-v55.jsonl.gz) | 196,608 | 381,212 | 483,610,098 / 140,210,592 | 786,432 / 622,976 | 16,384 / 1,072,128 |
+| [Disjoint](../bench/vldb/unified/adaptive/evidence/sweep-disjoint-anchors-v55.jsonl.gz) | 65,536 | 534,688 | 29,185,581 / 24,380,559 | 262,144 / 262,144 | 32,768 / 25,728 |
+
+The million-row ablation separates
+the local and queue effects. Sorting
+work includes linked slots as well as
+heap pushes, so fewer heap operations
+can coincide with *more* sorted rows.
+This also happens on the ontology.
+The two durations sum the six per-query
+timers separately for each pass, in
+milliseconds on a shared macOS host.
+They are diagnostic and exclude open.
+
+| Plan | Reads B | Scratch writes B | Heap pushes | Sorted rows | Pass 1 ms | Pass 2 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Current | 2,865,154,461 | 0 | 4,000,000 | 4,000,000 | 1835.66 | 1688.75 |
+| Ranks | 2,865,155,229 | 0 | 2,327,917 | 2,327,917 | 1495.92 | 1517.42 |
+| Turns | 754,374,942 | 30,389,088 | 4,000,000 | 7,000,000 | 487.01 | 468.92 |
+| Combined | 754,374,942 | 30,389,088 | 2,327,917 | 5,327,917 | 367.03 | 310.73 |
+
+In this mixture, each forward order
+falls from 797,064,397 to 137,557,672
+traffic bytes. Each reverse order
+falls from 157,987,090 to 124,030,338.
+SOP increases heap pushes from one
+million to 1.4 million, while OPS falls
+to 138,970. Across the 168 order and
+build pairs, Combined increases traffic
+in 27 and pushes in 25. The dense
+16-row bands need only 5,202,528
+original bytes per forward order,
+against 9,851,799 with links. The
+[extreme IDs](../bench/vldb/unified/adaptive/evidence/sweep-extreme-anchors-v55.jsonl.gz)
+also increase aggregate traffic.
+A [wide overflow case](../bench/vldb/unified/adaptive/evidence/sweep-overflow-wide-v55.jsonl.gz)
+declines all three forward transposes.
+There are 492 further refusals due to
+the zero capacity controls. A separate
+[one-row layout](../bench/vldb/unified/adaptive/evidence/sweep-citations-one-v55.jsonl.gz)
+reduces Combined traffic on citations
+to 126,887,820 bytes but requires
+1,844,688 stored bytes.
+
+Adding the other 52 calls gives these
+whole packet results. The repeated
+unbound OPS counts again. Per-process
+RSS takes the larger timed worker in
+each arm. Build RSS includes the raw
+source and construction temporaries.
+It varies independently of scan space.
+
+| Anchor input | Rows emitted | Current ms | Combined ms | Timed RSS B, Current / Combined | Build RSS B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mixture | 11,409,016 | 2194.61 / 2041.83 | 575.40 / 504.93 | 10,518,528 / 11,730,944 | 89,915,392 |
+| Citations | 8,468,366 | 875.05 / 741.99 | 279.99 / 279.24 | 4,521,984 / 4,685,824 | 34,848,768 |
+| Ontology | 1,269,206 | 180.21 / 183.90 | 60.23 / 52.91 | 3,293,184 / 3,473,408 | 8,552,448 |
+| Dense | 3,158,784 | 48.06 / 49.92 | 56.21 / 60.74 | 2,621,440 / 2,736,128 | 13,205,504 |
+
+This supports a mechanism for avoiding
+repeated decompression and redundant
+heap entries in many training queries.
+The large receipt cannot isolate their
+contributions to its timeout. It also
+cannot establish how many row buffers
+would be refused under the local cap.
+A fresh, separately registered comparison
+at that scale is necessary.
+
+### Reproduction
+
+The source pin is
+`0b6ae4db34c57ab9818b7af56a6c6262ba6c87fb`.
+The macOS panel binary SHA-256 is
+`a935fd40e193ccc1da6ea10490b2c783993249f81b37e76da4a76e6f92354bb2`.
+Use the receipt revision for replay.
+Capture from the source pin using
+an empty output directory and the
+training dumps registered in revision
+52. The scratch volume needs 15 GiB
+free throughout the experiment.
+Each worker has a 180-second deadline.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_sweep.py
+for ledger in "$d"/evidence/sweep-*-v55.jsonl.gz
+do
+    python3 -B "$d/sweep_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel56b"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+for label in anchors bands one wide zero
+do
+    layout="$label"
+    budget=16777216
+    case "$label" in
+        anchors) cases=(mixture ontology citations dense shared disjoint ragged overflow extreme) ;;
+        bands) cases=(ontology citations shared disjoint ragged) ;;
+        one|wide) cases=(citations dense shared ragged overflow) ;;
+        zero) cases=(citations shared ragged overflow)
+              layout=anchors
+              budget=0 ;;
+    esac
+    for name in "${cases[@]}"
+    do
+        file="$new/sweep-$name-$label-v55.jsonl"
+        nice -n 15 python3 -B "$d/sweep_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --layout "$layout" --budget "$budget"
+        python3 -B "$d/sweep_panel.py" "$file" --replay
+    done
+done
+```
