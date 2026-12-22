@@ -4,6 +4,7 @@ import argparse
 import gzip
 import hashlib
 import json
+from itertools import islice
 from collections import Counter
 from fractions import Fraction
 from pathlib import Path
@@ -42,6 +43,15 @@ def generate():
                     yield encode(row)
 
 
+def prior_prefix():
+    with gzip.open(ROOT / "batch-scalar-incomplete.jsonl.gz", "rb") as fh:
+        partial = fh.read()
+    received = hashlib.sha256(partial).hexdigest()
+    prove(received == "4a282dafa92ad41eae9f9439200db1e9293f22b6a8ae07f0f72aa6b9d94baccd", "partial digest")
+    prove(partial == b"".join(islice(generate(), 271)), "changed prefix")
+    return received
+
+
 def summarize(lines):
     prior = previous(full=False)
     prove(prior["ordered_sha256"] == PREVIOUS, "prior digest")
@@ -68,9 +78,10 @@ def summarize(lines):
         elif arm == "lower":
             prove(Fraction(row[0]) == TARGET, "shifted bound")
             checks["replies"] += row[1]
-        elif arm in ("separated", "coupled", "shift"):
-            target, ref, aligned, old, observed = row
-            checks["direct_bills"] += 3 + int(aligned is not None)
+        elif arm in ("separated", "coupled", "shift", "forced"):
+            target, ref, aligned, old, observed, forced = row
+            prove((forced is not None) == (arm == "forced"), "missing forced control")
+            checks["direct_bills"] += 3 + int(aligned is not None) + int(forced is not None)
             if aligned:
                 checks["optimal" if total(ref) == total(aligned) else "costlier"] += 1
             compare(effects, f"k{key[1]}/{arm}/{key[-1]}", total(observed), total(old))
@@ -84,6 +95,7 @@ def summarize(lines):
         schema=1,
         ordered_sha256=digest.hexdigest(),
         previous=PREVIOUS,
+        retained_prefix=prior_prefix(),
         records=counts,
         checks=checks,
         minimax=status,
