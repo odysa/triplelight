@@ -3,6 +3,8 @@
 use crate::QueryErrorKind;
 
 mod accounting;
+pub(crate) mod chain;
+pub use chain::{ChainMode, ChainOutcome, ChainReport};
 pub(crate) mod component;
 pub use component::{ComponentFlow, ComponentOutcome, ComponentReport};
 mod record;
@@ -183,6 +185,7 @@ pub struct MemoryBudget {
     limit: u64,
     used: std::sync::atomic::AtomicU64,
     component: Option<Box<component::Policy>>,
+    chain: Option<Box<chain::Policy>>,
     scratch_dir: Option<std::path::PathBuf>,
     spill_rows: Option<usize>,
     stream_join_spill: Option<(bool, bool)>,
@@ -199,7 +202,7 @@ pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
-        MemoryBudget { limit: limit_bytes, used: Default::default(), component: None, scratch_dir: None, spill_rows: None, stream_join_spill: None, spill_encoding: record::Encoding::Raw, packed_join_index: false, spill_growth: SpillGrowth::Together, projection_order: None, ledger: None }
+        MemoryBudget { limit: limit_bytes, used: Default::default(), component: None, chain: None, scratch_dir: None, spill_rows: None, stream_join_spill: None, spill_encoding: record::Encoding::Raw, packed_join_index: false, spill_growth: SpillGrowth::Together, projection_order: None, ledger: None }
     }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with

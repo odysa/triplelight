@@ -1,0 +1,181 @@
+//! Per-query opt-in and counters for whole SELECTs over anchored chains.
+//! An unsuccessful attempt never owns results across the fallback.
+use super::{Interrupt, MemoryBudget};
+use std::sync::Mutex;
+
+/// How to transport hidden intermediate bindings across chain cuts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+#[doc(hidden)]
+pub enum ChainMode {
+    /// Traverse once for each copy of an incoming binding.
+    Replay,
+    /// Traverse once for each distinct incoming term, carrying its weight.
+    Weighted,
+    /// Propagate up to 32 distinct incoming terms together.
+    Masked,
+}
+
+/// Last admitted chain attempt. Errors and cancellation abort the query.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+#[doc(hidden)]
+pub enum ChainOutcome {
+    Complete,
+    WorkLimit,
+    RowLimit,
+    Workspace,
+    Overflow,
+    Aborted,
+}
+
+/// Logical activity for the experiment only. Work counts the sum of
+/// the nine following fields. Hash initialization is charged per block
+/// of at most 64 slots. Staged rows are discarded unless complete.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+#[doc(hidden)]
+pub struct ChainReport {
+    pub outcome: ChainOutcome,
+    pub work: u64,
+    pub lookups: u64,
+    pub seeds: u64,
+    pub seeks: u64,
+    pub probes: u64,
+    pub initialization: u64,
+    pub arrivals: u64,
+    pub reductions: u64,
+    pub transfers: u64,
+    pub rows: u64,
+}
+
+#[derive(Debug)]
+pub(super) struct Policy {
+    mode: ChainMode,
+    work: u64,
+    rows: u64,
+    last: Mutex<Option<ChainReport>>,
+}
+
+impl MemoryBudget {
+    /// Opt in to a bounded whole-SELECT chain attempt on this budget.
+    /// Any resource refusal leaves the ordinary query in charge.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_anchored_chain(mut self, mode: ChainMode, work: u64, rows: u64) -> Self {
+        self.chain = Some(Box::new(Policy {
+            mode,
+            work,
+            rows,
+            last: Mutex::new(None),
+        }));
+        self
+    }
+
+    /// Read the last finished attempt. Use a fresh budget for each request.
+    #[doc(hidden)]
+    pub fn anchored_chain_report(&self) -> Option<ChainReport> {
+        *self
+            .chain
+            .as_ref()?
+            .last
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn chain_enabled(&self) -> bool {
+        self.chain.is_some()
+    }
+
+    pub(crate) fn begin_chain<'a>(
+        &'a self,
+        interrupt: Option<&'a Interrupt>,
+    ) -> Option<Attempt<'a>> {
+        Some(Attempt {
+            policy: self.chain.as_ref()?,
+            interrupt,
+            report: ChainReport {
+                outcome: ChainOutcome::Aborted,
+                work: 0,
+                lookups: 0,
+                seeds: 0,
+                seeks: 0,
+                probes: 0,
+                initialization: 0,
+                arrivals: 0,
+                reductions: 0,
+                transfers: 0,
+                rows: 0,
+            },
+        })
+    }
+}
+
+pub(crate) enum Charge {
+    Lookup,
+    Seed,
+    Seek,
+    Probe,
+    Initialize,
+    Arrival,
+    Reduce,
+    Transfer,
+    Row,
+}
+
+pub(crate) struct Attempt<'a> {
+    policy: &'a Policy,
+    interrupt: Option<&'a Interrupt>,
+    report: ChainReport,
+}
+
+impl Attempt<'_> {
+    pub(crate) fn mode(&self) -> ChainMode {
+        self.policy.mode
+    }
+
+    pub(crate) fn charge(&mut self, kind: Charge) -> Result<(), ChainOutcome> {
+        let report = &mut self.report;
+        if report.work.is_multiple_of(256)
+            && let Some(stop) = self.interrupt
+        {
+            stop.check();
+        }
+        if report.work >= self.policy.work {
+            return Err(ChainOutcome::WorkLimit);
+        }
+        let counter = match kind {
+            Charge::Lookup => &mut report.lookups,
+            Charge::Seed => &mut report.seeds,
+            Charge::Seek => &mut report.seeks,
+            Charge::Probe => &mut report.probes,
+            Charge::Initialize => &mut report.initialization,
+            Charge::Arrival => &mut report.arrivals,
+            Charge::Reduce => &mut report.reductions,
+            Charge::Transfer => &mut report.transfers,
+            Charge::Row if report.rows >= self.policy.rows => return Err(ChainOutcome::RowLimit),
+            Charge::Row => &mut report.rows,
+        };
+        *counter += 1;
+        report.work += 1;
+        Ok(())
+    }
+
+    pub(crate) fn finish<T>(&mut self, result: Result<T, ChainOutcome>) -> Option<T> {
+        if let Some(stop) = self.interrupt {
+            stop.check();
+        }
+        self.report.outcome = result
+            .as_ref()
+            .err()
+            .copied()
+            .unwrap_or(ChainOutcome::Complete);
+        result.ok()
+    }
+}
+
+impl Drop for Attempt<'_> {
+    fn drop(&mut self) {
+        *self.policy.last.lock().unwrap_or_else(|e| e.into_inner()) = Some(self.report);
+    }
+}
