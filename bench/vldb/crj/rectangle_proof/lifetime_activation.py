@@ -3,6 +3,7 @@ from bisect import insort
 from collections import Counter
 from copy import copy
 
+from .lifetime_ledger import Ledger
 from .lifetime_separable import transfer
 
 
@@ -70,31 +71,9 @@ def _hot(points, cols, row_fee, col_drop, incoming, base, limit, top):
     return down, can, row_fee
 
 
-class Activation:
-    """Only demand dimensions, sorted positive arrivals, and final retentions."""
-    def __init__(self, m, n, points, rest=None):
-        if min(m, n) < 1:
-            raise ValueError("need a nonempty product")
-        self.m, self.n = m, n
-        self._base = 0
-        self.rows, self.cols = [0]*m, [0]*n
-        self.points = []
-        rf, cf = [0]*m, [0]*n
-        prior = (-1, -1)
-        for i, j, x, y in points:
-            if (not 0 <= i < m or not 0 <= j < n or (i, j) <= prior
-                    or min(x, y) < 0 or x+y == 0):
-                raise ValueError("need ordered positive cells")
-            prior = (i, j)
-            self.points.append((i, j, x+y))
-            self.rows[i] += x+y
-            self.cols[j] += x+y
-            rf[i] += x
-            cf[j] += y
-        if rest is not None:
-            _deduct(rf, rest[0])
-            _deduct(cf, rest[1])
-        self.refunds = rf, cf
+class Activation(Ledger):
+    """Propagate boundary ports across striped rectangles."""
+    _base = 0
 
     def _stripe(self, lo, hi, groups, rows, left, base, limit, stats):
         w = hi-lo
@@ -191,17 +170,6 @@ class Activation:
     def possible(self, limit, *, width=None, stats=None):
         return self._exit(limit, width, stats)
 
-    def exact(self, *, stats=None):
-        low = sum(self.rows)-sum(map(sum, self.refunds))
-        high = sum(self.rows)
-        while low < high:
-            pivot = (low+high)//2
-            if self.possible(pivot, stats=stats):
-                high = pivot
-            else:
-                low = pivot+1
-        return low
-
     def _split(self, i, j):
         """Crop to the two path segments meeting at (i,j), retaining outside bills."""
         a, b = copy(self), copy(self)
@@ -272,10 +240,3 @@ class Activation:
                 pending.extend((last, first))
                 del first, last
         return "".join(parts)
-
-
-def _deduct(fees, residue):
-    for i, (total, paid) in enumerate(zip(fees, residue, strict=True)):
-        if not 0 <= paid <= total:
-            raise ValueError("invalid retention")
-        fees[i] -= paid

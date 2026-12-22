@@ -1,0 +1,586 @@
+{
+  "grids": {
+    "monotone": 16927,
+    "accepting": 2163,
+    "outside_errors": 2931,
+    "grids": 65536
+  },
+  "orders": {
+    "feasible": 33994,
+    "unique": 2195,
+    "profiles": 8524,
+    "orders": 295108,
+    "holes": 101,
+    "forced": 7383,
+    "flexible": 70420
+  },
+  "exhaustive_and_seeded": {
+    "decisions": 11192,
+    "built": 73214,
+    "advances": 42114,
+    "crossings": 30922,
+    "updates": 50230,
+    "probes": 200763,
+    "changes": 145893,
+    "retreats": 1637,
+    "recovered": 1477,
+    "profiles": 11192,
+    "released": 61933,
+    "zero": 417
+  },
+  "thresholds": {
+    "caps": 60344,
+    "reachable": 32926,
+    "inspected": 858906,
+    "cuts": 103821,
+    "clamped": 366
+  },
+  "paths": [
+    {
+      "mode": "hub",
+      "n": 2,
+      "peak": 3,
+      "row": 3,
+      "weighted": 30,
+      "q": 3,
+      "word": {
+        "length": 4,
+        "prefix": "ccrr",
+        "suffix": "ccrr",
+        "sha256": "e3dcabc064cb664e5230064d9a0c0c04bddba4e8d7eca9f184ce6c86ca2df3f8"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 5,
+        "advances": 3,
+        "crossings": 2,
+        "updates": 3,
+        "probes": 9,
+        "changes": 7,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "hub",
+      "n": 3,
+      "peak": 5,
+      "row": 5,
+      "weighted": 36,
+      "q": 5,
+      "word": {
+        "length": 6,
+        "prefix": "cccrrr",
+        "suffix": "cccrrr",
+        "sha256": "eaf356ee52758f886d1bbeb91e50a8ba39d0cbc0b85c46eba6ce904a1e73df25"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 7,
+        "advances": 4,
+        "crossings": 3,
+        "updates": 5,
+        "probes": 13,
+        "changes": 17,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "hub",
+      "n": 5,
+      "peak": 9,
+      "row": 9,
+      "weighted": 165,
+      "q": 9,
+      "word": {
+        "length": 10,
+        "prefix": "cccccrrrrr",
+        "suffix": "cccccrrrrr",
+        "sha256": "19699a6399a1186240a79773b341f3dfeb6a1a296fff3d232da61142dd925c92"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 11,
+        "advances": 6,
+        "crossings": 5,
+        "updates": 9,
+        "probes": 26,
+        "changes": 34,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "hub",
+      "n": 16,
+      "peak": 31,
+      "row": 31,
+      "weighted": 1568,
+      "q": 31,
+      "word": {
+        "length": 32,
+        "prefix": "ccccccccccccccccrrrrrrrr",
+        "suffix": "ccccccccrrrrrrrrrrrrrrrr",
+        "sha256": "14d6c57fef232dc4a120645d9f3d41231b9ff1ca351aeb302564334641ade654"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 33,
+        "advances": 17,
+        "crossings": 16,
+        "updates": 31,
+        "probes": 113,
+        "changes": 207,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "hub",
+      "n": 127,
+      "peak": 253,
+      "row": 253,
+      "weighted": 96774,
+      "q": 253,
+      "word": {
+        "length": 254,
+        "prefix": "cccccccccccccccccccccccc",
+        "suffix": "rrrrrrrrrrrrrrrrrrrrrrrr",
+        "sha256": "d43acb06b2634a405030d7b78d98f1e5e6e107c11c074c741e3e12a20f932b2e"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 255,
+        "advances": 128,
+        "crossings": 127,
+        "updates": 253,
+        "probes": 1144,
+        "changes": 2981,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "bridge",
+      "n": 2,
+      "peak": 8,
+      "row": 8,
+      "weighted": 45,
+      "q": 3,
+      "word": {
+        "length": 4,
+        "prefix": "ccrr",
+        "suffix": "ccrr",
+        "sha256": "e3dcabc064cb664e5230064d9a0c0c04bddba4e8d7eca9f184ce6c86ca2df3f8"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 5,
+        "advances": 3,
+        "crossings": 2,
+        "updates": 3,
+        "probes": 9,
+        "changes": 7,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "bridge",
+      "n": 3,
+      "peak": 11,
+      "row": 11,
+      "weighted": 54,
+      "q": 7,
+      "word": {
+        "length": 6,
+        "prefix": "ccrcrr",
+        "suffix": "ccrcrr",
+        "sha256": "f1cb7b16af5258f7ae47e53989276cb05c15b06aeb64bb3a7e14d9ac342b04de"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 7,
+        "advances": 4,
+        "crossings": 3,
+        "updates": 7,
+        "probes": 18,
+        "changes": 22,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "bridge",
+      "n": 5,
+      "peak": 18,
+      "row": 19,
+      "weighted": 165,
+      "q": 15,
+      "word": {
+        "length": 10,
+        "prefix": "crccccrrrr",
+        "suffix": "crccccrrrr",
+        "sha256": "1a99fe3ac43f76746f97df4a8dc3069a4bb5af12773c5fa7bf0d9301d1c0204c"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 11,
+        "advances": 6,
+        "crossings": 5,
+        "updates": 15,
+        "probes": 33,
+        "changes": 58,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "bridge",
+      "n": 16,
+      "peak": 55,
+      "row": 73,
+      "weighted": 1472,
+      "q": 81,
+      "word": {
+        "length": 32,
+        "prefix": "ccrrccccccccccccccrrrrrr",
+        "suffix": "ccccccccccrrrrrrrrrrrrrr",
+        "sha256": "8bb1400cee00ba9af7f64317bfcb009c40e820750539c427f4b5aded842b9d44"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 33,
+        "advances": 17,
+        "crossings": 16,
+        "updates": 81,
+        "probes": 129,
+        "changes": 496,
+        "retreats": 1,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "bridge",
+      "n": 127,
+      "peak": 499,
+      "row": 628,
+      "weighted": 97536,
+      "q": 747,
+      "word": {
+        "length": 254,
+        "prefix": "ccrrcccccccccccccccccccc",
+        "suffix": "rrrrrrrrrrrrrrrrrrrrrrrr",
+        "sha256": "f75d0caed4bd8316c4dbe53412d8645c56dc15ce4e72134981aee9c3f5f29897"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 255,
+        "advances": 128,
+        "crossings": 127,
+        "updates": 747,
+        "probes": 1175,
+        "changes": 8413,
+        "retreats": 1,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "ring",
+      "n": 2,
+      "peak": 2,
+      "row": 2,
+      "weighted": 25,
+      "q": 2,
+      "word": {
+        "length": 4,
+        "prefix": "crcr",
+        "suffix": "crcr",
+        "sha256": "1ee0bcebb5042f8ce63846fdccf46b2295c79453bf50e20c5ecdbaa5d24ca3a1"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 5,
+        "advances": 3,
+        "crossings": 2,
+        "updates": 2,
+        "probes": 14,
+        "changes": 5,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "ring",
+      "n": 3,
+      "peak": 4,
+      "row": 6,
+      "weighted": 54,
+      "q": 3,
+      "word": {
+        "length": 6,
+        "prefix": "crcrcr",
+        "suffix": "crcrcr",
+        "sha256": "d56ee32346438eb5268c09e4dfbac5fbc0aeb8255f5ff0bba71de5781de75b88"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 7,
+        "advances": 4,
+        "crossings": 3,
+        "updates": 3,
+        "probes": 22,
+        "changes": 9,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "ring",
+      "n": 5,
+      "peak": 7,
+      "row": 15,
+      "weighted": 165,
+      "q": 10,
+      "word": {
+        "length": 10,
+        "prefix": "crrcrcrccr",
+        "suffix": "crrcrcrccr",
+        "sha256": "05e9e26afa0c270fce2213c6f29c5ba318ece6b9befb352bf65d89e0deda1bb5"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 11,
+        "advances": 6,
+        "crossings": 5,
+        "updates": 10,
+        "probes": 51,
+        "changes": 36,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "ring",
+      "n": 16,
+      "peak": 36,
+      "row": 179,
+      "weighted": 1504,
+      "q": 72,
+      "word": {
+        "length": 32,
+        "prefix": "crrcrcrcrcrcrcrcrcrcrcrc",
+        "suffix": "rcrcrcrcrcrcrcrcrcrcccrr",
+        "sha256": "2c415d6ee085cb779348297925cd6034a9298430e709d2601bd409235b4dff4f"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 33,
+        "advances": 17,
+        "crossings": 16,
+        "updates": 72,
+        "probes": 225,
+        "changes": 381,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "ring",
+      "n": 127,
+      "peak": 691,
+      "row": 13940,
+      "weighted": 96520,
+      "q": 1904,
+      "word": {
+        "length": 254,
+        "prefix": "ccccrrcrrcrrcrcrrcrcrcrc",
+        "suffix": "ccrcrcrccrccrcccccrrrrrr",
+        "sha256": "1f656e1e88caf334b6fea38cb67ec813a1b281d98aa46367bf32bd332d47a44a"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 255,
+        "advances": 128,
+        "crossings": 127,
+        "updates": 1904,
+        "probes": 2931,
+        "changes": 17978,
+        "retreats": 0,
+        "recovered": 0
+      }
+    }
+  ],
+  "completion": {
+    "commit": "9427393b9e2628fa8f863f608416468895324c58",
+    "sha256": "e37786f83e24a71ca9e7eab414965e7b5bd378f133fcbb30164e82abe48f552c",
+    "profiles": [
+      {
+        "n": 32,
+        "proof": false,
+        "ledger": 94,
+        "trials": 12,
+        "fixed": 189342,
+        "variable": 146784,
+        "minimum": 336126,
+        "retained": 189342,
+        "supplied": "RRCCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRC",
+        "witness": "CCRRCCRCCRCCCRCCRCCRCCCRCCRCCRCCCRCCRCCRCCCRCRRRRRRRRRRRRRRRRR",
+        "caps": [
+          338317,
+          393216
+        ]
+      },
+      {
+        "n": 32,
+        "proof": true,
+        "ledger": 94,
+        "trials": 6,
+        "fixed": 282774,
+        "variable": 352608,
+        "minimum": 635382,
+        "retained": 488598,
+        "supplied": "RRCCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRC",
+        "witness": "CCRRCCRCCRCCCRCCRCCRCCCRCCRCCRCCCRCCRCCRCCCRCRRRRRRRRRRRRRRRRR",
+        "caps": [
+          655360
+        ]
+      },
+      {
+        "n": 4,
+        "proof": false,
+        "ledger": 9,
+        "trials": 6,
+        "fixed": 71014,
+        "variable": 32720,
+        "minimum": 103734,
+        "retained": 71014,
+        "supplied": "CCCRRR",
+        "witness": "CCCRRR",
+        "caps": [
+          112640
+        ]
+      },
+      {
+        "n": 8,
+        "proof": false,
+        "ledger": 22,
+        "trials": 6,
+        "fixed": 78958,
+        "variable": 41568,
+        "minimum": 120526,
+        "retained": 78958,
+        "supplied": "RRCCRCRCCCRRRC",
+        "witness": "CCRRCCRCCRCRRR",
+        "caps": [
+          131072
+        ]
+      }
+    ]
+  },
+  "ledgers": [
+    {
+      "mode": "hub",
+      "n": 32768,
+      "peak": 65535,
+      "q": 65535,
+      "word": {
+        "length": 65536,
+        "prefix": "cccccccccccccccccccccccc",
+        "suffix": "rrrrrrrrrrrrrrrrrrrrrrrr",
+        "sha256": "0fafc15981aa1756cdad87a1d22dd3d4b39e08aac0b798aa2cb376d3e2fe8035"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 65537,
+        "advances": 32769,
+        "crossings": 32768,
+        "updates": 65535,
+        "probes": 589825,
+        "changes": 1687540,
+        "retreats": 0,
+        "recovered": 0
+      },
+      "discovery": {
+        "decisions": 17,
+        "built": 1114129,
+        "advances": 524305,
+        "crossings": 524289,
+        "updates": 1081328,
+        "probes": 9437220,
+        "changes": 27705170,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "diagonal",
+      "n": 4096,
+      "peak": 2,
+      "q": 4096,
+      "word": {
+        "length": 8192,
+        "prefix": "crcrcrcrcrcrcrcrcrcrcrcr",
+        "suffix": "crcrcrcrcrcrcrcrcrcrcrcr",
+        "sha256": "0148f26165f03e24fb94fb9a31551307bca9bee7980849c06e631d18868a35ca"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 8193,
+        "advances": 4097,
+        "crossings": 4096,
+        "updates": 4096,
+        "probes": 159734,
+        "changes": 69647,
+        "retreats": 0,
+        "recovered": 0
+      },
+      "discovery": {
+        "decisions": 13,
+        "built": 106509,
+        "advances": 49165,
+        "crossings": 49153,
+        "updates": 49153,
+        "probes": 1688004,
+        "changes": 835788,
+        "retreats": 0,
+        "recovered": 0
+      }
+    },
+    {
+      "mode": "reverse",
+      "n": 32768,
+      "peak": 32769,
+      "q": 32768,
+      "word": {
+        "length": 65536,
+        "prefix": "cccccccccccccccccccccccc",
+        "suffix": "rrrrrrrrrrrrrrrrrrrrrrrr",
+        "sha256": "0fafc15981aa1756cdad87a1d22dd3d4b39e08aac0b798aa2cb376d3e2fe8035"
+      },
+      "construction": {
+        "decisions": 1,
+        "built": 65537,
+        "advances": 32769,
+        "crossings": 32768,
+        "updates": 32768,
+        "probes": 589825,
+        "changes": 704530,
+        "retreats": 0,
+        "recovered": 0
+      },
+      "discovery": {
+        "decisions": 16,
+        "built": 1048592,
+        "advances": 524303,
+        "crossings": 524288,
+        "updates": 524288,
+        "probes": 10453010,
+        "changes": 11272480,
+        "retreats": 32767,
+        "recovered": 0
+      }
+    }
+  ]
+}
