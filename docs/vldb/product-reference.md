@@ -96,3 +96,33 @@ python3 -B -m docs.vldb.product_reference "$CHECKOUT" "$OUT/registration.json"
 cmp bench/results/wd-product-reference/registration.json "$OUT/registration.json"
 python3 -B -m unittest docs.vldb.test_product_reference
 ```
+
+## Rechecking the original captures
+
+The [separate scorer](product_review.py) first reconstructs this
+reference registration. It repeats the two original reductions
+using only their historical references and requires byte-for-byte
+agreement with both original reports. It checks the ordering and
+digest of every normalized attempt again before adding the
+supplementary counts. A returned integer must come from one
+canonical typed binding and a complete process shutdown.
+
+For each arm, group by historical stratum, independently confirmed
+width and whether an exact reference was previously available.
+Report failed attempts under their actual status. A valid scalar
+without a reference is unverified. The comparison between the
+two workers is independent of the answer check, since two wrong
+integers may agree. Preserve raw operator activation separately
+from all three outcomes. No attempt is repeated by the scorer.
+
+Set the three private archive paths and two existing report paths
+from the original replay. The following command reads only the
+sealed records, reference evidence and pinned checkout.
+
+```sh
+P=bench/results/wd-product-reference
+python3 -B -m unittest docs.vldb.test_product_review
+python3 -B -m docs.vldb.product_review "$CHECKOUT" "$P/registration.json" \
+    "$TERMINAL" "$REMATCH" "$GUARDED" "$TERMINAL_REPORT" "$GUARDED_REPORT" \
+    "$OUT/checks.json"
+```
