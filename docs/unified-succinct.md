@@ -7621,3 +7621,75 @@ position count when the selected low layers are swept, otherwise
 zero. The older prefix comparator still requires zero sorted
 positions and rejects an explicit packet override up front.
 Use `report_compare.rs` for these experiments.
+
+### A87 paired packet controls
+
+The [three new arms](../bench/vldb/unified/succinct/results/packet-a87/)
+contain 15,600 untimed visits from `5e7c95c92636535d4cb34ccc9291bb6403b970ff`.
+The unchanged control is the A86 table archive. All physical
+keys matched their independent tapes. Every visit retained
+the same translation ledger. A verifier rejects uncharged
+packet sorts, false refunds and altered role counts.
+The default independent suite passed 244 checks. Five
+forced projection configurations passed 131 checks each.
+
+With paid completion off and refund windows on, the following
+PSO requests charged these nominal immutable bytes. The
+recursive and held arms differ only in the admitted scratch
+reservation. The threshold at which a short window fits can
+thus change even when both readers perform the same operations.
+
+| Graph, layout | Limit | Recursive | Held | Sweep | Priced |
+|---|---:|---:|---:|---:|---:|
+| Ontology composed | 2,048 | 445,664 | 445,664 | 323,824 | 323,824 |
+| Ontology composed | 16,384 | 1,491,384 | 1,491,384 | 564,024 | 564,024 |
+| Ontology composed | 71,496 | 4,071,376 | 4,071,376 | 897,336 | 897,336 |
+| Ontology detached | 71,496 | 17,305,312 | 17,305,312 | 13,738,464 | 13,738,464 |
+| Citations composed | 2,048 | 1,154,728 | 1,154,728 | 1,150,896 | 1,150,896 |
+| Citations composed | 16,384 | 5,707,248 | 5,707,248 | 4,715,480 | 5,199,632 |
+| Citations composed | 352,807 | 23,737,360 | 24,189,144 | 10,456,136 | 10,930,312 |
+| Citations detached | 352,807 | 40,461,960 | 40,451,376 | 22,405,472 | 22,405,472 |
+
+On complete composed PSO, ontology's packet loads alone fall
+from 3,691,232 B to 517,688 B against held. Under sweep its
+70,794 stable placements, 2,757,887 buffered units and
+220,888 B peak compare with zero, 987,250 and 225,784 B.
+Citations' load reads fall from 11,353,720 B to 5,878,592 B.
+Its 347,202 placements, 10,252,463 buffered units and 474,448 B
+peak compare with zero, 5,234,432 and 401,936 B. The increase
+in local work is substantial. We have no CPU or I/O latency
+result for these policies.
+
+Across the two real fixtures' 330 dependent refund stops with
+completion disabled, sweep saves against held on 168, ties on
+159 and loses on three. Unclipped citations SPO 16,384 rises
+from 5,468,592 B to 5,666,688 B. Load reads decrease from
+1,459,664 B to 965,568 B, yet only 8,042 of 12,342 selected
+labels are consumed, down from 9,523 of 9,625. On the four
+synthetic fixtures all 450 such comparisons tie. The real
+cases expose behavior invisible in these controls.
+
+Purchasing the complete inverse can dominate both. With A85
+match, composed PSO on ontology stays at 424,056 B because
+no packet is loaded before completion. Citations moves from
+1,950,560 B to 1,946,728 B. Across all 330 real match cases,
+sweep saves on 56, ties on 264 and loses on ten against held.
+The worst ontology regression is from 286,808 B to 292,728 B
+on composed predicate 1152921504606885071 at 512. The old
+controller loads 64 labels before the sale, the new one 161.
+The tighter tariff also has counterexamples. On composed
+citations at 8,192 with quarter, priced spends 5,061,216 B
+against sweep's 3,673,528 B. It crosses `4Q` and buys an
+852,464 B inverse to deliver only 53 remaining labels. These
+outcomes argue for separating physical decoding from changes
+to the payment schedule.
+
+Use the A86 command with A87 sources and `report-a87` as
+the output executable name, then run the following.
+
+```sh
+python3 -B packet_check.py --data "$DATA" --output "$EMPTY" \
+  --unsigned "$OUT/stream-a82" --moved "$OUT/main-a69" --driver "$OUT/report-a87"
+python3 -B packet_check.py --data "$DATA"
+python3 -B -m unittest test_packet_check test_role_check test_report_check
+```

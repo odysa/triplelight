@@ -39,7 +39,7 @@ def requests(rows):
                    tape=sha256(payload).hexdigest()),payload
 
 
-def record(graph,args,*,pin=PIN,role=None):
+def record(graph,args,*,pin=PIN,role=None,packet=None):
     rows=material(graph,args.data)
     n,s=len(rows),len({r[0] for r in rows})
     with tempfile.TemporaryDirectory() as tmp,(args.output/f"{graph}.jsonl").open("x") as fp:
@@ -48,6 +48,9 @@ def record(graph,args,*,pin=PIN,role=None):
         pos=keys(sorted((p,o,s) for s,p,o in rows))
         tag={} if role is None else {"role":role}
         query=OPTIONS if role is None else dict(OPTIONS,TL_SUCCINCT_ROLE=role)
+        if packet is not None:
+            tag["packet"]=packet
+            query=dict(query,TL_SUCCINCT_PACKET=packet)
         emit(fp,dict(**tag,pin=pin,graph=graph,edges=n,source=digest(ids),
                      unsigned=digest(args.unsigned),moved=digest(args.moved),
                      driver=digest(args.driver)))
@@ -111,7 +114,7 @@ def moved_reference(graph):
     return info,records
 
 
-def audit(graph,folder,data=None,*,pin=PIN,role=None):
+def audit(graph,folder,data=None,*,pin=PIN,role=None,packet=None):
     info,previous=moved_reference(graph)
     root,prior=(None,None)
     if graph in DUMPS:
@@ -125,7 +128,7 @@ def audit(graph,folder,data=None,*,pin=PIN,role=None):
         h=next(stream)
         require((h["pin"],h["graph"],h["edges"],h["source"])==
                 (pin,graph,info["edges"],info["inputs"]),h)
-        require(h.get("role")==role,h)
+        require(h.get("role")==role and h.get("packet")==packet,h)
         require(all(len(bytes.fromhex(h[k]))==32 for k in ("driver","unsigned","moved")),h)
         descriptions=[]
         for mode in LAYOUTS:
