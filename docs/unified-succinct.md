@@ -9139,3 +9139,128 @@ direct lookup and the tighter bound both enabled.
 The Python checks include a separate occupancy
 maximization, the precise 1,792 MiB crossover,
 tampered receipts and the oversized refusal.
+
+## A97. Route subject ordinals through the predicate matrix
+
+A96 identified the read cost of recovering every
+owner individually. A97 keeps the same final u32
+owner array and predicate pages as A93. It replaces
+the **construction** of that array with an ordered
+list traversal over the predicate matrix X.
+`TL_SUCCINCT_MONOTONE_OWNERS=stream` selects this
+route on OPS. Fixed POS deliberately keeps the
+old selector as a negative control.
+
+```mermaid
+flowchart TD
+    A["ordinary SP subject tags"] --> B["dense stable sweeps with half an array of scratch"]
+    C["ordered S identifiers with repeats"] --> D["ordered split over one X plane"]
+    D --> E["folded high planes only inside pivot interval"]
+    E --> F["PS addresses at this leaf"]
+    F --> G["resident S array and P pages"]
+    B --> G
+    G --> H["Y traversal in object order"]
+    H --> I["constant-time owner lookup"]
+```
+
+**Order invariant.** Subject ordinals in SP order
+are nondecreasing, including repeated owners of
+several predicates. Stable partitioning one digit
+of X retains that invariant on both sides. For
+a group arriving at level `d`, the rank cuts on
+that plane give the next position interval. The
+traversal processes low predicate bits first.
+Its **leaf visitation order** can therefore differ
+from predicate order. Each leaf writes at its own
+terminal PS positions. When an upper plane covers
+only a local pivot interval, a whole low-prefix
+group lies inside or outside that interval. The
+outside case is terminal. Inside, subtract the
+pivot origin before reading the plane and add it
+back to both child intervals. This also covers
+multiple local levels. No inversion or search is
+needed per final owner.
+
+A source with one predicate per subject has an
+implicit root `0..m`. Otherwise its initial list
+is a run of identical subject codes for each
+nonempty SP row. The root and every projected
+list use the same unary and packed storage as
+the object frontier. A source split has exactly
+as many child entries as parent entries. Apply
+the A96 split witness with `m` entries, universe
+`S` and depth equal to the actual number of X
+planes, including any folded planes. With source
+scratch bound `Qx`, resident map bytes `L` and Y
+route bytes `Qy`, the admission cost is
+
+```text
+65536 + max(4m + Qx, L + Qy).
+```
+
+Every source list is released before the predicate
+page directory is assembled. All of those pages
+and the resident owner vector are charged during
+the Y traversal. The number of appended X entries
+can reach `m * (depth + 1)` even though peak memory
+is much smaller. The checks include this traffic
+separately from the Y lists.
+
+**Controlled replay.** The same 17 A93 images give
+17 OPS and 17 POS requests at three stops each. Both
+`stream` and `stream` plus `split` succeed at the exact
+grant, refuse one byte short without output, and agree
+with the strict external tape and public route. The 816
+visited prefixes include duplicate comparisons under
+the ordinary public entry point. All fixed-predicate
+POS traces retain the original lookup method. X costs
+below are computed from the A96 direct run by subtracting
+its inverse lookup cost from that run's reads to obtain
+the common Y and translation reads. Delta columns are
+stream minus A93. The same X deltas hold at every stop
+and on all tested layouts of a given graph.
+
+| Graph | X peak B | X reads B | Δ reads B | Δ buffered entries | Prior stage B | Stream stage B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ontology | 26,544 | 17,568 | +1,136 | −13,605 | 310,164 | 239,352 |
+| citations | 0 | 0 | −3,136 | 0 | 150,352 | 101,804 |
+| distributed | 151,512 | 9,770,864 | +1,069,792 | −4,781,308 | 1,500,000 | 1,215,120 |
+| wide | 43,272 | 9,284,760 | +961,856 | −2,538,945 | 858,216 | 633,176 |
+| ladder | 188,744 | 5,442,320 | +776,872 | −5,187,945 | 1,800,000 | 1,458,088 |
+| tie | 0 | 0 | −37,504 | 0 | 1,800,000 | 1,218,752 |
+| grid | 392 | 224 | 0 | +431 | 5,172 | 3,920 |
+
+There is **no reduction in total admitted bytes**
+from replacing the X construction alone on any of
+the 34 requests. The live resident table plus the Y
+route determines the peak throughout. Adding the
+split witness lowers 30 grants and ties four, exactly
+as in A96. On OPS, ten of 17 read more immutable bytes,
+five fewer and two the same. The separate count of
+buffered entries falls in ten, is unchanged in five
+and rises in two. Reading fewer bytes or buffering
+fewer entries does not establish lower elapsed time.
+The reduced X scratch matters if a consumer can use
+the generated subject runs directly, avoiding the
+resident array of `m` full-width subjects.
+
+For reproduction, compile `monotone_compare.rs` with
+`--cfg 'feature="monotone_trace"'` at isolated revision
+`9e9481539efe825bec8d9c7765c7a06041a3c19e`. Run from
+`bench/vldb/unified/succinct` with the A93 builders.
+
+```sh
+python3 -B source_check.py --data "$D" --flat "$FLAT" \
+  --stream "$STREAM" --clip "$CLIP" --driver "$DRIVER" --output "$NEW"
+python3 -B source_check.py --data "$D"
+python3 -B -m unittest test_source_check test_split_check
+```
+
+The second command checks retained receipts in
+`results/source-a97`. Omitting `--data` checks saved
+real input identities, including the original tapes,
+and regenerates synthetic cases. The source tuple is
+X depth, X allocation bound, observed peak X queue
+bytes and entries appended. `cli.txt` preserves 24
+refusals alongside two accepted probes. All counters
+are structural diagnostics under the A93 conventions.
