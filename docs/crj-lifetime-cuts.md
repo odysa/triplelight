@@ -21,6 +21,12 @@ positive first increments only the budget is needed as a
 parameter. The [degree-three hardness reduction](crj-lifetime-degree.md)
 has this property.
 
+For arbitrary numbers of delayed endpoints, the
+[directed interval reduction](crj-lifetime-intervals.md)
+identifies the parameterized problem with directed path-width.
+Its solver depends exponentially on the largest strongly
+connected component of the purchase graph.
+
 This is an application of established techniques for cutwidth.
 [Giannopoulou et al., Sections 1.2 and 5](https://arxiv.org/pdf/1606.05975#page=4)
 discuss compression and iterative insertion for ordinary
