@@ -1,0 +1,138 @@
+{
+  "accepted": 413,
+  "binding": {
+    "build": {
+      "java": {
+        "HydratedCount.java": "f9bd31334bb203328b6c2719da5161247d6ad8feedf298fc0bbb8558a25d9fa1",
+        "HydratedCount.patch": "60beb1886b036a26b0ed5fc585dcc6895041a80c6b858ac5397ce5cfd5d0eaf0",
+        "SeedOutline.java": "9dd79c2acc96fd78f84d19b91d54dbd7c5f5b3dc17cb1fb126c7e5fcb20206f3",
+        "TraceCheck.java": "90a65b692a6b208ec2c0e1eedc9ffcf55d3231a55ffbaf43446b469137d62d36"
+      },
+      "registration": "f94ce55ddc292c36695a332a856de8d9f64d76d5ce681eab8f257fd29c77c081",
+      "release": "openjdk version \"21.0.1\" 2023-10-17"
+    },
+    "input_sha256": "e6d7af0f554776c7447b232a3211232404f945f7a511e293fd0fe21473633574",
+    "private_sha256": "3da815f0e97d361a62c6d29d8f95640e5bda0e6344419cf4d9b0338f8a9565c2"
+  },
+  "declined": {
+    "branches": 42,
+    "cycle": 3,
+    "grammar": 18,
+    "nested": 2,
+    "no_seed": 3
+  },
+  "format": "root-substitution-v1",
+  "grammar": "b65c4e18a65786f752efa765c9102afc92cea6208943d0c01429dfa8fb5386c8",
+  "plan": "09acd00d0eb55ea61a8b904f732e656cc6506249",
+  "scenarios": {
+    "alone": {
+      "disposition": {
+        "control": 24,
+        "earlier_partial": 5,
+        "failure": 150,
+        "full": 2,
+        "new_partial": 9,
+        "no_flat_size": 323,
+        "outside": 43,
+        "zero": 2
+      },
+      "scopes": {
+        "earlier_partial": {
+          "anchored": 6,
+          "lower": 0,
+          "original": 1694689,
+          "queries": 5,
+          "substituted": 6,
+          "upper": 1694684
+        },
+        "full": {
+          "anchored": 2,
+          "lower": 129756,
+          "original": 129758,
+          "queries": 2,
+          "substituted": 2,
+          "upper": 129756
+        },
+        "new_partial": {
+          "anchored": 6,
+          "lower": 26205163,
+          "original": 32679465,
+          "queries": 9,
+          "substituted": 9,
+          "upper": 32679456
+        }
+      },
+      "totals": {
+        "attempts": 558,
+        "earlier": 14,
+        "earlier_debit": 63619672,
+        "earlier_writes": 13,
+        "failure_hints": 0,
+        "failure_price": 1501141892,
+        "failures": 150,
+        "hinted": 16,
+        "original": 3699088569,
+        "remaining_lower": 3664584673,
+        "remaining_upper": 3672753650,
+        "removed_lower": 26334919,
+        "removed_upper": 34503896
+      },
+      "trace_sha256": "460b30cbfb5abf3d5e0d3f096ea9de46b3e133f023a359d7c0119e55848c629e"
+    },
+    "prior": {
+      "disposition": {
+        "control": 24,
+        "earlier_partial": 26,
+        "failure": 150,
+        "full": 10,
+        "new_partial": 22,
+        "no_flat_size": 281,
+        "outside": 43,
+        "zero": 2
+      },
+      "scopes": {
+        "earlier_partial": {
+          "anchored": 22,
+          "lower": 21198142,
+          "original": 48851171,
+          "queries": 26,
+          "substituted": 27,
+          "upper": 48851145
+        },
+        "full": {
+          "anchored": 11,
+          "lower": 84006678,
+          "original": 84006688,
+          "queries": 10,
+          "substituted": 14,
+          "upper": 84006678
+        },
+        "new_partial": {
+          "anchored": 16,
+          "lower": 53012978,
+          "original": 75124723,
+          "queries": 22,
+          "substituted": 22,
+          "upper": 75124701
+        }
+      },
+      "totals": {
+        "attempts": 558,
+        "earlier": 53,
+        "earlier_debit": 218907069,
+        "earlier_writes": 51,
+        "failure_hints": 8,
+        "failure_price": 1501141892,
+        "failures": 150,
+        "hinted": 67,
+        "original": 3699088569,
+        "remaining_lower": 3491106045,
+        "remaining_upper": 3540870771,
+        "removed_lower": 158217798,
+        "removed_upper": 207982524
+      },
+      "trace_sha256": "3ac0adce33ae96fc237be6af42859e1f82eb9d511d8032143e0fb2153a7355a3"
+    }
+  },
+  "sizes": "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5"
+}

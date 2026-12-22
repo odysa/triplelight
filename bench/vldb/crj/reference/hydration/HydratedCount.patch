@@ -1,0 +1,56 @@
+--- VolumeCount.java
++++ HydratedCount.java
+@@ -10 +10 @@
+-final class VolumeCount {
++final class HydratedCount {
+@@ -22 +22 @@
+-    VolumeCount(VolumeGraph graph, VolumeMeter meter, boolean cache) {
++    HydratedCount(VolumeGraph graph, VolumeMeter meter, boolean cache) {
+@@ -30,0 +31,5 @@
++        return extend(part, x, -1);
++    }
++
++    private long extend(Part part, int x, long known) {
++        if (known >= 0 && cells.length == 0) return known;
+@@ -37,0 +43,2 @@
++            if (known >= 0 && answers[slot] != known)
++                throw new IllegalArgumentException("inconsistent root");
+@@ -40 +47 @@
+-        long answer = reach.walk(part.path, x, 0, part.anchored, part.contribution);
++        long answer = known >= 0 ? known : reach.walk(part.path, x, 0, part.anchored, part.contribution);
+@@ -96 +103,2 @@
+-    private long component(PathTree.Seed seed) {
++    private long component(PathTree.Seed seed, long known) {
++        if (known >= 0 && !SeedOutline.flat(seed)) throw new IllegalArgumentException("nested cache");
+@@ -100,2 +108,4 @@
+-            case CONSTANT -> reach.walk(path, graph.endpoint(head.start().iri()),
+-                                       graph.endpoint(head.end().iri()), true, null);
++            case CONSTANT -> {
++                int left = graph.endpoint(head.start().iri()), right = graph.endpoint(head.end().iri());
++                yield known >= 0 ? known : reach.walk(path, left, right, true, null);
++            }
+@@ -104 +114 @@
+-                yield extend(compile(root, true), graph.endpoint(head.start().iri()));
++                yield extend(compile(root, true), graph.endpoint(head.start().iri()), known);
+@@ -106,3 +116,9 @@
+-            case PAIR -> graph.scan(path.links()[0], 0, 0, combine(seed.parallel(), seed.left(), seed.right()));
+-            case DIAGONAL -> reach.open(path, true, subtree(seed.left()));
+-            case OPEN -> reach.open(path, false, null);
++            case PAIR -> {
++                var weight = combine(seed.parallel(), seed.left(), seed.right());
++                yield known >= 0 ? known : graph.scan(path.links()[0], 0, 0, weight);
++            }
++            case DIAGONAL -> {
++                var weight = subtree(seed.left());
++                yield known >= 0 ? known : reach.open(path, true, weight);
++            }
++            case OPEN -> known >= 0 ? known : reach.open(path, false, null);
+@@ -112 +128,4 @@
+-    long evaluate(PathTree query) {
++    long evaluate(PathTree query, long[] facts) {
++        if (query.branches().size() != 1 || query.branches().get(0).size() != facts.length)
++            throw new IllegalArgumentException("wrong hint layout");
++        int index = 0;
+@@ -117 +136 @@
+-                weight = multiplyExact(weight, component(seed));
++                weight = multiplyExact(weight, component(seed, facts[index++]));
