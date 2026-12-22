@@ -1,0 +1,39 @@
+{
+  "exhaustive": {
+    "profiles": 1596,
+    "words": 15288,
+    "histories": 317260,
+    "uncertain": 6158,
+    "tariffs": 12316,
+    "refreshed": 7062,
+    "positive": 792,
+    "asymmetric": 1126
+  },
+  "sampled": {
+    "profiles": 192,
+    "words": 7680,
+    "histories": 429280,
+    "uncertain": 832,
+    "tariffs": 1664,
+    "refreshed": 808,
+    "positive": 91,
+    "asymmetric": 147
+  },
+  "equal_ratio": {
+    "edges": 17332,
+    "groups": 5732,
+    "levels": 5244,
+    "decisions": 44294,
+    "profiles": 737,
+    "words": 16126,
+    "histories": 742560
+  },
+  "gate_prices": 82176,
+  "sparse": {
+    "n": 2048,
+    "priced": 2047,
+    "cells": 4194304,
+    "resolved": 0,
+    "optimum": 2048
+  }
+}
