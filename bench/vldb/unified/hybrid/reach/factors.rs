@@ -178,11 +178,25 @@ impl<const J: bool> Navigator<'_, J> {
                 Some(Guard::Mask) if fits => {
                     plan.evaluate::<J, Mask<false>>(&demand, self, p, schedule, &mut budget, stats)
                 }
-                Some(Guard::Leaders) if fits => {
+                Some(Guard::Leaders | Guard::Dynamic | Guard::Finger) if fits => {
+                    if self.guard != Some(Guard::Leaders) {
+                        stats.selection.lookup.prepare(&mut demand.left);
+                        stats.selection.lookup.prepare(&mut demand.right);
+                    }
                     plan.evaluate::<J, Mask<true>>(&demand, self, p, schedule, &mut budget, stats)
                 }
-                Some(Guard::Narrow | Guard::Combined | Guard::Mask | Guard::Leaders) => {
-                    stats.selection.wide = matches!(self.guard, Some(Guard::Mask | Guard::Leaders));
+                Some(
+                    Guard::Narrow
+                    | Guard::Combined
+                    | Guard::Mask
+                    | Guard::Leaders
+                    | Guard::Dynamic
+                    | Guard::Finger,
+                ) => {
+                    stats.selection.wide = matches!(
+                        self.guard,
+                        Some(Guard::Mask | Guard::Leaders | Guard::Dynamic | Guard::Finger)
+                    );
                     plan.evaluate::<J, Horizon<true>>(
                         &demand,
                         self,

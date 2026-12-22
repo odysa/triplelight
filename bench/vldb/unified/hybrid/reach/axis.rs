@@ -5,6 +5,52 @@ use super::{Budget, Failure, Key, Stats};
 use std::cell::Cell;
 use std::collections::{hash_map::Entry, HashMap};
 
+// The presence bit remains independent of the identifier, including zero.
+// Both rank maps fit next to it without inflating Option<u64> on our hosts.
+// Only map bytes ever move. The factor and its deadlines keep encounter order.
+const ABSENT: u8 = 128;
+struct Slot {
+    id: u64,
+    present: bool,
+    sorted: u8,
+    encounter: u8,
+}
+
+impl Slot {
+    fn new(key: Key) -> Self {
+        Self {
+            id: key.unwrap_or_default(),
+            present: key.is_some(),
+            sorted: ABSENT,
+            encounter: ABSENT,
+        }
+    }
+
+    fn key(&self) -> Key {
+        self.present.then_some(self.id)
+    }
+}
+
+/// The name of a reached class is its minimum literal. A missing class
+/// can never receive a positive edge and has no position on this tape.
+#[derive(Clone, Copy)]
+pub(super) struct Roster<'a>(&'a [Slot]);
+
+impl Roster<'_> {
+    pub(super) fn len(self) -> usize {
+        self.0.len() - usize::from(self.0.last().is_some_and(|s| s.encounter == ABSENT))
+    }
+
+    pub(super) fn encounter(self, index: usize) -> usize {
+        debug_assert!(index < self.len());
+        usize::from(self.0[index].encounter)
+    }
+
+    pub(super) fn id(self, index: usize) -> u64 {
+        self.0[self.encounter(index)].id
+    }
+}
+
 struct Member {
     rank: usize,
     mass: u128,
@@ -17,7 +63,7 @@ const SETTLED: usize = 1usize << (usize::BITS - 1);
 
 #[derive(Default)]
 pub(super) struct Factor {
-    order: Vec<Key>,
+    order: Vec<Slot>,
     by_class: HashMap<Key, Member>,
 }
 
@@ -30,7 +76,17 @@ pub(super) struct Endpoint<'a> {
 
 impl<'a> Endpoint<'a> {
     pub(super) fn key(self) -> Key {
-        self.axis.order[self.rank]
+        self.axis.order[self.rank].key()
+    }
+
+    pub(super) fn roster(self) -> Roster<'a> {
+        self.axis.roster()
+    }
+
+    pub(super) fn sorted_bit(self) -> u128 {
+        1u128
+            .checked_shl(self.axis.order[self.rank].sorted.into())
+            .unwrap_or(0)
     }
 
     pub(super) fn remaining(self) -> usize {
@@ -70,7 +126,7 @@ impl<'a> Endpoint<'a> {
     }
 
     pub(super) fn future(self) -> impl Iterator<Item = Key> + 'a {
-        self.axis.order[self.rank + 1..].iter().copied()
+        self.axis.order[self.rank + 1..].iter().map(Slot::key)
     }
 
     pub(super) fn settled(self) -> bool {
@@ -79,6 +135,49 @@ impl<'a> Endpoint<'a> {
 }
 
 impl Factor {
+    pub(super) fn roster(&self) -> Roster<'_> {
+        Roster(&self.order)
+    }
+
+    /// Binary insertion on at most 128 byte ordinals. Each shifted
+    /// ordinal accounts for one inversion. Count all shifts, placements
+    /// and inverse writes. There is no scratch allocation.
+    pub(super) fn prepare_roster(&mut self) -> (u64, u64) {
+        assert!(self.len() <= usize::from(ABSENT));
+        let (mut used, mut comparisons, mut writes) = (0usize, 0, 0);
+        for rank in 0..self.len() {
+            let Some(id) = self.order[rank].key() else {
+                continue;
+            };
+            let (mut l, mut r) = (0, used);
+            while l < r {
+                let mid = l + (r - l) / 2;
+                let other = usize::from(self.order[mid].encounter);
+                comparisons += 1;
+                if self.order[other].id < id {
+                    l = mid + 1;
+                } else {
+                    r = mid;
+                }
+            }
+            for j in (l..used).rev() {
+                self.order[j + 1].encounter = self.order[j].encounter;
+            }
+            self.order[l].encounter = rank as u8;
+            writes += (used - l) as u64 + 2;
+            used += 1;
+        }
+        for i in 0..used {
+            let rank = usize::from(self.order[i].encounter);
+            self.order[rank].sorted = i as u8;
+        }
+        (comparisons, writes)
+    }
+
+    pub(super) fn slot_bytes() -> usize {
+        std::mem::size_of::<Slot>()
+    }
+
     pub(super) fn add(
         &mut self,
         key: Key,
@@ -90,7 +189,7 @@ impl Factor {
             Entry::Vacant(slot) => {
                 budget.add(2, stats)?;
                 let rank = self.order.len();
-                self.order.push(key);
+                self.order.push(Slot::new(key));
                 slot.insert(Member {
                     rank,
                     mass: 0,

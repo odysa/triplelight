@@ -72,7 +72,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("oldest") => Reuse::Oldest,
         Some("newest") => Reuse::Newest,
         Some(_) if request.support.is_none() => {
-            return Err(invalid("reuse requires pending support"))
+            return Err(invalid("reuse requires pending support"));
         }
         Some("separate") => Reuse::Separate,
         Some("leader") => Reuse::Leader,
@@ -105,6 +105,8 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("combined") => Some(Guard::Combined),
         Some("mask") => Some(Guard::Mask),
         Some("leaders") => Some(Guard::Leaders),
+        Some("dynamic") => Some(Guard::Dynamic),
+        Some("finger") => Some(Guard::Finger),
         _ => return Err(invalid("unknown direct guard")),
     };
     let now = Instant::now();
@@ -172,13 +174,34 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     "extra_peak":s.extra_peak,"cursor_extra":s.cursor_extra,"comparisons":s.comparisons
                 });
             }
-            if matches!(guard, Some(Guard::Mask | Guard::Leaders)) {
+            if matches!(
+                guard,
+                Some(Guard::Mask | Guard::Leaders | Guard::Dynamic | Guard::Finger)
+            ) {
                 let s = &counters.selection;
                 out["rank_mask"] = json!({"wide":s.wide, "aliases":s.aliases});
+                if matches!(guard, Some(Guard::Dynamic | Guard::Finger)) {
+                    let a = &s.lookup;
+                    out["lookup"] = json!({
+                        "setup_comparisons":a.setup_comparisons,"setup_moves":a.setup_moves,
+                        "slot_bytes":a.slot_bytes,"owner_slots":a.owner_slots,
+                        "empty":a.empty,"exterior":a.exterior,"boundary":a.boundary,
+                        "gap":a.gap,"interior":a.interior,"comparisons":a.comparisons,
+                        "probes":a.probes,"exact":a.exact,"issued":a.issued
+                    });
+                }
             }
             if matches!(
                 guard,
-                Some(Guard::Narrow | Guard::Fold | Guard::Combined | Guard::Mask | Guard::Leaders)
+                Some(
+                    Guard::Narrow
+                        | Guard::Fold
+                        | Guard::Combined
+                        | Guard::Mask
+                        | Guard::Leaders
+                        | Guard::Dynamic
+                        | Guard::Finger
+                )
             ) {
                 let f = &counters.selection.fold;
                 out["fold"] = json!({
