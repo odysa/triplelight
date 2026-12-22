@@ -37,3 +37,19 @@ class Delivery(unittest.TestCase):
         self.data["attempts"]["full-crj1-ids-meeting"]["statuses"]["ok"]["within_rows"] = 1211.0
         with self.assertRaises(ValueError):
             delivery.coverage(self.data)
+
+    def test_higher_heap_diagnostic(self):
+        packet = delivery.load("wd-output-limits/paths-extended.json")
+        self.assertEqual(delivery.paths(packet), (("Assigned", (1211, 1216, 30, 29, 172)),
+                                                  ("Memory", (0, 575, 30, 1, 146))))
+        for field, wrong in (("diagnostic", False), ("controls", 0), ("failed_heap_credit", 1)):
+            packet = delivery.load("wd-output-limits/paths-extended.json")
+            packet["cumulative"]["evidence"]["path_repeat"]["receipt"][field] = wrong
+            with self.assertRaisesRegex(ValueError, "incorrect path calibration"):
+                delivery.paths(packet)
+
+    def test_overlapping_lengths(self):
+        packet = delivery.load("wd-output-limits/paths-extended.json")
+        packet["stages"]["repeat"]["corpus"]["independent_excluded"] += 20
+        with self.assertRaisesRegex(ValueError, "double-counted paths"):
+            delivery.paths(packet)

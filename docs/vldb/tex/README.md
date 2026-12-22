@@ -7,13 +7,20 @@ paragraphs, formulas, examples and quantitative tables together.
 substitutes vector drawings for the two Mermaid figures, the
 [measured Pareto frontiers](../attribution.md), the
 [two-pass query comparison](../example/README.md) and the
-[delivery limits](../output_limits/calibrated.md). Edit captions
+[delivery limits](../output_limits/path-union.md). Edit captions
 in the manuscript. If a diagram changes, revise its TikZ rendering as
 well. The bibliography uses the source URL in the comment immediately
 before each entry as its key.
 
 The layout uses the [official PVLDB Volume 20 files](https://github.com/vldbproceedings/VLDB-Template/tree/39c95f5c6fcbe652a83be24e4eff8f2134cd3fbc)
 without modifications. Keep a separate checkout of this revision.
+The delivery bars use the post hoc 1,280 MiB diagnostic on the
+calibrated direct cohort. Keep its path measurements separate from
+the historical worker attempts. The earlier 768 MiB counter failed
+and contributes no new lengths. The verified cumulative packet is
+`bench/results/wd-output-limits/paths-extended.json` with digest
+`204baca3d01e5285556e4ef908f1873e91c40bff761a5b535865785b35b87444`.
+
 The preparation step checks the three file digests and
 [all eight tables](../evidence.py), the five layout points,
 eight weighted-query rows and two delivery cohorts before typesetting. It includes

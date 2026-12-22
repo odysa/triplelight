@@ -1133,26 +1133,27 @@ HTTP hit the byte cap with count unknown. Its HDT reference
 normalizes one blank node. Each job rejected 44 other answers for
 unsupported blanks.
 
-Would more memory help? An [HDT subject scan](output_limits/subject.md)
-raises independent exclusions above 100,000 rows from 954 to
-1,120. Two joint checks timed out on one control. After a reordered
-run returned its 65 rows, a [separate calibration](output_limits/calibrated.md)
-admitted 44 sizes, raising exclusions to 1,138. Another 29 smaller
-answers contain unsupported blanks, limiting the score to 1,491.
-Accepting snapshot arithmetic lowers this to 1,457. Then 589 of
-752 memory refusals per meeting run already exceed the cap.
+Would more memory help? After [calibration](output_limits/calibrated.md)
+and two follow-up counts, independent evidence places 1,139
+answers above 100,000 rows. A 768 MiB path counter failed.
+A [post hoc diagnostic](output_limits/path-union.md)
+at 1,280 MiB matched 24 controls. Its 384 other lengths add
+77 exclusions. With another 29 smaller answers containing
+unsupported blanks, at most 1,413 could count as matches.
+Of 752 memory refusals per meeting run, 575 independently
+exceed the row cap. Snapshot arithmetic adds 30 more.
 
 **Figure 5. Delivery limits on WDBench.** Bars show shares of all
 assignments and of memory refusals in each meeting sweep. Over
 denotes independent evidence above the row cap. Extra adds cases
 supported only by the snapshot. Blank counts independently witnessed
-under-limit blanks. Other includes eight small refusals and cases
-without a conclusive classification.
+under-limit blanks. Other includes eleven refusals within the row
+limit and cases without a conclusive classification.
 
 | Cases | Typed | Over | Extra | Blank | Other |
 |---|---:|---:|---:|---:|---:|
-| Assigned | 1,211 | 1,138 | 34 | 29 | 246 |
-| Memory | 0 | 555 | 34 | 1 | 162 |
+| Assigned | 1,211 | 1,216 | 30 | 29 | 172 |
+| Memory | 0 | 575 | 30 | 1 | 146 |
 
 Aggregation changes this constraint. On seven disconnected
 OPTIONAL queries that exceeded memory, HDT enumerated 82,508,043
