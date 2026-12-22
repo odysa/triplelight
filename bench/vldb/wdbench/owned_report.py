@@ -9,6 +9,7 @@ from statistics import median
 
 from audit_pack import encoded, require
 from owned_audit import load
+import owned_lexical as lex
 import owned_releases as releases
 from owned_protocol import ARMS, BINARY, CACHE
 from prepare import digest
@@ -30,11 +31,12 @@ def stats(rows, clock):
         seen = [m[key + "_delta"] for m in cgroups if m[key + "_delta"] is not None]
         counters[key] = dict(observed=sum(seen) if seen else None, missing=len(rows) - len(seen))
     starts = [r["startup_ns"] for r in rows if "startup_ns" in r]
+    sources = ("hdt", "jena") + (("hdt_tail",) if any("hdt_tail" in r["origins"] for r in rows) else ())
     return dict(
         attempts=len(rows), statuses=Counter(r["status"] for r in rows),
         comparisons=Counter(r["reference"] for r in rows), completed=len(ok),
         coverage={src: sum(src in r["origins"] for r in ok if r["reference"] == "match")
-                  for src in ("hdt", "jena")},
+                  for src in sources},
         startup_ns=dict(count=len(starts), total=sum(starts), quantiles=quantiles(starts)),
         complete_clock_ns=quantiles(r[clock] for r in ok),
         complete_wall_ns=quantiles(r["wall_ns"] for r in ok),
@@ -91,15 +93,15 @@ def summarize(job):
         arms[row["arm"]].append(row)
         if m["suite"] in CACHE:
             states[row["arm"] + "/" + cache_state(job, row)].append(row)
-    lifetimes = [l for w in job["workers"] for l in w["cgroups"]]
+    lifetimes = [leaf for w in job["workers"] for leaf in w["cgroups"]]
     clock = m["mode"] + "_ns"
     return dict(started_ns=m["started_ns"], ended_ns=job["complete"]["ended_ns"],
                 elapsed_ns=job["complete"]["elapsed_ns"], attempts_per_s=len(rows) / elapsed,
                 completed_per_s=sum(r["status"] == "ok" for r in rows) / elapsed,
                 matches_per_s=sum(r["reference"] == "match" for r in rows) / elapsed,
                 launches=len(m["schedule"]), starts=len(lifetimes),
-                max_lifetime_cgroup_bytes=max(l["final"]["peak_bytes"] for l in lifetimes),
-                worker_ends=Counter(l["reason"] for l in lifetimes),
+                max_lifetime_cgroup_bytes=max(leaf["final"]["peak_bytes"] for leaf in lifetimes),
+                worker_ends=Counter(leaf["reason"] for leaf in lifetimes),
                 arms={k: stats(v, clock) for k, v in arms.items()},
                 cache={k: stats(v, clock) for k, v in states.items()}, locality=locality(job))
 
@@ -172,6 +174,7 @@ def analyze(jobs):
     bags = defaultdict(set)
     arms = defaultdict(dict)
     issues = []
+    warm = {}
     end = 0
     for job in sorted(jobs, key=lambda j: j["manifest"]["started_ns"]):
         m = job["manifest"]
@@ -191,6 +194,8 @@ def analyze(jobs):
             require(identities.setdefault(key, value) == value, "changed query identity")
         inputs[tag] = digest(encoded(job))
         summaries[tag] = summarize(job)
+        if suite == lex.SUITE:
+            warm[mode] = lex.repeat_eligibility(job["samples"])
         for row in job["samples"]:
             case, index, repeat = row["case"], row["index"], row["repeat"]
             if row["status"] == "ok":
@@ -214,11 +219,17 @@ def analyze(jobs):
         for mode in BINARY:
             x, y = (arms.get((suite, repeat, arm, mode)) for arm in ARMS)
             if x and y:
-                policies[f"{suite}/{repeat}/{mode}"] = paired(x, y, mode + "_ns", inconsistent)
+                blocked = inconsistent.copy()
+                if suite == lex.SUITE and repeat == 1:
+                    blocked.update(warm[mode]["disqualified"])
+                    strict = blocked.union(warm[mode]["reads_or_unknown"])
+                    warm[mode]["observed_zero_reads"] = paired(x, y, mode + "_ns", strict)
+                policies[f"{suite}/{repeat}/{mode}"] = paired(x, y, mode + "_ns", blocked)
     version = "wdbench-releases-report-v1" if "panel" in pin else "wdbench-results-report-v1"
     return dict(format=version, pin=pin, workers=workers, inputs_sha256=inputs,
                 assigned_ids=len(identities), completed_ids=len(bags), jobs=summaries, policy_pairs=policies,
-                interface_pairs=modes, failed_checks=issues, inconsistent_ids=sorted(inconsistent))
+                interface_pairs=modes, failed_checks=issues, inconsistent_ids=sorted(inconsistent),
+                **({"warm_followup": warm} if warm else {}))
 
 
 def main():

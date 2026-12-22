@@ -1,0 +1,18 @@
+{
+  "build": {},
+  "contrast": "lexical",
+  "query": {
+    "TL_CRJ": "paired",
+    "TL_CRJ_FACTOR": "two_matched",
+    "TL_CRJ_FRAME": "project-carry",
+    "TL_CRJ_SELECT": "bound",
+    "TL_CRJ_SWEEP": "auto",
+    "TL_FACTOR_COUNT": "factor",
+    "TL_PACKED_BORROW": "1",
+    "TL_PACKED_GAPS": "words",
+    "TL_PACKED_LAYOUT": "adaptive",
+    "TL_PACKED_SOURCE": "all",
+    "TL_PACKED_TAIL": "full",
+    "TL_REPR_INTERSECT": "packed"
+  }
+}
