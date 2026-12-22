@@ -1,0 +1,29 @@
+b'{"action":"build","distinct":4206,"pos_records":4206,"spo_records":4206,"stamp":"bb61368f9557af22","groups":1402,"alphabet":[701, 2, 67],"projected":true,"array_bytes":[8456100, 8448680, 8445056],"grant":67108864,"payload":2784,"navigation":424,"replicas":0,"framing":152,"total":3360}\n'
+all b'{"mode":"compressed","limit":4206,"reads":18872,"buffered":18591,"sorted":5608,"decoded":4206,"receipt":[4206, 1402, 81216, 8412, 5704, 1, 7168, 1024, 15062, 0, 1, 1024],"cpu_ns":0,"wall_ns":0}'
+refused all Error: Custom { kind: InvalidData, error: "trailing reference bytes" }
+refused all Error: Error { kind: UnexpectedEof, message: "failed to fill whole buffer" }
+refused all Error: Custom { kind: InvalidData, error: "reference violates predicate or strict OPS order" }
+refused all Error: Custom { kind: InvalidData, error: "reference violates predicate or strict OPS order" }
+refused all Error: Custom { kind: InvalidData, error: "invalid cardinality or stops" }
+refused all Error: Kind(OutOfMemory)
+refused all Error: Custom { kind: InvalidData, error: "reference violates predicate or strict OPS order" }
+refused all Error: Custom { kind: InvalidData, error: "invalid cardinality or stops" }
+refused all Error: Custom { kind: InvalidData, error: "expected increasing caps" }
+refused all Error: Custom { kind: InvalidData, error: "cap out of range" }
+refused all Error: Custom { kind: InvalidData, error: "invalid cardinality or stops" }
+refused all Error: Custom { kind: InvalidData, error: "unknown run" }
+12 rejections
+1 b'{"mode":"compressed","limit":2103,"reads":23224,"buffered":7531,"sorted":2103,"decoded":2103,"receipt":[2103, 701, 73672, 0, 0, 1, 6696, 552, 7531, 0, 1, 1024],"cpu_ns":0,"wall_ns":0}'
+refused 1 Error: Custom { kind: InvalidData, error: "trailing reference bytes" }
+refused 1 Error: Error { kind: UnexpectedEof, message: "failed to fill whole buffer" }
+refused 1 Error: Custom { kind: InvalidData, error: "reference violates predicate or strict OPS order" }
+refused 1 Error: Custom { kind: InvalidData, error: "reference violates predicate or strict OPS order" }
+refused 1 Error: Custom { kind: InvalidData, error: "invalid cardinality or stops" }
+refused 1 Error: Kind(OutOfMemory)
+refused 1 Error: Custom { kind: InvalidData, error: "reference violates predicate or strict OPS order" }
+refused 1 Error: Custom { kind: InvalidData, error: "invalid cardinality or stops" }
+refused 1 Error: Custom { kind: InvalidData, error: "expected increasing caps" }
+refused 1 Error: Custom { kind: InvalidData, error: "cap out of range" }
+refused 1 Error: Custom { kind: InvalidData, error: "invalid cardinality or stops" }
+refused 1 Error: Custom { kind: InvalidData, error: "unknown run" }
+12 rejections
