@@ -1,0 +1,122 @@
+{
+  "groups_per_query": {
+    "0": 2362,
+    "1": 294,
+    "2": 2
+  },
+  "keys": {
+    "batch_words": 1024,
+    "dense_and_fit": 1,
+    "dense_possible": 6,
+    "large": 427,
+    "mask_limit": 294524,
+    "min_rows": 512
+  },
+  "margins": {
+    "max_rows_per_word": [
+      424,
+      255
+    ],
+    "min_common_words": 1275,
+    "min_density_deficit": 430,
+    "min_interior_bytes": 827,
+    "min_mask_bytes": 10384
+  },
+  "operands": {
+    "core_bytes": 21825861,
+    "density_possible": 0,
+    "full_bytes": 22465208,
+    "groups": 172,
+    "keys": 102,
+    "mask_fit_possible": 1,
+    "possible_sources": 184,
+    "repeated_keys": 31,
+    "single_possible": 12,
+    "width_possible": 0
+  },
+  "queries": 2658,
+  "records_sha256": "c6aee5f4fbbd327b5495f6830086a1076aceb703a8848dc2b30962f9e468e306",
+  "shapes": {
+    "all": {
+      "all_large": 241,
+      "empty": 10,
+      "groups": 298,
+      "known": 298,
+      "skew_full": 170,
+      "skew_subset": 172
+    },
+    "c2rpqs": {
+      "all_large": 12,
+      "empty": 0,
+      "groups": 15,
+      "known": 15,
+      "skew_full": 8,
+      "skew_subset": 8
+    },
+    "multiple_bgps": {
+      "all_large": 148,
+      "empty": 7,
+      "groups": 183,
+      "known": 183,
+      "skew_full": 103,
+      "skew_subset": 105
+    },
+    "opts": {
+      "all_large": 81,
+      "empty": 3,
+      "groups": 100,
+      "known": 100,
+      "skew_full": 59,
+      "skew_subset": 59
+    }
+  },
+  "source": {
+    "baseline": "daa8d3fa042b7fb478e0250cd345f42f0c2d0ae4702897dc645c9897dfb83e01",
+    "fences_sha256": "987c3c584248835620e20c03a1e11eea27a658f1fa2f2365e3e64ce58f412736",
+    "geometry": {
+      "dictionary": "419c395069bb4f27e6bff1f86f61f1852a1fd18834cf5044d92cd2e0e976d9e7",
+      "iris": 758,
+      "pos": {
+        "crc_frames": 1224,
+        "empty": 44,
+        "frames": 4896750,
+        "identity": "3dc7a054b15a491a77953713f6b6330e8af1f0d4cfb5dd48eee2c63b024b1a61",
+        "prefix_count": 731,
+        "proof_frame": 48,
+        "ranks_sha256": "ae109de217a123cc3f78133c82ceabd3dd640cf3f1393322e1c09205cba7600a",
+        "resolved": 723,
+        "triples": 1253567798
+      },
+      "resolved": 749,
+      "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202"
+    },
+    "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+    "offsets_sha256": "e7ceb99ca6b85cc0b847b5d8825b74d18500f66a219f68f3cb8d28b9ce765400",
+    "tools": {
+      "factor_scope.py": "33cdc7314caa4e433a5ed0b5bf0e8d270e0025dc9e3a7b87f2a3694e2f652469",
+      "packed_oracle.py": "d8ba4fa8c18c3449c9ec784a8c9f53ca46147eeec90ad94fbbf81f5ca2f6ad2b",
+      "packed_terms.py": "3eb8e6d39519f76714146afe14424075808b439841d3d45e188739e35c808879",
+      "paired_geometry.py": "5c9c1932191507d225b5d1fba5305d7375410ec111f063574678f186eee8e645",
+      "paired_scope.py": "7bc00c0ab34260501fa8551b7cabae5a7b23c491657206128e35390e1dea61d4",
+      "prepare.py": "43913858662cd1a636739f812cc621ee90cd2e189cade39af4deb3a84a4ce066",
+      "source_fences.py": "194cc763adafa15591b05d6b092239386904c916cccec65378ae0431d9b03a37",
+      "source_screen.py": "d4793470ad0e4e9fef8468e2289a2320476ee4aff5c361e41f67591f616b267a",
+      "source_subsets.py": "c2b8b065c3f918cb44bd5d63ca07760cb6f497d861eb61707ae7517defdd21ea",
+      "verify_frames.py": "56151ed0c0574fbd62252de9682c84c6cd098c5acda60b069187fc92de53c983"
+    }
+  },
+  "subsets": {
+    "counts": {
+      "balanced": 107,
+      "short_or_missing": 76,
+      "skew": 248,
+      "tested": 431
+    },
+    "min_common_words": 1275,
+    "min_density_deficit": 430,
+    "occurrences": 184,
+    "placements": 248,
+    "possible_densities": 0,
+    "possible_widths": 0
+  }
+}
