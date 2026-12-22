@@ -79,7 +79,7 @@ fn query(
     assert!(trace[23] <= trace[24]);
     assert!(trace[14] + trace[23] <= trace[21] / 4 + trace[25]);
     assert!(trace[21] >= trace[25]);
-    assert_eq!(w.sorted, 0);
+    assert_eq!(w.sorted, relation.bands.unsigned_packet_sort(trace[16]));
     if seen <= 64 {
         assert_eq!(trace[7], 0);
         assert_eq!(trace[14], 0);

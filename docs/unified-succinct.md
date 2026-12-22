@@ -7565,7 +7565,7 @@ require separate evidence.
 
 Build the driver from the A86 source in the succinct directory,
 with the same two earlier builders as A85. Use an empty output
-directory when regenerating. The second command validates the
+directory when regenerating. The third command validates the
 committed archives.
 
 ```sh
@@ -7575,4 +7575,518 @@ python3 -B role_check.py --data "$DATA" --output "$EMPTY" \
   --unsigned "$OUT/stream-a82" --moved "$OUT/main-a69" --driver "$OUT/report-a86"
 python3 -B role_check.py --data "$DATA"
 python3 -B -m unittest test_role_check test_report_check
+```
+
+## A87. Read a sparse subtree in physical order
+
+A85 can buy the retained component but sometimes reconstructs
+unrelated predicates. A69 can buy a short packet yet applies
+many independent ranks as source positions diverge. This
+experiment starts with a complete consecutive group window
+admitted by A69. It changes how the low object layers inside
+each projected leaf are visited. No new stored bits are needed.
+
+```text
+A69  consecutive slice -> rank endpoints -> recurse separately
+                                            -> merge child labels
+A87  consecutive slice -> increasing selected positions per layer
+                      -> carry or sample at each gap -> stable split
+                      -> read the active terminal words
+                      -> undo decisions from low to high
+```
+
+The [wavelet matrix](https://www.sciencedirect.com/science/article/pii/S0306437914000945)
+already encodes stable binary partitions. Left-to-right
+level-wise batched queries already appear in
+[Made of Bits](https://archive.yuri.is/made-of-bits/).
+The narrower question tested here is whether a minimum-cost
+gap schedule under the exact packed directory tariff and a
+reversible decision stream can reduce the cost of partial
+object reporting. We do not claim priority for the traversal.
+
+**Routing invariant.** Suppose the current selected positions
+are strictly increasing. For each position `i`, let `a` be the
+number of ones before it, and `z` the number of zeros in the
+whole level. A selected zero maps to `i−a` and a selected one
+maps to `z+a`. Within each digit the images increase strictly.
+Write zero children forward and one children backward, then
+reverse just the latter run. The next positions are again
+increasing. Save the selected decisions in this level's input
+order and the split point. The terminal digit, if clipped, is
+available at exactly the positions inside its paired interval.
+Read each relevant final word once, leaving absent digits zero.
+Walk the levels backward. At each decision take the next label
+of the indicated child, add the corresponding bit and restore
+the parent position. Induction in reverse depth gives the
+original pointwise labels, including repeated labels. A clipped
+book converts the resulting codes before any high base is added.
+
+**Exact tariff for a layer.** This claim is restricted to the
+two prefix operations in the reader. One operation counts
+payload words forward from the previous touch. The other uses
+an absolute directory sample plus the preceding even payload
+for an unaligned two-word lane. A sample covers eight words
+and remains available through its block. Either operation must
+read the touched payload. No backward counting, deductions
+from special data values or simultaneous purchases of unrelated
+blocks are permitted in this comparison.
+
+Let `j` range over increasing distinct touched word indices.
+Let `g(j)` count the skipped words after the previous touch,
+starting at zero for the initial position, and `e(j)=j mod 2`.
+The exact minimum number of inspected 64-bit words is
+
+```text
+#touched + Σ [g(j)>0] e(j)
+         + #blocks containing a j with g(j)>e(j).
+```
+
+For a positive gap before an odd word, both operations pay
+for the immediately preceding even payload. The mandatory
+even payloads of different gaps are disjoint. Whenever a gap
+exceeds that unavoidable charge, at least one additional word
+is needed, either a skipped payload or the block's sample.
+A skipped payload is local to a single gap and a sample
+serves only its own block. The implementation carries across
+a free or mandatory gap, buying the sample at the first
+larger gap in each block. This reaches the bound online.
+The two-state offline dynamic program in `bits/packet.rs`
+checks all 65,536 subsets of 16 words spanning two blocks.
+
+**A priori admission.** A layer of length `N` inspecting `k`
+positions pays at most `8 ceil(N/64)` bytes, by comparison
+with uninterrupted forward counting, and at most `24k` bytes
+by independent ranks. At depth `d`, a consecutive initial
+slice maps to at most `2^d` intervals. Each interval of
+length `t` touches at most `floor(t/64)+2` words. Positive
+gaps occur only at interval starts and add at most two words
+each. Thus a third bound in bytes is `32·2^d+floor(k/8)`.
+A clipped final plane of length `H` costs at most
+`8 min(k,ceil(H/64))`. Packet markers, projection boards
+and cut reads keep their earlier charges.
+
+For an identical low slice this tariff never exceeds that of
+the recursive reader. Each of its nonempty large intervals
+reads every overlapping word and ranks its start, except
+that rank at zero is free. A scalar subproblem reads the
+payload and pre-rank at every selected position. Charge each
+new touched word to an old touch there. A positive gap begins
+a new old interval or a scalar route, each paying the required
+pre-rank. The terminal sweep touches a subset of the previous
+multiset of clipped words. High-level reassembly is unchanged.
+There is **no end-to-end dominance claim**. Cheaper slices
+can pay for larger future windows and can delay an A85 switch.
+
+**Accounting and controls.** For `k` labels and `b` low
+layers the reservation is `8k+8b ceil(k/64)` bytes. Two u32
+arrays carry positions, then labels. The decisions are reused
+across leaf projections and released before the next packet.
+A fixed 31-entry split array is on the stack. For `W` grant
+words of eight bytes, capped at the prior 512 KiB, the largest
+fitting `k` is
+`64 floor(W/(64+b))+max(0,W mod (64+b)−b)`.
+After decoding only `4k` bytes remain until consumption.
+A packet with low layers charges all its positions to
+`sorted` once for the stable radix permutation. `buffered`
+charges routing writes, reversal, temporary decisions,
+terminal and inverse writes, code conversion and the prior
+group assembly. These counters make additional work visible
+even when fewer immutable bytes are inspected.
+
+`TL_SUCCINCT_PACKET=held` reserves the same space and runs
+the recursive reader. `sweep` uses the new reader with the
+old admission bound. `priced` additionally takes the minimum
+of the three bounds above. Other settings preserve recursive
+decoding and the old grant. The guards from A69 remain,
+including dense low ranks, at most `2^32−1` edges and at
+most `2^31` object IDs. A72 sparsification applies to
+source support only. The clipped reader still requires
+`TL_SUCCINCT_TERMINAL_GATHER`. The initial
+[failed control](../bench/vldb/unified/succinct/results/packet-a87/first-failure.txt)
+set both direct and carry to sweep, eliminating their expected
+difference. The revised test compares recursive direct and
+recursive carry explicitly, then checks held, sweep and priced
+on each identical slice. It requires a strict saving for
+carry and a distinct strict saving for sweep.
+
+A second [failed check](../bench/vldb/unified/succinct/results/packet-a87/failed-root-tests.txt)
+found three unsigned root tests requiring zero sorted positions.
+The inspected traces contained exactly 7,734, 64 and 248 stable
+radix placements. The oracle now requires precisely the loaded
+position count when the selected low layers are swept, otherwise
+zero. The older prefix comparator still requires zero sorted
+positions and rejects an explicit packet override up front.
+Use `report_compare.rs` for these experiments.
+
+### A87 paired packet controls
+
+The [three new arms](../bench/vldb/unified/succinct/results/packet-a87/)
+contain 15,600 untimed visits from `5e7c95c92636535d4cb34ccc9291bb6403b970ff`.
+The unchanged control is the A86 table archive. All physical
+keys matched their independent tapes. Every visit retained
+the same translation ledger. A verifier rejects uncharged
+packet sorts, false refunds and altered role counts.
+The default independent suite passed 244 checks. Five
+forced projection configurations passed 131 checks each.
+
+With paid completion off and refund windows on, the following
+PSO requests charged these nominal immutable bytes. The
+recursive and held arms differ only in the admitted scratch
+reservation. The threshold at which a short window fits can
+thus change even when both readers perform the same operations.
+
+| Graph, layout | Limit | Recursive | Held | Sweep | Priced |
+|---|---:|---:|---:|---:|---:|
+| Ontology composed | 2,048 | 445,664 | 445,664 | 323,824 | 323,824 |
+| Ontology composed | 16,384 | 1,491,384 | 1,491,384 | 564,024 | 564,024 |
+| Ontology composed | 71,496 | 4,071,376 | 4,071,376 | 897,336 | 897,336 |
+| Ontology detached | 71,496 | 17,305,312 | 17,305,312 | 13,738,464 | 13,738,464 |
+| Citations composed | 2,048 | 1,154,728 | 1,154,728 | 1,150,896 | 1,150,896 |
+| Citations composed | 16,384 | 5,707,248 | 5,707,248 | 4,715,480 | 5,199,632 |
+| Citations composed | 352,807 | 23,737,360 | 24,189,144 | 10,456,136 | 10,930,312 |
+| Citations detached | 352,807 | 40,461,960 | 40,451,376 | 22,405,472 | 22,405,472 |
+
+On complete composed PSO, ontology's packet loads alone fall
+from 3,691,232 B to 517,688 B against held. Under sweep its
+70,794 stable placements, 2,757,887 buffered units and
+220,888 B peak compare with zero, 987,250 and 225,784 B.
+Citations' load reads fall from 11,353,720 B to 5,878,592 B.
+Its 347,202 placements, 10,252,463 buffered units and 474,448 B
+peak compare with zero, 5,234,432 and 401,936 B. The increase
+in local work is substantial. We have no CPU or I/O latency
+result for these policies.
+
+Across the two real fixtures' 330 dependent refund stops with
+completion disabled, sweep saves against held on 168, ties on
+159 and loses on three. Unclipped citations SPO 16,384 rises
+from 5,468,592 B to 5,666,688 B. Load reads decrease from
+1,459,664 B to 965,568 B, yet only 8,042 of 12,342 selected
+labels are consumed, down from 9,523 of 9,625. On the four
+synthetic fixtures all 450 such comparisons tie. The real
+cases expose behavior invisible in these controls.
+
+Purchasing the complete inverse can dominate both. With A85
+match, composed PSO on ontology stays at 424,056 B because
+no packet is loaded before completion. Citations moves from
+1,950,560 B to 1,946,728 B. Across all 330 real match cases,
+sweep saves on 56, ties on 264 and loses on ten against held.
+The worst ontology regression is from 286,808 B to 292,728 B
+on composed predicate 1152921504606885071 at 512. The old
+controller loads 64 labels before the sale, the new one 161.
+The tighter tariff also has counterexamples. On composed
+citations at 8,192 with quarter, priced spends 5,061,216 B
+against sweep's 3,673,528 B. It crosses `4Q` and buys an
+852,464 B inverse to deliver only 53 remaining labels. These
+outcomes argue for separating physical decoding from changes
+to the payment schedule.
+
+Use the A86 command with A87 sources and `report-a87` as
+the output executable name, then run the following.
+
+```sh
+python3 -B packet_check.py --data "$DATA" --output "$EMPTY" \
+  --unsigned "$OUT/stream-a82" --moved "$OUT/main-a69" --driver "$OUT/report-a87"
+python3 -B packet_check.py --data "$DATA"
+python3 -B -m unittest test_packet_check test_role_check test_report_check
+```
+
+## A88. Resume inside an interrupted group
+
+A85 can finish an entire costly row before considering
+payment. A88 makes the debit visible at each retained
+callback. The source order, upper owner, low packet and
+detached merge are all at their original positions. Only
+the active group needs a suffix offset, even when it is
+interleaved with lower direct objects.
+
+```text
+A85  row -> account all retained work -> consider next row
+A88  row -> expose retained label -> forward lower heads, then label
+          -> stop requested externally                 -> return
+          -> unpaid or denied                          -> continue
+          -> paid and scratch available                -> unwind once
+             -> buy the retained inverse -> skip accepted prefix
+             -> resume through the same ordered merge
+```
+
+`TL_SUCCINCT_REPORT=callback` uses one quote of payment.
+`callback-quarter` uses four. These alternatives are
+independent of the translation and packet settings. In
+`report_compare.rs` set `TL_SUCCINCT_CHECKPOINT=callback`
+to replace the two threshold arms, preserving the off and
+eager controls. The switch remains opt-in. It buys the
+same complete retained inverse as A85, so all replayed
+labels and untouched predicates remain charged.
+
+**Invariant.** Within a group let `h` count retained labels
+already delivered. The current detached head is always
+the smallest still-unreported direct label, if one exists.
+Before sending retained label `x`, send exactly those
+direct labels smaller than `x`. If the receiver stops
+there, no payment is attempted. If it accepts `x` and
+continues, increment `h` and test payment using immutable
+reads outside this callback. The source cursor, translation
+and detached merge work contribute no funds. A successful
+test first checks capacity after all live reservations and
+protected future head growth. It interrupts the retained
+reader without further reads. Unwinding can release a packet,
+and cannot increase the reservation. The corresponding
+purchase therefore fits. Restoring group `r` from the inverse
+and continuing at offset `h` presents exactly the next
+retained label to the unchanged merge. If `h` already equals
+the group length, drain only the remaining direct heads.
+A failed memory test leaves the scalar or packet visit
+uninterrupted and disables later payment.
+
+**Guarantee.** For the matched reader let `F` be the
+retained rental cost through the requested stop, `Q` the
+quote, `A≤Q` the measured inverse cost and `β∈{1,4}` the
+threshold multiplier. Include group boundaries and accepted
+retained callbacks as checkpoints. Write `Δ` for the largest
+increment of charged rental between consecutive checkpoints
+through purchase. When a purchase occurs, its rent `R` has
+
+```text
+βQ ≤ R ≤ βQ + Δ,   R ≤ F
+R + A ≤ min((1 + 1/β) F, (1 + β) Q + Δ).
+```
+
+The proof uses the first checkpoint that can interrupt the
+scan. Its predecessor had rent below the threshold. An
+external stop suppresses interruption even at equality. If
+there is no purchase the reader pays exactly `F`. The
+frontier-relative bound extends to total immutable reads
+because the other contributions follow the same trajectory
+through the switch and cannot increase afterward. The second
+term compares with the quote. An immediate buyer may cost
+less than its quote. A single packet load or sparse first
+seek can still be expensive, and peak memory failure can
+prevent a purchase. There is no constant CPU bound here.
+
+The callback receipt's `offer` keeps A85's fields, with
+the largest checkpoint increment replacing the largest
+group. The split group is counted only in reported groups.
+Its delivered count excludes the prefix. `events` records
+attempted retained callbacks before purchase, actual retained
+deliveries before purchase, skipped labels in the split group
+and largest whole or partial group rental. A lower direct
+label can stop before a retained callback is delivered. A
+purchase just after the last accepted ordinal can leave the
+entire inverse unused.
+
+**Boundary witness.** The [one-group test](../bench/vldb/unified/succinct/results/callback-a88/long.txt)
+has 1,025 distinct objects. A85 pays 225,456 B and gets
+no second group. With `Q=1,632` B, the new reader crosses
+at ordinal count 10 and pays 1,760 B plus 1,632 B, or
+at 37 and pays 6,680 B plus 1,632 B under quarter.
+The largest increments are 176 B and 184 B. The test stops
+exactly at and immediately before and after each checkpoint.
+At a grant of 6,144 B it preserves every control read.
+At 6,148 B the purchase fits exactly. Another test bisects
+the first purchase on a signed detached image and checks
+45 adjacent stops per source order.
+
+```sh
+rustc +1.100.0 --edition=2021 -Dwarnings -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' --test main.rs -o "$OUT/test-a88"
+"$OUT/test-a88" --test-threads=1 --nocapture tests::report
+```
+
+### A88 translation and continuation replay
+
+[All 15,600 untimed visits](../bench/vldb/unified/succinct/results/callback-a88/)
+from `47f372197b289bdb02629f87c835b3c6b06c07eb` matched the
+strict physical tapes. They use table translation and the
+three packet settings off, sweep and priced. The unchanged
+group arms are in A86 for off and A87 for sweep and priced.
+Each comparison retains the same translation work. Off and
+eager purchase controls still match every original counter.
+The independent harness passed 246 default checks and five
+forced 133-test runs. The receipt suite passed ten checks.
+
+With recursive packets and A85 match, the 550 dependent
+real stops give 232 read reductions and 318 ties, including
+both window settings whenever available. Quarter gives
+115 reductions and 435 ties. There are no read losses in
+these two panels. Complete PSO with refund windows shows why
+the benefit is often small.
+
+| Graph | Layout | Group B | Callback B | Prefix skipped | Largest group B | Largest gap B |
+|---|---|---:|---:|---:|---:|---:|
+| Ontology | Composed | 424,056 | 423,768 | 1 | 1,136 | 440 |
+| Ontology | Detached | 11,005,600 | 11,005,552 | 2 | 1,856 | 448 |
+| Citations | Composed | 1,950,560 | 1,938,048 | 12 | 88,016 | 88,016 |
+| Citations | Detached | 7,807,104 | 7,803,280 | 21 | 25,168 | 12,376 |
+
+For composed citations, a single retained callback can
+still purchase a packet costing most of the largest group's
+charge. With sweep the analogous complete visit falls from
+1,946,728 B to 1,937,952 B. Under quarter the same sweep
+visit ties at 5,155,912 B. The large single-group effect
+does not generalize to these two complete real scans.
+
+A separate [negative witness](../bench/vldb/unified/succinct/results/callback-a88/last.txt)
+selects ten objects of one predicate beside 1,025 objects of
+another. An exhaustive consumer returns true after ordinal
+ten. Callback buys 1,632 B and uses zero labels, increasing
+the visit from 1,808 B to 3,440 B. An explicit stop at the
+same ordinal suppresses the purchase and preserves 1,808 B.
+The test `complete_small_predicate_can_pay_after_its_final_output`
+finds the first such population by sweeping sizes 1 through
+127. It was added after the replay pin. Conservative treatment
+of the last group and unqueried predicates remains important.
+
+```sh
+rustc +1.100.0 --edition=2021 -Ccodegen-units=1 -O -Dwarnings \
+  --cfg 'feature="frontier_trace"' report_compare.rs -o "$OUT/report-a88"
+python3 -B callback_check.py --data "$DATA" --output "$EMPTY" \
+  --unsigned "$OUT/stream-a82" --moved "$OUT/main-a69" --driver "$OUT/report-a88"
+python3 -B callback_check.py --data "$DATA"
+python3 -B -m unittest test_callback_check test_packet_check test_role_check test_report_check
+```
+
+## A89. A purchased inverse for the remaining interval
+
+This arm keeps the A88 payment rule and changes which object
+labels are purchased. An unsigned continuous PSO cursor, or
+one clipped to a single predicate, supplies an exact remaining
+interval of group ordinals `[a,b)`. The lower-level walk begins
+at the current group, even if its first few labels have already
+been emitted. The reader can skip that prefix in memory. No
+previous group and no group after `b` enters the interval.
+
+```text
+A88    threshold -> full inverse -> random group lookup -> suffix
+A89    threshold -> compare metadata bounds -> full inverse if inconclusive
+                              |
+                              -> selected position inverse -> marked groups
+                                                          -> forward-only suffix
+```
+
+**Admission.** Let `n` be the total number of retained labels
+and `m` the number of nonempty groups. Then `g=b−a` groups
+contain at most `k=n−m+g` labels, since every unrequested
+group consumes at least one. This upper bound requires no
+payload access. The first implementation accepts flat or
+clipped suffixes with no high projected levels, and requires
+the clipped gather option where applicable. For an eligible
+matrix the mandatory charge of the whole reader is
+
+```text
+D = 8 ceil(n/64) · (number of layers containing a one + [m<n])
+  + 8 ceil(clipped final length / 64).
+```
+
+Every low layer containing a one scans its whole payload in
+the full inverse. The whole clipped terminal must be read.
+Unless every group is a singleton, the stored delimiter
+payload is scanned to build cuts. These counts come from
+existing shape and population metadata. The interval reader
+charges the A87 sweep bound at `k`, plus 1,024 B for two
+endpoint pairs used for exact sizing and marked gathering.
+Call this bound `U`. Each layer term, marker term, clip
+term and decision reservation is monotone in the number
+of selected labels. The interval is eligible only if
+
+```text
+U ≤ D,  8k + 8·depth·ceil(k/64) ≤ full peak,  4k ≤ full held.
+```
+
+Here the packet is a purchased completion, funded by the
+full inverse grant. It can exceed the separate 512 KiB
+speculation cap. The output packet retains just one marked
+u32 per selected label. The next group must equal the next
+expected PS ordinal before any marker is consumed. A89
+uses the same admission requirement as the whole reader
+before it considers a smaller reservation.
+
+**Read guarantee.** A88 and A89 take identical steps up to
+purchase. If admitted, interval reads are at most `U≤D≤A`,
+where `A` is what the full reader would actually pay on
+this image. No future retained navigation is needed. The
+source and role translation continue untouched. Therefore
+A89 cannot increase nominal immutable reads at any matched
+stop, including one just after the purchase. It inherits the
+A88 payment bound. This claim excludes processor cycles,
+local decision traffic and sorting work. The selected
+positions pay the A87 radix charge even if the consumer
+stops immediately.
+
+A final-group guard uses the group length only when already
+known from a physical cut pair or a decoded packet. If the
+threshold is reached on the last label of this final group,
+it suppresses the unnecessary purchase. A logical projected
+ordinal alone does not imply a known physical degree. The
+guard restores the 1,808 B charge of the A88 negative
+witness. [Small sparse-predicate controls](../bench/vldb/unified/succinct/results/remaining-a89/controls.txt)
+also check the strict same-stop comparison with an unrelated
+predicate. The 8,193 and 16,387
+subject fixtures save up to 13,792 B and 30,976 B respectively.
+
+**Exclusions and fields.** SPO with interleaved predicates,
+signed detached cursors and unproved intervals keep A88.
+The initial scope telemetry uses a nine-element `range`
+array. Zero indicates no change. One records the first and
+exclusive final group, maximum and actual selected counts,
+read upper bound, whole-inverse lower bound, actual array
+peak and actual held bytes. The allocation ledger debits the
+upper reservation before sizing. The existing `offer` fields
+still describe the full control quote. Two indicates that
+the final label avoided a purchase.
+
+Use `TL_SUCCINCT_REPORT=remaining` or `remaining-quarter`.
+In the matched driver `TL_SUCCINCT_CHECKPOINT=remaining`
+replaces both threshold arms. Run the A88 unit command with
+`TL_SUCCINCT_TERMINAL_GATHER=carry` for the clipped checks.
+
+### A89 same-image remainder audit
+
+The [15,600 visits](../bench/vldb/unified/succinct/results/remaining-a89/)
+use `df2bb6dfb99575da9a615fd604bbb68f1e604ac0` and the
+same off, sweep and priced packet images and controls as A88.
+All ordered tapes matched. The [first verifier failure](../bench/vldb/unified/succinct/results/remaining-a89/first-check.txt)
+on ontology preserved an old condition requiring the
+threshold purchase to cost exactly as much as the eager
+whole inverse. The corrected checker retains this equality
+on all whole purchases. On an interval it instead checks
+`measured ≤ U ≤ D ≤ eager measured`, unchanged rental,
+identical translation, non-increasing reservation, exact
+additional radix placements and the full charged read
+difference against A88. The recorded executions were
+checked again without replacing any row.
+
+Across all three packet settings the interval wins 135
+visits and changes only fixed-predicate PSO on composed
+ontology. These are dependent stops. Each packet setting
+contributes 34 match wins and 11 quarter wins. All other
+visits tie. With match the reduction is 26.1–30.1% among
+the changed cases, with quarter 4.2–13.1%. No new arm is
+eligible on citations or the four synthetic graphs. Full
+unbound scans, interleaved SPO and signed controls remain
+unchanged. These inequalities refer to nominal immutable
+reads and are silent on elapsed time.
+
+On ontology predicate 1152921504606885069 stopped at 512,
+with refund windows and recursive packets, the complete
+bill falls from 292,776 to 206,736 B. The inverse targets
+groups `[38390,40561)`. Its upper count is 21,973 labels,
+actual count 2,174. Reads are 48,584 B against an upper
+bound of 88,040 B and mandatory whole reads of 134,624 B.
+Peak debit falls from 509,532 to 231,080 B. The selected
+inverse itself uses 21,200 B of arrays including the final
+8,696 B packet. Buffered units fall from 1,675,666 to
+87,870, with 2,174 extra radix placements. The gap between
+reserved and actual peak illustrates the cost of avoiding
+any speculative count probe.
+
+The independent suite passed 248 default checks and five
+forced 135-test runs. The receipt suite passed 12 checks.
+Compile the driver as in A88 from the A89 source.
+
+```sh
+python3 -B remaining_check.py --data "$DATA" --output "$EMPTY" \
+  --unsigned "$OUT/stream-a82" --moved "$OUT/main-a69" --driver "$OUT/report-a89"
+python3 -B remaining_check.py --data "$DATA"
+python3 -B -m unittest test_remaining_check test_callback_check test_packet_check \
+  test_role_check test_report_check
 ```

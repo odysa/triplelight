@@ -1,0 +1,2 @@
+test succinct::transport::continuation::tests::report::callback_crosses_a_long_group_once_and_honors_stops_and_refusal ... Callback old=[1632, 0, 225456, 225456, 6148, 4108, 1025, 0, 0, 0, 0, 1] new=[1632, 1632, 1760, 176, 6148, 4108, 1025, 1, 1015, 0, 0, 0] crossing=10 reads=225456 -> 3392
+Cautious old=[1632, 0, 225456, 225456, 6148, 4108, 1025, 0, 0, 0, 0, 1] new=[1632, 1632, 6680, 184, 6148, 4108, 1025, 1, 988, 0, 0, 0] crossing=37 reads=225456 -> 8312

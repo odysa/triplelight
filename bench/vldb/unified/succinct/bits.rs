@@ -12,6 +12,7 @@ mod lift;
 pub(super) use lift::{scatter, Mask};
 mod continuity;
 pub(super) use continuity::SelectMeter;
+mod packet;
 mod transport;
 mod windows;
 use crate::contract::Work;
@@ -180,6 +181,14 @@ impl Bits {
         self.ones == expected && (self.n == 0 || self.words[0] & 1 == 1)
     }
 
+    fn packed_prefix(&self, word: usize, sample: u64, w: &mut Work) -> usize {
+        let mut count = (sample >> 32) as usize + subprefix(sample, (word % WORDS) / 2);
+        if word % 2 == 1 {
+            count += inspect(&self.words, word - 1, w).count_ones() as usize;
+        }
+        count
+    }
+
     fn ones_before_word(&self, word: usize, w: &mut Work) -> usize {
         if self.sparse {
             return self.sparse_prefix(word, w);
@@ -187,11 +196,7 @@ impl Bits {
         let block = word / WORDS;
         let sample = inspect(&self.samples, block, w);
         if self.n <= u32::MAX as usize {
-            let mut count = (sample >> 32) as usize + subprefix(sample, (word % WORDS) / 2);
-            if word % 2 == 1 {
-                count += inspect(&self.words, word - 1, w).count_ones() as usize;
-            }
-            count
+            self.packed_prefix(word, sample, w)
         } else {
             let mut count = sample as usize;
             for i in block * WORDS..word {

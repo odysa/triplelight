@@ -39,7 +39,7 @@ def requests(rows):
                    tape=sha256(payload).hexdigest()),payload
 
 
-def record(graph,args,*,pin=PIN,role=None):
+def record(graph,args,*,pin=PIN,role=None,packet=None,checkpoint=None):
     rows=material(graph,args.data)
     n,s=len(rows),len({r[0] for r in rows})
     with tempfile.TemporaryDirectory() as tmp,(args.output/f"{graph}.jsonl").open("x") as fp:
@@ -48,6 +48,12 @@ def record(graph,args,*,pin=PIN,role=None):
         pos=keys(sorted((p,o,s) for s,p,o in rows))
         tag={} if role is None else {"role":role}
         query=OPTIONS if role is None else dict(OPTIONS,TL_SUCCINCT_ROLE=role)
+        if packet is not None:
+            tag["packet"]=packet
+            query=dict(query,TL_SUCCINCT_PACKET=packet)
+        if checkpoint is not None:
+            tag["checkpoint"]=checkpoint
+            query=dict(query,TL_SUCCINCT_CHECKPOINT=checkpoint)
         emit(fp,dict(**tag,pin=pin,graph=graph,edges=n,source=digest(ids),
                      unsigned=digest(args.unsigned),moved=digest(args.moved),
                      driver=digest(args.driver)))
@@ -75,7 +81,7 @@ def record(graph,args,*,pin=PIN,role=None):
             image.unlink()
 
 
-def check(row,base,goal,cap):
+def check(row,base,goal,cap,*,checkpoint=None):
     require((row["limit"],row["groups"],row["predicates"])==tuple(goal),row)
     require(row["rows"]==goal[0] and row["pass"]==row["cpu_ns"]==row["wall_ns"]==0,row)
     t=row["trace"]
@@ -84,7 +90,39 @@ def check(row,base,goal,cap):
     require(all(type(x)is int and x>=0 for x in (*row["offer"],*t,row["reads"])),row)
     require(q>=paid and peak>=held>=4*n and max_row<=rent<=base["reads"],row)
     require(denied<=1 and pending<=t[16] and billed+used<=row["groups"],row)
-    require(paid+rent<=row["reads"] and used<=delivered+1,row)
+    extra = 0
+    if checkpoint is not None:
+        require(checkpoint in ("callback","remaining"),checkpoint)
+        calls,accepted,skip,group=row["events"]
+        require(all(type(x)is int and x>=0 for x in row["events"]),row)
+        require(accepted<=calls<=accepted+1 and accepted+delivered<=row["rows"],row)
+        require(skip<=accepted and (not skip or used),row)
+        if row["buy"] in ("match","quarter"):
+            require(max_row<=group<=rent,row)
+        else:
+            require(not any(row["events"]),row)
+        extra = int(skip>0)
+    else:
+        require("events" not in row,row)
+    if checkpoint=="remaining":
+        state,first,end,maximum,count,upper,floor,active,kept=row["range"]
+        require(all(type(x)is int and x>=0 for x in row["range"]),row)
+        require(state in (0,1,2),row)
+        if state==1:
+            require(row["buy"] in ("match","quarter") and used and not denied,row)
+            require(first<end<=n and end-first<=count<=maximum<n,row)
+            require(paid<=upper<=floor<=q,row)
+            require(kept==4*count<=held and 8*count<=active<=peak,row)
+            require(row["sorted"]>=count,row)
+            held,peak=kept,active
+        elif state==2:
+            require(end==first+1 and not any(row["range"][3:]),row)
+            require(row["buy"] in ("match","quarter") and not used and not denied,row)
+        else:
+            require(not any(row["range"]),row)
+    else:
+        require("range" not in row,row)
+    require(paid+rent<=row["reads"] and used<=delivered+1+extra,row)
     require(delivered<=row["rows"] and used<=n,row)
     require(row["reads"]<=base["reads"]+paid,row)
     mode=row["buy"]
@@ -111,7 +149,7 @@ def moved_reference(graph):
     return info,records
 
 
-def audit(graph,folder,data=None,*,pin=PIN,role=None):
+def audit(graph,folder,data=None,*,pin=PIN,role=None,packet=None,checkpoint=None):
     info,previous=moved_reference(graph)
     root,prior=(None,None)
     if graph in DUMPS:
@@ -125,7 +163,7 @@ def audit(graph,folder,data=None,*,pin=PIN,role=None):
         h=next(stream)
         require((h["pin"],h["graph"],h["edges"],h["source"])==
                 (pin,graph,info["edges"],info["inputs"]),h)
-        require(h.get("role")==role,h)
+        require(h.get("role")==role and h.get("packet")==packet and h.get("checkpoint")==checkpoint,h)
         require(all(len(bytes.fromhex(h[k]))==32 for k in ("driver","unsigned","moved")),h)
         descriptions=[]
         for mode in LAYOUTS:
@@ -175,13 +213,17 @@ def audit(graph,folder,data=None,*,pin=PIN,role=None):
                             row=next(stream)
                             require(row["window"]==window and row["buy"]==policy,row)
                             batch[policy]=row
-                            check(row,batch["off"],goal,cap)
+                            check(row,batch["off"],goal,cap,checkpoint=checkpoint)
                         visits[key]=batch
                         for policy in ("match","quarter"):
                             x,y=batch["eager"]["offer"],batch[policy]["offer"]
                             require((x[0],x[4:7])==(y[0],y[4:7]),key)
                             if y[7]:
-                                require(x[7] and x[1]==y[1],key)
+                                if checkpoint=="remaining" and batch[policy]["range"][0]==1:
+                                    upper,floor=batch[policy]["range"][5:7]
+                                    require(x[7] and y[1]<=upper<=floor<=x[1],key)
+                                else:
+                                    require(x[7] and x[1]==y[1],key)
                         if prior and not signed and role is None:
                             old=prior[mode].get((order,prefix,goal[0],src,window))
                             if old:require(old["read_bytes"]==batch["off"]["reads"],(key,old,batch["off"]))

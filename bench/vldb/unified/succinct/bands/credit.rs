@@ -3,7 +3,10 @@
 //! unfinished window, bounded by the retained outputs it has already sent.
 mod report;
 mod root;
-use super::{forks::Packet, width, Bands, Work};
+use super::{
+    forks::{Packet, Walk},
+    width, Bands, Work,
+};
 pub(in super::super) use report::Purchase;
 pub(super) use report::{Quote, Report};
 use std::mem::size_of;
@@ -59,6 +62,7 @@ pub(super) struct Space {
     headroom: usize,
     count: Meter,
     buyer: report::Buyer,
+    walk: Walk,
 }
 
 impl Space {
@@ -70,6 +74,7 @@ impl Space {
             headroom: 0,
             count: Meter::default(),
             buyer: report::Buyer::default(),
+            walk: Walk::requested(),
         }
     }
     /// Guard all possible future head-array growth separately from
@@ -239,7 +244,8 @@ impl Credit {
         if earned < MIN {
             return;
         }
-        let available = space.window_bytes() / 8;
+        let walk = space.walk;
+        let available = walk.capacity(index, space.window_bytes().min(MAX * 8));
         if available < MIN {
             space.count.denied += 1;
             return;
@@ -265,9 +271,9 @@ impl Credit {
             }
             let groups = (capacity * self.seen / self.served).max(1);
             let last = self.end.min(row + groups);
-            index.fit_packet::<true>(row..last, capacity, ceiling, bits, w)
+            index.fit_packet::<true>(row..last, capacity, ceiling, walk, w)
         } else {
-            index.fit_packet::<false>(row..self.end, capacity, ceiling, bits, w)
+            index.fit_packet::<false>(row..self.end, capacity, ceiling, walk, w)
         };
         debug_assert!(w.read_bytes <= ceiling);
         self.expense += w.read_bytes - before;
@@ -288,12 +294,13 @@ impl Credit {
             self.refuse(space);
             return;
         }
-        if n > capacity || !space.permit(n * 8) {
+        let reservation = walk.bytes(index, n);
+        if n > capacity || !space.permit(reservation) {
             space.count.denied += 1;
             return;
         }
         let start = w.read_bytes;
-        self.packet = index.load_packet(rows, n, bits, w);
+        self.packet = index.load_packet(rows, n, walk, w);
         let charged = w.read_bytes - start;
         space.count.loaded_bytes += charged;
         if self.mode.accounts() {
@@ -302,7 +309,7 @@ impl Credit {
             space.count.reserved_bytes += bound;
             self.retry = 0;
         }
-        space.give_back(n * 4);
+        space.give_back(reservation - n * 4);
         space.count.windows += 1;
         space.count.loaded += n as u64;
         space.count.largest = space.count.largest.max(n as u64);
@@ -328,8 +335,18 @@ impl Credit {
         let loaded = !self.packet.empty();
         let unit = index.scalar_floor(width(objects.end));
         let prior = self.served;
+        let start = w.read_bytes;
+        let range = (!loaded).then(|| index.axis().group(row, w));
+        let packet = loaded.then(|| self.packet.group());
+        if let Some(group) = &packet {
+            space.group_length(group.len());
+        } else if !index.is_forked() {
+            space.group_length(range.as_ref().unwrap().len());
+        }
         let mut visit = |o, w: &mut Work| {
-            let Some(more) = emit(o, w) else {
+            let before = w.read_bytes;
+            let result = emit(o, w);
+            let Some(more) = space.after(before, w, result) else {
                 return false;
             };
             self.served += 1;
@@ -342,16 +359,14 @@ impl Credit {
             space.count.consumed += u64::from(loaded);
             more
         };
-        if !loaded {
+        if let Some(range) = range {
             if self.mode != WindowMode::Observed {
-                return index.row(index.axis().group(row, w), objects.clone(), w, &mut visit);
+                return index.row(range, objects.clone(), w, &mut visit);
             }
             // Only the scalar walk for this row is guaranteed on the
             // unsplit control. Never bank planning, callback or dictionary
             // reads. An interrupted walk gets credit only up to the stop.
-            let start = w.read_bytes;
             let mut outside = 0;
-            let range = index.axis().group(row, w);
             let more = index.row(range, objects.clone(), w, &mut |o, w| {
                 let before = w.read_bytes;
                 let send = visit(o, w);
@@ -368,7 +383,7 @@ impl Credit {
             space.count.lower += surplus;
             return more;
         }
-        let more = self.packet.group().all(|o| visit(o, w));
+        let more = packet.unwrap().all(|o| visit(o, w));
         if self.packet.empty() {
             self.release(space);
         }
@@ -397,6 +412,28 @@ mod tests {
     }
 
     #[test]
+    fn inverse_allocation_respects_every_partial_word_and_cap() {
+        let (values, starts) = data();
+        let index = Bands::forks(values, starts, 8192, Orientation::Ternary(Some(0)));
+        let n = 65536usize;
+        for walk in [Walk::Recursive, Walk::Held, Walk::Sweep, Walk::Priced] {
+            for k in [0, 1, 63, 64, 65, 127, 128, 129, n - 1, n] {
+                let bytes = walk.bytes(&index, k);
+                assert_eq!(walk.capacity(&index, bytes), k);
+                assert_eq!(walk.capacity(&index, bytes + 7), k);
+                if k > 0 {
+                    assert_eq!(walk.capacity(&index, bytes - 1), k - 1);
+                }
+            }
+            let grant = 8 * n;
+            let m = walk.capacity(&index, grant);
+            assert_eq!(m < n, walk != Walk::Recursive);
+            assert!(walk.bytes(&index, m) <= grant);
+            assert!(walk.bytes(&index, m + 1) > grant);
+        }
+    }
+
+    #[test]
     fn capped_arithmetic_finds_only_safe_whole_groups_on_every_axis() {
         let (values, mut offsets) = data();
         offsets.push(values.len());
@@ -410,9 +447,13 @@ mod tests {
             for first in [0, 1, 63, 72, 82, 83, 84, 103, 192] {
                 for cap in [0, 1, 7, 29, 64, 1024, 8191, 8192, 10000] {
                     let mut w = Work::default();
-                    let Some((range, n, bound)) =
-                        rel.fit_packet::<true>(first..193, cap, u64::MAX, 13, &mut w)
-                    else {
+                    let Some((range, n, bound)) = rel.fit_packet::<true>(
+                        first..193,
+                        cap,
+                        u64::MAX,
+                        Walk::requested(),
+                        &mut w,
+                    ) else {
                         assert!(offsets[first + 1] - offsets[first] > cap);
                         assert_eq!(w.buffered, 0);
                         continue;
@@ -424,7 +465,7 @@ mod tests {
                         assert!(offsets[range.end + 1] - offsets[first] > cap);
                     }
                     let before = w.read_bytes;
-                    let mut packet = rel.load_packet(range.clone(), n, 13, &mut w);
+                    let mut packet = rel.load_packet(range.clone(), n, Walk::requested(), &mut w);
                     assert!(w.read_bytes - before <= bound);
                     for i in range {
                         assert_eq!(
@@ -511,7 +552,13 @@ mod tests {
                         read_bytes: 753,
                         ..Work::default()
                     };
-                    let _ = index.fit_packet::<true>(first..193, 65536, 753 + amount, 13, &mut w);
+                    let _ = index.fit_packet::<true>(
+                        first..193,
+                        65536,
+                        753 + amount,
+                        Walk::requested(),
+                        &mut w,
+                    );
                     assert!(w.read_bytes <= 753 + amount);
                     assert_eq!(w.buffered, 0);
                 }
@@ -617,11 +664,16 @@ mod tests {
                 for first in [0, 1, 37, 62, 63, 64, 65, 126, 128] {
                     for cap in [1, 8, 9, 63, 64, 65, 511, 512, 65536] {
                         let mut w = Work::default();
-                        if let Some((rows, n, bound)) =
-                            index.fit_packet::<true>(first..129, cap, u64::MAX, bits, &mut w)
-                        {
+                        if let Some((rows, n, bound)) = index.fit_packet::<true>(
+                            first..129,
+                            cap,
+                            u64::MAX,
+                            Walk::requested(),
+                            &mut w,
+                        ) {
                             let before = w.read_bytes;
-                            let mut packet = index.load_packet(rows.clone(), n, bits, &mut w);
+                            let mut packet =
+                                index.load_packet(rows.clone(), n, Walk::requested(), &mut w);
                             let last = marks.get(rows.end).copied().unwrap_or(codes.len());
                             let expected = &codes[marks[first]..last];
                             let mut got = Vec::new();

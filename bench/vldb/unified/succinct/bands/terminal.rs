@@ -215,9 +215,22 @@ impl<'a> Clip<'a> {
         range: std::ops::Range<usize>,
         codes: &mut [u32],
         tmp: &mut [u32],
+        path: &mut [u64],
         w: &mut Work,
     ) {
         debug_assert!(self.gathers());
+        if !path.is_empty() {
+            self.high.sweep_packet(
+                range,
+                Some((&self.tail.bits, self.tail.start)),
+                codes,
+                tmp,
+                path,
+                w,
+            );
+            self.decode_codes(codes, w);
+            return;
+        }
         let (mut cached, mut word) = (usize::MAX, 0);
         self.high.decode_by(
             range,

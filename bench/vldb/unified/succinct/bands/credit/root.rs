@@ -139,6 +139,14 @@ impl RootSlots<'_> {
         self.space.license(self.index, policy);
     }
 
+    pub(in super::super::super) fn ordered_end(&mut self, end: usize) {
+        self.space.ordered_end(end)
+    }
+
+    pub(in super::super::super) fn range(&self) -> [u64; 9] {
+        self.space.range()
+    }
+
     pub(in super::super::super) fn receipt(&self) -> [u64; 12] {
         self.space.receipt()
     }
@@ -160,16 +168,13 @@ impl RootSlots<'_> {
         {
             return more;
         }
-        let start = w.read_bytes;
-        let mut outside = 0;
-        let more = self.step(slot, row, end, w, &mut |x, w| {
-            let at = w.read_bytes;
-            let reply = emit(x, w);
-            outside += w.read_bytes - at;
-            reply
-        });
-        self.space.rent(w.read_bytes - start - outside);
-        more
+        let more = self.step(slot, row, end, w, emit);
+        self.space
+            .settle(self.index, row, w, more, &mut |x, w| Some(emit(x, w)))
+    }
+
+    pub(in super::super::super) fn events(&self) -> [u64; 4] {
+        self.space.events()
     }
 
     fn step(
@@ -182,12 +187,15 @@ impl RootSlots<'_> {
     ) -> bool {
         if !self.admit(slot, w) {
             self.direct += 1;
-            return self.index.row(
-                self.index.axis().group(row, w),
-                self.objects.clone(),
-                w,
-                emit,
-            );
+            let group = self.index.axis().group(row, w);
+            if !self.index.is_forked() {
+                self.space.group_length(group.len());
+            }
+            return self.index.row(group, self.objects.clone(), w, &mut |x, w| {
+                let before = w.read_bytes;
+                let more = emit(x, w);
+                self.space.after(before, w, Some(more)).unwrap()
+            });
         }
         let credit = &mut self.pages[slot / PAGE].credits[slot % PAGE];
         self.started += u64::from(credit.seen == 0);

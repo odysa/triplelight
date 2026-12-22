@@ -1,6 +1,7 @@
 //! Direct continuation over ordinary and projected unsigned images.
 //! Both source orders deliver increasing consecutive PS ordinals within
-//! each predicate. No sort, terminal bitmap or whole-relation prepass.
+//! each predicate. No terminal bitmap or whole-relation prepass.
+//! The optional low-layer sweep permutes the selected packet positions.
 use super::super::super::{bits::SelectMeter, SupportRanks};
 #[cfg(feature = "frontier_trace")]
 use super::{Order, WindowMode};
@@ -145,6 +146,7 @@ impl Relation {
             let mut owner = self.subjects.strict_owners(w);
             let mut previous = None;
             let end = self.subjects.len();
+            ledger.ordered_end(end);
             for row in 0..end {
                 let (p, g) = back(row, w);
                 let s = owner(g, w);
@@ -178,12 +180,16 @@ impl Relation {
                 cursor
             });
             let mut current = ranked.then(|| self.subjects.strict_owners(w));
+            let one = first.len() == 1;
             'outer: for p in first {
                 let span = prepared.take().unwrap_or_else(|| {
                     self.predicates
                         .map(self.subjects.expand(second.clone(), w), p, w)
                 });
                 let end = span.end;
+                if one {
+                    ledger.ordered_end(end);
+                }
                 for row in span {
                     groups += 1;
                     let s = if let (Some(back), Some(owner)) = (&mut back, &mut owner) {
@@ -210,6 +216,8 @@ impl Relation {
             }
         }
         trial.receipt = ledger.receipt();
+        trial.events = ledger.events();
+        trial.range = ledger.range();
         let mut trace = ledger.counters();
         trace[7] += role_bytes;
         trace[3..7].copy_from_slice(&meter.counters());

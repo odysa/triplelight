@@ -30,18 +30,20 @@ def verify(row,base,mode):
         require(row[key]==base[key],(key,row,base))
 
 
+def images(path,graph):
+    with (path/f"{graph}.jsonl").open() as fp:
+        h=json.loads(next(fp))
+        return [(k,h[k]) for k in ("unsigned","moved","source")]+[
+            item for item in map(json.loads,fp) if "config" in item or "goals" in item]
+
+
 def audit(graph,folder,data=None):
     prior=reference(graph,BASE,data)
-    def images(path):
-        with (path/f"{graph}.jsonl").open() as fp:
-            h=json.loads(next(fp))
-            return [(k,h[k]) for k in ("unsigned","moved","source")]+[
-                item for item in map(json.loads,fp) if "config" in item or "goals" in item]
-    expected=images(BASE)
+    expected=images(BASE,graph)
     variants={}
     for mode in POLICIES:
         source=folder/mode
-        require(images(source)==expected,(graph,mode))
+        require(images(source,graph)==expected,(graph,mode))
         variants[mode]=reference(graph,source,data,pin=PIN,role=mode)
         require(variants[mode].keys()==prior.keys(),(graph,mode))
     for key,batch in prior.items():
