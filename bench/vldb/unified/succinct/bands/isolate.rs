@@ -311,7 +311,7 @@ impl Bands {
             column.base += residual;
         }
         let inner = if forks {
-            Self::decode_tree(input, residual, retained, objects)?
+            Self::decode_tree(input, residual, retained, objects, false)?
         } else {
             Self::decode(input, residual, retained, objects, 0)?
         };

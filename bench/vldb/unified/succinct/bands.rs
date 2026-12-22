@@ -28,6 +28,7 @@ use std::io;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum StreamKind {
+    Composed,
     Flat,
     Projected,
     Clipped,

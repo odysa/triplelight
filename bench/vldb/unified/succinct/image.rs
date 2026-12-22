@@ -7,6 +7,7 @@ use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Ter
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const COMPOSED: &[u8; 8] = b"TLSUCC23";
 const CLIPPED: &[u8; 8] = b"TLSUCC22";
 const MULTI: &[u8; 8] = b"TLSUCC21";
 const FOLDED: &[u8; 8] = b"TLSUCC20";
@@ -64,6 +65,7 @@ impl<'a> Encoder<'a> {
     ) -> io::Result<Self> {
         let mut writer = Self::new(Some(out));
         match shape {
+            StreamKind::Composed => writer.header(&[u64::from_le_bytes(*COMPOSED)])?,
             StreamKind::Projected => writer.header(&[u64::from_le_bytes(*FORKS)])?,
             StreamKind::Clipped => writer.header(&[u64::from_le_bytes(*CLIPPED)])?,
             StreamKind::Flat => (),
@@ -165,6 +167,8 @@ impl Relation {
                 Moved::Planes => PLANES,
             };
             writer.header(&[u64::from_le_bytes(*tag)])?;
+        } else if self.bands.is_forked() && self.bands.is_clipped() {
+            writer.header(&[u64::from_le_bytes(*COMPOSED)])?;
         } else if self.bands.is_clipped() {
             writer.header(&[u64::from_le_bytes(*CLIPPED)])?;
         } else if self.bands.is_forked() {
@@ -255,8 +259,9 @@ impl Relation {
         let mut magic = reader.word()?.to_le_bytes();
         let objects = &magic == OBJECTS;
         let paired = &magic == PAIRED;
-        let forks = &magic == FORKS;
-        let clipped = &magic == CLIPPED;
+        let composed = &magic == COMPOSED;
+        let forks = composed || &magic == FORKS;
+        let clipped = composed || &magic == CLIPPED;
         if streamed && !forks && !clipped && !matches!(&magic, MAGIC | SPARSE | FOLDED | MULTI) {
             return Err(malformed());
         }
@@ -356,7 +361,7 @@ impl Relation {
         let bands = if let Some(mode) = moved {
             Bands::decode_isolated(&mut reader, n, m, domain[2].len(), mode)?
         } else if forks {
-            Bands::decode_tree(&mut reader, n, m, domain[2].len())?
+            Bands::decode_tree(&mut reader, n, m, domain[2].len(), composed)?
         } else if clipped {
             Bands::decode_clip(&mut reader, n, m, domain[2].len())?
         } else if paired {

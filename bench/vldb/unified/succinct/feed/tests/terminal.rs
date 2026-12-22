@@ -151,3 +151,39 @@ fn pricing_includes_headers_and_reverts_to_unchanged_ternary_images() {
     }
     assert!(selected > 0 && selected < cases.len());
 }
+
+#[test]
+fn projected_and_clipped_orders_intersect_and_reopen_with_both_markers() {
+    for k in [129, 143, 163, 257, 311, 513] {
+        let rows = material(k);
+        let (mixed, receipt) = archive(&rows, Some(Terminal::Project));
+        assert!(receipt.projected && receipt.clipped);
+        assert_eq!(&mixed[..8], b"TLSUCC23");
+        let index = Relation::open_reader(&mut mixed.as_slice(), mixed.len(), 64 << 20).unwrap();
+        let mut packed = vec![];
+        index.write(&mut packed).unwrap();
+        assert_eq!(packed, mixed);
+        assert_eq!(index.size(), receipt.size);
+        verify(&index, &rows);
+        let direct = Relation::open(&mixed).unwrap();
+        assert_eq!(direct.size(), receipt.size);
+    }
+}
+
+#[test]
+fn composition_replaces_previous_winner_only_for_a_strict_improvement() {
+    for k in [3, 5, 99, 128, 129, 143, 163, 257, 311, 512, 513, 8193] {
+        let rows = material(k);
+        let (old, _) = archive(&rows, Some(Terminal::Price));
+        let (forced, _) = archive(&rows, Some(Terminal::Project));
+        let (composed, _) = archive(&rows, Some(Terminal::Compose));
+        assert_eq!(
+            composed,
+            if forced.len() < old.len() {
+                forced
+            } else {
+                old
+            }
+        );
+    }
+}

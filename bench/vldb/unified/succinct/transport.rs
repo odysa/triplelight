@@ -173,7 +173,9 @@ impl Relation {
         w: &mut Work,
         out: &mut dyn FnMut(Triple) -> bool,
     ) -> bool {
-        if self.terminals.is_some() || !(prefix.is_empty() || (order[0] == 1 && prefix.len() == 1))
+        if self.bands.is_clipped()
+            || self.terminals.is_some()
+            || !(prefix.is_empty() || (order[0] == 1 && prefix.len() == 1))
         {
             return false;
         }

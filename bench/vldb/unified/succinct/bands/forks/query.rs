@@ -10,22 +10,22 @@ type Occurrences<'a> = dyn FnMut(usize, Span, &mut Work) -> bool + 'a;
 struct Node<'a> {
     rest: &'a [Level],
     base: usize,
-    bits: usize,
+    capacity: usize,
 }
 
 impl<'a> Node<'a> {
     fn children(self) -> [Self; 2] {
-        let bits = self.bits - 1;
-        [self.base, self.base + (1 << bits)].map(|base| Self {
+        let capacity = self.capacity / 2;
+        [self.base, self.base + capacity].map(|base| Self {
             rest: &self.rest[1..],
             base,
-            bits,
+            capacity,
         })
     }
 
     fn range(self, band: &Span) -> Span {
         let lo = band.start.saturating_sub(self.base);
-        let hi = band.end.saturating_sub(self.base).min(1 << self.bits);
+        let hi = band.end.saturating_sub(self.base).min(self.capacity);
         lo..hi
     }
 }
@@ -40,17 +40,24 @@ impl Projection<'_> {
         Node {
             rest: &self.tree.levels,
             base: 0,
-            bits: self.tree.levels.len() + self.tree.suffix,
+            capacity: self.unit() << self.tree.levels.len(),
         }
     }
 
     pub(in super::super) fn boundary(&self, mut i: usize, code: usize, w: &mut Work) -> usize {
-        let depth = self.tree.suffix + self.tree.levels.len();
+        let depth = self.tree.levels.len();
+        let bucket = if self.tree.composed() {
+            code / self.unit()
+        } else {
+            code >> self.tree.suffix
+        };
         for (step, level) in self.tree.levels.iter().enumerate() {
-            let bit = (code >> (depth - 1 - step)) & 1;
+            let bit = (bucket >> (depth - 1 - step)) & 1;
             i = level.cut(i, bit != 0, w);
         }
-        if self.tree.suffix == 0 {
+        if let Some(clip) = self.clip() {
+            clip.boundary(self.packets.cut(i, w), code % clip.capacity(), w)
+        } else if self.tree.suffix == 0 {
             i
         } else {
             self.suffix.boundary(self.packets.cut(i, w), code, w)
@@ -62,7 +69,9 @@ impl Projection<'_> {
     }
 
     pub(in super::super) fn owner(&self, terminal: usize, w: &mut Work) -> usize {
-        let mut i = if self.tree.suffix == 0 {
+        let mut i = if let Some(clip) = self.clip() {
+            clip.owner(terminal, w)
+        } else if self.tree.suffix == 0 {
             terminal
         } else {
             self.packets.owner(self.suffix.back(terminal, w).1, w)
@@ -86,7 +95,7 @@ impl Projection<'_> {
             return 0;
         }
         let Some(level) = node.rest.first() else {
-            return if node.bits == 0 {
+            return if node.capacity == 1 {
                 rows.len()
             } else {
                 self.packets.expand(rows, w).len()
@@ -101,11 +110,14 @@ impl Projection<'_> {
             return true;
         }
         Self::visit(self.root(), r, &band, w, &mut |node, active, w| {
-            if node.bits == 0 {
+            if node.capacity == 1 {
                 return emit(node.base, w);
             }
             let items = self.packets.expand(active, w);
             let range = node.range(&band);
+            if let Some(clip) = self.clip() {
+                return clip.row(items, range, w, &mut |value, w| emit(node.base + value, w));
+            }
             let lo = items.start + self.suffix.less(items.clone(), range.start, w);
             let hi = items.start + self.suffix.less(items, range.end, w);
             (lo..hi).all(|i| emit(node.base + self.suffix.route(i, w).0, w))
@@ -120,10 +132,15 @@ impl Projection<'_> {
         emit: &mut Occurrences,
     ) -> bool {
         Self::visit(self.root(), rows, band, w, &mut |node, active, w| {
-            if node.bits == 0 {
+            if node.capacity == 1 {
                 return emit(node.base, active, w);
             }
             let items = self.packets.expand(active, w);
+            if let Some(clip) = self.clip() {
+                return clip.leaves(items, &node.range(band), w, &mut |value, span, w| {
+                    emit(node.base + value, span, w)
+                });
+            }
             self.suffix
                 .leaves(items, &node.range(band), w, &mut |value, span, w| {
                     emit(node.base + value, span, w)
@@ -179,25 +196,25 @@ impl Projection<'_> {
             }
             return true;
         }
-        if node.bits == 0 {
+        if node.capacity == 1 {
             state.count += 1;
             return state.emit.as_mut().is_none_or(|f| f(node.base, w));
         }
         let x = self.packets.expand(a, w);
         let y = self.packets.expand(b, w);
         let mut more = true;
-        state.count += match &mut state.emit {
-            Some(f) => self.suffix.intersect(
-                x,
-                y,
-                w,
-                Some(&mut |o, w| {
-                    more = f(node.base + o, w);
-                    more
-                }),
-            ),
-            None => self.suffix.intersect(x, y, w, None),
+        let has_sink = state.emit.is_some();
+        let mut notify = |o, w: &mut Work| {
+            more = state.emit.as_mut().is_none_or(|f| f(node.base + o, w));
+            more
         };
+        if let Some(clip) = self.clip() {
+            state.count += clip.intersect(x, y, w, if has_sink { Some(&mut notify) } else { None });
+        } else {
+            state.count +=
+                self.suffix
+                    .intersect(x, y, w, if has_sink { Some(&mut notify) } else { None });
+        }
         more
     }
 }

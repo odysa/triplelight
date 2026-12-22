@@ -67,12 +67,23 @@ pub(super) fn profile<C: Code>(
     starts: &Bits,
     bits: usize,
 ) -> (Vec<usize>, Vec<usize>) {
+    profile_by(input, starts, bits, |x| x)
+}
+
+pub(super) fn profile_by<C: Code>(
+    input: &[C],
+    starts: &Bits,
+    bits: usize,
+    transform: impl Fn(usize) -> usize,
+) -> (Vec<usize>, Vec<usize>) {
+    let mut preceding = 0;
     let mut changes = vec![0usize; bits + 1];
     let mut lanes = [0usize; usize::BITS as usize];
     for (i, v) in input.iter().enumerate() {
-        let mut carry = v.value();
+        let mut carry = transform(v.value());
+        let delta = carry ^ preceding;
+        preceding = carry;
         if !starts.test(i, &mut Work::default()) {
-            let delta = carry ^ input[i - 1].value();
             let depth = (usize::BITS - delta.leading_zeros()) as usize;
             changes[depth] += 1;
             carry &= (1usize << depth) - 1;

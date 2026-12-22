@@ -3,6 +3,7 @@
 //! contributes one fork. At a chosen cut, the remaining low digits
 //! use the ordinary wavelet matrix over the surviving row packets.
 use super::super::bits::Span;
+use super::terminal::{Book, Clip, Tail};
 use super::{malformed, width, Bands, Bits, Decoder, Encoder, Head, Matrix, Work};
 use std::io;
 mod carry;
@@ -23,6 +24,7 @@ pub(super) struct Tree {
     edges: usize,
     suffix: usize,
     levels: Vec<Level>,
+    clip: Option<Box<Tail>>,
 }
 
 enum Level {
@@ -126,6 +128,9 @@ impl Level {
 }
 
 impl Tree {
+    pub(super) fn composed(&self) -> bool {
+        self.clip.is_some()
+    }
     pub(super) fn edges(&self) -> usize {
         self.edges
     }
@@ -135,6 +140,14 @@ impl Tree {
 }
 
 impl Bands {
+    fn compose(mut tree: Tree, body: Self) -> Self {
+        let Head::Clipped(tail) = body.head else {
+            unreachable!()
+        };
+        tree.clip = Some(tail);
+        Self::forked(tree, body.starts, body.labels)
+    }
+
     fn forked(tree: Tree, starts: Bits, labels: Matrix) -> Self {
         Self {
             starts,
@@ -172,6 +185,9 @@ impl Bands {
         for level in &tree.levels {
             level.encode(out)?;
         }
+        if let Some(clipped) = self.branch().unwrap().clip() {
+            return clipped.encode(out);
+        }
         if tree.suffix > 0 {
             self.starts.encode(out)?;
             self.labels.encode(out)?;
@@ -184,6 +200,7 @@ impl Bands {
         n: usize,
         m: usize,
         objects: usize,
+        composed: bool,
     ) -> io::Result<Self> {
         let depth = input.number()?;
         let bits = width(objects);
@@ -206,7 +223,27 @@ impl Bands {
             edges: n,
             suffix,
             levels,
+            clip: None,
         };
+        if composed {
+            let local = Book::open(objects, 0)
+                .and_then(|b| b.local(suffix))
+                .ok_or_else(malformed)?;
+            let body = Self::decode_clip(input, n, count, local.capacity())?;
+            let result = Self::compose(tree, body);
+            let domain = local.capacity() << depth;
+            // All but the last coarse bucket are full label blocks. A
+            // truncated final bucket cannot contain labels outside O.
+            if !result.leaves(
+                0..m,
+                &(objects..domain),
+                &mut Work::default(),
+                &mut |_, _, _| false,
+            ) {
+                return Err(malformed());
+            }
+            return Ok(result);
+        }
         if suffix == 0 {
             if count != n {
                 return Err(malformed());
@@ -230,4 +267,18 @@ pub(super) struct Projection<'a> {
     tree: &'a Tree,
     packets: &'a Bits,
     suffix: &'a Matrix,
+}
+
+impl Projection<'_> {
+    fn clip(&self) -> Option<Clip<'_>> {
+        self.tree
+            .clip
+            .as_deref()
+            .map(|tail| Clip::new(self.packets, self.suffix, tail))
+    }
+
+    fn unit(&self) -> usize {
+        self.clip()
+            .map_or(1 << self.tree.suffix, |clip| clip.capacity())
+    }
 }

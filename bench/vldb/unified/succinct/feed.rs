@@ -262,8 +262,14 @@ impl Rows {
             distinct: n,
             groups: m,
             alphabet,
-            projected: shape == super::bands::StreamKind::Projected,
-            clipped: shape == super::bands::StreamKind::Clipped,
+            projected: matches!(
+                shape,
+                super::bands::StreamKind::Projected | super::bands::StreamKind::Composed
+            ),
+            clipped: matches!(
+                shape,
+                super::bands::StreamKind::Clipped | super::bands::StreamKind::Composed
+            ),
             size: writer.finish()?,
             inventory: plan.cost,
         })

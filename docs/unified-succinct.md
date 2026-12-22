@@ -6571,3 +6571,96 @@ done
 python3 -B gather_check.py
 python3 -B -m unittest test_gather_check
 ```
+
+## A82. Projected source rows with a clipped object suffix
+
+A80 makes one global choice between projecting sorted PS rows
+and clipping a low plane of the object matrix. Citations has
+many multi-object rows. Its preferred shape projects several
+levels, making the extra bits of forced unprojected labels
+too expensive. The next question is whether both savings
+can hold on one image.
+
+```text
+A80  choose one  ┌─ projected rows ─ ordinary low matrix
+                 └─ flat rows ────── clipped low matrix
+
+A82  PS rows ─ projected active rows ─ clipped low matrix
+           exact high groups             one shared terminal interval
+```
+
+### Separation of prices and reconstruction
+
+Let a clipping book of period `C=64` and `R` paired prefixes
+use `C+R` labels per block. Restrict the high row projection to
+`1 ≤ d ≤ b−7`, where `b` is the object width. Each high bucket
+then has capacity `U=(64+R)·2^(b−7−d)` labels. For raw label `x`
+the high projected code is `floor(x/U)` for **every** interval
+offset `t`. Indeed each bucket contains an integral number of
+complete blocks, except for a possible final partial block,
+and the encoding of each complete block spans 128 digit slots.
+The low code equals the same book applied to `x mod U`.
+The partial bucket requires no extra table. Every low label
+occurs at least in the first bucket since `U≤2^(b−1)<O`.
+
+Projection preserves one active row per occupied high bucket
+of an original PS row. Stable high partitions permute whole
+packets while keeping their contents in order. The low matrix
+therefore inverts into the original ordered lists with the
+ordinary projected row merge and an additive bucket base.
+In a reverse lookup, resolve the low occurrence to its packet
+and reverse the projected row ranks exactly once. Low clipped
+intersection and range traversal use bucket-local raw bounds,
+with the bucket base added on output. Every edge still
+has one terminal occurrence. All six orders share the same
+PS incidence and the same object packet collection.
+
+Changing `t` affects low pair membership only. Each eligible depth
+retains the same terminal mass `H(t)` because no edge is removed.
+Every terminal interval is contiguous in low matrix order since
+the six residue bits remain present. If `T(d)` is A47's ternary
+projection charge on the monotone encoded digits, then the mixed
+charge is
+
+```text
+T(d) − V(n) + V(H(t)) + 8.
+```
+
+This replaces the ordinary last plane and adds a single word
+for `t`. The format `TLSUCC23` replaces the prior outer tag.
+The minimization separates exactly into an independent high
+depth choice and a histogram scan of legal intervals. Two
+projection profiles and the clipping histogram suffice. The
+builder transforms input digits in place after the decision,
+uses ordinary stable high splits and clips only after the last
+split scratch has gone out of scope. The direct reader recovers
+`U`, validates the clipped body, and checks the truncated final
+bucket for any ordinal outside the global alphabet before
+acceptance. The two temporary packet columns and A81 upper
+bound apply at every projected leaf with width `b−d`. Legacy
+all-order bulk kernels for power-of-two bucket bases decline
+this image. Scalar traversal remains available.
+
+`TL_SUCCINCT_TERMINAL=project` forces this family where legal,
+otherwise retaining A47. `compose` admits it only on a strict
+whole-image byte win over the A80 byte policy. Controls and
+defaults retain the previous images. This minimum applies to
+the enumerated code family and depth range.
+
+### Construction bound including forced projection
+
+The A60 array grant still suffices even for `project`. At depth
+one the projected high level costs at most two full planes,
+and the remaining clipped low section at most `b` full planes
+including its delimiter. Thus the forced minimum uses at most
+`(b+2)V(n)≤33V(n)` in planes, since every permitted depth costs
+at least as many header words as depth one. The final low section
+uses at least seven full planes. Before reaching it, the retained
+high levels occupy at most `26V(n)`, leaving ample space for
+A60's six transient split vectors. During low construction
+at most one further complete plane is live before clipping.
+Its old samples are freed before computing the smaller directory,
+and A80 reuses the existing word allocation. The original
+`8n + 38V(n)` object array cap and metadata allowance cover
+both paths. The width count assumes 31 object bits or fewer
+as required by the packed stream builder.

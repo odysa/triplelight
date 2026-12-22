@@ -18,7 +18,7 @@ pub(in super::super) struct Book {
 impl Book {
     // Every block of period high prefixes has stride labels. Restrict
     // the period to 64 so both directions use bounded word operations.
-    pub(super) fn open(sigma: usize, first: usize) -> Option<Self> {
+    pub(in super::super) fn open(sigma: usize, first: usize) -> Option<Self> {
         if !(3..=1usize << 31).contains(&sigma) {
             return None;
         }
@@ -64,8 +64,26 @@ impl Book {
         match mode {
             Terminal::First => return Some(book),
             Terminal::Last => return Self::open(sigma, choices - 1),
-            Terminal::Price | Terminal::Force => (),
+            Terminal::Price | Terminal::Force | Terminal::Compose | Terminal::Project => (),
         }
+        let (selected, active) = book.lightest(values);
+        if matches!(mode, Terminal::Price) && base + Bits::stream_bytes(active) >= alternative {
+            return None;
+        }
+        Some(selected)
+    }
+
+    pub(in super::super) fn candidate<C: Code>(
+        values: &[C],
+        sigma: usize,
+    ) -> Option<(Self, usize)> {
+        Some(Self::open(sigma, 0)?.lightest(values))
+    }
+
+    fn lightest<C: Code>(self, values: &[C]) -> (Self, usize) {
+        let book = self;
+        let sigma = self.sigma;
+        let choices = 2 * self.period - self.stride + 1;
         let mut hist = [0usize; 128];
         for &x in values {
             hist[x.value() % book.stride] += 1;
@@ -87,10 +105,26 @@ impl Book {
             })
             .min()
             .unwrap();
-        if matches!(mode, Terminal::Price) && base + Bits::stream_bytes(active) >= alternative {
-            return None;
-        }
-        Self::open(sigma, first)
+        (Self::open(sigma, first).unwrap(), active)
+    }
+
+    /// If the high projection ends above the residue bits, every suffix
+    /// uses exactly the same book, with an integral number of periods.
+    pub(in super::super) fn local(self, suffix: usize) -> Option<Self> {
+        let shift = suffix.checked_sub(1 + width(self.period))?;
+        Some(Self {
+            sigma: self.stride << shift,
+            ..self
+        })
+    }
+
+    pub(in super::super) fn capacity(self) -> usize {
+        self.sigma
+    }
+
+    pub(in super::super) fn encode(self, x: usize) -> usize {
+        let (q, digit) = self.join(x);
+        2 * q + digit
     }
 
     pub(super) fn tag(self) -> usize {

@@ -371,3 +371,46 @@ fn clipped_prefix_recovers_its_interval_and_rejects_malformed_metadata() {
     extra.push(0);
     assert!(framed(&extra).is_err());
 }
+
+#[test]
+fn composed_image_validates_the_outer_domain_and_the_terminal_residue_interval() {
+    use super::super::bands::Terminal;
+    let rows: Vec<_> = (0..130).map(|x| [0, 0, x]).collect();
+    let data = encoded(&rows, Orientation::Terminal(Terminal::Project));
+    let mut words: Vec<_> = data
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .copied()
+        .map(u64::from_le_bytes)
+        .collect();
+    words.pop();
+    assert_eq!(words[0], u64::from_le_bytes(*COMPOSED));
+    assert_eq!(words[11], 130);
+    assert_eq!(&words[15..18], &[1, 0, 0]);
+    assert!(framed(&words).is_ok());
+    // Adjacent alphabet sizes 129 and 130 have identical local radix 65.
+    // A decoder looking only at complete low labels accepts the forbidden
+    // highest ordinal in the second bucket.
+    for (at, value) in [
+        (0, u64::from_le_bytes(*FORKS)),
+        (0, u64::from_le_bytes(*CLIPPED)),
+        (1, u64::from_le_bytes(*COMPOSED)),
+        (11, 129),
+        (11, 128),
+        (15, 0),
+        (15, 2),
+        (15, u64::MAX),
+        (16, 8),
+        (17, 64),
+        (17, u64::MAX),
+        (18, 0),
+    ] {
+        let mut changed = words.clone();
+        changed[at] = value;
+        assert!(framed(&changed).is_err(), "slot {at}: {value}");
+    }
+    for end in 0..words.len() {
+        assert!(framed(&words[..end]).is_err());
+    }
+}

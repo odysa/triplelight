@@ -9,6 +9,8 @@ use std::io;
 
 #[derive(Clone, Copy)]
 pub(in super::super) enum Terminal {
+    Compose,
+    Project,
     Price,
     Force,
     First,
@@ -18,6 +20,8 @@ pub(in super::super) enum Terminal {
 impl Terminal {
     pub(in super::super) fn requested() -> Option<Self> {
         match std::env::var("TL_SUCCINCT_TERMINAL").as_deref() {
+            Ok("compose") => Some(Self::Compose),
+            Ok("project") => Some(Self::Project),
             Ok("price") => Some(Self::Price),
             Ok("force") => Some(Self::Force),
             Ok("first") => Some(Self::First),
@@ -77,9 +81,17 @@ impl Bands {
         book: Book,
     ) -> Self {
         for x in &mut input {
-            let (q, bit) = book.join(x.value());
-            *x = C::ordinal(2 * q + bit);
+            *x = C::ordinal(book.encode(x.value()));
         }
+        Self::assembled_digits(input, starts, sigma, book)
+    }
+
+    pub(super) fn assembled_digits<C: Code>(
+        input: Vec<C>,
+        starts: Bits,
+        sigma: usize,
+        book: Book,
+    ) -> Self {
         let mut high = C::finish(input, sigma, false);
         let (start, bits) = high.clip(book.interval());
         Self::clipped(
@@ -149,11 +161,18 @@ impl Bands {
     }
 
     pub(in super::super) fn is_clipped(&self) -> bool {
-        matches!(self.head, Head::Clipped(_))
+        matches!(self.head, Head::Clipped(_)) || self.tree().is_some_and(|tree| tree.composed())
     }
 }
 
-impl Clip<'_> {
+impl<'a> Clip<'a> {
+    pub(super) fn new(starts: &'a Bits, high: &'a Matrix, tail: &'a Tail) -> Self {
+        Self { starts, high, tail }
+    }
+    pub(super) fn capacity(&self) -> usize {
+        self.tail.book.capacity()
+    }
+
     pub(super) fn gathers(&self) -> bool {
         self.tail.gather != Gather::Off
     }
