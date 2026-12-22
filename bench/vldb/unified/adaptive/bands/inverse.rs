@@ -3,7 +3,7 @@
 //! high bits. The final block of a band needs no sample comparison.
 use super::super::{
     image::{guard, Field, Input, Sink},
-    packed::{lower, Packed},
+    packed::{lower, Draft, Packed},
 };
 use crate::contract::Work;
 use std::{io, ops::Range};
@@ -62,6 +62,52 @@ impl Writer {
                 .fences
                 .map(|f| Packed::with_limit(&f, (cols - 1) as u64)),
             tags: Packed::with_limit(&self.tags, cap),
+        }
+    }
+}
+
+/// Tags arrive by object and then band. Each physical boundary
+/// belongs to one segment, so its sampled column can be assigned once.
+pub(super) struct Direct {
+    k: usize,
+    labels: Option<(usize, Draft)>,
+    tags: Draft,
+}
+
+impl Direct {
+    pub(super) fn new(enabled: bool, groups: usize, cols: usize, count: usize, n: usize) -> Self {
+        let k = if enabled {
+            best(groups, cols, count, n)
+        } else {
+            0
+        };
+        let limit = (count - 1) >> k;
+        let labels = enabled.then(|| (limit, Draft::blank(limit, (cols - 1) as u64)));
+        let cap = (((groups - 1) as u64) << k) | ((1u64 << k) - 1);
+        Self {
+            k,
+            labels,
+            tags: Draft::blank(n, cap),
+        }
+    }
+
+    pub(super) fn emit(&mut self, i: usize, g: usize, col: usize, span: Range<usize>) {
+        if let Some((limit, labels)) = &mut self.labels {
+            for j in span.start >> self.k..(span.end >> self.k).min(*limit) {
+                labels.put(j, col as u64);
+            }
+        }
+        self.tags.put(
+            i,
+            ((g << self.k) | (span.start & ((1 << self.k) - 1))) as u64,
+        );
+    }
+
+    pub(super) fn finish(self) -> Inverse {
+        Inverse {
+            k: self.k,
+            fences: self.labels.map(|(_, labels)| labels.finish()),
+            tags: self.tags.finish(),
         }
     }
 }

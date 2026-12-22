@@ -1,8 +1,8 @@
 //! The portable adapters check one bounded SPO sample against a sorted
 //! reference, independent of the compressed strip reader's own meter.
 use crate::{
-    adaptive::{Policy, Relation, Strategy, Sweep, SweepBill, SweepPlan},
-    contract::{Triple, Work, ORDERS},
+    adaptive::{BuildBill, Policy, Relation, SortPlan, Strategy, Sweep, SweepBill, SweepPlan},
+    contract::{Index, Triple, Work, ORDERS},
 };
 
 pub(super) fn verify(rows: &[Triple]) -> bool {
@@ -13,6 +13,29 @@ pub(super) fn verify(rows: &[Triple]) -> bool {
     let index = Relation::with_policy(rows, policy, |_, _, _| 1);
     let mut expected = rows.to_vec();
     expected.dedup();
+    let mut primary = Vec::new();
+    index.write(&mut primary).unwrap();
+    for plan in SortPlan::ALL {
+        let Ok((
+            other,
+            BuildBill {
+                slot_rows,
+                predicates,
+                ..
+            },
+        )) = Relation::assemble(rows, policy, plan)
+        else {
+            return false;
+        };
+        let mut bytes = Vec::new();
+        other.write(&mut bytes).unwrap();
+        if primary != bytes
+            || slot_rows.iter().sum::<usize>() != expected.len()
+            || predicates > expected.len()
+        {
+            return false;
+        }
+    }
     for order in ORDERS {
         expected.sort_unstable_by_key(|r| order.map(|i| r[i]));
         for plan in SweepPlan::ALL {

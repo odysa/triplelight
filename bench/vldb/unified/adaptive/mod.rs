@@ -6,7 +6,7 @@ pub(crate) mod cut;
 mod image;
 mod matrix;
 mod packed;
-pub(crate) use streamed::Projection;
+pub(crate) use streamed::{BuildBill, Projection, SortPlan};
 mod query;
 pub(crate) use query::{
     Access, Delivery, Exchange, OrderedRequest, Owners, Registry, Residency, Stored, Sweep,

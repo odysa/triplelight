@@ -1,7 +1,7 @@
 //! Build once, then verify all four readers row by row against sorted
 //! raw SPO before measuring any separate reader and packet order.
 use crate::{
-    adaptive::{Policy, Relation, Strategy, Sweep, SweepBill, SweepPlan},
+    adaptive::{BuildBill, Policy, Relation, SortPlan, Strategy, Sweep, SweepBill, SweepPlan},
     contract::{Index, Triple, Work, ORDERS},
 };
 use std::{
@@ -38,7 +38,24 @@ fn trace(path: &str) -> io::Result<Vec<Request>> {
         .collect())
 }
 
-fn build(data: &str, layout: &str, dest: &str) -> io::Result<()> {
+fn account(bill: BuildBill) {
+    let BuildBill {
+        slot_rows,
+        slot_bytes,
+        scratch_peak,
+        seen_bytes,
+        groups,
+        segments,
+        subjects,
+        objects,
+        predicates,
+    } = bill;
+    println!(
+        r#"{{"slot_rows":{slot_rows:?},"slot_bytes":{slot_bytes},"scratch_peak":{scratch_peak},"seen_bytes":{seen_bytes},"groups":{groups},"segments":{segments},"subjects":{subjects},"objects":{objects},"predicates":{predicates}}}"#
+    );
+}
+
+fn build(data: &str, layout: &str, dest: &str, staging: Option<SortPlan>) -> io::Result<()> {
     let input = Instant::now();
     let rows = crate::source(data);
     let load_ns = input.elapsed().as_nanos();
@@ -56,9 +73,17 @@ fn build(data: &str, layout: &str, dest: &str) -> io::Result<()> {
         ..Default::default()
     };
     let start = Instant::now();
-    let index = Relation::with_policy(&rows, policy, |_, _, _| 1);
+    let (index, cost) = if let Some(plan) = staging {
+        let (index, cost) = Relation::assemble(&rows, policy, plan)?;
+        (index, Some(cost))
+    } else {
+        (Relation::with_policy(&rows, policy, |_, _, _| 1), None)
+    };
     let constructor_ns = start.elapsed().as_nanos();
     drop(rows);
+    if let Some(cost) = cost {
+        account(cost);
+    }
     let mut out = BufWriter::new(fs::File::create_new(dest)?);
     let start = Instant::now();
     index.write(&mut out)?;
@@ -181,9 +206,19 @@ pub(super) fn run(
 ) -> io::Result<()> {
     let setting = args.next().unwrap();
     let file = args.next().unwrap();
-    if mode == "build" {
+    if let Some(route) = mode.strip_prefix("build") {
         assert!(args.next().is_none());
-        return build(path, &setting, &file);
+        let staging = if route.is_empty() {
+            None
+        } else {
+            Some(
+                SortPlan::ALL
+                    .into_iter()
+                    .find(|p| format!("_{p:?}") == route)
+                    .ok_or(io::ErrorKind::InvalidInput)?,
+            )
+        };
+        return build(path, &setting, &file, staging);
     }
     let cap = setting.parse().unwrap();
     let mut queries = trace(&file)?;
