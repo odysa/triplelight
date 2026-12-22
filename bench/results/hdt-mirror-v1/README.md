@@ -99,3 +99,50 @@ Offline inspection requires the registered driver, `reference.json`,
 gate subdirectories. It needs neither the new store nor Linux. For
 incomplete imports, run `bench/vldb/hdt_layout_check.py --failures` on
 the retained arm folder and keep any outer launcher failure separately.
+
+## Failed first slot and revised I/O contract
+
+[Attempt 01](attempt-01/receipt.json) is a failed measurement under
+[the original registration](hdt-mirror-01.json). The importer returned
+zero. The gate stopped before independent store validation and all query
+launches because final `/proc/PID/io` was unavailable. The [log](attempt-01/build.log)
+and all 21,293 [disk samples](attempt-01/build.jsonl.gz) remain available.
+Reproduce the [incomplete reduction](attempt-01/failure.json) with
+
+```sh
+run=bench/results/hdt-mirror-v1/attempt-01
+python3 -B bench/vldb/hdt_layout_check.py --failures "$run" | cmp - "$run/failure.json"
+```
+
+The sampled scratch peak was 38,439,272,448 bytes. Peak allocated output
+plus scratch was 56,356,270,080 bytes, with a maximum interval of 106.612 ms.
+These sampled peaks can miss short bursts. The terminal sample had
+26,451,636,224 allocated output bytes and zero scratch. The live write
+maximum was 219,132,329,984 bytes. Exit accounting reports 427,992,840
+output blocks, or 219,132,334,080 bytes in Linux block units. The 4,096-byte
+gap rules out substituting the final **live** value. The originals remain
+null for the registered exit counters. No importer performance or
+equivalence result is admitted from this run.
+
+Use the historical driver `e13e86f2090eb6194f84459ba8f8cb5416835ead`
+to check the original [protocol and release bundle digests](hdt-mirror-01.freeze).
+The new mirror, `hdt-mirror-v2`, preselects `linux-wait4-blocks-v1`
+for **every** phase of every arm. Standalone imports keep their original
+strict procfs contract unless passed `--io-meter linux-wait4-blocks-v1`.
+Never pool phases using different units or change the contract after
+starting an arm.
+
+[Linux 7.0 converts per-task counters](https://github.com/torvalds/linux/blob/v7.0/include/linux/task_io_accounting_ops.h#L18-L34)
+into units of 512 bytes by truncating low bits. The kernel accumulates
+[exiting threads](https://github.com/torvalds/linux/blob/v7.0/kernel/exit.c#L190-L199)
+and [reports resource usage](https://github.com/torvalds/linux/blob/v7.0/kernel/sys.c#L1736-L1791).
+Record both raw block counts and their byte equivalents. They are
+kernel-accounted block I/O, which may differ from device traffic, file
+sizes or application requests. Sub-block rounding is possible. Procfs
+[access depends on a permission check](https://man7.org/linux/man-pages/man5/proc_pid_io.5.html).
+When final procfs values are available, require exact agreement in this
+campaign. Otherwise preserve null for those fields. No character or
+syscall count is inferred. Require at least one complete live sample, a
+positive input count for both cold phases, positive output for import,
+and no observed byte maximum above the corresponding exit total. The
+protocol can reject a run on a different filesystem or accounting model.

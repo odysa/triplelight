@@ -32,7 +32,7 @@ PROTOCOL = (
     "wdbench/prepare.py",
     "wdbench/worker.py",
 )
-REGISTRATION = "hdt-mirror-v1"
+REGISTRATION = "hdt-mirror-v2"
 
 
 def policy(releases, boot, driver):
@@ -51,6 +51,7 @@ def policy(releases, boot, driver):
             require(re.fullmatch("[a-f0-9]{64}", value), "missing artifact hash")
     return dict(
         schema=REGISTRATION,
+        io_meter=build.METER,
         releases=releases,
         boot=boot,
         driver=driver,
@@ -94,6 +95,8 @@ def slot(root, i):
 
 
 def match(report, arm, plan):
+    require(report["format"] == build.BLOCKS and report.get("io_meter") == plan["io_meter"] == build.METER,
+            "different block meter")
     require(report["arm"] == arm and report["boot"] == plan["boot"], "wrong attempt")
     release = plan["releases"][arm]
     require(report["revision"] == release["revision"], "source revision")
@@ -134,6 +137,8 @@ def run(root, i, plan, base):
             base / "wdbench.hdt",
             base / "store",
             directory,
+            "--io-meter",
+            plan["io_meter"],
             "--revision",
             plan["releases"][arm]["revision"],
         ],

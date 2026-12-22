@@ -34,9 +34,7 @@ def phase(root, receipt, name, require_success=True):
     h.require(0 < p["wall_ns"] <= peaks.last and p["peak_rss"] > 0 and p["sample_interval_ms"] == 100
               and p["pid"] > 0 and p["start_ns"] > 0 and p["timeout_s"] == h.TIMEOUT[name]
               and all(math.isfinite(p[v]) and p[v] >= 0 for v in ("user_s", "sys_s")), "timing")
-    io = p["process_io"]
-    h.require((not require_success and io is None or h.measured_io(io))
-              and min(p["input_blocks"], p["output_blocks"]) >= 0, "process IO")
+    read_bytes, write_bytes = h.io_totals(receipt, name, complete=require_success)
     if require_success:
         h.require(p["status"] == 0 and p["low_space"] is False and p["timed_out"] is False
                   and p["final_temporary"] == 0 and p["final_output"] > 0, "uncompleted phase")
@@ -50,8 +48,8 @@ def phase(root, receipt, name, require_success=True):
     return dict(cold=history[-1] == 0, seconds=p["wall_ns"] / 1e9, rss=p["peak_rss"],
                 status=p["status"], timed_out=p["timed_out"], low_space=p["low_space"],
                 over_soft_cap=p["over_soft_cap"], cpu_s=p["user_s"] + p["sys_s"],
-                read_bytes=None if io is None else io["read_bytes"],
-                write_bytes=None if io is None else io["write_bytes"],
+                read_bytes=read_bytes,
+                write_bytes=write_bytes,
                 temporary=p["max_temporary"], total=p["max_allocated"], min_free=p["min_free"],
                 biggest_gap_ms=p["max_gap_ns"] / 1e6)
 
@@ -168,7 +166,7 @@ def files(report):
 def inspect(root):
     report = json.loads((root / "receipt.json").read_bytes())
     arm = report["arm"]
-    h.require(report["format"] == "wdbench-hdt-layout-v2" and report["complete"] is True, "unfinished import")
+    h.require(report["format"] in (h.PROCFS, h.BLOCKS) and report["complete"] is True, "unfinished import")
     h.require(arm in h.ARMS and report["build_env"] == h.env_for(arm), "flags")
     h.require(report["workers"] == 1 and report["verify_cache_mib"] == 128 and
               report["sampling_columns"] == list(h.COLUMNS) and report["soft_cap"] == h.SOFT_CAP
@@ -201,6 +199,8 @@ def inspect(root):
                    dictionary_bytes=report["files"]["dictionary.unified"]["bytes"],
                    temporary_per_store=build["temporary"] / size,
                    triples_per_second=h.TRIPLES / build["seconds"], build=build, verify=verify)
+    if report["format"] == h.BLOCKS:
+        metrics["io_meter"] = h.METER
     return report, metrics
 
 
@@ -223,7 +223,7 @@ def compare(roots, panel=False, main_revision=None):
         if main_revision:
             h.require(report["revision"] and (report["revision"] == main_revision) == (arm == "main"),
                       "wrong baseline revision")
-        for key in ("boot", "kernel", "architecture", "scripts"):
+        for key in ("boot", "kernel", "architecture", "scripts", "format"):
             h.require(invariant.setdefault(key, report[key]) == report[key], key + " changed")
         for field in ("binaries", "revision"):
             key = field, arm == "main"
