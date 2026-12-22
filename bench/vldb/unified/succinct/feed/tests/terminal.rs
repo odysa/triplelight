@@ -187,3 +187,42 @@ fn composition_replaces_previous_winner_only_for_a_strict_improvement() {
         );
     }
 }
+
+#[test]
+fn singleton_packets_recover_the_zero_depth_and_highly_projected_cases() {
+    for (k, stride) in [(1025, 1025), (1040, 65), (4160, 65), (16640, 67)] {
+        let mut rows = (0..k).map(|x| [x % stride, 0, x]).collect::<Vec<_>>();
+        rows.sort_unstable();
+        let (prior, _) = archive(&rows, Some(Terminal::Compose));
+        let (data, bill) = archive(&rows, Some(Terminal::Singleton));
+        assert!(
+            bill.clipped && bill.projected && bill.singleton,
+            "{k} {stride} {bill:?}"
+        );
+        assert_eq!(&data[..8], b"TLSUCC24");
+        assert!(data.len() < prior.len());
+        let index = Relation::open_reader(&mut data.as_slice(), data.len(), 64 << 20).unwrap();
+        assert_eq!(index.size(), bill.size);
+        let mut packed = vec![];
+        index.write(&mut packed).unwrap();
+        assert_eq!(packed, data);
+        verify(&index, &rows);
+        assert_eq!(Relation::open(&data).unwrap().size(), bill.size);
+    }
+}
+
+#[test]
+fn duplicate_objects_within_a_projected_bucket_require_explicit_starts() {
+    let mut binary = (0..16640).map(|x| [x % 64, 0, x]).collect::<Vec<_>>();
+    binary.sort_unstable();
+    let (data, bill) = archive(&binary, Some(Terminal::Singleton));
+    assert!(!bill.singleton);
+    assert_eq!(data, archive(&binary, Some(Terminal::Compose)).0);
+    for k in [3, 5, 64, 129, 257, 313, 513, 1025] {
+        let rows = material(k);
+        let (prior, _) = archive(&rows, Some(Terminal::Compose));
+        let (data, bill) = archive(&rows, Some(Terminal::Singleton));
+        assert!(!bill.singleton);
+        assert_eq!(data, prior);
+    }
+}

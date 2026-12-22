@@ -64,7 +64,11 @@ impl Book {
         match mode {
             Terminal::First => return Some(book),
             Terminal::Last => return Self::open(sigma, choices - 1),
-            Terminal::Price | Terminal::Force | Terminal::Compose | Terminal::Project => (),
+            Terminal::Price
+            | Terminal::Force
+            | Terminal::Compose
+            | Terminal::Project
+            | Terminal::Singleton => (),
         }
         let (selected, active) = book.lightest(values);
         if matches!(mode, Terminal::Price) && base + Bits::stream_bytes(active) >= alternative {

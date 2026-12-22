@@ -36,7 +36,7 @@ impl Projection<'_> {
                 w.buffered += rows.len() as u64;
                 return rows.len();
             }
-            let edges = self.packets.expand(rows.clone(), w);
+            let edges = self.axis().expand(rows.clone(), w);
             let n = edges.len();
             if let Some(clip) = self.clip() {
                 clip.gather(edges.clone(), &mut out[..n], &mut tmp[..n], w);
@@ -54,10 +54,16 @@ impl Projection<'_> {
                     w,
                 );
             }
-            self.packets.runs(edges, w, |relative, _| {
-                out[relative.start] |= FIRST;
-                true
-            });
+            if self.packets.len() == 0 {
+                for code in &mut out[..n] {
+                    *code |= FIRST;
+                }
+            } else {
+                self.packets.runs(edges, w, |relative, _| {
+                    out[relative.start] |= FIRST;
+                    true
+                });
+            }
             w.buffered += rows.len() as u64;
             return n;
         };
@@ -178,7 +184,7 @@ impl Projection<'_> {
             let n = if self.tree.suffix == 0 {
                 rows.len()
             } else {
-                self.packets.expand(rows, w).len()
+                self.axis().expand(rows, w).len()
             };
             return (n <= cap).then(|| {
                 (

@@ -6827,3 +6827,43 @@ done
 python3 -B observed_check.py
 python3 -B -m unittest test_observed_check test_compose_check test_gather_check
 ```
+
+## A84. Derive packet boundaries from projection counts
+
+A clipped suffix ordinarily uses a bit vector marking the
+first edge of each surviving high packet. On aligned A82 every
+packet contains a single label. Neither build nor open needs
+to materialize a boundary vector in that case.
+
+```text
+A82  d high projections -> m active rows -> start bitmap -> low labels
+A84  d high projections -> n active rows ─ identity ──────> low labels
+```
+
+For `n` distinct edges and `m(d)` active rows after depth `d`,
+every active row contains at least one edge and row lengths
+sum to `n`. Thus `m(d)=n` certifies that every length is one.
+Counts already computed by the projection profile decide this
+exactly. If the criterion holds at one depth, it holds at every
+deeper split because each singleton has exactly one nonempty
+child. At every such split the next projected level stores
+one routing plane and one header, replacing a single ordinary
+low plane. The book's final clipped mass is independent of `d`
+by A82. Therefore among eligible depths of the marker-free
+family the first one is optimal, and each extra depth costs
+eight bytes. At depth zero the sole additional word records
+the empty projection. At positive depth the saved charge is
+exactly `V(n)` compared with A82 at that depth.
+
+`TL_SUCCINCT_TERMINAL=singleton` prices this option on top of
+the A82 candidate family. `TLSUCC24` represents the marker-free
+shape, including an optional empty high projection. The reader
+derives the packet count by validating every high level, and
+rejects any disagreement with the edge count. Forward cut and
+reverse owner are identity maps. Packet inversion marks every
+decoded label as a new group. The A82 reserve bound still applies
+because the new arm removes delimiter work. The A60 construction
+grant still covers the transient high split vectors. The count
+certificate avoids retaining, writing, reading and decoding the
+final boundary vector. A positive-depth builder still creates
+the last transient start vector as part of the standard split.

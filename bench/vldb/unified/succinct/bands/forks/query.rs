@@ -56,11 +56,11 @@ impl Projection<'_> {
             i = level.cut(i, bit != 0, w);
         }
         if let Some(clip) = self.clip() {
-            clip.boundary(self.packets.cut(i, w), code % clip.capacity(), w)
+            clip.boundary(self.axis().cut(i, w), code % clip.capacity(), w)
         } else if self.tree.suffix == 0 {
             i
         } else {
-            self.suffix.boundary(self.packets.cut(i, w), code, w)
+            self.suffix.boundary(self.axis().cut(i, w), code, w)
         }
     }
 
@@ -98,7 +98,7 @@ impl Projection<'_> {
             return if node.capacity == 1 {
                 rows.len()
             } else {
-                self.packets.expand(rows, w).len()
+                self.axis().expand(rows, w).len()
             };
         };
         let [a, b] = node.children();
@@ -113,7 +113,7 @@ impl Projection<'_> {
             if node.capacity == 1 {
                 return emit(node.base, w);
             }
-            let items = self.packets.expand(active, w);
+            let items = self.axis().expand(active, w);
             let range = node.range(&band);
             if let Some(clip) = self.clip() {
                 return clip.row(items, range, w, &mut |value, w| emit(node.base + value, w));
@@ -135,7 +135,7 @@ impl Projection<'_> {
             if node.capacity == 1 {
                 return emit(node.base, active, w);
             }
-            let items = self.packets.expand(active, w);
+            let items = self.axis().expand(active, w);
             if let Some(clip) = self.clip() {
                 return clip.leaves(items, &node.range(band), w, &mut |value, span, w| {
                     emit(node.base + value, span, w)
@@ -200,8 +200,8 @@ impl Projection<'_> {
             state.count += 1;
             return state.emit.as_mut().is_none_or(|f| f(node.base, w));
         }
-        let x = self.packets.expand(a, w);
-        let y = self.packets.expand(b, w);
+        let x = self.axis().expand(a, w);
+        let y = self.axis().expand(b, w);
         let mut more = true;
         let has_sink = state.emit.is_some();
         let mut notify = |o, w: &mut Work| {

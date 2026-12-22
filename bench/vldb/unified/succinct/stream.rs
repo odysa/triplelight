@@ -55,6 +55,9 @@ fn write_receipt(mode: &str, receipt: Receipt, bounds: [u64; 3], grant: u64) {
         .inventory
         .map(|cost| format!(",\"inventory\":{cost}"))
         .unwrap_or_default();
+    if receipt.singleton {
+        inventory.push_str(",\"singleton\":true");
+    }
     if receipt.clipped {
         inventory.push_str(",\"clipped\":true");
     }

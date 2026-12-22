@@ -4,7 +4,7 @@
 //! use the ordinary wavelet matrix over the surviving row packets.
 use super::super::bits::Span;
 use super::terminal::{Book, Clip, Tail};
-use super::{malformed, width, Bands, Bits, Decoder, Encoder, Head, Matrix, Work};
+use super::{malformed, width, Bands, Bits, Decoder, Encoder, Head, Matrix, StreamKind, Work};
 use std::io;
 mod carry;
 mod compile;
@@ -179,6 +179,10 @@ impl Bands {
         self.tree().is_some()
     }
 
+    pub(in super::super) fn is_singleton(&self) -> bool {
+        self.starts.len() == 0 && self.tree().is_some_and(Tree::composed)
+    }
+
     pub(super) fn encode_tree(&self, out: &mut Encoder) -> io::Result<()> {
         let tree = self.tree().unwrap();
         out.header(&[tree.levels.len() as u64])?;
@@ -200,11 +204,12 @@ impl Bands {
         n: usize,
         m: usize,
         objects: usize,
-        composed: bool,
+        kind: StreamKind,
     ) -> io::Result<Self> {
+        let singleton = kind == StreamKind::Singleton;
         let depth = input.number()?;
         let bits = width(objects);
-        if n == 0 || depth == 0 || depth > bits || bits >= usize::BITS as usize {
+        if n == 0 || (!singleton && depth == 0) || depth > bits || bits >= usize::BITS as usize {
             return Err(malformed());
         }
         let mut count = m;
@@ -225,13 +230,18 @@ impl Bands {
             levels,
             clip: None,
         };
-        if composed {
+        if matches!(kind, StreamKind::Composed | StreamKind::Singleton) {
             let local = Book::open(objects, 0)
                 .and_then(|b| b.local(suffix))
                 .ok_or_else(malformed)?;
-            let body = Self::decode_clip(input, n, count, local.capacity())?;
+            let sigma = if depth == 0 {
+                objects
+            } else {
+                local.capacity()
+            };
+            let body = Self::decode_clip(input, n, count, sigma, singleton)?;
             let result = Self::compose(tree, body);
-            let domain = local.capacity() << depth;
+            let domain = sigma << depth;
             // All but the last coarse bucket are full label blocks. A
             // truncated final bucket cannot contain labels outside O.
             if !result.leaves(
@@ -270,6 +280,15 @@ pub(super) struct Projection<'a> {
 }
 
 impl Projection<'_> {
+    fn axis(&self) -> super::object::Axis<'_> {
+        use super::object::Axis;
+        if self.packets.len() == 0 {
+            Axis::Logical(self.tree.edges)
+        } else {
+            Axis::Physical(self.packets)
+        }
+    }
+
     fn clip(&self) -> Option<Clip<'_>> {
         self.tree
             .clip

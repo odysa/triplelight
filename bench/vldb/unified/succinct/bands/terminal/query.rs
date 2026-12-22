@@ -80,7 +80,12 @@ impl Clip<'_> {
 
     pub(in super::super) fn owner(&self, i: usize, w: &mut Work) -> usize {
         let j = self.tail.back(i, w);
-        self.starts.owner(self.high.back(j, w).1, w)
+        let i = self.high.back(j, w).1;
+        if self.starts.len() == 0 {
+            i
+        } else {
+            self.starts.owner(i, w)
+        }
     }
 
     pub(in super::super) fn successor(&self, row: Span, x: usize, w: &mut Work) -> Option<usize> {

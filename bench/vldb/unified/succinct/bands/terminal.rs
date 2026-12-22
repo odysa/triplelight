@@ -9,6 +9,7 @@ use std::io;
 
 #[derive(Clone, Copy)]
 pub(in super::super) enum Terminal {
+    Singleton,
     Compose,
     Project,
     Price,
@@ -20,6 +21,7 @@ pub(in super::super) enum Terminal {
 impl Terminal {
     pub(in super::super) fn requested() -> Option<Self> {
         match std::env::var("TL_SUCCINCT_TERMINAL").as_deref() {
+            Ok("singleton") => Some(Self::Singleton),
             Ok("compose") => Some(Self::Compose),
             Ok("project") => Some(Self::Project),
             Ok("price") => Some(Self::Price),
@@ -111,17 +113,27 @@ impl Bands {
         n: usize,
         m: usize,
         sigma: usize,
+        singleton: bool,
     ) -> io::Result<Self> {
         let book = Book::open(sigma, input.number()?).ok_or_else(malformed)?;
         if sigma > n || n > 1 << 31 {
             return Err(malformed());
         }
         let k = 1 << (width(sigma) - 1);
-        input.require(Bits::stream_bytes(n) * width(sigma) as u128)?;
-        let starts = Bits::decode(input, n)?;
-        if !starts.valid_starts(m) {
-            return Err(malformed());
-        }
+        let full = width(sigma) - usize::from(singleton);
+        input.require(Bits::stream_bytes(n) * full as u128)?;
+        let starts = if singleton {
+            if n != m {
+                return Err(malformed());
+            }
+            Bits::starts(0, std::iter::empty())
+        } else {
+            let starts = Bits::decode(input, n)?;
+            if !starts.valid_starts(m) {
+                return Err(malformed());
+            }
+            starts
+        };
         let high = Matrix::decode(input, n, k, false)?;
         let span = high.residues(book.interval());
         let bits = Bits::decode(input, span.len())?;

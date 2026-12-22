@@ -414,3 +414,47 @@ fn composed_image_validates_the_outer_domain_and_the_terminal_residue_interval()
         assert!(framed(&words[..end]).is_err());
     }
 }
+
+#[test]
+fn singleton_images_require_complete_packet_coverage_even_with_a_valid_checksum() {
+    use super::super::bands::Terminal;
+    let rows: Vec<_> = (0..1025).map(|i| [i, 0, i]).collect();
+    let bytes = encoded(&rows, Orientation::Terminal(Terminal::Singleton));
+    let mut words: Vec<_> = bytes
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .copied()
+        .map(u64::from_le_bytes)
+        .collect();
+    words.pop();
+    assert_eq!(words[0], u64::from_le_bytes(*SINGLETON));
+    assert_eq!(words[1], u64::from_le_bytes(*MAGIC));
+    assert!(framed(&words).is_ok());
+    let cut = 13 + 17 + 3;
+    assert_eq!(words[cut], 0);
+    for (at, value) in [
+        (0, u64::from_le_bytes(*COMPOSED)),
+        (0, u64::from_le_bytes(*CLIPPED)),
+        (0, u64::from_le_bytes(*FORKS)),
+        (cut, 2),
+        (cut, u64::MAX),
+        (cut + 1, u64::MAX),
+    ] {
+        let mut changed = words.clone();
+        changed[at] = value;
+        assert!(framed(&changed).is_err(), "slot {at}: {value}");
+    }
+    let mixed: Vec<_> = (0..130).map(|x| [0, 0, x]).collect();
+    let bytes = encoded(&mixed, Orientation::Terminal(Terminal::Project));
+    let mut words: Vec<_> = bytes
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .copied()
+        .map(u64::from_le_bytes)
+        .collect();
+    words.pop();
+    words[0] = u64::from_le_bytes(*SINGLETON);
+    assert!(framed(&words).is_err());
+}

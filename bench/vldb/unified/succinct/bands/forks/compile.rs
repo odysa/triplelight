@@ -18,10 +18,15 @@ fn planes(active: usize, next: usize, raw: bool) -> u8 {
 }
 
 fn quote(sizes: &[usize], rights: &[usize]) -> (u128, usize) {
-    prefix_price(sizes, rights, None)
+    prefix_price(sizes, rights, None, false)
 }
 
-fn prefix_price(sizes: &[usize], rights: &[usize], limit: Option<usize>) -> (u128, usize) {
+fn prefix_price(
+    sizes: &[usize],
+    rights: &[usize],
+    limit: Option<usize>,
+    singletons: bool,
+) -> (u128, usize) {
     let d = sizes.len() - 1;
     let component = Bits::stream_bytes(sizes[0]);
     let mut best = if limit.is_some() {
@@ -42,7 +47,8 @@ fn prefix_price(sizes: &[usize], rights: &[usize], limit: Option<usize>) -> (u12
         let suffix = if rem == 0 {
             0
         } else {
-            component * (rem + 1) as u128
+            let markers = usize::from(!singletons || sizes[rem] != sizes[0]);
+            component * (rem + markers) as u128
         };
         best = best.min((prefix + suffix, level));
     }
@@ -58,7 +64,7 @@ fn compose<C: Code>(
     objects: usize,
     previous: (u128, usize),
     sizes: Vec<usize>,
-    force: bool,
+    mode: Terminal,
 ) -> (usize, Option<Book>, Vec<usize>) {
     let Some((book, h)) = Book::candidate(input, objects) else {
         return (previous.1, None, sizes);
@@ -66,10 +72,17 @@ fn compose<C: Code>(
     let bits = width(objects);
     let max_depth = bits.saturating_sub(7);
     let v = Bits::stream_bytes;
-    let flat = v(input.len()) * (bits as u128) + v(h) + 16;
+    let force = matches!(mode, Terminal::Project);
+    let singletons = matches!(mode, Terminal::Singleton);
+    let mut flat = v(input.len()) * (bits as u128) + v(h) + 16;
+    if singletons && starts.ones() == input.len() {
+        // A zero-level projection replaces all n packet starts by
+        // one extra word for its (empty) high projection.
+        flat = flat - v(input.len()) + 8;
+    }
     if max_depth > 0 {
         let (nodes, right) = ternary::profile_by(input, starts, bits, |x| book.encode(x));
-        let (cost, d) = prefix_price(&nodes, &right, Some(max_depth));
+        let (cost, d) = prefix_price(&nodes, &right, Some(max_depth), singletons);
         // The mixed image has its own magic in place of the projection
         // magic. One extra word records the chosen residue interval.
         let mixed = cost - v(input.len()) + v(h) + 8;
@@ -212,21 +225,20 @@ impl Bands {
             _ => (0, bits),
         };
         let (depth, clip, sizes) = match policy {
-            Orientation::Terminal(mode @ (Terminal::Compose | Terminal::Project)) => compose(
-                &input,
-                &starts,
-                objects,
-                (alternative, depth),
-                sizes,
-                matches!(mode, Terminal::Project),
-            ),
+            Orientation::Terminal(
+                mode @ (Terminal::Compose | Terminal::Project | Terminal::Singleton),
+            ) => compose(&input, &starts, objects, (alternative, depth), sizes, mode),
             Orientation::Terminal(mode) => match Book::select(&input, objects, alternative, mode) {
                 Some(book) => (0, Some(book), sizes),
                 None => (depth, None, sizes),
             },
             _ => (depth, None, sizes),
         };
+        let singleton = matches!(policy, Orientation::Terminal(Terminal::Singleton))
+            && clip.is_some()
+            && sizes[bits - depth] == n;
         let shape = match (clip.is_some(), depth != 0) {
+            (true, _) if singleton => StreamKind::Singleton,
             (true, true) => StreamKind::Composed,
             (true, false) => StreamKind::Clipped,
             (false, true) => StreamKind::Projected,
@@ -234,7 +246,20 @@ impl Bands {
         };
         (shape, move || {
             if depth == 0 {
-                return if let Some(book) = clip {
+                return if singleton {
+                    let implicit = Bits::starts(0, std::iter::empty());
+                    let body = Self::assemble_clip(input, implicit, objects, clip.unwrap());
+                    Self::compose(
+                        Tree {
+                            rows,
+                            edges: n,
+                            suffix: bits,
+                            levels: vec![],
+                            clip: None,
+                        },
+                        body,
+                    )
+                } else if let Some(book) = clip {
                     Self::assemble_clip(input, starts, objects, book)
                 } else {
                     Self::assemble(input, starts, bits, 0, true)
@@ -278,6 +303,10 @@ impl Bands {
             };
             if let Some(book) = clip {
                 let local = book.local(suffix).unwrap();
+                if singleton {
+                    assert_eq!(split.starts.ones(), n);
+                    split.starts = Bits::starts(0, std::iter::empty());
+                }
                 let body =
                     Self::assembled_digits(split.values, split.starts, local.capacity(), local);
                 return Self::compose(tree, body);

@@ -40,6 +40,7 @@ pub struct Receipt {
     pub alphabet: [usize; 3],
     pub projected: bool,
     pub clipped: bool,
+    pub singleton: bool,
     pub size: Size,
     pub inventory: Option<InventoryCost>,
 }
@@ -262,13 +263,18 @@ impl Rows {
             distinct: n,
             groups: m,
             alphabet,
+            singleton: shape == super::bands::StreamKind::Singleton,
             projected: matches!(
                 shape,
-                super::bands::StreamKind::Projected | super::bands::StreamKind::Composed
+                super::bands::StreamKind::Projected
+                    | super::bands::StreamKind::Composed
+                    | super::bands::StreamKind::Singleton
             ),
             clipped: matches!(
                 shape,
-                super::bands::StreamKind::Clipped | super::bands::StreamKind::Composed
+                super::bands::StreamKind::Clipped
+                    | super::bands::StreamKind::Composed
+                    | super::bands::StreamKind::Singleton
             ),
             size: writer.finish()?,
             inventory: plan.cost,
