@@ -98,6 +98,28 @@ builds, faults and block counts. Two mirrored starts permit no precise
 population tail estimate. A fast microbenchmark alone cannot justify
 changing a default.
 
+## Frozen implementation
+
+Use the [measurement commit](https://github.com/odysa/triplelight/tree/19a82bab155ec1dbbf70749f7cddd524b17f7b8f)
+for the candidate binary and drivers. It predates the independent
+changes to the reachability command on the integration branch.
+They share a release binary and the service under test here never
+invokes that command. The [plan](../../../results/unified-recovery-01/protocol.json)
+has SHA-256 `37e61cf7b996958b275c5008b2647937021fe06a8a030a48bc182ad02d5ff6cb`.
+The reference binary must match
+`2d4b759c2ebb4cd8ec99d1887452657f07819709493891c6859e350872540cba`.
+The 2,400,000,000-byte SPO input must match
+`722baf6b505e0d254ddd8a7bb37527e0cc46cc83adea6928734679b9511b381c`.
+To verify registration without the data, change into the trial
+directory on either revision and run the following.
+
+```sh
+python3 -B -c 'from rescue_plan import design
+import json
+print(json.dumps(design(), sort_keys=True, separators=(",",":")))' |
+  cmp - ../../../results/unified-recovery-01/protocol.json
+```
+
 ## Reproduction
 
 Use the full retained primary study root as `ARCHIVE` and its release

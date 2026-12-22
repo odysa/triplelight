@@ -68,6 +68,7 @@ jobs:
           export REFERENCE_SCANS="$CARGO_TARGET_DIR/debug/reference-scans"
           python3 -B -m unittest discover -s trial -p 'test_matrix.py'
           python3 -B -m unittest discover -s trial -p 'test_scale*.py'
+          (cd trial && python3 -B -c 'from rescue_plan import design; import json; print(json.dumps(design(), sort_keys=True, separators=(",",":")))' | cmp - ../../../results/unified-recovery-01/protocol.json)
           python3 -B -m unittest discover -s trial -p 'test_field.py'
           python3 -W error -B -m unittest discover -s trial -p 'test_*flow*.py'
           bash -n ../../results/unified-scale-01/wd2-field-vm
