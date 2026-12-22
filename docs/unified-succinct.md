@@ -8088,3 +8088,181 @@ python3 -B fit_check.py --data "$DATA" --output "$EMPTY" \
 python3 -B fit_check.py --data "$DATA"
 python3 -B -m unittest test_fit_check test_remaining_check test_callback_check
 ```
+
+## A91. A streaming inverse for a bound predicate and object
+
+A small number of very long reverse lists can dominate a
+workload whose other probes are cheap. For a fixed `(p,o)`
+the inverse in this section emits equal-length *logical*
+answers despite the different lengths of the two physical
+matrices. It stores no additional bits in the image.
+
+The component techniques have prior art.
+[HDT's technical specification](https://www.rdfhdt.org/technical-specification/)
+uses bit sequences for adjacency boundaries.
+[The Ring](https://aidanhogan.com/docs/wco-ring.pdf)
+uses succinct sequences to navigate RDF permutations.
+[Bit-parallel wavelet tree construction](https://www.kurpicz.org/assets/publications/dcc_2023.pdf)
+and [selection pushdown in column stores](https://www.microsoft.com/en-us/research/wp-content/uploads/2023/06/parquet-select-sigmod23.pdf)
+use word-level routing and compact selections in related
+settings. Earlier sections here already cover materialized
+reverse membership and a recursive projection of one label.
+The candidate contribution worth testing is the composition
+below, with a bounded, resumable transfer through two owner
+boundaries and a charged switch. No priority claim is made.
+
+```text
+scalar   one terminal y -> invert O -> edge -> owner
+                         -> invert P -> SP group -> owner -> subject
+
+flow     P path across SP groups -> allowed group bits ----+
+                                                           |
+         O path within P edges -> delimiters -> PS flags   |
+                                   -> 127-bit queue -------+
+                                   -> deposit into SP positions
+                                   -> delimiters -> subject flags
+                                   -> ascending set bits -> callback
+```
+
+**Correctness.** Let `X` mark SP groups with predicate
+`p` in the requested subject interval. Stable routing in the
+first matrix means the selected groups are contiguous when
+viewed in PS order. Expand those PS cuts into edges. The
+second matrix produces one acceptance bit per edge for `o`.
+A selected path at any level pushes an eligible parent word
+to its child in increasing rank order. Returning the next
+`popcount(word)` child flags to those positions is the exact
+inverse by induction on height. This applies to both the
+low-bit-first predicate matrix and high-bit-first object
+matrix, including shifted predicate planes.
+
+For a complete sequence of groups, let `D` be the bitmap of
+last positions and `H` the accepted positions. If each group
+has at most one hit, a subtraction `D − H` clears the end
+bit of exactly each hit group. The borrow ends there, even
+when the group crosses many machine words. Extracting
+`D & ~(D − H)` at the delimiters gives its owner flags.
+Distinct triples supply the required uniqueness for a fixed
+`(s,p)`. Take one PS flag per set bit of `X` and deposit them
+in SP order. At most one SP group of a subject has the fixed
+predicate, so the same subtraction applies again. The final
+set bits are the requested distinct S values in order.
+Boolean transfer alone cannot express a projection that
+keeps several objects of one group.
+
+A parent request needs at most 64 PS flags. Refill only
+when fewer are available. An edge word contributes at most
+64 flags, so a queue of 127 bits suffices regardless of
+degree. A long row can force many zero-output refills.
+The measured type on this 64-bit build is 1,712 B, including
+the fixed path arrays. This excludes compiler stack frames,
+the benchmark tape and opener. No heap-backed hit vector or
+intermediate permutation is allocated by this access method.
+The meter charges one buffered position per enqueued flag
+plus initialized path and delimiter cursors.
+
+**Payment.** The control uses a fresh scalar inverse per
+ordinal, retaining any dense-interval certificates.
+`TL_SUCCINCT_REVERSE_PIPE=carry` reuses the previous
+per-level selectors and owner cursors. `pull` projects
+immediately. `paid` and `quarter` retain the dense path and
+use the following rule on direct scalar lists. All settings
+are optional. The absent setting is `off`.
+
+Let `R` be cumulative reads inside the ordinary endpoint
+probe. Exclude lookups and any reads performed by the
+callback. Set `β` to one or four. Only after `R ≥ β·16384`
+and a successful continuing callback may a demand open
+one stream for the suffix starting at the next subject.
+The first result is always priced as an ordinary endpoint.
+For graphs of at most `2^32−1` edges, each of at most 64
+planes needs at most two ranks of nine words each and
+one initial word. Four packed selects need at most 36
+words each and two delimiter cursors need at most one
+initial word apiece. Their combined opening cost `L` is
+less than 16 KiB. For a plane interval `[a,b)` exactly
+
+```text
+ceil(b/64) − ceil(a/64)
+```
+
+future words remain after seeding a non-aligned first
+word. The sum over the two paths and actual delimiters,
+multiplied by eight and increased by `L`, is the complete
+price `Q`. No residual charge is assigned to implicit
+delimiters. The scalar probe continues until `R ≥ βQ`.
+Its post-open prefix is discarded on the compressed stream
+and every replayed word is counted. An external stop always
+wins. If the stream remains dormant it paid only `L`.
+
+For a fixed stop, all term output and boundary charges
+are identical. The retained probe reads are an exact prefix
+of the original direct reader. Thus for original immutable
+bill `F`, extra work is at most `R/β ≤ F/β` and the
+combined bill is at most `(1 + 1/β)F`. This does not
+bound processor time or compare against the separate
+cursor control. One counterexample to eager projection
+has 65,537 distinct subjects and one predicate. Only
+the last subject has the requested object. The scalar
+reader needs 80 B and unguarded projection needs 8,200 B.
+
+**Evidence.** Source `914f85c42092ab02fde31918dde2fa9b4dc9aa9f`.
+The 2,140 visits in `results/pipe-a91` include both builder
+recipes and each fallback. The first attempt used the
+projected A82 streaming image for all nine graphs. All
+1,070 visits followed the unchanged path because the A91
+reader supports only flat object matrices. We then ran a
+separate flat build on the same input. Both recipes include
+ordinary ranks and an independently selected folded-P
+plus compact-rank arm. Every reference is the complete,
+strictly ascending subject tape formed from the input.
+The sink is the only component told the stop. An additional
+ordinary public `Index::visit` checks every baseline bill.
+
+The generated 250,000-row distributed input fixes one
+predicate at 19,097 edges and one of its object postings
+at 7,438 rows. Only these two fractions approximate the
+large diagnostic. It is a generated control with different
+degrees and IDs. The other controls change concentration,
+support size and degree. Here are nominal bytes for the
+complete first posting with ordinary ranks.
+
+| Input | Original | Carry | Pull | Paid | Quarter |
+|---|---:|---:|---:|---:|---:|
+| Ontology | 480,312 | 80,640 | 99,496 | 150,896 | 273,568 |
+| Citations | 3,379,920 | 327,936 | 342,344 | 482,968 | 894,816 |
+| Distributed | 17,587,896 | 535,248 | 535,840 | 655,728 | 1,009,448 |
+| Dispersed | 346,632 | 244,440 | 124,928 | 222,112 | 348,000 |
+| Rare | 2,688 | 2,944 | 106,600 | 2,688 | 2,688 |
+
+The two real inputs give 112 flat comparison points.
+Eager pull uses fewer bytes than carry at 51 points,
+yet loses on both most-frequent complete plain lists.
+Its worst real case rises from 1,984 to 128,344 B for
+one citation hit. The paid and quarter rules limit their
+largest observed increases to 12.14% and 1.06% respectively.
+Carry often wins on total bytes. These one-thread checks
+measure structural counters only. No speed result or
+billion-scale extrapolation is implied.
+
+Run from `bench/vldb/unified/succinct` with the A82
+stream worker and the following workers built from A91.
+The reverse worker accepts the image path, distinct edge
+count, grant in bytes, object, predicate, hit count,
+increasing stops ending at that count, then `proof` or
+`measure`. Standard input is the complete u64 little-endian
+subject tape. Budget at least the exact image length,
+eight bytes per expected answer, and two MiB. The reader
+checks the grant before allocating the image or the tape.
+Two positive and 18 malformed or over-budget smoke cases,
+254 default and five forced 141-test suites passed.
+
+```sh
+rustc +1.100.0 --edition=2021 -O -Dwarnings -Ccodegen-units=1 main.rs -o "$OUT/main-a91"
+rustc +1.100.0 --edition=2021 -O -Dwarnings -Ccodegen-units=1 \
+  --cfg 'feature="reverse_trace"' reverse_pipe.rs -o "$OUT/pipe-a91"
+python3 -B pipe_check.py --data "$DATA" --output "$EMPTY" \
+  --stream "$OUT/stream-a82" --flat "$OUT/main-a91" --driver "$OUT/pipe-a91"
+python3 -B pipe_check.py --data "$DATA"
+python3 -B -m unittest test_pipe_check
+```
