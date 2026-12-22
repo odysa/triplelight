@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from statistics import geometric_mean, median
 
-from . import delivery, pareto, quantile_bounds, quantile_joint, rescore, rescore_full
+from . import delivery, pareto, quantile_bounds, quantile_joint, rescore, rescore_full, scale_table
 from .example import cache_plot
 
 
@@ -323,7 +323,9 @@ def check():
             "outside clock bounds")
     require("\n".join("| " + " | ".join(row) + " |" for row in peers()) in note,
             "historical controls")
-    tables = (pareto.table, packed, labels, outcomes, clocks, traversals, layouts, projections)
+    require("\n".join("| " + " | ".join(row) + " |" for row in layouts()) in note,
+            "expanded YAGO controls")
+    tables = (pareto.table, packed, labels, outcomes, clocks, traversals, scale_table.table, projections)
     for number, source in enumerate(tables, 1):
         _, caption, tail = text.partition(f"**Table {number}.")
         require(caption and caption not in tail, f"table {number} caption")

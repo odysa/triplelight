@@ -69,6 +69,43 @@ def calibrated(data):
     return coverage(data)
 
 
+def paths(packet):
+    """Keep the higher-heap path diagnostic separate and reconcile every prior overlap."""
+    data = packet["cumulative"]
+    tiers = (("primary", 230, 23), ("repeat", 69, 1), ("secondary", 85, 0))
+    inputs = data["agreement"]["exact_inputs"]
+    require(inputs["extended"] == 2 and inputs["calibrated"] == 44 and inputs["subject"] == 1148,
+            "different direct evidence")
+    require(set(packet["stages"]) == {k for k, _, _ in tiers}, "different path cohort")
+    parent = "ec0932700d1a1cbc6d8ce6d5407b5fbc51f165656b3fbd60b256b1c9e6d79862"
+    lower = 1139
+    for name, size, controls in tiers:
+        status = packet["stages"][name]
+        source = data["evidence"]["path_"+name]
+        receipt = source["receipt"]
+        require(source["parent"] == parent and source["examined"] == size == inputs["path_"+name],
+                "different path stage or overlap")
+        require(receipt["diagnostic"] is True and receipt["controls"] == controls
+                and receipt["failed_heap_credit"] == 0, "incorrect path calibration")
+        require(receipt["capture"] ==
+                "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5", "path capture")
+        prior = source["prior"]
+        upper = status["corpus"]["independent_excluded"]
+        require(sum(prior.values()) == size and 0 <= upper-lower <= prior["unknown"],
+                "double-counted paths")
+        lower, parent = upper, status["summary"]
+    require(status["corpus"] == data["corpus"] and status["delivery"] == data["delivery"]["all"],
+            "inconsistent cumulative thresholds")
+    refusals = {k: run["statuses"]["memory_limit"] for k, run in data["attempts"].items()
+                if k.endswith("-meeting")}
+    require(status["refusals"] == refusals, "changed memory cohorts")
+    full = status["delivery"]
+    exact, bound = full["exact"], full["threshold"]
+    require(exact["checked"] + bound["checked"] + full["unresolved"] == 2658 and
+            exact["row_cap"] + bound["row_cap"] == lower, "changed threshold accounting")
+    return coverage(data)
+
+
 def products():
     reference = load("optional-hdt/products.json")
     report = load("optional-hdt/report.json")
@@ -88,7 +125,7 @@ def products():
 
 def rows():
     products()
-    return calibrated(load("wd-output-limits/calibrated.json"))
+    return paths(load("wd-output-limits/paths-extended.json"))
 
 
 def description():

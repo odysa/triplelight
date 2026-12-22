@@ -7,13 +7,20 @@ paragraphs, formulas, examples and quantitative tables together.
 substitutes vector drawings for the two Mermaid figures, the
 [measured Pareto frontiers](../attribution.md), the
 [two-pass query comparison](../example/README.md) and the
-[delivery limits](../output_limits/calibrated.md). Edit captions
+[delivery limits](../output_limits/path-union.md). Edit captions
 in the manuscript. If a diagram changes, revise its TikZ rendering as
 well. The bibliography uses the source URL in the comment immediately
 before each entry as its key.
 
 The layout uses the [official PVLDB Volume 20 files](https://github.com/vldbproceedings/VLDB-Template/tree/39c95f5c6fcbe652a83be24e4eff8f2134cd3fbc)
 without modifications. Keep a separate checkout of this revision.
+The delivery bars use the post hoc 1,280 MiB diagnostic on the
+calibrated direct cohort. Keep its path measurements separate from
+the historical worker attempts. The earlier 768 MiB counter failed
+and contributes no new lengths. The verified cumulative packet is
+`bench/results/wd-output-limits/paths-extended.json` with digest
+`204baca3d01e5285556e4ef908f1873e91c40bff761a5b535865785b35b87444`.
+
 The preparation step checks the three file digests and
 [all eight tables](../evidence.py), the five layout points,
 eight weighted-query rows and two delivery cohorts before typesetting. It includes
@@ -30,7 +37,7 @@ run the following with `PVLDB_TEMPLATE` pointing to that checkout.
 python3 -B -m docs.vldb.example.check
 python3 -B -m docs.vldb.example.aliases
 python3 -B -m unittest docs.vldb.example.test_integrated docs.vldb.example.test_cache
-python3 -B -m unittest docs.vldb.test_pareto docs.vldb.test_delivery
+python3 -B -m unittest docs.vldb.test_pareto docs.vldb.test_delivery docs.vldb.test_scale_table
 python3 -B -m docs.vldb.chasing
 python3 -B -m docs.vldb.sweep
 python3 -B -m docs.vldb.navigation
@@ -77,7 +84,11 @@ before submission.
 
 The [component audit](../role-components.md) compares actual files
 to startup, construction and query receipts. Table 7 checks the
-[YAGO ID kernels](../attribution.md#table-7-and-the-six-order-readers).
+[systematic projection](../attribution.md#systematic-projection-and-the-six-order-readers).
+The [reader](../scale_table.py) rebuilds the two Pareto sets from
+the 22 starts. Run the independent archived replay first, as
+documented in the [scale experiment](../../../bench/results/unified-scale-01/README.md).
+The separate YAGO ID table remains checked in the attribution note.
 Table 8 reads four
 event ledgers and checks the exact minimum for each search. The
 [retirement measurements](../role-retirement.md) compare full
