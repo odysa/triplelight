@@ -108,6 +108,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("dynamic") => Some(Guard::Dynamic),
         Some("finger") => Some(Guard::Finger),
         Some("small") => Some(Guard::Small),
+        Some("implicit") => Some(Guard::Implicit),
         _ => return Err(invalid("unknown direct guard")),
     };
     let now = Instant::now();
@@ -177,15 +178,25 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
             }
             if matches!(
                 guard,
-                Some(Guard::Mask | Guard::Leaders | Guard::Dynamic | Guard::Finger | Guard::Small)
+                Some(
+                    Guard::Mask
+                        | Guard::Leaders
+                        | Guard::Dynamic
+                        | Guard::Finger
+                        | Guard::Small
+                        | Guard::Implicit
+                )
             ) {
                 let s = &counters.selection;
                 out["rank_mask"] = json!({"wide":s.wide, "aliases":s.aliases});
-                if guard == Some(Guard::Small) {
+                if matches!(guard, Some(Guard::Small | Guard::Implicit)) {
                     out["rank_mask"]["largest_axis"] = json!(s.largest_axis);
                     out["rank_mask"]["aligned"] = json!(s.aligned());
                 }
-                if matches!(guard, Some(Guard::Dynamic | Guard::Finger | Guard::Small)) {
+                if matches!(
+                    guard,
+                    Some(Guard::Dynamic | Guard::Finger | Guard::Small | Guard::Implicit)
+                ) {
                     let a = &s.lookup;
                     out["lookup"] = json!({
                         "setup_comparisons":a.setup_comparisons,"setup_moves":a.setup_moves,
@@ -207,6 +218,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         | Guard::Dynamic
                         | Guard::Finger
                         | Guard::Small
+                        | Guard::Implicit
                 )
             ) {
                 let f = &counters.selection.fold;

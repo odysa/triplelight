@@ -23,6 +23,7 @@ pub enum Guard {
     Dynamic,
     Finger,
     Small,
+    Implicit,
 }
 
 /// Diagnostics for demand filtering and final suffix aggregation. The
@@ -102,6 +103,8 @@ impl Selection {
     }
 }
 
+mod implicit;
+pub(super) use implicit::{Implicit, Lanes};
 mod window;
 use window::{Lookup, Window};
 

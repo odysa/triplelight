@@ -3,7 +3,7 @@
 //! diagonal masses, then enumerate the outer product in first-use order.
 use super::{axis::Factor, search::Searches, Budget, Failure, Key, Navigator, Schedule, Stats};
 use super::{
-    guard::{Horizon, Mask},
+    guard::{Horizon, Implicit, Lanes, Mask},
     Guard, Projection, Reuse, Support,
 };
 use std::collections::HashMap;
@@ -180,10 +180,44 @@ impl<const J: bool> Navigator<'_, J> {
                 Some(Guard::Mask) if fits => {
                     plan.evaluate::<J, Mask<false>>(&demand, self, p, schedule, &mut budget, stats)
                 }
-                Some(Guard::Leaders | Guard::Dynamic | Guard::Finger | Guard::Small) if fits => {
+                Some(
+                    Guard::Leaders
+                    | Guard::Dynamic
+                    | Guard::Finger
+                    | Guard::Small
+                    | Guard::Implicit,
+                ) if fits => {
                     if self.guard != Some(Guard::Leaders) {
                         stats.selection.lookup.prepare(&mut demand.left);
                         stats.selection.lookup.prepare(&mut demand.right);
+                    }
+                    if self.guard == Some(Guard::Implicit) {
+                        return match width {
+                            0..=32 => plan.evaluate::<J, Implicit<u32>>(
+                                &demand,
+                                self,
+                                p,
+                                schedule,
+                                &mut budget,
+                                stats,
+                            ),
+                            33..=64 => plan.evaluate::<J, Implicit<u64>>(
+                                &demand,
+                                self,
+                                p,
+                                schedule,
+                                &mut budget,
+                                stats,
+                            ),
+                            _ => plan.evaluate::<J, Implicit<Lanes>>(
+                                &demand,
+                                self,
+                                p,
+                                schedule,
+                                &mut budget,
+                                stats,
+                            ),
+                        };
                     }
                     if self.guard == Some(Guard::Small) && width <= u16::BITS as usize {
                         return plan.evaluate::<J, Mask<true, u16>>(
@@ -204,7 +238,8 @@ impl<const J: bool> Navigator<'_, J> {
                     | Guard::Leaders
                     | Guard::Dynamic
                     | Guard::Finger
-                    | Guard::Small,
+                    | Guard::Small
+                    | Guard::Implicit,
                 ) => {
                     stats.selection.wide = matches!(
                         self.guard,
@@ -214,6 +249,7 @@ impl<const J: bool> Navigator<'_, J> {
                                 | Guard::Dynamic
                                 | Guard::Finger
                                 | Guard::Small
+                                | Guard::Implicit
                         )
                     );
                     plan.evaluate::<J, Horizon<true>>(
