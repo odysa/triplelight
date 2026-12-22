@@ -1,0 +1,50 @@
+{
+  "control_sha256": "b70e1f091861566035e3f895c75e615a3cc7d766688f25d685bd2cbe4318dd42",
+  "controls": {
+    "clipped": 705027352,
+    "dense": 755458874,
+    "first_key": 734649184
+  },
+  "inputs": "d848baef867eff9bdb2ca5b05db067c8bb5a966f107085273dbc80367ff50954",
+  "ordinary": {
+    "forced_below": 29715726,
+    "long": 332100076,
+    "requests": 1248,
+    "shapes": 2118,
+    "short": 447110756,
+    "short_fixed": 297150574,
+    "short_floor": 293928086
+  },
+  "prices": {
+    "dynamic_only": {
+      "fixed_short": 703552252,
+      "floor": 688822558,
+      "floor_gap": -16204794,
+      "individual": 394894472,
+      "individual_forced": 32785682,
+      "one_tree": 406401678,
+      "one_tree_forced": 35647112,
+      "tree_gap": -1475100
+    },
+    "guard": {
+      "fixed_short": 731460464,
+      "floor": 719248486,
+      "floor_gap": 14221134,
+      "individual": 425320400,
+      "individual_forced": 63211610,
+      "one_tree": 434309890,
+      "one_tree_forced": 63543936,
+      "tree_gap": 26433112
+    },
+    "relax_below": {
+      "fixed_short": 703541758,
+      "floor": 688718366,
+      "floor_gap": -16308986,
+      "individual": 394790280,
+      "individual_forced": 32736350,
+      "one_tree": 406391184,
+      "one_tree_forced": 35645102,
+      "tree_gap": -1485594
+    }
+  }
+}
