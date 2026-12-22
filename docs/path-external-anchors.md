@@ -5,7 +5,7 @@ an IRI absent from the dataset. A whole-graph dictionary hit cannot
 decide this question. Use membership among subjects or objects of the
 **active graph**.
 
-The algebra follows [SPARQL 1.1 `18.4](https://www.w3.org/TR/sparql11-query/#propertyPathPatterns),
+The algebra follows [SPARQL 1.1 section 18.4](https://www.w3.org/TR/sparql11-query/#propertyPathPatterns),
 in particular [sequence](https://www.w3.org/TR/sparql11-query/#defn_evalPP_seq),
 [alternative](https://www.w3.org/TR/sparql11-query/#defn_evalPP_alt)
 and the initial application of a positive repetition.

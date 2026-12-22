@@ -45,7 +45,7 @@ text are intentionally excluded from public numeric receipts.
 
 ## Semantics and reference construction
 
-Use [SPARQL 1.1 `18.4](https://www.w3.org/TR/sparql11-query/#propertyPathPatterns)
+Use [SPARQL 1.1 section 18.4](https://www.w3.org/TR/sparql11-query/#propertyPathPatterns)
 and [the algebra definitions](https://www.w3.org/TR/sparql11-query/#sparqlAlgebra),
 including the [sequence translation correction](https://www.w3.org/2013/sparql-errata).
 For a relation expression $P$, let $M_P(a,b)$ be the number of solutions
