@@ -106,3 +106,54 @@ class ResidualTests(unittest.TestCase):
         for mode,factor,cap in (("fixed",0,7),("fixed",3,4),("auto",4,5),("online",0,0)):
             with self.assertRaises(ValueError):
                 residual_panel.checked(mode,factor,cap)
+
+
+    def test_precomputed_schedule_and_all_pairs(self):
+        from collections import Counter
+        from pathlib import Path
+        import axis_panel
+        evidence=Path(__file__).resolve().parent/"evidence"
+        specs=[
+            ("auto","auto",256,0,"mixture ontology citations disjoint shared dense ragged skew many capacity distant boundary unbroken punctured scattered last"),
+            ("monge","monge",256,0,"ontology citations shared skew punctured scattered"),
+            ("online","online",256,0,"ontology citations shared skew punctured scattered"),
+            ("rolling","rolling",256,0,"ontology citations shared skew punctured scattered"),
+            ("fixed","fixed",256,16,"ontology citations shared skew unbroken punctured scattered last"),
+            ("small","fixed",8,4,"extreme boundary last"),
+            ("large","fixed",512,8,"unbroken punctured dense"),
+        ]
+        counts=Counter()
+        sources={}
+        for label,mode,cap,factor,names in specs:
+            for name in names.split():
+                path=evidence/f"residual-{name}-{label}-v61.jsonl.gz"
+                head,build,*_=axis_panel.records(path)
+                self.assertEqual((head["revision"],head["binary"]),("cc9b9df5ad4a98826e2c7d8618ec18f8d8e3fdc4","1e25c586971f0af180f42278f5b54c22c3b3adae95d8e9a7e236326f928f4246"))
+                self.assertEqual((head["case"],head["mode"],head["cap"],head["factor"]),
+                                 (name,mode,cap,factor))
+                self.assertEqual(sources.setdefault(name,head["data"][name]),head["data"][name])
+                rows={(r["order"],r["arm"]):r["counters"] for r in residual_panel.replay(path)}
+                self.assertEqual(len(rows),36)
+                counts["cases"]+=1
+                counts["reads"]+=72
+                for i in range(6):
+                    counts["orders"]+=1
+                    old,raw,box,upper,slack,shift=[rows[i,p] for p in model.PLANS]
+                    self.assertEqual(old["file_read_bytes"],build["length"])
+                    self.assertEqual(old["reopened"],0)
+                    self.assertLess(raw["peak_queue_bytes"],old["peak_queue_bytes"])
+                    for field in ("hold_writes","hold_peak_payload","peak_queue_bytes"):
+                        self.assertLessEqual(slack[field],upper[field])
+                        self.assertLessEqual(upper[field],box[field])
+                        self.assertLessEqual(box[field],raw[field])
+                        self.assertLessEqual(slack[field],shift[field])
+                        self.assertLessEqual(shift[field],raw[field])
+                    counts["blocked"]+=int(bool(old["staged"]))
+                    counts["reduce"]+=int(slack["peak_queue_bytes"]<raw["peak_queue_bytes"])
+                    counts["half"]+=int(2*slack["peak_queue_bytes"]<=old["peak_queue_bytes"])
+                    counts["late"]+=int(upper["hold_writes"]<box["hold_writes"])
+                    counts["subtract"]+=int(slack["hold_writes"]<upper["hold_writes"])
+                    counts["pads"]+=int(shift["hold_writes"]>slack["hold_writes"])
+                    counts["implied"]+=int(bool(slack["hold_widths"][0]))
+                    counts["fallback"]+=int(bool(slack["hold_overflow"]))
+        self.assertEqual(counts,{"cases":48,"reads":3456,"orders":288,"blocked":276,"reduce":246,"half":200,"late":88,"subtract":111,"pads":142,"implied":42,"fallback":47})
