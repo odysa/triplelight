@@ -245,7 +245,7 @@ fn packed_subjects_pay_for_the_exact_missing_owner_then_resume() {
     let index = build(&rows, Orientation::Rows);
     let mut w = Work::default();
     let mut cost = Cost::default();
-    let quote = Quote::new(&index, true, &mut w).unwrap();
+    let quote = Quote::new(&index, true, false, &mut w).unwrap();
     let (stage, live) = quote.slots(&index);
     let packed = Packed::new(&index, quote, &mut cost, &mut w).unwrap();
     assert_eq!(stage * 4, live * 4 + cost.bound as usize);
@@ -259,6 +259,24 @@ fn packed_subjects_pay_for_the_exact_missing_owner_then_resume() {
     assert_eq!(cost.packed.fallback, 63);
     assert_eq!(cost.packed.anchors, 8192);
     assert!(cost.packed.reads > 0 && w.read_bytes - before == cost.packed.reads);
+    let slab = Quote::new(&index, true, true, &mut w).unwrap();
+    let (slab_stage, slab_live) = slab.slots(&index);
+    assert!(slab_stage < stage && slab_live < live);
+    let mut ledger = Cost::default();
+    let exact = Packed::new(&index, slab, &mut ledger, &mut w).unwrap();
+    let before = w.read_bytes;
+    for (i, &[s, p, o]) in rows.iter().enumerate().rev() {
+        assert_eq!(
+            exact.resolve(&index, i as u32, o as u32, &mut ledger, &mut w),
+            [s as u32, p as u32, o as u32]
+        );
+    }
+    assert_eq!(ledger.packed.fallback, 0);
+    assert_eq!(w.read_bytes, before);
+    assert_eq!(
+        ledger.packed.stores + cost.packed.samples,
+        cost.packed.stores + ledger.packed.samples
+    );
 }
 
 #[test]
@@ -303,7 +321,7 @@ fn shared_x_splits_price_each_occupied_prefix_once_and_fill_numeric_bins() {
             for leaves in [false, true] {
                 let mut cost = Cost::default();
                 let mut w = Work::default();
-                let plan = Quote::new(&index, leaves, &mut w).unwrap();
+                let plan = Quote::new(&index, leaves, false, &mut w).unwrap();
                 let charge = plan.slots(&index);
                 let census = w.read_bytes;
                 assert_eq!((w.buffered, w.sorted, w.decoded), (0, 0, 0));

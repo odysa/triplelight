@@ -116,3 +116,76 @@ fn maximum_group_count_keeps_word_and_sample_offsets_representable() {
     }
     assert_eq!(size_of::<Bin>(), 24);
 }
+
+#[test]
+fn the_two_slab_axes_cost_less_than_the_rank_samples() {
+    for count in (1..=8192).chain([65535, 65536, 65537, u32::MAX as usize / 3]) {
+        for high in [1, count, 2 * count - 1] {
+            assert!(Slab::count(count, high) < count.div_ceil(STEP));
+        }
+    }
+}
+
+#[test]
+fn slabs_skip_arbitrarily_long_gaps_and_verify_every_target_in_reverse() {
+    for g in [
+        1, 2, 63, 64, 65, 127, 128, 129, 255, 256, 257, 509, 511, 512, 513, 1024, 32769,
+    ] {
+        for gap in [
+            0,
+            1,
+            16,
+            63,
+            64,
+            255,
+            256,
+            257,
+            2 * g - 1,
+            3 * g,
+            32 * g,
+            u32::MAX as usize - g,
+        ] {
+            let mut shape = Shape {
+                slab: Some(g + gap),
+                ..Shape::default()
+            };
+            let mut bins = Vec::new();
+            for p in 0..4 {
+                bins.push(shape.assign(g + gap, (1 + p * g)..(1 + p * g + g)));
+            }
+            let mut data = Data::new(&shape);
+            let mut price = PackedWork::default();
+            let subject = |p: usize, i: usize| {
+                let delta = match p {
+                    0 => {
+                        if i <= g / 2 {
+                            0
+                        } else {
+                            gap
+                        }
+                    }
+                    1 => gap,
+                    2 => 0,
+                    _ => gap * i / g,
+                };
+                (i + delta) as u32
+            };
+            for p in [2, 0, 3, 1] {
+                for i in 0..g {
+                    assert!(data.put(bins[p], 1 + p * g + i, subject(p, i), &mut price));
+                }
+            }
+            for (p, &bin) in bins.iter().enumerate() {
+                for i in (0..g).rev() {
+                    let before = (price.anchors, price.upper);
+                    assert_eq!(
+                        data.get(bin, 1 + p * g + i, &mut price),
+                        Some(subject(p, i))
+                    );
+                    assert!(price.anchors - before.0 <= 27);
+                    assert!(price.upper - before.1 <= 4);
+                }
+            }
+        }
+    }
+}

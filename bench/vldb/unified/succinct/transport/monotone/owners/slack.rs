@@ -4,8 +4,10 @@
 use super::super::super::super::bits::scatter;
 use super::{masks, pages, Cost, Monotone, PackedWork, Predicates, Relation, Span, Work};
 use std::mem::size_of;
+mod slab;
 #[cfg(test)]
 mod tests;
+use slab::Slab;
 
 const NONE: u32 = u32::MAX;
 const STEP: usize = 64;
@@ -13,6 +15,7 @@ const SCAN: usize = 8;
 
 #[derive(Default, PartialEq, Eq)]
 struct Shape {
+    slab: Option<usize>,
     words: usize,
     anchors: usize,
 }
@@ -44,7 +47,11 @@ impl Shape {
         } else {
             let start = self.anchors;
             self.words += (g + (gap >> shift)).div_ceil(64);
-            self.anchors += g.div_ceil(STEP);
+            self.anchors += if self.slab.is_some() {
+                Slab::count(g, gap >> shift)
+            } else {
+                g.div_ceil(STEP)
+            };
             start as u32
         };
         Bin {
@@ -67,6 +74,7 @@ impl Shape {
 }
 
 struct Data {
+    slab: Option<Slab>,
     words: Vec<u64>,
     samples: Vec<u32>,
 }
@@ -74,6 +82,7 @@ struct Data {
 impl Data {
     fn new(shape: &Shape) -> Self {
         Self {
+            slab: shape.slab.map(Slab::new),
             words: vec![0; shape.words],
             samples: vec![0; shape.anchors],
         }
@@ -104,7 +113,9 @@ impl Data {
             let position = rank + (gap as usize >> d);
             self.words[bin.high as usize + position / 64] |= 1 << (position % 64);
             price.stores += 1;
-            if rank.is_multiple_of(STEP) {
+            if let Some(slab) = &mut self.slab {
+                slab.record(bin, rank, position, &mut self.samples, price);
+            } else if rank.is_multiple_of(STEP) {
                 self.samples[bin.sample as usize + rank / STEP] = position as u32;
                 price.stores += 1;
             }
@@ -117,14 +128,19 @@ impl Data {
         if bin.sample == NONE {
             return Some(0);
         }
-        let start = self.samples[bin.sample as usize + rank / STEP] as usize;
-        price.anchors += 1;
-        let mut rest = rank % STEP;
-        if rest == 0 {
-            return Some(start - rank);
-        }
-        let mut mask = u64::MAX << (start % 64);
-        for j in start / 64..start / 64 + SCAN {
+        let (first, mut rest, mut mask, words) = if let Some(slab) = &self.slab {
+            let (first, rest) = slab.locate(bin, rank, &self.samples, price);
+            (first, rest, u64::MAX, slab::WORDS)
+        } else {
+            let start = self.samples[bin.sample as usize + rank / STEP] as usize;
+            price.anchors += 1;
+            let rest = rank % STEP;
+            if rest == 0 {
+                return Some(start - rank);
+            }
+            (start / 64, rest, u64::MAX << (start % 64), SCAN)
+        };
+        for j in first..first + words {
             let word = self.words[bin.high as usize + j] & mask;
             price.upper += 1;
             let count = word.count_ones() as usize;
@@ -135,6 +151,7 @@ impl Data {
             rest -= count;
             mask = u64::MAX;
         }
+        assert!(self.slab.is_none(), "unary target escaped its owning slab");
         None
     }
 
@@ -172,10 +189,18 @@ pub(in super::super) struct Quote {
 }
 
 impl Quote {
-    pub(in super::super) fn new(index: &Relation, leaves: bool, w: &mut Work) -> Option<Self> {
+    pub(in super::super) fn new(
+        index: &Relation,
+        leaves: bool,
+        slab: bool,
+        w: &mut Work,
+    ) -> Option<Self> {
         let m = index.subjects.len();
         let s = index.domain[0].len();
-        let mut shape = Shape::default();
+        let mut shape = Shape {
+            slab: slab.then_some(s),
+            ..Shape::default()
+        };
         if leaves {
             // The prefix splitting recursion visits disjoint leaves in
             // a nonnumeric order. Both width sums ignore leaf order.
@@ -226,7 +251,10 @@ impl Packed {
     ) -> Option<Self> {
         let s = index.domain[0].len();
         let p_count = index.domain[1].len();
-        let mut shape = Shape::default();
+        let mut shape = Shape {
+            slab: quote.shape.slab,
+            ..Shape::default()
+        };
         let mut bins = Vec::with_capacity(p_count);
         let early = if quote.leaves {
             w.buffered += p_count as u64;
