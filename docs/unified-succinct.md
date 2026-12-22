@@ -7273,3 +7273,70 @@ rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
   --cfg 'feature="frontier_trace"' report_compare.rs -o "$OUT/report"
 "$OUT/report" seeded spo "$IMAGE" "$N" 67108864 '*' 1,31,1024 full proof < "$SPO"
 ```
+
+### A85 evidence and limits
+
+[All 5,200 visits](../bench/vldb/unified/succinct/results/report-a85/)
+matched independently ordered physical triples, including full
+SPO and PSO, fixed predicates and strict stops. The driver
+source is `836325c62c22cd868df5f991a8c11c2acbe0c96f`.
+The A82 builder supplies unsigned images with the prior
+multi-pivot support policy, with and without clipped object
+composition. The A69 builder supplies detached images. All
+overlapping real controls match the read counts in A83 or
+A69 respectively. Four synthetic fixtures retain the A69
+stress cases. Timing was disabled for these trials.
+
+The following complete visits use the refund controller.
+Each policy has the same image as its control. Units are
+nominal immutable bytes. Eager here buys the object report
+at the first eligible group. The older A69 eager arm instead
+constructs moved-column heads at the first group.
+
+| Graph and order | Layout | Off | Eager | Match | Quarter |
+|---|---|---:|---:|---:|---:|
+| Ontology SPO | Composed | 10,182,496 | 4,922,824 | 5,057,672 | 5,478,656 |
+| Ontology PSO | Composed | 9,015,888 | 5,233,384 | 5,368,568 | 5,792,640 |
+| Ontology PSO | Detached | 22,249,824 | 15,770,928 | 15,950,112 | 16,487,360 |
+| Citations PSO | Unclipped | 48,483,800 | 18,748,976 | 19,742,088 | 22,723,616 |
+| Citations PSO | Composed | 41,583,144 | 18,737,304 | 19,796,344 | 23,081,952 |
+| Citations PSO | Detached | 58,307,744 | 24,758,064 | 25,652,888 | 28,327,760 |
+
+Citations has one predicate, so a full SPO visit and a
+full PSO visit have the same physical triple order.
+On its composed image, the PSO match policy charges 1,059,040 B
+over 102 groups, buys for 852,464 B against a quote of
+1,046,224 B and delivers 350,888 labels after purchase.
+The peak array reservation is 2,216,216 B including live
+state. On detached, it buys 306,896 retained labels and
+delivers 305,083 of them, with peak 1,929,640 B. On ontology
+the fixed predicate ending in 5069 has 2,475 hits, but the
+unclipped reader purchases 71,496 labels. A prior window
+still contains 124 unconsumed labels at that switch.
+Read savings alone cannot establish that reconstructing
+unrelated predicates is worthwhile.
+
+For the 71 dependent ontology limits and predicates on the
+composed image, match saves reads on 33, ties on 28 and loses
+on 10. At unbound PSO 512, 195,304 B becomes 301,048 B.
+Quarter saves on 16, ties on 51 and loses on four. On the
+39 analogous citations cases, match saves on 18, ties on
+18 and loses on three. SPO 2,048 rises from 1,239,512 B to
+2,012,424 B. Quarter saves on 12 and ties on 27. Eager can
+charge 852,552 B against the one-row 1,032 B on this same
+image. The middle pages around the threshold and the cost
+of full inverse construction remain targets for follow-up.
+
+Each `offer` stores the quote, paid reads, prior rent, largest
+group rent, peak and held array requirements, total retained
+edges, reported groups, delivered retained labels, denial
+indicator, abandoned window labels and rented groups. The
+accompanying `trace` retains the A69/A83 counters. After
+purchase no further label is billed to a speculative window.
+
+```sh
+python3 -B report_check.py --data "$DATA" --output "$EMPTY" \
+  --unsigned "$OUT/stream-a82" --moved "$OUT/main-a69" --driver "$OUT/report"
+python3 -B report_check.py --data "$DATA"
+python3 -B -m unittest test_report_check
+```
