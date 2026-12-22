@@ -30,6 +30,11 @@ class Alignment(unittest.TestCase):
         self.assertEqual(row[6:8],[2,2])
         self.assertEqual(row[8],2)
         self.assertEqual(list(organize(range(5),(0,0,2,4),3,"both")),[(0,2),(2,4)])
+        # A smaller request can require more descriptors if its allowed
+        # call count is also tightened to its own minimum.
+        short = counts(range(5),(0,0,2,3),3)
+        self.assertEqual(select(short,short.total).descriptors,2)
+        self.assertEqual(select(short,2).descriptors,0)
         middle = certify(range(6),(0,2,3,5),4)
         self.assertEqual(middle[6:8],[3,3])
         self.assertEqual(select(Counts(*middle[:6]),2).descriptors,2)
