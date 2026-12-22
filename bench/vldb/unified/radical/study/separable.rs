@@ -9,7 +9,7 @@ pub mod separable;
 pub mod verify;
 
 use contract::{Index, Order, Triple, Work, ORDERS};
-use separable::{Policy, Relation};
+use separable::{Encoding, Policy, Relation};
 use std::fs::{read, File};
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 
@@ -34,7 +34,9 @@ fn build(policy: &str, path: &str, target: &str) -> io::Result<()> {
         "greedy" => Policy::Greedy,
         "pairs" => Policy::Pairs,
         "points" => Policy::Points,
-        _ => panic!("policy must be greedy, pairs or points"),
+        "anchors" => Policy::Projected(Encoding::Anchors),
+        "optimal" => Policy::Projected(Encoding::Optimal),
+        _ => panic!("unknown policy"),
     };
     let rows = source(File::open(path)?);
     let mut out = BufWriter::new(File::create_new(target)?);

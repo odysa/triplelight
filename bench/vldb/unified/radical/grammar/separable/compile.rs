@@ -136,7 +136,7 @@ impl Forest {
         let limit = match mode {
             Policy::Points => 1,
             Policy::Pairs => 2,
-            Policy::Greedy => PAGE,
+            Policy::Greedy | Policy::Projected(_) => PAGE,
         };
         let mut result = Self {
             roots: 0,

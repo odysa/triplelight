@@ -2,12 +2,14 @@
 //! are retained. Opening certifies the original order and all signs.
 use super::column::{Column, Packed};
 use super::compile::Forest;
+use super::translation::{Effort, Projection};
 use super::tree::{Node, Tree};
-use super::{invalid, prefix, Policy, Relation, PAGE};
+use super::{invalid, prefix, Encoding, Policy, Relation, PAGE};
 use crate::contract::{Size, Triple, Work};
 use std::io::{self, Write};
 
 const TAG: &[u8; 8] = b"TLSG0001";
+const PROJECTED: &[u8; 8] = b"TLSG0002";
 
 #[derive(Default)]
 pub struct Report {
@@ -20,9 +22,11 @@ pub struct Report {
     active: u64,
     runs: [u64; 3],
     size: Size,
+    effort: Effort,
 }
 impl Report {
     pub fn describe(&self) {
+        self.effort.describe();
         println!("forest rows={} pages={} packets={} single={} monotone={} compact={} explicit={} s_runs={} p_runs={} o_runs={}",
                  self.rows,self.pages,self.packets,self.roots_saved,self.implicit,self.masks,self.active,self.runs[0],self.runs[1],self.runs[2]);
         println!(
@@ -57,9 +61,11 @@ impl Report {
         self.size.navigation += (len - 27 - ids) as u64;
         self.size.framing += 3;
     }
-    fn finish(&mut self) {
+    fn finish(mut self, effort: Effort) -> Self {
+        self.effort = effort;
         self.size.framing += 16;
         self.size.navigation += 8 * (self.pages + 1);
+        self
     }
 }
 
@@ -80,6 +86,7 @@ fn pack(
     rows: &[Triple],
     policy: Policy,
     stats: &mut Report,
+    effort: &mut Effort,
 ) -> io::Result<()> {
     let Forest {
         roots,
@@ -89,8 +96,8 @@ fn pack(
     let n = rows.len();
     let groups = lanes
         .each_ref()
-        .map(|values| Packed::from(&values[..n], roots));
-    let mut flags = groups.each_ref().map(|v| v.bits);
+        .map(|values| Packed::from(&values[..n], roots, policy.encoding(), effort));
+    let mut flags = groups.each_ref().map(|v| v.projection.field());
     let count = n - roots.count_ones() as usize;
     let mut mask = 0u64;
     for (i, &command) in controls[..count].iter().enumerate() {
@@ -116,11 +123,15 @@ fn pack(
         header += 8;
     }
     for c in &groups {
-        number(out, c.base)?;
+        number(out, c.projection.base())?;
         number(out, c.marks)?;
     }
     let mut ids = 0;
     for group in &groups {
+        if let Some(mask) = group.projection.mask() {
+            number(out, mask)?;
+            ids += 8;
+        }
         out.write_all(&group.bytes)?;
         ids += group.bytes.len();
     }
@@ -156,6 +167,7 @@ where
         return Err(invalid());
     }
     let mut stats = Report::default();
+    let mut effort = Effort::default();
     let mut offsets = vec![0];
     let mut last = None;
     let mut page = Vec::with_capacity(PAGE);
@@ -170,22 +182,25 @@ where
         page.push(row);
         last = Some(row);
         if page.len() == PAGE {
-            pack(output, &page, policy, &mut stats)?;
+            pack(output, &page, policy, &mut stats, &mut effort)?;
             offsets.push(stats.bytes());
             page.clear();
         }
     }
     if !page.is_empty() {
-        pack(output, &page, policy, &mut stats)?;
+        pack(output, &page, policy, &mut stats, &mut effort)?;
         offsets.push(stats.bytes());
     }
     for x in offsets {
         number(output, x)?;
     }
     number(output, stats.rows)?;
-    output.write_all(TAG)?;
-    stats.finish();
-    Ok(stats)
+    output.write_all(if policy.encoding() == Encoding::Frame {
+        TAG
+    } else {
+        PROJECTED
+    })?;
+    Ok(stats.finish(effort))
 }
 
 #[derive(Clone, Copy)]
@@ -223,7 +238,7 @@ impl<'a> Page<'a> {
         mut raw: &'a [u8],
         n: usize,
         w: &mut Work,
-        audit: Option<(&mut Report, &mut Option<Triple>)>,
+        audit: Option<(&mut Report, &mut Option<Triple>, bool)>,
     ) -> io::Result<Self> {
         let len = raw.len();
         let fields = pop(&mut raw, 3)?;
@@ -239,12 +254,22 @@ impl<'a> Page<'a> {
         let head = pop(&mut raw, 48)?;
         w.read_bytes += 51 + 8 * u64::from(!single);
         let mut lane = |i: usize| {
-            Column::open(
-                &mut raw,
-                bits(&head[16 * i..]),
-                fields[i] & 127,
-                bits(&head[16 * i + 8..]),
-            )
+            let base = bits(&head[16 * i..]);
+            let field = fields[i] & 127;
+            let projection = if field <= 64 {
+                Projection::dense(base, field)
+            } else {
+                if matches!(audit, Some((_, _, false))) {
+                    return Err(invalid());
+                }
+                let mask = bits(pop(&mut raw, 8)?);
+                if mask.count_ones() != u32::from(field - 64) {
+                    return Err(invalid());
+                }
+                w.read_bytes += 8;
+                Projection::sparse(base, mask)
+            };
+            Column::open(&mut raw, projection, bits(&head[16 * i + 8..]))
         };
         let roles = [lane(0)?, lane(1)?, lane(2)?];
         let count = n - roots.count_ones() as usize;
@@ -261,7 +286,7 @@ impl<'a> Page<'a> {
         }
         let tree = Tree::new(roles, explicit, raw);
         let page = Self { tree, roots, n };
-        if let Some((stats, prior)) = audit {
+        if let Some((stats, prior, _)) = audit {
             let used = raw.iter().filter(|&&v| v != 0).count();
             if (used == 0) != implicit
                 || compact != (used > 0 && used + 8 < count)
@@ -307,7 +332,8 @@ impl Relation {
     }
 
     pub fn audited(data: &[u8]) -> io::Result<(Self, Report)> {
-        if usize::BITS != 64 || data.len() < 24 || !data.ends_with(TAG) {
+        let projected = data.ends_with(PROJECTED);
+        if usize::BITS != 64 || data.len() < 24 || (!projected && !data.ends_with(TAG)) {
             return Err(invalid());
         }
         let rows = bits(&data[data.len() - 16..]) as usize;
@@ -328,9 +354,14 @@ impl Relation {
             let hi = bits(&directory[8 * i + 8..]) as usize;
             let n = (rows - i * PAGE).min(PAGE);
             let bytes = body.get(lo..hi).ok_or_else(invalid)?;
-            Page::parse(bytes, n, &mut bill, Some((&mut stats, &mut prior)))?;
+            Page::parse(
+                bytes,
+                n,
+                &mut bill,
+                Some((&mut stats, &mut prior, projected)),
+            )?;
         }
-        stats.finish();
+        let stats = stats.finish(Effort::default());
         if stats.bytes() != data.len() as u64 || stats.rows != rows as u64 {
             return Err(invalid());
         }
