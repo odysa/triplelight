@@ -51,3 +51,22 @@ match, including all ordered replies.
   finite q = 2 control even if the limit has not emerged.
   Record every increase, tie, decrease and violated extrapolation.
   Require ordered replay against the prior archive digest.
+
+## Correction after an aborted first generation
+
+The first attempt at `700865deac9fe73bbae8ed866dc2b39fd02d906f`
+stopped at h = 6, k = 2, d = 3 with `wrong rule challenged`.
+The prescribed second width two is legal. At h > 4 the waiting
+frontier reveals h−2 at that point, so neither rule actually takes
+width two there. The first 271 ordered records survive in the
+[partial archive](../bench/results/runtime-accounting/flow/batch-scalar-incomplete.jsonl.gz)
+with decompressed SHA-256
+`4a282dafa92ad41eae9f9439200db1e9293f22b6a8ae07f0f72aa6b9d94baccd`.
+They must agree with the same prefix of the corrected generation.
+
+Retain **all** original width-two inputs and bill the prescribed
+widths directly under a separate `forced` label wherever they
+differ. Bill both actual rules on those same inputs and retain
+their outcomes as controls. Add a post hoc second width h−2 when
+it differs from two and require the intended schedules there.
+Leave all other predictions, checks and arms unchanged.
