@@ -34,6 +34,30 @@ const ARMS: &[(&str, &str)] = &[
     ("rank", "prepaid"),
     #[cfg(feature = "rank_trace")]
     ("rank", "refund"),
+    #[cfg(feature = "ordinal_trace")]
+    ("ordinal", "off"),
+    #[cfg(feature = "ordinal_trace")]
+    ("ordinal", "prepaid"),
+    #[cfg(feature = "ordinal_trace")]
+    ("ordinal", "refund"),
+    #[cfg(feature = "ordinal_trace")]
+    ("probe", "off"),
+    #[cfg(feature = "ordinal_trace")]
+    ("probe", "prepaid"),
+    #[cfg(feature = "ordinal_trace")]
+    ("probe", "refund"),
+    #[cfg(feature = "ordinal_trace")]
+    ("combined", "off"),
+    #[cfg(feature = "ordinal_trace")]
+    ("combined", "prepaid"),
+    #[cfg(feature = "ordinal_trace")]
+    ("combined", "refund"),
+    #[cfg(feature = "ordinal_trace")]
+    ("seeded", "off"),
+    #[cfg(feature = "ordinal_trace")]
+    ("seeded", "prepaid"),
+    #[cfg(feature = "ordinal_trace")]
+    ("seeded", "refund"),
 ];
 
 fn invalid(why: impl Into<String>) -> io::Error {
@@ -99,12 +123,23 @@ impl Panel<'_> {
             let recovered = t[25];
             let floor = t[21];
             let ordinary = base.w.read_bytes;
-            if ARMS[arm].0 == "rank" {
+            let source = ARMS[arm].0;
+            if !matches!(source, "scalar" | "stream") {
                 let scalar = &records[arm % 3];
+                let through = matches!(source, "ordinal" | "combined" | "seeded")
+                    && self.request.order[0] == 1
+                    && self.request.prefix.is_none()
+                    && groups != 0;
                 if t[9] > scalar.trace[9]
-                    || w.read_bytes > scalar.w.read_bytes
-                    || w.read_bytes - t[9] != scalar.w.read_bytes - scalar.trace[9]
+                    || t[9] > w.read_bytes
+                    || (!through && w.read_bytes - t[9] != scalar.w.read_bytes - scalar.trace[9])
                     || w.read_bytes * 4 > records[0].w.read_bytes * 5
+                    || t[10] != u64::from(through)
+                    || t[11] > t[10]
+                    || t[6] > 31
+                    || t[6] != 0 && !(through && source == "seeded")
+                    || t[5] > t[4]
+                    || t[4] > 2 * (t[3] + t[5]) + t[6]
                 {
                     return Err(invalid(format!(
                         "rank ledger {:?} limit {limit}: {receipt:?}, scalar {scalar:?}",
@@ -160,6 +195,17 @@ impl Panel<'_> {
             let [elapsed, cpu] = times[arm];
             let Receipt { w, trace: t } = records[arm];
             let (source, window) = ARMS[arm];
+            let extra = if matches!(source, "ordinal" | "probe" | "combined" | "seeded") {
+                format!(
+                    concat!(
+                        r#","word_hits":{},"probe_words":{},"probe_hits":{},"#,
+                        r#""initial_words":{},"continuous":{},"shared_slots":{}"#
+                    ),
+                    t[3], t[4], t[5], t[6], t[10], t[11]
+                )
+            } else {
+                String::new()
+            };
             println!(
                 concat!(
                 "{{\"type\":\"visit\",\"pass\":{},\"position\":{},\"limit\":{},",
@@ -169,7 +215,7 @@ impl Panel<'_> {
                 "\"peak_bytes\":{},\"source_bytes\":{},\"plans\":{},\"plan_reads\":{},",
                 "\"windows\":{},\"loaded\":{},\"consumed\":{},\"retained\":{},",
                 "\"largest\":{},\"denied\":{},\"read_floor\":{},\"deferred\":{},",
-                "\"load_reads\":{},\"load_bound\":{},\"recovered\":{},\"refused\":{}}}"
+                "\"load_reads\":{},\"load_bound\":{},\"recovered\":{},\"refused\":{}{}}}"
             ),
                 pass,
                 i,
@@ -202,7 +248,8 @@ impl Panel<'_> {
                 t[23],
                 t[24],
                 t[25],
-                t[26]
+                t[26],
+                extra
             );
         }
         Ok(records)

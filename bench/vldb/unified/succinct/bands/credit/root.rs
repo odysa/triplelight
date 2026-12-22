@@ -6,10 +6,6 @@ use std::ops::Range;
 
 const PAGE: usize = 64;
 
-// An SPO endpoint needs <= 28 select words and <= 16 three-word
-// predicate ranks. PSO already knows the endpoint. See the A70 proof.
-const END_BOUND: u64 = 608;
-
 #[derive(Default)]
 struct Page {
     tried: bool,
@@ -24,6 +20,7 @@ pub(in super::super::super) struct RootSlots<'a> {
     pages: Vec<Page>,
     objects: Range<usize>,
     initial: u64,
+    end_bound: u64,
     started: u64,
     allocated: u64,
     direct: u64,
@@ -36,6 +33,7 @@ impl Bands {
         objects: usize,
         words: usize,
         mode: WindowMode,
+        end_bound: u64,
         w: &Work,
     ) -> Option<RootSlots<'_>> {
         if slots > 1 << 16
@@ -59,6 +57,7 @@ impl Bands {
             pages: Vec::new(),
             objects: 0..domain,
             initial: w.decoded,
+            end_bound,
             started: 0,
             allocated: 0,
             direct: 0,
@@ -73,6 +72,7 @@ impl Credit {
         &mut self,
         end: impl FnOnce(&mut Work) -> usize,
         floor: u64,
+        end_bound: u64,
         space: &mut Space,
         w: &mut Work,
     ) {
@@ -80,14 +80,14 @@ impl Credit {
             return;
         }
         self.pending = true;
-        if self.served < MIN || self.served as u64 * floor / 4 < END_BOUND {
+        if self.served < MIN || self.served as u64 * floor / 4 < end_bound {
             return;
         }
         let before = w.read_bytes;
         self.end = end(w);
         self.pending = false;
         let bytes = w.read_bytes - before;
-        debug_assert!(bytes <= END_BOUND && self.expense == 0);
+        debug_assert!(bytes <= end_bound && self.expense == 0);
         self.expense += bytes;
         space.count.plan_reads += bytes;
     }
@@ -118,6 +118,12 @@ impl RootSlots<'_> {
         !page.credits.is_empty()
     }
 
+    /// A continuous PS walk charges one shared controller. The public
+    /// trace still counts individual predicates that reached that state.
+    pub(in super::super::super) fn tracking(&self) -> bool {
+        self.started != 0
+    }
+
     /// Only PSO reuses one credit slot across independent predicates.
     pub(in super::super::super) fn reset(&mut self) {
         if let Some(credit) = self.pages.first_mut().and_then(|p| p.credits.first_mut()) {
@@ -145,7 +151,7 @@ impl RootSlots<'_> {
         let credit = &mut self.pages[slot / PAGE].credits[slot % PAGE];
         self.started += u64::from(credit.seen == 0);
         let floor = self.index.scalar_floor(width(self.objects.end));
-        credit.bind_root(end, floor, &mut self.space, w);
+        credit.bind_root(end, floor, self.end_bound, &mut self.space, w);
         credit.visit(
             self.index,
             row,

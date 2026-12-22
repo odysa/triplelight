@@ -43,6 +43,7 @@ fn relation(rows: &[Triple], axis: Orientation) -> Relation {
         None,
         Shape { axis, forest: None },
     )
+    .with_source_ranks()
     .write(&mut bytes)
     .unwrap();
     Relation::open_reader(&mut bytes.as_slice(), bytes.len(), 1 << 22).unwrap()
@@ -97,7 +98,7 @@ fn check(
     let mut accepted = 0;
     for window in [WindowMode::Prepaid, WindowMode::Refund] {
         let (trace, w) = query(relation, Plan { window, ..plan }, prefix, reference, stop);
-        if plan.source == Source::Rank {
+        if plan.source.ranked() {
             let (baseline, scalar) = query(
                 relation,
                 Plan {
@@ -110,8 +111,16 @@ fn check(
                 stop,
             );
             assert!(trace[9] <= baseline[9]);
-            assert!(w.read_bytes <= scalar.read_bytes);
-            assert_eq!(w.read_bytes - trace[9], scalar.read_bytes - baseline[9]);
+            assert!(trace[5] <= trace[4] && trace[4] <= 2 * (trace[3] + trace[5]) + trace[6]);
+            if trace[10] == 0 {
+                assert!(w.read_bytes <= scalar.read_bytes);
+                assert_eq!(w.read_bytes - trace[9], scalar.read_bytes - baseline[9]);
+            } else {
+                assert_eq!(plan.order, PSO);
+                assert!(prefix.is_empty());
+                assert!(trace[11] <= 1);
+                assert!(trace[6] == 0 || plan.source == Source::Seeded);
+            }
         }
         assert_eq!(&trace[8..10], &base[8..10]);
         assert!(trace[21] <= original.read_bytes);
@@ -160,7 +169,15 @@ fn independent_ordered_prefixes_cover_both_sources_limits_and_mixed_projections(
                         })
                         .copied()
                         .collect::<Vec<_>>();
-                    for source in [Source::Scalar, Source::Stream, Source::Rank] {
+                    for source in [
+                        Source::Scalar,
+                        Source::Stream,
+                        Source::Rank,
+                        Source::Ordinal,
+                        Source::Probe,
+                        Source::Combined,
+                        Source::Seeded,
+                    ] {
                         let plan = Plan {
                             order,
                             bounds,
@@ -279,5 +296,42 @@ fn unsupported_orders_and_encodings_do_not_change_work_or_reach_the_sink() {
             .root_scan(policy, prefix, &mut w, &mut |_| unreachable!())
             .is_none());
         assert_eq!(w, Work::default());
+    }
+}
+
+#[test]
+fn a_continuous_ps_cursor_redeems_credit_across_short_predicates() {
+    let rows: Vec<_> = (0..8192)
+        .map(|s| [s, 31 * s % 128, 317 * s % 65537])
+        .collect();
+    let expected = sorted(&rows, PSO);
+    let index = relation(&rows, Orientation::Rows);
+    let plan = Plan {
+        order: PSO,
+        bounds: (0, None),
+        source: Source::Rank,
+        window: WindowMode::Refund,
+        delay: 0,
+        budget: 1 << 20,
+    };
+    let (old, _) = query(&index, plan, &[], &expected, usize::MAX);
+    assert_eq!(old[15], 0);
+    for source in [Source::Ordinal, Source::Combined, Source::Seeded] {
+        let (t, _) = query(&index, Plan { source, ..plan }, &[], &expected, usize::MAX);
+        assert_eq!((t[10], t[11], t[0]), (1, 1, 127));
+        assert_eq!(t[6], if source == Source::Seeded { 6 } else { 0 });
+        assert!(t[15] > 0 && t[16] == t[17]);
+        assert!(t[9] < old[9]);
+        for budget in [0, 1, 64, 8192] {
+            let candidate = Plan {
+                source,
+                budget,
+                window: WindowMode::Off,
+                ..plan
+            };
+            for stop in [1, 31, 64, 65, 1025] {
+                check(&index, candidate, &[], &expected, stop);
+            }
+        }
     }
 }

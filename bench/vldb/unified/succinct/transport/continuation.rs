@@ -29,6 +29,38 @@ enum Source {
     Stream,
     Staged,
     Rank,
+    Ordinal,
+    Probe,
+    Combined,
+    Seeded,
+}
+
+impl Source {
+    fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "scalar" => Self::Scalar,
+            "stream" => Self::Stream,
+            "staged" => Self::Staged,
+            "rank" => Self::Rank,
+            "ordinal" => Self::Ordinal,
+            "probe" => Self::Probe,
+            "combined" => Self::Combined,
+            "seeded" => Self::Seeded,
+            _ => return None,
+        })
+    }
+
+    fn ranked(self) -> bool {
+        !matches!(self, Self::Scalar | Self::Stream | Self::Staged)
+    }
+
+    fn ordinal(self) -> bool {
+        matches!(self, Self::Ordinal | Self::Combined | Self::Seeded)
+    }
+
+    fn probes(self) -> bool {
+        matches!(self, Self::Probe | Self::Combined | Self::Seeded)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -47,12 +79,10 @@ fn enabled() -> Option<(Route, Source, WindowMode)> {
             Ok("eager") => Route::Detached(0),
             _ => return None,
         };
-        let source = match std::env::var("TL_SUCCINCT_FRONTIER_SOURCE").as_deref() {
-            Ok("stream") => Source::Stream,
-            Ok("staged") => Source::Staged,
-            Ok("rank") => Source::Rank,
-            _ => Source::Scalar,
-        };
+        let source = std::env::var("TL_SUCCINCT_FRONTIER_SOURCE")
+            .ok()
+            .and_then(|v| Source::parse(&v))
+            .unwrap_or(Source::Scalar);
         let window = match std::env::var("TL_SUCCINCT_FRONTIER_WINDOW").as_deref() {
             Ok("fixed") => WindowMode::Fixed,
             Ok("credit") => WindowMode::Credit,
@@ -101,7 +131,7 @@ impl Relation {
         };
         let counts = match route {
             Route::Root => self.root_scan(plan, prefix, w, emit),
-            Route::Detached(_) if self.bands.is_detached() && source != Source::Rank => {
+            Route::Detached(_) if self.bands.is_detached() && !source.ranked() => {
                 self.frontier_scan(plan, prefix, w, emit)
             }
             Route::Detached(_) => return false,

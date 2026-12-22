@@ -209,3 +209,54 @@ fn validate_malformed_headers_and_samples_with_recomputed_checksum() {
         assert!(framed(&[projected, u64::from_le_bytes(*tag), 1, 1]).is_err());
     }
 }
+
+#[test]
+fn sparse_support_masks_are_exact_in_both_unsigned_envelopes() {
+    let input: Vec<_> = (0..4139).map(|s| [s, s % 3, s % 509]).collect();
+    for axis in [Orientation::Rows, Orientation::Ternary(Some(4))] {
+        let mut index = Relation::residual::<u32>(
+            &input,
+            None,
+            vec![],
+            None,
+            "off",
+            None,
+            Shape { axis, forest: None },
+        );
+        let sparse = SupportRanks::choose(input.len(), 3, "support");
+        sparse.apply(&mut index.subjects, &mut index.predicates);
+        let mut bytes = vec![];
+        index.write(&mut bytes).unwrap();
+        let mut words = bytes[..bytes.len() - 8]
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|w| u64::from_le_bytes(*w))
+            .collect::<Vec<_>>();
+        let start = usize::from(index.bands.is_forked());
+        assert_eq!(words[start], u64::from_le_bytes(*SPARSE));
+        assert_eq!(words[start + 1], 7);
+        assert!(framed(&words).is_ok());
+        for mask in [0, 1, 2, 4, 8, u64::MAX] {
+            words[start + 1] = mask;
+            assert!(framed(&words).is_err());
+        }
+        words[start + 1] = 7;
+        for (slot, bad) in [(start + 2, u64::MAX), (start + 3, usize::MAX as u64)] {
+            let mut malformed = words.clone();
+            malformed[slot] = bad;
+            assert!(framed(&malformed).is_err());
+        }
+        for tag in [MAGIC, FOREST, DETACHED, CHAIN] {
+            let mut malformed = words.clone();
+            malformed[start] = u64::from_le_bytes(*tag);
+            assert!(framed(&malformed).is_err());
+        }
+        let mut extra = words.clone();
+        extra.push(0);
+        assert!(framed(&extra).is_err());
+        for end in [1, 2, 3, 4, 7, words.len() - 1] {
+            assert!(framed(&words[..end]).is_err());
+        }
+    }
+}

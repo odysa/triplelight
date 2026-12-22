@@ -37,7 +37,7 @@ pub(super) struct Audit {
     pub(super) sum: u64,
 }
 
-const CHUNK: usize = 24 * 16384;
+pub(super) const CHUNK: usize = 24 * 16384;
 
 pub(super) fn drain(
     mut tape: impl Read,

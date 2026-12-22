@@ -1,6 +1,7 @@
 //! Direct continuation over ordinary and projected unsigned images.
 //! Both source orders deliver increasing consecutive PS ordinals within
 //! each predicate. No sort, terminal bitmap or whole-relation prepass.
+use super::super::super::{bits::SelectMeter, SupportRanks};
 #[cfg(feature = "frontier_trace")]
 use super::{Order, WindowMode};
 use super::{Plan, Relation, Source, Triple, Work};
@@ -20,12 +21,7 @@ impl Relation {
         w: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
     ) -> Option<[u64; 28]> {
-        let source = match policy.0 {
-            "scalar" => Source::Scalar,
-            "stream" => Source::Stream,
-            "rank" => Source::Rank,
-            _ => return None,
-        };
+        let source = Source::parse(policy.0)?;
         let window = match policy.1 {
             "off" => WindowMode::Off,
             "prepaid" => WindowMode::Prepaid,
@@ -58,15 +54,33 @@ impl Relation {
         }
         let by_subject = plan.order[0] == 0;
         let slots = if by_subject { self.domain[1].len() } else { 1 };
-        let mut ledger =
-            self.bands
-                .root_slots(slots, self.domain[2].len(), plan.budget, plan.window, w)?;
+        let profile = if by_subject {
+            SupportRanks::of(&self.subjects, &self.predicates)
+        } else {
+            SupportRanks::default()
+        };
+        let mut ledger = self.bands.root_slots(
+            slots,
+            self.domain[2].len(),
+            plan.budget,
+            plan.window,
+            profile.end_bound(),
+            w,
+        )?;
         let start = w.read_bytes;
         let Some((first, second)) = self.scope(plan, prefix, w) else {
             let mut trace = [0; 28];
             trace[9] = w.read_bytes - start;
             return Some(trace);
         };
+        let whole = !by_subject
+            && plan.source.ordinal()
+            && prefix.is_empty()
+            && first == (0..self.domain[1].len())
+            && second == (0..self.domain[0].len());
+        let mut meter =
+            SelectMeter::new(plan.source.probes(), whole && plan.source == Source::Seeded);
+        let mut tracked = 0;
         let mut send = self.translator(None, emit);
         let mut groups = 0;
         let mut objects = 0;
@@ -86,8 +100,8 @@ impl Relation {
                         break;
                     }
                 }
-            } else if plan.source == Source::Rank {
-                let mut cut = self.subjects.strict_cuts(w);
+            } else if plan.source.ranked() {
+                let mut cut = self.subjects.strict_cuts(w, &mut meter);
                 let mut route = self.predicates.strict_route(w);
                 let mut low = cut(first.start, w);
                 'subjects: for s in first.clone() {
@@ -109,14 +123,39 @@ impl Relation {
                     }
                 }
             }
+        } else if whole {
+            // The inverse walk supplies the predicate. PS coordinates
+            // remain contiguous across changes in that label, so object
+            // windows need only the final matrix endpoint.
+            let mut back = self.predicates.strict_back(w, &mut meter);
+            let mut owner = self.subjects.strict_owners(w);
+            let mut previous = None;
+            let end = self.subjects.len();
+            for row in 0..end {
+                let (p, g) = back(row, w);
+                let s = owner(g, w);
+                groups += 1;
+                let before = w.read_bytes;
+                let more = ledger.row(0, row, |_| end, w, &mut |o, w| {
+                    send([s as u32, p as u32, o as u32], w)
+                });
+                if ledger.tracking() && previous != Some(p) {
+                    tracked += 1;
+                    previous = Some(p);
+                }
+                objects += w.read_bytes - before;
+                if !more {
+                    break;
+                }
+            }
         } else {
             // The primitive directory already provides a clipped PS range.
             // Both arms use that range to avoid a redundant endpoint map.
             let stream = plan.source == Source::Stream;
             let mut back = stream.then(|| self.predicates.back_cursor(0, true, w));
             let mut owner = stream.then(|| self.subjects.owner_cursor(w));
-            let ranked = plan.source == Source::Rank;
-            let mut strict = ranked.then(|| self.predicates.strict_back(w));
+            let ranked = plan.source.ranked();
+            let mut strict = ranked.then(|| self.predicates.strict_back(w, &mut meter));
             let mut current = ranked.then(|| self.subjects.strict_owners(w));
             'outer: for p in first {
                 let span = self
@@ -149,6 +188,12 @@ impl Relation {
             }
         }
         let mut trace = ledger.counters();
+        trace[3..7].copy_from_slice(&meter.counters());
+        if whole {
+            trace[10] = 1;
+            trace[11] = trace[0];
+            trace[0] = tracked;
+        }
         trace[8] = groups;
         trace[9] = w.read_bytes - start - objects;
         Some(trace)

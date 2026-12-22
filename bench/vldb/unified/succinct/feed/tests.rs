@@ -55,7 +55,8 @@ fn compare(mut rows: Vec<Triple>) -> bool {
             forest: None,
             axis: Orientation::Ternary(None),
         },
-    );
+    )
+    .with_source_ranks();
     let mut expected = vec![];
     let expected_size = classic.encode(Some(&mut expected)).unwrap();
     let mut sorted = rows.clone();
@@ -64,6 +65,7 @@ fn compare(mut rows: Vec<Triple>) -> bool {
     let plan = Builder::new(n, usize::MAX).unwrap();
     let grant = plan.array_bytes().into_iter().max().unwrap();
     let mut stamp = None;
+    let mut bill = None;
     for format in [Pos::Physical, Pos::Canonical] {
         let (pos, spo) = tapes(rows.clone(), format);
         let ended = Cell::new(false);
@@ -103,6 +105,10 @@ fn compare(mut rows: Vec<Triple>) -> bool {
         assert_eq!(receipt.size, expected_size);
         assert_eq!(result, expected);
         assert_eq!(receipt.projected, classic.bands.is_forked());
+        if let Some(previous) = &bill {
+            assert_eq!(previous, &receipt.inventory);
+        }
+        bill = Some(receipt.inventory);
     }
     let index = Relation::open(&expected).unwrap();
     for order in ORDERS {

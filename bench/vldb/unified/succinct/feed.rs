@@ -1,14 +1,16 @@
 //! Build the unsigned, ternary-priced relation from two ordered streams.
 //! POS fixes the scatter boundaries. SPO fills each interval in PSO order.
 //! The two input readers and the two completed matrices are never co-live.
-use super::{image::Encoder, Alphabet, Bands, Bits, Code, O_LIMIT, P_LIMIT};
+use super::{bits::SupportRanks, image::Encoder, Alphabet, Bands, Bits, Code, O_LIMIT, P_LIMIT};
 use crate::contract::Size;
 use std::io::{self, Read, Write};
 
+mod catalog;
 mod ranks;
 mod tape;
 #[cfg(test)]
 mod tests;
+pub use catalog::Cost as InventoryCost;
 use ranks::Ranks;
 pub use tape::Pos;
 use tape::{drain, Audit};
@@ -34,6 +36,7 @@ pub struct Receipt {
     pub alphabet: [usize; 3],
     pub projected: bool,
     pub size: Size,
+    pub inventory: Option<InventoryCost>,
 }
 
 impl Builder {
@@ -91,18 +94,24 @@ struct Inventory {
     ends: Vec<usize>,
     objects: Vec<u64>,
     audit: Audit,
+    cost: Option<InventoryCost>,
 }
 
 impl Inventory {
     fn collect(n: usize, format: Pos, input: impl Read) -> io::Result<Self> {
         let mut predicates = Vec::with_capacity(n.min(P_LIMIT));
         let mut ends = Vec::with_capacity(predicates.capacity());
-        let mut objects = Vec::with_capacity(n);
+        let mut objects: Vec<u64> = Vec::with_capacity(n);
+        let mut boundary = std::cmp::Ordering::Less;
         let audit = drain(input, n, Some(format), |[p, o, _], i| {
             let new = predicates.last() != Some(&p);
             if new {
                 if predicates.len() == P_LIMIT {
                     return Err(invalid("too many predicates for packed scatter"));
+                }
+                // POS guarantees order inside each predicate interval.
+                if let Some(last) = objects.last() {
+                    boundary = boundary.max(last.cmp(&o));
                 }
                 predicates.push(p);
                 ends.push(0);
@@ -113,13 +122,17 @@ impl Inventory {
             }
             Ok(())
         })?;
-        objects.sort_unstable();
-        objects.dedup();
+        let cost = catalog::distinct(
+            &mut objects,
+            boundary,
+            8 * (predicates.capacity() + ends.capacity()),
+        );
         Ok(Self {
             predicates,
             ends,
             objects,
             audit,
+            cost,
         })
     }
 
@@ -205,20 +218,23 @@ impl Rows {
         );
         debug_assert_eq!(marks.ones(), m);
         let (projected, finish) = Bands::plan_marked(stream, marks, alphabet[2]);
-        let mut writer = Encoder::basic(out, n, m, projected)?;
+        let ranks = SupportRanks::requested(m, alphabet[1]);
+        let mut writer = Encoder::basic(out, n, m, projected, ranks)?;
         for ids in [subjects, plan.predicates, plan.objects] {
             Alphabet::write_sorted(ids, &mut writer)?;
         }
-        Bits::starts(
-            m,
-            labels
-                .iter()
-                .enumerate()
-                .filter_map(|(i, v)| (v >> 15 != 0).then_some(i)),
-        )
-        .encode(&mut writer)?;
+        ranks.write_subjects(
+            Bits::starts(
+                m,
+                labels
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, v)| (v >> 15 != 0).then_some(i)),
+            ),
+            &mut writer,
+        )?;
         let codes = labels.into_iter().map(|x| u32::from(x & 0x7fff)).collect();
-        u32::finish(codes, alphabet[1], true).encode(&mut writer)?;
+        ranks.write_predicates(u32::finish(codes, alphabet[1], true), &mut writer)?;
         finish().encode(&mut writer)?;
         Ok(Receipt {
             pos_records: plan.audit.records,
@@ -229,6 +245,7 @@ impl Rows {
             alphabet,
             projected,
             size: writer.finish()?,
+            inventory: plan.cost,
         })
     }
 }

@@ -3,9 +3,12 @@
 use super::image::{malformed, Decoder, Encoder};
 mod build;
 pub(super) use build::Code;
+mod sparse;
+pub(super) use sparse::SupportRanks;
 mod lift;
 pub(super) use lift::{scatter, Mask};
 mod continuity;
+pub(super) use continuity::SelectMeter;
 mod transport;
 mod windows;
 use crate::contract::Work;
@@ -43,6 +46,7 @@ pub(super) struct Bits {
     ones: usize,
     words: Vec<u64>,
     samples: Vec<u64>,
+    sparse: bool,
 }
 
 /// Sequential one-select after one random predecessor search. Each newly
@@ -108,6 +112,7 @@ impl Bits {
             ones,
             words,
             samples,
+            sparse: false,
         }
     }
 
@@ -173,6 +178,9 @@ impl Bits {
     }
 
     fn ones_before_word(&self, word: usize, w: &mut Work) -> usize {
+        if self.sparse {
+            return self.sparse_prefix(word, w);
+        }
         let block = word / WORDS;
         let sample = inspect(&self.samples, block, w);
         if self.n <= u32::MAX as usize {
@@ -274,6 +282,7 @@ impl Bits {
     /// can consume the suffix without re-reading the word on activation.
     fn selected(&self, one: bool, mut index: usize, w: &mut Work) -> (usize, u64) {
         let packed = self.n <= u32::MAX as usize;
+        let step = if self.sparse { sparse::STEP } else { STEP };
         let prefix = |i: usize, w: &mut Work| {
             let sample = inspect(&self.samples, i, w);
             let count = if packed {
@@ -281,7 +290,7 @@ impl Bits {
             } else {
                 sample as usize
             };
-            (if one { count } else { i * STEP - count }, sample)
+            (if one { count } else { i * step - count }, sample)
         };
         let (mut l, mut r) = (0, self.samples.len());
         let (mut skipped, mut sample) = (0, 0);
@@ -289,7 +298,7 @@ impl Bits {
         // two extra probes before deterministic binary search on skew.
         if packed && r > 4 {
             let total = if one { self.ones } else { self.n - self.ones };
-            let guess = ((index as u64 * self.n as u64) / (total as u64 * STEP as u64)) as usize;
+            let guess = ((index as u64 * self.n as u64) / (total as u64 * step as u64)) as usize;
             let (c, v) = prefix(guess, w);
             if c <= index {
                 l = guess;
@@ -329,11 +338,13 @@ impl Bits {
             }
         }
         index -= skipped;
-        let mut first = l * WORDS;
-        if packed {
-            if l == 0 && sample == 0 {
-                sample = inspect(&self.samples, 0, w);
-            }
+        let mut first = l * (step / 64);
+        if packed && l == 0 && sample == 0 {
+            sample = inspect(&self.samples, 0, w);
+        }
+        if self.sparse {
+            first += sparse::local_word(sample, one, &mut index);
+        } else if packed {
             let partials = sample & 0x3fff_ffff;
             let fields = if one { partials } else { BOUNDARIES - partials };
             // Each guarded field is nonnegative independently. A set

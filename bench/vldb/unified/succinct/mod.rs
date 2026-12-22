@@ -23,7 +23,7 @@ mod transport;
 use crate::contract::{Index, Order, Size, Triple, Work};
 use alphabet::Alphabet;
 use bands::{Bands, Orientation};
-use bits::{Bits, Code, Matrix};
+use bits::{Bits, Code, Matrix, SupportRanks};
 use forest::Forest;
 use quotient::Quotients;
 use scan::Tail;
@@ -280,6 +280,18 @@ impl Relation {
         self
     }
 
+    fn with_source_ranks(mut self) -> Self {
+        if self.forest.is_none()
+            && self.terminals.is_none()
+            && self.quotients.is_none()
+            && (self.bands.flat().is_some() || self.bands.is_forked())
+        {
+            let ranks = SupportRanks::requested(self.subjects.len(), self.domain[1].len());
+            ranks.apply(&mut self.subjects, &mut self.predicates);
+        }
+        self
+    }
+
     fn configure(self) -> Self {
         let configured = if let Ok(policy) = std::env::var("TL_SUCCINCT_ALIGN") {
             self.with_alignment(&policy)
@@ -415,7 +427,7 @@ impl Index for Relation {
         } else {
             Self::assemble(sorted, budget, chain.as_deref().unwrap_or("off"), quotient)
         };
-        index.configure()
+        index.with_source_ranks().configure()
     }
 
     fn size(&self) -> Size {

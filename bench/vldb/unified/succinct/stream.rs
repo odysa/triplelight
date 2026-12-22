@@ -51,6 +51,10 @@ impl Write for Compare {
 }
 
 fn write_receipt(mode: &str, receipt: Receipt, bounds: [u64; 3], grant: u64) {
+    let inventory = receipt
+        .inventory
+        .map(|cost| format!(",\"inventory\":{cost}"))
+        .unwrap_or_default();
     let size = receipt.size;
     let total = size.payload + size.navigation + size.replicas + size.framing;
     println!(
@@ -58,7 +62,7 @@ fn write_receipt(mode: &str, receipt: Receipt, bounds: [u64; 3], grant: u64) {
             "{{\"action\":\"{}\",\"distinct\":{},\"pos_records\":{},\"spo_records\":{},",
             "\"stamp\":\"{:016x}\",\"groups\":{},\"alphabet\":{:?},\"projected\":{},",
             "\"array_bytes\":{:?},\"grant\":{},\"payload\":{},\"navigation\":{},",
-            "\"replicas\":{},\"framing\":{},\"total\":{}}}"
+            "\"replicas\":{},\"framing\":{},\"total\":{}{}}}"
         ),
         mode,
         receipt.distinct,
@@ -74,7 +78,8 @@ fn write_receipt(mode: &str, receipt: Receipt, bounds: [u64; 3], grant: u64) {
         size.navigation,
         size.replicas,
         size.framing,
-        total
+        total,
+        inventory
     );
 }
 
