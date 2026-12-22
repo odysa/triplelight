@@ -382,6 +382,21 @@ jobs:
           python3 -B -m "$proof.lifetime_sparse_checks" | cmp - "$out/lifetime-sparse.json"
           python3 -B -m "$proof.lifetime_sparse_factors" | cmp - "$out/lifetime-sparse-factors.json"
           python3 -B -m "$proof.lifetime_sparse_tree" | cmp - "$out/lifetime-sparse-tree.json"
+      - name: Replay release schedules, adaptive offers and sparse Monge sweeps
+        run: |
+          proof=bench.vldb.crj.rectangle_proof
+          out=bench/results/crj-rectangle-proof
+          panel=bench/vldb/unified/radical/results/spans/heads/completion.tsv
+          python3 -B -m "$proof.lifetime_identities" | cmp - "$out/lifetime-identities.json"
+          python3 -B -m "$proof.lifetime_exposure" | cmp - "$out/lifetime-exposure.json"
+          python3 -B -m "$proof.lifetime_offer_checks"
+          python3 -B -m "$proof.lifetime_offer_prices" | cmp - "$out/lifetime-offers.json"
+          python3 -B -m "$proof.lifetime_activation_checks" | cmp - "$out/lifetime-activation-checks.json"
+          python3 -B -m "$proof.lifetime_activation_cases" | cmp - "$out/lifetime-activation-cases.json"
+          python3 -B -m "$proof.lifetime_release_checks" | cmp - "$out/lifetime-release.json"
+          python3 -B -m "$proof.lifetime_completion" "$panel" | cmp - "$out/lifetime-completion.json"
+          python3 -B -m "$proof.lifetime_monge_checks" "$panel" | cmp - "$out/lifetime-monge.json"
+          python3 -B -m "$proof.lifetime_matching" | cmp - "$out/lifetime-matching.json"
       - name: Replay the simultaneous physical posting frontier
         run: |
           proof=bench.vldb.crj.rectangle_proof
