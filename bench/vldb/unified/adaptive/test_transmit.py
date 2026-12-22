@@ -70,6 +70,61 @@ class TestTransfer(unittest.TestCase):
         self.assertEqual(sorted((o,p,s) for s,p,o in clouds["aliases"]),clouds["flipped"])
         self.assertEqual(len({o for _,_,o in clouds["scarce"]}),225*32)
 
+    def test_all_replays_against_prior_images_and_receipts(self):
+        import axis_panel
+        import certify_panel
+        evidence=Path(__file__).resolve().parent/"evidence"
+        schedule={16:["trace"],128:["real"],255:["punctured"],
+                  256:["matrix","degrees","real","carrier"]}
+        totals=Counter()
+        for k,names in schedule.items():
+            for name in names:
+                path=evidence/f"transmit-{name}-{k}-v53.jsonl.gz"
+                records=axis_panel.records(path)
+                head=next(records)
+                self.assertEqual((head["revision"],head["binary"]),
+                    ("8e2b0c1cba74fedc59aa88e0b2b7b8cdedd86c7f",
+                     "3c41c719aecbb204ac5b7ba8be65d76aab037370d86b342ba059c9c69f349354"))
+                self.assertEqual(head["cap"],k)
+                paired=name!="carrier"
+                if paired:
+                    previous=evidence/f"certify-{name}-{k}-v52.jsonl.gz"
+                    builds={(r["case"],r["arm"]):r for r in axis_panel.records(previous)
+                            if r.get("task")=="build"}
+                    outcomes={(r["case"],r["arm"],r["method"]):r for r in certify_panel.replay(previous)}
+                for record in records:
+                    if record.get("task")=="build":
+                        totals["archives"]+=1
+                        if paired:
+                            prior=builds[record["case"],record["arm"]]
+                            for key in ("trace_sha256","image_sha256"):
+                                self.assertEqual(record[key],prior[key])
+                            totals["prior_archives"]+=1
+                results=list(panel.replay(path))
+                self.assertEqual(len(results),20*len(head["data"]))
+                totals["packets"]+=len(results)
+                found={(r["case"],r["layout"],r["method"],r["reader"]):r for r in results}
+                for (case,layout,method,reader),r in found.items():
+                    if reader=="inverse":
+                        if paired:
+                            prior=outcomes[case,layout,method]
+                            volatile={"times","peak","arm"}
+                            self.assertEqual({k:v for k,v in prior.items() if k not in volatile},
+                                             {k:r[k] for k in prior if k not in volatile})
+                            totals["prior_packets"]+=1
+                        continue
+                    grouped=found[case,layout,method,"segments"]
+                    charge=r["local_read_bytes"]+r["table_writes"]
+                    if reader=="funded":
+                        self.assertLessEqual(charge,grouped["local_read_bytes"])
+                        totals["strict"]+=int(charge<grouped["local_read_bytes"])
+                    if reader=="compact":
+                        higher=charge>grouped["local_read_bytes"]
+                        self.assertEqual(higher,case=="scarce")
+                        totals["loss"]+=int(higher)
+        self.assertEqual(totals,dict(archives=34,prior_archives=26,packets=340,prior_packets=52,
+                                     strict=32,loss=4))
+
 
 if __name__=="__main__":
     unittest.main()

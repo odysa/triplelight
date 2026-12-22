@@ -13075,3 +13075,110 @@ linked and literal carriers and malformed
 trailing fragments. All four paths also
 run through the existing [conformance
 check](../bench/vldb/unified/adaptive/leaf_check.rs).
+
+### Evidence
+
+The [seven ledgers](../bench/vldb/unified/adaptive/evidence)
+`transmit-*-v53.jsonl.gz` cover 17 dataset
+and strip-cap combinations. Each has two
+layouts and four total directory schedules.
+Each schedule runs the previous inverse
+reader and four alternatives in both
+measurement orders. All 680 weighted
+queries matched and the file schedules
+coincided. The [regression test](../bench/vldb/unified/adaptive/test_transmit.py)
+also checks all 26 overlapping image hashes
+and the 52 earlier work receipts.
+
+Across the 68 schedules each reader requests
+78,849,733 file bytes. The totals below
+include one of the two process executions
+per reader. The 16 training schedules cover
+both training graphs and strip sizes, with
+four directory schedules apiece. They
+repeat the same demands across layouts.
+
+| Training reader | Decoded pairs | Event map probes | Event updates | Table writes B | Local reads B |
+|---|---:|---:|---:|---:|---:|
+| Inverse | 8,382,696 | n/a | n/a | 0 | 5,939,649,622 |
+| Events | 18,938,454 | 25,588,324 | 2,238,404 | 0 | 3,411,151,592 |
+| Segments | 18,938,454 | 20,468,966 | 1,954,228 | 0 | 3,324,695,048 |
+| Compact | 18,938,454 | 18,993,252 | 1,954,228 | 6,115,740 | 3,305,871,580 |
+| Funded | 18,938,454 | 19,899,250 | 1,954,228 | 1,561,464 | 3,317,451,456 |
+
+The dominant change precedes caching. Reading
+events directly removes a repeated rank
+construction, at the expense of examining
+12,794,162 selected event slots for 2,238,404
+directional contacts. Ordinary matrix paths
+account for the remaining 6,144,292 decoded
+pairs. Another 42,324 event slots belong to
+ignored predicates. This operator still visits
+individual occurrence pairs. It demonstrates
+no reduction in pair decodes.
+
+The funded reader uses 7,708 temporary tables
+on the training schedules with a peak of
+357 bytes per table and 569,716 hits. Counting
+table writes as well, local charges improve
+over segmentation on 32 of 68 schedules
+and tie on the rest. Compact is cheaper
+in aggregate but costs more than segmentation
+on all four scarce-reuse controls. On the
+plain control it saves 496 map probes but
+reads 12,288 table bytes and writes 23,088.
+The funded test declines the table there.
+
+The directory savings still come at a cost.
+On Citations at cap 256, direct funded
+transfer with Best reads 7,852,555 file
+bytes and 327,102,724 local bytes using
+bounds alone. Sibling proofs reduce file
+bytes to 7,791,967 and raise local reads
+to 493,919,813. On Ontology at cap 128
+rejection improves both measures relative
+to the same Best reader with bounds alone.
+
+Funded transfer increases the two-run time
+sum against the inverse reader in nine
+of 68 comparisons, including one of the
+16 training cases. On plain Citations at
+cap 128 the two means are 744.6 and 650.7 ms
+respectively. These are single-worker,
+shared-host diagnostics. The panel does
+not control cache temperature or contention
+and supports no deployment speedup claim.
+
+### Reproduction
+
+Source pin `8e2b0c1cba74fedc59aa88e0b2b7b8cdedd86c7f`
+and macOS binary SHA-256
+`3c41c719aecbb204ac5b7ba8be65d76aab037370d86b342ba059c9c69f349354`.
+Use the receipt revision for replay.
+Fresh runs use the same registered training
+dumps as revision 52, an unused output path
+per capture and a 15 GiB free-space reserve.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_transmit.py
+for ledger in "$d"/evidence/transmit-*-v53.jsonl.gz
+do
+    python3 -B "$d/transmit_panel.py" "$ledger" --replay
+done
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel54"
+for name in trace-16 real-128 punctured-255 matrix-256 degrees-256 real-256 carrier-256
+do
+    case "$name" in
+        trace-*) cases=(chain sibling) ;;
+        real-*) cases=(ontology citations) ;;
+        matrix-*) cases=(dense almost hub) ;;
+        degrees-*) cases=(equal unequal varying) ;;
+        punctured-*) cases=(punctured) ;;
+        carrier-*) cases=(aliases flipped stretches scarce) ;;
+    esac
+    file="$new/transmit-$name-v53.jsonl"
+    nice -n 15 python3 -B "$d/transmit_panel.py" "$file" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel54" --cap "${name##*-}" --prices 1 1 1 1 --cases "${cases[@]}"
+    python3 -B "$d/transmit_panel.py" "$file" --replay
+done
+```
