@@ -80,3 +80,61 @@ class TestProjection(unittest.TestCase):
             image.write_bytes(bytes(140))
             with self.assertRaises((ValueError,AssertionError,RuntimeError)):
                 screen.Tree(raw,image,2,1,[])
+
+    def test_replay_and_previous_regressions(self):
+        import axis_panel
+        import screen_panel
+        evidence=Path(__file__).resolve().parent/"evidence"
+        schedule=((30,("rounded",)),(73,("rankgap",)),(128,("witness","real","skew","wide")),
+                  (129,("boundary","interleave")),(249,("challenge",)),
+                  (256,("control","ranks","excess","real","skew","wide")))
+        def earlier(ledger,arm):
+            for row in axis_panel.records(ledger):
+                if row.get("arm",row.get("layout"))==arm and row["task"] in ("build","peek_physical"):
+                    yield row
+        n=Counter()
+        for cap,tags in schedule:
+            for tag in tags:
+                path=evidence/f"screen-{tag}-{cap}-v51.jsonl.gz"
+                head=next(axis_panel.records(path))
+                self.assertEqual((head["revision"],head["binary"]),
+                                 ("8c29c25fe91da6ce779b023b722b121aa3f0ee53",
+                                  "fa0be5d1e0eb7c384d59765701eea5bd8f95954dc2a3e3046e52ea8acb65ec55"))
+                self.assertEqual(head["cap"],cap)
+                self.assertEqual(head["prices"],[1,0,0,0] if cap in (30,249) else [1,1,1,1])
+                n["ledgers"]+=1
+                for report in screen_panel.replay(path):
+                    n[report["task"]]+=report["requests"]
+                    if report["task"]=="peek_physical":
+                        n[report["arm"]]+=report["saved"]
+                for row in axis_panel.records(path):
+                    if row.get("task")=="build":
+                        n["images"]+=1
+                if tag=="control":
+                    continue
+                plain=earlier(path,"plain")
+                best=earlier(path,"best")
+                local=evidence/f"inline-{tag}-{cap}-b-v49.jsonl.gz"
+                projected=evidence/f"inline-{tag}-{cap}-z-v49.jsonl.gz"
+                for other in (local,projected):
+                    self.assertEqual(head["data"],next(axis_panel.records(other))["data"])
+                old=earlier(local,"occurrences")
+                strict=earlier(projected,"occurstrict")
+                for items in zip(plain,best,old,strict,strict=True):
+                    self.assertEqual(len({(r["case"],r["task"]) for r in items}),1)
+                    if items[0]["task"]=="build":
+                        self.assertEqual(items[0]["image_sha256"],items[2]["image_sha256"])
+                        n["old"]+=1
+                        continue
+                    for a,b,c,d in zip(*(r["events"] for r in items),strict=True):
+                        for event in (b,c,d):
+                            screen_panel.same(a,event,screen_panel.FIELDS)
+                        screen_panel.same(a,c,("bytes","seeks","leaves","directory","images"))
+                        n["compared"]+=1
+                        n["lost"]+=int(a["bytes"]>d["bytes"])
+                        n["still_lost"]+=int(b["bytes"]>d["bytes"])
+                        n["rescued"]+=int(a["bytes"]>d["bytes"]>=b["bytes"])
+        self.assertEqual((n["ledgers"],n["images"],n["old"]),(15,155,27))
+        self.assertEqual((n["peek"],n["peek_physical"]),(18600,18600))
+        self.assertEqual((n["compared"],n["lost"],n["still_lost"],n["rescued"]),(3240,337,185,152))
+        self.assertEqual([n[name] for name in screen_panel.PORTFOLIO],[0,361,376,474,541])
