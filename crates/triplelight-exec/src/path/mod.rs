@@ -50,6 +50,7 @@ pub(crate) use crj::Crj;
 mod cycles;
 mod edge;
 mod frontier;
+mod identity;
 mod links;
 mod physical;
 mod product;
@@ -81,19 +82,6 @@ enum P {
     Opt(Box<P>),
     /// `!(p1|…|pn)` in the forward direction; the parser turns inverse members into `^!(…)`.
     Neg(Vec<Option<TermId>>),
-}
-
-impl P {
-    /// Whether a match can be obtained without taking a graph edge.
-    fn nullable(&self) -> bool {
-        match self {
-            Self::Link(_) | Self::Neg(_) => false,
-            Self::Star(_) | Self::Opt(_) => true,
-            Self::Plus(q) | Self::Rev(q) => q.nullable(),
-            Self::Seq(a, b) => a.nullable() && b.nullable(),
-            Self::Alt(a, b) => a.nullable() || b.nullable(),
-        }
-    }
 }
 
 /// A term in the syntax anchors even a zero-length match outside the
@@ -517,9 +505,6 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     }
 
     fn expand_path(&self, s: Endpoint, p: &P, o: Endpoint, input: Vec<Row>) -> Vec<Row> {
-        // Only two variable endpoints restrict the zero-length identity
-        // relation to nodes(G). Every nonempty walk witnesses membership.
-        let nodes_only = matches!((s, o), (Endpoint::Column(_), Endpoint::Column(_))) && p.nullable();
         let _input = self.reserve(input.len() as u64 * self.row_bytes());
         if let (Endpoint::Column(a), Endpoint::Column(b)) = (s, o)
             && a == b && input.len() == 1 && input[0][a] == UNBOUND
@@ -543,6 +528,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         if input.len() == 1 && let Some(rows) = self.choice_rows(s, p, o, &input[0], None) {
             return rows;
         }
+        let outside = identity::outside(p, s, o);
         let mut out = self.list(self.row_bytes());
         let mut memo = FastMap::default();
         for (n, row) in input.into_iter().enumerate() {
@@ -552,11 +538,16 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             // disconnected right side replayed for every incoming binding.
             if self.budget.is_some() && !memo.contains_key(&key) { memo.clear() }
             let pairs = memo.entry(key).or_insert_with(|| {
-                if nodes_only && let Some(x) = key.0.or(key.1)
+                if let Some(copies) = outside && let Some(x) = key.0.or(key.1)
                     && (key.0.is_none() || key.1.is_none() || key.0 == key.1)
                     && !self.is_graph_node(x)
                 {
-                    return self.list(size_of::<Pair>() as u64);
+                    let mut pairs = self.list(size_of::<Pair>() as u64);
+                    for i in 0..copies {
+                        if i.is_multiple_of(4096) { self.check() }
+                        pairs.push((x, x));
+                    }
+                    return pairs;
                 }
                 self.pairs(p, key)
             });

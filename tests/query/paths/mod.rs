@@ -4,6 +4,7 @@ mod bridge;
 mod closed;
 mod closed_count;
 mod open;
+mod outside;
 mod reachability;
 mod weighted;
 
