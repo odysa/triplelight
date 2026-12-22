@@ -19,6 +19,10 @@ raw paired traversal. Many endpoints are initially free. The
 [fixed-parameter bound with a separate count of delayed endpoints](crj-lifetime-cuts.md)
 can therefore carry a large second parameter.
 
+The [all-positive construction](crj-lifetime-positive.md) also
+works under all six tested projections, with maximum degree three
+and up to five arrivals on an endpoint.
+
 Use the convention `w(G)` equals the largest bag size minus one,
 minimized over directed path decompositions of a nonempty graph.
 In particular a directed acyclic graph has width zero. The
