@@ -46,3 +46,13 @@ python3 -B -m "$p.review" "$checkout" "$scratch/native" "$scratch/graded.json" -
 ```
 
 The exact executable hash is local to a build. Response digests include diagnostics that can vary with process sampling and timing. A reviewer can reproduce all checks against the sealed archive or regenerate a fresh panel with its own commitments.
+
+### Independent eligibility
+
+Check syntax separately even when a live request is too expensive to finish. The Rust algebra gate consumes a private packet with one independent Boolean per original SELECT, keyed by the full pinned corpus order. It uses placeholder dictionary slots and never opens a store. The packet SHA-256 is `ddd637308a308c0c8657758ced1caf5417faa28358127f93952701f22808435e`. A syntax match alone gives no activation credit.
+
+```sh
+python3 -B -m docs.vldb.product_bags.parity "$checkout" "$scratch/private.tsv"
+WDBENCH_MIXED_PACKET="$scratch/private.tsv" cargo +1.100.0 test --offline --locked \
+  -p triplelight-exec --lib mixed_product_scope -- --ignored --nocapture
+```
