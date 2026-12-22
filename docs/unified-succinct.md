@@ -9047,3 +9047,191 @@ span cuts, the A94 joint control and `tree` enabled.
 Ten Python tests check the ledgers, including
 one-hit stops, the retained page loss and corrupted
 cost records.
+
+## A96. Charge the simultaneous split, then remove the owner table
+
+Two independent controls target the storage used by
+one wide OPS scan or one fixed predicate in POS order.
+`TL_SUCCINCT_MONOTONE_FRONTIER=split` changes only
+the admission formula when the arena size is held
+fixed. `TL_SUCCINCT_MONOTONE_OWNERS=direct` resolves
+the emitted PS ordinal against the predicate matrix
+and subject delimiter. It skips all preparation of a
+resident owner table. Both controls are explicit
+additions to `TL_SUCCINCT_MONOTONE`. No image or
+persistent directory changes.
+
+```mermaid
+flowchart TD
+    A["A93 independent bounds"] --> B["sum sibling and full parent charges"]
+    C["A96 simultaneous split"] --> D["one row price for siblings and parent with children"]
+    D --> E["take the smaller certified bound"]
+    E --> F["admit before output"]
+    B --> F
+    F --> G["resident owner table"]
+    F --> H["direct inverse lookup on each emitted PS ordinal"]
+    G --> I["same sorted output"]
+    H --> I
+```
+
+**Proof.** Write `m` for the number of owner rows in
+the requested range, `n` for its distinct edges and
+`D` for the number of bits of the object domain.
+Let `u = m - 1`. For a list of `k > 0` owners the
+unrounded bit charge at any integer low width `j` is
+
+```text
+f(k,j) = k(1+j) + floor(u / 2^j).
+```
+
+The actual list uses the minimizing width
+`floor(log2(max(1,floor(m/k))))`. Increasing `j`
+changes the cost by
+`k - ceil(floor(u / 2^j) / 2)`. Before the chosen
+width the difference is nonpositive. From that
+width on it is nonnegative. Thus any fixed width
+gives an upper bound even when `k > m`, as can
+happen after packet expansion. Rounding the high
+and low fields separately adds at most 126 bits
+per list. An implicit root needs no data.
+
+During a split let `c` be the two child counts
+together. A packet expansion uses one child and
+an empty second child. Each parent row occurs
+in at least one child, hence the parent count is
+at most `c`. All pending sibling lists together
+contain at most `n-c` entries. Their outputs are
+disjoint from these children, and each entry has
+a nonempty output. There are at most `D` pending
+siblings because each fork consumes a label bit.
+For nonnegative integers `a,b` choose widths
+`a` for the children, `b` for the parent and
+`1+a+b` for the siblings. The coefficients of
+`c` and `n-c` are now equal. The peak charge is
+bounded in bits by
+
+```text
+n (2+a+b) + D floor(u / 2^(1+a+b))
+ + 2 floor(u / 2^a) + floor(u / 2^b) + 126(D+3).
+```
+
+One may minimize over any set of witness pairs.
+This implementation tries `0..=6` on each side,
+rounds the first four terms to whole words and
+allows two extra words per list. It also retains
+the smaller A93 bound. The queue encoding and
+allocation schedule are unchanged. An exhaustive
+small-frontier check maximizes simultaneous
+occupancy over arbitrarily partitioned children,
+all possible parent counts and every composition
+of pending list lengths.
+
+**Direct lookup.** A queue owner `r` at a terminal
+identifies global PS position `rows.start + r`.
+The inverse of the stable predicate route gives
+the predicate and SP group. The subject delimiter
+locates its subject. This stays valid across ties,
+clipped labels and an early stop. It requires no
+prepared subject vector, predicate pages or
+selection masks. It does incur one inverse walk
+for every emitted row. The worker records those
+walks and their immutable bytes separately.
+
+**Scale arithmetic.** These are preflight bounds,
+not measurements. Set `n=1,253,567,798`,
+`P=8,604` and `S=92,498,623`. Use the worst
+feasible object depth 31, the same cap 131,072
+and 64 KiB fixed reserve. No census of distinct
+PS groups is assumed beyond `S <= m <= n`. All
+figures below are query scratch bytes for OPS.
+The input image, the process, result storage and
+the verification tape are outside this grant.
+
+| PS rows | A93 | Split | Direct | Both |
+|---:|---:|---:|---:|---:|
+| 92,498,623 | 1,786,960,752 | 903,992,008 | 1,411,116,272 | 528,147,528 |
+| 200,000,000 | 2,223,685,096 | 1,527,259,256 | 1,411,116,272 | 714,690,432 |
+| 300,000,000 | 2,629,935,096 | 2,048,017,736 | 1,411,116,272 | 829,198,912 |
+| 500,000,000 | 3,442,435,096 | 3,000,065,536 | 1,411,116,272 | 963,573,912 |
+| 1,253,567,798 | 7,521,472,324 | 7,521,472,324 | 1,411,116,272 | 1,210,349,568 |
+
+Under this model a 1,792 MiB query grant covers
+the resident split plan up to `m=266,610,922`.
+Adding one PS row costs four bytes beyond that
+grant. Each constituent bound is monotone in `m`,
+so the minimum is also monotone. Direct lookup
+fits at all values, with or without the tighter
+bound. That is a feasibility result only.
+The ordinary proof worker's `24n`-byte reference
+tape would itself exceed 22 GiB at this scale.
+Full-scale answer verification requires an
+independent streaming comparator.
+
+**A96 evidence.** `e80f43c6423c12ff84571432d5912eaf6807db59`
+replays each A93 stop on each A93 image with a cap
+of 131,072. This isolates the two additions and
+their combination with A94 disabled. Each of the
+three policies has 34 completions and 68 interrupted
+requests. Repeated controls and dispatch checks
+bring the total to 1,224 verified visits.
+
+The tighter bound alone reduces **minimum admitted**
+bytes on 30 of 34 completions, with four ties.
+Every allocation actually observed in the route
+and every work counter is identical. The benefit
+is an earlier admission decision on a tight grant.
+With direct recovery the combined bound improves
+32 grants and ties two. Direct lookup also reduces
+live scratch on 24 completions while increasing
+immutable reads on **every** completion and
+**every** 16,384-row prefix. It is a poor general
+substitute for preparing owners.
+
+| Streamed case | A93 grant | Split grant | Direct and split | A93 reads | Direct reads |
+|---|---:|---:|---:|---:|---:|
+| Ontology OPS | 776,320 | 762,048 | 552,008 | 3,615,376 | 12,052,704 |
+| Citations OPS | 1,306,852 | 1,075,156 | 973,352 | 17,044,096 | 32,512,224 |
+| Distributed OPS | 2,180,428 | 2,121,844 | 1,074,960 | 67,714,096 | 356,474,064 |
+| Ladder fixed POS | 737,864 | 723,720 | 482,100 | 10,246,984 | 21,556,656 |
+| Grid fixed POS | 838,048 | 755,696 | 755,696 | 0 | 8,818,688 |
+
+A first-result stop has the opposite result on
+24 of 34 cases. Flat Distributed OPS falls from
+8,781,336 to 81,464 nominal bytes. The other ten
+cases regress, by at most 104 B. In particular,
+when the predicate covers every subject the direct
+lookup gives up the identity shortcut. Preparation
+and per-result recovery need distinct prices.
+
+An initial wide-predicate test incorrectly expected
+the bounded streaming reader to accept 65,537
+predicates. Its existing ceiling is 32,768. The
+corrected test verifies that rejection, then opens
+the same bytes through the ordinary reader to test
+the seventeenth predicate bit. The streaming
+limits have not changed. The archive records the
+initial failure and a second attempt to generate
+an existing Ontology receipt. The exclusive writer
+refused the latter. Independent replay verified
+the original file without overwriting it.
+
+```sh
+rustc +1.100.0 --edition=2021 -O -Dwarnings -Ccodegen-units=1 \
+  --cfg 'feature="monotone_trace"' monotone_compare.rs -o "$OUT/mono-a96"
+python3 -B split_check.py --data "$DATA" --output "$EMPTY" \
+  --flat "$OUT/main-a91" --stream "$OUT/stream-a82" \
+  --clip "$OUT/stream-a84" --driver "$OUT/mono-a96"
+python3 -B split_check.py --data "$DATA"
+python3 -B -m unittest test_monotone_check test_split_check
+python3 -B monotone_failures.py --stream "$OUT/stream-a82" \
+  --driver "$OUT/mono-a96" --joint --direct > "$OUT/rejections-a96"
+cmp "$OUT/rejections-a96" results/split-a96/cli.txt
+```
+
+The corrected suite passed 264 default tests,
+151 in each of five forced configurations and
+299 in each integrated hybrid configuration with
+direct lookup and the tighter bound both enabled.
+The Python checks include a separate occupancy
+maximization, the precise 1,792 MiB crossover,
+tampered receipts and the oversized refusal.
