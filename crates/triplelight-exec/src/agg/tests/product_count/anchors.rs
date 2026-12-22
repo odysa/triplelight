@@ -2,6 +2,8 @@
 //! deliberately disables the shortcut, even in the same process.
 use super::*;
 
+mod mixed;
+
 const STAGE: &str = "strategy=anchor-product ";
 const X: &str = "?x <urn:p>/<urn:q>* <urn:t>";
 const Y: &str = "?y <urn:p>/<urn:q>* <urn:t>";

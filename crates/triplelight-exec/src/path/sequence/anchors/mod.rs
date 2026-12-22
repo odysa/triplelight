@@ -28,7 +28,9 @@ struct Plan {
 
 struct Component {
     anchor: Option<TermId>,
-    walk: Walk,
+    // Plain components read the fixed endpoint once. A closure
+    // contributes one prefix scan for each distinct hidden witness.
+    walk: Option<Walk>,
     prefix: Link,
     column: usize,
 }
@@ -176,32 +178,38 @@ impl Plan {
             return Ok(Some(0));
         };
 
-        // Allow for a queue and a visited set, including both arrays
-        // during growth and the insertion that detects the cap. Hold
-        // the charge across prefix reads and nested leaf scans. As in
-        // other path operators the scratch of Snapshot itself is
-        // separate from the owned frontier and final projection.
-        let budget = scope.budget.ok_or(Refusal::Budget)?;
-        let cap = (budget.available() / 128).saturating_sub(8).min(65_536);
-        let _held = budget
-            .try_charge(128 * (cap.max(1) + 8))
-            .map_err(|_| Refusal::Budget)?;
-        let (keys, _) = part
-            .walk
-            .reachable(
-                scope.graph,
-                start,
-                Demand::Complete(cap.max(1) as usize),
-                || scope.check(),
-            )
-            .ok_or(Refusal::Frontier)?;
+        let _held;
+        let reached;
+        let keys = if let Some(walk) = &part.walk {
+            // Allow for a queue and a visited set, including both arrays
+            // during growth and the insertion that detects the cap. Hold
+            // the charge across prefix reads and nested leaf scans. As in
+            // other path operators the scratch of Snapshot itself is
+            // separate from the owned frontier and final projection.
+            let budget = scope.budget.ok_or(Refusal::Budget)?;
+            let cap = (budget.available() / 128).saturating_sub(8).min(65_536);
+            _held = budget
+                .try_charge(128 * (cap.max(1) + 8))
+                .map_err(|_| Refusal::Budget)?;
+            (reached, _) = walk
+                .reachable(
+                    scope.graph,
+                    start,
+                    Demand::Complete(cap.max(1) as usize),
+                    || scope.check(),
+                )
+                .ok_or(Refusal::Frontier)?;
+            reached.as_slice()
+        } else {
+            std::slice::from_ref(&start)
+        };
         work.keys += keys.len() as u128;
 
         let bare = self.extra(index).next().is_none();
         let mut total = Some(0u128);
         let perm = part.prefix.perm;
         let mut degrees = [0; EDGES];
-        for key in keys {
+        for &key in keys {
             scope.check();
             work.links += 1;
             if columns.is_none() && bare {
@@ -350,6 +358,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         pattern: &GraphPattern,
         body: &GraphPattern,
         count: Option<&dyn Fn(u128) -> TermId>,
+        mixed: bool,
     ) -> Option<IdSolutions> {
         let GraphPattern::Project { variables, .. } = pattern else {
             return None;
@@ -359,6 +368,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let plan = Plan::prove(
             body,
             (!scalar).then_some(variables),
+            mixed,
             |t| self.slot_of(t),
             |t| self.slots(t)[1],
             |p, reverse| Walk::from_path(&self.resolve_path(p), reverse),

@@ -73,15 +73,17 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             _ => (inner.as_ref(), false),
         };
         self.budget?;
-        if !self.simple_select(opts)
-            || !matches!(body, GraphPattern::Join { .. })
-            || std::env::var("TL_FACTOR_ANCHORS").as_deref() != Ok("product")
-        {
+        if !self.simple_select(opts) || !matches!(body, GraphPattern::Join { .. }) {
             return None;
         }
+        let mixed = match std::env::var("TL_FACTOR_ANCHORS").as_deref() {
+            Ok("product") => false,
+            Ok("mixed") => true,
+            _ => return None,
+        };
 
         let intern = |value: u128| self.count_literal(value);
         let count: Option<&dyn Fn(u128) -> TermId> = if scalar { Some(&intern) } else { None };
-        self.project_anchors(pattern, body, count)
+        self.project_anchors(pattern, body, count, mixed)
     }
 }

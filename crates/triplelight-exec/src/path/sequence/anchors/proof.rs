@@ -73,6 +73,17 @@ fn incident(t: &TriplePattern, key: impl Fn(&Term) -> bool) -> Option<(&Term, Pe
     }
 }
 
+/// One fixed driving endpoint and its projected root. Blank labels
+/// are variables in this algebra and never qualify as constants.
+fn direct(t: &TriplePattern) -> Option<(&Variable, &Term, Perm)> {
+    use Term::{Literal, NamedNode, Variable};
+    match (&t.subject, &t.object) {
+        (fixed @ (NamedNode(_) | Literal(_)), Variable(v)) => Some((v, fixed, Perm::Pso)),
+        (Variable(v), fixed @ (NamedNode(_) | Literal(_))) => Some((v, fixed, Perm::Pos)),
+        _ => None,
+    }
+}
+
 fn anchor(node: &GraphPattern) -> Option<(&Term, &Term, bool)> {
     let GraphPattern::Path {
         subject, object, ..
@@ -117,18 +128,19 @@ impl Plan {
     pub(super) fn prove(
         body: &GraphPattern,
         projection: Option<&[Variable]>,
+        mixed: bool,
         term: impl Fn(&Term) -> Slot,
         predicate: impl Fn(&TriplePattern) -> Slot,
         walk: impl Fn(&Path, bool) -> Option<super::Walk>,
     ) -> Option<Self> {
         let mut atoms = Atoms::default();
         atoms.collect(body, 0)?;
-        let n = atoms.paths.iter().flatten().count();
-        if n < 2 {
+        let walks = atoms.paths.iter().flatten().count();
+        if walks == 0 || (!mixed && walks < 2) {
             return None;
         }
 
-        // Roots own the first n entries. Each prefix must belong to a
+        // Roots precede private leaves. Each prefix must belong to a
         // different closure. Variable equality and existential blank
         // identity are deliberately checked in separate name spaces.
         let mut variables = [None; EDGES];
@@ -145,6 +157,23 @@ impl Plan {
             }
             variables[i] = Some(root);
             prefixes[i] = Some(prefix);
+        }
+
+        let mut n = walks;
+        if mixed {
+            // Assign fixed roots before any leaves. A later edge
+            // between two assigned roots is rejected by incident.
+            for (j, t) in atoms.triples.iter().flatten().enumerate() {
+                let Some((v, ..)) = direct(t) else { continue };
+                if !variables.contains(&Some(v)) {
+                    *prefixes.get_mut(n)? = Some(j);
+                    variables[n] = Some(v);
+                    n += 1;
+                }
+            }
+            if n == walks {
+                return None;
+            }
         }
 
         let mut pending = [None; EDGES];
@@ -198,9 +227,19 @@ impl Plan {
             let (_, perm) = incident(t, |term| term == mid)?;
             plan.parts[i] = Some(Component {
                 anchor: fixed(term(end))?,
-                walk: walk(path, reverse)?,
+                walk: Some(walk(path, reverse)?),
                 prefix: link(t, perm)?,
                 column: column(variables[i]?)?,
+            });
+        }
+        for (i, &prefix) in prefixes.iter().enumerate().take(n).skip(walks) {
+            let triple = atoms.triples[prefix?]?;
+            let (v, end, perm) = direct(triple)?;
+            plan.parts[i] = Some(Component {
+                anchor: fixed(term(end))?,
+                walk: None,
+                prefix: link(triple, perm)?,
+                column: column(v)?,
             });
         }
         for (j, extra) in pending.into_iter().enumerate() {
@@ -219,4 +258,65 @@ impl Plan {
         }
         Some(plan)
     }
+}
+
+/// Private packet from docs.vldb.product_bags.parity. Syntax only.
+/// The placeholder walk and dictionary slots do no graph I/O.
+#[test]
+#[ignore = "requires the pinned WDBench scope packet"]
+fn mixed_product_scope() {
+    use crate::sparql::Query;
+    use sha2::{Digest, Sha256};
+    let data = std::fs::read_to_string(std::env::var_os("WDBENCH_MIXED_PACKET").unwrap()).unwrap();
+    use std::fmt::Write;
+    let mut sha = String::with_capacity(64);
+    for octet in Sha256::digest(data.as_bytes()) {
+        write!(&mut sha, "{octet:02x}").unwrap();
+    }
+    assert_eq!(
+        sha,
+        "ddd637308a308c0c8657758ced1caf5417faa28358127f93952701f22808435e"
+    );
+    let mut counts = [0usize; 4];
+    for line in data.lines() {
+        let (flag, text) = line.split_once('\t').unwrap();
+        let wanted = match flag {
+            "0" => false,
+            "1" => true,
+            _ => panic!("invalid label"),
+        };
+        let Ok(Query::Select {
+            pattern,
+            dataset: None,
+            ..
+        }) = crate::sparql::parse_query(text, None)
+        else {
+            panic!("unexpected scope in pinned SELECT");
+        };
+        let accepted = match &pattern {
+            GraphPattern::Project { inner, variables }
+                if matches!(inner.as_ref(), GraphPattern::Join { .. }) =>
+            {
+                Plan::prove(
+                    inner,
+                    Some(variables),
+                    true,
+                    |_| Slot::Const(None),
+                    |_| Slot::Const(None),
+                    |_, reverse| {
+                        Some(super::Walk {
+                            predicate: None,
+                            reverse,
+                            zero: false,
+                            once: false,
+                        })
+                    },
+                )
+                .is_some()
+            }
+            _ => false,
+        };
+        counts[2 * usize::from(wanted) + usize::from(accepted)] += 1;
+    }
+    assert_eq!(counts, [2555, 0, 0, 103]);
 }
