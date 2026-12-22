@@ -1,0 +1,57 @@
+{
+  "commands": "81674a34c18d00a54f839fa401e19d1cf22561fe455f5c49b6714c5db1d3db2d",
+  "format": "substitution-inversion-fixtures-v1",
+  "graph": "bf10352bb3252b308d13dcf23df38e6cb09f70d915a4ef2002274b57648c83db",
+  "pin": {
+    "costs": {
+      "checked": 102,
+      "exact": 100,
+      "lower": 170,
+      "ruled_out": 171,
+      "upper": 178,
+      "verified": 170
+    },
+    "positions": "3ee285c4a2434bf2af771a84327abe74c8c43bc6a405f8e5da3e15bb22410296",
+    "source": {
+      "java": {
+        "AnchorIndex.java": "887ee0939952059f2ab4d770de88575a3adaa016f6afe80651458dbf022b38f3",
+        "HydratedCount.java": "f9bd31334bb203328b6c2719da5161247d6ad8feedf298fc0bbb8558a25d9fa1",
+        "HydratedCount.patch": "60beb1886b036a26b0ed5fc585dcc6895041a80c6b858ac5397ce5cfd5d0eaf0",
+        "SeedOutline.java": "9dd79c2acc96fd78f84d19b91d54dbd7c5f5b3dc17cb1fb126c7e5fcb20206f3",
+        "TraceCheck.java": "90a65b692a6b208ec2c0e1eedc9ffcf55d3231a55ffbaf43446b469137d62d36"
+      },
+      "registration": "f94ce55ddc292c36695a332a856de8d9f64d76d5ce681eab8f257fd29c77c081",
+      "release": "openjdk version \"21.0.1\" 2023-10-17"
+    },
+    "syntax": "cd133455bb5328f1cbe06c63c734e8a522ee0fbb50da756bda3c57e9ee7acf02",
+    "trace": "f3ab001492d12eef63e6a033a552e70f16808997716a115dd5006c8baef1bdb4",
+    "verified": 108
+  },
+  "questions": 108,
+  "stress": {
+    "costs": {
+      "checked": 102,
+      "exact": 70,
+      "lower": 376,
+      "ruled_out": 140,
+      "upper": 504,
+      "verified": 380
+    },
+    "positions": "3ee285c4a2434bf2af771a84327abe74c8c43bc6a405f8e5da3e15bb22410296",
+    "source": {
+      "java": {
+        "AnchorIndex.java": "887ee0939952059f2ab4d770de88575a3adaa016f6afe80651458dbf022b38f3",
+        "HydratedCount.java": "c2056083271a2e1ef4fb1e44fbf6d269d4d03528d7c1f27a32b52a9309429904",
+        "HydratedCount.patch": "60beb1886b036a26b0ed5fc585dcc6895041a80c6b858ac5397ce5cfd5d0eaf0",
+        "SeedOutline.java": "9dd79c2acc96fd78f84d19b91d54dbd7c5f5b3dc17cb1fb126c7e5fcb20206f3",
+        "TraceCheck.java": "90a65b692a6b208ec2c0e1eedc9ffcf55d3231a55ffbaf43446b469137d62d36",
+        "VolumeCount.java": "0e8c6b3072327ef13123a5bf8dff68c1cd652cd52d8a960719db1bc8ff8b8be3"
+      },
+      "registration": "f94ce55ddc292c36695a332a856de8d9f64d76d5ce681eab8f257fd29c77c081",
+      "release": "openjdk version \"21.0.1\" 2023-10-17"
+    },
+    "syntax": "cd133455bb5328f1cbe06c63c734e8a522ee0fbb50da756bda3c57e9ee7acf02",
+    "trace": "624c89969a41e28593438135cb161006a7e7a5a6150aad7beb3dee7521e019f9",
+    "verified": 108
+  }
+}

@@ -67,7 +67,7 @@ def refine(row, seeds, hints, heads, first):
                 cold=sum(first), retained=len(retained))
 
 
-def study(forms, earlier, record, plans, attempts, roots, comparison):
+def study(forms, earlier, record, plans, attempts, roots, comparison, *, score=refine, gains=("cold_gain", "kept_gain")):
     seen = set()
     events, totals = {}, Counter()
     for row, method, forecast, hints in account.forecasts(forms, earlier, record, plans, attempts):
@@ -78,15 +78,15 @@ def study(forms, earlier, record, plans, attempts, roots, comparison):
         if not row["rows"] or not any(hints):
             continue
         stage = "full" if all(hints) else "earlier_partial" if forecast is not None else "new_partial"
-        verified = refine(row, plans[key], hints, roots[key], fresh)
+        verified = score(row, plans[key], hints, roots[key], fresh)
         account.claim(plans[key], hints, row)
         events.setdefault(stage, Counter()).update(verified, queries=1)
         totals.update(verified, queries=1)
     require(events.keys() == comparison["scopes"].keys(), "different claims")
     for name, costs in comparison["scopes"].items():
         new = events[name]
-        require(new["queries"] == costs["queries"] and new["lower"] - new["cold_gain"] == costs["lower"]
-                and new["upper"] + new["kept_gain"] == costs["upper"], "different scope")
+        require(new["queries"] == costs["queries"] and new["lower"] - new[gains[0]] == costs["lower"]
+                and new["upper"] + new[gains[1]] == costs["upper"], "different scope")
     initial = comparison["totals"]["original"]
     totals.update(original=initial, remaining_lower=initial-totals["upper"], remaining_upper=initial-totals["lower"])
     return dict(scopes=events, totals=totals)

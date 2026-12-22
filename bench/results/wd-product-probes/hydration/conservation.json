@@ -1,0 +1,100 @@
+{
+  "first_use": "dae69b842dfd6b94b447a2d7303514feda0d959277e263c67c4d297e3a68ec8b",
+  "format": "root-substitution-v3",
+  "scenarios": {
+    "alone": {
+      "scopes": {
+        "earlier_partial": {
+          "exact": 1,
+          "lower": 966945,
+          "masks": 11,
+          "queries": 5,
+          "raised": 966945,
+          "reduced": 727729,
+          "rejected": 13,
+          "upper": 966955
+        },
+        "full": {
+          "exact": 2,
+          "lower": 129756,
+          "masks": 2,
+          "queries": 2,
+          "raised": 0,
+          "reduced": 0,
+          "rejected": 0,
+          "upper": 129756
+        },
+        "new_partial": {
+          "exact": 6,
+          "lower": 26211167,
+          "masks": 12,
+          "queries": 9,
+          "raised": 6004,
+          "reduced": 6468281,
+          "rejected": 5,
+          "upper": 26211173
+        }
+      },
+      "totals": {
+        "exact": 9,
+        "lower": 27307868,
+        "masks": 25,
+        "original": 3699088569,
+        "queries": 16,
+        "raised": 972949,
+        "reduced": 7196010,
+        "rejected": 18,
+        "remaining_lower": 3671780685,
+        "remaining_upper": 3671780701,
+        "upper": 27307884
+      }
+    },
+    "prior": {
+      "scopes": {
+        "earlier_partial": {
+          "exact": 18,
+          "lower": 37992716,
+          "masks": 35,
+          "queries": 26,
+          "raised": 10148435,
+          "reduced": 10723772,
+          "rejected": 37,
+          "upper": 38127367
+        },
+        "full": {
+          "exact": 10,
+          "lower": 84006678,
+          "masks": 10,
+          "queries": 10,
+          "raised": 0,
+          "reduced": 0,
+          "rejected": 2,
+          "upper": 84006678
+        },
+        "new_partial": {
+          "exact": 15,
+          "lower": 53019221,
+          "masks": 28,
+          "queries": 22,
+          "raised": 6237,
+          "reduced": 20596738,
+          "rejected": 9,
+          "upper": 53019235
+        }
+      },
+      "totals": {
+        "exact": 43,
+        "lower": 175018615,
+        "masks": 73,
+        "original": 3699088569,
+        "queries": 58,
+        "raised": 10154672,
+        "reduced": 31320510,
+        "rejected": 48,
+        "remaining_lower": 3523935289,
+        "remaining_upper": 3524069954,
+        "upper": 175153280
+      }
+    }
+  }
+}
