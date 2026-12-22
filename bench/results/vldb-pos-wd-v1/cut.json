@@ -1,0 +1,554 @@
+{
+  "protocol": "bfb4cd27b247cbae846a957d481d8b4e0598b5ff",
+  "sources": {
+    "wd_cut_worker.py": "9071685b22f4fbe475e9612907dde80981b61431c9c1d8aed01b5c140b84c462",
+    "carry_cuts.py": "2b9784f702f03dfcec7e506fe55639dd881093280f2aef29f92bc8e1f6ac6c48",
+    "frame_transfer.py": "44459ee0623a6ef5124a8946823415221547046803863d3a45e77194a1480aa7"
+  },
+  "system": "darwin",
+  "python": "3.14.5",
+  "journal": {
+    "raw": {
+      "bytes": 39174000,
+      "sha256": "91cba3773042f2f14fdc8702a54ee7a28104040296ed592b35240e87d746ad0d"
+    },
+    "gzip": {
+      "bytes": 16597816,
+      "sha256": "6e0ff775d2b3f2fd2d1c0c5a932ac42da65f0cf956be155b573ccb123dedf883"
+    }
+  },
+  "rows": 1253567798,
+  "fixed": {
+    "inline": {
+      "stored": 4546970882,
+      "references": 0,
+      "bytes": [
+        438854533755,
+        4546970882
+      ],
+      "calls": [
+        369687854,
+        3224507
+      ]
+    },
+    "unpriced": {
+      "stored": 3084592895,
+      "references": 1935431,
+      "bytes": [
+        526320978431,
+        5960508743
+      ],
+      "calls": [
+        488704022,
+        5159383
+      ]
+    },
+    "light": {
+      "stored": 3928452125,
+      "references": 1139745,
+      "bytes": [
+        440066260804,
+        5276375905
+      ],
+      "calls": [
+        371393098,
+        4363697
+      ]
+    },
+    "heavy": {
+      "stored": 4531702988,
+      "references": 23486,
+      "bytes": [
+        438812165262,
+        4554537870
+      ],
+      "calls": [
+        369980116,
+        3247978
+      ]
+    },
+    "highcall": {
+      "stored": 4544218326,
+      "references": 4732,
+      "bytes": [
+        438854956362,
+        4547484762
+      ],
+      "calls": [
+        369693202,
+        3229234
+      ]
+    },
+    "light_transfer": {
+      "stored": 3895650318,
+      "references": 1172740,
+      "bytes": [
+        440307552169,
+        5308483156
+      ],
+      "calls": [
+        371899808,
+        4396692
+      ]
+    },
+    "transfer": {
+      "stored": 4502174430,
+      "references": 74004,
+      "bytes": [
+        438840259596,
+        4582604772
+      ],
+      "calls": [
+        370030678,
+        3298471
+      ]
+    }
+  },
+  "active": {
+    "keys": 290,
+    "mass": 320148578,
+    "peak": 47243289,
+    "components": 272,
+    "ranks": 779092,
+    "longest": 147576
+  },
+  "plans": [
+    {
+      "arm": "heavy",
+      "batch": 1,
+      "local": {
+        "stored": 4531702988,
+        "references": 23486,
+        "bytes": [
+          438812165262,
+          4554537870
+        ],
+        "calls": [
+          369980116,
+          3247978
+        ]
+      },
+      "optimum": {
+        "stored": 4531699758,
+        "references": 23492,
+        "bytes": [
+          438812168180,
+          4554540788
+        ],
+        "calls": [
+          369980120,
+          3247983
+        ]
+      },
+      "local_sha256": "8de6757aeaa1e01ff5bcbec1f22513f0397ec19908549b576606ce3e9858ce25",
+      "optimum_sha256": "d492d95b8c86ac836f40541f69c3c62f3277f6019117f0d541da5bf0ef44f029",
+      "prior_cost": 467022595674000,
+      "local_cost": 467022595674000,
+      "optimum_cost": 467022595618000,
+      "work": {
+        "forward_trials": 5199768,
+        "reverse_trials": 5193141,
+        "forward_peak": 6,
+        "reverse_peak": 6,
+        "tape_bytes": 2057590,
+        "differences": 6,
+        "improvements": 2,
+        "saving": 56000
+      }
+    },
+    {
+      "arm": "heavy",
+      "batch": 2,
+      "local": {
+        "stored": 4531578002,
+        "references": 23632,
+        "bytes": [
+          438812294736,
+          4554597568
+        ],
+        "calls": [
+          369980438,
+          3248124
+        ]
+      },
+      "optimum": {
+        "stored": 4531576419,
+        "references": 23635,
+        "bytes": [
+          438812296163,
+          4554598995
+        ],
+        "calls": [
+          369980440,
+          3248126
+        ]
+      },
+      "local_sha256": "65cea421cc106c44f44f399f6b5e281eadf1d147a2f7e416dadc6c527ffecc78",
+      "optimum_sha256": "b1ba5c5ef0353eec8a633b72a2c7622cd87d854088c17aa1947c1e1dd0df771e",
+      "prior_cost": 476316707124000,
+      "local_cost": 476316676276000,
+      "optimum_cost": 476316676220000,
+      "work": {
+        "forward_trials": 7284201,
+        "reverse_trials": 5193141,
+        "forward_peak": 24,
+        "reverse_peak": 6,
+        "tape_bytes": 2057590,
+        "differences": 3,
+        "improvements": 2,
+        "saving": 56000
+      }
+    },
+    {
+      "arm": "heavy",
+      "batch": 7,
+      "local": {
+        "stored": 4530684682,
+        "references": 24632,
+        "bytes": [
+          438813776344,
+          4555215336
+        ],
+        "calls": [
+          369982942,
+          3249124
+        ]
+      },
+      "optimum": {
+        "stored": 4530681260,
+        "references": 24638,
+        "bytes": [
+          438813779454,
+          4555218446
+        ],
+        "calls": [
+          369982948,
+          3249128
+        ]
+      },
+      "local_sha256": "cce56cbe78ab4809574b1ded8b6d98fd3990d3137b422acdfbe9c192582b41e2",
+      "optimum_sha256": "24ebdddf9da78eae1f3c3b191de7079e8ced68d5370a4acc4c25ca014c50c11c",
+      "prior_cost": 522787264374000,
+      "local_cost": 522786433038000,
+      "optimum_cost": 522786432774000,
+      "work": {
+        "forward_trials": 6609826,
+        "reverse_trials": 5193141,
+        "forward_peak": 22,
+        "reverse_peak": 6,
+        "tape_bytes": 2057590,
+        "differences": 6,
+        "improvements": 2,
+        "saving": 264000
+      }
+    },
+    {
+      "arm": "heavy",
+      "batch": null,
+      "local": {
+        "stored": 3826641824,
+        "references": 688922,
+        "bytes": [
+          512949895831,
+          5048284394
+        ],
+        "calls": [
+          476839917,
+          3913414
+        ]
+      },
+      "optimum": {
+        "stored": 3826638402,
+        "references": 688928,
+        "bytes": [
+          512949898941,
+          5048287504
+        ],
+        "calls": [
+          476839923,
+          3913418
+        ]
+      },
+      "local_sha256": "7bbaf48c366ed090d812cf3d8b3cd861f9d31e300368af15a21031a837f5eae8",
+      "optimum_sha256": "79d5f97e4f0c6934425f4d4ef229eaa74ff29b47e11db43df5a2276871c169e3",
+      "prior_cost": 9294111450000,
+      "local_cost": 9125384714000,
+      "optimum_cost": 9125384658000,
+      "work": {
+        "forward_trials": 5123517,
+        "reverse_trials": 5193141,
+        "forward_peak": 6,
+        "reverse_peak": 6,
+        "tape_bytes": 2057590,
+        "differences": 6,
+        "improvements": 2,
+        "saving": 56000
+      }
+    },
+    {
+      "arm": "highcall",
+      "batch": 1,
+      "local": {
+        "stored": 4544218326,
+        "references": 4732,
+        "bytes": [
+          438854956362,
+          4547484762
+        ],
+        "calls": [
+          369693202,
+          3229234
+        ]
+      },
+      "optimum": {
+        "stored": 4544216327,
+        "references": 4735,
+        "bytes": [
+          438854957693,
+          4547486093
+        ],
+        "calls": [
+          369693203,
+          3229237
+        ]
+      },
+      "local_sha256": "69a4b81f6040544f010a2cb9cc899ff48e29f355fe2c8d940ebc81b9c7912d91",
+      "optimum_sha256": "6dd6f82eac0c9138d3e576adc2c369d91d0b68a493a76fdd04eb8d636828c77a",
+      "prior_cost": 538040634400000,
+      "local_cost": 538040634400000,
+      "optimum_cost": 538040633988000,
+      "work": {
+        "forward_trials": 4458285,
+        "reverse_trials": 3853151,
+        "forward_peak": 16,
+        "reverse_peak": 16,
+        "tape_bytes": 1498388,
+        "differences": 3,
+        "improvements": 2,
+        "saving": 412000
+      }
+    },
+    {
+      "arm": "highcall",
+      "batch": null,
+      "local": {
+        "stored": 4026830154,
+        "references": 482808,
+        "bytes": [
+          508229652681,
+          4878303048
+        ],
+        "calls": [
+          471464393,
+          3707310
+        ]
+      },
+      "optimum": {
+        "stored": 4026828022,
+        "references": 482812,
+        "bytes": [
+          508229654125,
+          4878304492
+        ],
+        "calls": [
+          471464397,
+          3707312
+        ]
+      },
+      "local_sha256": "db8ed348c6ee23108bc9fc389cdd7bb23259d8a387cde386cddca4abd179c8cc",
+      "optimum_sha256": "38a1dd7b4dcf0852265e1f4e402b1142c8554e51b9771e5c45eb03578b12caf0",
+      "prior_cost": 9918386992000,
+      "local_cost": 9854204562000,
+      "optimum_cost": 9854204386000,
+      "work": {
+        "forward_trials": 4765771,
+        "reverse_trials": 3853151,
+        "forward_peak": 17,
+        "reverse_peak": 16,
+        "tape_bytes": 1498388,
+        "differences": 4,
+        "improvements": 2,
+        "saving": 176000
+      }
+    },
+    {
+      "arm": "light",
+      "batch": 1,
+      "local": {
+        "stored": 3928452125,
+        "references": 1139745,
+        "bytes": [
+          440066260804,
+          5276375905
+        ],
+        "calls": [
+          371393098,
+          4363697
+        ]
+      },
+      "optimum": {
+        "stored": 3928452125,
+        "references": 1139745,
+        "bytes": [
+          440066260804,
+          5276375905
+        ],
+        "calls": [
+          371393098,
+          4363697
+        ]
+      },
+      "local_sha256": "af4a8b178f8fadc52181a079aedc0dd97d36d66388ee4b206fa608a0facf3bd4",
+      "optimum_sha256": "af4a8b178f8fadc52181a079aedc0dd97d36d66388ee4b206fa608a0facf3bd4",
+      "prior_cost": 57442741514200,
+      "local_cost": 57442741514200,
+      "optimum_cost": 57442741514200,
+      "work": {
+        "forward_trials": 1210440,
+        "reverse_trials": 1210440,
+        "forward_peak": 1,
+        "reverse_peak": 1,
+        "tape_bytes": 590304,
+        "differences": 0,
+        "improvements": 0,
+        "saving": 0
+      }
+    },
+    {
+      "arm": "light",
+      "batch": null,
+      "local": {
+        "stored": 3084592895,
+        "references": 1935431,
+        "bytes": [
+          526320978431,
+          5960508743
+        ],
+        "calls": [
+          488704022,
+          5159383
+        ]
+      },
+      "optimum": {
+        "stored": 3084592895,
+        "references": 1935431,
+        "bytes": [
+          526320978431,
+          5960508743
+        ],
+        "calls": [
+          488704022,
+          5159383
+        ]
+      },
+      "local_sha256": "6a7e0faca2963432411d8bbebc41962376a43b1a256c0ef65c1819120ac412dd",
+      "optimum_sha256": "6a7e0faca2963432411d8bbebc41962376a43b1a256c0ef65c1819120ac412dd",
+      "prior_cost": 4567800358700,
+      "local_cost": 3812723974100,
+      "optimum_cost": 3812723974100,
+      "work": {
+        "forward_trials": 1210440,
+        "reverse_trials": 1210440,
+        "forward_peak": 1,
+        "reverse_peak": 1,
+        "tape_bytes": 590304,
+        "differences": 0,
+        "improvements": 0,
+        "saving": 0
+      }
+    },
+    {
+      "arm": "transfer",
+      "batch": null,
+      "local": {
+        "stored": 3738949798,
+        "references": 798316,
+        "bytes": [
+          516961158911,
+          5132555324
+        ],
+        "calls": [
+          480633081,
+          4022783
+        ]
+      },
+      "optimum": {
+        "stored": 3738949798,
+        "references": 798316,
+        "bytes": [
+          516961158911,
+          5132555324
+        ],
+        "calls": [
+          480633081,
+          4022783
+        ]
+      },
+      "local_sha256": "a242ceedce73f95673f7dd4d6bb0cc52c8512fb16494a5f16f289bf2e7a12a41",
+      "optimum_sha256": "a242ceedce73f95673f7dd4d6bb0cc52c8512fb16494a5f16f289bf2e7a12a41",
+      "prior_cost": 9084779202000,
+      "local_cost": 8871505122000,
+      "optimum_cost": 8871505122000,
+      "work": {
+        "forward_trials": 1210440,
+        "reverse_trials": 1210440,
+        "forward_peak": 1,
+        "reverse_peak": 1,
+        "tape_bytes": 590304,
+        "differences": 0,
+        "improvements": 0,
+        "saving": 0
+      }
+    },
+    {
+      "arm": "light_transfer",
+      "batch": null,
+      "local": {
+        "stored": 3084592895,
+        "references": 1935431,
+        "bytes": [
+          526320978431,
+          5960508743
+        ],
+        "calls": [
+          488704022,
+          5159383
+        ]
+      },
+      "optimum": {
+        "stored": 3084592895,
+        "references": 1935431,
+        "bytes": [
+          526320978431,
+          5960508743
+        ],
+        "calls": [
+          488704022,
+          5159383
+        ]
+      },
+      "local_sha256": "6a7e0faca2963432411d8bbebc41962376a43b1a256c0ef65c1819120ac412dd",
+      "optimum_sha256": "6a7e0faca2963432411d8bbebc41962376a43b1a256c0ef65c1819120ac412dd",
+      "prior_cost": 4426498633600,
+      "local_cost": 3680643769300,
+      "optimum_cost": 3680643769300,
+      "work": {
+        "forward_trials": 1210440,
+        "reverse_trials": 1210440,
+        "forward_peak": 1,
+        "reverse_peak": 1,
+        "tape_bytes": 590304,
+        "differences": 0,
+        "improvements": 0,
+        "saving": 0
+      }
+    }
+  ],
+  "status": "checked",
+  "resources": {
+    "peak_rss": 96944128,
+    "wall_ns": 137997061291,
+    "user": 137.328224,
+    "system": 0.198146
+  }
+}
