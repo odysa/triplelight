@@ -198,6 +198,7 @@ jobs:
           export WDBENCH_IDS="${CARGO_TARGET_DIR:-$w/target}/debug/wdbench-ids"
           export WDBENCH_OWNED="${CARGO_TARGET_DIR:-$w/target}/debug/wdbench-owned"
           python3 -B -m unittest discover -s "$w" -p 'test_owned*.py'
+          PYTHONPATH="$w" python3 -B -c 'from owned_lexical import selection; from pathlib import Path; selection(Path("bench/results/crj-fresh1/summary.json").read_bytes())'
           (cd "$r" && sha256sum -c SHA256SUMS)
           python3 -B "$w/test_latency.py"
           for label in original derived sweep7-ids sweep7-http; do

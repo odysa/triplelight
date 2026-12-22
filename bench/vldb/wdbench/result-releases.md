@@ -260,7 +260,7 @@ The [24-case selector](owned_lexical.py) takes the union of all newly
 delivered answers on HTTP or IDs, the five largest positive matched
 clock deltas separately per interface and ten previously active
 requests. The baseline report digest is `feb02f71e9b32e32d185fea17add50d1f903e85a92c768a53ad7df8051d7ee5a`.
-The fixed keys allow reproduction without that private report.
+The [frozen baseline report](../../results/crj-fresh1/summary.json) is public. CI regenerates the selection from its bytes. The standalone VM driver uses the same fixed keys without requiring a second copy of the report.
 Selection is post hoc and can exaggerate effects through regression
 to the mean. Owned results use the same keys despite having no role
 in selection.
