@@ -141,6 +141,9 @@ jobs:
           done
           python3 -B -m unittest docs.vldb.injection.test_scope docs.vldb.injection.test_matrix docs.vldb.injection.test_integrated
           python3 -B -m unittest docs.vldb.injection.test_fresh docs.vldb.injection.test_injection docs.vldb.output_limits.test_injection_report
+      - name: Verify disjoint subject, calibrated and extended size evidence
+        run: |
+          python3 -B -m unittest docs.vldb.output_limits.test_output_extension docs.vldb.output_limits.test_calibrated_union
       - name: Replay WDBench full coverage against both Jena graphs
         run: |
           w=bench/vldb/wdbench
