@@ -47,17 +47,29 @@ pub(super) fn lane_deposit(mut packed: u64, mut available: u64) -> u64 {
 }
 
 #[derive(Default, Clone, Copy)]
-struct Gate {
+pub(super) struct Gate {
     at: usize,
     word: u64,
     flip: u64,
 }
 
 impl Gate {
+    pub(super) fn at(bits: &Bits, pos: usize, w: &mut Work) -> Self {
+        let word = if pos.is_multiple_of(64) {
+            0
+        } else {
+            inspect(&bits.words, pos / 64, w)
+        };
+        Self {
+            at: pos,
+            word,
+            flip: 0,
+        }
+    }
     /// Cursor positions need not be aligned. Keep the last inspected
     /// word when a parent consumed only part of its stream.
     #[inline]
-    fn read(&mut self, plane: &Bits, n: usize, w: &mut Work) -> u64 {
+    pub(super) fn read(&mut self, plane: &Bits, n: usize, w: &mut Work) -> u64 {
         let index = self.at / 64;
         let offset = self.at % 64;
         if offset == 0 {
@@ -94,18 +106,25 @@ fn pull<const TABLES: bool>(planes: &[Bits], gates: &mut [Gate], n: usize, w: &m
 
 /// One fixed-size state vector per projected symbol. A constant
 /// function has zero digit planes and accepts every source position.
-struct Prefix<'a> {
+pub(super) struct Prefix<'a> {
     planes: &'a [Bits],
     gates: [Gate; 32],
 }
 
 impl<'a> Prefix<'a> {
-    fn new(
+    fn new(matrix: &'a Matrix, interval: Span, window: (usize, u32), w: &mut Work) -> Option<Self> {
+        Self::seed(matrix, interval, window, w, |_| {}).map(|(prefix, _)| prefix)
+    }
+
+    /// Return the exact terminal span as well as the source puller.
+    /// A metered caller can price the remaining words at each depth.
+    pub(super) fn seed(
         matrix: &'a Matrix,
         mut interval: Span,
         window: (usize, u32),
         w: &mut Work,
-    ) -> Option<Self> {
+        mut visit: impl FnMut(&Span),
+    ) -> Option<(Self, Span)> {
         let (remaining, base) = window;
         let route = matrix.path(base as usize);
         let depth = route.planes.len() - remaining;
@@ -115,10 +134,8 @@ impl<'a> Prefix<'a> {
             let plane = &route.planes[d];
             let offset = route.shift(d);
             interval = interval.start - offset..interval.end - offset;
-            gate.at = interval.start;
-            if !gate.at.is_multiple_of(64) {
-                gate.word = inspect(&plane.words, gate.at / 64, w);
-            }
+            *gate = Gate::at(plane, interval.start, w);
+            visit(&interval);
             let b = (route.code >> matrix.shift(d)) & 1;
             gate.flip = if b == 0 { u64::MAX } else { 0 };
             interval = plane.split(interval, w)[b].clone();
@@ -127,14 +144,18 @@ impl<'a> Prefix<'a> {
             }
             w.buffered += 1;
         }
-        Some(Self {
-            planes: &route.planes[..depth],
-            gates,
-        })
+        let terminal = interval.start + route.offset..interval.end + route.offset;
+        Some((
+            Self {
+                planes: &route.planes[..depth],
+                gates,
+            },
+            terminal,
+        ))
     }
 
     #[inline]
-    fn take<const TABLES: bool>(&mut self, n: usize, w: &mut Work) -> u64 {
+    pub(super) fn take<const TABLES: bool>(&mut self, n: usize, w: &mut Work) -> u64 {
         if self.planes.is_empty() {
             return low(n);
         }
