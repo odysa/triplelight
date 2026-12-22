@@ -165,7 +165,12 @@ impl<const J: bool> Navigator<'_, J> {
                 stats.work.buffered += prior.work.buffered;
                 return result;
             }
-            return plan.evaluate(&demand, self, p, schedule, &mut budget, stats);
+            return match self.guard {
+                Some(Guard::Narrow | Guard::Combined) => {
+                    plan.evaluate::<J, true>(&demand, self, p, schedule, &mut budget, stats)
+                }
+                _ => plan.evaluate::<J, false>(&demand, self, p, schedule, &mut budget, stats),
+            };
         }
         let mut searches = Searches::<super::direct::Direct>::new(p, schedule);
         // Column-major pivots for a reverse-only search permute independent

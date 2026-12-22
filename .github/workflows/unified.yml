@@ -120,6 +120,13 @@ jobs:
           python3 -B -m docs.vldb.role_guard_builds --pins "$d/role-prefix-panels/guard-builds.json.gz" --images "$d/role-prefix-panels/guard-images"
           python3 -B -m docs.vldb.role_guard_native "$first" --manifest "$index" --compare "$ordered" --compare-manifest "$second"
           python3 -B -m docs.vldb.role_guard_native "$ordered" --ordered --manifest "$second"
+      - name: Replay first registrations and exhausted suffixes for all four policies
+        run: |
+          d=bench/results
+          index=5a17c40c1feeb1096d84d35b179329934796197329ad416417524ecb2eec322d
+          python3 -B -m unittest discover -s bench/vldb/unified/trial -p 'test_roles_guard.py'
+          python3 -B -m unittest docs.vldb.test_role_fold docs.vldb.test_role_fold_native
+          python3 -B -m docs.vldb.role_fold_native "$d/role-recovery-v9" --manifest "$index" | cmp - "$d/role-prefix-panels/fold-audit.json"
       - name: Replay independently answered operation packets
         run: python3 -B -m unittest bench.vldb.unified.panels.test_positive
       - name: Audit each captured start and replay the exploratory frontiers

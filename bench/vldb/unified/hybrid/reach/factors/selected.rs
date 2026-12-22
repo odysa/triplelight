@@ -1,6 +1,7 @@
 //! Store two distinct terms per class at most. Retain encounter order
 //! without sorting or materializing any subset of the Cartesian product.
-use super::super::{axis::Endpoint, guard::Horizon};
+use super::super::{axis::Endpoint, guard::Horizon, Guard};
+mod suffix;
 use super::{Budget, Demand, Factor, Failure, Navigator, Schedule, Searches, Stats};
 
 #[derive(Clone, Copy)]
@@ -141,7 +142,7 @@ impl Product {
         (a, b) == (source.id, target.id) || (self.star && a == b)
     }
 
-    pub(super) fn evaluate<const J: bool>(
+    pub(super) fn evaluate<const J: bool, const NARROW: bool>(
         &self,
         demand: &Demand,
         nav: &Navigator<J>,
@@ -151,7 +152,8 @@ impl Product {
         stats: &mut Stats,
     ) -> Result<u128, Failure> {
         let mut total = stats.diagonal;
-        let mut searches = Searches::<Horizon>::new(predicate, schedule);
+        let mut searches = Searches::<Horizon<NARROW>>::new(predicate, schedule);
+        let fold = suffix::Fold::plan(self, demand, nav.guard, schedule, &mut stats.selection.fold);
         let reverse = nav.retire && schedule == Schedule::Reverse;
         let (outer, inner, axis) = if reverse {
             (&self.right, &self.left, &demand.right)
@@ -159,7 +161,22 @@ impl Product {
             (&self.left, &self.right, &demand.left)
         };
         for (first, sibling) in outer.blocks(reverse) {
-            for y in inner.choices() {
+            // A promoted source may resume a closed cursor. Otherwise
+            // only an actual forward event can enable suffix aggregation.
+            let mut changed = fold.is_some() && self.left.first(first.rank) != first.id;
+            for (i, y) in inner.choices().enumerate() {
+                if changed {
+                    if let Some(rest) = &fold {
+                        let n = stats.selection.right - i;
+                        if let Some(mass) =
+                            rest.remaining(&searches, first, y, n, &mut stats.selection.fold)?
+                        {
+                            total = total.checked_add(mass).ok_or(Failure::Overflow)?;
+                            break;
+                        }
+                    }
+                    changed = false;
+                }
                 for x in std::iter::once(first).chain(sibling) {
                     let (s, t) = if reverse { (y, x) } else { (x, y) };
                     if self.star && s.id == t.id {
@@ -180,6 +197,7 @@ impl Product {
                         total = total.checked_add(due).ok_or(Failure::Overflow)?;
                     }
                     stats.reused += u64::from(before == stats.events);
+                    changed = fold.is_some() && before[0] != stats.events[0];
                 }
             }
             if nav.retire && (reverse || outer.last(first)) {

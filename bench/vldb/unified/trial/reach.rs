@@ -98,6 +98,9 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         None => None,
         Some("selected") => Some(Guard::Selected),
         Some("fallback") => Some(Guard::Fallback),
+        Some("narrow") => Some(Guard::Narrow),
+        Some("fold") => Some(Guard::Fold),
+        Some("combined") => Some(Guard::Combined),
         _ => return Err(invalid("unknown direct guard")),
     };
     let now = Instant::now();
@@ -163,6 +166,14 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     "left":s.left,"right":s.right,"collisions":s.collisions,"cells":s.cells,
                     "fallback":s.fallback,"occupied":s.occupied,"capacity":s.capacity,
                     "extra_peak":s.extra_peak,"cursor_extra":s.cursor_extra,"comparisons":s.comparisons
+                });
+            }
+            if matches!(guard, Some(Guard::Narrow | Guard::Fold | Guard::Combined)) {
+                let f = &counters.selection.fold;
+                out["fold"] = json!({
+                    "rows":f.rows,"slots":f.slots,"credited":f.credited,"hits":f.hits,
+                    "capacity":f.capacity,"checks":f.checks,"tested":f.tested,
+                    "rejected":f.rejected,"overflow_fallback":f.overflow_fallback
                 });
             }
             if request.reuse.is_some() || request.guard.is_some() {

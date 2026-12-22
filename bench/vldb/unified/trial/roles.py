@@ -74,7 +74,50 @@ def expected_mass(q, *, star, active_identities):
     return expected, diagonal
 
 
-def check_selection(selection, request, pairs):
+def check_fold(fold, mode, policy, search):
+    """Account for whole selected slots, including any skipped star identity."""
+    fields = {
+        "rows",
+        "slots",
+        "credited",
+        "hits",
+        "capacity",
+        "checks",
+        "tested",
+        "rejected",
+    }
+    require(
+        isinstance(fold, dict) and set(fold) == fields | {"overflow_fallback"},
+        "suffix ledger",
+    )
+    require(
+        all(type(fold[k]) is int and fold[k] >= 0 for k in fields)
+        and type(fold["overflow_fallback"]) is bool,
+        "suffix charges",
+    )
+    filtered = mode in {"narrow", "combined"}
+    deliveries = sum(search["events"]) - search["ends"]
+    require(
+        fold["rejected"] <= fold["tested"] == (deliveries if filtered else 0),
+        "direct registrations",
+    )
+    enabled = mode != "narrow" and policy != "Reverse"
+    if not enabled or fold["overflow_fallback"]:
+        require(
+            not any(fold[k] for k in fields - {"tested", "rejected"}),
+            "unexpected suffix charge",
+        )
+    require(enabled or not fold["overflow_fallback"], "unexpected overflow fallback")
+    rows, slots = fold["rows"], fold["slots"]
+    require(rows <= fold["checks"] and bool(rows) == bool(slots), "suffix count")
+    require(
+        fold["credited"] <= fold["hits"] <= fold["capacity"] <= slots - 2 * rows,
+        "suffix scan bound",
+    )
+    return slots
+
+
+def check_selection(selection, request, pairs, slots=0):
     fields = {
         "cells",
         "collisions",
@@ -98,7 +141,8 @@ def check_selection(selection, request, pairs):
     )
     cells = selection["cells"]
     require(
-        cells <= pairs <= min(4 * cells, selection["left"] * selection["right"]),
+        cells <= pairs <= 4 * (cells + slots)
+        and pairs + slots <= selection["left"] * selection["right"],
         "selected tests",
     )
 
@@ -121,7 +165,12 @@ def check(row, request, expected, joint, *, diagonal=None):
     if diagonal is not None:
         require(counters["diagonal"] == str(diagonal), "diagonal mass")
     if request.get("guard"):
-        check_selection(row["selection"], request, counters["pairs"])
+        slots = 0
+        if request["guard"] in {"narrow", "fold", "combined"}:
+            slots = check_fold(
+                row.get("fold"), request["guard"], request["policy"], counters
+            )
+        check_selection(row["selection"], request, counters["pairs"], slots)
     f, r = counters["events"]
     policy = request["policy"]
     if policy in {"Paired", "Meeting"}:
@@ -221,7 +270,9 @@ def parse_args(argv=None):
     p.add_argument("--positions", action="store_true")
     p.add_argument("--retire", action="store_true")
     p.add_argument("--defer", action="store_true")
-    p.add_argument("--guard", choices=("selected", "fallback"))
+    p.add_argument(
+        "--guard", choices=("selected", "fallback", "narrow", "fold", "combined")
+    )
     p.add_argument("--star", action="store_true")
     p.add_argument(
         "--active-identities",

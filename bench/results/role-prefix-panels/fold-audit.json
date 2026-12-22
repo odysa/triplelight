@@ -1,0 +1,774 @@
+{
+  "attempts": 8832,
+  "complete": true,
+  "forecast": "b9d2f05bf247f6e7f0f9724b6732d2b3828281b6",
+  "groups": {
+    "extras": {
+      "combined": {
+        "capacity": 87,
+        "cells": 328599,
+        "checks": 23561,
+        "comparisons": 171982,
+        "credited": 41,
+        "events": 11222217,
+        "fewer_probes": 0,
+        "folded": 41,
+        "hits": 58,
+        "identities": 12,
+        "lower": 456,
+        "more_probes": 0,
+        "n": 960,
+        "occupied": 456,
+        "pairs": 328799,
+        "rejected": 8470230,
+        "reuse": 296140,
+        "rows": 77,
+        "slots": 9241,
+        "tested": 9045280,
+        "usable": 456
+      },
+      "fold": {
+        "capacity": 87,
+        "cells": 331647,
+        "checks": 23561,
+        "comparisons": 171982,
+        "credited": 41,
+        "events": 11222217,
+        "fewer_probes": 0,
+        "folded": 41,
+        "hits": 58,
+        "identities": 12,
+        "lower": 0,
+        "more_probes": 0,
+        "n": 960,
+        "occupied": 0,
+        "pairs": 331847,
+        "rejected": 0,
+        "reuse": 299188,
+        "rows": 53,
+        "slots": 6193,
+        "tested": 0,
+        "usable": 0
+      },
+      "narrow": {
+        "capacity": 0,
+        "cells": 337808,
+        "checks": 0,
+        "comparisons": 171982,
+        "credited": 0,
+        "events": 11222217,
+        "fewer_probes": 0,
+        "folded": 0,
+        "hits": 0,
+        "identities": 0,
+        "lower": 456,
+        "more_probes": 0,
+        "n": 960,
+        "occupied": 456,
+        "pairs": 338028,
+        "rejected": 8470230,
+        "reuse": 305369,
+        "rows": 0,
+        "slots": 0,
+        "tested": 9045280,
+        "usable": 456
+      },
+      "selected": {
+        "capacity": 0,
+        "cells": 337808,
+        "checks": 0,
+        "comparisons": 171982,
+        "credited": 0,
+        "events": 11222217,
+        "fewer_probes": 0,
+        "folded": 0,
+        "hits": 0,
+        "identities": 0,
+        "lower": 0,
+        "more_probes": 0,
+        "n": 960,
+        "occupied": 0,
+        "pairs": 338028,
+        "rejected": 0,
+        "reuse": 305369,
+        "rows": 0,
+        "slots": 0,
+        "tested": 0,
+        "usable": 0
+      }
+    },
+    "panels": {
+      "combined": {
+        "capacity": 35712,
+        "cells": 154200,
+        "checks": 24268,
+        "comparisons": 14480,
+        "credited": 10868,
+        "events": 859395126,
+        "fewer_probes": 26,
+        "folded": 856,
+        "hits": 13608,
+        "identities": 0,
+        "lower": 1128,
+        "more_probes": 22,
+        "n": 1248,
+        "occupied": 1164,
+        "pairs": 154200,
+        "rejected": 780229384,
+        "reuse": 122072,
+        "rows": 11808,
+        "slots": 151416,
+        "tested": 780994170,
+        "usable": 1144
+      },
+      "fold": {
+        "capacity": 35808,
+        "cells": 195212,
+        "checks": 24268,
+        "comparisons": 14480,
+        "credited": 7256,
+        "events": 859395126,
+        "fewer_probes": 19,
+        "folded": 780,
+        "hits": 22776,
+        "identities": 0,
+        "lower": 0,
+        "more_probes": 29,
+        "n": 1248,
+        "occupied": 0,
+        "pairs": 195212,
+        "rejected": 0,
+        "reuse": 163084,
+        "rows": 8800,
+        "slots": 110404,
+        "tested": 0,
+        "usable": 0
+      },
+      "narrow": {
+        "capacity": 0,
+        "cells": 305616,
+        "checks": 0,
+        "comparisons": 14480,
+        "credited": 0,
+        "events": 859395126,
+        "fewer_probes": 19,
+        "folded": 0,
+        "hits": 0,
+        "identities": 0,
+        "lower": 1128,
+        "more_probes": 29,
+        "n": 1248,
+        "occupied": 1164,
+        "pairs": 305616,
+        "rejected": 780229384,
+        "reuse": 273488,
+        "rows": 0,
+        "slots": 0,
+        "tested": 780994170,
+        "usable": 1144
+      },
+      "selected": {
+        "capacity": 0,
+        "cells": 305616,
+        "checks": 0,
+        "comparisons": 14480,
+        "credited": 0,
+        "events": 859395126,
+        "fewer_probes": 0,
+        "folded": 0,
+        "hits": 0,
+        "identities": 0,
+        "lower": 0,
+        "more_probes": 0,
+        "n": 1248,
+        "occupied": 0,
+        "pairs": 305616,
+        "rejected": 0,
+        "reuse": 273488,
+        "rows": 0,
+        "slots": 0,
+        "tested": 0,
+        "usable": 0
+      }
+    }
+  },
+  "probe_changes": {
+    "combined/plus/joint-citations/18": [
+      125154,
+      129482
+    ],
+    "combined/plus/joint-citations/19": [
+      133015,
+      130994
+    ],
+    "combined/plus/joint-citations/20": [
+      126560,
+      132134
+    ],
+    "combined/plus/joint-citations/21": [
+      128882,
+      132841
+    ],
+    "combined/plus/joint-citations/22": [
+      132862,
+      127755
+    ],
+    "combined/plus/joint-citations/23": [
+      133951,
+      129380
+    ],
+    "combined/plus/joint-skew/18": [
+      64262,
+      63587
+    ],
+    "combined/plus/joint-skew/19": [
+      61356,
+      64738
+    ],
+    "combined/plus/joint-skew/20": [
+      65178,
+      60917
+    ],
+    "combined/plus/joint-skew/21": [
+      64139,
+      61862
+    ],
+    "combined/plus/joint-skew/22": [
+      62491,
+      61602
+    ],
+    "combined/plus/joint-skew/23": [
+      63179,
+      64744
+    ],
+    "combined/plus/role-citations/18": [
+      129546,
+      132977
+    ],
+    "combined/plus/role-citations/19": [
+      132867,
+      130908
+    ],
+    "combined/plus/role-citations/20": [
+      131010,
+      132300
+    ],
+    "combined/plus/role-citations/21": [
+      127505,
+      127184
+    ],
+    "combined/plus/role-citations/22": [
+      129378,
+      126724
+    ],
+    "combined/plus/role-citations/23": [
+      129643,
+      131181
+    ],
+    "combined/plus/role-skew/18": [
+      61525,
+      63882
+    ],
+    "combined/plus/role-skew/19": [
+      63131,
+      63172
+    ],
+    "combined/plus/role-skew/20": [
+      62576,
+      61695
+    ],
+    "combined/plus/role-skew/21": [
+      62545,
+      63462
+    ],
+    "combined/plus/role-skew/22": [
+      62230,
+      62158
+    ],
+    "combined/plus/role-skew/23": [
+      62082,
+      61530
+    ],
+    "combined/star/joint-citations/18": [
+      128444,
+      127785
+    ],
+    "combined/star/joint-citations/19": [
+      127756,
+      126070
+    ],
+    "combined/star/joint-citations/20": [
+      127733,
+      129587
+    ],
+    "combined/star/joint-citations/21": [
+      127443,
+      133483
+    ],
+    "combined/star/joint-citations/22": [
+      131408,
+      130865
+    ],
+    "combined/star/joint-citations/23": [
+      130953,
+      130364
+    ],
+    "combined/star/joint-skew/18": [
+      64740,
+      65618
+    ],
+    "combined/star/joint-skew/19": [
+      63235,
+      63028
+    ],
+    "combined/star/joint-skew/20": [
+      63438,
+      64834
+    ],
+    "combined/star/joint-skew/21": [
+      62108,
+      62668
+    ],
+    "combined/star/joint-skew/22": [
+      63168,
+      64113
+    ],
+    "combined/star/joint-skew/23": [
+      61512,
+      63391
+    ],
+    "combined/star/role-citations/18": [
+      128570,
+      131076
+    ],
+    "combined/star/role-citations/19": [
+      131885,
+      129674
+    ],
+    "combined/star/role-citations/20": [
+      131056,
+      127989
+    ],
+    "combined/star/role-citations/21": [
+      129147,
+      136844
+    ],
+    "combined/star/role-citations/22": [
+      130447,
+      130343
+    ],
+    "combined/star/role-citations/23": [
+      124464,
+      133177
+    ],
+    "combined/star/role-skew/18": [
+      64415,
+      63479
+    ],
+    "combined/star/role-skew/19": [
+      60539,
+      63356
+    ],
+    "combined/star/role-skew/20": [
+      63564,
+      61525
+    ],
+    "combined/star/role-skew/21": [
+      63368,
+      62192
+    ],
+    "combined/star/role-skew/22": [
+      63446,
+      63212
+    ],
+    "combined/star/role-skew/23": [
+      62877,
+      62573
+    ],
+    "fold/plus/joint-citations/18": [
+      125154,
+      130334
+    ],
+    "fold/plus/joint-citations/19": [
+      133015,
+      133248
+    ],
+    "fold/plus/joint-citations/20": [
+      126560,
+      128507
+    ],
+    "fold/plus/joint-citations/21": [
+      128882,
+      131017
+    ],
+    "fold/plus/joint-citations/22": [
+      132862,
+      127276
+    ],
+    "fold/plus/joint-citations/23": [
+      133951,
+      134116
+    ],
+    "fold/plus/joint-skew/18": [
+      64262,
+      64921
+    ],
+    "fold/plus/joint-skew/19": [
+      61356,
+      62911
+    ],
+    "fold/plus/joint-skew/20": [
+      65178,
+      64564
+    ],
+    "fold/plus/joint-skew/21": [
+      64139,
+      61744
+    ],
+    "fold/plus/joint-skew/22": [
+      62491,
+      62189
+    ],
+    "fold/plus/joint-skew/23": [
+      63179,
+      63529
+    ],
+    "fold/plus/role-citations/18": [
+      129546,
+      129413
+    ],
+    "fold/plus/role-citations/19": [
+      132867,
+      134614
+    ],
+    "fold/plus/role-citations/20": [
+      131010,
+      133875
+    ],
+    "fold/plus/role-citations/21": [
+      127505,
+      132111
+    ],
+    "fold/plus/role-citations/22": [
+      129378,
+      126234
+    ],
+    "fold/plus/role-citations/23": [
+      129643,
+      125828
+    ],
+    "fold/plus/role-skew/18": [
+      61525,
+      65177
+    ],
+    "fold/plus/role-skew/19": [
+      63131,
+      63140
+    ],
+    "fold/plus/role-skew/20": [
+      62576,
+      65077
+    ],
+    "fold/plus/role-skew/21": [
+      62545,
+      62871
+    ],
+    "fold/plus/role-skew/22": [
+      62230,
+      63411
+    ],
+    "fold/plus/role-skew/23": [
+      62082,
+      62900
+    ],
+    "fold/star/joint-citations/18": [
+      128444,
+      132110
+    ],
+    "fold/star/joint-citations/19": [
+      127756,
+      129714
+    ],
+    "fold/star/joint-citations/20": [
+      127733,
+      125241
+    ],
+    "fold/star/joint-citations/21": [
+      127443,
+      129840
+    ],
+    "fold/star/joint-citations/22": [
+      131408,
+      123793
+    ],
+    "fold/star/joint-citations/23": [
+      130953,
+      130280
+    ],
+    "fold/star/joint-skew/18": [
+      64740,
+      63479
+    ],
+    "fold/star/joint-skew/19": [
+      63235,
+      64069
+    ],
+    "fold/star/joint-skew/20": [
+      63438,
+      61896
+    ],
+    "fold/star/joint-skew/21": [
+      62108,
+      63047
+    ],
+    "fold/star/joint-skew/22": [
+      63168,
+      62639
+    ],
+    "fold/star/joint-skew/23": [
+      61512,
+      62609
+    ],
+    "fold/star/role-citations/18": [
+      128570,
+      133823
+    ],
+    "fold/star/role-citations/19": [
+      131885,
+      129353
+    ],
+    "fold/star/role-citations/20": [
+      131056,
+      131999
+    ],
+    "fold/star/role-citations/21": [
+      129147,
+      130870
+    ],
+    "fold/star/role-citations/22": [
+      130447,
+      133588
+    ],
+    "fold/star/role-citations/23": [
+      124464,
+      133666
+    ],
+    "fold/star/role-skew/18": [
+      64415,
+      63886
+    ],
+    "fold/star/role-skew/19": [
+      60539,
+      63030
+    ],
+    "fold/star/role-skew/20": [
+      63564,
+      62213
+    ],
+    "fold/star/role-skew/21": [
+      63368,
+      62786
+    ],
+    "fold/star/role-skew/22": [
+      63446,
+      62827
+    ],
+    "fold/star/role-skew/23": [
+      62877,
+      62650
+    ],
+    "narrow/plus/joint-citations/18": [
+      125154,
+      135409
+    ],
+    "narrow/plus/joint-citations/19": [
+      133015,
+      132604
+    ],
+    "narrow/plus/joint-citations/20": [
+      126560,
+      133393
+    ],
+    "narrow/plus/joint-citations/21": [
+      128882,
+      133319
+    ],
+    "narrow/plus/joint-citations/22": [
+      132862,
+      135506
+    ],
+    "narrow/plus/joint-citations/23": [
+      133951,
+      132443
+    ],
+    "narrow/plus/joint-skew/18": [
+      64262,
+      62499
+    ],
+    "narrow/plus/joint-skew/19": [
+      61356,
+      64173
+    ],
+    "narrow/plus/joint-skew/20": [
+      65178,
+      62164
+    ],
+    "narrow/plus/joint-skew/21": [
+      64139,
+      62401
+    ],
+    "narrow/plus/joint-skew/22": [
+      62491,
+      63579
+    ],
+    "narrow/plus/joint-skew/23": [
+      63179,
+      64140
+    ],
+    "narrow/plus/role-citations/18": [
+      129546,
+      132397
+    ],
+    "narrow/plus/role-citations/19": [
+      132867,
+      133100
+    ],
+    "narrow/plus/role-citations/20": [
+      131010,
+      127120
+    ],
+    "narrow/plus/role-citations/21": [
+      127505,
+      128496
+    ],
+    "narrow/plus/role-citations/22": [
+      129378,
+      126346
+    ],
+    "narrow/plus/role-citations/23": [
+      129643,
+      131465
+    ],
+    "narrow/plus/role-skew/18": [
+      61525,
+      61540
+    ],
+    "narrow/plus/role-skew/19": [
+      63131,
+      63512
+    ],
+    "narrow/plus/role-skew/20": [
+      62576,
+      61637
+    ],
+    "narrow/plus/role-skew/21": [
+      62545,
+      63713
+    ],
+    "narrow/plus/role-skew/22": [
+      62230,
+      64050
+    ],
+    "narrow/plus/role-skew/23": [
+      62082,
+      62278
+    ],
+    "narrow/star/joint-citations/18": [
+      128444,
+      131470
+    ],
+    "narrow/star/joint-citations/19": [
+      127756,
+      128128
+    ],
+    "narrow/star/joint-citations/20": [
+      127733,
+      129690
+    ],
+    "narrow/star/joint-citations/21": [
+      127443,
+      126193
+    ],
+    "narrow/star/joint-citations/22": [
+      131408,
+      128634
+    ],
+    "narrow/star/joint-citations/23": [
+      130953,
+      125608
+    ],
+    "narrow/star/joint-skew/18": [
+      64740,
+      62541
+    ],
+    "narrow/star/joint-skew/19": [
+      63235,
+      62707
+    ],
+    "narrow/star/joint-skew/20": [
+      63438,
+      66372
+    ],
+    "narrow/star/joint-skew/21": [
+      62108,
+      65053
+    ],
+    "narrow/star/joint-skew/22": [
+      63168,
+      61270
+    ],
+    "narrow/star/joint-skew/23": [
+      61512,
+      61665
+    ],
+    "narrow/star/role-citations/18": [
+      128570,
+      128779
+    ],
+    "narrow/star/role-citations/19": [
+      131885,
+      125827
+    ],
+    "narrow/star/role-citations/20": [
+      131056,
+      131618
+    ],
+    "narrow/star/role-citations/21": [
+      129147,
+      129864
+    ],
+    "narrow/star/role-citations/22": [
+      130447,
+      126216
+    ],
+    "narrow/star/role-citations/23": [
+      124464,
+      131522
+    ],
+    "narrow/star/role-skew/18": [
+      64415,
+      63740
+    ],
+    "narrow/star/role-skew/19": [
+      60539,
+      64044
+    ],
+    "narrow/star/role-skew/20": [
+      63564,
+      63424
+    ],
+    "narrow/star/role-skew/21": [
+      63368,
+      63499
+    ],
+    "narrow/star/role-skew/22": [
+      63446,
+      61881
+    ],
+    "narrow/star/role-skew/23": [
+      62877,
+      63305
+    ]
+  },
+  "source": "19ea09492d0bc2d21b74e728a04e0c09177d0d57"
+}
