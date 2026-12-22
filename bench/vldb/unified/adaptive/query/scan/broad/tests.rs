@@ -33,7 +33,7 @@ fn check(rows: &[Triple], strategy: Strategy, cap: usize) {
             if prefix.is_empty() && lo == 0 {
                 assert_eq!(expected, distinct);
             }
-            for plan in SweepPlan::ALL {
+            for plan in SweepPlan::ALL.into_iter().chain(SweepPlan::RUNS) {
                 for take in [1, 5, usize::MAX] {
                     let mut stats = SweepBill::new(cap);
                     let mut work = Work::default();
@@ -103,4 +103,98 @@ fn mixed_admission_under_an_exact_shared_limit() {
     }
     rows.sort_unstable();
     check(&rows, Strategy::Anchors, 509);
+}
+
+fn measured(
+    index: &Relation,
+    rows: &[Triple],
+    order: Order,
+    plan: SweepPlan,
+    cap: usize,
+) -> SweepBill {
+    let mut expected = rows.to_vec();
+    expected.sort_unstable_by_key(|r| order.map(|i| r[i]));
+    let runs = expected.chunk_by(|a, b| a[1] == b[1]).count() as u64;
+    let mut bill = SweepBill::new(cap);
+    let mut w = Work::default();
+    let mut i = 0;
+    index.sweep(
+        Sweep {
+            order,
+            prefix: &[],
+            lo: 0,
+            hi: None,
+            plan,
+        },
+        &mut w,
+        &mut bill,
+        &mut |r| {
+            assert_eq!(r, expected[i]);
+            i += 1;
+            true
+        },
+    );
+    assert_eq!(i, expected.len());
+    assert_eq!(w.decoded, i as u64);
+    if matches!(
+        plan,
+        SweepPlan::Deferred | SweepPlan::Released | SweepPlan::Batch
+    ) {
+        assert_eq!(bill.runs, runs);
+        assert_eq!(bill.heap, bill.bursts + bill.empty);
+        assert!(bill.bursts >= bill.runs);
+    }
+    bill
+}
+
+#[test]
+fn parking_a_finished_band_lets_the_next_predicate_use_its_space() {
+    let mut rows = Vec::new();
+    for x in 0..384 {
+        let p = (x / 16) % 8;
+        for y in [0, 1] {
+            rows.push([x, p, y]);
+        }
+    }
+    let policy = Policy {
+        strategy: Strategy::Anchors,
+        band_bits: Some(4),
+        ..Policy::default()
+    };
+    let index = Relation::with_policy(&rows, policy, |_, _, _| 1);
+    for order in [ORDERS[0], ORDERS[1]] {
+        let cap = 4 * (32 + 16);
+        for plan in [SweepPlan::Turns, SweepPlan::Batch, SweepPlan::Deferred] {
+            let prior = measured(&index, &rows, order, plan, cap);
+            assert!(prior.space.refused > 0);
+        }
+        let r = measured(&index, &rows, order, SweepPlan::Released, cap);
+        assert_eq!(
+            (r.space.peak, r.space.refused, r.retired, r.heap),
+            (cap, 0, 16, 24)
+        );
+        let short = measured(&index, &rows, order, SweepPlan::Released, cap - 1);
+        assert_eq!((short.space.peak, short.space.refused), (0, 24));
+    }
+}
+
+#[test]
+fn contested_maximal_first_and_last_fields_defeat_the_dormant_key() {
+    let rows: Vec<_> = [0, 1, 2, u64::MAX]
+        .into_iter()
+        .map(|p| [u64::MAX, p, u64::MAX])
+        .collect();
+    let policy = Policy {
+        strategy: Strategy::Anchors,
+        ..Policy::default()
+    };
+    let index = Relation::with_policy(&rows, policy, |_, _, _| 1);
+    for order in [ORDERS[0], ORDERS[1], ORDERS[4], ORDERS[5]] {
+        let base = measured(&index, &rows, order, SweepPlan::Combined, 0);
+        let eager = measured(&index, &rows, order, SweepPlan::Batch, 0);
+        assert_eq!(eager.heap, 4);
+        let delay = measured(&index, &rows, order, SweepPlan::Released, 0);
+        assert!(delay.heap <= base.heap);
+        assert_eq!(delay.empty, if order[2] == 1 { 4 } else { 0 });
+    }
 }

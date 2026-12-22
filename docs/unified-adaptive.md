@@ -14398,3 +14398,219 @@ do
     done
 done
 ```
+
+## Revision 57. Delay a band's first read until its rank can win
+
+The two queues in revision 55 reduce
+many comparisons but require up to
+two pushes per edge. A single queue
+can merge successive wins in a batch.
+That customary solution opens every
+predicate at startup. Under a shared
+budget, just one retained band per
+predicate may already force refusals.
+The experiment below holds the physical
+relation fixed and tests whether the
+queue can also control *when* a band
+must exist.
+
+```text
+Before
+  First endpoint ranks → outer heap → tied endpoints → tail heap
+                             │
+                             └─ retain each row buffer until its next use
+
+Eager control
+  First edge of every predicate → one queue of complete keys
+                                 → emit until the next rival wins
+
+Deferred and Released
+  First endpoint only → one queue of lower bounds and exact keys
+        ├─ uncontested → drain complete local ranks
+        ├─ contested   → read next tail and compare with runner-up
+        └─ done with rank
+              ├─ expose only next endpoint
+              └─ Released drops a finished row band immediately
+```
+
+Tournament and loser-tree merging are
+established techniques. [Kuhrt et al.](https://www.wild-inter.net/publications/kuhrt-seeger-wild-graefe-2025.pdf#page=8)
+describe the runner-up along a winner's
+path. [ClickHouse](https://github.com/ClickHouse/ClickHouse/blob/master/src/Core/SortCursor.h#L707-L758)
+detects batches by comparing against
+the next eligible child. We use linear
+per-row comparison as the eager control.
+The experiment here combines withheld
+endpoint tails, early release of completed
+bands and an input-derived upper
+bound on live allocations. It does not
+rely on a new claim about batch merging.
+
+### One queue for unknown and known tails
+
+We compare five [plans](../bench/vldb/unified/adaptive/query/scan/broad.rs)
+on the same image. Turns charges one
+push per edge and Combined uses the
+two queues, both from revision 55.
+Batch, Deferred and Released use the
+[new scheduler](../bench/vldb/unified/adaptive/query/scan/broad/runs.rs).
+Only multi-predicate, endpoint-first
+orders require such scheduling. For
+one predicate, PSO and POS the new
+arms retain Turns. All other fallback
+conditions of revision 55 still apply.
+
+Consider a complete scan of N edges.
+The K predicate indices i increase
+in predicate ID order. For a stream
+whose next first endpoint is x and
+whose next second endpoint is y, let
+a *pending rank* be a queue key
+(x, None, i). A ready tail has key
+(x, Some(y), i), with None strictly
+before any Some, including Some(0).
+The distinction needs a tag, so every
+64-bit RDF ID remains usable.
+
+* For SPO and OPS, only pending ranks
+  are needed. Order by (x,i). A winning
+  rank can emit all its tails in order
+  because the predicate already decides
+  between equal first endpoints.
+* For SOP and OSP, a pending rank is a
+  strict lower bound on its next output.
+  Remove the minimum key and remember
+  the next queue key as a fixed bound.
+  Open the winner's rank if pending.
+  If another stream has the same x,
+  compare each ready tail against that
+  bound. Put a losing tail back as a
+  ready key, without reading it again.
+  Otherwise emit the tail immediately.
+* At a rank boundary, continue on the
+  same stream when its next pending
+  key precedes the bound. Otherwise
+  queue that key. With no competitor
+  left, drain the stream. Released can
+  also discard a completed row band
+  at this boundary.
+
+At each emission the candidate precedes
+every competitor's lower bound, hence
+every competitor's true key. When
+two pending ranks tie on x, opening
+one can lose immediately. Such a pop
+counts as empty. Each turns a pending
+rank into a ready tail. A popped ready
+tail must emit, since all competitors
+are bounded below by their queue keys.
+Progress follows, including at maximal
+IDs. A cancelled query returns before
+looking up another row.
+
+### Work bounds
+
+Let R count maximal constant-predicate
+runs in the **output**. Batch has a
+complete candidate per active stream.
+After removing its minimum, it emits
+until that predicate would lose to
+the fixed runner-up. Thus each pop is
+exactly one maximal run and it pushes
+exactly R times. All queues finish empty.
+
+As in revision 55, U counts distinct
+(predicate, first endpoint) pairs.
+For SOP and OSP, C counts edges whose
+first endpoint occurs in at least two
+predicates. Set C = 0 for SPO and OPS.
+In the two delayed arms a rank is queued
+pending at most once and each contested
+edge can be queued ready at most once.
+Writing H for pushes, B for productive
+pops and E for empty pops gives
+
+```text
+R ≤ B ≤ B + E = H ≤ U + C ≤ 2N.
+```
+
+This never exceeds Combined's pushes.
+It can exceed Batch's or Turns' pushes
+when predicates alternate. In the
+four-predicate maximal-ID test every
+queue can have the same first and
+second endpoints. Discovering their
+first tails takes four empty pops in
+SOP and OSP even though only four
+rows will be emitted. Every insertion,
+including an unresolved rank, charges
+one sorted and one buffered entry.
+The additional scheduler work is
+O(N + H log K) with O(K) state.
+
+### Peak storage from intervals
+
+Only Released enforces the following
+bound, and only on the four competing
+orders. For subject-major schedules,
+assign each eligible band its closed
+interval of subject IDs from the first
+to the last rank in that band. The
+weight is 4(m+h) bytes for m slots and
+h subjects. Direct singletons and
+oversized groups use zero weight.
+For object-major schedules use the
+whole predicate's closed interval
+of object IDs. Its weight is 8 ceil(F/64)
+for F boundary bits from revision 55.
+
+Let L(x) sum the interval weights
+covering ID x and let M be its maximum.
+A band opens only after its first rank
+wins the queue, or inside a run when
+that rank is no larger than any rival.
+In either case its first ID is globally
+minimal among pending endpoints.
+A retained band at that moment must
+have started by x and must still have
+an endpoint at least x. The latter
+holds because the [cursor](../bench/vldb/unified/adaptive/bands/ordered.rs)
+drops a forward buffer at the end of
+its last rank and releases reverse
+state at predicate exhaustion. Thus
+every simultaneous allocation is
+covered by L(x). A fresh buffer has
+exact capacity, because none is grown
+across a forward band boundary.
+
+Consequently the peak charged array
+space is at most min(M, budget).
+A budget at least M must admit every
+eligible allocation. The sufficient
+bound need not be tight. Overlapping
+closed endpoints, including multiple
+predicates at one x, can drain in
+sequence. A whole group may also
+decline a link word exceeding 32 bits,
+regardless of the budget. Neither
+queue capacity nor allocator behavior
+is included in M. Released pays an
+additional width read per transition
+between subject ranks and can allocate
+many more bytes cumulatively.
+
+The [independent model](../bench/vldb/unified/adaptive/frontier_check.py)
+sorts raw triples in each competing
+order to count R, and computes L by
+adding positive weight at each first
+ID and negative weight at the integer
+after the last ID. Python integers
+allow that successor even at the
+largest RDF term. The [driver](../bench/vldb/unified/adaptive/frontier_panel.py)
+uses the same packet, exact sorted
+row oracle, fold, mirrored scheduling
+and admission counters as revision 55.
+[Small controls](../bench/vldb/unified/adaptive/query/scan/broad/tests.rs)
+test cancellation, ties, all term
+extremes and a 192-byte bound whose
+eligible allocations all fail at 191.

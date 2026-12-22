@@ -9,6 +9,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+from types import SimpleNamespace
 
 import axis_panel
 import disk_panel
@@ -90,14 +91,19 @@ def encode(queries):
     return b"".join(TRIPLE.pack(*r) for r in queries)
 
 
-def schedule():
-    yield "proof",None
-    for direction,order in (("forward",model.PLANS),("reverse",model.PLANS[::-1])):
+STANDARD=SimpleNamespace(VERSION=VERSION,CASES=CASES,BUDGETS=(0,BYTES),PROOF="proof",
+                         PLANS=model.PLANS,fixture=fixture,forecast=model.forecast,
+                         verify=model.verify,paired=model.paired)
+
+
+def schedule(protocol=STANDARD):
+    yield protocol.PROOF,None
+    for direction,order in (("forward",protocol.PLANS),("reverse",protocol.PLANS[::-1])):
         for reader in order:
             yield reader,direction
 
 
-def capture(args):
+def capture(args,protocol=STANDARD):
     exe=args.binary.resolve(strict=True)
     source=args.input.resolve(strict=True)
     root=Path(__file__).resolve().parent
@@ -118,12 +124,12 @@ def capture(args):
             return row
 
         folder=Path(tmp)
-        raw,data=fixture(args.case,source,folder,guard)
+        raw,data=protocol.fixture(args.case,source,folder,guard)
         require(1<=data["rows"]<=1_000_000,"training limit")
         queries=packet(raw,data["rows"])
         trace,image=folder/"trace",folder/"image"
         trace.write_bytes(encode(queries))
-        save(format=VERSION,binary=disk_panel.sha(exe),boot=panel.boot(),
+        save(format=protocol.VERSION,binary=disk_panel.sha(exe),boot=panel.boot(),
              revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),
              code={str(p.relative_to(root.parent)):disk_panel.sha(p) for p in sorted(files)},
              compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
@@ -132,9 +138,9 @@ def capture(args):
              trace_sha256=disk_panel.sha(trace),reserve_gib=args.reserve_gib,deadline=args.deadline)
         build=attempt(raw,"build",args.layout,image)
         save(action="build",**build,sha256=disk_panel.sha(image),bytes=image.stat().st_size)
-        forecast=model.forecast(raw,image,queries,args.budget,args.layout)
+        forecast=protocol.forecast(raw,image,queries,args.budget,args.layout)
         save(action="forecast",**forecast)
-        for action,direction in schedule():
+        for action,direction in schedule(protocol):
             print(action,direction,flush=True)
             result=attempt(image,action,args.budget,trace,direction or raw)
             save(action=action,direction=direction,**result)
@@ -147,13 +153,13 @@ def valid(row):
             row["user_s"]>=0 and row["sys_s"]>=0,"process failure")
 
 
-def replay(path):
+def replay(path,protocol=STANDARD):
     import hashlib
     head,build,prediction,*runs,end=axis_panel.records(path)
     cap=head["budget"]
     n=head["data"]["rows"]
-    require(head["format"]==VERSION and head["case"] in CASES and head["layout"] in LAYOUTS
-            and cap in (0,BYTES) and 0<n<=1_000_000 and head["seed"]==SEED,"study")
+    require(head["format"]==protocol.VERSION and head["case"] in protocol.CASES
+            and head["layout"] in LAYOUTS and cap in protocol.BUDGETS and 0<n<=1_000_000 and head["seed"]==SEED,"study")
     trace=head["trace"]
     require([(r[0],r[1]) for r in trace]==[(i,1) for i in (1,3,5) for _ in range(SAMPLE)]
             +[(i,0) for i in (*range(6),5)] and
@@ -169,14 +175,14 @@ def replay(path):
             and len(prediction["operations"])==len(trace),"forecast")
     truth={}
     readings=defaultdict(dict)
-    for (plan,direction),run in zip(schedule(),runs,strict=True):
+    for (plan,direction),run in zip(schedule(protocol),runs,strict=True):
         valid(run)
         require((run["action"],run["direction"])==(plan,direction),"plan")
         opened,*events=run["events"]
         require(opened["bytes"]==build["bytes"] and opened["open_ns"]>0,"open")
         indexes=list(range(len(trace)))
-        if plan=="proof":
-            expected=[(i,p) for i in indexes for p in model.PLANS]
+        if direction is None:
+            expected=[(i,p) for i in indexes for p in protocol.PLANS]
             for (i,p),event in zip(expected,events,strict=True):
                 result=event["rows"],event["fold"]
                 require((event["index"],event["plan"])==(i,p) and truth.setdefault(i,result)==result,
@@ -189,7 +195,7 @@ def replay(path):
         for i,entry in zip(indexes,events,strict=True):
             require((entry["index"],entry["plan"])==(i,plan)
                     and (entry["rows"],entry["fold"])==truth[i],"timed output")
-            model.verify(entry,prediction["operations"][i],cap)
+            protocol.verify(entry,prediction["operations"][i],cap)
             if direction=="forward":
                 readings[i][plan]=entry
             else:
@@ -198,7 +204,7 @@ def replay(path):
                         {k:v for k,v in entry.items() if k!="ns"},"unstable counters")
                 first["times"]=[first.pop("ns"),entry["ns"]]
     for i,(order,fixed,_) in enumerate(trace):
-        model.paired(readings[i])
+        protocol.paired(readings[i])
         kind="mask"+str(1<<(order//2)) if fixed else "full" if i<len(trace)-1 else "mask0"
         for step in readings[i].values():
             yield dict(case=head["case"],layout=head["layout"],kind=kind,

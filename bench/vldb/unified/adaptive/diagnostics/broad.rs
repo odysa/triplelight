@@ -151,13 +151,18 @@ fn visit(
         tails,
         heap,
         ties,
+        runs,
+        bursts,
+        empty,
+        probes,
+        retired,
         controls,
         inspected,
         predicates,
         fallback,
     } = bill;
     println!(
-        r#"{{"index":{index},"plan":"{plan:?}","rows":{rows},"fold":{fold},"ns":{ns},"decoded":{decoded},"sorted":{sorted},"buffered":{buffered},"read_bytes":{read_bytes},"heads":{heads},"tails":{tails},"heap":{heap},"ties":{ties},"controls":{controls},"inspected":{inspected},"predicates":{predicates},"fallback":{fallback},"band_limit":{limit},"band_live":{live},"band_peak":{peak},"band_allocated":{allocated},"band_writes":{writes},"band_fallback":{band_fallback},"band_direct":{direct},"band_batches":{batches},"band_links":{links},"band_oversized":{oversized},"band_refused":{refused},"band_bits":{bits},"band_segments":{segments},"band_steps":{steps},"band_changes":{changes},"band_crossed":{crossed}}}"#,
+        r#"{{"index":{index},"plan":"{plan:?}","rows":{rows},"fold":{fold},"ns":{ns},"decoded":{decoded},"sorted":{sorted},"buffered":{buffered},"read_bytes":{read_bytes},"heads":{heads},"tails":{tails},"heap":{heap},"ties":{ties},"runs":{runs},"bursts":{bursts},"empty":{empty},"probes":{probes},"retired":{retired},"controls":{controls},"inspected":{inspected},"predicates":{predicates},"fallback":{fallback},"band_limit":{limit},"band_live":{live},"band_peak":{peak},"band_allocated":{allocated},"band_writes":{writes},"band_fallback":{band_fallback},"band_direct":{direct},"band_batches":{batches},"band_links":{links},"band_oversized":{oversized},"band_refused":{refused},"band_bits":{bits},"band_segments":{segments},"band_steps":{steps},"band_changes":{changes},"band_crossed":{crossed}}}"#,
         limit = space.limit,
         live = space.live,
         peak = space.peak,
@@ -177,7 +182,7 @@ fn visit(
     );
 }
 
-fn proof(source: &str, relation: &Relation, queries: &[Request], cap: usize) {
+fn proof(source: &str, relation: &Relation, queries: &[Request], cap: usize, plans: &[SweepPlan]) {
     let mut rows = crate::source(source);
     let mut current = 0;
     for &query in queries {
@@ -193,7 +198,7 @@ fn proof(source: &str, relation: &Relation, queries: &[Request], cap: usize) {
         } else {
             &rows[..]
         };
-        for plan in SweepPlan::ALL {
+        for &plan in plans {
             visit(relation, query, plan, cap, Some(target));
         }
     }
@@ -231,9 +236,14 @@ pub(super) fn run(
     drop(image);
     let open_ns = start.elapsed().as_nanos();
     println!(r#"{{"read_ns":{read_ns},"open_ns":{open_ns},"bytes":{bytes}}}"#);
-    if mode == "proof" {
+    if matches!(mode, "proof" | "runs") {
+        let plans: &[SweepPlan] = if mode == "proof" {
+            &SweepPlan::ALL
+        } else {
+            &SweepPlan::RUNS
+        };
         let source = args.next().unwrap();
-        proof(&source, &relation, &queries, cap);
+        proof(&source, &relation, &queries, cap, plans);
     } else {
         match args.next().as_deref() {
             Some("forward") => (),
@@ -242,6 +252,7 @@ pub(super) fn run(
         }
         let plan = SweepPlan::ALL
             .into_iter()
+            .chain(SweepPlan::RUNS)
             .find(|p| format!("{p:?}") == mode)
             .ok_or(io::ErrorKind::InvalidInput)?;
         for query in queries {

@@ -38,7 +38,7 @@ pub(super) fn verify(rows: &[Triple]) -> bool {
     }
     for order in ORDERS {
         expected.sort_unstable_by_key(|r| order.map(|i| r[i]));
-        for plan in SweepPlan::ALL {
+        for plan in SweepPlan::ALL.into_iter().chain(SweepPlan::RUNS) {
             let mut got = Vec::new();
             let query = Sweep {
                 order,
