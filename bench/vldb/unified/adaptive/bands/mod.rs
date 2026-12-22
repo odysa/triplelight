@@ -3,6 +3,8 @@
 //! An inverse route lists occupied bands, with no local row positions.
 mod choice;
 mod inverse;
+mod ordered;
+pub(super) use ordered::{BandCursor, Space};
 mod owners;
 mod pruning;
 mod rectangle;

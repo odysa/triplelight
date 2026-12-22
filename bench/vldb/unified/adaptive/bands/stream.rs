@@ -158,7 +158,7 @@ impl Stream {
         }
     }
 
-    fn terminal(&self, block: usize, w: &mut Work) -> u64 {
+    pub(super) fn terminal(&self, block: usize, w: &mut Work) -> u64 {
         w.read_bytes += 8;
         self.data[block * (self.bits + 1)]
     }

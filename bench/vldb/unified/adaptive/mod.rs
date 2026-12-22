@@ -9,7 +9,8 @@ mod packed;
 pub(crate) use streamed::Projection;
 mod query;
 pub(crate) use query::{
-    Access, Delivery, Exchange, OrderedRequest, Owners, Registry, Residency, Stored, Totals,
+    Access, Delivery, Exchange, OrderedRequest, Owners, Registry, Residency, Stored, Sweep,
+    SweepBill, SweepPlan, Totals,
 };
 mod routing;
 mod streamed;
