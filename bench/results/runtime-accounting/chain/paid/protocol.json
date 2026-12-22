@@ -1,0 +1,35 @@
+{
+  "cases": 895,
+  "deep_clones": 2,
+  "deep_sentinels": 2,
+  "deep_tail": 9,
+  "deep_widths": [
+    3,
+    4,
+    5,
+    8,
+    16,
+    32
+  ],
+  "delay": "all h=0..q-2 for q=3..32, zero extra leaves",
+  "direct": "all 15872 V37 graph and source orders",
+  "families": {
+    "delay": 234,
+    "fixed": 240,
+    "forward": 30,
+    "prior": 301,
+    "random": 90
+  },
+  "format": "paid-seed-v1",
+  "gate": "2*(1+popcount(returned))<=q",
+  "largest": 3386,
+  "policies": [
+    "fifo",
+    "barrier",
+    "closed_fifo",
+    "closed_barrier",
+    "paid_fifo"
+  ],
+  "sha256": "d3d2f18e1ae1340aa561ad09ae4cbc3d8f71ef2f0bcc541ac95f8f7e59163db5",
+  "worker": "one synthetic cut, one power-of-two weight per source"
+}
