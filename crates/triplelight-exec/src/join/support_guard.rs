@@ -336,25 +336,14 @@ fn walk(search: &mut Search<'_>, rule: Star<TermId>) -> Result<bool, Stop> {
     let mut queue = frontier::Queue::new(search.budget, search.check, rule.anchor);
     let mut x = rule.anchor; // the zero-length member, even on a cycle
     search.meter.add_vertex()?;
-    let mut batch = match (rule.leading, search.meter.flow()) {
-        (Some(p), Some((width, mode))) => Some(flow::Batch::new(search, p, width, mode)?),
-        _ => None,
-    };
+    if let (Some(p), Some((width, mode))) = (rule.leading, search.meter.flow()) {
+        return flow::walk(search, &rule, &mut queue, p, width, mode);
+    }
     loop {
-        if let Some(batch) = &mut batch {
-            batch.gather(x, &mut queue);
-            if batch.witness(search, &rule)? {
-                return Ok(true);
-            }
-            for vertex in batch.vertices() {
-                search.expand(rule.closure, vertex, &mut queue)?;
-            }
-        } else {
-            if search.witness(&rule, x)? {
-                return Ok(true);
-            }
-            search.expand(rule.closure, x, &mut queue)?;
+        if search.witness(&rule, x)? {
+            return Ok(true);
         }
+        search.expand(rule.closure, x, &mut queue)?;
         let Some(next) = queue.pop() else {
             return Ok(false);
         };

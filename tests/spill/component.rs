@@ -5,6 +5,7 @@ mod flow;
 mod linear;
 mod oracle;
 mod scope;
+mod window;
 
 use triplelight::exec::{
     ComponentOutcome as Stop, ComponentReport, MemoryBudget, Options, QueryErrorKind, QueryResult,

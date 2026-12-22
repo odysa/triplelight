@@ -103,6 +103,14 @@ impl<'a> Tier<'a> {
         Ok(true)
     }
 
+    fn resident_len(&self) -> usize {
+        self.words.len() - self.slots
+    }
+
+    fn resident(&self, offset: usize) -> TermId {
+        self.words[self.slots + offset]
+    }
+
     fn pop(&mut self) -> Option<TermId> {
         let id = *self.words.get(self.read)?;
         self.read += 1;
@@ -159,6 +167,20 @@ impl<'a> Tiered<'a> {
         self.tiers[self.count] = Some(tier);
         self.count += 1;
         Ok(())
+    }
+
+    fn resident_len(&self, part: usize) -> Option<usize> {
+        self.tiers[..self.count]
+            .get(part)?
+            .as_ref()
+            .map(Tier::resident_len)
+    }
+
+    fn resident(&self, part: usize, offset: usize) -> TermId {
+        self.tiers[part]
+            .as_ref()
+            .expect("retained tier")
+            .resident(offset)
     }
 
     fn pop(&mut self) -> Option<TermId> {
@@ -227,6 +249,26 @@ impl<'a> Queue<'a> {
                 result
             }
             Index::Failed(stop) => Err(*stop),
+        }
+    }
+
+    pub(super) fn anchor(&self) -> TermId {
+        self.anchor
+    }
+
+    pub(super) fn resident_len(&self, part: usize) -> Option<usize> {
+        match &self.index {
+            Index::Tiers(t) => t.resident_len(part),
+            Index::Linear(t) => t.resident_len(part),
+            Index::Failed(_) => None,
+        }
+    }
+
+    pub(super) fn resident(&self, part: usize, offset: usize) -> TermId {
+        match &self.index {
+            Index::Tiers(t) => t.resident(part, offset),
+            Index::Linear(t) => t.resident(part, offset),
+            Index::Failed(_) => unreachable!("failed queue cannot resume"),
         }
     }
 

@@ -59,6 +59,10 @@ pub struct ComponentReport {
     pub candidates: u64,
     pub relinks: u64,
     pub migrations: u64,
+    /// Extra non-anchor owner reads and segment directory inspections
+    /// in FIFO-window mode. Report separately from storage work.
+    pub window_reads: u64,
+    pub window_directory: u64,
     pub initialization: u64,
 }
 
@@ -69,6 +73,7 @@ pub(super) struct Policy {
     align: bool,
     flow: Option<(usize, ComponentFlow)>,
     linear: bool,
+    window: bool,
     last: Mutex<Option<ComponentReport>>,
 }
 
@@ -112,6 +117,7 @@ impl MemoryBudget {
             align,
             flow,
             linear: false,
+            window: false,
             last: Mutex::new(None),
         }));
         self
@@ -125,6 +131,17 @@ impl MemoryBudget {
     pub fn with_component_linear_frontier(mut self) -> Self {
         if let Some(policy) = &mut self.component {
             policy.linear = true;
+        }
+        self
+    }
+
+    /// Recover cursor owners directly from retained FIFO segments.
+    /// Apply after configuring a batched flow. A serial guard ignores it.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_component_window(mut self) -> Self {
+        if let Some(policy) = &mut self.component {
+            policy.window = true;
         }
         self
     }
@@ -168,6 +185,8 @@ impl MemoryBudget {
                 candidates: 0,
                 relinks: 0,
                 migrations: 0,
+                window_reads: 0,
+                window_directory: 0,
                 initialization: 0,
             },
         })
@@ -208,6 +227,22 @@ impl Attempt<'_> {
     pub(crate) fn omit(&mut self) {
         // Each omission follows at least one distinct paid spoke seek.
         self.report.omissions += 1;
+    }
+
+    pub(crate) fn window(&self) -> bool {
+        self.policy.window
+    }
+
+    pub(crate) fn directory(&mut self) {
+        // Each nonempty window consumes at least one vertex. At most
+        // eighteen segments and one terminating check per window.
+        self.report.window_directory += 1;
+    }
+
+    pub(crate) fn replay(&mut self) {
+        // Each fetch directly precedes a charged leading or closure
+        // seek. One final cutoff is covered by earlier lookups.
+        self.report.window_reads += 1;
     }
 
     pub(crate) fn aligned(&self) -> bool {
