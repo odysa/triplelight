@@ -20,6 +20,10 @@ positions can change this result. The bound is for point or rank
 access and says nothing about a batched physical reader or an
 existing aggregate index.
 
+The [positive BFS construction](crj-lifetime-arrivals.md) realizes
+the same hidden bits with separate endpoint extensions, identical
+paid path observations and a fixed linear-size traversal graph.
+
 ```mermaid
 flowchart LR
     subgraph Before
