@@ -158,7 +158,7 @@ def receipts(data, plan, jobs, synthetic, folder=None):
     proc = process_summary(samples, processes, meta["latched"] is not None)
     if synthetic and (proc["clean"] != 4 or proc["assigned"] != 4 or proc["ready"] != 4):
         failures["fixture worker exits"] += 1
-    return dict(format="chain-results-v1", metadata=meta, synthetic=synthetic, attempts=len(samples),
+    return dict(format="chain-results-v1", metadata=dict(meta), synthetic=synthetic, attempts=len(samples),
                 processes=proc, issues=failures, cells={k: pooled(v) for k, v in groups.items()},
                 commitments=sorted(stamp(r) for r in samples))
 
