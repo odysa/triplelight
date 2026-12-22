@@ -1,0 +1,243 @@
+{
+  "assigned": 333,
+  "cap": 100000,
+  "domain": 681,
+  "history": "cd33b9da6369c8315c95b9108bac425f3fdcbbe937e08396e5bf3b71962cfdb9",
+  "panels": {
+    "guarded": {
+      "overall": {
+        "assigned": 106,
+        "bands": {
+          "large_i64": 90,
+          "positive_within_cap": 10,
+          "unknown": 3,
+          "wide": 2,
+          "zero": 1
+        },
+        "bounds": {
+          "exact": 1,
+          "no_reference": 3,
+          "strict": 102
+        },
+        "checks": "c9c1af81149cc18efe33d9265884f570dff49a90ae6e676ca26a56a04e6f7a2b",
+        "delivery": {
+          "exact_over": 92,
+          "native_only": 1,
+          "threshold_only": 2,
+          "within_rows": 11
+        },
+        "lower_over": 38,
+        "origins": {
+          "both": 10,
+          "neither": 3,
+          "prior": 1,
+          "subject": 92
+        },
+        "transitions": {
+          "large_i64 to large_i64": 36,
+          "large_i64 to unknown": 1,
+          "positive_within_cap to large_i64": 2,
+          "wide to wide": 1,
+          "zero to large_i64": 52,
+          "zero to positive_within_cap": 10,
+          "zero to unknown": 2,
+          "zero to wide": 1,
+          "zero to zero": 1
+        },
+        "wide_bits": [
+          {
+            "cases": 1,
+            "exact": 75,
+            "lower": 0
+          },
+          {
+            "cases": 1,
+            "exact": 93,
+            "lower": 82
+          }
+        ]
+      },
+      "strata": {
+        "control": {
+          "assigned": 20,
+          "bands": {
+            "large_i64": 9,
+            "positive_within_cap": 10,
+            "zero": 1
+          },
+          "bounds": {
+            "exact": 1,
+            "strict": 19
+          },
+          "checks": "05053e1b9af9858b08f01b65c87ca80ef54f015ae531b0f2a36291059ef29c1f",
+          "delivery": {
+            "exact_over": 9,
+            "within_rows": 11
+          },
+          "lower_over": 0,
+          "origins": {
+            "both": 10,
+            "prior": 1,
+            "subject": 9
+          },
+          "transitions": {
+            "zero to large_i64": 9,
+            "zero to positive_within_cap": 10,
+            "zero to zero": 1
+          },
+          "wide_bits": []
+        },
+        "joint_refusal": {
+          "assigned": 86,
+          "bands": {
+            "large_i64": 81,
+            "unknown": 3,
+            "wide": 2
+          },
+          "bounds": {
+            "no_reference": 3,
+            "strict": 83
+          },
+          "checks": "2b4a76b2f246073076e4ee0e33019419c6cc5bdf0017ffb113f4237187c1b6e1",
+          "delivery": {
+            "exact_over": 83,
+            "native_only": 1,
+            "threshold_only": 2
+          },
+          "lower_over": 38,
+          "origins": {
+            "neither": 3,
+            "subject": 83
+          },
+          "transitions": {
+            "large_i64 to large_i64": 36,
+            "large_i64 to unknown": 1,
+            "positive_within_cap to large_i64": 2,
+            "wide to wide": 1,
+            "zero to large_i64": 43,
+            "zero to unknown": 2,
+            "zero to wide": 1
+          },
+          "wide_bits": [
+            {
+              "cases": 1,
+              "exact": 75,
+              "lower": 0
+            },
+            {
+              "cases": 1,
+              "exact": 93,
+              "lower": 82
+            }
+          ]
+        }
+      }
+    },
+    "terminal": {
+      "overall": {
+        "assigned": 227,
+        "bands": {
+          "large_i64": 211,
+          "positive_within_cap": 5,
+          "unsigned_only": 1,
+          "wide": 1,
+          "zero": 9
+        },
+        "bounds": {
+          "exact": 227
+        },
+        "checks": "b5a4886969ed68b41fafa528be901b2608ddfe0ceffa8c6498e68be191890f47",
+        "delivery": {
+          "exact_over": 213,
+          "within_rows": 14
+        },
+        "lower_over": 213,
+        "origins": {
+          "both": 14,
+          "subject": 213
+        },
+        "transitions": {
+          "large_i64 to large_i64": 211,
+          "positive_within_cap to positive_within_cap": 5,
+          "unsigned_only to unsigned_only": 1,
+          "wide to wide": 1,
+          "zero to zero": 9
+        },
+        "wide_bits": [
+          {
+            "cases": 1,
+            "exact": 81,
+            "lower": 81
+          }
+        ]
+      },
+      "strata": {
+        "control": {
+          "assigned": 37,
+          "bands": {
+            "large_i64": 23,
+            "positive_within_cap": 5,
+            "zero": 9
+          },
+          "bounds": {
+            "exact": 37
+          },
+          "checks": "5b29bf851ba7a0377151b4262aa9503a9382bdbefc039019a71e976a7d7aba1b",
+          "delivery": {
+            "exact_over": 23,
+            "within_rows": 14
+          },
+          "lower_over": 23,
+          "origins": {
+            "both": 14,
+            "subject": 23
+          },
+          "transitions": {
+            "large_i64 to large_i64": 23,
+            "positive_within_cap to positive_within_cap": 5,
+            "zero to zero": 9
+          },
+          "wide_bits": []
+        },
+        "joint_refusal": {
+          "assigned": 190,
+          "bands": {
+            "large_i64": 188,
+            "unsigned_only": 1,
+            "wide": 1
+          },
+          "bounds": {
+            "exact": 190
+          },
+          "checks": "f1f46b3c510780b52435f9dcbf762dbe1e3d13ac634271a46ce4f59d777ff519",
+          "delivery": {
+            "exact_over": 190
+          },
+          "lower_over": 190,
+          "origins": {
+            "subject": 190
+          },
+          "transitions": {
+            "large_i64 to large_i64": 188,
+            "unsigned_only to unsigned_only": 1,
+            "wide to wide": 1
+          },
+          "wide_bits": [
+            {
+              "cases": 1,
+              "exact": 81,
+              "lower": 81
+            }
+          ]
+        }
+      }
+    }
+  },
+  "reconciled": "5bc1087685ff8b3f3fcbdd1b75d184a3172b6bb87f11eeca25808803c0830ee3",
+  "schedules": {
+    "guarded": "592bb151885d3cc3d5b014d1ebc88ea90ede213c243fd1ada47a425ee0e6e09f",
+    "terminal": "6381b482f2c4267e5e441d5538af812c4ea8723a70b5969e120f24e2e7efaf1d"
+  },
+  "source": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "subject": "95619ab19207c8c417af3204b0a7f3e39b6fa75340a3cb876f8160ff13397598"
+}
