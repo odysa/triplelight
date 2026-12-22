@@ -14286,3 +14286,115 @@ candidate band widths and both storage
 policies. They reopen the images and
 verify all six enumerations, including
 maximal IDs and indirect sort keys.
+
+### Evidence
+
+All 232 workers across 29 case and
+layout pairs produced byte-identical
+images against the first Current
+build of each pair. [Replay](../bench/vldb/unified/adaptive/test_assemble.py)
+also matches the source and image
+hashes of all 24 shared cases from
+revision 55. That previous experiment
+checked scan output. The additional
+five construction fixtures here test
+image equality and counts.
+
+The table reports the maximum process
+RSS across two launches, in bytes.
+Staging is the maximum of the explicit
+Fit capacity formula. Input, allocator
+and part memory are included only in
+process RSS. These workers use the
+[panel loader](../bench/vldb/unified/adaptive/panel.rs)
+which first reads the file and collects
+decoded triples into a new vector. Both
+24N-byte allocations can be live during
+loading. This differs from streaming
+the file into a pre-sized vector.
+
+| Anchor input | Edges | Image B | Fit staging B | Current RSS B | Fit RSS B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Mixture](../bench/vldb/unified/adaptive/evidence/assemble-mixture-anchors-v56.jsonl.gz) | 1,000,000 | 3,650,916 | 4,000,016 | 89,456,640 | 58,933,248 |
+| [Citations](../bench/vldb/unified/adaptive/evidence/assemble-citations-anchors-v56.jsonl.gz) | 352,807 | 1,026,112 | 1,411,236 | 36,995,072 | 22,085,632 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/assemble-ontology-anchors-v56.jsonl.gz) | 71,496 | 345,976 | 285,992 | 9,011,200 | 6,799,360 |
+| [Single subject](../bench/vldb/unified/adaptive/evidence/assemble-hub-anchors-v56.jsonl.gz) | 262,144 | 800,376 | 1,048,584 | 31,948,800 | 17,022,976 |
+| [Diagonal](../bench/vldb/unified/adaptive/evidence/assemble-diagonal-anchors-v56.jsonl.gz) | 262,144 | 1,390,184 | 2,129,920 | 37,519,360 | 18,661,376 |
+| [Sparse 64-bit IDs](../bench/vldb/unified/adaptive/evidence/assemble-span-anchors-v56.jsonl.gz) | 262,144 | 4,273,768 | 2,129,920 | 42,926,080 | 21,594,112 |
+| [32,768 predicates](../bench/vldb/unified/adaptive/evidence/assemble-many-anchors-v56.jsonl.gz) | 65,536 | 3,591,396 | 131,080 | 32,800,768 | 40,894,464 |
+
+All three new arms reduce RSS in both
+passes on 28 of 29 pairs. They lose
+on 32,768 two-edge predicates. The
+131,080-byte Fit working arrays there
+coexist with 32,768 pending records and
+many tiny allocations. Counting only
+the arrays would badly understate the
+peak. In the [boundary fixture](../bench/vldb/unified/adaptive/evidence/assemble-boundary-anchors-v56.jsonl.gz)
+Fit uses all four cases in a single
+build, with 512 short keys and 1,024
+each in the three other classes.
+
+For the million-row mixture, the 128
+predicates contain 400,000 subject and
+138,970 object ranks, 446 bands and
+518,524 segments in total. All keys
+fit 32 bits. The following constructor
+times exclude loading and serialization.
+Process CPU includes both. These are
+shared macOS host diagnostics.
+
+| Plan | Staging B | Max RSS B | Constructor ms, two passes | Process CPU ms, two passes |
+| --- | ---: | ---: | ---: | ---: |
+| Current | unmetered | 89,456,640 | 158.98 / 113.35 | 159.73 / 134.49 |
+| Ordinal | 8,000,016 | 62,914,560 | 222.94 / 161.52 | 202.60 / 185.95 |
+| Wide | 8,000,016 | 62,783,488 | 134.60 / 104.92 | 146.43 / 128.55 |
+| Fit | 4,000,016 | 58,933,248 | 143.31 / 107.99 | 143.58 / 133.26 |
+
+Forcing indirect comparisons increases
+constructor time in 40 of 58 paired
+launches. Fit is slower in 17, including
+both passes for [dense anchor](../bench/vldb/unified/adaptive/evidence/assemble-dense-anchors-v56.jsonl.gz)
+and for four one-row layouts. The
+million-row input favors Wide on time
+and Fit on measured space. Neither
+conclusion establishes an end-to-end
+ingest rate at scale.
+
+### Reproduction
+
+The source pin is
+`eff3cbdcd63f005b35632aa37eb4bfaeec60b81e`.
+The macOS panel binary SHA-256 is
+`4b2d5e0384852c8e80881683152176d73583783927eede5ce29cbfb137c1432b`.
+Use the receipt revision to replay
+and the source pin for new captures.
+The registered training paths and
+15 GiB free-space reserve are the same
+as in revision 55.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_assemble.py
+for ledger in "$d"/evidence/assemble-*-v56.jsonl.gz
+do
+    python3 -B "$d/assemble_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel57"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+for layout in anchors bands one wide
+do
+    case "$layout" in
+        anchors) cases=(mixture ontology citations dense shared disjoint ragged overflow extreme many span hub diagonal boundary) ;;
+        bands) cases=(ontology citations shared disjoint ragged) ;;
+        one|wide) cases=(citations dense shared ragged overflow) ;;
+    esac
+    for name in "${cases[@]}"
+    do
+        file="$new/assemble-$name-$layout-v56.jsonl"
+        nice -n 15 python3 -B "$d/assemble_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --layout "$layout"
+        python3 -B "$d/assemble_panel.py" "$file" --replay
+    done
+done
+```
