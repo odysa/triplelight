@@ -1,0 +1,258 @@
+//! Rank navigation through a bounded page. Each internal production
+//! has a six-bit split and two signs for the role orders PSO and OSP.
+//! SPO is canonical. A zero command means the whole subtree agrees.
+use super::{column::Column, invalid, prefix};
+use crate::contract::{Order, Triple, Work};
+use std::io;
+use std::ops::Range;
+
+#[derive(Clone, Copy)]
+pub(super) struct Tree<'a> {
+    roles: [Column<'a>; 3],
+    explicit: u64,
+    bytes: &'a [u8],
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Node {
+    at: [usize; 3],
+    n: usize,
+    slot: usize,
+}
+
+impl Node {
+    pub fn block(start: usize, n: usize, number: usize) -> Self {
+        Self {
+            at: [start; 3],
+            n,
+            slot: start - number,
+        }
+    }
+    pub fn start(self) -> usize {
+        self.at[0]
+    }
+    pub fn len(self) -> usize {
+        self.n
+    }
+
+    fn children(self, command: u8) -> [Self; 2] {
+        let left = (command & 63) as usize;
+        let right = self.n - left;
+        let flips = command >> 5 & 6;
+        let mut a = self.at;
+        let mut b = self.at;
+        for i in 0..3 {
+            if flips & (1 << i) == 0 {
+                b[i] += left;
+            } else {
+                a[i] += right;
+            }
+        }
+        [
+            Self {
+                at: a,
+                n: left,
+                slot: self.slot + 1,
+            },
+            Self {
+                at: b,
+                n: right,
+                slot: self.slot + left,
+            },
+        ]
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct Hit {
+    pub first: usize,
+    pub count: usize,
+}
+
+impl Hit {
+    fn followed(self, width: usize, second: Self) -> Self {
+        if self.count == 0 {
+            return Self {
+                first: width + second.first,
+                count: second.count,
+            };
+        }
+        Self {
+            first: self.first,
+            count: self.count + second.count,
+        }
+    }
+}
+
+impl<'a> Tree<'a> {
+    pub fn new(roles: [Column<'a>; 3], explicit: u64, bytes: &'a [u8]) -> Self {
+        Self {
+            roles,
+            explicit,
+            bytes,
+        }
+    }
+
+    fn command(self, node: Node, w: &mut Work) -> u8 {
+        if node.n <= 1 {
+            return 0;
+        }
+        self.code_at(node.slot, w)
+    }
+    fn code_at(self, slot: usize, w: &mut Work) -> u8 {
+        if self.explicit & (1 << slot) == 0 {
+            return 0;
+        }
+        let i = (self.explicit & prefix(slot)).count_ones() as usize;
+        w.read_bytes += 1;
+        self.bytes[i]
+    }
+
+    fn reversed(self, node: Node, code: u8, order: Order) -> bool {
+        let p = code & 64 != 0;
+        let o = code & 128 != 0;
+        match order {
+            [0, 1, 2] => false,
+            [1, 0, 2] => p,
+            [2, 0, 1] => o,
+            [0, 2, 1] => o && self.roles[0].constant(node.at[0], node.n),
+            [1, 2, 0] => p || o && self.roles[1].constant(node.at[1], node.n),
+            [2, 1, 0] => o || p && self.roles[2].constant(node.at[2], node.n),
+            _ => unreachable!(),
+        }
+    }
+
+    fn navigate(self, mut node: Node, order: Order, mut offset: usize, w: &mut Work) -> [usize; 3] {
+        debug_assert!(offset < node.n);
+        loop {
+            let code = self.command(node, w);
+            if code == 0 {
+                return node.at.map(|v| v + offset);
+            }
+            let mut pair = node.children(code);
+            if self.reversed(node, code, order) {
+                pair.swap(0, 1);
+            }
+            if offset < pair[0].n {
+                node = pair[0];
+            } else {
+                offset -= pair[0].n;
+                node = pair[1];
+            }
+        }
+    }
+    pub fn row(self, node: Node, order: Order, i: usize, w: &mut Work) -> Triple {
+        let positions = self.navigate(node, order, i, w);
+        w.decoded += 1;
+        std::array::from_fn(|k| self.roles[k].get(positions[k], w))
+    }
+    pub fn tail(self, node: Node, order: Order, i: usize, w: &mut Work) -> u64 {
+        let positions = self.navigate(node, order, i, w);
+        let k = order[2];
+        self.roles[k].get(positions[k], w)
+    }
+
+    /// Count arbitrary intersections of rank windows. For a prefix
+    /// and next-coordinate interval the result is one contiguous slice
+    /// in the requested order, so its first rank also supports seek.
+    fn clipped(self, node: Node, order: Order, bounds: &[Range<usize>; 3], w: &mut Work) -> Hit {
+        let mut first = 0;
+        let mut end = node.n;
+        for (r, portion) in bounds.iter().enumerate() {
+            let base = node.at[r];
+            if portion.start >= base + node.n || portion.end <= base {
+                return Hit::default();
+            }
+            first = first.max(portion.start.saturating_sub(base));
+            end = end.min(portion.end - base);
+        }
+        if first == 0 && end == node.n {
+            return Hit {
+                first: 0,
+                count: node.n,
+            };
+        }
+        let code = self.command(node, w);
+        if code == 0 {
+            return Hit {
+                first,
+                count: end.saturating_sub(first),
+            };
+        }
+        let mut pair = node.children(code);
+        if self.reversed(node, code, order) {
+            pair.swap(0, 1);
+        }
+        let a = self.clipped(pair[0], order, bounds, w);
+        let b = self.clipped(pair[1], order, bounds, w);
+        a.followed(pair[0].n, b)
+    }
+    pub fn restrict(self, node: Node, order: Order, lo: Triple, hi: Triple, w: &mut Work) -> Hit {
+        let mut bounds: [Range<usize>; 3] = std::array::from_fn(|_| 0..0);
+        for r in order {
+            let interval = self.roles[r].interval(node.at[r], node.n, lo[r], hi[r], w);
+            if interval.is_empty() {
+                return Hit::default();
+            }
+            bounds[r] = interval;
+        }
+        self.clipped(node, order, &bounds, w)
+    }
+
+    pub fn subject(self, i: usize, w: &mut Work) -> u64 {
+        self.roles[0].get(i, w)
+    }
+
+    pub fn may_match(self, lo: Triple, hi: Triple) -> bool {
+        (0..3).all(|i| self.roles[i].may_match(lo[i], hi[i]))
+    }
+
+    fn legal(self, node: Node, prior: &mut Option<Triple>, w: &mut Work) -> io::Result<bool> {
+        let code = self.command(node, w);
+        if code == 0 {
+            for i in 1..node.n.saturating_sub(1) {
+                if self.code_at(node.slot + i, w) != 0 {
+                    return Err(invalid());
+                }
+            }
+            for i in 0..node.n {
+                let row = std::array::from_fn(|k| self.roles[k].get(node.at[k] + i, w));
+                if prior.is_some_and(|v| v >= row) {
+                    return Err(invalid());
+                }
+                *prior = Some(row);
+            }
+            return Ok(false);
+        }
+        let span = (code & 63) as usize;
+        if span == 0 || span >= node.n {
+            return Err(invalid());
+        }
+        let [a, b] = node.children(code);
+        let mixed = code >= 64;
+        let flips = (code >> 5) & 6;
+        for k in 0..3 {
+            let column = self.roles[k];
+            if flips & (1 << k) != 0 {
+                if column.get(a.at[k], w) <= column.get(b.at[k] + b.n - 1, w) {
+                    return Err(invalid());
+                }
+            } else {
+                let l = column.get(a.at[k] + a.n - 1, w);
+                let r = column.get(b.at[k], w);
+                if l > r || mixed && l == r && !column.constant(node.at[k], node.n) {
+                    return Err(invalid());
+                }
+            }
+        }
+        let left = self.legal(a, prior, w)?;
+        let right = self.legal(b, prior, w)?;
+        if !mixed && !left && !right {
+            return Err(invalid());
+        }
+        Ok(true)
+    }
+    pub fn validate(self, root: Node, prior: &mut Option<Triple>, w: &mut Work) -> io::Result<()> {
+        self.legal(root, prior, w).map(drop)
+    }
+}
