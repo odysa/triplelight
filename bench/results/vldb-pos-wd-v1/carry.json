@@ -1,0 +1,251 @@
+{
+  "overflow": 1107,
+  "endpoints": {
+    "unpriced": {
+      "bytes": [
+        87466444676,
+        1413537861
+      ],
+      "cold_calls": 119016168,
+      "full_calls": [
+        1934324,
+        1935431
+      ],
+      "first_nonnegative_batch": null,
+      "full_gain": [
+        1462377987000,
+        1462377987000
+      ]
+    },
+    "light": {
+      "bytes": [
+        1211727049,
+        729405023
+      ],
+      "cold_calls": 1705244,
+      "full_calls": [
+        1138638,
+        1139745
+      ],
+      "first_nonnegative_batch": null,
+      "full_gain": [
+        516400782700,
+        516429121900
+      ]
+    },
+    "heavy": {
+      "bytes": [
+        -42368493,
+        7566988
+      ],
+      "cold_calls": 292262,
+      "full_calls": [
+        22379,
+        23486
+      ],
+      "first_nonnegative_batch": 7,
+      "full_gain": [
+        6197802000,
+        6268650000
+      ]
+    },
+    "highcall": {
+      "bytes": [
+        422607,
+        513880
+      ],
+      "cold_calls": 5348,
+      "full_calls": [
+        3625,
+        4732
+      ],
+      "first_nonnegative_batch": null,
+      "full_gain": [
+        1027284000,
+        1310676000
+      ]
+    },
+    "light_transfer": {
+      "bytes": [
+        1453018414,
+        761512274
+      ],
+      "cold_calls": 2211954,
+      "full_calls": [
+        1171633,
+        1172740
+      ],
+      "first_nonnegative_batch": null,
+      "full_gain": [
+        575169336600,
+        575169336600
+      ]
+    },
+    "transfer": {
+      "bytes": [
+        -14274159,
+        35633890
+      ],
+      "cold_calls": 342824,
+      "full_calls": [
+        72897,
+        74004
+      ],
+      "first_nonnegative_batch": 2,
+      "full_gain": [
+        9162562000,
+        9162562000
+      ]
+    }
+  },
+  "prices": {
+    "100_single": {
+      "certified": {
+        "inline": [
+          5068,
+          null
+        ],
+        "light": [
+          172,
+          2909
+        ],
+        "highcall": [
+          2910,
+          5067
+        ],
+        "light_transfer": [
+          0,
+          171
+        ]
+      },
+      "outer": {
+        "inline": [
+          5068,
+          null
+        ],
+        "light": [
+          172,
+          2909
+        ],
+        "highcall": [
+          2910,
+          5067
+        ],
+        "light_transfer": [
+          0,
+          171
+        ]
+      }
+    },
+    "100_full": {
+      "certified": {
+        "inline": [
+          7452,
+          null
+        ],
+        "unpriced": [
+          0,
+          6825
+        ]
+      },
+      "outer": {
+        "inline": [
+          6826,
+          null
+        ],
+        "unpriced": [
+          0,
+          6829
+        ],
+        "highcall": [
+          6829,
+          7451
+        ]
+      }
+    },
+    "1000_single": {
+      "certified": {
+        "inline": [
+          436,
+          null
+        ],
+        "heavy": [
+          29,
+          192
+        ],
+        "highcall": [
+          193,
+          435
+        ],
+        "transfer": [
+          0,
+          28
+        ]
+      },
+      "outer": {
+        "inline": [
+          436,
+          null
+        ],
+        "heavy": [
+          29,
+          192
+        ],
+        "highcall": [
+          193,
+          435
+        ],
+        "transfer": [
+          0,
+          28
+        ]
+      }
+    },
+    "1000_full": {
+      "certified": {
+        "inline": [
+          618,
+          null
+        ],
+        "unpriced": [
+          0,
+          21
+        ],
+        "heavy": [
+          30,
+          291
+        ],
+        "highcall": [
+          310,
+          473
+        ],
+        "transfer": [
+          22,
+          28
+        ]
+      },
+      "outer": {
+        "inline": [
+          474,
+          null
+        ],
+        "unpriced": [
+          0,
+          21
+        ],
+        "heavy": [
+          29,
+          309
+        ],
+        "highcall": [
+          292,
+          617
+        ],
+        "transfer": [
+          22,
+          29
+        ]
+      }
+    }
+  }
+}
