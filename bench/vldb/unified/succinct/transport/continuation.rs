@@ -13,6 +13,7 @@ struct Trial {
     policy: Purchase,
     roles: Roles,
     receipt: [u64; 12],
+    events: [u64; 4],
 }
 
 impl Trial {
@@ -21,6 +22,7 @@ impl Trial {
             policy: Purchase::configured(),
             roles: Roles::configured(),
             receipt: [0; 12],
+            events: [0; 4],
         }
     }
 }
@@ -298,6 +300,7 @@ impl Relation {
             }
         }
         trial.receipt = frontier.receipt();
+        trial.events = frontier.events();
         let mut result = [0; 28];
         result[..8].copy_from_slice(&frontier.counters());
         result[8..13].copy_from_slice(&[

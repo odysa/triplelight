@@ -336,7 +336,9 @@ impl Credit {
         let unit = index.scalar_floor(width(objects.end));
         let prior = self.served;
         let mut visit = |o, w: &mut Work| {
-            let Some(more) = emit(o, w) else {
+            let before = w.read_bytes;
+            let result = emit(o, w);
+            let Some(more) = space.after(before, w, result) else {
                 return false;
             };
             self.served += 1;

@@ -7603,7 +7603,7 @@ old admission bound. `priced` additionally takes the minimum
 of the three bounds above. Other settings preserve recursive
 decoding and the old grant. The guards from A69 remain,
 including dense low ranks, at most `2^32−1` edges and at
-most `2^31` object IDs. A71–A73 sparsification applies to
+most `2^31` object IDs. A72 sparsification applies to
 source support only. The clipped reader still requires
 `TL_SUCCINCT_TERMINAL_GATHER`. The initial
 [failed control](../bench/vldb/unified/succinct/results/packet-a87/first-failure.txt)
@@ -7692,4 +7692,106 @@ python3 -B packet_check.py --data "$DATA" --output "$EMPTY" \
   --unsigned "$OUT/stream-a82" --moved "$OUT/main-a69" --driver "$OUT/report-a87"
 python3 -B packet_check.py --data "$DATA"
 python3 -B -m unittest test_packet_check test_role_check test_report_check
+```
+
+## A88. Resume inside an interrupted group
+
+A85 can finish an entire costly row before considering
+payment. A88 makes the debit visible at each retained
+callback. The source order, upper owner, low packet and
+detached merge are all at their original positions. Only
+the active group needs a suffix offset, even when it is
+interleaved with lower direct objects.
+
+```text
+A85  row -> account all retained work -> consider next row
+A88  row -> expose retained label -> forward lower heads, then label
+          -> stop requested externally                 -> return
+          -> unpaid or denied                          -> continue
+          -> paid and scratch available                -> unwind once
+             -> buy the retained inverse -> skip accepted prefix
+             -> resume through the same ordered merge
+```
+
+`TL_SUCCINCT_REPORT=callback` uses one quote of payment.
+`callback-quarter` uses four. These alternatives are
+independent of the translation and packet settings. In
+`report_compare.rs` set `TL_SUCCINCT_CHECKPOINT=callback`
+to replace the two threshold arms, preserving the off and
+eager controls. The switch remains opt-in. It buys the
+same complete retained inverse as A85, so all replayed
+labels and untouched predicates remain charged.
+
+**Invariant.** Within a group let `h` count retained labels
+already delivered. The current detached head is always
+the smallest still-unreported direct label, if one exists.
+Before sending retained label `x`, send exactly those
+direct labels smaller than `x`. If the receiver stops
+there, no payment is attempted. If it accepts `x` and
+continues, increment `h` and test payment using immutable
+reads outside this callback. The source cursor, translation
+and detached merge work contribute no funds. A successful
+test first checks capacity after all live reservations and
+protected future head growth. It interrupts the retained
+reader without further reads. Unwinding can release a packet,
+and cannot increase the reservation. The corresponding
+purchase therefore fits. Restoring group `r` from the inverse
+and continuing at offset `h` presents exactly the next
+retained label to the unchanged merge. If `h` already equals
+the group length, drain only the remaining direct heads.
+A failed memory test leaves the scalar or packet visit
+uninterrupted and disables later payment.
+
+**Guarantee.** For the matched reader let `F` be the
+retained rental cost through the requested stop, `Q` the
+quote, `A≤Q` the measured inverse cost and `β∈{1,4}` the
+threshold multiplier. Include group boundaries and accepted
+retained callbacks as checkpoints. Write `Δ` for the largest
+increment of charged rental between consecutive checkpoints
+through purchase. When a purchase occurs, its rent `R` has
+
+```text
+βQ ≤ R ≤ βQ + Δ,   R ≤ F
+R + A ≤ min((1 + 1/β) F, (1 + β) Q + Δ).
+```
+
+The proof uses the first checkpoint that can interrupt the
+scan. Its predecessor had rent below the threshold. An
+external stop suppresses interruption even at equality. If
+there is no purchase the reader pays exactly `F`. The
+frontier-relative bound extends to total immutable reads
+because the other contributions follow the same trajectory
+through the switch and cannot increase afterward. The second
+term compares with the quote. An immediate buyer may cost
+less than its quote. A single packet load or sparse first
+seek can still be expensive, and peak memory failure can
+prevent a purchase. There is no constant CPU bound here.
+
+The callback receipt's `offer` keeps A85's fields, with
+the largest checkpoint increment replacing the largest
+group. The split group is counted only in reported groups.
+Its delivered count excludes the prefix. `events` records
+attempted retained callbacks before purchase, actual retained
+deliveries before purchase, skipped labels in the split group
+and largest whole or partial group rental. A lower direct
+label can stop before a retained callback is delivered. A
+purchase just after the last accepted ordinal can leave the
+entire inverse unused.
+
+**Boundary witness.** The [one-group test](../bench/vldb/unified/succinct/results/callback-a88/long.txt)
+has 1,025 distinct objects. A85 pays 225,456 B and gets
+no second group. With `Q=1,632` B, the new reader crosses
+at ordinal count 10 and pays 1,760 B plus 1,632 B, or
+at 37 and pays 6,680 B plus 1,632 B under quarter.
+The largest increments are 176 B and 184 B. The test stops
+exactly at and immediately before and after each checkpoint.
+At a grant of 6,144 B it preserves every control read.
+At 6,148 B the purchase fits exactly. Another test bisects
+the first purchase on a signed detached image and checks
+45 adjacent stops per source order.
+
+```sh
+rustc +1.100.0 --edition=2021 -Dwarnings -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' --test main.rs -o "$OUT/test-a88"
+"$OUT/test-a88" --test-threads=1 --nocapture tests::report
 ```

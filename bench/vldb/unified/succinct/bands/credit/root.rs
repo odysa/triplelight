@@ -160,16 +160,13 @@ impl RootSlots<'_> {
         {
             return more;
         }
-        let start = w.read_bytes;
-        let mut outside = 0;
-        let more = self.step(slot, row, end, w, &mut |x, w| {
-            let at = w.read_bytes;
-            let reply = emit(x, w);
-            outside += w.read_bytes - at;
-            reply
-        });
-        self.space.rent(w.read_bytes - start - outside);
-        more
+        let more = self.step(slot, row, end, w, emit);
+        self.space
+            .settle(self.index, row, w, more, &mut |x, w| Some(emit(x, w)))
+    }
+
+    pub(in super::super::super) fn events(&self) -> [u64; 4] {
+        self.space.events()
     }
 
     fn step(
@@ -186,7 +183,11 @@ impl RootSlots<'_> {
                 self.index.axis().group(row, w),
                 self.objects.clone(),
                 w,
-                emit,
+                &mut |x, w| {
+                    let before = w.read_bytes;
+                    let more = emit(x, w);
+                    self.space.after(before, w, Some(more)).unwrap()
+                },
             );
         }
         let credit = &mut self.pages[slot / PAGE].credits[slot % PAGE];

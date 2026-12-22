@@ -15,6 +15,7 @@ fn run(
         policy,
         roles: Roles::default(),
         receipt: [0; 12],
+        events: [0; 4],
     };
     let mut n = 0;
     let mut send = |x| {
@@ -37,13 +38,29 @@ fn run(
     assert!(trace[7] <= 4 * cfg.budget as u64);
     assert!(old <= trace[16]);
     assert!(rows <= edges && delivered <= w.decoded);
+    assert!(rows + billed <= trace[8]);
+    if matches!(policy, Purchase::Callback | Purchase::Cautious) {
+        let [calls, accepted, skip, group] = trial.events;
+        assert!(accepted <= calls && calls <= accepted + 1);
+        assert!(accepted + delivered <= w.decoded && skip <= accepted);
+        assert!(biggest <= group && group <= charged);
+        if skip != 0 {
+            assert!(rows > 0 && denied == 0);
+        }
+    } else {
+        assert_eq!(trial.events, [0; 4]);
+    }
     if rows != 0 {
         assert!(held > 0 && peak <= trace[7] && denied == 0);
         match policy {
             Purchase::Off => panic!("off purchased a report"),
             Purchase::Eager => assert_eq!(billed, 0),
-            Purchase::Match => assert!(charged >= price && charged - price <= biggest),
-            Purchase::Quarter => assert!(charged >= price * 4 && charged - price * 4 <= biggest),
+            Purchase::Match | Purchase::Callback => {
+                assert!(charged >= price && charged - price <= biggest)
+            }
+            Purchase::Quarter | Purchase::Cautious => {
+                assert!(charged >= price * 4 && charged - price * 4 <= biggest)
+            }
         }
     } else {
         assert_eq!((reads, delivered), (0, 0));
@@ -65,17 +82,23 @@ fn compare(rel: &Relation, cfg: Plan, prefix: &[u64], rows: &[Triple]) -> usize 
     let mut buys = 0;
     for stop in [1, 31, 257, usize::MAX] {
         let (_, base) = run(rel, cfg, prefix, &expected, stop, Purchase::Off);
-        for purchase in [Purchase::Eager, Purchase::Match, Purchase::Quarter] {
+        for purchase in [
+            Purchase::Eager,
+            Purchase::Match,
+            Purchase::Quarter,
+            Purchase::Callback,
+            Purchase::Cautious,
+        ] {
             let (q, work) = run(rel, cfg, prefix, &expected, stop, purchase);
             assert!(work.read_bytes <= base.read_bytes + q[1]);
             if q[7] == 0 {
                 assert_eq!(work, base);
             } else {
                 assert!(q[2] <= base.read_bytes);
-                if purchase == Purchase::Quarter {
+                if matches!(purchase, Purchase::Quarter | Purchase::Cautious) {
                     assert!(work.read_bytes * 4 <= base.read_bytes * 5);
                 }
-                if purchase == Purchase::Match {
+                if matches!(purchase, Purchase::Match | Purchase::Callback) {
                     assert!(work.read_bytes <= 2 * base.read_bytes);
                     buys += 1;
                 }
@@ -234,6 +257,87 @@ fn one_long_group_witnesses_the_boundary_overshoot() {
 }
 
 #[test]
+fn callback_crosses_a_long_group_once_and_honors_stops_and_refusal() {
+    let rows = (0..1025).map(|x| [MAX, 0, x]).collect::<Vec<_>>();
+    let rel = unsigned(&rows, Orientation::Rows);
+    let cfg = Plan {
+        source: Source::Seeded,
+        ..plan(PSO, false)
+    };
+    let (group, old) = run(&rel, cfg, &[], &rows, usize::MAX, Purchase::Match);
+    for purchase in [Purchase::Callback, Purchase::Cautious] {
+        let (invoice, w) = run(&rel, cfg, &[], &rows, usize::MAX, purchase);
+        assert_eq!(invoice[7], 1);
+        assert_eq!(invoice[11], 0);
+        assert!(invoice[3] < invoice[0] && invoice[3] < group[3]);
+        assert!(w.read_bytes < old.read_bytes);
+        let cross = rows.len() - invoice[8] as usize;
+        assert!(cross > 1 && cross + 1 < rows.len());
+        eprintln!(
+            "{purchase:?} old={group:?} new={invoice:?} crossing={cross} reads={} -> {}",
+            old.read_bytes, w.read_bytes
+        );
+        for stop in [1, cross - 1, cross, cross + 1, rows.len()] {
+            let (actual, work) = run(&rel, cfg, &[], &rows, stop, purchase);
+            let base = run(&rel, cfg, &[], &rows, stop, Purchase::Off).1;
+            assert_eq!(actual[7] > 0, stop > cross);
+            assert_eq!(actual[8] as usize, stop.saturating_sub(cross));
+            if stop <= cross {
+                assert_eq!(work, base);
+            } else {
+                assert!(work.read_bytes <= base.read_bytes + actual[1]);
+            }
+        }
+        let words = invoice[4] as usize / 4;
+        for budget in [0, words - 1, words] {
+            let cfg = Plan { budget, ..cfg };
+            let (bill, work) = run(&rel, cfg, &[], &rows, usize::MAX, purchase);
+            assert_eq!(bill[9], u64::from(budget < words));
+            if budget < words {
+                assert_eq!(work, old);
+            } else {
+                assert_eq!(work, w);
+            }
+        }
+    }
+}
+
+#[test]
+fn signed_callback_keeps_external_stops_on_both_sides_of_the_first_purchase() {
+    let rows = input(true);
+    let rel = build(&rows, true, true);
+    for order in [SPO, PSO] {
+        let expected = sorted(&rows, order);
+        let cfg = Plan {
+            source: Source::Staged,
+            window: WindowMode::Refund,
+            ..plan(order, true)
+        };
+        let result = |stop| run(&rel, cfg, &[], &expected, stop, Purchase::Callback);
+        let (mut a, mut b) = (1, expected.len());
+        assert!(result(b).0[7] > 0);
+        while b - a > 1 {
+            let mid = a + (b - a) / 2;
+            if result(mid).0[7] != 0 {
+                b = mid;
+            } else {
+                a = mid;
+            }
+        }
+        for stop in b.saturating_sub(22).max(1)..=(b + 22).min(expected.len()) {
+            let (bill, w) = result(stop);
+            let base = run(&rel, cfg, &[], &expected, stop, Purchase::Off).1;
+            assert_eq!(bill[7] > 0, stop >= b);
+            if stop < b {
+                assert_eq!(w, base);
+            } else {
+                assert!(w.read_bytes <= base.read_bytes + bill[1]);
+            }
+        }
+    }
+}
+
+#[test]
 fn role_witnesses_preserve_payment_points_and_signed_heads() {
     for signed in [false, true] {
         let mut rows = if signed { input(true) } else { material(2049) };
@@ -267,6 +371,7 @@ fn role_witnesses_preserve_payment_points_and_signed_heads() {
                 let mut trial = Trial {
                     policy: Purchase::Match,
                     receipt: [0; 12],
+                    events: [0; 4],
                     roles: Roles::named(mode).unwrap(),
                 };
                 let mut w = Work::default();

@@ -200,16 +200,8 @@ impl Detached {
                 {
                     reply
                 } else {
-                    let start = w.read_bytes;
-                    let mut outside = 0;
-                    let reply = retained(space, w, &mut |o, w| {
-                        let before = w.read_bytes;
-                        let value = deliver(o, w);
-                        outside += w.read_bytes - before;
-                        value
-                    });
-                    space.rent(w.read_bytes - start - outside);
-                    reply
+                    let reply = retained(space, w, &mut deliver);
+                    space.settle(&self.inner, owners.start, w, reply, &mut deliver)
                 };
                 if !more {
                     return false;
@@ -235,6 +227,10 @@ impl Frontier<'_> {
         if window.accounts() && !self.windows.is_empty() {
             self.space.license(&self.split.inner, policy);
         }
+    }
+
+    pub(in super::super::super) fn events(&self) -> [u64; 4] {
+        self.space.events()
     }
 
     pub(in super::super::super) fn receipt(&self) -> [u64; 12] {

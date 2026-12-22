@@ -1,4 +1,4 @@
-//! Query-local ski rental at retained row boundaries. Only immutable
+//! Query-local ski rental at retained rows or callbacks. Only immutable
 //! object work contributes to the buy threshold. The caller keeps its
 //! source position and any detached-column merge heads across the switch.
 use super::{Bands, Space, Work};
@@ -10,6 +10,8 @@ pub(in super::super::super) enum Purchase {
     Eager,
     Match,
     Quarter,
+    Callback,
+    Cautious,
 }
 
 impl Purchase {
@@ -19,8 +21,23 @@ impl Purchase {
             "eager" => Self::Eager,
             "match" => Self::Match,
             "quarter" => Self::Quarter,
+            "callback" => Self::Callback,
+            "callback-quarter" => Self::Cautious,
             _ => return None,
         })
+    }
+
+    fn partial(self) -> bool {
+        matches!(self, Self::Callback | Self::Cautious)
+    }
+
+    fn threshold(self, quote: u64) -> u64 {
+        match self {
+            Self::Off => u64::MAX,
+            Self::Eager => 0,
+            Self::Match | Self::Callback => quote,
+            Self::Quarter | Self::Cautious => 4 * quote,
+        }
     }
 
     pub(in super::super::super) fn configured() -> Self {
@@ -62,6 +79,17 @@ impl Report {
     }
 }
 
+/// No mutable references into the source or heap are held while
+/// the scalar reader or its callback executes.
+#[derive(Default)]
+struct Rental {
+    start: u64,
+    outside: u64,
+    last: u64,
+    accepted: usize,
+    paused: bool,
+}
+
 #[derive(Default)]
 pub(super) struct Buyer {
     quote: Quote,
@@ -75,6 +103,8 @@ pub(super) struct Buyer {
     delivered: u64,
     denied: bool,
     outstanding: u64,
+    current: Rental,
+    events: [u64; 4],
 }
 
 impl Space {
@@ -108,23 +138,85 @@ impl Space {
         self.buyer.policy != Purchase::Off
     }
 
-    pub(in super::super) fn rent(&mut self, reads: u64) {
+    pub(in super::super) fn events(&self) -> [u64; 4] {
+        self.buyer.events
+    }
+
+    /// An external stop always wins. When interruption is internal,
+    /// the returned false asks the retained reader to unwind only.
+    /// No scratch can grow on that path. It can only be returned.
+    pub(in super::super) fn after(
+        &mut self,
+        before: u64,
+        w: &Work,
+        result: Option<bool>,
+    ) -> Option<bool> {
+        if !self.licensed() {
+            return result;
+        }
+        let room = self.window_bytes();
         let b = &mut self.buyer;
+        let r = &mut b.current;
+        r.outside += w.read_bytes - before;
+        if !b.policy.partial() {
+            return result;
+        }
+        b.events[0] += 1;
+        b.events[1] += u64::from(result.is_some());
+        b.largest = b.largest.max(before - r.last);
+        r.last = w.read_bytes;
+        if result != Some(true) || b.denied {
+            return result;
+        }
+        r.accepted += 1;
+        let spent = b.spent + (w.read_bytes - r.start - r.outside);
+        if spent < b.policy.threshold(b.quote.reads) {
+            return result;
+        }
+        if b.quote.peak > room {
+            b.denied = true;
+            return result;
+        }
+        r.paused = true;
+        Some(false)
+    }
+
+    pub(in super::super) fn settle(
+        &mut self,
+        index: &Bands,
+        row: usize,
+        w: &mut Work,
+        more: bool,
+        emit: &mut dyn FnMut(usize, &mut Work) -> Option<bool>,
+    ) -> bool {
+        let b = &mut self.buyer;
+        let r = &b.current;
+        let reads = w.read_bytes - r.start - r.outside;
         b.spent += reads;
-        b.largest = b.largest.max(reads);
-        b.billed += 1;
+        let gap = if b.policy.partial() {
+            b.events[3] = b.events[3].max(reads);
+            w.read_bytes - r.last
+        } else {
+            reads
+        };
+        b.largest = b.largest.max(gap);
+        if !r.paused {
+            b.billed += 1;
+            return more;
+        }
+        debug_assert!(!more && r.accepted > 0);
+        debug_assert_eq!(gap, 0);
+        let skip = r.accepted;
+        b.events[2] = skip as u64;
+        self.buy(index, w);
+        self.deliver(row, skip, w, emit)
+            .expect("reserved callback completion")
     }
 
     fn buy(&mut self, index: &Bands, w: &mut Work) {
         let b = &self.buyer;
         let q = b.quote;
-        let copies = match b.policy {
-            Purchase::Off => return,
-            Purchase::Eager => 0,
-            Purchase::Match => 1,
-            Purchase::Quarter => 4,
-        };
-        if b.spent < q.reads * copies || b.denied {
+        if b.policy == Purchase::Off || b.spent < b.policy.threshold(q.reads) || b.denied {
             return;
         }
         if q.peak > self.window_bytes() || !self.permit(q.peak) {
@@ -154,8 +246,26 @@ impl Space {
         if self.buyer.complete.is_none() {
             self.buy(index, w);
         }
+        if self.buyer.complete.is_none() {
+            self.buyer.current = Rental {
+                start: w.read_bytes,
+                last: w.read_bytes,
+                ..Rental::default()
+            };
+            return None;
+        }
+        self.deliver(row, 0, w, emit)
+    }
+
+    fn deliver(
+        &mut self,
+        row: usize,
+        skip: usize,
+        w: &mut Work,
+        emit: &mut dyn FnMut(usize, &mut Work) -> Option<bool>,
+    ) -> Option<bool> {
         let b = &mut self.buyer;
-        let items = b.complete.as_ref()?.row(row);
+        let items = &b.complete.as_ref()?.row(row)[skip..];
         b.rows += 1;
         for &x in items {
             let Some(more) = emit(x as usize, w) else {

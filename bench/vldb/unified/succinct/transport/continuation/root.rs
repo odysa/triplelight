@@ -211,6 +211,7 @@ impl Relation {
             }
         }
         trial.receipt = ledger.receipt();
+        trial.events = ledger.events();
         let mut trace = ledger.counters();
         trace[7] += role_bytes;
         trace[3..7].copy_from_slice(&meter.counters());

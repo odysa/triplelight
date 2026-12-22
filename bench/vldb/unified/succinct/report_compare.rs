@@ -28,6 +28,7 @@ struct Panel<'a> {
     source: &'a str,
     roles: &'a str,
     scratch: usize,
+    callback: bool,
 }
 
 #[derive(Default, Debug, PartialEq, Eq, Clone, Copy)]
@@ -36,6 +37,7 @@ struct Receipt {
     trace: [u64; 28],
     buy: [u64; 12],
     roles: [u64; 12],
+    events: [u64; 4],
 }
 
 impl Panel<'_> {
@@ -45,10 +47,19 @@ impl Panel<'_> {
         let mut seen = 0;
         let mut mismatch = None;
         let mut work = Work::default();
+        let policy = if self.callback {
+            match policy {
+                "match" => "callback",
+                "quarter" => "callback-quarter",
+                _ => policy,
+            }
+        } else {
+            policy
+        };
         let timer = Timer::start(self.req.measure)?;
-        let (trace, buy, roles) = self
+        let (trace, buy, roles, events) = self
             .rel
-            .role_probe(
+            .callback_probe(
                 self.req.order,
                 self.req.prefix.as_slice(),
                 (self.source, window, policy, self.roles, self.scratch),
@@ -76,6 +87,7 @@ impl Panel<'_> {
                 trace,
                 buy,
                 roles,
+                events,
             },
             times,
         ))
@@ -115,12 +127,17 @@ impl Panel<'_> {
                 {
                     return Err(invalid(format!("{mode} {limit} control {r} {row:?}")));
                 }
+                let extra = if self.callback {
+                    format!("\"events\":{:?},", row.events)
+                } else {
+                    String::new()
+                };
                 println!(
                     concat!(
                         "{{\"limit\":{},\"pass\":{},\"window\":\"{}\",\"buy\":\"{}\",",
                         "\"rows\":{},\"groups\":{},\"predicates\":{},\"reads\":{},",
                         "\"sorted\":{},\"buffered\":{},\"trace\":{:?},\"offer\":{:?},\"roles\":{:?},",
-                        "\"wall_ns\":{},\"cpu_ns\":{}}}"
+                        "{}\"wall_ns\":{},\"cpu_ns\":{}}}"
                     ),
                     limit,
                     pass,
@@ -135,6 +152,7 @@ impl Panel<'_> {
                     row.trace,
                     row.buy,
                     row.roles,
+                    extra,
                     wall,
                     cpu
                 );
@@ -201,7 +219,13 @@ fn main() -> io::Result<()> {
         source, req.name, length, req.grant, scratch, budget.reference, tape.matches
     );
     let roles = std::env::var("TL_SUCCINCT_ROLE").unwrap_or_else(|_| "off".into());
+    let callback = match std::env::var("TL_SUCCINCT_CHECKPOINT").as_deref() {
+        Err(std::env::VarError::NotPresent) | Ok("off") => false,
+        Ok("callback") => true,
+        _ => return Err(invalid("unknown checkpoint policy")),
+    };
     let panel = Panel {
+        callback,
         roles: &roles,
         rel: &rel,
         req: &req,
