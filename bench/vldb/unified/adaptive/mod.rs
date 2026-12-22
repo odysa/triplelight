@@ -8,7 +8,9 @@ mod matrix;
 mod packed;
 pub(crate) use streamed::Projection;
 mod query;
-pub(crate) use query::{Access, OrderedRequest, Owners, Registry, Residency, Stored};
+pub(crate) use query::{
+    Access, Delivery, Exchange, OrderedRequest, Owners, Registry, Residency, Stored, Totals,
+};
 mod routing;
 mod streamed;
 pub(crate) use packed::{Grouping, Natural, RunOrder, Synthesis, Traversal};
