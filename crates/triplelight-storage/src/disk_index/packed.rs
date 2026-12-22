@@ -117,7 +117,9 @@ impl Tail {
 enum Reservation {
     Posting(usize),
     Coverage,
+    Spare,
     Scratch,
+    SourceScratch(usize),
     PartialScratch,
 }
 
@@ -329,11 +331,14 @@ impl Pool {
         Ok(self.resident()?.get(key))
     }
 
-    /// Only a complete posting may displace an unpinned allocation.
+    /// Source-only masks are revocable. Only a complete posting may
+    /// displace ordinary retained data.
     /// Retained data must leave room for at least one peer request.
     fn reserve(&self, bytes: usize, purpose: Reservation) -> io::Result<Option<(Charge, u64)>> {
-        if matches!(purpose, Reservation::Posting(_) | Reservation::Coverage)
-            && bytes > self.limit / 2
+        if matches!(
+            purpose,
+            Reservation::Posting(_) | Reservation::Coverage | Reservation::Spare
+        ) && bytes > self.limit / 2
         {
             return Ok(None);
         }
@@ -347,11 +352,29 @@ impl Pool {
         } else {
             bytes
         };
+        // A rolling source can trade grouped read length for admission.
+        // The caller supplies a minimum which already pays for every
+        // non-source buffer and a full legal frame.
+        let minimum = match purpose {
+            Reservation::SourceScratch(n) if (1..=bytes).contains(&n) => n,
+            Reservation::SourceScratch(_) => return Ok(None),
+            _ => bytes,
+        };
         let mut entries = self.resident()?;
         // All admissions take this lock. Concurrent charge drops can only
         // increase the balance between this snapshot and our debit.
-        let bytes = if purpose == Reservation::PartialScratch {
-            let part = bytes.min(self.available.load(Ordering::Relaxed));
+        let mut free = self.available.load(Ordering::Relaxed);
+        if minimum > free && purpose != Reservation::Spare && progressive::spare_enabled() {
+            entries.reclaim(minimum - free, &purpose);
+            free = self.available.load(Ordering::Relaxed);
+        }
+        let bytes = if matches!(purpose, Reservation::SourceScratch(_)) {
+            if free < minimum {
+                return Ok(None);
+            }
+            bytes.min(free)
+        } else if purpose == Reservation::PartialScratch {
+            let part = bytes.min(free);
             if part == 0 {
                 return Ok(None);
             }
@@ -359,10 +382,11 @@ impl Pool {
         } else {
             bytes
         };
-        while self.available.load(Ordering::Relaxed) < bytes {
+        while free < bytes {
             if !matches!(purpose, Reservation::Posting(_)) || !entries.evict() {
                 return Ok(None);
             }
+            free = self.available.load(Ordering::Relaxed);
         }
         self.available.fetch_sub(bytes, Ordering::Relaxed);
         Ok(Some((

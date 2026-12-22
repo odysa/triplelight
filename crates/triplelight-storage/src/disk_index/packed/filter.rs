@@ -8,13 +8,15 @@ mod overlap;
 
 use super::{
     BATCH_WORDS as WORDS, DiskIndex, Key, LISTS, Layout, MIN_ROWS, Mode as Retention, Plan, Pool,
-    Posting, Tail, TermId, progressive::Target, scratch, tracing,
+    Posting, Tail, TermId,
+    progressive::{SourceWords, Target},
+    scratch, tracing,
 };
 use crate::disk_index::{
     BLOCK_ROWS, invalid,
     reader::{TailFrame, TailRange},
 };
-use overlap::Domain;
+use overlap::{Domain, Selection};
 use std::{
     io,
     ops::Range,
@@ -53,6 +55,21 @@ pub(super) fn configured() -> Option<Mode> {
 struct Batch {
     candidates: Vec<(u64, u64)>,
     batching: scratch::Batching,
+}
+
+struct Selected<'a> {
+    batch: &'a mut Batch,
+    domain: Domain,
+}
+
+impl SourceWords for Selected<'_> {
+    fn include(&mut self, word: u64, bits: u64) -> io::Result<u64> {
+        self.batch.clipped(self.domain, word, bits)
+    }
+
+    fn selected(&self) -> &[(u64, u64)] {
+        &self.batch.candidates
+    }
 }
 
 impl Batch {
@@ -96,6 +113,14 @@ impl Batch {
         }
     }
 
+    fn clipped(&mut self, domain: Domain, word: u64, bits: u64) -> io::Result<u64> {
+        let kept = domain.mask(word, bits)?;
+        if kept != 0 {
+            self.push(word, kept)?;
+        }
+        Ok(kept)
+    }
+
     /// Flush only between complete source frames. A rolling buffer must
     /// have space for another full frame. The bounded variant cannot send
     /// any candidates downstream while a source reader is live.
@@ -107,13 +132,7 @@ impl Batch {
         flush: &mut impl FnMut(&mut Self, bool) -> io::Result<()>,
     ) -> io::Result<()> {
         if domain.clipping() {
-            frame.words(|word, bits| {
-                let kept = domain.mask(word, bits)?;
-                if kept != 0 {
-                    self.push(word, kept)?;
-                }
-                Ok(())
-            })?;
+            frame.words(|word, bits| self.clipped(domain, word, bits).map(drop))?;
         } else {
             frame.words(|word, bits| self.push(word, bits))?;
         }
@@ -515,13 +534,14 @@ impl<'a> Interval<'a> {
         targets: &mut [Self],
         progressive: bool,
         check: &dyn Fn(),
-    ) -> io::Result<Option<Domain>> {
+    ) -> io::Result<Option<Selection>> {
         let inputs = std::iter::once(&*self)
             .chain(targets.iter())
             .map(|s| (s.index, s.prefix.key, &s.prefix.rows));
-        let Some(domain) = Domain::select(progressive, inputs, check)? else {
+        let Some(selection) = Domain::select(progressive, inputs, check)? else {
             return Ok(None);
         };
+        let domain = selection.domain;
         // The cache entry, its bitmap origin and the reuse history always
         // refer to the original prefix. Capture this identity before any
         // per-request frame restriction changes the read allowance.
@@ -545,7 +565,7 @@ impl<'a> Interval<'a> {
                 targets.iter().map(|s| s.prefix.fences.len()).sum(),
             );
         }
-        Ok(Some(domain))
+        Ok(Some(selection))
     }
 
     /// The final drain runs strictly after releasing the source reader.
@@ -553,11 +573,30 @@ impl<'a> Interval<'a> {
         &self,
         span: TailRange<'_>,
         batching: scratch::Batching,
-        domain: Domain,
+        selection: Selection,
         check: &dyn Fn(),
         mut flush: impl FnMut(&mut Batch, bool) -> io::Result<()>,
     ) -> io::Result<usize> {
         let mut batch = Batch::new(batching);
+        let domain = selection.domain;
+        if matches!(batching, scratch::Batching::Single(_))
+            && let Some(source) = selection.source
+            && let Some((lo, hi)) = domain.selected(true)
+            && let Some(frames) = source.fill(
+                self.index,
+                self.prefix.key,
+                &span,
+                [lo, hi],
+                check,
+                &mut Selected {
+                    batch: &mut batch,
+                    domain,
+                },
+            )?
+        {
+            batch.drain(check, flush)?;
+            return Ok(frames);
+        }
         let mut remaining = self.prefix.fences.len();
         let frames = self.index.fold_tail(
             self.prefix.key,
@@ -705,12 +744,12 @@ pub(super) fn many(
     if n < 32 || m < MIN_ROWS || (n >= MIN_ROWS && m <= n.saturating_mul(16)) {
         return Ok(None);
     }
-    let Some(domain) = source.overlap(rest, matches!(mode, Multi::Progressive), check)? else {
+    let Some(selection) = source.overlap(rest, matches!(mode, Multi::Progressive), check)? else {
         return Ok(Some(0));
     };
     let Some((_guard, span, batching)) = source.index.filter_workspace(
         source.prefix.rows.clone(),
-        domain.limit(),
+        selection.domain.limit(),
         source.prefix.pool,
         lenders,
         rest.iter().map(|s| (s.index, &s.prefix.rows)),
@@ -732,7 +771,7 @@ pub(super) fn many(
     let mut rounds = 0;
     let mut changes = 0;
     let mut count = 0;
-    let source_direct = source.drive(span, batching, domain, check, |batch, more| {
+    let source_direct = source.drive(span, batching, selection, check, |batch, more| {
         let mut left = batch.cardinality();
         if left == 0 {
             return Ok(());
@@ -909,7 +948,7 @@ pub(super) fn pair(
     } else {
         route
     };
-    let Some(domain) = scan.overlap(
+    let Some(selection) = scan.overlap(
         std::slice::from_mut(&mut probe),
         matches!(route, Mode::Progressive),
         check,
@@ -919,7 +958,7 @@ pub(super) fn pair(
     };
     let Some((_scratch, span, batching)) = source.filter_workspace(
         scan.prefix.rows.clone(),
-        domain.limit(),
+        selection.domain.limit(),
         pt,
         lenders,
         std::iter::once((target, &probe.prefix.rows)),
@@ -936,7 +975,7 @@ pub(super) fn pair(
     if matches!(route, Mode::Progressive) && scratch::by_role() {
         live.reserve_exact(batching.slots());
     }
-    let source_direct = scan.drive(span, batching, domain, check, |batch, more| {
+    let source_direct = scan.drive(span, batching, selection, check, |batch, more| {
         if matches!(route, Mode::Progressive) {
             probe.restrict(batch, more, &mut windows, &mut live, check)?;
             count += batch.finish(emit);

@@ -278,6 +278,9 @@ jobs:
             cmp "$root/summary.json" "$RUNNER_TEMP/layout.json"
           done
           TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
+      - name: Check V5 live source grants against mandatory WDBench fences
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/wdbench -p 'test_source*.py'
       - name: Check vectored POS page writes and partial-write recovery
         run: |
           TL_POS_VECTOR=preserve cargo test --locked -p triplelight-storage \

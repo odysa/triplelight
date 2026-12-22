@@ -1,6 +1,7 @@
 //! A prefix can prove its closed tail extent using two rows already
 //! decoded by range discovery or a directory fence. The resulting proof
 //! contains only two integers. No cache pin or lock survives selection.
+use super::super::progressive::Source;
 use super::{BLOCK_ROWS, DiskIndex, Key, TermId, invalid, tracing};
 use std::{
     io,
@@ -65,6 +66,18 @@ pub(super) struct Domain {
     high: u64,
 }
 
+pub(super) struct Selection {
+    pub(super) domain: Domain,
+    pub(super) source: Option<Source>,
+}
+
+impl Selection {
+    const FULL: Self = Self {
+        domain: Domain::FULL,
+        source: None,
+    };
+}
+
 impl Domain {
     const FULL: Self = Self {
         policy: Policy::Off,
@@ -78,20 +91,21 @@ impl Domain {
         progressive: bool,
         inputs: impl Iterator<Item = (&'a DiskIndex<3>, Key, &'a Range<u64>)>,
         check: &dyn Fn(),
-    ) -> io::Result<Option<Self>> {
+    ) -> io::Result<Option<Selection>> {
         // Only the explicit coverage control combines the per-request
         // bounds with an independently keyed persistent projection.
         let policy = match configured() {
             Policy::Coverage => Policy::Words,
-            Policy::Off => return Ok(Some(Self::FULL)),
-            _ if progressive => return Ok(Some(Self::FULL)),
+            Policy::Off => return Ok(Some(Selection::FULL)),
+            _ if progressive => return Ok(Some(Selection::FULL)),
             other => other,
         };
         let mut common = Self {
             policy,
             ..Self::FULL
         };
-        for (index, key, rows) in inputs {
+        let mut source = None;
+        for (i, (index, key, rows)) in inputs.enumerate() {
             check();
             if rows.is_empty() {
                 return Err(invalid("empty filtered input"));
@@ -103,10 +117,15 @@ impl Domain {
                 if tracing() {
                     eprintln!("packed_overlap state=missing");
                 }
-                return Ok(Some(Self::FULL));
+                return Ok(Some(Selection::FULL));
             };
             if low > high || high - low < rows.end - rows.start - 1 {
                 return Err(invalid("inconsistent tail bounds"));
+            }
+            if i == 0 && progressive {
+                // Only the explicit coverage policy reaches this loop
+                // with progressive reads enabled.
+                source = Source::selected(rows, low, high);
             }
             common.low = common.low.max(low);
             common.high = common.high.min(high);
@@ -118,7 +137,10 @@ impl Domain {
             }
             return Ok(None);
         }
-        Ok(Some(common))
+        Ok(Some(Selection {
+            domain: common,
+            source,
+        }))
     }
 
     pub(super) fn selected(self, source: bool) -> Option<(TermId, TermId)> {

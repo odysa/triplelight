@@ -2,8 +2,10 @@ mod clipped;
 mod overlap;
 mod roles;
 mod single;
+mod spare;
 mod split;
 mod target_charge;
+mod window;
 
 use super::*;
 use crate::{
