@@ -22,6 +22,8 @@ pub enum Mode {
     Window,
     Single,
     Stay,
+    Answers,
+    Cache,
 }
 
 /// A typed lookup and a reference target. For forward probes the
@@ -56,7 +58,7 @@ impl Cost {
             Mode::Subject => self.subject,
             Mode::Tagged | Mode::Window => self.tagged,
             Mode::Independent | Mode::Single => self.independent,
-            Mode::Best => unreachable!("selection already made"),
+            Mode::Best | Mode::Cache | Mode::Answers => unreachable!("no reversal quote"),
         }
     }
 }
@@ -82,6 +84,7 @@ pub struct Outcome {
     pub planning: Planning,
     pub moves: [Transition; 2],
     pub selector: u64,
+    pub memo: u64,
     pub probes: u64,
     pub reads: u64,
     pub applied: u64,
@@ -113,6 +116,30 @@ fn movement(t: &Transition) -> u64 {
         + t.scratch_reads
         + t.scratch_writes
         + 64 * (t.lines + t.tag_lines)
+}
+
+impl Probe {
+    fn checked(
+        self,
+        index: &Shortcuts,
+        state: &State,
+        col: &Column,
+        w: &mut Work,
+    ) -> io::Result<u32> {
+        let x = self.source as usize;
+        if x >= col.len() {
+            return Err(bad());
+        }
+        let found = if self.backward {
+            index.incoming(state, col, x, w)
+        } else {
+            index.outgoing(state, col, x, w)
+        };
+        if found != self.expected as usize {
+            return Err(bad());
+        }
+        Ok(found as u32)
+    }
 }
 
 impl Batch<'_> {
@@ -228,18 +255,7 @@ impl Batch<'_> {
         let mut w = Work::default();
         for _ in 0..self.repeats {
             for probe in self.trace {
-                let x = probe.source as usize;
-                if x >= col.len() {
-                    return Err(bad());
-                }
-                let found = if probe.backward {
-                    index.incoming(state, col, x, &mut w)
-                } else {
-                    index.outgoing(state, col, x, &mut w)
-                };
-                if found != probe.expected as usize {
-                    return Err(bad());
-                }
+                probe.checked(index, state, col, &mut w)?;
             }
         }
         Ok(w.read_bytes)

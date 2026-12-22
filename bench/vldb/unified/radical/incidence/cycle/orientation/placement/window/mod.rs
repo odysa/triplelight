@@ -1,6 +1,7 @@
 //! Direction decisions for one supplied, ordered request window.
 //! The number of addressable graph edges is absent from the leading
 //! term of the planning bound. Only incoming gaps enter the cut.
+mod answers;
 mod book;
 mod demand;
 mod groups;
@@ -19,8 +20,11 @@ use program::Program;
 use std::io;
 
 impl Mode {
+    pub fn memoized(self) -> bool {
+        matches!(self, Self::Answers | Self::Cache)
+    }
     pub fn sparse(self) -> bool {
-        matches!(self, Self::Window | Self::Single | Self::Stay)
+        self.memoized() || matches!(self, Self::Window | Self::Single | Self::Stay)
     }
 }
 
@@ -37,8 +41,18 @@ impl Batch<'_> {
             return Batch::ceiling(n, q);
         }
         let trace = q * size_of::<Probe>();
-        if mode == Mode::Stay {
-            return Ok(trace);
+        match mode {
+            Mode::Stay => return Ok(trace),
+            Mode::Cache => return Ok(trace + 4 * q * usize::from(repeats > 1)),
+            Mode::Answers => {
+                return Ok(trace
+                    + if n <= 1 {
+                        0
+                    } else {
+                        4 * q + Demand::bound(n.min(q))
+                    })
+            }
+            _ => {}
         }
         let cap = Limits::new(n, q, repeats);
         let solve = network::Closure::bound(cap.groups, cap.lines, cap.links);
@@ -90,7 +104,9 @@ impl Batch<'_> {
             probes: self.trace.len() as u64 * u64::from(self.repeats),
             ..Default::default()
         };
-        if self.mode == Mode::Stay {
+        if self.mode.memoized() {
+            self.answers(index, state, col, &mut out)?;
+        } else if self.mode == Mode::Stay {
             if !self.trace.is_empty() {
                 out.reads = self.visit(index, state, col)?;
             }
@@ -103,8 +119,8 @@ impl Batch<'_> {
             out.moves[1] = program.turn(index, col, |_| {});
             out.reads = served?;
         }
-        out.applied = out.reads + out.moves.iter().map(movement).sum::<u64>();
-        if out.applied != out.cost.get(self.mode) || out.peak > ceiling {
+        out.applied = out.reads + out.memo + out.moves.iter().map(movement).sum::<u64>();
+        if (!self.mode.memoized() && out.applied != out.cost.get(self.mode)) || out.peak > ceiling {
             return Err(bad());
         }
         Ok(out)

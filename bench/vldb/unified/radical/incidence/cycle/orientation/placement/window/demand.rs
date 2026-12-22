@@ -9,7 +9,7 @@ pub(super) const ABSENT: u32 = u32::MAX;
 #[derive(Clone, Copy)]
 struct Counts {
     qty: [u32; 2],
-    group: [u32; 2],
+    binding: [u32; 2],
 }
 
 pub(super) struct Demand {
@@ -35,7 +35,7 @@ impl Demand {
             if i == data.len() {
                 data.push(Counts {
                     qty: [0; 2],
-                    group: [ABSENT; 2],
+                    binding: [ABSENT; 2],
                 });
             }
             let mut row = data.get(i);
@@ -59,16 +59,38 @@ impl Demand {
         let mut row = self.data.get(i);
         let count = row.qty[direction];
         if count != 0 {
-            assert_eq!(row.group[direction], ABSENT);
-            row.group[direction] = id;
+            assert_eq!(row.binding[direction], ABSENT);
+            row.binding[direction] = id;
             self.data.set(i, row);
         }
         count
     }
-    pub fn group(&self, p: &Probe) -> u32 {
+    pub fn assigned(&self, p: &Probe) -> u32 {
         let i = self.slots.find(p.source as usize).unwrap();
-        self.data.get(i).group[usize::from(p.backward)]
+        self.data.get(i).binding[usize::from(p.backward)]
     }
+    /// The binding denotes either an instruction group or a
+    /// computed answer. It always certifies a completed role.
+    fn paths(
+        &mut self,
+        index: &Shortcuts,
+        col: &Column,
+        w: &mut Work,
+        mut process: impl FnMut(&mut Self, &[usize], usize, &mut Work),
+    ) -> usize {
+        let mut count = 0;
+        for i in 0..self.slots.len() {
+            let row = self.data.get(i);
+            if row.qty[1] == 0 || row.binding[1] != ABSENT {
+                continue;
+            }
+            let path = index.destination(col, self.slots.key(i), w);
+            process(self, path.members(), path.terminal(), w);
+            count += 1;
+        }
+        count
+    }
+
     pub fn discover(
         &mut self,
         index: &Shortcuts,
@@ -77,23 +99,18 @@ impl Demand {
         g: &mut Groups,
     ) -> u64 {
         let mut base = 0;
-        for i in 0..self.slots.len() {
-            let row = self.data.get(i);
-            if row.qty[1] == 0 || row.group[1] != ABSENT {
-                continue;
-            }
-            let path = index.destination(col, self.slots.key(i), w);
+        self.paths(index, col, w, |roles, path, end, w| {
             let id = g.len() as u32;
             let mut backward = 0;
             let quote = quote::Costs::evaluate(
                 index,
                 col,
-                path.members(),
-                path.terminal(),
+                path,
+                end,
                 |x, y| {
-                    let b = self.assign(y, 1, id);
+                    let b = roles.assign(y, 1, id);
                     backward += b;
-                    [self.assign(x, 0, id), b]
+                    [roles.assign(x, 0, id), b]
                 },
                 w,
             );
@@ -103,15 +120,34 @@ impl Demand {
                 // inverse requests, even with free invalidations.
                 assert!(cols.is_empty() || backward >= 4);
             }
-            g.add(path.members()[0], quote.window, cols);
+            g.add(path[0], quote.window, cols);
             base += quote.posting;
-        }
+        });
+        base + self.remaining(col, w, false)
+    }
+    pub fn materialize(&mut self, index: &Shortcuts, col: &Column, w: &mut Work) -> usize {
+        let count = self.paths(index, col, w, |roles, path, end, _| {
+            for (i, &x) in path.iter().enumerate() {
+                let y = path.get(i + 1).copied().unwrap_or(end);
+                roles.assign(x, 0, y as u32);
+                roles.assign(y, 1, x as u32);
+            }
+        });
+        self.remaining(col, w, true);
+        count
+    }
+    fn remaining(&mut self, col: &Column, w: &mut Work, record: bool) -> u64 {
+        let mut base = 0;
         // Price outgoing-only groups through their requested fields.
         for i in 0..self.slots.len() {
-            let row = self.data.get(i);
-            if row.qty[0] != 0 && row.group[0] == ABSENT {
+            let mut row = self.data.get(i);
+            if row.qty[0] != 0 && row.binding[0] == ABSENT {
                 let start = w.read_bytes;
-                col.get(self.slots.key(i), w);
+                let answer = col.get(self.slots.key(i), w) as u32;
+                if record {
+                    row.binding[0] = answer;
+                    self.data.set(i, row);
+                }
                 base += u64::from(row.qty[0]) * (w.read_bytes - start);
             }
         }

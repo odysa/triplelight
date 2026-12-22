@@ -62,7 +62,7 @@ impl Program {
                 source: p.source,
                 expected: p.expected,
                 backward: p.backward,
-                turned: chosen(demand.group(p)),
+                turned: chosen(demand.assigned(p)),
             });
         }
         let peak = 8 * cut.tags.capacity()

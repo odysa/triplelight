@@ -33,7 +33,7 @@ fn read(count: usize) -> io::Result<Vec<Probe>> {
 pub(super) fn run(args: &[String]) -> io::Result<()> {
     let [path, n, s, p, q, repeats, limit, policy] = args else {
         return Err(invalid(
-            "place IMAGE N S P Q REPEATS LIMIT posting|subject|tagged|independent|best|window|single|stay",
+            "place IMAGE N S P Q REPEATS LIMIT posting|subject|tagged|independent|best|window|single|stay|answers|cache",
         ));
     };
     let plan = limits(n, s, p)?;
@@ -46,6 +46,8 @@ pub(super) fn run(args: &[String]) -> io::Result<()> {
         "window" => Mode::Window,
         "single" => Mode::Single,
         "stay" => Mode::Stay,
+        "answers" => Mode::Answers,
+        "cache" => Mode::Cache,
         _ => return Err(invalid("unknown placement policy")),
     };
     let count: usize = number(q)?;
@@ -76,7 +78,9 @@ pub(super) fn run(args: &[String]) -> io::Result<()> {
     #[cfg(feature = "footprint")]
     println!("check_reads={}", db.check_reads());
     let c = &out.cost;
-    if mode == Mode::Stay {
+    if mode.memoized() {
+        println!("memo={}", out.memo);
+    } else if mode == Mode::Stay {
         println!("posting={}", c.posting);
     } else if mode.sparse() {
         println!(

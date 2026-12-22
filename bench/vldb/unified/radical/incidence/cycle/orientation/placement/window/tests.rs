@@ -10,7 +10,7 @@ fn apply(p: &[u64], trace: &[Probe], mode: Mode, repeats: u32) -> Outcome {
         mode,
         repeats,
     };
-    if mode != Mode::Stay {
+    if matches!(mode, Mode::Window | Mode::Single) {
         let mut out = Outcome::default();
         let program = job.compile(&index, &col, &mut out).unwrap();
         let lines = program.manifest().iter().copied().collect::<BTreeSet<_>>();
@@ -203,7 +203,13 @@ fn invalid_inputs_refuse_and_wrong_witnesses_still_restore() {
     let mut col = Column::new(&p);
     let index = Shortcuts::build(&col).unwrap();
     let mut state = State::default();
-    for mode in [Mode::Window, Mode::Single, Mode::Stay] {
+    for mode in [
+        Mode::Window,
+        Mode::Single,
+        Mode::Stay,
+        Mode::Cache,
+        Mode::Answers,
+    ] {
         for (source, expected, repeats) in [(2, 0, 33), (73, 1, 1), (2, 1, 0), (2, 1, u32::MAX)] {
             let trace = [
                 inverse(&p, 1),
@@ -254,4 +260,46 @@ fn preflight_does_not_expand_with_unseen_edges_or_unexecuted_repeats() {
     }
     assert!(Batch::workspace(Mode::Window, n, 2, u32::MAX).is_err());
     assert!(Batch::workspace(Mode::Window, n, 0, 0).is_err());
+}
+
+fn total(out: &Outcome) -> u128 {
+    u128::from(out.applied) + u128::from(out.planning.packed) + out.planning.vectors
+}
+#[test]
+fn answering_roles_dominates_the_known_trace_reversal_including_discovery() {
+    let mut seed = 12024u64;
+    for n in (1..=127).chain([256, 257, 311, 513, 1025]) {
+        let mut p = (0..n as u64).collect::<Vec<_>>();
+        for i in 1..n {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            p.swap(i, ((seed >> 32) as usize) % (i + 1));
+        }
+        let direct = p
+            .iter()
+            .enumerate()
+            .map(|(i, &x)| Probe {
+                source: i as u32,
+                expected: x as u32,
+                backward: false,
+            })
+            .collect::<Vec<_>>();
+        for trace in [direct, alternate(&p, n), vec![inverse(&p, n - 1); 32]] {
+            for r in [1, 5] {
+                let w = apply(&p, &trace, Mode::Window, r);
+                let a = apply(&p, &trace, Mode::Answers, r);
+                let c = apply(&p, &trace, Mode::Cache, r);
+                if !trace.is_empty() {
+                    assert!(total(&a) < total(&w));
+                }
+                assert!(a.peak <= w.peak);
+                assert_eq!(c.reads, w.cost.posting / u64::from(r));
+                assert_eq!(c.memo, if r == 1 { 0 } else { 4 * c.probes });
+                assert_eq!(a.memo, if n == 1 { 0 } else { 4 * a.probes });
+                assert_eq!(a.reads, 0);
+                assert_eq!(a.moves[0].switched + c.moves[0].switched, 0);
+            }
+        }
+    }
 }
