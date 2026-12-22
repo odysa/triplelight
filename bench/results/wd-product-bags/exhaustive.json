@@ -1,0 +1,148 @@
+{
+  "blanks": {
+    "bags": 512,
+    "classes": 104,
+    "permutations": 6,
+    "sha256": "a1af280892e2f63303901858247ca7976f60bc5aa2acd7e84a6ab660b1fcb3eb"
+  },
+  "lower": {
+    "columns": 8,
+    "partitions": 256,
+    "query_histogram": {
+      "15": 1,
+      "16": 12,
+      "17": 54,
+      "18": 108,
+      "19": 81
+    },
+    "rows": 16
+  },
+  "square": [
+    {
+      "calls": 0,
+      "distinct": 1,
+      "raw": [
+        1,
+        2
+      ],
+      "separated": [
+        1,
+        2
+      ],
+      "symbols": 1
+    },
+    {
+      "calls": 1,
+      "distinct": 4,
+      "raw": [
+        2,
+        16
+      ],
+      "separated": [
+        1,
+        4
+      ],
+      "symbols": 2
+    },
+    {
+      "calls": 1,
+      "distinct": 16,
+      "raw": [
+        4,
+        768
+      ],
+      "separated": [
+        1,
+        8
+      ],
+      "symbols": 4
+    },
+    {
+      "calls": 1,
+      "distinct": 36,
+      "raw": [
+        6,
+        51840
+      ],
+      "separated": [
+        1,
+        12
+      ],
+      "symbols": 6
+    },
+    {
+      "calls": 1,
+      "distinct": 49,
+      "raw": [
+        7,
+        493920
+      ],
+      "separated": [
+        1,
+        14
+      ],
+      "symbols": 7
+    },
+    {
+      "calls": 1,
+      "distinct": 64,
+      "raw": [
+        8,
+        5160960
+      ],
+      "separated": [
+        1,
+        16
+      ],
+      "symbols": 8
+    },
+    {
+      "calls": 1,
+      "distinct": 256,
+      "raw": [
+        16,
+        10712468422656000
+      ],
+      "separated": [
+        1,
+        32
+      ],
+      "symbols": 16
+    },
+    {
+      "calls": 1,
+      "distinct": 1024,
+      "raw": [
+        32,
+        538891954040204349782462488903680000000
+      ],
+      "separated": [
+        1,
+        64
+      ],
+      "symbols": 32
+    },
+    {
+      "calls": 1,
+      "distinct": 4096,
+      "raw": [
+        64,
+        1039457748466763072335326325433642850737074308501874214492585118721758857055436800000000000000
+      ],
+      "separated": [
+        1,
+        128
+      ],
+      "symbols": 64
+    }
+  ],
+  "weights": {
+    "bags": 6561,
+    "calls": 13766,
+    "cheaper": 866,
+    "comparisons": 7483,
+    "partitions": 32805,
+    "sha256": "fa87351c07a7029bc8dade9fc3b754b2b80afb9e452bdad386f1c75de30774c6",
+    "smaller_width": 422
+  }
+}
