@@ -16,6 +16,7 @@ mod range_pushdown;
 #[cfg(feature = "rdfs")]
 mod rdfs;
 mod results;
+mod term_extensions;
 mod unordered_limit;
 #[cfg(feature = "rdf-12")]
 mod sparql12;
