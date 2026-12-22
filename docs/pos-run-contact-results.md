@@ -99,8 +99,9 @@ mixed endpoint assignments on 100 chains and check physical
 placement scores on 100 small cases with known donor widths.
 The public checks also retain every earlier price envelope,
 including the original memory refusal. To derive the private
-aggregates again, use worker `33eaa1debd70df2a07457a1355a5435802947ad5`
-or the same files in this release and the [original journal](pos-wd-holdout.md#reproduction-and-retention).
+aggregates again, use the measured worker `33eaa1debd70df2a07457a1355a5435802947ad5`
+and the [original journal](pos-wd-holdout.md#reproduction-and-retention).
+The release spells out the endpoint savings in the same recurrence.
 
 ```sh
 r=$(mktemp -d)

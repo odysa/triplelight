@@ -71,10 +71,10 @@ class Chain:
         self.joins += int(shared)
         self.keys += 1
         self.primary += (len(credit.costs)-1)*credit.fee
-        l = left.saving if left else 0
-        r = right.saving if right else 0
-        self.volume += credit.most(l+r, 0)
-        gift = credit.most(l+r)
+        first = left.saving if left else 0
+        last = right.saving if right else 0
+        self.volume += credit.most(first+last, 0)
+        gift = credit.most(first+last)
         self.active += int(gift > 0)
         self.overflow += gift
         result = {}
@@ -84,7 +84,8 @@ class Chain:
                 before -= left.loss(x)
             if right:
                 before -= right.loss(y)
-            granted = gift if x*l+y*r == l+r else credit.most(x*l+y*r)
+            savings = x*first + y*last
+            granted = gift if savings == first+last else credit.most(savings)
             score = before+granted
             if y not in result or score > result[y]:
                 result[y] = score
