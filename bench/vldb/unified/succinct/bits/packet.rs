@@ -77,6 +77,13 @@ fn terminal(positions: &mut [u32], tail: Option<(&Bits, usize)>, w: &mut Work) {
 }
 
 impl Matrix {
+    /// A full low inverse uses each payload word of every layer
+    /// containing a one. Sparse source matrices do not participate.
+    pub(in super::super) fn mandatory_layers(&self) -> usize {
+        debug_assert!(self.fold.is_none() && !self.lsd);
+        self.layers.iter().filter(|b| b.ones != 0).count()
+    }
+
     /// Scratch is caller-billed. Reuse it between projected packets,
     /// overwriting every decision before inspecting it.
     pub(in super::super) fn sweep_packet(

@@ -335,6 +335,14 @@ impl Credit {
         let loaded = !self.packet.empty();
         let unit = index.scalar_floor(width(objects.end));
         let prior = self.served;
+        let start = w.read_bytes;
+        let range = (!loaded).then(|| index.axis().group(row, w));
+        let packet = loaded.then(|| self.packet.group());
+        if let Some(group) = &packet {
+            space.group_length(group.len());
+        } else if !index.is_forked() {
+            space.group_length(range.as_ref().unwrap().len());
+        }
         let mut visit = |o, w: &mut Work| {
             let before = w.read_bytes;
             let result = emit(o, w);
@@ -351,16 +359,14 @@ impl Credit {
             space.count.consumed += u64::from(loaded);
             more
         };
-        if !loaded {
+        if let Some(range) = range {
             if self.mode != WindowMode::Observed {
-                return index.row(index.axis().group(row, w), objects.clone(), w, &mut visit);
+                return index.row(range, objects.clone(), w, &mut visit);
             }
             // Only the scalar walk for this row is guaranteed on the
             // unsplit control. Never bank planning, callback or dictionary
             // reads. An interrupted walk gets credit only up to the stop.
-            let start = w.read_bytes;
             let mut outside = 0;
-            let range = index.axis().group(row, w);
             let more = index.row(range, objects.clone(), w, &mut |o, w| {
                 let before = w.read_bytes;
                 let send = visit(o, w);
@@ -377,7 +383,7 @@ impl Credit {
             space.count.lower += surplus;
             return more;
         }
-        let more = self.packet.group().all(|o| visit(o, w));
+        let more = packet.unwrap().all(|o| visit(o, w));
         if self.packet.empty() {
             self.release(space);
         }

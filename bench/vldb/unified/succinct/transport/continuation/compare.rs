@@ -39,6 +39,18 @@ impl Relation {
         w: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
     ) -> Option<Callback> {
+        self.remaining_probe(order, prefix, policy, w, emit)
+            .map(|(parts, _)| parts)
+    }
+
+    pub fn remaining_probe(
+        &self,
+        order: Order,
+        prefix: &[u64],
+        policy: (&str, &str, &str, &str, usize),
+        w: &mut Work,
+        emit: &mut dyn FnMut(Triple) -> bool,
+    ) -> Option<(Callback, [u64; 9])> {
         let (source, window, buy, roles, scratch) = policy;
         let source = Source::parse(source)?;
         let window = match window {
@@ -51,6 +63,7 @@ impl Relation {
             roles: Roles::named(roles)?,
             receipt: [0; 12],
             events: [0; 4],
+            range: [0; 9],
         };
         let plan = Plan {
             order,
@@ -68,6 +81,9 @@ impl Relation {
         } else {
             self.root_report(plan, prefix, w, emit, &mut trial)?
         };
-        Some((trace, trial.receipt, trial.roles.receipt(), trial.events))
+        Some((
+            (trace, trial.receipt, trial.roles.receipt(), trial.events),
+            trial.range,
+        ))
     }
 }

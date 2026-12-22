@@ -16,6 +16,7 @@ fn run(
         roles: Roles::default(),
         receipt: [0; 12],
         events: [0; 4],
+        range: [0; 9],
     };
     let mut n = 0;
     let mut send = |x| {
@@ -39,7 +40,10 @@ fn run(
     assert!(old <= trace[16]);
     assert!(rows <= edges && delivered <= w.decoded);
     assert!(rows + billed <= trace[8]);
-    if matches!(policy, Purchase::Callback | Purchase::Cautious) {
+    if matches!(
+        policy,
+        Purchase::Callback | Purchase::Cautious | Purchase::Remaining | Purchase::Reserved
+    ) {
         let [calls, accepted, skip, group] = trial.events;
         assert!(accepted <= calls && calls <= accepted + 1);
         assert!(accepted + delivered <= w.decoded && skip <= accepted);
@@ -51,14 +55,23 @@ fn run(
         assert_eq!(trial.events, [0; 4]);
     }
     if rows != 0 {
-        assert!(held > 0 && peak <= trace[7] && denied == 0);
+        assert!(held > 0 && denied == 0);
+        if trial.range[0] == 1 {
+            assert!(
+                trial.range[7] <= trace[7]
+                    && reads <= trial.range[5]
+                    && trial.range[5] <= trial.range[6]
+            );
+        } else {
+            assert!(peak <= trace[7]);
+        }
         match policy {
             Purchase::Off => panic!("off purchased a report"),
             Purchase::Eager => assert_eq!(billed, 0),
-            Purchase::Match | Purchase::Callback => {
+            Purchase::Match | Purchase::Callback | Purchase::Remaining => {
                 assert!(charged >= price && charged - price <= biggest)
             }
-            Purchase::Quarter | Purchase::Cautious => {
+            Purchase::Quarter | Purchase::Cautious | Purchase::Reserved => {
                 assert!(charged >= price * 4 && charged - price * 4 <= biggest)
             }
         }
@@ -372,6 +385,7 @@ fn role_witnesses_preserve_payment_points_and_signed_heads() {
                     policy: Purchase::Match,
                     receipt: [0; 12],
                     events: [0; 4],
+                    range: [0; 9],
                     roles: Roles::named(mode).unwrap(),
                 };
                 let mut w = Work::default();
@@ -416,6 +430,9 @@ fn complete_small_predicate_can_pay_after_its_final_output() {
         let (q, measured) = run(&rel, cfg, &[0], &wanted, usize::MAX, Purchase::Callback);
         if q[7] > 0 && q[8] == 0 {
             let (paid, prior) = run(&rel, cfg, &[0], &wanted, usize::MAX, Purchase::Match);
+            let (scoped, charged) = run(&rel, cfg, &[0], &wanted, usize::MAX, Purchase::Remaining);
+            assert_eq!(scoped[7], 0);
+            assert_eq!(charged, prior);
             assert_eq!(paid[7], 0);
             assert_eq!(prior.read_bytes + q[1], measured.read_bytes);
             assert!(measured.read_bytes > prior.read_bytes);
@@ -431,4 +448,56 @@ fn complete_small_predicate_can_pay_after_its_final_output() {
         }
     }
     panic!("expected an unconsumed callback purchase");
+}
+
+#[test]
+fn contiguous_span_avoids_loading_unrelated_predicates_without_more_immutable_reads() {
+    let mut wins = 0;
+    for n in [8193usize, 16387] {
+        let mut input = Vec::new();
+        for s in 0u64..n as u64 {
+            if s < 321 {
+                input.push([s, 0, s % 79]);
+                if s % 17 == 0 {
+                    input.push([s, 0, MAX]);
+                }
+            }
+            input.push([s, MAX, s * 71]);
+        }
+        let expected = input
+            .iter()
+            .filter(|t| t[1] == 0)
+            .copied()
+            .collect::<Vec<_>>();
+        for axis in [
+            Orientation::Rows,
+            Orientation::Ternary(Some(3)),
+            Orientation::Terminal(Terminal::First),
+        ] {
+            let rel = unsigned(&input, axis);
+            for window in [WindowMode::Off, WindowMode::Refund] {
+                let cfg = Plan {
+                    source: Source::Seeded,
+                    window,
+                    ..plan(PSO, false)
+                };
+                let mut best = 0;
+                for stop in [1, 31, 64, 129, 211, 320, expected.len(), usize::MAX] {
+                    let (a, x) = run(&rel, cfg, &[0], &expected, stop, Purchase::Callback);
+                    let (b, y) = run(&rel, cfg, &[0], &expected, stop, Purchase::Remaining);
+                    assert!(y.read_bytes <= x.read_bytes);
+                    assert!(b[1] <= a[1]);
+                    if x.read_bytes != y.read_bytes {
+                        wins += 1;
+                        best = best.max(x.read_bytes - y.read_bytes);
+                    }
+                }
+                if matches!(axis, Orientation::Rows) && window == WindowMode::Off {
+                    assert!(best > 0);
+                    eprintln!("sparse predicate control rows={n} scoped discount={best}");
+                }
+            }
+        }
+    }
+    assert!(wins > 0);
 }

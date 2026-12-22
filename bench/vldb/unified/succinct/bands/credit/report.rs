@@ -1,7 +1,7 @@
 //! Query-local ski rental at retained rows or callbacks. Only immutable
 //! object work contributes to the buy threshold. The caller keeps its
 //! source position and any detached-column merge heads across the switch.
-use super::{Bands, Space, Work};
+use super::{Bands, Packet, Space, Work};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in super::super::super) enum Purchase {
@@ -12,6 +12,8 @@ pub(in super::super::super) enum Purchase {
     Quarter,
     Callback,
     Cautious,
+    Remaining,
+    Reserved,
 }
 
 impl Purchase {
@@ -23,20 +25,26 @@ impl Purchase {
             "quarter" => Self::Quarter,
             "callback" => Self::Callback,
             "callback-quarter" => Self::Cautious,
+            "remaining" => Self::Remaining,
+            "remaining-quarter" => Self::Reserved,
             _ => return None,
         })
     }
 
+    fn scoped(self) -> bool {
+        matches!(self, Self::Remaining | Self::Reserved)
+    }
+
     fn partial(self) -> bool {
-        matches!(self, Self::Callback | Self::Cautious)
+        self.scoped() || matches!(self, Self::Callback | Self::Cautious)
     }
 
     fn threshold(self, quote: u64) -> u64 {
         match self {
             Self::Off => u64::MAX,
             Self::Eager => 0,
-            Self::Match | Self::Callback => quote,
-            Self::Quarter | Self::Cautious => 4 * quote,
+            Self::Match | Self::Callback | Self::Remaining => quote,
+            Self::Quarter | Self::Cautious | Self::Reserved => 4 * quote,
         }
     }
 
@@ -57,25 +65,40 @@ pub(in super::super) struct Quote {
     pub(in super::super) edges: usize,
 }
 
-pub(in super::super) struct Report {
-    values: Vec<u32>,
-    cuts: Vec<u32>,
+pub(in super::super) enum Report {
+    Whole { values: Vec<u32>, cuts: Vec<u32> },
+    Interval { next: usize, packet: Packet },
 }
 
 impl Report {
     pub(in super::super) fn new(values: Vec<u32>, cuts: Vec<u32>) -> Self {
-        Self { values, cuts }
+        Self::Whole { values, cuts }
     }
-    fn row(&self, r: usize) -> &[u32] {
-        if self.cuts.is_empty() {
-            &self.values[r..=r]
-        } else {
-            &self.values[self.cuts[r] as usize..self.cuts[r + 1] as usize]
+    pub(in super::super) fn range(next: usize, packet: Packet) -> Self {
+        Self::Interval { next, packet }
+    }
+    fn row(&mut self, r: usize, w: &mut Work) -> &[u32] {
+        match self {
+            Self::Whole { values, cuts } => {
+                if cuts.is_empty() {
+                    &values[r..=r]
+                } else {
+                    &values[cuts[r] as usize..cuts[r + 1] as usize]
+                }
+            }
+            Self::Interval { next, packet } => {
+                assert_eq!(*next, r);
+                *next += 1;
+                packet.report_group(w)
+            }
         }
     }
 
     fn bytes(&self) -> usize {
-        4 * (self.values.capacity() + self.cuts.capacity())
+        match self {
+            Self::Whole { values, cuts } => 4 * (values.capacity() + cuts.capacity()),
+            Self::Interval { packet, .. } => packet.bytes(),
+        }
     }
 }
 
@@ -88,6 +111,8 @@ struct Rental {
     last: u64,
     accepted: usize,
     paused: bool,
+    length: usize,
+    final_group: bool,
 }
 
 #[derive(Default)]
@@ -105,6 +130,8 @@ pub(super) struct Buyer {
     outstanding: u64,
     current: Rental,
     events: [u64; 4],
+    end: Option<usize>,
+    range: [u64; 9],
 }
 
 impl Space {
@@ -136,6 +163,22 @@ impl Space {
 
     pub(in super::super) fn licensed(&self) -> bool {
         self.buyer.policy != Purchase::Off
+    }
+
+    pub(super) fn ordered_end(&mut self, end: usize) {
+        if self.buyer.policy.scoped() {
+            self.buyer.end = Some(end);
+        }
+    }
+
+    pub(super) fn group_length(&mut self, length: usize) {
+        if self.buyer.current.final_group {
+            self.buyer.current.length = length;
+        }
+    }
+
+    pub(super) fn range(&self) -> [u64; 9] {
+        self.buyer.range
     }
 
     pub(in super::super) fn events(&self) -> [u64; 4] {
@@ -173,6 +216,12 @@ impl Space {
         if spent < b.policy.threshold(b.quote.reads) {
             return result;
         }
+        if r.final_group && r.accepted == r.length {
+            b.range[0] = 2;
+            b.range[1] = b.end.unwrap() as u64 - 1;
+            b.range[2] = b.end.unwrap() as u64;
+            return result;
+        }
         if b.quote.peak > room {
             b.denied = true;
             return result;
@@ -208,27 +257,41 @@ impl Space {
         debug_assert_eq!(gap, 0);
         let skip = r.accepted;
         b.events[2] = skip as u64;
-        self.buy(index, w);
+        self.buy(index, row, w);
         self.deliver(row, skip, w, emit)
             .expect("reserved callback completion")
     }
 
-    fn buy(&mut self, index: &Bands, w: &mut Work) {
+    fn buy(&mut self, index: &Bands, row: usize, w: &mut Work) {
         let b = &self.buyer;
         let q = b.quote;
         if b.policy == Purchase::Off || b.spent < b.policy.threshold(q.reads) || b.denied {
             return;
         }
-        if q.peak > self.window_bytes() || !self.permit(q.peak) {
+        // Require the same admission as the full control before
+        // considering the metadata-only smaller reservation.
+        if q.peak > self.window_bytes() {
             self.buyer.denied = true;
             return;
         }
+        let part = b.end.and_then(|end| index.remainder(row..end, q));
+        let peak = part.as_ref().map_or(q.peak, |p| p.peak());
+        assert!(peak <= q.peak && self.permit(peak));
         let start = w.read_bytes;
-        let result = index.buy_report(w);
+        let result = if let Some(part) = part {
+            let (report, status) = part.load(index, w);
+            self.buyer.range = status;
+            report
+        } else {
+            index.buy_report(w)
+        };
         let reads = w.read_bytes - start;
         assert!(reads <= q.reads);
-        assert_eq!(q.held, result.bytes());
-        self.give_back(q.peak - q.held);
+        assert!(result.bytes() <= q.held && result.bytes() <= peak);
+        if self.buyer.range[0] == 0 {
+            assert_eq!(q.held, result.bytes());
+        }
+        self.give_back(peak - result.bytes());
         self.buyer.complete = Some(result);
         self.buyer.reads = reads;
         self.buyer.outstanding = self.count.loaded - self.count.consumed;
@@ -244,12 +307,13 @@ impl Space {
         emit: &mut dyn FnMut(usize, &mut Work) -> Option<bool>,
     ) -> Option<bool> {
         if self.buyer.complete.is_none() {
-            self.buy(index, w);
+            self.buy(index, row, w);
         }
         if self.buyer.complete.is_none() {
             self.buyer.current = Rental {
                 start: w.read_bytes,
                 last: w.read_bytes,
+                final_group: self.buyer.end == Some(row + 1),
                 ..Rental::default()
             };
             return None;
@@ -265,7 +329,7 @@ impl Space {
         emit: &mut dyn FnMut(usize, &mut Work) -> Option<bool>,
     ) -> Option<bool> {
         let b = &mut self.buyer;
-        let items = &b.complete.as_ref()?.row(row)[skip..];
+        let items = &b.complete.as_mut()?.row(row, w)[skip..];
         b.rows += 1;
         for &x in items {
             let Some(more) = emit(x as usize, w) else {

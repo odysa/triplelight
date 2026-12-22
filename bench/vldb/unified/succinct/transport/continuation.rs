@@ -14,6 +14,7 @@ struct Trial {
     roles: Roles,
     receipt: [u64; 12],
     events: [u64; 4],
+    range: [u64; 9],
 }
 
 impl Trial {
@@ -23,6 +24,7 @@ impl Trial {
             roles: Roles::configured(),
             receipt: [0; 12],
             events: [0; 4],
+            range: [0; 9],
         }
     }
 }

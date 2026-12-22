@@ -21,6 +21,31 @@ fn invalid(why: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, why.into())
 }
 
+enum Checkpoint {
+    Group,
+    Callback,
+    Remaining,
+}
+
+impl Checkpoint {
+    fn arm<'a>(&self, policy: &'a str) -> &'a str {
+        match (self, policy) {
+            (Self::Callback, "match") => "callback",
+            (Self::Callback, "quarter") => "callback-quarter",
+            (Self::Remaining, "match") => "remaining",
+            (Self::Remaining, "quarter") => "remaining-quarter",
+            _ => policy,
+        }
+    }
+    fn fields(&self, row: &Receipt) -> String {
+        match self {
+            Self::Group => String::new(),
+            Self::Callback => format!("\"events\":{:?},", row.events),
+            Self::Remaining => format!("\"events\":{:?},\"range\":{:?},", row.events, row.range),
+        }
+    }
+}
+
 struct Panel<'a> {
     rel: &'a Relation,
     req: &'a Request,
@@ -28,7 +53,7 @@ struct Panel<'a> {
     source: &'a str,
     roles: &'a str,
     scratch: usize,
-    callback: bool,
+    checkpoint: Checkpoint,
 }
 
 #[derive(Default, Debug, PartialEq, Eq, Clone, Copy)]
@@ -38,6 +63,7 @@ struct Receipt {
     buy: [u64; 12],
     roles: [u64; 12],
     events: [u64; 4],
+    range: [u64; 9],
 }
 
 impl Panel<'_> {
@@ -47,19 +73,11 @@ impl Panel<'_> {
         let mut seen = 0;
         let mut mismatch = None;
         let mut work = Work::default();
-        let policy = if self.callback {
-            match policy {
-                "match" => "callback",
-                "quarter" => "callback-quarter",
-                _ => policy,
-            }
-        } else {
-            policy
-        };
+        let policy = self.checkpoint.arm(policy);
         let timer = Timer::start(self.req.measure)?;
-        let (trace, buy, roles, events) = self
+        let ((trace, buy, roles, events), range) = self
             .rel
-            .callback_probe(
+            .remaining_probe(
                 self.req.order,
                 self.req.prefix.as_slice(),
                 (self.source, window, policy, self.roles, self.scratch),
@@ -88,6 +106,7 @@ impl Panel<'_> {
                 buy,
                 roles,
                 events,
+                range,
             },
             times,
         ))
@@ -127,11 +146,7 @@ impl Panel<'_> {
                 {
                     return Err(invalid(format!("{mode} {limit} control {r} {row:?}")));
                 }
-                let extra = if self.callback {
-                    format!("\"events\":{:?},", row.events)
-                } else {
-                    String::new()
-                };
+                let extra = self.checkpoint.fields(&row);
                 println!(
                     concat!(
                         "{{\"limit\":{},\"pass\":{},\"window\":\"{}\",\"buy\":\"{}\",",
@@ -219,13 +234,14 @@ fn main() -> io::Result<()> {
         source, req.name, length, req.grant, scratch, budget.reference, tape.matches
     );
     let roles = std::env::var("TL_SUCCINCT_ROLE").unwrap_or_else(|_| "off".into());
-    let callback = match std::env::var("TL_SUCCINCT_CHECKPOINT").as_deref() {
-        Err(std::env::VarError::NotPresent) | Ok("off") => false,
-        Ok("callback") => true,
+    let checkpoint = match std::env::var("TL_SUCCINCT_CHECKPOINT").as_deref() {
+        Err(std::env::VarError::NotPresent) | Ok("off") => Checkpoint::Group,
+        Ok("callback") => Checkpoint::Callback,
+        Ok("remaining") => Checkpoint::Remaining,
         _ => return Err(invalid("unknown checkpoint policy")),
     };
     let panel = Panel {
-        callback,
+        checkpoint,
         roles: &roles,
         rel: &rel,
         req: &req,

@@ -181,7 +181,7 @@ impl Walk {
     /// At depth d the k positions occupy at most 2^d intervals. Old
     /// recursion buys at most 192 extra bytes per such interval. A
     /// monotone sweep buys at most two boundary and two gap words.
-    fn bound(self, k: usize, levels: usize, n: usize, tail: Option<usize>) -> u64 {
+    pub(super) fn bound(self, k: usize, levels: usize, n: usize, tail: Option<usize>) -> u64 {
         if k == 0 {
             return 0;
         }
@@ -291,16 +291,26 @@ impl Packet {
 
     /// Move exactly one marked group to the caller, leaving the
     /// next marker in place irrespective of previous group degree.
-    pub(in super::super) fn group(&mut self) -> impl Iterator<Item = usize> + '_ {
+    fn next_span(&mut self) -> Span {
         let begin = self.start;
         debug_assert!(self.codes[begin] & FIRST != 0);
         self.start += 1;
         while self.start < self.codes.len() && self.codes[self.start] & FIRST == 0 {
             self.start += 1;
         }
-        self.codes[begin..self.start]
-            .iter()
-            .map(|v| (v & !FIRST) as usize)
+        begin..self.start
+    }
+
+    pub(in super::super) fn group(&mut self) -> impl ExactSizeIterator<Item = usize> + '_ {
+        let span = self.next_span();
+        self.codes[span].iter().map(|v| (v & !FIRST) as usize)
+    }
+
+    pub(in super::super) fn report_group(&mut self, w: &mut Work) -> &[u32] {
+        let span = self.next_span();
+        self.codes[span.start] &= !FIRST;
+        w.buffered += 1;
+        &self.codes[span]
     }
 }
 

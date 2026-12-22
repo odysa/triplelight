@@ -7848,3 +7848,97 @@ python3 -B callback_check.py --data "$DATA" --output "$EMPTY" \
 python3 -B callback_check.py --data "$DATA"
 python3 -B -m unittest test_callback_check test_packet_check test_role_check test_report_check
 ```
+
+## A89. A purchased inverse for the remaining interval
+
+This arm keeps the A88 payment rule and changes which object
+labels are purchased. An unsigned continuous PSO cursor, or
+one clipped to a single predicate, supplies an exact remaining
+interval of group ordinals `[a,b)`. The lower-level walk begins
+at the current group, even if its first few labels have already
+been emitted. The reader can skip that prefix in memory. No
+previous group and no group after `b` enters the interval.
+
+```text
+A88    threshold -> full inverse -> random group lookup -> suffix
+A89    threshold -> compare metadata bounds -> full inverse if inconclusive
+                              |
+                              -> selected position inverse -> marked groups
+                                                          -> forward-only suffix
+```
+
+**Admission.** Let `n` be the total number of retained labels
+and `m` the number of nonempty groups. Then `g=b−a` groups
+contain at most `k=n−m+g` labels, since every unrequested
+group consumes at least one. This upper bound requires no
+payload access. The first implementation accepts flat or
+clipped suffixes with no high projected levels, and requires
+the clipped gather option where applicable. For an eligible
+matrix the mandatory charge of the whole reader is
+
+```text
+D = 8 ceil(n/64) · (number of layers containing a one + [m<n])
+  + 8 ceil(clipped final length / 64).
+```
+
+Every low layer containing a one scans its whole payload in
+the full inverse. The whole clipped terminal must be read.
+Unless every group is a singleton, the stored delimiter
+payload is scanned to build cuts. These counts come from
+existing shape and population metadata. The interval reader
+charges the A87 sweep bound at `k`, plus 1,024 B for two
+endpoint pairs used for exact sizing and marked gathering.
+Call this bound `U`. Each layer term, marker term, clip
+term and decision reservation is monotone in the number
+of selected labels. The interval is eligible only if
+
+```text
+U ≤ D,  8k + 8·depth·ceil(k/64) ≤ full peak,  4k ≤ full held.
+```
+
+Here the packet is a purchased completion, funded by the
+full inverse grant. It can exceed the separate 512 KiB
+speculation cap. The output packet retains just one marked
+u32 per selected label. The next group must equal the next
+expected PS ordinal before any marker is consumed. A89
+uses the same admission requirement as the whole reader
+before it considers a smaller reservation.
+
+**Read guarantee.** A88 and A89 take identical steps up to
+purchase. If admitted, interval reads are at most `U≤D≤A`,
+where `A` is what the full reader would actually pay on
+this image. No future retained navigation is needed. The
+source and role translation continue untouched. Therefore
+A89 cannot increase nominal immutable reads at any matched
+stop, including one just after the purchase. It inherits the
+A88 payment bound. This claim excludes processor cycles,
+local decision traffic and sorting work. The selected
+positions pay the A87 radix charge even if the consumer
+stops immediately.
+
+A final-group guard uses the group length only when already
+known from a physical cut pair or a decoded packet. If the
+threshold is reached on the last label of this final group,
+it suppresses the unnecessary purchase. A logical projected
+ordinal alone does not imply a known physical degree. The
+guard restores the 1,808 B charge of the A88 negative
+witness. [Small sparse-predicate controls](../bench/vldb/unified/succinct/results/remaining-a89/controls.txt)
+also check the strict same-stop comparison with an unrelated
+predicate. The 8,193 and 16,387
+subject fixtures save up to 13,792 B and 30,976 B respectively.
+
+**Exclusions and fields.** SPO with interleaved predicates,
+signed detached cursors and unproved intervals keep A88.
+The initial scope telemetry uses a nine-element `range`
+array. Zero indicates no change. One records the first and
+exclusive final group, maximum and actual selected counts,
+read upper bound, whole-inverse lower bound, actual array
+peak and actual held bytes. The allocation ledger debits the
+upper reservation before sizing. The existing `offer` fields
+still describe the full control quote. Two indicates that
+the final label avoided a purchase.
+
+Use `TL_SUCCINCT_REPORT=remaining` or `remaining-quarter`.
+In the matched driver `TL_SUCCINCT_CHECKPOINT=remaining`
+replaces both threshold arms. Run the A88 unit command with
+`TL_SUCCINCT_TERMINAL_GATHER=carry` for the clipped checks.

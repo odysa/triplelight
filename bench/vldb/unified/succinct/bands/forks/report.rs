@@ -2,7 +2,7 @@
 //! request arbitrary residual rows without repeating predicate routing.
 //! Quote every immutable word of the inverse, including discarded rows.
 use super::super::credit::{Quote, Report};
-use super::{Bands, Bits, Clip, Work};
+use super::{Bands, Bits, Clip, Span, Walk, Work};
 
 fn plane(n: usize) -> u64 {
     8 * n.div_ceil(64) as u64
@@ -96,5 +96,84 @@ impl Bands {
             self.starts.cuts(w)
         };
         Report::new(values, offsets)
+    }
+}
+
+/// Only a contiguous PS interval is eligible. No endpoint rank or
+/// payload lookup occurs while deciding which inverse is cheaper.
+pub(in super::super) struct Remainder {
+    rows: Span,
+    max: usize,
+    peak: usize,
+    reads: u64,
+    floor: u64,
+}
+
+impl Remainder {
+    pub(in super::super) fn peak(&self) -> usize {
+        self.peak
+    }
+
+    pub(in super::super) fn load(self, index: &Bands, w: &mut Work) -> (Report, [u64; 9]) {
+        let before = w.read_bytes;
+        let branch = index.branch();
+        let axis = branch
+            .as_ref()
+            .map_or_else(|| index.axis(), |tree| tree.axis());
+        let n = axis.expand(self.rows.clone(), w).len();
+        assert!(n <= self.max);
+        let packet = index.load_packet(self.rows.clone(), n, Walk::Priced, w);
+        assert!(w.read_bytes - before <= self.reads);
+        let held = packet.bytes();
+        let peak = Walk::Priced.bytes(index, n);
+        assert!(peak <= self.peak);
+        let status = [
+            1,
+            self.rows.start as u64,
+            self.rows.end as u64,
+            self.max as u64,
+            n as u64,
+            self.reads,
+            self.floor,
+            peak as u64,
+            held as u64,
+        ];
+        (Report::range(self.rows.start, packet), status)
+    }
+}
+
+impl Bands {
+    /// Subtract at least one object for each unrequested group. The
+    /// result bounds both decision storage and the inspected words.
+    /// Two extra cut pairs cover exact sizing and the marked reader.
+    pub(in super::super) fn remainder(&self, rows: Span, full: Quote) -> Option<Remainder> {
+        if rows.is_empty() || self.tree().is_some_and(|t| !t.levels.is_empty()) {
+            return None;
+        }
+        let last = self.book();
+        if last.as_ref().is_some_and(|b| !b.gathers()) {
+            return None;
+        }
+        let n = self.edges();
+        let m = self.axis().ones();
+        if rows.end > m || rows.len() == m {
+            return None;
+        }
+        let max = n - m + rows.len();
+        let peak = Walk::Priced.bytes(self, max);
+        if peak > full.peak || 4 * max > full.held {
+            return None;
+        }
+        let tail = last.as_ref().map(Clip::last_len);
+        let reads = 1024 + Walk::Priced.bound(max, self.labels.remaining(), n, tail);
+        let main = self.labels.mandatory_layers() + usize::from(m < n);
+        let floor = main as u64 * plane(n) + tail.map_or(0, plane);
+        (reads <= floor).then_some(Remainder {
+            rows,
+            max,
+            peak,
+            reads,
+            floor,
+        })
     }
 }
