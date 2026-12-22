@@ -1,6 +1,8 @@
 //! A physical recipe changes construction or one kernel. The query program,
 //! timer and serialized result checks remain identical to the controls.
 use super::adaptive::{self, Policy, Strategy};
+use super::anchor_scan::Anchors;
+use super::axial::{Policy as Axis, Relation as Axial};
 use super::radical::{self, Cover, Routing, Shape};
 use super::{invalid, operations, permutations::Copies, run, succinct, trace};
 use crate::contract::{Index, Triple};
@@ -51,6 +53,23 @@ pub(super) fn launch(name: &str, args: &[String]) -> io::Result<()> {
             Fibers::<true>::build,
             Fibers::<true>::aggregate,
         ),
+        "E-current" => run(
+            args,
+            None,
+            Anchors::<false, false>::trace,
+            Anchors::<false, false>::build,
+            Anchors::<false, false>::aggregate,
+        ),
+        "E-combined" => run(
+            args,
+            None,
+            Anchors::<true, true>::trace,
+            Anchors::<true, true>::build,
+            Anchors::<true, true>::aggregate,
+        ),
+        "F-axial" => generic!(Axial::build),
+        "F-axial-single" => generic!(|rows| Axial::construct(rows, Axis::Single).0),
+        "F-axial-posting" => generic!(|rows| Axial::construct(rows, Axis::Posting).0),
         "E" => generic!(adaptive::Relation::build),
         "E-anchors" => generic!(|rows| tiles(rows, Strategy::Anchors)),
         "E-anchors-fold" => run(
