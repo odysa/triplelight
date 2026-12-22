@@ -5,7 +5,7 @@ from fractions import Fraction
 
 from .batch import Limits, Oracle, block_ratio, deterministic, random_phase
 from .batch_cases import identical
-from .batch_receipts import check
+from .batch_receipts import ROOT, check, replay
 from .batch_verify import coefficients, early, inspect, releases
 
 
@@ -46,3 +46,15 @@ class BatchTest(unittest.TestCase):
         for candidate in ((b"x",), (b"x", b"z"), (b"x", b"y", b"z")):
             with self.assertRaises(ValueError):
                 list(check((b"x", b"y"), candidate))
+
+    def test_pinned_panel(self):
+        report = replay(ROOT, full=False)
+        self.assertEqual(
+            report["ordered_sha256"],
+            "3570d7cf41f65d8014d3487c1b184e96c1f99ffc126df3b3ac0b0f6194b7754d",
+        )
+        self.assertEqual(
+            report["populations"],
+            dict(tiny=20560, readiness=264, opponent=669, phase=548, limit=32, early=45),
+        )
+        self.assertEqual(sum(x["direct"] for x in report["statistics"].values()), 41108)
