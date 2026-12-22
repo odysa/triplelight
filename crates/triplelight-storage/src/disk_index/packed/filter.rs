@@ -4,6 +4,7 @@
 //! The optional progressive arm remembers coverage of fully validated frames.
 //! Other arms require no additional per-frame directory.
 mod directory;
+mod overlap;
 
 use super::{
     BATCH_WORDS as WORDS, DiskIndex, Key, LISTS, Layout, MIN_ROWS, Mode as Retention, Plan, Pool,
@@ -13,6 +14,7 @@ use crate::disk_index::{
     BLOCK_ROWS, invalid,
     reader::{TailFrame, TailRange},
 };
+use overlap::Domain;
 use std::{
     io,
     ops::Range,
@@ -50,16 +52,14 @@ pub(super) fn configured() -> Option<Mode> {
 // existing last-key directory. DiskIndex owns I/O and all verification.
 struct Batch {
     candidates: Vec<(u64, u64)>,
-    at: usize,
-    more: bool,
+    batching: scratch::Batching,
 }
 
 impl Batch {
-    fn new() -> Self {
+    fn new(batching: scratch::Batching) -> Self {
         Self {
-            candidates: Vec::with_capacity(WORDS),
-            at: 0,
-            more: false,
+            candidates: Vec::with_capacity(batching.slots()),
+            batching,
         }
     }
 
@@ -72,7 +72,7 @@ impl Batch {
         {
             *bits |= mask;
         } else {
-            if self.candidates.len() == WORDS {
+            if self.candidates.len() == self.batching.slots() {
                 return Err(invalid("excess candidate words"));
             }
             self.candidates.push((word, mask))
@@ -80,28 +80,64 @@ impl Batch {
         Ok(())
     }
 
-    fn overlap(&mut self, word: u64, bits: u64) -> Option<u64> {
-        while self.candidates.get(self.at).is_some_and(|c| c.0 < word) {
-            self.at += 1;
+    /// A monotone cursor belongs to this target only. The same word
+    /// can have disjoint fragments across physical frame boundaries.
+    fn visitor(&self, mut accept: impl FnMut(usize, u64, u64)) -> impl FnMut(u64, u64) {
+        let mut at = 0;
+        move |word, bits| {
+            while self.candidates.get(at).is_some_and(|c| c.0 < word) {
+                at += 1;
+            }
+            if let Some(&(x, mask)) = self.candidates.get(at)
+                && x == word
+            {
+                accept(at, word, mask & bits);
+            }
         }
-        if let Some(&(x, mask)) = self.candidates.get(self.at)
-            && x == word
+    }
+
+    /// Flush only between complete source frames. A rolling buffer must
+    /// have space for another full frame. The bounded variant cannot send
+    /// any candidates downstream while a source reader is live.
+    fn frame(
+        &mut self,
+        frame: TailFrame<'_>,
+        domain: Domain,
+        more: bool,
+        flush: &mut impl FnMut(&mut Self, bool) -> io::Result<()>,
+    ) -> io::Result<()> {
+        if domain.clipping() {
+            frame.words(|word, bits| {
+                let kept = domain.mask(word, bits)?;
+                if kept != 0 {
+                    self.push(word, kept)?;
+                }
+                Ok(())
+            })?;
+        } else {
+            frame.words(|word, bits| self.push(word, bits))?;
+        }
+        if matches!(self.batching, scratch::Batching::Rolling)
+            && self.candidates.len() > WORDS - MAX_FRAME
         {
-            // Keep the word across callbacks and frames. Each target
-            // ID occurs at most once, even across physical boundaries.
-            return Some(mask & bits);
+            flush(self, more)?;
+            self.candidates.clear();
         }
-        None
+        Ok(())
     }
 
-    fn full(&self) -> bool {
-        self.candidates.len() > WORDS - MAX_FRAME
-    }
-
-    fn clear(&mut self) {
-        self.candidates.clear();
-        self.at = 0;
-        self.more = false;
+    fn drain(
+        mut self,
+        check: &dyn Fn(),
+        mut flush: impl FnMut(&mut Self, bool) -> io::Result<()>,
+    ) -> io::Result<()> {
+        if !self.candidates.is_empty() {
+            if matches!(self.batching, scratch::Batching::Single(_)) {
+                check();
+            }
+            flush(&mut self, false)?;
+        }
+        Ok(())
     }
 }
 
@@ -149,7 +185,8 @@ pub(super) fn one(
     if expected == 0 {
         return Ok(Some(0));
     }
-    let Some((_guard, span)) = index.filter_workspace(range, pool, lenders, std::iter::empty())?
+    let Some((_guard, span, _)) =
+        index.filter_workspace(range, u64::MAX, pool, lenders, std::iter::empty())?
     else {
         return Ok(None);
     };
@@ -204,6 +241,15 @@ pub(super) fn configured_multi() -> Option<Multi> {
 }
 
 impl Batch {
+    /// A candidate word bounds a closed interval of plausible tail keys.
+    /// Only these extrema are needed by the rank directory.
+    fn endpoints(&self) -> impl Iterator<Item = (TermId, TermId)> {
+        self.candidates.iter().map(|&(word, mask)| {
+            let tail = |bit| TermId((word << 6) | u64::from(bit));
+            (tail(mask.trailing_zeros()), tail(63 - mask.leading_zeros()))
+        })
+    }
+
     fn cardinality(&self) -> u64 {
         self.candidates
             .iter()
@@ -211,13 +257,37 @@ impl Batch {
             .sum()
     }
 
-    fn restrict(&mut self, live: &[u64]) {
+    fn restrict(
+        &mut self,
+        live: &mut Vec<u64>,
+        probe: impl FnOnce(&Self, &mut [u64]) -> io::Result<()>,
+    ) -> io::Result<()> {
+        live.clear();
+        live.resize(self.candidates.len(), 0);
+        probe(self, live)?;
         let mut keep = live.iter();
         self.candidates.retain_mut(|(_, mask)| {
             *mask = *keep.next().unwrap();
             *mask != 0
         });
-        self.at = 0;
+        Ok(())
+    }
+
+    /// Progressive masks can restrict the candidate vector in place
+    /// after all previously unknown ranks have been checked.
+    fn covered(
+        &mut self,
+        target: &Target<'_>,
+        rows: &Range<u64>,
+        windows: &[Range<usize>],
+        check: &dyn Fn(),
+    ) -> io::Result<(u64, u64, usize)> {
+        let requested: usize = windows.iter().map(Range::len).sum();
+        let (reads, direct) = target.restrict(&mut self.candidates, rows, windows, check)?;
+        let reused = requested
+            .checked_sub(reads)
+            .ok_or_else(|| invalid("excess coverage reads"))?;
+        Ok((reused as u64, reads as u64, direct))
     }
 
     fn resident(&mut self, tail: &Tail, check: &dyn Fn()) {
@@ -306,6 +376,24 @@ impl Prefix<'_> {
             .min(self.fences.len())
             .saturating_sub(locate(low))
     }
+
+    /// Keep whole potential owner frames, including mixed endpoint
+    /// frames. The exact source masks enforce the closed ID interval.
+    fn enclose(&mut self, low: TermId, high: TermId) -> io::Result<()> {
+        let [a, b] = self.key;
+        let locate = |id| self.fences.partition_point(|&k| k < [a, b, id]);
+        let (first, last) = (locate(low), locate(high));
+        if first > last || last >= self.fences.len() {
+            return Err(invalid("tail outside prefix fences"));
+        }
+        let origin = self.first() as u64;
+        let start = (origin + first as u64) * BLOCK_ROWS;
+        let end = (origin + last as u64 + 1).saturating_mul(BLOCK_ROWS);
+        self.rows = self.rows.start.max(start)..self.rows.end.min(end);
+        self.fences = &self.fences[first..=last];
+        Ok(())
+    }
+
     /// If x might be present, its only possible block is the first with
     /// fence >= [prefix,x]. This map is monotone. Thus the images of a
     /// word's lowest and highest set bits enclose every possible hit,
@@ -313,22 +401,16 @@ impl Prefix<'_> {
     fn windows(
         &self,
         cursor: &mut directory::Cursor,
-        candidates: &[(u64, u64)],
+        endpoints: impl Iterator<Item = (TermId, TermId)>,
         mode: Mode,
         out: &mut Vec<Range<usize>>,
     ) {
-        let [a, b] = self.key;
         cursor.start_batch();
         let origin = self.first();
         out.clear();
-        for &(word, mask) in candidates {
-            let low = [a, b, TermId((word << 6) | u64::from(mask.trailing_zeros()))];
-            let high = [
-                a,
-                b,
-                TermId((word << 6) | u64::from(63 - mask.leading_zeros())),
-            ];
-            let Some(blocks) = cursor.window(self.fences, low, high) else {
+        let [a, b] = self.key;
+        for (low, high) in endpoints {
+            let Some(blocks) = cursor.window(self.fences, [a, b, low], [a, b, high]) else {
                 break;
             };
             let first = origin + blocks.start;
@@ -392,7 +474,7 @@ impl Boundary {
 enum Projection<'a> {
     Uncached,
     Complete(Arc<Posting>),
-    Deferred,
+    Deferred(Range<u64>),
     Partial(Target<'a>),
 }
 
@@ -428,15 +510,54 @@ impl<'a> Interval<'a> {
         }))
     }
 
-    /// Every frame contributes at most 256 words. Flush only between
-    /// checked source frames. A split word has disjoint bits in each.
+    fn overlap(
+        &mut self,
+        targets: &mut [Self],
+        progressive: bool,
+        check: &dyn Fn(),
+    ) -> io::Result<Option<Domain>> {
+        let inputs = std::iter::once(&*self)
+            .chain(targets.iter())
+            .map(|s| (s.index, s.prefix.key, &s.prefix.rows));
+        let Some(domain) = Domain::select(progressive, inputs, check)? else {
+            return Ok(None);
+        };
+        // The cache entry, its bitmap origin and the reuse history always
+        // refer to the original prefix. Capture this identity before any
+        // per-request frame restriction changes the read allowance.
+        if progressive {
+            for side in &mut *targets {
+                side.projection = Projection::Deferred(side.prefix.rows.clone());
+            }
+        }
+        if let Some((lo, hi)) = domain.selected(true) {
+            self.prefix.enclose(lo, hi)?;
+        }
+        if let Some((lo, hi)) = domain.selected(false) {
+            for side in &mut *targets {
+                side.prefix.enclose(lo, hi)?;
+            }
+        }
+        if tracing() {
+            domain.report(
+                self.prefix.len(),
+                self.prefix.fences.len(),
+                targets.iter().map(|s| s.prefix.fences.len()).sum(),
+            );
+        }
+        Ok(Some(domain))
+    }
+
+    /// The final drain runs strictly after releasing the source reader.
     fn drive(
         &self,
         span: TailRange<'_>,
+        batching: scratch::Batching,
+        domain: Domain,
         check: &dyn Fn(),
-        mut flush: impl FnMut(&mut Batch) -> io::Result<()>,
+        mut flush: impl FnMut(&mut Batch, bool) -> io::Result<()>,
     ) -> io::Result<usize> {
-        let mut batch = Batch::new();
+        let mut batch = Batch::new(batching);
         let mut remaining = self.prefix.fences.len();
         let frames = self.index.fold_tail(
             self.prefix.key,
@@ -444,19 +565,11 @@ impl<'a> Interval<'a> {
             self.prefix.pool.mode != Retention::Decoded,
             check,
             |frame| {
-                frame.words(|word, bits| batch.push(word, bits))?;
                 remaining -= 1;
-                if batch.full() {
-                    batch.more = remaining != 0;
-                    flush(&mut batch)?;
-                    batch.clear();
-                }
-                Ok(())
+                batch.frame(frame, domain, remaining != 0, &mut flush)
             },
         )?;
-        if !batch.candidates.is_empty() {
-            flush(&mut batch)?;
-        }
+        batch.drain(check, flush)?;
         Ok(frames)
     }
 
@@ -478,17 +591,13 @@ impl<'a> Interval<'a> {
     /// nonempty fragment to either final consumption or the next stage.
     fn read(
         &mut self,
-        batch: &mut Batch,
+        batch: &Batch,
+        more: bool,
         windows: &mut [Range<usize>],
         check: &dyn Fn(),
-        mut accept: impl FnMut(usize, u64, u64),
+        accept: impl FnMut(usize, u64, u64),
     ) -> io::Result<()> {
-        let more = batch.more;
-        let mut push = |word, bits| {
-            if let Some(mask) = batch.overlap(word, bits) {
-                accept(batch.at, word, mask);
-            }
-        };
+        let mut push = batch.visitor(accept);
         if let Some(boundary) = &mut self.boundary {
             boundary.replay(windows, &mut push);
         }
@@ -523,6 +632,7 @@ impl<'a> Interval<'a> {
     fn restrict(
         &mut self,
         batch: &mut Batch,
+        more: bool,
         windows: &mut Vec<Range<usize>>,
         live: &mut Vec<u64>,
         check: &dyn Fn(),
@@ -532,27 +642,24 @@ impl<'a> Interval<'a> {
             return Ok(());
         }
         self.prefix
-            .windows(&mut self.cursor, &batch.candidates, Mode::Fence, windows);
+            .windows(&mut self.cursor, batch.endpoints(), Mode::Fence, windows);
         // The first live batch requests admission exactly once per target.
         // A refused request still uses the windows already selected here.
-        if matches!(self.projection, Projection::Deferred) {
-            self.projection =
-                Target::selected(self.index, self.prefix.key, &self.prefix.rows, windows)?
-                    .map_or(Projection::Uncached, Projection::Partial);
+        if let Projection::Deferred(full) = &self.projection {
+            self.projection = Target::selected(self.index, self.prefix.key, full, windows)?
+                .map_or(Projection::Uncached, Projection::Partial);
         }
         if let Projection::Partial(parts) = &self.projection {
-            let requested: usize = windows.iter().map(Range::len).sum();
-            let (reads, direct) = parts.restrict(&mut batch.candidates, windows, check)?;
-            self.reused += (requested - reads) as u64;
-            self.visits += reads as u64;
+            let (reused, reads, direct) =
+                batch.covered(parts, &self.prefix.rows, windows, check)?;
+            self.reused += reused;
+            self.visits += reads;
             self.direct += direct;
             return Ok(());
         }
-        live.clear();
-        live.resize(batch.candidates.len(), 0);
-        self.read(batch, windows, check, |at, _, bits| live[at] |= bits)?;
-        batch.restrict(live);
-        Ok(())
+        batch.restrict(live, |batch, live| {
+            self.read(batch, more, windows, check, |at, _, bits| live[at] |= bits)
+        })
     }
 }
 
@@ -598,8 +705,12 @@ pub(super) fn many(
     if n < 32 || m < MIN_ROWS || (n >= MIN_ROWS && m <= n.saturating_mul(16)) {
         return Ok(None);
     }
-    let Some((_guard, span)) = source.index.filter_workspace(
+    let Some(domain) = source.overlap(rest, matches!(mode, Multi::Progressive), check)? else {
+        return Ok(Some(0));
+    };
+    let Some((_guard, span, batching)) = source.index.filter_workspace(
         source.prefix.rows.clone(),
+        domain.limit(),
         source.prefix.pool,
         lenders,
         rest.iter().map(|s| (s.index, &s.prefix.rows)),
@@ -608,22 +719,20 @@ pub(super) fn many(
         return Ok(None);
     };
     for side in &mut *rest {
-        if matches!(mode, Multi::Adaptive | Multi::Progressive) {
-            side.projection = match side.prefix.pool.lookup(side.prefix.key)? {
-                Some(hit) => Projection::Complete(hit),
-                None if matches!(mode, Multi::Progressive) => Projection::Deferred,
-                None => Projection::Uncached,
-            };
+        if matches!(mode, Multi::Adaptive | Multi::Progressive)
+            && let Some(hit) = side.prefix.pool.lookup(side.prefix.key)?
+        {
+            side.projection = Projection::Complete(hit);
         } else if matches!(mode, Multi::Carry) {
             side.boundary = Some(Boundary::default());
         }
     }
-    let mut windows = Vec::with_capacity(WORDS);
-    let mut live = Vec::with_capacity(WORDS);
+    let mut windows = Vec::with_capacity(batching.slots());
+    let mut live = Vec::with_capacity(batching.slots());
     let mut rounds = 0;
     let mut changes = 0;
     let mut count = 0;
-    let source_direct = source.drive(span, check, |batch| {
+    let source_direct = source.drive(span, batching, domain, check, |batch, more| {
         let mut left = batch.cardinality();
         if left == 0 {
             return Ok(());
@@ -636,7 +745,7 @@ pub(super) fn many(
         rounds += 1;
         for side in &mut *rest {
             check();
-            side.restrict(batch, &mut windows, &mut live, check)?;
+            side.restrict(batch, more, &mut windows, &mut live, check)?;
             let survivors = batch.cardinality();
             side.eliminated += left - survivors;
             if survivors == 0 {
@@ -700,7 +809,7 @@ pub(super) fn pair(
     let (Some(a), Some(b)) = (Interval::open(a, ka, 0)?, Interval::open(b, kb, 1)?) else {
         return Ok(None);
     };
-    let (scan, mut probe) = if a.prefix.len() <= b.prefix.len() {
+    let (mut scan, mut probe) = if a.prefix.len() <= b.prefix.len() {
         (a, b)
     } else {
         (b, a)
@@ -800,8 +909,17 @@ pub(super) fn pair(
     } else {
         route
     };
-    let Some((_scratch, span)) = source.filter_workspace(
+    let Some(domain) = scan.overlap(
+        std::slice::from_mut(&mut probe),
+        matches!(route, Mode::Progressive),
+        check,
+    )?
+    else {
+        return Ok(Some(0));
+    };
+    let Some((_scratch, span, batching)) = source.filter_workspace(
         scan.prefix.rows.clone(),
+        domain.limit(),
         pt,
         lenders,
         std::iter::once((target, &probe.prefix.rows)),
@@ -812,25 +930,22 @@ pub(super) fn pair(
     if matches!(route, Mode::Carry) {
         probe.boundary = Some(Boundary::default());
     }
-    let mut windows = Vec::with_capacity(WORDS);
+    let mut windows = Vec::with_capacity(batching.slots());
     let mut live = Vec::new();
     let mut count = 0;
-    if matches!(route, Mode::Progressive) {
-        if scratch::by_role() {
-            live.reserve_exact(WORDS);
-        }
-        probe.projection = Projection::Deferred;
+    if matches!(route, Mode::Progressive) && scratch::by_role() {
+        live.reserve_exact(batching.slots());
     }
-    let source_direct = scan.drive(span, check, |batch| {
+    let source_direct = scan.drive(span, batching, domain, check, |batch, more| {
         if matches!(route, Mode::Progressive) {
-            probe.restrict(batch, &mut windows, &mut live, check)?;
+            probe.restrict(batch, more, &mut windows, &mut live, check)?;
             count += batch.finish(emit);
             return Ok(());
         }
         probe
             .prefix
-            .windows(&mut probe.cursor, &batch.candidates, route, &mut windows);
-        probe.read(batch, &mut windows, check, |_, word, mask| {
+            .windows(&mut probe.cursor, batch.endpoints(), route, &mut windows);
+        probe.read(batch, more, &mut windows, check, |_, word, mask| {
             count += consume(word, mask, emit);
         })
     })?;
@@ -862,6 +977,19 @@ pub(super) fn pair(
 mod tests {
     use super::super::Shape;
     use super::*;
+
+    #[test]
+    fn extra_candidate_is_rejected_before_reallocating_or_emitting() {
+        let mut batch = Batch::new(scratch::Batching::Single(2));
+        let bytes = batch.candidates.capacity();
+        batch.push(1, 1).unwrap();
+        batch.push(2, 1).unwrap();
+        batch.push(2, 2).unwrap();
+        let error = batch.push(3, 1).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(batch.candidates.capacity(), bytes);
+        assert_eq!(batch.candidates, [(1, 1), (2, 3)]);
+    }
 
     #[test]
     fn carry_replays_only_the_previous_rank_and_discards_a_failed_replacement() {
@@ -934,7 +1062,7 @@ mod tests {
                         rows: start as u64..(start + target.len()) as u64,
                         fences: &fences,
                     };
-                    let mut batch = Batch::new();
+                    let mut batch = Batch::new(scratch::Batching::Rolling);
                     let mut runs = vec![];
                     let mut fence = directory::Cursor::new(false);
                     let mut sweep_cursor = directory::Cursor::new(false);
@@ -949,12 +1077,12 @@ mod tests {
                             continue;
                         }
                         rounds += 1;
-                        batch.clear();
+                        batch.candidates.clear();
                         for &x in ids {
                             batch.push(x >> 6, 1 << (x & 63)).unwrap();
                         }
                         words += batch.candidates.len();
-                        prefix.windows(&mut fence, &batch.candidates, Mode::Fence, &mut runs);
+                        prefix.windows(&mut fence, batch.endpoints(), Mode::Fence, &mut runs);
                         assert!(runs.windows(2).all(|rs| rs[0].end < rs[1].start));
                         visits += runs.iter().map(Range::len).sum::<usize>();
                         for &x in ids {
@@ -965,7 +1093,7 @@ mod tests {
                         }
                         prefix.windows(
                             &mut sweep_cursor,
-                            &batch.candidates,
+                            batch.endpoints(),
                             Mode::Sweep,
                             &mut runs,
                         );

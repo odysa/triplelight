@@ -27,18 +27,30 @@ fn role_bounds_cover_nested_readers_and_mixed_charges() {
         "span",
         "span-fetch",
         "span-shared",
+        "single-ordinary",
+        "single-span",
+        "single-fetch",
+        "single-shared",
+        "single-split",
     ] {
-        let reader = mode.strip_prefix("span-").unwrap_or(mode);
+        let base = mode.strip_prefix("single-").unwrap_or(mode);
+        let reader = base.strip_prefix("span-").unwrap_or(base);
         let child = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", name, "--nocapture"])
             .env(CHILD, mode)
             .env(
                 "TL_PACKED_SCRATCH",
-                if mode == "fixed" { "fixed" } else { "roles" },
+                if mode == "fixed" {
+                    "fixed"
+                } else if base != mode {
+                    "single"
+                } else {
+                    "roles"
+                },
             )
             .env(
                 "TL_PACKED_BORROW",
-                if mode == "split" { "split" } else { "0" },
+                if reader == "split" { "split" } else { "0" },
             )
             .env(
                 "TL_PACKED_FETCH",
@@ -46,7 +58,7 @@ fn role_bounds_cover_nested_readers_and_mixed_charges() {
             )
             .env(
                 "TL_PACKED_TARGET_LIMIT",
-                if mode.starts_with("span") {
+                if base.starts_with("span") {
                     "span"
                 } else {
                     "off"
@@ -64,7 +76,12 @@ fn role_bounds_cover_nested_readers_and_mixed_charges() {
         let log = String::from_utf8(child.stderr).unwrap();
         assert!(child.status.success(), "{mode} {log}");
         assert_eq!(log.contains("packed_roles "), mode != "fixed", "{log}");
-        assert_eq!(log.contains("packed_split "), mode == "split", "{log}");
+        assert_eq!(
+            log.contains("packed_batch words=257 "),
+            base != mode,
+            "{log}"
+        );
+        assert_eq!(log.contains("packed_split "), reader == "split", "{log}");
         if reader == "fetch" {
             assert!(log.contains("packed_fetch multiple=4"), "{log}");
             assert!(
@@ -75,7 +92,7 @@ fn role_bounds_cover_nested_readers_and_mixed_charges() {
     }
 }
 
-fn shared_target() -> DiskIndex {
+pub(super) fn shared_target() -> DiskIndex {
     let dir = std::env::temp_dir().join(format!("packed-role-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     let mut osp = vec![[TermId(1), TermId(1), TermId(5)]];
@@ -100,6 +117,8 @@ fn shared_target() -> DiskIndex {
 }
 
 fn exercise(mode: &str) {
+    let single = mode.starts_with("single-");
+    let mode = mode.strip_prefix("single-").unwrap_or(mode);
     let mode = mode.strip_prefix("span-").unwrap_or(mode);
     if mode == "span" {
         check_span_limits();
@@ -146,11 +165,14 @@ fn exercise(mode: &str) {
     };
     let ranges = 2048 * size_of::<usize>();
     let nested = source_bytes + target_bytes + ranges + (24 << 10);
-    for (arity, bytes) in [
-        (1, source_bytes),
-        (2, nested + ranges + (4 << 10)),
-        (8, nested + (28 << 10)),
-    ] {
+    let staged = source_bytes.max(target_bytes) + 257 * (4 * size_of::<usize>() + 24) + (4 << 10);
+    let pair_bytes = if single {
+        staged
+    } else {
+        nested + ranges + (4 << 10)
+    };
+    let many_bytes = if single { staged } else { nested + (28 << 10) };
+    for (arity, bytes) in [(1, source_bytes), (2, pair_bytes), (8, many_bytes)] {
         let mut all = [(b, key(2)); 8];
         all[0] = (a, key(1));
         let run = |emit: &mut dyn FnMut(TermId)| match arity {
@@ -226,7 +248,7 @@ fn exercise(mode: &str) {
             .unwrap();
             assert_eq!(n, Some(257));
             assert!(balances().1 < CAP);
-            assert_eq!(balances().1 - remaining, nested + ranges + (4 << 10));
+            assert_eq!(balances().1 - remaining, pair_bytes);
         }
         right.clear().unwrap();
         assert_eq!(balances(), (CAP, CAP));

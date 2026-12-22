@@ -1,4 +1,7 @@
+mod clipped;
+mod overlap;
 mod roles;
+mod single;
 mod split;
 mod target_charge;
 
@@ -797,7 +800,10 @@ fn shared_pos_handles_mixed_and_constant_two_source_frames() {
         assert_eq!(idx.blocks[3].length as usize, shared::REFERENCE);
         let (_, scratch) = idx.posting_span(3 * 256..5 * 256, 1 << 20).unwrap();
         let run = std::env::var("TL_PACKED_DONOR").as_deref() == Ok("run")
-            && matches!(std::env::var("TL_PACKED_SOURCE").as_deref(), Ok("shared" | "all"));
+            && matches!(
+                std::env::var("TL_PACKED_SOURCE").as_deref(),
+                Ok("shared" | "all")
+            );
         let expected = (34 << 10) + 2 * shared::REFERENCE + if run { 12342 } else { 0 };
         assert_eq!(scratch, expected);
         let mut ids = [TermId(0); 256];
@@ -839,7 +845,7 @@ fn shared_pos_handles_mixed_and_constant_two_source_frames() {
         let interval = idx.range(&key(2)).unwrap();
         let selected = |live: &mut Vec<(u64, u64)>| {
             let target = progressive::Target::open(&idx, key(2), &interval)?.unwrap();
-            target.restrict(live, std::slice::from_ref(&(20..22)), &|| {})
+            target.restrict(live, &interval, std::slice::from_ref(&(20..22)), &|| {})
         };
         let term = 3 * (20 * 256 + 1);
         for expected in [2, 0] {
@@ -1387,7 +1393,7 @@ fn progressive_checks_only_new_owners_and_splits_a_word_across_frames() {
     let mut right = vec![(5, bit(373) | bit(374))];
     assert_eq!(
         coverage
-            .restrict(&mut left, std::slice::from_ref(&(0..1)), &|| {})
+            .restrict(&mut left, &range, std::slice::from_ref(&(0..1)), &|| {})
             .unwrap()
             .0,
         1
@@ -1395,7 +1401,7 @@ fn progressive_checks_only_new_owners_and_splits_a_word_across_frames() {
     assert_eq!(left, [(5, bit(372))]);
     assert_eq!(
         coverage
-            .restrict(&mut right, std::slice::from_ref(&(1..2)), &|| {})
+            .restrict(&mut right, &range, std::slice::from_ref(&(1..2)), &|| {})
             .unwrap()
             .0,
         1
@@ -1411,7 +1417,7 @@ fn progressive_checks_only_new_owners_and_splits_a_word_across_frames() {
     }
     assert_eq!(
         coverage
-            .restrict(&mut only, &alternating, &|| {})
+            .restrict(&mut only, &range, &alternating, &|| {})
             .unwrap()
             .0,
         63
@@ -1421,7 +1427,7 @@ fn progressive_checks_only_new_owners_and_splits_a_word_across_frames() {
     let all_frames = 0..129;
     assert_eq!(
         coverage
-            .restrict(&mut all, std::slice::from_ref(&all_frames), &|| {})
+            .restrict(&mut all, &range, std::slice::from_ref(&all_frames), &|| {})
             .unwrap()
             .0,
         64
@@ -1436,7 +1442,12 @@ fn progressive_checks_only_new_owners_and_splits_a_word_across_frames() {
     let mut final_word = vec![(1024, u64::MAX)];
     assert_eq!(
         coverage
-            .restrict(&mut final_word, std::slice::from_ref(&(128..129)), &|| {})
+            .restrict(
+                &mut final_word,
+                &range,
+                std::slice::from_ref(&(128..129)),
+                &|| {}
+            )
             .unwrap(),
         (0, 0)
     );
@@ -1444,7 +1455,7 @@ fn progressive_checks_only_new_owners_and_splits_a_word_across_frames() {
     let mut again = vec![(5, bit(372) | bit(373) | bit(374))];
     assert_eq!(
         coverage
-            .restrict(&mut again, std::slice::from_ref(&(0..2)), &|| {})
+            .restrict(&mut again, &range, std::slice::from_ref(&(0..2)), &|| {})
             .unwrap(),
         (0, 0)
     );
@@ -1478,7 +1489,7 @@ fn progressive_damage_and_cancellation_do_not_publish_a_false_absence() {
     for _ in 0..2 {
         assert_eq!(
             parts
-                .restrict(&mut request, std::slice::from_ref(&window), &|| {})
+                .restrict(&mut request, &range, std::slice::from_ref(&window), &|| {})
                 .unwrap_err()
                 .kind(),
             ErrorKind::InvalidData
@@ -1487,7 +1498,7 @@ fn progressive_damage_and_cancellation_do_not_publish_a_false_absence() {
     file.write_all_at(&byte, at).unwrap();
     assert_eq!(
         parts
-            .restrict(&mut request, std::slice::from_ref(&window), &|| {})
+            .restrict(&mut request, &range, std::slice::from_ref(&window), &|| {})
             .unwrap(),
         (1, 1)
     );
@@ -1497,7 +1508,7 @@ fn progressive_damage_and_cancellation_do_not_publish_a_false_absence() {
     let mut request = (64..128).map(|i| (i * 4, 2)).collect::<Vec<_>>();
     let cancelled = catch_unwind(AssertUnwindSafe(|| {
         let calls = Cell::new(0);
-        let _ = parts.restrict(&mut request, std::slice::from_ref(&window), &|| {
+        let _ = parts.restrict(&mut request, &range, std::slice::from_ref(&window), &|| {
             if calls.replace(calls.get() + 1) != 0 {
                 panic!("cancel")
             }
@@ -1505,7 +1516,7 @@ fn progressive_damage_and_cancellation_do_not_publish_a_false_absence() {
     }));
     assert!(cancelled.is_err());
     let (read, _) = parts
-        .restrict(&mut request, std::slice::from_ref(&window), &|| {})
+        .restrict(&mut request, &range, std::slice::from_ref(&window), &|| {})
         .unwrap();
     assert!((1..64).contains(&read));
     assert_eq!(request.len(), 64);
