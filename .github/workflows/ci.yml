@@ -209,6 +209,10 @@ jobs:
       - name: Verify disjoint subject, calibrated and extended size evidence
         run: |
           python3 -B -m unittest docs.vldb.output_limits.test_output_extension docs.vldb.output_limits.test_calibrated_union
+      - name: Reconcile 360 stress attempts over HTTP and both Rust result types
+        run: |
+          d=bench/results/crj-interfaces-1
+          python3 -B bench/vldb/wdbench/owned_report.py "$d/http.json.gz" "$d/ids.json.gz" "$d/owned.json.gz" --verify "$d/report.json"
       - name: Replay WDBench full coverage against both Jena graphs
         run: |
           w=bench/vldb/wdbench
