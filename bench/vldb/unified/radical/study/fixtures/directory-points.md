@@ -175,3 +175,56 @@ unfavorable-local-price example agree.
 ```sh
 python3 -B study/fixtures/directory_cut.py
 ```
+
+## Prototype interface and memory
+
+The gated [forecast worker](../points/directory.rs) accepts
+`forecast IMAGE N S P K PROFILE LIMIT FORMAT RENT`. Formats are
+`posting`, `subject`, `dense` and `forest-0` through `forest-3`.
+The first two commit to uniform directions without planning. Dense
+allows any gap direction with a full bitmap. Forest chooses both
+the directions and pruned codes by the cut above. RENT fits u16.
+The histogram file contains exactly K little-endian u32 triples
+(slot, direct frequency, inverse frequency). Duplicate histogram rows
+add. K, N, total frequency and subsequent request count each fit u32.
+All scores and feasible flows fit u64 under these limits. The largest
+term is the resident price, bounded by 65,535 times fewer than
+one billion directory bytes. Each of the O(N) physical visits
+touches a bounded number of at most 16-field paths.
+
+Only after installation does the process print and flush
+`ready=1` and begin reading stdin. Each request has two little-endian
+u32 slot numbers for the source and expected target plus a direction
+byte (zero direct, one inverse). Input ends at EOF. The profile
+contains no target values, and any valid request sequence is allowed.
+Restore and verify the canonical byte image even if checking a
+future request reports an error. The installed map is private and
+transient. Serialization is rejected until restoration.
+
+With W, U and V as above, L possible payload lines and D =
+8 ceil(L/64), let J be the numbers of network nodes and E the forward
+arcs bounded above. The optimizing planner reserves
+
+    12K + 8N + 16W + 8V + 24J + 48E
+
+bytes. Include one profile vector, two directional counts per slot,
+visited and final selection bitmaps, hit totals and all residual arrays.
+For Dense set U=V=0 and use E=3N+L. In addition to 12K retained input
+bytes, budget at most 24W+D for installation. Forest conversion uses
+8W dense bytes, V temporary labels and at most 4V+8W compact bytes.
+Restoration uses the resident map plus 8W+D. These phases are
+sequential. Compare their maximum with the established 8W opening
+workspace before adding image bytes and the 16 MiB fixed allowance.
+The histogram is released before serving and no query list is retained.
+The full solver's vectors remain too large for a billion-row deployment.
+
+`applied` includes the two moves, selector, conversion, query traffic
+and resident price. Add `planner_reads` and `planner_vectors` to
+obtain a total with optimization. Common input, validation and
+restoration comparison traffic stay separate. `forecast` is the cut
+objective and should equal `applied` only when actual and forecast
+access prices agree. Physical tests compare both directions on
+all slots, the ordered weighted estimate against actual counters,
+minimum and least assignments against exhaustive switching, every
+strict RDF order on 256 tiny graphs and one larger graph, invalid
+histograms and exact restoration.

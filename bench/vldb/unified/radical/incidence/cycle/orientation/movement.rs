@@ -163,7 +163,7 @@ impl Shortcuts {
         let mut w = Work::default();
         let mut b = Transition::default();
         let words = col.len().div_ceil(64);
-        let old = 8 * state.directions.len();
+        let old = state.bytes();
         if target == state.layout {
             b.resident = old;
             b.peak = old;
@@ -225,6 +225,10 @@ impl Shortcuts {
         b.peak = b.resident + old + b.scratch;
         state.layout = target;
         state.directions = tags;
+        #[cfg(feature = "directory")]
+        {
+            state.compact = None;
+        }
         b.reads = w.read_bytes;
         b
     }

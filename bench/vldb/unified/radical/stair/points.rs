@@ -68,6 +68,13 @@ impl Points {
     pub(super) fn canonical(&self) -> bool {
         self.forward.canonical()
     }
+    #[cfg(feature = "directory")]
+    pub(super) fn install(
+        &mut self,
+        plan: crate::radical::placement::directory::Forecast<'_>,
+    ) -> io::Result<crate::radical::placement::directory::Receipt> {
+        self.forward.install(plan)
+    }
     #[cfg(feature = "placement")]
     pub(super) fn exercise(
         &mut self,
@@ -127,6 +134,10 @@ impl Points {
     }
     pub fn starts(&self, slot: usize, w: &mut Work) -> bool {
         self.axes[0].starts(slot, w)
+    }
+    #[cfg(feature = "directory")]
+    pub(super) fn posting(&self, local: usize, w: &mut Work) -> usize {
+        self.forward.inverse(local, w)
     }
     pub fn local(&self, posting: usize, w: &mut Work) -> usize {
         self.forward.at(posting, w)

@@ -9,6 +9,8 @@ pub(super) struct Quote {
     pub tagged: u64,
     pub gain: u64,
     pub window: u64,
+    #[cfg(feature = "directory")]
+    pub direction: [u64; 2],
     lines: [usize; 2 * STRIDE],
     count: usize,
 }
@@ -153,6 +155,8 @@ impl Costs {
             tagged: 0,
             gain: 0,
             window: 0,
+            #[cfg(feature = "directory")]
+            direction: [0; 2],
             lines: [0; 2 * STRIDE],
             count: 0,
         };
@@ -200,6 +204,13 @@ impl Costs {
         q.tagged = original + 2 * (f0 + gather) + 8 * u64::from(k > 2);
         q.gain = (original + f0).saturating_sub(turned + f1 + movement + 16 * k as u64);
         q.subject += f0 + f1 + 2 * gather + movement;
+        #[cfg(feature = "directory")]
+        {
+            q.direction = [
+                q.posting + extra + 2 * (f0 + gather),
+                q.subject + 16 * k as u64,
+            ];
+        }
         q
     }
 }

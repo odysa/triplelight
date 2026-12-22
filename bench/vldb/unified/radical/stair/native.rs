@@ -98,6 +98,16 @@ impl PointIndex {
         }
         crate::contract::Index::write(&self.table, output)
     }
+    #[cfg(feature = "directory")]
+    pub fn install(
+        &mut self,
+        plan: crate::radical::placement::directory::Forecast<'_>,
+    ) -> io::Result<crate::radical::placement::directory::Receipt> {
+        match self.table.paths.exclusive_points(self.table.size)? {
+            Some(point) => point.install(plan),
+            None => plan.empty(),
+        }
+    }
     #[cfg(feature = "placement")]
     pub fn exercise(
         &mut self,
@@ -119,6 +129,18 @@ impl PointIndex {
     pub fn dimensions(&self) -> [usize; 3] {
         let [s, d] = self.table.terms.shape();
         [self.table.size, s, d]
+    }
+    #[cfg(feature = "directory")]
+    pub fn mapping(&self, slot: usize, backward: bool, w: &mut Work) -> io::Result<usize> {
+        if slot >= self.table.size {
+            return Err(invalid());
+        }
+        let pts = self.points()?;
+        Ok(if backward {
+            pts.posting(slot, w)
+        } else {
+            pts.local(slot, w)
+        })
     }
     fn points(&self) -> io::Result<&super::points::Points> {
         self.table

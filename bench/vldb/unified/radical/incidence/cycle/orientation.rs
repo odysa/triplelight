@@ -2,6 +2,8 @@
 //! successor on each long cycle always goes through the canonical
 //! marks in their canonical order. Only the interior of a gap moves.
 //! A cycle with no marks is reversible in its entirety.
+#[cfg(feature = "directory")]
+mod compact;
 mod movement;
 #[cfg(feature = "placement")]
 pub mod placement;
@@ -21,17 +23,38 @@ pub enum Orientation {
 pub(in super::super) struct State {
     layout: Orientation,
     directions: Vec<u64>,
+    #[cfg(feature = "directory")]
+    compact: Option<compact::Map>,
 }
 
 impl State {
     pub(in super::super) fn layout(&self) -> Orientation {
         self.layout
     }
+    fn bytes(&self) -> usize {
+        #[cfg(feature = "directory")]
+        if let Some(map) = &self.compact {
+            return map.bytes();
+        }
+        self.directions.len() * 8
+    }
+    #[cfg(feature = "directory")]
+    fn compress(&mut self, shape: compact::Shape) -> compact::Construction {
+        assert_eq!(self.layout, Orientation::Even);
+        let (map, bill) = compact::Map::build(shape, &self.directions);
+        self.directions = Vec::new();
+        self.compact = Some(map);
+        bill
+    }
     fn reversed(&self, i: usize, w: &mut Work) -> bool {
         match self.layout {
             Orientation::Posting => false,
             Orientation::Subject => true,
             Orientation::Even => {
+                #[cfg(feature = "directory")]
+                if let Some(map) = &self.compact {
+                    return map.reversed(i, w);
+                }
                 w.read_bytes += 8;
                 self.directions[i / 64] & bit(i) != 0
             }

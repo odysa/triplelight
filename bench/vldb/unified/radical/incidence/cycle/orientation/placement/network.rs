@@ -16,7 +16,7 @@ struct Edge {
     capacity: u64,
 }
 
-struct Residual {
+pub(super) struct Residual {
     head: Table<usize>,
     path: Table<usize>,
     queue: Table<usize>,
@@ -25,18 +25,23 @@ struct Residual {
     visits: u128,
 }
 impl Residual {
+    pub fn bound(nodes: usize, arcs: usize) -> usize {
+        3 * nodes * size_of::<usize>() + 2 * arcs * size_of::<Edge>()
+    }
     fn new(slots: usize, lines: usize, links: usize) -> Self {
-        let nodes = GROUP + slots + lines;
+        Self::allocate(GROUP + slots + lines, slots + lines + links)
+    }
+    pub fn allocate(nodes: usize, arcs: usize) -> Self {
         Self {
             head: Table::filled(nodes, INF),
             path: Table::filled(nodes, INF),
             queue: Table::allocate(nodes),
-            arcs: Table::allocate(2 * (slots + lines + links)),
+            arcs: Table::allocate(2 * arcs),
             searches: 0,
             visits: 0,
         }
     }
-    fn arc(&mut self, a: usize, b: usize, price: u64) {
+    pub fn arc(&mut self, a: usize, b: usize, price: u64) {
         let i = self.arcs.push(Edge {
             to: b,
             next: self.head.get(a),
@@ -50,7 +55,7 @@ impl Residual {
         });
         self.head.set(b, j);
     }
-    fn reached(&self, v: usize) -> bool {
+    pub fn reached(&self, v: usize) -> bool {
         self.path.get(v) != INF
     }
     fn search(&mut self) -> bool {
@@ -81,7 +86,7 @@ impl Residual {
         }
         false
     }
-    fn max_flow(&mut self) -> u64 {
+    pub fn max_flow(&mut self) -> u64 {
         let mut value = 0;
         while self.search() {
             let mut change = u64::MAX;
@@ -106,7 +111,7 @@ impl Residual {
         }
         value
     }
-    fn report(&self) -> (usize, u128, usize, u64, u128) {
+    pub fn report(&self) -> (usize, u128, usize, u64, u128) {
         let size = self.head.bytes() + self.path.bytes() + self.queue.bytes() + self.arcs.bytes();
         let traffic =
             self.head.traffic() + self.path.traffic() + self.queue.traffic() + self.arcs.traffic();
@@ -151,10 +156,7 @@ impl Closure {
     }
     pub fn bound(n: usize, lines: usize, links: usize) -> usize {
         let nodes = GROUP + n + lines;
-        3 * nodes * size_of::<usize>()
-            + 2 * (n + lines + links) * size_of::<Edge>()
-            + 8 * n.div_ceil(64)
-            + lines * size_of::<bool>()
+        Residual::bound(nodes, n + lines + links) + 8 * n.div_ceil(64) + lines * size_of::<bool>()
     }
     pub fn new(n: usize, lines: usize) -> Self {
         Self::bounded(n, lines, 2 * n)

@@ -125,7 +125,7 @@ impl Program {
             State::default(),
             State {
                 layout: Orientation::Subject,
-                directions: Vec::new(),
+                ..Default::default()
             },
         ];
         let mut w = Work::default();

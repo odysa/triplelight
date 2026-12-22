@@ -3,6 +3,12 @@
 //! before use even if both construction feeds report the same counts.
 #[path = "../../contract.rs"]
 pub mod contract;
+#[cfg(feature = "directory")]
+#[path = "points/directory.rs"]
+mod directory;
+#[cfg(all(test, feature = "directory"))]
+#[path = "points/directory_tests.rs"]
+mod directory_tests;
 #[cfg(feature = "placement")]
 #[path = "points/place.rs"]
 mod place;
@@ -164,6 +170,8 @@ fn run(args: &[String]) -> io::Result<()> {
         "orient" => turns::run(rest),
         #[cfg(feature = "placement")]
         "place" => place::run(rest),
+        #[cfg(feature = "directory")]
+        "forecast" => directory::run(rest),
         "plan" => {
             let [n, s, p] = rest else {
                 return Err(usage());

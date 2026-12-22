@@ -1,6 +1,8 @@
 //! Plan one charged excursion from and back to the canonical point
 //! layout. Multiplicity predicts work, while execution retains the
 //! original probe order and checks every logical answer.
+#[cfg(feature = "directory")]
+pub mod directory;
 mod network;
 mod quote;
 mod table;
@@ -24,6 +26,26 @@ pub enum Mode {
     Stay,
     Answers,
     Cache,
+}
+
+/// Select exactly one operator's post-open workspace. All operators
+/// share the point reader's checked opening and exclusive private image.
+pub enum Workload {
+    Trace {
+        mode: Mode,
+        repeats: u32,
+    },
+    #[cfg(feature = "directory")]
+    Forecast(directory::Format),
+}
+impl Workload {
+    pub(in crate::radical) fn workspace(self, n: usize, records: usize) -> io::Result<usize> {
+        match self {
+            Self::Trace { mode, repeats } => Batch::workspace(mode, n, records, repeats),
+            #[cfg(feature = "directory")]
+            Self::Forecast(format) => directory::Forecast::workspace(format, n, records),
+        }
+    }
 }
 
 /// A typed lookup and a reference target. For forward probes the

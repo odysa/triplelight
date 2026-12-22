@@ -1,7 +1,7 @@
 //! One priced, ordered probe interval. Independently supplied target
 //! positions check every request and never participate in optimization.
 use super::{invalid, limits, number, turns};
-use crate::radical::placement::{Batch, Mode, Probe};
+use crate::radical::placement::{Batch, Mode, Probe, Workload};
 use std::{
     fs::File,
     io::{self, BufRead, BufReader, Read},
@@ -57,7 +57,7 @@ pub(super) fn run(args: &[String]) -> io::Result<()> {
     }
     let file = File::open(path)?;
     let bytes = file.metadata()?.len();
-    let ceiling = plan.placement_limit(bytes, count, repeats, mode)?;
+    let ceiling = plan.placement_limit(bytes, count, Workload::Trace { repeats, mode })?;
     let budget = number(limit)?;
     if budget < ceiling {
         return Err(invalid("insufficient placement allowance"));

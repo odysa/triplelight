@@ -77,12 +77,11 @@ impl PointPlan {
         self,
         bytes: u64,
         records: usize,
-        repeats: u32,
-        mode: crate::radical::placement::Mode,
+        work: crate::radical::placement::Workload,
     ) -> io::Result<u64> {
         let n = self.limits[0];
         let base = self.read_limit(bytes, None)?;
-        let workspace = crate::radical::placement::Batch::workspace(mode, n, records, repeats)?;
+        let workspace = work.workspace(n, records)?;
         Ok(base + workspace.saturating_sub(8 * n.div_ceil(64)) as u64)
     }
     pub fn open(

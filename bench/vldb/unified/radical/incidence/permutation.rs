@@ -54,6 +54,13 @@ impl Permutation {
             state: State::default(),
         })
     }
+    #[cfg(feature = "directory")]
+    pub fn install(
+        &mut self,
+        plan: crate::radical::placement::directory::Forecast<'_>,
+    ) -> io::Result<crate::radical::placement::directory::Receipt> {
+        plan.install(&self.lookup, &mut self.state, &mut self.direct)
+    }
     #[cfg(feature = "placement")]
     pub fn exercise(
         &mut self,

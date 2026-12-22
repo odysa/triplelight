@@ -130,7 +130,7 @@ fn every_positive_group_has_exact_movement_and_least_optimal_flags() {
             State::default(),
             State {
                 layout: Orientation::Subject,
-                directions: Vec::new(),
+                ..Default::default()
             },
         ];
         for repeats in [1, 4, 7, 19] {
