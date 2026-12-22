@@ -1,6 +1,7 @@
 //! Stateful source-order navigation pays at most one rank interval per
 //! moved column per touched predicate. A strict prefix can stop before
 //! that investment. No admitted or declined transition repeats a row.
+use super::super::alphabet::Roles;
 use super::super::bands::{Purchase, WindowMode};
 use super::{scale, OnceLock, Order, Relation, Triple, Work};
 
@@ -10,6 +11,7 @@ mod root;
 
 struct Trial {
     policy: Purchase,
+    roles: Roles,
     receipt: [u64; 12],
 }
 
@@ -17,6 +19,7 @@ impl Trial {
     fn environment() -> Self {
         Self {
             policy: Purchase::configured(),
+            roles: Roles::configured(),
             receipt: [0; 12],
         }
     }
@@ -238,6 +241,7 @@ impl Relation {
         } else {
             0
         };
+        let budget = trial.roles.reserve(budget, w);
         let mut frontier = self.bands.frontier(
             slots,
             self.domain[2].len(),
@@ -246,7 +250,8 @@ impl Relation {
             w,
         )?;
         frontier.reporting(trial.policy, plan.window);
-        let mut send = self.translator(None, emit);
+        let role_bytes = trial.roles.heap();
+        let mut send = Self::translate(emit, |j, i, w| trial.roles.get(j, &self.domain[j], i, w));
         let start = w.read_bytes;
         let (mut groups, mut object_reads, mut prepared, mut atoms, mut active) = (0, 0, 0, 0, 0);
         for id in first.clone() {
@@ -302,7 +307,7 @@ impl Relation {
             atoms,
             (active * 4) as u64,
         ]);
-        result[7] += result[12];
+        result[7] += result[12] + role_bytes;
         result[13..].copy_from_slice(&frontier.window_counters());
         Some(result)
     }

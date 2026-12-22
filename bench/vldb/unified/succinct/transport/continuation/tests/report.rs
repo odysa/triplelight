@@ -13,6 +13,7 @@ fn run(
 ) -> ([u64; 12], Work) {
     let mut trial = Trial {
         policy,
+        roles: Roles::default(),
         receipt: [0; 12],
     };
     let mut n = 0;
@@ -230,4 +231,66 @@ fn one_long_group_witnesses_the_boundary_overshoot() {
     assert_eq!(q[2], q[3]);
     assert_eq!(q[7], 0);
     assert!(q[3] > 16 * q[0]);
+}
+
+#[test]
+fn role_witnesses_preserve_payment_points_and_signed_heads() {
+    for signed in [false, true] {
+        let mut rows = if signed { input(true) } else { material(2049) };
+        // Force irregular role alphabets without changing graph order.
+        for x in &mut rows {
+            for term in x {
+                if *term != MAX {
+                    *term = *term * 7 + *term % 3;
+                }
+            }
+        }
+        let rel = if signed {
+            build(&rows, true, true)
+        } else {
+            unsigned(&rows, Orientation::Terminal(Terminal::Project))
+        };
+        for order in [SPO, PSO] {
+            let expected = sorted(&rows, order);
+            let cfg = Plan {
+                window: WindowMode::Refund,
+                source: if signed {
+                    Source::Staged
+                } else {
+                    Source::Seeded
+                },
+                ..plan(order, true)
+            };
+            let mut previous = u64::MAX;
+            let mut initial = None;
+            for mode in ["off", "last", "held", "table"] {
+                let mut trial = Trial {
+                    policy: Purchase::Match,
+                    receipt: [0; 12],
+                    roles: Roles::named(mode).unwrap(),
+                };
+                let mut w = Work::default();
+                let mut seen = 0;
+                let mut emit = |t| {
+                    assert_eq!(expected[seen], t);
+                    seen += 1;
+                    true
+                };
+                let mut trace = if signed {
+                    rel.frontier_report(cfg, &[], &mut w, &mut emit, &mut trial)
+                } else {
+                    rel.root_report(cfg, &[], &mut w, &mut emit, &mut trial)
+                }
+                .unwrap();
+                assert_eq!(seen, expected.len());
+                assert!(w.read_bytes <= previous);
+                previous = w.read_bytes;
+                trace[7] -= trial.roles.heap();
+                assert_eq!(
+                    *initial.get_or_insert((trace, trial.receipt)),
+                    (trace, trial.receipt)
+                );
+            }
+        }
+    }
 }

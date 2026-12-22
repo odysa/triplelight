@@ -7340,3 +7340,84 @@ python3 -B report_check.py --data "$DATA" --output "$EMPTY" \
 python3 -B report_check.py --data "$DATA"
 python3 -B -m unittest test_report_check
 ```
+
+## A86. Reuse role ranks paid for by translation
+
+On the citations A85 composed PSO traversal, a 19,796,344 B
+visit rents 1,059,040 B and purchases 852,464 B. The source
+meter is zero. Almost all remaining reads go through the role
+alphabets after the report has already resolved object codes.
+This observation suggests testing translation separately from
+any change to the object walk.
+
+```text
+Prior   object ordinal i -> bitmap select(i) -> expose only its ID
+A86     ordinal i -> last certified interval -> optional bucket lookup
+                      miss -> same select(i) -> certify word and interval
+                                                 -> recover ID
+```
+
+The ordinary 64-bit select procedure already obtains the
+complete word `W` containing position `x=select(i)`. Let
+`r=i−popcount(W below x mod 64)` and `c=popcount(W)`.
+This word and its physical index certify all role ordinals
+in `[r,r+c)`. Return the position of bit `j−r` in that
+word, plus its physical base, for any such ordinal `j`.
+Elias–Fano uses this operation on the upper vector and
+retains its usual packed low lookup. An alphabet described
+by omissions can instead keep the interval on which all
+tested partition inequalities hold. The partition count is
+constant there, even when several omissions coincide.
+Uncompressed lists and arithmetic progressions use the
+existing lookup. These are standard rank/select primitives.
+See [Engineering Compact Data Structures for Rank and
+Select](https://www.pasta-toolbox.org/assets/publications/spire_2022.pdf).
+
+**Translation modes.** `TL_SUCCINCT_ROLE=last` keeps the
+last interval for each role. A selector miss exposes the
+same payload word used in the scalar procedure. The optional
+`table` mode adds 256 sets of four entries for objects.
+Each entry stores the payload, first rank and physical word
+number in 16 bytes. Index by the last rank of a certificate,
+`floor((r+c−1)/64) mod 256`. A hit for ordinal `j` implies
+
+```text
+floor(j/64) ≤ floor((r+c−1)/64) ≤ floor(j/64)+1.
+```
+
+Thus even across a boundary, probing two sets suffices,
+without keeping duplicate entries. The exact rank interval
+guards all collisions. Insert on miss, evict the oldest
+of four entries in that set. A nonrepresentable coordinate
+declines insertion. S and P keep one interval each.
+`held` performs exactly the allocation of table but uses
+only last. Off is the default.
+
+**Claim.** Relative to the identical translator using only
+one previous ID per role, last cannot increase immutable
+reads at any stop. Every changed code takes either its
+existing path or a certified shortcut. For table versus
+held, the last intervals always coincide. A table hit
+installs the identical interval that a select would have
+returned. Induct on changed codes. Thus these two comparisons
+cannot add immutable reads, although the cache adds work in
+ordinary memory. This is conditional on the identical object
+and source plan. Held and table both debit 16,384 B from the
+traversal grant before any window or completion admission.
+If the grant cannot support the table they both use last.
+There is no read guarantee for a comparison with a different
+effective traversal grant. The A85 trigger excludes translation
+reads, so changing how IDs are recovered cannot give the
+report an earlier payment on a fixed plan.
+
+**Scope.** No image change, query result cache or scratch
+survives a visit. A direct table test crosses the final
+rank bucket and forces repeated aliasing. Additional tests
+check denial at 4,095 slots, exact admission at 4,096 slots,
+Elias–Fano and consecutive missing positions, and the same
+source, purchase and continuation traces across all modes
+on signed and unsigned fixtures. The fixed last intervals
+are part of the local cursor. The optional heap reservation
+is included in the reported peak. A nominal read bound
+does not establish that two set probes and an in-word select
+are faster than an ordinary lookup on a particular processor.

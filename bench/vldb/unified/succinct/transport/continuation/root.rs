@@ -73,7 +73,7 @@ impl Relation {
         let mut ledger = self.bands.root_slots(
             slots,
             self.domain[2].len(),
-            plan.budget,
+            trial.roles.reserve(plan.budget, w),
             plan.window,
             profile.end_bound(),
             w,
@@ -83,6 +83,7 @@ impl Relation {
         let Some((first, second)) = self.scope(plan, prefix, w) else {
             let mut trace = [0; 28];
             trace[9] = w.read_bytes - start;
+            trace[7] = trial.roles.heap();
             return Some(trace);
         };
         let whole = !by_subject
@@ -93,7 +94,8 @@ impl Relation {
         let mut meter =
             SelectMeter::new(plan.source.probes(), whole && plan.source == Source::Seeded);
         let mut tracked = 0;
-        let mut send = self.translator(None, emit);
+        let role_bytes = trial.roles.heap();
+        let mut send = Self::translate(emit, |j, i, w| trial.roles.get(j, &self.domain[j], i, w));
         let mut groups = 0;
         let mut objects = 0;
         if by_subject {
@@ -209,6 +211,7 @@ impl Relation {
         }
         trial.receipt = ledger.receipt();
         let mut trace = ledger.counters();
+        trace[7] += role_bytes;
         trace[3..7].copy_from_slice(&meter.counters());
         if whole {
             trace[10] = 1;

@@ -26,6 +26,7 @@ struct Panel<'a> {
     req: &'a Request,
     tape: &'a Oracle,
     source: &'a str,
+    roles: &'a str,
     scratch: usize,
 }
 
@@ -34,6 +35,7 @@ struct Receipt {
     work: Work,
     trace: [u64; 28],
     buy: [u64; 12],
+    roles: [u64; 12],
 }
 
 impl Panel<'_> {
@@ -44,12 +46,12 @@ impl Panel<'_> {
         let mut mismatch = None;
         let mut work = Work::default();
         let timer = Timer::start(self.req.measure)?;
-        let (trace, buy) = self
+        let (trace, buy, roles) = self
             .rel
-            .report_probe(
+            .role_probe(
                 self.req.order,
                 self.req.prefix.as_slice(),
-                (self.source, window, policy, self.scratch),
+                (self.source, window, policy, self.roles, self.scratch),
                 &mut work,
                 &mut |triple| {
                     let key = self.req.order.map(|j| triple[j]);
@@ -68,7 +70,15 @@ impl Panel<'_> {
                 "{window}/{policy} {limit}: delivered {seen}, mismatch {mismatch:?}"
             )));
         }
-        Ok((Receipt { work, trace, buy }, times))
+        Ok((
+            Receipt {
+                work,
+                trace,
+                buy,
+                roles,
+            },
+            times,
+        ))
     }
 
     fn packet(&self, limit: usize, window: &str) -> io::Result<()> {
@@ -109,7 +119,7 @@ impl Panel<'_> {
                     concat!(
                         "{{\"limit\":{},\"pass\":{},\"window\":\"{}\",\"buy\":\"{}\",",
                         "\"rows\":{},\"groups\":{},\"predicates\":{},\"reads\":{},",
-                        "\"sorted\":{},\"buffered\":{},\"trace\":{:?},\"offer\":{:?},",
+                        "\"sorted\":{},\"buffered\":{},\"trace\":{:?},\"offer\":{:?},\"roles\":{:?},",
                         "\"wall_ns\":{},\"cpu_ns\":{}}}"
                     ),
                     limit,
@@ -124,6 +134,7 @@ impl Panel<'_> {
                     w.buffered,
                     row.trace,
                     row.buy,
+                    row.roles,
                     wall,
                     cpu
                 );
@@ -189,7 +200,9 @@ fn main() -> io::Result<()> {
         ),
         source, req.name, length, req.grant, scratch, budget.reference, tape.matches
     );
+    let roles = std::env::var("TL_SUCCINCT_ROLE").unwrap_or_else(|_| "off".into());
     let panel = Panel {
+        roles: &roles,
         rel: &rel,
         req: &req,
         tape: &tape,
