@@ -1,5 +1,5 @@
 //! Consume a complete, externally counted production snapshot without an
-//! intermediate triple file. Build and both comparisons are separate
+//! intermediate triple file. Construction and the six scans are separate
 //! processes, each receiving a fresh, checked native-order traversal.
 use super::{rows, Archive, File, Plan, Policy, Query, Strategy, Traffic, BUFFER};
 use crate::{
@@ -13,7 +13,24 @@ use std::{
 
 const WIDTH: usize = 256;
 
-fn build(read: impl BufRead, mut sink: impl Write, count: u64) -> io::Result<Size> {
+/// Match the file-source profiles with the exact source count.
+#[derive(Clone, Copy)]
+enum Layout {
+    Grid,
+    OccurStrict,
+}
+
+fn build(read: impl BufRead, mut sink: impl Write, count: u64, layout: Layout) -> io::Result<Size> {
+    if let Layout::OccurStrict = layout {
+        return paged::deferred(
+            rows(read),
+            &mut sink,
+            WIDTH,
+            Plan::Known(count),
+            Some(0),
+            Strategy::Occurrences,
+        );
+    }
     let policy = Policy {
         strategy: Strategy::Anchors,
         ..Policy::default()
@@ -68,14 +85,19 @@ fn check(
 pub(crate) fn native(path: &str, action: &str, count: u64) -> io::Result<()> {
     let source = BufReader::with_capacity(BUFFER, io::stdin().lock());
     let start = Instant::now();
-    if action == "build" {
+    let layout = match action {
+        "build" => Some(Layout::Grid),
+        "occurstrict256" => Some(Layout::OccurStrict),
+        _ => None,
+    };
+    if let Some(layout) = layout {
         let mut writer = BufWriter::with_capacity(BUFFER, File::create_new(path)?);
         let Size {
             framing,
             payload,
             navigation,
             replicas,
-        } = build(source, &mut writer, count)?;
+        } = build(source, &mut writer, count, layout)?;
         writer.flush()?;
         writer.get_ref().sync_data()?;
         let elapsed = start.elapsed().as_nanos();
@@ -84,13 +106,21 @@ pub(crate) fn native(path: &str, action: &str, count: u64) -> io::Result<()> {
             return Err(io::Error::other("incomplete image"));
         }
         println!(
-            r#"{{"mode":"build","rows":{count},"width":{WIDTH},"ns":{elapsed},"bytes":{bytes},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"framing":{framing}}}"#
+            r#"{{"mode":"{action}","rows":{count},"width":{WIDTH},"ns":{elapsed},"bytes":{bytes},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"framing":{framing}}}"#
         );
     } else {
         let order = match action {
             "spo" => ORDERS[0],
+            "sop" => ORDERS[1],
+            "pso" => ORDERS[2],
             "pos" => ORDERS[3],
-            _ => return Err(io::Error::other("expected build, spo or pos")),
+            "osp" => ORDERS[4],
+            "ops" => ORDERS[5],
+            _ => {
+                return Err(io::Error::other(
+                    "expected a native builder or one permutation",
+                ))
+            }
         };
         let file = File::open(path)?;
         let bytes = file.metadata()?.len();
@@ -116,13 +146,18 @@ pub(crate) fn native(path: &str, action: &str, count: u64) -> io::Result<()> {
             peak_queue_bytes,
             reopened,
             repeated_bytes,
+            projection,
             ..
         } = schedule;
-        if directory + images != bytes + repeated_bytes {
+        let pages = projection.pages;
+        let page_bytes = projection.bytes;
+        let page_ids = projection.ids;
+        let peak_labels = projection.peak;
+        if directory + images != bytes + repeated_bytes || page_bytes > directory {
             return Err(io::Error::other("read accounting mismatch"));
         }
         println!(
-            r#"{{"mode":"{action}","rows":{count},"width":{WIDTH},"ns":{elapsed},"bytes":{bytes},"directory":{directory},"images":{images},"leaves":{leaves},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted},"peak_heads":{peak_heads},"peak_rows":{peak_rows},"peak_queue_bytes":{peak_queue_bytes},"reopened":{reopened},"repeated_bytes":{repeated_bytes}}}"#
+            r#"{{"mode":"{action}","rows":{count},"width":{WIDTH},"ns":{elapsed},"bytes":{bytes},"directory":{directory},"images":{images},"leaves":{leaves},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted},"peak_heads":{peak_heads},"peak_rows":{peak_rows},"peak_queue_bytes":{peak_queue_bytes},"reopened":{reopened},"repeated_bytes":{repeated_bytes},"pages":{pages},"page_bytes":{page_bytes},"page_ids":{page_ids},"peak_labels":{peak_labels}}}"#
         );
     }
     Ok(())
@@ -143,18 +178,25 @@ mod tests {
 
     #[test]
     fn native_columns_cross_strips_and_reject_splices() -> io::Result<()> {
+        for layout in [Layout::Grid, Layout::OccurStrict] {
+            compare_all(layout)?;
+        }
+        Ok(())
+    }
+
+    fn compare_all(layout: Layout) -> io::Result<()> {
         let mut rows: Vec<_> = (0..3_017)
             .map(|i| [i / 7, 1 + i % 7, u64::MAX - (i * 19) % 97])
             .collect();
         let spo = encode(&rows);
         let count = rows.len() as u64;
         let mut file = Vec::new();
-        let size = build(&spo[..], &mut file, count)?;
+        let size = build(&spo[..], &mut file, count, layout)?;
         assert_eq!(
             size.payload + size.navigation + size.replicas + size.framing,
             file.len() as u64
         );
-        for order in [ORDERS[0], ORDERS[3]] {
+        for order in ORDERS {
             let mut keys: Vec<_> = rows.iter().map(|row| order.map(|i| row[i])).collect();
             keys.sort_unstable();
             let mut data = encode(&keys);
@@ -176,10 +218,10 @@ mod tests {
             assert!(check(&data[..], Cursor::new(&file), count, order).is_err());
         }
         for n in [count - 1, count + 1] {
-            assert!(build(&spo[..], io::sink(), n).is_err());
+            assert!(build(&spo[..], io::sink(), n, layout).is_err());
         }
         rows[WIDTH] = rows[WIDTH - 1];
-        assert!(build(&encode(&rows)[..], io::sink(), count).is_err());
+        assert!(build(&encode(&rows)[..], io::sink(), count, layout).is_err());
         Ok(())
     }
 }

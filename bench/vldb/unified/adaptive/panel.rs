@@ -599,7 +599,10 @@ fn main() {
         let action = args.next().unwrap();
         let count = args.next().unwrap().parse().unwrap();
         assert!(args.next().is_none());
-        stream_meter::native(&data, &action, count).unwrap();
+        if let Err(error) = stream_meter::native(&data, &action, count) {
+            eprintln!("native {action} failed ({:?}) {error}", error.kind());
+            std::process::exit(2);
+        }
         return;
     }
     if arm == "stream" {
