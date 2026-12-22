@@ -201,3 +201,56 @@ class Exercise(unittest.TestCase):
             [p["status"] for p in result["phases"]],
             ["ok", "cache_misspecification", "ok"],
         )
+
+    def test_build_refusal_and_fresh_full_replay(self):
+        # Run every process, including construction, in the real order. The
+        # registration tests cover the fixed 100M dimensions separately.
+        from rescue_audit import replay
+        from rescue_run import attempt
+
+        n = len(self.dataset[1])
+        plan = design()
+        plan.update(
+            launches=[["A", "F-axial"]],
+            requests=dict(mixed=n, scans=n, fanout=n),
+            min_free=0,
+        )
+        arms = {k: recipes()[k] for k in plan["launches"][0]}
+        (self.root / "runs").mkdir()
+        archive = SimpleNamespace(
+            rows=self.src.rows,
+            dump=self.src.dump,
+            boot="fixture",
+            packet=lambda root, part, start: self.dataset,
+            distinct=list(range(n)),
+        )
+
+        def refusal(files, state):
+            obs = simulated(files, state)
+            if files[0].name == "rows.bin":
+                obs["verified"] = False
+                obs["pages"][0]["resident"] = 1
+            return obs
+
+        with (
+            patch("rescue_run.boot", return_value="fixture"),
+            patch("scale_audit.SAMPLE", self.src.dump["bytes"] // SPO.size),
+            patch("rescue_audit.HOT", (1, 3, 5, 7)),
+            patch("rescue_audit.sensitivity", return_value={}),
+        ):
+            for name, arm in arms.items():
+                with patch(
+                    "rescue_run.cache",
+                    side_effect=refusal if name == "A" else simulated,
+                ):
+                    attempt(archive, self.root, plan, 0, name, arm, self.binary)
+            result = replay(self.root, archive, plan, arms)
+            for part in plan["requests"]:
+                self.assertEqual(
+                    result["totals"][part]["timed_queries"],
+                    dict(not_started=n * 2, ok=n * 2),
+                )
+            self.assertEqual(
+                result["attempts"]["00-A"]["mixed"]["status"], "cache_misspecification"
+            )
+            self.assertFalse((self.root / "runs/00-F-axial/image").exists())
