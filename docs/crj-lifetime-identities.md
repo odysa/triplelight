@@ -300,7 +300,9 @@ instance all pending refunds vanish, and the sparse optimum is at
 most `P`. Thus the virtual peak is at most `2P`. Adding back
 one endpoint costs at most another `P`. The same reasoning applies
 to any support with just one exposed endpoint. This policy makes
-no claim of optimality in that case. Remove empty terms after the
+no claim of optimality in that case. A [single-column analysis](crj-lifetime-exposure.md)
+shows a sharp factor three for adaptive discounts on the sorted
+support. Remove empty terms after the
 identity prepayment. If either axis has length one, just process
 its unique legal order.
 

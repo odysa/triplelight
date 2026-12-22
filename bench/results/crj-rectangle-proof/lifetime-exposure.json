@@ -1,0 +1,116 @@
+{
+  "profiles": {
+    "cases": 560,
+    "opt": 51080,
+    "original": 56173,
+    "bypass": 55527,
+    "columns": 55729,
+    "states": 14981,
+    "both": 6917,
+    "transitions": 21898,
+    "best": 52413,
+    "worst": 59056,
+    "costlier": 1,
+    "split": 11
+  },
+  "binary": {
+    "cases": 3080,
+    "opt": 5347,
+    "original": 6327,
+    "bypass": 6272,
+    "columns": 6266,
+    "states": 77422,
+    "both": 40462,
+    "transitions": 117884,
+    "best": 5470,
+    "worst": 7140,
+    "costlier": 4,
+    "split": 50
+  },
+  "sorted": {
+    "cases": 450,
+    "opt": 58515,
+    "original": 66085,
+    "bypass": 64995,
+    "columns": 68365,
+    "states": 6738,
+    "both": 1490,
+    "transitions": 8228,
+    "best": 63324,
+    "worst": 67695,
+    "costlier": 0,
+    "split": 22
+  },
+  "widths": {
+    "cases": 974,
+    "peak": 14822,
+    "opt": 14288,
+    "tight": 22
+  },
+  "missing_neighbor": {
+    "opt": 1,
+    "base": 2,
+    "exposed": [
+      1,
+      2
+    ]
+  },
+  "trap": {
+    "2": {
+      "cases": 1,
+      "opt": 4,
+      "original": 8,
+      "bypass": 8,
+      "columns": 5,
+      "states": 14,
+      "both": 2,
+      "transitions": 16,
+      "split": 1,
+      "best": 8,
+      "worst": 8,
+      "costlier": 0
+    },
+    "8": {
+      "cases": 1,
+      "opt": 10,
+      "original": 26,
+      "bypass": 26,
+      "columns": 17,
+      "states": 14,
+      "both": 2,
+      "transitions": 16,
+      "split": 1,
+      "best": 26,
+      "worst": 26,
+      "costlier": 1
+    },
+    "128": {
+      "cases": 1,
+      "opt": 130,
+      "original": 386,
+      "bypass": 386,
+      "columns": 257,
+      "states": 14,
+      "both": 2,
+      "transitions": 16,
+      "split": 1,
+      "best": 386,
+      "worst": 386,
+      "costlier": 1
+    },
+    "32768": {
+      "cases": 1,
+      "opt": 32770,
+      "original": 98306,
+      "bypass": 98306,
+      "columns": 65537,
+      "states": 14,
+      "both": 2,
+      "transitions": 16,
+      "split": 1,
+      "best": 98306,
+      "worst": 98306,
+      "costlier": 1
+    }
+  }
+}
