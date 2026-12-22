@@ -186,8 +186,13 @@ impl<const J: bool> Navigator<'_, J> {
                 .expect("selected product requires an explicit policy");
             let fits = width <= u128::BITS as usize;
             if fits && mode.ranked() {
-                stats.selection.lookup.prepare(&mut demand.left);
-                stats.selection.lookup.prepare(&mut demand.right);
+                let lookup = &mut stats.selection.lookup;
+                for axis in [&mut demand.left, &mut demand.right] {
+                    lookup.prepare(axis);
+                    if mode == Guard::ByteHull {
+                        lookup.filter.prepare(axis);
+                    }
+                }
             }
             stats.selection.wide = !fits && mode.masked();
             // Choose the complete cursor type once, before constructing either frontier.

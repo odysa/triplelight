@@ -4,12 +4,15 @@ use super::super::axis::Roster;
 use super::{Factor, Guard};
 use std::cmp::Ordering::{Equal, Greater, Less};
 
+mod bytes;
 mod decision;
 mod hull;
 
 #[derive(Default, Debug, Eq, PartialEq)]
 pub struct Lookup {
     visits: decision::Visits,
+    pub filter: bytes::Filter,
+    pub filtered_miss: u64,
     pub projection: hull::Projection,
     pub setup_comparisons: u64,
     pub setup_moves: u64,
@@ -155,6 +158,7 @@ impl Window {
         let unseen = all & !seen;
         let live = unseen & suffix;
         let (rank, next) = match self.policy {
+            Guard::ByteHull => lookup.filtered(roster, unseen, live, id, usize::from(self.next)),
             Guard::DenseHull if live.count_ones() >= 3 => {
                 lookup.scheduled::<true>(Guard::Dense, roster, unseen, live, id)
             }
@@ -179,6 +183,7 @@ impl Window {
 
 #[cfg(test)]
 mod tests {
+    mod bytes;
     mod clipped;
 
     use super::super::{Budget, Mask, Stats};
@@ -199,6 +204,7 @@ mod tests {
         }
         let mut bill = Lookup::default();
         bill.prepare(&mut f);
+        bill.filter.prepare(&mut f);
         assert_eq!(bill.slot_bytes, std::mem::size_of::<Option<u64>>());
         let mut ordered: Vec<u64> = keys.iter().flatten().copied().collect();
         let mut inversions = 0;
@@ -257,6 +263,7 @@ mod tests {
             Guard::Dense,
             Guard::Hull,
             Guard::DenseHull,
+            Guard::ByteHull,
         ] {
             for initial in 0u128..64 {
                 for arrivals in 0u32..1024 {
@@ -287,7 +294,12 @@ mod tests {
         }
         assert_eq!(
             probes,
-            bill.empty + bill.boundary + bill.exterior + bill.interior + bill.gap
+            bill.empty
+                + bill.boundary
+                + bill.exterior
+                + bill.interior
+                + bill.gap
+                + bill.filtered_miss
         );
         assert!(bill.gap > 0 && bill.probes > bill.exact && bill.exact > 0);
     }

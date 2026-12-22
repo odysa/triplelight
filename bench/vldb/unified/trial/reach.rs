@@ -113,6 +113,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("dense") => Some(Guard::Dense),
         Some("hull") => Some(Guard::Hull),
         Some("dense-hull") => Some(Guard::DenseHull),
+        Some("byte-hull") => Some(Guard::ByteHull),
         Some("small") => Some(Guard::Small),
         Some("implicit") => Some(Guard::Implicit),
         Some("borrowed") => Some(Guard::Borrowed),
@@ -207,7 +208,10 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         }
                         out["decision_table"] = plan;
                     }
-                    if matches!(guard, Some(Guard::Hull | Guard::DenseHull)) {
+                    if matches!(
+                        guard,
+                        Some(Guard::Hull | Guard::DenseHull | Guard::ByteHull)
+                    ) {
                         let h = &a.projection;
                         out["hull"] = json!({"skipped":h.skipped,"legacy":h.legacy,
                             "clamped":h.clamped,"scheduled_skipped":h.scheduled_skipped,
@@ -220,6 +224,18 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         "gap":a.gap,"interior":a.interior,"comparisons":a.comparisons,
                         "probes":a.probes,"exact":a.exact,"issued":a.issued
                     });
+                    if guard == Some(Guard::ByteHull) {
+                        let b = &a.filter;
+                        out["lookup"]["filtered_miss"] = json!(a.filtered_miss);
+                        out["bytes_filter"] = json!({
+                            "filtered": b.filtered, "clear": b.clear, "zones": b.zones,
+                            "edge_hit": b.edge_hit, "edge_miss": b.edge_miss,
+                            "middle_hit": b.middle_hit, "middle_miss": b.middle_miss,
+                            "multiple": b.multiple, "long_axis": b.long_axis,
+                            "axes": b.axes, "setup_id_reads": b.setup_id_reads,
+                            "descriptor_bytes": b.descriptor_bytes()
+                        });
+                    }
                 }
             }
             if guard.is_some_and(|policy| policy == Guard::Narrow || policy.folds()) {

@@ -28,6 +28,7 @@ pub enum Guard {
     Dense,
     Hull,
     DenseHull,
+    ByteHull,
     Small,
     Implicit,
     Borrowed,
@@ -60,6 +61,7 @@ impl Guard {
                 | Self::Small
                 | Self::Hull
                 | Self::DenseHull
+                | Self::ByteHull
         )
     }
 }

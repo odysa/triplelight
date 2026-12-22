@@ -9,6 +9,7 @@ use std::collections::{hash_map::Entry, HashMap};
 // Both rank maps fit next to it without inflating Option<u64> on our hosts.
 // Only map bytes ever move. The factor and its deadlines keep encounter order.
 const ABSENT: u8 = 128;
+mod bytes;
 struct Slot {
     id: u64,
     present: bool,
@@ -34,20 +35,25 @@ impl Slot {
 /// The name of a reached class is its minimum literal. A missing class
 /// can never receive a positive edge and has no position on this tape.
 #[derive(Clone, Copy)]
-pub(super) struct Roster<'a>(&'a [Slot]);
+pub(super) struct Roster<'a>(&'a Factor);
 
 impl Roster<'_> {
     pub(super) fn len(self) -> usize {
-        self.0.len() - usize::from(self.0.last().is_some_and(|s| s.encounter == ABSENT))
+        self.0.order.len() - usize::from(self.0.order.last().is_some_and(|s| s.encounter == ABSENT))
+    }
+
+    pub(super) fn bounds(self, id: u64) -> (u128, usize, usize) {
+        debug_assert!((1..=16).contains(&self.len()));
+        self.0.filter.bounds(id)
     }
 
     pub(super) fn encounter(self, index: usize) -> usize {
         debug_assert!(index < self.len());
-        usize::from(self.0[index].encounter)
+        usize::from(self.0.order[index].encounter)
     }
 
     pub(super) fn id(self, index: usize) -> u64 {
-        self.0[self.encounter(index)].id
+        self.0.order[self.encounter(index)].id
     }
 }
 
@@ -64,6 +70,7 @@ const SETTLED: usize = 1usize << (usize::BITS - 1);
 #[derive(Default)]
 pub(super) struct Factor {
     order: Vec<Slot>,
+    filter: bytes::Codes,
     by_class: HashMap<Key, Member>,
 }
 
@@ -136,7 +143,19 @@ impl<'a> Endpoint<'a> {
 
 impl Factor {
     pub(super) fn roster(&self) -> Roster<'_> {
-        Roster(&self.order)
+        Roster(self)
+    }
+
+    pub(super) const FILTER_BYTES: usize = std::mem::size_of::<bytes::Codes>();
+
+    pub(super) fn prepare_filter(&mut self) -> Option<usize> {
+        let roster = self.roster();
+        let n = roster.len();
+        if !(1..=16).contains(&n) {
+            return None;
+        }
+        self.filter = bytes::Codes::build(roster);
+        Some(2 + n)
     }
 
     /// Binary insertion on at most 128 byte ordinals. Each shifted

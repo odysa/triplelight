@@ -80,6 +80,7 @@ RANKED = {
     "finger",
     "clipped",
     "hull",
+    "byte-hull",
     *DECISIONS,
     "small",
     "implicit",
@@ -91,7 +92,7 @@ MASKS = {"mask", "leaders", *RANKED}
 
 def check_projection(row, mode, nonempty, paid):
     """Forced nodes and paid clamps are disjoint. Original free steps remain separate."""
-    projected = mode in ("hull", "dense-hull")
+    projected = mode in ("hull", "dense-hull", "byte-hull")
     require(("hull" in row) == projected, "hull mode")
     if not projected:
         return
@@ -112,7 +113,7 @@ def check_projection(row, mode, nonempty, paid):
         and skips + paid <= 9 * nonempty,
         "projection work",
     )
-    if mode == "hull":
+    if mode in ("hull", "byte-hull"):
         require(dag == moved == 0, "unexpected scheduled projection")
 
 
@@ -171,7 +172,82 @@ def check_schedule(info, data, nonempty, mode, projection):
         )
 
 
+def filter_remainder(row, data, nonempty):
+    """Remove direct decisions so projection counters pay only for Hull work."""
+    f = row["bytes_filter"]
+    fields = {
+        "filtered",
+        "clear",
+        "zones",
+        "edge_hit",
+        "edge_miss",
+        "middle_hit",
+        "middle_miss",
+        "multiple",
+        "long_axis",
+        "axes",
+        "setup_id_reads",
+        "descriptor_bytes",
+    }
+    require(
+        isinstance(f, dict)
+        and set(f) == fields
+        and all(type(f[k]) is int and f[k] >= 0 for k in fields - {"zones"})
+        and isinstance(f["zones"], list)
+        and len(f["zones"]) == 5
+        and all(type(v) is int and v >= 0 for v in f["zones"]),
+        "byte charges",
+    )
+    axes, reads = f["axes"], f["setup_id_reads"]
+    slots = data["owner_slots"]
+    require(f["descriptor_bytes"] == 64, "byte descriptors")
+    if slots:
+        sel = row["selection"]
+        left, right = sel["left"], sel["right"]
+
+        # The absent class, if present, contributes a slot but no lane.
+        def possible(a, b):
+            short = [n for n in (a, b) if 1 <= n <= 16]
+            return (
+                axes == len(short)
+                and reads == sum(short) + 2 * axes
+                and (not f["long_axis"] or max(a, b) > 16)
+            )
+
+        require(
+            slots == left + right
+            and 1 <= min(left, right) <= max(left, right) <= 128
+            and any(
+                possible(a, b) for a in (left, left - 1) for b in (right, right - 1)
+            ),
+            "byte setup",
+        )
+    else:
+        require(not (axes or reads or f["long_axis"]), "unused byte setup")
+    edge = f["edge_hit"] + f["edge_miss"]
+    middle = f["middle_hit"] + f["middle_miss"]
+    filtered = f["filtered"]
+    require(
+        (axes or not filtered)
+        and sum(f["zones"]) == filtered == nonempty - f["long_axis"]
+        and f["clear"] + edge + middle + f["multiple"] == filtered
+        and f["zones"][3] + f["zones"][4] <= f["clear"]
+        and data["filtered_miss"] == f["clear"] + f["edge_miss"],
+        "byte decisions",
+    )
+    remainder = dict(data)
+    remainder["boundary"] -= f["edge_hit"]
+    remainder["comparisons"] -= edge
+    remainder["probes"] -= middle
+    remainder["interior"] -= middle
+    remainder["exact"] -= f["middle_hit"]
+    remainder["issued"] -= f["edge_hit"] + f["middle_hit"]
+    require(min(remainder.values()) >= 0, "unpaid byte singleton")
+    return remainder, f["multiple"] + f["long_axis"]
+
+
 def check_lookup(row, mode):
+    require(("bytes_filter" in row) == (mode == "byte-hull"), "byte mode")
     require(("decision_table" in row) == (mode in DECISIONS), "decision table mode")
     if mode not in RANKED:
         require("lookup" not in row and "hull" not in row, "unexpected ordered lookup")
@@ -191,6 +267,8 @@ def check_lookup(row, mode):
         "exact",
         "issued",
     }
+    if mode == "byte-hull":
+        fields.add("filtered_miss")
     data = row.get("lookup")
     require(
         isinstance(data, dict)
@@ -199,7 +277,12 @@ def check_lookup(row, mode):
         "lookup fields",
     )
     nonempty = sum(data[k] for k in ("exterior", "boundary", "gap", "interior"))
-    check_projection(row, mode, nonempty, data["comparisons"] + data["probes"])
+    nonempty += data.get("filtered_miss", 0)
+    if mode == "byte-hull":
+        base, calls = filter_remainder(row, data, nonempty)
+    else:
+        base, calls = data, nonempty
+    check_projection(row, mode, calls, base["comparisons"] + base["probes"])
     if mode in DECISIONS:
         check_schedule(row["decision_table"], data, nonempty, mode, row.get("hull", {}))
     slots = data["owner_slots"]
@@ -223,6 +306,7 @@ def check_lookup(row, mode):
     )
     if mode in DECISIONS:
         return
+    data, nonempty = base, calls
     require(
         nonempty + data["gap"] + data["interior"] <= data["comparisons"] <= 2 * nonempty
         and data["exact"] <= data["interior"] <= data["probes"] <= 7 * data["interior"]
@@ -646,6 +730,7 @@ def parse_args(argv=None):
             "dense",
             "hull",
             "dense-hull",
+            "byte-hull",
             "small",
             "implicit",
             "borrowed",

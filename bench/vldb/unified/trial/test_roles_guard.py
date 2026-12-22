@@ -360,6 +360,113 @@ class GuardTrials(unittest.TestCase):
             roles.check_lookup(row, "finger")
         roles.check_lookup(dict(row, lookup=dict.fromkeys(lookup, 0)), "finger")
 
+    def test_byte_filter_partition_and_fallback(self):
+        lookup = dict(
+            setup_comparisons=6,
+            setup_moves=15,
+            slot_bytes=16,
+            owner_slots=6,
+            empty=1,
+            filtered_miss=4,
+            exterior=1,
+            boundary=1,
+            gap=0,
+            interior=2,
+            comparisons=3,
+            probes=2,
+            exact=1,
+            issued=2,
+        )
+        charges = dict(
+            axes=2,
+            setup_id_reads=10,
+            descriptor_bytes=64,
+            filtered=8,
+            zones=[0, 1, 5, 1, 1],
+            clear=3,
+            multiple=1,
+            edge_hit=1,
+            edge_miss=1,
+            middle_hit=1,
+            middle_miss=1,
+            long_axis=0,
+        )
+        projection = dict(
+            skipped=0,
+            legacy=0,
+            clamped=0,
+            scheduled_skipped=0,
+            scheduled_clamped=0,
+        )
+        row = dict(
+            rank_mask=dict(wide=False, aliases=2),
+            selection=dict(left=3, right=3),
+            fold=dict(tested=11, rejected=7),
+            lookup=lookup,
+            hull=projection,
+            bytes_filter=charges,
+        )
+        roles.check_lookup(row, "byte-hull")
+        for field, variants in (
+            (
+                "lookup",
+                [
+                    dict(filtered_miss=3),
+                    dict(comparisons=2),
+                    dict(probes=3),
+                    dict(exact=0),
+                    dict(issued=1),
+                ],
+            ),
+            ("hull", [dict(skipped=9), dict(scheduled_skipped=1), dict(clamped=2)]),
+            (
+                "bytes_filter",
+                [
+                    dict(filtered=7),
+                    dict(setup_id_reads=7),
+                    dict(descriptor_bytes=32),
+                    dict(axes=1),
+                    dict(multiple=0),
+                    dict(long_axis=1),
+                    dict(clear=4),
+                    dict(edge_hit=True),
+                    dict(edge_hit=2, middle_hit=0),
+                    dict(zones=[1, 1, 2, 2, 2]),
+                    dict(zones=[1, 1, 5, 1]),
+                    dict(zones=[1, 0, 5, 1, True]),
+                    dict(zones=[1, 1, 5, 1, 1]),
+                ],
+            ),
+        ):
+            for change in variants:
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    roles.check_lookup(row | {field: row[field] | change}, "byte-hull")
+        with self.assertRaises(ValueError):
+            roles.check_lookup(row, "hull")
+        wide = row | dict(
+            rank_mask=dict(wide=True, aliases=0),
+            lookup=dict.fromkeys(lookup, 0),
+            bytes_filter=dict.fromkeys(charges, 0)
+            | dict(zones=[0] * 5, descriptor_bytes=64),
+        )
+        roles.check_lookup(wide, "byte-hull")
+        with self.assertRaises(ValueError):
+            roles.check_lookup(wide | dict(bytes_filter=charges), "byte-hull")
+        mixed = row | dict(
+            selection=dict(left=17, right=3),
+            lookup=lookup | dict(owner_slots=20),
+            bytes_filter=charges
+            | dict(
+                axes=1,
+                setup_id_reads=5,
+                multiple=0,
+                long_axis=1,
+                filtered=7,
+                zones=[0, 1, 4, 1, 1],
+            ),
+        )
+        roles.check_lookup(mixed, "byte-hull")
+
     def test_history_prices(self):
         h = dict(
             pushes=10,
