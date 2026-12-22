@@ -47,7 +47,7 @@ pub(super) fn record<T>(column: &T, offset: u64, word: &u64) {
                 trace.reads += 1;
                 tables[0].touch(source as usize / 8);
                 if source % 64 > 56 {
-                    tables[0].touch((source as usize + 7) / 8);
+                    tables[0].touch((source as usize).div_ceil(8));
                 }
             } else {
                 trace.wire.push(source);

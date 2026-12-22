@@ -105,7 +105,7 @@ impl Directory {
             || groups > n
             || marks.len() != n.div_ceil(64)
             || marks[0] & 1 == 0
-            || n % 64 != 0 && marks.last().unwrap() >> (n % 64) != 0
+            || !n.is_multiple_of(64) && marks.last().unwrap() >> (n % 64) != 0
             || marks.iter().map(|x| x.count_ones() as usize).sum::<usize>() != groups
         {
             return Err(invalid());

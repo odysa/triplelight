@@ -163,11 +163,12 @@ impl Node {
             start: start + half,
             ..left
         };
-        if out.backwards {
-            right.visit(sweep, high, out) && left.visit(sweep, low, out)
+        let ((first, a), (second, b)) = if out.backwards {
+            ((right, high), (left, low))
         } else {
-            left.visit(sweep, low, out) && right.visit(sweep, high, out)
-        }
+            ((left, low), (right, high))
+        };
+        first.visit(sweep, a, out) && second.visit(sweep, b, out)
     }
 }
 

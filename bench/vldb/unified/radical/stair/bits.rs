@@ -10,7 +10,7 @@ pub(super) struct Builder {
 }
 impl Builder {
     pub fn push(&mut self, bit: bool) {
-        if self.len % 64 == 0 {
+        if self.len.is_multiple_of(64) {
             self.raw.push(0);
         }
         if bit {
@@ -68,7 +68,7 @@ impl Bits {
         let (mut sum, mut low, mut high) = (0, u64::MAX, 0);
         for i in 0..words {
             let word = self.data.get(i, w);
-            if i + 1 == words && len % 64 != 0 && word >> (len % 64) != 0 {
+            if i + 1 == words && !len.is_multiple_of(64) && word >> (len % 64) != 0 {
                 return Err(invalid());
             }
             low = low.min(word);

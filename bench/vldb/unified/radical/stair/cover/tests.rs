@@ -83,8 +83,8 @@ fn every_four_by_four_graph_has_the_exact_joint_order_and_cardinality() {
         let optimum = cardinality(&cells, None);
         assert_eq!(b.chains, paths.len());
         assert_eq!(b.chains, cells.len() - optimum);
-        for d in 0..3 {
-            assert_eq!(b.pair_savings[d], cardinality(&cells, Some(d)));
+        for (d, &savings) in b.pair_savings.iter().enumerate() {
+            assert_eq!(savings, cardinality(&cells, Some(d)));
         }
         assert!(3 * b.filled >= 2 * optimum);
         assert!(b.filled <= optimum);

@@ -77,7 +77,7 @@ fn trace(p: &[u64], seed: usize) -> Vec<Probe> {
                 backward: false,
             });
         }
-        if (j as usize * 11 + seed) % 5 != 0 {
+        if !(j as usize * 11 + seed).is_multiple_of(5) {
             requests.push(Probe {
                 source: y,
                 expected: x,

@@ -48,7 +48,7 @@ impl Driver<'_> {
         if self.active.as_ref().is_some_and(|a| a.p != p) {
             self.flush(w)?;
         }
-        let key = self.active.get_or_insert_with(|| Key {
+        let key = self.active.get_or_insert(Key {
             p,
             labels: y..y,
             slots: slots.start..slots.start,

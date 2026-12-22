@@ -297,13 +297,13 @@ fn on_and_off_the_alternate_capacity_boundaries() {
 
 #[test]
 fn heap_tie_resolutions_use_full_secondary_ids() {
-    for cap in [2, 3, 5, 127] {
+    for cap in [2u64, 3, 5, 127] {
         let n = cap * 128 + 1;
         let mut rows = Vec::new();
         for i in 0..n {
             let subject = i / cap;
             let predicate = [0, u64::MAX, 1 << 63][(i % 3) as usize];
-            let object = u64::MAX - (i / 3) % ((cap + 2) / 3);
+            let object = u64::MAX - (i / 3) % cap.div_ceil(3);
             rows.push([subject, predicate, object]);
         }
         check(rows);
