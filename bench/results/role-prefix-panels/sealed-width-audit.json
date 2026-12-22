@@ -1,0 +1,21 @@
+{
+  "boundaries": {
+    "events": 1311710,
+    "files": "8ca4e83b8df9013d7cc233e03884ff3159a63d7bc5b0dc7711aba2aa68ad1b74",
+    "records": 306724,
+    "refusals": 12,
+    "successes": 12,
+    "trials": 24
+  },
+  "widths": {
+    "answers": "49dcebec06f1fe281f6cc43c06efdfd887588ae1b028e5c45f28f40cb2bf3d54",
+    "sealed": {
+      "mass": 520896,
+      "records": 34368,
+      "terminal": 0,
+      "wide": 4
+    },
+    "ties": 48,
+    "trials": 96
+  }
+}

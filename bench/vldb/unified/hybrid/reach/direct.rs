@@ -7,6 +7,9 @@ use super::{
 };
 use std::collections::HashSet;
 
+mod lifetime;
+pub(super) use lifetime::{Detachable, Inline, Lifetime};
+
 #[derive(Clone, Copy)]
 enum Source {
     Explicit,
@@ -25,6 +28,10 @@ pub(super) struct Direct {
 /// Only immediate credit supports expiry and prepayment.
 pub(super) trait Evidence: Sized {
     type State: super::row::Pause;
+    type Retention: Lifetime;
+    fn closed(&self, _goal: Endpoint<'_>) -> bool {
+        unreachable!("only a complete terminal register can release its traversal")
+    }
     fn open<const J: bool>(
         nav: &Navigator<J>,
         meet: bool,
@@ -48,6 +55,7 @@ pub(super) trait Evidence: Sized {
 
 impl Evidence for Direct {
     type State = super::row::Separate;
+    type Retention = Inline;
     fn open<const J: bool>(
         nav: &Navigator<J>,
         meet: bool,

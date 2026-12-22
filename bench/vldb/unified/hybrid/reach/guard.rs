@@ -25,6 +25,7 @@ pub enum Guard {
     Small,
     Implicit,
     Borrowed,
+    Sealed,
 }
 
 /// Diagnostics for demand filtering and final suffix aggregation. The
@@ -105,7 +106,7 @@ impl Selection {
 }
 
 mod implicit;
-pub(super) use implicit::{Borrowed, Implicit, Lanes};
+pub(super) use implicit::{Borrowed, Implicit, Lanes, Sealed};
 mod window;
 use window::{Lookup, Window};
 
@@ -119,6 +120,7 @@ pub(super) struct Horizon<const NARROW: bool> {
 
 impl<const NARROW: bool> Evidence for Horizon<NARROW> {
     type State = super::row::Separate;
+    type Retention = super::direct::Inline;
     fn open<const J: bool>(_: &Navigator<J>, _: bool, _: Option<usize>, stats: &mut Stats) -> Self {
         stats
             .selection
@@ -238,6 +240,7 @@ where
     W: Copy + Default + Into<u128> + TryFrom<u128>,
 {
     type State = super::row::Separate;
+    type Retention = super::direct::Inline;
     fn open<const J: bool>(
         nav: &Navigator<J>,
         _: bool,

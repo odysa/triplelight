@@ -3,7 +3,7 @@
 //! diagonal masses, then enumerate the outer product in first-use order.
 use super::{axis::Factor, search::Searches, Budget, Failure, Key, Navigator, Schedule, Stats};
 use super::{
-    guard::{Borrowed, Horizon, Implicit, Lanes, Mask},
+    guard::{Borrowed, Horizon, Implicit, Lanes, Mask, Sealed},
     Guard, Projection, Reuse, Support,
 };
 use std::collections::HashMap;
@@ -142,6 +142,11 @@ impl<const J: bool> Navigator<'_, J> {
         }
         if let Some(picks) = selected {
             let plan = Product::plan(&demand, picks, star, stats)?;
+            if self.guard == Some(Guard::Sealed) {
+                stats
+                    .residency
+                    .enable(stats.selection.occupied, stats.selection.extra_peak);
+            }
             if self.guard == Some(Guard::Fallback) && stats.selection.collisions > 0 {
                 // Make a fresh decision before starting any cursor. Charge
                 // the discarded selection and retain the larger peak.
@@ -182,7 +187,7 @@ impl<const J: bool> Navigator<'_, J> {
             let fits = width <= u128::BITS as usize;
             let ranked = matches!(
                 mode,
-                Dynamic | Finger | Small | Guard::Implicit | Guard::Borrowed
+                Dynamic | Finger | Small | Guard::Implicit | Guard::Borrowed | Guard::Sealed
             );
             if fits && ranked {
                 stats.selection.lookup.prepare(&mut demand.left);
@@ -191,6 +196,9 @@ impl<const J: bool> Navigator<'_, J> {
             stats.selection.wide = !fits && (ranked || matches!(mode, Guard::Mask | Leaders));
             // Choose the complete cursor type once, before constructing either frontier.
             let evaluate = match (mode, width) {
+                (Guard::Sealed, 0..=32) => Product::evaluate::<J, Implicit<u32, Sealed>>,
+                (Guard::Sealed, 33..=64) => Product::evaluate::<J, Implicit<u64, Sealed>>,
+                (Guard::Sealed, 65..=128) => Product::evaluate::<J, Implicit<Lanes, Sealed>>,
                 (Guard::Borrowed, 0..=32) => Product::evaluate::<J, Implicit<u32, Borrowed>>,
                 (Guard::Borrowed, 33..=64) => Product::evaluate::<J, Implicit<u64, Borrowed>>,
                 (Guard::Borrowed, 65..=128) => Product::evaluate::<J, Implicit<Lanes, Borrowed>>,

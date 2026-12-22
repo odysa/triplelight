@@ -62,6 +62,7 @@ impl<'a> Fold<'a> {
                         | Guard::Small
                         | Guard::Implicit
                         | Guard::Borrowed
+                        | Guard::Sealed
                 )
             )
         {

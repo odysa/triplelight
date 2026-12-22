@@ -1,5 +1,6 @@
 use super::*;
 mod fold;
+mod sealed;
 
 const POLICIES: [Schedule; 4] = [
     Schedule::Forward,
@@ -50,6 +51,7 @@ pub(super) fn exhaustive<const J: bool>(rows: &[Triple], expected: [u128; 2]) {
                     Guard::Small,
                     Guard::Implicit,
                     Guard::Borrowed,
+                    Guard::Sealed,
                 ] {
                     let trial = select(&db, mode).guard(arm);
                     let mut next = Stats::default();

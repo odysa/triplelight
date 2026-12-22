@@ -23,16 +23,19 @@ impl From<Lanes> for u128 {
     }
 }
 
+use super::super::direct::{Detachable, Inline, Lifetime};
 use super::super::row::{Pause, Separate, Shared};
 
 pub(in super::super) trait Deadline: Default {
     type State: Pause;
+    type Retention: Lifetime;
     fn save(&mut self, id: u64);
     fn last(&self, cut: Option<u64>) -> u64;
 }
 
 impl Deadline for u64 {
     type State = Separate;
+    type Retention = Inline;
     fn save(&mut self, id: u64) {
         *self = id;
     }
@@ -44,10 +47,13 @@ impl Deadline for u64 {
 /// The row is live while any recent flag is set. A terminal alias
 /// can provide the cut even with no following interval to resume.
 #[derive(Default)]
-pub(in super::super) struct Borrowed;
+pub(in super::super) struct Borrowed<L = Inline>(std::marker::PhantomData<L>);
 
-impl Deadline for Borrowed {
+pub(in super::super) type Sealed = Borrowed<Detachable>;
+
+impl<L: Lifetime> Deadline for Borrowed<L> {
     type State = Shared;
+    type Retention = L;
     fn save(&mut self, _: u64) {}
     fn last(&self, cut: Option<u64>) -> u64 {
         cut.expect("recent certificate requires a live row")
@@ -102,6 +108,11 @@ impl<C: Deadline, W: Default + Copy + Into<u128> + TryFrom<u128>> Implicit<W, C>
 
 impl<C: Deadline, W: Default + Copy + Into<u128> + TryFrom<u128>> Evidence for Implicit<W, C> {
     type State = C::State;
+    type Retention = C::Retention;
+    fn closed(&self, goal: Endpoint<'_>) -> bool {
+        debug_assert_eq!(self.flags.into(), 0);
+        self.seen.into() & goal.sorted_bit() != 0
+    }
     fn open<const J: bool>(_: &Navigator<J>, _: bool, _: Option<usize>, stats: &mut Stats) -> Self {
         stats.selection.open(size_of::<Self>());
         Self::default()

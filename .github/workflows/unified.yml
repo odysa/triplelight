@@ -8,6 +8,7 @@ on:
       - "crates/triplelight-storage/**"
       - "docs/vldb/*role*"
       - "bench/results/role-prefix-*/**"
+      - "bench/results/role-sealed-order/**"
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-scale-01/**"
       - "bench/results/unified-stream-01/**"
@@ -23,6 +24,7 @@ on:
       - "crates/triplelight-storage/**"
       - "docs/vldb/*role*"
       - "bench/results/role-prefix-*/**"
+      - "bench/results/role-sealed-order/**"
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-scale-01/**"
       - "bench/results/unified-stream-01/**"
@@ -194,6 +196,19 @@ jobs:
           python3 -B -m docs.vldb.role_front --generate | cmp - "$a/borrowed.json"
           python3 -B -m docs.vldb.role_front_native "$d/role-recovery-v14" "$d/role-recovery-v13" --manifest "$b" --reference-manifest "$i" | cmp - "$a/borrowed-audit.json"
           python3 -B -m docs.vldb.role_sides_width "$a/sides-width.json.gz" "$a/borrowed-width.json.gz" | cmp - "$a/sides-width-audit.json"
+      - name: Price sealed certificate lifetimes and replay exact capacity boundaries
+        run: |
+          d=bench/results
+          a="$d/role-prefix-panels"
+          z=ff3c39f4cf5f00c6c0aa79774cec21525f199c4e33c70382c6c66b1614bba850
+          b=2eabb8bed5dceb3d3d2c3412aa9fd6d15a7397445e1b62cbde5d16ae433cadb2
+          python3 -B -m unittest docs.vldb.test_role_terminal docs.vldb.test_role_terminal_cases docs.vldb.test_role_terminal_native docs.vldb.test_role_dense docs.vldb.test_role_dense_horizon
+          python3 -B -m docs.vldb.role_terminal | cmp - "$a/terminal-audit.json"
+          python3 -B -m docs.vldb.role_dense | cmp - "$a/dense-results.json"
+          python3 -B -m docs.vldb.role_dense_horizon | cmp - "$a/dense-horizon.json"
+          python3 -B -m docs.vldb.role_terminal_width "$a/sealed-width.json.gz" "$a/sides-width.json.gz" --cases "$a/sealed-cases.json.gz" | cmp - "$a/sealed-width-audit.json"
+          python3 -B -m docs.vldb.role_terminal_native "$d/role-recovery-v15" "$d/role-recovery-v14" --manifest "$z" --reference-manifest "$b" | cmp - "$a/sealed-audit.json"
+          python3 -B -m docs.vldb.role_terminal_order | cmp - "$a/sealed-order.json"
       - name: Replay independently answered operation packets
         run: python3 -B -m unittest bench.vldb.unified.panels.test_positive
       - name: Audit each captured start and replay the exploratory frontiers
