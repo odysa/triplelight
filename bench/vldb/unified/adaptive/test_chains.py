@@ -92,6 +92,78 @@ class Chains(unittest.TestCase):
             self.assertEqual(last["replayed"],511*257)
             self.assertEqual(last["cached"],511*257)
 
+    def test_prior_images_mask_schedule_and_tie_pressure(self):
+        import axis_panel
+        import chains_panel
+        import owner_panel
+        evidence=Path(__file__).resolve().parent/"evidence"
+        specs=[
+            ("anchors","anchors",16777216,"mixture ontology citations dense shared disjoint ragged overflow extreme skew many capacity distant boundary apart stair weave stacks unordered reverse crossing"),
+            ("bands","bands",16777216,"ontology citations shared disjoint ragged"),
+            ("one","one",16777216,"citations dense shared ragged overflow"),
+            ("wide","wide",16777216,"citations dense shared ragged overflow apart stair weave stacks"),
+            ("zero","anchors",0,"citations shared ragged overflow many boundary"),
+        ]
+        counts=Counter()
+        images={}
+        for label,layout,cap,cases in specs:
+            for name in cases.split():
+                path=evidence/f"chains-{name}-{label}-v60.jsonl.gz"
+                head,image,*_=axis_panel.records(path)
+                self.assertEqual((head["revision"],head["binary"],head["case"],head["layout"],
+                                  head["budget"]),("98d8a8b930f1004c8874a3db8f351c9c18bd1f32","2bf419eff1a91fc144fe003f6a208e5711672a36808397cd4ffe16d481d67985",name,layout,cap))
+                key=(name,layout)
+                self.assertEqual(images.setdefault(key,image["sha256"]),image["sha256"])
+                counts["cases"]+=1
+                rows={(r["index"],r["plan"]):r for r in chains_panel.replay(path)}
+                self.assertEqual(len(rows),348)
+                counts["queries"]+=len(rows)
+                if name in model.owners.CASES:
+                    old=evidence/f"owner-{name}-{label}-v59.jsonl.gz"
+                    previous,control,*_=axis_panel.records(old)
+                    self.assertEqual(previous["data"],head["data"])
+                    self.assertEqual(previous["trace_sha256"],head["trace_sha256"])
+                    self.assertEqual(control["sha256"],image["sha256"])
+                    counts["prior"]+=1
+                    for prior in owner_panel.replay(old):
+                        if prior["plan"] in ("Combined","Owner1024"):
+                            actual=rows[prior["index"],prior["plan"]]
+                            self.assertTrue(all(actual[k]==v for k,v in prior.items() if k!="times"))
+                            counts["checks"]+=1
+                for (i,plan),item in rows.items():
+                    if plan!="Cached1024" or item["kind"]!="full" or not item["heads"]:
+                        continue
+                    old=rows[i,"Combined"]
+                    owner=rows[i,"Owner1024"]
+                    wide=rows[i,"Cached4096"]
+                    natural=rows[i,"Chain1024"]
+                    forced=rows[i,"Replay1024"]
+                    def cost(event):
+                        return event["read_bytes"]+event["band_writes"]+event["win_writes"]
+                    self.assertEqual(item["heap"],owner["heap"])
+                    self.assertLessEqual(wide["heap"],item["heap"])
+                    self.assertEqual(item["win_fixed"],256)
+                    self.assertLessEqual(wide["win_bytes"],66560)
+                    if name=="skew":
+                        self.assertEqual(item["win_followers"],item["win_cached"])
+                        self.assertEqual(item["win_reads"],0)
+                    counts["merges"]+=1
+                    counts["saves"]+=int(item["heap"]<old["heap"])
+                    counts["space"]+=int(item["win_bytes"]<owner["win_bytes"])
+                    counts["less"]+=int(cost(item)<cost(owner))
+                    counts["more"]+=int(cost(item)>cost(owner))
+                    counts["sort"]+=int(item["win_replayed"]>0)
+                    counts["cached"]+=int(item["win_cached"]>0)
+                    counts["entire"]+=int(item["win_cached"]==item["win_followers"]>0)
+                    counts["control"]+=int(cost(item)<cost(natural))
+                    counts["order"]+=int(cost(natural)<cost(forced))
+                    counts["wide"]+=int(wide["heap"]<item["heap"])
+                    counts["broad"]+=int(cost(wide)<cost(item))
+        self.assertEqual(counts,dict(cases=46,queries=16008,prior=43,checks=4988,
+                                     merges=136,saves=126,space=136,less=103,more=33,
+                                     sort=53,cached=126,entire=92,control=126,
+                                     order=108,wide=56,broad=0))
+
 
 if __name__=="__main__":
     unittest.main()
