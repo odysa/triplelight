@@ -152,6 +152,49 @@ class GuardTrials(unittest.TestCase):
         with self.assertRaises(ValueError):
             roles.check_mask(row, "mask")
 
+    def test_small_uses_the_larger_factor_before_promotion(self):
+        for n, cost in ((16, 16), (17, 48), (128, 48), (129, 16)):
+            row = dict(
+                rank_mask=dict(
+                    wide=n > 128,
+                    aliases=0,
+                    largest_axis=n,
+                    aligned=[cost + 88, cost + 136],
+                ),
+                fold=dict(tested=1, rejected=0, hits=1, capacity=1),
+                selection=dict(
+                    left=1,
+                    right=n + 1,
+                    collisions=1,
+                    cursor_extra=cost,
+                    occupied=80,
+                    capacity=120,
+                    extra_peak=120 + cost,
+                ),
+                lookup=dict(owner_slots=0 if n > 128 else n + 1),
+                tables=dict(peak_bytes=8, peak_capacity_bytes=16),
+                search=dict(starts=[1, 0]),
+            )
+            roles.check_mask(row, "small")
+            for section, field, value in (
+                ("selection", "cursor_extra", 64 - cost),
+                ("lookup", "owner_slots", n + 2),
+                ("rank_mask", "largest_axis", n + 1),
+                ("rank_mask", "largest_axis", True),
+                ("rank_mask", "aligned", [0, 0]),
+                ("rank_mask", "aligned", [cost + 88, cost + 137]),
+                ("search", "starts", [0, 0]),
+            ):
+                broken = {**row, section: {**row[section], field: value}}
+                with self.assertRaises(ValueError):
+                    roles.check_mask(broken, "small")
+            row["search"]["starts"] = [0, 0]
+            row["selection"].update(cursor_extra=0, extra_peak=120)
+            row["tables"].update(peak_bytes=0, peak_capacity_bytes=0)
+            row["rank_mask"]["aligned"] = [80, 120]
+            row["fold"].update(tested=0, hits=0, capacity=0)
+            roles.check_mask(row, "small")
+
     def test_ranked_charge_partition(self):
         lookup = dict(
             setup_comparisons=6,
@@ -173,7 +216,7 @@ class GuardTrials(unittest.TestCase):
             fold=dict(tested=9, rejected=5),
             lookup=lookup,
         )
-        for mode in ("dynamic", "finger"):
+        for mode in ("dynamic", "finger", "small"):
             roles.check_lookup(row, mode)
             for change in (
                 dict(issued=3),

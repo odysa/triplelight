@@ -144,6 +144,13 @@ jobs:
           next=aeade0b80646b1da357e6e318f6b9a734fb558ce703abac02741fc905673a674
           python3 -B -m unittest docs.vldb.test_role_lineup docs.vldb.test_role_lookup
           python3 -B -m docs.vldb.role_lookup "$d/role-recovery-v11" "$d/role-recovery-v10" --manifest "$next" --reference-manifest "$first" | cmp - "$d/role-prefix-panels/lookup-audit.json"
+      - name: Pair compact registers with the ordered probe control at common cuts
+        run: |
+          d=bench/results
+          old=aeade0b80646b1da357e6e318f6b9a734fb558ce703abac02741fc905673a674
+          new=83153c86a93b7d2e34dc1d631e6d774698cc84660ab59564b13431fd3869c29f
+          python3 -B -m unittest docs.vldb.test_role_small docs.vldb.test_role_small_native
+          python3 -B -m docs.vldb.role_small_native "$d/role-recovery-v12" "$d/role-recovery-v11" --manifest "$new" --reference-manifest "$old" | cmp - "$d/role-prefix-panels/small-audit.json"
       - name: Replay independently answered operation packets
         run: python3 -B -m unittest bench.vldb.unified.panels.test_positive
       - name: Audit each captured start and replay the exploratory frontiers

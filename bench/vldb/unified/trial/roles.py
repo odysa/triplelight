@@ -74,7 +74,7 @@ def expected_mass(q, *, star, active_identities):
     return expected, diagonal
 
 
-RANKED = {"dynamic", "finger"}
+RANKED = {"dynamic", "finger", "small"}
 MASKS = {"mask", "leaders", *RANKED}
 
 
@@ -180,7 +180,10 @@ def check_mask(row, mode):
     if mode not in MASKS:
         require("rank_mask" not in row, "unexpected mask")
         return
-    require(isinstance(data, dict) and set(data) == {"wide", "aliases"}, "mask charges")
+    fields = {"wide", "aliases"}
+    if mode == "small":
+        fields.update(("largest_axis", "aligned"))
+    require(isinstance(data, dict) and set(data) == fields, "mask charges")
     aliases = data["aliases"]
     wide = data["wide"]
     fold = row["fold"]
@@ -195,6 +198,43 @@ def check_mask(row, mode):
         not wide or max(row["selection"]["left"], row["selection"]["right"]) > 128,
         "incorrect wide fallback",
     )
+    if mode == "small":
+        n = data["largest_axis"]
+        require(type(n) is int and n >= 0 and wide == (n > 128), "dispatch")
+        sel = row["selection"]
+        active = any(row["search"]["starts"])
+        if n:
+            # One promoted term per star collision, irrespective of shore.
+            owners = sel["left"] + sel["right"] - sel["collisions"]
+            require(
+                n < owners <= 2 * n
+                and n <= max(sel["left"], sel["right"])
+                and row["lookup"]["owner_slots"] == (0 if wide else owners),
+                "owner cardinality",
+            )
+        else:
+            require(not active and not row["lookup"]["owner_slots"], "inactive factor")
+        billed = 48 if 16 < n <= 128 else 16
+        require(sel["cursor_extra"] == (billed if active else 0), "mask width")
+        peak = data["aligned"]
+        require(
+            isinstance(peak, list)
+            and len(peak) == 2
+            and all(type(x) is int for x in peak)
+            and peak[0] <= peak[1],
+            "aligned costs",
+        )
+        headers = sum(row["search"]["starts"]) * billed
+        for i, key in enumerate(("peak_bytes", "peak_capacity_bytes")):
+            base = sel["capacity" if i else "occupied"]
+            setup = sel["extra_peak"] if i else base
+            table = row["tables"][key]
+            require(
+                max(setup, base + sel["cursor_extra"] + table)
+                <= peak[i]
+                <= max(setup, base + headers + table),
+                "simultaneous peak",
+            )
 
 
 def check_history(row, direction):
@@ -425,6 +465,7 @@ def parse_args(argv=None):
             "leaders",
             "dynamic",
             "finger",
+            "small",
         ),
     )
     p.add_argument("--star", action="store_true")
