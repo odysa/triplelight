@@ -102,7 +102,8 @@ class Order:
     def sorted_key(self, rank):
         self.fees["sorted_index_reads"] += 1
         self.fees["finger"] += 1
-        return self.keys[self.order[rank]]
+        self.last_position = self.order[rank]
+        return self.keys[self.last_position]
 
 
 @dataclass
@@ -142,9 +143,8 @@ class Scan:
         self.cursor = cursor
         self.remaining = (axis.full ^ cursor.seen).bit_count()
 
-    def step(self, x):
+    def position(self):
         a = self.axis
-        require(self.remaining > 0, "empty scan")
         if a.ready and a.sliced:
             if self.rest is None:
                 self.rest = a.slices.after(a.full ^ self.cursor.seen, self.at)
@@ -167,6 +167,12 @@ class Scan:
             a.fees["before_membership_plain"] += i-self.at+1
             a.fees["before_extract"] += 1
             self.at = i+1
+        return i, rank
+
+    def step(self, x):
+        require(self.remaining > 0, "empty scan")
+        a = self.axis
+        i, rank = self.position()
         self.remaining -= 1
         a.fees["linear"] += 1
         a.fees["before_conversion"] += int(not a.ready)
@@ -219,9 +225,9 @@ def ordered(axis, cursor, x):
 class Race:
     """One copy per orientation. Call open, emit and close in their actual order."""
 
-    def __init__(self, keys, cap=9, sliced=False):
+    def __init__(self, keys, cap=9, sliced=False, *, order=Order):
         self.fees = Counter()
-        self.axis = Order(keys, self.fees, sliced)
+        self.axis = order(keys, self.fees, sliced)
         self.cursors = {}
         self.credit = 0
         self.cap = cap
@@ -234,10 +240,14 @@ class Race:
     def close(self, root):
         del self.cursors[root]
 
+    def sorted_state(self, clock):
+        return self.axis.ready
+
     def visible(self, root, occurrence, literal):
         clock, axis = self.cursors[root], self.axis
-        rank = axis.inverse[occurrence] if axis.ready else occurrence
-        self.fees["direct_index_reads"] += int(axis.ready)
+        ranked = self.sorted_state(clock)
+        rank = axis.inverse[occurrence] if ranked else occurrence
+        self.fees["direct_index_reads"] += int(ranked)
         bit = 1 << rank
         if not clock.seen & bit:
             return False
@@ -246,7 +256,7 @@ class Race:
             return literal <= clock.last
         return True
 
-    def convert(self):
+    def activate(self, scan):
         width = next(w for w in (16, 32, 64, 128) if len(self.axis.keys) <= w)
         for cursor in self.cursors.values():
             self.fees["headers"] += 1
@@ -254,16 +264,22 @@ class Race:
                 cursor.convert(self.axis)
                 self.fees["conversion_writes"] += width//4
 
+    def begin(self, clock):
+        return Scan(self.axis, clock)
+
+    def reserve(self, ordered_hit):
+        return 0
+
     def decide(self, clock, x):
         axis = self.axis
-        scan = Scan(axis, clock)
+        scan = self.begin(clock)
         while not axis.ready:
             answer = scan.step(x)
             if answer is not None and answer.issue is not None:
                 return answer
             axis.step()
             if axis.ready:
-                self.convert()
+                self.activate(scan)
                 self.fees["switch_pending"] = scan.old.bit_count()
             if answer is not None:
                 if not axis.ready:
@@ -283,6 +299,7 @@ class Race:
             spent += 1
             if result is not None:
                 self.fees["ordered_wins"] += 1
+                reserved = self.reserve(result.issue is not None)
                 lower = base if result.issue is None else used + 1
                 break
             self.fees["credit_tests"] += 1
@@ -293,9 +310,11 @@ class Race:
                 if result is not None:
                     self.fees["linear_wins"] += 1
                     self.fees["discarded_probes"] += spent-used
+                    reserved = 0
                     lower = used
                     break
-        balance = self.credit + 2*lower - spent
+        balance = self.credit + 2*lower - spent - reserved
+        self.fees["reserved"] += reserved
         require(balance >= 0, "insufficient reserve")
         self.credit = min(self.cap, balance)
         return result

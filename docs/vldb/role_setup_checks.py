@@ -42,7 +42,8 @@ class Prefix:
         return len(unseen), len(probes)
 
     def check(self, machine, order, actual):
-        keys = order if machine.axis.ready else machine.axis.keys
+        ranked = machine.sorted_state(actual)
+        keys = order if ranked else machine.axis.keys
         seen = {x for i, x in enumerate(keys) if actual.seen >> i & 1}
         prior = {x for i, x in enumerate(keys) if actual.seen & ~actual.flags & (1 << i)}
         require(actual.last == self.last and seen == self.prior | self.recent and prior == self.prior,
@@ -50,15 +51,15 @@ class Prefix:
         available = {x for i, x in enumerate(keys) if not (actual.seen | actual.flags) >> i & 1}
         mask = self.candidates(order)
         wanted = {x for i, x in enumerate(order) if mask >> i & 1}
-        if not machine.axis.ready and self.recent:
+        if not ranked and self.recent:
             high = max(self.recent)
             available = {x for x in available if x > high}
         require(available == wanted, "candidate set after simulated migration")
 
 
 class Audit:
-    def __init__(self, keys, cap=9, sliced=False):
-        self.model = Race(keys, cap, sliced)
+    def __init__(self, keys, cap=9, sliced=False, *, race=Race):
+        self.model = race(keys, cap, sliced)
         self.log = {}
         self.order = sorted(keys)
         self.full = lineup.prices([self.order.index(x) for x in keys])
@@ -81,8 +82,9 @@ class Audit:
         self.model.emit(root, x, leader)
         f = self.model.fees
         paid = f["finger"] + f["linear"] + f["setup"]
-        require(paid + self.model.credit <= 2*self.first and
-                paid <= 2*(self.second + f["setup"]), "prefix bounds")
+        h = f["setup"] + f["paced_writes"]
+        require(paid + f["paced_writes"] + self.model.credit <= 2*self.first and
+                paid + f["paced_writes"] <= 2*(self.second + h), "prefix bounds")
         require(f["register_reads"]+f["pending_reads"] <= f["before_conversion"],
                 "unfunded inverse mapping")
         require(f["setup"] <= self.full["comparisons"] and f["setup_writes"] <= self.full["moves"],
