@@ -7,6 +7,9 @@ sequences needed fewer bytes. Each mode added 20,368 B across the
 96 separate snapshots. On the shared host the signed call intervals
 show a publication cost and a reuse benefit. The evidence supports
 keeping the settings **off by default**.
+An [independent WDBench eligibility check](packed-source-fences.md)
+found that all 248 skewed mandatory POS subsets violate both dense
+source guards on the billion-triple mapping.
 
 ## Comparison
 
