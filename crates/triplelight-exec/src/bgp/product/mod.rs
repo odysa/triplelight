@@ -13,6 +13,7 @@ enum Guard {
     Star,
     Shared(shared::Reuse),
     Diagonal(diagonal::Policy),
+    Mandatory,
 }
 
 impl<S: Snapshot + ?Sized> Bgp<'_, S> {
@@ -28,10 +29,12 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
             Ok("1") => Guard::Star,
             Ok("shared") => Guard::Shared(shared::Reuse::Exact),
             Ok("minimal") => Guard::Shared(shared::Reuse::Minimal),
+            Ok("mandatory") => Guard::Mandatory,
             Ok("loop") => Guard::Diagonal(diagonal::Policy::Alone),
             Ok("loop-guards") => Guard::Diagonal(diagonal::Policy::Companions),
             _ => Guard::Off,
         }) {
+            Guard::Mandatory if default_start => self.mandatory_empty(pats, rows, trace.is_some()).then_some("disjoint-mandatory"),
             Guard::Diagonal(policy) if default_start => self.diagonal_empty(pats, rows, trace, *policy),
             Guard::Star if default_start && self.empty_star_component(pats) => Some("disjoint-star"),
             Guard::Shared(policy) if self.shared_empty(pats, rows, trace, *policy) => Some(match policy {
