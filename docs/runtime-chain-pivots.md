@@ -207,3 +207,110 @@ Returns and the priced chooser, retaining 9,520 attempts. Check every
 mask, pass, probe, allocation, choice and bill. Report closure bypasses,
 full and conditional denominators, losses against each fixed arm and
 the cost of the E census separately. All workloads are synthetic.
+
+## Implementation and charging
+
+The [contact matrix](../crates/triplelight-exec/src/path/sequence/chain/contacts.rs)
+owns all mask algebra. Its input is the first FIFO scans, including
+forward arrivals and returned bits. Once the closure decision is made,
+the [wave](../crates/triplelight-exec/src/path/sequence/chain/wave.rs)
+exchanges each previously sent mask P_i for the pending mask R_i in
+the same q-entry scan as V38. The old low-plane owner tag is no longer
+needed, so its cell now stores P_i. The matrix reuses its former P
+columns to hold the appropriate starting relation. It applies the
+selected pivots and installs the resulting source masks back into
+the cells. The implementation leaves the pivot columns intact while
+expanding the nonsources. It does not retain a second matrix. All
+variants keep 32-byte cells, an intrusive queue and at most 272 bytes of
+explicit local mask and slot state on the measured 64-bit host.
+
+The original source-test unit covers classification of the arrival,
+including the update of T and H by word OR. Every active attempt
+charges q source setups, q exchanges, q installations and one unit
+per queued item, even a removed seed entry. The additional alias
+work is the corresponding formula above. An active priced choice
+costs one plus each census popcount, recorded separately. A bypass
+pays the same decision, setup and restoration costs as V38 with no
+extra matrix choice. The original hash probes, initialization, arrivals,
+seed and seek charges, reductions, and transfers are also included.
+As before, an interrupted or refused attempt cannot publish a prefix.
+
+## Outcomes
+
+The [independent checker](../bench/results/runtime-accounting/chain/pivots/checks.json)
+reproduced all 15,872 tiny source orders. Of these 11,539 would
+invoke closure for groups with at least two sources. Both formulas
+recreated the complete source and frontier masks in every case.
+The [native experiment](../bench/results/runtime-accounting/chain/pivots/native.json)
+completed 9,520 of 9,520 attempts. All 895 V38 common-control
+lines were byte-identical. The two earlier panels also replayed
+byte for byte as complete independent runs on the new executable.
+
+Each policy made 1,189,466 seeks and 475,358 source tests. The
+support masks, order, activation counts, logical probes and charged
+storage matched the independent predictions. Only mask work and
+the explicit price computation differed.
+
+| Graphs | Cases | V38 work | Heads | Returns | Priced |
+|---|---:|---:|---:|---:|---:|
+| Earlier roster | 895 | 3,702,334 | 3,528,207 | 3,532,682 | 3,528,423 |
+| Saturated | 495 | 1,224,041 | 1,084,916 | 1,125,836 | 1,085,411 |
+| Heads | 495 | 654,641 | 474,596 | 418,036 | 418,531 |
+| Fork | 495 | 1,222,181 | 1,083,056 | 1,128,936 | 1,083,551 |
+| All cases | 2,380 | 6,803,197 | 6,170,775 | 6,205,490 | 6,115,916 |
+| Of which closure ran | 2,041 | 5,864,006 | 5,231,584 | 5,266,299 | 5,176,725 |
+| Of which bypassed | 339 | 939,191 | 939,191 | 939,191 | 939,191 |
+
+The chooser improved on the full matrix on every active graph and
+tied on all bypasses. It selected Heads 1,558 times and Returns 483
+times. The census ran on 14 cases, at 146 additional popcounts.
+Together with 2,041 decisions that adds 2,187 units to the unpriced
+6,113,729-unit minimum of the two fixed sparse arms.
+
+Compared with Heads the chooser improved 478 cases, lost 1,563
+and tied 339. Against Returns it improved 949, lost 1,060 and tied
+371. There were 582 losses against **both** fixed implementations.
+The largest individual losses were seven units against Heads and
+20 against Returns. The chooser won the pooled comparison thanks
+to the deliberately included extremes. On the earlier 895 cases,
+Heads beat the chooser by 216 units. An additional unit test gives
+a seven-source example with `r=5, c=3, E=10, S=1, N=0`. Both fixed
+matrix bills equal 26 and the chooser incurs six unnecessary units.
+
+The [post hoc sensitivity](../bench/results/runtime-accounting/chain/pivots/pricing.json)
+compares the 895 common graphs against ordinary V37 FIFO. The
+chooser saves 80,886 seeks but uses 141,482 more work units.
+It improves at least one metric without worsening the other on
+276 graphs. Ordinary FIFO does so on 391. If each nonseek unit
+costs one and a seek costs p, the chooser breaks even at
+`111184/40443 ≈ 2.75`, compared with about 4.90 before shrinking
+the matrix. At p=4 it wins 498 cases and loses 397. On the 90
+cyclic controls the aggregate improves in both metrics, by 15,358
+seeks and 3,508 units. Even on those controls work improves on
+only 45 and worsens on the remaining 45. No default change or
+end-to-end latency claim follows.
+
+## Reproduction
+
+The roster was committed at
+`46c5c05b2bdbdea6e4ddaa649cb3a501cd391cc5` and the worker at
+`3e215c1f8b74ef31e087dd2332b97bf040964d77`. The [raw TSV](../bench/results/runtime-accounting/chain/pivots/native.tsv.gz)
+uses V38's PaidFifo line format. The three additional schedules insert
+price work, Heads selections and Returns selections just before
+the digest. Run with cached Rust 1.100.0 dependencies and Python 3.11
+or newer.
+
+```sh
+out=$(mktemp -d)
+p=bench/results/runtime-accounting/chain/pivots
+python3 -B -m bench.vldb.chain.pivot_plan | cmp - "$p/protocol.json"
+python3 -B -m bench.vldb.chain.pivot | cmp - "$p/checks.json"
+python3 -B -m bench.vldb.chain.pivot_native input >"$out/requests"
+CHAIN_LAYER_INPUT="$out/requests" CHAIN_LAYER_OUTPUT="$out/answers" \
+  cargo +1.100.0 test --offline --locked -p triplelight-exec --lib \
+  anchored_chain_pivots -- --ignored --nocapture
+gzip -cd "$p/native.tsv.gz" | cmp - "$out/answers"
+python3 -B -m bench.vldb.chain.pivot_native replay | cmp - "$p/native.json"
+python3 -B -m bench.vldb.chain.pivot_pricing | cmp - "$p/pricing.json"
+python3 -B -m unittest bench.vldb.chain.test_pivot
+```
