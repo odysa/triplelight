@@ -1,0 +1,36 @@
+{
+  "empty": {
+    "files": {
+      "packet.json": "ee59440fb7e3398bc6d1256331f82369265036ba7daa84fb1005a2134e56e53a",
+      "rows.bin": "b28be3aec688084b49c64be7c714452092655d9510a54afa6c18b1ac7f9e9c78"
+    },
+    "prices": {
+      "ends": 33024,
+      "events": [
+        32896,
+        32896
+      ],
+      "mass": 0,
+      "old": 34564,
+      "pairs": 0,
+      "released": 1925
+    }
+  },
+  "positive": {
+    "files": {
+      "packet.json": "5efcd5ae91e08811f33dd5a31532aa02387be6ccbb8b4b34b47cdd99710876d3",
+      "rows.bin": "887e15b4dc7998af830de6b4bd1b3575463ff0cf2bb7b62ddf0f46fc55e2ee20"
+    },
+    "prices": {
+      "ends": 32766,
+      "events": [
+        32639,
+        32639
+      ],
+      "mass": 254,
+      "old": 34303,
+      "pairs": 127,
+      "released": 1921
+    }
+  }
+}
