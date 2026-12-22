@@ -9,6 +9,7 @@ publish = false
 [workspace]
 
 [features]
+frontier_trace = []
 fiber = []
 footprint = []
 clock-profile = ["footprint"]
