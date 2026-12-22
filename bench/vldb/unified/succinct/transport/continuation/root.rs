@@ -1,6 +1,7 @@
 //! Direct continuation over ordinary and projected unsigned images.
 //! Both source orders deliver increasing consecutive PS ordinals within
-//! each predicate. No sort, terminal bitmap or whole-relation prepass.
+//! each predicate. No terminal bitmap or whole-relation prepass.
+//! The optional low-layer sweep permutes the selected packet positions.
 use super::super::super::{bits::SelectMeter, SupportRanks};
 #[cfg(feature = "frontier_trace")]
 use super::{Order, WindowMode};

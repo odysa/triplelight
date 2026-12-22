@@ -263,6 +263,7 @@ fn main() -> io::Result<()> {
         "TL_SUCCINCT_LIVE",
         "TL_SUCCINCT_ROUTING",
         "TL_SUCCINCT_ENVELOPE",
+        "TL_SUCCINCT_PACKET",
     ] {
         if std::env::var_os(variable).is_some() {
             return Err(invalid(format!("unset {variable}")));

@@ -7469,7 +7469,7 @@ require separate evidence.
 
 Build the driver from the A86 source in the succinct directory,
 with the same two earlier builders as A85. Use an empty output
-directory when regenerating. The second command validates the
+directory when regenerating. The third command validates the
 committed archives.
 
 ```sh
@@ -7480,3 +7480,144 @@ python3 -B role_check.py --data "$DATA" --output "$EMPTY" \
 python3 -B role_check.py --data "$DATA"
 python3 -B -m unittest test_role_check test_report_check
 ```
+
+## A87. Read a sparse subtree in physical order
+
+A85 can buy the retained component but sometimes reconstructs
+unrelated predicates. A69 can buy a short packet yet applies
+many independent ranks as source positions diverge. This
+experiment starts with a complete consecutive group window
+admitted by A69. It changes how the low object layers inside
+each projected leaf are visited. No new stored bits are needed.
+
+```text
+A69  consecutive slice -> rank endpoints -> recurse separately
+                                            -> merge child labels
+A87  consecutive slice -> increasing selected positions per layer
+                      -> carry or sample at each gap -> stable split
+                      -> read the active terminal words
+                      -> undo decisions from low to high
+```
+
+The [wavelet matrix](https://www.sciencedirect.com/science/article/pii/S0306437914000945)
+already encodes stable binary partitions. Left-to-right
+level-wise batched queries already appear in
+[Made of Bits](https://archive.yuri.is/made-of-bits/).
+The narrower question tested here is whether a minimum-cost
+gap schedule under the exact packed directory tariff and a
+reversible decision stream can reduce the cost of partial
+object reporting. We do not claim priority for the traversal.
+
+**Routing invariant.** Suppose the current selected positions
+are strictly increasing. For each position `i`, let `a` be the
+number of ones before it, and `z` the number of zeros in the
+whole level. A selected zero maps to `i−a` and a selected one
+maps to `z+a`. Within each digit the images increase strictly.
+Write zero children forward and one children backward, then
+reverse just the latter run. The next positions are again
+increasing. Save the selected decisions in this level's input
+order and the split point. The terminal digit, if clipped, is
+available at exactly the positions inside its paired interval.
+Read each relevant final word once, leaving absent digits zero.
+Walk the levels backward. At each decision take the next label
+of the indicated child, add the corresponding bit and restore
+the parent position. Induction in reverse depth gives the
+original pointwise labels, including repeated labels. A clipped
+book converts the resulting codes before any high base is added.
+
+**Exact tariff for a layer.** This claim is restricted to the
+two prefix operations in the reader. One operation counts
+payload words forward from the previous touch. The other uses
+an absolute directory sample plus the preceding even payload
+for an unaligned two-word lane. A sample covers eight words
+and remains available through its block. Either operation must
+read the touched payload. No backward counting, deductions
+from special data values or simultaneous purchases of unrelated
+blocks are permitted in this comparison.
+
+Let `j` range over increasing distinct touched word indices.
+Let `g(j)` count the skipped words after the previous touch,
+starting at zero for the initial position, and `e(j)=j mod 2`.
+The exact minimum number of inspected 64-bit words is
+
+```text
+#touched + Σ [g(j)>0] e(j)
+         + #blocks containing a j with g(j)>e(j).
+```
+
+For a positive gap before an odd word, both operations pay
+for the immediately preceding even payload. The mandatory
+even payloads of different gaps are disjoint. Whenever a gap
+exceeds that unavoidable charge, at least one additional word
+is needed, either a skipped payload or the block's sample.
+A skipped payload is local to a single gap and a sample
+serves only its own block. The implementation carries across
+a free or mandatory gap, buying the sample at the first
+larger gap in each block. This reaches the bound online.
+The two-state offline dynamic program in `bits/packet.rs`
+checks all 65,536 subsets of 16 words spanning two blocks.
+
+**A priori admission.** A layer of length `N` inspecting `k`
+positions pays at most `8 ceil(N/64)` bytes, by comparison
+with uninterrupted forward counting, and at most `24k` bytes
+by independent ranks. At depth `d`, a consecutive initial
+slice maps to at most `2^d` intervals. Each interval of
+length `t` touches at most `floor(t/64)+2` words. Positive
+gaps occur only at interval starts and add at most two words
+each. Thus a third bound in bytes is `32·2^d+floor(k/8)`.
+A clipped final plane of length `H` costs at most
+`8 min(k,ceil(H/64))`. Packet markers, projection boards
+and cut reads keep their earlier charges.
+
+For an identical low slice this tariff never exceeds that of
+the recursive reader. Each of its nonempty large intervals
+reads every overlapping word and ranks its start, except
+that rank at zero is free. A scalar subproblem reads the
+payload and pre-rank at every selected position. Charge each
+new touched word to an old touch there. A positive gap begins
+a new old interval or a scalar route, each paying the required
+pre-rank. The terminal sweep touches a subset of the previous
+multiset of clipped words. High-level reassembly is unchanged.
+There is **no end-to-end dominance claim**. Cheaper slices
+can pay for larger future windows and can delay an A85 switch.
+
+**Accounting and controls.** For `k` labels and `b` low
+layers the reservation is `8k+8b ceil(k/64)` bytes. Two u32
+arrays carry positions, then labels. The decisions are reused
+across leaf projections and released before the next packet.
+A fixed 31-entry split array is on the stack. For `W` grant
+words of eight bytes, capped at the prior 512 KiB, the largest
+fitting `k` is
+`64 floor(W/(64+b))+max(0,W mod (64+b)−b)`.
+After decoding only `4k` bytes remain until consumption.
+A packet with low layers charges all its positions to
+`sorted` once for the stable radix permutation. `buffered`
+charges routing writes, reversal, temporary decisions,
+terminal and inverse writes, code conversion and the prior
+group assembly. These counters make additional work visible
+even when fewer immutable bytes are inspected.
+
+`TL_SUCCINCT_PACKET=held` reserves the same space and runs
+the recursive reader. `sweep` uses the new reader with the
+old admission bound. `priced` additionally takes the minimum
+of the three bounds above. Other settings preserve recursive
+decoding and the old grant. The guards from A69 remain,
+including dense low ranks, at most `2^32−1` edges and at
+most `2^31` object IDs. A71–A73 sparsification applies to
+source support only. The clipped reader still requires
+`TL_SUCCINCT_TERMINAL_GATHER`. The initial
+[failed control](../bench/vldb/unified/succinct/results/packet-a87/first-failure.txt)
+set both direct and carry to sweep, eliminating their expected
+difference. The revised test compares recursive direct and
+recursive carry explicitly, then checks held, sweep and priced
+on each identical slice. It requires a strict saving for
+carry and a distinct strict saving for sweep.
+
+A second [failed check](../bench/vldb/unified/succinct/results/packet-a87/failed-root-tests.txt)
+found three unsigned root tests requiring zero sorted positions.
+The inspected traces contained exactly 7,734, 64 and 248 stable
+radix placements. The oracle now requires precisely the loaded
+position count when the selected low layers are swept, otherwise
+zero. The older prefix comparator still requires zero sorted
+positions and rejects an explicit packet override up front.
+Use `report_compare.rs` for these experiments.

@@ -1,0 +1,27 @@
+running 12 tests
+test succinct::bands::credit::tests::admitted_windows_never_run_past_observed_credit_even_when_lower_heads_interrupt ... ok
+test succinct::bands::credit::tests::capped_arithmetic_finds_only_safe_whole_groups_on_every_axis ... ok
+test succinct::bands::credit::tests::certified_short_range_is_charged_once_on_consecutive_sparse_groups ... ok
+test succinct::bands::credit::tests::every_projection_quote_covers_the_decoder_with_mixed_group_pressure ... ok
+test succinct::bands::credit::tests::plan_reads_obey_cumulative_rank_floor_through_skew_and_interruption ... ok
+test succinct::bands::terminal::packets::composed_high_forks_restore_the_clipped_packets_within_the_quoted_read_bill ... ok
+test succinct::bands::terminal::packets::final_prefix_addresses_and_word_reuse_preserve_the_admission_bound ... FAILED
+test succinct::transport::continuation::tests::report::one_long_group_witnesses_the_boundary_overshoot ... ok
+test succinct::transport::continuation::tests::report::paid_report_keeps_group_order_across_cuts_ternary_and_shortened_leaves ... ok
+test succinct::transport::continuation::tests::report::role_witnesses_preserve_payment_points_and_signed_heads ... ok
+test succinct::transport::continuation::tests::report::signed_frontier_never_restages_a_paid_or_untouched_owner ... ok
+test succinct::transport::continuation::tests::report::singleton_marker_elision_and_exact_scratch_refusal ... ok
+
+failures:
+
+---- succinct::bands::terminal::packets::final_prefix_addresses_and_word_reuse_preserve_the_admission_bound stdout ----
+
+thread 'succinct::bands::terminal::packets::final_prefix_addresses_and_word_reuse_preserve_the_admission_bound' (1077277707) panicked at bands/terminal/packets.rs:64:5:
+assertion failed: extra > 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    succinct::bands::terminal::packets::final_prefix_addresses_and_word_reuse_preserve_the_admission_bound
+
+test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 225 filtered out; finished in 3.40s
