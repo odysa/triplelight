@@ -1,0 +1,124 @@
+{
+  "cases": {
+    "coincident": {
+      "arq": [
+        {
+          "body_sha256": "af81d66360988400c8d579b06ac1e71a49fd4f2b66ba0b9d2d6ca9ba6e749c55",
+          "index": 0,
+          "size": 12
+        }
+      ],
+      "data_sha256": "936f3b5ff94f786f6039c0309a1f44f3d84b557b055594ee11218f50d6d33523",
+      "explicit": 12,
+      "stream": [
+        "H 8 4 2 4 3 24",
+        "R 0 8",
+        "A 2 5 3 2 4 12",
+        "E 1"
+      ]
+    },
+    "cross-words": {
+      "arq": [
+        {
+          "body_sha256": "732e85dc714d954ddcac468d97046ff64b4887e4c64bb097c7e1f03182cab440",
+          "index": 0,
+          "size": 15600
+        }
+      ],
+      "data_sha256": "b505c1a8b9b739b1341f5c17913ff8f9d23befd4a9dc0cb8078f1d2c3f5a33a0",
+      "explicit": 15600,
+      "stream": [
+        "H 550 5 2 130 0 56",
+        "R 0 550",
+        "A 130 520 30 4 520 15600",
+        "E 1"
+      ]
+    },
+    "missing-anchor": {
+      "arq": [
+        {
+          "body_sha256": "2332fc919eb813e8106a2d90b42436132cbb3ae9eb5c1e59e397dac1ce57bf88",
+          "index": 0,
+          "size": 0
+        }
+      ],
+      "data_sha256": "51264d1d867c848b1fc249d7508388cc2fc79e82d9e2d38706b86a952f964733",
+      "explicit": 0,
+      "stream": [
+        "H 2 2 2 2 1 24",
+        "R 0 2",
+        "A 0 1 1 0 0 0",
+        "E 1"
+      ]
+    },
+    "missing-member": {
+      "arq": [
+        {
+          "body_sha256": "2332fc919eb813e8106a2d90b42436132cbb3ae9eb5c1e59e397dac1ce57bf88",
+          "index": 0,
+          "size": 0
+        }
+      ],
+      "data_sha256": "ab21934249b1df59c6abee4a9d84780b6d1366f4bb58ce476a6b7e5d43b1b285",
+      "explicit": 0,
+      "stream": [
+        "H 2 2 2 2 2 24",
+        "R 0 2",
+        "A 0 0 1 0 0 0",
+        "E 1"
+      ]
+    },
+    "missing-other": {
+      "arq": [
+        {
+          "body_sha256": "2332fc919eb813e8106a2d90b42436132cbb3ae9eb5c1e59e397dac1ce57bf88",
+          "index": 0,
+          "size": 0
+        }
+      ],
+      "data_sha256": "50f2f6b9d75596fe0c7b3ecc9f18a4ec79d35bcc72f0fcf388bcb6d5477afb28",
+      "explicit": 0,
+      "stream": [
+        "H 2 2 1 1 0 24",
+        "R 0 2",
+        "A 1 2 0 2 2 0",
+        "E 1"
+      ]
+    },
+    "no-seed": {
+      "arq": [
+        {
+          "body_sha256": "2332fc919eb813e8106a2d90b42436132cbb3ae9eb5c1e59e397dac1ce57bf88",
+          "index": 0,
+          "size": 0
+        }
+      ],
+      "data_sha256": "47a77d4ae34243944e7f3a1afba67610575b6177ea916fa2d4448ec177ce9dd5",
+      "explicit": 0,
+      "stream": [
+        "H 2 2 2 2 1 24",
+        "R 0 2",
+        "A 0 1 1 0 0 0",
+        "E 1"
+      ]
+    },
+    "terms": {
+      "arq": [
+        {
+          "body_sha256": "af81d66360988400c8d579b06ac1e71a49fd4f2b66ba0b9d2d6ca9ba6e749c55",
+          "index": 0,
+          "size": 12
+        }
+      ],
+      "data_sha256": "f4491f46f7999524c6a9da0748c052c331e8a4ce3ebcfb7246911b006637dd84",
+      "explicit": 12,
+      "stream": [
+        "H 10 2 2 6 1 24",
+        "R 0 10",
+        "A 3 8 2 2 6 12",
+        "E 1"
+      ]
+    }
+  },
+  "query": "SELECT * WHERE { ?x1 <u:P> ?x2 . ?x3 <u:Q> ?x4 . <u:A> <u:P> ?x2 . }"
+}

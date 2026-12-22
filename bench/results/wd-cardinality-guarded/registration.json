@@ -1,0 +1,42 @@
+{
+  "checks": {
+    "query_sha256": "f9caafb3304c4a2b41039b70b47dd4132f4f8b88ed82fc076787b6dc27f340d4",
+    "shape_sha256": "f9e8ed18bc1c439ea2515b6451d362909769588d2ac03d4db976fdfb866f2807"
+  },
+  "domain": {
+    "objects": 305877616,
+    "predicates": 8604,
+    "shared": 33580954,
+    "subjects": 92498623,
+    "triples": 1253567798
+  },
+  "format": "wd-guarded-bag-v1",
+  "graph": {
+    "dataset": "10.5281/zenodo.13741626",
+    "expected_subjects": 92498623,
+    "expected_triples": 1253567798,
+    "graph_variant": "derived-55-v1",
+    "hdt_md5": "c52900d339bd9fe7a9ee6130577ccd9b",
+    "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "index_sha256": "7379f2c2fc052512364c0bc48e45b1dbf40dd438cec478e4dcc84b10608c24ce",
+    "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+  },
+  "implementation": "fb7532de948287435c7eb50fcee3c7a3e90778ae916c249fdae8798cb0f721b8",
+  "input_sha256": "ae66aa454f98230d23f0a794319bda2afe2b82f573bcf8b20e1dcabc5cd90b57",
+  "jdk": "openjdk version \"21.0.1\" 2023-10-17",
+  "limits": {
+    "active_processors": 1,
+    "array_mib": 256,
+    "heap_mib": 768,
+    "seconds": 300
+  },
+  "pair": "a2be1bfaadebe7ea42e6d3d5fb7b30bfb1b6527bc20f76e801d76c8c43c37f66",
+  "pattern": "sPx uQy APx",
+  "separator": "bb46e084c194a9fa4b6a657d28db3e3be527082043f86272df9bdc9bb3a56f89",
+  "source": "multiple_bgps/285",
+  "triggers": [
+    "plans",
+    "timeout",
+    "work"
+  ]
+}
