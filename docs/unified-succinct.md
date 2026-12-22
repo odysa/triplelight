@@ -6079,3 +6079,47 @@ hits and successful probes. Each such hit avoids an ordinary select
 worth at least two words. Relay transfers rearrange these credits,
 so the proof goes through without a per-layer bound. The guarantee
 compares against ordinary scalar work on the same image.
+
+### Cold credit ablation
+
+Use the A77 `stream` worker and A78 `prefix` from
+`2fb1ab25da12e0ab152900b96cc41b49ce51ddab`. The receipts in
+`results/initial-a78` include all 21 source and window arms for
+each of four credit modes, with A77 multi, sparse support and
+A76 carry throughout. The checker re-derives grants by counting
+residue-zero prefix spans. It checks identical images and identical
+off-mode rows on the twelve A77 graphs, including the two real
+training graphs. The two new synthetic graphs stress a delayed
+first zero and a hot suffix. All 21,840 visits passed.
+
+| First unbound PSO nominal bytes | Off | Interior | Relay | Both |
+|---|---:|---:|---:|---:|
+| Ontology | 464 | 464 | 464 | 464 |
+| Citations | 1,000 | 1,000 | 1,000 | 1,000 |
+| Wide | 392 | 392 | 376 | 376 |
+| Bookends | 320 | 320 | 304 | 304 |
+| Hot last | 496 | 352 | 496 | 320 |
+| Lagged | 696 | 704 | 696 | 704 |
+| Suffix | 328 | 248 | 312 | 232 |
+
+In the hot-last case nine grants plus two transfers cover all
+eleven levels. At 31 answers PSO drops from 38,920 to 38,040
+bytes, below the unfolded 38,632. The combined mode beats off in 54
+of 260 dependent seeded/refund limits, ties 205 and loses one.
+The lagged first-byte regression of eight bytes realizes the
+one-miss bound. Against unfolded sparse support across the original
+223 limits, both wins 172, ties 49 and loses two. First hot-last
+SPO still costs 336 instead of 328 and complete gapped PSO still
+regresses by 16,048 bytes. The real graphs have unchanged first-row
+costs. These are structural comparisons without a latency claim.
+
+```sh
+for g in ontology citations wide gapped flat-three near bookends multiplicity \
+         hot-first hot-last hot-pair uniform lagged suffix
+do
+  python3 -B initial_check.py --graph "$g" --builder "$TMP/stream" \
+    --driver "$TMP/prefix" --data "$DATA" --output "$TMP/initial"
+done
+python3 -B initial_check.py
+python3 -B -m unittest test_initial_check
+```
