@@ -14977,3 +14977,151 @@ At 131,136 bytes the latter fits
 exactly. One byte less forces fallback.
 Each optimized direction reads 131,072
 local ranks for 491,520 edges.
+
+### Evidence
+
+The [replay](../bench/vldb/unified/adaptive/test_dense.py)
+checks 48 combinations, 11,136 queries
+checked row by row against sorted
+triples, and 22,272 timed calls. On the 28
+earlier combinations the images, raw
+sources and trace hashes match.
+Every earlier deterministic field of
+the 1,624 Combined calls matches
+revision 55 except control memory.
+The larger cursor adds 32 bytes per
+lane in the measured 64-bit build.
+In the 128-predicate mixture the
+largest queue and cursor allocation
+is now 51,200 bytes, up from 47,104.
+
+Each table entry sums logical reads
+and band scratch writes, in bytes.
+Each of the six orders contributes
+one unbound scan. The hole patterns
+use forced width 10. The other rows
+use the original anchor policy.
+All receive a 16 MiB band budget.
+
+| Input | Combined | Rectangles | Missing | Search |
+| --- | ---: | ---: | ---: | ---: |
+| [Full](../bench/vldb/unified/adaptive/evidence/dense-dense-anchors-v58.jsonl.gz) | 50,077,485 | 18,564,909 | 18,564,909 | 18,564,909 |
+| [Isolated holes](../bench/vldb/unified/adaptive/evidence/dense-pinhole-wide-v58.jsonl.gz) | 131,626,341 | 131,033,541 | 120,852,789 | 26,996,949 |
+| [Streaks](../bench/vldb/unified/adaptive/evidence/dense-streak-wide-v58.jsonl.gz) | 123,395,988 | 122,837,508 | 113,885,892 | 26,012,292 |
+| [Endpoint holes](../bench/vldb/unified/adaptive/evidence/dense-edges-wide-v58.jsonl.gz) | 131,451,243 | 121,744,923 | 102,476,187 | 27,743,067 |
+| [Stripes](../bench/vldb/unified/adaptive/evidence/dense-striped-wide-v58.jsonl.gz) | 74,155,926 | 74,155,926 | 72,955,206 | 72,955,206 |
+| [Threshold](../bench/vldb/unified/adaptive/evidence/dense-break-wide-v58.jsonl.gz) | 38,292,369 | 38,292,369 | 35,899,185 | 22,890,225 |
+| [Overflow](../bench/vldb/unified/adaptive/evidence/dense-rescue-anchors-v58.jsonl.gz) | 136,091,721 | 136,091,721 | 166,971,609 | 97,765,593 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/dense-ontology-anchors-v58.jsonl.gz) | 61,929,510 | 61,929,510 | 61,929,510 | 61,929,510 |
+| [Citations](../bench/vldb/unified/adaptive/evidence/dense-citations-anchors-v58.jsonl.gz) | 276,719,763 | 276,719,763 | 276,719,763 | 276,719,763 |
+| [Mixture](../bench/vldb/unified/adaptive/evidence/dense-mixture-anchors-v58.jsonl.gz) | 784,764,030 | 784,764,030 | 784,764,030 | 784,764,030 |
+
+Across all 288 unbound order and case
+combinations, Search reduces probes
+in 117, links in 45 and traffic in
+108 against Combined. It increases
+traffic in none of these controls.
+Sixty-six scans improve on Missing
+alone. A skipped rank lookup at zero
+bit width saves no logical bytes,
+which explains the ontology's 8,460
+fewer probes with equal traffic.
+
+On the full matrix one forward scan
+falls from 9,851,799 bytes to 3,541,911.
+This crosses the
+[original stripe cost](../bench/vldb/unified/adaptive/evidence/sweep-dense-anchors-v55.jsonl.gz)
+of 5,202,528. On the 199,945-edge
+isolated-hole case Search infers
+14,820 ranks from complete segments,
+then uses 11,652 probes for 1,184,850
+remaining ranks over the six orders.
+Forward transposes need 588 links,
+down from 599,835. At height 128,
+the threshold case skips ranks with
+15 holes, but uses direct decoding
+at 16, where 16 × 7 = 112 is exactly
+the segment length.
+
+The next table reports peak band
+capacity across six orders and the
+sum of their six timers in milliseconds
+for each mirrored pass. Both controls
+share the same larger cursor.
+
+| Input | Combined peak B | Search peak B | Combined ms | Search ms |
+| --- | ---: | ---: | ---: | ---: |
+| Full | 32,832 | 128 | 12.67 / 12.52 | 8.49 / 8.87 |
+| Isolated holes | 793,852 | 4,868 | 25.28 / 24.32 | 14.20 / 13.86 |
+| Streaks | 744,444 | 54,276 | 22.64 / 23.66 | 15.18 / 15.13 |
+| Endpoint holes | 793,392 | 5,328 | 23.83 / 20.34 | 13.78 / 14.37 |
+| Stripes | 448,768 | 349,952 | 12.75 / 12.28 | 14.14 / 13.62 |
+| Threshold | 232,324 | 32,892 | 6.91 / 6.83 | 5.52 / 5.95 |
+| Overflow | 480 | 131,136 | 47.50 / 57.88 | 49.95 / 52.67 |
+| Ontology | 57,344 | 57,344 | 18.21 / 18.21 | 18.24 / 18.22 |
+| Citations | 131,072 | 131,072 | 59.27 / 58.20 | 57.75 / 59.29 |
+| Mixture | 1,056,256 | 1,056,256 | 233.87 / 224.49 | 242.66 / 228.07 |
+
+On twelve scans Search avoids a
+fallback. The [zero-budget full case](../bench/vldb/unified/adaptive/evidence/dense-dense-zero-v58.jsonl.gz)
+uses no dynamic link storage. For
+overflow under both anchor and
+[forced width](../bench/vldb/unified/adaptive/evidence/dense-rescue-wide-v58.jsonl.gz)
+layouts, six newly admissible
+forward scans increase peak band
+space. Missing without gap search
+also raises traffic on these six.
+The aggregate traffic advantage of
+Search in that case does not establish
+a latency advantage in both passes.
+
+In the striped case the mask excludes
+seven residues out of sixteen.
+Search makes no fewer rank probes.
+The smaller transpose still walks all
+candidate targets, and both passes
+are slower. Both real training sets
+and the million-row mixture have
+unchanged traffic. The technique
+addresses a density-dependent loss
+and gives no evidence of faster
+sparse scans at larger scale.
+
+### Reproduction
+
+The source pin is
+`79e1fbb6b79f2b282c1b0e51b4077236f9d80ba1`.
+The macOS panel binary SHA-256 is
+`459d1994a63a3ef5d17041a02905bd040acd54fb74c4a22d890562d4c2d91d9b`.
+Use the receipt revision for replay,
+the source pin for new measurements
+and the registered dumps of revision
+52. Each run keeps a 15 GiB reserve.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_dense.py
+for ledger in "$d"/evidence/dense-*-v58.jsonl.gz
+do
+    python3 -B "$d/dense_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel59"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+capture_dense() {
+    local label="$1" layout="$2" budget="$3" name file
+    shift 3
+    for name in "$@"
+    do
+        file="$new/dense-$name-$label-v58.jsonl"
+        nice -n 15 python3 -B "$d/dense_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --layout "$layout" --budget "$budget"
+        python3 -B "$d/dense_panel.py" "$file" --replay
+    done
+}
+capture_dense anchors anchors 16777216 mixture ontology citations dense shared disjoint ragged overflow extreme pinhole streak edges striped rescue break
+capture_dense bands bands 16777216 ontology citations shared disjoint ragged pinhole striped
+capture_dense one one 16777216 citations dense shared ragged overflow
+capture_dense wide wide 16777216 citations dense shared ragged overflow pinhole streak edges striped rescue break
+capture_dense zero anchors 0 citations shared ragged overflow dense pinhole rescue
+capture_dense none wide 0 dense pinhole rescue
+```
