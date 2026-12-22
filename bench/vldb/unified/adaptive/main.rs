@@ -9,12 +9,12 @@ use contract::{Index, Work, ORDERS};
 fn main() {
     let rows = [[0, 0, u64::MAX], [0, 0, u64::MAX], [1, 0, 3], [1, 1, 4]];
     let pure = [[0, 0, 0], [0, 0, 7], [1, 0, u64::MAX]];
-    let proposal = adaptive::Projection::prepare(&pure).unwrap();
+    let proposal = adaptive::Projection::prepare(&pure, adaptive::Strategy::Occurrences).unwrap();
     assert_eq!(proposal.offer(1).0, [0, 7, u64::MAX]);
     let local = proposal.finish(Some(1));
     assert_eq!(local.count(ORDERS[0], &[1, 0, 2], &mut Work::default()), 1);
     // A pattern without a profitable repair must keep its exact image.
-    let [plain, priced, weighted, joint, late, unpacked] = [
+    let [plain, priced, weighted, joint, late, unpacked, minimum, maximal, held] = [
         adaptive::Strategy::Occurrences,
         adaptive::Strategy::Turned(256),
         adaptive::Strategy::Prefixes {
@@ -36,6 +36,18 @@ fn main() {
             fee: 1,
             mode: adaptive::Coalescing::Unpacked,
         },
+        adaptive::Strategy::Minimum {
+            prices: [1; 4],
+            policy: adaptive::Compression::MinBytes,
+        },
+        adaptive::Strategy::Minimum {
+            prices: [1; 4],
+            policy: adaptive::Compression::MaxRepeats,
+        },
+        adaptive::Strategy::Minimum {
+            prices: [1; 4],
+            policy: adaptive::Compression::KeepOwner,
+        },
     ]
     .map(|strategy| {
         let policy = adaptive::Policy {
@@ -53,6 +65,9 @@ fn main() {
     assert_eq!(plain, joint);
     assert_eq!(plain, late);
     assert_eq!(plain, unpacked);
+    assert_eq!(plain, minimum);
+    assert_eq!(plain, maximal);
+    assert_eq!(plain, held);
     let relation = Relation::build(&rows);
     let mut bytes = Vec::new();
     relation.write(&mut bytes).unwrap();

@@ -4,7 +4,7 @@ use super::{ends, mark, write_ends, Positions, Shape, Strategy, LIMIT};
 use crate::adaptive::{
     image::{guard, Input},
     packed::{Endpoints, Layout, SlotRanks, Synthesis},
-    Coalescing, OccurrenceOrder,
+    Coalescing, Compression, OccurrenceOrder,
 };
 use std::io;
 
@@ -16,19 +16,57 @@ fn marked(ends: &[usize]) -> bool {
     ends.windows(2).any(|w| w[1] - w[0] != ends[1])
 }
 
+/// Stable placement by the other endpoint recovers an increasing
+/// list at every peer, independently of physical identifier widths.
+fn ranked(pairs: &[[u32; 2]], target: usize, cuts: &[usize]) -> Vec<u8> {
+    let mut offsets = cuts.to_vec();
+    let mut ranks = vec![0u8; pairs.len()];
+    for e in pairs {
+        let i = &mut offsets[e[1 - target] as usize];
+        ranks[*i] = e[target] as u8;
+        *i += 1;
+    }
+    ranks
+}
+
 /// Hold the ordinary matrix decision while either alphabet may move
 /// into a shared page. Relabeling by rank preserves both partitions.
 pub(in crate::adaptive) struct Assignment {
     cuts: [Vec<usize>; 2],
     shape: Shape,
     extra: usize,
+    order: OccurrenceOrder,
+    maxima: [u8; 2],
 }
 
 impl Assignment {
-    pub(in crate::adaptive) fn fit(dims: [usize; 2], pairs: &[[u32; 2]]) -> Self {
+    pub(in crate::adaptive) fn fit(
+        dims: [usize; 2],
+        pairs: &[[u32; 2]],
+        order: OccurrenceOrder,
+    ) -> Self {
         let cuts = [0, 1].map(|j| ends(pairs, j, dims[j]));
         let (shape, extra) = Shape::fit(pairs, dims, &cuts, Strategy::Repaired);
-        Self { cuts, shape, extra }
+        // A rank projection is strictly monotone. Its three prices
+        // reuse these same two counts without retaining either list.
+        let maxima = if matches!(order, OccurrenceOrder::Minimum { .. }) {
+            [0, 1].map(|j| {
+                if dims[j] == pairs.len() || dims[j] == 1 {
+                    return 0;
+                }
+                let ends = &cuts[1 - j];
+                super::prefix::maximum(&ranked(pairs, j, ends), ends)
+            })
+        } else {
+            [0; 2]
+        };
+        Self {
+            cuts,
+            shape,
+            extra,
+            order,
+            maxima,
+        }
     }
 
     /// Total variable bytes and occurrence side, if any. The header
@@ -50,7 +88,14 @@ impl Assignment {
                 continue;
             }
             let runs = n.div_ceil(8) * usize::from(marked(&self.cuts[1 - j]));
-            let direct = packed(n, x) + gaps[1 - j] + runs;
+            let body = match self.order {
+                OccurrenceOrder::Minimum { policy, .. } if policy != Compression::KeepOwner => {
+                    let width = 64 - x.leading_zeros() as usize;
+                    super::prefix::floor(n, width, self.maxima[j]).0
+                }
+                _ => packed(n, x),
+            };
+            let direct = body + gaps[1 - j] + runs;
             if direct < best.0 {
                 best = (direct, Some(j));
             }
@@ -67,7 +112,6 @@ impl Assignment {
         self,
         labels: &[Vec<u64>; 2],
         pairs: &[[u32; 2]],
-        order: OccurrenceOrder,
     ) -> (Endpoints, Positions) {
         let n = pairs.len();
         let dims = labels.each_ref().map(Vec::len);
@@ -76,6 +120,8 @@ impl Assignment {
             cuts: ends,
             shape,
             extra,
+            order,
+            maxima,
         } = self;
         let Some(minor) = target else {
             return (
@@ -84,13 +130,7 @@ impl Assignment {
             );
         };
         let major = 1 - minor;
-        let mut offsets = ends[major].clone();
-        let mut ranks = vec![0u8; n];
-        for e in pairs {
-            let i = &mut offsets[e[major] as usize];
-            ranks[*i] = e[minor] as u8;
-            *i += 1;
-        }
+        let mut ranks = ranked(pairs, minor, &ends[major]);
         let mut marks = Vec::new();
         if marked(&ends[major]) {
             marks.resize(n.div_ceil(8), 0);
@@ -101,6 +141,20 @@ impl Assignment {
         let grid = Positions::generated(dims, major, &marks, &ranks);
         let mut coalesced = false;
         let layout = match order {
+            OccurrenceOrder::Minimum { prices, policy } => {
+                let span = labels[minor].last().unwrap() - labels[minor][0];
+                let (layout, linked) = super::prefix::cheapest(
+                    &mut ranks,
+                    &ends[major],
+                    major,
+                    prices,
+                    64 - span.leading_zeros() as usize,
+                    maxima[minor],
+                    policy == Compression::MaxRepeats,
+                );
+                coalesced = linked;
+                layout
+            }
             OccurrenceOrder::Coalesced { prices, fee, mode } => {
                 let span = labels[minor].last().unwrap() - labels[minor][0];
                 let width = 64 - span.leading_zeros() as usize;

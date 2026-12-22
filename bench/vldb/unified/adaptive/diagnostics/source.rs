@@ -1,7 +1,7 @@
 //! Dedicated file-source probe. The construction timer includes input
 //! reads. Exact verification consumes a second pass after serialization.
 use crate::{
-    adaptive::{Coalescing, Policy, Relation, Strategy},
+    adaptive::{Coalescing, Compression, Policy, Relation, Strategy},
     contract::{Index, Triple, Work, ORDERS},
     paged::{self, Archive, Plan, Query, Traffic},
 };
@@ -45,6 +45,7 @@ fn rows(mut file: impl BufRead) -> impl Iterator<Item = io::Result<Triple>> {
 /// Optional one-price or four-price prefix on the occurrence layouts.
 /// A leading c restricts the weighted optimizer to cyclic placements.
 /// A leading r, p or u adds a fifth price per byte on local arms.
+/// A leading z, x or y sets a minimum-byte policy with four prices.
 fn physical(cap: &str) -> io::Result<(&str, Strategy)> {
     let invalid = || {
         io::Error::new(
@@ -76,7 +77,14 @@ fn physical(cap: &str) -> io::Result<(&str, Strategy)> {
         Some(b'u') => Some(Coalescing::Unpacked),
         _ => None,
     };
-    let mut tokens = raw[usize::from(cyclic_only || mode.is_some())..].split('+');
+    let storage = match raw.as_bytes().first() {
+        Some(b'z') => Some(Compression::MinBytes),
+        Some(b'x') => Some(Compression::MaxRepeats),
+        Some(b'y') => Some(Compression::KeepOwner),
+        _ => None,
+    };
+    let tagged = cyclic_only || mode.is_some() || storage.is_some();
+    let mut tokens = raw[usize::from(tagged)..].split('+');
     let mut prices = [0; 4];
     for price in &mut prices {
         *price = tokens
@@ -95,6 +103,11 @@ fn physical(cap: &str) -> io::Result<(&str, Strategy)> {
             .parse()
             .map_err(|_| invalid())?;
         Strategy::Coalesced { prices, fee, mode }
+    } else if let Some(policy) = storage {
+        if policy == Compression::KeepOwner && !arm.starts_with("occurrences") {
+            return Err(invalid());
+        }
+        Strategy::Minimum { prices, policy }
     } else {
         Strategy::Prefixes {
             prices,
@@ -114,6 +127,10 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     let (turn_price, prefix_prices, cyclic_only) = match placement {
         Strategy::Coalesced { prices, fee, mode } => {
             run = format!(r#","run_fee":{fee},"run_mode":"{mode:?}""#);
+            (0, format!("{prices:?}"), false)
+        }
+        Strategy::Minimum { prices, policy } => {
+            run = format!(r#","compression":"{policy:?}""#);
             (0, format!("{prices:?}"), false)
         }
         Strategy::Turned(price) => (price, "null".to_string(), false),
@@ -349,6 +366,10 @@ mod price_tests {
             "p1+2+3+4+5+6@occurrences128",
             "r1+2+3+4+65536@occurrences128",
             "1+2+3+4+5@occurrences128",
+            "z1+2+3+4+5@occurrences128",
+            "y1+2+3+4@occurstrict128",
+            "x1+2+3+65536@occurlate128",
+            "z1+2+3@occurlate128",
         ] {
             assert!(physical(s).is_err());
         }
@@ -373,6 +394,22 @@ mod price_tests {
                 }
             )
         );
+        for (tag, policy, arm) in [
+            ("z", Compression::MinBytes, "occurstrict128"),
+            ("x", Compression::MaxRepeats, "occurlate128"),
+            ("y", Compression::KeepOwner, "occurrences128"),
+        ] {
+            assert_eq!(
+                physical(&format!("{tag}1+2+3+4@{arm}")).unwrap(),
+                (
+                    arm,
+                    Strategy::Minimum {
+                        prices: [1, 2, 3, 4],
+                        policy
+                    }
+                )
+            );
+        }
         assert_eq!(
             physical("256@occurrences128").unwrap(),
             ("occurrences128", Strategy::Turned(256))

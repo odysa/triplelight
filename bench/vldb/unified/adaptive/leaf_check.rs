@@ -94,7 +94,8 @@ pub(super) fn verify(rows: &[Triple], limit: usize) -> io::Result<(usize, Work)>
     for run in rows.chunk_by(|a, b| a[1] == b[1]) {
         for strip in run.chunks(limit) {
             for side in [None, Some(0), Some(1)] {
-                let proposal = Projection::prepare(strip).ok_or_else(mismatch)?;
+                let proposal = Projection::prepare(strip, crate::adaptive::Strategy::Occurrences)
+                    .ok_or_else(mismatch)?;
                 let mut expected = strip.to_vec();
                 if let Some(axis) = side {
                     let field = 2 * axis;
@@ -137,16 +138,16 @@ mod tests {
             }
             rows.sort_unstable();
             let mut reference = vec![];
-            Projection::prepare(&rows)
+            Projection::prepare(&rows, crate::adaptive::Strategy::Occurrences)
                 .unwrap()
                 .finish(None)
                 .write(&mut reference)
                 .unwrap();
             for price in [0, 3, 4, 256] {
                 let mut image = vec![];
-                Projection::prepare(&rows)
+                Projection::prepare(&rows, crate::adaptive::Strategy::Turned(price))
                     .unwrap()
-                    .arranged(None, crate::adaptive::OccurrenceOrder::Price(price))
+                    .finish(None)
                     .write(&mut image)
                     .unwrap();
                 assert_eq!(image.len(), reference.len());
@@ -158,7 +159,7 @@ mod tests {
 
     #[test]
     fn weighted_prefixes_change_only_the_selected_orientation() {
-        use crate::adaptive::OccurrenceOrder;
+        use crate::adaptive::Strategy;
         for flipped in [false, true] {
             let mut rows = vec![];
             for i in 0..8 {
@@ -177,17 +178,17 @@ mod tests {
             }
             let encode = |prices, cyclic_only| {
                 let mut image = vec![];
-                Projection::prepare(&rows)
-                    .unwrap()
-                    .arranged(
-                        None,
-                        OccurrenceOrder::Prefixes {
-                            prices,
-                            cyclic_only,
-                        },
-                    )
-                    .write(&mut image)
-                    .unwrap();
+                Projection::prepare(
+                    &rows,
+                    Strategy::Prefixes {
+                        prices,
+                        cyclic_only,
+                    },
+                )
+                .unwrap()
+                .finish(None)
+                .write(&mut image)
+                .unwrap();
                 check(&image, &mut rows.clone(), &mut Work::default()).unwrap();
                 image
             };

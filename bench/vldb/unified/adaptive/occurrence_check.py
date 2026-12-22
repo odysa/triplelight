@@ -6,7 +6,7 @@ import axis_check
 from panel import require
 
 
-def choice(edges,ordinary):
+def choice(edges,ordinary,body=None):
     """Independently compare both event orders against the former grammar."""
     labels=[Counter(v) for v in zip(*edges)]
     columns=[axis_check.words(sorted(c)) for c in labels]
@@ -20,7 +20,8 @@ def choice(edges,ordinary):
             continue
         major=labels[1-target]
         irregular=int(len(set(major.values()))>1)
-        candidate=len(columns[1-target])+13+8*((n*bits+63)//64)+step*irregular
+        size=8*((n*bits+63)//64) if body is None else body(edges,target,bits)
+        candidate=len(columns[1-target])+13+size+step*irregular
         if candidate<best[0]:
             best=(candidate,target)
     return best,columns,labels
@@ -58,13 +59,15 @@ def matrix(edges,labels,target):
     return result
 
 
-def inspect(raw,edges,ordinary,counts,usage,profiles=None,predicate=None,arrange=None):
+def inspect(raw,edges,ordinary,counts,usage,profiles=None,predicate=None,arrange=None,selector=None):
     """Check an entire direct part byte for byte against the source.
 
     A direct payload contains no rank planes. Recovering the fixed major
     runs and the raw opposite labels in that order specifies all edges.
     """
-    (cost,target),columns,labels=choice(edges,ordinary)
+    (cost,target),columns,labels=(selector or choice)(edges,ordinary)
+    if selector:
+        selector.record(edges,ordinary,cost,target,counts)
     if target is None:
         return None
     n=len(edges)
@@ -79,7 +82,8 @@ def inspect(raw,edges,ordinary,counts,usage,profiles=None,predicate=None,arrange
             literals=1+sum(part.events[i]!=part.events[i-1] for i in range(1,n))
             adjustment=8*((n*part.width+63)//64)-links-8*((literals*part.width+63)//64)
             require(adjustment>0,"unprofitable repeat mask")
-            cost-=adjustment
+            if selector is None or not selector.repriced:
+                cost-=adjustment
             usage["expanded_slots"]+=n
             usage["link_bytes"]+=links
         profiles.append(part)

@@ -250,7 +250,7 @@ impl Matrix {
             return None;
         }
         let (axes, grid) =
-            Assignment::fit(labels.each_ref().map(Vec::len), pairs).encode(labels, pairs, order);
+            Assignment::fit(labels.each_ref().map(Vec::len), pairs, order).encode(labels, pairs);
         Some((axes, Self::Positions(grid)))
     }
 

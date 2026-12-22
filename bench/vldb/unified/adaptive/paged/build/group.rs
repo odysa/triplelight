@@ -30,13 +30,11 @@ impl Strip {
         for &row in rows {
             entry.extend(row)
         }
-        if strategy.occurrence_order().is_some() {
-            if let Some(plan) = Projection::prepare(rows) {
-                return Self {
-                    entry,
-                    source: Source::Ranked(Box::new(plan)),
-                };
-            }
+        if let Some(plan) = Projection::prepare(rows, strategy) {
+            return Self {
+                entry,
+                source: Source::Ranked(Box::new(plan)),
+            };
         }
         let mut labels = [vec![], vec![]];
         if entry.low[1] == entry.high[1] {
@@ -65,13 +63,7 @@ impl Strip {
         strategy: Strategy,
     ) -> io::Result<()> {
         let leaf = match self.source {
-            Source::Ranked(plan) => {
-                let side = axis.map(|x| x / 2);
-                match strategy.occurrence_order() {
-                    Some(order) => plan.arranged(side, order),
-                    _ => plan.finish(side),
-                }
-            }
+            Source::Ranked(plan) => plan.finish(axis.map(|x| x / 2)),
             Source::Local { mut rows, labels } => {
                 if let Some(axis) = axis {
                     let ids = &labels[axis / 2];
@@ -242,9 +234,9 @@ pub(crate) fn deferred(
     fee: Option<usize>,
     strategy: Strategy,
 ) -> io::Result<Size> {
-    // Page admission prices the former uncoalesced RHS. Until both
-    // orientation offers include masks, forbid that combination.
-    guard(!matches!(strategy, Strategy::Coalesced { .. }))?;
+    // Only strategies repricing both owners on every projected
+    // alphabet can certify the saving offered to the page.
+    guard(!strategy.local_only())?;
     transfer(
         input,
         out,

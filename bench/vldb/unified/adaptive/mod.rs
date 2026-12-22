@@ -28,6 +28,17 @@ pub enum Coalescing {
     Unpacked,
 }
 
+/// Owner selection and order restrictions for a storage-first build.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Compression {
+    /// Minimum bytes, then best range cost at that byte count.
+    MinBytes,
+    /// Require the most repeated slots even if padding absorbs the difference.
+    MaxRepeats,
+    /// Local control retaining the former occurrence owner.
+    KeepOwner,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Strategy {
     Auto,
@@ -63,6 +74,10 @@ pub enum Strategy {
         fee: u16,
         mode: Coalescing,
     },
+    Minimum {
+        prices: [u16; 4],
+        policy: Compression,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -77,6 +92,10 @@ pub(crate) enum OccurrenceOrder {
         fee: u16,
         mode: Coalescing,
     },
+    Minimum {
+        prices: [u16; 4],
+        policy: Compression,
+    },
 }
 
 impl Strategy {
@@ -84,6 +103,7 @@ impl Strategy {
         match self {
             Self::Occurrences => Some(OccurrenceOrder::Price(0)),
             Self::Turned(price) => Some(OccurrenceOrder::Price(price)),
+            Self::Minimum { prices, policy } => Some(OccurrenceOrder::Minimum { prices, policy }),
             Self::Coalesced { prices, fee, mode } => {
                 Some(OccurrenceOrder::Coalesced { prices, fee, mode })
             }
@@ -96,6 +116,19 @@ impl Strategy {
             }),
             _ => None,
         }
+    }
+
+    /// Only these local controls can change the byte length after
+    /// the owner comparison. They cannot make a binding page offer.
+    pub(crate) fn local_only(self) -> bool {
+        matches!(
+            self,
+            Self::Coalesced { .. }
+                | Self::Minimum {
+                    policy: Compression::KeepOwner,
+                    ..
+                }
+        )
     }
 
     fn addressed(self) -> bool {

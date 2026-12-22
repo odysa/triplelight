@@ -11,19 +11,20 @@ import occurrence_check
 from panel import require
 
 
-def offers(strip,costs):
+def offers(strip,costs,selector=None):
     labels=[sorted({r[j] for r in strip}) for j in (0,2)]
     ranks=[{x:i for i,x in enumerate(ids)} for ids in labels]
     edges=[(s,o) for s,_,o in strip]
     pairs=sorted((ranks[0][s],ranks[1][o]) for s,o in edges)
     body=costs(pairs,tuple(map(len,labels)),"repaired")
-    (base,mode),_,_=occurrence_check.choice(edges,body)
+    choose=selector or occurrence_check.choice
+    (base,mode),_,_=choose(edges,body)
     fields={}
     trials={}
     for side,axis in enumerate((0,2)):
         ids=labels[side]
         projected=[(ranks[0][s],p,o) if axis==0 else (s,p,ranks[1][o]) for s,p,o in strip]
-        (size,carrier),_,_=occurrence_check.choice([(s,o) for s,_,o in projected],body)
+        (size,carrier),_,_=choose([(s,o) for s,_,o in projected],body)
         require(size<=base,"projection grew")
         fields[axis]=(ids[0],ids[-1],len(ids),base-size)
         trials[axis]=(ids,projected,carrier)
@@ -32,7 +33,8 @@ def offers(strip,costs):
 
 class Reference:
     """Retain local leaf bytes so a restored archive can be hashed exactly."""
-    def __init__(self,baseline,control,counts):
+    def __init__(self,baseline,control,counts,selector=None):
+        self.selector=selector
         self.raw=baseline
         self.control=control
         self.at=0
@@ -52,7 +54,7 @@ class Reference:
             require(lent is None,"mixed predicate placement")
             return restored,None,strip
 
-        base,mode,fields,trials=offers(strip,costs)
+        base,mode,fields,trials=offers(strip,costs,self.selector)
         require(len(restored)==32+base+1,"local shape price")
         for j,(lo,hi,d,credit) in fields.items():
             require((lo,hi)==(entry.low[j],entry.high[j]),"endpoint range")

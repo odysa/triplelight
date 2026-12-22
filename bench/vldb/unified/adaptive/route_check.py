@@ -37,7 +37,43 @@ def endpoint_fixture(shape):
 # spacing of subject IDs changes in the compact companion.
 _CLUSTERED=tuple(((x//2 if x<32 else 16+67*(x-32)%96),) for x in range(128))
 
+def packet(n,d):
+    """The last rank supplies the same high endpoint for every strip."""
+    return tuple((37*j%d,) for j in range(d) for _ in range(1+int(j<n-d)))
+
+
+def edge_case(slack):
+    """Force a maximal lost equality at the last nontrivial list."""
+    flips=slack+1
+    tail=(-3*slack-5)%32
+    rows=[(3,)]*(249-3*flips-4-tail)
+    for j in range(flips+1):
+        value=3-j%2
+        rows.extend(((value,),(j%2,value)))
+    rows.append((value,))
+    rows.extend((j%2,) for j in range(tail))
+    return tuple(rows)
+
+
+def selected_pair(name,i,v):
+    if name=="excess":
+        return i,((1<<63)+255 if v==255 else v)
+    if name=="windfall":
+        return i,(1<<62 if v==32 else v)
+    if name=="rebid":
+        return (2048 if i==127 else i),257*v
+    n,d=(129,116) if name=="boundary" else (249,218)
+    return (2047 if i==n-1 else i),(1024+v if v==d-1 else v)
+
+
 PATTERNS={
+    "rebid":packet(128,104),
+    "boundary":packet(129,116),
+    "interleave":packet(129,116),
+    "admission":packet(249,218),
+    "slack":edge_case(0),
+    "excess":tuple(((2*i+i//128+1)%256,) for i in range(256)),
+    "windfall":tuple((19*j%33,) for j in range(53) for _ in range(4+int(j<37))),
     "rounded":((2,),(0,1,2),(0,),*((3+(i*7)%25,) for i in range(25))),
     "runslots":_CLUSTERED,
     "compactids":_CLUSTERED,
@@ -60,6 +96,24 @@ PATTERNS={
 def write(out,name):
     pattern=PATTERNS[name]
     width=sum(map(len,pattern))
+    if name in ("boundary","admission","rebid","windfall","excess","interleave"):
+        # Distinct predicates keep a pair of overlapping O domains in
+        # separate strips. The one-predicate control lets POS mix them.
+        isolates=name not in ("interleave","rebid")
+        blocks=2 if isolates else 256
+        stride=4096 if name=="rebid" else 2048
+        for block in range(blocks):
+            for i,(v,) in enumerate(pattern):
+                s,o=selected_pair("boundary" if name=="interleave" else name,i,v)
+                key=o+65536*block if name=="rebid" else o
+                out.write(struct.pack("<3Q",stride*block+s,13+block*isolates,key))
+        return
+    if name=="slack":
+        for block in range(128):
+            for i,row in enumerate(edge_case(block%32)):
+                for v in row:
+                    out.write(struct.pack("<3Q",block*256+i,13,v+block*4))
+        return
     if name in ("rounded","runslots","compactids"):
         shift=0 if name=="compactids" else 40
         for block in range(32768//width):
