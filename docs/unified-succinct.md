@@ -5483,3 +5483,70 @@ report same-word hits, charged probes, successful probes, initial
 credit, whether spans were joined and how many shared controllers
 became active. `tracked_predicates` still counts reached predicates
 after activation, even if only one slot carries their streams.
+
+### A74 ordered controls and a missed-probe counterexample
+
+The [A74 ledgers](../bench/vldb/unified/succinct/results/ordinal-a74/)
+pair query source `0c5c02d82748157f15ff42c66483c5894fd77229`
+with the A73 stream builder. The original dense and compact
+source images reproduce A72's digests, answers and all nine
+baseline work traces. Each case checks 21 policies on two images.
+The initial panel contains the seven A72 fixtures, a 128-predicate
+stream with only 64 objects per predicate, and a synthetic stream
+with long gaps. These account for 7,266 ordered visits. Two
+adversaries added after reviewing that first panel bring the
+total to 8,568. The ledgers use the latest `columns` declaration
+to encode each visit without repeating its field names.
+
+Here are the complete PSO nominal reads under A72 support and
+refund, holding storage constant.
+
+| Graph | Rank | Ordinal | Probe | Combined | Seeded |
+|---|---:|---:|---:|---:|---:|
+| Ontology | 12,007,792 | 9,868,704 | 11,707,312 | 9,568,224 | 9,568,192 |
+| Citations | 55,809,464 | 55,809,464 | 55,809,464 | 55,809,464 | 55,809,464 |
+| Pure | 11,575,640 | 11,542,664 | 11,355,368 | 11,322,392 | 11,322,296 |
+| Holes | 50,515,016 | 50,486,456 | 48,997,784 | 48,969,224 | 48,969,128 |
+| Shared | 20,893,296 | 20,863,824 | 20,168,544 | 20,139,072 | 20,138,928 |
+| Burst | 26,383,296 | 26,383,296 | 26,381,488 | 26,381,488 | 26,381,488 |
+| Wide | 168,839,592 | 159,895,576 | 159,464,648 | 150,520,632 | 150,520,424 |
+
+Across A72's 138 limits on either fixed image, seeded/refund
+uses fewer bytes in 82 cases, ties in 56 and never loses to
+rank/refund. The wide first PSO hit falls from 1,296 to 480 bytes.
+Thirteen prepaid first-word probes all succeed. Ontology uses
+17 object windows in place of 58 and covers five predicates with
+one active controller. Its packet allocation peak increases
+from 127,000 to 182,264 bytes. Citations has no predicate layer
+and gains nothing from these choices.
+
+Crossing between images, compact seeded/refund versus dense
+rank/refund wins 68 times, ties 25 and loses 45. The first hit
+of pure's final fixed predicate rises from 1,440 to 1,904 bytes,
+a 32.2% penalty. Fixed scopes cannot omit the endpoint map.
+The short fixture's stream writer fully projects its objects and
+cannot fund any packets. The supplemental scatter fixture with
+eight groups of eight objects per predicate also has zero active
+windows. The targeted unit test forces the flat object encoding
+to demonstrate the cross-predicate packet mechanism independently.
+
+**Counterexample.** The supplemental late fixture has predicate
+zero on all 4,097 subjects. Predicate one is present on the first
+ten and the last subject. The first ten adjacent matches fund
+eight probes. All eight miss. Exhausting that fixed PSO scope
+increases nominal source reads from 56 to 120 bytes and total
+reads from 9,384 to 9,448. The prefix bound still holds against
+scalar/off. Dominance over cached rank is false. This panel records
+structural counters with no CPU inference. All switches remain off
+by default.
+
+```sh
+cd bench/vldb/unified/succinct
+python3 -B -m unittest test_ordinal_check.py
+python3 -B ordinal_check.py
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' --cfg 'feature="rank_trace"' \
+  --cfg 'feature="ordinal_trace"' prefix_compare.rs -o "$OUT/ordinal"
+python3 -B ordinal_check.py --data "$DATA" --builder "$OUT/stream-a73" \
+  --driver "$OUT/ordinal" --output "$OUT/a74"
+```
