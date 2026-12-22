@@ -34,6 +34,9 @@ fn layers(data: &[u8], roots: &[[u64; 2]], star: bool, mode: Propagation) -> Pro
         Delivery::Segments,
         Delivery::Compact,
         Delivery::Funded,
+        Delivery::Classes,
+        Delivery::Lanes,
+        Delivery::Cover,
     ] {
         let direct = execute(data, roots, star, mode, Some(plan));
         compare(&result, &direct);

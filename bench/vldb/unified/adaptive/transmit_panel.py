@@ -108,10 +108,17 @@ def compare(methods,layout):
             board.dominates(later,earlier)
 
 
-def replay(path):
+class Check(Trial):
+    cases=CASES
+    readers=model.ARMS
+    verify=staticmethod(verify)
+    compare=staticmethod(compare)
+
+
+def replay(path,study=Check):
     head,*rows,footer=axis_panel.records(path)
-    require((head["format"],head["portfolio"],head["plans"])==(VERSION,Trial.layouts,Trial.plans)
-            and head["data"] and set(head["data"])<=set(CASES)
+    require((head["format"],head["portfolio"],head["plans"])==(study.version,study.layouts,study.plans)
+            and head["data"] and set(head["data"])<=set(study.cases)
             and 1<=head["cap"]<=256 and len(head["prices"])==4 and
             all(0<=x<=65535 for x in head["prices"]),"schedule")
     require(footer["complete"] and all(footer[k]==head[k] for k in ("binary","boot")) and
@@ -136,16 +143,16 @@ def replay(path):
                     row["forecast"]["oracle"]==base["forecast"]["oracle"],"changed query")
             first={}
             continue
-        proof_bytes=verify(row,build,accepted,base["packet"]["positive"])
-        size=len(Trial.plans[name])
+        proof_bytes=study.verify(row,build,accepted,base["packet"]["positive"])
+        size=len(study.plans[name])
         if index<size//2:
             first[method]=row
             if index+1==size//2:
-                compare(first,name)
+                study.compare(first,name)
                 if name=="plain":
                     original=first
                 else:
-                    for arm in model.ARMS:
+                    for arm in study.readers:
                         m=task("neighbors",arm)
                         for a,b in ((first[m],original[m]),(original[m],first[m])):
                             board.dominates(a["events"],b["events"])

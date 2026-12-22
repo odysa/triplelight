@@ -37,6 +37,9 @@ fn products(bytes: &[u8], rows: &[Triple]) -> io::Result<()> {
         Delivery::Segments,
         Delivery::Compact,
         Delivery::Funded,
+        Delivery::Classes,
+        Delivery::Lanes,
+        Delivery::Cover,
     ] {
         let mut out = Default::default();
         let query = Exchange {

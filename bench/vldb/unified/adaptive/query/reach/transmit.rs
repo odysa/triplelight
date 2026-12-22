@@ -6,7 +6,7 @@ mod tests;
 use super::{insert, Frontier, Part, Relation};
 use crate::{
     adaptive::{
-        matrix::Matrix,
+        matrix::{FactorCost, Matrix, Partition},
         packed::{Axis, Endpoints, Receiver},
     },
     contract::Work,
@@ -20,6 +20,20 @@ pub(crate) enum Delivery {
     Segments,
     Compact,
     Funded,
+    Classes,
+    Lanes,
+    Cover,
+}
+
+impl Delivery {
+    fn partition(self) -> Option<Partition> {
+        match self {
+            Self::Classes => Some(Partition::Classes),
+            Self::Lanes => Some(Partition::Lanes),
+            Self::Cover => Some(Partition::Cover),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -38,6 +52,7 @@ pub(crate) struct Totals {
     pub(crate) reads: u64,
     pub(crate) writes: u64,
     pub(crate) peak: usize,
+    pub(crate) matrix: FactorCost,
 }
 
 #[derive(Default)]
@@ -59,6 +74,42 @@ struct Product<'a> {
 }
 
 impl Product<'_> {
+    /// Gather local frontier labels once per distinct endpoint.
+    /// Matrix output belongs to the source direction on the opposite axis.
+    fn project(&mut self, part: &Part, mode: Partition, w: &mut Work) -> bool {
+        let Matrix::Positions(grid) = &part.grid else {
+            return false;
+        };
+        let ids = part
+            .axes
+            .both()
+            .each_ref()
+            .map(|a| a.sweep(w).collect::<Vec<_>>());
+        let input: [Vec<u64>; 2] = std::array::from_fn(|side| {
+            ids[side]
+                .iter()
+                .map(|x| self.front[side].get(x).copied().unwrap_or(0))
+                .collect()
+        });
+        let held = 8 * ids.iter().chain(&input).map(Vec::capacity).sum::<usize>();
+        let ranks = (ids[0].len() + ids[1].len()) as u64;
+        w.buffered += 2 * ranks;
+        // One map probe and one output vector read per rank.
+        w.read_bytes += 24 * ranks;
+        let cost = &mut self.bill.matrix;
+        let masks = grid.project(input.each_ref().map(Vec::as_slice), mode, held, cost, w);
+        for (target, row) in masks.into_iter().enumerate() {
+            for (&id, arrival) in ids[target].iter().zip(row) {
+                if arrival != 0 {
+                    cost.updates += 1;
+                    w.read_bytes += 16;
+                    insert(&mut self.out[1 - target], id, arrival, w);
+                }
+            }
+        }
+        true
+    }
+
     fn flush(&mut self, side: usize, w: &mut Work) {
         let run = std::mem::take(&mut self.runs[side]);
         if run.arrivals != 0 {
@@ -137,8 +188,13 @@ impl Relation {
             out,
             plan,
         } = request;
+        let partition = plan.partition();
         let mut product = Product {
-            plan,
+            plan: if partition.is_some() {
+                Delivery::Funded
+            } else {
+                plan
+            },
             active,
             front,
             out,
@@ -169,6 +225,9 @@ impl Relation {
                     axes,
                     grid,
                 };
+                if partition.is_some_and(|mode| product.project(&part, mode, w)) {
+                    return Ok(());
+                }
                 for side in 0..2 {
                     part.advance(side, &product.front[side], &mut product.out[side], w);
                 }
