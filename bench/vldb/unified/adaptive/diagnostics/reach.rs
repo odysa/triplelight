@@ -26,6 +26,9 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
                 "segments" => Delivery::Segments,
                 "compact" => Delivery::Compact,
                 "funded" => Delivery::Funded,
+                "classes" => Delivery::Classes,
+                "lanes" => Delivery::Lanes,
+                "cover" => Delivery::Cover,
                 _ => return Err(io::ErrorKind::InvalidInput.into()),
             };
             (base, Some(plan))
@@ -325,8 +328,29 @@ fn events(stats: Totals) -> String {
         reads,
         writes,
         peak,
+        matrix,
     } = stats;
     format!(
-        r#","event_parts":{event_parts},"selected_events":{selected},"ignored_events":{ignored},"ordinary":{ordinary},"contacts":{contacts},"emitted":{emitted},"probes":{probes},"groups":{groups:?},"tables":{tables},"cached":{cached},"hits":{hits},"table_reads":{reads},"table_writes":{writes},"peak_table":{peak}"#
+        r#","event_parts":{event_parts},"selected_events":{selected},"ignored_events":{ignored},"ordinary":{ordinary},"contacts":{contacts},"emitted":{emitted},"probes":{probes},"groups":{groups:?},"tables":{tables},"cached":{cached},"hits":{hits},"table_reads":{reads},"table_writes":{writes},"peak_table":{peak},"factor_parts":{factor_parts},"factor_rows":{factor_rows:?},"factor_ranks":{factor_ranks},"factor_updates":{factor_updates},"factor_active":{factor_active},"factor_classes":{factor_classes},"factor_columns":{factor_columns},"factor_chosen":{factor_chosen},"factor_row_terms":{factor_row_terms},"factor_hybrid":{factor_hybrid},"factor_strict":{factor_strict},"factor_deposits":{factor_deposits},"factor_tests":{factor_tests},"factor_arcs":{factor_arcs},"factor_frozen":{factor_frozen},"factor_planning":{factor_planning},"factor_splits":{factor_splits},"factor_reads":{factor_reads},"factor_writes":{factor_writes},"factor_peak":{factor_peak}"#,
+        factor_parts = matrix.parts,
+        factor_rows = matrix.rows,
+        factor_ranks = matrix.ranks,
+        factor_updates = matrix.updates,
+        factor_active = matrix.active,
+        factor_classes = matrix.classes,
+        factor_columns = matrix.columns,
+        factor_chosen = matrix.chosen,
+        factor_row_terms = matrix.row_terms,
+        factor_hybrid = matrix.hybrid,
+        factor_strict = matrix.strict,
+        factor_deposits = matrix.deposits,
+        factor_tests = matrix.tests,
+        factor_arcs = matrix.arcs,
+        factor_frozen = matrix.frozen,
+        factor_planning = matrix.planning,
+        factor_splits = matrix.splits,
+        factor_reads = matrix.reads,
+        factor_writes = matrix.writes,
+        factor_peak = matrix.peak,
     )
 }

@@ -13182,3 +13182,294 @@ do
     python3 -B "$d/transmit_panel.py" "$file" --replay
 done
 ```
+
+## Revision 54. A minimum set of stars on compressed coordinates
+
+The previous transfer addressed ordered
+occurrences. Its other path still published
+pairs from small matrices. Here both
+directions of such a matrix share a
+coordinate system during a layer. The
+representation of active labels on that
+coordinate can be optimized independently
+of the bytes used to store edges.
+
+```text
+Before
+  Chosen predicate
+    ├─ events → revision 53
+    └─ ordinary → two directional neighbor expansions
+                  → one insertion per matching pair
+
+After
+  Same selected fragment and validation
+    ├─ events → same funded reader
+    ├─ slots or bands → same directional fallback
+    └─ positions → gather both frontier label vectors
+                 → compile two covers on one coordinate
+                 → project both directions
+                 → at most one insertion per target rank
+```
+
+[Minimum vertex cover for sparse matrix communication](https://www.cs.bilkent.edu.tr/~aykanat/lib/exe/fetch.php?media=siam-2018.pdf#page=14)
+assigns nonzeros to either endpoint.
+[Work on biclique partitions](https://drops.dagstuhl.de/storage/00lipics/lipics-vol338-sea2025/html/LIPIcs.SEA.2025.18/LIPIcs.SEA.2025.18.html)
+uses one-sided stars as starting solutions.
+The [Dulmage–Mendelsohn decomposition](https://arxiv.org/pdf/1606.08246#page=3)
+describes minimum covers and alternating
+reachability. [Incremental matching](https://arxiv.org/pdf/1707.06063#page=15)
+relates saturation to the absence of
+augmenting tails. We use established
+machinery. The specific experiment asks
+whether selecting stars on a *frontier*
+after grouping identical masks and lanes
+gives an economical two-way product on
+each of six existing fragment shapes.
+
+### One coordinate, two independent products
+
+For opposite rank sets X and Y, represent
+each rank by a subset P(x) or Q(y) of
+an at-most-256-element coordinate.
+The condition for an edge is
+
+```text
+x ~ y    iff    P(x) ∩ Q(y) ≠ ∅.
+```
+
+The [coordinate reader](../bench/vldb/unified/adaptive/matrix/position/product.rs)
+chooses these subsets directly from the
+validated layout.
+
+- For complete, interval, dense, circularly
+  aligned and repaired fragments, X denotes
+  subjects. P(x) is the stored or implied
+  row and Q(y) is a singleton object rank.
+  A packed dense row needs up to four
+  pieces of at most nine bytes each,
+  including both partially covered ends.
+  The existing circular reader still
+  visits the repair list when producing
+  a corrected stripe.
+- For bit planes, Y denotes owners on
+  either side. Q(y) is its run of slots.
+  P(x) is the set of slots with carrier
+  code x. Read up to eight bit planes
+  once each. Split all slots by the high
+  bit, then split each nonempty subset by
+  the next bit. After q splits along a
+  path, that set contains exactly the slots
+  with the path's q-bit prefix, by induction.
+  At full depth the subset names one rank.
+  Empty code words are absent. A single
+  carrier needs no plane. Visiting all
+  runs reads a marked boundary vector
+  once per sweep or uses equal lengths.
+
+For each direction first compile routes
+from the frontier. Sweep Q to accumulate
+terms for propagation from Y. During
+the sole P sweep, test the completed
+Y terms at each x and deposit P(x)
+into terms for propagation from X.
+A second Q sweep produces the result
+at y. Publication takes the global ID
+of the target and the lane namespace of
+the source. Directions and predicates
+remain independent. Validation can still
+inspect every arc, including arcs in
+unselected fragments. The new product
+eliminates the later expansion of a
+position matrix into neighbor pairs.
+The event path continues to count each
+selected event as a decoded pair.
+
+### Cover and certificate
+
+A rank carries a bit mask of at most
+64 roots. Drop empty masks and group
+equal nonempty masks into classes.
+Partition the active bits into columns
+with identical sets of incident classes.
+The [compiler](../bench/vldb/unified/adaptive/matrix/position/product/basis.rs)
+starts with one column and refines
+it by each distinct mask. Two bits
+stay together exactly while every mask
+seen so far agrees on their membership.
+
+A term has a label mask and a union
+of coordinate sets. The allowed stars
+are one class or one column. If a
+class is selected, deposit the positions
+of its ranks in one term carrying that
+class's full labels. Each remaining
+class deposits its positions in each
+incident column term, carrying that
+column's labels. A valid choice is exactly
+a vertex cover of the reduced incidence
+graph. For each target, OR the labels
+of every term whose union intersects
+the target's set. Each source incidence
+appears once, and intersection with a
+union witnesses an intersection with
+a contributing source. This is precisely
+the required Boolean product, including
+multiple contributing sources for a bit.
+
+The controls choose every row or every
+column. The [mixed policy](../bench/vldb/unified/adaptive/matrix/position/product/matching.rs)
+freezes the column partition, then inserts
+class rows one at a time into a matching.
+An alternating depth-first search skips
+previously forced columns. Success matches
+one more row without dropping any matched
+row. On failure, force every newly
+reached column and deselect its mate.
+Only successful searches change mates.
+
+**Permanence.** Let B be the previously
+forced columns, C the newly reached ones
+and R the failed root and mates of C.
+All of C is matched or the search would
+have succeeded. Every neighbor of R is
+in B or C. For any nonempty T within C,
+its neighbors in R include the distinct
+mates of T and at least one more row.
+Consider the first discovered member of T.
+The row that discovered it was either the
+root or the mate of a previously discovered
+column outside T. Suppose a minimum cover
+of any extension by rows omits exactly T
+from C. It includes all those neighboring
+rows. Add T and remove those rows, whose
+neighbors are now all covered, since B
+remains forced by induction. This strictly
+shrinks the cover, a contradiction.
+This proof needs fixed column signatures
+and unchanged old incidences.
+
+**Optimality.** At every prefix, the
+chosen rows and forced columns cover
+all edges. Each selected vertex charges
+a distinct matched edge and accounts for
+every matched edge. Thus no smaller
+cover exists. Every rejected row sees
+only forced columns, so no minimum cover
+selects it. The algorithm therefore
+selects every row available in any minimum
+cover. With r classes, c columns and d
+targets, a cover with t vertices costs
+
+```text
+tests    = d t
+deposits = Σ f(i) · (1 if row i selected else degree(i))
+```
+
+where f counts source ranks per class.
+The mixed policy minimizes tests, then
+deposits among minimum covers using
+these routes, since every nonempty class
+has degree at least one. In either
+direction t ≤ min(r,c). For masks
+1, 2, 3, 20 and 24 there are five
+classes and five columns. Selecting
+the first two bit columns and the
+last two classes needs four terms.
+Unrestricted rectangles, graph-specific
+coincidences between targets, runtime
+and total logical traffic lie outside
+this guarantee.
+
+### Charges and verification
+
+For m active ranks, class compilation
+uses O(m log m + rc) work before routing
+on a 64-bit machine. Each of r alternating
+searches visits at most c columns, each
+once. Deposits find a route by binary
+search on classes. Position masks have
+four words. With h carrier codes the
+number of nonempty internal radix nodes
+is the sum of ceil(h / 2^j) for j from
+one through the code width. Valid
+carrier ranks have contiguous support.
+Each plane need only be read from the
+image once per product after validation.
+
+All three policies build both partitions
+to isolate the cost of the final choice.
+The [diagnostics](../bench/vldb/unified/adaptive/diagnostics/reach.rs)
+record shape volumes in dense, complete,
+interval, planes, coupled, patched order.
+For each rank we charge a 16-byte map
+lookup, an eight-byte input and output
+access and 16 more bytes per nonzero
+output publication. Factor reads include
+the input access, one shape byte, stripe
+and plane payload reads and the following
+logical reference budget.
+
+```text
+8 · (planning + arcs) + 32 · (deposits + splits) + 40 · tests
+```
+
+Planning counts mask inspection, sorting
+comparisons by operands, refinement,
+graph construction, route setup and
+lookups. Arcs count visited search
+columns. The budget charges a whole
+term for every test. Factor writes count
+one logical initialization for each ID,
+input and output, collected nonzero
+mask, column, graph word, row selection
+byte, route and term, plus 32 bytes per
+deposit. This excludes intermediate sort
+moves, stack temporaries, map internals
+and instruction-level effects. As in
+revision 53, separately add table and
+factor writes to local reads when
+comparing logical traffic.
+
+Factor peak sums live vector capacities
+for the two gathers, the two outputs,
+both term sets and routes and temporary
+planning vectors. It excludes allocation
+overhead, reallocations in flight, stack
+frames, maps, archive and validation.
+The stack includes arrays of up to 64
+indices, eight planes and recursion on
+at most 64 columns or eight plane bits.
+The [panel](../bench/vldb/unified/adaptive/partition_panel.py)
+records process RSS separately. The
+query uses no additional persistent
+index or scratch file.
+
+The [independent check](../bench/vldb/unified/adaptive/partition_check.py)
+takes ordinary rank sets and incidences
+from the SPO dump while comparing them
+against the image. It reconstructs column
+supports by sets, then solves a unit
+flow network with hard incidence arcs.
+Reachable columns and unreachable rows
+give a minimum cover. Every minimum
+source side contains the source-reachable
+residual vertices, giving the same
+row-maximal cover. It checks active
+ranks, terms, deposits, target tests,
+strict improvements, nonempty updates,
+shape volumes, splits and logical vector
+writes. The comparison keeps every
+arrival digest, weighted result, ordered
+round and file read schedule fixed.
+
+The [matching test](../bench/vldb/unified/adaptive/matrix/position/product/matching.rs)
+compares every ordered four-by-four
+incidence matrix and every prefix with
+enumeration. [Product tests](../bench/vldb/unified/adaptive/matrix/position/product/tests.rs)
+cover both plane orientations on every
+nonempty three-by-three relation, all
+six shapes, repairs, unaligned packed
+words and bit 63. [Python checks](../bench/vldb/unified/adaptive/test_partition.py)
+enumerate 4,096 mask triples and verify
+that the ordinary 17-by-17 demand sampler
+produces a strict mixed witness.

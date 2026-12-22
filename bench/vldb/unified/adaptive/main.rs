@@ -205,6 +205,9 @@ fn main() {
         adaptive::Delivery::Segments,
         adaptive::Delivery::Compact,
         adaptive::Delivery::Funded,
+        adaptive::Delivery::Classes,
+        adaptive::Delivery::Lanes,
+        adaptive::Delivery::Cover,
     ] {
         let mut out = Default::default();
         let request = adaptive::Exchange {
