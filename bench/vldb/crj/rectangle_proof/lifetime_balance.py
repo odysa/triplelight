@@ -69,7 +69,7 @@ def _check(test, message):
         raise ArithmeticError(message)
 
 
-def replay(p, opt, *, tie=0, external=True, monotone=True, scratch=None):
+def replay(p, opt, *, tie=0, external=True, monotone=True, scratch=None, observe=None):
     """Recompute arms from paid prefixes. The optional audit log has no policy role."""
     m, n = len(p.rows), len(p.columns)
     a, b = [0]*m, [0]*n
@@ -118,6 +118,8 @@ def replay(p, opt, *, tie=0, external=True, monotone=True, scratch=None):
             choice = tie if left == right else int(left > right)
             i, j = (x, a[x]) if choice == 0 else (b[y], y)
         _check(a[i] == j and b[j] == i, "disordered partner")
+        if observe is not None:
+            observe(i, j)
         a[i] += 1
         b[j] += 1
         if choice == 0:
