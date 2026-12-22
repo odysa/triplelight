@@ -1,0 +1,17 @@
+{
+  "citations_delta": 491668,
+  "fixed_pairs": 96,
+  "most_extra_records": 43617,
+  "newest_probes": 4447728,
+  "newest_restart_probes": 1725570,
+  "newest_saves": 24,
+  "oldest_probes": 4878148,
+  "oldest_restart_probes": 2155990,
+  "oldest_saves": 24,
+  "peak_bytes": 348936,
+  "peak_capacity_bytes": 508928,
+  "peak_header_bytes": 544,
+  "skew_delta": -61248,
+  "transient_bytes": 529408,
+  "unordered_probes": 4659785
+}

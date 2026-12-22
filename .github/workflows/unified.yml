@@ -8,6 +8,7 @@ on:
       - "crates/triplelight-storage/**"
       - "docs/vldb/*role*"
       - "bench/results/role-prefix-*/**"
+      - "bench/results/role-sealed-order/**"
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-scale-01/**"
       - "bench/results/unified-orders/**"
@@ -22,6 +23,7 @@ on:
       - "crates/triplelight-storage/**"
       - "docs/vldb/*role*"
       - "bench/results/role-prefix-*/**"
+      - "bench/results/role-sealed-order/**"
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-scale-01/**"
       - "bench/results/unified-orders/**"
@@ -199,6 +201,7 @@ jobs:
           python3 -B -m docs.vldb.role_dense_horizon | cmp - "$a/dense-horizon.json"
           python3 -B -m docs.vldb.role_terminal_width "$a/sealed-width.json.gz" "$a/sides-width.json.gz" --cases "$a/sealed-cases.json.gz" | cmp - "$a/sealed-width-audit.json"
           python3 -B -m docs.vldb.role_terminal_native "$d/role-recovery-v15" "$d/role-recovery-v14" --manifest "$z" --reference-manifest "$b" | cmp - "$a/sealed-audit.json"
+          python3 -B -m docs.vldb.role_terminal_order | cmp - "$a/sealed-order.json"
       - name: Replay independently answered operation packets
         run: python3 -B -m unittest bench.vldb.unified.panels.test_positive
       - name: Audit each captured start and replay the exploratory frontiers
