@@ -1,0 +1,1201 @@
+{
+  "format": "wdbench-results-report-v1",
+  "pin": {
+    "revision": "ed33705aefcbf06dd5332fd5cf146186be2130e9",
+    "driver": "e00d7778a5c296e8d4c80a727c98a2a6b2124ff4",
+    "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+    "kernel": "7.0.0-1021-gcp",
+    "machine": "x86_64",
+    "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+    "graph": {
+      "dataset": "10.5281/zenodo.13741626",
+      "graph_variant": "derived-55-v1",
+      "source_hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+      "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+    }
+  },
+  "workers": {
+    "owned": "ec0f9b658d396821553b39a6fe3b8d964cce729a8c199d907285227147ff0d05",
+    "ids": "097d804d84075032961628bb85617362c4f1a9a9c4fe121bbb9f123320365e90",
+    "http": "a279713b766cec460db2916b311c9ad49a9146fbdfd17df57fae7f8bf3062715"
+  },
+  "inputs_sha256": {
+    "cohort/owned/mirror": "015743fc3050340c9d2c4fafaa34074bca71e6411645d343f47eaa95db25d3bd",
+    "cohort/ids/mirror": "94d68207cfb79f39d2b0abe477bb858a6379b9a226f466952e773ee56d66c493",
+    "cohort/http/mirror": "16243e4d8aa80d40309c0cfb64fe8ccaa18ab5e1fecdf8e07f2a59334ad74baf"
+  },
+  "assigned_ids": 15,
+  "completed_ids": 14,
+  "jobs": {
+    "cohort/owned/mirror": {
+      "started_ns": 1797909078709834942,
+      "ended_ns": 1797910160651349443,
+      "elapsed_ns": 1081941239717,
+      "attempts_per_s": 0.11091175342515647,
+      "completed_per_s": 0.08872940274012517,
+      "matches_per_s": 0.08872940274012517,
+      "launches": 8,
+      "starts": 8,
+      "max_lifetime_cgroup_bytes": 8076742656,
+      "worker_ends": {
+        "complete": 8
+      },
+      "arms": {
+        "base": {
+          "attempts": 60,
+          "statuses": {
+            "ok": 40,
+            "memory_limit": 20
+          },
+          "comparisons": {
+            "match": 40,
+            "incomplete": 20
+          },
+          "completed": 40,
+          "coverage": {
+            "hdt": 40,
+            "jena": 0
+          },
+          "startup_ns": {
+            "count": 4,
+            "total": 19701342660,
+            "quantiles": {
+              "p50": 4922333359,
+              "p95": 4933402150,
+              "p99": 4933402150
+            }
+          },
+          "complete_clock_ns": {
+            "p50": 1673691941,
+            "p95": 172173547591,
+            "p99": 177577853333
+          },
+          "complete_wall_ns": {
+            "p50": 1685939947,
+            "p95": 172583015924,
+            "p99": 177947130096
+          },
+          "complete_outside_clock_ns": {
+            "p50": 421085,
+            "p95": 369276763,
+            "p99": 409468333
+          },
+          "assigned_wall_ns": 889285689323,
+          "attempts_per_exchange_s": 0.06746988141198708,
+          "completed_per_exchange_s": 0.044979920941324726,
+          "matches_per_exchange_s": 0.044979920941324726,
+          "max_cgroup_peak_bytes": 8076742656,
+          "max_process_hwm_bytes": 7416442880,
+          "process_missing": 0,
+          "counters": {
+            "cpu_usec": {
+              "observed": 960682787,
+              "missing": 0
+            },
+            "read_bytes": {
+              "observed": 44003328,
+              "missing": 0
+            },
+            "write_bytes": {
+              "observed": 0,
+              "missing": 0
+            },
+            "pgmajfault": {
+              "observed": 0,
+              "missing": 0
+            },
+            "max_events": {
+              "observed": 0,
+              "missing": 0
+            },
+            "oom": {
+              "observed": 0,
+              "missing": 0
+            },
+            "oom_kill": {
+              "observed": 0,
+              "missing": 0
+            }
+          }
+        },
+        "integrated": {
+          "attempts": 60,
+          "statuses": {
+            "ok": 56,
+            "memory_limit": 4
+          },
+          "comparisons": {
+            "match": 56,
+            "incomplete": 4
+          },
+          "completed": 56,
+          "coverage": {
+            "hdt": 56,
+            "jena": 0
+          },
+          "startup_ns": {
+            "count": 4,
+            "total": 19826268036,
+            "quantiles": {
+              "p50": 4923106464,
+              "p95": 5035950696,
+              "p99": 5035950696
+            }
+          },
+          "complete_clock_ns": {
+            "p50": 499798063,
+            "p95": 3970584785,
+            "p99": 4159993799
+          },
+          "complete_wall_ns": {
+            "p50": 500022539,
+            "p95": 4347686536,
+            "p99": 4531341119
+          },
+          "complete_outside_clock_ns": {
+            "p50": 346977,
+            "p95": 377101751,
+            "p99": 409243740
+          },
+          "assigned_wall_ns": 58732798008,
+          "attempts_per_exchange_s": 1.0215757129743315,
+          "completed_per_exchange_s": 0.9534706654427094,
+          "matches_per_exchange_s": 0.9534706654427094,
+          "max_cgroup_peak_bytes": 7677534208,
+          "max_process_hwm_bytes": 7272570880,
+          "process_missing": 0,
+          "counters": {
+            "cpu_usec": {
+              "observed": 128733582,
+              "missing": 0
+            },
+            "read_bytes": {
+              "observed": 3153920,
+              "missing": 0
+            },
+            "write_bytes": {
+              "observed": 0,
+              "missing": 0
+            },
+            "pgmajfault": {
+              "observed": 0,
+              "missing": 0
+            },
+            "max_events": {
+              "observed": 0,
+              "missing": 0
+            },
+            "oom": {
+              "observed": 0,
+              "missing": 0
+            },
+            "oom_kill": {
+              "observed": 0,
+              "missing": 0
+            }
+          }
+        }
+      },
+      "cache": {},
+      "locality": {}
+    },
+    "cohort/ids/mirror": {
+      "started_ns": 1797910166768116510,
+      "ended_ns": 1797911232704249929,
+      "elapsed_ns": 1065935885701,
+      "attempts_per_s": 0.11257712739550318,
+      "completed_per_s": 0.09006170191640256,
+      "matches_per_s": 0.09006170191640256,
+      "launches": 8,
+      "starts": 8,
+      "max_lifetime_cgroup_bytes": 7977295872,
+      "worker_ends": {
+        "complete": 8
+      },
+      "arms": {
+        "base": {
+          "attempts": 60,
+          "statuses": {
+            "ok": 40,
+            "memory_limit": 20
+          },
+          "comparisons": {
+            "match": 40,
+            "incomplete": 20
+          },
+          "completed": 40,
+          "coverage": {
+            "hdt": 40,
+            "jena": 0
+          },
+          "startup_ns": {
+            "count": 4,
+            "total": 19588868101,
+            "quantiles": {
+              "p50": 4898964089,
+              "p95": 4901356361,
+              "p99": 4901356361
+            }
+          },
+          "complete_clock_ns": {
+            "p50": 1481247484,
+            "p95": 168649477150,
+            "p99": 168819997255
+          },
+          "complete_wall_ns": {
+            "p50": 1616846172,
+            "p95": 171531929494,
+            "p99": 171606209201
+          },
+          "complete_outside_clock_ns": {
+            "p50": 1194709,
+            "p95": 2786211946,
+            "p99": 2892832418
+          },
+          "assigned_wall_ns": 875261484712,
+          "attempts_per_exchange_s": 0.06855094283023623,
+          "completed_per_exchange_s": 0.04570062855349082,
+          "matches_per_exchange_s": 0.04570062855349082,
+          "max_cgroup_peak_bytes": 7977295872,
+          "max_process_hwm_bytes": 7390265344,
+          "process_missing": 0,
+          "counters": {
+            "cpu_usec": {
+              "observed": 945254360,
+              "missing": 0
+            },
+            "read_bytes": {
+              "observed": 0,
+              "missing": 0
+            },
+            "write_bytes": {
+              "observed": 0,
+              "missing": 0
+            },
+            "pgmajfault": {
+              "observed": 0,
+              "missing": 0
+            },
+            "max_events": {
+              "observed": 0,
+              "missing": 0
+            },
+            "oom": {
+              "observed": 0,
+              "missing": 0
+            },
+            "oom_kill": {
+              "observed": 0,
+              "missing": 0
+            }
+          }
+        },
+        "integrated": {
+          "attempts": 60,
+          "statuses": {
+            "ok": 56,
+            "memory_limit": 4
+          },
+          "comparisons": {
+            "match": 56,
+            "incomplete": 4
+          },
+          "completed": 56,
+          "coverage": {
+            "hdt": 56,
+            "jena": 0
+          },
+          "startup_ns": {
+            "count": 4,
+            "total": 19644903562,
+            "quantiles": {
+              "p50": 4904088023,
+              "p95": 4927127292,
+              "p99": 4927127292
+            }
+          },
+          "complete_clock_ns": {
+            "p50": 477598075,
+            "p95": 1539264931,
+            "p99": 1588580515
+          },
+          "complete_wall_ns": {
+            "p50": 477888723,
+            "p95": 4299956839,
+            "p99": 4331342499
+          },
+          "complete_outside_clock_ns": {
+            "p50": 1425829,
+            "p95": 2742761984,
+            "p99": 2772500450
+          },
+          "assigned_wall_ns": 57171676952,
+          "attempts_per_exchange_s": 1.0494707029561963,
+          "completed_per_exchange_s": 0.9795059894257832,
+          "matches_per_exchange_s": 0.9795059894257832,
+          "max_cgroup_peak_bytes": 7255379968,
+          "max_process_hwm_bytes": 7104348160,
+          "process_missing": 0,
+          "counters": {
+            "cpu_usec": {
+              "observed": 122577007,
+              "missing": 0
+            },
+            "read_bytes": {
+              "observed": 0,
+              "missing": 0
+            },
+            "write_bytes": {
+              "observed": 0,
+              "missing": 0
+            },
+            "pgmajfault": {
+              "observed": 0,
+              "missing": 0
+            },
+            "max_events": {
+              "observed": 0,
+              "missing": 0
+            },
+            "oom": {
+              "observed": 0,
+              "missing": 0
+            },
+            "oom_kill": {
+              "observed": 0,
+              "missing": 0
+            }
+          }
+        }
+      },
+      "cache": {},
+      "locality": {}
+    },
+    "cohort/http/mirror": {
+      "started_ns": 1797911239974102565,
+      "ended_ns": 1797912302988241660,
+      "elapsed_ns": 1063013848078,
+      "attempts_per_s": 0.11288658206755069,
+      "completed_per_s": 0.09030926565404056,
+      "matches_per_s": 0.09030926565404056,
+      "launches": 8,
+      "starts": 8,
+      "max_lifetime_cgroup_bytes": 7999254528,
+      "worker_ends": {
+        "complete": 8
+      },
+      "arms": {
+        "base": {
+          "attempts": 60,
+          "statuses": {
+            "ok": 40,
+            "memory_limit": 20
+          },
+          "comparisons": {
+            "match": 40,
+            "incomplete": 20
+          },
+          "completed": 40,
+          "coverage": {
+            "hdt": 40,
+            "jena": 0
+          },
+          "startup_ns": {
+            "count": 4,
+            "total": 19769848923,
+            "quantiles": {
+              "p50": 4943096067,
+              "p95": 4944665316,
+              "p99": 4944665316
+            }
+          },
+          "complete_clock_ns": {
+            "p50": 1602364426,
+            "p95": 170288416150,
+            "p99": 172568816265
+          },
+          "complete_wall_ns": {
+            "p50": 1602532530,
+            "p95": 170288609363,
+            "p99": 172568982551
+          },
+          "complete_outside_clock_ns": {
+            "p50": 142493,
+            "p95": 182821,
+            "p99": 193213
+          },
+          "assigned_wall_ns": 873749584151,
+          "attempts_per_exchange_s": 0.0686695605793054,
+          "completed_per_exchange_s": 0.04577970705287027,
+          "matches_per_exchange_s": 0.04577970705287027,
+          "max_cgroup_peak_bytes": 7999254528,
+          "max_process_hwm_bytes": 7489945600,
+          "process_missing": 0,
+          "counters": {
+            "cpu_usec": {
+              "observed": 943197810,
+              "missing": 0
+            },
+            "read_bytes": {
+              "observed": 0,
+              "missing": 0
+            },
+            "write_bytes": {
+              "observed": 0,
+              "missing": 0
+            },
+            "pgmajfault": {
+              "observed": 0,
+              "missing": 0
+            },
+            "max_events": {
+              "observed": 0,
+              "missing": 0
+            },
+            "oom": {
+              "observed": 0,
+              "missing": 0
+            },
+            "oom_kill": {
+              "observed": 0,
+              "missing": 0
+            }
+          }
+        },
+        "integrated": {
+          "attempts": 60,
+          "statuses": {
+            "ok": 56,
+            "memory_limit": 4
+          },
+          "comparisons": {
+            "match": 56,
+            "incomplete": 4
+          },
+          "completed": 56,
+          "coverage": {
+            "hdt": 56,
+            "jena": 0
+          },
+          "startup_ns": {
+            "count": 4,
+            "total": 19924555744,
+            "quantiles": {
+              "p50": 4993456068,
+              "p95": 4993947186,
+              "p99": 4993947186
+            }
+          },
+          "complete_clock_ns": {
+            "p50": 487937377,
+            "p95": 4004974374,
+            "p99": 4042706242
+          },
+          "complete_wall_ns": {
+            "p50": 488072204,
+            "p95": 4005136851,
+            "p99": 4042862759
+          },
+          "complete_outside_clock_ns": {
+            "p50": 130841,
+            "p95": 175736,
+            "p99": 186506
+          },
+          "assigned_wall_ns": 56189507577,
+          "attempts_per_exchange_s": 1.06781501720367,
+          "completed_per_exchange_s": 0.996627349390092,
+          "matches_per_exchange_s": 0.996627349390092,
+          "max_cgroup_peak_bytes": 7455072256,
+          "max_process_hwm_bytes": 7309856768,
+          "process_missing": 0,
+          "counters": {
+            "cpu_usec": {
+              "observed": 120995018,
+              "missing": 0
+            },
+            "read_bytes": {
+              "observed": 0,
+              "missing": 0
+            },
+            "write_bytes": {
+              "observed": 0,
+              "missing": 0
+            },
+            "pgmajfault": {
+              "observed": 0,
+              "missing": 0
+            },
+            "max_events": {
+              "observed": 0,
+              "missing": 0
+            },
+            "oom": {
+              "observed": 0,
+              "missing": 0
+            },
+            "oom_kill": {
+              "observed": 0,
+              "missing": 0
+            }
+          }
+        }
+      },
+      "cache": {},
+      "locality": {}
+    }
+  },
+  "policy_pairs": {
+    "cohort/0/owned": {
+      "paired": 60,
+      "statuses": {
+        "ok->ok": 40,
+        "memory_limit->ok": 16,
+        "memory_limit->memory_limit": 4
+      },
+      "complete": 40,
+      "equal": 40,
+      "mismatches": [],
+      "common_ids": 10,
+      "excluded": {
+        "c2rpqs/152": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "c2rpqs/217": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "c2rpqs/273": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "c2rpqs/6": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "paths/201": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      },
+      "base_over_integrated": 5.15332932,
+      "by_id": {
+        "c2rpqs/234": {
+          "base_ns": 53795396.0,
+          "integrated_ns": 5126172.0,
+          "ratio": 10.49426278
+        },
+        "c2rpqs/129": {
+          "base_ns": 9993987061.0,
+          "integrated_ns": 1058324829.25,
+          "ratio": 9.44321326
+        },
+        "c2rpqs/133": {
+          "base_ns": 10708348277.5,
+          "integrated_ns": 719714559.75,
+          "ratio": 14.87860449
+        },
+        "c2rpqs/125": {
+          "base_ns": 10353921152.5,
+          "integrated_ns": 997776710.5,
+          "ratio": 10.37699221
+        },
+        "c2rpqs/126": {
+          "base_ns": 1598431215.0,
+          "integrated_ns": 1446436135.75,
+          "ratio": 1.10508247
+        },
+        "c2rpqs/143": {
+          "base_ns": 174131846580.5,
+          "integrated_ns": 4006960080.25,
+          "ratio": 43.45734499
+        },
+        "c2rpqs/124": {
+          "base_ns": 490995097.25,
+          "integrated_ns": 481809175.75,
+          "ratio": 1.01906548
+        },
+        "c2rpqs/132": {
+          "base_ns": 9940259342.25,
+          "integrated_ns": 764056250.25,
+          "ratio": 13.00985279
+        },
+        "c2rpqs/127": {
+          "base_ns": 1394460426.5,
+          "integrated_ns": 1348191394.25,
+          "ratio": 1.03431934
+        },
+        "c2rpqs/123": {
+          "base_ns": 624325063.75,
+          "integrated_ns": 476238188.5,
+          "ratio": 1.31095128
+        }
+      },
+      "blocks": [
+        {
+          "index": 0,
+          "ratio": 4.91581581,
+          "single_launch": [
+            4.66216955,
+            5.57960467,
+            4.58815174,
+            5.49102143
+          ]
+        },
+        {
+          "index": 1,
+          "ratio": 5.55237672,
+          "single_launch": [
+            5.56026952,
+            5.58214256,
+            5.52320425,
+            5.54493148
+          ]
+        }
+      ],
+      "omit_one_range": [
+        4.06632188,
+        6.17017428
+      ],
+      "slower": [],
+      "faster": [
+        "c2rpqs/234",
+        "c2rpqs/129",
+        "c2rpqs/133",
+        "c2rpqs/125",
+        "c2rpqs/126",
+        "c2rpqs/143",
+        "c2rpqs/124",
+        "c2rpqs/132",
+        "c2rpqs/127",
+        "c2rpqs/123"
+      ]
+    },
+    "cohort/0/ids": {
+      "paired": 60,
+      "statuses": {
+        "ok->ok": 40,
+        "memory_limit->ok": 16,
+        "memory_limit->memory_limit": 4
+      },
+      "complete": 40,
+      "equal": 40,
+      "mismatches": [],
+      "common_ids": 10,
+      "excluded": {
+        "c2rpqs/152": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "c2rpqs/217": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "c2rpqs/273": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "c2rpqs/6": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "paths/201": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      },
+      "base_over_integrated": 6.35185066,
+      "by_id": {
+        "c2rpqs/234": {
+          "base_ns": 51877823.75,
+          "integrated_ns": 1804515.25,
+          "ratio": 28.74889738
+        },
+        "c2rpqs/129": {
+          "base_ns": 9915609551.0,
+          "integrated_ns": 1029212569.0,
+          "ratio": 9.63417068
+        },
+        "c2rpqs/133": {
+          "base_ns": 10668708009.5,
+          "integrated_ns": 695255182.25,
+          "ratio": 15.34502479
+        },
+        "c2rpqs/125": {
+          "base_ns": 10266230016.0,
+          "integrated_ns": 986724171.75,
+          "ratio": 10.40435647
+        },
+        "c2rpqs/126": {
+          "base_ns": 1441995664.0,
+          "integrated_ns": 1319581969.5,
+          "ratio": 1.09276703
+        },
+        "c2rpqs/143": {
+          "base_ns": 168547720174.25,
+          "integrated_ns": 1539054060.25,
+          "ratio": 109.51384004
+        },
+        "c2rpqs/124": {
+          "base_ns": 470466579.75,
+          "integrated_ns": 459239975.75,
+          "ratio": 1.02444605
+        },
+        "c2rpqs/132": {
+          "base_ns": 9852431377.0,
+          "integrated_ns": 734081401.25,
+          "ratio": 13.42144258
+        },
+        "c2rpqs/127": {
+          "base_ns": 1412134094.0,
+          "integrated_ns": 1313893057.25,
+          "ratio": 1.07477095
+        },
+        "c2rpqs/123": {
+          "base_ns": 640702723.0,
+          "integrated_ns": 468676228.25,
+          "ratio": 1.36704762
+        }
+      },
+      "blocks": [
+        {
+          "index": 0,
+          "ratio": 6.33423652,
+          "single_launch": [
+            6.30242154,
+            6.33607076,
+            6.33334478,
+            6.3671591
+          ]
+        },
+        {
+          "index": 1,
+          "ratio": 6.36941856,
+          "single_launch": [
+            6.36863286,
+            6.45019168,
+            6.29078034,
+            6.37134216
+          ]
+        }
+      ],
+      "omit_one_range": [
+        4.62917665,
+        7.77939756
+      ],
+      "slower": [],
+      "faster": [
+        "c2rpqs/234",
+        "c2rpqs/129",
+        "c2rpqs/133",
+        "c2rpqs/125",
+        "c2rpqs/126",
+        "c2rpqs/143",
+        "c2rpqs/124",
+        "c2rpqs/132",
+        "c2rpqs/127",
+        "c2rpqs/123"
+      ]
+    },
+    "cohort/0/http": {
+      "paired": 60,
+      "statuses": {
+        "ok->ok": 40,
+        "memory_limit->ok": 16,
+        "memory_limit->memory_limit": 4
+      },
+      "complete": 40,
+      "equal": 40,
+      "mismatches": [],
+      "common_ids": 10,
+      "excluded": {
+        "c2rpqs/152": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "c2rpqs/217": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "c2rpqs/273": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "c2rpqs/6": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "paths/201": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      },
+      "base_over_integrated": 5.4739694,
+      "by_id": {
+        "c2rpqs/234": {
+          "base_ns": 51152900.75,
+          "integrated_ns": 2857541.25,
+          "ratio": 17.90101919
+        },
+        "c2rpqs/129": {
+          "base_ns": 9839204018.5,
+          "integrated_ns": 1027546142.75,
+          "ratio": 9.57543765
+        },
+        "c2rpqs/133": {
+          "base_ns": 10592382380.5,
+          "integrated_ns": 714504024.25,
+          "ratio": 14.82480437
+        },
+        "c2rpqs/125": {
+          "base_ns": 10308777964.25,
+          "integrated_ns": 1000793246.25,
+          "ratio": 10.30060705
+        },
+        "c2rpqs/126": {
+          "base_ns": 1569454652.0,
+          "integrated_ns": 1437511085.25,
+          "ratio": 1.09178612
+        },
+        "c2rpqs/143": {
+          "base_ns": 171157164676.25,
+          "integrated_ns": 3996706898.0,
+          "ratio": 42.82454757
+        },
+        "c2rpqs/124": {
+          "base_ns": 473187276.75,
+          "integrated_ns": 462213041.5,
+          "ratio": 1.02374281
+        },
+        "c2rpqs/132": {
+          "base_ns": 9790624835.75,
+          "integrated_ns": 729318440.75,
+          "ratio": 13.42434839
+        },
+        "c2rpqs/127": {
+          "base_ns": 1408488958.5,
+          "integrated_ns": 1295268635.5,
+          "ratio": 1.08741069
+        },
+        "c2rpqs/123": {
+          "base_ns": 622269627.75,
+          "integrated_ns": 471141279.25,
+          "ratio": 1.32077076
+        }
+      },
+      "blocks": [
+        {
+          "index": 0,
+          "ratio": 5.44300691,
+          "single_launch": [
+            5.38366918,
+            5.46754383,
+            5.41907145,
+            5.50349764
+          ]
+        },
+        {
+          "index": 1,
+          "ratio": 5.50539144,
+          "single_launch": [
+            5.44939511,
+            5.57867782,
+            5.43420146,
+            5.56312371
+          ]
+        }
+      ],
+      "omit_one_range": [
+        4.35548742,
+        6.59483059
+      ],
+      "slower": [],
+      "faster": [
+        "c2rpqs/234",
+        "c2rpqs/129",
+        "c2rpqs/133",
+        "c2rpqs/125",
+        "c2rpqs/126",
+        "c2rpqs/143",
+        "c2rpqs/124",
+        "c2rpqs/132",
+        "c2rpqs/127",
+        "c2rpqs/123"
+      ]
+    }
+  },
+  "interface_pairs": {
+    "cohort/0/base/owned/ids": {
+      "paired": 60,
+      "statuses": {
+        "ok->ok": 40,
+        "memory_limit->memory_limit": 20
+      },
+      "complete": 40,
+      "equal": 40,
+      "mismatches": []
+    },
+    "cohort/0/base/owned/http": {
+      "paired": 60,
+      "statuses": {
+        "ok->ok": 40,
+        "memory_limit->memory_limit": 20
+      },
+      "complete": 40,
+      "equal": 40,
+      "mismatches": []
+    },
+    "cohort/0/base/ids/http": {
+      "paired": 60,
+      "statuses": {
+        "ok->ok": 40,
+        "memory_limit->memory_limit": 20
+      },
+      "complete": 40,
+      "equal": 40,
+      "mismatches": []
+    },
+    "cohort/0/integrated/owned/ids": {
+      "paired": 60,
+      "statuses": {
+        "ok->ok": 56,
+        "memory_limit->memory_limit": 4
+      },
+      "complete": 56,
+      "equal": 56,
+      "mismatches": []
+    },
+    "cohort/0/integrated/owned/http": {
+      "paired": 60,
+      "statuses": {
+        "ok->ok": 56,
+        "memory_limit->memory_limit": 4
+      },
+      "complete": 56,
+      "equal": 56,
+      "mismatches": []
+    },
+    "cohort/0/integrated/ids/http": {
+      "paired": 60,
+      "statuses": {
+        "ok->ok": 56,
+        "memory_limit->memory_limit": 4
+      },
+      "complete": 56,
+      "equal": 56,
+      "mismatches": []
+    }
+  },
+  "failed_checks": [],
+  "inconsistent_ids": []
+}
