@@ -245,8 +245,9 @@ fn packed_subjects_pay_for_the_exact_missing_owner_then_resume() {
     let index = build(&rows, Orientation::Rows);
     let mut w = Work::default();
     let mut cost = Cost::default();
-    let (stage, live) = Packed::charge(&index, &mut w).unwrap();
-    let packed = Packed::new(&index, live, &mut cost, &mut w).unwrap();
+    let quote = Quote::new(&index, true, &mut w).unwrap();
+    let (stage, live) = quote.slots(&index);
+    let packed = Packed::new(&index, quote, &mut cost, &mut w).unwrap();
     assert_eq!(stage * 4, live * 4 + cost.bound as usize);
     assert!(cost.peak <= cost.bound && stage * 4 < 4 * rows.len());
     let before = w.read_bytes;
@@ -258,4 +259,74 @@ fn packed_subjects_pay_for_the_exact_missing_owner_then_resume() {
     assert_eq!(cost.packed.fallback, 63);
     assert_eq!(cost.packed.anchors, 8192);
     assert!(cost.packed.reads > 0 && w.read_bytes - before == cost.packed.reads);
+}
+
+#[test]
+fn shared_x_splits_price_each_occupied_prefix_once_and_fill_numeric_bins() {
+    let mut reduced = false;
+    let mut folded = false;
+    for predicates in [1, 2, 3, 7, 19, 63, 71, 257, 541, 8604, 65536] {
+        let mut rows = Vec::new();
+        for p in 0..predicates {
+            let count = if p < 3 { 1117 } else { 1 + p % 3 };
+            for i in 0..count {
+                rows.push([(p * 23 + i * 93) % 1117, p, (p + i) % 67]);
+            }
+        }
+        rows.sort_unstable();
+        rows.dedup();
+        let mut expected = rows
+            .iter()
+            .map(|&[s, p, _]| (p as u32, s as u32))
+            .collect::<Vec<_>>();
+        expected.sort_unstable();
+        expected.dedup();
+        for pivot in [None, Some("multi")] {
+            let index = Relation::place::<u32>(
+                &rows,
+                None,
+                vec![],
+                None,
+                "off",
+                None,
+                (
+                    Shape {
+                        axis: Orientation::Rows,
+                        forest: None,
+                    },
+                    pivot,
+                ),
+            )
+            .with_source_ranks();
+            folded |= index.predicates.fold().is_some();
+            let mut reports = vec![];
+            for leaves in [false, true] {
+                let mut cost = Cost::default();
+                let mut w = Work::default();
+                let plan = Quote::new(&index, leaves, &mut w).unwrap();
+                let charge = plan.slots(&index);
+                let census = w.read_bytes;
+                assert_eq!((w.buffered, w.sorted, w.decoded), (0, 0, 0));
+                let packed = Packed::new(&index, plan, &mut cost, &mut w).unwrap();
+                let build = w.read_bytes;
+                for (i, &(p, s)) in expected.iter().enumerate().rev() {
+                    assert_eq!(
+                        packed.resolve(&index, i as u32, 53, &mut cost, &mut w),
+                        [s, p, 53]
+                    );
+                }
+                reports.push((charge, census, build, w.buffered, w.read_bytes - build));
+            }
+            let [old, new] = reports.as_slice() else {
+                unreachable!()
+            };
+            assert_eq!(new.0, old.0);
+            assert!(new.1 <= old.1);
+            reduced |= new.1 < old.1;
+            assert_eq!(old.2 - 2 * old.1, new.2 - new.1);
+            assert_eq!(old.3 + predicates, new.3);
+            assert_eq!(old.4, new.4);
+        }
+    }
+    assert!(folded && reduced);
 }

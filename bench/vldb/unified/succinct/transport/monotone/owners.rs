@@ -3,7 +3,7 @@
 //! internal predicate changes decode any owner in constant time.
 use super::{Monotone, MonotoneWork, OnceLock, Relation, Selection, Span, Work};
 mod slack;
-pub(super) use slack::Packed;
+pub(super) use slack::{Packed, Quote};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Mode {
@@ -128,7 +128,7 @@ impl Owners {
         let m = index.subjects.len();
         let mut subjects = vec![0u32; m];
         if mode == Mode::Stream {
-            let stats = Monotone::source(&index.subjects, &index.predicates, w, |row, s| {
+            let stats = Monotone::source(&index.subjects, &index.predicates, w, |_, _, row, s| {
                 subjects[row] = s
             });
             w.buffered += m as u64;
@@ -138,7 +138,7 @@ impl Owners {
         }
         Some(Self {
             subjects,
-            predicates: Predicates::build(index, w, |_| {})?,
+            predicates: Predicates::build(index, w, |p, w| index.p_rows(p, w), |_| {})?,
         })
     }
 
@@ -155,11 +155,16 @@ impl Owners {
 }
 
 impl Predicates {
-    fn intervals(index: &Relation, w: &mut Work, mut visit: impl FnMut(usize, Span)) -> Option<()> {
+    fn intervals(
+        index: &Relation,
+        w: &mut Work,
+        mut read: impl FnMut(usize, &mut Work) -> Span,
+        mut visit: impl FnMut(usize, Span),
+    ) -> Option<()> {
         let m = index.subjects.len();
         let mut end = 0;
         for i in 0..index.domain[1].len() {
-            let span = index.p_rows(i, w);
+            let span = read(i, w);
             if span.start != end
                 || span.is_empty()
                 || span.end > m
@@ -173,12 +178,17 @@ impl Predicates {
         (end == m).then_some(())
     }
 
-    fn build(index: &Relation, w: &mut Work, mut observe: impl FnMut(Span)) -> Option<Self> {
+    fn build(
+        index: &Relation,
+        w: &mut Work,
+        read: impl FnMut(usize, &mut Work) -> Span,
+        mut observe: impl FnMut(Span),
+    ) -> Option<Self> {
         let m = index.subjects.len();
         let p = index.domain[1].len();
         let mut first = vec![0u32; pages(m)];
         let mut changes = Vec::<u64>::with_capacity(masks(m, p));
-        Self::intervals(index, w, |i, span| {
+        Self::intervals(index, w, read, |i, span| {
             let end = span.end;
             first[pages(span.start)..pages(end)].fill(i as u32);
             if !span.start.is_multiple_of(64) {

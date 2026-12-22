@@ -356,6 +356,34 @@ impl Matrix {
         Some((plane, rows.start - offset, children))
     }
 
+    /// Count each terminal range with one descent through the
+    /// occupied low-bit prefixes. The leaf order does not matter.
+    pub(in super::super) fn owner_intervals(
+        &self,
+        rows: Span,
+        w: &mut Work,
+        mut visit: impl FnMut(Span),
+    ) {
+        fn count(
+            matrix: &Matrix,
+            depth: usize,
+            rows: Span,
+            w: &mut Work,
+            visit: &mut impl FnMut(Span),
+        ) {
+            if let Some((_, _, children)) = matrix.owner_step(depth, &rows, w) {
+                for span in children {
+                    if !span.is_empty() {
+                        count(matrix, depth + 1, span, w, visit);
+                    }
+                }
+            } else {
+                visit(rows);
+            }
+        }
+        count(self, 0, rows, w, &mut visit);
+    }
+
     /// Expose exactly the next stable digit and its two adjacent cuts.
     pub(in super::super) fn divide(
         &self,

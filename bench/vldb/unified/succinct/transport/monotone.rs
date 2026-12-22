@@ -3,7 +3,7 @@
 //! peak live owner, compressed siblings and optional dense leaf arena.
 use super::super::bands::{Monotone, MonotoneWork};
 use super::{scale, Order, Relation, Selection, Sink, Span, Triple, Work};
-use owners::{Cost, Mode, Owners, Packed};
+use owners::{Cost, Mode, Owners, Packed, Quote};
 use std::sync::OnceLock;
 mod owners;
 #[cfg(test)]
@@ -14,6 +14,8 @@ struct Plan {
     selection: Option<Selection>,
     mode: Mode,
     preflight: u64,
+    quote: Option<Quote>,
+    #[cfg(any(test, feature = "monotone_trace"))]
     owner_cost: (usize, usize),
     envelope: usize,
     route: Monotone,
@@ -152,9 +154,19 @@ impl Plan {
         }
         let mut route = Monotone::new(edges, rows.len(), index.domain[2].len(), cap);
         let before = w.read_bytes;
+        let mut quote = None;
         let (stage, live) = match mode {
             Mode::Direct => (0, 0),
-            Mode::Packed => Packed::charge(index, w)?,
+            Mode::Packed => {
+                static LEAVES: OnceLock<bool> = OnceLock::new();
+                let leaves = *LEAVES.get_or_init(|| {
+                    std::env::var("TL_SUCCINCT_MONOTONE_CENSUS").as_deref() == Ok("leaves")
+                });
+                let plan = Quote::new(index, leaves, w)?;
+                let slots = plan.slots(index);
+                quote = Some(plan);
+                slots
+            }
             _ => Owners::charge(index, selection.as_ref(), mode),
         };
         let preflight = w.read_bytes - before;
@@ -169,6 +181,8 @@ impl Plan {
             selection,
             mode,
             preflight,
+            quote,
+            #[cfg(any(test, feature = "monotone_trace"))]
             owner_cost: (stage, live),
             envelope,
             route,
@@ -188,9 +202,9 @@ impl Plan {
             return None;
         }
         let mut cost = Cost::default();
-        if self.mode == Mode::Packed {
+        if let Some(quote) = self.quote {
             cost.packed.preflight = self.preflight;
-            let table = Packed::new(index, self.owner_cost.1, &mut cost, w)?;
+            let table = Packed::new(index, quote, &mut cost, w)?;
             let stats = self
                 .route
                 .run(&index.bands, self.rows, w, &mut |object, owner, w| {

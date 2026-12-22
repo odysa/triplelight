@@ -157,7 +157,7 @@ impl Matrix {
         (code, i + range.start)
     }
 
-    pub(super) fn label(&self, code: usize) -> usize {
+    pub(in super::super) fn label(&self, code: usize) -> usize {
         self.fold().map_or(code, |f| f.label(code))
     }
 
