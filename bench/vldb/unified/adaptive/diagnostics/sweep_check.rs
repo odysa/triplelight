@@ -42,6 +42,7 @@ pub(super) fn verify(rows: &[Triple]) -> bool {
             .into_iter()
             .chain(SweepPlan::RUNS)
             .chain(SweepPlan::DENSE)
+            .chain(SweepPlan::WINDOWS)
         {
             let mut got = Vec::new();
             let query = Sweep {
