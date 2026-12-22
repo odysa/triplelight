@@ -327,6 +327,7 @@ pub(super) struct Occurrences {
 pub(super) struct Slot {
     pub(super) index: usize,
     pub(super) literal: u8,
+    pub(super) code: u64,
     pub(super) value: u64,
     pub(super) owner: usize,
     pub(super) fresh: bool,
@@ -345,6 +346,46 @@ impl Occurrences {
         )
     }
 
+    /// Range size and encoded literal count are sufficient to bound
+    /// a direct-address degree table before opening any event words.
+    pub(super) fn domain(&self) -> Option<(usize, usize)> {
+        (self.gaps.width <= 8).then(|| {
+            let d = self
+                .dictionary
+                .as_ref()
+                .map_or(1usize << self.gaps.width, Dictionary::len);
+            (d, self.gaps.len)
+        })
+    }
+
+    /// The validator and an optional histogram replay agree on the
+    /// ordinal of each literal. A copy reuses both code and ordinal.
+    pub(super) fn codes(
+        &self,
+        w: &mut Work,
+    ) -> impl ExactSizeIterator<Item = (u64, u8, bool)> + '_ {
+        let links = self.links.bytes();
+        w.read_bytes += links.len() as u64;
+        let mut data = self.gaps.sweep(w);
+        let (mut code, mut literal, mut byte) = (0, 0, 0);
+        (0..self.gaps.len + self.links.copies()).map(move |index| {
+            let copy = if index == 0 || links.is_empty() {
+                false
+            } else {
+                let i = index - 1;
+                if i.is_multiple_of(8) {
+                    byte = links[i / 8];
+                }
+                byte & (1 << (i % 8)) != 0
+            };
+            if !copy {
+                code = data.next().unwrap();
+                literal += u8::from(index != 0);
+            }
+            (code, literal, copy)
+        })
+    }
+
     /// The direct count and ordered-reader operators share one
     /// validation pass. Any constructed cursor remains private
     /// until every value and every boundary has passed.
@@ -355,30 +396,16 @@ impl Occurrences {
         mut accept: impl FnMut(Slot) -> io::Result<()>,
     ) -> io::Result<(u64, usize)> {
         guard(ends.len() == self.gaps.len + self.links.copies())?;
-        w.read_bytes += 8 + 2 * self.link_bytes() as u64;
-        let mut values = self.gaps.sweep(w);
+        w.read_bytes += 8 + self.link_bytes() as u64;
         let mut seen = Seen::default();
         let mut code = 0;
         let mut last = None;
-        let mut byte = 0;
-        let mut literal = 0;
         let mut owner = 0;
         let mut order = cycle::Sequence::default();
         let (mut lo, mut hi) = (u64::MAX, 0);
-        for (index, end) in ends.enumerate() {
-            let copy = if index == 0 || self.link_bytes() == 0 {
-                false
-            } else {
-                let i = index - 1;
-                if i.is_multiple_of(8) {
-                    byte = self.links.bytes()[i / 8];
-                }
-                byte & (1 << (i % 8)) != 0
-            };
+        for (index, (end, (x, literal, copy))) in ends.zip(self.codes(w)).enumerate() {
             if !copy {
-                let x = values.next().unwrap();
                 guard(self.link_bytes() == 0 || last.is_none() || code != x)?;
-                literal += u8::from(index != 0);
                 code = x;
                 if let Some(dict) = &self.dictionary {
                     seen.mark(x, dict.len())?;
@@ -390,6 +417,7 @@ impl Occurrences {
             accept(Slot {
                 index,
                 literal,
+                code,
                 value,
                 owner,
                 fresh,
@@ -407,7 +435,7 @@ impl Occurrences {
         }
         Ok((self.base(lo, hi)?, owner))
     }
-    fn displacement(&self, code: u64, w: &mut Work) -> u64 {
+    pub(super) fn displacement(&self, code: u64, w: &mut Work) -> u64 {
         if let Some(dict) = &self.dictionary {
             w.read_bytes += 8;
             dict.offset(code as usize)

@@ -82,12 +82,13 @@ class Node:
 
 
 class Tree:
-    def __init__(self):
+    def __init__(self,profile=None):
+        self.profile=profile
         self.leaves=[]
         self.profiles=()
 
     def capture(self,profiles):
-        self.profiles=profiles
+        self.profiles=tuple(map(self.profile,profiles)) if self.profile else profiles
 
     def observe(self,rows,entry,group,axis,count):
         self.leaves.append(Node(rows,entry.low,entry.high,entry.length,
@@ -113,7 +114,7 @@ class Tree:
             bound=2+2*k*depth[0]
             heads=2+2*(depth[0]+1)+128*sum(d+1 for d in depth[1:])
             axis=128*k*(depth[1]+1)
-            usage=natural_check.bill() if natural else None
+            usage=natural() if callable(natural) else natural_check.bill() if natural else None
             prices={m:estimate(root,legs,m,usage if m=="infer" else None) for m in MODES}
             result=dict(bound=bound,heads=heads,labels=axis,depth=depth,by_mode=prices)
             if natural:

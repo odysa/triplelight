@@ -1,6 +1,8 @@
 //! Read the two endpoint encodings as one unit. Ordinary labels
 //! leave the matrix to its usual reader. Occurrences can instead
 //! produce ordered margins using only their peer's run boundaries.
+mod group;
+pub(crate) use group::Grouping;
 mod merge;
 mod select;
 use super::{
@@ -15,6 +17,8 @@ use std::io;
 
 #[derive(Default)]
 pub(crate) struct Natural {
+    pub(crate) grouping: Grouping,
+    pub(crate) tables: group::Tables,
     pub(crate) local: super::axis::Local,
     pub(crate) parts: u64,
     pub(crate) events: u64,
@@ -86,15 +90,15 @@ impl Bound {
         let carrier = selected[1 - major];
         let mut labels = owner.map(|_| peer.sweep(work));
         let mut mass = 0;
-        let mut merge = Merge::default();
+        let mut collector = carrier.map(|i| (i, group::Collector::new(&values, n, stats.grouping)));
         let mut packed = Work::default();
         let before = stats.cache_reads;
         let (base, owners) = values.validated(ends, &mut packed, |slot| {
             if slot.fresh {
                 stats.runs += 1;
-                if carrier.is_some() {
-                    merge.start(&slot, n);
-                }
+            }
+            if let Some((_, builder)) = &mut collector {
+                builder.accept(&slot, n)?;
             }
             mass += 1;
             if slot.end {
@@ -112,9 +116,9 @@ impl Bound {
         stats.lists += peer.len() as u64;
         stats.peer_rows += n as u64 * u64::from(owner.is_some());
         stats.ignored += n as u64 * u64::from(owner.is_none() && carrier.is_none());
-        if let Some(k) = carrier {
+        if let Some((k, collector)) = collector {
             stats.target_rows += n as u64;
-            peak += merge.finish(&values, base, &mut out[k], &mut packed, stats)?;
+            peak += collector.finish(&values, base, &mut out[k], &mut packed, stats)?;
         }
         stats.packed_reads += packed.read_bytes;
         work.read_bytes += packed.read_bytes + (stats.cache_reads - before);

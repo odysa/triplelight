@@ -12,6 +12,10 @@ import axis_check
 import axis_panel
 import degree_check
 import natural_check
+import histogram_check as histogram
+import floor_check
+import private_check
+import route_check
 import disk_panel as disk
 import page_check
 import panel
@@ -29,13 +33,46 @@ NATURAL="tl-degree-join-6"
 COMPARE=("rows","infer","natural")
 LAYOUTS=("auto","pooled","strict")
 RUNS=natural_check.RUNS
-PROBES=("gap","diagonal","rectangle",*RUNS)
+PROBES=("gap","diagonal","rectangle",*RUNS,*histogram.PROBES)
+
+GROUPED="tl-degree-join-7"
+ARCHIVES={"b":(private_check,"PrivateBoth",axis_panel.RUN_ARMS),
+          "z":(floor_check,"MinBytes",axis_panel.FLOOR_ARMS)}
+PREVIOUS={VERSION:list(LAYOUTS),POSITION:axis_panel.MAP,REPAIR:axis_panel.PATCH,
+          DIRECT:axis_panel.OWN,JOINT:axis_panel.PAIRED,NATURAL:axis_panel.PAIRED}
+
+
+def choices(args):
+    if args.aggregate:
+        _,name,arms=ARCHIVES[args.aggregate]
+        return dict(format=GROUPED,arms=arms,modes=histogram.MODES,compression=name,
+                    pricing=args.prices,aggregate=args.aggregate)
+    version=next((v for v,yes in ((NATURAL,args.natural),(JOINT,args.joint),
+                                 (DIRECT,args.occurrences),(REPAIR,args.repaired),
+                                 (POSITION,args.positions)) if yes),VERSION)
+    return dict(format=version,arms=PREVIOUS[version],
+                modes=COMPARE if args.natural else degree_check.MODES)
+
+
+def controls(header):
+    version=header["format"]
+    if version==GROUPED:
+        _,name,arms=ARCHIVES[header["aggregate"]]
+        valid=header["compression"]==name and len(header["pricing"])==4
+        require(valid and all(0<=x<65536 for x in header["pricing"]),"archive pricing")
+        modes=histogram.MODES
+    else:
+        arms=PREVIOUS[version]
+        modes=COMPARE if version==NATURAL else degree_check.MODES
+    require(header["arms"]==arms and tuple(header["modes"])==modes,"panel")
 
 
 def fixture(path,kind):
     with path.open("xb") as out:
         if kind in RUNS:
             natural_check.write_runs(out,kind)
+        elif kind in histogram.PROBES:
+            histogram.write(out,kind)
         elif kind=="rectangle":
             for i in range(16_384):
                 for j in range(4):
@@ -80,12 +117,12 @@ def measure(args):
         files=[*ROOT.rglob("*.rs"),*ROOT.glob("*.py"),
                *(ROOT.parent/(f+".rs") for f in ["contract","operations","permutations"])]
         k=args.cap
-        head=dict(format=NATURAL if args.natural else JOINT if args.joint else DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else VERSION,binary=disk.sha(exe),cap=k,data=meta,
+        head=dict(**choices(args),binary=disk.sha(exe),cap=k,data=meta,
                   boot=panel.boot(),os=platform.system(),kernel=platform.release(),machine=platform.machine(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
                   code={str(p.relative_to(ROOT.parent)):disk.sha(p) for p in sorted(files)},
-                  arms=axis_panel.PAIRED if args.joint or args.natural else axis_panel.OWN if args.occurrences else axis_panel.PATCH if args.repaired else axis_panel.MAP if args.positions else LAYOUTS,modes=COMPARE if args.natural else degree_check.MODES,deadline=args.deadline,reserve_gib=args.reserve_gib)
+                  deadline=args.deadline,reserve_gib=args.reserve_gib)
         save(head)
         image,spill,trace=(tmp/name for name in ("image","spill","queries"))
         for case,arm,task in packet(head):
@@ -97,24 +134,35 @@ def measure(args):
                 if task=="build":
                     print(case,k,arm,flush=True)
                     trace.write_bytes(b"".join(struct.pack("<3Q",*q["predicates"],q["bits"]) for q in truth))
-                    row.update(attempt(raw,"stream",f"{arm}{k}",spill,image))
+                    policy=""
+                    if args.aggregate and arm!="repaired":
+                        policy=args.aggregate+"+".join(map(str,args.prices))+"@"
+                    row.update(attempt(raw,"stream",f"{policy}{arm}{k}",spill,image))
                     require(row["status"]==0,"build failed")
                     _,limit=axis_panel.context(arm)
                     row.update(image_sha256=disk.sha(image),length=image.stat().st_size,
                                scratch_length=spill.stat().st_size)
                     if not limit:
                         row["baseline"]=page_check.validate(raw,image,n,k,mode="auto")
-                    tree=degree_check.Tree()
+                    forecast=histogram.bill if args.aggregate else args.natural
+                    tree=degree_check.Tree(histogram.profile if args.aggregate else None)
                     if arm in position.ALL:
                         if arm==position.DIRECT:
                             reference=[]
-                        paired=(args.joint or args.natural) and (arm==position.DIRECT or arm in position.JOINT)
+                        paired=((args.joint or args.natural or args.aggregate=="z") and
+                                (arm==position.DIRECT or arm in position.JOINT))
+                        options={}
+                        if args.aggregate and arm!="repaired":
+                            module,name,_=ARCHIVES[args.aggregate]
+                            walk=module.Forecast([],args.prices,name)
+                            options=dict(arrange=walk.arrange,selector=walk.selector)
                         row["audit"],_,row["positions"]=position.audit(
-                            raw,image,n,k,arm,[],tree.observe,reference if paired else None,tree.capture if args.natural else None)
+                            raw,image,n,k,arm,[],tree.observe,reference if paired else None,
+                            capture=tree.capture if forecast else None,**options)
                     else:
                         row["audit"],_=axis_check.audit(image,n,k,limit,[],arm in axis_panel.FEES,
                                                         axis_panel.FEES.get(arm),tree.observe)
-                    row["plans"]=list(tree.forecast(truth,k,args.natural))
+                    row["plans"]=list(tree.forecast(truth,k,forecast))
                 else:
                     row.update(attempt(image,"degree_"+task,k,trace))
                     if task==head["modes"][-1]:
@@ -133,7 +181,7 @@ def measure(args):
 
 def check(event,index,truth,mode,plan):
     require(event["sample"]==index and all(event[k]==v for k,v in truth.items()),"answer")
-    for field,expected in plan["by_mode"]["infer" if mode=="natural" else mode].items():
+    for field,expected in plan["by_mode"]["infer" if mode in histogram.PLANS else mode].items():
         require(event[field]==expected,f"{mode} sample {index} {field} got {event[field]} expected {expected}")
     require(event["bytes"]==event["images"]+event["directory"] and
             event["reads"]>=event["seeks"]>0 and event["axis_rejected"]==0,"meter")
@@ -159,10 +207,10 @@ def compare(modes):
 
 
 def replay(path):
-    head,*rows,footer=map(json.loads,Path(path).read_text().splitlines())
-    arms={VERSION:list(LAYOUTS),POSITION:axis_panel.MAP,REPAIR:axis_panel.PATCH,DIRECT:axis_panel.OWN,JOINT:axis_panel.PAIRED,NATURAL:axis_panel.PAIRED}
-    require(footer["complete"] and head["arms"]==arms[head["format"]] and
-            tuple(head["modes"])==(COMPARE if head["format"]==NATURAL else degree_check.MODES),"panel")
+    head,*rows,footer=axis_panel.records(path)
+    controls(head)
+    grouped=head["format"]==GROUPED
+    require(footer["complete"],"incomplete capture")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and
             all(head[k]==footer[k] for k in ("boot","binary")),"identity")
     for row,expected in zip(rows,packet(head),strict=True):
@@ -188,12 +236,14 @@ def replay(path):
             check(e,i,q,task,plan)
             if arm==position.DIRECT:
                 occurrence.verify(e)
-                if task!="natural":
+                if task not in histogram.PLANS and not grouped:
                     occurrence.compare(e,baseline[task][i])
                 else:
                     ref=baseline[task][i]
                     require(e["bytes"]<=ref["bytes"] and e["seeks"]==ref["seeks"],"physical traffic")
-            if task=="natural":
+            if grouped and task in histogram.PLANS:
+                histogram.compare(task,e,plan["natural"][task],modes,i)
+            elif task=="natural":
                 natural_check.compare(e,modes["infer"][i],plan["natural"])
             if arm in position.JOINT:
                 occurrence.verify(e)
@@ -206,7 +256,7 @@ def replay(path):
             baseline[task]=samples
         if task==head["modes"][-1]:
             require(row["image_sha256"]==build["image_sha256"],"mutated file")
-            if head["format"]==NATURAL:
+            if head["format"] in (NATURAL,GROUPED):
                 for new,old in zip(modes["natural"],modes["rows"],strict=True):
                     require(new["bytes"]<=old["bytes"],"added file bytes")
             else:
@@ -218,8 +268,12 @@ def replay(path):
             result[key]=sum(e[key] for e in samples)
         for key in ("peak_pairs","peak_slots","peak_queue_bytes","peak_heads","peak_axis_bytes","materialized"):
             result[key]=max(e[key] for e in samples)
-        if head["format"]==NATURAL:
-            for key in (*natural_check.FIELDS,"generated_slots","rank_reads"):
+        if head["format"] in (NATURAL,GROUPED):
+            fields=(*natural_check.FIELDS,"generated_slots","rank_reads")
+            if grouped:
+                fields=(*histogram.FIELDS,*private_check.LOCAL,"generated_slots","generated_literals",
+                        "rank_reads","expanded_slots","representatives","reorder_slots","reads")
+            for key in fields:
                 result[key]=sum(e[key] for e in samples)
             for key in ("peak_run_bytes","peak_rank_bytes"):
                 result[key]=max(e[key] for e in samples)
@@ -232,7 +286,9 @@ def main():
     parser.add_argument("--replay",action="store_true")
     parser.add_argument("--input",type=Path)
     parser.add_argument("--binary",type=Path)
-    parser.add_argument("--cases",nargs="+",choices=(*axis_panel.CASES,*PROBES,*position.SHAPED),default=list(PROBES[:3]))
+    parser.add_argument("--cases",nargs="+",choices=(
+        *axis_panel.CASES,*PROBES,*position.SHAPED,*route_check.PATTERNS,*private_check.PATTERNS),
+        default=list(PROBES[:3]))
     parser.add_argument("--cap",type=int,default=128)
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument("--positions",action="store_true")
@@ -240,13 +296,20 @@ def main():
     mode.add_argument("--occurrences",action="store_true")
     mode.add_argument("--joint",action="store_true")
     mode.add_argument("--natural",action="store_true")
+    mode.add_argument("--aggregate",choices=tuple(ARCHIVES),help="b private or z projected")
+    parser.add_argument("--prices",nargs=4,type=int)
     parser.add_argument("--deadline",type=int,default=120)
     parser.add_argument("--reserve-gib",type=int,default=15)
     args=parser.parse_args()
     if not args.replay:
         require(args.input and args.binary and args.cap>0 and
                 len(args.cases)==len(set(args.cases)),"binary, input, positive cap, unique cases")
-        require(not (args.positions or args.repaired or args.occurrences or args.joint or args.natural) or args.cap<=256,"position audit limit")
+        require(not (args.positions or args.repaired or args.occurrences or args.joint or args.natural or args.aggregate) or args.cap<=256,"position audit limit")
+        if args.aggregate:
+            args.prices=args.prices or [1,1,1,1]
+            require(all(0<=x<65536 for x in args.prices),"price outside u16")
+        else:
+            require(not args.prices,"prices require --aggregate")
         measure(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))
 

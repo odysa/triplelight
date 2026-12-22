@@ -101,6 +101,8 @@ impl Answer {
             cache_reads,
             peak_bytes,
             local,
+            tables,
+            grouping,
         } = natural;
         assert_eq!(
             (stats.rows, stats.common, stats.joined),
@@ -109,8 +111,21 @@ impl Answer {
         let count = digest.count;
         let hash = finish(digest);
         format!(
-            r#""rows":{rows:?},"joined":{joined},"common":{common},"keys":{count},"hash":{hash},"descriptor_rows":{descriptor_rows},"owner_rows":{owner_rows},"matrix_rows":{matrix_rows},"separated":{separated},"coalesced":{coalesced},"run_parts":{parts},"run_events":{events},"peer_rows":{peer_rows},"target_rows":{target_rows},"unselected_rows":{ignored},"adjacency_lists":{lists},"natural_runs":{runs},"active_runs":{active_runs},"refills":{refills},"copies":{copies},"literal_reads":{literal_reads},"run_keys":{keys},"matches":{matches},"duels":{duels},"packed_reads":{packed_reads},"cache_reads":{cache_reads},"peak_run_bytes":{peak_bytes},"run_private_fields":{},"run_private_bytes":{},"run_private_ids":{},"run_private_literals":{},"run_private_keys":{}"#,
-            local.fields, local.bytes, local.ids, local.literals, local.keys,
+            r#""rows":{rows:?},"joined":{joined},"common":{common},"keys":{count},"hash":{hash},"descriptor_rows":{descriptor_rows},"owner_rows":{owner_rows},"matrix_rows":{matrix_rows},"separated":{separated},"coalesced":{coalesced},"run_parts":{parts},"run_events":{events},"peer_rows":{peer_rows},"target_rows":{target_rows},"unselected_rows":{ignored},"adjacency_lists":{lists},"natural_runs":{runs},"active_runs":{active_runs},"refills":{refills},"copies":{copies},"literal_reads":{literal_reads},"run_keys":{keys},"matches":{matches},"duels":{duels},"packed_reads":{packed_reads},"cache_reads":{cache_reads},"peak_run_bytes":{peak_bytes},"run_private_fields":{},"run_private_bytes":{},"run_private_ids":{},"run_private_literals":{},"run_private_keys":{},"grouping":"{grouping:?}","table_parts":{},"table_rows":{},"table_bins":{},"table_keys":{},"table_writes":{},"table_replayed":{},"table_provisional":{},"table_replay_reads":{},"table_avoided":{}"#,
+            local.fields,
+            local.bytes,
+            local.ids,
+            local.literals,
+            local.keys,
+            tables.parts,
+            tables.rows,
+            tables.bins,
+            tables.keys,
+            tables.writes,
+            tables.replayed,
+            tables.provisional,
+            tables.replay_reads,
+            tables.avoided,
         )
     }
 }
@@ -123,6 +138,9 @@ pub(crate) fn probe(path: &str, mode: &str, cap: usize, trace: &str) -> io::Resu
         "overlap" => Some(DegreePlan::Overlap),
         "infer" => Some(DegreePlan::Infer),
         "natural" => Some(DegreePlan::Natural),
+        "histogram" => Some(DegreePlan::Grouped(crate::adaptive::Grouping::Histogram)),
+        "static" => Some(DegreePlan::Grouped(crate::adaptive::Grouping::Static)),
+        "adaptive" => Some(DegreePlan::Grouped(crate::adaptive::Grouping::Adaptive)),
         _ => {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,

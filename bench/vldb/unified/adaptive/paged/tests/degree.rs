@@ -2,12 +2,15 @@ use super::*;
 use std::collections::BTreeMap;
 
 type Legs = [(u64, bool); 2];
-const PLANS: [DegreePlan; 5] = [
+const PLANS: [DegreePlan; 8] = [
     DegreePlan::Separate,
     DegreePlan::Once,
     DegreePlan::Overlap,
     DegreePlan::Infer,
     DegreePlan::Natural,
+    DegreePlan::Grouped(crate::adaptive::Grouping::Histogram),
+    DegreePlan::Grouped(crate::adaptive::Grouping::Static),
+    DegreePlan::Grouped(crate::adaptive::Grouping::Adaptive),
 ];
 
 fn check(data: &[u8], rows: &[Triple], legs: Legs, plan: DegreePlan) -> (Traffic, DegreeStats) {

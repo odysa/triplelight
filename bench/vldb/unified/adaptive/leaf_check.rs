@@ -31,6 +31,21 @@ fn check(bytes: &[u8], rows: &mut [Triple], work: &mut Work) -> io::Result<()> {
     if measured != expected {
         return Err(mismatch());
     }
+    use crate::adaptive::Grouping;
+    for grouping in [Grouping::Histogram, Grouping::Static, Grouping::Adaptive] {
+        let counts = Relation::natural_degrees(
+            bytes,
+            [Some((p, false)), Some((p, true))],
+            &mut Work::default(),
+            &mut Natural {
+                grouping,
+                ..Default::default()
+            },
+        )?;
+        if counts != expected {
+            return Err(mismatch());
+        }
+    }
     // Cross-check the ordinary reconstructed axes as well as the direct
     // occurrence reader. Charge only the original direct reader so that
     // added conformance paths leave the common accounting unchanged.
