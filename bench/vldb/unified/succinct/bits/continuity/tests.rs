@@ -314,7 +314,7 @@ fn bound_inverse_preserves_clipped_ranks_and_all_prefix_budgets() {
                 for x in [0, p / 2, p - 1] {
                     for range in [0..n, 31..n - 1, 64..513, p + 1..p + 4, 2047..2051] {
                         let expected: Vec<_> = range.clone().filter(|&i| labels[i] == x).collect();
-                        for mode in ["off", "left", "affine", "both"] {
+                        for mode in ["off", "left", "affine", "both", "guarded", "reserve"] {
                             let mut actual = Work::default();
                             let mut scalar = Work::default();
                             let mut meter = SelectMeter::new(true, false);
@@ -345,5 +345,40 @@ fn bound_inverse_preserves_clipped_ranks_and_all_prefix_budgets() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn preserve_ordinary_probe_capacity_across_the_long_gap() {
+    for (repeated, skipped, delayed) in [(4, 504, 123), (1, 59, 0)] {
+        let labels: Vec<_> = [0, 2, 4, 6]
+            .into_iter()
+            .chain(std::iter::repeat_n(3, repeated))
+            .chain(std::iter::repeat_n(7, skipped))
+            .chain(std::iter::repeat_n(1, delayed))
+            .chain([3])
+            .chain(std::iter::repeat_n(1, 123 - delayed))
+            .chain([5])
+            .collect();
+        let n = labels.len();
+        let matrix = Matrix::new(labels, 8, true);
+        let costs = ["off", "both", "guarded", "reserve"].map(|mode| {
+            let mut w = Work::default();
+            let mut meter = SelectMeter::new(true, false);
+            let (span, mut inverse) =
+                matrix.back_policy(&mut w, &mut meter, true, "both", Some((0..n, 3)), mode);
+            for i in span.unwrap() {
+                assert_eq!(inverse(i, &mut w), matrix.back(i, &mut Work::default()));
+            }
+            w.read_bytes
+        });
+        if repeated == 4 {
+            assert!(costs[1] > costs[0]);
+            assert_eq!(costs[2], costs[3]);
+        } else {
+            assert_eq!(costs[1], costs[3]);
+            assert!(costs[3] < costs[2]);
+        }
+        assert!(costs[2] < costs[0]);
     }
 }

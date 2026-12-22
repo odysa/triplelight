@@ -178,7 +178,7 @@ impl Matrix {
         w.buffered += cursors.len() as u64;
         let mapped = fixed.map(|(span, label)| {
             debug_assert!(!initial);
-            if matches!(bind, "left" | "affine" | "both") {
+            if matches!(bind, "left" | "affine" | "both" | "guarded" | "reserve") {
                 self.map_by(span, label, |d, bits, parent, bit| {
                     cursors[d].bind(bits, parent, bit, bind, w)
                 })

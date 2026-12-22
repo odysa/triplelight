@@ -51,6 +51,16 @@ impl SelectMeter {
     }
 }
 
+/// A rank-bound first hit is new relative to the unbound cursor.
+/// Preserve its ordinary balance by discarding or isolating the rebate.
+#[derive(Default, Clone, Copy)]
+enum Rebate {
+    #[default]
+    Ordinary,
+    Discard,
+    Reserve,
+}
+
 #[derive(Default, Clone, Copy)]
 pub(super) struct Inverse {
     pending: u64,
@@ -59,6 +69,8 @@ pub(super) struct Inverse {
     one: bool,
     words: u8,
     affine: bool,
+    first: Rebate,
+    reserve: u8,
 }
 
 impl Inverse {
@@ -83,15 +95,23 @@ impl Inverse {
         } else {
             child.start
         };
-        if matches!(mode, "affine" | "both") && child.len() == parent.len() {
+        if matches!(mode, "affine" | "both" | "guarded" | "reserve") && child.len() == parent.len()
+        {
             self.affine = true;
             self.one = one;
             self.next = first;
             self.base = parent.start;
             self.pending = parent.len() as u64;
-        } else if let Some(word) = word.filter(|_| matches!(mode, "left" | "both")) {
+        } else if let Some(word) =
+            word.filter(|_| matches!(mode, "left" | "both" | "guarded" | "reserve"))
+        {
             self.one = one;
             self.next = first;
+            self.first = match mode {
+                "guarded" => Rebate::Discard,
+                "reserve" => Rebate::Reserve,
+                _ => Rebate::Ordinary,
+            };
             self.base = parent.start & !63;
             self.pending = (if one { word } else { !word }) & (u64::MAX << (parent.start % 64));
         }
@@ -118,8 +138,9 @@ impl Inverse {
         skip: usize,
         meter: &mut SelectMeter,
         w: &mut Work,
-    ) -> Option<usize> {
+    ) -> Option<(usize, Rebate)> {
         let mut need = skip;
+        let mut extra = false;
         let start = if self.next == 0 {
             0
         } else {
@@ -127,10 +148,17 @@ impl Inverse {
         };
         for j in start..bits.words.len() {
             // Covers backward jumps (wrapping subtraction) too.
-            if need >= 64 * self.words as usize {
-                break;
+            // The ordinary cursor would stop at the first failed
+            // capacity test. Continue only from the separate reserve.
+            extra |= need >= 64 * self.words as usize;
+            if extra {
+                if need >= 64 * self.reserve as usize {
+                    break;
+                }
+                self.reserve -= 1;
+            } else {
+                self.words -= 1;
             }
-            self.words -= 1;
             meter.spent += 1;
             let value = inspect(&bits.words, j, w);
             let word = if self.one { value } else { !value };
@@ -139,7 +167,14 @@ impl Inverse {
                 self.pending = word;
                 self.base = j * 64;
                 meter.hits += 1;
-                return Some(need);
+                return Some((
+                    need,
+                    if extra {
+                        Rebate::Reserve
+                    } else {
+                        Rebate::Ordinary
+                    },
+                ));
             }
             need -= found;
         }
@@ -163,6 +198,7 @@ impl Inverse {
             }
             *self = Self::default();
         }
+        let first = std::mem::take(&mut self.first);
         let skip = rank.wrapping_sub(self.next);
         let saved = self.pending.count_ones() as usize;
         let remaining = if self.one != one {
@@ -171,15 +207,20 @@ impl Inverse {
             if meter.enabled {
                 meter.reused += 1;
             }
-            Some(skip)
-        } else if self.words != 0 {
+            Some((skip, first))
+        } else if self.words != 0 || self.reserve != 0 {
             self.advance(bits, skip - saved, meter, w)
         } else {
             None
         };
-        let at = if let Some(k) = remaining {
+        let at = if let Some((k, rebate)) = remaining {
             if meter.enabled {
-                self.words = MAX.min(self.words + 2);
+                match rebate {
+                    Rebate::Ordinary => self.words = MAX.min(self.words + 2),
+                    Rebate::Reserve => self.reserve += 2,
+                    Rebate::Discard => (),
+                }
+                self.reserve = self.reserve.min(MAX - self.words);
             }
             for _ in 0..k {
                 self.pending &= self.pending - 1;
@@ -196,5 +237,64 @@ impl Inverse {
         };
         self.next = rank + 1;
         at
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reserve_couples_the_non_affine_cursor_at_every_call() {
+        let mut saved = 0;
+        let mut exercised = 0;
+        for n in [63, 65, 511, 513, 2047, 4097] {
+            for stride in [2, 3, 8, 63, 64, 103, 509] {
+                let bits = Bits::starts(n, (0..n).filter(|i| i % stride < 2 || i % 149 == 15));
+                for left in [1, 3, 29, 62, 63, 64, 127, 509] {
+                    if left >= n - 1 {
+                        continue;
+                    }
+                    let span = left..n;
+                    for bit in [0, 1] {
+                        let child = bits.split(span.clone(), &mut Work::default())[bit].clone();
+                        if child.is_empty() || child.len() == span.len() {
+                            continue;
+                        }
+                        let offset = if bit == 1 { n - bits.ones } else { 0 };
+                        let ranks = child.start - offset..child.end - offset;
+                        for mode in ["guarded", "reserve"] {
+                            let (mut a, mut b) = (Inverse::default(), Inverse::default());
+                            let (mut wa, mut wb) = (Work::default(), Work::default());
+                            let (mut ma, mut mb) =
+                                (SelectMeter::new(true, false), SelectMeter::new(true, false));
+                            bits.split(span.clone(), &mut wa);
+                            b.bind(&bits, span.clone(), bit, mode, &mut wb);
+                            assert_eq!(wa.read_bytes, wb.read_bytes);
+                            for i in ranks
+                                .clone()
+                                .take(32)
+                                .chain(ranks.clone().step_by(17))
+                                .chain(ranks.clone().rev().step_by(7))
+                            {
+                                assert_eq!(
+                                    a.step(&bits, bit == 1, i, &mut ma, &mut wa),
+                                    b.step(&bits, bit == 1, i, &mut mb, &mut wb)
+                                );
+                                assert_eq!(
+                                    (a.pending, a.next, a.base, a.one, a.words),
+                                    (b.pending, b.next, b.base, b.one, b.words)
+                                );
+                                assert!(b.words + b.reserve <= MAX);
+                                assert!(wb.read_bytes + 8 * b.reserve as u64 <= wa.read_bytes);
+                                saved += u64::from(wa.read_bytes > wb.read_bytes);
+                                exercised += u64::from(mb.spent > ma.spent);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(saved > 0 && exercised > 0);
     }
 }

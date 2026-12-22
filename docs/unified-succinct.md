@@ -6225,3 +6225,61 @@ done
 python3 -B bind_check.py
 python3 -B -m unittest test_bind_check
 ```
+
+## A79b couple the speculative selector to its predecessor
+
+To make binding robust against the A79 trap, simulate the exact
+unbound A78 probe policy inside the bound selector. There is no
+second walk. Active non-affine cursors already end every successful
+step with the same position, polarity, next rank and residual word
+as their unbound counterpart. Only credit needs to be separated.
+
+```text
+A79     rank-bound hit -> ordinary word balance -> probe
+A79b    rank-bound hit -> separate reserve -------+
+                          ordinary probe -> stop +-> optional extension
+```
+
+Set `TL_SUCCINCT_PREFIX_BIND=guarded` for arithmetic and left-word
+reuse with no rebate on the first rank-bound hit. The `reserve`
+arm banks up to two extra words for this hit. A normal window
+still uses exactly the unbound balance. When a normal probe would
+stop and call scalar select, it can instead use its private reserve
+to continue from that same word. A hit on this path replenishes
+only the reserve. A miss pays scalar select. When normal probes
+earn credit, they have priority. Their balance plus the reserve
+never exceeds eight words. Both the reserve and the first-rebate
+selector fit in padding of the same 32-byte cursor.
+
+### Dominance for every fixed-prefix output limit
+
+Fix the matrix image, ordered output request and source/window
+policies. Compare with `PREFIX_BIND=off` on the same fixed
+predicate. An affine plane requires no selects. Every other plane
+couples as follows. Its first inverse either reproduces ordinary
+select, or gets the same residual mask and next occurrence from
+the left rank. In the latter case the unbound policy would always
+perform an ordinary select, since no initial credits exist on bound
+predicates. The bound policy keeps exactly the original ordinary
+balance, banking at most the two words saved. For any later inverse,
+both selectors start with identical ordinary state. They consume
+the same suffix and perform every ordinary probe in lockstep.
+They stop at the same capacity test. Only now can speculative
+work continue. Its maximum charge is the saved reserve, leaving
+the ordinary balance unchanged. A new hit avoids the original
+select, worth at least two words. Clearing extra credit can only
+strengthen the invariant. Induction at every output gives
+
+```text
+reserve source bytes + 8 × unspent private words ≤ off source bytes.
+```
+
+Ordinary fallback always returns the same position and word as a
+successful probe. The argument applies to packed select on the
+current ordinary and sparse layouts, including clipped layers.
+The A78 cross-plane transfer is confined to unbound first inverses.
+The object stream on a fixed span depends on output positions and
+its own budget, independently of these probes. Total nominal bytes
+therefore also weakly improve against off. This does not establish
+dominance over the previous unrestricted binding, guarded binding,
+other images, other output orders or elapsed time.
