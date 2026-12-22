@@ -58,15 +58,16 @@ def plan(arm, name, item):
     return spec
 
 
-def source(root, manifest, partial, schedule):
+def source(root, manifest, partial, schedule, *, worker=SOURCE, drivers=DRIVERS,
+           register=REGISTER, forecast=FORECAST):
     if (root / "index.json").is_file():
         require(manifest and not partial, "require complete receipt checksum")
         return guard.role_panels.load(root, manifest, schedule)
-    require(not manifest and (root / "source").read_text().strip() == SOURCE.source and
-            guard.identity((root / "launch").read_bytes()) == SOURCE.binary() and
-            (root / "register").read_text().strip() == REGISTER and
-            (root / "forecast").read_text().strip() == FORECAST, "worker or forecast pin")
-    for name, pin in DRIVERS.items():
+    require(not manifest and (root / "source").read_text().strip() == worker.source and
+            guard.identity((root / "launch").read_bytes()) == worker.binary() and
+            (root / "register").read_text().strip() == register and
+            (root / "forecast").read_text().strip() == forecast, "worker or forecast pin")
+    for name, pin in drivers.items():
         require(digest((root / name).read_bytes()) == pin, "driver pin")
     labels = {p.parent.relative_to(root).as_posix() for p in root.rglob("plan.json")}
     require(labels <= schedule and (partial or labels == schedule), "different launch schedule")
@@ -232,7 +233,8 @@ def compare(collected):
     return totals
 
 
-def read_trial(path, item, spec, job, label):
+def capture(path, item, spec, job):
+    """Read the exact requested job and its successful response before interpreting counters."""
     query = {k: item["query"][k] for k in ("left", "right", "predicate")}
     request = dict(query, **spec["flags"], policy=job[0], projection=job[1])
     require(guard.canonical(request) == guard.canonical(guard.read(path / "request.json")),
@@ -241,9 +243,13 @@ def read_trial(path, item, spec, job, label):
     require(meta["status"] == "ok" and meta["exit_code"] == 0 and
             not (path / "stderr").read_bytes() and guard.read(path / "verdict.json") == "ok",
             "unsuccessful worker")
-    row = guard.read(path / "stdout")
+    return guard.read(path / "stdout"), request, spec["arm"].removeprefix("G-")
+
+
+def read_trial(path, item, spec, job, label):
+    row, request, partition = capture(path, item, spec, job)
     try:
-        return row, verify_row(row, request, spec["arm"].removeprefix("G-"), item)
+        return row, verify_row(row, request, partition, item)
     except (ValueError, KeyError, TypeError) as exc:
         raise ValueError(f"{label} {' '.join(job)}: {exc}") from exc
 
