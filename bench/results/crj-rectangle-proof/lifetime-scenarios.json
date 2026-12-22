@@ -1,0 +1,209 @@
+{
+  "small": {
+    "profiles": 165,
+    "orders": 9685,
+    "histories": 144570,
+    "pruned": 372,
+    "labels": 595
+  },
+  "probes": {
+    "13": 14,
+    "14": 18
+  },
+  "examples": [
+    {
+      "name": "scalar4",
+      "fixed": 71014,
+      "base": 98294,
+      "screened": 2,
+      "single": [
+        98294,
+        98294,
+        100486,
+        101542
+      ],
+      "regret": 3248,
+      "order": "cccrcrrr",
+      "ratio": "51867/50243",
+      "ratio_order": "cccrcrrr",
+      "adaptive": 3248,
+      "adaptive_ratio": "51867/50243",
+      "states": [
+        391,
+        391
+      ]
+    },
+    {
+      "name": "scalar8",
+      "fixed": 78958,
+      "base": 117278,
+      "screened": 6,
+      "single": [
+        117278,
+        120526,
+        117278,
+        117278,
+        117278,
+        117278,
+        117278,
+        117278
+      ],
+      "regret": 976,
+      "order": "crcrcrcccrccrrrr",
+      "ratio": "59127/58639",
+      "ratio_order": "crcrcrcccrccrrrr",
+      "adaptive": 976,
+      "adaptive_ratio": "59127/58639",
+      "states": [
+        76777,
+        77109
+      ]
+    },
+    {
+      "name": "scalar32",
+      "fixed": 189342,
+      "base": 332878,
+      "screened": 31,
+      "single": [
+        332878,
+        336126,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878,
+        332878
+      ],
+      "regret": 0,
+      "order": "crcrcrccrcccrccrccrcccrccrccrcccrccrccrcccrccrcrrrrrrrrrrrrrrrrr",
+      "ratio": "1",
+      "ratio_order": "crcrcrccrcccrccrccrcccrccrccrcccrccrccrcccrccrcrrrrrrrrrrrrrrrrr",
+      "adaptive": 0,
+      "adaptive_ratio": "1",
+      "states": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "proof32",
+      "fixed": 282774,
+      "base": 632134,
+      "screened": 31,
+      "single": [
+        632134,
+        635382,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134,
+        632134
+      ],
+      "regret": 0,
+      "order": "crcrcrccrcccrccrccrcccrccrccrcccrccrccrcccrccrcrrrrrrrrrrrrrrrrr",
+      "ratio": "1",
+      "ratio_order": "crcrcrccrcccrccrccrcccrccrccrcccrccrccrcccrccrcrrrrrrrrrrrrrrrrr",
+      "adaptive": 0,
+      "adaptive_ratio": "1",
+      "states": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "delayed",
+      "fixed": 0,
+      "base": 13,
+      "screened": 4,
+      "single": [
+        13,
+        13,
+        14,
+        13,
+        13
+      ],
+      "regret": 1,
+      "order": "ccccrrcrrr",
+      "ratio": "14/13",
+      "ratio_order": "ccccrrcrrr",
+      "adaptive": 0,
+      "adaptive_ratio": "1",
+      "states": [
+        1734,
+        1734
+      ]
+    },
+    {
+      "name": "proof_prices",
+      "fixed": 0,
+      "base": 66016,
+      "screened": 4,
+      "single": [
+        66016,
+        66016,
+        67072,
+        66016,
+        66016
+      ],
+      "regret": 3280,
+      "order": "ccccrrcrrr",
+      "ratio": "4331/4126",
+      "ratio_order": "ccccrrcrrr",
+      "adaptive": 2224,
+      "adaptive_ratio": "4265/4126",
+      "states": [
+        1863,
+        1863
+      ]
+    }
+  ]
+}

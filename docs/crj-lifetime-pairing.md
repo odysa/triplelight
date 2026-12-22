@@ -268,3 +268,7 @@ exactly one trigger per endpoint. The [hidden permutation
 problem](crj-lifetime-matching.md) uses a different information
 pattern. Neither result predicts whether runtime objects can be
 coalesced in a particular executor.
+
+Adding [startup allocations](crj-lifetime-scenarios.md) can
+make adapting to early observations strictly better, even on
+a 5×5 ordered product.
