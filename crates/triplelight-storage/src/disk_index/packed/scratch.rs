@@ -1,5 +1,7 @@
 //! Temporary workspace for compressed filters. Each debit owns its
 //! original pool's refund counter, even when a scan spans multiple pools.
+mod window;
+
 use super::{BATCH_WORDS, Charge, DiskIndex, Pool, Reservation, tracing};
 use crate::{
     disk_index::{BLOCK_ROWS, reader::TailRange},
@@ -164,6 +166,16 @@ impl DiskIndex<3> {
                 source,
                 targets.map(|(index, rows)| index.filtered_workspace(rows)),
             );
+            if matches!(batching, Batching::Rolling)
+                && indexes.is_empty()
+                && policy() == Policy::Local
+                && self.supports_lanes()
+                && !self.projected
+                && let Some(floor) = window::floor()
+            {
+                return Ok(window::grant(owner, span, bytes, floor)?
+                    .map(|(hold, funded)| (hold, funded, batching)));
+            }
             if tracing() && matches!(batching, Batching::Rolling) {
                 let other = bytes - source;
                 eprintln!("packed_roles source={source} targets={other}");
