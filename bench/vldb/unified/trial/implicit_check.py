@@ -21,6 +21,7 @@ def invariant(row):
     copy = json.loads(json.dumps(row))
     for key in ("ns", "open_ns", "guard"):
         del copy[key]
+    copy.pop("terminal", None)
     del copy["prepare"]["ns"]
     del copy["selection"]["cursor_extra"]
     del copy["selection"]["extra_peak"]
@@ -81,6 +82,7 @@ def check(binary, root, guards=("small", "implicit")):
                     row = json.loads(raw)
                     roles.check_mask(row, guard)
                     roles.check_lookup(row, guard)
+                    roles.check_terminal(row, guard)
                     require(
                         row["mass"] == str(2 * n * n)
                         and row["rank_mask"]["largest_axis"] == n
@@ -101,11 +103,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument(
+    pair_args = parser.add_mutually_exclusive_group()
+    pair_args.add_argument(
         "--borrowed",
         action="store_true",
         help="pair the implicit guard with a deadline borrowed from its live row",
     )
+    pair_args.add_argument(
+        "--sealed",
+        action="store_true",
+        help="pair the inline and detachable traversal bodies on the same worker",
+    )
     args = parser.parse_args()
     pair = ("implicit", "borrowed") if args.borrowed else ("small", "implicit")
+    if args.sealed:
+        pair = ("borrowed", "sealed")
     check(args.worker.resolve(), args.output, pair)
