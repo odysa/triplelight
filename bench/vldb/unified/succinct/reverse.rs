@@ -4,6 +4,7 @@
 use super::{bits::Span, Relation};
 use crate::contract::Work;
 mod aligned;
+mod flow;
 pub(super) use aligned::Alignment;
 
 #[derive(Clone)]
@@ -61,21 +62,19 @@ impl Matches<'_> {
 impl Relation {
     pub(super) fn reverse_band(
         &self,
-        mut q: Reverse,
+        q: Reverse,
         band: Span,
         w: &mut Work,
         emit: &mut SubjectSink,
     ) -> bool {
-        if q.len() == 0 {
-            return true;
-        }
-        if band.start > 0 {
-            q.span.start = q.boundary(self, band.start, w);
-        }
-        if band.end < self.domain[0].len() {
-            q.span.end = q.boundary(self, band.end, w);
-        }
-        self.reverse_run(&q, band, w, emit)
+        self.reverse_policy(
+            q,
+            band,
+            flow::Method::configured(),
+            w,
+            emit,
+            &mut flow::Bill::default(),
+        )
     }
 
     fn reverse_run(&self, q: &Reverse, band: Span, w: &mut Work, emit: &mut SubjectSink) -> bool {
