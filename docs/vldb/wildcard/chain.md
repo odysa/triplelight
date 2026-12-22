@@ -205,3 +205,55 @@ owner, shared heavy endpoints, a late finish, equal costs, empty
 inputs, blank nodes and two lexical forms of the same numeric value.
 Repeat on a fresh build of the small store. Publish only aggregate
 measurements, generated controls and hashes of private transcripts.
+
+## Checking receipts
+
+```sh
+python3 -B -m unittest docs.vldb.wildcard.test_chain_report
+python3 -B -m docs.vldb.wildcard.chain_report "$CHECKOUT" "$OUT/private" \
+  "$OUT/schedule.json" "$OUT/report.json" --hdt "$HDT_CAPTURE"
+```
+
+Here `HDT_CAPTURE` is the private, verified output of the separate
+[projection protocol](README.md). Omit the argument to check only
+the prior independent evidence. The reducer also accepts an optional
+dictionary of subsequent independent lengths through its Python
+`report(..., extra=...)` interface and records a separate digest.
+The earlier and later checks must remain distinguishable.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Worker response] --> B[Scalar or failure]
+  end
+  subgraph After
+    A --> C[Typed result and independent size]
+    D[Terminal operator trace] --> E[Match the three scalar inputs]
+    E --> F[Check actual probes against the bound]
+    G[Subject projection] --> H[Check missing roots and live edges]
+    D --> H
+    G --> C
+  end
+```
+
+Each projected absence contributes at least one mapping. So does each
+live first edge. With no private or mandatory binary leaves, the two
+unweighted executor counts must equal the corresponding projected
+masses. Otherwise their positive supports must agree and the projected
+masses must dominate the counts. Multiplying the baseline by the
+reported global tail size padded to one must reproduce the independent
+upper bound. These extra checks can detect an incorrect decomposition
+even when errors cancel in a final scalar.
+
+The report retains every assigned outcome and every complete worker
+ledger. `active_exact` requires a successful plan trace in addition to
+an independently verified scalar. Probe comparisons require completed
+traces from all three scalar strategies and keep overflow separate.
+The paired budget and process comparisons require the same valid scalar
+on both sides and include native agreement without independent proof.
+Their agreement tables report those two classes separately. Process
+fields report the maximum and lower median across workers of their
+individual sampled maxima, initial readings or increases over initial
+readings. Storage events count the fields understood by the pinned
+`packed_dispatch.events` parser. These counters cover only the traced
+portions of the reader and exclude scalar work inside callbacks.
