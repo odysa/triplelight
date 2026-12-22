@@ -451,16 +451,13 @@ impl Matrix {
     }
 
     fn compile(mut input: Vec<usize>, sigma: usize, lsd: bool, fold: Option<Fold>) -> Self {
-        let levels = width(sigma);
+        let levels = fold.map_or(width(sigma), Fold::levels);
         let mut layers = Vec::with_capacity(levels);
         let mut next = vec![0; input.len()];
         for depth in 0..levels {
             let shift = if lsd { depth } else { levels - 1 - depth };
-            let digits = if depth + 1 == levels {
-                fold.map_or(&input[..], |f| &input[f.region()])
-            } else {
-                &input
-            };
+            let range = fold.map_or(0..input.len(), |f| f.plane(depth, input.len()));
+            let digits = &input[range.clone()];
             let bits = Bits::starts(
                 digits.len(),
                 digits
@@ -469,8 +466,8 @@ impl Matrix {
                     .filter_map(|(i, &code)| ((code >> shift) & 1 == 1).then_some(i)),
             );
             if depth + 1 < levels {
-                let mut at = [0, bits.n - bits.ones];
-                for &code in &input {
+                let mut at = [range.start, range.end - bits.ones];
+                for &code in digits {
                     let j = &mut at[(code >> shift) & 1];
                     next[*j] = code;
                     *j += 1;
@@ -502,8 +499,8 @@ impl Matrix {
             w.buffered += n as u64;
             return suffix;
         }
-        self.seed(&mut suffix, w, |x| x as u32);
         let mut current = vec![0u32; n];
+        self.seed(&mut suffix, &mut current, w, |x| x as u32);
         for (d, layer) in self.lower().iter().enumerate().rev() {
             let mut at = [0, n - layer.ones];
             let shift = self.shift(d);

@@ -7,6 +7,7 @@ use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Ter
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const MULTI: &[u8; 8] = b"TLSUCC21";
 const FOLDED: &[u8; 8] = b"TLSUCC20";
 const SPARSE: &[u8; 8] = b"TLSUCC19";
 const SHIFT: &[u8; 8] = b"TLSUCC18";
@@ -82,7 +83,7 @@ impl<'a> Encoder<'a> {
         if let Some(f) = fold {
             let [profile, cuts] = f.header(ranks);
             self.header(&[
-                u64::from_le_bytes(*FOLDED),
+                u64::from_le_bytes(if f.multiple() { *MULTI } else { *FOLDED }),
                 profile,
                 cuts,
                 n as u64,
@@ -250,7 +251,7 @@ impl Relation {
         let objects = &magic == OBJECTS;
         let paired = &magic == PAIRED;
         let forks = &magic == FORKS;
-        if streamed && !forks && !matches!(&magic, MAGIC | SPARSE | FOLDED) {
+        if streamed && !forks && !matches!(&magic, MAGIC | SPARSE | FOLDED | MULTI) {
             return Err(malformed());
         }
         let moved = match &magic {
@@ -264,7 +265,8 @@ impl Relation {
         let detached = moved.is_some();
         if objects || paired || forks || detached {
             magic = reader.word()?.to_le_bytes();
-            if !(matches!(&magic, MAGIC | FOREST) || (forks && matches!(&magic, SPARSE | FOLDED)))
+            if !(matches!(&magic, MAGIC | FOREST)
+                || (forks && matches!(&magic, SPARSE | FOLDED | MULTI)))
                 || (streamed && &magic == FOREST)
             {
                 return Err(malformed());
@@ -287,7 +289,7 @@ impl Relation {
         let mut folded = None;
         let layout = match &magic {
             MAGIC => None,
-            FOLDED if shift.is_none() && cuts == 0 => {
+            FOLDED | MULTI if shift.is_none() && cuts == 0 => {
                 folded = Some([reader.word()?, reader.word()?]);
                 None
             }
@@ -328,8 +330,13 @@ impl Relation {
                 Forest::decode(&mut reader, domain[0].len(), domain[1].len(), m)?;
             (starts, matrix, Some(forest))
         } else if let Some(meta) = folded {
-            let (starts, matrix) =
-                Fold::restore(&mut reader, m, [domain[0].len(), domain[1].len()], meta)?;
+            let (starts, matrix) = Fold::restore(
+                &mut reader,
+                m,
+                [domain[0].len(), domain[1].len()],
+                meta,
+                &magic == MULTI,
+            )?;
             (starts, matrix, None)
         } else {
             let profile = SupportRanks::checked(sparse, m, domain[1].len())?;

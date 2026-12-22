@@ -117,8 +117,8 @@ fn check(labels: Vec<usize>, sigma: usize, fold: Fold) {
     }
     let mut ps: Vec<_> = (0..sigma).step_by((sigma / 11).max(1)).collect();
     let t = fold.pivot as usize;
-    let r = fold.extra as usize;
-    ps.extend([t, t + r - 1, t + r, t + 2 * r - 1, sigma - 1]);
+    let r = fold.lanes();
+    ps.extend([t, t + r - 1, t + r, t + fold.window() - 1, sigma - 1]);
     for p in ps {
         let base = order.partition_point(|&i| labels[i] < p);
         let mut expected = vec![];
@@ -191,7 +191,7 @@ fn folded_and_sparse_restore_both_builders_all_orders_and_reverse_intersection()
         Orientation::Ternary(Some(3)),
         Orientation::Binary,
     ] {
-        for mode in ["first", "last", "adaptive"] {
+        for mode in ["first", "last", "adaptive", "balanced", "multi"] {
             let shape = || (Shape { axis, forest: None }, Some(mode));
             let mut relation =
                 Relation::place::<u32>(&rows, None, vec![], None, "off", None, shape());
@@ -283,4 +283,117 @@ fn clipped_select_can_only_spend_earned_credit_after_both_exteriors() {
     let [reused, spent, hits, initial] = meter.counters();
     assert_eq!(initial, 2);
     assert!(spent <= 2 * (reused + hits) + initial);
+}
+
+#[test]
+fn clipped_rectangles_cover_partial_tail_and_maximum_label_width() {
+    for (sigma, low, high, t) in [
+        (5, 1, 2, 0),
+        (9, 2, 2, 1),
+        (11, 2, 3, 1),
+        (13, 3, 2, 3),
+        (129, 2, 6, 0),
+        (255, 6, 2, 0),
+        (257, 2, 7, 1),
+        (8449, 2, 13, 1),
+        (8604, 12, 2, 317),
+        (32767, 10, 5, 0),
+    ] {
+        let mut labels: Vec<_> = (0..sigma).chain((0..2082).map(|i| i * 7 % sigma)).collect();
+        for i in 0..labels.len() {
+            let n = labels.len();
+            labels.swap(i, (i * 19 + 187) % n);
+        }
+        let mut fold = Fold::dimensions(sigma, low, high).unwrap();
+        assert!(t + fold.window() <= sigma);
+        fold.pivot = t as u16;
+        fold.first = labels.iter().filter(|&&p| p < t).count() as u32;
+        fold.active = labels
+            .iter()
+            .filter(|&&p| (t..t + fold.window()).contains(&p))
+            .count() as u32;
+        for p in 0..sigma {
+            assert_eq!(fold.label(fold.code(p)), p);
+        }
+        check(labels, sigma, fold);
+    }
+}
+
+#[test]
+fn choose_against_all_rectangular_prices_even_with_slack_lanes() {
+    for sigma in 3usize..=29 {
+        let b = width(sigma);
+        let counts: Vec<_> = (0..sigma).map(|p| 1 + (p * 799 + 11) % 701).collect();
+        let n = counts.iter().sum::<usize>();
+        for mode in ["balanced", "multi"] {
+            let cap = if mode == "balanced" { b } else { 8 };
+            let v = |x: usize| 8 * (x.div_ceil(64) + x.div_ceil(512));
+            let mut best = b * v(n);
+            for j in 1..b {
+                let k = 1 << j;
+                for d in 1..=cap - j {
+                    for lanes in 1..=k {
+                        let width = sigma - k + lanes;
+                        if lanes * (1 << d) < width {
+                            continue;
+                        }
+                        for window in counts.windows(width) {
+                            let h = window.iter().sum::<usize>();
+                            best = best.min(j * v(n) + d * v(h) + 16);
+                        }
+                    }
+                }
+            }
+            let labels = counts
+                .iter()
+                .enumerate()
+                .flat_map(|(p, &c)| std::iter::repeat_n(p, c));
+            let selected = Fold::choose(n, sigma, labels, mode, "off");
+            let actual = selected.map_or(b * v(n), |f| {
+                f.levels_low() * v(n) + f.depth as usize * v(f.active as usize) + 16
+            });
+            assert_eq!(best, actual, "sigma={sigma},mode={mode}");
+        }
+    }
+}
+
+#[test]
+fn reject_unused_last_cell_even_with_recomputed_rank_samples() {
+    // Nine labels, four low groups. The central seven labels occupy
+    // two columns times four rows with the final cell left vacant.
+    let mut fold = Fold::dimensions(9, 2, 2).unwrap();
+    fold.pivot = 1;
+    fold.first = 1;
+    fold.active = 8;
+    let profile = fold.header(SupportRanks::default());
+    let encode = |last| {
+        let mut codes = (0..9).map(|p| fold.code(p)).collect::<Vec<_>>();
+        codes.push(last);
+        let matrix = Matrix::compile(codes, 9, true, Some(fold));
+        let marks = Bits::starts(10, 0..10);
+        std::iter::once(&marks)
+            .chain(&matrix.layers)
+            .flat_map(|b| b.words.iter().chain(&b.samples))
+            .flat_map(|word| word.to_le_bytes())
+            .collect::<Vec<_>>()
+    };
+    let correct = encode(fold.code(2));
+    let read = |bytes: &[u8], header, multi| {
+        Fold::restore(&mut Decoder::Slice(bytes), 10, [10, 9], header, multi)
+    };
+    assert!(read(&correct, profile, true).is_ok());
+    assert!(read(&correct, profile, false).is_err());
+    assert!(read(&encode(2 + 3 * 4), profile, true).is_err());
+    for end in 0..correct.len() {
+        assert!(read(&correct[..end], profile, true).is_err());
+    }
+    for d in [0, 1, 2, 8, 15, 16, 255] {
+        for j in [0, 1, 2, 4, 255] {
+            if (j, d) == (2, 2) {
+                continue;
+            }
+            let tag = (profile[0] & ((1 << 48) - 1)) | j << 48 | d << 56;
+            assert!(read(&correct, [tag, profile[1]], true).is_err());
+        }
+    }
 }

@@ -5840,3 +5840,105 @@ done
 python3 -B carry_check.py
 python3 -B -m unittest test_carry_check test_pivot_check
 ```
+
+## A77 several refinements of one SP interval
+
+A single omitted digit saves at most one level. A different use
+of the same clipped interval can give common predicates much
+shorter paths while paying more for rare predicates. The new
+family always includes the A75 adaptive option.
+
+```text
+A75    (b−1) global levels -> 1 local level in a fixed span
+A77    j global levels     -> d local levels in the same fixed span
+          low key q           s0, s1, …, s(d−1)
+        untouched left    | consecutive refinements | untouched right
+```
+
+### A rectangular local order
+
+Use `j≥1` lower digits with `K=2^j<P`, `L=P−K` and `d≥1`
+higher digits. For a width `T≤K` and starting column `t≤K−T`,
+pick `W=L+T` consecutive predicates beginning at `t`. They must
+fit into `T` columns and at most `2^d` rows. Assign two keys.
+
+| Predicate p | Lower key q | Local key h |
+|---|---|---|
+| `p<t` | p | Omitted |
+| `t≤p<t+W` | `t + (p−t) mod T` | `floor((p−t)/T)` |
+| `p≥t+W` | `p−L` | Omitted |
+
+The global stable low-bit passes place exactly the middle labels
+together in `[A,A+H)`, with `A` and `H` determined by their SP
+counts. The `d` subsequent stable passes operate only on this
+physical interval. Its position and length cannot change. Its
+terminal key order is lexicographic `(h,q)`. The corresponding
+predicate is `p=q+hT`. The two exterior groups have strictly
+ordered single preimages. Concatenating the three orders gives
+the exact PS permutation and preserves subject order in ties.
+The row-major filling of the middle rectangle is essential.
+Unused cells, if any, occur only at the end of its last row.
+
+This construction orders labels by a stable local sort after a
+global one. Sorting the integer `q+Kh` globally would put some
+right exterior labels ahead of interior ones. Storing zero in the
+unused high digits of the builder codes allows a low-pass popcount
+to predict the first local pass exactly. The exterior is then
+ignored. Neither an alphabet permutation nor a second materialized
+PS stream is required.
+
+### Exact pricing in the rectangular family
+
+A legal shape obeys `T≥ceil(L/(2^d−1))`. Fix `j,d`. Decreasing
+`T` to this lower bound shrinks the interval of labels while keeping
+its start legal. Hence `H` cannot increase. Any now-unused leading
+high digit can be dropped, leaving a feasible shorter code at no
+greater cost. It suffices to examine the minimum width and the
+lightest contiguous window at each pair of depths. Pricing includes
+both headers, body bits, whole-word rounding, exact sample counts
+and optional sparse sampling on the lower levels.
+
+```text
+16 + (1+j−a)V(m) + aS(m) + dV(H)
+```
+
+Here `a` counts the sparse lower vectors including the subject
+boundary if selected. An ordinary image wins a tie. Among folding
+candidates ties prefer more global digits, then fewer local digits,
+then the earliest window. With a maximum physical depth `B`,
+the histogram and all window minima take `O(m+PB²)` time and
+`8(P+1)` temporary bytes on 64-bit hosts. The cost optimum is
+restricted to this family and this sampling policy. It does not
+optimize point-read work, bucket locality or entropy.
+
+`TL_SUCCINCT_PIVOT=balanced` sets `B=ceil(log₂ P)`. This caps
+point traversal at the conventional number of layers. Position
+changes can still raise the actual word count. `multi` allows
+up to eight levels for a one-byte label and fifteen otherwise.
+The cap protects A75's builder memory and the query-side byte
+kernel. Both arms compare against the ordinary representation,
+retain the old A75 WD envelope and can also consider a power-of-two
+alphabet where an extra local level is sometimes profitable.
+
+One local digit emits the A75 wire format. Several emit `TLSUCC21`
+with the same two-word overhead. Bits 0–31 encode the lower rank
+mask, 32–47 the pivot, 48–55 the global depth and 56–63 the local
+depth. The second word retains `A,H`. A reader checks the declared
+depths before any shift, verifies the two physical group cuts, then
+checks that every legal predicate has a positive terminal interval
+and the final local interval reaches its declared end. This last
+test rejects payloads using an unassigned tail cell even when rank
+samples have been fully recomputed. Verification uses `O(PB)` rank
+operations and constant additional scratch. All bulk inverses reuse
+the original temporary columns, merging the clipped levels first.
+Mask projection applies the local coordinate offset exactly once.
+A76 carry cursors are available at every active upper layer under
+the same independent switches.
+
+Frequency-based [alphabet partitioning](https://users.dcc.uchile.cl/~gnavarro/ps/isaac10.1.pdf)
+and [wavelet matrix code assignments](https://www.sciencedirect.com/science/article/pii/S0306437914000945)
+are prior work. The experimental question here concerns a particular
+one-interval family for the exact low-first RDF permutation. The
+space optimum above applies to the charged rectangular layouts.
+No general coding optimum or novelty of variable-depth routing is
+claimed.

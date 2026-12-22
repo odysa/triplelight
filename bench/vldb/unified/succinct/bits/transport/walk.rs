@@ -125,7 +125,7 @@ impl Matrix {
         if self.layers.is_empty() {
             w.buffered += n as u64;
         }
-        self.seed(&mut labels, w, |x| x as u8);
+        self.seed(&mut labels, &mut next, w, |x| x as u8);
         for (shift, layer) in self.lower().iter().enumerate().rev() {
             let zeros = n - layer.ones;
             let mut ones = 0;

@@ -109,8 +109,8 @@ impl Matrix {
                 i = target;
             }
             if carry {
-                self.terminal_by(key, i, |layer, local| {
-                    banks[self.lower().len()][key % BANKS].step(layer, local, w)
+                self.terminal_by(key, i, |d, layer, branch, local| {
+                    banks[d][branch % BANKS].step(layer, local, w)
                 })
             } else {
                 self.terminal(key, i, w)
@@ -131,8 +131,8 @@ impl Matrix {
         w.buffered += cursors.len() as u64;
         move |i, w| {
             let (mut key, mut i) = if carry {
-                self.inverse_by(i, |layer, one, rank| {
-                    cursors[self.lower().len()].step(layer, one, rank, meter, w)
+                self.inverse_by(i, |d, layer, one, rank| {
+                    cursors[d].step(layer, one, rank, meter, w)
                 })
             } else {
                 self.inverse_start(i, w)

@@ -1,7 +1,10 @@
-//! A shifted gap keeps the SP→PS permutation alphabetic. Only low
-//! predicates whose q has two preimages need to visit the high bit.
+//! An interval of consecutive low keys may have multiple preimages.
+//! Its higher digits occupy just that interval at every local level.
 use super::{inspect, malformed, width, Bits, Code, Decoder, Matrix, Span, SupportRanks, Work};
-use std::io;
+use std::ops::{BitOr, Shl};
+
+mod plan;
+mod wire;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in super::super) struct Fold {
@@ -10,143 +13,28 @@ pub(in super::super) struct Fold {
     half: u16,
     extra: u16,
     pivot: u16,
+    depth: u8,
 }
 
 impl Fold {
-    pub(in super::super) fn requested(
-        mode: &str,
-        m: usize,
-        sigma: usize,
-        labels: impl Iterator<Item = usize>,
-    ) -> Option<Self> {
-        let ranks = std::env::var("TL_SUCCINCT_RANK").unwrap_or_default();
-        Self::choose(m, sigma, labels, mode, &ranks)
-    }
-
-    fn choose(
-        m: usize,
-        sigma: usize,
-        labels: impl Iterator<Item = usize>,
-        mode: &str,
-        ranks: &str,
-    ) -> Option<Self> {
-        if !matches!(mode, "adaptive" | "first" | "last")
-            || m > u32::MAX as usize
-            || !(3..=super::super::P_LIMIT).contains(&sigma)
-            || sigma.is_power_of_two()
-        {
-            return None;
-        }
-        let half = 1 << (width(sigma) - 1);
-        let window = 2 * (sigma - half);
-        let mut counts = vec![0usize; sigma];
-        for p in labels {
-            counts[p] += 1;
-        }
-        let mut first = 0;
-        let mut active = counts[..window].iter().sum::<usize>();
-        let mut best = (0, first, active);
-        if mode != "first" {
-            for t in 0..sigma - window {
-                first += counts[t];
-                active = active - counts[t] + counts[t + window];
-                if mode == "last" || active < best.2 {
-                    best = (t + 1, first, active);
-                }
-            }
-        }
-        let (t, first, active) = best;
-        // The central layer stays dense. Include the complete header
-        // delta and the loss of any previously sparse samples.
-        let old = SupportRanks::choose(m, sigma, ranks);
-        let new = SupportRanks::choose(m, half, ranks);
-        let lost = old.mask().count_ones() - new.mask().count_ones();
-        let delta = m.div_ceil(super::STEP) - m.div_ceil(super::sparse::STEP);
-        let saved = Bits::stream_bytes(m) + 8 * u128::from(old.mask() != 0);
-        let paid = Bits::stream_bytes(active) + 16 + 8 * u128::from(lost) * delta as u128;
-        (paid < saved).then_some(Self {
-            first: first as u32,
-            active: active as u32,
-            half: half as u16,
-            extra: (sigma - half) as u16,
-            pivot: t as u16,
-        })
-    }
-
     pub(in super::super) fn low_alphabet(self) -> usize {
         self.half.into()
     }
 
-    pub(in super::super) fn header(self, ranks: SupportRanks) -> [u64; 2] {
-        [
-            ranks.mask() | (u64::from(self.pivot) << 32),
-            u64::from(self.first) | (u64::from(self.active) << 32),
-        ]
+    fn levels_low(self) -> usize {
+        self.half.trailing_zeros() as usize
     }
 
-    pub(in super::super) fn restore(
-        reader: &mut Decoder,
-        m: usize,
-        [subjects, sigma]: [usize; 2],
-        [profile, cuts]: [u64; 2],
-    ) -> io::Result<(Bits, Matrix)> {
-        if m > u32::MAX as usize
-            || !(3..=super::super::P_LIMIT).contains(&sigma)
-            || sigma.is_power_of_two()
-        {
-            return Err(malformed());
-        }
-        let half = 1 << (width(sigma) - 1);
-        let extra = sigma - half;
-        let t = (profile >> 32) as usize;
-        let first = cuts as u32 as usize;
-        let active = (cuts >> 32) as usize;
-        if t > half - extra
-            || first < t
-            || active < 2 * extra
-            || first + active + (half - extra - t) > m
-        {
-            return Err(malformed());
-        }
-        let fold = Self {
-            first: first as u32,
-            active: active as u32,
-            half: half as u16,
-            extra: extra as u16,
-            pivot: t as u16,
-        };
-        let ranks = SupportRanks::checked(profile & u64::from(u32::MAX), m, half)?;
-        let (marks, mut matrix) = ranks.restore(reader, m, [subjects, half])?;
-        let top = Bits::decode(reader, active)?;
-        if !(extra..=active - extra).contains(&top.ones) {
-            return Err(malformed());
-        }
-        // Verify every implied symbol. Every q must be present. In the
-        // clipped interval its adjacent cuts must bound both polarities.
-        let w = &mut Work::default();
-        let mut left = 0;
-        for q in 0..half {
-            let right = matrix.boundary(m, q, w);
-            if right <= left
-                || (q == t && left != first)
-                || (q + 1 == t + extra && right != first + active)
-            {
-                return Err(malformed());
-            }
-            if (t..t + extra).contains(&q) {
-                if right > first + active {
-                    return Err(malformed());
-                }
-                let ones = top.rank(right - first, w) - top.rank(left - first, w);
-                if ones == 0 || ones == right - left {
-                    return Err(malformed());
-                }
-            }
-            left = right;
-        }
-        matrix.layers.push(top);
-        matrix.fold = Some(Box::new(fold));
-        Ok((marks, matrix))
+    pub(super) fn levels(self) -> usize {
+        self.levels_low() + self.depth as usize
+    }
+
+    fn lanes(self) -> usize {
+        (self.extra as usize).div_ceil((1 << self.depth) - 1)
+    }
+
+    fn window(self) -> usize {
+        self.lanes() + self.extra as usize
     }
 
     pub(super) fn region(self) -> Span {
@@ -154,20 +42,32 @@ impl Fold {
         start..start + self.active as usize
     }
 
-    fn code(self, p: usize) -> usize {
-        let r = self.extra as usize;
-        if p < self.pivot as usize + r {
-            p
+    pub(super) fn plane(self, d: usize, n: usize) -> Span {
+        if d < self.levels_low() {
+            0..n
         } else {
-            p + self.low_alphabet() - r
+            self.region()
+        }
+    }
+
+    fn code(self, p: usize) -> usize {
+        let t = self.pivot as usize;
+        if p < t {
+            p
+        } else if p >= t + self.window() {
+            p - self.extra as usize
+        } else {
+            let r = p - t;
+            t + r % self.lanes() + self.low_alphabet() * (r / self.lanes())
         }
     }
 
     fn label(self, code: usize) -> usize {
-        if code < self.low_alphabet() {
-            code
+        let q = code & (self.low_alphabet() - 1);
+        if q >= self.pivot as usize + self.lanes() {
+            q + self.extra as usize
         } else {
-            code - self.low_alphabet() + self.extra as usize
+            q + (code >> self.levels_low()) * self.lanes()
         }
     }
 }
@@ -191,50 +91,59 @@ impl Matrix {
     }
 
     pub(super) fn lower(&self) -> &[Bits] {
-        &self.layers[..self.layers.len() - usize::from(self.fold.is_some())]
+        &self.layers[..self.fold().map_or(self.layers.len(), Fold::levels_low)]
     }
 
     pub(super) fn terminal(&self, q: usize, i: usize, w: &mut Work) -> (usize, usize) {
-        self.terminal_by(q, i, |bits, pos| bits.forward(pos, w))
+        self.terminal_by(q, i, |_, bits, _, pos| bits.forward(pos, w))
     }
 
     pub(super) fn terminal_by(
         &self,
-        q: usize,
-        i: usize,
-        step: impl FnOnce(&Bits, usize) -> (usize, usize),
+        mut code: usize,
+        mut i: usize,
+        mut step: impl FnMut(usize, &Bits, usize, usize) -> (usize, usize),
     ) -> (usize, usize) {
-        let Some(f) = self.fold() else { return (q, i) };
-        let range = f.region();
-        let (high, next) = if range.contains(&i) {
-            let (bit, j) = step(self.layers.last().unwrap(), i - range.start);
-            (bit, j + range.start)
-        } else {
-            (usize::from(i >= range.end), i)
+        let Some(f) = self.fold() else {
+            return (code, i);
         };
-        (q + high * f.extra as usize, next)
+        let range = f.region();
+        if range.contains(&i) {
+            i -= range.start;
+            for (d, bits) in self.layers.iter().enumerate().skip(f.levels_low()) {
+                let (bit, j) = step(d, bits, f.label(code), i);
+                code |= bit << d;
+                i = j;
+            }
+            i += range.start;
+        }
+        (f.label(code), i)
     }
 
     pub(super) fn inverse_start(&self, i: usize, w: &mut Work) -> (usize, usize) {
-        self.inverse_by(i, |bits, high, rank| bits.select(high, rank, w))
+        self.inverse_by(i, |_, bits, high, rank| bits.select(high, rank, w))
     }
 
     pub(super) fn inverse_by(
         &self,
-        i: usize,
-        step: impl FnOnce(&Bits, bool, usize) -> usize,
+        mut i: usize,
+        mut step: impl FnMut(usize, &Bits, bool, usize) -> usize,
     ) -> (usize, usize) {
         let Some(f) = self.fold() else { return (0, i) };
         let range = f.region();
         if !range.contains(&i) {
-            return (usize::from(i >= range.end) * f.low_alphabet(), i);
+            return (0, i);
         }
-        let top = self.layers.last().unwrap();
-        let j = i - range.start;
-        let zeros = top.n - top.ones;
-        let high = j >= zeros;
-        let pos = step(top, high, if high { j - zeros } else { j });
-        (usize::from(high) * f.low_alphabet(), pos + range.start)
+        let mut code = 0;
+        i -= range.start;
+        for d in (f.levels_low()..self.layers.len()).rev() {
+            let bits = &self.layers[d];
+            let zeros = bits.n - bits.ones;
+            let high = i >= zeros;
+            code |= usize::from(high) << d;
+            i = step(d, bits, high, if high { i - zeros } else { i });
+        }
+        (code, i + range.start)
     }
 
     pub(super) fn label(&self, code: usize) -> usize {
@@ -247,22 +156,37 @@ impl Matrix {
                 code: label,
                 planes: &self.layers,
                 offset: 0,
+                entry: 0,
             };
         };
         let t = f.pivot as usize;
-        let paired = (t..t + 2 * f.extra as usize).contains(&label);
+        let paired = (t..t + f.window()).contains(&label);
         Path {
             code: f.code(label),
             planes: if paired { &self.layers } else { self.lower() },
             offset: if paired { f.first as usize } else { 0 },
+            entry: f.levels_low(),
         }
     }
 
-    /// Initialize an already-zero temporary label column in the order
-    /// just before the final partition. The exterior needs no payload.
-    pub(super) fn seed<T: Copy>(&self, out: &mut [T], w: &mut Work, cast: impl Fn(usize) -> T) {
+    /// Start a bulk inverse at the lower levels. For multiple clipped
+    /// planes use stable merges with the caller's existing scratch.
+    pub(super) fn seed<T: Copy + From<u8> + BitOr<Output = T> + Shl<usize, Output = T>>(
+        &self,
+        out: &mut [T],
+        tmp: &mut [T],
+        w: &mut Work,
+        cast: impl Fn(usize) -> T,
+    ) {
         let Some(f) = self.fold() else { return };
         let region = f.region();
+        if f.multiple() {
+            let active = &mut out[region];
+            for d in (f.levels_low()..self.layers.len()).rev() {
+                self.layers[d].merge(active, tmp, d, w);
+            }
+            return;
+        }
         let k = f.low_alphabet();
         out[region.end..].fill(cast(k));
         let top = self.layers.last().unwrap();
@@ -295,11 +219,12 @@ pub(super) struct Path<'a> {
     pub(super) code: usize,
     pub(super) planes: &'a [Bits],
     pub(super) offset: usize,
+    entry: usize,
 }
 
 impl Path<'_> {
     pub(super) fn shift(&self, depth: usize) -> usize {
-        if depth + 1 == self.planes.len() {
+        if depth == self.entry {
             self.offset
         } else {
             0

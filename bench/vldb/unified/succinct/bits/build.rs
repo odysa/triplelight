@@ -37,7 +37,7 @@ impl Code for u32 {
     }
 
     fn compile(mut input: Vec<Self>, sigma: usize, lsd: bool, fold: Option<Fold>) -> Matrix {
-        let levels = width(sigma);
+        let levels = fold.map_or(width(sigma), Fold::levels);
         let mut layers = Vec::with_capacity(levels);
         let n = input.len();
         if levels == 0 {
@@ -51,11 +51,7 @@ impl Code for u32 {
         let mut ones: usize = input.iter().map(|v| (v >> shift(0) & 1) as usize).sum();
         let mut next = vec![0; if levels == 1 { 0 } else { n }];
         for d in 0..levels {
-            let range = if d + 1 == levels {
-                fold.map_or(0..n, Fold::region)
-            } else {
-                0..n
-            };
+            let range = fold.map_or(0..n, |f| f.plane(d, n));
             let length = range.len();
             let mut words = Vec::with_capacity(length.div_ceil(64));
             let current = shift(d);
@@ -69,9 +65,11 @@ impl Code for u32 {
                 }
             } else {
                 let after = shift(d + 1);
-                let mut cursor = [0, n - ones];
+                // Exterior high digits are encoded as zero, so the lookahead count
+                // is valid even at the first transition to a local plane.
+                let mut cursor = [range.start, range.end - ones];
                 ones = 0;
-                for chunk in input.chunks(64) {
+                for chunk in input[range].chunks(64) {
                     let mut word = 0;
                     for (i, &v) in chunk.iter().enumerate() {
                         let bit = v >> current & 1;
