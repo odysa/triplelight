@@ -5,6 +5,7 @@ import unittest
 
 from frame_cache import Domain, Hit, decision, frontier
 from cache_quota import BOUNDS, RULES, ranges
+from cache_check import check_options
 
 
 def partitions(axis, first, end, cap):
@@ -62,7 +63,8 @@ class FrameIntervals(unittest.TestCase):
                         for _ in range(rng.randrange(1, 5))]
                 whole = not rng.randrange(5)
                 expected = enumerate_options(axis, bounds, hits, 3, whole)
-                items = Domain(axis, *bounds).options(hits, 3, whole=whole)
+                verified = check_options(axis, Domain(axis, *bounds), hits, 3)
+                items = verified["whole" if whole else "partial"]
                 for row in items:
                     self.assertIn(row, expected)
                 for positive in (False, True):
@@ -94,6 +96,16 @@ class FrameIntervals(unittest.TestCase):
         self.assertEqual(answer["best"]["calls"], 3)
         with self.assertRaisesRegex(ValueError, "exceeds"):
             Domain([0, 2], 0, 1).options([Hit((0, 1), (0, 1), 1)], 1)
+
+    def test_dominated_invisible_alternative_is_still_attainable(self):
+        # The initial checker mistook an 8-byte zero-saving option for an
+        # invalid minimum because a visible option cost 7 with the same gain.
+        axis = (0, 5, 9, 13, 18, 22, 23)
+        hits = [Hit((2, 4), (3, 4), 8), Hit((2, 3), (4, 6), 9),
+                Hit((0, 2), (5, 5), 13), Hit((3, 4), (1, 6), 15)]
+        result = check_options(axis, Domain(axis, 0, 5), hits, 3)["partial"]
+        self.assertIn((0, 7, 8), result)
+        self.assertIn((0, 8, 0), result)
 
     def test_ranges_and_explicit_censor(self):
         rng = Random(170)
