@@ -1,8 +1,10 @@
 //! Native points use the existing point-only Sweep image. There
 //! is no second copy of the image while the columns are loaded.
 mod replay;
+mod sweep;
 use super::{invalid, Body, Breaks, Chains, Column, Image, PredicateMode, Staircase, Work};
 use std::io;
+pub use sweep::Sweep;
 
 pub(super) fn header(out: &mut dyn io::Write, marker: u8, flags: u8, n: usize) -> io::Result<()> {
     let mut value = *b"TLST0100";

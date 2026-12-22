@@ -110,6 +110,12 @@ impl Points {
     pub fn starts(&self, slot: usize, w: &mut Work) -> bool {
         self.axes[0].starts(slot, w)
     }
+    pub fn local(&self, posting: usize, w: &mut Work) -> usize {
+        self.forward.at(posting, w)
+    }
+    pub fn owner(&self, slot: usize, w: &mut Work) -> usize {
+        self.axes[0].coordinate(slot, w)
+    }
     pub fn value(&self, a: usize, slot: usize, w: &mut Work) -> usize {
         let position = if a == 0 {
             self.forward.inverse(slot, w)

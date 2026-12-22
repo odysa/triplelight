@@ -10,8 +10,8 @@ mod enumerate;
 mod events;
 mod native;
 mod points;
-pub use native::PointIndex;
 pub(super) use native::PointSections;
+pub use native::{PointIndex, Sweep};
 mod terms;
 
 use super::{

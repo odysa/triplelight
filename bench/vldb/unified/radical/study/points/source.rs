@@ -2,7 +2,7 @@
 //! across pipe boundaries and rejecting any incomplete last record.
 use crate::{
     contract::{Order, Triple, Work},
-    radical::stair::PointIndex,
+    radical::stair::{PointIndex, Sweep},
 };
 use std::{
     fs::File,
@@ -33,8 +33,18 @@ impl Source {
         }
     }
     pub fn compare(&mut self, db: &PointIndex, order: Order) -> io::Result<Work> {
+        self.verify(order, |sink| db.scan(order, sink))
+    }
+    pub fn sweep(&mut self, db: &PointIndex) -> io::Result<(Work, Sweep)> {
+        self.verify([1, 0, 2], |sink| db.sweep_pso(sink))
+    }
+    fn verify<T>(
+        &mut self,
+        order: Order,
+        scan: impl FnOnce(&mut dyn FnMut(Triple) -> io::Result<()>) -> io::Result<T>,
+    ) -> io::Result<T> {
         let mut previous = None;
-        let work = db.scan(order, |row| {
+        let work = scan(&mut |row| {
             let source = self
                 .next()
                 .transpose()?

@@ -27,7 +27,7 @@ fn usage() -> io::Error {
     invalid(concat!(
         "plan N S P | native|pair SPO POS IMAGE N S P VECTORS DISK | ",
         "gate|open IMAGE N S P VECTORS | ",
-        "[native-]spo|sop|pso|pos|osp|ops IMAGE N S P VECTORS SOURCE"
+        "[native-]spo|sop|pso|pso-sweep|pos|osp|ops IMAGE N S P VECTORS SOURCE"
     ))
 }
 fn number<T: std::str::FromStr>(text: &str) -> io::Result<T> {
@@ -88,6 +88,9 @@ fn scan_order(mode: &str) -> io::Result<Option<Order>> {
         return Ok(None);
     }
     let name = mode.strip_prefix("native-").unwrap_or(mode);
+    if name == "pso-sweep" {
+        return Ok(Some([1, 0, 2]));
+    }
     let i = NAMES.iter().position(|&t| t == name).ok_or_else(usage)?;
     Ok(Some(ORDERS[i]))
 }
@@ -104,7 +107,8 @@ fn read(mode: &str, args: &[String]) -> io::Result<()> {
     let file = File::open(path)?;
     let bytes = file.metadata()?.len();
     report(plan, bytes)?;
-    if plan.read_limit(bytes, order)? > vectors {
+    let sweep = matches!(mode, "native-pso-sweep" | "pso-sweep");
+    if plan.read_limit(bytes, if sweep { None } else { order })? > vectors {
         return Err(invalid("insufficient read allowance"));
     }
     if mode == "gate" {
@@ -123,7 +127,14 @@ fn read(mode: &str, args: &[String]) -> io::Result<()> {
             ORDERS[0]
         };
         let mut source = Source::open(&rest[0], layout)?;
-        let work = source.compare(&db, key)?;
+        let work = if sweep {
+            let (work, b) = source.sweep(&db)?;
+            println!("sweep_vectors={} scratch={} loads={} stores={} comparisons={} staged={} peak_runs={}",plan.read_limit(bytes,None)?,b.scratch,b.loads,b.stores,b.comparisons,b.staged,b.peak_runs);
+            println!("inline_keys={} inline_rows={} local_rows={} heap_keys={} heap_rows={} bitmap_keys={} bitmap_rows={}",b.inline_keys,b.inline_rows,b.local_rows,b.heap_keys,b.heap_rows,b.bitmap_keys,b.bitmap_rows);
+            work
+        } else {
+            source.compare(&db, key)?
+        };
         println!(
             "verified=1 distinct={} reads={} buffered={} sorted={}",
             work.decoded, work.read_bytes, work.buffered, work.sorted
