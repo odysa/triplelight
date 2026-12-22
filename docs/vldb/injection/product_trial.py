@@ -108,13 +108,13 @@ def trial(folder, runtime, job, source, cases, triples):
     return output
 
 
-def run(folder, tool, directory, pick):
+def run(folder, tool, directory, pick, *, suites=product_rdf.suites):
     revision, binaries = volume_probe.verified(folder)
     directory.mkdir()
     runtime = volume_arq.compile_memory(tool, directory)
     graphs = {}
     totals = {}
-    for name, source, cases, metadata in product_rdf.suites():
+    for name, source, cases, metadata in suites():
         if pick and name != pick:
             continue
         require(shutil.disk_usage(directory).free > 15_850_000 << 10, "low disk headroom")

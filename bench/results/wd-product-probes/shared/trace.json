@@ -1,0 +1,491 @@
+{
+  "format": "paired-order-v1",
+  "traces": {
+    "bind-first": {
+      "bound_http": {
+        "eligible": {
+          "edges": {
+            "p100": 5,
+            "p50": 1,
+            "p95": 5,
+            "p99": 5,
+            "samples": 780,
+            "total": 1836
+          },
+          "events": {
+            "p100": 10,
+            "p50": 2,
+            "p95": 10,
+            "p99": 10,
+            "samples": 780,
+            "total": 4248
+          },
+          "probe_ns": {
+            "p100": 54334,
+            "p50": 3998,
+            "p95": 12125,
+            "p99": 14918,
+            "samples": 780,
+            "total": 3991736
+          },
+          "rounds": {
+            "p100": 5,
+            "p50": 1,
+            "p95": 5,
+            "p99": 5,
+            "samples": 780,
+            "total": 2124
+          },
+          "rows": {
+            "p100": 12,
+            "p50": 12,
+            "p95": 12,
+            "p99": 12,
+            "samples": 780,
+            "total": 8742
+          },
+          "scheduler_ns": {
+            "p100": 388498,
+            "p50": 10668,
+            "p95": 31749,
+            "p99": 40335,
+            "samples": 780,
+            "total": 12374758
+          },
+          "seeks": {
+            "p100": 10,
+            "p50": 2,
+            "p95": 10,
+            "p99": 10,
+            "samples": 780,
+            "total": 4248
+          }
+        },
+        "max_peak_bytes": 2952,
+        "structural": "ace2113fee31ab04a68c1af13d66fbb4874e897cfb4ce1e8edda9ec105d2cce1",
+        "totals": {
+          "activity": {
+            "edges": 1836,
+            "eligible": 780,
+            "events": 4248,
+            "fallback": 0,
+            "records": 1134,
+            "rounds": 2124,
+            "seeks": 4248
+          },
+          "reasons": {
+            "eligible": 780,
+            "empty": 354
+          },
+          "status": "present"
+        }
+      },
+      "bound_ids": {
+        "eligible": {
+          "edges": {
+            "p100": 5,
+            "p50": 1,
+            "p95": 5,
+            "p99": 5,
+            "samples": 780,
+            "total": 1836
+          },
+          "events": {
+            "p100": 10,
+            "p50": 2,
+            "p95": 10,
+            "p99": 10,
+            "samples": 780,
+            "total": 4248
+          },
+          "probe_ns": {
+            "p100": 388292,
+            "p50": 3085,
+            "p95": 11251,
+            "p99": 18793,
+            "samples": 780,
+            "total": 3391046
+          },
+          "rounds": {
+            "p100": 5,
+            "p50": 1,
+            "p95": 5,
+            "p99": 5,
+            "samples": 780,
+            "total": 2124
+          },
+          "rows": {
+            "p100": 12,
+            "p50": 12,
+            "p95": 12,
+            "p99": 12,
+            "samples": 780,
+            "total": 8742
+          },
+          "scheduler_ns": {
+            "p100": 315127,
+            "p50": 9291,
+            "p95": 30835,
+            "p99": 70623,
+            "samples": 780,
+            "total": 10218579
+          },
+          "seeks": {
+            "p100": 10,
+            "p50": 2,
+            "p95": 10,
+            "p99": 10,
+            "samples": 780,
+            "total": 4248
+          }
+        },
+        "max_peak_bytes": 2952,
+        "structural": "ace2113fee31ab04a68c1af13d66fbb4874e897cfb4ce1e8edda9ec105d2cce1",
+        "totals": {
+          "activity": {
+            "edges": 1836,
+            "eligible": 780,
+            "events": 4248,
+            "fallback": 0,
+            "records": 1134,
+            "rounds": 2124,
+            "seeks": 4248
+          },
+          "reasons": {
+            "eligible": 780,
+            "empty": 354
+          },
+          "status": "present"
+        }
+      },
+      "bound_owned": {
+        "eligible": {
+          "edges": {
+            "p100": 5,
+            "p50": 1,
+            "p95": 5,
+            "p99": 5,
+            "samples": 780,
+            "total": 1836
+          },
+          "events": {
+            "p100": 10,
+            "p50": 2,
+            "p95": 10,
+            "p99": 10,
+            "samples": 780,
+            "total": 4248
+          },
+          "probe_ns": {
+            "p100": 14042,
+            "p50": 2873,
+            "p95": 11334,
+            "p99": 12250,
+            "samples": 780,
+            "total": 2851772
+          },
+          "rounds": {
+            "p100": 5,
+            "p50": 1,
+            "p95": 5,
+            "p99": 5,
+            "samples": 780,
+            "total": 2124
+          },
+          "rows": {
+            "p100": 12,
+            "p50": 12,
+            "p95": 12,
+            "p99": 12,
+            "samples": 780,
+            "total": 8742
+          },
+          "scheduler_ns": {
+            "p100": 487709,
+            "p50": 8832,
+            "p95": 29709,
+            "p99": 48876,
+            "samples": 780,
+            "total": 9728565
+          },
+          "seeks": {
+            "p100": 10,
+            "p50": 2,
+            "p95": 10,
+            "p99": 10,
+            "samples": 780,
+            "total": 4248
+          }
+        },
+        "max_peak_bytes": 2952,
+        "structural": "ace2113fee31ab04a68c1af13d66fbb4874e897cfb4ce1e8edda9ec105d2cce1",
+        "totals": {
+          "activity": {
+            "edges": 1836,
+            "eligible": 780,
+            "events": 4248,
+            "fallback": 0,
+            "records": 1134,
+            "rounds": 2124,
+            "seeks": 4248
+          },
+          "reasons": {
+            "eligible": 780,
+            "empty": 354
+          },
+          "status": "present"
+        }
+      }
+    },
+    "parity": {
+      "bound_http": {
+        "eligible": {
+          "edges": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "events": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "probe_ns": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "rounds": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "rows": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "scheduler_ns": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "seeks": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          }
+        },
+        "max_peak_bytes": 0,
+        "structural": "18dcebd2384d41ad30e863076428fd8f14b834ba73adf19ae2b401485d78202b",
+        "totals": {
+          "activity": {
+            "edges": 0,
+            "eligible": 0,
+            "events": 0,
+            "fallback": 0,
+            "records": 1134,
+            "rounds": 0,
+            "seeks": 0
+          },
+          "reasons": {
+            "empty": 354,
+            "unbound": 780
+          },
+          "status": "present"
+        }
+      },
+      "bound_ids": {
+        "eligible": {
+          "edges": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "events": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "probe_ns": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "rounds": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "rows": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "scheduler_ns": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "seeks": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          }
+        },
+        "max_peak_bytes": 0,
+        "structural": "18dcebd2384d41ad30e863076428fd8f14b834ba73adf19ae2b401485d78202b",
+        "totals": {
+          "activity": {
+            "edges": 0,
+            "eligible": 0,
+            "events": 0,
+            "fallback": 0,
+            "records": 1134,
+            "rounds": 0,
+            "seeks": 0
+          },
+          "reasons": {
+            "empty": 354,
+            "unbound": 780
+          },
+          "status": "present"
+        }
+      },
+      "bound_owned": {
+        "eligible": {
+          "edges": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "events": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "probe_ns": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "rounds": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "rows": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "scheduler_ns": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          },
+          "seeks": {
+            "p100": null,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "samples": 0,
+            "total": 0
+          }
+        },
+        "max_peak_bytes": 0,
+        "structural": "18dcebd2384d41ad30e863076428fd8f14b834ba73adf19ae2b401485d78202b",
+        "totals": {
+          "activity": {
+            "edges": 0,
+            "eligible": 0,
+            "events": 0,
+            "fallback": 0,
+            "records": 1134,
+            "rounds": 0,
+            "seeks": 0
+          },
+          "reasons": {
+            "empty": 354,
+            "unbound": 780
+          },
+          "status": "present"
+        }
+      }
+    }
+  },
+  "transitions": {
+    "bound_http": {
+      "empty->empty": 354,
+      "unbound->eligible": 780
+    },
+    "bound_ids": {
+      "empty->empty": 354,
+      "unbound->eligible": 780
+    },
+    "bound_owned": {
+      "empty->empty": 354,
+      "unbound->eligible": 780
+    }
+  }
+}

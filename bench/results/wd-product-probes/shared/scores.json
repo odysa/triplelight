@@ -1,0 +1,261 @@
+{
+  "all_answers": {
+    "closure_sha256": "9ed254400f6c3a7678348501b19b69c835e3f9537381b1aae5ff5f0d1427ffbd",
+    "fixed_scalar": 0,
+    "methods": {
+      "all": {
+        "debit": 1954,
+        "extras": 1,
+        "probes": 1954,
+        "total_scalar": 1954,
+        "touched": 1916
+      },
+      "closure": {
+        "debit": 1953,
+        "extras": 0,
+        "probes": 1953,
+        "total_scalar": 1953,
+        "touched": 1915
+      },
+      "optimum": {
+        "debit": 1836,
+        "extras": 0,
+        "probes": 1836,
+        "total_scalar": 1836,
+        "touched": 1915
+      },
+      "stable": {
+        "debit": 1837,
+        "extras": 1,
+        "probes": 1837,
+        "total_scalar": 1837,
+        "touched": 1916
+      },
+      "trimmed": {
+        "debit": 1836,
+        "extras": 0,
+        "probes": 1836,
+        "total_scalar": 1836,
+        "touched": 1915
+      }
+    },
+    "refusals": [],
+    "selected": {
+      "all": "153820bd6556054dd6d466f3d7047ae0527f27d3f0beb6550411f04c8c2e857f",
+      "closure": "7bd2f66bfc9b16888949a2007f20026765128b8e4afcc4357b77d2b03267eb75",
+      "optimum": "d97cea8194c6b9dc9c94befa94f2644308ba511aaa9f5e5197f202479012c46b",
+      "stable": "ef75e7f94b76e55ee2b7c8893e513d8efb4eb1f173bd079eb86e991c5670e3ca",
+      "trimmed": "6d54ba5a263bddeaeb1672edc7b64bd7bfe66581fa09c5a68c33e6fc968b043f"
+    },
+    "totals": {
+      "activated": 1915,
+      "groups": 1377,
+      "known": 0,
+      "lookup": 1916,
+      "moves": 1953,
+      "optimum": 1915,
+      "pending": 0,
+      "skipped": 1,
+      "solved": 1377,
+      "states": 724,
+      "targets": 1954,
+      "variables": 1916
+    },
+    "waves": [
+      {
+        "factors": 1583,
+        "groups": 1377,
+        "probes": 1605
+      },
+      {
+        "factors": 318,
+        "groups": 51,
+        "probes": 332
+      },
+      {
+        "factors": 14,
+        "groups": 1,
+        "probes": 16
+      }
+    ]
+  },
+  "fixed": 67,
+  "format": "shared-purchases-v1",
+  "historical": {
+    "all_debit": 3699088569,
+    "assigned": 481,
+    "attempts": 558,
+    "completed_debit": 2613899130,
+    "statuses": {
+      "count": 408,
+      "cycle": 3,
+      "nested": 2,
+      "no_seed": 3,
+      "searches": 1,
+      "timeout": 141
+    }
+  },
+  "measured": 2377,
+  "plan": "f116a00f5d08e72bc79a233d8d693636af55ff26",
+  "prices": {
+    "controls": {
+      "closure_sha256": "4a2344aedbaee0e070b931e3fb7f7eea07a654078359aa1c1ff97ab3a66a71c5",
+      "fixed_scalar": 1781406606,
+      "methods": {
+        "all": {
+          "debit": 1917681963,
+          "extras": 0,
+          "probes": 341,
+          "total_scalar": 3699088569,
+          "touched": 350
+        },
+        "closure": {
+          "debit": 1917681963,
+          "extras": 0,
+          "probes": 341,
+          "total_scalar": 3699088569,
+          "touched": 350
+        },
+        "optimum": {
+          "debit": 1844099682,
+          "extras": 0,
+          "probes": 327,
+          "total_scalar": 3625506288,
+          "touched": 350
+        },
+        "stable": {
+          "debit": 1862295350,
+          "extras": 0,
+          "probes": 327,
+          "total_scalar": 3643701956,
+          "touched": 350
+        },
+        "trimmed": {
+          "debit": 1863747249,
+          "extras": 0,
+          "probes": 327,
+          "total_scalar": 3645153855,
+          "touched": 350
+        }
+      },
+      "refusals": [],
+      "selected": {
+        "all": "60b27bcc04f4df92b973e9dcd249d0777463e539173a365dc47d418d0eea8c9e",
+        "closure": "60b27bcc04f4df92b973e9dcd249d0777463e539173a365dc47d418d0eea8c9e",
+        "optimum": "c6b3f5d32ac956ce66282c3773a3afc2682ec0fb83e95b752865b2ee9d9af463",
+        "stable": "6dab122de3160c1a6a825af71f48960d481ece956b267ee01df7fa85fb14baba",
+        "trimmed": "ab1ec4f00a6e596683cb44415afe594b45e1168176dfb47792647412c30b3cbe"
+      },
+      "totals": {
+        "activated": 350,
+        "groups": 249,
+        "known": 19,
+        "lookup": 350,
+        "moves": 341,
+        "optimum": 350,
+        "pending": 0,
+        "skipped": 0,
+        "solved": 249,
+        "states": 45,
+        "targets": 341,
+        "variables": 371
+      },
+      "waves": [
+        {
+          "factors": 286,
+          "groups": 249,
+          "probes": 278
+        },
+        {
+          "factors": 62,
+          "groups": 25,
+          "probes": 60
+        },
+        {
+          "factors": 2,
+          "groups": 1,
+          "probes": 3
+        }
+      ]
+    },
+    "earlier": {
+      "closure_sha256": "613cd24cc5f7510144af83126b5f7b5451b870c08cee8ced83d9434c721cad94",
+      "fixed_scalar": 1781406606,
+      "methods": {
+        "all": {
+          "debit": 1908885480,
+          "extras": 0,
+          "probes": 334,
+          "total_scalar": 3690292086,
+          "touched": 293
+        },
+        "closure": {
+          "debit": 1908885480,
+          "extras": 0,
+          "probes": 334,
+          "total_scalar": 3690292086,
+          "touched": 293
+        },
+        "optimum": {
+          "debit": 1688157632,
+          "extras": 0,
+          "probes": 288,
+          "total_scalar": 3469564238,
+          "touched": 293
+        },
+        "stable": {
+          "debit": 1711684848,
+          "extras": 0,
+          "probes": 288,
+          "total_scalar": 3493091454,
+          "touched": 293
+        },
+        "trimmed": {
+          "debit": 1712932323,
+          "extras": 0,
+          "probes": 288,
+          "total_scalar": 3494338929,
+          "touched": 293
+        }
+      },
+      "refusals": [],
+      "selected": {
+        "all": "7fda2a413aaa8a9c097e6b4e5aeb2cc8fda06847ddebe1d00032aa299ee329c2",
+        "closure": "7fda2a413aaa8a9c097e6b4e5aeb2cc8fda06847ddebe1d00032aa299ee329c2",
+        "optimum": "d2039d761d7bcec351acac5fc66c1f18d91e89ce47712f3fac5201b4d8111a88",
+        "stable": "48b73b905b2fa054d21273a4b006ecdf925fdff7d322f15085cf270d8fd7b7b4",
+        "trimmed": "6dbe7429a3737c665558ec0570f135487e6964b0ff861865e0b558b45393d72c"
+      },
+      "totals": {
+        "activated": 293,
+        "groups": 229,
+        "known": 1620,
+        "lookup": 293,
+        "moves": 334,
+        "optimum": 293,
+        "pending": 0,
+        "skipped": 0,
+        "solved": 229,
+        "states": 65,
+        "targets": 334,
+        "variables": 1916
+      },
+      "waves": [
+        {
+          "factors": 259,
+          "groups": 229,
+          "probes": 303
+        },
+        {
+          "factors": 34,
+          "groups": 14,
+          "probes": 31
+        }
+      ]
+    }
+  },
+  "receipt": "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5",
+  "selected_successes": 408,
+  "syntax_sha256": "b65c4e18a65786f752efa765c9102afc92cea6208943d0c01429dfa8fb5386c8",
+  "unavailable_debit": 1501141892
+}

@@ -42,7 +42,7 @@ def verify(cases, result):
     return differences
 
 
-def summary(role, receipt):
+def summary(role, receipt, *, suites=product_rdf.suites):
     revision, binaries = receipt["revision"], receipt["binaries"]
     require(revision == PINS[role] and digest((revision + "\n").encode()) == binaries["revision"]
             and same(receipt["policies"], product_trial.POLICIES) and same(receipt["limits"], volume_probe.LIMITS)
@@ -52,7 +52,7 @@ def summary(role, receipt):
     modes = {f"{p}_{s}" for p in product_trial.POLICIES for s in volume_probe.MODES} | {"arq", "arq_hdt"}
     totals, failed, traces = {}, {}, {}
     selected = []
-    for name, _, cases, meta in product_rdf.suites():
+    for name, _, cases, meta in suites():
         if role == "pilot" and name != "leaf-hit-0":
             continue
         selected.append(name)
