@@ -206,3 +206,44 @@ agree with independent enumeration of every consecutive segmentation.
 ```sh
 python3 -B study/fixtures/lane_partitions.py
 ```
+
+## Exact budget states without a second growing coordinate
+
+For a variable partition, subtract the shared raw interval directory
+12W(N) first. The remaining charged size in bytes is
+
+    c(r,M) = 8r + b ceil(r/64) + 4M,
+
+where b=8 if all cycles are short and 20 otherwise. Whether any marks
+exist is fixed by the input. Let z be r modulo 64. Appending a segment
+choice that contributes x representatives and y marks increases the bill
+by **exactly** c(z+x,y)−c(z,0). This follows by subtracting the same
+integer number of full words from both rounded terms.
+
+Consequently the interchain dynamic program needs only the minimum
+service cost per (current charge, z), a total of at most
+64(floor(B/4)+1) states for residual byte budget B. Merge each chain
+by considering all its part counts; retain the cheapest predecessor
+for equal pairs. No suffix can distinguish two realizations of the same
+state. The zero state must use the same global b value as the rest.
+All increments are nonnegative, so over-budget states can be omitted.
+Two successive layers suffice for computing the optimum. Recovering
+the chosen partitions additionally requires saved decisions, rerunning
+parts of the program, or a divide-and-conquer traceback. This is a
+pseudo-polynomial bound. In this layout charges greater than the cost
+with every lane split can be clipped, making B linear in N.
+
+Charge alone does not determine subsequent costs. For example, with
+b=20 the two states (r,M)=(61,4) and (62,2) both cost 524 bytes.
+They arise by choosing (2,9) or (1,15) segments in two chains of
+periods 17 and 3. A further three-slot segment without marks gives
+costs 548 and 568. The latter crosses a word boundary.
+
+[An independent check](lane_budget.py) compares the grouped state
+recursion against the product of every part count for 700 systems,
+with 38,883 attained sizes in total. It covers both kinds of b,
+partial final words and several marked-gap counts.
+
+```sh
+python3 -B study/fixtures/lane_budget.py
+```
