@@ -6915,3 +6915,55 @@ done
 python3 -B singleton_check.py
 python3 -B -m unittest test_singleton_check test_observed_check test_compose_check
 ```
+
+## A58R. Corrective exchange protocol
+
+**Registration failure.** The A58 preregistration identifies
+the A53 regular relation as its source. On the initial replay,
+the zero-dose source instead produced digest
+`43764cc6cc1ea39e3695a9a735493a5137f4a5495b6ec5aaba30945300071e3f`.
+The A53 digest is
+`2f6bb6c364a1152acd084d4a9e5ed4702a5da77fee0900eb3ae9b80386015c9f`.
+Inspection found that `shift_packets.generate` drew one
+random bucket per owner and reused it for four lanes.
+`lane_packets.generate` draws four independent buckets per
+owner after the initial two fixed owners. The first replay
+also reached a PSO no-sort path whose layout label failed
+the inherited A56 cost check. Neither error can be resolved
+by treating these data as the registered experiment.
+Retain that run as a correlated negative with a separate
+answer audit. Preserve its original tracebacks, digest,
+timings, explicit zero savings and uncorrected assertions.
+
+**New prediction and frozen procedure.** A58R keeps the
+original numerical prediction, executables, policy, dose
+order and ABBA schedule. This is a corrective repetition
+after inspecting a failed source, so it cannot serve as
+independent confirmation. Start by generating the *exact*
+A53 source and verify its SHA-256 before any exchange.
+Inspect candidate pairs `(i, i+50,000)` in increasing `i`.
+Choose the lane-zero incidence of the first owner and
+the lane-one incidence of the second. Skip a pair if either
+owner already has the incoming label. This checks the two
+destination lanes independently. Unrelated lane equalities
+are harmless. Swap the eligible labels and sort only the four
+frequent object words within each affected subject. The first
+`e` eligible pairs are disjoint and cannot have been modified
+before inspection. Both subject and predicate remain unchanged
+in every record. The six private edges stay byte-identical.
+Every changed row has lane multiplicities `0,1,1,2` in some
+order. Thus there are exactly `4e` lane defects, with all row
+degrees and label frequencies preserved. Retain the digest of
+the selected left owner ordinals in each receipt.
+
+As before, condition on the planner retaining all 256 labels
+and the same 100,000 active owners. At positive dose the
+predicted gain relative to A56 is `max(0,92024−32e)`.
+The final positive prediction at 2,875 is 24 bytes. At 2,876
+we predict no image change. Zero must reproduce A56's regular
+image exactly. Every different choice, discrepancy, failed
+query and refusal remains in its own raw ledger. Run the
+original real controls once and the corrected synthetic suite
+separately. Use `shift_repeat.py` for the corrected panel.
+The registration at `shift_panel.py` remains available with
+its original source by default.

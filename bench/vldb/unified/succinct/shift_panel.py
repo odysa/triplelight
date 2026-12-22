@@ -32,22 +32,22 @@ def jobs(graph):
         yield i, label, env
 
 
-def source(graph, folder, data):
+def source(graph, folder, data, generator=generate):
     if graph in DUMPS:
         path, n = input_file(graph, data, folder)
         return path, n, {}
     path = folder/"rows"
-    return path, 1_000_000, generate(graph, path)
+    return path, 1_000_000, generator(graph, path)
 
 
 def modes(i):
     return ("proof", "timed") if i < 2 else ("timed",)
 
 
-def record(graph, data, output, builder, driver, sweep):
+def record(graph, data, output, builder, driver, sweep, *, generator=generate):
     with tempfile.TemporaryDirectory() as tmp, (output/f"{graph}.jsonl").open("x") as fp:
         folder = Path(tmp)
-        path, n, edit = source(graph, folder, data)
+        path, n, edit = source(graph, folder, data, generator)
         info = dict(graph=graph, format="a58", edit=edit, n=n, source=digest(path),
                     cache="uncontrolled", arch=platform.machine(), system=platform.system(),
                     builder=digest(builder), driver=digest(driver), sweep=digest(sweep))
@@ -88,7 +88,7 @@ def prior(graph):
         return next(row["build"] for row in map(json.loads, fp) if row.get("label") == "planes")
 
 
-def check_packet(graph, output, header, replay):
+def check_packet(graph, output, header, replay, *, generator=generate):
     if graph in DUMPS:
         require((header["n"], header["source"]) == DUMPS[graph] and not header["edit"], graph)
         return None, None
@@ -108,13 +108,13 @@ def check_packet(graph, output, header, replay):
     if replay:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/"replay"
-            require(generate(graph, path) == edit and digest(path) == header["source"], graph)
+            require(generator(graph, path) == edit and digest(path) == header["source"], graph)
             require(oracle(graph, path) == packet.read_text(), graph)
             require(ordered(graph, path) == proof, graph)
     return rows, proof
 
 
-def audit(graph, output, replay=False):
+def audit(graph, output, replay=False, *, generator=generate):
     metrics = defaultdict(lambda: defaultdict(list))
     refs = {"planes": prior(graph)}
     tables, signatures = {}, {}
@@ -123,7 +123,7 @@ def audit(graph, output, replay=False):
         require(header["graph"] == graph and header["format"] == "a58", graph)
         require(header["cache"] == "uncontrolled" and
                 all(len(bytes.fromhex(header[k])) == 32 for k in ("builder", "driver", "sweep")), graph)
-        packet, proof = check_packet(graph, output, header, replay)
+        packet, proof = check_packet(graph, output, header, replay, generator=generator)
         for i, label, env in jobs(graph):
             row = json.loads(next(fp))
             require((row["slot"], row["label"], row["env"]) == (i, label, env), row)
