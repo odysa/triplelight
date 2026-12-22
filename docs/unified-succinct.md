@@ -5761,3 +5761,37 @@ reverse intersections, both mask pullbacks, cursor traversal, sparse
 and dense directories, overwritten checksums, group cuts, malformed
 headers, both builders and exact open-time grants. The structural
 results establish neither CPU speed nor a production default.
+
+## A76 carry inside the clipped digit
+
+A75 always purchases a scalar operation on the explicit last level.
+This is particularly costly at high occupancy. An existing A71
+forward cursor bank and A74 inverse cursor are idle at that depth.
+Reuse them at **local positions**, after translating by the fold
+offset. Unpaired keys never touch them.
+
+```text
+A75    lower cursors -> [A,A+H) -> scalar final step -> PS
+A76    lower cursors -> [A,A+H) -> last cursor bank -> PS
+inverse PS candidate -> [A,A+H) -> last selector    -> lower selectors
+```
+
+`TL_SUCCINCT_FOLD_CARRY=forward|inverse|both` selects the new
+path only within the existing strict root cursors on a folded image.
+An unset or unrecognized value preserves A75. No serialized fields
+or additional banks are needed. The first endpoint's rank credits
+remain restricted to the lower planes. Successful local selects
+may fund further probes only in that same selector.
+
+A forward hit at the next local position reuses its suffix and rank.
+A miss performs the original A75 forward step. If `R≤16`, the active
+lower codes form a contiguous subinterval of length at most sixteen.
+Modulo sixteen is then injective on the active codes, so no other
+active branch evicts a branch's cursor on the last plane, even with
+a wider predicate alphabet. In the inverse direction all clipped
+accesses are in the same coordinate system. A saved select pays for
+at most two probe words, while a failed probe consumes its credit.
+No lower-layer credit changes. This bounds cumulative clipped
+source reads by the corresponding A75 scalar cost for every prefix.
+It cannot undo changes in the lower-level permutation relative to
+an unfolded image. Elapsed time and processor effects remain open.

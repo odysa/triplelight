@@ -84,6 +84,12 @@ impl Bits {
 }
 
 impl Matrix {
+    fn clipped_carry(&self, direction: &str) -> bool {
+        self.fold.is_some()
+            && std::env::var("TL_SUCCINCT_FOLD_CARRY")
+                .is_ok_and(|mode| mode == "both" || mode == direction)
+    }
+
     /// Each of the first five layers has a distinct cursor per low-bit
     /// prefix. Subsequent layers multiplex their prefixes modulo BANKS.
     pub(in super::super) fn strict_route(
@@ -92,6 +98,7 @@ impl Matrix {
     ) -> impl FnMut(usize, &mut Work) -> (usize, usize) + '_ {
         debug_assert!(self.lsd && self.layers.len() <= LAYERS);
         let mut banks = [[Forward::default(); BANKS]; LAYERS];
+        let carry = self.clipped_carry("forward");
         w.buffered += (LAYERS * BANKS) as u64;
         move |mut i, w| {
             let mut key = 0;
@@ -101,7 +108,13 @@ impl Matrix {
                 key |= bit << d;
                 i = target;
             }
-            self.terminal(key, i, w)
+            if carry {
+                self.terminal_by(key, i, |layer, local| {
+                    banks[self.lower().len()][key % BANKS].step(layer, local, w)
+                })
+            } else {
+                self.terminal(key, i, w)
+            }
         }
     }
 
@@ -112,10 +125,18 @@ impl Matrix {
     ) -> impl FnMut(usize, &mut Work) -> (usize, usize) + 'a {
         debug_assert!(self.layers.len() <= 32);
         let mut cursors = [Inverse::default(); 32];
+        let carry = self.clipped_carry("inverse");
+        // Only the lower planes have a guaranteed interior rank at the first endpoint.
         meter.fund_initial(&mut cursors[..self.lower().len()]);
         w.buffered += cursors.len() as u64;
         move |i, w| {
-            let (mut key, mut i) = self.inverse_start(i, w);
+            let (mut key, mut i) = if carry {
+                self.inverse_by(i, |layer, one, rank| {
+                    cursors[self.lower().len()].step(layer, one, rank, meter, w)
+                })
+            } else {
+                self.inverse_start(i, w)
+            };
             for (d, layer) in self.lower().iter().enumerate().rev() {
                 let base = layer.n - layer.ones;
                 let one = i >= base;

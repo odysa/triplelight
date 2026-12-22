@@ -263,3 +263,24 @@ fn folded_and_sparse_restore_both_builders_all_orders_and_reverse_intersection()
         }
     }
 }
+
+#[test]
+fn clipped_select_can_only_spend_earned_credit_after_both_exteriors() {
+    let n = 17033;
+    let labels: Vec<_> = (0..n).map(|i| (i * 19 + i / 13) % 11).collect();
+    let fold = choose(&labels, 11, "adaptive");
+    let matrix = Matrix::predicates(labels, 11, Some(fold));
+    let mut meter = SelectMeter::new(true, true);
+    let mut actual = Work::default();
+    let mut expected = Work::default();
+    {
+        let mut cursor = matrix.strict_back(&mut actual, &mut meter);
+        for i in (0..n).chain((0..n).step_by(129).rev()) {
+            assert_eq!(cursor(i, &mut actual), matrix.back(i, &mut expected));
+            assert!(actual.read_bytes <= expected.read_bytes + 16);
+        }
+    }
+    let [reused, spent, hits, initial] = meter.counters();
+    assert_eq!(initial, 2);
+    assert!(spent <= 2 * (reused + hits) + initial);
+}

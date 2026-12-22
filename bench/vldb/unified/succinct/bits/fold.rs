@@ -195,10 +195,19 @@ impl Matrix {
     }
 
     pub(super) fn terminal(&self, q: usize, i: usize, w: &mut Work) -> (usize, usize) {
+        self.terminal_by(q, i, |bits, pos| bits.forward(pos, w))
+    }
+
+    pub(super) fn terminal_by(
+        &self,
+        q: usize,
+        i: usize,
+        step: impl FnOnce(&Bits, usize) -> (usize, usize),
+    ) -> (usize, usize) {
         let Some(f) = self.fold() else { return (q, i) };
         let range = f.region();
         let (high, next) = if range.contains(&i) {
-            let (bit, j) = self.layers.last().unwrap().forward(i - range.start, w);
+            let (bit, j) = step(self.layers.last().unwrap(), i - range.start);
             (bit, j + range.start)
         } else {
             (usize::from(i >= range.end), i)
@@ -207,6 +216,14 @@ impl Matrix {
     }
 
     pub(super) fn inverse_start(&self, i: usize, w: &mut Work) -> (usize, usize) {
+        self.inverse_by(i, |bits, high, rank| bits.select(high, rank, w))
+    }
+
+    pub(super) fn inverse_by(
+        &self,
+        i: usize,
+        step: impl FnOnce(&Bits, bool, usize) -> usize,
+    ) -> (usize, usize) {
         let Some(f) = self.fold() else { return (0, i) };
         let range = f.region();
         if !range.contains(&i) {
@@ -216,7 +233,7 @@ impl Matrix {
         let j = i - range.start;
         let zeros = top.n - top.ones;
         let high = j >= zeros;
-        let pos = top.select(high, if high { j - zeros } else { j }, w);
+        let pos = step(top, high, if high { j - zeros } else { j });
         (usize::from(high) * f.low_alphabet(), pos + range.start)
     }
 
