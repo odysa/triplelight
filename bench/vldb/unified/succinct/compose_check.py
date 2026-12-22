@@ -37,20 +37,20 @@ def inventory(rows):
     return starts,codes,dict(meta,coarse=projections(meta,starts,codes))
 
 
-def record(graph,args):
-    rows=fixture(graph,args.data)
+def record(graph,args,*,pin=PIN,modes=MODES,source=fixture):
+    rows=source(graph,args.data)
     n,s=len(rows),len({r[0] for r in rows})
     starts,codes,meta=inventory(rows)
     with tempfile.TemporaryDirectory() as tmp, (args.output/f"{graph}.jsonl").open("x") as fp:
         spo,image=(Path(tmp)/name for name in ("rows","image"))
         spo.write_bytes(keys(rows))
         pos=keys(sorted((p,o,s) for s,p,o in rows))
-        emit(fp,dict(pin=PIN,graph=graph,builder=digest(args.builder),
+        emit(fp,dict(pin=pin,graph=graph,builder=digest(args.builder),
                      driver=digest(args.driver),spo=digest(spo),pos=sha256(pos).hexdigest(),
                      **meta))
         cases=list(full(rows))
         seen={}
-        for mode in MODES:
+        for mode in modes:
             env=dict(TL_SUCCINCT_RANK="support",TL_SUCCINCT_PIVOT="multi",
                      TL_SUCCINCT_TERMINAL=mode)
             cmd=[args.builder,"build",str(n),str(s),str(GRANT>>20),"-",spo,image]
@@ -76,7 +76,7 @@ def record(graph,args):
             image.unlink()
 
 
-def audit(graph,folder,data=None):
+def audit(graph,folder,data=None,*,pin=PIN,modes=MODES,source=fixture):
     pinned={}
     if graph in SOURCES:
         with (BASE/f"{graph}.jsonl").open() as fp:
@@ -86,14 +86,14 @@ def audit(graph,folder,data=None):
     with (folder/f"{graph}.jsonl").open() as fp:
         stream=entries(fp)
         header=next(stream)
-        require((header["graph"],header["pin"])==(graph,PIN),graph)
+        require((header["graph"],header["pin"])==(graph,pin),graph)
         require(all(len(bytes.fromhex(header[k]))==32 for k in ("spo","pos","builder","driver")),graph)
         expected=None
         n,sigma,alt=header["n"],header["sigma"],header["alternative"]
         if graph in DUMPS:
             require(DUMPS[graph]==(n,header["spo"]),graph)
         if graph not in DUMPS or data:
-            rows=fixture(graph,data)
+            rows=source(graph,data)
             _,_,meta=inventory(rows)
             require(all(header[k]==v for k,v in meta.items()),graph)
             require(sha256(keys(rows)).hexdigest()==header["spo"],graph)
@@ -107,7 +107,7 @@ def audit(graph,folder,data=None):
         grants=1+credits(header["ps"],support,"both")
         images,tables,seen={},{},{}
         count=0
-        for mode in MODES:
+        for mode in modes:
             item=next(stream)
             images[mode]=item
             build=item["build"]
@@ -124,6 +124,7 @@ def audit(graph,folder,data=None):
             require(build.get("clipped",False)==bool(spec),item)
             if spec:
                 require(build["projected"]==("depth" in spec),item)
+            require(build.get("singleton",False)==bool(spec and spec.get("singleton")),item)
             require(size-images["off"]["length"]==(spec["cost"]-alt if spec else 0),item)
             if mode=="compose":
                 require(size==min(images[k]["length"] for k in ("off","price","project")),item)

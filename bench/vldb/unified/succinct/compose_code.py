@@ -39,6 +39,23 @@ def choose(meta,mode):
     if mode=="price":
         return previous
     coarse=meta["coarse"]
+    if mode=="singleton":
+        prior=choose(meta,"compose")
+        if spec is None:
+            return prior
+        high=coarse or dict(active=meta["active"][:1],rights=[])
+        if n not in high["active"]:
+            return prior
+        # As soon as every row is a singleton all deeper projected
+        # levels have one routing plane and an extra header word.
+        depth=high["active"].index(n)
+        active=high["active"][:depth+1]
+        rights=high["rights"][:depth]
+        prefix=ternary_price(active,rights)[0][-1] if depth else 16
+        cost=prefix+8+(width(sig)-depth-1)*vector(n)+vector(spec["active"])
+        if cost<(prior["cost"] if prior else alt):
+            return dict(spec,depth=depth,cost=cost,singleton=True)
+        return prior
     if coarse is None:
         return None if mode=="project" else previous
     # Price the high levels in isolation, then add the independent
@@ -96,10 +113,11 @@ def encode(ordinary,projected,meta,starts,labels,spec):
     length=len(ordinary)-8-alt
     skip=8*int(projected)
     depth=spec["depth"]
-    raw=bytearray(b"TLSUCC23"+ordinary[skip:skip+length]+struct.pack("<Q",depth))
+    magic=b"TLSUCC24" if spec.get("singleton") else b"TLSUCC23"
+    raw=bytearray(magic+ordinary[skip:skip+length]+struct.pack("<Q",depth))
     codes=list(coded(labels,spec))
     profile=projection(starts,[q for q,_ in codes],sigma)
-    for key,values in meta["coarse"].items():
+    for key,values in (meta["coarse"] or {}).items():
         require(values==profile[key][:len(values)],key)
     _,tags=ternary_price(profile["active"],profile["rights"])
     packets=[]
@@ -111,7 +129,10 @@ def encode(ordinary,projected,meta,starts,labels,spec):
         level,packets=high(packets,width(sigma)-1-i,int(tag))
         raw.extend(level)
     raw.extend(struct.pack("<Q",spec["first"]))
-    raw.extend(encode_plane([j==0 for p in packets for j in range(len(p))],0,False))
+    if spec.get("singleton"):
+        require(all(len(packet)==1 for packet in packets),spec)
+    else:
+        raw.extend(encode_plane([j==0 for p in packets for j in range(len(p))],0,False))
     source=[x for p in packets for x in p]
     for digit in reversed(range(1,width(sigma)-depth)):
         raw.extend(encode_plane([x for x,_ in source],digit,False))

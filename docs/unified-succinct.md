@@ -6867,3 +6867,51 @@ grant still covers the transient high split vectors. The count
 certificate avoids retaining, writing, reading and decoding the
 final boundary vector. A positive-depth builder still creates
 the last transient start vector as part of the standard split.
+
+### Marker-free controls and limits
+
+The A84 source `5e14ef0f6ca9b5448285d428799557eee8774249`
+has 14,868 checked visits on the eleven A82 graphs plus
+three controls. Identity gives every object its own subject
+on an 18,689-label alphabet. Straddle identifies the first and
+last subjects of that relation. Offset drops the last three
+labels from aligned. The controller uses the original A69 refund
+to isolate layout effects. Existing graphs must match the
+entire corresponding A82 trace on all previous arms.
+
+| Graph | A82 selected B | Forced projected B | A84 B | A82 reads | Forced projected reads | A84 reads |
+|---|---:|---:|---:|---:|---:|---:|
+| Aligned | 16,280 | 16,696 | 14,352 | 9,618,432 | 2,036,096 | 2,000,896 |
+| Drift | 16,400 | 17,976 | 15,632 | 9,673,056 | 3,368,808 | 3,364,552 |
+| Pairs | 41,624 | 43,544 | 40,904 | 22,102,240 | 1,150,056 | 1,148,200 |
+| Identity | 42,272 | 42,880 | 40,232 | 22,285,440 | 1,149,880 | 1,114,792 |
+| Offset | 16,280 | 17,872 | 15,528 | 9,620,672 | 2,708,520 | 2,696,048 |
+| Straddle | 42,592 | 44,176 | 41,536 | 22,376,992 | 1,156,216 | 1,153,560 |
+
+All reads are full seeded PSO nominal accesses. Most of the
+gain against A82 selected comes from making a previously
+rejected shape competitive on bytes. On aligned, drift and
+offset the forced projected control differs only in delimiter
+representation at the same depth. The exact 2,344-byte saving
+includes rank rounding. Identity alone uses depth zero.
+The six winning synthetic graphs account for 123 wins across
+273 dependent seeded/refund limits, with 150 ties and no losses
+against A82 selected. Neither real graph chooses this shape.
+The result says little about the prevalence of singleton
+certificates in independent workloads.
+
+An initial Rust test assumed stride 64 would also succeed for
+65 labels per bucket. It failed. One repeated subject per
+bucket makes that impossible. The original failed assertion is
+retained and the binary case now explicitly checks unchanged
+layout. All later tests include that denial.
+
+```sh
+for g in aligned binary drift ontology citations thin pairs skew dense tiny power identity offset straddle
+do
+  python3 -B singleton_check.py --graph "$g" --builder "$TMP/stream-a84" \
+    --driver "$TMP/prefix-a84" --data "$DATA" --output "$TMP/singleton"
+done
+python3 -B singleton_check.py
+python3 -B -m unittest test_singleton_check test_observed_check test_compose_check
+```
