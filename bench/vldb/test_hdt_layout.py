@@ -314,6 +314,32 @@ class Layout(unittest.TestCase):
                 self.assertGreater(wanted, 0)
                 self.assertEqual(h.disk_usage(d, d / "store", os.getpid()), [0, 0, wanted])
 
+    @patch.object(h, "REFERENCE", TEST_MANIFEST)
+    @patch.dict(h.SOURCE, {"MANIFEST": TEST_MANIFEST})
+    def test_block_contract_on_full_receipt(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = mock_import(Path(temp) / "main", "main", 12)
+            p = root / "receipt.json"
+            report = json.loads(p.read_bytes())
+            report.update(format=h.BLOCKS, io_meter=h.METER)
+            for key in ("build", "verify"):
+                report[key].update(input_blocks=16, output_blocks=8, process_io=None)
+            p.write_text(json.dumps(report))
+            _, summary = c.inspect(root)
+            self.assertEqual(summary["io_meter"], h.METER)
+            for key in ("build", "verify"):
+                self.assertEqual(summary[key]["read_bytes"], 8192)
+                self.assertEqual(summary[key]["write_bytes"], 4096)
+            old = mock_import(Path(temp) / "other", "main", 13)
+            with self.assertRaisesRegex(ValueError, "format changed"):
+                c.compare([old, root])
+            for key in ("build", "verify"):
+                report[key]["input_blocks"] = 0
+                p.write_text(json.dumps(report))
+                with self.assertRaisesRegex(ValueError, "missing wait4 traffic"):
+                    c.inspect(root)
+                report[key]["input_blocks"] = 16
+
     @unittest.skipUnless(sys.platform == "linux", "Linux waitid and procfs")
     def test_measure_and_replay_success_failure_and_space_interruption(self):
         with tempfile.TemporaryDirectory() as tmp:

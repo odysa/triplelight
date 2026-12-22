@@ -1,0 +1,23 @@
+[
+  {
+    "arm": "main",
+    "build": {
+      "biggest_gap_ms": 106.611957,
+      "cold": true,
+      "cpu_s": 1988.014017,
+      "low_space": false,
+      "min_free": 5037092864,
+      "over_soft_cap": false,
+      "read_bytes": null,
+      "rss": 2976927744,
+      "seconds": 2155.185363105,
+      "status": 0,
+      "temporary": 38439272448,
+      "timed_out": false,
+      "total": 56356270080,
+      "write_bytes": null
+    },
+    "complete": false,
+    "error": "ValueError: missing build process IO"
+  }
+]

@@ -219,6 +219,42 @@ def measured_io(io):
     return isinstance(io, dict) and all(type(io.get(k)) is int and io[k] >= 0 for k in required)
 
 
+# Standalone runs keep the strict procfs contract. The new mirror chooses
+# the same exit meter before every launch, including children where both
+# observations succeed. Never manufacture missing character or call counts.
+PROCFS = "wdbench-hdt-layout-v2"
+BLOCKS = "wdbench-hdt-layout-v3"
+METER = "linux-wait4-blocks-v1"
+
+
+def io_totals(receipt, phase, *, complete=True):
+    """Check final accounting against the observed sample maxima.
+
+    Linux task_io_get_{in,ou}block divides per-task byte counters by 512.
+    Reject even sub-block disagreement for this page-aligned workload.
+    A measurement with a missing cold read is not an accepted zero.
+    """
+    p = receipt[phase]
+    io = p["process_io"]
+    blocks = p["input_blocks"], p["output_blocks"]
+    require(all(type(v) is int and v >= 0 for v in blocks), "invalid wait4 units")
+    require(io is None or measured_io(io), "invalid process IO")
+    proc = (None, None) if io is None else (io["read_bytes"], io["write_bytes"])
+    if receipt["format"] == PROCFS:
+        require("io_meter" not in receipt, "mixed IO contract")
+        require(not complete or io is not None, "missing process IO")
+        return proc
+    require(receipt["format"] == BLOCKS and receipt.get("io_meter") == METER, "unknown IO contract")
+    totals = tuple(512 * n for n in blocks)
+    if complete:
+        require(totals[0] > 0 and (phase != "build" or totals[1] > 0), "missing wait4 traffic")
+        observed = p["observed_read"], p["observed_write"]
+        require(all(type(x) is int and 0 <= x <= y for x, y in zip(observed, totals)),
+                "unconfirmed sample IO")
+        require(io is None or proc == totals, "proc and wait4 disagree")
+    return totals
+
+
 def counters(pid):
     try:
         resident = int(Path(f"/proc/{pid}/statm").read_text().split()[1]) * mmap.PAGESIZE
@@ -489,7 +525,7 @@ def run(args, report):
         [build, args.source, store, "1", str(TRIPLES), "--wdbench-13741626"],
         env | settings, folder, store, output, "build", timeout=TIMEOUT["build"])
     save(receipt, report)
-    require(measured_io(report["build"]["process_io"]), "missing build process IO")
+    io_totals(report, "build")
     require(report["build"]["status"] == 0 and not report["build"]["timed_out"]
             and not report["build"]["low_space"], "import failed")
     report["trace"] = build_trace(output / "build.log")
@@ -507,7 +543,7 @@ def run(args, report):
     report["verify"] = measure([verify, "verify", store, f"--scratch={scratch}", "--cache-mb=128"],
                                env, folder, store, output, "verify", timeout=TIMEOUT["verify"])
     save(receipt, report)
-    require(measured_io(report["verify"]["process_io"]), "missing verify process IO")
+    io_totals(report, "verify")
     require(report["verify"]["status"] == 0 and not report["verify"]["timed_out"]
             and not report["verify"]["low_space"] and
             b"snapshot verified" in (output / "verify.log").read_bytes().splitlines(), "deep check failed")
@@ -531,11 +567,14 @@ def main():
     for field in ("bin", "source", "reference", "output"):
         p.add_argument(field, type=Path)
     p.add_argument("--revision", help="full source revision of the measured binary pair")
+    p.add_argument("--io-meter", choices=[METER], help="use Linux wait4 units for both phases")
     args = p.parse_args()
     args.output.mkdir()
-    report = dict(format="wdbench-hdt-layout-v2", arm=args.arm, boot=boot_id(), kernel=platform.release(),
+    report = dict(format=PROCFS, arm=args.arm, boot=boot_id(), kernel=platform.release(),
                   revision=args.revision, architecture=platform.machine(),
                   start_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), complete=False)
+    if args.io_meter:
+        report.update(format=BLOCKS, io_meter=args.io_meter)
     try:
         if args.revision:
             require(re.fullmatch("[0-9a-f]{40}", args.revision), "invalid revision")

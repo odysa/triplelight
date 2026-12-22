@@ -237,6 +237,8 @@ jobs:
           python3 -B -m unittest discover -s bench/vldb -p test_layout_report.py
           python3 -B -m unittest discover -s bench/vldb -p test_hdt_layout.py
           python3 -B -m unittest discover -s bench/vldb -p test_hdt_mirror.py
+          failed=bench/results/hdt-mirror-v1/attempt-01
+          python3 -B bench/vldb/hdt_layout_check.py --failures "$failed" | cmp - "$failed/failure.json"
           bash -n bench/vldb/hdt_workers.sh
           python3 -B -m unittest discover -s bench/vldb -p test_check_packed.py
           for panel in shared-layout-v2 shared-layout-v3 shared-layout-v4 shared-layout-v5; do

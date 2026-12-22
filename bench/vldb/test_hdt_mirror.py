@@ -64,6 +64,42 @@ class TestGate(unittest.TestCase):
 
 
 class TestIdentity(unittest.TestCase):
+    def test_one_exit_contract_for_both_procfs_outcomes(self):
+        h = m.build
+        proc = dict(read_bytes=4096, write_bytes=8192, rchar=80, wchar=30, syscr=2, syscw=1)
+        billed = dict(input_blocks=8, output_blocks=16, observed_read=4096, observed_write=4096)
+
+        def check(phase="build", meter=h.METER, **fields):
+            report = {"format": h.BLOCKS, "io_meter": meter, phase: dict(billed, process_io=None) | fields}
+            return h.io_totals(report, phase)
+
+        self.assertEqual(check(), (4096, 8192))
+        self.assertEqual(check(process_io=proc), check())
+        self.assertEqual(check("verify", output_blocks=0, observed_write=0), (4096, 0))
+        for change in (
+            dict(observed_write=8193),
+            dict(observed_read=None),
+            dict(observed_read=False),
+            dict(process_io={}),
+            dict(process_io=dict(proc, syscr=False)),
+            dict(process_io=dict(proc, write_bytes=4096)),
+            dict(process_io=dict(proc, read_bytes=4097)),
+            dict(input_blocks=8.0),
+            dict(output_blocks=True),
+            dict(input_blocks=0, observed_read=0),
+            dict(output_blocks=0, observed_write=0),
+            dict(meter="procfs"),
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check(**change)
+        # A previous unsuccessful run cannot be rescued by this meter.
+        old = {"format": h.PROCFS, "build": dict(billed, process_io=None)}
+        self.assertEqual(h.io_totals(old, "build", complete=False), (None, None))
+        with self.assertRaisesRegex(ValueError, "missing process IO"):
+            h.io_totals(old, "build")
+        with self.assertRaisesRegex(ValueError, "mixed IO"):
+            h.io_totals(dict(old, io_meter=h.METER), "build")
+
     def test_check_frozen_executables(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -82,13 +118,15 @@ class TestIdentity(unittest.TestCase):
             rel = plan["releases"][name]
             report = dict(
                 arm=name,
+                format=m.build.BLOCKS,
+                io_meter=plan["io_meter"],
                 revision=rel["revision"],
                 boot=plan["boot"],
                 scripts=plan["protocol"],
                 binaries=rel["bins"],
             )
             m.match(report, name, plan)
-            for key in ("revision", "boot", "arm"):
+            for key in ("revision", "boot", "arm", "format", "io_meter"):
                 with self.assertRaises(ValueError):
                     m.match(dict(report, **{key: "bad"}), name, plan)
             bad = copy.deepcopy(report)
