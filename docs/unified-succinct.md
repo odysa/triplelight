@@ -6527,3 +6527,47 @@ are otherwise unchanged. The same-image quarter-overhead guarantee
 follows. An earlier packet that saves work can allow a later packet
 to be admitted, so packetwise dominance need not imply prefixwise
 dominance over direct gathering.
+
+### Recovery and independent flat control
+
+The `results/gather-a81` archive pins the same A80 stream builder
+and A81 prefix comparator `82aceb51fe95772c1d8a5cde606c5f4f721d8220`.
+The clipped builder hashes are checked against A80 force. For each
+of the seven clippable graphs a separate Python writer replaces
+the complete object section with ordinary unprojected MSD planes
+and recomputes the checksum. That image is a read control, with no
+ingestion comparison. The checker validates 10,836 visits including
+all off rows against A80.
+
+| Full seeded/refund reads | A47 prior | A80 clipped | A81 direct | A81 carry | Plain MSD |
+|---|---:|---:|---:|---:|---:|
+| Ontology SPO | 11,383,584 | 31,864,464 | 10,575,856 | 10,560,656 | 10,707,584 |
+| Ontology PSO | 9,547,912 | 32,175,024 | 9,162,432 | 9,145,136 | 8,992,920 |
+| Citations PSO | 55,809,464 | 123,215,576 | 28,417,376 | 27,097,656 | 28,555,440 |
+| Thin PSO | 23,027,808 | 6,317,616 | 1,167,712 | 1,148,400 | 1,415,144 |
+| Skew PSO | 47,336,664 | 14,029,144 | 2,667,360 | 2,647,664 | 2,917,000 |
+
+On ontology, both complete orders now save nominal reads against
+the previous space-selected layout. Plain MSD still wins full PSO
+by 152,216 bytes. At the 1,024-answer ontology PSO stop, carry
+spends 402,960 compared with 395,208 for A80. Counting all 129
+dependent seeded/refund limits, carry wins 41 and loses six
+against A80, wins 42 and ties 87 against direct, and wins 118 and
+loses eleven against plain MSD. The largest loss to plain MSD is
+5.76% at 16,384 ontology SPO. Forced clipping improves full
+citations PSO reads but expands its object storage. Keeping the
+byte gate would select the original layout for citations. Applying
+the gate to the archived carry results across this panel gives
+60 wins, 69 ties and zero losses against A47 at these limits.
+This is a replay of the deterministic size rule over trained
+fixtures, without a claim about unseen graphs, latency or throughput.
+
+```sh
+for g in ontology citations thin pairs skew dense tiny
+do
+  python3 -B gather_check.py --graph "$g" --builder "$TMP/stream" \
+    --driver "$TMP/prefix" --data "$DATA" --output "$TMP/gather"
+done
+python3 -B gather_check.py
+python3 -B -m unittest test_gather_check
+```
