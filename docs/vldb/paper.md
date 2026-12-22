@@ -1306,7 +1306,7 @@ both starts only for A, B and C. Requiring those checks leaves
 A and B on the [frontier](attribution.md) for index bytes,
 build time, peak RSS, sampled scratch, cold and warm sums.
 
-A separate [streaming build](https://github.com/odysa/triplelight/blob/3e60ef5095c029c49d4297ca3c00b4d74bfcd70c/bench/results/unified-stream-01/README.md)
+A separate [streaming build](https://github.com/odysa/triplelight/blob/fa1b42bf7817c14977668090627539edd438bf84/bench/results/unified-stream-01/README.md)
 reproduced the F runs image at 2.11 GiB peak RSS, leaving
 435 MB of scratch. Its bounded check declined after 666 s.
 Full verification then took 1,401 s. Four streaming strip
@@ -1378,7 +1378,7 @@ no evidence of an individual operator effect.
 
 ### 6.9 External controls
 
-On seven small training graphs, [two HTTP studies](https://github.com/odysa/triplelight/blob/e5fc776bad91cfdd732ad1fdbfa9045b7fdf3177/bench/results/system-peers-01/README.md)
+On seven small training graphs, [two HTTP studies](https://github.com/odysa/triplelight/blob/94280b01f2bba46c39164317efed5cae328e2a80/bench/results/system-peers-01/README.md)
 tested two TripleLight builds, Oxigraph, Fuseki, QLever and
 Virtuoso. No case passed on all six with the first client.
 After transport and metadata repairs, the geometric mean
