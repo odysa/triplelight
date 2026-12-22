@@ -1,0 +1,65 @@
+{
+  "arms": [
+    "off",
+    "replay",
+    "weighted",
+    "masked"
+  ],
+  "attempts": 48,
+  "cache_mib": 1024,
+  "corpus": "e5e81a9a6b7e052da5051b43686696e93606566f17fae0d4e0d94528e9b6816d",
+  "deliveries": [
+    "ids",
+    "owned"
+  ],
+  "fixture": "2a3a7b9a1395421e30867925d6fbf7df515d8e5c94f47abe89f39544fae5b386",
+  "format": "anchored-chain-v1",
+  "free_bytes": 16173236224,
+  "graph": "f64916e8e1732cbe401a4b8617793d0056117e169c35a42df67cddeff3194d03",
+  "guard_seconds": 0.25,
+  "max_bytes": 33554432,
+  "max_rows": 100000,
+  "quotas_mib": [
+    32,
+    1024
+  ],
+  "real": "bb5a31a72d93dce7916ed1b8db041c64e2495e3fe39dfefe8f3387e43befb09e",
+  "revision": "6767ee2612ad0cde510c3e2791f4ad7acf7794ab",
+  "schedule": "9404abf2ed7587ce83735df81c3477a190c1252e7c0f2a7deb3e70c53ebbab67",
+  "spill": false,
+  "startup": 30,
+  "stop_after_work": 67108864,
+  "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "supervisor": 10,
+  "syntax": {
+    "admitted": 37,
+    "eligible": "84b08b547b4510f1ebe2a755f476793d2076f80eee080997fac02f167d0fe09f",
+    "groups": {
+      "c2rpqs": 33,
+      "paths": 4
+    },
+    "paired": {
+      "over": 2,
+      "unknown": 3,
+      "within_rows": 2
+    },
+    "prior": {
+      "memory_limit/memory_limit": 7,
+      "ok/ok": 10,
+      "oversized_rows/oversized_bytes": 11,
+      "oversized_rows/oversized_rows": 2,
+      "unsupported_bnode/unsupported_bnode": 7
+    },
+    "prior_refusals": 752,
+    "receipt": "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5",
+    "sizes": {
+      "earlier_typed": 10,
+      "over": 15,
+      "unknown": 4,
+      "within_rows": 8
+    },
+    "total": 2658
+  },
+  "timeout_seconds": 8,
+  "triples": 1253567798
+}

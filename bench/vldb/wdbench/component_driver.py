@@ -44,9 +44,9 @@ METRICS = (
 FREE = 15 << 30
 
 
-def header(raw):
+def header(raw, metrics=METRICS):
     fields = raw.decode("ascii").split()
-    require(raw.endswith(b"\n") and len(fields) == 4 + len(METRICS), "malformed frame")
+    require(raw.endswith(b"\n") and len(fields) == 4 + len(metrics), "malformed frame")
     code, count, length, decision, *values = fields
     for token in (count, length, *values):
         require(token.isdigit() and len(token) <= 20 and int(token) < 2**64, "counter outside u64")
@@ -57,7 +57,7 @@ def header(raw):
         rows=int(count),
         size=size,
         decision=decision,
-        metrics=dict(zip(METRICS, map(int, values), strict=True)),
+        metrics=dict(zip(metrics, map(int, values), strict=True)),
     )
 
 

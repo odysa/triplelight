@@ -14,6 +14,7 @@ burst = []
 runtime-probe = []
 spill-probe = []
 component = []
+chain = []
 spool = ["dep:sha2"]
 
 [[bin]]
@@ -40,6 +41,11 @@ required-features = ["spill-probe"]
 name = "wdbench-component"
 path = "src/bin/wdbench-component.rs"
 required-features = ["component"]
+
+[[bin]]
+name = "wdbench-chain"
+path = "src/bin/wdbench-chain.rs"
+required-features = ["chain"]
 
 [dependencies]
 sha2 = { version = "=0.11.1", optional = true }
