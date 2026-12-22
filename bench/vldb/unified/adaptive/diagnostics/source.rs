@@ -125,8 +125,44 @@ fn physical(cap: &str) -> io::Result<(&str, Strategy)> {
     Ok((arm, policy))
 }
 
+fn screening(input: &str) -> io::Result<(&str, Option<paged::Screening>)> {
+    use paged::Screening;
+    let Some((tag, fields)) = input.split_once('~') else {
+        return Ok((input, None));
+    };
+    let mode = match tag {
+        "one" => Screening::One,
+        "axes" => Screening::Axes,
+        "joint" => Screening::Joint,
+        "best" => Screening::Best,
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "unknown directory policy",
+            ))
+        }
+    };
+    Ok((fields, Some(mode)))
+}
+
 pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::Result<()> {
+    let (cap, screen) = screening(cap)?;
     let (cap, placement) = physical(cap)?;
+    if screen.is_some()
+        && !matches!(
+            placement,
+            Strategy::Minimum {
+                policy: Compression::PrivateBoth,
+                ..
+            }
+        )
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "directory requires both local supports",
+        ));
+    }
+    let mut estimate = paged::Estimate::default();
     let mut scratch = File::create_new(scratch)?;
     let mut run = String::new();
     let (turn_price, prefix_prices, cyclic_only) = match placement {
@@ -239,7 +275,17 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     let (index, size, build, write) = if plan.is_some() || cap.starts_with("pages") {
         let mut sink = BufWriter::with_capacity(BUFFER, File::create_new(output)?);
         let size = if let Some(r) = plan {
-            if let Some(fee) = deferred {
+            if let Some(selection) = screen {
+                paged::screened(
+                    source,
+                    &mut sink,
+                    limit,
+                    r,
+                    policy,
+                    selection,
+                    &mut estimate,
+                )?
+            } else if let Some(fee) = deferred {
                 paged::deferred(source, &mut sink, limit, r, fee, policy.strategy)?
             } else if let Some(h) = group {
                 paged::grouped(source, &mut sink, limit, r, h)?
@@ -296,7 +342,9 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         let q = Query::new(ORDERS[0], &[], 0, None)?;
         let format = if plan.is_some() {
             file.buffered(q, limit, &mut charge, &mut compare)?;
-            if deferred.is_some() {
+            if screen.is_some() {
+                "TLMASK01"
+            } else if deferred.is_some() {
                 "TLAXIS02"
             } else if group.is_some() {
                 "TLAXIS01"
@@ -335,6 +383,24 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         replicas,
     } = size;
     let factor = factor.unwrap_or(0);
+    if let Some(selection) = screen {
+        let paged::Estimate {
+            planned,
+            candidates,
+            occupied,
+            projected,
+            records,
+            active,
+            joint,
+            redundant,
+            stored,
+            expected,
+            heap,
+        } = estimate;
+        run += &format!(
+            r#","screening":"{selection:?}","mask_planned":{planned},"mask_candidates":{candidates},"mask_deposits":{occupied},"mask_projections":{projected},"mask_records":{records},"mask_active":{active},"mask_joint":{joint},"mask_spare":{redundant},"mask_bits":{stored},"mask_accepts":{expected},"mask_heap":{heap}"#
+        );
+    }
     println!(
         r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","turn_price":{turn_price},"prefix_prices":{prefix_prices},"cyclic_only":{cyclic_only}{run},"scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}{extra}}}"#
     );

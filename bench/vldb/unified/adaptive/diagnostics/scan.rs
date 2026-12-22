@@ -59,8 +59,9 @@ fn finish(mut digest: Digest) -> u64 {
 pub(super) fn projection(s: &Schedule) -> String {
     let c = &s.projection;
     let a = &s.synthesis;
+    let b = &s.screening;
     format!(
-        r#","axis_pages":{},"axis_bytes":{},"axis_ids":{},"axis_rejected":{},"peak_axis_bytes":{},"generated_parts":{},"generated_slots":{},"generated_literals":{},"expanded_slots":{},"link_bytes":{},"representatives":{},"rank_planes":{},"rank_reads":{},"peak_rank_bytes":{},"reorder_reads":{},"reorder_slots":{},"private_fields":{},"private_bytes":{},"private_ids":{},"private_literals":{},"private_keys":{}"#,
+        r#","axis_pages":{},"axis_bytes":{},"axis_ids":{},"axis_rejected":{},"peak_axis_bytes":{},"generated_parts":{},"generated_slots":{},"generated_literals":{},"expanded_slots":{},"link_bytes":{},"representatives":{},"rank_planes":{},"rank_reads":{},"peak_rank_bytes":{},"reorder_reads":{},"reorder_slots":{},"private_fields":{},"private_bytes":{},"private_ids":{},"private_literals":{},"private_keys":{},"screen_records":{},"screen_metadata":{},"screen_tests":{},"screen_joint":{},"screen_rejected":{},"screen_rows":{},"screen_subtree_bytes":{}"#,
         c.pages,
         c.bytes,
         c.ids,
@@ -82,6 +83,13 @@ pub(super) fn projection(s: &Schedule) -> String {
         a.local.ids,
         a.local.literals,
         a.local.keys,
+        b.records,
+        b.metadata,
+        b.tests,
+        b.joint,
+        b.rejects,
+        b.rows,
+        b.bytes,
     )
 }
 
