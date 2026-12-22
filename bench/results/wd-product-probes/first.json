@@ -1,0 +1,556 @@
+{
+  "all_raw": {
+    "all": {
+      "debit": 1954,
+      "positive": 1858,
+      "requests": 1954,
+      "transcript_sha256": "08544659213692050985dc9129baaca064d9c17580f5f146dd68a8c0904ef8c8"
+    },
+    "eligible": {
+      "catalog": 1954,
+      "observed": 2377,
+      "positive": 1858,
+      "scaled": 0,
+      "sum": 49,
+      "unsupported": 374
+    },
+    "groups": {
+      "distinct_supports": 1937,
+      "groups": 1378,
+      "max_rows": 455,
+      "nonsingleton_groups": 80,
+      "packing": 1495,
+      "separated_rows": 154,
+      "separators": 61
+    },
+    "input_sha256": "d5b754219973397195e9053700fcff41b3223348747cf5a7486b5f7e3eeecb1f",
+    "random": [
+      {
+        "debit": 1838,
+        "positive": 1745,
+        "requests": 1838,
+        "seed": 0,
+        "transcript_sha256": "9b9d888afedff39a69f01b058ff10699e21c275ca62f5f86f1d3d79913c3f5cf"
+      },
+      {
+        "debit": 1838,
+        "positive": 1745,
+        "requests": 1838,
+        "seed": 1,
+        "transcript_sha256": "68ae20fac60b65b4802689295a211ab6173e7705e5aed32489df5ee2a66ee383"
+      },
+      {
+        "debit": 1838,
+        "positive": 1745,
+        "requests": 1838,
+        "seed": 2,
+        "transcript_sha256": "6943509ea0d391d1f29d43ec34c07dea9549f82af0201fd3e52678549a8f8750"
+      },
+      {
+        "debit": 1838,
+        "positive": 1745,
+        "requests": 1838,
+        "seed": 3,
+        "transcript_sha256": "4c2fc63bd981ac09a183b967f788ce8962280add631d74520e40dd7dcbe266b3"
+      },
+      {
+        "debit": 1837,
+        "positive": 1745,
+        "requests": 1837,
+        "seed": 4,
+        "transcript_sha256": "d564fe3fcdd4bfe6bc71cc1b7b8680f7fb4bc4a07179fe239ebd15a42918810c"
+      },
+      {
+        "debit": 1838,
+        "positive": 1745,
+        "requests": 1838,
+        "seed": 5,
+        "transcript_sha256": "83e7194bbae9c7bfcfc7b1c2714f77b825f81caf809155a59005842ad211080b"
+      },
+      {
+        "debit": 1837,
+        "positive": 1745,
+        "requests": 1837,
+        "seed": 6,
+        "transcript_sha256": "fb3b2ba4d7feaeee7b4fdce6fbca4497954345beea73936a770a3756ed9be151"
+      },
+      {
+        "debit": 1837,
+        "positive": 1745,
+        "requests": 1837,
+        "seed": 7,
+        "transcript_sha256": "cfe4ff7c20169c3a90bdfd2babc53947610c0a039eecd629dfc763d2ce60259f"
+      },
+      {
+        "debit": 1837,
+        "positive": 1745,
+        "requests": 1837,
+        "seed": 8,
+        "transcript_sha256": "0c41838cab5f37511f404c317ed9e350902a63214b0f35a23da12edc71f66523"
+      },
+      {
+        "debit": 1838,
+        "positive": 1745,
+        "requests": 1838,
+        "seed": 9,
+        "transcript_sha256": "4a1015600146ae560efe0ccdaef20dba271b23bde9a1c73e2764d16370323f9e"
+      },
+      {
+        "debit": 1838,
+        "positive": 1745,
+        "requests": 1838,
+        "seed": 10,
+        "transcript_sha256": "2549359848f771b0e4fae243f6bbaa6590175a6f4b62e43858d9a0c816d5e85a"
+      },
+      {
+        "debit": 1838,
+        "positive": 1745,
+        "requests": 1838,
+        "seed": 11,
+        "transcript_sha256": "174058e8abe9b482601e415aad7ceed64c779889f1def2407105e0c8bd9ee306"
+      },
+      {
+        "debit": 1837,
+        "positive": 1745,
+        "requests": 1837,
+        "seed": 12,
+        "transcript_sha256": "57a799efc9659ef55cdef060d24a899ffdb0e0654ab744cc0860b5210f50335c"
+      },
+      {
+        "debit": 1838,
+        "positive": 1745,
+        "requests": 1838,
+        "seed": 13,
+        "transcript_sha256": "6e3feb9bfb1383cbb1b2be2c6ad16778d83b84a5f256ceb1bd98a2192eff6d2a"
+      },
+      {
+        "debit": 1837,
+        "positive": 1745,
+        "requests": 1837,
+        "seed": 14,
+        "transcript_sha256": "7ada7530743ea15709d30bd6b95061a9a3d33e16e326b46b6cd868a4b39ac814"
+      },
+      {
+        "debit": 1837,
+        "positive": 1745,
+        "requests": 1837,
+        "seed": 15,
+        "transcript_sha256": "fb6ecd9b5384ceb8eefae67ecc21c3ef65893364f1e7c4f623bbdd45d79dd085"
+      }
+    ],
+    "schedule_sha256": "5c0b49dd19892f1df8c59eca2082aea8b09778f65773b45980df6bc4bbf6ce77",
+    "selections": {
+      "minimal": {
+        "debit": 1838,
+        "positive": 1745,
+        "requests": 1838,
+        "transcript_sha256": "4deae8281ef8c368aedd5617aed97f425c235d36a3562b25ede738583b50da33"
+      },
+      "order": {
+        "debit": 1838,
+        "positive": 1745,
+        "requests": 1838,
+        "transcript_sha256": "056370e22e89b918fd2cef086f283cde1d32a797acc369e8d2e601cabad72090"
+      },
+      "price_optimal": {
+        "debit": 1837,
+        "positive": 1745,
+        "requests": 1837,
+        "transcript_sha256": "2b6b21e03750da45bd65f77adf2275dd5114a7022c3b641b1796b10a88f385be"
+      },
+      "priority": {
+        "debit": 1838,
+        "positive": 1745,
+        "requests": 1838,
+        "transcript_sha256": "b560beb00cb9fc920f0e69f503ca19412cf8b94bb48d6dd8c5b646db4e0b59f5"
+      },
+      "unit_optimal": {
+        "debit": 1837,
+        "positive": 1745,
+        "requests": 1837,
+        "transcript_sha256": "2b6b21e03750da45bd65f77adf2275dd5114a7022c3b641b1796b10a88f385be"
+      }
+    },
+    "width": {
+      "1": 1414,
+      "2": 491,
+      "3": 46,
+      "4": 3
+    }
+  },
+  "all_simplified": {
+    "all": {
+      "debit": 1954,
+      "positive": 1858,
+      "requests": 1954,
+      "transcript_sha256": "08544659213692050985dc9129baaca064d9c17580f5f146dd68a8c0904ef8c8"
+    },
+    "eligible": {
+      "catalog": 1954,
+      "observed": 2377,
+      "positive": 1858,
+      "scaled": 0,
+      "sum": 49,
+      "unsupported": 374
+    },
+    "groups": {
+      "distinct_supports": 1936,
+      "groups": 1377,
+      "max_rows": 456,
+      "nonsingleton_groups": 80,
+      "packing": 1494,
+      "separated_rows": 154,
+      "separators": 61
+    },
+    "input_sha256": "d5b754219973397195e9053700fcff41b3223348747cf5a7486b5f7e3eeecb1f",
+    "random": [
+      {
+        "debit": 1837,
+        "positive": 1744,
+        "requests": 1837,
+        "seed": 0,
+        "transcript_sha256": "f5466fe8d8b3ad499d6f3a636bfb032d37704fc943a3545ae16f7642c6f10a14"
+      },
+      {
+        "debit": 1836,
+        "positive": 1744,
+        "requests": 1836,
+        "seed": 1,
+        "transcript_sha256": "23a03c7882b4e52012690fc00e0d1ea405532b2decff649377f1b14cec27a00d"
+      },
+      {
+        "debit": 1836,
+        "positive": 1744,
+        "requests": 1836,
+        "seed": 2,
+        "transcript_sha256": "0b26d18f2e56c3ecb2fc9c3e4f9994e238fa009323ff10e93fdc9249fa64a456"
+      },
+      {
+        "debit": 1837,
+        "positive": 1744,
+        "requests": 1837,
+        "seed": 3,
+        "transcript_sha256": "8826e2c7318744d81ffa018fbf59a142c3980479f4e62616921db01ff2ddb086"
+      },
+      {
+        "debit": 1836,
+        "positive": 1744,
+        "requests": 1836,
+        "seed": 4,
+        "transcript_sha256": "f41fd4dc9df441a742bf9f9d20965944b19f29288c5e25bbf8fd45b49fc3cb93"
+      },
+      {
+        "debit": 1836,
+        "positive": 1744,
+        "requests": 1836,
+        "seed": 5,
+        "transcript_sha256": "ef957e45f6785a233f4d78dc8f6e24bce350125e83c9518311ba648245260c9c"
+      },
+      {
+        "debit": 1836,
+        "positive": 1744,
+        "requests": 1836,
+        "seed": 6,
+        "transcript_sha256": "e8f799d7853757eadcf5c84715a4a201f1a543b0cf73c810dd37e735e1e8bd9d"
+      },
+      {
+        "debit": 1836,
+        "positive": 1744,
+        "requests": 1836,
+        "seed": 7,
+        "transcript_sha256": "7ab410483742b610483fa5b5aaf8df5df5fa289c3890ad14c07dbf9a031e8ca6"
+      },
+      {
+        "debit": 1837,
+        "positive": 1744,
+        "requests": 1837,
+        "seed": 8,
+        "transcript_sha256": "75711940500d262abf9a1655435874c07da21f7a568d67fe62b2aa06e58456de"
+      },
+      {
+        "debit": 1837,
+        "positive": 1744,
+        "requests": 1837,
+        "seed": 9,
+        "transcript_sha256": "741f76daf863e14df9409d1bcfa80ae1536085a901cc2dfbf7deb303ffa534dc"
+      },
+      {
+        "debit": 1836,
+        "positive": 1744,
+        "requests": 1836,
+        "seed": 10,
+        "transcript_sha256": "314d44b2ed6a0c3e860e9e5fcc290bcedaa6e9d18ee85b938ac11e87d5747c0b"
+      },
+      {
+        "debit": 1837,
+        "positive": 1744,
+        "requests": 1837,
+        "seed": 11,
+        "transcript_sha256": "0eb2836044e82ec0a84f4da971aceb04f7442477a757f1507183affe4e049709"
+      },
+      {
+        "debit": 1836,
+        "positive": 1744,
+        "requests": 1836,
+        "seed": 12,
+        "transcript_sha256": "44a8ed54ed00b9aa34c0feebb4a01203debc0b28ee67cbf9c4cadada486e58e1"
+      },
+      {
+        "debit": 1836,
+        "positive": 1744,
+        "requests": 1836,
+        "seed": 13,
+        "transcript_sha256": "5ee709f060d576f09d9f3b191c5003cf20f9c148b0c501bd15a63fde0c78c0bf"
+      },
+      {
+        "debit": 1837,
+        "positive": 1744,
+        "requests": 1837,
+        "seed": 14,
+        "transcript_sha256": "7b610a919f46bbd7348385fb50a0f177a5fa85efcc35d5870ebbc4641be535af"
+      },
+      {
+        "debit": 1836,
+        "positive": 1744,
+        "requests": 1836,
+        "seed": 15,
+        "transcript_sha256": "edba282a1858584069ae2ddb3adf0b81efd200093acd45decaa9ebac1de466be"
+      }
+    ],
+    "schedule_sha256": "175aa934002c771ed2991b027d439669b3ed8fa66a61a5ef442ce51596f9bae7",
+    "selections": {
+      "minimal": {
+        "debit": 1837,
+        "positive": 1744,
+        "requests": 1837,
+        "transcript_sha256": "e47f5ad40904082daa40bacd40b4267159d499531611ac1d75584e9e1d00638a"
+      },
+      "order": {
+        "debit": 1837,
+        "positive": 1744,
+        "requests": 1837,
+        "transcript_sha256": "becfbd627c47e03060c37aebe0ddbdf358ebecd3d1b3fc5158baab3c06c15f19"
+      },
+      "price_optimal": {
+        "debit": 1836,
+        "positive": 1744,
+        "requests": 1836,
+        "transcript_sha256": "9bfb9d1fad9859dfbd2323173878bcf5ed7a0c8d4eed7321804e379e86bbad95"
+      },
+      "priority": {
+        "debit": 1837,
+        "positive": 1744,
+        "requests": 1837,
+        "transcript_sha256": "8490a95c99cef65366ddd59edc8b6d2b92883aa59f9322022b94913a22fb231e"
+      },
+      "unit_optimal": {
+        "debit": 1836,
+        "positive": 1744,
+        "requests": 1836,
+        "transcript_sha256": "9bfb9d1fad9859dfbd2323173878bcf5ed7a0c8d4eed7321804e379e86bbad95"
+      }
+    },
+    "width": {
+      "1": 1414,
+      "2": 491,
+      "3": 46,
+      "4": 3
+    }
+  },
+  "diagnostic_ledger": {
+    "all_debit": 3699088569,
+    "assigned": 481,
+    "attempts": 558,
+    "completed_debit": 2613899130,
+    "statuses": {
+      "count": 408,
+      "cycle": 3,
+      "nested": 2,
+      "no_seed": 3,
+      "searches": 1,
+      "timeout": 141
+    }
+  },
+  "diagnostic_selected": {
+    "all": {
+      "debit": 2284149115,
+      "positive": 350,
+      "requests": 360,
+      "transcript_sha256": "d3f384cdf02d6a7592a9ae1baffc456bbe28037d9c2ddb9742c75c45e2d1d285"
+    },
+    "eligible": {
+      "catalog": 360,
+      "observed": 408,
+      "positive": 350,
+      "scaled": 0,
+      "sum": 32,
+      "unsupported": 16
+    },
+    "groups": {
+      "distinct_supports": 355,
+      "groups": 261,
+      "max_rows": 31,
+      "nonsingleton_groups": 32,
+      "packing": 279,
+      "separated_rows": 80,
+      "separators": 24
+    },
+    "input_sha256": "1dec9460fe0a62f2f9e6e1ae8564940e33eabac3df0e9d0f6a1422b2bfb2c57d",
+    "random": [
+      {
+        "debit": 2221023579,
+        "positive": 336,
+        "requests": 345,
+        "seed": 0,
+        "transcript_sha256": "6ec190f083b77948309b757e094d6666226045212948e0b465ca78e026cafc11"
+      },
+      {
+        "debit": 2220790898,
+        "positive": 336,
+        "requests": 345,
+        "seed": 1,
+        "transcript_sha256": "fb4ff2697544d38673a4e538533810a9840b6b9e9bfeec9791dd715184d9ea37"
+      },
+      {
+        "debit": 2220939275,
+        "positive": 336,
+        "requests": 345,
+        "seed": 2,
+        "transcript_sha256": "c3e4ace64b33fe84ba28f28d661008d28fcf12bdf57ffdfa2a0ec31fb5ca1da9"
+      },
+      {
+        "debit": 2220976924,
+        "positive": 336,
+        "requests": 345,
+        "seed": 3,
+        "transcript_sha256": "a65581f88ce83906bc5f5e5626b1b4a45ca5a9918da8ec52dcc47d1ebfadace5"
+      },
+      {
+        "debit": 2221340911,
+        "positive": 336,
+        "requests": 345,
+        "seed": 4,
+        "transcript_sha256": "8f3d9bb0613144bb89a6db4afcf3f55b78f309172f158014a341aba7f941e5fa"
+      },
+      {
+        "debit": 2220878814,
+        "positive": 336,
+        "requests": 345,
+        "seed": 5,
+        "transcript_sha256": "a81172aa2201e374b5e25997d8c08703659f48f1b905e2fc23380ba171871b41"
+      },
+      {
+        "debit": 2221021969,
+        "positive": 336,
+        "requests": 345,
+        "seed": 6,
+        "transcript_sha256": "8632dd3f63591c812846541d5e16baf854cbc358744cec7ae5cd6e529971c2e3"
+      },
+      {
+        "debit": 2221181422,
+        "positive": 336,
+        "requests": 345,
+        "seed": 7,
+        "transcript_sha256": "830db468702587d0154b85dc22d1df200fcf3ab4156bdad85ac3d12d894bb517"
+      },
+      {
+        "debit": 2220027866,
+        "positive": 336,
+        "requests": 345,
+        "seed": 8,
+        "transcript_sha256": "f385009d85325cb8899aeed783b34362e7bd669416e5510963166bbfa7304656"
+      },
+      {
+        "debit": 2221139610,
+        "positive": 336,
+        "requests": 345,
+        "seed": 9,
+        "transcript_sha256": "a769f388bf0d43966b0268cc9ed80d66fc2955e82e6d980e65375f5d6dda1fb4"
+      },
+      {
+        "debit": 2220905930,
+        "positive": 336,
+        "requests": 345,
+        "seed": 10,
+        "transcript_sha256": "8c549df6cb7ef0f956e799d5bfe2ebe590e7f41b17844af460c3445ad97a8928"
+      },
+      {
+        "debit": 2221234592,
+        "positive": 336,
+        "requests": 345,
+        "seed": 11,
+        "transcript_sha256": "70c33be713da6844993204a9f63e1496e85fe7760b03e3fbaf6ecf0e58e614c7"
+      },
+      {
+        "debit": 2221149330,
+        "positive": 336,
+        "requests": 345,
+        "seed": 12,
+        "transcript_sha256": "751ddc83c86a59df24ce52d921fadcd6f082cb3db386146c773bd7dec4c3889b"
+      },
+      {
+        "debit": 2221395942,
+        "positive": 336,
+        "requests": 345,
+        "seed": 13,
+        "transcript_sha256": "be6f5c8f48e2347ebbc961f581473ee1dfc673706f40bab0eea3dee8f0d7a79d"
+      },
+      {
+        "debit": 2221334771,
+        "positive": 336,
+        "requests": 345,
+        "seed": 14,
+        "transcript_sha256": "c2039aeea2c4d2792ffc6ecf4c029685f4c2030afe067900e3ab579258287db4"
+      },
+      {
+        "debit": 2219972835,
+        "positive": 336,
+        "requests": 345,
+        "seed": 15,
+        "transcript_sha256": "0d256c4ccfdd7f2fc01ab0b772297de6350cc4825962e59f69520943993c8369"
+      }
+    ],
+    "schedule_sha256": "75f4993b027bbc6a951d36cdf10e43b90cc12f4862cc4afd84c410f37e1246fd",
+    "selections": {
+      "minimal": {
+        "debit": 2228762501,
+        "positive": 336,
+        "requests": 345,
+        "transcript_sha256": "00559a2d021ffc6a69c3f95b5a9e8bb1c4da8d39241d5c702a9c9f5439c07dfb"
+      },
+      "order": {
+        "debit": 2228762501,
+        "positive": 336,
+        "requests": 345,
+        "transcript_sha256": "27056295c3bda7f9ed6b1e2344278b24621024d9cda7924f6de5617952810a1d"
+      },
+      "price_optimal": {
+        "debit": 2192060458,
+        "positive": 336,
+        "requests": 345,
+        "transcript_sha256": "d84ce01cc75a278f5d41b6196fe0c419335df5de6be0b8500b223129e2c3cdc3"
+      },
+      "priority": {
+        "debit": 2229773031,
+        "positive": 336,
+        "requests": 345,
+        "transcript_sha256": "6f36a172aacb2deb5f89cc8171eff4aac2702ff1d85fffae3c784ff9463a5634"
+      },
+      "unit_optimal": {
+        "debit": 2228762501,
+        "positive": 336,
+        "requests": 345,
+        "transcript_sha256": "128a598b8e61fa9534b4ee6d36d26c6941b1d3b3c0443b0c8fd6dc3f8b4145e2"
+      }
+    },
+    "width": {
+      "1": 255,
+      "2": 95,
+      "3": 10
+    }
+  },
+  "format": "wd-product-probe-scores-v1",
+  "heap_diagnostic": "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5",
+  "measured_sha256": "bf699e17e425f7d2e76cd3b0eb5f11cdeafd1322eb7cfb3e29ccc4a3885cb6eb",
+  "syntax_sha256": "b65c4e18a65786f752efa765c9102afc92cea6208943d0c01429dfa8fb5386c8"
+}

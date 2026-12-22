@@ -1,0 +1,270 @@
+{
+  "complete": [
+    {
+      "blind_position_mean": [
+        2,
+        1
+      ],
+      "last_positive_queries": 3,
+      "optimal": 2,
+      "rows": 3,
+      "symbols": 3,
+      "width": 2
+    },
+    {
+      "blind_position_mean": [
+        7,
+        2
+      ],
+      "last_positive_queries": 6,
+      "optimal": 3,
+      "rows": 6,
+      "symbols": 4,
+      "width": 2
+    },
+    {
+      "blind_position_mean": [
+        5,
+        2
+      ],
+      "last_positive_queries": 4,
+      "optimal": 2,
+      "rows": 4,
+      "symbols": 4,
+      "width": 3
+    },
+    {
+      "blind_position_mean": [
+        11,
+        2
+      ],
+      "last_positive_queries": 10,
+      "optimal": 4,
+      "rows": 10,
+      "symbols": 5,
+      "width": 2
+    },
+    {
+      "blind_position_mean": [
+        11,
+        2
+      ],
+      "last_positive_queries": 10,
+      "optimal": 3,
+      "rows": 10,
+      "symbols": 5,
+      "width": 3
+    },
+    {
+      "blind_position_mean": [
+        3,
+        1
+      ],
+      "last_positive_queries": 5,
+      "optimal": 2,
+      "rows": 5,
+      "symbols": 5,
+      "width": 4
+    },
+    {
+      "blind_position_mean": [
+        8,
+        1
+      ],
+      "last_positive_queries": 15,
+      "optimal": 5,
+      "rows": 15,
+      "symbols": 6,
+      "width": 2
+    },
+    {
+      "blind_position_mean": [
+        21,
+        2
+      ],
+      "last_positive_queries": 20,
+      "optimal": 4,
+      "rows": 20,
+      "symbols": 6,
+      "width": 3
+    },
+    {
+      "blind_position_mean": [
+        8,
+        1
+      ],
+      "last_positive_queries": 15,
+      "optimal": 3,
+      "rows": 15,
+      "symbols": 6,
+      "width": 4
+    },
+    {
+      "blind_position_mean": [
+        11,
+        1
+      ],
+      "last_positive_queries": 21,
+      "optimal": 6,
+      "rows": 21,
+      "symbols": 7,
+      "width": 2
+    },
+    {
+      "blind_position_mean": [
+        18,
+        1
+      ],
+      "last_positive_queries": 35,
+      "optimal": 5,
+      "rows": 35,
+      "symbols": 7,
+      "width": 3
+    },
+    {
+      "blind_position_mean": [
+        18,
+        1
+      ],
+      "last_positive_queries": 35,
+      "optimal": 4,
+      "rows": 35,
+      "symbols": 7,
+      "width": 4
+    },
+    {
+      "blind_position_mean": [
+        29,
+        2
+      ],
+      "last_positive_queries": 28,
+      "optimal": 7,
+      "rows": 28,
+      "symbols": 8,
+      "width": 2
+    },
+    {
+      "blind_position_mean": [
+        57,
+        2
+      ],
+      "last_positive_queries": 56,
+      "optimal": 6,
+      "rows": 56,
+      "symbols": 8,
+      "width": 3
+    },
+    {
+      "blind_position_mean": [
+        71,
+        2
+      ],
+      "last_positive_queries": 70,
+      "optimal": 5,
+      "rows": 70,
+      "symbols": 8,
+      "width": 4
+    }
+  ],
+  "exhaustive": {
+    "maximum": [
+      3,
+      2
+    ],
+    "maximum_expected": [
+      5,
+      4
+    ],
+    "summary": {
+      "catalogs": 127,
+      "full_assignments": 1016,
+      "separation_used": 62,
+      "subsets": 17488
+    },
+    "transcript_sha256": "b9bca8ca0122bcc8b9b45fdcf7a71ae19e89fec13541cc838d4a5ad70ade7bfc"
+  },
+  "format": "wd-product-probe-theory-v1",
+  "leaves": [
+    {
+      "deterministic_worst": 2,
+      "expected_each": [
+        2,
+        1
+      ],
+      "n": 2,
+      "optimal": 2
+    },
+    {
+      "deterministic_worst": 3,
+      "expected_each": [
+        5,
+        2
+      ],
+      "n": 3,
+      "optimal": 2
+    },
+    {
+      "deterministic_worst": 4,
+      "expected_each": [
+        3,
+        1
+      ],
+      "n": 4,
+      "optimal": 2
+    },
+    {
+      "deterministic_worst": 5,
+      "expected_each": [
+        7,
+        2
+      ],
+      "n": 5,
+      "optimal": 2
+    },
+    {
+      "deterministic_worst": 6,
+      "expected_each": [
+        4,
+        1
+      ],
+      "n": 6,
+      "optimal": 2
+    },
+    {
+      "deterministic_worst": 7,
+      "expected_each": [
+        9,
+        2
+      ],
+      "n": 7,
+      "optimal": 2
+    },
+    {
+      "deterministic_worst": 8,
+      "expected_each": [
+        5,
+        1
+      ],
+      "n": 8,
+      "optimal": 2
+    },
+    {
+      "deterministic_worst": 9,
+      "expected_each": [
+        11,
+        2
+      ],
+      "n": 9,
+      "optimal": 2
+    },
+    {
+      "deterministic_worst": 10,
+      "expected_each": [
+        6,
+        1
+      ],
+      "n": 10,
+      "optimal": 2
+    }
+  ]
+}

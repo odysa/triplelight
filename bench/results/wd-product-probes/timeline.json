@@ -1,0 +1,266 @@
+{
+  "capture": "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5",
+  "stages": {
+    "raw": {
+      "conditioned": {
+        "earlier_failed_debit": 2,
+        "earlier_failed_keys": 2,
+        "earlier_successes": 7,
+        "failed_attempts": 150,
+        "failed_debit": 1501141892,
+        "fixed_debit": 1781406606,
+        "fixed_successes": 67,
+        "revised": {
+          "minimal": 3493091454,
+          "order": 3493091454,
+          "price_optimal": 3469564238,
+          "priority": 3493091454,
+          "unit_optimal": 3493091454
+        },
+        "successful_debit": 2197946677
+      },
+      "from_scratch": {
+        "answers": 408,
+        "by_phase": {
+          "primary/control/count": 23,
+          "primary/control/failure": 1,
+          "primary/derived/count": 12,
+          "primary/derived/failure": 1,
+          "primary/outside/count": 22,
+          "primary/outside/failure": 9,
+          "primary/probe/count": 196,
+          "primary/probe/failure": 66,
+          "repeat/control/count": 1,
+          "repeat/derived/count": 1,
+          "repeat/outside/count": 9,
+          "repeat/probe/count": 59,
+          "repeat/probe/failure": 7,
+          "secondary/derived/count": 1,
+          "secondary/outside/count": 12,
+          "secondary/outside/failure": 15,
+          "secondary/probe/count": 72,
+          "secondary/probe/failure": 51
+        },
+        "debit": {
+          "control/count": 10778892,
+          "control/failure": 1600039,
+          "derived/count": 63619672,
+          "derived/failure": 18506375,
+          "outside/count": 269485822,
+          "outside/failure": 223044214,
+          "probe/count": 1854062291,
+          "probe/failure": 1257991264
+        },
+        "decision_sha256": "e493502699e23dd70a3ca640a8b19badc6ef599a948ec19b6b1bf3f2a792ae60",
+        "failures_by_key": {
+          "later_count": 1
+        },
+        "guesses_sha256": "7e4424f1ef2cd10ad06e74bc3b7cb32c869d15516d5fa617526372c7a211b8a7",
+        "labels": {
+          "control/count": 24,
+          "control/failure": 1,
+          "derived/count": 14,
+          "derived/failure": 1,
+          "outside/count": 43,
+          "outside/failure": 24,
+          "probe/count": 327,
+          "probe/failure": 124
+        },
+        "paid": 3635468897,
+        "spared": 63619672
+      },
+      "with_prior": {
+        "answers": 408,
+        "by_phase": {
+          "primary/control/count": 23,
+          "primary/control/failure": 1,
+          "primary/derived/count": 18,
+          "primary/derived/failure": 5,
+          "primary/known/count": 4,
+          "primary/outside/count": 22,
+          "primary/outside/failure": 9,
+          "primary/probe/count": 186,
+          "primary/probe/failure": 62,
+          "repeat/control/count": 1,
+          "repeat/derived/count": 5,
+          "repeat/outside/count": 9,
+          "repeat/probe/count": 55,
+          "repeat/probe/failure": 7,
+          "secondary/derived/count": 23,
+          "secondary/derived/failure": 2,
+          "secondary/known/count": 3,
+          "secondary/known/failure": 2,
+          "secondary/outside/count": 12,
+          "secondary/outside/failure": 15,
+          "secondary/probe/count": 47,
+          "secondary/probe/failure": 47
+        },
+        "debit": {
+          "control/count": 10778892,
+          "control/failure": 1600039,
+          "derived/count": 210110586,
+          "derived/failure": 94631659,
+          "known/count": 8796483,
+          "known/failure": 2,
+          "outside/count": 269485822,
+          "outside/failure": 223044214,
+          "probe/count": 1698774894,
+          "probe/failure": 1181865978
+        },
+        "decision_sha256": "e5da11ac589dc261e44cfabc53cf30d64783220d177227aeefedd766da51d26a",
+        "failures_by_key": {
+          "earlier": 2,
+          "later_count": 5,
+          "products": 1,
+          "projections": 1
+        },
+        "guesses_sha256": "0cb5d851f8008eaeb03f2d4ac1788b3794ea55ff03771b379a42c7ca69a20760",
+        "labels": {
+          "control/count": 24,
+          "control/failure": 1,
+          "derived/count": 46,
+          "derived/failure": 7,
+          "known/count": 7,
+          "known/failure": 2,
+          "outside/count": 43,
+          "outside/failure": 24,
+          "probe/count": 288,
+          "probe/failure": 116
+        },
+        "paid": 3480181500,
+        "spared": 218907069
+      }
+    },
+    "simplified": {
+      "conditioned": {
+        "earlier_failed_debit": 2,
+        "earlier_failed_keys": 2,
+        "earlier_successes": 7,
+        "failed_attempts": 150,
+        "failed_debit": 1501141892,
+        "fixed_debit": 1781406606,
+        "fixed_successes": 67,
+        "revised": {
+          "minimal": 3493091454,
+          "order": 3493091454,
+          "price_optimal": 3469564238,
+          "priority": 3493091454,
+          "unit_optimal": 3493091454
+        },
+        "successful_debit": 2197946677
+      },
+      "from_scratch": {
+        "answers": 408,
+        "by_phase": {
+          "primary/control/count": 23,
+          "primary/control/failure": 1,
+          "primary/derived/count": 12,
+          "primary/derived/failure": 1,
+          "primary/outside/count": 22,
+          "primary/outside/failure": 9,
+          "primary/probe/count": 196,
+          "primary/probe/failure": 66,
+          "repeat/control/count": 1,
+          "repeat/derived/count": 1,
+          "repeat/outside/count": 9,
+          "repeat/probe/count": 59,
+          "repeat/probe/failure": 7,
+          "secondary/derived/count": 1,
+          "secondary/outside/count": 12,
+          "secondary/outside/failure": 15,
+          "secondary/probe/count": 72,
+          "secondary/probe/failure": 51
+        },
+        "debit": {
+          "control/count": 10778892,
+          "control/failure": 1600039,
+          "derived/count": 63619672,
+          "derived/failure": 18506375,
+          "outside/count": 269485822,
+          "outside/failure": 223044214,
+          "probe/count": 1854062291,
+          "probe/failure": 1257991264
+        },
+        "decision_sha256": "e493502699e23dd70a3ca640a8b19badc6ef599a948ec19b6b1bf3f2a792ae60",
+        "failures_by_key": {
+          "later_count": 1
+        },
+        "guesses_sha256": "7e4424f1ef2cd10ad06e74bc3b7cb32c869d15516d5fa617526372c7a211b8a7",
+        "labels": {
+          "control/count": 24,
+          "control/failure": 1,
+          "derived/count": 14,
+          "derived/failure": 1,
+          "outside/count": 43,
+          "outside/failure": 24,
+          "probe/count": 327,
+          "probe/failure": 124
+        },
+        "paid": 3635468897,
+        "spared": 63619672
+      },
+      "with_prior": {
+        "answers": 408,
+        "by_phase": {
+          "primary/control/count": 23,
+          "primary/control/failure": 1,
+          "primary/derived/count": 18,
+          "primary/derived/failure": 5,
+          "primary/known/count": 4,
+          "primary/outside/count": 22,
+          "primary/outside/failure": 9,
+          "primary/probe/count": 186,
+          "primary/probe/failure": 62,
+          "repeat/control/count": 1,
+          "repeat/derived/count": 5,
+          "repeat/outside/count": 9,
+          "repeat/probe/count": 55,
+          "repeat/probe/failure": 7,
+          "secondary/derived/count": 23,
+          "secondary/derived/failure": 3,
+          "secondary/known/count": 3,
+          "secondary/known/failure": 2,
+          "secondary/outside/count": 12,
+          "secondary/outside/failure": 15,
+          "secondary/probe/count": 47,
+          "secondary/probe/failure": 46
+        },
+        "debit": {
+          "control/count": 10778892,
+          "control/failure": 1600039,
+          "derived/count": 210110586,
+          "derived/failure": 106954312,
+          "known/count": 8796483,
+          "known/failure": 2,
+          "outside/count": 269485822,
+          "outside/failure": 223044214,
+          "probe/count": 1698774894,
+          "probe/failure": 1169543325
+        },
+        "decision_sha256": "befd25723ce4da751d182336bdea5b202de2d0f7c7090c2e3fc165e1a5761451",
+        "failures_by_key": {
+          "earlier": 2,
+          "later_count": 5,
+          "products": 1,
+          "projections": 2
+        },
+        "guesses_sha256": "fa4f261c3af592e2f9ac2ed1dd113f22770a257ccdfadbb0e29d22ebb69773be",
+        "labels": {
+          "control/count": 24,
+          "control/failure": 1,
+          "derived/count": 46,
+          "derived/failure": 8,
+          "known/count": 7,
+          "known/failure": 2,
+          "outside/count": 43,
+          "outside/failure": 24,
+          "probe/count": 288,
+          "probe/failure": 115
+        },
+        "paid": 3480181500,
+        "spared": 218907069
+      }
+    }
+  },
+  "syntax_sha256": "b65c4e18a65786f752efa765c9102afc92cea6208943d0c01429dfa8fb5386c8"
+}
