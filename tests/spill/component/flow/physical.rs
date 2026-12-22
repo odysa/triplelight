@@ -90,11 +90,50 @@ fn registered_window() -> std::io::Result<()> {
     capture(true)
 }
 
+fn panel(windows: bool) -> Vec<String> {
+    let arms = [
+        "off",
+        "reset-count",
+        "reset-align",
+        "count-1",
+        "count-2",
+        "count-all",
+        "seek-1",
+        "seek-2",
+        "seek-all",
+        "omit",
+        "coin-0",
+        "coin-1",
+        "coin-max",
+    ];
+    let mut panel: Vec<_> = arms.iter().map(|&a| a.to_owned()).collect();
+    if windows {
+        for prefix in ["window-", "linear-", "window-linear-"] {
+            panel.extend(arms[3..].iter().map(|name| format!("{prefix}{name}")));
+        }
+    }
+    panel
+}
+
+#[test]
+fn all_active_windows_have_a_comparable_arm() {
+    let original = panel(false);
+    let controls = panel(true);
+    assert_eq!(controls.len(), 43);
+    assert_eq!(controls[..13], original);
+    for (i, arm) in original[3..].iter().enumerate() {
+        assert_eq!(controls[13 + i], format!("window-{arm}"));
+        assert_eq!(controls[23 + i], format!("linear-{arm}"));
+        assert_eq!(controls[33 + i], format!("window-linear-{arm}"));
+    }
+}
+
 fn capture(windows: bool) -> std::io::Result<()> {
     let input = File::open(std::env::var_os("WDBENCH_FLOW_INPUT").unwrap())?;
     let mut out = BufWriter::new(File::create_new(
         std::env::var_os("WDBENCH_FLOW_OUTPUT").unwrap(),
     )?);
+    let arms = panel(windows);
     let mut attempted = 0;
     let mut mismatches = 0;
     for (id, line) in BufReader::new(input).lines().enumerate() {
@@ -104,23 +143,8 @@ fn capture(windows: bool) -> std::io::Result<()> {
         let fixed = parse_postings(right, 9);
         let (db, q) = fixture(&primary, &fixed);
         let exact = reference(&primary, &fixed);
-        let arms = [
-            "off",
-            "reset-count",
-            "reset-align",
-            "count-1",
-            "count-2",
-            "count-all",
-            "seek-1",
-            "seek-2",
-            "seek-all",
-            "omit",
-            "coin-0",
-            "coin-1",
-            "coin-max",
-        ];
         for (raw, label) in [(true, "ids"), (false, "owned")] {
-            for arm in arms {
+            for arm in &arms {
                 let b = configured(arm, primary.len());
                 let (status, count) = match evaluate(&db, &q, &b, raw) {
                     Ok(result) => {

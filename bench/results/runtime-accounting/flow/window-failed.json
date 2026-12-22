@@ -1,0 +1,21 @@
+{
+  "deep": {
+    "expected": 7560,
+    "observed": 0
+  },
+  "expected_arm": "window-count-1",
+  "observed_arm": "off",
+  "reason": "incorrect ticket order",
+  "shallow": {
+    "expected": 51084,
+    "observed": 15444,
+    "reconstruction": "For each uncompressed physical.tsv.gz row, append two zero TSV fields before the LF.",
+    "uncompressed_sha256": "8b8cb5253fd43ca96f1b11d822914090cd969f7ac918842f8b39f34e09d1e9b8"
+  },
+  "status": "rejected by supervisor",
+  "ticket": 14,
+  "worker": {
+    "revision": "9639c77f4a199e58e18f23f6a7be70d6fc1bee64",
+    "sha256": "d3044ad3593fe4e920b33785d5c6752a450efe21bce3c7425da7df6e3143626d"
+  }
+}
