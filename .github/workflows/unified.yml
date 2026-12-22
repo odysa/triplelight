@@ -203,5 +203,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Rust toolchain
         run: rustup show active-toolchain || rustup toolchain install
+      - name: Check the single-axis construction and its independent wire ledger
+        run: |
+          cd bench/vldb/unified/radical
+          bin="$RUNNER_TEMP/axial"
+          rust=(rustc --edition=2021 -Dwarnings -Copt-level=1 -Ccodegen-units=1 -Coverflow-checks=on)
+          "${rust[@]}" --test study/axial.rs -o "$bin-tests"
+          "$bin-tests" --test-threads=1
+          "${rust[@]}" study/axial.rs -o "$bin"
+          "$bin" | grep -x 262
+          python3 -B study/fixtures/test_axial_scale.py
+          python3 -B study/fixtures/axial_panel.py results/axial/check.jsonl | cmp - results/axial/check.txt
       - name: Replay the grammar relation, ordered covers and exact point controls
         run: bash bench/vldb/unified/radical/check.sh
