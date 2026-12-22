@@ -1,0 +1,216 @@
+{
+  "repeated_differences": {
+    "admitted": 130,
+    "peak_reserved": 135
+  },
+  "sessions": {
+    "scope": {
+      "matched_successes": 122,
+      "orders": {
+        "count": {
+          "failed_rows": 28672,
+          "held_above_half": 26,
+          "max_held_over_pair": "11519/16639",
+          "successful_rows": 3830280
+        },
+        "inner": {
+          "failed_rows": 28672,
+          "held_above_half": 42,
+          "max_held_over_pair": "1",
+          "successful_rows": 3830280
+        },
+        "off": {
+          "failed_rows": 126976,
+          "successful_rows": 3830280
+        },
+        "outer": {
+          "failed_rows": 126976,
+          "held_above_half": 98,
+          "max_held_over_pair": "29/2",
+          "successful_rows": 3830280
+        }
+      },
+      "paired": {
+        "inner_to_count": {
+          "held_bytes": {
+            "higher": 0,
+            "lower": 16,
+            "tied": 106
+          },
+          "held_rows": {
+            "higher": 0,
+            "lower": 16,
+            "tied": 106
+          },
+          "input_bytes": {
+            "higher": 0,
+            "lower": 0,
+            "tied": 122
+          },
+          "input_rows": {
+            "higher": 0,
+            "lower": 0,
+            "tied": 122
+          },
+          "materialized": {
+            "higher": 0,
+            "lower": 0,
+            "tied": 122
+          },
+          "peak_reserved": {
+            "higher": 18,
+            "lower": 15,
+            "tied": 89
+          },
+          "written": {
+            "higher": 0,
+            "lower": 0,
+            "tied": 122
+          }
+        },
+        "outer_to_inner": {
+          "held_bytes": {
+            "higher": 0,
+            "lower": 106,
+            "tied": 16
+          },
+          "held_rows": {
+            "higher": 0,
+            "lower": 106,
+            "tied": 16
+          },
+          "input_bytes": {
+            "higher": 0,
+            "lower": 106,
+            "tied": 16
+          },
+          "input_rows": {
+            "higher": 0,
+            "lower": 106,
+            "tied": 16
+          },
+          "materialized": {
+            "higher": 0,
+            "lower": 0,
+            "tied": 122
+          },
+          "peak_reserved": {
+            "higher": 18,
+            "lower": 15,
+            "tied": 89
+          },
+          "written": {
+            "higher": 0,
+            "lower": 0,
+            "tied": 122
+          }
+        }
+      },
+      "sha256": "c507320fdc722480f7922f00a848e1d96f3eb11d2c9812c2f23ec59c2831bf5e"
+    },
+    "scope-repeat": {
+      "matched_successes": 122,
+      "orders": {
+        "count": {
+          "failed_rows": 28672,
+          "held_above_half": 26,
+          "max_held_over_pair": "11519/16639",
+          "successful_rows": 3830280
+        },
+        "inner": {
+          "failed_rows": 28672,
+          "held_above_half": 42,
+          "max_held_over_pair": "1",
+          "successful_rows": 3830280
+        },
+        "off": {
+          "failed_rows": 126976,
+          "successful_rows": 3830280
+        },
+        "outer": {
+          "failed_rows": 126976,
+          "held_above_half": 98,
+          "max_held_over_pair": "29/2",
+          "successful_rows": 3830280
+        }
+      },
+      "paired": {
+        "inner_to_count": {
+          "held_bytes": {
+            "higher": 0,
+            "lower": 16,
+            "tied": 106
+          },
+          "held_rows": {
+            "higher": 0,
+            "lower": 16,
+            "tied": 106
+          },
+          "input_bytes": {
+            "higher": 0,
+            "lower": 0,
+            "tied": 122
+          },
+          "input_rows": {
+            "higher": 0,
+            "lower": 0,
+            "tied": 122
+          },
+          "materialized": {
+            "higher": 0,
+            "lower": 0,
+            "tied": 122
+          },
+          "peak_reserved": {
+            "higher": 18,
+            "lower": 14,
+            "tied": 90
+          },
+          "written": {
+            "higher": 0,
+            "lower": 0,
+            "tied": 122
+          }
+        },
+        "outer_to_inner": {
+          "held_bytes": {
+            "higher": 0,
+            "lower": 106,
+            "tied": 16
+          },
+          "held_rows": {
+            "higher": 0,
+            "lower": 106,
+            "tied": 16
+          },
+          "input_bytes": {
+            "higher": 0,
+            "lower": 106,
+            "tied": 16
+          },
+          "input_rows": {
+            "higher": 0,
+            "lower": 106,
+            "tied": 16
+          },
+          "materialized": {
+            "higher": 0,
+            "lower": 0,
+            "tied": 122
+          },
+          "peak_reserved": {
+            "higher": 16,
+            "lower": 18,
+            "tied": 88
+          },
+          "written": {
+            "higher": 0,
+            "lower": 0,
+            "tied": 122
+          }
+        }
+      },
+      "sha256": "c0afa3cb32332edafa388aea248ddf5b03fc9ae04444c99bb351927a680b09e1"
+    }
+  }
+}

@@ -1,0 +1,833 @@
+{
+  "ids_families": {
+    "dense": {
+      "coin-0": {
+        "leading": 8076,
+        "omissions": 333,
+        "work": 24087
+      },
+      "coin-1": {
+        "leading": 8074,
+        "omissions": 157,
+        "work": 24251
+      },
+      "coin-max": {
+        "leading": 8074,
+        "omissions": 107,
+        "work": 24301
+      },
+      "count-1": {
+        "leading": 23582,
+        "omissions": 0,
+        "work": 46617
+      },
+      "count-2": {
+        "leading": 23582,
+        "omissions": 0,
+        "work": 52259
+      },
+      "count-all": {
+        "leading": 23582,
+        "omissions": 0,
+        "work": 65323
+      },
+      "off": {
+        "leading": 0,
+        "omissions": 0,
+        "work": 0
+      },
+      "omit": {
+        "leading": 8076,
+        "omissions": 670,
+        "work": 23750
+      },
+      "reset-align": {
+        "leading": 8853,
+        "omissions": 0,
+        "work": 32734
+      },
+      "reset-count": {
+        "leading": 23582,
+        "omissions": 0,
+        "work": 78492
+      },
+      "seek-1": {
+        "leading": 8275,
+        "omissions": 0,
+        "work": 15065
+      },
+      "seek-2": {
+        "leading": 8524,
+        "omissions": 0,
+        "work": 19610
+      },
+      "seek-all": {
+        "leading": 8074,
+        "omissions": 0,
+        "work": 24408
+      }
+    },
+    "mixed": {
+      "coin-0": {
+        "leading": 6022,
+        "omissions": 384,
+        "work": 16739
+      },
+      "coin-1": {
+        "leading": 6023,
+        "omissions": 196,
+        "work": 16903
+      },
+      "coin-max": {
+        "leading": 6015,
+        "omissions": 137,
+        "work": 16953
+      },
+      "count-1": {
+        "leading": 23582,
+        "omissions": 0,
+        "work": 38899
+      },
+      "count-2": {
+        "leading": 23582,
+        "omissions": 0,
+        "work": 44639
+      },
+      "count-all": {
+        "leading": 23582,
+        "omissions": 0,
+        "work": 65323
+      },
+      "off": {
+        "leading": 0,
+        "omissions": 0,
+        "work": 0
+      },
+      "omit": {
+        "leading": 6028,
+        "omissions": 770,
+        "work": 16390
+      },
+      "reset-align": {
+        "leading": 8188,
+        "omissions": 0,
+        "work": 25356
+      },
+      "reset-count": {
+        "leading": 23582,
+        "omissions": 0,
+        "work": 60340
+      },
+      "seek-1": {
+        "leading": 6685,
+        "omissions": 0,
+        "work": 12161
+      },
+      "seek-2": {
+        "leading": 7172,
+        "omissions": 0,
+        "work": 14666
+      },
+      "seek-all": {
+        "leading": 6016,
+        "omissions": 0,
+        "work": 17075
+      }
+    },
+    "owners": {
+      "coin-0": {
+        "leading": 9275,
+        "omissions": 926,
+        "work": 20424
+      },
+      "coin-1": {
+        "leading": 9275,
+        "omissions": 764,
+        "work": 20586
+      },
+      "coin-max": {
+        "leading": 9275,
+        "omissions": 542,
+        "work": 20808
+      },
+      "count-1": {
+        "leading": 9275,
+        "omissions": 0,
+        "work": 21520
+      },
+      "count-2": {
+        "leading": 9275,
+        "omissions": 0,
+        "work": 21930
+      },
+      "count-all": {
+        "leading": 9275,
+        "omissions": 0,
+        "work": 30830
+      },
+      "off": {
+        "leading": 0,
+        "omissions": 0,
+        "work": 0
+      },
+      "omit": {
+        "leading": 9275,
+        "omissions": 1975,
+        "work": 19375
+      },
+      "reset-align": {
+        "leading": 7375,
+        "omissions": 0,
+        "work": 19040
+      },
+      "reset-count": {
+        "leading": 9275,
+        "omissions": 0,
+        "work": 22840
+      },
+      "seek-1": {
+        "leading": 9275,
+        "omissions": 0,
+        "work": 16220
+      },
+      "seek-2": {
+        "leading": 9275,
+        "omissions": 0,
+        "work": 21140
+      },
+      "seek-all": {
+        "leading": 9275,
+        "omissions": 0,
+        "work": 21350
+      }
+    },
+    "repeat": {
+      "coin-0": {
+        "leading": 1315,
+        "omissions": 380,
+        "work": 4322
+      },
+      "coin-1": {
+        "leading": 1265,
+        "omissions": 270,
+        "work": 4262
+      },
+      "coin-max": {
+        "leading": 1165,
+        "omissions": 225,
+        "work": 3967
+      },
+      "count-1": {
+        "leading": 1685,
+        "omissions": 0,
+        "work": 4417
+      },
+      "count-2": {
+        "leading": 1685,
+        "omissions": 0,
+        "work": 5556
+      },
+      "count-all": {
+        "leading": 1685,
+        "omissions": 0,
+        "work": 9896
+      },
+      "off": {
+        "leading": 0,
+        "omissions": 0,
+        "work": 0
+      },
+      "omit": {
+        "leading": 1655,
+        "omissions": 790,
+        "work": 5068
+      },
+      "reset-align": {
+        "leading": 865,
+        "omissions": 0,
+        "work": 2024
+      },
+      "reset-count": {
+        "leading": 1685,
+        "omissions": 0,
+        "work": 3664
+      },
+      "seek-1": {
+        "leading": 1655,
+        "omissions": 0,
+        "work": 3905
+      },
+      "seek-2": {
+        "leading": 1497,
+        "omissions": 0,
+        "work": 3762
+      },
+      "seek-all": {
+        "leading": 865,
+        "omissions": 0,
+        "work": 3172
+      }
+    },
+    "single": {
+      "coin-0": {
+        "leading": 3580,
+        "omissions": 676,
+        "work": 12672
+      },
+      "coin-1": {
+        "leading": 3580,
+        "omissions": 584,
+        "work": 12764
+      },
+      "coin-max": {
+        "leading": 3580,
+        "omissions": 392,
+        "work": 12956
+      },
+      "count-1": {
+        "leading": 3580,
+        "omissions": 0,
+        "work": 13484
+      },
+      "count-2": {
+        "leading": 3580,
+        "omissions": 0,
+        "work": 13812
+      },
+      "count-all": {
+        "leading": 3580,
+        "omissions": 0,
+        "work": 20932
+      },
+      "off": {
+        "leading": 0,
+        "omissions": 0,
+        "work": 0
+      },
+      "omit": {
+        "leading": 3580,
+        "omissions": 1580,
+        "work": 11768
+      },
+      "reset-align": {
+        "leading": 2820,
+        "omissions": 0,
+        "work": 7996
+      },
+      "reset-count": {
+        "leading": 3580,
+        "omissions": 0,
+        "work": 9516
+      },
+      "seek-1": {
+        "leading": 3580,
+        "omissions": 0,
+        "work": 9244
+      },
+      "seek-2": {
+        "leading": 3580,
+        "omissions": 0,
+        "work": 13180
+      },
+      "seek-all": {
+        "leading": 3580,
+        "omissions": 0,
+        "work": 13348
+      }
+    },
+    "sparse": {
+      "coin-0": {
+        "leading": 2498,
+        "omissions": 178,
+        "work": 7632
+      },
+      "coin-1": {
+        "leading": 2493,
+        "omissions": 54,
+        "work": 7741
+      },
+      "coin-max": {
+        "leading": 2494,
+        "omissions": 20,
+        "work": 7776
+      },
+      "count-1": {
+        "leading": 23582,
+        "omissions": 0,
+        "work": 35639
+      },
+      "count-2": {
+        "leading": 23582,
+        "omissions": 0,
+        "work": 42099
+      },
+      "count-all": {
+        "leading": 23582,
+        "omissions": 0,
+        "work": 65323
+      },
+      "off": {
+        "leading": 0,
+        "omissions": 0,
+        "work": 0
+      },
+      "omit": {
+        "leading": 2514,
+        "omissions": 307,
+        "work": 7539
+      },
+      "reset-align": {
+        "leading": 3714,
+        "omissions": 0,
+        "work": 11274
+      },
+      "reset-count": {
+        "leading": 23582,
+        "omissions": 0,
+        "work": 51456
+      },
+      "seek-1": {
+        "leading": 3526,
+        "omissions": 0,
+        "work": 7163
+      },
+      "seek-2": {
+        "leading": 3126,
+        "omissions": 0,
+        "work": 7247
+      },
+      "seek-all": {
+        "leading": 2492,
+        "omissions": 0,
+        "work": 7791
+      }
+    },
+    "sponsor": {
+      "coin-0": {
+        "leading": 10420,
+        "omissions": 1356,
+        "work": 30164
+      },
+      "coin-1": {
+        "leading": 10188,
+        "omissions": 1124,
+        "work": 29136
+      },
+      "coin-max": {
+        "leading": 10376,
+        "omissions": 1144,
+        "work": 30076
+      },
+      "count-1": {
+        "leading": 11368,
+        "omissions": 0,
+        "work": 39574
+      },
+      "count-2": {
+        "leading": 11368,
+        "omissions": 0,
+        "work": 43420
+      },
+      "count-all": {
+        "leading": 11368,
+        "omissions": 0,
+        "work": 62496
+      },
+      "off": {
+        "leading": 0,
+        "omissions": 0,
+        "work": 0
+      },
+      "omit": {
+        "leading": 11368,
+        "omissions": 3220,
+        "work": 33660
+      },
+      "reset-align": {
+        "leading": 8724,
+        "omissions": 0,
+        "work": 21772
+      },
+      "reset-count": {
+        "leading": 11368,
+        "omissions": 0,
+        "work": 27060
+      },
+      "seek-1": {
+        "leading": 11368,
+        "omissions": 0,
+        "work": 24904
+      },
+      "seek-2": {
+        "leading": 11040,
+        "omissions": 0,
+        "work": 28512
+      },
+      "seek-all": {
+        "leading": 9728,
+        "omissions": 0,
+        "work": 27368
+      }
+    },
+    "support": {
+      "coin-0": {
+        "leading": 456,
+        "omissions": 0,
+        "work": 3240
+      },
+      "coin-1": {
+        "leading": 456,
+        "omissions": 0,
+        "work": 3240
+      },
+      "coin-max": {
+        "leading": 456,
+        "omissions": 0,
+        "work": 3240
+      },
+      "count-1": {
+        "leading": 456,
+        "omissions": 0,
+        "work": 3240
+      },
+      "count-2": {
+        "leading": 456,
+        "omissions": 0,
+        "work": 3240
+      },
+      "count-all": {
+        "leading": 456,
+        "omissions": 0,
+        "work": 3240
+      },
+      "off": {
+        "leading": 0,
+        "omissions": 0,
+        "work": 0
+      },
+      "omit": {
+        "leading": 456,
+        "omissions": 0,
+        "work": 3240
+      },
+      "reset-align": {
+        "leading": 192,
+        "omissions": 0,
+        "work": 2976
+      },
+      "reset-count": {
+        "leading": 192,
+        "omissions": 0,
+        "work": 2976
+      },
+      "seek-1": {
+        "leading": 456,
+        "omissions": 0,
+        "work": 3240
+      },
+      "seek-2": {
+        "leading": 456,
+        "omissions": 0,
+        "work": 3240
+      },
+      "seek-all": {
+        "leading": 456,
+        "omissions": 0,
+        "work": 3240
+      }
+    }
+  },
+  "ids_pairs": {
+    "coin-0/reset-align": {
+      "peak": {
+        "equal": 96,
+        "more": 498
+      },
+      "work": {
+        "equal": 29,
+        "less": 243,
+        "more": 322
+      }
+    },
+    "coin-0/seek-all": {
+      "peak": {
+        "equal": 594
+      },
+      "work": {
+        "equal": 176,
+        "less": 337,
+        "more": 81
+      }
+    },
+    "coin-1/seek-all": {
+      "peak": {
+        "equal": 594
+      },
+      "work": {
+        "equal": 272,
+        "less": 263,
+        "more": 59
+      }
+    },
+    "coin-max/seek-all": {
+      "peak": {
+        "equal": 594
+      },
+      "work": {
+        "equal": 341,
+        "less": 201,
+        "more": 52
+      }
+    },
+    "omit/seek-all": {
+      "peak": {
+        "equal": 594
+      },
+      "work": {
+        "equal": 177,
+        "less": 339,
+        "more": 78
+      }
+    },
+    "seek-1/count-1": {
+      "peak": {
+        "equal": 594
+      },
+      "work": {
+        "equal": 104,
+        "less": 490
+      }
+    },
+    "seek-1/reset-align": {
+      "peak": {
+        "equal": 96,
+        "more": 498
+      },
+      "work": {
+        "equal": 25,
+        "less": 404,
+        "more": 165
+      }
+    },
+    "seek-2/count-2": {
+      "peak": {
+        "equal": 594
+      },
+      "work": {
+        "equal": 211,
+        "less": 383
+      }
+    },
+    "seek-2/reset-align": {
+      "peak": {
+        "equal": 96,
+        "more": 498
+      },
+      "work": {
+        "equal": 43,
+        "less": 284,
+        "more": 267
+      }
+    },
+    "seek-all/count-all": {
+      "peak": {
+        "equal": 594
+      },
+      "work": {
+        "equal": 101,
+        "less": 493
+      }
+    },
+    "seek-all/reset-align": {
+      "peak": {
+        "equal": 96,
+        "more": 498
+      },
+      "work": {
+        "equal": 36,
+        "less": 236,
+        "more": 322
+      }
+    }
+  },
+  "ids_totals": {
+    "coin-0": {
+      "Empty": 498,
+      "Witness": 96,
+      "admitted": 4315006,
+      "closure": 5628,
+      "counts": 96,
+      "leading": 41642,
+      "materialized": 92504,
+      "omissions": 4233,
+      "peak": 2400640,
+      "spoke": 61072,
+      "work": 119280
+    },
+    "coin-1": {
+      "Empty": 498,
+      "Witness": 96,
+      "admitted": 4315006,
+      "closure": 5628,
+      "counts": 96,
+      "leading": 41354,
+      "materialized": 92504,
+      "omissions": 3149,
+      "peak": 2400640,
+      "spoke": 60963,
+      "work": 118883
+    },
+    "coin-max": {
+      "Empty": 498,
+      "Witness": 96,
+      "admitted": 4315006,
+      "closure": 5628,
+      "counts": 96,
+      "leading": 41435,
+      "materialized": 92504,
+      "omissions": 2567,
+      "peak": 2400640,
+      "spoke": 62076,
+      "work": 120077
+    },
+    "count-1": {
+      "Empty": 498,
+      "Witness": 96,
+      "admitted": 4315006,
+      "closure": 5628,
+      "counts": 89810,
+      "leading": 97110,
+      "materialized": 92504,
+      "omissions": 0,
+      "peak": 2400640,
+      "spoke": 0,
+      "work": 203390
+    },
+    "count-2": {
+      "Empty": 498,
+      "Witness": 96,
+      "admitted": 4315006,
+      "closure": 5628,
+      "counts": 113375,
+      "leading": 97110,
+      "materialized": 92504,
+      "omissions": 0,
+      "peak": 2400640,
+      "spoke": 0,
+      "work": 226955
+    },
+    "count-all": {
+      "Empty": 498,
+      "Witness": 96,
+      "admitted": 4315006,
+      "closure": 5628,
+      "counts": 209783,
+      "leading": 97110,
+      "materialized": 92504,
+      "omissions": 0,
+      "peak": 2400640,
+      "spoke": 0,
+      "work": 323363
+    },
+    "off": {
+      "None": 594,
+      "admitted": 5696000,
+      "closure": 0,
+      "counts": 0,
+      "leading": 0,
+      "materialized": 92504,
+      "omissions": 0,
+      "peak": 3083520,
+      "spoke": 0,
+      "work": 0
+    },
+    "omit": {
+      "Empty": 498,
+      "Witness": 96,
+      "admitted": 4315006,
+      "closure": 5628,
+      "counts": 96,
+      "leading": 42952,
+      "materialized": 92504,
+      "omissions": 9312,
+      "peak": 2400640,
+      "spoke": 61272,
+      "work": 120790
+    },
+    "reset-align": {
+      "Empty": 498,
+      "Witness": 96,
+      "admitted": 4276606,
+      "closure": 5628,
+      "counts": 96,
+      "leading": 40731,
+      "materialized": 92504,
+      "omissions": 0,
+      "peak": 2368000,
+      "spoke": 65875,
+      "work": 123172
+    },
+    "reset-count": {
+      "Empty": 498,
+      "Witness": 96,
+      "admitted": 4276606,
+      "closure": 5628,
+      "counts": 143028,
+      "leading": 96846,
+      "materialized": 92504,
+      "omissions": 0,
+      "peak": 2368000,
+      "spoke": 0,
+      "work": 256344
+    },
+    "seek-1": {
+      "Empty": 498,
+      "Witness": 96,
+      "admitted": 4315006,
+      "closure": 5628,
+      "counts": 96,
+      "leading": 44820,
+      "materialized": 92504,
+      "omissions": 0,
+      "peak": 2400640,
+      "spoke": 30516,
+      "work": 91902
+    },
+    "seek-2": {
+      "Empty": 498,
+      "Witness": 96,
+      "admitted": 4315006,
+      "closure": 5628,
+      "counts": 96,
+      "leading": 44670,
+      "materialized": 92504,
+      "omissions": 0,
+      "peak": 2400640,
+      "spoke": 50121,
+      "work": 111357
+    },
+    "seek-all": {
+      "Empty": 498,
+      "Witness": 96,
+      "admitted": 4315006,
+      "closure": 5628,
+      "counts": 96,
+      "leading": 40486,
+      "materialized": 92504,
+      "omissions": 0,
+      "peak": 2400640,
+      "spoke": 60700,
+      "work": 117752
+    }
+  },
+  "schema": 1,
+  "statuses": {
+    "ok": 15444
+  },
+  "tickets": 15444,
+  "uncompressed_sha256": "40d03044ca65e125989bf5f0519f8d018ecf7d2421a0ddc7c0b8174d4aea9c7d",
+  "worker": {
+    "revision": "af4430cc57b32235e383ad869e39dc44c58fd66b",
+    "sha256": "dbb03bbecc53fa4e7f7a6005b71093608fd0a79ea7f761aad370bee9852f7092"
+  }
+}

@@ -3,6 +3,8 @@
 use crate::QueryErrorKind;
 
 mod accounting;
+pub(crate) mod component;
+pub use component::{ComponentFlow, ComponentOutcome, ComponentReport};
 mod record;
 pub use accounting::MemoryReport;
 pub(crate) use accounting::Replacement;
@@ -157,6 +159,19 @@ impl SpillGrowth {
     }
 }
 
+/// Experimental evaluation order for a whole, unary projected
+/// intersection. Operand positions at each join remain unchanged.
+#[doc(hidden)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProjectionOrder {
+    /// Instrumented control matching ordinary evaluation.
+    OuterFirst,
+    /// Evaluate the nested side first, keeping the bottom pair in source order.
+    InnerFirst,
+    /// As above, starting the smaller bottom leaf first by exact POS counts.
+    SmallerBottom,
+}
+
 /// A byte budget for one query's working memory (#110). Operators charge it for the structures they build (BGP
 /// intermediate rows, GROUP BY tables, sort keys, join tables, path pair lists) and release on drop; a charge that
 /// would exceed the limit ends the query with `QueryErrorKind::ResourceLimit` instead of running the process out of
@@ -167,12 +182,14 @@ impl SpillGrowth {
 pub struct MemoryBudget {
     limit: u64,
     used: std::sync::atomic::AtomicU64,
+    component: Option<Box<component::Policy>>,
     scratch_dir: Option<std::path::PathBuf>,
     spill_rows: Option<usize>,
     stream_join_spill: Option<(bool, bool)>,
     spill_encoding: record::Encoding,
     packed_join_index: bool,
     spill_growth: SpillGrowth,
+    projection_order: Option<ProjectionOrder>,
     ledger: Option<std::sync::Arc<accounting::Ledger>>,
 }
 
@@ -182,7 +199,7 @@ pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
-        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, stream_join_spill: None, spill_encoding: record::Encoding::Raw, packed_join_index: false, spill_growth: SpillGrowth::Together, ledger: None }
+        MemoryBudget { limit: limit_bytes, used: Default::default(), component: None, scratch_dir: None, spill_rows: None, stream_join_spill: None, spill_encoding: record::Encoding::Raw, packed_join_index: false, spill_growth: SpillGrowth::Together, projection_order: None, ledger: None }
     }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
@@ -199,6 +216,15 @@ impl MemoryBudget {
     /// the in-memory one on the same data.
     #[doc(hidden)]
     pub fn with_spill_rows(mut self, rows: usize) -> Self { self.spill_rows = Some(rows); self }
+    /// Schedule only validated chains of unary identity projections.
+    /// Does not enable spilling or accounting. Absent by default.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_projection_order(mut self, order: ProjectionOrder) -> Self {
+        self.projection_order = Some(order);
+        self
+    }
+    pub(crate) fn projection_order(&self) -> Option<ProjectionOrder> { self.projection_order }
     /// Experimental: in a spilled compatible-mapping join, index the smaller
     /// partition and stream the other input. Does not force or enable spilling.
     #[doc(hidden)]

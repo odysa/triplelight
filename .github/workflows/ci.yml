@@ -33,9 +33,20 @@ jobs:
         run: cargo test --locked --workspace --features server,async
       - name: Check query-local reservations and worker diagnostics
         run: |
-          cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bins --features runtime-probe,owned,burst
+          cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bins
+          cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bins --features runtime-probe,owned,burst,spill-probe,component
+          python3 -B bench/vldb/wdbench/test_component.py
+          python3 -B bench/vldb/wdbench/component_plan.py | cmp - bench/results/runtime-accounting/component/plan.json
+          python3 -B bench/vldb/wdbench/component_verify.py replay bench/results/runtime-accounting/component/synthetic.json.gz --output bench/results/runtime-accounting/component/synthetic-summary.json
           python3 -B -m unittest discover -s bench/vldb/wdbench -p test_runtime_probe.py
           python3 -B -m unittest bench.vldb.crj.test_bound_selection
+          python3 -B -m unittest bench.vldb.component_flow.test_flow
+          python3 -B -m bench.vldb.component_flow.receipts
+          python3 -B -m bench.vldb.component_flow.physical replay
+          python3 -B -m bench.vldb.component_flow.linear replay
+          python3 -B -m unittest bench.vldb.component_flow.test_window
+          python3 -B -m bench.vldb.component_flow.window replay
+          python3 -B -m bench.vldb.component_flow.linear_check | cmp - bench/results/runtime-accounting/flow/linear-tariff.json
           python3 -B bench/vldb/wdbench/runtime_probe.py report bench/results/runtime-accounting/receipt.json > "$RUNNER_TEMP/runtime-report.json"
           cmp bench/results/runtime-accounting/summary.json "$RUNNER_TEMP/runtime-report.json"
           python3 -B -m unittest bench.vldb.spill.test_verify bench.vldb.spill.test_packed bench.vldb.spill.test_reuse bench.vldb.spill.test_retained
@@ -75,7 +86,13 @@ jobs:
           python3 -B -m unittest bench.vldb.spill.test_reprice
           python3 -B -m bench.vldb.spill.reprice | cmp - bench/results/runtime-accounting/stream/reprice-plan.tsv
           python3 -B -m bench.vldb.spill.reprice_report | cmp - bench/results/runtime-accounting/stream/reprice-summary.json
+          python3 -B -m unittest bench.vldb.spill.test_scope
+          python3 -B -m bench.vldb.spill.scope_plan | cmp - bench/results/runtime-accounting/stream/scope-plan.tsv
+          python3 -B -m bench.vldb.spill.scope_bound | cmp - bench/results/runtime-accounting/stream/scope-bound.json
           python3 -B -m unittest bench.vldb.spill.test_observed
+          python3 -B -m unittest bench.vldb.spill.test_selection
+          python3 -B -m bench.vldb.spill.publication verify bench/results/runtime-accounting/stream/real-plan.json bench/results/runtime-accounting/stream/real-public.json
+          python3 -B -m unittest bench.vldb.spill.test_path_pressure bench.vldb.spill.test_path_component
           python3 -B -m bench.vldb.spill.observed | cmp - bench/results/runtime-accounting/stream/observed-plan.tsv
           python3 -B -m bench.vldb.spill.observed_report | cmp - bench/results/runtime-accounting/stream/observed-summary.json
       - name: Verify RDF orders, ranges and mixed-order joins on the storage controls

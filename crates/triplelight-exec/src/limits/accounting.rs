@@ -97,6 +97,20 @@ pub struct MemoryReport {
     pub spill_price_selections: u64,
     /// Trials sealing their choice early by an upper bound.
     pub spill_price_certificates: u64,
+    /// Explicit POS count requests to choose the bottom order, including failed reads.
+    pub projection_counts: u64,
+    /// Materialized pairs entering the optional projection scheduler's joins.
+    pub projection_joins: u64,
+    /// Most waiting rows while the scheduler evaluates a sibling.
+    pub peak_projection_held_rows: u64,
+    /// Largest payload capacity in bytes of waiting vectors at those boundaries.
+    pub peak_projection_held_bytes: u64,
+    /// Most rows live in all completed input vectors at a scheduled join's entry.
+    pub peak_projection_input_rows: u64,
+    /// Largest total payload capacity in bytes of those live vectors.
+    pub peak_projection_input_bytes: u64,
+    /// Largest payload capacity in bytes of a local scheduled pair, excluding ancestors.
+    pub peak_projection_pair_bytes: u64,
     /// Scratch directories whose cleanup failed.
     pub cleanup_failures: u64,
     /// At least one cumulative counter overflowed and was clamped.
@@ -152,6 +166,13 @@ pub(super) struct Ledger {
     price_evaluations: AtomicU64,
     price_selections: AtomicU64,
     price_certificates: AtomicU64,
+    projection_counts: AtomicU64,
+    projection_joins: AtomicU64,
+    peak_projection_held_rows: AtomicU64,
+    peak_projection_held_bytes: AtomicU64,
+    peak_projection_input_rows: AtomicU64,
+    peak_projection_input_bytes: AtomicU64,
+    peak_projection_pair_bytes: AtomicU64,
     cleanup_failures: AtomicU64,
     saturated: AtomicBool,
 }
@@ -236,9 +257,42 @@ impl MemoryBudget {
             spill_price_evaluations: log.price_evaluations.load(Relaxed),
             spill_price_selections: log.price_selections.load(Relaxed),
             spill_price_certificates: log.price_certificates.load(Relaxed),
+            projection_counts: log.projection_counts.load(Relaxed),
+            projection_joins: log.projection_joins.load(Relaxed),
+            peak_projection_held_rows: log.peak_projection_held_rows.load(Relaxed),
+            peak_projection_held_bytes: log.peak_projection_held_bytes.load(Relaxed),
+            peak_projection_input_rows: log.peak_projection_input_rows.load(Relaxed),
+            peak_projection_input_bytes: log.peak_projection_input_bytes.load(Relaxed),
+            peak_projection_pair_bytes: log.peak_projection_pair_bytes.load(Relaxed),
             cleanup_failures: log.cleanup_failures.load(Relaxed),
             saturated: log.saturated.load(Relaxed),
         })
+    }
+
+    pub(crate) fn accounting_enabled(&self) -> bool {
+        self.ledger.is_some()
+    }
+
+    pub(crate) fn projection_count(&self) {
+        if let Some(log) = &self.ledger {
+            log.add(&log.projection_counts, 1);
+        }
+    }
+
+    pub(crate) fn projection_wait(&self, rows: u64, bytes: u64) {
+        if let Some(log) = &self.ledger {
+            log.peak_projection_held_rows.fetch_max(rows, Relaxed);
+            log.peak_projection_held_bytes.fetch_max(bytes, Relaxed);
+        }
+    }
+
+    pub(crate) fn projection_pair(&self, rows: u64, bytes: u64, pair: u64) {
+        if let Some(log) = &self.ledger {
+            log.add(&log.projection_joins, 1);
+            log.peak_projection_input_rows.fetch_max(rows, Relaxed);
+            log.peak_projection_input_bytes.fetch_max(bytes, Relaxed);
+            log.peak_projection_pair_bytes.fetch_max(pair, Relaxed);
+        }
     }
 
     pub(crate) fn row_batch(&self, rows: usize, bytes: u64) {

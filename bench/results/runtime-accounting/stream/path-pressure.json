@@ -1,0 +1,291 @@
+{
+  "all": {
+    "case": {
+      "blank": 1,
+      "independent_over": 3,
+      "independent_typed": 6,
+      "index_over": 31,
+      "unresolved": 33
+    },
+    "event": {
+      "absent": 36,
+      "fixed": 3,
+      "same": 2,
+      "unbound": 22,
+      "unsupported": 11
+    },
+    "family": {
+      "c2rpqs": 39,
+      "paths": 35
+    },
+    "method": {
+      "identity_witness": 5,
+      "independent_blank_nodes": 1,
+      "independent_over": 1,
+      "independent_typed": 5,
+      "mandatory_or_edge": 24,
+      "star_witness": 4,
+      "unresolved": 34
+    },
+    "static": {
+      "no_both": 66,
+      "other_both": 2,
+      "simple_both": 6
+    },
+    "total": 74
+  },
+  "base": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "c2rpqs": {
+    "case": {
+      "independent_typed": 5,
+      "index_over": 6,
+      "unresolved": 28
+    },
+    "event": {
+      "absent": 34,
+      "fixed": 1,
+      "unbound": 3,
+      "unsupported": 1
+    },
+    "family": {
+      "c2rpqs": 39
+    },
+    "method": {
+      "independent_typed": 4,
+      "mandatory_or_edge": 2,
+      "star_witness": 4,
+      "unresolved": 29
+    },
+    "static": {
+      "no_both": 33,
+      "other_both": 2,
+      "simple_both": 4
+    },
+    "total": 39
+  },
+  "cross": {
+    "no_both/absent": 30,
+    "no_both/fixed": 2,
+    "no_both/same": 2,
+    "no_both/unbound": 21,
+    "no_both/unsupported": 11,
+    "other_both/absent": 2,
+    "simple_both/absent": 4,
+    "simple_both/fixed": 1,
+    "simple_both/unbound": 1
+  },
+  "disconnected": {
+    "case": {
+      "unresolved": 20
+    },
+    "event": {
+      "absent": 20
+    },
+    "family": {
+      "c2rpqs": 20
+    },
+    "method": {
+      "unresolved": 20
+    },
+    "static": {
+      "no_both": 20
+    },
+    "total": 20
+  },
+  "evidence": {
+    "crj-bridge/independent.json": "3ffe493deaa798b1f04fea6451683a033fa8c2c8884cf2d9c4ab643bbfe21999",
+    "crj-closed/independent.json": "88c657f9d046f9b74c48a0ea44fef2884f739571d0af2effab9ec7fb03870c47",
+    "crj-closed/oversize-hdt.json": "0dc60bdc40bcc7704da14c91b6785f44336c76ad2f3dbdc20115e29863e0d9d5",
+    "crj-corpus/extensions/timing-crj6-crj9-http.json.gz": "3c9cfadcd886d73b437a017cf58c8950cf9fcf2949f69856979c19bec940adab",
+    "crj-corpus/extensions/timing-crj6-crj9-ids.json.gz": "fbf740ca205d4f21d6852badb350fa4d6486054cf1b61f459a700a14461df26c",
+    "crj-corpus/full-crj1-http-meeting.json.gz": "0cc0a06e395fe379120e66b93d9542858d5aa5207a909a5fcc3e800af0ff91a9",
+    "crj-corpus/full-crj1-ids-meeting.json.gz": "4ca60a9e4c29332c232b1368a2a370fc0939349b8bc90017f68ec8e7a180a7c4",
+    "crj-corpus/full-crjmain-http-base.json.gz": "2f2830f13a206fd27a32421466a2235a4b4a304402a2270fb2ef4424ac29e71d",
+    "crj-corpus/full-crjmain-ids-base.json.gz": "e929939bedfe31420018b221374c6a999e7def984da87be17cc68cbd43d18cb7",
+    "crj-corpus/full-crjobserve-ids-observe.json.gz": "ac3fd5de9e128f90702004d70ae67f238fda82b810a3e6009fc5ee6c5afae19c",
+    "crj-corpus/memory/proofs.json.gz": "28909332949acd243df87d696972f88c7241d0572dd4ea76fe05076357150aa9",
+    "crj-corpus/memory/summary.json": "a67d737407528d43c6cebd5d597bd09796bee21684acd4b7f2b2ec6a6ad701dc",
+    "crj-corpus/v3/bridgeTime-crj467-domain3-http.json.gz": "c39c16de9b8a25739978b912b55121de66456afc80256fd80a8ffc3d29ca1b46",
+    "crj-corpus/v3/bridgeTime-crj467-domain3-ids.json.gz": "589e0192ba7cd86402a81d4ce1696aea4550ecd6f7499e721716561cd92dbf1c",
+    "crj-open/independent-700k.json": "2885df75ddcc4a271fcd5abd2d78513030f6adbf8390bf0ccb34ba8eea8fce0d",
+    "crj-reference/static.json": "737100c1afa2a9c7948f046bf35e4066f266f70587db5ef9538e648885ffc0f1",
+    "crj-support/independent.json": "88c1476dbe1df6f7b3786a37d8540070608d1e87a915397a373e4238b93c2784",
+    "runtime-accounting/stream/real-plan.json": "8c280ad47f4fc3d46a4758e8789275b865d2d47cad409380eba79ccef694324a",
+    "vldb-bound-selection/unary.jsonl": "61c5267b07b09cc1e50efbd19a08ad528229933e0e84f5996b8acb5b58625b9d",
+    "vldb-wave75/derived.json": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+    "vldb-wave75/original.json": "b5ead0fdf9846d425542df1499404e9be9583204dee5423e32ffeabb4b12ecb9",
+    "vldb-wave75/sweep7-http.json": "9e058f60dd314a0711e5440d3b65c548cc6a64b4c94dff52963cd889cc90c881",
+    "vldb-wave75/sweep7-ids.json": "e94e18de5e54574ff9538835a9b4904e7aa6aef91023b6009576c5caa356967c",
+    "wdbench-hdt-tail/answers.json": "7a6215509cbb3887de9265daed57f51f6e8404694b7792f1efa1f03ee6a5099d",
+    "wdbench-hdt-tail/verified.json": "d3cffd127279760ff34a503fb30364fce5859d7b588d39ea86209155caa858c3"
+  },
+  "five_repeated_sweeps": 370,
+  "fixed_star": {
+    "case": {
+      "unresolved": 17
+    },
+    "event": {
+      "absent": 17
+    },
+    "family": {
+      "c2rpqs": 17
+    },
+    "method": {
+      "unresolved": 17
+    },
+    "static": {
+      "no_both": 17
+    },
+    "total": 17
+  },
+  "format": "frozen-path-pressure-v1",
+  "independent_and_index_over": 2,
+  "jena_original_mapped": {
+    "client_timeout / client_timeout": 50,
+    "client_timeout / timeout": 2,
+    "timeout / timeout": 22
+  },
+  "large_factor_zero_partner": 7,
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "ordered_sha256": "1e21f58832ac7a8d3d28af33d05638b46308f284aa0c29f034cf63cd9966e0a1",
+  "paths": {
+    "case": {
+      "blank": 1,
+      "independent_over": 3,
+      "independent_typed": 1,
+      "index_over": 25,
+      "unresolved": 5
+    },
+    "event": {
+      "absent": 2,
+      "fixed": 2,
+      "same": 2,
+      "unbound": 19,
+      "unsupported": 10
+    },
+    "family": {
+      "paths": 35
+    },
+    "method": {
+      "identity_witness": 5,
+      "independent_blank_nodes": 1,
+      "independent_over": 1,
+      "independent_typed": 1,
+      "mandatory_or_edge": 22,
+      "unresolved": 5
+    },
+    "static": {
+      "no_both": 33,
+      "simple_both": 2
+    },
+    "total": 35
+  },
+  "single_fixed": {
+    "case": {
+      "unresolved": 13
+    },
+    "event": {
+      "absent": 13
+    },
+    "family": {
+      "c2rpqs": 13
+    },
+    "method": {
+      "unresolved": 13
+    },
+    "static": {
+      "no_both": 13
+    },
+    "total": 13
+  },
+  "trials": {
+    "extensions_http": {
+      "calls": 80,
+      "labels": 5,
+      "outcomes": {
+        "auto/memory_limit": 20,
+        "disabled/memory_limit": 20,
+        "integrated/memory_limit": 4,
+        "integrated/ok": 16,
+        "main/memory_limit": 20
+      },
+      "verified_labels": 4,
+      "wider": false
+    },
+    "extensions_ids": {
+      "calls": 80,
+      "labels": 5,
+      "outcomes": {
+        "auto/memory_limit": 20,
+        "disabled/memory_limit": 20,
+        "integrated/memory_limit": 4,
+        "integrated/ok": 16,
+        "main/memory_limit": 20
+      },
+      "verified_labels": 4,
+      "wider": false
+    },
+    "local_unary": {
+      "calls": 6,
+      "labels": 1,
+      "outcomes": {
+        "both/ok": 2,
+        "point/ok": 1,
+        "point/timeout": 1,
+        "unset/memory_limit": 2
+      }
+    },
+    "v3_http": {
+      "calls": 24,
+      "labels": 1,
+      "outcomes": {
+        "bridge-bits/ok": 4,
+        "bridge-scalar/ok": 4,
+        "disabled/memory_limit": 4,
+        "extended/ok": 4,
+        "integrated/memory_limit": 4,
+        "main/memory_limit": 4
+      },
+      "verified_labels": 1,
+      "wider": true
+    },
+    "v3_ids": {
+      "calls": 24,
+      "labels": 1,
+      "outcomes": {
+        "bridge-bits/ok": 4,
+        "bridge-scalar/ok": 4,
+        "disabled/memory_limit": 4,
+        "extended/ok": 4,
+        "integrated/memory_limit": 4,
+        "main/memory_limit": 4
+      },
+      "verified_labels": 1,
+      "wider": true
+    }
+  },
+  "unmodified_scope": 0,
+  "unresolved": {
+    "case": {
+      "unresolved": 33
+    },
+    "event": {
+      "absent": 27,
+      "fixed": 1,
+      "same": 1,
+      "unbound": 4
+    },
+    "family": {
+      "c2rpqs": 28,
+      "paths": 5
+    },
+    "method": {
+      "unresolved": 33
+    },
+    "static": {
+      "no_both": 31,
+      "other_both": 2
+    },
+    "total": 33
+  }
+}

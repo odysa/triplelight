@@ -1,6 +1,8 @@
 //! Blocked execution under query limits. Each suite tests spill cleanup and error behavior.
+mod component;
 mod join;
 mod packed;
+mod projection;
 mod retained;
 use std::path::PathBuf;
 use std::sync::Arc;

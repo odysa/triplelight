@@ -1,0 +1,101 @@
+{
+  "finite": [
+    {
+      "adversarial_pairs": 52,
+      "instances": 14,
+      "leaves": 2,
+      "profiles": 104,
+      "topological": 2,
+      "traces": 27
+    },
+    {
+      "adversarial_pairs": 832,
+      "instances": 53,
+      "leaves": 3,
+      "profiles": 1664,
+      "topological": 8,
+      "traces": 381
+    },
+    {
+      "adversarial_pairs": 11584,
+      "instances": 182,
+      "leaves": 4,
+      "profiles": 23168,
+      "topological": 48,
+      "traces": 7125
+    }
+  ],
+  "negative": {
+    "expanding": {
+      "all_orders": 4,
+      "postorder": 5
+    },
+    "no_count": "2097153/1048577"
+  },
+  "skew": {
+    "cases": 1200,
+    "pairs": 47104,
+    "supports": {
+      "1": 400,
+      "2": 328,
+      "4": 472
+    },
+    "witness": "56/41"
+  },
+  "uniform": [
+    {
+      "actions": 2,
+      "leaves": 2,
+      "ratio": "5/4",
+      "support": 2
+    },
+    {
+      "actions": 4,
+      "leaves": 3,
+      "ratio": "21/16",
+      "support": 4
+    },
+    {
+      "actions": 8,
+      "leaves": 4,
+      "ratio": "69/52",
+      "support": 6
+    },
+    {
+      "actions": 16,
+      "leaves": 5,
+      "ratio": "213/160",
+      "support": 8
+    },
+    {
+      "actions": 32,
+      "leaves": 6,
+      "ratio": "645/484",
+      "support": 10
+    },
+    {
+      "actions": 64,
+      "leaves": 7,
+      "ratio": "1941/1456",
+      "support": 12
+    },
+    {
+      "actions": 128,
+      "leaves": 8,
+      "ratio": "5829/4372",
+      "support": 14
+    },
+    {
+      "actions": 256,
+      "leaves": 9,
+      "ratio": "17493/13120",
+      "support": 16
+    },
+    {
+      "actions": 512,
+      "leaves": 10,
+      "ratio": "52485/39364",
+      "support": 18
+    }
+  ]
+}

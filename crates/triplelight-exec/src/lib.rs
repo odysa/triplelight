@@ -206,6 +206,8 @@ pub enum QueryErrorKind {
     ResourceLimit,
 }
 
+#[doc(hidden)]
+pub use limits::{ComponentFlow, ComponentOutcome, ComponentReport, ProjectionOrder};
 pub use limits::{Interrupt, MemoryBudget, MemoryReport, OverBudget, QueryLimits, Reservation};
 pub use limits::spill::sweep_stale as sweep_stale_spills;
 use limits::{Interrupted, OverBudgetStop};
@@ -418,7 +420,20 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
     let sol = match ctx.try_flat_select(pattern, &vars).or_else(|| ctx.try_path_ids(pattern)) {
         Some(sol) => sol,
         None => {
-            let rows = ctx.eval(pattern, vec![ctx.empty_row()]);
+            // This is a whole-query schedule. Nested eval calls may carry
+            // correlations and never choose a schedule independently.
+            let rows = if let Some((budget, order)) = ctx.unary_schedule()
+                && opts.entailment == Entailment::Simple
+                && let Some(rows) = join::projection::evaluate(ctx, budget, pattern, order)
+            {
+                rows
+            } else if let Some(budget) = ctx.component_budget(opts)
+                && join::support_guard::empty(snap, budget, pattern, &|| ctx.check())
+            {
+                Vec::new()
+            } else {
+                ctx.eval(pattern, vec![ctx.empty_row()])
+            };
             let idx: Vec<usize> = vars.iter().map(|v| ctx.var(v)).collect();
             // Keep results as IDs: projected columns in a flat buffer, plus the few computed (scratch) terms.
             let w = idx.len();
@@ -668,6 +683,14 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             memo_slots: std::cell::Cell::new(0),
         }
     }
+    /// No graph substitutions or user extensions during a speculative
+    /// mandatory-component check. Only whole SELECTs call this gate.
+    fn component_budget(&self, opts: &Options<'_>) -> Option<&'a MemoryBudget> {
+        let budget = self.budget?;
+        (budget.checks_component() && self.dataset.is_none() && self.data.get().is_none()
+            && self.functions.is_none() && opts.entailment == Entailment::Simple
+            && !self.force_wide_tables).then_some(budget)
+    }
     fn empty_row(&self) -> Row { vec![UNBOUND; self.vars.len()] }
     /// Stops the query here if it was cancelled or is past its deadline (`Interrupt`).
     pub(crate) fn check(&self) { if let Some(i) = self.interrupt { i.check() } }
@@ -779,11 +802,25 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         })
     }
 
+    /// Restrict the experimental schedule to a single-slot, unextended
+    /// default snapshot. All query-environment checks belong here.
+    fn unary_schedule(&self) -> Option<(&'a MemoryBudget, ProjectionOrder)> {
+        let budget = self.budget?;
+        let order = budget.projection_order()?;
+        (self.vars.len() == 1 && self.dataset.is_none() && self.data.get().is_none()
+            && self.functions.is_none()).then_some((budget, order))
+    }
+
     /// Evaluates `p` for each input row (sideways information passing: bound values flow into scans).
     pub(crate) fn eval(&self, p: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
+        let operator = self.begin_op(p, input.len());
+        self.finish_op(operator, self.eval_op(p, input))
+    }
+    fn begin_op(&self, p: &GraphPattern, rows: usize) -> plan_trace::OperatorGuard {
         self.check();
-        let operator = plan_trace::operator(p, input.len());
-        let out = self.eval_op(p, input);
+        plan_trace::operator(p, rows)
+    }
+    fn finish_op(&self, operator: plan_trace::OperatorGuard, out: Vec<Row>) -> Vec<Row> {
         operator.finish(out.len());
         // Every operator's result is a materialized row set: it must fit next to what the others hold.
         let bytes = out.len() as u64 * self.row_bytes();

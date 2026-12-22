@@ -1,0 +1,44 @@
+{
+  "before_instances": 48312,
+  "before_sha256": "db0d44047f1468c002a3da91aa6d8170d795b9148952bb39a1ed1ce4d01a67b4",
+  "before_sources": {
+    "cases.py": "75f161b7a5adf22ef6224c0feed86a59c8046aa38ef93b48262e8848033a2909",
+    "experiment.py": "9d0554d06d88e2f45c2a3701d29d9eb2a5b542c5074c72cd3520d5e7e7ddc831",
+    "model.py": "8522c8d618243c544e32fed98a680e620a72c7d77c1d5bbe7b4f35615b12b71d",
+    "oracle.py": "014ad47fbaf39e9a0a9d325afaf8b5925181b02361e12b6e669a26eb683b54e5",
+    "validate.py": "7bbc00a35e7ef80e426b815ac6a6694a7a193861ad6129beffeea5886a7b4805"
+  },
+  "new_controls": [
+    "0",
+    "1/3",
+    "1/2",
+    "1",
+    "V20",
+    "V21"
+  ],
+  "new_inputs_sha256": "224bdcfdf35d395db2d854d6a8caddf83003431776a01a693ba95926c1b616bb",
+  "new_instances": {
+    "owners": 125,
+    "repeat": 25,
+    "single": 100,
+    "sponsor": 100
+  },
+  "new_row_schema": [
+    "clipped",
+    "whole",
+    "cost_strings",
+    "limit_strings"
+  ],
+  "old_row_schema": [
+    "clipped",
+    "whole",
+    "new_expected_cost"
+  ],
+  "positive_row": null,
+  "schema": 1,
+  "sources": {
+    "minimax.py": "6bdf49bba64055efc20230d72c71781ab903aa64c968a4ac2ba00af7e1ec803e",
+    "refine.py": "98d9b2cf3bf5976c51e88692f3ebad067acc89d70ce9312c99894fc4d620a7cc",
+    "whole.py": "b9a39d8f34d8d45d472c7af431da2a70cbf81d76be77aba01cc7acfe967ff6fb"
+  }
+}

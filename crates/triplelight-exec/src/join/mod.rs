@@ -1,6 +1,8 @@
 //! Joins of materialized solution sets (subquery results joined back into the outer rows, OPTIONAL's merge).
 mod optional;
+pub(super) mod projection;
 mod spilled;
+pub(crate) mod support_guard;
 use crate::{Row, UNBOUND};
 use crate::model::TermId;
 use crate::id_hash::FastMap;
