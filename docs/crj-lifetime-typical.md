@@ -14,7 +14,9 @@ polynomial algorithm at bounded `M` and `R = O(log(q+2))`,
 even with arbitrary degrees and with arrivals late in a tape.
 All estimates count arithmetic and addressing on values fitting
 a machine word. The search is offline, with the table of increments
-already supplied.
+already supplied. For [cyclic supports](crj-lifetime-cuts.md)
+the number of endpoints paying nothing initially gives a
+second parameter alongside the budget.
 
 This is an application of typical sequences. See
 [Bodlaender, Jaffke and Telle, Definitions 2.2–2.6](https://link.springer.com/article/10.1007/s00224-021-10030-3)
