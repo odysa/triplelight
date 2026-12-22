@@ -24,17 +24,26 @@ impl SelectMeter {
         }
     }
 
-    /// Valid only on a complete PS walk where the first predicate's
-    /// upper endpoint was omitted. At every layer after layer zero,
-    /// its rank input is strictly interior (codes zero and one exist).
-    pub(super) fn fund_initial(&mut self, cursors: &mut [Inverse]) {
-        if self.start {
-            for cursor in cursors.iter_mut().skip(1) {
+    /// A complete PS walk omits one interior upper rank per eligible
+    /// plane. Local eligibility is a suffix of the clipped planes.
+    pub(super) fn fund_initial(
+        &mut self,
+        cursors: &mut [Inverse],
+        lower: usize,
+        local: usize,
+    ) -> bool {
+        if !std::mem::take(&mut self.start) {
+            return false;
+        }
+        let boundary = cursors.len() - local;
+        debug_assert!(lower <= boundary);
+        for (d, cursor) in cursors.iter_mut().enumerate() {
+            if (1..lower).contains(&d) || d >= boundary {
                 cursor.words = 1;
                 self.initial += 1;
             }
-            self.start = false;
         }
+        true
     }
 
     pub(in super::super::super) fn counters(self) -> [u64; 4] {
@@ -52,6 +61,20 @@ pub(super) struct Inverse {
 }
 
 impl Inverse {
+    /// Only during the first complete-PS inverse. A successful cold
+    /// probe returns two words. Transfer one to an adjacent unfunded
+    /// selector if its desired occurrence can still be in word zero.
+    pub(super) fn relay(cursors: &mut [Self], depth: usize, rank: usize) {
+        if rank < 64
+            && depth + 1 < cursors.len()
+            && cursors[depth].words == 0
+            && cursors[depth + 1].words >= 2
+        {
+            cursors[depth + 1].words -= 1;
+            cursors[depth].words = 1;
+        }
+    }
+
     fn advance(
         &mut self,
         bits: &Bits,

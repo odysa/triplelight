@@ -6008,3 +6008,74 @@ done
 python3 -B multi_check.py
 python3 -B -m unittest test_multi_check
 ```
+
+## A78 funding a cold clipped inverse
+
+The A77 hot-last first PSO spends 272 source bytes compared with
+104 on the unfolded support image. Both execute the same object work.
+All nine word credits available in the original first inverse have
+vanished. On that fixture there is one global level and ten clipped
+levels. A78 recovers the local credits that can be proved, then
+separately tests whether they can pay for neighboring levels.
+
+```text
+A77  omitted endpoint -> mandatory global ranks -> per-selector words
+A78  omitted endpoint -> mandatory global and local ranks
+                       -> successful first probe -> one adjacent word
+```
+
+Set `TL_SUCCINCT_FOLD_CREDIT=interior|relay|both` with inverse A76
+carry on a folded image. Only the A74 seeded all-predicate PSO can
+obtain the new credits. Unset and unrecognized values keep A77.
+No persistent layout or cursor capacity changes.
+
+### Which first ranks are guaranteed?
+
+For label zero, all visited digits are zero. The omitted interval of
+the first predicate begins at zero in the lower matrix. At least one
+group has low label zero and at least one group has low label one.
+The first rank at the right endpoint is free at `m`. All subsequent
+lower rank endpoints are strictly interior, so `j−1` words are safe.
+
+Only `t=0` admits predicate zero into the clipped interval. In that
+case `A=0` as well. After the lower levels, the zero-column right
+endpoint is strictly below `H` if and only if `T>1`. For `T=1`
+the first local rank is free. Both `p=0` and `p=T` occur in column
+zero. Their first high digits differ, so every later upper rank
+endpoint on the zero path is positive and strictly less than `H`.
+Consequently the precise number of mandatory interior rank samples
+on an omitted first endpoint is
+
+```text
+j − 1 + [t=0] · (d − [T=1]).
+```
+
+Sparse and ordinary samples each require at least one word at an
+interior rank. The interior arm grants one word per such layer.
+The relay arm can transfer one word to an unfunded selector from its
+immediate higher neighbor after a successful first probe. It debits
+the donor, requires at least two available words there and admits
+only a target rank below 64. The transfer is disabled after the
+first inverse. It does not change the aggregate credit balance.
+
+### A first-output miss bound
+
+On the cold first inverse, the sought zero-based occurrence rank
+starts at zero. At each visited level `select₀(i)≥i`. No clipped
+offset changes this inequality for label zero, since either the
+interval starts at zero or its levels are skipped. Every cursor begins
+empty. It can test only word zero, possibly with a transferred word.
+If a probe misses, the actual occurrence is at position at least
+64. Every remaining inverse rank is then at least 64 and no further
+cold word can be tried. **At most one first-output probe can miss
+across the entire matrix.** The bound is tight with 64 or more
+leading high-half entries before the first zero in the last plane.
+This argument does not cover later outputs, bound predicates or
+other initial cursor states.
+
+The cumulative A74 inequality still holds. The spent speculative
+words are at most the initial grants plus twice the sum of suffix
+hits and successful probes. Each such hit avoids an ordinary select
+worth at least two words. Relay transfers rearrange these credits,
+so the proof goes through without a per-layer bound. The guarantee
+compares against ordinary scalar work on the same image.

@@ -25,6 +25,17 @@ impl Fold {
         self.half.trailing_zeros() as usize
     }
 
+    // For the first label, an omitted end rank enters the local range
+    // only when t=0. A single column occupies its entire first plane.
+    // Later local planes always separate at least labels 0 and T.
+    pub(super) fn initial_local(self) -> usize {
+        if self.pivot == 0 {
+            self.depth as usize - usize::from(self.lanes() == 1)
+        } else {
+            0
+        }
+    }
+
     pub(super) fn levels(self) -> usize {
         self.levels_low() + self.depth as usize
     }

@@ -123,27 +123,50 @@ impl Matrix {
         w: &mut Work,
         meter: &'a mut SelectMeter,
     ) -> impl FnMut(usize, &mut Work) -> (usize, usize) + 'a {
+        let carry = self.clipped_carry("inverse");
+        let policy = carry
+            .then(|| std::env::var("TL_SUCCINCT_FOLD_CREDIT").ok())
+            .flatten();
+        self.back_policy(w, meter, carry, policy.as_deref().unwrap_or_default())
+    }
+
+    fn back_policy<'a>(
+        &'a self,
+        w: &mut Work,
+        meter: &'a mut SelectMeter,
+        carry: bool,
+        policy: &str,
+    ) -> impl FnMut(usize, &mut Work) -> (usize, usize) + 'a {
         debug_assert!(self.layers.len() <= 32);
         let mut cursors = [Inverse::default(); 32];
-        let carry = self.clipped_carry("inverse");
-        // Only the lower planes have a guaranteed interior rank at the first endpoint.
-        meter.fund_initial(&mut cursors[..self.lower().len()]);
+        let extra = if carry && matches!(policy, "interior" | "both") {
+            self.fold().map_or(0, |f| f.initial_local())
+        } else {
+            0
+        };
+        let initial =
+            meter.fund_initial(&mut cursors[..self.layers.len()], self.lower().len(), extra);
+        let mut relay =
+            carry && initial && self.fold.is_some() && matches!(policy, "relay" | "both");
         w.buffered += cursors.len() as u64;
         move |i, w| {
-            let (mut key, mut i) = if carry {
-                self.inverse_by(i, |d, layer, one, rank| {
-                    cursors[d].step(layer, one, rank, meter, w)
-                })
-            } else {
-                self.inverse_start(i, w)
+            let scalar = (!carry).then(|| self.inverse_start(i, w));
+            let mut select = |d: usize, layer: &Bits, one: bool, rank: usize| {
+                if relay {
+                    debug_assert!(!one);
+                    Inverse::relay(&mut cursors, d, rank);
+                }
+                cursors[d].step(layer, one, rank, meter, w)
             };
+            let (mut key, mut i) = scalar.unwrap_or_else(|| self.inverse_by(i, &mut select));
             for (d, layer) in self.lower().iter().enumerate().rev() {
                 let base = layer.n - layer.ones;
                 let one = i >= base;
                 let r = if one { i - base } else { i };
-                i = cursors[d].step(layer, one, r, meter, w);
+                i = select(d, layer, one, r);
                 key |= (one as usize) << self.shift(d);
             }
+            relay = false;
             (self.label(key), i)
         }
     }
