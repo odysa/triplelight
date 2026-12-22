@@ -512,6 +512,10 @@ jobs:
           python3 -B -m docs.vldb.chasing
           python3 -B -m docs.vldb.sweep
           python3 -B -m docs.vldb.navigation
+      - name: Recompute both six-engine HTTP studies from the exported RDF graphs
+        run: |
+          p=bench/results/system-peers-01
+          python3 -B bench/vldb/system/peers_semantics.py "$p" | cmp - "$p/semantics.json"
       - name: Check SP2Bench references, isolated ASK and storage factorial
         run: |
           python3 -B -m unittest discover -s bench/vldb/sp2

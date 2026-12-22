@@ -1,0 +1,1312 @@
+{
+  "first": {
+    "answers": {
+      "differences": {
+        "qlever/clustered/intersection-count": [
+          {
+            "expected": "161",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "161"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/clustered/inverse-count": [
+          {
+            "expected": "27",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "27"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/clustered/path-count": [
+          {
+            "expected": "1026",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "1026"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/clustered/star-count": [
+          {
+            "expected": "450",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "450"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/clustered/weighted-count": [
+          {
+            "expected": "3073",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "3073"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/dense/intersection-count": [
+          {
+            "expected": "257",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "257"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/dense/inverse-count": [
+          {
+            "expected": "173",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "173"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/dense/path-count": [
+          {
+            "expected": "8193",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "8193"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/dense/star-count": [
+          {
+            "expected": "642",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "642"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/dense/weighted-count": [
+          {
+            "expected": "24530",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "24530"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/disjoint/intersection-count": [
+          {
+            "expected": "161",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "161"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/disjoint/inverse-count": [
+          {
+            "expected": "0",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "0"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/disjoint/path-count": [
+          {
+            "expected": "0",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "0"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/disjoint/star-count": [
+          {
+            "expected": "450",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "450"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/disjoint/weighted-count": [
+          {
+            "expected": "0",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "0"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/interleaved/intersection-count": [
+          {
+            "expected": "161",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "161"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/interleaved/inverse-count": [
+          {
+            "expected": "27",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "27"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/interleaved/path-count": [
+          {
+            "expected": "1026",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "1026"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/interleaved/star-count": [
+          {
+            "expected": "450",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "450"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/interleaved/weighted-count": [
+          {
+            "expected": "3073",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "3073"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/overlap/intersection-count": [
+          {
+            "expected": "161",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "161"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/overlap/inverse-count": [
+          {
+            "expected": "99",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "99"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/overlap/path-count": [
+          {
+            "expected": "721",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "721"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/overlap/star-count": [
+          {
+            "expected": "450",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "450"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/overlap/weighted-count": [
+          {
+            "expected": "2269",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "2269"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/skew/intersection-count": [
+          {
+            "expected": "161",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "161"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/skew/inverse-count": [
+          {
+            "expected": "0",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "0"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/skew/path-count": [
+          {
+            "expected": "1166",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "1166"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/skew/star-count": [
+          {
+            "expected": "450",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "450"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/skew/weighted-count": [
+          {
+            "expected": "3189",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "3189"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/sparse/intersection-count": [
+          {
+            "expected": "17",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "17"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/sparse/inverse-count": [
+          {
+            "expected": "2",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "2"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/sparse/path-count": [
+          {
+            "expected": "17",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "17"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/sparse/star-count": [
+          {
+            "expected": "66",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "66"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/sparse/weighted-count": [
+          {
+            "expected": "33",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "33"
+            },
+            "samples": 8
+          }
+        ]
+      },
+      "excluded": {
+        "invalid_answer": 518,
+        "transport_error": 14,
+        "unattempted": 504
+      },
+      "graph_probes": 56,
+      "graphs": {
+        "clustered": 4131,
+        "dense": 4350,
+        "disjoint": 4094,
+        "interleaved": 4131,
+        "overlap": 3999,
+        "skew": 3823,
+        "sparse": 3286
+      },
+      "queries": {
+        "count_representation": 280,
+        "ok": 1736
+      }
+    },
+    "common": {
+      "keys": [],
+      "service": {
+        "base": null,
+        "candidate": null,
+        "fuseki": null,
+        "oxigraph": null,
+        "qlever": null,
+        "virtuoso": null
+      }
+    },
+    "ledger": "1c1c84be268b769967af6fb157032df76e45f4020a3bd8f5d06d869c6cedee4d"
+  },
+  "repair": {
+    "answers": {
+      "differences": {
+        "qlever/clustered/intersection-count": [
+          {
+            "expected": "161",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "161"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/clustered/inverse-count": [
+          {
+            "expected": "27",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "27"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/clustered/path-count": [
+          {
+            "expected": "1026",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "1026"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/clustered/star-count": [
+          {
+            "expected": "450",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "450"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/clustered/weighted-count": [
+          {
+            "expected": "3073",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "3073"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/dense/intersection-count": [
+          {
+            "expected": "257",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "257"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/dense/inverse-count": [
+          {
+            "expected": "173",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "173"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/dense/path-count": [
+          {
+            "expected": "8193",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "8193"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/dense/star-count": [
+          {
+            "expected": "642",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "642"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/dense/weighted-count": [
+          {
+            "expected": "24530",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "24530"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/disjoint/intersection-count": [
+          {
+            "expected": "161",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "161"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/disjoint/inverse-count": [
+          {
+            "expected": "0",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "0"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/disjoint/path-count": [
+          {
+            "expected": "0",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "0"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/disjoint/star-count": [
+          {
+            "expected": "450",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "450"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/disjoint/weighted-count": [
+          {
+            "expected": "0",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "0"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/interleaved/intersection-count": [
+          {
+            "expected": "161",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "161"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/interleaved/inverse-count": [
+          {
+            "expected": "27",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "27"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/interleaved/path-count": [
+          {
+            "expected": "1026",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "1026"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/interleaved/star-count": [
+          {
+            "expected": "450",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "450"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/interleaved/weighted-count": [
+          {
+            "expected": "3073",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "3073"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/overlap/intersection-count": [
+          {
+            "expected": "161",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "161"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/overlap/inverse-count": [
+          {
+            "expected": "99",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "99"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/overlap/path-count": [
+          {
+            "expected": "721",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "721"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/overlap/star-count": [
+          {
+            "expected": "450",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "450"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/overlap/weighted-count": [
+          {
+            "expected": "2269",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "2269"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/skew/intersection-count": [
+          {
+            "expected": "161",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "161"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/skew/inverse-count": [
+          {
+            "expected": "0",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "0"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/skew/path-count": [
+          {
+            "expected": "1166",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "1166"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/skew/star-count": [
+          {
+            "expected": "450",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "450"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/skew/weighted-count": [
+          {
+            "expected": "3189",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "3189"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/sparse/intersection-count": [
+          {
+            "expected": "17",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "17"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/sparse/inverse-count": [
+          {
+            "expected": "2",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "2"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/sparse/path-count": [
+          {
+            "expected": "17",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "17"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/sparse/star-count": [
+          {
+            "expected": "66",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "66"
+            },
+            "samples": 8
+          }
+        ],
+        "qlever/sparse/weighted-count": [
+          {
+            "expected": "33",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#int",
+              "type": "literal",
+              "value": "33"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/clustered/inverse-count": [
+          {
+            "expected": "27",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "35"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/clustered/inverse-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 27,
+            "distinct_observed": 27,
+            "doubles_every_binding": false,
+            "excess": 8,
+            "expected": 27,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 35,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/clustered/path-count": [
+          {
+            "expected": "1026",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "2052"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/clustered/path-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 1026,
+            "distinct_observed": 1026,
+            "doubles_every_binding": true,
+            "excess": 1026,
+            "expected": 1026,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 2052,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/clustered/weighted-count": [
+          {
+            "expected": "3073",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "6146"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/clustered/weighted-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 1026,
+            "distinct_observed": 1026,
+            "doubles_every_binding": true,
+            "excess": 3073,
+            "expected": 3073,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 6146,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/dense/inverse-count": [
+          {
+            "expected": "173",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "309"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/dense/inverse-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 173,
+            "distinct_observed": 173,
+            "doubles_every_binding": false,
+            "excess": 136,
+            "expected": 173,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 309,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/dense/path-count": [
+          {
+            "expected": "8193",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "16386"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/dense/path-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 8193,
+            "distinct_observed": 8193,
+            "doubles_every_binding": true,
+            "excess": 8193,
+            "expected": 8193,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 16386,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/dense/weighted-count": [
+          {
+            "expected": "24530",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "49060"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/dense/weighted-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 8193,
+            "distinct_observed": 8193,
+            "doubles_every_binding": true,
+            "excess": 24530,
+            "expected": 24530,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 49060,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/interleaved/inverse-count": [
+          {
+            "expected": "27",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "35"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/interleaved/inverse-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 27,
+            "distinct_observed": 27,
+            "doubles_every_binding": false,
+            "excess": 8,
+            "expected": 27,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 35,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/interleaved/path-count": [
+          {
+            "expected": "1026",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "2052"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/interleaved/path-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 1026,
+            "distinct_observed": 1026,
+            "doubles_every_binding": true,
+            "excess": 1026,
+            "expected": 1026,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 2052,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/interleaved/weighted-count": [
+          {
+            "expected": "3073",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "6146"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/interleaved/weighted-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 1026,
+            "distinct_observed": 1026,
+            "doubles_every_binding": true,
+            "excess": 3073,
+            "expected": 3073,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 6146,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/overlap/inverse-count": [
+          {
+            "expected": "99",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "134"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/overlap/inverse-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 99,
+            "distinct_observed": 99,
+            "doubles_every_binding": false,
+            "excess": 35,
+            "expected": 99,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 134,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/overlap/path-count": [
+          {
+            "expected": "721",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "1388"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/overlap/path-select": [
+          {
+            "deficit": 27,
+            "distinct_expected": 721,
+            "distinct_observed": 694,
+            "doubles_every_binding": false,
+            "excess": 694,
+            "expected": 721,
+            "missing": 27,
+            "missing_diagonal": 27,
+            "observed": 1388,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/overlap/weighted-count": [
+          {
+            "expected": "2269",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "4430"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/overlap/weighted-select": [
+          {
+            "deficit": 54,
+            "distinct_expected": 721,
+            "distinct_observed": 694,
+            "doubles_every_binding": false,
+            "excess": 2215,
+            "expected": 2269,
+            "missing": 27,
+            "missing_diagonal": 27,
+            "observed": 4430,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/skew/path-count": [
+          {
+            "expected": "1166",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "2148"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/skew/path-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 1166,
+            "distinct_observed": 1166,
+            "doubles_every_binding": false,
+            "excess": 982,
+            "expected": 1166,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 2148,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/skew/weighted-count": [
+          {
+            "expected": "3189",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "6101"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/skew/weighted-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 1166,
+            "distinct_observed": 1166,
+            "doubles_every_binding": false,
+            "excess": 2912,
+            "expected": 3189,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 6101,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/sparse/path-count": [
+          {
+            "expected": "17",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "34"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/sparse/path-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 17,
+            "distinct_observed": 17,
+            "doubles_every_binding": true,
+            "excess": 17,
+            "expected": 17,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 34,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ],
+        "virtuoso/sparse/weighted-count": [
+          {
+            "expected": "33",
+            "observed": {
+              "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+              "type": "literal",
+              "value": "66"
+            },
+            "samples": 8
+          }
+        ],
+        "virtuoso/sparse/weighted-select": [
+          {
+            "deficit": 0,
+            "distinct_expected": 17,
+            "distinct_observed": 17,
+            "doubles_every_binding": true,
+            "excess": 33,
+            "expected": 33,
+            "missing": 0,
+            "missing_diagonal": 0,
+            "observed": 66,
+            "samples": 8,
+            "unexpected": 0
+          }
+        ]
+      },
+      "excluded": {
+        "unattempted": 148
+      },
+      "graph_probes": 80,
+      "graphs": {
+        "clustered": 4131,
+        "dense": 4350,
+        "disjoint": 4094,
+        "interleaved": 4131,
+        "overlap": 3999,
+        "skew": 3823,
+        "sparse": 3286
+      },
+      "queries": {
+        "count_representation": 280,
+        "mismatch": 256,
+        "ok": 2344
+      }
+    },
+    "common": {
+      "keys": [
+        "clustered/intersection-select",
+        "dense/intersection-select",
+        "interleaved/intersection-select",
+        "overlap/intersection-select",
+        "skew/intersection-select",
+        "skew/inverse-select",
+        "sparse/intersection-select",
+        "sparse/inverse-select"
+      ],
+      "service": {
+        "base": {
+          "p50_ns": 781992,
+          "p95_ns": 13030468,
+          "p99_ns": 16558779,
+          "samples": 48,
+          "service_ns": 115609211,
+          "service_qps": 415.192
+        },
+        "candidate": {
+          "p50_ns": 739745,
+          "p95_ns": 6542711,
+          "p99_ns": 7765792,
+          "samples": 48,
+          "service_ns": 72250055,
+          "service_qps": 664.359
+        },
+        "fuseki": {
+          "p50_ns": 9003975,
+          "p95_ns": 124291269,
+          "p99_ns": 131070827,
+          "samples": 48,
+          "service_ns": 1180904243,
+          "service_qps": 40.647
+        },
+        "oxigraph": {
+          "p50_ns": 3435286,
+          "p95_ns": 4997125,
+          "p99_ns": 5170864,
+          "samples": 48,
+          "service_ns": 166553786,
+          "service_qps": 288.195
+        },
+        "qlever": {
+          "p50_ns": 3993383,
+          "p95_ns": 8677934,
+          "p99_ns": 10051340,
+          "samples": 48,
+          "service_ns": 238408839,
+          "service_qps": 201.335
+        },
+        "virtuoso": {
+          "p50_ns": 4286372,
+          "p95_ns": 6534836,
+          "p99_ns": 7234817,
+          "samples": 48,
+          "service_ns": 200785994,
+          "service_qps": 239.06
+        }
+      }
+    },
+    "ledger": "ea92ede28918971b25ed692471e05c8651479e41a998bd9a7673468f80f4cb15"
+  }
+}
