@@ -1,0 +1,329 @@
+{
+  "protocol": "eb08f47b55bac38340707b4dc9ceebd728cc8f39",
+  "sources": {
+    "reset_dual.py": "9ec3d7adbd8734da943295f36c4ba0df042cae631fbe0f6b075e567409b044d6",
+    "reset_worker.py": "1068ca0d9136fb497422bf8c7be483bd0d2caf772773f150b5459b5f5f2a6cfe",
+    "sweep_worker.py": "67edb6d943eb04f8c9641390abb4e161d23d5d8527f87cd4d87920faadc80233",
+    "sweep_budget.py": "7e6ffd3b3ccd44300ae3d080eb2a2e6c9babc5e597371590fdd5f877f0dd0607",
+    "sweep_keys.py": "e7a75d418e82067708096a77b40da753a7d7aedbea09b2894724209310a36e95",
+    "wd_cut_worker.py": "9071685b22f4fbe475e9612907dde80981b61431c9c1d8aed01b5c140b84c462",
+    "carry_cuts.py": "2b9784f702f03dfcec7e506fe55639dd881093280f2aef29f92bc8e1f6ac6c48",
+    "frame_transfer.py": "44459ee0623a6ef5124a8946823415221547046803863d3a45e77194a1480aa7"
+  },
+  "system": "darwin",
+  "python": "3.14.5",
+  "journal": {
+    "raw": {
+      "bytes": 39174000,
+      "sha256": "91cba3773042f2f14fdc8702a54ee7a28104040296ed592b35240e87d746ad0d"
+    },
+    "gzip": {
+      "bytes": 16597816,
+      "sha256": "6e0ff775d2b3f2fd2d1c0c5a932ac42da65f0cf956be155b573ccb123dedf883"
+    }
+  },
+  "rows": 1253567798,
+  "active": {
+    "keys": 290,
+    "mass": 320148578,
+    "peak": 47243289,
+    "components": 272,
+    "ranks": 779092,
+    "longest": 147576
+  },
+  "priced": {
+    "0": {
+      "price": {
+        "call": 0,
+        "a": 161,
+        "b": 93,
+        "positive": 0
+      },
+      "separate": -518375756,
+      "inactive": -495944316,
+      "fixed": -351566548,
+      "coupled": -22431440,
+      "minimax": -518375756,
+      "work": {
+        "forward_peak": 1,
+        "reverse_peak": 1,
+        "forward_trials": 1210440,
+        "reverse_trials": 1210440,
+        "tape": 590304
+      },
+      "first": {
+        "mask": "8f23b30e4b88901a0df8480a0d314a8c429ca307bf160784fccc873b16bcdf57",
+        "bill": {
+          "stored": 4543498938,
+          "references": 3848,
+          "bytes": [
+            438804232947,
+            4546653446
+          ],
+          "calls": [
+            369960162,
+            3228351
+          ]
+        },
+        "costs": {
+          "keys": 369686747,
+          "separate": -50300808,
+          "full": -317436,
+          "worst": -317436,
+          "best": -50300808,
+          "adverse": 64,
+          "peak": 6996,
+          "loss": 37082
+        }
+      },
+      "upper": 5573932,
+      "conditioned": {
+        "reserve": 317436,
+        "prefix": 5573391,
+        "saving": 5573844,
+        "residue": 40,
+        "safe_upper": 5573932,
+        "true_upper": 5573932,
+        "extra": 0
+      },
+      "witness": {
+        "mask": "39370d17fabc666844d61b2dcb5f3dca364eba4de9cc1afdd54f933edffffc63",
+        "bill": {
+          "stored": 4541397038,
+          "references": 7332,
+          "bytes": [
+            438804550343,
+            4546966420
+          ],
+          "calls": [
+            369963847,
+            3231835
+          ]
+        },
+        "costs": {
+          "keys": 369686747,
+          "separate": -49983412,
+          "full": -4462,
+          "worst": -40,
+          "best": -49987834,
+          "adverse": 1281,
+          "peak": 6996,
+          "loss": 350430
+        }
+      }
+    },
+    "64": {
+      "price": {
+        "call": 64,
+        "a": 485,
+        "b": 86,
+        "positive": 0
+      },
+      "separate": -325763633,
+      "inactive": -325562737,
+      "fixed": -296116306,
+      "coupled": -231936,
+      "minimax": -325794673,
+      "work": {
+        "forward_peak": 36,
+        "reverse_peak": 12,
+        "forward_trials": 3125103,
+        "reverse_trials": 1979673,
+        "tape": 601554
+      },
+      "first": {
+        "mask": "ba1e53a86689dc440bf950a0461ec9035b941e6248517f13fadf6d84678e6de1",
+        "bill": {
+          "stored": 4544549405,
+          "references": 2305,
+          "bytes": [
+            438804417823,
+            4546641774
+          ],
+          "calls": [
+            369953123,
+            3226811
+          ]
+        },
+        "costs": {
+          "keys": 369686747,
+          "separate": -33138716,
+          "full": -181652,
+          "worst": -181652,
+          "best": -33138716,
+          "adverse": 20,
+          "peak": 688,
+          "loss": 5440
+        }
+      },
+      "upper": 3788310,
+      "conditioned": {
+        "reserve": 181652,
+        "prefix": 3788203,
+        "saving": 3788203,
+        "residue": 19,
+        "safe_upper": 3788310,
+        "true_upper": 3788310,
+        "extra": 0
+      },
+      "witness": {
+        "mask": "63a59bce1352f18676a94f85368552f88c6bd2b2d1f410d187edf5ffd8df3945",
+        "bill": {
+          "stored": 4543182679,
+          "references": 4207,
+          "bytes": [
+            438804393056,
+            4546667837
+          ],
+          "calls": [
+            369956348,
+            3228713
+          ]
+        },
+        "costs": {
+          "keys": 369686747,
+          "separate": -32957083,
+          "full": -33861,
+          "worst": -19,
+          "best": -32990925,
+          "adverse": 1992,
+          "peak": 7912,
+          "loss": 184807
+        }
+      }
+    },
+    "256": {
+      "price": {
+        "call": 256,
+        "a": 869,
+        "b": 278,
+        "positive": 0
+      },
+      "separate": -400313,
+      "inactive": -400313,
+      "fixed": -400313,
+      "coupled": 0,
+      "minimax": -400313,
+      "work": {
+        "forward_peak": 7,
+        "reverse_peak": 5,
+        "forward_trials": 1918316,
+        "reverse_trials": 1556544,
+        "tape": 601554
+      },
+      "first": {
+        "mask": "cf8cd323cf74b97c7e2613b597abbfb846839ff2adff4ebe40bababa29c8a78c",
+        "bill": {
+          "stored": 4546969789,
+          "references": 1,
+          "bytes": [
+            438854439803,
+            4546970515
+          ],
+          "calls": [
+            369688110,
+            3224508
+          ]
+        },
+        "costs": {
+          "keys": 369686747,
+          "separate": -28416,
+          "full": -111,
+          "worst": -111,
+          "best": -28416,
+          "adverse": 0,
+          "peak": 0,
+          "loss": 0
+        }
+      },
+      "upper": 1439,
+      "conditioned": {
+        "reserve": 111,
+        "prefix": 1093,
+        "saving": 1093,
+        "residue": 111,
+        "safe_upper": 1439,
+        "true_upper": 1439,
+        "extra": 0
+      },
+      "witness": {
+        "mask": "cf8cd323cf74b97c7e2613b597abbfb846839ff2adff4ebe40bababa29c8a78c",
+        "bill": {
+          "stored": 4546969789,
+          "references": 1,
+          "bytes": [
+            438854439803,
+            4546970515
+          ],
+          "calls": [
+            369688110,
+            3224508
+          ]
+        },
+        "costs": {
+          "keys": 369686747,
+          "separate": -28416,
+          "full": -111,
+          "worst": -111,
+          "best": -28416,
+          "adverse": 0,
+          "peak": 0,
+          "loss": 0
+        }
+      }
+    }
+  },
+  "positive": {
+    "price": {
+      "call": 256,
+      "a": 1,
+      "b": 0,
+      "positive": 112
+    },
+    "separate": -111,
+    "inactive": -111,
+    "fixed": -111,
+    "coupled": 0,
+    "minimax": -111,
+    "work": {
+      "forward_peak": 5,
+      "reverse_peak": 2,
+      "forward_trials": 1727995,
+      "reverse_trials": 1463642,
+      "tape": 601554
+    },
+    "first": {
+      "mask": "cf8cd323cf74b97c7e2613b597abbfb846839ff2adff4ebe40bababa29c8a78c",
+      "bill": {
+        "stored": 4546969789,
+        "references": 1,
+        "bytes": [
+          438854439803,
+          4546970515
+        ],
+        "calls": [
+          369688110,
+          3224508
+        ]
+      },
+      "costs": {
+        "keys": 369686747,
+        "separate": -28416,
+        "full": -111,
+        "worst": -111,
+        "best": -28416,
+        "adverse": 0,
+        "peak": 0,
+        "loss": 0
+      }
+    },
+    "excluded": true
+  },
+  "status": "checked",
+  "resources": {
+    "peak_rss": 97501184,
+    "wall_ns": 187346444875,
+    "user": 138.892483,
+    "system": 0.46503399999999995
+  }
+}
