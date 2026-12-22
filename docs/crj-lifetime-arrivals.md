@@ -6,6 +6,10 @@ the paid cells on both axes, and the last ranks. Only zero-event
 requests vary. How much input is still needed to estimate the
 best peak of retained positive arrivals?
 
+A [single-arrival variant](crj-lifetime-gate.md) also fixes
+the identities of every last partner and uses linear total
+paid work, with arithmetic and full replay at 4,095 bits.
+
 On a family of linear-size tagged inputs the answer is linear,
 even for a randomized estimate within any fixed factor at error
 below one half. The proof gives a closed form for the optimum,
