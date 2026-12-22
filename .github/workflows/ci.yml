@@ -314,6 +314,15 @@ jobs:
           python3 -B -m "$proof.lifetime_completion" "$panel" | cmp - "$out/lifetime-completion.json"
           python3 -B -m "$proof.lifetime_monge_checks" "$panel" | cmp - "$out/lifetime-monge.json"
           python3 -B -m "$proof.lifetime_matching" | cmp - "$out/lifetime-matching.json"
+      - name: Verify shared memory lifetimes and hidden retirement fees
+        run: |
+          out=bench/results/crj-rectangle-proof
+          for spec in shared_cases:shared pairing_checks:pairing scenario_checks:scenarios regret_checks:regret visible_checks:visible chains_cases:chains cover_checks:cover holes_checks:holes scattered_checks:scattered blocks_checks:blocks unpriced_checks:unpriced probe:probe
+          do
+            stem=${spec%:*}
+            name=${spec#*:}
+            python3 -B -m "bench.vldb.crj.rectangle_proof.lifetime_$stem" | cmp - "$out/lifetime-$name.json"
+          done
       - name: Replay the simultaneous physical posting frontier
         run: |
           proof=bench.vldb.crj.rectangle_proof
