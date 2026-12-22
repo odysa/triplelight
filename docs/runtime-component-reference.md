@@ -90,3 +90,41 @@ private attempt journal, source digest, compiler and JVM streams.
 Keep standard error and input data private. Only complete anonymous
 numeric output and its checked receipt are suitable for publication.
 Shared-host runs support no latency, throughput or cache-state claim.
+
+## Independent audit before the real component panel
+
+This [frozen profile](../bench/results/runtime-accounting/component/profile-before.json)
+precedes the new acquisition. The ordinary HDT supplement provides
+one typed answer. The 1,280 MiB path diagnostic provides one primary
+and 17 secondary counts. None of these 19 results is empty. The
+remaining case is the timed-out SELECT above. Replaying the source
+requires the private 20-key roster from the component plan.
+
+| Original stratum | Above 100,000 rows | Positive, at most 100,000 | Unknown |
+|---|---:|---:|---:|
+| Unresolved joint memory refusals | 12 | 0 | 1 |
+| Index witness over the cap | 4 | 0 | 0 |
+| Other controls | 1 | 2 | 0 |
+
+Consequently only one historical joint refusal can still be recovered
+by an emptiness check in this panel. Even if all twenty queries trigger
+the guard, activation alone cannot establish a recovery. In particular,
+a witness for the path component does not establish the existence of
+an independent row. An empty-component certificate conflicts with
+any independently positive cardinality.
+
+The [auditor](vldb/cardinality/component_audit.py) preserves the previous
+strata and assigns numeric credit only for a successful frame or a
+completed result that exceeded the row or byte cap. Error counters,
+timeouts and incomplete frames supply no size. An ordinary typed
+comparison requires a separately referenced bag with matching row
+count and digest. A matching length alone earns no typed credit.
+The audit preserves both gains and losses versus the same worker
+with the check disabled.
+
+```sh
+a=docs.vldb.cardinality.component_audit
+python3 -B -m unittest docs.vldb.cardinality.test_component_audit
+python3 -B -m "$a" profile "$WDBENCH" "$keys" | cmp - "$r/profile-before.json"
+python3 -B -m "$a" profile "$WDBENCH" "$keys" --supplement "$PRIVATE/run"
+```
