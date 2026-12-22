@@ -14,6 +14,12 @@ pub enum ChainMode {
     Weighted,
     /// Propagate up to 32 distinct incoming terms together.
     Masked,
+    /// Keep same-length arrivals together in a synchronous BFS.
+    Layered,
+    /// Close the paid seed edges before continuing with a FIFO.
+    ClosedFifo,
+    /// Close the paid seed edges before continuing with BFS layers.
+    ClosedLayered,
 }
 
 /// Last admitted chain attempt. Errors and cancellation abort the query.
@@ -30,7 +36,7 @@ pub enum ChainOutcome {
 }
 
 /// Logical activity for the experiment only. Work counts the sum of
-/// the nine following fields. Hash initialization is charged per block
+/// the eleven following fields. Hash initialization is charged per block
 /// of at most 64 slots. Staged rows are discarded unless complete.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -47,6 +53,10 @@ pub struct ChainReport {
     pub reductions: u64,
     pub transfers: u64,
     pub rows: u64,
+    /// Initial seed adjacency entries tested for a seed contact.
+    pub seed_tests: u64,
+    /// Initial slots, matrix cells and first-frontier mask operations.
+    pub alias_work: u64,
 }
 
 #[derive(Debug)]
@@ -106,6 +116,8 @@ impl MemoryBudget {
                 reductions: 0,
                 transfers: 0,
                 rows: 0,
+                seed_tests: 0,
+                alias_work: 0,
             },
         })
     }
@@ -121,6 +133,8 @@ pub(crate) enum Charge {
     Reduce,
     Transfer,
     Row,
+    SeedTest,
+    Alias,
 }
 
 pub(crate) struct Attempt<'a> {
@@ -155,6 +169,8 @@ impl Attempt<'_> {
             Charge::Transfer => &mut report.transfers,
             Charge::Row if report.rows >= self.policy.rows => return Err(ChainOutcome::RowLimit),
             Charge::Row => &mut report.rows,
+            Charge::SeedTest => &mut report.seed_tests,
+            Charge::Alias => &mut report.alias_work,
         };
         *counter += 1;
         report.work += 1;

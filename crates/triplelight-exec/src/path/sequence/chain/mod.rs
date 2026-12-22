@@ -13,7 +13,7 @@ use crate::storage::{Probe, StorageError};
 use crate::{ChainMode, ChainOutcome, IdSolutions, Options, storage_failure};
 use plan::{Columns, Link, Plan, Step};
 use triplelight_rdf::Term;
-use wave::Wave;
+use wave::{Contacts, Wave};
 
 type Trial<T> = Result<T, ChainOutcome>;
 
@@ -110,6 +110,52 @@ impl Stage<'_, '_> {
         }
     }
 
+    fn reduce_bits(
+        &mut self,
+        seeds: &[Seed],
+        target: TermId,
+        slot: u32,
+        mut bits: u32,
+        meter: &mut Attempt<'_>,
+    ) -> Trial<()> {
+        while bits != 0 {
+            self.reduce(
+                seeds[bits.trailing_zeros() as usize],
+                target,
+                Some(slot),
+                meter,
+            )?;
+            bits &= bits - 1;
+        }
+        Ok(())
+    }
+
+    fn seed_layer(
+        &mut self,
+        seeds: &[Seed],
+        index: &mut dyn Probe,
+        p: TermId,
+        meter: &mut Attempt<'_>,
+    ) -> Trial<()> {
+        let mut contacts = Contacts::new(seeds.len());
+        for (i, &Seed(id, _)) in seeds.iter().enumerate() {
+            let (target, slot, bits) = self
+                .wave
+                .pop()
+                .expect("one queued entry per distinct source");
+            debug_assert_eq!((target, bits), (id, 1 << i));
+            contacts.source(i, slot, meter)?;
+            neighbors(index, [p, target], meter, |y, m| {
+                contacts.observe(&mut self.wave, y, bits, m)
+            })?;
+        }
+        contacts.seal(&mut self.wave, meter)?;
+        for (&Seed(id, _), (slot, bits)) in seeds.iter().zip(contacts.masks()) {
+            self.reduce_bits(seeds, id, slot, bits, meter)?;
+        }
+        Ok(())
+    }
+
     fn propagate(
         &mut self,
         seeds: &[Seed],
@@ -117,22 +163,22 @@ impl Stage<'_, '_> {
         predicate: Option<TermId>,
         meter: &mut Attempt<'_>,
     ) -> Trial<()> {
-        self.wave.restart()?;
+        self.wave.restart(meter.mode())?;
         for (i, seed) in seeds.iter().enumerate() {
             meter.charge(Charge::Seed)?;
             self.wave.arrive(seed.0, 1 << i, meter)?;
         }
+        if seeds.len() > 1
+            && matches!(
+                meter.mode(),
+                ChainMode::ClosedFifo | ChainMode::ClosedLayered
+            )
+            && let Some(p) = predicate
+        {
+            self.seed_layer(seeds, index, p, meter)?;
+        }
         while let Some((target, slot, delta)) = self.wave.pop() {
-            let mut bits = delta;
-            while bits != 0 {
-                self.reduce(
-                    seeds[bits.trailing_zeros() as usize],
-                    target,
-                    Some(slot),
-                    meter,
-                )?;
-                bits &= bits - 1;
-            }
+            self.reduce_bits(seeds, target, slot, delta, meter)?;
             if let Some(p) = predicate {
                 neighbors(index, [p, target], meter, |y, m| {
                     self.wave.arrive(y, delta, m)
@@ -182,7 +228,7 @@ impl Stage<'_, '_> {
                 }
             }
             mode => {
-                let width = if mode == ChainMode::Masked { 32 } else { 1 };
+                let width = if mode == ChainMode::Weighted { 1 } else { 32 };
                 for seeds in input.chunks(width) {
                     group(seeds)?
                 }
