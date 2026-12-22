@@ -1,0 +1,1129 @@
+{
+  "protocol": "0e94a89a3f6b3ee57a7f0a14f8bab3f05abeb19f",
+  "sources": {
+    "run_alias.py": "18074a4c03eb615b3dc2b3e5cc540ff2c6ae0bfc1f8cbf2d9caf362e94c63390",
+    "run_alias_worker.py": "b1c7c373b3dc28568ddc1fa55d3542fd4d6e1610fe7b2b080e3b2a9533ee9ca1",
+    "frame_transfer.py": "44459ee0623a6ef5124a8946823415221547046803863d3a45e77194a1480aa7",
+    "run_calls_check.py": "d6667922f59fe2bb8249af01e4c43c19450d7e01d534636580c6d0678fc3e370",
+    "wd_cut_worker.py": "9071685b22f4fbe475e9612907dde80981b61431c9c1d8aed01b5c140b84c462",
+    "sweep_keys.py": "e7a75d418e82067708096a77b40da753a7d7aedbea09b2894724209310a36e95",
+    "sweep_strict.py": "288c5ee870ddbc208123accddd3c331f48c61b20f027487809cdb88d151c2a65"
+  },
+  "system": "darwin",
+  "python": "3.14.5",
+  "control": {
+    "rows": 1402467,
+    "journal": {
+      "raw": {
+        "bytes": 43832,
+        "sha256": "0b282bd9b4b151f5bfae7d24874aaa79ee058ce99a47ce90caa1f53a1fd08449"
+      },
+      "gzip": {
+        "bytes": 11590,
+        "sha256": "e5d4415310bc9e7237fb654ff0d042f047a86a98cc13037bd32333b36e84297c"
+      }
+    },
+    "duplicate_directory_bytes": 87664,
+    "caps": [
+      {
+        "cap": 262144,
+        "keys": 3,
+        "results": [
+          {
+            "protect": false,
+            "fee": 0,
+            "selection": {
+              "standalone": 77316,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 77316,
+              "upper": 77316
+            },
+            "bill": {
+              "stored_primary": 1615525,
+              "mixed": 204,
+              "selected": 204,
+              "widths": [
+                203,
+                0,
+                1
+              ],
+              "primary_bytes": [
+                1811641,
+                1615525
+              ],
+              "primary_calls": [
+                222,
+                17
+              ],
+              "donor_calls": [
+                52224,
+                204
+              ],
+              "donor_bytes": [
+                12920832,
+                50472
+              ],
+              "delta_bytes": [
+                -6911589,
+                12681
+              ]
+            },
+            "mask": "6cc7491dbdc6ba0e875ddbaf7265465b18b6107a55cd74d5188ce5d38f169683"
+          },
+          {
+            "protect": false,
+            "fee": 8,
+            "selection": {
+              "standalone": 75684,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 75684,
+              "upper": 75684
+            },
+            "bill": {
+              "stored_primary": 1615525,
+              "mixed": 204,
+              "selected": 204,
+              "widths": [
+                203,
+                0,
+                1
+              ],
+              "primary_bytes": [
+                1811641,
+                1615525
+              ],
+              "primary_calls": [
+                222,
+                17
+              ],
+              "donor_calls": [
+                52224,
+                204
+              ],
+              "donor_bytes": [
+                12920832,
+                50472
+              ],
+              "delta_bytes": [
+                -6911589,
+                12681
+              ]
+            },
+            "mask": "6cc7491dbdc6ba0e875ddbaf7265465b18b6107a55cd74d5188ce5d38f169683"
+          },
+          {
+            "protect": false,
+            "fee": 22,
+            "selection": {
+              "standalone": 72828,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 72828,
+              "upper": 72828
+            },
+            "bill": {
+              "stored_primary": 1615525,
+              "mixed": 204,
+              "selected": 204,
+              "widths": [
+                203,
+                0,
+                1
+              ],
+              "primary_bytes": [
+                1811641,
+                1615525
+              ],
+              "primary_calls": [
+                222,
+                17
+              ],
+              "donor_calls": [
+                52224,
+                204
+              ],
+              "donor_bytes": [
+                12920832,
+                50472
+              ],
+              "delta_bytes": [
+                -6911589,
+                12681
+              ]
+            },
+            "mask": "6cc7491dbdc6ba0e875ddbaf7265465b18b6107a55cd74d5188ce5d38f169683"
+          },
+          {
+            "protect": true,
+            "fee": 0,
+            "selection": {
+              "standalone": 76937,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 76937,
+              "upper": 76937
+            },
+            "bill": {
+              "stored_primary": 1615904,
+              "mixed": 203,
+              "selected": 203,
+              "widths": [
+                203,
+                0,
+                0
+              ],
+              "primary_bytes": [
+                1908665,
+                1615904
+              ],
+              "primary_calls": [
+                478,
+                18
+              ],
+              "donor_calls": [
+                51968,
+                203
+              ],
+              "donor_bytes": [
+                12784128,
+                49938
+              ],
+              "delta_bytes": [
+                -6911744,
+                -26999
+              ]
+            },
+            "mask": "78e4e25136308c6b9bf9a1c90d836f44891c6b5e187dc50204a089d88bb6c422"
+          },
+          {
+            "protect": true,
+            "fee": 8,
+            "selection": {
+              "standalone": 75313,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 75313,
+              "upper": 75313
+            },
+            "bill": {
+              "stored_primary": 1615904,
+              "mixed": 203,
+              "selected": 203,
+              "widths": [
+                203,
+                0,
+                0
+              ],
+              "primary_bytes": [
+                1908665,
+                1615904
+              ],
+              "primary_calls": [
+                478,
+                18
+              ],
+              "donor_calls": [
+                51968,
+                203
+              ],
+              "donor_bytes": [
+                12784128,
+                49938
+              ],
+              "delta_bytes": [
+                -6911744,
+                -26999
+              ]
+            },
+            "mask": "78e4e25136308c6b9bf9a1c90d836f44891c6b5e187dc50204a089d88bb6c422"
+          },
+          {
+            "protect": true,
+            "fee": 22,
+            "selection": {
+              "standalone": 72471,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 72471,
+              "upper": 72471
+            },
+            "bill": {
+              "stored_primary": 1615904,
+              "mixed": 203,
+              "selected": 203,
+              "widths": [
+                203,
+                0,
+                0
+              ],
+              "primary_bytes": [
+                1908665,
+                1615904
+              ],
+              "primary_calls": [
+                478,
+                18
+              ],
+              "donor_calls": [
+                51968,
+                203
+              ],
+              "donor_bytes": [
+                12784128,
+                49938
+              ],
+              "delta_bytes": [
+                -6911744,
+                -26999
+              ]
+            },
+            "mask": "78e4e25136308c6b9bf9a1c90d836f44891c6b5e187dc50204a089d88bb6c422"
+          }
+        ],
+        "counts": {
+          "blocked": 1279,
+          "free": 204
+        },
+        "prefix_bytes": 8200
+      },
+      {
+        "cap": 249802,
+        "keys": 3,
+        "results": [
+          {
+            "protect": false,
+            "fee": 0,
+            "selection": {
+              "standalone": 77316,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 77316,
+              "upper": 77316
+            },
+            "bill": {
+              "stored_primary": 1615525,
+              "mixed": 204,
+              "selected": 204,
+              "widths": [
+                203,
+                0,
+                1
+              ],
+              "primary_bytes": [
+                1811641,
+                1615525
+              ],
+              "primary_calls": [
+                222,
+                17
+              ],
+              "donor_calls": [
+                52224,
+                204
+              ],
+              "donor_bytes": [
+                12920832,
+                50472
+              ],
+              "delta_bytes": [
+                -6911589,
+                12681
+              ]
+            },
+            "mask": "6cc7491dbdc6ba0e875ddbaf7265465b18b6107a55cd74d5188ce5d38f169683"
+          },
+          {
+            "protect": false,
+            "fee": 8,
+            "selection": {
+              "standalone": 75684,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 75684,
+              "upper": 75684
+            },
+            "bill": {
+              "stored_primary": 1615525,
+              "mixed": 204,
+              "selected": 204,
+              "widths": [
+                203,
+                0,
+                1
+              ],
+              "primary_bytes": [
+                1811641,
+                1615525
+              ],
+              "primary_calls": [
+                222,
+                17
+              ],
+              "donor_calls": [
+                52224,
+                204
+              ],
+              "donor_bytes": [
+                12920832,
+                50472
+              ],
+              "delta_bytes": [
+                -6911589,
+                12681
+              ]
+            },
+            "mask": "6cc7491dbdc6ba0e875ddbaf7265465b18b6107a55cd74d5188ce5d38f169683"
+          },
+          {
+            "protect": false,
+            "fee": 22,
+            "selection": {
+              "standalone": 72828,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 72828,
+              "upper": 72828
+            },
+            "bill": {
+              "stored_primary": 1615525,
+              "mixed": 204,
+              "selected": 204,
+              "widths": [
+                203,
+                0,
+                1
+              ],
+              "primary_bytes": [
+                1811641,
+                1615525
+              ],
+              "primary_calls": [
+                222,
+                17
+              ],
+              "donor_calls": [
+                52224,
+                204
+              ],
+              "donor_bytes": [
+                12920832,
+                50472
+              ],
+              "delta_bytes": [
+                -6911589,
+                12681
+              ]
+            },
+            "mask": "6cc7491dbdc6ba0e875ddbaf7265465b18b6107a55cd74d5188ce5d38f169683"
+          },
+          {
+            "protect": true,
+            "fee": 0,
+            "selection": {
+              "standalone": 76937,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 76937,
+              "upper": 76937
+            },
+            "bill": {
+              "stored_primary": 1615904,
+              "mixed": 203,
+              "selected": 203,
+              "widths": [
+                203,
+                0,
+                0
+              ],
+              "primary_bytes": [
+                1908665,
+                1615904
+              ],
+              "primary_calls": [
+                478,
+                18
+              ],
+              "donor_calls": [
+                51968,
+                203
+              ],
+              "donor_bytes": [
+                12784128,
+                49938
+              ],
+              "delta_bytes": [
+                -6911744,
+                -26999
+              ]
+            },
+            "mask": "78e4e25136308c6b9bf9a1c90d836f44891c6b5e187dc50204a089d88bb6c422"
+          },
+          {
+            "protect": true,
+            "fee": 8,
+            "selection": {
+              "standalone": 75313,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 75313,
+              "upper": 75313
+            },
+            "bill": {
+              "stored_primary": 1615904,
+              "mixed": 203,
+              "selected": 203,
+              "widths": [
+                203,
+                0,
+                0
+              ],
+              "primary_bytes": [
+                1908665,
+                1615904
+              ],
+              "primary_calls": [
+                478,
+                18
+              ],
+              "donor_calls": [
+                51968,
+                203
+              ],
+              "donor_bytes": [
+                12784128,
+                49938
+              ],
+              "delta_bytes": [
+                -6911744,
+                -26999
+              ]
+            },
+            "mask": "78e4e25136308c6b9bf9a1c90d836f44891c6b5e187dc50204a089d88bb6c422"
+          },
+          {
+            "protect": true,
+            "fee": 22,
+            "selection": {
+              "standalone": 72471,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 72471,
+              "upper": 72471
+            },
+            "bill": {
+              "stored_primary": 1615904,
+              "mixed": 203,
+              "selected": 203,
+              "widths": [
+                203,
+                0,
+                0
+              ],
+              "primary_bytes": [
+                1908665,
+                1615904
+              ],
+              "primary_calls": [
+                478,
+                18
+              ],
+              "donor_calls": [
+                51968,
+                203
+              ],
+              "donor_bytes": [
+                12784128,
+                49938
+              ],
+              "delta_bytes": [
+                -6911744,
+                -26999
+              ]
+            },
+            "mask": "78e4e25136308c6b9bf9a1c90d836f44891c6b5e187dc50204a089d88bb6c422"
+          }
+        ],
+        "counts": {
+          "blocked": 1279,
+          "free": 204
+        },
+        "prefix_bytes": 8200
+      }
+    ]
+  },
+  "main": {
+    "rows": 1253567798,
+    "journal": {
+      "raw": {
+        "bytes": 39174000,
+        "sha256": "91cba3773042f2f14fdc8702a54ee7a28104040296ed592b35240e87d746ad0d"
+      },
+      "gzip": {
+        "bytes": 16597816,
+        "sha256": "6e0ff775d2b3f2fd2d1c0c5a932ac42da65f0cf956be155b573ccb123dedf883"
+      }
+    },
+    "duplicate_directory_bytes": 78348000,
+    "caps": [
+      {
+        "cap": 262144,
+        "keys": 290,
+        "results": [
+          {
+            "protect": false,
+            "fee": 0,
+            "selection": {
+              "standalone": 463604276,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 463604276,
+              "upper": 463604276
+            },
+            "bill": {
+              "stored_primary": 4083366606,
+              "mixed": 419097,
+              "selected": 419100,
+              "widths": [
+                863,
+                0,
+                418237
+              ],
+              "primary_bytes": [
+                322345022795,
+                4083366606
+              ],
+              "primary_calls": [
+                264378558,
+                2805407
+              ],
+              "donor_calls": [
+                105309296,
+                419100
+              ],
+              "donor_bytes": [
+                189297678368,
+                754632281
+              ],
+              "delta_bytes": [
+                243945807,
+                72835249606
+              ]
+            },
+            "mask": "17fbfe0601fe4a72723e5c8aa9283f9da9de492555f9d57551da5f822f39e287"
+          },
+          {
+            "protect": false,
+            "fee": 8,
+            "selection": {
+              "standalone": 460251476,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 460251476,
+              "upper": 460251476
+            },
+            "bill": {
+              "stored_primary": 4083366606,
+              "mixed": 419097,
+              "selected": 419100,
+              "widths": [
+                863,
+                0,
+                418237
+              ],
+              "primary_bytes": [
+                322345022795,
+                4083366606
+              ],
+              "primary_calls": [
+                264378558,
+                2805407
+              ],
+              "donor_calls": [
+                105309296,
+                419100
+              ],
+              "donor_bytes": [
+                189297678368,
+                754632281
+              ],
+              "delta_bytes": [
+                243945807,
+                72835249606
+              ]
+            },
+            "mask": "17fbfe0601fe4a72723e5c8aa9283f9da9de492555f9d57551da5f822f39e287"
+          },
+          {
+            "protect": false,
+            "fee": 22,
+            "selection": {
+              "standalone": 454384076,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 454384076,
+              "upper": 454384076
+            },
+            "bill": {
+              "stored_primary": 4083366606,
+              "mixed": 419097,
+              "selected": 419100,
+              "widths": [
+                863,
+                0,
+                418237
+              ],
+              "primary_bytes": [
+                322345022795,
+                4083366606
+              ],
+              "primary_calls": [
+                264378558,
+                2805407
+              ],
+              "donor_calls": [
+                105309296,
+                419100
+              ],
+              "donor_bytes": [
+                189297678368,
+                754632281
+              ],
+              "delta_bytes": [
+                243945807,
+                72835249606
+              ]
+            },
+            "mask": "17fbfe0601fe4a72723e5c8aa9283f9da9de492555f9d57551da5f822f39e287"
+          },
+          {
+            "protect": true,
+            "fee": 0,
+            "selection": {
+              "standalone": 967045,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 967045,
+              "upper": 967045
+            },
+            "bill": {
+              "stored_primary": 4546003837,
+              "mixed": 863,
+              "selected": 863,
+              "widths": [
+                863,
+                0,
+                0
+              ],
+              "primary_bytes": [
+                438617405499,
+                4546003837
+              ],
+              "primary_calls": [
+                369476398,
+                3223644
+              ],
+              "donor_calls": [
+                211456,
+                863
+              ],
+              "donor_bytes": [
+                189854976,
+                775963
+              ],
+              "delta_bytes": [
+                -47273280,
+                -191082
+              ]
+            },
+            "mask": "869939af22bf7680ffffe1f6fcb824dfed14b1486b661eb4941da2cd69d989df"
+          },
+          {
+            "protect": true,
+            "fee": 8,
+            "selection": {
+              "standalone": 960141,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 960141,
+              "upper": 960141
+            },
+            "bill": {
+              "stored_primary": 4546003837,
+              "mixed": 863,
+              "selected": 863,
+              "widths": [
+                863,
+                0,
+                0
+              ],
+              "primary_bytes": [
+                438617405499,
+                4546003837
+              ],
+              "primary_calls": [
+                369476398,
+                3223644
+              ],
+              "donor_calls": [
+                211456,
+                863
+              ],
+              "donor_bytes": [
+                189854976,
+                775963
+              ],
+              "delta_bytes": [
+                -47273280,
+                -191082
+              ]
+            },
+            "mask": "869939af22bf7680ffffe1f6fcb824dfed14b1486b661eb4941da2cd69d989df"
+          },
+          {
+            "protect": true,
+            "fee": 22,
+            "selection": {
+              "standalone": 948059,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 948059,
+              "upper": 948059
+            },
+            "bill": {
+              "stored_primary": 4546003837,
+              "mixed": 863,
+              "selected": 863,
+              "widths": [
+                863,
+                0,
+                0
+              ],
+              "primary_bytes": [
+                438617405499,
+                4546003837
+              ],
+              "primary_calls": [
+                369476398,
+                3223644
+              ],
+              "donor_calls": [
+                211456,
+                863
+              ],
+              "donor_bytes": [
+                189854976,
+                775963
+              ],
+              "delta_bytes": [
+                -47273280,
+                -191082
+              ]
+            },
+            "mask": "869939af22bf7680ffffe1f6fcb824dfed14b1486b661eb4941da2cd69d989df"
+          }
+        ],
+        "counts": {
+          "blocked": 1516331,
+          "free": 419100
+        },
+        "prefix_bytes": 1165016
+      },
+      {
+        "cap": 249802,
+        "keys": 303,
+        "results": [
+          {
+            "protect": false,
+            "fee": 0,
+            "selection": {
+              "standalone": 463604276,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 463604276,
+              "upper": 463604276
+            },
+            "bill": {
+              "stored_primary": 4083366606,
+              "mixed": 419097,
+              "selected": 419100,
+              "widths": [
+                863,
+                0,
+                418237
+              ],
+              "primary_bytes": [
+                322345022795,
+                4083366606
+              ],
+              "primary_calls": [
+                264378624,
+                2805473
+              ],
+              "donor_calls": [
+                105309296,
+                419100
+              ],
+              "donor_bytes": [
+                189297678368,
+                754632281
+              ],
+              "delta_bytes": [
+                243945807,
+                72835249606
+              ]
+            },
+            "mask": "17fbfe0601fe4a72723e5c8aa9283f9da9de492555f9d57551da5f822f39e287"
+          },
+          {
+            "protect": false,
+            "fee": 8,
+            "selection": {
+              "standalone": 460251476,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 460251476,
+              "upper": 460251476
+            },
+            "bill": {
+              "stored_primary": 4083366606,
+              "mixed": 419097,
+              "selected": 419100,
+              "widths": [
+                863,
+                0,
+                418237
+              ],
+              "primary_bytes": [
+                322345022795,
+                4083366606
+              ],
+              "primary_calls": [
+                264378624,
+                2805473
+              ],
+              "donor_calls": [
+                105309296,
+                419100
+              ],
+              "donor_bytes": [
+                189297678368,
+                754632281
+              ],
+              "delta_bytes": [
+                243945807,
+                72835249606
+              ]
+            },
+            "mask": "17fbfe0601fe4a72723e5c8aa9283f9da9de492555f9d57551da5f822f39e287"
+          },
+          {
+            "protect": false,
+            "fee": 22,
+            "selection": {
+              "standalone": 454384076,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 454384076,
+              "upper": 454384076
+            },
+            "bill": {
+              "stored_primary": 4083366606,
+              "mixed": 419097,
+              "selected": 419100,
+              "widths": [
+                863,
+                0,
+                418237
+              ],
+              "primary_bytes": [
+                322345022795,
+                4083366606
+              ],
+              "primary_calls": [
+                264378624,
+                2805473
+              ],
+              "donor_calls": [
+                105309296,
+                419100
+              ],
+              "donor_bytes": [
+                189297678368,
+                754632281
+              ],
+              "delta_bytes": [
+                243945807,
+                72835249606
+              ]
+            },
+            "mask": "17fbfe0601fe4a72723e5c8aa9283f9da9de492555f9d57551da5f822f39e287"
+          },
+          {
+            "protect": true,
+            "fee": 0,
+            "selection": {
+              "standalone": 967045,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 967045,
+              "upper": 967045
+            },
+            "bill": {
+              "stored_primary": 4546003837,
+              "mixed": 863,
+              "selected": 863,
+              "widths": [
+                863,
+                0,
+                0
+              ],
+              "primary_bytes": [
+                438617405499,
+                4546003837
+              ],
+              "primary_calls": [
+                369476464,
+                3223710
+              ],
+              "donor_calls": [
+                211456,
+                863
+              ],
+              "donor_bytes": [
+                189854976,
+                775963
+              ],
+              "delta_bytes": [
+                -47273280,
+                -191082
+              ]
+            },
+            "mask": "869939af22bf7680ffffe1f6fcb824dfed14b1486b661eb4941da2cd69d989df"
+          },
+          {
+            "protect": true,
+            "fee": 8,
+            "selection": {
+              "standalone": 960141,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 960141,
+              "upper": 960141
+            },
+            "bill": {
+              "stored_primary": 4546003837,
+              "mixed": 863,
+              "selected": 863,
+              "widths": [
+                863,
+                0,
+                0
+              ],
+              "primary_bytes": [
+                438617405499,
+                4546003837
+              ],
+              "primary_calls": [
+                369476464,
+                3223710
+              ],
+              "donor_calls": [
+                211456,
+                863
+              ],
+              "donor_bytes": [
+                189854976,
+                775963
+              ],
+              "delta_bytes": [
+                -47273280,
+                -191082
+              ]
+            },
+            "mask": "869939af22bf7680ffffe1f6fcb824dfed14b1486b661eb4941da2cd69d989df"
+          },
+          {
+            "protect": true,
+            "fee": 22,
+            "selection": {
+              "standalone": 948059,
+              "matched": 0,
+              "unresolved": 0,
+              "active": 0,
+              "saving": 948059,
+              "upper": 948059
+            },
+            "bill": {
+              "stored_primary": 4546003837,
+              "mixed": 863,
+              "selected": 863,
+              "widths": [
+                863,
+                0,
+                0
+              ],
+              "primary_bytes": [
+                438617405499,
+                4546003837
+              ],
+              "primary_calls": [
+                369476464,
+                3223710
+              ],
+              "donor_calls": [
+                211456,
+                863
+              ],
+              "donor_bytes": [
+                189854976,
+                775963
+              ],
+              "delta_bytes": [
+                -47273280,
+                -191082
+              ]
+            },
+            "mask": "869939af22bf7680ffffe1f6fcb824dfed14b1486b661eb4941da2cd69d989df"
+          }
+        ],
+        "counts": {
+          "blocked": 1516331,
+          "free": 419100
+        },
+        "prefix_bytes": 1165016
+      }
+    ]
+  },
+  "status": "checked",
+  "resources": {
+    "peak_rss": 112623616,
+    "wall_ns": 47286606125,
+    "user": 46.128209000000005,
+    "system": 0.161912
+  }
+}
