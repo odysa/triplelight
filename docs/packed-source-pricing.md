@@ -11,7 +11,9 @@ calls, including observed payloads, read counts, grants, frame work and
 ordered answer hashes. The additional policies and collisions below
 are predictions. They have no CPU, allocator, HTTP or latency results.
 The [native spare-source experiment](packed-source-owners.md) tests
-ownership and a separate concurrent grant collision.
+ownership and a separate concurrent grant collision. The subsequent
+[registered comparison](packed-source-evaluation.md) measures both
+publication strategies in one optimized binary.
 
 ```mermaid
 flowchart LR
