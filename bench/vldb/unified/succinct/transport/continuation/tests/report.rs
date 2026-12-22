@@ -42,7 +42,12 @@ fn run(
     assert!(rows + billed <= trace[8]);
     if matches!(
         policy,
-        Purchase::Callback | Purchase::Cautious | Purchase::Remaining | Purchase::Reserved
+        Purchase::Callback
+            | Purchase::Cautious
+            | Purchase::Remaining
+            | Purchase::Reserved
+            | Purchase::Fit
+            | Purchase::FitQuarter
     ) {
         let [calls, accepted, skip, group] = trial.events;
         assert!(accepted <= calls && calls <= accepted + 1);
@@ -68,10 +73,10 @@ fn run(
         match policy {
             Purchase::Off => panic!("off purchased a report"),
             Purchase::Eager => assert_eq!(billed, 0),
-            Purchase::Match | Purchase::Callback | Purchase::Remaining => {
+            Purchase::Match | Purchase::Callback | Purchase::Remaining | Purchase::Fit => {
                 assert!(charged >= price && charged - price <= biggest)
             }
-            Purchase::Quarter | Purchase::Cautious | Purchase::Reserved => {
+            Purchase::Quarter | Purchase::Cautious | Purchase::Reserved | Purchase::FitQuarter => {
                 assert!(charged >= price * 4 && charged - price * 4 <= biggest)
             }
         }
@@ -500,4 +505,70 @@ fn contiguous_span_avoids_loading_unrelated_predicates_without_more_immutable_re
         }
     }
     assert!(wins > 0);
+}
+
+#[test]
+fn suffix_admission_uses_the_first_reservation_that_fits() {
+    // One small predicate and many unrelated rows. The scalar prefix
+    // is identical at every allowance because it has no packet credit.
+    let mut input = Vec::new();
+    for s in 0..8193u64 {
+        if s < 321 {
+            input.push([s, 0, s % 79]);
+            if s % 17 == 0 {
+                input.push([s, 0, MAX]);
+            }
+        }
+        input.push([s, MAX, s * 71]);
+    }
+    let expected: Vec<_> = input.iter().filter(|t| t[1] == 0).copied().collect();
+    let rel = unsigned(&input, Orientation::Rows);
+    let cfg = Plan {
+        source: Source::Seeded,
+        ..plan(PSO, false)
+    };
+    let test =
+        |budget, stop, policy| run(&rel, Plan { budget, ..cfg }, &[0], &expected, stop, policy);
+    let (paid, reference) = test(cfg.budget, usize::MAX, Purchase::Remaining);
+    assert!(paid[7] > 0);
+    let (mut low, mut high) = (0, cfg.budget);
+    while high - low > 1 {
+        let q = low + (high - low) / 2;
+        let (bill, _) = test(q, usize::MAX, Purchase::Fit);
+        if bill[7] > 0 {
+            high = q;
+        } else {
+            low = q;
+        }
+    }
+    assert!(high > 1 && 4 * (high as u64) < paid[4]);
+    let (rejected, old) = test(high, usize::MAX, Purchase::Remaining);
+    assert_eq!(rejected[9], 1);
+    assert_eq!(test(low, usize::MAX, Purchase::Fit), (rejected, old));
+    assert_eq!(test(high, usize::MAX, Purchase::Fit), (paid, reference));
+    assert!(reference.read_bytes < old.read_bytes);
+    eprintln!(
+        "suffix grant={} vs full={} reads {} -> {}",
+        4 * high,
+        paid[4],
+        old.read_bytes,
+        reference.read_bytes
+    );
+    for stop in 1..=expected.len() {
+        let (_, base) = test(high, stop, Purchase::Off);
+        for (prior, active, beta) in [
+            (Purchase::Remaining, Purchase::Fit, 1),
+            (Purchase::Reserved, Purchase::FitQuarter, 4),
+        ] {
+            let (old, _) = test(high, stop, prior);
+            let candidate = test(high, stop, active);
+            let (bill, work) = candidate;
+            assert_eq!(candidate, test(cfg.budget, stop, prior));
+            assert!(work.read_bytes <= base.read_bytes + bill[1]);
+            assert!(beta * work.read_bytes <= (beta + 1) * base.read_bytes);
+            if bill[7] != 0 {
+                assert_eq!(old[9], 1);
+            }
+        }
+    }
 }

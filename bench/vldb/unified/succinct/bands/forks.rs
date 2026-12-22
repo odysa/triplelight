@@ -15,6 +15,7 @@ mod report;
 mod restore;
 mod ternary;
 mod window;
+pub(super) use report::Remainder;
 use ternary::Ternary;
 pub(super) use window::{Packet, Walk};
 #[cfg(test)]
