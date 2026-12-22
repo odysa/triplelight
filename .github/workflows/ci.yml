@@ -40,6 +40,7 @@ jobs:
           python3 -B bench/vldb/wdbench/component_verify.py replay bench/results/runtime-accounting/component/synthetic.json.gz --output bench/results/runtime-accounting/component/synthetic-summary.json
           python3 -B -m unittest docs.vldb.cardinality.test_component_reference docs.vldb.cardinality.test_component_audit
           python3 -B -m docs.vldb.cardinality.component_reference plan | cmp - bench/results/runtime-accounting/component/reference-plan.json
+          python3 -B -m docs.vldb.cardinality.component_reference verify bench/results/runtime-accounting/component
           python3 -B -m unittest discover -s bench/vldb/wdbench -p test_runtime_probe.py
           python3 -B -m unittest bench.vldb.crj.test_bound_selection
           python3 -B -m unittest bench.vldb.component_flow.test_flow

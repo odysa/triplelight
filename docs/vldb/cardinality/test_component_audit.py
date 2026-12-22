@@ -67,6 +67,15 @@ class Comparison(unittest.TestCase):
             want[label] += 1
             self.assertEqual(after["by_group"]["unresolved"], want)
 
+    def test_registered_supplement(self):
+        folder = audit.cr.EVIDENCE
+        before = audit.parse((folder / "profile-before.json").read_bytes())
+        after = audit.parse((folder / "profile-after.json").read_bytes())
+        capture = audit.cr.verify(folder)
+        self.assertEqual(capture["output_sha256"],
+                         "51996e59a776f567d992df660646ca754edcb7d60c4f04ac8caefcd1ea2734e0")
+        self.assertTrue(audit.same(after, audit.update(before, capture)))
+
     def test_aggregate(self):
         cases, refs, private = fixture()
         result = audit.evaluate(cases, refs, {}, private)
