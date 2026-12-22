@@ -209,6 +209,14 @@ jobs:
           python3 -B -m unittest docs.vldb.anchors.test_bindings docs.vldb.anchors.test_scope docs.vldb.anchors.test_native
           python3 -B -m "$p.factor_tiny" | cmp - "$d/equation-fixtures.json"
           python3 -B -m "$p.product_receipts"
+      - name: Check anchored products and joint OPTIONAL bounds against independent inputs
+        run: |
+          export PYTHONPATH="$PWD:$PWD/bench/vldb/wdbench"
+          python3 -B -m unittest docs.vldb.anchors.test_accounting docs.vldb.anchors.test_components docs.vldb.test_product_remaining
+          b=docs.vldb.branch_product
+          python3 -B -m unittest "$b.test_conditional" "$b.test_frontier" "$b.test_independent" "$b.test_joint_check" "$b.test_pair_envelope"
+          w=docs.vldb.wildcard
+          python3 -B -m unittest "$w.test_chain_calibration" "$w.test_chain_predict" "$w.test_envelope" "$w.test_parent_support" "$w.test_support_transfer"
       - name: Verify factored COUNT, optional and mandatory branch evidence
         run: |
           b=docs.vldb.branch_product
