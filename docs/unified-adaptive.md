@@ -11617,3 +11617,401 @@ do
     done
 done
 ```
+
+## Revision 50. Can the stored events count a join without a merge?
+
+A query selects two predicates and one endpoint for
+each. Let A(x), B(x) be the multiplicities of label x
+on those two legs. The output includes the ordered
+union of supported labels with their two masses, its
+count and digest, the number with both masses positive
+and Σ A(x)B(x). This is the two-pattern bag join
+count with independent other endpoints. It does not
+evaluate arbitrary filters, repeated variables within
+a leg or a complete SPARQL algebra.
+
+The ordinary handler reconstructs the relation and
+projects each requested degree sequence. The direct
+reader of revision 41 uses run ends for one side.
+For the opposite side it merges all nondecreasing
+stretches of the carrier. When a stretch contains
+a run of repeated values linked as in revision 47,
+the tournament can leave its winner in place.
+
+Revision 49 makes a second operation possible on
+an ordinal carrier. The dictionary gives the exact
+universe of stored codes. Even a raw carrier with a
+narrow displacement may have a small enough universe
+to use the same operation. Accumulate the weights by
+code and resolve IDs once per nonzero bin at output.
+Validation still resolves each new literal to check
+the physical edge order. One pass over the codes can
+run concurrently with that validation, or the reader
+can observe the number of descents before deciding
+whether to read the codes once more.
+
+```text
+Before
+  Bound the request → read one validated leaf
+    → owner ends → peer masses
+    → carrier descents → ordered merge → carrier masses
+    → global ordered union of weighted labels
+
+After
+  Same bounds, pages, validations and peer masses
+    → sufficient initial budget → count during validation
+    → uncertain → collect heads and count descents
+      → certified → retire heads → replay codes into bins
+      → otherwise → original ordered merge
+    → same ordered union and weighted products
+```
+
+Direct aggregation using encoded IDs is established.
+[Nowakiewicz et al., BIPie](https://assets.contentstack.io/v3/assets/bltac01ee6daa3a1e14/blt201e363ef92220da/677bcdf45832aa9545255b5e/research-paper-bipie-fast-selection-and-aggregation-on-encoded-data-using-operator-specialization.pdf#page=4)
+index arrays by group IDs and consult the dictionary
+at output. [Polychroniou and Ross](https://www.cs.columbia.edu/~orestis/damon19.pdf#page=5)
+use group IDs to address aggregate states.
+[Lee et al.](https://www.vldb.org/pvldb/vol7/p1355-lee.pdf#page=4)
+study joins on compressed values including differences
+between encodings.
+[SingleStore](https://docs.singlestore.com/db/v10/create-a-database/columnstore/encoded-data-in-columnstores/)
+documents runtime decisions by encoding and distinct
+count. Here the question is narrower. Can a validated
+bidirectional stream fund a switch, including a
+possible second pass, under four simultaneous resource
+bounds on each request? The result below is relative
+to this implementation of a run tournament. It gives
+no universal implementation or speed bound.
+
+### Four ways to consume a carrier
+
+A part has n ≤ 256 rows, d ≥ 2 distinct carrier IDs
+and c literals, d ≤ c ≤ n. The repeat mask uses
+m = ⌈(n−1)/8⌉ bytes if present and zero otherwise.
+For literal width w it uses W = 8⌈cw/64⌉ bytes of
+words. Each non-copy stores a new code and a copy
+continues the preceding literal. Equal adjacent
+literals are invalid when there is a mask. Without
+a mask there is one literal per row.
+
+For a private ordinal field the universe size D is d.
+For a raw width w ≤ 8 use D = 2ʷ. Raw fields wider
+than eight bits always keep their tournament.
+The [counter path](../bench/vldb/unified/adaptive/packed/margins/group.rs)
+allocates exactly D zeroed bytes. Collect the length
+of the current literal, including any following
+copies. On transition, add the pending weight to
+the corresponding counter using a checked wider
+intermediate. Flush the final weight once. Every
+valid carrier has at least two labels, so even
+256 rows give at most 255 at any one position.
+The [validator](../bench/vldb/unified/adaptive/packed/axis.rs)
+checks the ordinary support and order constraints.
+No count is emitted before it succeeds. Invalid
+codes and overflowing counts are rejected.
+
+Increasing code order is increasing ID order. The
+flush partitions the slots into disjoint intervals,
+so a counter equals the exact local multiplicity.
+A raw gap emits the first ID plus its displacement.
+An ordinal uses its validated support once for
+each nonzero counter. Counts meet outside the leaf
+only after restoring global IDs. This avoids an
+assumption that two local codebooks agree. The
+other requested margin uses the same run lengths
+as before. A duplicated query leg aliases the same
+result. Unrequested parts still pass validation.
+
+Let r be the number of maximal nondecreasing
+stretches, including the first. Put
+
+```text
+r₀ = ceil(c/D) if linked, and 1 otherwise
+accept(t,j) iff  D ≤ n  and  D ≤ 20t  and  D + min(D,c) + j < n + 2t.
+```
+
+Every linked stretch contains at most D literals
+because adjacent literals differ and never decrease
+within a stretch. Hence r ≥ r₀. The predicate
+accept(t,j) is monotone in t for fixed j,
+and accept(t,t) implies accept(t,0). The following
+choices leave storage and physical reads unchanged.
+
+* Runs always uses the old tournament.
+* Histogram uses a table whenever the universe
+  fits in 256 codes, even if the use is expensive.
+* Static uses a table only if accept(r₀,0) holds.
+* Adaptive starts as Static. After validation
+  it may instead retire the provisional heads
+  if accept(r,r) holds, debiting each of the r
+  provisional heads already buffered. This second decision
+  replays the packed codes and mask. It neither
+  repeats the dictionary lookups made during
+  validation nor reopens the image.
+
+### Per-request accounting
+
+The same predicate, descriptor inference, page
+selection, owner mass output and data validation
+are common to all four choices. So are any
+decoded private supports and masks. Compare the
+additional work of reducing one selected carrier.
+Let H be the capacity of the head vector, H ≥ r.
+
+| Charge | Runs | Count during validation | Count after validation |
+| --- | ---: | ---: | ---: |
+| Extra ordered positions | c if r > 1, else 0 | 0 | 0 |
+| Buffered positions | n + 2r − 1 | D + d | D + d + r |
+| Auxiliary heap bytes | 16H + 4r | D | max(16H,D) |
+| Counter writes | 0 | D + c | D + c |
+| Counter reads | 0 | D + c | D + c |
+| Extra ordinal offset bytes at output | 0 | 8d | 8d |
+| Extra code replay bytes | 0 | 0 | 5 + W + m |
+
+Raw offsets require no dictionary reads. The table
+lists the ordinal case for that row. The provisional
+heads are dropped before allocating any delayed
+table. The estimate charges heap payload, with
+vector capacity for heads. It excludes stack,
+allocator bookkeeping and any internal allocator
+rounding. The existing merge charges positions
+admitted to the order operation. Each provisional head is charged to
+both buffered positions and peak capacity even
+when the tournament never opens. Counter writes
+include zero initialization. They are exposed
+separately from read estimates.
+
+The acceptance test covers the first three
+rows because d ≤ min(D,c) and 20r ≤ 16H+4r.
+For local reads the merge charges at least
+10n bytes, one winner key and a two-byte root
+per slot. A direct count adds D+c counter reads
+and at most 8d bytes at output. This is at most
+10n. For the delayed case r ≥ 2 because acceptance
+changed. The initial tournament settles r−1
+nodes with two valid children, costing 4+16
+bytes each. Each of c literal advances or
+retirements requires at least one further
+settle, costing at least four bytes. Every
+copy keeps its current winner. The following
+bounds include the second code pass.
+
+```text
+5 + W + m ≤ 12 + c + ceil(n/8)
+D + c + 8d + 5 + W + m ≤ n + 10c + 12 + ceil(n/8)
+                       ≤ 10n + 4c + 20(r−1).
+```
+
+The second inequality uses c ≤ n and r ≥ 2.
+Packed refills by the tournament are additional
+slack. Summing over selected parts preserves the
+read, buffered and ordered bounds. Taking the
+maximum with unchanged shared storage preserves
+the peak. This proof covers Static and Adaptive
+relative to Runs on **each request to the same
+archive**. It leaves branch cost, allocation time,
+additional counter writes and actual cache misses
+unconstrained. An unrestricted histogram can
+lose even in these metrics. A shorter local
+reduction does not prove an end-to-end speedup.
+
+A counter execution takes O(n+D) work, including
+one validation pass and at most one additional
+code pass. The tournament takes O(n+c log r).
+This change adds no stored bits, construction pass,
+degree directory, external sort or operator spill.
+Peak external query traffic and the global frontier
+are determined by the unchanged scheduler.
+
+### Controls and independent predictions
+
+The [proof checker](../bench/vldb/unified/adaptive/histogram_check.py)
+regenerates each event order from SPO and splits on
+strict descents. For a linked field it drops equal
+neighbors before sorting a list of literal events
+with their run indices. The surviving sibling sets
+of that order give exact match and duel counts
+independently of the Rust winner tree. The mask,
+packed word boundaries and ordinal flag give the
+exact charges for both refills and a delayed pass.
+The checker also computes the largest simultaneously
+live label support, including ordinary fields on
+unrequested predicates in an opened strip.
+
+The [physical simulator](../bench/vldb/unified/adaptive/degree_check.py)
+propagates requested legs through descriptors,
+shared pages, duplicate legs and nonoverlapping
+coordinate intervals. The [ledger checker](../bench/vldb/unified/adaptive/degree_panel.py)
+matches both outputs and traffic to raw degree
+counts, including the digest of all mass pairs.
+It checks that the local reads outside the event
+reduction agree across the four paths. It also
+subtracts exactly the inverse cost of generating
+ranks. If l raw literals remain after deducting
+ordinal literals, the inverse route sorts l and
+buffers n + 2l + expanded slots + representatives
+− ordinal keys + reordered slots across its
+opened carriers. Private support buffers apply
+equally on both routes.
+
+The [small tests](../bench/vldb/unified/adaptive/test_histogram.py)
+enumerate 12,276 encodings of short tapes over
+three possible IDs, including links and partial
+requests. The [Rust checks](../bench/vldb/unified/adaptive/packed/tests/group.rs)
+exercise narrow and wide raw fields, dictionary
+ranks, 255-fold multiplicity, unsigned extremes,
+partial orderings and all four decisions. An
+initial witness 0,1,2,3,0,1,2 was expected to
+switch after collecting two heads. The test
+failed because the seventh row already covers
+the early table. It remains an early-control test.
+With the unlinked four-bin stream 3,1,0,1,2,
+the three provisional heads give 4+4+3 positions
+against 5+6−1. Rejecting the switch is essential.
+Appending 3 equalizes the two charges and permits
+a delayed table.
+
+Six additional controls have 128 strips, one
+distinct dense owner per edge and predicate 13.
+Each strip has a disjoint range on either side.
+Owners are in the object role. The physical
+subject sequence in that order is given up to
+a strip origin.
+
+* At cap eight, `stair8` uses 33 times
+  1,2,3,4,5,6,7,0. One descent and eight
+  keys require 256 bins in the raw field.
+* At cap sixteen, `stair16` uses 17 times
+  the even keys followed by the odd keys.
+* At cap 256, `links16` uses
+  5⌊i/8⌋ mod 16. The companion `linkswide`
+  multiplies this result by 2⁴⁸.
+* At cap 256, `links32` uses ⌊i/4⌋ mod 32.
+  This was intended to require a second pass.
+  Instead c = 64 already certifies r₀ = 2,
+  so the initial test succeeds. Retain it to
+  show why the repeat mask matters.
+* The companion `links32late` at cap 256 uses
+  5⌊i/8⌋ mod 32. It has one literal per key,
+  so r₀ = 1 before the reader sees five runs.
+
+These controls deliberately give the query both
+self-joins and disjoint ranges. Every case uses
+the most frequent predicate paired with itself
+and the next most frequent if present, breaking
+ties by ID. Each pair exercises all four choices
+of bound endpoint.
+
+### Results across fixed images
+
+The [captures](../bench/vldb/unified/adaptive/evidence)
+`hist-*-v50.jsonl.gz` comprise 34 complete ledgers
+with 33 pairs of case and strip capacity. Each
+uses five Z archives and two B archives. Z prices
+the old event layouts without private supports.
+B admits private supports on both sides. Each of
+the 189 overlapping builds matches the SHA-256 of
+its revision 49 archive. The six new controls add
+42 archives. The binary SHA-256 is
+`5d8cfe6dbc3f6036b137f5714453a15b39ab51b601ce1a7797b4db5935b983af`.
+The capture process, including two raw controls
+for the operator, issues 1,400 requests per method.
+Its totals repeat the same graph across layouts.
+They do not estimate the frequency of queries in a
+production workload.
+
+| Reader | File bytes | Local bytes read | Buffered positions | Ordered positions | Peak run heap B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reconstruct | 1,331,594,124 | 34,540,297,248 | 929,599,748 | 178,907,604 | — |
+| Infer and reconstruct | 956,493,676 | 18,394,402,009 | 627,719,169 | 194,079,554 | — |
+| Runs | 956,493,676 | 6,503,626,485 | 375,020,562 | 162,963,086 | 5,468 |
+| Histogram | 956,493,676 | 6,174,225,733 | 372,934,664 | 160,314,202 | 4,756 |
+| Static | 956,493,676 | 6,450,227,173 | 373,032,001 | 162,522,698 | 5,468 |
+| Adaptive | 956,493,676 | 6,368,186,588 | 372,226,261 | 161,904,886 | 5,128 |
+
+Of 27,449 tables admitted by Histogram, Static
+certifies 8,288 during validation. Adaptive adds
+5,093 decisions after collecting 245,939 heads.
+It reads 623,469 bytes on the second passes,
+writes 1,540,197 counter bytes in total, reduces
+local reads on 252 requests and reduces peak run
+heap on 189. Neither certified path increases any
+of the four bounded measures on any request.
+Histogram attains a smaller total of local reads
+but increases them 15 times, increases buffered
+positions 128 times and increases peak run heap
+40 times.
+
+The next table isolates the local occurrence layout
+and reports local read bytes. The training rows
+combine Ontology and Citations at caps 128 and 256.
+The rows overlap.
+
+| Archive and graph | Requests | Runs | Histogram | Static | Adaptive |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Z training | 24 | 339,501,047 | 338,196,416 | 339,501,047 | 339,047,204 |
+| B training | 24 | 271,857,991 | 236,433,144 | 266,388,821 | 244,185,213 |
+| B Ontology 256 | 8 | 36,947,830 | 23,900,501 | 36,111,720 | 24,801,189 |
+| B Citations 256 | 4 | 115,579,839 | 107,949,927 | 114,019,608 | 108,248,394 |
+| Z stair8 | 4 | 102,460 | 132,412 | 102,460 | 102,460 |
+| Z links32late | 4 | 1,846,812 | 116,892 | 1,846,812 | 140,316 |
+
+On B training the second decision enables 1,068
+of 1,515 uses. On Z training all 21 require it,
+with little effect on the total. The wide raw
+carrier blocks a table in many ordinary cases.
+The result supports composition of a local
+codebook with this operator on the two training
+graphs. A general elapsed-time claim does not
+follow. Of 1,400 sequential single-sample pairs
+on the shared host, Adaptive takes longer in 590,
+including three on `links32late` in the Z layout
+shown. The measurements do not control cache state
+or isolate the host. No claim is made for HTTP,
+cold storage, WDBench or the production query engine.
+
+### Reproduction
+
+Run in Bash on source `5544c1da3241ea06a8a30a192369b2302fca2413`.
+Use an empty output directory, the same registered
+training dumps and the same Rust version and flags.
+The later receipt commit adds a test for these
+specific captures. For one existing capture use
+`--replay` with its `.jsonl.gz` path. A complete reproduction uses the
+following packet.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel51"
+for k in 8 16 30 73 128 129 249 256
+do
+    prices=(1 1 1 1)
+    case "$k" in
+        8) tags=(stair8) ;;
+        16) tags=(stair16) ;;
+        30) tags=(rounded); prices=(1 0 0 0) ;;
+        73) tags=(rankgap) ;;
+        128) tags=(witness real skew wide) ;;
+        129) tags=(boundary interleave) ;;
+        249) tags=(challenge); prices=(1 0 0 0) ;;
+        256) tags=(links ranks excess real skew wide) ;;
+    esac
+    for policy in z b
+    do
+        for tag in "${tags[@]}"
+        do
+            packet=("$tag")
+            if [ "$tag" = real ]; then packet=(ontology citations); fi
+            if [ "$tag" = witness ]; then packet=(pieces transposed runslots compactids rebid); fi
+            if [ "$tag" = challenge ]; then packet=(admission windfall slack); fi
+            if [ "$tag" = links ]; then packet=(links16 linkswide links32 links32late); fi
+            if [ "$tag" = rankgap ]; then packet=(rankgap rankpatch); fi
+            if [ "$tag" = ranks ]; then packet=(rankgroups rankmirror rankdense rankmix densemix); fi
+            prefix="$new/hist-$tag-$k"
+            name="$prefix-$policy-v50.jsonl"
+            nice -n 15 python3 -B "$d/degree_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel51" --cap "$k" --cases "${packet[@]}" --prices "${prices[@]}" --aggregate "$policy"
+            python3 -B "$d/degree_panel.py" "$name" --replay
+        done
+    done
+done
+```
