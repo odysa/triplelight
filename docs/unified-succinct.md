@@ -5691,3 +5691,73 @@ constrained family in which one gap yields a provably stationary exterior
 of a stable RDF order transformation. The claim here is the derivation,
 implementation and measured tradeoff of that family. Generic variable
 length coding and stable binary partitioning are established techniques.
+
+### A75 structural controls
+
+The [receipts](../bench/vldb/unified/succinct/results/pivot-a75/)
+pin source `7f61a4e93785df01bee4b58162297cfac97006a6`. Each graph
+uses the four pivot settings crossed with ordinary and A72 support
+sampling. Independent Python code reconstructs every predicate plane
+by sorting on the already processed suffix of each code. It rebuilds
+the directory populations and checksum and compares every byte to
+the Rust image. All 64 builds matched. Identical images reuse a checked
+trace with an explicit reference within that graph, leaving 48 distinct
+images and 19,698 ordered visits across 21 source and window settings.
+No wall time is measured here.
+
+The table uses support sampling. Lengths include the index header,
+all role maps, directories and the complete object representation.
+`H` counts explicit bits in the final clipped layer. The last two
+columns show nominal immutable reads for a complete seeded/refund
+PSO. Only ontology and citations are real slices.
+
+| Graph | m | H | Old B | First B | Last B | Adaptive B | Old PSO B | Adaptive PSO B |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | 51,694 | 5,294 | 190,576 | 189,624 | 184,664 | 184,664 | 9,568,192 | 9,706,272 |
+| Citations | 25,059 | – | 598,680 | 598,680 | 598,680 | 598,680 | 55,809,464 | 55,809,464 |
+| Wide | 86,019 | 5,767 | 484,312 | 476,448 | 475,248 | 474,040 | 150,520,424 | 154,107,568 |
+| Gapped | 98,331 | 5,676 | 335,888 | 328,584 | 328,224 | 324,016 | 132,614,008 | 132,773,048 |
+| Flat three | 12,289 | 8,192 | 25,952 | 25,528 | 25,512 | 25,512 | 11,730,000 | 11,952,696 |
+| Near | 6,147 | – | 20,560 | 20,560 | 20,560 | 20,560 | 7,757,744 | 7,757,744 |
+| Bookends | 49,148 | 995 | 215,112 | 211,232 | 211,232 | 208,928 | 73,085,664 | 74,306,672 |
+| Multiplicity | 13,940 | 1,640 | 34,168 | 33,544 | 33,072 | 32,616 | 15,086,352 | 15,133,072 |
+
+The 1,023-label near-power input cannot pay the descriptor. The
+single-predicate citations graph has no predicate bits. The other
+six graphs all save bytes and **all six regress on complete PSO**.
+Across 153 dependent limits, adaptive support wins 85, ties 35 and
+loses 33 versus support with the original coding. Dense wins 82,
+ties 36 and loses 35. On bookends a complete support SPO improves
+from 77,025,720 to 69,630,648 bytes. But the first fixed PSO answer
+for predicate 8,448 rises from 2,576 to 3,064 bytes (+18.94%).
+Source reads alone rise from 1,640 to 2,128 bytes. There are zero
+speculative probes and the exterior high bit is implicit. Lower
+predicate codes and hence inverse rank locations have changed.
+This counterexample cannot be fixed by caching the clipped digit.
+Multiplicity chooses `t=2` with 1,640 active groups. Weighting by
+edge multiplicity instead would select a different gap.
+
+Regenerate from `bench/vldb/unified/succinct`. A fresh directory
+preserves existing runs and every partial failure. `DATA` holds the
+A71 ontology and citations training dumps.
+
+```sh
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  stream.rs -o "$TMP/stream"
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' --cfg 'feature="rank_trace"' \
+  --cfg 'feature="ordinal_trace"' prefix_compare.rs -o "$TMP/prefix"
+for g in ontology citations wide gapped flat-three near bookends multiplicity
+do
+  python3 -B pivot_check.py --graph "$g" --builder "$TMP/stream" \
+    --driver "$TMP/prefix" --data "$DATA" --output "$TMP/ledgers"
+done
+python3 -B pivot_check.py
+python3 -B -m unittest test_pivot_check
+```
+
+The source checks include all six orders, early termination, seeks,
+reverse intersections, both mask pullbacks, cursor traversal, sparse
+and dense directories, overwritten checksums, group cuts, malformed
+headers, both builders and exact open-time grants. The structural
+results establish neither CPU speed nor a production default.
