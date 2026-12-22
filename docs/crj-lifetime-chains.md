@@ -49,6 +49,8 @@ A supplied partition splits the distinct terminal events into `k`
 nonempty chains. Within a chain each terminal must reach its successor
 in the graph. Different chains may have cross-precedences. Minimizing
 the chain count is separate from using or checking the partition.
+The [terminal cover routine](crj-lifetime-cover.md) finds a minimum
+partition and a matching lower-bound certificate on the request DAG.
 
 Use the [shared-object pricing model](crj-lifetime-shared.md#scope)
 with terminal events in place of owner names. Each object has a fixed
