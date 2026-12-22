@@ -1,7 +1,9 @@
 //! Build the unsigned, ternary-priced relation from two ordered streams.
 //! POS fixes the scatter boundaries. SPO fills each interval in PSO order.
 //! The two input readers and the two completed matrices are never co-live.
-use super::{bits::SupportRanks, image::Encoder, Alphabet, Bands, Bits, Code, O_LIMIT, P_LIMIT};
+use super::{
+    bits::SupportRanks, image::Encoder, Alphabet, Bands, Bits, Fold, Matrix, O_LIMIT, P_LIMIT,
+};
 use crate::contract::Size;
 use std::io::{self, Read, Write};
 
@@ -218,8 +220,16 @@ impl Rows {
         );
         debug_assert_eq!(marks.ones(), m);
         let (projected, finish) = Bands::plan_marked(stream, marks, alphabet[2]);
-        let ranks = SupportRanks::requested(m, alphabet[1]);
-        let mut writer = Encoder::basic(out, n, m, projected, ranks)?;
+        let fold = std::env::var("TL_SUCCINCT_PIVOT").ok().and_then(|mode| {
+            Fold::requested(
+                &mode,
+                m,
+                alphabet[1],
+                labels.iter().map(|v| usize::from(v & 0x7fff)),
+            )
+        });
+        let ranks = SupportRanks::requested(m, fold.map_or(alphabet[1], Fold::low_alphabet));
+        let mut writer = Encoder::basic(out, n, m, projected, ranks, fold)?;
         for ids in [subjects, plan.predicates, plan.objects] {
             Alphabet::write_sorted(ids, &mut writer)?;
         }
@@ -234,7 +244,7 @@ impl Rows {
             &mut writer,
         )?;
         let codes = labels.into_iter().map(|x| u32::from(x & 0x7fff)).collect();
-        ranks.write_predicates(u32::finish(codes, alphabet[1], true), &mut writer)?;
+        ranks.write_predicates(Matrix::predicates(codes, alphabet[1], fold), &mut writer)?;
         finish().encode(&mut writer)?;
         Ok(Receipt {
             pos_records: plan.audit.records,

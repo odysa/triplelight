@@ -233,7 +233,11 @@ impl SupportRanks {
                     Bits::decode(reader, m)?
                 });
             }
-            Matrix { layers, lsd: true }
+            Matrix {
+                layers,
+                lsd: true,
+                fold: None,
+            }
         };
         Ok((marks, matrix))
     }

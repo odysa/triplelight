@@ -5550,3 +5550,144 @@ rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
 python3 -B ordinal_check.py --data "$DATA" --builder "$OUT/stream-a73" \
   --driver "$OUT/ordinal" --output "$OUT/a74"
 ```
+
+## A75 one clipped predicate level
+
+Stable low-bit partitions have a useful property for the first matrix X.
+Before the last bit, rows are grouped in numeric order by their low digits.
+A gap in the code space can therefore make two long exterior regions of
+the last level both predictable and stationary.
+
+```text
+A72/74   SP rows -> b stable levels, each over m rows -> PS rows
+A75      SP rows -> b−1 levels over m rows -> before | center | after
+                                                |      0/1       |
+                                             unchanged   |    unchanged
+                                                       PS rows
+```
+
+The subject starts and the entire object representation Y are unchanged.
+Only the middle subarray visits the last stable partition. Its inverse
+starts by testing the same two physical cuts. Thus a forward or reverse
+walk needs neither a terminal permutation nor a per-label translation
+table. Both the ordinary and the two-feed streaming builder support
+`TL_SUCCINCT_PIVOT=first|last|adaptive`. All other values retain the
+original behavior. The mode is opt-in, restricted to unsigned flat
+or projected shapes selected directly, 3 to 32,768 predicates,
+and `m ≤ 2^32−1` SP groups. Forest, terminal, quotient, chained,
+object-first, paired and detached plans cannot use this encoder.
+
+### Construction and proof
+
+Number the `P` observed predicates from zero in ascending RDF ID order.
+For a non-power of two let `b=ceil(log₂ P)`, `K=2^(b−1)` and `R=P−K`.
+Choose `0 ≤ t ≤ K−R`. Insert a gap of `K−R` codewords just before
+predicate `t+R`. Equivalently, map `p<t+R` to `c=p` and map all
+others to `c=p+K−R`. This is a strictly increasing injection.
+After `b−1` stable binary partitions the terminal key is `q=c mod K`.
+
+| Key q | Predicates in the group | Final digit |
+|---|---|---|
+| `q<t` | q | Always 0 |
+| `t≤q<t+R` | q, q+R | 0, 1 respectively |
+| `q≥t+R` | q+R | Always 1 |
+
+Write `A` for the count of SP rows with `p<t` and `H` for the
+count with `t≤p<t+2R`. The conceptual final digit vector is
+`0^A · T · 1^(m−A−H)`. A stable split by that digit preserves
+the first `A` positions and the last `m−A−H` positions exactly.
+It splits `T` inside its original interval. For a point inside the
+interval subtract `A`, perform a conventional forward or inverse step
+on `T` and add `A` back. Outside it, use the implied digit with the
+same position. The inverse label is `p=q+R·digit`. The same argument
+applies to half-open intervals of positions and to empty cuts.
+Numeric PS order follows from monotonicity of `c` and stability
+within ties. Within a fixed lower group the two labels are already
+sorted by subject within each digit. In particular a compressed mask
+can be pulled through the clipped level without materializing any
+exterior bits.
+
+`first` and `last` place the gap at the two endpoints.
+`adaptive` counts **distinct SP rows**, then minimizes the weight of
+a consecutive window of `2R` labels by a sliding sum. The first
+minimizer wins. Every legal `t` is examined exactly once, so the choice
+minimizes the byte cost in this family. Rounding to whole words and
+samples preserves this ordering. The `floor(P/(2R))` disjoint windows
+beginning at multiples of `2R` have total weight at most `m`. Hence
+
+```text
+H ≤ floor(m / floor(P/(2R))).
+```
+
+The histogram costs `8P` bytes on 64-bit hosts, at most 256 KiB.
+It is dropped before constructing the first compressed level.
+There is one additional pass over the SP labels for the injective
+relabeling. The two original scratch columns and the old array grant
+suffice. No comparison sort or extra input scan is required. A stream
+reader checks all `K` group ends and both polarities of every paired
+group in `O(Kb)` rank operations and constant extra space. The upper
+bound of 16,384 lower groups applies even to a corrupt declaration.
+The matrix descriptor adds one optional pointer and only X owns a
+16-byte fold descriptor. Temporary decode columns are unchanged in
+size. Inverse bulk scans pay an extra pass to remove the code gap.
+
+### Accounting and limitations
+
+`TLSUCC20` adds two little-endian words to the old dense header.
+The first packs the A72 mask in its low 32 bits and `t` above it.
+The second packs `A` in its low 32 bits and `H` above it. The
+optional `TLSUCC13` projected wrapper remains outside. The
+subject boundary and `b−1` full-width levels may use A72 sparse
+directories. The last `H` bits always use dense samples.
+Let `V(x)=8(ceil(x/64)+ceil(x/512))` and
+`S(x)=8(ceil(x/64)+ceil(x/2048))`. With `d` selected sparse layers
+including the subject boundary, the new support cost above the base
+header is
+
+```text
+16 + (b−d)V(m) + dS(m) + V(H).
+```
+
+The encoder compares this cost with the ordinary support at its own
+selected mask, including the old eight-byte mask header when present.
+A tie emits the earlier image. This check is exact for the requested
+policy because all other bytes, apart from the fixed-size checksum,
+are identical. There is no corresponding query-time guarantee across
+images. A75 buys a scalar operation on every active last-level visit.
+A74 can only fund initial probes from mandatory ranks on the lower
+levels, at most `b−2` words. The first-five-level cursor bound of
+A71 applies to the lower levels alone. Changes in predicate order,
+SP skew and the resulting low-prefix collisions can all move the
+first-answer cost independently of image size.
+
+For the A63 WD census envelope with `M=825,288,511` groups,
+`8193≤P≤8604` gives at least ten disjoint windows, thus
+`H≤82,528,851`. Smaller alphabets need at most thirteen full
+predicate levels even without the pivot. With A72 support sampling
+and adaptive placement the cost is bounded by
+`16 + 14S(M) + V(floor(M/10)) = 1,500,993,520` bytes.
+For `m≤1024` the unsampled support is far smaller than this
+bound. Above that size the full mask is profitable for any
+nontrivial predicate alphabet, and the encoder selects the cheaper
+representation. Substituting for the A63 support gives the following
+**conditional upper bounds**.
+
+| Policy | Immutable image | With archived dictionary and 170-byte allowance |
+|---|---:|---:|
+| A63 dense | 8,957,254,840 | 12,043,432,262 |
+| A72 support | 8,812,184,568 | 11,898,361,990 |
+| A75 adaptive dense | 8,852,804,288 | 11,938,981,710 |
+| A75 adaptive support | 8,717,405,360 | 11,803,582,782 |
+
+The difference of 94,779,208 bytes between the last two sampled ceilings
+does not predict savings on the actual graph. A full-store comparison
+still needs actual image, vocabulary, framing, open, construction,
+temporary storage and query measurements on the same IDs.
+
+Variable-depth wavelet codes and ordering reversed codewords have prior
+art. See the [prefix-free code paper](https://users.dcc.uchile.cl/~gnavarro/ps/tcs21.pdf)
+and its discussion of wavelet matrices. A75 studies a particular
+constrained family in which one gap yields a provably stationary exterior
+of a stable RDF order transformation. The claim here is the derivation,
+implementation and measured tradeoff of that family. Generic variable
+length coding and stable binary partitioning are established techniques.

@@ -20,7 +20,7 @@ mod transport;
 use crate::contract::{Index, Order, Size, Triple, Work};
 use alphabet::Alphabet;
 use bands::{Bands, Orientation};
-use bits::{Bits, Code, Matrix, SupportRanks};
+use bits::{Bits, Code, Fold, Matrix, SupportRanks};
 use forest::Forest;
 use quotient::Quotients;
 use scan::Tail;
@@ -108,8 +108,16 @@ impl Relation {
         } else {
             Shape::default()
         };
-        let relation =
-            Self::residual::<C>(input, terminals, removed, initial, chain, quotient, shape);
+        let pivot = std::env::var("TL_SUCCINCT_PIVOT");
+        let relation = Self::place::<C>(
+            input,
+            terminals,
+            removed,
+            initial,
+            chain,
+            quotient,
+            (shape, pivot.as_deref().ok()),
+        );
         if let Some(price) = expected {
             let size = relation.size();
             assert_eq!(
@@ -123,6 +131,7 @@ impl Relation {
         relation
     }
 
+    #[cfg(test)]
     fn residual<C: Code>(
         input: &[Triple],
         terminals: Option<Terminals>,
@@ -131,6 +140,26 @@ impl Relation {
         chain: &str,
         quotient: Option<usize>,
         shape: Shape,
+    ) -> Self {
+        Self::place::<C>(
+            input,
+            terminals,
+            removed,
+            initial,
+            chain,
+            quotient,
+            (shape, None),
+        )
+    }
+
+    fn place<C: Code>(
+        input: &[Triple],
+        terminals: Option<Terminals>,
+        removed: Vec<u64>,
+        initial: Option<Vec<u64>>,
+        chain: &str,
+        quotient: Option<usize>,
+        (shape, pivot): (Shape, Option<&str>),
     ) -> Self {
         let preordered = initial.is_some();
         let mut objects = initial.unwrap_or_default();
@@ -195,6 +224,23 @@ impl Relation {
             .collect();
         let sigma = domain[1].len();
         let compiled = forest_mode.and_then(|mode| Forest::build(&starts, &labels, sigma, mode));
+        let fold = if forest_mode.is_none()
+            && terminals.is_none()
+            && quotient.is_none()
+            && chain == "off"
+            && matches!(
+                shape.axis,
+                Orientation::Rows
+                    | Orientation::Binary
+                    | Orientation::Branch
+                    | Orientation::BranchPrice
+                    | Orientation::BranchDepth(_)
+                    | Orientation::Ternary(_)
+            ) {
+            pivot.and_then(|mode| Fold::requested(mode, m, sigma, labels.iter().map(|p| p.value())))
+        } else {
+            None
+        };
         let (subjects, predicates, forest) = if let Some((a, x, f)) = compiled {
             drop(starts);
             drop(labels);
@@ -202,7 +248,7 @@ impl Relation {
         } else {
             (
                 ordinary.unwrap_or_else(|| Bits::starts(m, starts.into_iter())),
-                C::finish(labels, sigma, true),
+                Matrix::predicates(labels, sigma, fold),
                 None,
             )
         };
@@ -265,7 +311,11 @@ impl Relation {
             && self.quotients.is_none()
             && (self.bands.flat().is_some() || self.bands.is_forked())
         {
-            let ranks = SupportRanks::requested(self.subjects.len(), self.domain[1].len());
+            let alphabet = self
+                .predicates
+                .fold()
+                .map_or(self.domain[1].len(), Fold::low_alphabet);
+            let ranks = SupportRanks::requested(self.subjects.len(), alphabet);
             ranks.apply(&mut self.subjects, &mut self.predicates);
         }
         self

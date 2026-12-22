@@ -60,14 +60,15 @@ impl Matrix {
         reuse: bool,
         w: &mut Work,
     ) -> impl FnMut(usize, &mut Work) -> (usize, usize) + '_ {
-        let levels = &self.layers[..self.layers.len() - remaining];
+        debug_assert!(!self.lsd || remaining == 0);
+        let levels = &self.lower()[..self.lower().len() - remaining];
         debug_assert!(levels.len() <= 32);
         let mut cursors = [Selector::default(); 32];
         if reuse {
             w.buffered += levels.len() as u64;
         }
-        move |mut i, w| {
-            let mut prefix = 0;
+        move |i, w| {
+            let (mut prefix, mut i) = self.inverse_start(i, w);
             for (d, layer) in levels.iter().enumerate().rev() {
                 let base = layer.n - layer.ones;
                 let one = i >= base;
@@ -79,7 +80,7 @@ impl Matrix {
                 };
                 prefix |= (one as usize) << self.shift(d);
             }
-            (prefix, i)
+            (self.label(prefix), i)
         }
     }
 }
@@ -124,7 +125,8 @@ impl Matrix {
         if self.layers.is_empty() {
             w.buffered += n as u64;
         }
-        for (shift, layer) in self.layers.iter().enumerate().rev() {
+        self.seed(&mut labels, w, |x| x as u8);
+        for (shift, layer) in self.lower().iter().enumerate().rev() {
             let zeros = n - layer.ones;
             let mut ones = 0;
             layer.digits::<false>(0..n, w, |i, b| {
@@ -135,6 +137,7 @@ impl Matrix {
             w.buffered += n as u64;
             std::mem::swap(&mut labels, &mut next);
         }
+        self.close(&mut labels, w, |x| x as u8);
         labels
     }
 }

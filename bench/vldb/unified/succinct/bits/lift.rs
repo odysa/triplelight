@@ -211,16 +211,19 @@ impl Matrix {
     }
 
     fn lift(&self, mut span: Span, code: usize, child: Option<Mask>, w: &mut Work) -> Mask {
-        let mut path = Vec::with_capacity(self.layers.len());
-        for (d, bits) in self.layers.iter().enumerate() {
-            let bit = (code >> self.shift(d)) & 1;
+        let route = self.path(code);
+        let mut path = Vec::with_capacity(route.planes.len());
+        for (d, bits) in route.planes.iter().enumerate() {
+            let offset = route.shift(d);
+            span = span.start - offset..span.end - offset;
+            let bit = (route.code >> self.shift(d)) & 1;
             path.push((span.clone(), bit == 1));
             span = bits.split(span, w)[bit].clone();
         }
         w.buffered += 2 * path.len() as u64;
         let mut selected = child.unwrap_or_else(|| Mask::new(span.len(), true, w));
         debug_assert_eq!(selected.n, span.len());
-        for (layer, (interval, one)) in self.layers.iter().zip(path).rev() {
+        for (layer, (interval, one)) in route.planes.iter().zip(path).rev() {
             selected = layer.invert_mask(interval, one, &selected, w);
         }
         selected

@@ -229,7 +229,7 @@ impl Matrix {
         if !self.layers.is_empty() {
             w.sorted += n as u64;
         }
-        for layer in &self.layers {
+        for layer in self.lower() {
             let z = n - layer.ones;
             let flip = if switched {
                 layer.stable(0..n, z, &mut tmp[..n], tags, w)
@@ -241,6 +241,14 @@ impl Matrix {
         if switched {
             tags.copy_from_slice(&tmp[..n]);
             w.buffered += n as u64;
+        }
+        if let Some(f) = self.fold() {
+            let top = self.layers.last().unwrap();
+            let active = &mut tags[f.region()];
+            if top.stable(0..top.n, top.n - top.ones, active, tmp, w) {
+                active.copy_from_slice(&tmp[..top.n]);
+                w.buffered += top.n as u64;
+            }
         }
     }
 
@@ -268,9 +276,11 @@ impl Matrix {
     /// Restore into a zeroed slice that can be part of a larger allocation.
     pub(in super::super) fn restore_into(&self, values: &mut [u32], tmp: &mut [u32], w: &mut Work) {
         w.buffered += values.len() as u64;
-        for (d, layer) in self.layers.iter().enumerate().rev() {
+        self.seed(values, w, |x| x as u32);
+        for (d, layer) in self.lower().iter().enumerate().rev() {
             layer.merge(values, tmp, self.shift(d), w);
         }
+        self.close(values, w, |x| x as u32);
     }
 
     pub(in super::super) fn carry_suffix<T: Copy>(

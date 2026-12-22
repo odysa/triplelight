@@ -95,13 +95,13 @@ impl Matrix {
         w.buffered += (LAYERS * BANKS) as u64;
         move |mut i, w| {
             let mut key = 0;
-            for (d, layer) in self.layers.iter().enumerate() {
+            for (d, layer) in self.lower().iter().enumerate() {
                 let cursor = &mut banks[d][key % BANKS];
                 let (bit, target) = cursor.step(layer, i, w);
                 key |= bit << d;
                 i = target;
             }
-            (key, i)
+            self.terminal(key, i, w)
         }
     }
 
@@ -112,18 +112,18 @@ impl Matrix {
     ) -> impl FnMut(usize, &mut Work) -> (usize, usize) + 'a {
         debug_assert!(self.layers.len() <= 32);
         let mut cursors = [Inverse::default(); 32];
-        meter.fund_initial(&mut cursors[..self.layers.len()]);
+        meter.fund_initial(&mut cursors[..self.lower().len()]);
         w.buffered += cursors.len() as u64;
-        move |mut i, w| {
-            let mut key = 0;
-            for (d, layer) in self.layers.iter().enumerate().rev() {
+        move |i, w| {
+            let (mut key, mut i) = self.inverse_start(i, w);
+            for (d, layer) in self.lower().iter().enumerate().rev() {
                 let base = layer.n - layer.ones;
                 let one = i >= base;
                 let r = if one { i - base } else { i };
                 i = cursors[d].step(layer, one, r, meter, w);
                 key |= (one as usize) << self.shift(d);
             }
-            (key, i)
+            (self.label(key), i)
         }
     }
 }
