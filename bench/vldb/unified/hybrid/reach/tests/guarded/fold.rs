@@ -1,6 +1,6 @@
 use super::*;
 
-const ARMS: [Guard; 7] = [
+const ARMS: [Guard; 8] = [
     Guard::Narrow,
     Guard::Fold,
     Guard::Combined,
@@ -8,6 +8,7 @@ const ARMS: [Guard; 7] = [
     Guard::Leaders,
     Guard::Dynamic,
     Guard::Finger,
+    Guard::Small,
 ];
 
 pub(super) fn same_steps(old: &Stats, new: &Stats) {
@@ -112,6 +113,7 @@ fn an_unreachable_overflow_must_not_disappear_in_the_skipped_suffix() {
         Guard::Leaders,
         Guard::Dynamic,
         Guard::Finger,
+        Guard::Small,
     ] {
         let nav = select(&db, Projection::Marks).guard(mode);
         let mut stats = Stats::default();
@@ -164,7 +166,13 @@ fn rank_127_and_a_wide_opposite_factor() {
                 let raw = select(&db, Projection::Raw);
                 let expected = raw.count(bags, 7, false, policy, usize::MAX, &mut explicit);
                 assert_eq!(expected, Ok(35));
-                for arm in [Guard::Mask, Guard::Leaders, Guard::Dynamic, Guard::Finger] {
+                for arm in [
+                    Guard::Mask,
+                    Guard::Leaders,
+                    Guard::Dynamic,
+                    Guard::Finger,
+                    Guard::Small,
+                ] {
                     let nav = select(&db, Projection::Raw).guard(arm);
                     let mut now = Stats::default();
                     assert_eq!(
@@ -205,7 +213,13 @@ fn alias_of_an_unrelated_owner_must_cross_a_demanded_threshold() {
     ];
     let db = Fibers::<false>::build(&rows);
     let bags = [&[(1, 1)][..], &[(7, 3)][..]];
-    for arm in [Guard::Mask, Guard::Leaders, Guard::Dynamic, Guard::Finger] {
+    for arm in [
+        Guard::Mask,
+        Guard::Leaders,
+        Guard::Dynamic,
+        Guard::Finger,
+        Guard::Small,
+    ] {
         let mut now = Stats::default();
         let nav = select(&db, Projection::Marks).guard(arm);
         assert_eq!(
@@ -221,12 +235,18 @@ fn alias_of_an_unrelated_owner_must_cross_a_demanded_threshold() {
 /// moment at which the class certifies that literal.
 #[test]
 fn two_terms_fit_the_last_owner_without_sharing_a_cut() {
-    for last in [129, 130] {
+    for last in [16, 17, 18, 129, 130] {
         let mut graph = vec![[1, 7, 1], [1, 7, 2]];
         graph.extend((3..=last).map(|x| [1000 + x, 8, x]));
         let db = Fibers::<false>::build(&graph);
         let right: Vec<_> = (1..=last).map(|id| (id, id)).collect();
-        for arm in [Guard::Mask, Guard::Leaders, Guard::Dynamic, Guard::Finger] {
+        for arm in [
+            Guard::Mask,
+            Guard::Leaders,
+            Guard::Dynamic,
+            Guard::Finger,
+            Guard::Small,
+        ] {
             let nav = select(&db, Projection::Marks).guard(arm);
             let mut stats = Stats::default();
             let mass = nav.count(
@@ -242,8 +262,15 @@ fn two_terms_fit_the_last_owner_without_sharing_a_cut() {
             assert_eq!(s.collisions, 1);
             assert_eq!(s.right, last as usize);
             assert_eq!(s.wide, last > 129);
+            assert_eq!(s.largest_axis, last as usize - 1);
+            if cfg!(target_pointer_width = "64") && arm == Guard::Small {
+                assert_eq!(
+                    s.cursor_extra,
+                    if (18..=129).contains(&last) { 48 } else { 16 }
+                );
+            }
             assert_eq!(s.fold.hits, 1);
-            assert_eq!(s.fold.capacity, if last == 129 { 1 } else { 3 });
+            assert_eq!(s.fold.capacity, if last <= 129 { 1 } else { 3 });
         }
     }
 }

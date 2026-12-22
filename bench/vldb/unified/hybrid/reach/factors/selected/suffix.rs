@@ -59,6 +59,7 @@ impl<'a> Fold<'a> {
                         | Guard::Leaders
                         | Guard::Dynamic
                         | Guard::Finger
+                        | Guard::Small
                 )
             )
         {

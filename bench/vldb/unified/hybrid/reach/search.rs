@@ -9,6 +9,14 @@ use super::{
 };
 use std::collections::{hash_map::Entry, HashMap, VecDeque};
 
+impl Stats {
+    // Called after acquiring a register, changing a table or retiring
+    // the corresponding cursor. No cursor can grow between these cuts.
+    fn swap_payload(&mut self, old: [usize; 4], new: [usize; 4]) {
+        self.selection.observe(self.tables.replace(old, new));
+    }
+}
+
 struct Cursor<D> {
     order: Order,
     todo: VecDeque<Key>,
@@ -42,7 +50,7 @@ impl<D: Evidence> Cursor<D> {
                 )?;
                 stats.starts[order[0] / 2] += 1;
                 let reached = D::open(nav, meet, outer.then(|| root.epoch()), stats);
-                stats.tables.replace([0; 4], reached.bytes(&discovered));
+                stats.swap_payload([0; 4], reached.bytes(&discovered));
                 Ok(slot.insert(Self {
                     order,
                     todo: VecDeque::from([root.key()]),
@@ -65,9 +73,7 @@ impl<D: Evidence> Cursor<D> {
         self.reached.release(stats);
         self.discovered.release(stats);
         budget.used -= self.records();
-        stats
-            .tables
-            .replace(self.reached.bytes(&self.discovered), [0; 4]);
+        stats.swap_payload(self.reached.bytes(&self.discovered), [0; 4]);
     }
 
     fn arrived(&self, target: Endpoint<'_>, stats: &mut Stats) -> bool {
@@ -120,9 +126,7 @@ impl<D: Evidence> Cursor<D> {
         let delivery = self
             .discovered
             .arrive(&hit, !nav.mode.live_only(), keep_ids, budget, stats);
-        stats
-            .tables
-            .replace(before, self.reached.bytes(&self.discovered));
+        stats.swap_payload(before, self.reached.bytes(&self.discovered));
         let (enqueue, update) = delivery?;
         if enqueue {
             self.todo.push_back(hit.continuation);
@@ -150,9 +154,7 @@ impl Cursor<Direct> {
     fn expire(&mut self, goal: Endpoint<'_>, budget: &mut Budget, stats: &mut Stats) {
         let before = self.reached.bytes(&self.discovered);
         self.reached.expire(goal, &self.discovered, budget, stats);
-        stats
-            .tables
-            .replace(before, self.reached.bytes(&self.discovered));
+        stats.swap_payload(before, self.reached.bytes(&self.discovered));
     }
 }
 

@@ -84,7 +84,7 @@ impl Tables {
         self.old_bytes = old_bytes;
     }
 
-    pub(super) fn replace(&mut self, old: [usize; 4], new: [usize; 4]) {
+    pub(super) fn replace(&mut self, old: [usize; 4], new: [usize; 4]) -> [usize; 2] {
         for i in 0..4 {
             self.now[i] = self.now[i] - old[i] + new[i];
             self.peak[i] = self.peak[i].max(self.now[i]);
@@ -93,6 +93,7 @@ impl Tables {
         for (i, j) in [1, 3].into_iter().enumerate() {
             self.transient[i] = self.transient[i].max(self.now[j] + replaced);
         }
+        [self.now[0], self.now[1]]
     }
 }
 
