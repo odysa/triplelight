@@ -152,6 +152,9 @@ SHA-256 of the ASCII words without a line terminator.
 
 ### Four archived allocation profiles
 
+The [matching analysis](crj-lifetime-matching.md) bounds the effect
+of changing the exceptional partner permutation at these prices.
+
 The [head-pair completion study](https://github.com/odysa/triplelight/blob/9427393b9e2628fa8f863f608416468895324c58/bench/vldb/unified/radical/results/spans/heads/completion.md)
 records four distinct profiles over 30 trials. We independently
 reconstruct its stated nominal bytes for these cases. Each clock
