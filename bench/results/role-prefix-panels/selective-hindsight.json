@@ -1,0 +1,18 @@
+{
+  "groups": {
+    "extras": {
+      "clipped": 6156084,
+      "static": 6156084,
+      "static_fixed": 6156084,
+      "static_three": 6156084
+    },
+    "panels": {
+      "clipped": 726423728,
+      "left_payments": 50603756,
+      "static": 772499892,
+      "static_fixed": 773949388,
+      "static_three": 772499892
+    }
+  },
+  "inputs": "56af0952dcb14580acf7a306fb4ecd7b9be595868ec1ed7cc9e48368d3e2b0f0"
+}
