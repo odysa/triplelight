@@ -2,11 +2,17 @@
 //! For a single mapping, recover group IDs from slot boundaries.
 mod cycle;
 mod grid;
+mod permutation;
+pub(super) use permutation::Permutation;
 mod proof;
 pub use proof::{Certificate, Validation};
 mod scan;
 use super::packed::{invalid, Body, Column, Image, Writer};
 use crate::contract::Work;
+#[cfg(feature = "placement")]
+pub use cycle::orientation::placement;
+#[cfg(feature = "orientation")]
+pub use cycle::orientation::{Orientation, Transition};
 use cycle::Shortcuts;
 pub use cycle::{CycleCheck, SampleAudit};
 pub use scan::{ScanMethod, ScanWork};

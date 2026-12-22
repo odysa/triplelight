@@ -12,6 +12,9 @@ publish = false
 fiber = []
 footprint = []
 clock-profile = ["footprint"]
+stair-frontier = ["footprint"]
+orientation = ["footprint"]
+placement = ["orientation"]
 
 [[bin]]
 name = "relation-trial"
