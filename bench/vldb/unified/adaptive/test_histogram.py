@@ -103,3 +103,57 @@ class Histogram(unittest.TestCase):
         self.assertEqual(earlier["adaptive"]["table_replayed"],0)
         self.assertEqual(earlier["static"]["table_parts"],1)
         self.assertEqual(earlier["adaptive"]["held"],8)
+
+    def test_matched_aggregate_archives(self):
+        from pathlib import Path
+        import axis_panel
+        import degree_panel
+        root=Path(__file__).resolve().parent/"evidence"
+        tags=((8,("stair8",)),(16,("stair16",)),(30,("rounded",)),(73,("rankgap",)),
+              (128,("witness","real","skew","wide")),(129,("boundary","interleave")),
+              (249,("challenge",)),(256,("links","ranks","excess","real","skew","wide")))
+        n=Counter()
+        for cap,labels in tags:
+            for tag in labels:
+                matched={}
+                for variant in ("z","b"):
+                    src=root/f"hist-{tag}-{cap}-{variant}-v50.jsonl.gz"
+                    header=next(axis_panel.records(src))
+                    self.assertEqual((header["revision"],header["binary"]),
+                                     ("5544c1da3241ea06a8a30a192369b2302fca2413",
+                                      "5d8cfe6dbc3f6036b137f5714453a15b39ab51b601ce1a7797b4db5935b983af"))
+                    self.assertEqual(header["pricing"],[1,0,0,0] if cap in (30,249) else [1,1,1,1])
+                    self.assertEqual((header["cap"],header["aggregate"]),(cap,variant))
+                    if matched:
+                        self.assertEqual(matched,header["data"])
+                    matched=header["data"]
+                    n["ledgers"]+=1
+                    for result in degree_panel.replay(src):
+                        n[result["task"]]+=result["queries"]
+                    def builds(path):
+                        for row in axis_panel.records(path):
+                            if row.get("task")=="build":
+                                yield row["case"],row["layout"],row["image_sha256"]
+                    built=list(builds(src))
+                    n["archives"]+=len(built)
+                    if tag not in ("stair8","stair16","links"):
+                        old=root/f"inline-{tag}-{cap}-{variant}-v49.jsonl.gz"
+                        self.assertEqual(built,list(builds(old)))
+                        n["legacy"]+=len(built)
+                    for row in axis_panel.records(src):
+                        mode=row.get("task")
+                        if mode not in h.PLANS:
+                            continue
+                        for event in row["events"]:
+                            n[mode+"_tables"]+=event["table_parts"]
+                            n[mode+"_replay"]+=event["table_replayed"]
+                            n[mode+"_heads"]+=event["table_provisional"]
+        self.assertEqual((n["ledgers"],n["archives"],n["legacy"]),(34,231,189))
+        for mode in h.MODES:
+            self.assertEqual(n[mode],1400)
+        self.assertEqual(n["natural_tables"],0)
+        self.assertEqual(n["static_tables"],8288)
+        self.assertEqual(n["adaptive_tables"],13381)
+        self.assertEqual(n["adaptive_replay"],13381-8288)
+        self.assertEqual(n["adaptive_heads"],245939)
+        self.assertEqual(n["histogram_tables"],27449)
