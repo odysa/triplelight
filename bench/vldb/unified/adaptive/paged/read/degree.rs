@@ -18,6 +18,7 @@ pub(crate) enum DegreePlan {
     Overlap,
     Infer,
     Natural,
+    Grouped(crate::adaptive::Grouping),
 }
 
 #[derive(Default)]
@@ -92,7 +93,10 @@ impl Sweep<'_> {
                 continue;
             }
             let side = self.axis(i);
-            if matches!(self.plan, DegreePlan::Infer | DegreePlan::Natural) && e.low[1] == e.high[1]
+            if matches!(
+                self.plan,
+                DegreePlan::Infer | DegreePlan::Natural | DegreePlan::Grouped(_)
+            ) && e.low[1] == e.high[1]
             {
                 let d = capacity(e, side);
                 let full = u128::from(rows).is_multiple_of(d)
@@ -138,7 +142,10 @@ impl Sweep<'_> {
     }
 
     fn submit(&mut self, e: Entry, span: Span, mask: u8, mut labels: Option<Mapping>) {
-        let mask = if matches!(self.plan, DegreePlan::Infer | DegreePlan::Natural) {
+        let mask = if matches!(
+            self.plan,
+            DegreePlan::Infer | DegreePlan::Natural | DegreePlan::Grouped(_)
+        ) {
             self.infer(e, span.rows, mask, &mut labels)
         } else {
             mask
@@ -215,7 +222,7 @@ impl Sweep<'_> {
         let aliases = mask == 3 && self.legs[0] == self.legs[1];
         let requested =
             [0, 1].map(|i| (mask & (1 << i) != 0 && (!aliases || i == 0)).then_some(self.legs[i]));
-        let counts = if self.plan == DegreePlan::Natural {
+        let counts = if matches!(self.plan, DegreePlan::Natural | DegreePlan::Grouped(_)) {
             let image = archive.image(span, self.t)?;
             Relation::natural_degrees(&image, requested, &mut self.t.local, &mut self.bill.natural)?
         } else {
@@ -310,12 +317,16 @@ pub(crate) fn degree_join<R: Read + Seek>(
     t: &mut Traffic,
     emit: impl FnMut(u64, [u64; 2]),
 ) -> io::Result<DegreeStats> {
+    let mut bill = DegreeStats::default();
+    if let DegreePlan::Grouped(grouping) = plan {
+        bill.natural.grouping = grouping;
+    }
     Sweep {
         legs,
         plan,
         t,
         queue: Queue::default(),
-        bill: DegreeStats::default(),
+        bill,
     }
     .run(archive, emit)
 }

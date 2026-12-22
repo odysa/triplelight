@@ -173,6 +173,7 @@ class Bids(floor.Bids):
         return alphabet(ids,kind)+occurrences.column(values,linked=part.linked)[13:]
 
     def charge(self,usage,literals):
+        usage["largest_private_ids"]=max(usage["largest_private_ids"],sum(map(len,self.keys)))
         for side,ids in enumerate(self.keys):
             if ids:
                 usage["private_fields"]+=1
@@ -187,6 +188,7 @@ class Bids(floor.Bids):
 class Leaf:
     def __init__(self,charge):
         self.fields={k:charge[k] for k in LOCAL}
+        self.peak=charge["largest_private_ids"]
 
     def project(self,total,*args):
         total.update(self.fields)
@@ -201,6 +203,7 @@ class Forecast(floor.Forecast):
     def arrange(self,predicate,edges,target,counts):
         part=packed.Placed(predicate,edges,target,self.price,counts,
                            solver=floor.solve,ranked=self.selector.ordinal)
+        part.private_ids=sum(map(len,self.selector.keys))
         if part.ordinal and not part.linked and self.selector.mode=="PrivateBoth":
             gain=((part.n+7)//8)*part.width-part.words
             require(part.n%8 and 1<=gain<=6,"unlinked advantage")

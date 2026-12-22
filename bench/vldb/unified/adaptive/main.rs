@@ -116,15 +116,25 @@ fn main() {
             .unwrap();
         assert_eq!(suffix, rows[2..]);
     }
-    let mut native = adaptive::Natural::default();
-    let margins = Relation::natural_degrees(
-        &bytes,
-        [Some((0, false)), Some((0, true))],
-        &mut Work::default(),
-        &mut native,
-    )
-    .unwrap();
-    assert_eq!(margins, [vec![(0, 1), (1, 1)], vec![(3, 1), (u64::MAX, 1)]]);
+    for grouping in [
+        adaptive::Grouping::Runs,
+        adaptive::Grouping::Histogram,
+        adaptive::Grouping::Static,
+        adaptive::Grouping::Adaptive,
+    ] {
+        let mut native = adaptive::Natural {
+            grouping,
+            ..Default::default()
+        };
+        let margins = Relation::natural_degrees(
+            &bytes,
+            [Some((0, false)), Some((0, true))],
+            &mut Work::default(),
+            &mut native,
+        )
+        .unwrap();
+        assert_eq!(margins, [vec![(0, 1), (1, 1)], vec![(3, 1), (u64::MAX, 1)]]);
+    }
     let mut work = Work::default();
     println!(
         "{} metered={} bytes={:?}",

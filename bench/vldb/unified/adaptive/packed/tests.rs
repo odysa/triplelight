@@ -1,3 +1,4 @@
+mod group;
 mod inline;
 use super::*;
 #[test]
