@@ -1,0 +1,4 @@
+c88d9dd44adc66f2bd64193389939bc5714c17077bfbc42e1b885b5acd60fa14  bench/results/wd-path-projections/checked.json
+8ebcea520d4acdc56655f1f91f65e3cf594ae80c4cdbf5905c1c8d34610912bd  bench/results/wd-path-projections/CHECKS.md
+c2e6120f10a3f9c94d1af2c3120ddf1100f89e200de2591bcb3cda07d8b12fda  docs/vldb/injection/projection_comparison.py
+af2be71d65e12be54287ad906913468f7bd9726dd2603b39046f6dc4ce86dfc4  docs/vldb/injection/test_projection_comparison.py

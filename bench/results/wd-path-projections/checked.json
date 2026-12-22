@@ -1,0 +1,108 @@
+{
+  "additional_threshold_overlaps": 3,
+  "additions": 5,
+  "additions_by_family": {
+    "c2rpqs": 3,
+    "paths": 2
+  },
+  "additions_sha256": "57f1636d846690e109e358d7ed0d1881535162c233cdd41e16ce18b755e093b4",
+  "admissions": "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5",
+  "format": "wd-projection-check-v1",
+  "historical_sha256": "8f0facaad0baa9830745519c34e3a33ea5d3081ef0a8e6ae404cc9b4d84ca00e",
+  "intervals_consistent": true,
+  "measured_sha256": "a80767010cbde81bd04e2b2233ab049410c5d6920e8056c158669aedf940d8c8",
+  "original_agreement": true,
+  "prior_projection": "e5217dca6cffcc8145f18430b657c79702e2d933feeb156d7232d2f7e5689ab8",
+  "summaries": {
+    "controls": {
+      "cases": {
+        "assigned": 24,
+        "equality": 3,
+        "equality_tested": 3,
+        "finite": 17,
+        "finite_tested": 17,
+        "measured": 24,
+        "nonzero_floor_tested": 4,
+        "one_sided_lower_tight": 6,
+        "one_sided_upper_tight": 0,
+        "positive_prediction_agreement": 0,
+        "prediction_agreement": 3,
+        "previously_unmeasured_tested": 0,
+        "stricter": 0,
+        "stricter_tested": 0,
+        "strictly_between": 10,
+        "unknown_upper_tested": 7
+      },
+      "conflicts": {},
+      "extra_above_cap": 0,
+      "extra_rows": 0,
+      "extra_sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "extra_sizes": 0,
+      "sources": {
+        "hdt_path_primary": 3
+      },
+      "untested_equality_attempts": {}
+    },
+    "focus": {
+      "cases": {
+        "assigned": 306,
+        "equality": 11,
+        "equality_tested": 11,
+        "finite": 206,
+        "finite_tested": 203,
+        "measured": 299,
+        "nonzero_floor_tested": 134,
+        "one_sided_lower_tight": 1,
+        "one_sided_upper_tight": 0,
+        "positive_prediction_agreement": 11,
+        "prediction_agreement": 11,
+        "previously_unmeasured_tested": 7,
+        "stricter": 3,
+        "stricter_tested": 3,
+        "strictly_between": 191,
+        "unknown_upper_tested": 96
+      },
+      "conflicts": {},
+      "extra_above_cap": 0,
+      "extra_rows": 0,
+      "extra_sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "extra_sizes": 0,
+      "sources": {
+        "hdt_path_primary": 5,
+        "hdt_path_repeat": 6
+      },
+      "untested_equality_attempts": {}
+    },
+    "secondary": {
+      "cases": {
+        "assigned": 151,
+        "equality": 15,
+        "equality_tested": 10,
+        "finite": 72,
+        "finite_tested": 53,
+        "measured": 85,
+        "nonzero_floor_tested": 41,
+        "one_sided_lower_tight": 2,
+        "one_sided_upper_tight": 0,
+        "positive_prediction_agreement": 10,
+        "prediction_agreement": 10,
+        "previously_unmeasured_tested": 10,
+        "stricter": 2,
+        "stricter_tested": 2,
+        "strictly_between": 42,
+        "unknown_upper_tested": 32
+      },
+      "conflicts": {},
+      "extra_above_cap": 5,
+      "extra_rows": 642420190266,
+      "extra_sha256": "57f1636d846690e109e358d7ed0d1881535162c233cdd41e16ce18b755e093b4",
+      "extra_sizes": 5,
+      "sources": {
+        "hdt_path_secondary": 10
+      },
+      "untested_equality_attempts": {
+        "secondary_timeout": 5
+      }
+    }
+  }
+}
