@@ -110,7 +110,12 @@ def encode(answers):
 
 
 def audit(root, pack=None):
-    trials = list(product(WIDTHS, IMAGES, DIRECTIONS, VARIANTS))
+    return replay(root, pack, VARIANTS, expected, CAPTURE)
+
+
+def replay(root, pack, variants, oracle, digest_pin):
+    """Compare one registered pair of arms at all twelve dispatch widths."""
+    trials = list(product(WIDTHS, IMAGES, DIRECTIONS, variants))
     expected_files = {f"{n}.{image}.{direction}.{arm}.answer" for n, image, direction, arm in trials}
     answers = load(root, trials)
     require(set(answers) == expected_files, "width coverage")
@@ -122,13 +127,13 @@ def audit(root, pack=None):
         raw = answers[label+".answer"]
         pins[label] = digest(raw)
         row = json.loads(raw)
-        mismatch = list(differences(label, row, expected(n, policy, arm)))
+        mismatch = list(differences(label, row, oracle(n, policy, arm)))
         require(not mismatch, mismatch[:3])
         normalized = {k: v for k, v in row.items() if k not in ("guard", "ns", "open_ns")}
         for key, field in (("selection", "cursor_extra"), ("selection", "extra_peak"),
                            ("rank_mask", "aligned"), ("prepare", "ns")):
             del normalized[key][field]
-        if arm == "small":
+        if arm == variants[0]:
             first = guard.canonical(normalized)
         else:
             require(guard.canonical(normalized) == first, ("changed physical traffic", label))
@@ -136,13 +141,14 @@ def audit(root, pack=None):
                                                 records=row["search"]["peak_records"])
     report = dict(attempts=len(pins), totals=costs, answers=digest(guard.canonical(pins)))
     if root.is_file() or pack:
-        require(report["answers"] == CAPTURE, "different registered observations")
+        require(report["answers"] == digest_pin, "different registered observations")
     if pack:
         require(root.is_dir(), "pack a raw directory only")
         data = encode(answers)
         with pack.open("xb") as stream:
             stream.write(data)
-        require(load(pack, trials) == answers and audit(pack) == report, "archive changed answers")
+        require(load(pack, trials) == answers and
+                replay(pack, None, variants, oracle, digest_pin) == report, "archive changed answers")
     return report
 
 
