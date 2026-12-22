@@ -1,0 +1,67 @@
+{
+  "commit": "9427393b9e2628fa8f863f608416468895324c58",
+  "sha256": "e37786f83e24a71ca9e7eab414965e7b5bd378f133fcbb30164e82abe48f552c",
+  "profiles": [
+    {
+      "n": 32,
+      "proof": false,
+      "ledger": 94,
+      "trials": 12,
+      "fixed": 189342,
+      "variable": 146784,
+      "minimum": 336126,
+      "retained": 189342,
+      "supplied": "RRCCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRC",
+      "witness": "RRCCRRCRRCRRCCCRRRRRRRRCCCCCCCCRRRRRCCCCCRCRRCCRCRCRRCCRCRCRCC",
+      "caps": [
+        338317,
+        393216
+      ]
+    },
+    {
+      "n": 32,
+      "proof": true,
+      "ledger": 94,
+      "trials": 6,
+      "fixed": 282774,
+      "variable": 352608,
+      "minimum": 635382,
+      "retained": 488598,
+      "supplied": "RRCCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRCRC",
+      "witness": "RRCCRRCRRCRRCCCRRRRRRRRCCCCCCCCRRRRRCCCCCRCRRCCRCRCRRCCRCRCRCC",
+      "caps": [
+        655360
+      ]
+    },
+    {
+      "n": 4,
+      "proof": false,
+      "ledger": 9,
+      "trials": 6,
+      "fixed": 71014,
+      "variable": 32720,
+      "minimum": 103734,
+      "retained": 71014,
+      "supplied": "CCCRRR",
+      "witness": "CCCRRR",
+      "caps": [
+        112640
+      ]
+    },
+    {
+      "n": 8,
+      "proof": false,
+      "ledger": 22,
+      "trials": 6,
+      "fixed": 78958,
+      "variable": 41568,
+      "minimum": 120526,
+      "retained": 78958,
+      "supplied": "RRCCRCRCCCRRRC",
+      "witness": "RRCCRRCCCCRRCR",
+      "caps": [
+        131072
+      ]
+    }
+  ]
+}

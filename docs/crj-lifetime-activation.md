@@ -17,6 +17,9 @@ This is an **offline price computation** on supplied or generated
 charges. Constructing that input by executing every pair can already
 take quadratic work.
 
+We can also [recover an optimal release order](crj-lifetime-release.md)
+at a feasible budget while keeping the same linear space bound.
+
 ```mermaid
 flowchart LR
     subgraph Before

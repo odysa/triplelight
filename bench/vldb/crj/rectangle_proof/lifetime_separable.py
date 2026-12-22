@@ -12,21 +12,27 @@ class _Max:
         for k in range(self.size-1, 0, -1):
             self.t[k] = max(self.t[2*k], self.t[2*k+1])
 
-    def reaches(self, lo, hi, target):
-        """Is some value over the closed interval at least target?"""
+    def _select(self, node, target):
+        while node < self.size:
+            node *= 2
+            node += int(self.t[node] < target)
+        return node-self.size
+
+    def select(self, lo, hi, target):
+        """An index in the closed interval whose value reaches the target."""
         lo, hi = lo+self.size, hi+self.size+1
         while lo < hi:
             if lo & 1:
                 if self.t[lo] >= target:
-                    return True
+                    return self._select(lo, target)
                 lo += 1
             if hi & 1:
                 hi -= 1
                 if self.t[hi] >= target:
-                    return True
+                    return self._select(hi, target)
             lo //= 2
             hi //= 2
-        return False
+        return None
 
     def last_good(self, start, cap):
         """Right edge of first contiguous run from here with all values ≤ cap."""
@@ -80,8 +86,10 @@ def _exits(x, y, budget, entries, bx, by, opposite, lateral):
         if value+big <= budget:
             hi = f
         u, v = bx[n-f]
-        if v == m and top.reaches(max(lo, n-u), hi, f):
-            opposite[f] = True
+        if v == m:
+            index = top.select(max(lo, n-u), hi, f)
+            if index is not None:
+                opposite[f] = entries[index]
 
     maxima = list(accumulate(reversed(x), max))
     neg_min = list(accumulate((-v for v in reversed(x)), max))
@@ -91,12 +99,14 @@ def _exits(x, y, budget, entries, bx, by, opposite, lateral):
         lo = n+1-bisect_right(maxima, budget-small)
         hi = n-bisect_left(neg_min, big-budget)
         u, v = by[m-g]
-        if u == m and side.reaches(max(lo, n-v), hi, g):
-            lateral[g] = True
+        if u == m:
+            index = side.select(max(lo, n-v), hi, g)
+            if index is not None:
+                lateral[g] = entries[index]
 
 
 def transfer(x, y, budget, top, left):
-    """Move right or down through x[i]+y[j]≤budget from either entire edge."""
+    """Carry one feasible entry label per exit through x[i]+y[j]≤budget."""
     if len(x) != len(top) or len(y) != len(left):
         raise ValueError("one entry bit per position")
     bottom, right = [False]*len(x), [False]*len(y)
