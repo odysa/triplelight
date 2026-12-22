@@ -1,17 +1,25 @@
-//! Before suspension a column owns a cursor and optional tentative
-//! row. Once unlinked, these become its reverse group and next job.
-//! The ledger codec hides any high bits shared with the matching row.
+//! The first tentative ordinal shares its word with the suffix cursor.
+//! On suspension these become the reverse group and next job. A later
+//! obligation stays in the matching ledger entry until service. Only
+//! the ledger codec knows how these fields coexist with live credits.
 //! Every link uses ordinal+1. A numeric cursor has no sentinel.
-use super::super::ledger::Packing;
-use super::{Credit, Position, Shore, Space};
+use super::super::{Plan, Shore, Space};
+use super::{Credit, packing::Packing};
+
+pub(super) type Waiting = [Option<u32>; 2];
+pub(in super::super) type Position = (usize, usize);
 use std::fmt::Write;
 
-pub(super) struct Roster {
+pub(super) struct Due {
     packing: Packing,
     head: u32,
     drains: u64,
     passes: u64,
     moved: u64,
+    corrected: u64,
+    encoded: u64,
+    decoded: u64,
+    divisions: u64,
 }
 
 fn index(link: u32) -> usize {
@@ -34,9 +42,7 @@ impl Links<'_> {
 
     fn connect(&mut self, link: u32, next: u32) {
         let j = index(link);
-        let (_, group) = self.packing.read(self.words[j], &self.ledger[j]);
-        self.packing
-            .write(&mut self.words[j], &mut self.ledger[j], next, group);
+        self.packing.relink(&mut self.words[j], next);
     }
 }
 
@@ -57,33 +63,88 @@ impl Bucket {
     }
 }
 
-impl Roster {
-    pub(super) fn choose(opened: usize, columns: usize, extend: bool) -> Option<Self> {
+impl Due {
+    pub(super) fn choose(opened: usize, columns: usize, plan: Plan) -> Option<Self> {
+        let packing = if plan == Plan::Twin {
+            Packing::paired(opened, columns)?
+        } else {
+            Packing::select(opened, columns, plan == Plan::Wide)?
+        };
         Some(Self {
-            packing: Packing::select(opened, columns, extend)?,
+            packing,
             head: 0,
             drains: 0,
             passes: 0,
             moved: 0,
+            corrected: 0,
+            encoded: 0,
+            decoded: 0,
+            divisions: 0,
         })
     }
 
-    pub(super) fn read(&self, word: &mut u32, at: &Credit) -> Option<u32> {
-        let (cursor, tentative) = self.packing.read(*word, at);
-        *word = cursor;
-        tentative.checked_sub(1)
+    pub(super) fn two(&self) -> bool {
+        self.packing.two()
     }
 
-    pub(super) fn save(&self, word: &mut u32, at: &mut Credit, hole: Option<u32>) {
+    pub(super) fn corrected(&self) -> u64 {
+        self.corrected
+    }
+
+    pub(super) fn deposit(&mut self, at: &mut Credit, weight: u64) -> Option<()> {
+        self.packing.deposit(at, weight)?;
+        self.encoded += u64::from(self.two());
+        Some(())
+    }
+
+    pub(super) fn read(&self, word: &mut u32, at: &Credit) -> Waiting {
+        let (cursor, tentative) = self.packing.read(*word, at);
+        let other = self.packing.following(at);
+        *word = cursor;
+        [tentative.checked_sub(1), other]
+    }
+
+    pub(super) fn save(&self, word: &mut u32, at: &mut Credit, [first, second]: Waiting) {
         let cursor = *word;
         self.packing
-            .write(word, at, cursor, hole.map_or(0, |k| k + 1));
+            .store(word, at, cursor, first.map_or(0, |k| k + 1), second);
     }
 
-    pub(super) fn post(&self, word: &mut u32, (g, j): Position, ledger: &mut [Credit], row: usize) {
+    pub(super) fn post(
+        &self,
+        word: &mut u32,
+        (g, j): Position,
+        ledger: &mut [Credit],
+        row: usize,
+        second: Option<u32>,
+    ) {
         // A single physical ledger entry can supply both fields.
         let next = self.packing.replace(&mut ledger[row], j as u32 + 1);
-        self.packing.write(word, &mut ledger[j], next, g as u32);
+        self.packing
+            .store(word, &mut ledger[j], next, g as u32, second);
+    }
+
+    pub(super) fn following(&self, at: &Credit) -> Option<u32> {
+        self.packing.following(at)
+    }
+
+    /// The old link is consumed before a second job is posted. For
+    /// a settled negative the unused all-ones group means withdraw
+    /// the provisional credit at entry without visiting the cell.
+    pub(super) fn repost(
+        &self,
+        word: &mut u32,
+        j: usize,
+        ledger: &mut [Credit],
+        row: usize,
+        correction: bool,
+    ) {
+        let group = if correction {
+            self.packing.correction()
+        } else {
+            self.packing.read(*word, &ledger[j]).1 as usize
+        };
+        self.post(word, (group, j), ledger, row, None);
     }
 
     pub(super) fn start(
@@ -92,12 +153,18 @@ impl Roster {
         ledger: &mut [Credit],
         columns: Shore<'_>,
         words: &mut [u32],
+        global: &Credit,
         space: &Space<'_>,
     ) -> Option<Credit> {
         if self.head != 0 {
             return None;
         }
         let (mut row, first) = self.packing.enter(&mut ledger[i]);
+        self.decoded += u64::from(self.two() && row.pairs() != 0);
+        self.divisions += u64::from(self.two() && row.mass() > row.pairs());
+        // Merge after decoding to avoid any division when all
+        // contributions belong to the common closed suffix.
+        row.merge(global)?;
         if first != 0 {
             self.drains += 1;
             let mut links = Links {
@@ -126,17 +193,24 @@ impl Roster {
         let mut difference = 0u64;
         let mut ordered = true;
         let mut count = 0usize;
+        let mut work = 0usize;
         while current != 0 {
-            if count.is_multiple_of(4096) {
+            if work.is_multiple_of(4096) {
                 space.check();
             }
+            work += 1;
             let (key, next) = links.job(current);
+            withdraw(index(current))?;
+            if self.two() && (key >> self.packing.width()) as usize == self.packing.correction() {
+                self.corrected += 1;
+                current = next;
+                continue;
+            }
             if let Some(prior) = previous {
                 difference |= prior ^ key;
                 ordered &= prior > key;
             }
             previous = Some(key);
-            withdraw(index(current))?;
             links.connect(current, self.head);
             self.head = current;
             current = next;
@@ -177,12 +251,17 @@ impl Roster {
         self.head == 0
     }
 
-    pub(super) fn record(roster: Option<&Self>, out: &mut String, wide: bool) {
+    pub(super) fn record(roster: Option<&Self>, out: &mut String, plan: Plan) {
         let (bits, d, p, m) = roster.map_or((0, 0, 0, 0), |r| {
             (r.packing.width(), r.drains, r.passes, r.moved)
         });
-        if wide {
+        if matches!(plan, Plan::Wide | Plan::Twin) {
             write!(out, r#","thread_bits":{bits}"#).unwrap();
+        }
+        if plan == Plan::Twin {
+            let (encoded, decoded, divisions) =
+                roster.map_or((0, 0, 0), |r| (r.encoded, r.decoded, r.divisions));
+            write!(out,r#","twin_active":{},"twin_encoded":{encoded},"twin_decoded":{decoded},"twin_divisions":{divisions}"#,roster.is_some_and(Self::two)).unwrap();
         }
         write!(
             out,
@@ -222,13 +301,13 @@ mod tests {
     #[test]
     fn count_and_cursor_can_both_reach_their_maximum() {
         let n = usize::from(u16::MAX);
-        let roster = Roster::choose(n, n, false).unwrap();
-        assert!(Roster::choose(n + 1, 1, false).is_none());
+        let roster = Due::choose(n, n, Plan::Thread).unwrap();
+        assert!(Due::choose(n + 1, 1, Plan::Thread).is_none());
         let mut row = Credit::default();
         let mut word = n as u32;
-        roster.save(&mut word, &mut row, Some((n - 1) as u32));
+        roster.save(&mut word, &mut row, [Some((n - 1) as u32), None]);
         assert_eq!(word, u32::MAX);
-        assert_eq!(roster.read(&mut word, &row), Some((n - 1) as u32));
+        assert_eq!(roster.read(&mut word, &row), [Some((n - 1) as u32), None]);
         assert_eq!(word, n as u32);
         roster.packing.replace(&mut row, n as u32);
         for _ in 0..n {
@@ -245,13 +324,13 @@ mod tests {
         let mut words = vec![0; n];
         let mut rows = vec![Credit::default(); n];
         let mut expected = vec![Vec::new(); 7];
-        let mut roster = Roster::choose(n, n, true).unwrap();
+        let mut roster = Due::choose(n, n, Plan::Wide).unwrap();
         assert_eq!(roster.packing.width(), width);
         for k in 0..n {
             let j = (k * 256) % n;
             let g = (j * 257 + 1024) % n;
             let i = k % expected.len();
-            roster.post(&mut words[j], (g, j), &mut rows, i);
+            roster.post(&mut words[j], (g, j), &mut rows, i, None);
             expected[i].push((g, j));
         }
         for (i, mut due) in expected.into_iter().enumerate() {
@@ -287,6 +366,53 @@ mod tests {
     }
 
     #[test]
+    fn sorting_and_reposting_keep_the_companion_on_its_own_column() {
+        let space = Space::new(None, 0, None).unwrap();
+        for w in 10..=16 {
+            let n = (1usize << w) - 1;
+            let mut rows = vec![Credit::default(); n];
+            let mut words = vec![0; n];
+            let mut roster = Due::choose(n, n, Plan::Twin).unwrap();
+            let mut due = vec![Vec::new(); 8];
+            for k in 0..n {
+                let j = k * 256 % n;
+                let g = (j * 257 + 7) % n;
+                let row = k % 7;
+                let extra = Some(((n - 1) - k) as u32);
+                roster.post(&mut words[j], (g, j), &mut rows, row, extra);
+                due[row].push((g, j, extra));
+            }
+            for i in 0..8 {
+                let (_, first) = roster.packing.enter(&mut rows[i]);
+                let mut links = Links {
+                    packing: roster.packing,
+                    words: &mut words,
+                    ledger: &mut rows,
+                };
+                roster
+                    .arrange(first, &mut links, &space, |_| Some(()))
+                    .unwrap();
+                let mut jobs = std::mem::take(&mut due[i]);
+                jobs.sort_unstable();
+                for (g, j, extra) in jobs {
+                    assert_eq!(roster.before(Some((g, j)), &words, &rows), None);
+                    assert_eq!(roster.before(None, &words, &rows), Some(j));
+                    assert_eq!(roster.following(&rows[j]), extra);
+                    if i < 7 {
+                        let negative = j.is_multiple_of(3);
+                        roster.repost(&mut words[j], j, &mut rows, 7, negative);
+                        if !negative {
+                            due[7].push((g, j, None));
+                        }
+                    }
+                }
+                assert!(roster.empty());
+            }
+            assert_eq!(roster.corrected(), n.div_ceil(3) as u64);
+        }
+    }
+
+    #[test]
     fn suspended_lists_survive_entry_at_every_width_boundary() {
         let space = Space::new(None, 0, None).unwrap();
         let top = (1usize << 21) - 1;
@@ -295,7 +421,7 @@ mod tests {
         for w in 16..=21 {
             let pivot = 1usize << w;
             for n in [pivot - 1, pivot, pivot + 1] {
-                let Some(mut roster) = Roster::choose(n, n, true) else {
+                let Some(mut roster) = Due::choose(n, n, Plan::Wide) else {
                     assert!(n > top);
                     continue;
                 };
@@ -304,17 +430,20 @@ mod tests {
                 for j in [0, 1, last] {
                     rows[j] = Credit::default();
                     words[j] = n as u32;
-                    roster.save(&mut words[j], &mut rows[j], Some(last as u32));
-                    assert_eq!(roster.read(&mut words[j], &rows[j]), Some(last as u32));
+                    roster.save(&mut words[j], &mut rows[j], [Some(last as u32), None]);
+                    assert_eq!(
+                        roster.read(&mut words[j], &rows[j]),
+                        [Some(last as u32), None]
+                    );
                     assert_eq!(words[j], n as u32);
-                    roster.save(&mut words[j], &mut rows[j], None);
-                    assert_eq!(roster.read(&mut words[j], &rows[j]), None);
+                    roster.save(&mut words[j], &mut rows[j], [None, None]);
+                    assert_eq!(roster.read(&mut words[j], &rows[j]), [None, None]);
                 }
                 // The largest column and its due row share the same
                 // ledger entry. Its link later occurs as a successor.
-                roster.post(&mut words[last], (last, last), &mut rows, last);
-                roster.post(&mut words[1], (1, 1), &mut rows, 1);
-                roster.post(&mut words[0], (0, 0), &mut rows, last);
+                roster.post(&mut words[last], (last, last), &mut rows, last, None);
+                roster.post(&mut words[1], (1, 1), &mut rows, 1, None);
+                roster.post(&mut words[0], (0, 0), &mut rows, last, None);
                 rows[last].add(4).unwrap();
                 let mut global = Credit::default();
                 global.add(1).unwrap();

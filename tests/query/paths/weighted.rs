@@ -218,6 +218,10 @@ fn count(graph: &MemorySnapshot, query: &str, expected: u64) {
 }
 
 fn arm(log: &Path, sweep: &str) {
+    if sweep == "row-twin" {
+        parking::paired_deadlines(log);
+        return;
+    }
     if sweep == "row-park" {
         parking::shared_deadline(log);
         return;
@@ -371,10 +375,14 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
         ("meeting", "contact-park", "row"),
         ("meeting", "contact-thread", "row"),
         ("meeting", "contact-wide", "row"),
+        ("meeting", "contact-twin", "row"),
         ("meeting", "contact-mixed", "row-park"),
         ("meeting", "contact-park", "row-park"),
         ("meeting", "contact-thread", "row-park"),
         ("meeting", "contact-wide", "row-park"),
+        ("meeting", "contact-twin", "row-park"),
+        ("meeting", "contact-wide", "row-twin"),
+        ("meeting", "contact-twin", "row-twin"),
         ("meeting", "contact-recover", "row"),
         ("meeting", "contact-retire", "column"),
         ("meeting", "contact-forecast", "column"),
@@ -396,6 +404,7 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
         ("meeting", "contact-park", "column"),
         ("meeting", "contact-thread", "column"),
         ("meeting", "contact-wide", "column"),
+        ("meeting", "contact-twin", "column"),
         ("meeting", "contact-recover", "column"),
         ("meeting", "contact-retire", "row-refuse"),
         ("meeting", "contact-forecast", "row-refuse"),
@@ -417,6 +426,7 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
         ("meeting", "contact-park", "row-refuse"),
         ("meeting", "contact-thread", "row-refuse"),
         ("meeting", "contact-wide", "row-refuse"),
+        ("meeting", "contact-twin", "row-refuse"),
         ("meeting", "contact-recover", "row-refuse"),
         ("meeting", "contact-retire", "column-refuse"),
         ("meeting", "contact-forecast", "column-refuse"),
@@ -438,6 +448,7 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
         ("meeting", "contact-park", "column-refuse"),
         ("meeting", "contact-thread", "column-refuse"),
         ("meeting", "contact-wide", "column-refuse"),
+        ("meeting", "contact-twin", "column-refuse"),
         ("meeting", "contact-recover", "column-refuse"),
         ("meeting", "contact-frontier", "row"),
         ("meeting", "contact-frontier", "column"),
@@ -524,7 +535,10 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
             .env("TL_CRJ_FACTOR", policy)
             .env(
                 "TL_CRJ_SWEEP",
-                sweep.trim_end_matches("-refuse").trim_end_matches("-park"),
+                sweep
+                    .trim_end_matches("-refuse")
+                    .trim_end_matches("-park")
+                    .trim_end_matches("-twin"),
             )
             .env(
                 "TL_REPR_LOG",

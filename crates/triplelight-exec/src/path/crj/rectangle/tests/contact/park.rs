@@ -131,6 +131,7 @@ fn check(case: Case) {
         Strategy::ContactPark,
         Strategy::ContactThread,
         Strategy::ContactWide,
+        Strategy::ContactTwin,
     ];
     for sweep in [Sweep::Row, Sweep::Column] {
         let lines = plans.map(|plan| {
@@ -142,6 +143,14 @@ fn check(case: Case) {
         let parked = &lines[1];
         let thread = &lines[2];
         let wide = &lines[3];
+        let twin = &lines[4];
+        reclaim::same_paid(wide, twin);
+        assert!(field(twin, "pairs") <= field(wide, "pairs"));
+        assert_eq!(field(twin, "thread_bits"), 16);
+        if name == "braid" && matches!(sweep, Sweep::Row) {
+            assert_eq!(field(twin, "twin_second"), n / 4);
+            assert_eq!(field(twin, "pairs"), 2 * n);
+        }
         reclaim::same_paid(parked, thread);
         reclaim::same_paid(thread, wide);
         assert_eq!(field(wide, "thread_bits"), 16);
@@ -272,11 +281,12 @@ fn tentative_deadlines_can_expire_or_gain_a_new_witness() {
         let edges: Vec<_> = arcs.into_iter().map(|(x, y)| [x, 8, y]).collect();
         let graph = crate::bgp::sorted_probe_tests::indexed(&edges);
         for sweep in [Sweep::Row, Sweep::Column] {
-            let [mixed, park, thread, wide] = [
+            let [mixed, park, thread, wide, twin] = [
                 Strategy::ContactMixed,
                 Strategy::ContactPark,
                 Strategy::ContactThread,
                 Strategy::ContactWide,
+                Strategy::ContactTwin,
             ]
             .map(|plan| {
                 let line = run(plan, &graph, [&a, &b], sweep, 16 << 20, Some(answer));
@@ -286,6 +296,8 @@ fn tentative_deadlines_can_expire_or_gain_a_new_witness() {
             reclaim::same_paid(&mixed, &park);
             reclaim::same_paid(&park, &thread);
             reclaim::same_paid(&thread, &wide);
+            reclaim::same_paid(&wide, &twin);
+            assert!(field(&twin, "pairs") <= field(&wide, "pairs"));
             if matches!(sweep, Sweep::Row) {
                 let expires = name == "expire";
                 assert_eq!(field(&park, "park_released"), u64::from(!expires));

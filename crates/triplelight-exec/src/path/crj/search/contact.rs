@@ -9,7 +9,6 @@ mod exceptions;
 mod frontier;
 mod history;
 mod ledger;
-mod parking;
 mod reclaim;
 mod rent;
 mod retire;
@@ -45,6 +44,7 @@ pub(in crate::path::crj) enum Plan {
     Park,
     Thread,
     Wide,
+    Twin,
     Recover,
     Frontier,
     Pivot,
@@ -62,7 +62,7 @@ pub(in crate::path::crj) enum Plan {
 
 impl Plan {
     fn parking(self) -> bool {
-        matches!(self, Self::Park | Self::Thread | Self::Wide)
+        matches!(self, Self::Park | Self::Thread | Self::Wide | Self::Twin)
     }
 
     fn grouped_suffix(self) -> bool {
@@ -145,6 +145,7 @@ impl Plan {
             Self::Park => "park",
             Self::Thread => "thread",
             Self::Wide => "wide",
+            Self::Twin => "twin",
             Self::Recover => "recover",
             Self::Frontier => "frontier",
             Self::Pivot => "pivot",

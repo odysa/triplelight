@@ -1,10 +1,9 @@
 //! A column may settle its unserved suffix by reaching individual
 //! source IDs or by witnessing first edges shared across many rows.
 //! Each column remembers where its previous proof first fell short.
-use super::parking::{Coverage, Parking, Position};
 use super::{
     Plan, Product, Searches, Shore, Space, TermId,
-    ledger::{Credit, Order},
+    ledger::{Coverage, Credit, Discharge, Order, Parking, Position, Review},
     window::Frozen,
 };
 use std::fmt::Write;
@@ -51,6 +50,7 @@ struct Pending<'a> {
     from: usize,
     plan: Plan,
     at: Position,
+    advanced: bool,
     column: TermId,
 }
 
@@ -81,7 +81,7 @@ impl Pending<'_> {
         let order = Order::new(self.ledger, groups.opened);
         if self.plan.parking() {
             parking.resume(self.at.1, next, &self.ledger[self.at.1]);
-            parking.reconsider(&order, self.from, |i| {
+            parking.reconsider(&order, self.from, self.advanced, |i| {
                 self.opening.connects(i, self.column, &has) || has(rows.key(i))
             });
         }
@@ -197,14 +197,23 @@ impl Suffix {
     ) -> Option<Credit> {
         if let Some(groups) = &mut self.groups {
             groups.remaining = groups.remaining.checked_sub(1)?;
-            ledger[i].merge(&groups.closed)?;
             if plan.parking() {
-                return self
-                    .parking
-                    .enter(i, ledger, columns, &mut self.last, space);
+                return self.parking.enter(
+                    i,
+                    ledger,
+                    columns,
+                    &mut self.last,
+                    &groups.closed,
+                    space,
+                );
             }
+            ledger[i].merge(&groups.closed)?;
         }
         Some(ledger[i].clone())
+    }
+
+    pub(super) fn deposit(&mut self, row: &mut Credit, weight: u64) -> Option<()> {
+        self.parking.deposit(row, weight)
     }
 
     pub(super) fn before(&mut self, stop: Option<Position>, ledger: &[Credit]) -> Option<usize> {
@@ -223,9 +232,9 @@ impl Suffix {
         self.parking.finish()
     }
 
-    pub(super) fn prepay(&mut self, weight: u64, parked: bool) -> Option<u64> {
+    pub(super) fn prepay(&mut self, weight: u64, debts: usize) -> Option<u64> {
         let groups = self.groups.as_mut()?;
-        let count = groups.remaining.checked_sub(usize::from(parked))? as u64;
+        let count = groups.remaining.checked_sub(debts)? as u64;
         if count > 0 {
             groups.closed.add(weight)?;
             groups.future += count;
@@ -249,6 +258,40 @@ impl Suffix {
 }
 
 impl Product<'_> {
+    /// An unlinked column belongs solely to its due jobs. Only the
+    /// first job can advance it before the second row opens. Refresh
+    /// then, or requeue unchanged if no payment occurred. The second
+    /// credit is already in the global sum, never add its mass twice.
+    pub(super) fn discharge(
+        &mut self,
+        walks: &Searches<'_>,
+        j: usize,
+        ledger: &mut [Credit],
+        advanced: Option<bool>,
+    ) -> Option<Discharge> {
+        let target = self.columns.key(j);
+        let suffix = &mut self.trial.suffix;
+        let result = suffix.parking.discharge(j, &mut suffix.last, ledger, |i| {
+            let Some(exhausted) = advanced else {
+                return Some(Review::Unchanged);
+            };
+            let has = walks.membership(!self.reverse, target)?;
+            Some(if self.trial.window.connects(i, target, &has) {
+                Review::Label
+            } else if has(self.rows.key(i)) {
+                Review::Direct
+            } else if exhausted {
+                Review::Negative
+            } else {
+                Review::Unresolved
+            })
+        })?;
+        if let Discharge::Prepay = result {
+            suffix.groups.as_mut()?.future += 1;
+        }
+        Some(result)
+    }
+
     /// A non-exhausted column can retire on direct evidence alone,
     /// or on grouped evidence for every remaining open row.
     pub(super) fn saturated(
@@ -257,6 +300,7 @@ impl Product<'_> {
         from: usize,
         at: Position,
         ledger: &mut [Credit],
+        advanced: bool,
         space: &Space<'_>,
     ) -> Option<Coverage> {
         let (_, j) = at;
@@ -273,6 +317,7 @@ impl Product<'_> {
             from,
             plan: self.plan,
             at,
+            advanced,
             column,
         };
         let (done, hits) = if let Some(groups) = &mut coverage.groups {
@@ -293,7 +338,7 @@ impl Product<'_> {
         match result {
             Coverage::Open => coverage.misses += 1,
             Coverage::Complete => coverage.columns += 1,
-            Coverage::Parked => (),
+            Coverage::Parked(_) => (),
         }
         Some(result)
     }

@@ -1,24 +1,27 @@
-//! A nearly settled column can leave exactly one obligation in the
-//! ordered stream. Its deadline is a future row. The stable bucket
+//! A nearly settled column can leave one or two obligations in the
+//! ordered stream. Each deadline is a future row. The stable bucket
 //! ordinal and the column ordinal together recover its position.
 //!
-//! At most one deadline is created per column. Short ordinals can
-//! use the existing suffix cursor and future credit words in place.
+//! Each column has at most one pending link. Short ordinals can
+//! reuse the existing suffix cursor and future credit words. A paired
+//! record carries the later opening ordinal alongside its first link.
+//! Once popped, that same link can move to a second list if the
+//! reverse tape still has not certified the later obligation.
 //! The explicit queue is an independent control and the fallback
 //! for wide supports. Its min-heap of future deadlines grows from
 //! the start of one fixed buffer. At row entry,
 //! pop all due records into the far end in ascending priority. The
 //! current row reads this ordered suffix backwards while new jobs
 //! enter the heap. Each job occupies just one slot in either phase.
-mod thread;
 
-use super::ledger::Order;
-use super::{END, Plan, Shore, Space, ledger::Credit};
+use super::super::{END, Plan, Shore, Space};
+use super::{
+    Credit, Order,
+    thread::{Due, Position, Waiting},
+};
 use std::{fmt::Write, ops::Range};
-use thread::Roster;
 
 type Job = (u32, u32, u32);
-pub(super) type Position = (usize, usize);
 
 #[derive(Default)]
 struct Schedule {
@@ -99,9 +102,9 @@ impl Schedule {
 }
 
 #[derive(Default)]
-pub(super) struct Parking {
-    roster: Option<Roster>,
-    current: Option<u32>,
+pub(in super::super) struct Parking {
+    roster: Option<Due>,
+    current: Waiting,
     schedule: Schedule,
     holes: Vec<u32>,
     declined: bool,
@@ -113,13 +116,38 @@ pub(super) struct Parking {
     resumed: u64,
     negative: u64,
     skipped: u64,
+    second: u64,
+    checks: u64,
+    cached: u64,
+    refreshed: u64,
+    labels: u64,
+    reposted: u64,
+    ratified: u64,
+    corrections: u64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Coverage {
+pub(in super::super) enum Coverage {
     Open,
     Complete,
-    Parked,
+    Parked(usize),
+}
+
+/// A later opening is evaluated only when the first deadline moved
+/// the paid frontier. A superseded or cached decision cannot change
+/// any reverse evidence.
+pub(in super::super) enum Review {
+    Unchanged,
+    Unresolved,
+    Label,
+    Direct,
+    Negative,
+}
+
+pub(in super::super) enum Discharge {
+    Release,
+    Retain,
+    Prepay,
 }
 
 impl Parking {
@@ -129,9 +157,15 @@ impl Parking {
 
     /// Short factors support an intrusive directory. Wide factors
     /// keep the ordinary queue and all its explicit admission checks.
-    pub(super) fn prepare_for(&mut self, m: usize, n: usize, plan: Plan, space: &mut Space<'_>) {
+    pub(in super::super) fn prepare_for(
+        &mut self,
+        m: usize,
+        n: usize,
+        plan: Plan,
+        space: &mut Space<'_>,
+    ) {
         if plan != Plan::Park {
-            self.roster = Roster::choose(m, n, plan == Plan::Wide);
+            self.roster = Due::choose(m, n, plan);
         }
         if self.roster.is_none() {
             self.prepare(n, space);
@@ -161,45 +195,61 @@ impl Parking {
         }
     }
 
-    /// Read one saved miss along with the ordinary suffix position.
-    /// An unresolved row is written back at the end of this visit.
-    pub(super) fn resume(&mut self, j: usize, word: &mut u32, at: &Credit) {
+    /// Read saved misses alongside the monotonically advancing cursor.
+    pub(in super::super) fn resume(&mut self, j: usize, word: &mut u32, at: &Credit) {
         self.current = if let Some(roster) = &self.roster {
             roster.read(word, at)
         } else {
-            self.holes.get(j).copied().filter(|&v| v != END)
+            [self.holes.get(j).copied().filter(|&v| v != END), None]
         };
     }
 
-    pub(super) fn reconsider(
+    pub(in super::super) fn reconsider(
         &mut self,
         order: &Order<'_>,
         from: usize,
-        known: impl FnOnce(usize) -> bool,
+        advanced: bool,
+        known: impl Fn(usize) -> bool,
     ) {
-        let Some(i) = self.current.map(|k| order.row(k as usize)) else {
-            return;
-        };
-        if i < from {
-            self.expired += 1;
-        } else if known(i) {
-            self.released += 1;
-        } else {
-            return;
+        for hole in &mut self.current {
+            let Some(k) = *hole else { break };
+            let i = order.row(k as usize);
+            if i < from {
+                self.expired += 1;
+            } else if !advanced && self.roster.as_ref().is_some_and(Due::two) {
+                // The prior negative test used a frozen first label
+                // and this column's private reverse tape. Without
+                // a new payment only the deadline can have changed.
+                self.cached += 1;
+                continue;
+            } else {
+                self.checks += 1;
+                if !known(i) {
+                    continue;
+                }
+                self.released += 1;
+            }
+            *hole = None;
         }
-        self.current = None;
+        if self.current[0].is_none() {
+            self.current[0] = self.current[1].take();
+        }
     }
 
-    pub(super) fn skip_first(&mut self, ordinal: usize) -> bool {
-        if self.declined || self.current.is_some() {
+    pub(in super::super) fn skip_first(&mut self, ordinal: usize) -> bool {
+        if self.declined {
             return false;
         }
-        self.current = Some(ordinal as u32);
+        let first = self.current[0].is_none();
+        if !first && (self.current[1].is_some() || !self.roster.as_ref().is_some_and(Due::two)) {
+            return false;
+        }
+        self.current[usize::from(!first)] = Some(ordinal as u32);
         self.tentative += 1;
         true
     }
 
-    pub(super) fn settle(
+    pub(in super::super) fn settle(
         &mut self,
         (group, j): Position,
         remaining: usize,
@@ -207,47 +257,111 @@ impl Parking {
         word: &mut u32,
         ledger: &mut [Credit],
     ) -> Coverage {
-        let hole = self.current.take();
+        let holes = std::mem::take(&mut self.current);
+        let [first, mut second] = holes;
+        let count = 1 + usize::from(second.is_some());
         if let Some(slot) = self.holes.get_mut(j) {
-            *slot = hole.unwrap_or(END);
+            *slot = first.unwrap_or(END);
         }
-        let Some(k) = hole.filter(|_| done && remaining > 1) else {
+        let Some(mut k) = first.filter(|_| done && remaining > count) else {
             if let Some(roster) = &self.roster {
-                roster.save(word, &mut ledger[j], hole);
+                roster.save(word, &mut ledger[j], holes);
             }
-            return if done && hole.is_none() {
+            return if done && first.is_none() {
                 Coverage::Complete
             } else {
                 Coverage::Open
             };
         };
-        // The saved ordinal belongs to the compact opening, so the
-        // corresponding factor position can exceed 16 bits.
-        let i = Order::new(ledger, ledger.len()).row(k as usize);
+        // The order of the immutable opening can differ from row
+        // order. Compare actual positions, retain compact ordinals.
+        let order = Order::new(ledger, ledger.len());
+        if let Some(other) = &mut second {
+            self.second += 1;
+            if order.row(*other as usize) < order.row(k as usize) {
+                std::mem::swap(&mut k, other);
+            }
+        }
+        let i = order.row(k as usize);
         if let Some(roster) = &self.roster {
-            roster.post(word, (group, j), ledger, i);
+            roster.post(word, (group, j), ledger, i, second);
         } else {
             self.schedule.push((i as u32, group as u32, j as u32));
         }
         self.parked += 1;
-        self.peak = self
-            .peak
-            .max((self.parked - self.resumed - self.skipped) as usize);
-        Coverage::Parked
+        let links = self.parked + self.reposted + self.corrections
+            - self.resumed
+            - self.skipped
+            - self.corrected();
+        self.peak = self.peak.max(links as usize);
+        Coverage::Parked(count)
     }
 
-    pub(super) fn enter(
+    fn corrected(&self) -> u64 {
+        self.roster.as_ref().map_or(0, Due::corrected)
+    }
+
+    /// Every second deadline is retired exactly once. Only a
+    /// live, unresolved one requires keeping its reverse tape.
+    pub(in super::super) fn discharge(
+        &mut self,
+        j: usize,
+        words: &mut [u32],
+        ledger: &mut [Credit],
+        test: impl FnOnce(usize) -> Option<Review>,
+    ) -> Option<Discharge> {
+        let Some((roster, k)) = self
+            .roster
+            .as_ref()
+            .and_then(|r| r.following(&ledger[j]).map(|k| (r, k)))
+        else {
+            return Some(Discharge::Release);
+        };
+        let i = Order::new(ledger, ledger.len()).row(k as usize);
+        let review = test(i)?;
+        self.refreshed += u64::from(!matches!(review, Review::Unchanged));
+        match review {
+            Review::Label | Review::Direct => {
+                self.ratified += 1;
+                self.labels += u64::from(matches!(review, Review::Label));
+                Some(Discharge::Prepay)
+            }
+            Review::Negative => {
+                self.corrections += 1;
+                roster.repost(&mut words[j], j, ledger, i, true);
+                Some(Discharge::Release)
+            }
+            Review::Unchanged | Review::Unresolved => {
+                self.reposted += 1;
+                roster.repost(&mut words[j], j, ledger, i, false);
+                Some(Discharge::Retain)
+            }
+        }
+    }
+
+    /// An exhausted column contributes exact individual credits.
+    /// Their representation follows the chosen linked layout.
+    pub(in super::super) fn deposit(&mut self, row: &mut Credit, weight: u64) -> Option<()> {
+        match &mut self.roster {
+            Some(roster) => roster.deposit(row, weight),
+            None => row.add(weight),
+        }
+    }
+
+    pub(in super::super) fn enter(
         &mut self,
         i: usize,
         ledger: &mut [Credit],
         columns: Shore<'_>,
         words: &mut [u32],
+        global: &Credit,
         space: &Space<'_>,
     ) -> Option<Credit> {
         if let Some(roster) = &mut self.roster {
-            return roster.start(i, ledger, columns, words, space);
+            return roster.start(i, ledger, columns, words, global, space);
         }
         let row = &mut ledger[i];
+        row.merge(global)?;
         let mut work = 0usize;
         self.schedule.start(i, |j| {
             work += 1;
@@ -259,7 +373,7 @@ impl Parking {
         Some(row.clone())
     }
 
-    pub(super) fn before(
+    pub(in super::super) fn before(
         &mut self,
         stop: Option<Position>,
         words: &[u32],
@@ -272,28 +386,50 @@ impl Parking {
         }
     }
 
-    pub(super) fn settled(&mut self, yes: bool) {
+    pub(in super::super) fn settled(&mut self, yes: bool) {
         self.resumed += 1;
         self.negative += u64::from(!yes);
     }
 
-    pub(super) fn superseded(&mut self, words: &[u32], ledger: &[Credit]) -> Option<usize> {
+    pub(in super::super) fn superseded(
+        &mut self,
+        words: &[u32],
+        ledger: &[Credit],
+    ) -> Option<usize> {
         let column = self.before(None, words, ledger)?;
         self.skipped += 1;
         Some(column)
     }
 
-    pub(super) fn finish(&self) -> Option<()> {
-        (self.roster.as_ref().is_none_or(Roster::empty)
+    pub(in super::super) fn finish(&self) -> Option<()> {
+        (self.roster.as_ref().is_none_or(Due::empty)
             && self.schedule.pending == 0
             && self.schedule.ready.is_empty()
-            && self.parked == self.resumed + self.skipped)
+            && self.second == self.reposted + self.ratified + self.corrections
+            && self.corrected() == self.corrections
+            && self.parked + self.reposted == self.resumed + self.skipped)
             .then_some(())
     }
 
-    pub(super) fn record(&self, out: &mut String, plan: Plan) {
+    pub(in super::super) fn record(&self, out: &mut String, plan: Plan) {
         if plan != Plan::Park {
-            Roster::record(self.roster.as_ref(), out, plan == Plan::Wide);
+            Due::record(self.roster.as_ref(), out, plan);
+        }
+        if plan == Plan::Twin {
+            // A held row already failed the immutable first-edge
+            // test. Every refresh looks up that label. A miss also
+            // checks the source ID for a direct reverse proof.
+            write!(
+                out,
+                r#","twin_second":{},"twin_checks":{},"twin_cached":{},"twin_refreshed":{},"twin_probes":{}"#,
+                self.second,
+                self.checks,self.cached,
+                self.refreshed,
+                2 * self.refreshed - self.labels
+            )
+            .unwrap();
+            write!(out,r#","twin_reposted":{},"twin_ratified":{},"twin_corrections":{},"twin_corrected":{}"#,
+                self.reposted,self.ratified,self.corrections,self.corrected()).unwrap();
         }
         write!(
             out,
@@ -312,7 +448,7 @@ mod tests {
 
     #[test]
     fn a_large_factor_position_can_have_a_short_deadline_ordinal() {
-        use super::super::{TermId, UNBOUND, ledger::arrange};
+        use super::super::{TermId, UNBOUND, arrange};
         let m = 70000;
         let mut first = vec![UNBOUND; m];
         first[m - 1] = TermId(1);
@@ -332,15 +468,61 @@ mod tests {
             Coverage::Open
         ));
         park.resume(2, &mut next, &ledger[2]);
-        park.reconsider(&Order::new(&ledger, opened), m - 2, |i| {
+        park.reconsider(&Order::new(&ledger, opened), m - 2, true, |i| {
             assert_eq!(i, m - 1);
             false
         });
         assert!(matches!(
             park.settle((1, 2), 2, true, &mut next, &mut ledger),
-            Coverage::Parked
+            Coverage::Parked(1)
         ));
         assert_eq!(ledger[m - 1].link_due(0), 3);
+        assert_eq!(space.peak(), 0);
+    }
+
+    #[test]
+    fn reopen_in_factor_order_even_when_the_first_two_misses_have_late_positions() {
+        use super::super::{TermId, UNBOUND, arrange};
+        let m = 70000;
+        let mut first = vec![UNBOUND; m];
+        first[m - 5..].fill(TermId(1));
+        let mut ledger = vec![Credit::default(); m];
+        let opened = arrange(&mut ledger, &first, || {});
+        assert_eq!(opened, 5);
+        let mut space = Space::new(None, 0, None).unwrap();
+        let mut park = Parking::default();
+        let mut words = vec![0; 5];
+        park.prepare_for(opened, 5, Plan::Twin, &mut space);
+        park.resume(2, &mut words[2], &ledger[2]);
+        assert!(park.skip_first(0));
+        assert!(park.skip_first(3));
+        assert!(!park.skip_first(4));
+        words[2] = 5;
+        assert!(matches!(
+            park.settle((1, 2), 4, true, &mut words[2], &mut ledger),
+            Coverage::Parked(2)
+        ));
+        let keys = [TermId(2); 5];
+        let rank = crate::id_hash::IdMap::default();
+        let columns = Shore::new(&keys, &[2; 5], &rank);
+        for i in [m - 4, m - 1] {
+            let mut global = Credit::default();
+            global.add(2).unwrap();
+            let prior = park
+                .enter(i, &mut ledger, columns, &mut words, &global, &space)
+                .unwrap();
+            assert_eq!((prior.pairs(), prior.mass()), (0, 0));
+            assert_eq!(park.before(None, &words, &ledger), Some(2));
+            park.settled(true);
+            let moved = park
+                .discharge(2, &mut words, &mut ledger, |future| {
+                    assert_eq!(future, m - 1);
+                    Some(Review::Unchanged)
+                })
+                .unwrap();
+            assert_eq!(matches!(moved, Discharge::Retain), i == m - 4);
+        }
+        assert!(park.finish().is_some());
         assert_eq!(space.peak(), 0);
     }
 

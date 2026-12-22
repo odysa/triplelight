@@ -4,7 +4,7 @@
 use super::{
     Meter, Product, Searches, Space,
     exceptions::{Active, Value},
-    parking::Coverage,
+    ledger::{Coverage, Discharge},
 };
 use std::fmt::Write;
 
@@ -24,6 +24,11 @@ impl Totals {
     fn column(&mut self, prepaid: u64) {
         self.columns += 1;
         self.future += prepaid;
+    }
+
+    /// Confirm a previously suspended positive obligation.
+    fn ratify(&mut self) {
+        self.future += 1;
     }
 
     fn row(&mut self, prior: &Credit, count: u64) {
@@ -106,7 +111,9 @@ impl Product<'_> {
             if k < from || !self.trial.window.opened(k, s, self.reverse, walks, space) {
                 continue;
             }
-            ledger[k].add(self.columns.weight(j))?;
+            self.trial
+                .suffix
+                .deposit(&mut ledger[k], self.columns.weight(j))?;
             prepaid += 1;
         }
         self.trial.history.close(j);
@@ -144,15 +151,39 @@ impl Product<'_> {
         })
     }
 
+    /// Only this layer decides when an unlinked column's tape
+    /// can be released and who now owns any remaining credit.
+    fn finish_deadline(
+        &mut self,
+        walks: &mut Searches<'_>,
+        j: usize,
+        ledger: &mut [Credit],
+        advanced: Option<bool>,
+        space: &Space<'_>,
+    ) -> Option<()> {
+        match self.discharge(walks, j, ledger, advanced)? {
+            Discharge::Retain => return Some(()),
+            Discharge::Prepay => self.trial.retired.ratify(),
+            Discharge::Release => {}
+        }
+        walks.release_column(
+            !self.reverse,
+            self.columns.key(j),
+            true,
+            &mut self.trial.reclamation,
+            space,
+        )
+    }
+
     /// If a suspended key never needs a visit because its row has
     /// exhausted, the exact answer still replaces every earlier credit.
-    /// Release the remaining due tapes without advancing any cursor.
+    /// A later obligation keeps its tape. No cursor advances here.
     fn replace_row(
         &mut self,
         walks: &mut Searches<'_>,
         i: usize,
         prior: &Credit,
-        ledger: &[Credit],
+        ledger: &mut [Credit],
         space: &Space<'_>,
     ) -> Option<u64> {
         if self.plan.parking() {
@@ -162,13 +193,7 @@ impl Product<'_> {
                 if skipped.is_multiple_of(4096) {
                     space.check();
                 }
-                walks.release_column(
-                    !self.reverse,
-                    self.columns.key(j),
-                    true,
-                    &mut self.trial.reclamation,
-                    space,
-                )?;
+                self.finish_deadline(walks, j, ledger, None, space)?;
             }
         }
         self.close_row(walks, i, prior, space)
@@ -217,23 +242,22 @@ impl Product<'_> {
                 let mut extra = 0u64;
                 if self.plan.parking() {
                     while let Some(j) = self.trial.suffix.before(at, &ledger) {
+                        let prior_events =
+                            (self.plan == super::Plan::Twin).then(|| meter.contact_work()[0]);
                         let answer = self.visit(walks, i, j, calls, meter, space)?;
                         let (a, b) = self.pair(i, j);
                         let (f, r) = walks.exhausted(a, b);
-                        let row = if self.reverse { r } else { f };
+                        let (row, column) = if self.reverse { (r, f) } else { (f, r) };
                         self.trial.suffix.settled(answer != 0);
                         if answer == 0 {
                             self.trial.retired.negative();
                         }
-                        walks.release_column(
-                            !self.reverse,
-                            columns.key(j),
-                            true,
-                            &mut self.trial.reclamation,
-                            space,
-                        )?;
+                        let advanced = prior_events
+                            .filter(|&before| meter.contact_work()[0] > before)
+                            .map(|_| column);
+                        self.finish_deadline(walks, j, &mut ledger, advanced, space)?;
                         if row {
-                            let exact = self.replace_row(walks, i, &prior, &ledger, space)?;
+                            let exact = self.replace_row(walks, i, &prior, &mut ledger, space)?;
                             return Some((Value::Row(exact), false));
                         }
                         extra = extra.checked_add(answer)?;
@@ -264,16 +288,27 @@ impl Product<'_> {
                     self.trial.retired.negative();
                 }
                 let coverage = if !column && self.plan.suffix() {
-                    self.saturated(walks, i + 1, (group, j), &mut ledger, space)?
+                    self.saturated(
+                        walks,
+                        i + 1,
+                        (group, j),
+                        &mut ledger,
+                        meter.contact_work()[0] > before,
+                        space,
+                    )?
                 } else {
                     Coverage::Open
                 };
-                let parked = coverage == Coverage::Parked;
+                let debts = match coverage {
+                    Coverage::Parked(count) => count,
+                    _ => 0,
+                };
+                let parked = debts != 0;
                 let saturated = coverage == Coverage::Complete;
                 let closed = column || parked || saturated;
                 if closed {
                     if !column && self.plan.grouped_suffix() {
-                        let due = self.trial.suffix.prepay(columns.weight(j), parked)?;
+                        let due = self.trial.suffix.prepay(columns.weight(j), debts)?;
                         self.trial.retired.column(due);
                     } else {
                         self.close_column(walks, i + 1, j, &mut ledger, space)?;
@@ -289,7 +324,7 @@ impl Product<'_> {
                     }
                 }
                 let value = if row {
-                    Value::Row(self.replace_row(walks, i, &prior, &ledger, space)?)
+                    Value::Row(self.replace_row(walks, i, &prior, &mut ledger, space)?)
                 } else {
                     Value::Cell(extra.checked_add(answer)?)
                 };
