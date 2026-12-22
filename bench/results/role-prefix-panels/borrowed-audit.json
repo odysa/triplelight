@@ -1,0 +1,442 @@
+{
+  "attempts": 2208,
+  "complete": true,
+  "control": "973cb44a69d03efcf5f754e8e216c7eca057ed6d",
+  "forecast": "eb9bebfbf4bab9e037943a1355f2698d6fb6a8a9",
+  "groups": {
+    "extras": {
+      "capacity_lower": 885,
+      "capacity_saved": 109504,
+      "fallback": 16,
+      "idle": 48,
+      "n": 960,
+      "occupied_lower": 896,
+      "occupied_saved": 109592,
+      "probe_changes": 0,
+      "reads": 108,
+      "selection_lower": 780,
+      "selection_saved": 108144,
+      "skipped": 24
+    },
+    "extras/1": {
+      "capacity_lower": 528,
+      "capacity_saved": 6336,
+      "fallback": 0,
+      "idle": 48,
+      "n": 576,
+      "occupied_lower": 528,
+      "occupied_saved": 6336,
+      "probe_changes": 0,
+      "reads": 0,
+      "selection_lower": 528,
+      "selection_saved": 6336,
+      "skipped": 0
+    },
+    "extras/128": {
+      "capacity_lower": 192,
+      "capacity_saved": 99840,
+      "fallback": 0,
+      "idle": 0,
+      "n": 192,
+      "occupied_lower": 192,
+      "occupied_saved": 99840,
+      "probe_changes": 0,
+      "reads": 0,
+      "selection_lower": 96,
+      "selection_saved": 99072,
+      "skipped": 0
+    },
+    "extras/131": {
+      "capacity_lower": 0,
+      "capacity_saved": 0,
+      "fallback": 16,
+      "idle": 0,
+      "n": 16,
+      "occupied_lower": 0,
+      "occupied_saved": 0,
+      "probe_changes": 0,
+      "reads": 16,
+      "selection_lower": 0,
+      "selection_saved": 0,
+      "skipped": 0
+    },
+    "extras/2": {
+      "capacity_lower": 96,
+      "capacity_saved": 1536,
+      "fallback": 0,
+      "idle": 0,
+      "n": 96,
+      "occupied_lower": 96,
+      "occupied_saved": 1536,
+      "probe_changes": 0,
+      "reads": 36,
+      "selection_lower": 96,
+      "selection_saved": 1536,
+      "skipped": 8
+    },
+    "extras/3": {
+      "capacity_lower": 35,
+      "capacity_saved": 880,
+      "fallback": 0,
+      "idle": 0,
+      "n": 40,
+      "occupied_lower": 40,
+      "occupied_saved": 920,
+      "probe_changes": 0,
+      "reads": 40,
+      "selection_lower": 30,
+      "selection_saved": 560,
+      "skipped": 8
+    },
+    "extras/4": {
+      "capacity_lower": 34,
+      "capacity_saved": 912,
+      "fallback": 0,
+      "idle": 0,
+      "n": 40,
+      "occupied_lower": 40,
+      "occupied_saved": 960,
+      "probe_changes": 0,
+      "reads": 16,
+      "selection_lower": 30,
+      "selection_saved": 640,
+      "skipped": 8
+    },
+    "extras/Forward": {
+      "capacity_lower": 221,
+      "capacity_saved": 1808,
+      "fallback": 4,
+      "idle": 12,
+      "n": 240,
+      "occupied_lower": 224,
+      "occupied_saved": 1832,
+      "probe_changes": 0,
+      "reads": 30,
+      "selection_lower": 166,
+      "selection_saved": 1328,
+      "skipped": 8
+    },
+    "extras/Meeting": {
+      "capacity_lower": 224,
+      "capacity_saved": 52984,
+      "fallback": 4,
+      "idle": 12,
+      "n": 240,
+      "occupied_lower": 224,
+      "occupied_saved": 52984,
+      "probe_changes": 0,
+      "reads": 30,
+      "selection_lower": 224,
+      "selection_saved": 52744,
+      "skipped": 6
+    },
+    "extras/Paired": {
+      "capacity_lower": 224,
+      "capacity_saved": 52984,
+      "fallback": 4,
+      "idle": 12,
+      "n": 240,
+      "occupied_lower": 224,
+      "occupied_saved": 52984,
+      "probe_changes": 0,
+      "reads": 30,
+      "selection_lower": 224,
+      "selection_saved": 52744,
+      "skipped": 6
+    },
+    "extras/Reverse": {
+      "capacity_lower": 216,
+      "capacity_saved": 1728,
+      "fallback": 4,
+      "idle": 12,
+      "n": 240,
+      "occupied_lower": 224,
+      "occupied_saved": 1792,
+      "probe_changes": 0,
+      "reads": 18,
+      "selection_lower": 166,
+      "selection_saved": 1328,
+      "skipped": 4
+    },
+    "panels": {
+      "capacity_lower": 1132,
+      "capacity_saved": 50400,
+      "fallback": 0,
+      "idle": 0,
+      "n": 1248,
+      "occupied_lower": 1248,
+      "occupied_saved": 51328,
+      "probe_changes": 48,
+      "reads": 450,
+      "selection_lower": 272,
+      "selection_saved": 31616,
+      "skipped": 112
+    },
+    "panels/16": {
+      "capacity_lower": 1132,
+      "capacity_saved": 50400,
+      "fallback": 0,
+      "idle": 0,
+      "n": 1248,
+      "occupied_lower": 1248,
+      "occupied_saved": 51328,
+      "probe_changes": 48,
+      "reads": 450,
+      "selection_lower": 272,
+      "selection_saved": 31616,
+      "skipped": 112
+    },
+    "panels/Forward": {
+      "capacity_lower": 220,
+      "capacity_saved": 1760,
+      "fallback": 0,
+      "idle": 0,
+      "n": 312,
+      "occupied_lower": 312,
+      "occupied_saved": 2496,
+      "probe_changes": 0,
+      "reads": 90,
+      "selection_lower": 0,
+      "selection_saved": 0,
+      "skipped": 22
+    },
+    "panels/Meeting": {
+      "capacity_lower": 312,
+      "capacity_saved": 23808,
+      "fallback": 0,
+      "idle": 0,
+      "n": 312,
+      "occupied_lower": 312,
+      "occupied_saved": 23808,
+      "probe_changes": 48,
+      "reads": 144,
+      "selection_lower": 136,
+      "selection_saved": 16480,
+      "skipped": 34
+    },
+    "panels/Paired": {
+      "capacity_lower": 312,
+      "capacity_saved": 22528,
+      "fallback": 0,
+      "idle": 0,
+      "n": 312,
+      "occupied_lower": 312,
+      "occupied_saved": 22528,
+      "probe_changes": 0,
+      "reads": 144,
+      "selection_lower": 136,
+      "selection_saved": 15136,
+      "skipped": 34
+    },
+    "panels/Reverse": {
+      "capacity_lower": 288,
+      "capacity_saved": 2304,
+      "fallback": 0,
+      "idle": 0,
+      "n": 312,
+      "occupied_lower": 312,
+      "occupied_saved": 2496,
+      "probe_changes": 0,
+      "reads": 72,
+      "selection_lower": 0,
+      "selection_saved": 0,
+      "skipped": 22
+    }
+  },
+  "probe_changes": {
+    "plus/joint-citations/18": [
+      130080,
+      132083
+    ],
+    "plus/joint-citations/19": [
+      131079,
+      127503
+    ],
+    "plus/joint-citations/20": [
+      130407,
+      127220
+    ],
+    "plus/joint-citations/21": [
+      129259,
+      129889
+    ],
+    "plus/joint-citations/22": [
+      126255,
+      130852
+    ],
+    "plus/joint-citations/23": [
+      130336,
+      128200
+    ],
+    "plus/joint-skew/18": [
+      60476,
+      62811
+    ],
+    "plus/joint-skew/19": [
+      62775,
+      62948
+    ],
+    "plus/joint-skew/20": [
+      61694,
+      62442
+    ],
+    "plus/joint-skew/21": [
+      61879,
+      62887
+    ],
+    "plus/joint-skew/22": [
+      63416,
+      61935
+    ],
+    "plus/joint-skew/23": [
+      63805,
+      64307
+    ],
+    "plus/role-citations/18": [
+      130506,
+      129520
+    ],
+    "plus/role-citations/19": [
+      129874,
+      128970
+    ],
+    "plus/role-citations/20": [
+      124884,
+      126314
+    ],
+    "plus/role-citations/21": [
+      132230,
+      127915
+    ],
+    "plus/role-citations/22": [
+      130545,
+      131575
+    ],
+    "plus/role-citations/23": [
+      131660,
+      127228
+    ],
+    "plus/role-skew/18": [
+      62428,
+      65107
+    ],
+    "plus/role-skew/19": [
+      63447,
+      64081
+    ],
+    "plus/role-skew/20": [
+      64399,
+      63588
+    ],
+    "plus/role-skew/21": [
+      63520,
+      62830
+    ],
+    "plus/role-skew/22": [
+      63678,
+      64213
+    ],
+    "plus/role-skew/23": [
+      63504,
+      61327
+    ],
+    "star/joint-citations/18": [
+      130732,
+      133931
+    ],
+    "star/joint-citations/19": [
+      128629,
+      125995
+    ],
+    "star/joint-citations/20": [
+      134108,
+      130755
+    ],
+    "star/joint-citations/21": [
+      129909,
+      133886
+    ],
+    "star/joint-citations/22": [
+      129708,
+      131001
+    ],
+    "star/joint-citations/23": [
+      128214,
+      135076
+    ],
+    "star/joint-skew/18": [
+      64701,
+      62548
+    ],
+    "star/joint-skew/19": [
+      61905,
+      64915
+    ],
+    "star/joint-skew/20": [
+      63410,
+      63752
+    ],
+    "star/joint-skew/21": [
+      60039,
+      63539
+    ],
+    "star/joint-skew/22": [
+      62950,
+      62922
+    ],
+    "star/joint-skew/23": [
+      62257,
+      64308
+    ],
+    "star/role-citations/18": [
+      129739,
+      127930
+    ],
+    "star/role-citations/19": [
+      128015,
+      129708
+    ],
+    "star/role-citations/20": [
+      127191,
+      130885
+    ],
+    "star/role-citations/21": [
+      132250,
+      129776
+    ],
+    "star/role-citations/22": [
+      132838,
+      133509
+    ],
+    "star/role-citations/23": [
+      129543,
+      131752
+    ],
+    "star/role-skew/18": [
+      61261,
+      61832
+    ],
+    "star/role-skew/19": [
+      63293,
+      62893
+    ],
+    "star/role-skew/20": [
+      63285,
+      62820
+    ],
+    "star/role-skew/21": [
+      62734,
+      62337
+    ],
+    "star/role-skew/22": [
+      64862,
+      65608
+    ],
+    "star/role-skew/23": [
+      62734,
+      62928
+    ]
+  },
+  "register": "5d10c5591dbe5cbfaa2157643c04a623e057aab7",
+  "source": "c4facd55db5d9224d4b84c502e6739bdecdc8cbf"
+}

@@ -1,0 +1,18 @@
+{
+  "paired": 96,
+  "raw": {},
+  "specialized": "b79dd6f2085850881712844a548ad4f6fc411b1e0eb89b3406829245e5b89f42",
+  "stored": "f52c1a3c315edfc413fe80c022069525f6601af12ac8c956179b612194f10e4e",
+  "totals": {
+    "borrowed": {
+      "mass": 520896,
+      "n": 48,
+      "records": 34368
+    },
+    "implicit": {
+      "mass": 520896,
+      "n": 48,
+      "records": 34368
+    }
+  }
+}
