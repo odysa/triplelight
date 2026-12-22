@@ -1,0 +1,78 @@
+{
+  "direct_registration": "348243dee5081d8704251a0f13b029e0140748905dfb615ca3a2bc3b8e579c89",
+  "domain": {
+    "objects": 305877616,
+    "predicates": 8604,
+    "shared": 33580954,
+    "subjects": 92498623,
+    "triples": 1253567798
+  },
+  "format": "wd-squared-frequency-v1",
+  "graph": {
+    "dataset": "10.5281/zenodo.13741626",
+    "expected_subjects": 92498623,
+    "expected_triples": 1253567798,
+    "graph_variant": "derived-55-v1",
+    "hdt_md5": "c52900d339bd9fe7a9ee6130577ccd9b",
+    "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "index_sha256": "7379f2c2fc052512364c0bc48e45b1dbf40dd438cec478e4dcc84b10608c24ce",
+    "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+  },
+  "input_sha256": "72b7cd2dcd45c1f2786c29d5c1a5c9f1f133cae34528a4c4ca0caccbd39fc43d",
+  "jdk": "openjdk version \"21.0.1\" 2023-10-17",
+  "later": [
+    "multiple_bgps/25",
+    "multiple_bgps/460"
+  ],
+  "limits": {
+    "active_processors": 1,
+    "array_mib": 512,
+    "heap_mib": 768,
+    "power": 25,
+    "probes": 2147483648,
+    "seconds": 2100,
+    "width": 1048576,
+    "work": 268435456
+  },
+  "primary": [
+    "multiple_bgps/139",
+    "multiple_bgps/604"
+  ],
+  "scan_sha256": "2eb9226453493cad1f00df23d3c5ba27b3b7e4da2a069550426ebe4908ddd9e5",
+  "signatures": {
+    "multiple_bgps/139": {
+      "query_sha256": "61b71840b50b9394a31528da85d07b92227f2c160900f1bbc3147a5376a2146e",
+      "shape_sha256": "181c3b67550b3bb9862272399f2b44c5b4824bc8ecedb465fb82e02611467e71"
+    },
+    "multiple_bgps/25": {
+      "query_sha256": "8c88cbfc9dc20f9d3142da890f73f0260563b70b2db309c6587d1467266093c4",
+      "shape_sha256": "98a53616a4bb2c15e0d068d9d1af205bbd6ec2efa4132611e5ac474f8e6912c3"
+    },
+    "multiple_bgps/460": {
+      "query_sha256": "d2f73babcaf2c751a1badc210af8d2b34e920c5ffbc74328f858dc77d186a955",
+      "shape_sha256": "a55d4a17cd3a4594695d8a6c9be823255ee05e8ac30c6d5901c31261617db3a3"
+    },
+    "multiple_bgps/604": {
+      "query_sha256": "b2c2ae3df2de54af25c2848fdee68f21f212817479d4350a57b9dd725de31775",
+      "shape_sha256": "d5c275700c7dba40f3ec082a3a44ba39752b6d8b36e28970ab18560f5b698a1e"
+    }
+  },
+  "sources": {
+    "HdtPairCounts.java": "62aedfa772fd1912b11508a73530e217c5170b241c9099f50b15c23c3a9a8c81",
+    "LoopProduct.java": "e03c600ecffdf187c5638849cd4248c9b071ce1de14ce0531f76a0de238f168f",
+    "PairPlan.java": "db3b88e81dabf7af60b1c1b367c691a2905c08f77d02f747df3bef34ac4782c4",
+    "PairTable.java": "60f77e88b1f119e2e59364f8c05eaddd916ca0e726dc3784a8662f292905f33d",
+    "PairTableCheck.java": "f0c6e02a24a6f4f47d24a5d64e8a738fbe83f2e3581588d0e1710e6ebeacf4b8",
+    "SharedValues.java": "1257e28b761bbf162cf07587e988d5594da5967220f57dc24b850ff997779287",
+    "StrictSpo.java": "bf65ee007d00c7e6d13f38ecb09b6472279b89b7031a9a5e770edf0a701af323",
+    "SupportedEdges.java": "435475791b5855f8d679ff66d471e7de706bd26380135df4b26f72f3fa7f17bb"
+  },
+  "table": [
+    "V 14336 29360128",
+    "C 896 1 count 896 896 0 79",
+    "C 897 1 slots 896 896 0 79",
+    "C 7 128 count 896 7 7 5",
+    "C 8 128 promotions 1023 8 7 8",
+    "E 9216"
+  ]
+}

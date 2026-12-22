@@ -1,0 +1,533 @@
+{
+  "fixtures": {
+    "capacity": {
+      "counts": [
+        {
+          "body_sha256": "1d7ce3fc5bb045420884228fca71be0a082ddf3d4333fe4841796ca54410fff7",
+          "index": 0,
+          "size": 8
+        },
+        {
+          "body_sha256": "8c3ac96f2dcb13e3780fdb1cf779f93ddb2eecabe96b66e1f6b13d44cc9d1753",
+          "index": 1,
+          "size": 896
+        },
+        {
+          "body_sha256": "033f35269408bc4ba4a5237945fba63148ff3aae488fdf88c7cf265dba9943d5",
+          "index": 2,
+          "size": 9
+        },
+        {
+          "body_sha256": "c0c2d719aaa8a129c6b5bed6a095721532929643aa1344a156eed469d0b1d1a7",
+          "index": 3,
+          "size": 6
+        }
+      ],
+      "expected": [
+        8,
+        896,
+        9,
+        6
+      ],
+      "graph_sha256": "b7a6caeb8b8b04d7560c4316166bd3470de0ec24c3a9ccb46b5fda03ef77486d",
+      "stream": [
+        "H 77 6 7 41 5 10 32 8568",
+        "R 0 77",
+        "D 3 2 2 2 5 5 4 5 3 3 0 2 2 4 8",
+        "S -1 3 1 32 28 32 28 896",
+        "T -1 count 896 896 0 3576 100 1 896 896",
+        "R 1 77",
+        "A 0 3 3 3 3 2 2 5 2 3 9",
+        "A 1 3 2 2 2 2 2 5 2 3 6",
+        "R 2 77",
+        "S 0 3 1 32 28 32 28 896",
+        "T 0 count 456 456 0 653 6 1 456 456",
+        "R 3 77",
+        "S 1 3 1 32 28 32 28 896",
+        "T 1 count 440 440 0 568 11 1 440 440",
+        "E 4"
+      ]
+    },
+    "empty": {
+      "counts": [
+        {
+          "body_sha256": "2332fc919eb813e8106a2d90b42436132cbb3ae9eb5c1e59e397dac1ce57bf88",
+          "index": 0,
+          "size": 0
+        },
+        {
+          "body_sha256": "2332fc919eb813e8106a2d90b42436132cbb3ae9eb5c1e59e397dac1ce57bf88",
+          "index": 1,
+          "size": 0
+        },
+        {
+          "body_sha256": "2332fc919eb813e8106a2d90b42436132cbb3ae9eb5c1e59e397dac1ce57bf88",
+          "index": 2,
+          "size": 0
+        },
+        {
+          "body_sha256": "2332fc919eb813e8106a2d90b42436132cbb3ae9eb5c1e59e397dac1ce57bf88",
+          "index": 3,
+          "size": 0
+        }
+      ],
+      "expected": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "graph_sha256": "15337682dea57208916cfdf352bfa2ccfdd56a14b9894558056a34f609d58366",
+      "stream": [
+        "H 1 1 1 1 0 10 8 8376",
+        "R 0 1",
+        "D 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+        "S -1 0 0 0 0 0 0 0",
+        "T -1 count 0 0 0 0 0 0 0 0",
+        "R 1 1",
+        "A 0 0 0 0 0 0 0 0 0 0 0",
+        "A 1 0 0 0 0 0 0 0 0 0 0",
+        "R 2 1",
+        "S 0 0 0 0 0 0 0 0",
+        "T 0 count 0 0 0 0 0 0 0 0",
+        "R 3 1",
+        "S 1 0 0 0 0 0 0 0",
+        "T 1 count 0 0 0 0 0 0 0 0",
+        "E 4"
+      ]
+    },
+    "excess": {
+      "counts": [
+        {
+          "body_sha256": "1d7ce3fc5bb045420884228fca71be0a082ddf3d4333fe4841796ca54410fff7",
+          "index": 0,
+          "size": 8
+        },
+        {
+          "body_sha256": "ed5902b42e0be5465be76e5cacb9e596f5b6bd3315f25fe3df556d2b8b7fe776",
+          "index": 1,
+          "size": 2304
+        },
+        {
+          "body_sha256": "033f35269408bc4ba4a5237945fba63148ff3aae488fdf88c7cf265dba9943d5",
+          "index": 2,
+          "size": 9
+        },
+        {
+          "body_sha256": "c0c2d719aaa8a129c6b5bed6a095721532929643aa1344a156eed469d0b1d1a7",
+          "index": 3,
+          "size": 6
+        }
+      ],
+      "expected": [
+        8,
+        2304,
+        9,
+        6
+      ],
+      "graph_sha256": "baf7dc113deffa8519952b732cfe1de0cd7151032e24dead4206b0aa74f88947",
+      "stream": [
+        "H 113 6 7 57 5 10 48 8696",
+        "R 0 113",
+        "D 3 2 2 2 5 5 4 5 3 3 0 2 2 4 8",
+        "S -1 3 1 48 48 48 48 2304",
+        "T -1 slots 896 896 0 3703 107 0 0 -",
+        "R 1 113",
+        "A 0 3 3 3 3 2 2 5 2 3 9",
+        "A 1 3 2 2 2 2 2 5 2 3 6",
+        "R 2 113",
+        "S 0 3 1 48 48 48 48 2304",
+        "T 0 slots 896 896 0 5823 196 0 0 -",
+        "R 3 113",
+        "S 1 3 1 48 48 48 48 2304",
+        "T 1 slots 896 896 0 4721 229 0 0 -",
+        "E 4"
+      ]
+    },
+    "irrelevant": {
+      "counts": [
+        {
+          "body_sha256": "1d7ce3fc5bb045420884228fca71be0a082ddf3d4333fe4841796ca54410fff7",
+          "index": 0,
+          "size": 8
+        },
+        {
+          "body_sha256": "2332fc919eb813e8106a2d90b42436132cbb3ae9eb5c1e59e397dac1ce57bf88",
+          "index": 1,
+          "size": 0
+        },
+        {
+          "body_sha256": "033f35269408bc4ba4a5237945fba63148ff3aae488fdf88c7cf265dba9943d5",
+          "index": 2,
+          "size": 9
+        },
+        {
+          "body_sha256": "c0c2d719aaa8a129c6b5bed6a095721532929643aa1344a156eed469d0b1d1a7",
+          "index": 3,
+          "size": 6
+        }
+      ],
+      "expected": [
+        8,
+        0,
+        9,
+        6
+      ],
+      "graph_sha256": "247c1a6e33fadcf8e272b6cfc45e0dd269541602272b4fce4bcc472e60725806",
+      "stream": [
+        "H 29 6 6 21 5 10 8 8376",
+        "R 0 29",
+        "D 3 2 2 2 5 5 4 5 3 3 0 2 2 4 8",
+        "S -1 3 0 12 0 12 0 0",
+        "T -1 count 0 0 0 0 0 0 0 0",
+        "R 1 29",
+        "A 0 3 3 3 3 2 2 5 2 3 9",
+        "A 1 3 2 2 2 2 2 5 2 3 6",
+        "R 2 29",
+        "S 0 3 0 12 0 12 0 0",
+        "T 0 count 0 0 0 0 0 0 0 0",
+        "R 3 29",
+        "S 1 3 0 12 0 12 0 0",
+        "T 1 count 0 0 0 0 0 0 0 0",
+        "E 4"
+      ]
+    },
+    "promotion": {
+      "counts": [
+        {
+          "body_sha256": "1d7ce3fc5bb045420884228fca71be0a082ddf3d4333fe4841796ca54410fff7",
+          "index": 0,
+          "size": 8
+        },
+        {
+          "body_sha256": "3fe1a05ac821d12f37ab3618aee329ccb8761f48dd9a965c9575650a1170312b",
+          "index": 1,
+          "size": 16641
+        },
+        {
+          "body_sha256": "e9a113afdc01273d8afda653d65a8ef3cb4b9a31c43c1e2d4f1c24d59fb918b9",
+          "index": 2,
+          "size": 393
+        },
+        {
+          "body_sha256": "c0c2d719aaa8a129c6b5bed6a095721532929643aa1344a156eed469d0b1d1a7",
+          "index": 3,
+          "size": 6
+        }
+      ],
+      "expected": [
+        8,
+        16641,
+        393,
+        6
+      ],
+      "graph_sha256": "e96f99454c1d1b2ee00dc5481b1229f1e6fd73ea7d812b42dd2c706371418879",
+      "stream": [
+        "H 403 134 7 10 5 10 8 8376",
+        "R 0 403",
+        "D 131 2 2 2 5 5 4 5 3 3 0 2 2 4 8",
+        "S -1 131 129 129 129 1 1 129",
+        "T -1 count 129 1 1 131 1 129 0 16641",
+        "R 1 403",
+        "A 0 131 131 131 131 2 2 5 2 3 393",
+        "A 1 131 2 2 2 2 2 5 2 3 6",
+        "R 2 403",
+        "S 0 131 129 129 129 1 1 129",
+        "T 0 count 129 1 1 131 1 129 0 16641",
+        "R 3 403",
+        "S 1 131 129 129 129 1 1 129",
+        "T 1 count 0 0 0 0 0 0 0 0",
+        "E 4"
+      ]
+    },
+    "promotions": {
+      "counts": [
+        {
+          "body_sha256": "1d7ce3fc5bb045420884228fca71be0a082ddf3d4333fe4841796ca54410fff7",
+          "index": 0,
+          "size": 8
+        },
+        {
+          "body_sha256": "9ca912dd10acd49cf35d17d54dc47dc7351fed52186ee0c8fcf400c0b6f8c856",
+          "index": 1,
+          "size": 147456
+        },
+        {
+          "body_sha256": "7df10b4fc5dbd03acf466ae229117415a6e4f7790d73126a9b714e0c67faf84c",
+          "index": 2,
+          "size": 390
+        },
+        {
+          "body_sha256": "c0c2d719aaa8a129c6b5bed6a095721532929643aa1344a156eed469d0b1d1a7",
+          "index": 3,
+          "size": 6
+        }
+      ],
+      "expected": [
+        8,
+        147456,
+        390,
+        6
+      ],
+      "graph_sha256": "11ef9078f39bb5fbc5d892022c7f3d01ad7add12809bba9e5982b8cb3e68d657",
+      "stream": [
+        "H 912 133 7 12 5 10 8 8376",
+        "R 0 912",
+        "D 130 2 2 2 5 5 4 5 3 3 0 2 2 4 8",
+        "S -1 130 128 384 384 3 3 1152",
+        "T -1 promotions 1150 9 7 1164 3 0 0 -",
+        "R 1 912",
+        "A 0 130 130 130 130 2 2 5 2 3 390",
+        "A 1 130 2 2 2 2 2 5 2 3 6",
+        "R 2 912",
+        "S 0 130 128 384 384 3 3 1152",
+        "T 0 count 384 3 3 387 1 128 0 49152",
+        "R 3 912",
+        "S 1 130 128 384 384 3 3 1152",
+        "T 1 count 768 6 6 778 3 128 0 98304",
+        "E 4"
+      ]
+    },
+    "role-alias": {
+      "counts": [
+        {
+          "body_sha256": "2332fc919eb813e8106a2d90b42436132cbb3ae9eb5c1e59e397dac1ce57bf88",
+          "index": 0,
+          "size": 0
+        },
+        {
+          "body_sha256": "2332fc919eb813e8106a2d90b42436132cbb3ae9eb5c1e59e397dac1ce57bf88",
+          "index": 1,
+          "size": 0
+        },
+        {
+          "body_sha256": "2332fc919eb813e8106a2d90b42436132cbb3ae9eb5c1e59e397dac1ce57bf88",
+          "index": 2,
+          "size": 0
+        },
+        {
+          "body_sha256": "2332fc919eb813e8106a2d90b42436132cbb3ae9eb5c1e59e397dac1ce57bf88",
+          "index": 3,
+          "size": 0
+        }
+      ],
+      "expected": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "graph_sha256": "b7aea4356acdc18f12fb9518a2adc49113e6b812cf3c39a35891ace04b28f521",
+      "stream": [
+        "H 32 4 5 4 0 10 8 8376",
+        "R 0 32",
+        "D 4 4 4 4 16 4 4 4 4 4 4 0 0 0 0",
+        "S -1 4 0 0 0 0 0 0",
+        "T -1 count 0 0 0 0 0 0 0 0",
+        "R 1 32",
+        "A 0 4 4 4 4 0 0 4 0 0 0",
+        "A 1 4 4 4 4 0 0 4 0 0 0",
+        "R 2 32",
+        "S 0 4 0 0 0 0 0 0",
+        "T 0 count 0 0 0 0 0 0 0 0",
+        "R 3 32",
+        "S 1 4 0 0 0 0 0 0",
+        "T 1 count 0 0 0 0 0 0 0 0",
+        "E 4"
+      ]
+    },
+    "slots": {
+      "counts": [
+        {
+          "body_sha256": "1d7ce3fc5bb045420884228fca71be0a082ddf3d4333fe4841796ca54410fff7",
+          "index": 0,
+          "size": 8
+        },
+        {
+          "body_sha256": "79c94595fcea42d1be01865c20af8049d7c3e5f02548ac9679639d6efae6db21",
+          "index": 1,
+          "size": 1024
+        },
+        {
+          "body_sha256": "033f35269408bc4ba4a5237945fba63148ff3aae488fdf88c7cf265dba9943d5",
+          "index": 2,
+          "size": 9
+        },
+        {
+          "body_sha256": "c0c2d719aaa8a129c6b5bed6a095721532929643aa1344a156eed469d0b1d1a7",
+          "index": 3,
+          "size": 6
+        }
+      ],
+      "expected": [
+        8,
+        1024,
+        9,
+        6
+      ],
+      "graph_sha256": "605d728412d9576c8d1d4c772e93740c506f04bff4912a2351b3a1242165a41b",
+      "stream": [
+        "H 81 6 7 41 5 10 32 8568",
+        "R 0 81",
+        "D 3 2 2 2 5 5 4 5 3 3 0 2 2 4 8",
+        "S -1 3 1 32 32 32 32 1024",
+        "T -1 slots 896 896 0 3450 55 0 0 -",
+        "R 1 81",
+        "A 0 3 3 3 3 2 2 5 2 3 9",
+        "A 1 3 2 2 2 2 2 5 2 3 6",
+        "R 2 81",
+        "S 0 3 1 32 32 32 32 1024",
+        "T 0 count 512 512 0 778 9 1 512 512",
+        "R 3 81",
+        "S 1 3 1 32 32 32 32 1024",
+        "T 1 count 512 512 0 723 11 1 512 512",
+        "E 4"
+      ]
+    },
+    "typed": {
+      "counts": [
+        {
+          "body_sha256": "1d7ce3fc5bb045420884228fca71be0a082ddf3d4333fe4841796ca54410fff7",
+          "index": 0,
+          "size": 8
+        },
+        {
+          "body_sha256": "63d25b1d6cfbc320f6039763be56ec01e21c8f6c08cb1ed58b281210d09a6257",
+          "index": 1,
+          "size": 10
+        },
+        {
+          "body_sha256": "c0c2d719aaa8a129c6b5bed6a095721532929643aa1344a156eed469d0b1d1a7",
+          "index": 2,
+          "size": 6
+        },
+        {
+          "body_sha256": "c0c2d719aaa8a129c6b5bed6a095721532929643aa1344a156eed469d0b1d1a7",
+          "index": 3,
+          "size": 6
+        }
+      ],
+      "expected": [
+        8,
+        10,
+        6,
+        6
+      ],
+      "graph_sha256": "aab389bf05cacc234961d51f3c3111f122e4439dd680cdecd10852921c5e2bb3",
+      "stream": [
+        "H 26 5 7 13 5 10 8 8376",
+        "R 0 26",
+        "D 2 2 2 2 5 5 4 5 3 3 0 2 2 4 8",
+        "S -1 2 2 3 4 2 2 6",
+        "T -1 count 6 4 0 6 1 2 2 10",
+        "R 1 26",
+        "A 0 2 2 2 2 2 2 5 2 3 6",
+        "A 1 2 2 2 2 2 2 5 2 3 6",
+        "R 2 26",
+        "S 0 2 2 3 4 2 2 6",
+        "T 0 count 0 0 0 0 0 0 0 0",
+        "R 3 26",
+        "S 1 2 2 3 4 2 2 6",
+        "T 1 count 6 4 0 6 1 2 2 10",
+        "E 4"
+      ]
+    },
+    "width": {
+      "counts": [
+        {
+          "body_sha256": "1d7ce3fc5bb045420884228fca71be0a082ddf3d4333fe4841796ca54410fff7",
+          "index": 0,
+          "size": 8
+        },
+        {
+          "body_sha256": "033f35269408bc4ba4a5237945fba63148ff3aae488fdf88c7cf265dba9943d5",
+          "index": 1,
+          "size": 9
+        },
+        {
+          "body_sha256": "033f35269408bc4ba4a5237945fba63148ff3aae488fdf88c7cf265dba9943d5",
+          "index": 2,
+          "size": 9
+        },
+        {
+          "body_sha256": "c0c2d719aaa8a129c6b5bed6a095721532929643aa1344a156eed469d0b1d1a7",
+          "index": 3,
+          "size": 6
+        }
+      ],
+      "expected": [
+        8,
+        9,
+        9,
+        6
+      ],
+      "graph_sha256": "80b68faacf72aa8781c7f32db7b14395928bc6005501effbd355998c315d6e0c",
+      "stream": [
+        "H 27 6 7 18 5 10 8 8376",
+        "R 0 27",
+        "D 3 2 2 2 5 5 4 5 3 3 0 2 2 4 8",
+        "S -1 3 1 9 1 9 1 9",
+        "T -1 width 0 0 0 0 0 0 0 -",
+        "R 1 27",
+        "A 0 3 3 3 3 2 2 5 2 3 9",
+        "A 1 3 2 2 2 2 2 5 2 3 6",
+        "R 2 27",
+        "S 0 3 1 9 1 9 1 9",
+        "T 0 width 0 0 0 0 0 0 0 -",
+        "R 3 27",
+        "S 1 3 1 9 1 9 1 9",
+        "T 1 width 0 0 0 0 0 0 0 -",
+        "E 4"
+      ]
+    },
+    "work": {
+      "counts": [
+        {
+          "body_sha256": "1d7ce3fc5bb045420884228fca71be0a082ddf3d4333fe4841796ca54410fff7",
+          "index": 0,
+          "size": 8
+        },
+        {
+          "body_sha256": "033f35269408bc4ba4a5237945fba63148ff3aae488fdf88c7cf265dba9943d5",
+          "index": 2,
+          "size": 9
+        },
+        {
+          "body_sha256": "c0c2d719aaa8a129c6b5bed6a095721532929643aa1344a156eed469d0b1d1a7",
+          "index": 3,
+          "size": 6
+        }
+      ],
+      "expected": [
+        8,
+        268468225,
+        9,
+        6
+      ],
+      "graph_sha256": "9ab28003252392a6da9dbf3648c3cfea070c76d78a66955e2bb2b257db6451bf",
+      "stream": [
+        "H 32787 6 7 16394 5 10 16385 143488",
+        "R 0 32787",
+        "D 3 2 2 2 5 5 4 5 3 3 0 2 2 4 8",
+        "S -1 3 1 16385 16385 16385 16385 268468225",
+        "T -1 work 0 0 0 0 0 0 0 -",
+        "R 1 32787",
+        "A 0 3 3 3 3 2 2 5 2 3 9",
+        "A 1 3 2 2 2 2 2 5 2 3 6",
+        "R 2 32787",
+        "S 0 3 1 16385 16385 16385 16385 268468225",
+        "T 0 work 0 0 0 0 0 0 0 -",
+        "R 3 32787",
+        "S 1 3 1 16385 16385 16385 16385 268468225",
+        "T 1 work 0 0 0 0 0 0 0 -",
+        "E 4"
+      ]
+    }
+  },
+  "queries": [
+    "SELECT * WHERE { ?x0 <u:A> <u:B> . ?x1 <u:D> ?x1 . ?x1 <u:C> ?x2 . ?x0 <u:E> <u:F> . ?x0 <u:G> <u:H> }",
+    "SELECT * WHERE { ?x0 <u:A> <u:B> . ?x1 <u:A> <u:B> . ?x0 <u:P> ?x3 . ?x1 <u:P> ?x3 . ?x0 <u:Q> ?x4 . ?x1 <u:Q> ?x4 }",
+    "SELECT * WHERE { ?x0 <u:A> <u:B> . ?x1 <u:A> <u:B> . ?x2 <u:C> ?x1 }",
+    "SELECT * WHERE { ?x0 <u:A> <u:B> . ?x2 <u:C> ?x1 . ?x0 <u:E> <u:F> . ?x1 <u:G> <u:H> }"
+  ]
+}
