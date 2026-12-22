@@ -5,6 +5,7 @@ import unittest
 
 from lifetime import Reader, interval_pairs, options
 from placement import GOALS, gain, optimum
+from placement_check import audit
 from placement_search import Exposure, panel
 from test_lifetime import fixture, grouped
 
@@ -80,6 +81,7 @@ class Placement(unittest.TestCase):
             for cap in (1, 10000):
                 result = panel(axis, jobs, prior, cap=cap, ceiling=23, header=2, base=6)
                 self.assertLessEqual(result["evaluated"], cap)
+                audit(axis, jobs, result, header=2, ceiling=23, base=6)
                 self.assertEqual(any("pending" in r["nodes"] for r in result["tree"]), cap == 1)
                 for k in GOALS:
                     self.assertEqual(gain(result["incumbent"][k]), known[k])
@@ -99,6 +101,7 @@ class Placement(unittest.TestCase):
             prior = {(a,b): v for a,b,v in values["cells"][1]["outer"]}
             measured = panel(axis, jobs, prior, cap=10000, ceiling=16, header=2,
                              base=values["empty"][0])
+            audit(axis, jobs, measured, header=2, ceiling=16, base=values["empty"][0])
             self.assertEqual(gain(measured["incumbent"]["terminal"]), edge)
             expected = dict(terminal=terminal, prefix=prefix)
             brute = {}
