@@ -240,6 +240,17 @@ jobs:
       - uses: actions/checkout@v4
       - name: Rust toolchain
         run: rustup show active-toolchain || rustup toolchain install
+      - name: Check binary partition grammars and exact order exchanges
+        run: |
+          cd bench/vldb/unified/radical
+          bin="$RUNNER_TEMP/separable"
+          rust=(rustc --edition=2021 -Dwarnings -Copt-level=1 -Ccodegen-units=1 -Coverflow-checks=on)
+          "${rust[@]}" --test study/separable.rs -o "$bin-tests"
+          "$bin-tests" --test-threads=1
+          "${rust[@]}" study/separable.rs -o "$bin"
+          "$bin" | grep -x 262
+          python3 -B study/fixtures/separable_panel.py results/separable/check.jsonl
+          python3 -B study/fixtures/separable_followup.py results/separable/followup.jsonl
       - name: Check the single-axis construction and its independent wire ledger
         run: |
           cd bench/vldb/unified/radical
