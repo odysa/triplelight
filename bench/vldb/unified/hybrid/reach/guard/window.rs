@@ -4,7 +4,7 @@ use super::super::axis::Roster;
 use super::{Factor, Guard};
 use std::cmp::Ordering::{Equal, Greater, Less};
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, Eq, PartialEq)]
 pub struct Lookup {
     pub setup_comparisons: u64,
     pub setup_moves: u64,
@@ -33,7 +33,12 @@ impl Lookup {
     /// Return a new rank and the first still-possible lower bound for
     /// the next strictly larger literal. An exact interior comparison
     /// may locate a key that already has a certificate.
-    fn probe(&mut self, roster: Roster<'_>, live: u128, id: u64) -> (Option<usize>, usize) {
+    pub(super) fn probe(
+        &mut self,
+        roster: Roster<'_>,
+        live: u128,
+        id: u64,
+    ) -> (Option<usize>, usize) {
         let end = roster.len();
         if live == 0 {
             self.empty += 1;

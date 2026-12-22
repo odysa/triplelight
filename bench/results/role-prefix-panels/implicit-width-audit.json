@@ -1,0 +1,16 @@
+{
+  "answers": "883dc8ee26d448a7d5d2fa8ebc9eea85035e46d4d25706762b9394e41ac8b393",
+  "attempts": 96,
+  "totals": {
+    "implicit": {
+      "mass": 520896,
+      "n": 48,
+      "records": 34368
+    },
+    "small": {
+      "mass": 520896,
+      "n": 48,
+      "records": 34368
+    }
+  }
+}

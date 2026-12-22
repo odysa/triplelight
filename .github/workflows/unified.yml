@@ -166,6 +166,17 @@ jobs:
           new=83153c86a93b7d2e34dc1d631e6d774698cc84660ab59564b13431fd3869c29f
           python3 -B -m unittest docs.vldb.test_role_small docs.vldb.test_role_small_native
           python3 -B -m docs.vldb.role_small_native "$d/role-recovery-v12" "$d/role-recovery-v11" --manifest "$new" --reference-manifest "$old" | cmp - "$d/role-prefix-panels/small-audit.json"
+      - name: Verify the unseen boundary against both ordered controls
+        run: |
+          d=bench/results
+          a=$d/role-prefix-panels
+          f=aeade0b80646b1da357e6e318f6b9a734fb558ce703abac02741fc905673a674
+          s=83153c86a93b7d2e34dc1d631e6d774698cc84660ab59564b13431fd3869c29f
+          i=cabc57149fccaa5ea11f0e40c1eb0441f3c0982ab8914d7d01fab132ef2657ba
+          python3 -B -m unittest docs.vldb.test_role_finger docs.vldb.test_role_implicit docs.vldb.test_role_implicit_native docs.vldb.test_role_implicit_width
+          python3 -B -m docs.vldb.role_implicit --generate | cmp - "$a/implicit.json"
+          python3 -B -m docs.vldb.role_implicit_native "$d/role-recovery-v13" "$d/role-recovery-v11" "$d/role-recovery-v12" --manifest "$i" --reference-manifest "$f" --small-manifest "$s" | cmp - "$a/implicit-audit.json"
+          python3 -B -m docs.vldb.role_implicit_width "$a/implicit-width.json.gz" | cmp - "$a/implicit-width-audit.json"
       - name: Replay independently answered operation packets
         run: python3 -B -m unittest bench.vldb.unified.panels.test_positive
       - name: Audit each captured start and replay the exploratory frontiers

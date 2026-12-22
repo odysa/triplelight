@@ -1,0 +1,544 @@
+{
+  "attempts": 2208,
+  "complete": true,
+  "controls": [
+    "3ad7a3c4e2afe9f5f319abc4fc7a40206a80608a",
+    "ddefb5d39539837e1625949ccd6fc0e40bd3f8fb"
+  ],
+  "forecast": "e41353b916dab43a899fc87ddb4b8d7f88e639e9",
+  "groups": {
+    "extras": {
+      "finger_capacity_lower": 896,
+      "finger_capacity_saved": 138848,
+      "finger_occupied_lower": 896,
+      "finger_occupied_saved": 138848,
+      "finger_probes": 0,
+      "finger_selection_lower": 785,
+      "finger_selection_saved": 137440,
+      "n": 960,
+      "small_capacity_lower": 192,
+      "small_capacity_saved": 99840,
+      "small_occupied_lower": 192,
+      "small_occupied_saved": 99840,
+      "small_probes": 0,
+      "small_selection_lower": 96,
+      "small_selection_saved": 99072
+    },
+    "extras/1": {
+      "finger_capacity_lower": 528,
+      "finger_capacity_saved": 25344,
+      "finger_occupied_lower": 528,
+      "finger_occupied_saved": 25344,
+      "finger_probes": 0,
+      "finger_selection_lower": 528,
+      "finger_selection_saved": 25344,
+      "n": 576,
+      "small_capacity_lower": 0,
+      "small_capacity_saved": 0,
+      "small_occupied_lower": 0,
+      "small_occupied_saved": 0,
+      "small_probes": 0,
+      "small_selection_lower": 0,
+      "small_selection_saved": 0
+    },
+    "extras/128": {
+      "finger_capacity_lower": 192,
+      "finger_capacity_saved": 99840,
+      "finger_occupied_lower": 192,
+      "finger_occupied_saved": 99840,
+      "finger_probes": 0,
+      "finger_selection_lower": 96,
+      "finger_selection_saved": 99072,
+      "n": 192,
+      "small_capacity_lower": 192,
+      "small_capacity_saved": 99840,
+      "small_occupied_lower": 192,
+      "small_occupied_saved": 99840,
+      "small_probes": 0,
+      "small_selection_lower": 96,
+      "small_selection_saved": 99072
+    },
+    "extras/131": {
+      "finger_capacity_lower": 0,
+      "finger_capacity_saved": 0,
+      "finger_occupied_lower": 0,
+      "finger_occupied_saved": 0,
+      "finger_probes": 0,
+      "finger_selection_lower": 0,
+      "finger_selection_saved": 0,
+      "n": 16,
+      "small_capacity_lower": 0,
+      "small_capacity_saved": 0,
+      "small_occupied_lower": 0,
+      "small_occupied_saved": 0,
+      "small_probes": 0,
+      "small_selection_lower": 0,
+      "small_selection_saved": 0
+    },
+    "extras/2": {
+      "finger_capacity_lower": 96,
+      "finger_capacity_saved": 6144,
+      "finger_occupied_lower": 96,
+      "finger_occupied_saved": 6144,
+      "finger_probes": 0,
+      "finger_selection_lower": 96,
+      "finger_selection_saved": 6144,
+      "n": 96,
+      "small_capacity_lower": 0,
+      "small_capacity_saved": 0,
+      "small_occupied_lower": 0,
+      "small_occupied_saved": 0,
+      "small_probes": 0,
+      "small_selection_lower": 0,
+      "small_selection_saved": 0
+    },
+    "extras/3": {
+      "finger_capacity_lower": 40,
+      "finger_capacity_saved": 3680,
+      "finger_occupied_lower": 40,
+      "finger_occupied_saved": 3680,
+      "finger_probes": 0,
+      "finger_selection_lower": 35,
+      "finger_selection_saved": 3360,
+      "n": 40,
+      "small_capacity_lower": 0,
+      "small_capacity_saved": 0,
+      "small_occupied_lower": 0,
+      "small_occupied_saved": 0,
+      "small_probes": 0,
+      "small_selection_lower": 0,
+      "small_selection_saved": 0
+    },
+    "extras/4": {
+      "finger_capacity_lower": 40,
+      "finger_capacity_saved": 3840,
+      "finger_occupied_lower": 40,
+      "finger_occupied_saved": 3840,
+      "finger_probes": 0,
+      "finger_selection_lower": 30,
+      "finger_selection_saved": 3520,
+      "n": 40,
+      "small_capacity_lower": 0,
+      "small_capacity_saved": 0,
+      "small_occupied_lower": 0,
+      "small_occupied_saved": 0,
+      "small_probes": 0,
+      "small_selection_lower": 0,
+      "small_selection_saved": 0
+    },
+    "extras/Forward": {
+      "finger_capacity_lower": 224,
+      "finger_capacity_saved": 6176,
+      "finger_occupied_lower": 224,
+      "finger_occupied_saved": 6176,
+      "finger_probes": 0,
+      "finger_selection_lower": 171,
+      "finger_selection_saved": 5472,
+      "n": 240,
+      "small_capacity_lower": 48,
+      "small_capacity_saved": 384,
+      "small_occupied_lower": 48,
+      "small_occupied_saved": 384,
+      "small_probes": 0,
+      "small_selection_lower": 0,
+      "small_selection_saved": 0
+    },
+    "extras/Meeting": {
+      "finger_capacity_lower": 224,
+      "finger_capacity_saved": 63328,
+      "finger_occupied_lower": 224,
+      "finger_occupied_saved": 63328,
+      "finger_probes": 0,
+      "finger_selection_lower": 224,
+      "finger_selection_saved": 63328,
+      "n": 240,
+      "small_capacity_lower": 48,
+      "small_capacity_saved": 49536,
+      "small_occupied_lower": 48,
+      "small_occupied_saved": 49536,
+      "small_probes": 0,
+      "small_selection_lower": 48,
+      "small_selection_saved": 49536
+    },
+    "extras/Paired": {
+      "finger_capacity_lower": 224,
+      "finger_capacity_saved": 63328,
+      "finger_occupied_lower": 224,
+      "finger_occupied_saved": 63328,
+      "finger_probes": 0,
+      "finger_selection_lower": 224,
+      "finger_selection_saved": 63328,
+      "n": 240,
+      "small_capacity_lower": 48,
+      "small_capacity_saved": 49536,
+      "small_occupied_lower": 48,
+      "small_occupied_saved": 49536,
+      "small_probes": 0,
+      "small_selection_lower": 48,
+      "small_selection_saved": 49536
+    },
+    "extras/Reverse": {
+      "finger_capacity_lower": 224,
+      "finger_capacity_saved": 6016,
+      "finger_occupied_lower": 224,
+      "finger_occupied_saved": 6016,
+      "finger_probes": 0,
+      "finger_selection_lower": 166,
+      "finger_selection_saved": 5312,
+      "n": 240,
+      "small_capacity_lower": 48,
+      "small_capacity_saved": 384,
+      "small_occupied_lower": 48,
+      "small_occupied_saved": 384,
+      "small_probes": 0,
+      "small_selection_lower": 0,
+      "small_selection_saved": 0
+    },
+    "panels": {
+      "finger_capacity_lower": 1144,
+      "finger_capacity_saved": 201984,
+      "finger_occupied_lower": 1248,
+      "finger_occupied_saved": 205312,
+      "finger_probes": 48,
+      "finger_selection_lower": 624,
+      "finger_selection_saved": 165760,
+      "n": 1248,
+      "small_capacity_lower": 0,
+      "small_capacity_saved": 0,
+      "small_occupied_lower": 0,
+      "small_occupied_saved": 0,
+      "small_probes": 48,
+      "small_selection_lower": 0,
+      "small_selection_saved": 0
+    },
+    "panels/16": {
+      "finger_capacity_lower": 1144,
+      "finger_capacity_saved": 201984,
+      "finger_occupied_lower": 1248,
+      "finger_occupied_saved": 205312,
+      "finger_probes": 48,
+      "finger_selection_lower": 624,
+      "finger_selection_saved": 165760,
+      "n": 1248,
+      "small_capacity_lower": 0,
+      "small_capacity_saved": 0,
+      "small_occupied_lower": 0,
+      "small_occupied_saved": 0,
+      "small_probes": 48,
+      "small_selection_lower": 0,
+      "small_selection_saved": 0
+    },
+    "panels/Forward": {
+      "finger_capacity_lower": 232,
+      "finger_capacity_saved": 7424,
+      "finger_occupied_lower": 312,
+      "finger_occupied_saved": 9984,
+      "finger_probes": 0,
+      "finger_selection_lower": 0,
+      "finger_selection_saved": 0,
+      "n": 312,
+      "small_capacity_lower": 0,
+      "small_capacity_saved": 0,
+      "small_occupied_lower": 0,
+      "small_occupied_saved": 0,
+      "small_probes": 0,
+      "small_selection_lower": 0,
+      "small_selection_saved": 0
+    },
+    "panels/Meeting": {
+      "finger_capacity_lower": 312,
+      "finger_capacity_saved": 95232,
+      "finger_occupied_lower": 312,
+      "finger_occupied_saved": 95232,
+      "finger_probes": 48,
+      "finger_selection_lower": 312,
+      "finger_selection_saved": 85952,
+      "n": 312,
+      "small_capacity_lower": 0,
+      "small_capacity_saved": 0,
+      "small_occupied_lower": 0,
+      "small_occupied_saved": 0,
+      "small_probes": 48,
+      "small_selection_lower": 0,
+      "small_selection_saved": 0
+    },
+    "panels/Paired": {
+      "finger_capacity_lower": 312,
+      "finger_capacity_saved": 90112,
+      "finger_occupied_lower": 312,
+      "finger_occupied_saved": 90112,
+      "finger_probes": 0,
+      "finger_selection_lower": 312,
+      "finger_selection_saved": 79808,
+      "n": 312,
+      "small_capacity_lower": 0,
+      "small_capacity_saved": 0,
+      "small_occupied_lower": 0,
+      "small_occupied_saved": 0,
+      "small_probes": 0,
+      "small_selection_lower": 0,
+      "small_selection_saved": 0
+    },
+    "panels/Reverse": {
+      "finger_capacity_lower": 288,
+      "finger_capacity_saved": 9216,
+      "finger_occupied_lower": 312,
+      "finger_occupied_saved": 9984,
+      "finger_probes": 0,
+      "finger_selection_lower": 0,
+      "finger_selection_saved": 0,
+      "n": 312,
+      "small_capacity_lower": 0,
+      "small_capacity_saved": 0,
+      "small_occupied_lower": 0,
+      "small_occupied_saved": 0,
+      "small_probes": 0,
+      "small_selection_lower": 0,
+      "small_selection_saved": 0
+    }
+  },
+  "probe_changes": {
+    "plus/joint-citations/18": [
+      126906,
+      126901,
+      130080
+    ],
+    "plus/joint-citations/19": [
+      131528,
+      127299,
+      131079
+    ],
+    "plus/joint-citations/20": [
+      130388,
+      125315,
+      130407
+    ],
+    "plus/joint-citations/21": [
+      128999,
+      128778,
+      129259
+    ],
+    "plus/joint-citations/22": [
+      129902,
+      130771,
+      126255
+    ],
+    "plus/joint-citations/23": [
+      133603,
+      127944,
+      130336
+    ],
+    "plus/joint-skew/18": [
+      64527,
+      62842,
+      60476
+    ],
+    "plus/joint-skew/19": [
+      62360,
+      61737,
+      62775
+    ],
+    "plus/joint-skew/20": [
+      63778,
+      65287,
+      61694
+    ],
+    "plus/joint-skew/21": [
+      64427,
+      62841,
+      61879
+    ],
+    "plus/joint-skew/22": [
+      64844,
+      63991,
+      63416
+    ],
+    "plus/joint-skew/23": [
+      65259,
+      61925,
+      63805
+    ],
+    "plus/role-citations/18": [
+      129594,
+      125654,
+      130506
+    ],
+    "plus/role-citations/19": [
+      127271,
+      129996,
+      129874
+    ],
+    "plus/role-citations/20": [
+      131177,
+      130779,
+      124884
+    ],
+    "plus/role-citations/21": [
+      124266,
+      129653,
+      132230
+    ],
+    "plus/role-citations/22": [
+      131762,
+      132049,
+      130545
+    ],
+    "plus/role-citations/23": [
+      130179,
+      133319,
+      131660
+    ],
+    "plus/role-skew/18": [
+      63241,
+      64132,
+      62428
+    ],
+    "plus/role-skew/19": [
+      60973,
+      64028,
+      63447
+    ],
+    "plus/role-skew/20": [
+      60690,
+      64276,
+      64399
+    ],
+    "plus/role-skew/21": [
+      61753,
+      62470,
+      63520
+    ],
+    "plus/role-skew/22": [
+      63755,
+      62171,
+      63678
+    ],
+    "plus/role-skew/23": [
+      63176,
+      62602,
+      63504
+    ],
+    "star/joint-citations/18": [
+      130875,
+      131138,
+      130732
+    ],
+    "star/joint-citations/19": [
+      127665,
+      127765,
+      128629
+    ],
+    "star/joint-citations/20": [
+      131231,
+      128887,
+      134108
+    ],
+    "star/joint-citations/21": [
+      126702,
+      126075,
+      129909
+    ],
+    "star/joint-citations/22": [
+      123100,
+      127071,
+      129708
+    ],
+    "star/joint-citations/23": [
+      126246,
+      132461,
+      128214
+    ],
+    "star/joint-skew/18": [
+      62327,
+      62319,
+      64701
+    ],
+    "star/joint-skew/19": [
+      62986,
+      62463,
+      61905
+    ],
+    "star/joint-skew/20": [
+      64494,
+      62014,
+      63410
+    ],
+    "star/joint-skew/21": [
+      65532,
+      64699,
+      60039
+    ],
+    "star/joint-skew/22": [
+      63700,
+      63543,
+      62950
+    ],
+    "star/joint-skew/23": [
+      64238,
+      62835,
+      62257
+    ],
+    "star/role-citations/18": [
+      128307,
+      127760,
+      129739
+    ],
+    "star/role-citations/19": [
+      129776,
+      131570,
+      128015
+    ],
+    "star/role-citations/20": [
+      128818,
+      133890,
+      127191
+    ],
+    "star/role-citations/21": [
+      126968,
+      132296,
+      132250
+    ],
+    "star/role-citations/22": [
+      131931,
+      132704,
+      132838
+    ],
+    "star/role-citations/23": [
+      127179,
+      136624,
+      129543
+    ],
+    "star/role-skew/18": [
+      64168,
+      62725,
+      61261
+    ],
+    "star/role-skew/19": [
+      64637,
+      64884,
+      63293
+    ],
+    "star/role-skew/20": [
+      63986,
+      62488,
+      63285
+    ],
+    "star/role-skew/21": [
+      62771,
+      62139,
+      62734
+    ],
+    "star/role-skew/22": [
+      63999,
+      63069,
+      64862
+    ],
+    "star/role-skew/23": [
+      62264,
+      65138,
+      62734
+    ]
+  },
+  "register": "b88e0e6ea761bfd8bb99bca6ab2f1139bd490c7a",
+  "source": "973cb44a69d03efcf5f754e8e216c7eca057ed6d"
+}
