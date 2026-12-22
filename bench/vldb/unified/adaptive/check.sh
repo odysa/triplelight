@@ -10,5 +10,7 @@ for target in main panel; do
 done
 "${rust[@]}" adaptive/conformance.rs -o "$out/check"
 "$out/check"
+"${rust[@]}" adaptive/panel.rs -o "$out/native"
+python3 -B adaptive/diagnostics/native_check.py "$out/native" | cmp - adaptive/evidence/pipe-v42.jsonl
 python3 -B adaptive/audit.py
 python3 -B -m unittest discover -s adaptive -p 'test_*.py'

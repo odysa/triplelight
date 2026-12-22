@@ -11,6 +11,10 @@ use std::{
     time::Instant,
 };
 
+#[path = "pipe.rs"]
+mod pipe;
+pub(super) use pipe::native;
+
 const BUFFER: usize = 64 * 1024;
 
 fn rows(mut file: impl BufRead) -> impl Iterator<Item = io::Result<Triple>> {
