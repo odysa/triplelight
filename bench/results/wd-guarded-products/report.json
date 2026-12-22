@@ -1,0 +1,690 @@
+{
+  "aggregate": {
+    "assigned": 106,
+    "comparisons": {
+      "checked": 104,
+      "incomplete": 2
+    },
+    "matched_peak_change": {
+      "maximum": 8,
+      "median": 8,
+      "n": 104
+    },
+    "modes": {
+      "direct": {
+        "attempts": 106,
+        "budget": {
+          "aborted_spill_bytes": 0,
+          "admitted_bytes": 7488,
+          "cleanup_failures": 0,
+          "flat_bytes": 0,
+          "flat_rows": 0,
+          "live_spill_bytes": 0,
+          "materialized_bytes": 20616,
+          "materialized_rows": 312,
+          "peak_reserved_bytes": 7488,
+          "peak_spill_bytes": 0,
+          "refusals": 0,
+          "refused_bytes": 0,
+          "reserved_bytes": 0,
+          "spill_bytes": 0,
+          "unwound_bytes": 128
+        },
+        "independent": {
+          "match": 11,
+          "unavailable": 95
+        },
+        "index": {
+          "compatible": 103,
+          "match": 1,
+          "storage_error": 2
+        },
+        "peak": {
+          "maximum": 128,
+          "median": 64,
+          "n": 106
+        },
+        "process": {
+          "footprint": {
+            "maximum": 1145996632,
+            "median": 1099908416,
+            "n": 106
+          },
+          "growth_footprint": {
+            "maximum": 20643912,
+            "median": 8716336,
+            "n": 106
+          },
+          "growth_rss": {
+            "maximum": 22134784,
+            "median": 10223616,
+            "n": 106
+          },
+          "rss": {
+            "maximum": 1148272640,
+            "median": 1102200832,
+            "n": 106
+          }
+        },
+        "routes": {
+          "direct": 104,
+          "unconfirmed": 2
+        },
+        "samples": 579,
+        "shutdown": {
+          "complete": 106
+        },
+        "statuses": {
+          "ok": 104,
+          "storage_error": 2
+        },
+        "unavailable": 0,
+        "work": {
+          "components": 217,
+          "counts": 21035898,
+          "descriptor_bytes": 7360,
+          "seeks": 17583975
+        }
+      },
+      "guarded": {
+        "attempts": 106,
+        "budget": {
+          "aborted_spill_bytes": 0,
+          "admitted_bytes": 8336,
+          "cleanup_failures": 0,
+          "flat_bytes": 0,
+          "flat_rows": 0,
+          "live_spill_bytes": 0,
+          "materialized_bytes": 0,
+          "materialized_rows": 0,
+          "peak_reserved_bytes": 8336,
+          "peak_spill_bytes": 0,
+          "refusals": 0,
+          "refused_bytes": 0,
+          "reserved_bytes": 0,
+          "spill_bytes": 0,
+          "unwound_bytes": 0
+        },
+        "independent": {
+          "match": 11,
+          "unavailable": 95
+        },
+        "index": {
+          "compatible": 105,
+          "match": 1
+        },
+        "peak": {
+          "maximum": 136,
+          "median": 72,
+          "n": 106
+        },
+        "process": {
+          "footprint": {
+            "maximum": 1111082304,
+            "median": 1099056448,
+            "n": 106
+          },
+          "growth_footprint": {
+            "maximum": 20693040,
+            "median": 8716336,
+            "n": 106
+          },
+          "growth_rss": {
+            "maximum": 22102016,
+            "median": 10125312,
+            "n": 106
+          },
+          "rss": {
+            "maximum": 1113276416,
+            "median": 1101250560,
+            "n": 106
+          }
+        },
+        "routes": {
+          "guarded": 106
+        },
+        "samples": 553,
+        "shutdown": {
+          "complete": 106
+        },
+        "statuses": {
+          "ok": 106
+        },
+        "unavailable": 0,
+        "work": {
+          "components": 225,
+          "counts": 21051869,
+          "descriptor_bytes": 7488,
+          "seeks": 17599938
+        }
+      }
+    },
+    "transitions": {
+      "ok to ok": 104,
+      "storage_error to ok": 2
+    }
+  },
+  "archive": "88b9cae001b20a0087b4e32af551c18028cdb21d616286cc8280e5f66437989c",
+  "conflicts": 0,
+  "independent": 11,
+  "independent_sources": {
+    "cases": 2658,
+    "conflicts": {},
+    "evidence": "cd33b9da6369c8315c95b9108bac425f3fdcbbe937e08396e5bf3b71962cfdb9",
+    "exact_inputs": {
+      "blank_526": 1,
+      "earlier_path": 10,
+      "jena_blank": 28,
+      "typed": 1219
+    },
+    "overlap": {
+      "earlier_path": 5
+    },
+    "retained": {
+      "blank_526": 1,
+      "earlier_path": 5,
+      "jena_blank": 28,
+      "jena_threshold": 830,
+      "typed": 1219,
+      "unknown": 575
+    },
+    "thresholds": 830
+  },
+  "previous": {
+    "attempted": {
+      "blank": 3,
+      "timeout": 48
+    },
+    "blocked": null,
+    "earlier": "0fb78269d7468e89d19f6be50bb4a9c38c6298e32689b294725c9ce4c7301d19",
+    "primary": {
+      "archive": "466902078ee4848b1db92851c1022051880c7a8ad92944ca9d681b308e209f7e",
+      "attempted": 454,
+      "blocked": null,
+      "worker": {
+        "revision": "e4c95bd43b6c0de2da6ca5a83c5f4943bfd0f2f8",
+        "sha256": "e0ff2de0c60611cad19144dfceba954c30a5e77221266d96952ed8eb103b8b6d"
+      }
+    },
+    "skips": {}
+  },
+  "receipts": "257276f777bed389516c8f4c1c94f9a957b1091b2d938e890d700df6684fedd8",
+  "schedule": "592bb151885d3cc3d5b014d1ebc88ea90ede213c243fd1ada47a425ee0e6e09f",
+  "tiers": {
+    "control": {
+      "assigned": 20,
+      "comparisons": {
+        "checked": 20
+      },
+      "matched_peak_change": {
+        "maximum": 8,
+        "median": 8,
+        "n": 20
+      },
+      "modes": {
+        "direct": {
+          "attempts": 20,
+          "budget": {
+            "aborted_spill_bytes": 0,
+            "admitted_bytes": 1376,
+            "cleanup_failures": 0,
+            "flat_bytes": 0,
+            "flat_rows": 0,
+            "live_spill_bytes": 0,
+            "materialized_bytes": 3840,
+            "materialized_rows": 60,
+            "peak_reserved_bytes": 1376,
+            "peak_spill_bytes": 0,
+            "refusals": 0,
+            "refused_bytes": 0,
+            "reserved_bytes": 0,
+            "spill_bytes": 0,
+            "unwound_bytes": 0
+          },
+          "independent": {
+            "match": 11,
+            "unavailable": 9
+          },
+          "index": {
+            "compatible": 19,
+            "match": 1
+          },
+          "peak": {
+            "maximum": 96,
+            "median": 64,
+            "n": 20
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1145996632,
+              "median": 1095779672,
+              "n": 20
+            },
+            "growth_footprint": {
+              "maximum": 20398128,
+              "median": 3735600,
+              "n": 20
+            },
+            "growth_rss": {
+              "maximum": 21905408,
+              "median": 5242880,
+              "n": 20
+            },
+            "rss": {
+              "maximum": 1148272640,
+              "median": 1098055680,
+              "n": 20
+            }
+          },
+          "routes": {
+            "direct": 20
+          },
+          "samples": 77,
+          "shutdown": {
+            "complete": 20
+          },
+          "statuses": {
+            "ok": 20
+          },
+          "unavailable": 0,
+          "work": {
+            "components": 40,
+            "counts": 1845130,
+            "descriptor_bytes": 1376,
+            "seeks": 1844971
+          }
+        },
+        "guarded": {
+          "attempts": 20,
+          "budget": {
+            "aborted_spill_bytes": 0,
+            "admitted_bytes": 1536,
+            "cleanup_failures": 0,
+            "flat_bytes": 0,
+            "flat_rows": 0,
+            "live_spill_bytes": 0,
+            "materialized_bytes": 0,
+            "materialized_rows": 0,
+            "peak_reserved_bytes": 1536,
+            "peak_spill_bytes": 0,
+            "refusals": 0,
+            "refused_bytes": 0,
+            "reserved_bytes": 0,
+            "spill_bytes": 0,
+            "unwound_bytes": 0
+          },
+          "independent": {
+            "match": 11,
+            "unavailable": 9
+          },
+          "index": {
+            "compatible": 19,
+            "match": 1
+          },
+          "peak": {
+            "maximum": 104,
+            "median": 72,
+            "n": 20
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1110787392,
+              "median": 1094075712,
+              "n": 20
+            },
+            "growth_footprint": {
+              "maximum": 20398128,
+              "median": 3653680,
+              "n": 20
+            },
+            "growth_rss": {
+              "maximum": 21807104,
+              "median": 5062656,
+              "n": 20
+            },
+            "rss": {
+              "maximum": 1112981504,
+              "median": 1096269824,
+              "n": 20
+            }
+          },
+          "routes": {
+            "guarded": 20
+          },
+          "samples": 74,
+          "shutdown": {
+            "complete": 20
+          },
+          "statuses": {
+            "ok": 20
+          },
+          "unavailable": 0,
+          "work": {
+            "components": 40,
+            "counts": 1845130,
+            "descriptor_bytes": 1376,
+            "seeks": 1844971
+          }
+        }
+      },
+      "transitions": {
+        "ok to ok": 20
+      }
+    },
+    "joint_refusal": {
+      "assigned": 86,
+      "comparisons": {
+        "checked": 84,
+        "incomplete": 2
+      },
+      "matched_peak_change": {
+        "maximum": 8,
+        "median": 8,
+        "n": 84
+      },
+      "modes": {
+        "direct": {
+          "attempts": 86,
+          "budget": {
+            "aborted_spill_bytes": 0,
+            "admitted_bytes": 6112,
+            "cleanup_failures": 0,
+            "flat_bytes": 0,
+            "flat_rows": 0,
+            "live_spill_bytes": 0,
+            "materialized_bytes": 16776,
+            "materialized_rows": 252,
+            "peak_reserved_bytes": 6112,
+            "peak_spill_bytes": 0,
+            "refusals": 0,
+            "refused_bytes": 0,
+            "reserved_bytes": 0,
+            "spill_bytes": 0,
+            "unwound_bytes": 128
+          },
+          "independent": {
+            "unavailable": 86
+          },
+          "index": {
+            "compatible": 84,
+            "storage_error": 2
+          },
+          "peak": {
+            "maximum": 128,
+            "median": 64,
+            "n": 86
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1111082328,
+              "median": 1100334400,
+              "n": 86
+            },
+            "growth_footprint": {
+              "maximum": 20643912,
+              "median": 9895960,
+              "n": 86
+            },
+            "growth_rss": {
+              "maximum": 22134784,
+              "median": 11354112,
+              "n": 86
+            },
+            "rss": {
+              "maximum": 1113358336,
+              "median": 1102561280,
+              "n": 86
+            }
+          },
+          "routes": {
+            "direct": 84,
+            "unconfirmed": 2
+          },
+          "samples": 502,
+          "shutdown": {
+            "complete": 86
+          },
+          "statuses": {
+            "ok": 84,
+            "storage_error": 2
+          },
+          "unavailable": 0,
+          "work": {
+            "components": 177,
+            "counts": 19190768,
+            "descriptor_bytes": 5984,
+            "seeks": 15739004
+          }
+        },
+        "guarded": {
+          "attempts": 86,
+          "budget": {
+            "aborted_spill_bytes": 0,
+            "admitted_bytes": 6800,
+            "cleanup_failures": 0,
+            "flat_bytes": 0,
+            "flat_rows": 0,
+            "live_spill_bytes": 0,
+            "materialized_bytes": 0,
+            "materialized_rows": 0,
+            "peak_reserved_bytes": 6800,
+            "peak_spill_bytes": 0,
+            "refusals": 0,
+            "refused_bytes": 0,
+            "reserved_bytes": 0,
+            "spill_bytes": 0,
+            "unwound_bytes": 0
+          },
+          "independent": {
+            "unavailable": 86
+          },
+          "index": {
+            "compatible": 86
+          },
+          "peak": {
+            "maximum": 136,
+            "median": 72,
+            "n": 86
+          },
+          "process": {
+            "footprint": {
+              "maximum": 1111082304,
+              "median": 1100416344,
+              "n": 86
+            },
+            "growth_footprint": {
+              "maximum": 20693040,
+              "median": 10059824,
+              "n": 86
+            },
+            "growth_rss": {
+              "maximum": 22102016,
+              "median": 11468800,
+              "n": 86
+            },
+            "rss": {
+              "maximum": 1113276416,
+              "median": 1102594048,
+              "n": 86
+            }
+          },
+          "routes": {
+            "guarded": 86
+          },
+          "samples": 479,
+          "shutdown": {
+            "complete": 86
+          },
+          "statuses": {
+            "ok": 86
+          },
+          "unavailable": 0,
+          "work": {
+            "components": 185,
+            "counts": 19206739,
+            "descriptor_bytes": 6112,
+            "seeks": 15754967
+          }
+        }
+      },
+      "transitions": {
+        "ok to ok": 84,
+        "storage_error to ok": 2
+      }
+    }
+  },
+  "wide": {
+    "assigned": 1,
+    "comparisons": {
+      "incomplete": 1
+    },
+    "matched_peak_change": {
+      "n": 0
+    },
+    "modes": {
+      "direct": {
+        "attempts": 1,
+        "budget": {
+          "aborted_spill_bytes": 0,
+          "admitted_bytes": 64,
+          "cleanup_failures": 0,
+          "flat_bytes": 0,
+          "flat_rows": 0,
+          "live_spill_bytes": 0,
+          "materialized_bytes": 0,
+          "materialized_rows": 0,
+          "peak_reserved_bytes": 64,
+          "peak_spill_bytes": 0,
+          "refusals": 0,
+          "refused_bytes": 0,
+          "reserved_bytes": 0,
+          "spill_bytes": 0,
+          "unwound_bytes": 64
+        },
+        "independent": {
+          "unavailable": 1
+        },
+        "index": {
+          "storage_error": 1
+        },
+        "peak": {
+          "maximum": 64,
+          "median": 64,
+          "n": 1
+        },
+        "process": {
+          "footprint": {
+            "maximum": 1100334400,
+            "median": 1100334400,
+            "n": 1
+          },
+          "growth_footprint": {
+            "maximum": 9895960,
+            "median": 9895960,
+            "n": 1
+          },
+          "growth_rss": {
+            "maximum": 11354112,
+            "median": 11354112,
+            "n": 1
+          },
+          "rss": {
+            "maximum": 1102561280,
+            "median": 1102561280,
+            "n": 1
+          }
+        },
+        "routes": {
+          "unconfirmed": 1
+        },
+        "samples": 18,
+        "shutdown": {
+          "complete": 1
+        },
+        "statuses": {
+          "storage_error": 1
+        },
+        "unavailable": 0,
+        "work": {}
+      },
+      "guarded": {
+        "attempts": 1,
+        "budget": {
+          "aborted_spill_bytes": 0,
+          "admitted_bytes": 72,
+          "cleanup_failures": 0,
+          "flat_bytes": 0,
+          "flat_rows": 0,
+          "live_spill_bytes": 0,
+          "materialized_bytes": 0,
+          "materialized_rows": 0,
+          "peak_reserved_bytes": 72,
+          "peak_spill_bytes": 0,
+          "refusals": 0,
+          "refused_bytes": 0,
+          "reserved_bytes": 0,
+          "spill_bytes": 0,
+          "unwound_bytes": 0
+        },
+        "independent": {
+          "unavailable": 1
+        },
+        "index": {
+          "compatible": 1
+        },
+        "peak": {
+          "maximum": 72,
+          "median": 72,
+          "n": 1
+        },
+        "process": {
+          "footprint": {
+            "maximum": 1100744024,
+            "median": 1100744024,
+            "n": 1
+          },
+          "growth_footprint": {
+            "maximum": 10305584,
+            "median": 10305584,
+            "n": 1
+          },
+          "growth_rss": {
+            "maximum": 11714560,
+            "median": 11714560,
+            "n": 1
+          },
+          "rss": {
+            "maximum": 1102921728,
+            "median": 1102921728,
+            "n": 1
+          }
+        },
+        "routes": {
+          "guarded": 1
+        },
+        "samples": 3,
+        "shutdown": {
+          "complete": 1
+        },
+        "statuses": {
+          "ok": 1
+        },
+        "unavailable": 0,
+        "work": {
+          "components": 4,
+          "counts": 6264,
+          "descriptor_bytes": 64,
+          "seeks": 6260
+        }
+      }
+    },
+    "transitions": {
+      "storage_error to ok": 1
+    }
+  },
+  "witnesses": "ec1bbbf6847ff8fb2e7f72f2a224fe81daf126de3c2978381113ed654755b145",
+  "worker": {
+    "revision": "48d472fb6bd6cac313d6be5dbe66e419b9dc0dbe",
+    "sha256": "a01f7c8b5094803c0e1d19ea6b457b17f982b1f065e20a479cbc2d5bfbe6373c"
+  }
+}
