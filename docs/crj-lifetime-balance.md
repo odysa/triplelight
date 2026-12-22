@@ -9,6 +9,11 @@ The factor is best possible for deterministic policies without advance
 size information. Only the first unfinished row and column need to
 compete for the next step.
 
+For an offline comparison the [Monge frontier](crj-lifetime-monge.md)
+uses a sparse ledger of positive growth and final retained totals.
+It recovers an optimal order and every forced row-versus-column
+release precedence at the given budget.
+
 ```mermaid
 flowchart LR
     subgraph Before
