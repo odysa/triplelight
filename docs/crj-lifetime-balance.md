@@ -9,6 +9,10 @@ The factor is best possible for deterministic policies without advance
 size information. Only the first unfinished row and column need to
 compete for the next step.
 
+For an offline comparison when only a small fraction of cells
+increase fees, the [sparse growth oracle](crj-lifetime-activation.md)
+uses a ledger of just those cells and the final retained totals.
+
 ```mermaid
 flowchart LR
     subgraph Before

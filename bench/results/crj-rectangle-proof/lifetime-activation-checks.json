@@ -1,0 +1,15 @@
+{
+  "transfer": {
+    "cases": 89050,
+    "positions": 8092633,
+    "exits": 558267
+  },
+  "prices": {
+    "thresholds": 36102,
+    "profiles": 4000,
+    "greedy": 59289,
+    "optimum": 53036,
+    "changed": 1448,
+    "uncharged": 981
+  }
+}
