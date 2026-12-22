@@ -217,6 +217,15 @@ def replay(root, archive, plan, arms):
         for arm in names:
             name = f"{start:02}-{arm}"
             base = runs / name
+            if (base / "rejected.json").exists():
+                error = read(base / "rejected.json")
+                require(
+                    error["name"] == name and error["reason"], "unidentified rejection"
+                )
+                attempts[name] = {
+                    p: dict(status="invalid", error=error, phases=[]) for p in PANELS
+                }
+                continue
             entry, image = check_run(base, archive, root, plan, start, arm, arms[arm])
             if image is not None:
                 sig = image["image"]

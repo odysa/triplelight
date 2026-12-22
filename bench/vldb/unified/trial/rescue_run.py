@@ -141,10 +141,6 @@ def attempt(archive, root, plan, start, arm, spec, binary):
     base = root / "runs" / name
     image = archive.image(spec.reuse) if spec.reuse else base / "image"
     prior = archive.build(0, spec.reuse) if spec.reuse else None
-    require(
-        boot() == archive.boot and disk_usage(root).free >= plan["min_free"],
-        "preflight",
-    )
     for part in PANELS:
         dataset = archive.packet(root, part, start)
         folder = base if part == "mixed" else base / part
@@ -177,15 +173,38 @@ def execute(root, archive, binary, legacy):
     for start, names in enumerate(plan["launches"]):
         for arm in names:
             spec = arms[arm]
-            attempt(
-                archive,
-                root,
-                plan,
-                start,
-                arm,
-                spec,
-                legacy if spec.historical else binary,
+            # Keep independent arms scheduled after a malformed answer.
+            # Input, boot and free-space checks remain hard preconditions.
+            require(
+                boot() == archive.boot and disk_usage(root).free >= plan["min_free"],
+                "preflight",
             )
+            try:
+                attempt(
+                    archive,
+                    root,
+                    plan,
+                    start,
+                    arm,
+                    spec,
+                    legacy if spec.historical else binary,
+                )
+            except (
+                ValueError,
+                TypeError,
+                KeyError,
+                ArithmeticError,
+                IndexError,
+                OSError,
+            ) as error:
+                name = f"{start:02}-{arm}"
+                base = root / "runs" / name
+                base.mkdir(exist_ok=True)
+                save(
+                    base / "rejected.json",
+                    dict(name=name, reason=type(error).__name__, detail=str(error)),
+                )
+                print("rejected", name, type(error).__name__, flush=True)
     require(manifest == bind(root, archive, binary, legacy), "changed inputs")
     result = replay(root, archive, plan, arms)
     save(root / "report.json", result)
