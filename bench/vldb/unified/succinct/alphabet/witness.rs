@@ -204,8 +204,16 @@ impl Roles {
 mod tests {
     use super::*;
     fn verify(values: Vec<u64>) -> [u64; 12] {
+        // A span cut may replace the omitted-rank map with a dense
+        // progression and a remap. Test the configured representation
+        // for value and cost equivalence. Measure witness reuse on the
+        // uncut representation whose encoding the assertions refer to.
+        check_layout(&values, Alphabet::sorted(values.clone()).compact());
+        check_layout(&values, Alphabet::sorted(values.clone()).compress(false))
+    }
+
+    fn check_layout(values: &[u64], a: Alphabet) -> [u64; 12] {
         let n = values.len();
-        let a = Alphabet::sorted(values.clone()).compact();
         let mut last = Roles::named("last").unwrap();
         let mut table = Roles::named("table").unwrap();
         let mut w = Work::default();
