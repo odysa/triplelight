@@ -1,0 +1,84 @@
+{
+  "sparse": {
+    "partitions": 1022,
+    "graphs": 511,
+    "rejections": 436
+  },
+  "general": {
+    "partitions": 20210,
+    "graphs": 10105,
+    "rejections": 6552
+  },
+  "random": {
+    "partitions": 896,
+    "rejections": 338,
+    "graphs": 448
+  },
+  "controls": [
+    {
+      "shape": "cyclic",
+      "side": 8192,
+      "cap": null,
+      "events": 32762,
+      "edges": 49140,
+      "terminals": 16382,
+      "certified": 2,
+      "merge_vertices": 442296,
+      "merge_arcs": 1855188,
+      "searches": 32761,
+      "residual_scans": 991072
+    },
+    {
+      "shape": "missing",
+      "side": 64,
+      "cap": null,
+      "events": 4095,
+      "edges": 8062,
+      "terminals": 127,
+      "certified": 3,
+      "merge_vertices": 24452,
+      "merge_arcs": 117365,
+      "searches": 250,
+      "residual_scans": 128218
+    },
+    {
+      "shape": "missing",
+      "side": 64,
+      "cap": 2,
+      "events": 4095,
+      "edges": 8062,
+      "terminals": 127,
+      "certified": 3,
+      "merge_vertices": 24452,
+      "merge_arcs": 117365,
+      "searches": 250,
+      "residual_scans": 128218
+    },
+    {
+      "shape": "shared",
+      "side": 32,
+      "cap": null,
+      "events": 65,
+      "edges": 64,
+      "terminals": 64,
+      "certified": 32,
+      "merge_vertices": 385,
+      "merge_arcs": 1219,
+      "searches": 95,
+      "residual_scans": 8513
+    },
+    {
+      "shape": "shared",
+      "side": 4096,
+      "cap": 2,
+      "events": 8193,
+      "edges": 8192,
+      "terminals": 8192,
+      "certified": 3,
+      "merge_vertices": 8,
+      "merge_arcs": 24,
+      "searches": 3,
+      "residual_scans": 24
+    }
+  ]
+}
