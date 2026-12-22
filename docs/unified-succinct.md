@@ -5942,3 +5942,69 @@ one-interval family for the exact low-first RDF permutation. The
 space optimum above applies to the charged rectangular layouts.
 No general coding optimum or novelty of variable-depth routing is
 claimed.
+
+### A77 byte reconstruction, improvements and costs
+
+The [A77 controls](../bench/vldb/unified/succinct/results/multi-a77/)
+pin `4d3f584eedcdc6f7ed5d279424c97b959dc916a4`. Each of twelve
+graphs uses dense and sparse support crossed with no clipping,
+A75 adaptive, balanced and multi. Python reconstructs all 96 images,
+sorting each local level afresh by the high residue and low column.
+The sparse support images exercise 21 query arms with A76 carry
+enabled in both directions. A repeated byte-identical image reuses
+a prior trace for that graph. The 10,437 visits match independently
+ordered sources. The common A75 images and A76 work ledgers are
+reproduced exactly.
+
+The last four fixtures use 1,024 predicates with one cyclic label
+per subject. They add a constant predicate at either end, both
+ends or neither. All four are synthetic. Only the first two rows
+are real training slices. The table reports complete index bytes
+with sparse sampling. The final column counts global and local levels
+under the multi policy.
+
+| Graph | Off | A75 | Balanced | Multi | j + d |
+|---|---:|---:|---:|---:|---:|
+| Ontology | 190,576 | 184,664 | 181,080 | 181,080 | 1 + 2 |
+| Citations | 598,680 | 598,680 | 598,680 | 598,680 | 0 + 0 |
+| Wide | 484,312 | 474,040 | 455,368 | 455,368 | 3 + 11 |
+| Gapped | 335,888 | 324,016 | 311,224 | 311,224 | 5 + 3 |
+| Flat three | 25,952 | 25,512 | 25,512 | 25,512 | 1 + 1 |
+| Near | 20,560 | 20,560 | 20,560 | 20,560 | 10 + 0 |
+| Bookends | 215,112 | 208,928 | 170,768 | 169,040 | 2 + 13 |
+| Multiplicity | 34,168 | 32,616 | 32,616 | 32,616 | 2 + 1 |
+| Hot first | 83,472 | 83,472 | 83,472 | 72,248 | 1 + 10 |
+| Hot last | 83,472 | 83,472 | 83,472 | 72,248 | 1 + 10 |
+| Hot pair | 125,088 | 125,088 | 125,088 | 102,632 | 2 + 9 |
+| Uniform | 42,256 | 42,256 | 42,256 | 42,256 | 10 + 0 |
+
+For seeded/refund over 223 dependent limits, balanced against
+the unfolded support saves reads in 117, ties 105 and loses one.
+Complete gapped PSO rises from 132,614,008 to 132,630,056 bytes.
+Wide SPO falls from 141,978,496 to 127,231,512 bytes and wide PSO
+from 150,520,424 to 140,521,160. For ontology the two counts fall
+from 11,401,496 and 9,568,192 to 11,383,584 and 9,547,912.
+
+Multi wins 170, ties 49 and loses four against unfolded support.
+Bookends SPO and PSO fall from 77,025,720 and 73,085,664 to
+66,524,368 and 69,775,320 bytes. The adverse hot-last case raises
+first SPO from 328 to 336 bytes, first PSO from 328 to 496 bytes
+and PSO at 31 rows from 38,632 to 38,920 bytes. There are nine
+initial prepaid words in the original first PSO and zero after
+folding, since there is only one global level. The extra local
+levels are a promising recovery target. Against A75 with A76 carry,
+multi wins 127, ties 87 and loses nine. No processor or ingestion
+speed inference follows from the nominal reads.
+
+Build both executables at the A77 source pin as in A75.
+
+```sh
+for g in ontology citations wide gapped flat-three near bookends multiplicity \
+         hot-first hot-last hot-pair uniform
+do
+  python3 -B multi_check.py --graph "$g" --builder "$TMP/stream" \
+    --driver "$TMP/prefix" --data "$DATA" --output "$TMP/multi"
+done
+python3 -B multi_check.py
+python3 -B -m unittest test_multi_check
+```
