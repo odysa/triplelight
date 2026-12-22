@@ -33,6 +33,14 @@ def uri(name):
     return dict(type="uri", value="urn:" + name)
 
 
+def leaf_bag():
+    axis = [uri(c) for c in "rrs"]
+    literals = [dict(type="literal", datatype=INTEGER, value=x) for x in ("01", "1")]
+    literals.append({"type": "literal", "value": "bleu", "xml:lang": "fr"})
+    return [[x, y] for x in axis for y in
+              (literals if x == uri("r") else [uri("v"), dict(type="bnode", value="z")])]
+
+
 def cases():
     prefix = "?x1 <urn:prefix>/<urn:q>* <urn:t>"
     axis = [uri(c) for c in "rrs"]
@@ -45,10 +53,7 @@ def cases():
     yield "?x1 <urn:none>* <urn:absent>", [[uri("absent")]]
     yield "?x1 <urn:none>*/<urn:none>* <urn:absent>", []
     yield "?x1 <urn:q>* <urn:t> . ?x1 <urn:q>* <urn:t>", [[uri(c)] for c in "mnt"]
-    literals = [dict(type="literal", datatype=INTEGER, value=x) for x in ("01", "1")]
-    literals.append({"type": "literal", "value": "bleu", "xml:lang": "fr"})
-    leaves = [[x, y] for x in axis for y in
-              (literals if x == uri("r") else [uri("v"), dict(type="bnode", value="z")])]
+    leaves = leaf_bag()
     yield "?x1 <urn:leaf> ?x2 . " + prefix, leaves
     yield "?x1 <urn:leaf> ?x2 . " + prefix + " . " + prefix.replace("x1", "x3"), [r + [v] for r in leaves for v in axis]
     yield " . ".join(prefix.replace("x1", f"x{i}") for i in range(1, 9)), None

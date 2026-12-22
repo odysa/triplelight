@@ -1,0 +1,13 @@
+{
+  "attempts": 38,
+  "checks": {
+    "renamed": 4,
+    "scalar": 16,
+    "typed": 18
+  },
+  "dependencies": "1609ae0596eb4bf3fe5661c92c7ff8334aef242c3cde413b6ff1b8363a013bd4",
+  "failures": [],
+  "graph": "a07e2f5587b577ad689e110f261a95825d728663b85ffcc629c7eb72ae3eb7ea",
+  "oracle": "67d9b5f63df77210ae99158073d25f77f89a0672d92af6fc3e911351d825406c",
+  "order": "691d95b72b15541d6ffc50246b230cf6570b9caf9e567d27daa6f06c7a41da50"
+}
