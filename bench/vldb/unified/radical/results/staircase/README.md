@@ -87,3 +87,5 @@ The initial enumerator also created index instances. A standalone
 structure check found a dependency cycle. The independent coordinate
 oracle now emits ordered paths to the index constructor. Both original
 tables were retained and reproduced byte for byte.
+
+[The comparative panel](panel.md) adds seven synthetic inputs and four training projections.
