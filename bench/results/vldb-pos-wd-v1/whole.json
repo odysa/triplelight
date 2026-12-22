@@ -1,0 +1,159 @@
+{
+  "protocol": "904fba3f01feee808f6a5bc280f13c9702532667",
+  "sources": {
+    "carry_cuts.py": "2b9784f702f03dfcec7e506fe55639dd881093280f2aef29f92bc8e1f6ac6c48",
+    "wd_cut_worker.py": "9071685b22f4fbe475e9612907dde80981b61431c9c1d8aed01b5c140b84c462",
+    "frame_transfer.py": "44459ee0623a6ef5124a8946823415221547046803863d3a45e77194a1480aa7",
+    "sweep_worker.py": "67edb6d943eb04f8c9641390abb4e161d23d5d8527f87cd4d87920faadc80233",
+    "sweep_budget.py": "7e6ffd3b3ccd44300ae3d080eb2a2e6c9babc5e597371590fdd5f877f0dd0607",
+    "sweep_keys.py": "e7a75d418e82067708096a77b40da753a7d7aedbea09b2894724209310a36e95",
+    "reset_dual.py": "9ec3d7adbd8734da943295f36c4ba0df042cae631fbe0f6b075e567409b044d6",
+    "reset_integer.py": "fe48c0d25f06b6192fe9604b26badf336872feba1a7e5d978fc761f82280d3e6",
+    "reset_integer_worker.py": "21cab42d4a32caef2546095c71a8c0e5154358a3a66c4ef4f5e7d5ce9e32ff48",
+    "reset_integer_check.py": "10d3cf721ff6cef1946f3bcbc1941d85dc08d6819cafbd1cad589d5bedd97e39",
+    "reset_whole.py": "969458fc77d682eac3a18fe4323a89c2ba823c400b8884e2757d10374666067e",
+    "reset_whole_worker.py": "cc3322a8929005266e3178fc6d2400a90669bf23e81c000f76343fa231ae286e"
+  },
+  "system": "darwin",
+  "python": "3.14.5",
+  "rows": 1253567798,
+  "journal": {
+    "raw": {
+      "bytes": 39174000,
+      "sha256": "91cba3773042f2f14fdc8702a54ee7a28104040296ed592b35240e87d746ad0d"
+    },
+    "gzip": {
+      "bytes": 16597816,
+      "sha256": "6e0ff775d2b3f2fd2d1c0c5a932ac42da65f0cf956be155b573ccb123dedf883"
+    }
+  },
+  "zero": {
+    "seed": 3166550,
+    "credit": 354518,
+    "incumbent": 5573844,
+    "allowance": 518375756,
+    "margin": 8171,
+    "upper": 5573908,
+    "fixed": 5539775,
+    "capacity": 19177,
+    "types": 41,
+    "items": 135,
+    "steps": 1342460,
+    "tape": 167808,
+    "chunks": 70,
+    "status": "solved",
+    "candidate": 5573908,
+    "remaining": 8,
+    "before": 2047,
+    "kept": 459,
+    "dropped": 1453,
+    "actual": {
+      "mask": "cdda6542244217cf7e0299f25f55d42da7cbc9cf4e69c405d0c54411cec5a28b",
+      "bill": {
+        "stored": 4541396974,
+        "references": 7332,
+        "bytes": [
+          438804550375,
+          4546966452
+        ],
+        "calls": [
+          369963847,
+          3231835
+        ]
+      },
+      "costs": {
+        "keys": 369686747,
+        "separate": -49983380,
+        "full": -4430,
+        "worst": -8,
+        "best": -49987802,
+        "adverse": 1281,
+        "peak": 6996,
+        "loss": 350462
+      }
+    },
+    "pattern": {
+      "saved": 5573908,
+      "weight": -8,
+      "calls": 4
+    }
+  },
+  "probes": [
+    {
+      "status": "priced",
+      "g": 80,
+      "score": -325830449,
+      "ceiling": 7,
+      "work": {
+        "forward_peak": 40,
+        "reverse_peak": 13,
+        "forward_trials": 3343075,
+        "reverse_trials": 2100677,
+        "tape": 601554
+      },
+      "mask": "9c1bdfadb0b6318d5737cc08c23ad120a4389e475d6bc47b8154eecb03506520",
+      "saved": 2421898,
+      "weight": -181502,
+      "calls": 2
+    },
+    {
+      "status": "priced",
+      "g": 143,
+      "score": -325838513,
+      "ceiling": 5,
+      "work": {
+        "forward_peak": 41,
+        "reverse_peak": 14,
+        "forward_trials": 3463200,
+        "reverse_trials": 2146582,
+        "tape": 601554
+      },
+      "mask": "9c1bdfadb0b6318d5737cc08c23ad120a4389e475d6bc47b8154eecb03506520",
+      "saved": 2421898,
+      "weight": -181502,
+      "calls": 2
+    },
+    {
+      "status": "priced",
+      "g": 286,
+      "score": -325856817,
+      "ceiling": 3,
+      "work": {
+        "forward_peak": 46,
+        "reverse_peak": 16,
+        "forward_trials": 3770644,
+        "reverse_trials": 2280050,
+        "tape": 601554
+      },
+      "mask": "9c1bdfadb0b6318d5737cc08c23ad120a4389e475d6bc47b8154eecb03506520",
+      "saved": 2421898,
+      "weight": -181502,
+      "calls": 2
+    },
+    {
+      "status": "priced",
+      "g": 571,
+      "score": -325893297,
+      "ceiling": 2,
+      "work": {
+        "forward_peak": 56,
+        "reverse_peak": 20,
+        "forward_trials": 4566234,
+        "reverse_trials": 2604775,
+        "tape": 601554
+      },
+      "mask": "9c1bdfadb0b6318d5737cc08c23ad120a4389e475d6bc47b8154eecb03506520",
+      "saved": 2421898,
+      "weight": -181502,
+      "calls": 2
+    }
+  ],
+  "allowance": 66,
+  "status": "checked",
+  "resources": {
+    "peak_rss": 97763328,
+    "wall_ns": 77499860333,
+    "user": 63.818625000000004,
+    "system": 0.13790499999999997
+  }
+}
