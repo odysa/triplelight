@@ -7011,3 +7011,219 @@ done
 python3 -B singleton_check.py
 python3 -B -m unittest test_singleton_check test_observed_check test_compose_check
 ```
+
+## A58R. Corrective exchange protocol
+
+**Registration failure.** The A58 preregistration identifies
+the A53 regular relation as its source. On the initial replay,
+the zero-dose source instead produced digest
+`43764cc6cc1ea39e3695a9a735493a5137f4a5495b6ec5aaba30945300071e3f`.
+The A53 digest is
+`2f6bb6c364a1152acd084d4a9e5ed4702a5da77fee0900eb3ae9b80386015c9f`.
+Inspection found that `shift_packets.generate` drew one
+random bucket per owner and reused it for four lanes.
+`lane_packets.generate` draws four independent buckets per
+owner after the initial two fixed owners. The first replay
+also reached a PSO no-sort path whose layout label failed
+the inherited A56 cost check. Neither error can be resolved
+by treating these data as the registered experiment.
+Retain that run as a correlated negative with a separate
+answer audit. Preserve its original tracebacks, digest,
+timings, explicit zero savings and uncorrected assertions.
+
+**New prediction and frozen procedure.** A58R keeps the
+original numerical prediction, executables, policy, dose
+order and ABBA schedule. This is a corrective repetition
+after inspecting a failed source, so it cannot serve as
+independent confirmation. Start by generating the *exact*
+A53 source and verify its SHA-256 before any exchange.
+Inspect candidate pairs `(i, i+50,000)` in increasing `i`.
+Choose the lane-zero incidence of the first owner and
+the lane-one incidence of the second. Skip a pair if either
+owner already has the incoming label. This checks the two
+destination lanes independently. Unrelated lane equalities
+are harmless. Swap the eligible labels and sort only the four
+frequent object words within each affected subject. The first
+`e` eligible pairs are disjoint and cannot have been modified
+before inspection. Both subject and predicate remain unchanged
+in every record. The six private edges stay byte-identical.
+Every changed row has lane multiplicities `0,1,1,2` in some
+order. Thus there are exactly `4e` lane defects, with all row
+degrees and label frequencies preserved. Retain the digest of
+the selected left owner ordinals in each receipt.
+
+As before, condition on the planner retaining all 256 labels
+and the same 100,000 active owners. At positive dose the
+predicted gain relative to A56 is `max(0,92024−32e)`.
+The final positive prediction at 2,875 is 24 bytes. At 2,876
+we predict no image change. Zero must reproduce A56's regular
+image exactly. Every different choice, discrepancy, failed
+query and refusal remains in its own raw ledger. Run the
+original real controls once and the corrected synthetic suite
+separately. Use `shift_repeat.py` for the corrected panel.
+The registration at `shift_panel.py` remains available with
+its original source by default.
+
+### A58 and A58R exchange outcomes
+
+The [original experiment](../bench/vldb/unified/succinct/results/shift-a58-correlated/)
+uses registration `ef5a27ee256368a6bf48b0bb44be225972a45b56`.
+All nine synthetic runs failed the registration audit. In
+all nine, neither layout assigned the intended lanes and
+their images were identical. Regenerating their correlated
+sources independently confirmed each point answer and all six
+ordered digests. This is evidence of design sensitivity,
+excluded from the registered exchange curve. The original real
+controls were unaffected. Both rejected the chart. On ontology
+its component cost 388,744 B against 5,368 B, and on citations
+280,536 B against 40,768 B. Their full relation images stayed
+at 197,336 and 575,112 B respectively.
+
+The [correction](../bench/vldb/unified/succinct/results/shift-a58r/)
+follows `4964f4479bdcbb921606bb4dcffbfe2572a87566` with the
+same A58 executables. Every source, six-order digest and point
+reference was also regenerated from scratch after measurement.
+Each nine-graph suite has 184,320 point calls, 108 ordered
+proof visits and 216 timed full scans. The proof checks ordered
+SHA-256 and a rolling fold. Timed scans check the fold and the
+same nominal work. For point requests the reference checks
+output cardinality and fold (cardinality only for COUNT).
+All graph ledgers preserve the first probe cycle. The logs
+replace absolute temporary paths by `DATA` and `RUNS`.
+
+| Exchanges | Edits | A56 B | A58 B | Saving B | Active join B, old → new | Across lanes B, old → new |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 0 | 1,465,760 | 1,465,760 | 0 | 110,448 → 110,448 | 19,385,056 → 19,385,056 |
+| 1 | 4 | 1,557,816 | 1,465,824 | 91,992 | 2,425,904 → 124,768 | 3,689,792 → 31,408,912 |
+| 8 | 32 | 1,557,816 | 1,466,048 | 91,768 | 2,425,880 → 137,168 | 3,689,792 → 31,496,928 |
+| 64 | 256 | 1,557,816 | 1,467,840 | 89,976 | 2,425,808 → 149,456 | 3,689,792 → 34,521,088 |
+| 512 | 2,048 | 1,557,816 | 1,482,176 | 75,640 | 2,425,112 → 161,808 | 3,689,392 → 39,468,320 |
+| 2,048 | 8,192 | 1,557,816 | 1,531,328 | 26,488 | 2,423,816 → 169,920 | 3,688,312 → 57,094,904 |
+| 2,875 | 11,500 | 1,557,816 | 1,557,792 | 24 | 2,421,408 → 174,256 | 3,687,752 → 66,454,744 |
+| 2,876 | 11,504 | 1,557,816 | 1,557,816 | 0 | 2,421,368 → 2,421,368 | 3,687,752 → 3,687,752 |
+| 4,096 | 16,384 | 1,557,816 | 1,557,816 | 0 | 2,423,528 → 2,423,528 | 3,686,712 → 3,686,712 |
+
+The last two columns sum nominal immutable reads over the
+128 active forward intersections and 128 cross-lane reverse
+intersections of one probe cycle. Every repeat has identical
+counters. The component above the existing 300,096 B payload
+and 25,088 B samples costs 1,056 + 32e B against 418,264 B
+for the independent alternative. Thus a single exchange
+changes the zero-dose image by only 64 B under A58. The
+counterfactual proposal at 2,876 costs eight bytes too much,
+in agreement with the observed rejection. Each admitted
+chart recovered all 400,000 lane entries.
+
+The low forward work hides real reverse regressions. At 2,875
+exchanges the median over the two within-run active-join
+p50s goes from 25,896 ns to 604 ns. For cross-lane joins it
+goes from 29,687 ns to 72,187 ns, with corresponding p99s
+33,292 and 79,812 ns. Those summaries omit only the first
+cycle of each build. At that dose the two-build median of
+`build_ns` is 154.35 vs 152.05 ms, median process peak RSS
+80,912,384 vs 82,698,240 B, and the six complete visits
+cost 670,128,656 vs 763,961,104 nominal B. The corresponding
+medians are 687.35 and 721.63 ms. Every admitted change
+raised total full-scan reads by about 14%. At 4,096 even
+the identical images gave full-scan observations of 698.19
+vs 957.97 ms. Local elapsed time is diagnostic on this
+shared host. A byte-only gate is insufficient for a mixed
+workload.
+
+```sh
+python3 -B -m unittest test_shift_packets test_shift_regular
+python3 -B shift_correlated.py --replay
+python3 -B shift_repeat.py --replay
+python3 -B shift_repeat.py --builder "$MAIN58" --driver "$PROBES58" \
+  --sweep "$SWEEP58" --output "$EMPTY"
+```
+
+## A69 10M split follow-up. Pages and full scans
+
+The [39 process jobs](../bench/vldb/unified/succinct/results/signed-a69.jsonl)
+and [execution log](../bench/vldb/unified/succinct/results/signed-a69.log.txt)
+use registration `4427bd1f4906feedfebc36288207a35a857f730a`
+and source `62423a863ad77ea7a67fdc8d74451e5c9bb33fa6`.
+All 260 ordered proofs and 520 timed folds matched. There
+were no timeouts, skips or failed jobs. After measurement,
+regenerating the oracle from the original 10M SPO stream
+matched every case including the fixed predicates and miss.
+The earlier A51 image digests reproduced exactly.
+
+| Layout | Payload B | Navigation B | Framing B | Core B/triple | Build ms | Process peak B |
+|---|---:|---:|---:|---:|---:|---:|
+| Hierarchy | 23,827,240 | 3,049,664 | 168 | 2.6877072 | 1,546.82 | 814,825,472 |
+| Moved | 23,015,864 | 2,611,312 | 12,624 | 2.5639800 | 1,785.81 | 843,644,928 |
+
+The relation includes role alphabets over the input IDs.
+Neither number includes an RDF string dictionary or server.
+The build is one observed `build_ns` value per image. Time
+columns below give the two-observation median per visit on
+an open image. Cache state and local co-tenancy were
+uncontrolled. All byte counts in the visit tables measure
+nominal immutable reads, independent of elapsed observations.
+
+### Page comparisons
+
+| Reader | 16,384 SPO B | ms | 16,384 PSO B | ms |
+|---|---:|---:|---:|---:|
+| Hierarchy scalar | 16,975,736 | 17.89 | 6,456,152 | 4.84 |
+| Moved scalar | 918,115,400 | 927.93 | 176,447,104 | 117.34 |
+| Moved eager | 14,519,520 | 16.92 | 4,946,584 | 4.31 |
+| Moved frontier | 15,700,512 | 20.41 | 5,106,096 | 4.30 |
+| Moved staged | 12,723,584 | 15.55 | 5,056,944 | 4.50 |
+| Moved cached | 7,858,328 | 11.89 | 1,488,064 | 2.49 |
+| Moved prepaid | 10,998,816 | 14.51 | 1,670,856 | 2.45 |
+| Moved refund | 9,738,456 | 10.71 | 1,652,272 | 2.56 |
+| Moved bulk | 61,701,320 | 615.23 | 61,700,736 | 635.99 |
+
+Refund reaches just eight predicates out of 128 on that
+SPO page, plans 12,480 moved-column probes and seeds 1,560.
+On PSO it reaches a single predicate. It reconstructs
+9,617 and 10,128 labels in windows for 8,507 and 7,740
+deliveries respectively. Unconsumed labels are paid for.
+The worst isolated one-row fixed query is an important
+negative. With predicate 500008, hierarchy scalar spends
+1,256 B and 4.0 µs. Moved refund spends 118,656 B and
+163.6 µs. Even without a window or a seeded heap, the first
+group must establish ordered membership across the moved
+columns. Across the twenty shared scalar cases, refund beats
+hierarchy scalar on reads six times, ties once and loses
+thirteen times. The improvement at 16,384 does not extend
+uniformly to short limits.
+
+### Complete comparisons
+
+| Reader | 10M SPO B | ms | 10M PSO B | ms |
+|---|---:|---:|---:|---:|
+| Hierarchy bulk | 74,049,328 | 594.82 | 42,443,440 | 531.29 |
+| Moved bulk | 94,587,344 | 716.73 | 62,981,456 | 668.69 |
+| Moved staged | 5,881,176,512 | 8,044.43 | 5,889,524,608 | 5,629.28 |
+| Moved cached | 1,617,239,240 | 2,235.84 | 1,625,587,336 | 2,041.15 |
+| Moved refund | 2,759,532,008 | 4,051.45 | 2,767,880,104 | 3,440.13 |
+
+Neither scalar nor eager was scheduled to exhaustion. The
+two full refund visits reconstruct and deliver 7,398,845
+labels in windows each. Their temporary peak counters are
+861,076 and 549,368 B. Across the two 25-case timed refund
+processes, peak RSS was 57,556,992 B. The moved bulk processes
+had peak RSS 113,508,352 B for ten cases each. Their work and
+process sizes differ, so comparing process CPU totals would
+confound coverage with algorithm choice.
+
+| Fixed PSO | Rows | Hierarchy window B | Moved cached B | Moved refund B |
+|---|---:|---:|---:|---:|
+| 500001 | 4,000,000 | 243,382,200 | 344,979,984 | 345,107,536 |
+| 500008 | 260,000 | 28,975,400 | 50,691,616 | 124,414,200 |
+| 500099 | 10,000 | 2,398,192 | 3,121,496 | 5,030,448 |
+
+Across all 25 scopes with the same image, staged source and
+continuation, refund saves reads on thirteen and ties on twelve
+against windows disabled. It saves on eleven and ties on
+fourteen against prepaid. Against unguarded cached it ties
+on eleven and loses on fourteen, by as much as 2.45× at
+500008. The 5/4 bound protects the staged comparison alone.
+A method that continues to issue small inversions to exhaustion
+misses a cheaper way to finish large scans. A future test must
+price a transition to bulk reporting, including any replay
+and the cost of abandoning a partially decoded window.
