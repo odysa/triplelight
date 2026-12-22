@@ -1,9 +1,10 @@
-//! A weighted count over independent mandatory stars with private
+//! Weighted counts over mandatory stars with private or dependent
 //! optional arms. A root occurrence always contributes at least one row
 //! per OPTIONAL. Correct that baseline only at non-unit degrees.
 mod guarded;
 mod intersect;
 mod live;
+mod optional_chain;
 mod route;
 mod shape;
 mod stream;
@@ -39,21 +40,21 @@ enum Mode {
     DeferPacked,
 }
 impl Mode {
-    fn configured() -> Option<Self> {
-        match std::env::var("TL_OPTIONAL_MASS").as_deref() {
-            Ok("direct") if Self::packed_requested() => Some(Self::DirectPacked),
-            Ok("direct") => Some(Self::Direct),
-            Ok("exceptions") => Some(Self::Exceptions),
-            Ok("auto") => Some(Self::Auto),
-            Ok("race") => Some(Self::Race),
-            Ok("intersect") => Some(Self::Intersect),
-            Ok("union") => Some(Self::Union),
-            Ok("joined") if Self::packed_requested() => Some(Self::JoinedPacked),
-            Ok("follow") if Self::packed_requested() => Some(Self::FollowPacked),
-            Ok("joined") => Some(Self::Joined),
-            Ok("follow") => Some(Self::Follow),
-            Ok("defer") if Self::packed_requested() => Some(Self::DeferPacked),
-            Ok("defer") => Some(Self::Defer),
+    fn parse(setting: &str) -> Option<Self> {
+        match setting {
+            "direct" if Self::packed_requested() => Some(Self::DirectPacked),
+            "direct" => Some(Self::Direct),
+            "exceptions" => Some(Self::Exceptions),
+            "auto" => Some(Self::Auto),
+            "race" => Some(Self::Race),
+            "intersect" => Some(Self::Intersect),
+            "union" => Some(Self::Union),
+            "joined" if Self::packed_requested() => Some(Self::JoinedPacked),
+            "follow" if Self::packed_requested() => Some(Self::FollowPacked),
+            "joined" => Some(Self::Joined),
+            "follow" => Some(Self::Follow),
+            "defer" if Self::packed_requested() => Some(Self::DeferPacked),
+            "defer" => Some(Self::Defer),
             _ => None,
         }
     }
@@ -356,7 +357,13 @@ fn execute<S: Snapshot + ?Sized>(
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     pub(super) fn try_star_product(&self, inner: &GraphPattern) -> Option<u64> {
-        let mode = Mode::configured()?;
+        // Independent stars and dependent pairs have disjoint proofs
+        // and execution policies. Only the root source is shared.
+        let setting = std::env::var("TL_OPTIONAL_MASS").ok()?;
+        let Some(mode) = Mode::parse(&setting) else {
+            let plan = optional_chain::Plan::parse(&setting)?;
+            return self.try_optional_chain(inner, plan, Mode::packed_requested());
+        };
         let proof = Proof::recognize(inner, |v| self.var(v))?;
         let mut trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
         let result = on_data!(self, |g| execute(
