@@ -15893,3 +15893,258 @@ capture_chains one one 16777216 citations dense shared ragged overflow
 capture_chains wide wide 16777216 citations dense shared ragged overflow apart stair weave stacks
 capture_chains zero anchors 0 citations shared ragged overflow many boundary
 ```
+
+## Revision 61. Wait behind the first losing triple
+
+The previous six revisions work within
+one restored bidirectional relation.
+Here the index is the external grid.
+The [reader](../bench/vldb/unified/adaptive/paged/read/merge.rs)
+can already read this image once per
+full order. A strip with a single
+late row can still reserve 24 bytes
+for every row in the strip. The
+number of waiting rows also understates
+the cost when many partly consumed
+buffers are live. This revision asks
+how much of that allocation can be
+recovered without changing a byte
+of the file or predicting the workload.
+
+```text
+Before
+  Heap of subtree descriptors and suspended strips
+    └─ first losing key → reserve a full VecDeque of triples
+
+After
+  Heap of keys, file positions and stable cell numbers
+    ├─ closed cell → span and upper corner
+    └─ ready cell → one continuation starting after the heap key
+
+  First key to lose
+    ├─ determines the number of queued successors
+    ├─ fixes the maximum reverse distance in the strip box
+    └─ pays for exactly those successor codes
+```
+
+The [new scan](../bench/vldb/unified/adaptive/paged/read/residual.rs)
+handles an unprojected TLGRID01
+archive with multiple strips, no
+prefix or range, ordinary local
+traversal and a batch at least as
+large as the strip cap. Empty or
+single-strip inputs, source-ordered
+pages, projected or screened archives,
+smaller batches and filtered scans
+use the existing reader. Logical
+selection is independent of endpoint
+storage inside a strip. No write,
+new directory or persistent ordinal
+is needed.
+
+### Precedents and question
+
+Order-preserving keys, common prefix
+compression and merging based on
+partial keys have a long history.
+See [Kuhrt et al. on adaptive sorting](https://www.wild-inter.net/publications/kuhrt-seeger-wild-graefe-2025.pdf#page=5).
+Subtracting an ordinal from a strictly
+increasing integer sequence is also
+standard, for example in
+[Pibiri and Venturini on clustered Elias–Fano indexes](https://pages.di.unipi.it/pibiri/papers/TOIS17.pdf#page=10).
+The question here is whether the
+first local tuple that must wait
+certifies one exact allocation for
+every remaining position of that
+strip. This is a forward-only suffix
+with a known count. It does not
+require indexed jumps inside the
+packed buffer.
+
+### Queue invariant
+
+The priority is the query-order key
+followed by file position. A closed
+node contributes its componentwise
+lower corner. An open strip contributes
+its exact first waiting key. The
+root starts at zero. Disjoint visible
+subtrees have distinct positions, so
+the arena slot is never needed to
+break a tie. Expanding a directory
+reveals precisely its children.
+Each child corner bounds all descendant
+keys from below.
+
+Take a winning strip. Let T be
+the minimum competing key, or three
+maximum identifiers when no competitor
+remains. Emit the longest initial run
+with keys at most T. A key equal to
+T is safe because the relation is
+a set. Any competing equal bound
+must be strict at its first actual
+row. Any later local row exceeds T.
+Within this visit, successive keys
+are compared for strict increase and
+checked against all containing digit
+ranges of the leaf descriptor. The
+first key above T becomes the new
+heap key after this visit. This
+gives exactly the original choices
+and push count by induction, including
+a leaf that retires immediately.
+
+The first ontology smoke test caught a
+smaller difference. A fully stalled
+strip fills the legacy queue precisely
+on its last key. The reference stops
+the local visitor there. Letting it
+finish naturally inspected 64 extra
+logical bytes in SPO and 792 in SOP,
+without changing any file read or
+answer. The final reader matches
+the stopping rule. The paired checks
+include local read bytes as well as
+all heap events.
+
+### Suffix proof
+
+Write the leaf box in requested
+order as [l,h]. Let bᵢ = hᵢ − lᵢ + 1.
+For the first blocked key k₀ and
+its f successors k₁ through k_f use
+
+```text
+D(k) = ((h₀−k[0]) b₁ + h₁−k[1]) b₂ + h₂−k[2]
+R(j) = D(kⱼ) − (f−j).
+```
+
+D reverses lexicographic order.
+The maximum contribution from all
+less significant digits is smaller
+than a step in the first differing
+digit. Therefore each successor
+reduces D by at least one. By
+induction D(kⱼ) ≥ f−j and
+0 ≤ R(j+1) ≤ R(j) ≤ R(0).
+The number f is known at the first
+stall from the exact leaf count
+and number already consumed. Charge
+w = ceil(bit_length(R(0))/8) bytes
+for each of the f followers.
+A zero maximum needs no bytes.
+
+Decoding adds back the number of
+required later rows. Repeated division
+by b₂ and b₁ recovers the digits,
+which are subtracted from their
+respective upper corners. A width
+of zero still reconstructs all
+followers. If b₁ and b₂ are rounded
+up to powers of two the same monotone
+proof holds with unused codes.
+Shifts and masks then invert the map.
+This padded bound can be much larger
+than the original. Extents of 2⁶⁴
+are represented by their last digit
+or their bit count. If checked
+calculation of the initial distance
+exceeds 128 bits the entire suffix
+uses 24-byte keys and counts the
+fallback. A singleton never needs
+this calculation. Late binding
+can succeed even when the full
+rectangle exceeds 128 bits.
+
+### Bounds and controls
+
+The old queue on this 64-bit build
+uses a 144-byte heap item and reserves
+24nᵢ bytes on a waiting strip of
+nᵢ rows. Each ready cell now retains
+its entire fᵢ wᵢ allocation until
+the final key is consumed, including
+parts that were already read. Free
+cells carry their own free list
+links. Heap and arena both reach
+the same maximum number of slots.
+For a prefix of the event history
+let C be the common allocated
+capacity, including vacant slots.
+Let A be the set of waiting strips.
+The exact queue sizes in this build
+are
+
+```text
+old = 144 C + Σᵢ∈A 24 nᵢ
+new = 128 C + Σᵢ∈A fᵢ wᵢ.
+```
+
+The new term comprises 40-byte tickets
+and 88-byte cells. Maximum dynamic
+queue size is the maximum of each
+entire expression over time. Separate
+maxima can occur at different events. Since
+wᵢ ≤ 24 and fᵢ < nᵢ, the new queue
+saves at least 16C + 24|A| bytes
+at the same event on this build.
+Separate meters report the 632 bytes
+of fixed queue, staging and ticket
+state, including diagnostics, and
+the maximum temporary child list
+of 80-byte entries. These formulas
+exclude leaf restoration, file buffers,
+allocator overhead and unmeasured
+stack details. Process peak RSS is
+recorded independently. Smaller queues
+need not lower it.
+
+If P is the number of pushes and H
+the maximum live head count, the
+extra order work beyond local scans
+is O(P log(H+1) + N). Each follower
+is encoded and decoded once. Both
+directions are counted at their
+actual width, separately from nominal
+local index reads. Heap and arena
+mutations are represented by events
+and capacity, with no assumption
+about cache traffic.
+
+| Reader | Allocation bound |
+| --- | --- |
+| `disk` | Existing queue with full strip reservation |
+| `disk_indexed` | New cells and raw 24-byte followers |
+| `disk_rectangle` | D(l) |
+| `disk_upper` | D(k₀) |
+| `disk_slack` | D(k₀) − f |
+| `disk_shift` | D(k₀) − f with padded strides |
+
+The [independent model](../bench/vldb/unified/adaptive/residual_check.py)
+repartitions the source outside the
+timed process. It sorts all future
+closed-node openings by lower corner,
+first strip number and decreasing
+height. An ancestor is never later
+than a descendant in this list.
+Thus this static sequence simulates
+the closed part of the frontier.
+Only previously stalled strips
+need a separate heap. A binary
+search over raw local keys finds
+each cutoff. The model predicts
+pushes, direct and staged counts,
+the full width histogram, both
+transfer totals and simultaneous
+peaks. The [tests](../bench/vldb/unified/adaptive/test_residual.py)
+compare it with a literal active set
+on tied rectangles and partial
+radix-64 subtrees, and with explicit
+Cartesian products on small domains.
+The [experiment](../bench/vldb/unified/adaptive/residual_panel.py)
+checks those predictions and independently
+sorted full-order digests. A forward
+and reverse launch pair uses one
+unchanged image. Each child runs in
+a fresh process.
