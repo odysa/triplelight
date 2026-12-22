@@ -124,14 +124,15 @@ impl<'a> Values<'a> {
 }
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
-struct Cursor {
-    key: Triple,
+struct Cursor<const D: usize> {
+    key: [u64; D],
     page: usize,
     start: u8,
     position: u8,
     end: u8,
+    tail: u8,
 }
-impl Cursor {
+impl<const D: usize> Cursor<D> {
     fn new(
         page: Page<'_>,
         number: usize,
@@ -140,22 +141,28 @@ impl Cursor {
         ranks: Range<usize>,
         w: &mut Work,
     ) -> Self {
-        let row = page.tree().row(block, order, ranks.start, w);
+        let (key, tail) = page.tree().offer::<D>(block, order, ranks.start, w);
         w.buffered += 1;
         w.sorted += 1;
         Self {
-            key: order.map(|i| row[i]),
+            key,
             page: number,
             start: block.start() as u8,
             position: ranks.start as u8,
             end: ranks.end as u8,
+            tail,
         }
     }
 }
 
 /// Keep a borrowed page header once per active page and one priority
-/// record per matching packet. Advancing a cursor synthesizes one row.
-fn merge(mut pieces: Pieces<'_>, w: &mut Work, send: &mut dyn FnMut(Triple) -> bool) {
+/// record per matching packet. Canonical page and packet ordinal
+/// break all ties after the first D fields when the rest are ordered.
+fn merge<const D: usize>(
+    mut pieces: Pieces<'_>,
+    w: &mut Work,
+    send: &mut dyn FnMut(Triple) -> bool,
+) {
     let order = pieces.order;
     let mut headers = Vec::new();
     let mut last = None;
@@ -166,7 +173,7 @@ fn merge(mut pieces: Pieces<'_>, w: &mut Work, send: &mut dyn FnMut(Triple) -> b
             w.buffered += 1;
             last = Some(piece.number);
         }
-        queue.push(Reverse(Cursor::new(
+        queue.push(Reverse(Cursor::<D>::new(
             piece.page,
             headers.len() - 1,
             piece.block,
@@ -176,19 +183,18 @@ fn merge(mut pieces: Pieces<'_>, w: &mut Work, send: &mut dyn FnMut(Triple) -> b
         )));
     }
     while let Some(Reverse(head)) = queue.pop() {
-        let mut row = [0; 3];
-        for i in 0..3 {
-            row[order[i]] = head.key[i];
-        }
+        let page = headers[head.page];
+        let block = page.block(head.start as usize);
+        let row = page
+            .tree()
+            .finish(block, order, head.position as usize, head.key, head.tail, w);
         if !send(row) {
             return;
         }
         let next = head.position + 1;
         if next < head.end {
-            let page = headers[head.page];
-            let block = page.block(head.start as usize);
             let range = next as usize..head.end as usize;
-            queue.push(Reverse(Cursor::new(
+            queue.push(Reverse(Cursor::<D>::new(
                 page, head.page, block, order, range, w,
             )));
         }
@@ -196,6 +202,22 @@ fn merge(mut pieces: Pieces<'_>, w: &mut Work, send: &mut dyn FnMut(Triple) -> b
 }
 
 impl Relation {
+    /// Truncate heap keys exactly where the remaining priorities are
+    /// already in canonical order. This only influences pending rows.
+    pub fn stable_heads(mut self) -> Self {
+        self.stable = true;
+        self
+    }
+
+    pub fn cursor_sizes() -> [usize; 4] {
+        [
+            std::mem::size_of::<Cursor<3>>(),
+            std::mem::size_of::<Cursor<2>>(),
+            std::mem::size_of::<Cursor<1>>(),
+            std::mem::size_of::<Page<'_>>(),
+        ]
+    }
+
     pub(super) fn emit(
         &self,
         order: Order,
@@ -205,7 +227,13 @@ impl Relation {
     ) {
         let mut pieces = Pieces::new(self.directory(), order, query, w);
         if !query.canonical(order) {
-            return merge(pieces, w, send);
+            if !self.stable {
+                return merge::<3>(pieces, w, send);
+            }
+            if order[1] < order[2] {
+                return merge::<1>(pieces, w, send);
+            }
+            return merge::<2>(pieces, w, send);
         }
         while let Some(piece) = pieces.next(w) {
             for i in piece.ranks {

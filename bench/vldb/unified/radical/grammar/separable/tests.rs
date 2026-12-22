@@ -489,3 +489,92 @@ fn crossing_multiple_groups() {
         slice_cases(&rows, Policy::Leading(Encoding::Optimal));
     }
 }
+
+fn limited(
+    index: &Relation,
+    order: Order,
+    head: &[u64],
+    lo: u64,
+    hi: Option<u64>,
+    cap: usize,
+) -> (Vec<Triple>, Work) {
+    let mut work = Work::default();
+    let mut result = Vec::new();
+    index.visit(order, head, lo, hi, &mut work, &mut |r| {
+        result.push(r);
+        result.len() < cap
+    });
+    (result, work)
+}
+
+#[test]
+fn stable_heap_exact_accounting() {
+    let rows: Vec<_> = (0..=141u64)
+        .flat_map(|s| {
+            [
+                [s, 5, 9],
+                [s, 7, u64::MAX],
+                [s, 5, (s % 11) << 57],
+                [s * 9, s % 7, s % 5],
+            ]
+        })
+        .chain([[u64::MAX; 3]])
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let [eager, pair, single, _] = Relation::cursor_sizes();
+    assert!(single < pair && pair < eager);
+    for policy in [
+        Policy::Points,
+        Policy::Pairs,
+        Policy::Greedy,
+        LEAD,
+        Policy::Leading(Encoding::Optimal),
+        Policy::Projected(Encoding::Anchors),
+    ] {
+        let plain = Relation::construct(&rows, policy).0;
+        let stable = Relation::open(&plain.data).unwrap().stable_heads();
+        for order in ORDERS {
+            for r in [rows[0], rows[rows.len() / 2], *rows.last().unwrap()] {
+                let keys = order.map(|k| r[k]);
+                for len in 0..3 {
+                    let prefix = &keys[..len];
+                    for (lo, hi) in [(0, None), (keys[len], None), (0, keys[len].checked_add(1))] {
+                        for cap in [1, 2, 21, usize::MAX] {
+                            let (expected, a) = limited(&plain, order, prefix, lo, hi, cap);
+                            let (received, b) = limited(&stable, order, prefix, lo, hi, cap);
+                            assert_eq!(expected, received);
+                            assert_eq!(b.decoded, received.len() as u64);
+                            assert_eq!((a.sorted, a.buffered), (b.sorted, b.buffered));
+                            assert!(b.read_bytes <= a.read_bytes);
+                            if cap == usize::MAX {
+                                assert_eq!(a, b);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn inversion_requires_priority() {
+    for order in ORDERS {
+        let Some(j) = (0..2).rev().find(|&k| order[k] > order[k + 1]) else {
+            continue;
+        };
+        let mut a = [0; 3];
+        let mut b = [0; 3];
+        a[order[j]] = 1;
+        b[order[j + 1]] = 1;
+        assert!(a < b);
+        let index = Relation::construct(&[a, b], Policy::Points)
+            .0
+            .stable_heads();
+        let (rows, work) = limited(&index, order, &[], 0, None, 1);
+        assert_eq!(rows, [b]);
+        assert_eq!(work.decoded, 1);
+        assert_eq!(work.sorted, 2);
+    }
+}

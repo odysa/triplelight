@@ -351,6 +351,7 @@ impl Relation {
                 data,
                 rows: stats.rows as usize,
                 size: stats.size,
+                stable: false,
             },
             stats,
         )
@@ -390,6 +391,7 @@ impl Relation {
                 data: data.to_vec(),
                 rows,
                 size: stats.size,
+                stable: false,
             },
             stats,
         ))
