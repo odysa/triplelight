@@ -148,3 +148,5 @@ the query cap, with a slightly larger physical process peak.
 [The profile examples](completion.md) compare five partner-preserving
 orders with a charged advance-information comparator. They use
 synthetic matching complements separately from this panel.
+
+[One active clock and retained ancestry](serial.md) covers four separately registered one-sided 10M calls.
