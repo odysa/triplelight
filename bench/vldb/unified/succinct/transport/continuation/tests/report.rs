@@ -399,3 +399,36 @@ fn role_witnesses_preserve_payment_points_and_signed_heads() {
         }
     }
 }
+
+#[test]
+fn complete_small_predicate_can_pay_after_its_final_output() {
+    // Unqueried objects raise Q until the first threshold is reached
+    // exactly as the last requested label is sent.
+    for d in 1..128 {
+        let mut all = (0..d).map(|i| [0, 0, i]).collect::<Vec<_>>();
+        let wanted = all.clone();
+        all.extend((0..1025).map(|i| [0, MAX, i]));
+        let rel = unsigned(&all, Orientation::Rows);
+        let cfg = Plan {
+            source: Source::Seeded,
+            ..plan(PSO, false)
+        };
+        let (q, measured) = run(&rel, cfg, &[0], &wanted, usize::MAX, Purchase::Callback);
+        if q[7] > 0 && q[8] == 0 {
+            let (paid, prior) = run(&rel, cfg, &[0], &wanted, usize::MAX, Purchase::Match);
+            assert_eq!(paid[7], 0);
+            assert_eq!(prior.read_bytes + q[1], measured.read_bytes);
+            assert!(measured.read_bytes > prior.read_bytes);
+            assert_eq!(
+                run(&rel, cfg, &[0], &wanted, d as usize, Purchase::Callback).1,
+                prior
+            );
+            eprintln!(
+                "last label d={d} old={paid:?} new={q:?} reads={} -> {}",
+                prior.read_bytes, measured.read_bytes
+            );
+            return;
+        }
+    }
+    panic!("expected an unconsumed callback purchase");
+}

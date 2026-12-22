@@ -7795,3 +7795,56 @@ rustc +1.100.0 --edition=2021 -Dwarnings -Ccodegen-units=1 \
   --cfg 'feature="frontier_trace"' --test main.rs -o "$OUT/test-a88"
 "$OUT/test-a88" --test-threads=1 --nocapture tests::report
 ```
+
+### A88 translation and continuation replay
+
+[All 15,600 untimed visits](../bench/vldb/unified/succinct/results/callback-a88/)
+from `47f372197b289bdb02629f87c835b3c6b06c07eb` matched the
+strict physical tapes. They use table translation and the
+three packet settings off, sweep and priced. The unchanged
+group arms are in A86 for off and A87 for sweep and priced.
+Each comparison retains the same translation work. Off and
+eager purchase controls still match every original counter.
+The independent harness passed 246 default checks and five
+forced 133-test runs. The receipt suite passed ten checks.
+
+With recursive packets and A85 match, the 550 dependent
+real stops give 232 read reductions and 318 ties, including
+both window settings whenever available. Quarter gives
+115 reductions and 435 ties. There are no read losses in
+these two panels. Complete PSO with refund windows shows why
+the benefit is often small.
+
+| Graph | Layout | Group B | Callback B | Prefix skipped | Largest group B | Largest gap B |
+|---|---|---:|---:|---:|---:|---:|
+| Ontology | Composed | 424,056 | 423,768 | 1 | 1,136 | 440 |
+| Ontology | Detached | 11,005,600 | 11,005,552 | 2 | 1,856 | 448 |
+| Citations | Composed | 1,950,560 | 1,938,048 | 12 | 88,016 | 88,016 |
+| Citations | Detached | 7,807,104 | 7,803,280 | 21 | 25,168 | 12,376 |
+
+For composed citations, a single retained callback can
+still purchase a packet costing most of the largest group's
+charge. With sweep the analogous complete visit falls from
+1,946,728 B to 1,937,952 B. Under quarter the same sweep
+visit ties at 5,155,912 B. The large single-group effect
+does not generalize to these two complete real scans.
+
+A separate [negative witness](../bench/vldb/unified/succinct/results/callback-a88/last.txt)
+selects ten objects of one predicate beside 1,025 objects of
+another. An exhaustive consumer returns true after ordinal
+ten. Callback buys 1,632 B and uses zero labels, increasing
+the visit from 1,808 B to 3,440 B. An explicit stop at the
+same ordinal suppresses the purchase and preserves 1,808 B.
+The test `complete_small_predicate_can_pay_after_its_final_output`
+finds the first such population by sweeping sizes 1 through
+127. It was added after the replay pin. Conservative treatment
+of the last group and unqueried predicates remains important.
+
+```sh
+rustc +1.100.0 --edition=2021 -Ccodegen-units=1 -O -Dwarnings \
+  --cfg 'feature="frontier_trace"' report_compare.rs -o "$OUT/report-a88"
+python3 -B callback_check.py --data "$DATA" --output "$EMPTY" \
+  --unsigned "$OUT/stream-a82" --moved "$OUT/main-a69" --driver "$OUT/report-a88"
+python3 -B callback_check.py --data "$DATA"
+python3 -B -m unittest test_callback_check test_packet_check test_role_check test_report_check
+```
