@@ -100,7 +100,7 @@ impl Window {
     pub(super) fn new(policy: Option<Guard>) -> Option<Self> {
         let resume = match policy? {
             Guard::Dynamic => false,
-            Guard::Finger => true,
+            Guard::Finger | Guard::Small => true,
             _ => return None,
         };
         Some(Self { resume, next: 0 })
@@ -251,6 +251,7 @@ mod tests {
         assert_eq!(w.find(missing.roster(), 0, 0, &mut bill), None);
         if cfg!(target_pointer_width = "64") {
             assert_eq!(std::mem::size_of::<Mask<true>>(), 48);
+            assert_eq!(std::mem::size_of::<Mask<true, u16>>(), 16);
         }
     }
 }

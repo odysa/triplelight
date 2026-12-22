@@ -107,6 +107,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("leaders") => Some(Guard::Leaders),
         Some("dynamic") => Some(Guard::Dynamic),
         Some("finger") => Some(Guard::Finger),
+        Some("small") => Some(Guard::Small),
         _ => return Err(invalid("unknown direct guard")),
     };
     let now = Instant::now();
@@ -176,11 +177,15 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
             }
             if matches!(
                 guard,
-                Some(Guard::Mask | Guard::Leaders | Guard::Dynamic | Guard::Finger)
+                Some(Guard::Mask | Guard::Leaders | Guard::Dynamic | Guard::Finger | Guard::Small)
             ) {
                 let s = &counters.selection;
                 out["rank_mask"] = json!({"wide":s.wide, "aliases":s.aliases});
-                if matches!(guard, Some(Guard::Dynamic | Guard::Finger)) {
+                if guard == Some(Guard::Small) {
+                    out["rank_mask"]["largest_axis"] = json!(s.largest_axis);
+                    out["rank_mask"]["aligned"] = json!(s.aligned());
+                }
+                if matches!(guard, Some(Guard::Dynamic | Guard::Finger | Guard::Small)) {
                     let a = &s.lookup;
                     out["lookup"] = json!({
                         "setup_comparisons":a.setup_comparisons,"setup_moves":a.setup_moves,
@@ -201,6 +206,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         | Guard::Leaders
                         | Guard::Dynamic
                         | Guard::Finger
+                        | Guard::Small
                 )
             ) {
                 let f = &counters.selection.fold;

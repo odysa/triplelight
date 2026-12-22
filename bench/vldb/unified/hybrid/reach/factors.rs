@@ -173,15 +173,27 @@ impl<const J: bool> Navigator<'_, J> {
                 stats.work.buffered += prior.work.buffered;
                 return result;
             }
-            let fits = demand.left.len().max(demand.right.len()) <= u128::BITS as usize;
+            let width = demand.left.len().max(demand.right.len());
+            stats.selection.largest_axis = width;
+            let fits = width <= u128::BITS as usize;
             return match self.guard {
                 Some(Guard::Mask) if fits => {
                     plan.evaluate::<J, Mask<false>>(&demand, self, p, schedule, &mut budget, stats)
                 }
-                Some(Guard::Leaders | Guard::Dynamic | Guard::Finger) if fits => {
+                Some(Guard::Leaders | Guard::Dynamic | Guard::Finger | Guard::Small) if fits => {
                     if self.guard != Some(Guard::Leaders) {
                         stats.selection.lookup.prepare(&mut demand.left);
                         stats.selection.lookup.prepare(&mut demand.right);
+                    }
+                    if self.guard == Some(Guard::Small) && width <= u16::BITS as usize {
+                        return plan.evaluate::<J, Mask<true, u16>>(
+                            &demand,
+                            self,
+                            p,
+                            schedule,
+                            &mut budget,
+                            stats,
+                        );
                     }
                     plan.evaluate::<J, Mask<true>>(&demand, self, p, schedule, &mut budget, stats)
                 }
@@ -191,11 +203,18 @@ impl<const J: bool> Navigator<'_, J> {
                     | Guard::Mask
                     | Guard::Leaders
                     | Guard::Dynamic
-                    | Guard::Finger,
+                    | Guard::Finger
+                    | Guard::Small,
                 ) => {
                     stats.selection.wide = matches!(
                         self.guard,
-                        Some(Guard::Mask | Guard::Leaders | Guard::Dynamic | Guard::Finger)
+                        Some(
+                            Guard::Mask
+                                | Guard::Leaders
+                                | Guard::Dynamic
+                                | Guard::Finger
+                                | Guard::Small
+                        )
                     );
                     plan.evaluate::<J, Horizon<true>>(
                         &demand,

@@ -22,6 +22,7 @@ pub enum Guard {
     Leaders,
     Dynamic,
     Finger,
+    Small,
 }
 
 /// Diagnostics for demand filtering and final suffix aggregation. The
@@ -57,11 +58,31 @@ pub struct Selection {
     pub fold: Fold,
     pub aliases: u64,
     pub wide: bool,
+    /// Count classes before positive or identity witnesses split choices.
+    pub largest_axis: usize,
     pub lookup: Lookup,
     live: usize,
+    simultaneous: [usize; 2],
 }
 
 impl Selection {
+    /// Occupied and usable payload, each maximized at a common cut of
+    /// the selection, open direct registers and discovery tables.
+    pub fn aligned(&self) -> [usize; 2] {
+        [
+            self.occupied.max(self.simultaneous[0]),
+            self.extra_peak.max(self.simultaneous[1]),
+        ]
+    }
+
+    pub(super) fn observe(&mut self, tables: [usize; 2]) {
+        let headers = self.live * self.cursor_extra;
+        let bytes = [self.occupied, self.capacity];
+        for i in 0..2 {
+            self.simultaneous[i] = self.simultaneous[i].max(bytes[i] + headers + tables[i]);
+        }
+    }
+
     fn open(&mut self, bytes: usize) {
         self.cursor_extra = bytes;
         self.live += 1;
@@ -185,14 +206,32 @@ impl<const N: bool> Terminal for Horizon<N> {
 /// The mask positions are factor ranks, not literal IDs. Up to two
 /// selected terms can share an owner in either factor encounter order.
 #[derive(Default)]
-pub(super) struct Mask<const LEADERS: bool> {
-    prior: u128,
-    recent: u128,
+pub(super) struct Mask<const LEADERS: bool, W = u128> {
+    prior: W,
+    recent: W,
     last: u64,
     window: Option<Window>,
 }
 
-impl<const LEADERS: bool> Evidence for Mask<LEADERS> {
+impl<const LEADERS: bool, W> Mask<LEADERS, W>
+where
+    W: Copy + Into<u128> + TryFrom<u128>,
+{
+    fn seen(&self) -> u128 {
+        self.prior.into() | self.recent.into()
+    }
+
+    // Dispatch uses the larger factor including the missing ordinal. Every
+    // inserted rank fits W, including unions across complete lists.
+    fn store(bits: u128) -> W {
+        W::try_from(bits).unwrap_or_else(|_| unreachable!("unadmitted terminal rank"))
+    }
+}
+
+impl<const LEADERS: bool, W> Evidence for Mask<LEADERS, W>
+where
+    W: Copy + Default + Into<u128> + TryFrom<u128>,
+{
     fn open<const J: bool>(
         nav: &Navigator<J>,
         _: bool,
@@ -213,7 +252,7 @@ impl<const LEADERS: bool> Evidence for Mask<LEADERS> {
     fn slots(&self) -> usize {
         // Preserve the old refusal boundary. One logical record per owner
         // and cursor, even though the physical register has a fixed size.
-        (self.prior | self.recent).count_ones() as usize
+        self.seen().count_ones() as usize
     }
 
     fn bytes(&self, discovery: &Discovery) -> [usize; 4] {
@@ -227,9 +266,9 @@ impl<const LEADERS: bool> Evidence for Mask<LEADERS> {
         } else {
             1u128 << goal.rank()
         };
-        if self.prior & bit != 0 {
+        if self.prior.into() & bit != 0 {
             true
-        } else if self.recent & bit != 0 {
+        } else if self.recent.into() & bit != 0 {
             stats.selection.comparisons += 1;
             self.last >= goal.literal
         } else {
@@ -254,15 +293,11 @@ impl<const LEADERS: bool> Evidence for Mask<LEADERS> {
             selection.aliases += 1;
             return Ok(());
         }
+        let seen = self.seen();
         let found = if let Some(window) = &mut self.window {
             // A miss only means that no *new* bit is due. Do not spend a
             // second lookup classifying an already-covered leader.
-            window.find(
-                goal.roster(),
-                self.prior | self.recent,
-                hit.id,
-                &mut selection.lookup,
-            )
+            window.find(goal.roster(), seen, hit.id, &mut selection.lookup)
         } else {
             goal.owner_rank(hit.reached)
         };
@@ -271,9 +306,9 @@ impl<const LEADERS: bool> Evidence for Mask<LEADERS> {
             return Ok(());
         };
         let bit = 1u128 << rank;
-        if (self.prior | self.recent) & bit == 0 {
+        if seen & bit == 0 {
             budget.add(1, stats)?;
-            self.recent |= bit;
+            self.recent = Self::store(self.recent.into() | bit);
             if self.window.is_some() {
                 stats.selection.lookup.issued += 1;
             }
@@ -282,22 +317,25 @@ impl<const LEADERS: bool> Evidence for Mask<LEADERS> {
     }
 
     fn end(&mut self) {
-        self.prior |= self.recent;
-        self.recent = 0;
+        self.prior = Self::store(self.seen());
+        self.recent = Self::store(0);
         if let Some(window) = &mut self.window {
             window.end();
         }
     }
 }
 
-impl<const LEADERS: bool> Terminal for Mask<LEADERS> {
+impl<const LEADERS: bool, W> Terminal for Mask<LEADERS, W>
+where
+    W: Copy + Default + Into<u128> + TryFrom<u128>,
+{
     fn cost(&self) -> usize {
-        self.prior.count_ones() as usize
+        self.prior.into().count_ones() as usize
     }
 
     fn ranks<'a>(&'a self, axis: &'a Factor) -> impl Iterator<Item = Option<usize>> + 'a {
-        debug_assert_eq!(self.recent, 0, "completed cursor required");
-        let mut bits = self.prior;
+        debug_assert_eq!(self.recent.into(), 0, "completed cursor required");
+        let mut bits = self.prior.into();
         std::iter::from_fn(move || {
             if bits == 0 {
                 return None;
@@ -311,5 +349,29 @@ impl<const LEADERS: bool> Terminal for Mask<LEADERS> {
             };
             Some(Some(original))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Selection;
+
+    #[test]
+    fn independent_table_and_cursor_peaks_need_not_coincide() {
+        let mut s = Selection {
+            occupied: 1_024,
+            capacity: 1_280,
+            extra_peak: 1_920,
+            ..Selection::default()
+        };
+        assert_eq!(s.aligned(), [1_024, 1_920]);
+        for _ in 0..16 {
+            s.open(16);
+        }
+        s.observe([2_048, 2_400]);
+        s.open(16);
+        s.observe([1_024, 1_952]);
+        assert_eq!(s.aligned(), [3_328, 3_936]);
+        assert!(s.aligned()[1] < s.capacity + 17 * 16 + 2_400);
     }
 }
