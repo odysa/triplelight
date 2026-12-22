@@ -32,10 +32,10 @@ def forecasts(archive):
     return grid
 
 
-def reserved(row, item, key):
+def reserved(row, item, key, arm="implicit", header=price.header):
     """Check the committed price directly as well as reconstructing it from the old live cuts."""
-    fields = item["implicit"][key]
-    require(fields["header"] == price.header(fields["largest_axis"]), "unregistered layout")
+    fields = item[arm][key]
+    require(fields["header"] == header(fields["largest_axis"]), "unregistered layout")
     prior.fields(row["rank_mask"], dict(largest_axis=fields["largest_axis"],
                                         aligned=[fields["occupied"], fields["capacity"]]))
     prior.fields(row["selection"], dict(cursor_extra=fields["cursor_extra"],
@@ -60,7 +60,7 @@ def paired(a, b, c, previous, current):
     return work, counts
 
 
-def panel(root, arm, name, item, source, partial=False):
+def panel(root, arm, name, item, source, partial=False, *, header=price.header):
     required = f"{arm}/{name}"
     here = root / required
     if partial and not (here / "plan.json").is_file():
@@ -68,7 +68,7 @@ def panel(root, arm, name, item, source, partial=False):
     spec = guard.plan(required, item["packet"], item["image"], source)
     require(guard.canonical(guard.read(here / "plan.json")) == guard.canonical(spec),
             ("different panel", required))
-    size = price.header if arm == "implicit" else price.small.cursor_bytes
+    size = price.small.cursor_bytes if arm == "small" else header
     jobs = {}
     for slot, job in enumerate(spec["jobs"]):
         path = here / str(slot)
@@ -77,8 +77,8 @@ def panel(root, arm, name, item, source, partial=False):
         try:
             row, request, group = prior.capture(path, item, spec, job)
             key = job[1], job[0], int(request["star"])
-            if arm == "implicit":
-                reserved(row, item, key)
+            if arm != "small":
+                reserved(row, item, key, arm, size)
             jobs[slot] = compact.verify_row(row, request, group, item, arm, size)
         except (ValueError, KeyError, TypeError) as exc:
             raise ValueError(f"{required} {' '.join(job)}: {exc}") from exc
