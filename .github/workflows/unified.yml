@@ -10,6 +10,7 @@ on:
       - "bench/results/role-prefix-*/**"
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-scale-01/**"
+      - "bench/results/unified-stream-01/**"
       - "bench/results/unified-orders/**"
       - "bench/results/unified-order-extend/**"
       - "bench/results/unified-bridge/**"
@@ -24,6 +25,7 @@ on:
       - "bench/results/role-prefix-*/**"
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-scale-01/**"
+      - "bench/results/unified-stream-01/**"
       - "bench/results/unified-orders/**"
       - "bench/results/unified-order-extend/**"
       - "bench/results/unified-bridge/**"
@@ -93,6 +95,10 @@ jobs:
             python3 -B -c 'import json; print(json.load(open("protocol.json"))["offline"], " recheck-bridge.py")' | sha256sum -c -
             python3 -B recheck-bridge.py --help >/dev/null
           )
+      - name: Verify the 100M streaming images, scratch residuals and independent orders
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/unified/stream_audit -t .
+          python3 -B -m bench.vldb.unified.stream_audit | cmp - bench/results/unified-stream-01/report.json
       - name: Replay grouping builds and matched dictionary transitions
         run: |
           python3 -B -m unittest docs.vldb.test_role_components
