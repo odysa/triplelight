@@ -1,7 +1,7 @@
 //! Invert a consecutive PS interval without touching other predicates.
 //! Every temporary object label has a spare bit for a packet boundary.
 //! Both recursive children write into the opposite plane in source order.
-use super::{Bands, Projection, Span, Work};
+use super::{Bands, Level, Projection, Span, Work};
 
 const FIRST: u32 = 1 << 31;
 
@@ -108,6 +108,211 @@ impl Bands {
         })
     }
 }
+
+// One guarded unit covers either four child endpoints, two delimiter
+// selects, or a flat cut, owner and cut. For <= u32::MAX edges a rank
+// reads at most three words and a packed select at most 28. A trit
+// endpoint uses at most two ranks. See the A68 derivation in the paper.
+const GUARD: u64 = 512;
+
+fn affordable(w: &Work, ceiling: u64) -> bool {
+    ceiling.saturating_sub(w.read_bytes) >= GUARD
+}
+
+/// Bound the extra reads to invert a matrix slice and mark its rows.
+/// At depth d there are at most 2^d active subproblems. A node with
+/// <= 8 labels uses at most 24 bytes per label per remaining level.
+/// A larger node buys two ranks and the intersecting payload words.
+fn low_bound(n: usize, bits: usize) -> u64 {
+    if n == 0 {
+        return 0;
+    }
+    let n = n as u64;
+    let markers = 8 * (1 + n.div_ceil(64));
+    let layers = (0..bits).map(|d| (24 * n).min((192u64 << d) + n / 8));
+    markers + layers.sum::<u64>()
+}
+
+impl Level {
+    /// A trit board reads two unaligned slices and a rank. Unary
+    /// child runs get no charge because gather bypasses the board.
+    fn merge_bound(&self, groups: usize) -> u64 {
+        let word = match self {
+            Self::Both(_) => 0,
+            Self::Choice(_) => 16,
+            Self::Branch(_, _) => 32,
+            Self::Ternary(_) => 56,
+        };
+        word * groups.div_ceil(64) as u64
+    }
+}
+
+/// Price a prefix of complete retained rows. Parent packets sent to
+/// either child still contain one or more edges there. Reserve that
+/// lower bound for the sibling before descending, so an oversized
+/// high-degree row cannot force a full mass walk.
+impl Projection<'_> {
+    fn capped<const PREPAY: bool>(
+        &self,
+        depth: usize,
+        rows: Span,
+        cap: usize,
+        ceiling: u64,
+        w: &mut Work,
+    ) -> Option<(usize, u64)> {
+        if rows.is_empty() {
+            return Some((0, 0));
+        }
+        if rows.len() > cap || !affordable(w, ceiling) {
+            return None;
+        }
+        let Some(level) = self.tree.levels.get(depth) else {
+            let n = if self.tree.suffix == 0 {
+                rows.len()
+            } else {
+                self.packets.expand(rows, w).len()
+            };
+            return (n <= cap).then(|| {
+                (
+                    n,
+                    if PREPAY {
+                        low_bound(n, self.tree.suffix)
+                    } else {
+                        0
+                    },
+                )
+            });
+        };
+        let a = level.child(&rows, false, w);
+        let b = level.child(&rows, true, w);
+        let extra = if PREPAY && !a.is_empty() && !b.is_empty() {
+            level.merge_bound(rows.len())
+        } else {
+            0
+        };
+        let (left, x) =
+            self.capped::<PREPAY>(depth + 1, a, cap.checked_sub(b.len())?, ceiling, w)?;
+        let (right, y) = self.capped::<PREPAY>(depth + 1, b, cap - left, ceiling, w)?;
+        Some((left + right, x + y + extra))
+    }
+}
+
+#[derive(Default)]
+pub(in super::super) struct Packet {
+    codes: Vec<u32>,
+    start: usize,
+}
+
+impl Packet {
+    pub(in super::super) fn empty(&self) -> bool {
+        self.start == self.codes.len()
+    }
+
+    pub(in super::super) fn bytes(&self) -> usize {
+        self.codes.capacity() * 4
+    }
+
+    /// Move exactly one marked group to the caller, leaving the
+    /// next marker in place irrespective of previous group degree.
+    pub(in super::super) fn group(&mut self) -> impl Iterator<Item = usize> + '_ {
+        let begin = self.start;
+        debug_assert!(self.codes[begin] & FIRST != 0);
+        self.start += 1;
+        while self.start < self.codes.len() && self.codes[self.start] & FIRST == 0 {
+            self.start += 1;
+        }
+        self.codes[begin..self.start]
+            .iter()
+            .map(|v| (v & !FIRST) as usize)
+    }
+}
+
+impl Bands {
+    /// Each scalar suffix route must read its data word and directory
+    /// sample at each level. High projection levels provide no credit.
+    pub(in super::super) fn scalar_floor(&self, bits: usize) -> u64 {
+        self.tree().map_or(bits, |tree| tree.suffix) as u64 * 16
+    }
+
+    /// Both arguments use logical PS group ordinals. A flat matrix
+    /// has exact edge cuts. A branch may return a shorter safe prefix.
+    pub(in super::super) fn fit_packet<const PREPAY: bool>(
+        &self,
+        mut rows: Span,
+        capacity: usize,
+        ceiling: u64,
+        bits: usize,
+        w: &mut Work,
+    ) -> Option<(Span, usize, u64)> {
+        if !affordable(w, ceiling) {
+            return None;
+        }
+        let first = rows.start;
+        let mut groups = rows.len().min(capacity);
+        if let Some(tree) = self.branch() {
+            while groups != 0 && affordable(w, ceiling) {
+                rows.end = first + groups;
+                let start = w.read_bytes;
+                if let Some((n, upper)) =
+                    tree.capped::<PREPAY>(0, rows.clone(), capacity, ceiling, w)
+                {
+                    // Cut endpoints in the successful walk are read again
+                    // in exactly the same order during packet gathering.
+                    return Some((rows, n, upper + (w.read_bytes - start)));
+                }
+                groups /= 2;
+            }
+            return None;
+        }
+        self.flat()?;
+        if groups == 0 {
+            return None;
+        }
+        let start = w.read_bytes;
+        let first_edge = self.starts.cut(first, w);
+        let exclusive = first_edge.saturating_add(capacity);
+        if exclusive < self.starts.len() {
+            rows.end = rows.end.min(self.starts.owner(exclusive, w));
+        }
+        if rows.is_empty() {
+            return None;
+        }
+        let n = self.starts.cut(rows.end, w) - first_edge;
+        let guard = if PREPAY {
+            low_bound(n, bits) + (w.read_bytes - start)
+        } else {
+            0
+        };
+        Some((rows, n, guard))
+    }
+
+    pub(in super::super) fn load_packet(
+        &self,
+        rows: Span,
+        n: usize,
+        bits: usize,
+        w: &mut Work,
+    ) -> Packet {
+        let mut codes = vec![0; n];
+        let mut tmp = vec![0; n];
+        if let Some(tree) = self.branch() {
+            let used = tree.gather((0, 0), rows, &mut codes, &mut tmp, w);
+            debug_assert_eq!(used, n);
+        } else {
+            let range = self.starts.expand(rows.clone(), w);
+            self.flat()
+                .unwrap()
+                .decode_window(range.clone(), bits, 0, &mut codes, &mut tmp, w);
+            self.starts.runs(range, w, |r, _| {
+                codes[r.start] |= FIRST;
+                true
+            });
+            w.buffered += rows.len() as u64;
+        }
+        Packet { codes, start: 0 }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{transfer, FIRST};

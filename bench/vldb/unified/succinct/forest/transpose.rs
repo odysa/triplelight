@@ -3,6 +3,7 @@
 //! Generate one word per predicate, transpose within groups of 64 and
 //! consume the resulting SP stream before touching the next S block.
 use super::{Forest, Program, Relation, Work};
+mod online;
 
 const fn lattices() -> [u64; 65] {
     let mut table = [0; 65];
@@ -103,6 +104,28 @@ struct Board {
 type Sink<'a> = dyn FnMut(u32, Members<'_>, &mut Work) -> bool + 'a;
 
 impl Board {
+    fn new(forest: &Forest, first: usize, w: &mut Work) -> Self {
+        let p = forest.programs.len();
+        let lanes = (0..p)
+            .map(|id| {
+                let program = forest.program(id, w);
+                let mut lane = Lane::new(program);
+                if first != 0 {
+                    let skip = program.core().offset(first);
+                    lane.next += skip as u64 * u64::from(lane.step);
+                    lane.left -= skip as u32;
+                }
+                lane
+            })
+            .collect();
+        w.buffered += p as u64;
+        Board {
+            atoms: vec![0; forest.offsets.len() + 1],
+            lanes,
+            words: vec![0; p.next_multiple_of(64)],
+        }
+    }
+
     fn send(&mut self, base: usize, count: usize, w: &mut Work, emit: &mut Sink) -> bool {
         let n = self.lanes.len();
         self.words[n..].fill(0);
@@ -149,16 +172,10 @@ impl Forest {
         emit: &mut Sink,
     ) -> bool {
         let subjects = index.domain[0].len();
-        let p = self.programs.len();
         let labels = index
             .predicates
             .restore(self.incidences, self.transpose_slots(), w);
-        let mut board = Board {
-            atoms: vec![0; self.offsets.len() + 1],
-            lanes: (0..p).map(|id| Lane::new(self.program(id, w))).collect(),
-            words: vec![0; p.next_multiple_of(64)],
-        };
-        w.buffered += p as u64;
+        let mut board = Board::new(self, 0, w);
         if labels.is_empty() {
             for base in (0..subjects).step_by(64) {
                 if !board.send(base, (subjects - base).min(64), w, emit) {

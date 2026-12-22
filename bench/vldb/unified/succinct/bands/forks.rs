@@ -14,6 +14,7 @@ mod restore;
 mod ternary;
 mod window;
 use ternary::Ternary;
+pub(super) use window::Packet;
 #[cfg(test)]
 mod tests;
 

@@ -8,6 +8,7 @@ use super::{
 use std::io;
 mod choose;
 mod cut;
+mod frontier;
 mod lanes;
 mod live;
 use lanes::{Hits, Lanes};

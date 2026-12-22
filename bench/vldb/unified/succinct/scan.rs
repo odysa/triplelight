@@ -329,13 +329,15 @@ impl Relation {
         true
     }
 
-    pub(super) fn one(
+    /// Both source orders visit contiguous PS rows within each
+    /// predicate. SPO interleaves these streams in increasing S order.
+    pub(super) fn source_groups(
         &self,
         order: Order,
         id: usize,
         band: Span,
         w: &mut Work,
-        emit: &mut RowSink,
+        emit: &mut dyn FnMut(usize, usize, usize, &mut Work) -> bool,
     ) -> bool {
         match order {
             [0, 1, 2] => {
@@ -349,12 +351,7 @@ impl Relation {
                     if p < band.start {
                         continue;
                     }
-                    if !self.object_row(
-                        self.bands.axis().group(r, w),
-                        0..self.domain[2].len(),
-                        w,
-                        &mut |o, w| emit([id, p, o], w),
-                    ) {
+                    if !emit(id, p, r, w) {
                         return false;
                     }
                 }
@@ -366,15 +363,34 @@ impl Relation {
                     } else {
                         self.label(r, w).0
                     };
-                    if !self.object_row(
-                        self.bands.axis().group(r, w),
-                        0..self.domain[2].len(),
-                        w,
-                        &mut |o, w| emit([s, id, o], w),
-                    ) {
+                    if !emit(s, id, r, w) {
                         return false;
                     }
                 }
+            }
+            _ => unreachable!(),
+        }
+        true
+    }
+
+    pub(super) fn one(
+        &self,
+        order: Order,
+        id: usize,
+        band: Span,
+        w: &mut Work,
+        emit: &mut RowSink,
+    ) -> bool {
+        match order {
+            [0, 1, 2] | [1, 0, 2] => {
+                return self.source_groups(order, id, band, w, &mut |s, p, r, w| {
+                    self.object_row(
+                        self.bands.axis().group(r, w),
+                        0..self.domain[2].len(),
+                        w,
+                        &mut |o, w| emit([s, p, o], w),
+                    )
+                });
             }
             [1, 2, 0] => {
                 let edges = self.bands.axis().expand(self.p_rows(id, w), w);

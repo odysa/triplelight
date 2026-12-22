@@ -1,0 +1,217 @@
+//! Stateful source-order navigation pays at most one rank interval per
+//! moved column per touched predicate. A strict prefix can stop before
+//! that investment. No admitted or declined transition repeats a row.
+use super::super::bands::WindowMode;
+use super::{scale, OnceLock, Order, Relation, Triple, Work};
+
+#[cfg(test)]
+mod tests;
+
+#[cfg(feature = "frontier_trace")]
+thread_local! {
+    static RECEIPT: std::cell::Cell<[u64; 28]> = const { std::cell::Cell::new([0; 28]) };
+}
+
+struct Plan {
+    order: Order,
+    bounds: (u64, Option<u64>),
+    delay: u32,
+    source: Source,
+    window: WindowMode,
+    budget: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Scalar,
+    Stream,
+    Staged,
+}
+
+fn enabled() -> Option<(u32, Source, WindowMode)> {
+    static POLICY: OnceLock<Option<(u32, Source, WindowMode)>> = OnceLock::new();
+    *POLICY.get_or_init(|| {
+        let delay = match std::env::var("TL_SUCCINCT_CONTINUATION").as_deref() {
+            Ok("ordinary") => u32::MAX,
+            Ok("frontier") => 1,
+            Ok("eager") => 0,
+            _ => return None,
+        };
+        let source = match std::env::var("TL_SUCCINCT_FRONTIER_SOURCE").as_deref() {
+            Ok("stream") => Source::Stream,
+            Ok("staged") => Source::Staged,
+            _ => Source::Scalar,
+        };
+        let window = match std::env::var("TL_SUCCINCT_FRONTIER_WINDOW").as_deref() {
+            Ok("fixed") => WindowMode::Fixed,
+            Ok("credit") => WindowMode::Credit,
+            Ok("cached") => WindowMode::Cached,
+            Ok("ranked") => WindowMode::Ranked,
+            Ok("prepaid") => WindowMode::Prepaid,
+            Ok("refund") => WindowMode::Refund,
+            _ => WindowMode::Off,
+        };
+        Some((delay, source, window))
+    })
+}
+
+impl Relation {
+    /// Available only to the standalone research driver. One receipt
+    /// per visit on its calling thread, never attached to an index.
+    #[cfg(feature = "frontier_trace")]
+    pub fn take_frontier() -> [u64; 28] {
+        RECEIPT.take()
+    }
+
+    pub(in super::super) fn try_continuation(
+        &self,
+        order: Order,
+        prefix: &[u64],
+        bounds: (u64, Option<u64>),
+        w: &mut Work,
+        emit: &mut dyn FnMut(Triple) -> bool,
+    ) -> bool {
+        if order[2] != 2 || prefix.len() > 1 || !self.bands.is_detached() {
+            return false;
+        }
+        let Some((delay, source, window)) = enabled() else {
+            return false;
+        };
+        let plan = Plan {
+            order,
+            bounds,
+            delay,
+            source,
+            window,
+            budget: scale::grant(),
+        };
+        let counts = self.frontier_scan(plan, prefix, w, emit);
+        #[cfg(feature = "frontier_trace")]
+        RECEIPT.set(counts.unwrap_or_default());
+        counts.is_some()
+    }
+
+    fn frontier_scan(
+        &self,
+        plan: Plan,
+        prefix: &[u64],
+        w: &mut Work,
+        emit: &mut dyn FnMut(Triple) -> bool,
+    ) -> Option<[u64; 28]> {
+        let Plan {
+            order,
+            bounds: (lo, hi),
+            delay,
+            source,
+            window,
+            budget,
+        } = plan;
+        let [a, b, _] = order;
+        // With S fixed each predicate contributes at most one PS row.
+        if self.terminals.is_some()
+            || !matches!((order, prefix), ([0, 1, 2], []) | ([1, 0, 2], [] | [_]))
+        {
+            return None;
+        }
+        if hi.is_some_and(|bound| lo >= bound) {
+            return Some([0; 28]);
+        }
+        let fixed = match prefix {
+            [p] => {
+                let Some(id) = self.domain[1].lookup(*p, w) else {
+                    return Some([0; 28]);
+                };
+                Some(id)
+            }
+            _ => None,
+        };
+        let d = &self.domain[order[prefix.len()]];
+        let band =
+            (if lo == 0 { 0 } else { d.lower(lo, w) })..hi.map_or(d.len(), |h| d.lower(h, w));
+        if band.is_empty() {
+            return Some([0; 28]);
+        }
+        let (first, second) = if let Some(p) = fixed {
+            (p..p + 1, band)
+        } else {
+            (band, 0..self.domain[b].len())
+        };
+        let slots = if a == 0 { self.domain[1].len() } else { 1 };
+        let stop = if a == 0 { first.end } else { second.end };
+        let programs = self.forest.as_ref().filter(|_| source != Source::Scalar);
+        let mut board_start = first.start;
+        if source == Source::Staged {
+            board_start += 1;
+        }
+        let reserved = if a == 0 && board_start < first.end {
+            programs.map_or(0, |f| f.online_slots())
+        } else {
+            0
+        };
+        let mut frontier = self.bands.frontier(
+            slots,
+            self.domain[2].len(),
+            budget.checked_sub(reserved)?,
+            window,
+            w,
+        )?;
+        let mut send = self.translator(None, emit);
+        let start = w.read_bytes;
+        let (mut groups, mut object_reads, mut prepared, mut atoms, mut active) = (0, 0, 0, 0, 0);
+        for id in first.clone() {
+            let mut serve = |s: usize, p: usize, r: usize, w: &mut Work| {
+                groups += 1;
+                let slot = if a == 0 { p } else { 0 };
+                let before = w.read_bytes;
+                let mut cuts = 0;
+                let more = frontier.row(
+                    slot,
+                    r,
+                    |w| {
+                        let initial = w.read_bytes;
+                        let result = self.p_cut(p, stop, w);
+                        cuts = w.read_bytes - initial;
+                        result
+                    },
+                    delay,
+                    w,
+                    &mut |o, w| send([s as u32, p as u32, o as u32], w),
+                );
+                object_reads += w.read_bytes - before - cuts;
+                more
+            };
+            let more = match programs {
+                Some(forest) if a == 0 && id == board_start => {
+                    active = reserved;
+                    [prepared, atoms] = forest.subject_groups(self, id..first.end, w, &mut serve);
+                    break;
+                }
+                Some(forest) if a == 1 => {
+                    let (more, inspected) =
+                        forest.predicate_groups(self, id, second.clone(), w, &mut serve);
+                    atoms += inspected;
+                    more
+                }
+                _ => self.source_groups(order, id, second.clone(), w, &mut serve),
+            };
+            if !more {
+                break;
+            }
+            if a == 1 {
+                frontier.reset();
+            }
+        }
+        let mut result = [0; 28];
+        result[..8].copy_from_slice(&frontier.counters());
+        result[8..13].copy_from_slice(&[
+            groups,
+            w.read_bytes - start - object_reads,
+            prepared,
+            atoms,
+            (active * 4) as u64,
+        ]);
+        result[7] += result[12];
+        result[13..].copy_from_slice(&frontier.window_counters());
+        Some(result)
+    }
+}

@@ -5,6 +5,7 @@ use super::{Alphabet, Bits, Matrix, Relation};
 use crate::contract::{Order, Triple, Work};
 use std::sync::OnceLock;
 
+mod continuation;
 mod pos;
 mod projected;
 mod scale;
