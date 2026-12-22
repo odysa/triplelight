@@ -1,7 +1,7 @@
 //! Clip lexical suffixes and endpoint intervals on the packed values.
 //! Both coordinates are nondecreasing until the occurrence value falls.
 use super::{
-    merge::{Merge, Native, Planner, RunOrder},
+    merge::{Advance, Merge, Native, Planner, RunOrder},
     Bound, Columns,
 };
 use crate::{
@@ -39,6 +39,8 @@ pub(crate) struct Traversal {
     pub(crate) native: u64,
     pub(crate) reverse: u64,
     pub(crate) refills: u64,
+    pub(crate) copies: u64,
+    pub(crate) literal_reads: u64,
     pub(crate) comparisons: u64,
     pub(crate) updates: u64,
     pub(crate) packed_reads: u64,
@@ -188,10 +190,16 @@ impl Cursor {
         t.packed_reads += packed.read_bytes;
         w.read_bytes += packed.read_bytes;
         t.cache(9 + 2 * u64::from(self.reverse) + steps + jump_reads, w);
-        if refill {
+        if refill != Advance::Retired {
+            if refill == Advance::Copy {
+                t.copies += 1;
+            } else if self.source.values.link_bytes() != 0 {
+                t.literal_reads += 1;
+                t.cache(1, w);
+            }
             t.refills += 1;
             w.buffered += 1;
-            w.sorted += u64::from(self.ordering);
+            w.sorted += u64::from(self.ordering && refill == Advance::Literal);
         }
         if self.reverse {
             t.reverse += 1;
@@ -269,7 +277,7 @@ impl Cursor {
                 if let Some(native) = native.as_mut() {
                     t.prefix_intervals += native.accept(&slot, keep, &mut merge)?;
                 } else if keep {
-                    merge.accept(slot.index, slot.owner, slot.value, active)?;
+                    merge.accept(&slot, active)?;
                     active = true;
                 }
                 if keep {
@@ -303,6 +311,9 @@ impl Cursor {
         t.packed_reads += packed.read_bytes;
         t.slots += n as u64;
         t.parts += 1;
+        // Include transient link storage even on a filtered-out part.
+        // Summing across the leaf gives an upper bound when dropped.
+        t.cursor_bytes += source.values.link_bytes() as u64;
         let r = merge.prepare(reverse);
         if r == 0 {
             return Ok(None);

@@ -70,7 +70,7 @@ fn repeated_symbols_roundtrip_every_displacement_width() {
             .collect();
         let column = Endpoints::new(
             &[(0..256).collect(), labels.clone()],
-            Some((1, &ranks, Layout::Ascending)),
+            Some((1, &ranks, Layout::Ascending, false)),
         );
         let mut bytes = Vec::new();
         let mut sink = Sink::new(Some(&mut bytes)).unwrap();
@@ -142,4 +142,48 @@ fn invalid_occurrence_columns_and_dual_ownership() {
     sink.finish().unwrap();
     let (mut src, _, _) = Input::new(&bytes).unwrap();
     assert!(Endpoints::open(&mut src, 2, &mut Synthesis::default()).is_err());
+}
+
+#[test]
+fn linked_anchors_have_exact_reader_charges_at_all_widths() {
+    for width in 1..=64 {
+        let d = ((1u128 << width) - 1) as u64;
+        let labels = vec![u64::MAX - d, u64::MAX];
+        let ranks: Vec<_> = (0..256).map(|i| ((i / 4) % 2) as u8).collect();
+        let owners = (0..256).collect();
+        let axes = Endpoints::new(
+            &[owners, labels.clone()],
+            Some((1, &ranks, Layout::Ascending, true)),
+        );
+        let mut bytes = Vec::new();
+        let mut sink = Sink::new(Some(&mut bytes)).unwrap();
+        axes.save(&mut sink).unwrap();
+        let size = sink.finish().unwrap();
+        assert_eq!(size.navigation, 32);
+        assert_eq!(size.payload, 16 + 8 * width as u64);
+        let mut usage = Synthesis::default();
+        let (mut src, _, _) = Input::new(&bytes).unwrap();
+        let (actual, slots) = Endpoints::open(&mut src, 256, &mut usage).unwrap();
+        src.finish().unwrap();
+        assert_eq!(usage.literals, 64);
+        assert_eq!(
+            (usage.expanded, usage.link_bytes, usage.peak),
+            (256, 32, 320)
+        );
+        assert_eq!(
+            slots
+                .unwrap()
+                .ordered(0, (0..256).map(|_| true), false, &mut usage)
+                .unwrap(),
+            ranks
+        );
+        let mut w = Work::default();
+        assert_eq!(actual[1].sweep(&mut w).collect::<Vec<_>>(), labels);
+        assert_eq!(actual[1].header().sweep_bytes(), w.read_bytes);
+        let mut result = vec![];
+        let mut sink = Sink::new(Some(&mut result)).unwrap();
+        actual.save(&mut sink).unwrap();
+        sink.finish().unwrap();
+        assert_eq!(bytes, result);
+    }
 }

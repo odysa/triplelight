@@ -92,6 +92,8 @@ impl Answer {
             runs,
             active_runs,
             refills,
+            copies,
+            literal_reads,
             keys,
             matches,
             duels,
@@ -106,7 +108,7 @@ impl Answer {
         let count = digest.count;
         let hash = finish(digest);
         format!(
-            r#""rows":{rows:?},"joined":{joined},"common":{common},"keys":{count},"hash":{hash},"descriptor_rows":{descriptor_rows},"owner_rows":{owner_rows},"matrix_rows":{matrix_rows},"separated":{separated},"coalesced":{coalesced},"run_parts":{parts},"run_events":{events},"peer_rows":{peer_rows},"target_rows":{target_rows},"unselected_rows":{ignored},"adjacency_lists":{lists},"natural_runs":{runs},"active_runs":{active_runs},"refills":{refills},"run_keys":{keys},"matches":{matches},"duels":{duels},"packed_reads":{packed_reads},"cache_reads":{cache_reads},"peak_run_bytes":{peak_bytes}"#
+            r#""rows":{rows:?},"joined":{joined},"common":{common},"keys":{count},"hash":{hash},"descriptor_rows":{descriptor_rows},"owner_rows":{owner_rows},"matrix_rows":{matrix_rows},"separated":{separated},"coalesced":{coalesced},"run_parts":{parts},"run_events":{events},"peer_rows":{peer_rows},"target_rows":{target_rows},"unselected_rows":{ignored},"adjacency_lists":{lists},"natural_runs":{runs},"active_runs":{active_runs},"refills":{refills},"copies":{copies},"literal_reads":{literal_reads},"run_keys":{keys},"matches":{matches},"duels":{duels},"packed_reads":{packed_reads},"cache_reads":{cache_reads},"peak_run_bytes":{peak_bytes}"#
         )
     }
 }

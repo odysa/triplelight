@@ -22,7 +22,7 @@ impl Native {
                 guard(usize::from(part.last) + 1 == slot.index)?;
                 part.last = slot.index as u8;
             } else {
-                *head = Some(Head::new(slot.index, slot.owner, slot.value));
+                *head = Some(Head::from_slot(slot));
             }
         }
         let mut count = 0;

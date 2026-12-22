@@ -15,6 +15,7 @@ import ordered_check
 import route_check
 import turn_check
 import prefix_check
+import coalesced_check
 import natural_check
 import disk_panel as disk
 import page_check
@@ -42,8 +43,10 @@ ROUTES="tl-axis-placement-8"
 FORWARD="tl-axis-placement-9"
 TURN="tl-axis-placement-10"
 PREFIX="tl-axis-placement-11"
+RUNS="tl-axis-placement-12"
+RUN_ARMS=["repaired",position.DIRECT]
 TURN_ARMS=["repaired",position.DIRECT,"occurlate","occurstrict"]
-READERS={ORDERED:("direct",),ROUTES:("direct",*route_check.MODES),FORWARD:("direct",*route_check.MODES,"forward"),TURN:("physical",),PREFIX:("physical",)}
+READERS={ORDERED:("direct",),ROUTES:("direct",*route_check.MODES),FORWARD:("direct",*route_check.MODES,"forward"),TURN:("physical",),PREFIX:("physical",),RUNS:("physical",)}
 PAIRED=[*OWN,*position.JOINT]
 FEES={"late":None,"strict":0,"priced":64}
 LATE=[*list(LAYOUTS)[:3],*FEES]
@@ -137,17 +140,21 @@ def measure(args):
         files=[*ROOT.rglob("*.rs"),*ROOT.glob("*.py"),
                *(ROOT.parent/(f+".rs") for f in ["contract","operations","permutations"])]
         prefixing=args.prefix_prices is not None
+        runs=args.run_fee is not None
         turning=args.turn_price is not None or prefixing
         ordered=args.ordered or args.routes or args.forward or turning
-        head=dict(format=PREFIX if prefixing else TURN if turning else FORWARD if args.forward else ROUTES if args.routes else ORDERED if args.ordered else JOINT if args.joint else DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
+        head=dict(format=RUNS if runs else PREFIX if prefixing else TURN if turning else FORWARD if args.forward else ROUTES if args.routes else ORDERED if args.ordered else JOINT if args.joint else DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
                   boot=panel.boot(),os=platform.system(),kernel=platform.release(),machine=platform.machine(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
                   code={str(p.relative_to(ROOT.parent)):disk.sha(p) for p in sorted(files)},
-                  arms=TURN_ARMS if turning else PAIRED if args.joint or ordered else OWN if args.occurrences else PATCH if args.repaired else MAP if args.positions else LATE if args.deferred else list(LAYOUTS) if args.online else list(LAYOUTS)[:3],
+                  arms=RUN_ARMS if runs else TURN_ARMS if turning else PAIRED if args.joint or ordered else OWN if args.occurrences else PATCH if args.repaired else MAP if args.positions else LATE if args.deferred else list(LAYOUTS) if args.online else list(LAYOUTS)[:3],
                   deadline=args.deadline,reserve_gib=args.reserve_gib)
         if prefixing:
             head["prefix_prices"]=args.prefix_prices
+            if runs:
+                head["run_mode"]=coalesced_check.MODES[args.run_mode or "r"]
+                head["run_fee"]=args.run_fee
             head["cyclic_only"]=args.cyclic_only
         elif turning:
             head["turn_price"]=args.turn_price
@@ -168,6 +175,8 @@ def measure(args):
                     if turning and arm!="repaired":
                         if prefixing:
                             price=("c" if args.cyclic_only else "")+"+".join(map(str,args.prefix_prices))+"@"
+                            if runs:
+                                price=(args.run_mode or "r")+price[:-1]+f"+{args.run_fee}@"
                         else:
                             price=f"{args.turn_price}@"
                     row.update(attempt(url,"stream",f"{price}{arm}{k}",spill,image))
@@ -182,9 +191,11 @@ def measure(args):
                     if arm in position.ALL:
                         if arm==position.DIRECT:
                             reference=[]
-                        paired=(args.joint or ordered) and (arm==position.DIRECT or arm in position.JOINT)
+                        paired=not runs and (args.joint or ordered) and (arm==position.DIRECT or arm in position.JOINT)
                         walk=None
-                        if prefixing:
+                        if runs:
+                            walk=coalesced_check.Forecast(samples,(args.prefix_prices,args.run_fee,head["run_mode"]))
+                        elif prefixing:
                             walk=prefix_check.Forecast(samples,(args.prefix_prices,args.cyclic_only))
                         elif turning:
                             walk=turn_check.Forecast(samples,args.turn_price)
@@ -261,7 +272,7 @@ def verify_build(header,row,builds):
         require(counts["parts"]==e["parts"] and
                 counts["rows"]==n==sum(counts.get(k,0) for k in position.SHAPES),"position coverage")
         require(e["navigation"]==56*(e["windows"]+info["directories"]-1)+
-                info["axis_bytes"]-12*info["groups"],"position navigation")
+                info["axis_bytes"]-12*info["groups"]+counts.get("link_bytes",0),"position navigation")
         removed=0 if row["layout"] in position.JOINT else info["removed"]
         require(e["payload"]==24*e["parts"]+counts["body"]+counts["gaps"]-removed,
                 "matrix accounting")
@@ -304,7 +315,7 @@ def records(path):
 
 def replay(path):
     head,*rows,footer=records(path)
-    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH],DIRECT:[OWN],JOINT:[PAIRED],ORDERED:[PAIRED],ROUTES:[PAIRED],FORWARD:[PAIRED],TURN:[TURN_ARMS],PREFIX:[TURN_ARMS]}
+    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH],DIRECT:[OWN],JOINT:[PAIRED],ORDERED:[PAIRED],ROUTES:[PAIRED],FORWARD:[PAIRED],TURN:[TURN_ARMS],PREFIX:[TURN_ARMS],RUNS:[RUN_ARMS]}
     require(footer["complete"] and head["arms"] in arms[head["format"]],"panel")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and
             all(head[k]==footer[k] for k in ("boot","binary")),"identity")
@@ -330,7 +341,7 @@ def replay(path):
             event,=build["events"]
             peak=peak_axis=queued=scan_ns=0
             if head["format"] in READERS:
-                physical=head["format"] in (TURN,PREFIX)
+                physical=head["format"] in (TURN,PREFIX,RUNS)
                 key="physical" if physical else "direct"
                 plans=build["walk"] if head["format"] in (ROUTES,FORWARD) else {key:build["walk"]}
                 pair={name:ordered_check.Pair(plans[name],name!=key,physical) for name in READERS[head["format"]]}
@@ -359,6 +370,8 @@ def replay(path):
                     turn_check.report(rec,head,build)
                 elif head["format"]==PREFIX:
                     prefix_check.report(rec,head,build)
+                elif head["format"]==RUNS:
+                    coalesced_check.report(rec,head,build)
                 pending_peek=None
                 yield rec
             continue
@@ -453,6 +466,8 @@ def main():
     mode.add_argument("--turn-price",type=int,choices=(0,4,6,8,256))
     mode.add_argument("--prefix-prices",nargs=4,type=int,metavar=("S","O","BY_S","BY_O"))
     p.add_argument("--cyclic-only",action="store_true")
+    p.add_argument("--run-fee",type=int,help="price each actual displacement byte, local arms only")
+    p.add_argument("--run-mode",choices=tuple(coalesced_check.MODES),help="r joint, p after placement, u unpacked control")
     p.add_argument("--cases",nargs="+",choices=(*CASES,*position.SHAPED,*natural_check.RUNS,*route_check.PATTERNS),default=list(CASES))
     p.add_argument("--caps",type=int,nargs="+",default=[128])
     p.add_argument("--deadline",type=int,default=120)
@@ -461,12 +476,17 @@ def main():
     if args.prefix_prices is not None:
         require(all(0<=p<65536 for p in args.prefix_prices),"price outside u16")
     require(not args.cyclic_only or args.prefix_prices is not None,"cyclic constraint requires prefix prices")
+    if args.run_fee is not None:
+        require(args.prefix_prices is not None and not args.cyclic_only and
+                0<=args.run_fee<65536,"invalid run fee or candidate set")
+    require(args.run_mode is None or args.run_fee is not None,"missing run fee")
     if args.against:
         require(args.replay,"paired comparison runs on completed ledgers only")
         for path in (args.against,args.ledger):
             for _ in replay(path):
                 pass
-        summary=turn_check.compare(records(args.against),records(args.ledger))
+        verifier=coalesced_check if next(records(args.ledger))["format"]==RUNS else turn_check
+        summary=verifier.compare(records(args.against),records(args.ledger))
         if next(records(args.ledger))["format"]==PREFIX:
             summary["workload"]=prefix_check.compare(records(args.against),records(args.ledger))
         print(json.dumps(summary,indent=2))

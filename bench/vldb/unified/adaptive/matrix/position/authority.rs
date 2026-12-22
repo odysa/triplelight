@@ -4,7 +4,7 @@ use super::{ends, mark, write_ends, Positions, Shape, Strategy, LIMIT};
 use crate::adaptive::{
     image::{guard, Input},
     packed::{Endpoints, Layout, SlotRanks, Synthesis},
-    OccurrenceOrder,
+    Coalescing, OccurrenceOrder,
 };
 use std::io;
 
@@ -99,7 +99,25 @@ impl Assignment {
         // The transient inverse uses logical order. After its last use
         // the rank vector can be permuted in place for physical emission.
         let grid = Positions::generated(dims, major, &marks, &ranks);
+        let mut coalesced = false;
         let layout = match order {
+            OccurrenceOrder::Coalesced { prices, fee, mode } => {
+                let span = labels[minor].last().unwrap() - labels[minor][0];
+                let width = 64 - span.leading_zeros() as usize;
+                if mode == Coalescing::AfterPlacement {
+                    let layout =
+                        super::prefix::optimize(&mut ranks, &ends[major], major, prices, false);
+                    let literals = 1 + ranks.windows(2).filter(|w| w[0] != w[1]).count();
+                    coalesced =
+                        fee > 0 && packed(literals, span) + (n - 1).div_ceil(8) < packed(n, span);
+                    layout
+                } else {
+                    let (layout, admit) =
+                        super::prefix::choose(&mut ranks, &ends[major], major, prices, fee, width);
+                    coalesced = admit && mode != Coalescing::Unpacked;
+                    layout
+                }
+            }
             OccurrenceOrder::Price(price) => {
                 if super::turn::orient(&mut ranks, &ends[major], price) {
                     Layout::Cyclic
@@ -112,7 +130,7 @@ impl Assignment {
                 cyclic_only,
             } => super::prefix::optimize(&mut ranks, &ends[major], major, prices, cyclic_only),
         };
-        let axes = Endpoints::new(labels, Some((minor, &ranks, layout)));
+        let axes = Endpoints::new(labels, Some((minor, &ranks, layout, coalesced)));
         (axes, grid)
     }
 }

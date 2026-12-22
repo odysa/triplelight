@@ -63,6 +63,7 @@ fn oracle(image: &[u8], rows: &[Triple], q: &OrderedRequest, limit: usize) -> Tr
                 + usage.steps
                 + usage.jump_reads
                 + usage.table_reads
+                + usage.literal_reads
                 + 4 * usage.updates
                 + 16 * usage.comparisons
         );

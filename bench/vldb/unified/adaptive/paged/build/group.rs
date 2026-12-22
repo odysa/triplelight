@@ -242,6 +242,9 @@ pub(crate) fn deferred(
     fee: Option<usize>,
     strategy: Strategy,
 ) -> io::Result<Size> {
+    // Page admission prices the former uncoalesced RHS. Until both
+    // orientation offers include masks, forbid that combination.
+    guard(!matches!(strategy, Strategy::Coalesced { .. }))?;
     transfer(
         input,
         out,

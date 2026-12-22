@@ -33,7 +33,14 @@ def endpoint_fixture(shape):
     return tuple(out)
 
 
+# Same edge order and repeat opportunities. Only the numerical
+# spacing of subject IDs changes in the compact companion.
+_CLUSTERED=tuple(((x//2 if x<32 else 16+67*(x-32)%96),) for x in range(128))
+
 PATTERNS={
+    "rounded":((2,),(0,1,2),(0,),*((3+(i*7)%25,) for i in range(25))),
+    "runslots":_CLUSTERED,
+    "compactids":_CLUSTERED,
     "threepiece":endpoint_fixture("three"),
     "fourpiece":endpoint_fixture("four"),
     "pieces":endpoint_fixture("both"),
@@ -53,6 +60,13 @@ PATTERNS={
 def write(out,name):
     pattern=PATTERNS[name]
     width=sum(map(len,pattern))
+    if name in ("rounded","runslots","compactids"):
+        shift=0 if name=="compactids" else 40
+        for block in range(32768//width):
+            for i,row in enumerate(pattern):
+                for j in row:
+                    out.write(struct.pack("<3Q",((block*len(pattern)+i)<<shift),13,(block*width+j)*257))
+        return
     if name in ("threepiece","fourpiece","pieces","transposed"):
         for block in range(32768//width):
             pairs=[((block*len(pattern)+i)*65537,(block*width+j)*257)
