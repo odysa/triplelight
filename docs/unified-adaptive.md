@@ -14614,3 +14614,151 @@ and admission counters as revision 55.
 test cancellation, ties, all term
 extremes and a 192-byte bound whose
 eligible allocations all fail at 191.
+
+### Evidence
+
+The [replay test](../bench/vldb/unified/adaptive/test_frontier.py)
+covers 44 case, layout and budget
+combinations, 12,760 independently
+checked queries and 25,520 timed calls.
+For the 28 cases shared with revision
+55 the images, raw inputs and packets
+match exactly. All 3,248 prior Turns
+and Combined query records also match
+in every earlier deterministic field.
+The five plans use a 16 MiB cap unless
+a smaller budget is specified.
+
+Of 124 complete orders requiring a
+merge, Released pushes strictly fewer
+keys than Combined in 70. It exceeds
+Turns in 18. It lowers refusals against
+Combined in exactly two, SPO and SOP
+of the interleaved test at 16,384 bytes.
+In this set no Released scan increased
+refusals relative to Combined. Only
+the absolute interval bound is proved.
+
+For the [million-row mixture](../bench/vldb/unified/adaptive/evidence/frontier-mixture-anchors-v57.jsonl.gz),
+the following values sum one visit of
+each complete order. Times are totals
+of the six timers, separately for
+each mirrored pass. Cumulative bytes
+count every band allocation over
+the six calls. Only the three new
+plans measure empty pops directly.
+
+| Plan | Pushes | Empty pops | Sorted entries | Cumulative B | Pass 1 ms | Pass 2 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Turns | 4,000,000 | — | 7,000,000 | 3,193,560 | 453.46 | 421.55 |
+| Combined | 2,327,917 | — | 5,327,917 | 3,193,560 | 286.39 | 276.52 |
+| Batch | 1,287,635 | 0 | 4,287,635 | 3,193,560 | 320.18 | 321.34 |
+| Deferred | 1,798,991 | 507,296 | 4,798,991 | 3,193,560 | 320.13 | 335.16 |
+| Released | 1,798,991 | 507,296 | 4,798,991 | 12,281,048 | 318.63 | 320.56 |
+
+Raw output order predicts exactly
+1,287,635 predicate runs. The two
+delayed arms split these runs into
+1,291,695 productive pops. Peak band
+capacity remains 1,056,256 bytes in
+all five arms. Including cursor and
+queue storage gives 1,103,360 bytes.
+All but Released charge 784,764,030
+logical reads plus scratch writes in
+bytes. Released adds 799,744 width
+reads. With [4 KiB](../bench/vldb/unified/adaptive/evidence/frontier-mixture-small-v57.jsonl.gz)
+the two delayed arms and Combined
+each refuse 1,513 allocations. Batch
+refuses 1,561. The smaller queue counts
+do not suffice to improve either local
+time against Combined under either cap.
+
+More concentrated pressure isolates
+what the bound does buy. These counts
+sum the six complete queries. Peaks
+refer only to band buffers. Traffic
+combines logical reads and writes.
+The [apart input](../bench/vldb/unified/adaptive/evidence/frontier-apart-wide-v57.jsonl.gz)
+has 64 predicates with disjoint support
+intervals. The [interleaved input](../bench/vldb/unified/adaptive/evidence/frontier-stair-wide-v57.jsonl.gz)
+has 16 predicates with overlapping
+supports and 128 disjoint subject
+bands. Both use forced width 10.
+
+| Input and budget B | Plan | Pushes | Peak B | Refusals | Traffic B | Passes ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| [Apart 4096](../bench/vldb/unified/adaptive/evidence/frontier-apart-fit4-v57.jsonl.gz) | Combined | 131,072 | 4,096 | 0 | 42,624,576 | 12.97 / 16.94 |
+| Apart 4096 | Batch | 256 | 4,096 | 126 | 53,642,268 | 19.15 / 19.27 |
+| Apart 4096 | Deferred | 256 | 4,096 | 0 | 42,624,576 | 12.35 / 14.31 |
+| [Interleaved 16384](../bench/vldb/unified/adaptive/evidence/frontier-stair-fit16-v57.jsonl.gz) | Combined | 459,520 | 16,384 | 210 | 785,144,466 | 225.45 / 231.07 |
+| Interleaved 16384 | Batch | 512 | 16,384 | 240 | 852,365,856 | 281.51 / 249.29 |
+| Interleaved 16384 | Deferred | 512 | 16,384 | 210 | 785,144,466 | 222.08 / 216.58 |
+| Interleaved 16384 | Released | 512 | 16,384 | 0 | 314,649,248 | 75.30 / 72.51 |
+| [Interleaved 16383](../bench/vldb/unified/adaptive/evidence/frontier-stair-short16-v57.jsonl.gz) | Released | 512 | 1,536 | 384 | 1,175,415,200 | 386.00 / 364.14 |
+
+The one-byte difference straddles
+the per-band size itself. All 128
+bands fall back in each forward order.
+For [apart without anchors](../bench/vldb/unified/adaptive/evidence/frontier-apart-raw96-v57.jsonl.gz)
+the object-side bound is 96 bytes.
+At that cap an OPS scan refuses 63
+eager carry arrays but none under
+Deferred. On the [ontology](../bench/vldb/unified/adaptive/evidence/frontier-ontology-anchors-v57.jsonl.gz)
+Released reduces peak band capacity
+from 57,344 to 32,444 bytes, with
+higher cumulative allocation. On
+[fully alternating predicates](../bench/vldb/unified/adaptive/evidence/frontier-weave-wide-v57.jsonl.gz),
+Deferred's 65,536 empty pops erase
+all queue savings against Combined.
+
+These are local training controls.
+Timing on this shared host illustrates
+tradeoffs without establishing speed
+at 100 million rows. Combined remains
+a valuable control wherever allocation
+pressure is low and predicates overlap.
+
+### Reproduction
+
+The source pin is
+`afba669e96c227f10327b097f335d08bdb52a799`.
+The macOS panel binary SHA-256 is
+`1039aa62086ccca74c5e0e557ac81b224a2e399a047fb287b82f191ae4a3ae8b`.
+Use the receipt revision for replay,
+the source pin for new measurements
+and the registered dumps of revision
+52. Each run keeps a 15 GiB reserve.
+
+```bash
+d=bench/vldb/unified/adaptive
+python3 -B -m unittest discover -s "$d" -p test_frontier.py
+for ledger in "$d"/evidence/frontier-*-v57.jsonl.gz
+do
+    python3 -B "$d/frontier_panel.py" "$ledger" --replay
+done
+
+exe="$scratch/l4-adaptive-panel58"
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o "$exe"
+capture_frontier() {
+    local label="$1" layout="$2" budget="$3" name file
+    shift 3
+    for name in "$@"
+    do
+        file="$new/frontier-$name-$label-v57.jsonl"
+        nice -n 15 python3 -B "$d/frontier_panel.py" "$file" --input "$registered_dumps" --binary "$exe" --case "$name" --layout "$layout" --budget "$budget"
+        python3 -B "$d/frontier_panel.py" "$file" --replay
+    done
+}
+capture_frontier anchors anchors 16777216 mixture ontology citations dense shared disjoint ragged overflow extreme
+capture_frontier bands bands 16777216 ontology citations shared disjoint ragged
+capture_frontier one one 16777216 citations dense shared ragged overflow
+capture_frontier wide wide 16777216 citations dense shared ragged overflow apart stair weave stacks
+capture_frontier zero anchors 0 citations shared ragged overflow
+capture_frontier fit4 wide 4096 apart
+capture_frontier short4 wide 4095 apart
+capture_frontier fit16 wide 16384 stair
+capture_frontier short16 wide 16383 stair
+capture_frontier raw96 bands 96 apart
+capture_frontier woven wide 4096 weave stacks
+capture_frontier small anchors 4096 mixture ontology citations shared ragged
+```
