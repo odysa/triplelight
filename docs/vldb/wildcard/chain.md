@@ -257,3 +257,53 @@ individual sampled maxima, initial readings or increases over initial
 readings. Storage events count the fields understood by the pinned
 `packed_dispatch.events` parser. These counters cover only the traced
 portions of the reader and exclude scalar work inside callbacks.
+
+## Separate packed pool audit
+
+The [storage replay](chain_pools.py) reads the same final packed
+stage and makes no extra graph requests. The primary physical event
+parser recognizes only a subset of the newer variable scratch sizes.
+Use this additional check to keep the filter workspace, any
+resident-target source grant and the executor's root descriptors in
+their respective accounting domains.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Packed reader events] --> B[Frame and kernel counters]
+    C[Worker ledger] --> D[Query reservations]
+  end
+  subgraph After
+    A --> E[Source bytes plus target workspace]
+    E --> F[Whole or split grant]
+    E --> G[Partial charges and rollback]
+    A --> H[Separate source for a resident target]
+    C --> D
+  end
+```
+
+A filter request must equal the sum of its source and target roles.
+The trace gives gross pool capacities and directory bytes. Subtract
+each directory and check that at least one assignment of distinct
+pools could support the reported owner debit and aggregate loans.
+Each nonzero portion requires at least one byte. In this serial
+single-worker trial a successful split needs at least two portions.
+Its gross debit must equal the request and rollback must be zero.
+A failed split may have no portions or have acquired some bytes. Its
+rollback must equal the entire partial charge. The trace gives no
+basis for assigning exact identities to the lending pools.
+
+This check conditions on a completed chain trace with a request.
+Keep early refusals, missing activations and unfinished workers
+separate. A caller that never asks for a compressed intersection
+incurs no charge in this comparison. A filter decline can still lead
+to an alternative root source. The distribution of admitted grants
+is per request. It excludes posting reservations and separately
+reported source grants. Adding these distributions to a query peak
+would require an independent proof of simultaneous lifetimes.
+
+```sh
+python3 -B -m unittest docs.vldb.wildcard.test_chain_pools
+python3 -B -m docs.vldb.wildcard.chain_pools "$CHECKOUT" "$OUT/private" \
+  "$OUT/schedule.json" "$OUT/pools.json"
+```
