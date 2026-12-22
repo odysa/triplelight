@@ -110,6 +110,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("small") => Some(Guard::Small),
         Some("implicit") => Some(Guard::Implicit),
         Some("borrowed") => Some(Guard::Borrowed),
+        Some("sealed") => Some(Guard::Sealed),
         _ => return Err(invalid("unknown direct guard")),
     };
     let now = Instant::now();
@@ -187,13 +188,14 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         | Guard::Small
                         | Guard::Implicit
                         | Guard::Borrowed
+                        | Guard::Sealed
                 )
             ) {
                 let s = &counters.selection;
                 out["rank_mask"] = json!({"wide":s.wide, "aliases":s.aliases});
                 if matches!(
                     guard,
-                    Some(Guard::Small | Guard::Implicit | Guard::Borrowed)
+                    Some(Guard::Small | Guard::Implicit | Guard::Borrowed | Guard::Sealed)
                 ) {
                     out["rank_mask"]["largest_axis"] = json!(s.largest_axis);
                     out["rank_mask"]["aligned"] = json!(s.aligned());
@@ -206,6 +208,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                             | Guard::Small
                             | Guard::Implicit
                             | Guard::Borrowed
+                            | Guard::Sealed
                     )
                 ) {
                     let a = &s.lookup;
@@ -231,6 +234,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         | Guard::Small
                         | Guard::Implicit
                         | Guard::Borrowed
+                        | Guard::Sealed
                 )
             ) {
                 let f = &counters.selection.fold;
@@ -238,6 +242,26 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     "rows":f.rows,"slots":f.slots,"credited":f.credited,"hits":f.hits,
                     "capacity":f.capacity,"checks":f.checks,"tested":f.tested,
                     "rejected":f.rejected,"overflow_fallback":f.overflow_fallback
+                });
+            }
+            if guard == Some(Guard::Sealed) {
+                let h = &counters.residency;
+                let s = &counters.selection;
+                out["terminal"] = json!({
+                    "pair_bytes":h.pair_bytes,
+                    "body_bytes":h.body_bytes,
+                    "ends":h.ends,
+                    "records_returned":h.records_returned,
+                    "bytes_returned":h.bytes_returned,
+                    "capacity_returned":h.capacity_returned,
+                    "present":h.present,
+                    "active":h.active,
+                    "closed":h.closed,
+                    "boxed":h.boxed,
+                    "boxed_slots":h.boxed_slots,
+                    "boxed_growth":h.boxed_growth,
+                    "with_tables":h.with_tables.max(s.occupied),
+                    "with_slots":h.with_slots.max(s.extra_peak),
                 });
             }
             if request.reuse.is_some() || request.guard.is_some() {

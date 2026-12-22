@@ -2,27 +2,51 @@
 //! have different types of evidence, even when their numeric IDs coincide.
 use super::{
     axis::Endpoint,
-    direct::{Direct, Evidence},
+    direct::{Direct, Evidence, Lifetime},
     row::Row,
     witness::{Discovery, Witness},
     Budget, Failure, Key, Navigator, Order, Schedule, Stats, Support, FORWARD, REVERSE,
 };
 use std::collections::{hash_map::Entry, HashMap, VecDeque};
 
+mod space;
+pub use space::Residency;
+
 impl Stats {
     // Called after acquiring a register, changing a table or retiring
     // the corresponding cursor. No cursor can grow between these cuts.
     fn swap_payload(&mut self, old: [usize; 4], new: [usize; 4]) {
-        self.selection.observe(self.tables.replace(old, new));
+        let tables = self.tables.replace(old, new);
+        self.selection.observe(tables);
+        if self.residency.enabled() {
+            self.residency.observe(
+                self.selection.occupied + tables[0],
+                self.selection.capacity + tables[1],
+            );
+        }
     }
 }
 
-/// A cursor cannot move between endpoint maps. Its physical order is
-/// fixed by the index of its map, even on the final paired step.
-struct Cursor<D: Evidence, const BACK: bool> {
+struct Body<P> {
     todo: VecDeque<Key>,
-    current: Option<Row<D::State>>,
+    current: Option<Row<P>>,
     discovered: Discovery,
+}
+
+impl<P: super::row::Pause> Body<P> {
+    fn records(&self) -> usize {
+        self.todo.len() + self.current.as_ref().map_or(0, Row::records) + self.discovered.records()
+    }
+
+    fn exhausted(&self) -> bool {
+        self.current.is_none() && self.todo.is_empty()
+    }
+}
+
+/// The positive mask survives closure. Until closure the directed cursor
+/// holds all state needed to resume the current list and discover more rows.
+struct Cursor<D: Evidence, const BACK: bool> {
+    flight: <D::Retention as Lifetime>::Slot<Body<D::State>>,
     reached: D,
 }
 
@@ -52,36 +76,57 @@ impl<D: Evidence, const BACK: bool> Cursor<D, BACK> {
                 )?;
                 stats.starts[usize::from(BACK)] += 1;
                 let reached = D::open(nav, meet, outer.then(|| root.epoch()), stats);
+                if stats.residency.enabled() {
+                    stats.residency.open::<(Key, Self), Body<D::State>>(
+                        usize::from(BACK),
+                        D::Retention::DETACH,
+                    );
+                }
                 stats.swap_payload([0; 4], reached.bytes(&discovered));
                 Ok(slot.insert(Self {
-                    todo: VecDeque::from([root.key()]),
-                    current: None,
-                    discovered,
+                    flight: D::Retention::start(Body {
+                        todo: VecDeque::from([root.key()]),
+                        current: None,
+                        discovered,
+                    }),
                     reached,
                 }))
             }
         }
     }
 
-    fn records(&self) -> usize {
-        1 + self.todo.len()
-            + self.current.as_ref().map_or(0, Row::records)
-            + self.discovered.records()
-            + self.reached.slots()
+    fn body(&self) -> Option<&Body<D::State>> {
+        D::Retention::read(&self.flight)
+    }
+
+    fn discovery(&self) -> &Discovery {
+        &self
+            .body()
+            .expect("a meeting requires two open traversals")
+            .discovered
     }
 
     fn release(&self, budget: &mut Budget, stats: &mut Stats) {
+        if stats.residency.enabled() {
+            stats.residency.retire(self.body().is_some());
+        }
         self.reached.release(stats);
-        self.discovered.release(stats);
-        budget.used -= self.records();
-        stats.swap_payload(self.reached.bytes(&self.discovered), [0; 4]);
+        budget.used -= 1 + self.reached.slots();
+        if let Some(body) = self.body() {
+            body.discovered.release(stats);
+            budget.used -= body.records();
+            stats.swap_payload(self.reached.bytes(&body.discovered), [0; 4]);
+        }
     }
 
     fn arrived(&self, target: Endpoint<'_>, stats: &mut Stats) -> bool {
+        let Some(body) = self.body() else {
+            return self.reached.closed(target);
+        };
         self.reached.has(
             target,
-            &self.discovered,
-            self.current.as_ref().and_then(Row::cut),
+            &body.discovered,
+            body.current.as_ref().and_then(Row::cut),
             stats,
         )
     }
@@ -95,7 +140,7 @@ impl<D: Evidence, const BACK: bool> Cursor<D, BACK> {
     }
 
     fn exhausted(&self) -> bool {
-        self.current.is_none() && self.todo.is_empty()
+        self.body().is_none_or(Body::exhausted)
     }
 
     fn advance<const J: bool>(
@@ -107,8 +152,9 @@ impl<D: Evidence, const BACK: bool> Cursor<D, BACK> {
         budget: &mut Budget,
         stats: &mut Stats,
     ) -> Result<Option<Witness>, Failure> {
-        let row = self.current.get_or_insert_with(|| {
-            let root = self.todo.pop_front().expect("live FIFO");
+        let body = D::Retention::live(&mut self.flight);
+        let row = body.current.get_or_insert_with(|| {
+            let root = body.todo.pop_front().expect("live FIFO");
             Row::open(nav, Self::ORDER, root, predicate, stats)
         });
         let event = row.step(nav, Self::ORDER, budget, stats)?;
@@ -117,25 +163,40 @@ impl<D: Evidence, const BACK: bool> Cursor<D, BACK> {
             self.reached.end();
             stats.ends += 1;
             budget.used -= 1;
-            self.current = None;
+            body.current = None;
+            // The final End has been paid. The mask now decides every
+            // opposite class. A sealed cursor never participates in a
+            // meeting, but the other side still owes its paired step.
+            if D::Retention::DETACH && body.todo.is_empty() {
+                let records = body.discovered.records();
+                body.discovered.release(stats);
+                budget.used -= records;
+                stats
+                    .residency
+                    .exhaust(Some((records, self.reached.bytes(&body.discovered))));
+                stats.swap_payload(self.reached.bytes(&body.discovered), [0; 4]);
+                D::Retention::close(&mut self.flight);
+            } else if body.todo.is_empty() && stats.residency.enabled() {
+                stats.residency.exhaust(None);
+            }
             return Ok(None);
         };
         // Only terminal credit expires. Literal bridge certificates and
         // discovery keys can still prove paths to unrelated future targets.
-        let before = self.reached.bytes(&self.discovered);
+        let before = self.reached.bytes(&body.discovered);
         if nav.support.trims() && !endpoint.pending(hit.reached) {
             stats.skipped_hits += 1;
         } else {
             self.reached
-                .register(&hit, endpoint, &self.discovered, budget, stats)?;
+                .register(&hit, endpoint, &body.discovered, budget, stats)?;
         }
-        let delivery = self
+        let delivery = body
             .discovered
             .arrive(&hit, !nav.mode.live_only(), keep_ids, budget, stats);
-        stats.swap_payload(before, self.reached.bytes(&self.discovered));
+        stats.swap_payload(before, self.reached.bytes(&body.discovered));
         let (enqueue, update) = delivery?;
         if enqueue {
-            self.todo.push_back(hit.continuation);
+            body.todo.push_back(hit.continuation);
         }
         Ok(update)
     }
@@ -158,9 +219,10 @@ impl<D: Evidence, const BACK: bool> Cursor<D, BACK> {
 
 impl<const BACK: bool> Cursor<Direct, BACK> {
     fn expire(&mut self, goal: Endpoint<'_>, budget: &mut Budget, stats: &mut Stats) {
-        let before = self.reached.bytes(&self.discovered);
-        self.reached.expire(goal, &self.discovered, budget, stats);
-        stats.swap_payload(before, self.reached.bytes(&self.discovered));
+        let before = self.reached.bytes(&self.flight.discovered);
+        self.reached
+            .expire(goal, &self.flight.discovered, budget, stats);
+        stats.swap_payload(before, self.reached.bytes(&self.flight.discovered));
     }
 }
 
@@ -199,9 +261,30 @@ impl<D: Evidence> Searches<D> {
         } else if let Some(cursor) = self.forward.remove(&root) {
             cursor.release(budget, stats);
         }
+        self.sample(stats);
+    }
+
+    fn sample(&self, stats: &mut Stats) {
+        if stats.residency.enabled() {
+            stats
+                .residency
+                .sample([self.forward.capacity(), self.reverse.capacity()]);
+        }
     }
 
     pub(super) fn positive<const J: bool>(
+        &mut self,
+        nav: &Navigator<J>,
+        endpoints: [Endpoint<'_>; 2],
+        budget: &mut Budget,
+        stats: &mut Stats,
+    ) -> Result<bool, Failure> {
+        let result = self.pivot(nav, endpoints, budget, stats);
+        self.sample(stats);
+        result
+    }
+
+    fn pivot<const J: bool>(
         &mut self,
         nav: &Navigator<J>,
         [source, target]: [Endpoint<'_>; 2],
@@ -241,7 +324,7 @@ impl<D: Evidence> Searches<D> {
             }
         }
         let meet = self.schedule == Schedule::Meeting;
-        if meet && f.discovered.overlaps(&r.discovered, stats) {
+        if meet && f.discovery().overlaps(r.discovery(), stats) {
             stats.meetings += 1;
             return Ok(true);
         }
@@ -262,8 +345,8 @@ impl<D: Evidence> Searches<D> {
                 return Ok(false);
             }
             if meet
-                && (x.is_some_and(|id| r.discovered.matches(id, stats))
-                    || y.is_some_and(|id| f.discovered.matches(id, stats)))
+                && (x.is_some_and(|id| r.discovery().matches(id, stats))
+                    || y.is_some_and(|id| f.discovery().matches(id, stats)))
             {
                 stats.meetings += 1;
                 return Ok(true);
@@ -312,7 +395,7 @@ impl Searches<Direct> {
         }] += 1;
         cursor
             .reached
-            .pay(source, &cursor.discovered, stats, credit)?;
+            .pay(source, &cursor.flight.discovered, stats, credit)?;
         cursor.release(budget, stats);
         Ok(true)
     }

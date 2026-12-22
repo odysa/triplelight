@@ -74,7 +74,7 @@ def expected_mass(q, *, star, active_identities):
     return expected, diagonal
 
 
-RANKED = {"dynamic", "finger", "small", "implicit", "borrowed"}
+RANKED = {"dynamic", "finger", "small", "implicit", "borrowed", "sealed"}
 MASKS = {"mask", "leaders", *RANKED}
 
 
@@ -181,7 +181,7 @@ def check_mask(row, mode):
         require("rank_mask" not in row, "unexpected mask")
         return
     fields = {"wide", "aliases"}
-    if mode in {"small", "implicit", "borrowed"}:
+    if mode in {"small", "implicit", "borrowed", "sealed"}:
         fields.update(("largest_axis", "aligned"))
     require(isinstance(data, dict) and set(data) == fields, "mask charges")
     aliases = data["aliases"]
@@ -198,7 +198,7 @@ def check_mask(row, mode):
         not wide or max(row["selection"]["left"], row["selection"]["right"]) > 128,
         "incorrect wide fallback",
     )
-    if mode in {"small", "implicit", "borrowed"}:
+    if mode in {"small", "implicit", "borrowed", "sealed"}:
         n = data["largest_axis"]
         require(type(n) is int and n >= 0 and wide == (n > 128), "dispatch")
         sel = row["selection"]
@@ -219,7 +219,7 @@ def check_mask(row, mode):
             billed = 48
         if mode == "implicit" and 32 < n <= 128:
             billed = 24 if n <= 64 else 40
-        if mode == "borrowed" and n <= 128:
+        if mode in {"borrowed", "sealed"} and n <= 128:
             billed = 8 if n <= 32 else 16 if n <= 64 else 32
         require(sel["cursor_extra"] == (billed if active else 0), "mask width")
         peak = data["aligned"]
@@ -241,6 +241,75 @@ def check_mask(row, mode):
                 <= max(setup, base + headers + table),
                 "simultaneous peak",
             )
+
+
+def check_terminal(row, mode):
+    if mode != "sealed":
+        require("terminal" not in row, "unexpected closure")
+        return
+    h = row.get("terminal")
+    fields = {
+        "pair_bytes",
+        "body_bytes",
+        "ends",
+        "records_returned",
+        "bytes_returned",
+        "capacity_returned",
+        "present",
+        "active",
+        "closed",
+        "boxed",
+        "boxed_slots",
+        "boxed_growth",
+        "with_tables",
+        "with_slots",
+    }
+    require(
+        isinstance(h, dict)
+        and set(h) == fields
+        and all(type(n) is int and n >= 0 for n in h.values()),
+        "terminal counters",
+    )
+    totals = row["search"]
+    started = sum(totals["starts"])
+    p, a, c = (h[k] for k in ("present", "active", "closed"))
+    require(
+        h["ends"] <= min(started, totals["ends"])
+        and c <= h["ends"]
+        and max(c, a) <= p <= min(started, c + a)
+        and bool(a) == bool(started),
+        "terminal populations",
+    )
+    sel = row["selection"]
+    wide = row["rank_mask"]["wide"]
+    pair, body = h["pair_bytes"], h["body_bytes"]
+    width = 424 if wide else 24 + sel["cursor_extra"]
+    require(
+        pair == (width if started else 0)
+        and body == (336 if started and not wide else 0),
+        "terminal layout",
+    )
+    if wide:
+        require(not c and not h["records_returned"], "wide closure")
+    else:
+        require(
+            bool(c) == bool(h["ends"]) and h["records_returned"] >= h["ends"],
+            "closing without refunds",
+        )
+    n = h["records_returned"]
+    require(
+        8 * n <= h["bytes_returned"] <= min(16 * n, h["capacity_returned"])
+        and bool(n) == bool(h["capacity_returned"]),
+        "terminal payload",
+    )
+    require(
+        max(p * pair, a * (pair + body)) <= h["boxed"] <= p * pair + a * body
+        and h["boxed"] <= h["boxed_slots"] <= h["boxed_growth"]
+        and h["with_tables"] >= sel["occupied"] + h["boxed"]
+        and h["with_slots"]
+        >= max(h["with_tables"], sel["extra_peak"], sel["capacity"] + h["boxed_slots"]),
+        "terminal peaks",
+    )
 
 
 def check_history(row, direction):
@@ -339,6 +408,7 @@ def check(row, request, expected, joint, *, diagonal=None):
         return row["failure"]
     require(row["mass"] == str(expected), "weighted answer mismatch")
     check_history(row, request.get("reuse"))
+    check_terminal(row, request.get("guard"))
     counters = row["search"]
     if diagonal is not None:
         require(counters["diagonal"] == str(diagonal), "diagonal mass")
@@ -474,6 +544,7 @@ def parse_args(argv=None):
             "small",
             "implicit",
             "borrowed",
+            "sealed",
         ),
     )
     p.add_argument("--star", action="store_true")
