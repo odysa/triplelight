@@ -135,8 +135,13 @@ impl Fixture {
         ] {
             write!(file, "\t{counter}").unwrap();
         }
-        if policy == ChainMode::PaidFifo {
+        if policy.paid() {
             for count in [r.raw_choices, r.closed_choices, r.returned] {
+                write!(file, "\t{count}").unwrap();
+            }
+        }
+        if policy.sparse() {
+            for count in [r.price_work, r.head_matrices, r.return_matrices] {
                 write!(file, "\t{count}").unwrap();
             }
         }
@@ -167,7 +172,7 @@ fn anchored_chain_layers() {
 #[test]
 #[ignore = "replay the paid decision and all four pure schedules"]
 fn anchored_chain_paid() {
-    assert_eq!(panel(&MODES[2..]), 4475);
+    assert_eq!(panel(&MODES[2..7]), 4475);
 }
 
 #[test]
@@ -207,5 +212,51 @@ fn paid_choice_preserves_the_selected_queue_order_and_every_mask() {
             (r.seeks, r.arrivals, r.probes),
             (fixed.seeks, fixed.arrivals, fixed.probes)
         );
+    }
+}
+
+#[test]
+#[ignore = "compare return-only and full reactivation closure"]
+fn anchored_chain_pivots() {
+    assert_eq!(panel(&MODES[6..]), 9520);
+}
+#[test]
+fn kernel_prices_preserve_the_complete_cut_and_expose_census_losses() {
+    for (text, heads, price) in [
+        // Two incomparable return heads. Both occur in pending masks.
+        ("4 5 4 0 1 2 3  2 2 3  2 2 3  3 0 1 4  3 0 1 4  0", true, 1),
+        // The same two heads now share only late nonhead bits.
+        ("4 5 4 0 1 2 3  0  0  3 0 1 4  3 0 1 4  0", false, 1),
+        // Five heads and three middle vertices. Inspection costs six
+        // units to save five. Always choosing Heads wins by one.
+        (
+            "6 7 6 0 1 2 3 4 5  0  0  1 0  1 0  1 0  6 0 1 2 3 4 6  0",
+            false,
+            6,
+        ),
+    ] {
+        let mut world = Fixture::parse(text);
+        let [wide, left, right, best] = [
+            ChainMode::PaidFifo,
+            ChainMode::PaidHeads,
+            ChainMode::PaidReturns,
+            ChainMode::PaidPivots,
+        ]
+        .map(|arm| world.trial(arm));
+        for (r, ledger, trace) in [&left, &right, &best] {
+            assert_eq!(r.outcome, ChainOutcome::Complete);
+            assert_eq!(r.closed_choices, 1);
+            assert_eq!(ledger, &wide.1);
+            assert_eq!(trace, &wide.2);
+            assert_eq!(r.seeks, wide.0.seeks);
+        }
+        assert_eq!(best.0.price_work, price);
+        assert_eq!(best.0.head_matrices, u64::from(heads));
+        assert_eq!(best.0.return_matrices, u64::from(!heads));
+        assert_eq!(best.0.work, left.0.work.min(right.0.work) + price);
+        assert!(best.0.work <= wide.0.work);
+        if price > 1 {
+            assert_eq!(best.0.work, left.0.work + 1);
+        }
     }
 }

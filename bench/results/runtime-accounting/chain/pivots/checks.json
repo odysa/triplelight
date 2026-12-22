@@ -1,0 +1,16 @@
+{
+  "cases": {
+    "counted": 14,
+    "graphs": 2380,
+    "heads": 1558,
+    "returns": 483,
+    "sha256": "ba16a4f8ccd8d37c164ce2192e91d1e22e19517accee4a834934ba9c844f6658",
+    "skipped": 339
+  },
+  "protocol": "e73b979a2ee95aef6d2d28c3cda705e47ba6bdd5ceef5adc22230aaad01fe32a",
+  "tiny": {
+    "activated": 11539,
+    "orders": 15872,
+    "sha256": "5d8a9dc7ee5f08f5d29f80941a054c82a4a634014de36605a41e7a89d3e47538"
+  }
+}

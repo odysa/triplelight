@@ -230,11 +230,18 @@ fn every_mid_matrix_refusal_releases_all_cells_and_allows_fallback() {
         ChainMode::ClosedFifo,
         ChainMode::ClosedLayered,
         ChainMode::PaidFifo,
+        ChainMode::PaidHeads,
+        ChainMode::PaidReturns,
+        ChainMode::PaidPivots,
     ] {
         let marker = budget(mode);
         assert_eq!(bag(&g, THREE, Some(&marker), true), reference);
         let complete = counters(&marker);
-        assert!(complete.alias_work >= 2 * (3 + 9 + 3));
+        if mode.sparse() {
+            assert_eq!(complete.head_matrices + complete.return_matrices, 2);
+        } else {
+            assert!(complete.alias_work >= 2 * (3 + 9 + 3));
+        }
         let mut seen = 0;
         for max_work in 0..complete.work {
             let b = MemoryBudget::new(1 << 22)
