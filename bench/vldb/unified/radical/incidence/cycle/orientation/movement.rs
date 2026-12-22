@@ -71,7 +71,7 @@ impl Segment {
     pub(super) fn members(&self) -> &[usize] {
         &self.path[..self.len]
     }
-    fn rewrite(&self, col: &mut Column, damage: &mut Damage, w: &mut Work, bill: &mut Transition) {
+    pub(super) fn rewrite(&self, col: &mut Column, w: &mut Work, mut mark_word: impl FnMut(usize)) {
         let a = self.path;
         // A ... B becomes A followed by the reversed interior then B.
         // A == B on a short cycle.
@@ -81,10 +81,8 @@ impl Segment {
                 1 => self.len,
                 _ => j - 1,
             };
-            Scatter::replace(col, slot, a[i], w, |word| damage.record(word));
+            Scatter::replace(col, slot, a[i], w, &mut mark_word);
         }
-        bill.fields += self.len;
-        bill.switched += 1;
     }
 }
 
@@ -93,6 +91,10 @@ impl Shortcuts {
         if self.mark(slot, w).is_some() {
             return slot;
         }
+        self.unmarked_owner(col, slot, w)
+    }
+
+    fn unmarked_owner(&self, col: &Column, slot: usize, w: &mut Work) -> usize {
         let mut i = slot;
         for _ in 0..STRIDE {
             i = col.get(i, w) as usize;
@@ -108,8 +110,32 @@ impl Shortcuts {
     }
 
     pub(super) fn segment(&self, col: &Column, slot: usize, w: &mut Work) -> Segment {
+        let owner = self.owner(col, slot, w);
+        self.gather(col, owner, w)
+    }
+
+    /// Select the gap containing the original edge into `slot`.
+    /// A marked target terminates its previous gap. An unmarked
+    /// cycle gets a canonical origin even for sparse requests.
+    #[cfg(feature = "placement")]
+    pub(super) fn destination(&self, col: &Column, slot: usize, w: &mut Work) -> Segment {
+        let owner = if let Some(mask) = self.mark(slot, w) {
+            self.anchor(slot, mask, w)
+        } else {
+            self.unmarked_owner(col, slot, w)
+        };
+        let mut g = self.gather(col, owner, w);
+        if g.terminal() == owner {
+            let start = (0..g.len).min_by_key(|&i| g.path[i]).unwrap();
+            g.path[..g.len].rotate_left(start);
+            g.path[g.len] = g.path[0];
+        }
+        g
+    }
+
+    pub(super) fn gather(&self, col: &Column, owner: usize, w: &mut Work) -> Segment {
         let mut path = [0usize; STRIDE + 1];
-        path[0] = self.owner(col, slot, w);
+        path[0] = owner;
         for k in 1..=STRIDE {
             path[k] = col.get(path[k - 1], w) as usize;
             if path[k] == path[0] || self.mark(path[k], w).is_some() {
@@ -187,7 +213,9 @@ impl Shortcuts {
             if group.len > 2 {
                 b.eligible += 1;
                 if state.reversed(anchor, &mut w) != reversed {
-                    group.rewrite(col, &mut damage, &mut w, &mut b);
+                    group.rewrite(col, &mut w, |word| damage.record(word));
+                    b.fields += group.len;
+                    b.switched += 1;
                 }
             }
         }

@@ -73,11 +73,17 @@ impl PointPlan {
             + 8 * packed(n, n - 1).div_ceil(4096) as u64)
     }
     #[cfg(feature = "placement")]
-    pub fn placement_limit(self, bytes: u64, records: usize) -> io::Result<u64> {
+    pub fn placement_limit(
+        self,
+        bytes: u64,
+        records: usize,
+        repeats: u32,
+        mode: crate::radical::placement::Mode,
+    ) -> io::Result<u64> {
         let n = self.limits[0];
         let base = self.read_limit(bytes, None)?;
-        let workspace = crate::radical::placement::Batch::ceiling(n, records)?;
-        Ok(base + (workspace - 8 * n.div_ceil(64)) as u64)
+        let workspace = crate::radical::placement::Batch::workspace(mode, n, records, repeats)?;
+        Ok(base + workspace.saturating_sub(8 * n.div_ceil(64)) as u64)
     }
     pub fn open(
         self,

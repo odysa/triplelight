@@ -4,6 +4,7 @@
 mod network;
 mod quote;
 mod table;
+mod window;
 use super::{bit, Column, Orientation, Shortcuts, State, Transition, Work, STRIDE};
 use std::io;
 use table::Table;
@@ -18,6 +19,9 @@ pub enum Mode {
     Tagged,
     Independent,
     Best,
+    Window,
+    Single,
+    Stay,
 }
 
 /// A typed lookup and a reference target. For forward probes the
@@ -48,10 +52,10 @@ impl Cost {
     }
     fn get(&self, mode: Mode) -> u64 {
         match mode {
-            Mode::Posting => self.posting,
+            Mode::Posting | Mode::Stay => self.posting,
             Mode::Subject => self.subject,
-            Mode::Tagged => self.tagged,
-            Mode::Independent => self.independent,
+            Mode::Tagged | Mode::Window => self.tagged,
+            Mode::Independent | Mode::Single => self.independent,
             Mode::Best => unreachable!("selection already made"),
         }
     }
@@ -180,8 +184,14 @@ impl Batch<'_> {
             for &x in members {
                 seen.set(x / 64, seen.get(x / 64) | bit(x));
             }
-            let price =
-                quote::Costs::evaluate(index, col, members, group.terminal(), &counts, &mut w);
+            let price = quote::Costs::evaluate(
+                index,
+                col,
+                members,
+                group.terminal(),
+                |x, y| [counts.get(x)[0], counts.get(y)[1]],
+                &mut w,
+            );
             q.posting += price.posting;
             q.subject += price.subject;
             q.tagged += price.tagged + 8; // one choice word per gap at application
@@ -219,6 +229,9 @@ impl Batch<'_> {
         for _ in 0..self.repeats {
             for probe in self.trace {
                 let x = probe.source as usize;
+                if x >= col.len() {
+                    return Err(bad());
+                }
                 let found = if probe.backward {
                     index.incoming(state, col, x, &mut w)
                 } else {
@@ -241,6 +254,9 @@ impl Batch<'_> {
         if state.layout() != Orientation::Posting {
             return Err(bad());
         }
+        if self.mode.sparse() {
+            return self.run_window(index, state, col);
+        }
         let mut out = Outcome::default();
         let tags = self.plan(index, col, &mut out)?;
         out.mode = if self.mode == Mode::Best {
@@ -252,7 +268,7 @@ impl Batch<'_> {
             Mode::Posting => Orientation::Posting,
             Mode::Subject => Orientation::Subject,
             Mode::Independent | Mode::Tagged => Orientation::Even,
-            Mode::Best => unreachable!("selection already made"),
+            _ => unreachable!("selection already made"),
         };
         out.moves[0] = index.change(state, col, target, |a| {
             out.selector += 8;

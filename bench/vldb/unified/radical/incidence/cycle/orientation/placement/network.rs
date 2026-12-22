@@ -25,13 +25,13 @@ struct Residual {
     visits: u128,
 }
 impl Residual {
-    fn new(slots: usize, lines: usize) -> Self {
+    fn new(slots: usize, lines: usize, links: usize) -> Self {
         let nodes = GROUP + slots + lines;
         Self {
             head: Table::filled(nodes, INF),
             path: Table::filled(nodes, INF),
             queue: Table::allocate(nodes),
-            arcs: Table::allocate(2 * (3 * slots + lines)),
+            arcs: Table::allocate(2 * (slots + lines + links)),
             searches: 0,
             visits: 0,
         }
@@ -147,15 +147,21 @@ pub(super) struct Result {
 
 impl Closure {
     pub fn ceiling(n: usize, lines: usize) -> usize {
+        Self::bound(n, lines, 2 * n)
+    }
+    pub fn bound(n: usize, lines: usize, links: usize) -> usize {
         let nodes = GROUP + n + lines;
         3 * nodes * size_of::<usize>()
-            + 2 * (3 * n + lines) * size_of::<Edge>()
+            + 2 * (n + lines + links) * size_of::<Edge>()
             + 8 * n.div_ceil(64)
             + lines * size_of::<bool>()
     }
     pub fn new(n: usize, lines: usize) -> Self {
+        Self::bounded(n, lines, 2 * n)
+    }
+    pub fn bounded(n: usize, lines: usize, links: usize) -> Self {
         Self {
-            net: Residual::new(n, lines),
+            net: Residual::new(n, lines, links),
             n,
             chosen: Table::filled(n.div_ceil(64), 0),
             paid: Table::filled(lines, false),

@@ -1,13 +1,14 @@
 //! Prices from the actual packed probes of one canonical group.
 //! An incoming request belongs to the group containing the source
 //! of that edge, including a request at a terminal mark.
-use super::{table::Table, Column, Shortcuts, Work, STRIDE};
+use super::{Column, Shortcuts, Work, STRIDE};
 
 pub(super) struct Quote {
     pub posting: u64,
     pub subject: u64,
     pub tagged: u64,
     pub gain: u64,
+    pub window: u64,
     lines: [usize; 2 * STRIDE],
     count: usize,
 }
@@ -138,7 +139,7 @@ impl Costs {
         col: &Column,
         path: &[usize],
         terminal: usize,
-        frequency: &Table<[u32; 2]>,
+        mut frequency: impl FnMut(usize, usize) -> [u32; 2],
         w: &mut Work,
     ) -> Quote {
         let k = path.len();
@@ -151,14 +152,14 @@ impl Costs {
             subject: 0,
             tagged: 0,
             gain: 0,
+            window: 0,
             lines: [0; 2 * STRIDE],
             count: 0,
         };
         let (mut extra, mut requests, mut writes) = (0, 0, 0u64);
         for (i, &x) in path.iter().enumerate() {
             let next = path.get(i + 1).copied().unwrap_or(c.terminal);
-            let f = u64::from(frequency.get(x)[0]);
-            let b = u64::from(frequency.get(next)[1]);
+            let [f, b] = frequency(x, next).map(u64::from);
             let [out, back, turned_out, turned_back, repeat] = c.costs(i, k);
             q.posting += f * out + b * back;
             q.subject += f * turned_out + b * turned_back;
@@ -184,6 +185,15 @@ impl Costs {
         }
         // Two field overwrites, each reading the old fragments. One
         // 8-byte store and dirty-map load per changed fragment each way.
+        // A known finite trace can carry its own directions. It only
+        // gathers the chosen paths from their known origins, paying an
+        // 8-byte owner entry and one store per changed fragment each way.
+        let change = if k > 2 {
+            2 * (8 + gather + c.sum + 8 * writes)
+        } else {
+            0
+        };
+        q.window = q.posting.saturating_sub(q.subject + change);
         let movement = if k > 2 { 2 * c.sum + 32 * writes } else { 0 };
         let original = q.posting + 8 * requests + extra;
         let turned = q.subject + 8 * requests;

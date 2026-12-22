@@ -33,7 +33,7 @@ fn read(count: usize) -> io::Result<Vec<Probe>> {
 pub(super) fn run(args: &[String]) -> io::Result<()> {
     let [path, n, s, p, q, repeats, limit, policy] = args else {
         return Err(invalid(
-            "place IMAGE N S P Q REPEATS LIMIT posting|subject|tagged|independent|best",
+            "place IMAGE N S P Q REPEATS LIMIT posting|subject|tagged|independent|best|window|single|stay",
         ));
     };
     let plan = limits(n, s, p)?;
@@ -43,6 +43,9 @@ pub(super) fn run(args: &[String]) -> io::Result<()> {
         "tagged" => Mode::Tagged,
         "independent" => Mode::Independent,
         "best" => Mode::Best,
+        "window" => Mode::Window,
+        "single" => Mode::Single,
+        "stay" => Mode::Stay,
         _ => return Err(invalid("unknown placement policy")),
     };
     let count: usize = number(q)?;
@@ -52,7 +55,7 @@ pub(super) fn run(args: &[String]) -> io::Result<()> {
     }
     let file = File::open(path)?;
     let bytes = file.metadata()?.len();
-    let ceiling = plan.placement_limit(bytes, count)?;
+    let ceiling = plan.placement_limit(bytes, count, repeats, mode)?;
     let budget = number(limit)?;
     if budget < ceiling {
         return Err(invalid("insufficient placement allowance"));
@@ -73,10 +76,19 @@ pub(super) fn run(args: &[String]) -> io::Result<()> {
     #[cfg(feature = "footprint")]
     println!("check_reads={}", db.check_reads());
     let c = &out.cost;
-    println!(
-        "posting={} subject={} tagged={} independent={}",
-        c.posting, c.subject, c.tagged, c.independent
-    );
+    if mode == Mode::Stay {
+        println!("posting={}", c.posting);
+    } else if mode.sparse() {
+        println!(
+            "posting={} window={} independent={}",
+            c.posting, c.tagged, c.independent
+        );
+    } else {
+        println!(
+            "posting={} subject={} tagged={} independent={}",
+            c.posting, c.subject, c.tagged, c.independent
+        );
+    }
     let stats = &out.planning;
     println!(
         "groups={} positive={} forced={} selected={} arcs={} searches={} visits={}",
