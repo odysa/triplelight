@@ -1,4 +1,5 @@
 //! End-to-end bag, result spelling and fallback checks for terminal products.
+mod anchors;
 mod guarded;
 use super::reader::{Access, Reader};
 use super::*;
