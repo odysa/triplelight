@@ -3,7 +3,7 @@
 //! peak live owner, compressed siblings and optional dense leaf arena.
 use super::super::bands::{Monotone, MonotoneWork};
 use super::{scale, Order, Relation, Selection, Sink, Span, Triple, Work};
-use owners::Owners;
+use owners::{Cost, Mode, Owners};
 use std::sync::OnceLock;
 mod owners;
 #[cfg(test)]
@@ -12,7 +12,7 @@ mod tests;
 struct Plan {
     rows: Span,
     selection: Option<Selection>,
-    direct: bool,
+    mode: Mode,
     #[cfg(any(test, feature = "monotone_trace"))]
     owner_cost: (usize, usize),
     envelope: usize,
@@ -65,7 +65,7 @@ impl Relation {
         grant: usize,
         w: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
-    ) -> Option<[u64; 18]> {
+    ) -> Option<[u64; 22]> {
         let plan = Plan::new(self, predicate, limit, 1, w)?;
         let (owners, live) = plan.owner_cost;
         let needed = 4 * plan.envelope + (64 << 10);
@@ -74,7 +74,7 @@ impl Relation {
         let slots = grant.saturating_sub(64 << 10) / 4;
         let report = plan.admit(self, slots, w, &mut self.translator(None, emit));
         let accepted = report.is_some();
-        let (counters, [lookups, reads]) = report.unwrap_or_default();
+        let (counters, cost) = report.unwrap_or_default();
         Some([
             n as u64,
             groups as u64,
@@ -92,8 +92,12 @@ impl Relation {
             counters.census_edges,
             counters.census_reads,
             counters.batches,
-            lookups,
-            reads,
+            cost.lookups,
+            cost.reads,
+            cost.depth,
+            cost.bound,
+            cost.peak,
+            cost.appends,
         ])
     }
 }
@@ -106,15 +110,12 @@ impl Plan {
         threshold: usize,
         w: &mut Work,
     ) -> Option<Self> {
-        static DIRECT: OnceLock<bool> = OnceLock::new();
-        let direct = *DIRECT.get_or_init(|| {
-            std::env::var("TL_SUCCINCT_MONOTONE_OWNERS").as_deref() == Ok("direct")
-        });
+        let mode = Mode::requested();
         let n = index.bands.edges();
         if n == 0
             || n > u32::MAX as usize
             || n < threshold
-            || (!direct && index.domain[1].len() > 65536)
+            || (mode != Mode::Direct && index.domain[1].len() > 65536)
             || index.forest.is_some()
             || index.terminals.is_some()
             || (index.bands.flat().is_none()
@@ -138,10 +139,10 @@ impl Plan {
             return None;
         }
         let mut route = Monotone::new(edges, rows.len(), index.domain[2].len(), cap);
-        let (stage, live) = if direct {
+        let (stage, live) = if mode == Mode::Direct {
             (0, 0)
         } else {
-            Owners::charge(index, selection.as_ref())
+            Owners::charge(index, selection.as_ref(), mode)
         };
         static FIT: OnceLock<bool> = OnceLock::new();
         if *FIT.get_or_init(|| std::env::var("TL_SUCCINCT_MONOTONE_ARENA").as_deref() == Ok("fit"))
@@ -152,7 +153,7 @@ impl Plan {
         Some(Self {
             rows,
             selection,
-            direct,
+            mode,
             #[cfg(any(test, feature = "monotone_trace"))]
             owner_cost: (stage, live),
             envelope,
@@ -168,34 +169,33 @@ impl Plan {
         budget: usize,
         w: &mut Work,
         emit: &mut Sink,
-    ) -> Option<(MonotoneWork, [u64; 2])> {
+    ) -> Option<(MonotoneWork, Cost)> {
         if self.envelope > budget {
             return None;
         }
-        if self.direct {
+        let mut cost = Cost::default();
+        if self.mode == Mode::Direct {
             // Ordinals are local to the selected PS interval. A random
             // lookup through X and the subject delimiter uses no owner
             // table, but can be expensive once the callback requests many.
             let first = self.rows.start;
-            let mut lookups = 0;
-            let mut reads = 0;
             let stats = self
                 .route
                 .run(&index.bands, self.rows, w, &mut |object, owner, w| {
                     let before = w.read_bytes;
                     let (s, p) = index.label(first + owner as usize, w);
-                    reads += w.read_bytes - before;
-                    lookups += 1;
+                    cost.reads += w.read_bytes - before;
+                    cost.lookups += 1;
                     emit([s as u32, p as u32, object], w)
                 });
-            return Some((stats, [lookups, reads]));
+            return Some((stats, cost));
         }
-        let owners = Owners::new(index, self.selection, w)?;
+        let owners = Owners::new(index, self.selection, self.mode, &mut cost, w)?;
         let result = self
             .route
             .run(&index.bands, self.rows, w, &mut |o, owner, w| {
                 emit(owners.resolve(owner, o), w)
             });
-        Some((result, [0; 2]))
+        Some((result, cost))
     }
 }

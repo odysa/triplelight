@@ -331,6 +331,31 @@ impl Matrix {
         )
     }
 
+    /// Lower LSD planes address the whole support. Higher folded
+    /// planes address only the pivot interval. A whole low-prefix
+    /// group is either inside that interval or already terminal.
+    pub(in super::super) fn owner_step(
+        &self,
+        depth: usize,
+        rows: &Span,
+        w: &mut Work,
+    ) -> Option<(&Bits, usize, [Span; 2])> {
+        debug_assert!(self.lsd);
+        let plane = self.layers.get(depth)?;
+        let offset = self
+            .fold()
+            .map_or(0, |fold| fold.plane(depth, plane.len()).start);
+        if rows.end <= offset || rows.start >= offset + plane.len() {
+            return None;
+        }
+        debug_assert!(rows.start >= offset && rows.end <= offset + plane.len());
+        let local = rows.start - offset..rows.end - offset;
+        let children = plane
+            .split(local, w)
+            .map(|span| span.start + offset..span.end + offset);
+        Some((plane, rows.start - offset, children))
+    }
+
     /// Expose exactly the next stable digit and its two adjacent cuts.
     pub(in super::super) fn divide(
         &self,

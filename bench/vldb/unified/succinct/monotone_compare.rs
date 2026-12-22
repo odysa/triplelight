@@ -147,7 +147,7 @@ impl Tape {
             };
             self.graph
                 .visit(order, self.key.as_slice(), 0, None, &mut w, &mut sink);
-            [0; 18]
+            [0; 22]
         };
         let [wall, cpu] = timer.elapsed()?;
         if seen != limit || w.decoded != limit as u64 || !valid {
@@ -160,6 +160,8 @@ impl Tape {
                 || trace[13] > trace[0]
                 || trace[14] > w.read_bytes
                 || trace[17] > w.read_bytes
+                || trace[20] > trace[19]
+                || (trace[21] > 0 && 4 * trace[1] + trace[20] > trace[3])
                 || (trace[16] != 0 && trace[16] != limit as u64)
                 || trace[10] != u64::from(limit == self.rows.len())
                 || trace[3].max(trace[4] + trace[6]) + (64 << 10) > trace[2]
@@ -179,10 +181,10 @@ impl Tape {
         } else {
             String::new()
         };
-        let owner = if std::env::var_os("TL_SUCCINCT_MONOTONE_OWNERS").is_some() {
-            format!(r#","owner":{:?}"#, &trace[16..])
-        } else {
-            String::new()
+        let owner = match std::env::var("TL_SUCCINCT_MONOTONE_OWNERS").as_deref() {
+            Ok("direct") => format!(r#","owner":{:?}"#, &trace[16..18]),
+            Ok("stream") => format!(r#","source":{:?}"#, &trace[18..22]),
+            _ => String::new(),
         };
         let trace = &trace[..12];
         println!(
