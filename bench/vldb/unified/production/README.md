@@ -267,6 +267,51 @@ It does not represent an independently loaded RDF database or a random
 sample, and full-store dictionary bytes cannot be assigned proportionally.
 Report the sample as an ID-only construction control. Full-graph stream
 counts and any input reads belong to a separate experiment. The
-`native_agreement` integration test compares both streams against independent
+`native_agreement` integration test compares all six streams against independent
 sorts over resolved terms for four layouts and checks the inverse formula
 for each retained rank, digest and refusal to replace an existing output.
+
+## Recover the other native orders
+
+The four direct choices are `spo`, `pso`, `pos` and `osp`. They use
+`native-feed-v1`. The two remaining choices require `--regroup BYTES`.
+
+```sh
+set -o pipefail
+production-feed pso "$base" 2> pso.json | consumer-pso
+production-feed osp "$base" 2> osp.json | consumer-osp
+production-feed sop "$base" --regroup 2147483648 2> sop.json | consumer-sop
+production-feed ops "$base" --regroup 2147483648 2> ops.json | consumer-ops
+```
+
+These last two commands are **independent reference generators**.
+Even on a six-index store they read the strict physical sibling (SPO or
+OSP), bypassing the engine's derived-order implementation. Across groups
+the leading ID strictly increases. Within each group, swapping the last
+two columns is injective, so sorting the swapped tails yields exactly
+one strict target stream. A monotone group needs no sort. For group sizes
+$d_i$ the comparison work is bounded by
+$O(n + \sum_{i \in U} d_i \log d_i)$, where $U$ contains the disordered
+groups. The leading-ID transition and final drain handle runs spanning
+any number of input batches.
+
+The grant covers **trailing pairs only**. Require at least 16 bytes.
+Reserve at most $\min(n, \lfloor B/16 \rfloor)$ pairs once and refuse
+the first group that does not fit. No spill files are opened. Charge
+the fixed reservation even if most pages remain untouched. Snapshot
+buffers, I/O buffers, stack, allocator overhead and hashing are additional
+costs. Measure whole-process peak memory separately. Do not report this
+streaming reference as native query latency or as an index build.
+
+A successful `native-regroup-v1` receipt binds the emitted order, encoding,
+row count and digest to `source_order` and `source_sha256`. Match the
+source digest against its direct feed. The `regroup` object reports the
+grant, bytes per pair, reserved bytes, largest group in pairs, group count,
+number of groups sorted, rows in those groups and spill bytes (zero).
+Reject either a process failure or a missing receipt, even if the consumer
+accepted a complete prefix.
+
+The tests sort every subset of a two-prefix domain (4,096 inputs), exercise
+zero, repeated, decreasing and maximum IDs and propagate broken pipes.
+The native test also computes the largest group independently, admits the
+exact byte count and requires a refusal one byte below it on each layout.

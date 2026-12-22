@@ -135,7 +135,8 @@ fn native_agreement() {
     let mut source = String::from("<urn:x> <urn:edge> <urn:x-> .\n<urn:x-> <urn:edge> <urn:x> .\n");
     source.push_str("_:b <urn:edge> \"02\"^^<http://www.w3.org/2001/XMLSchema#integer> .\n");
     source.push_str("_:b <urn:edge> \"bonjour\"@fr .\n");
-    for i in 0..1024 {
+    // Both hot objects cross the output buffer boundary.
+    for i in 0..4113 {
         let row =
             format!("<urn:s:{i:04}> <urn:a> <urn:alpha> .\n<urn:s:{i:04}> <urn:b> <urn:beta> .\n");
         source.push_str(&row);
@@ -276,14 +277,52 @@ fn streams(dir: &Path, rows: &[Triple], sample: &Path) {
     };
     assert!(!run("pos", true).status.success());
     assert!(!sample.exists());
-    for order in ["spo", "pos"] {
+    for order in ["spo", "pos", "pso", "osp", "sop", "ops"] {
         let spo = order == "spo";
-        let mut expected: Vec<_> = rows
-            .iter()
-            .map(|&[s, p, o]| if spo { [s, p, o] } else { [p, o, s] })
-            .collect();
+        let grouped = matches!(order, "sop" | "ops");
+        let mut expected = Vec::new();
+        let mut source = Vec::new();
+        for &[s, p, o] in rows {
+            expected.push(match order {
+                "spo" => [s, p, o],
+                "pos" => [p, o, s],
+                "pso" => [p, s, o],
+                "osp" => [o, s, p],
+                "sop" => {
+                    source.push([s, p, o]);
+                    [s, o, p]
+                }
+                "ops" => {
+                    source.push([o, s, p]);
+                    [o, p, s]
+                }
+                _ => unreachable!(),
+            });
+        }
         expected.sort();
-        let result = run(order, spo);
+        let peak = expected
+            .chunk_by(|a, b| a[0] == b[0])
+            .map(|g| g.len())
+            .max()
+            .unwrap();
+        let result = if grouped {
+            assert!(!run(order, false).status.success());
+            let regroup = |cap: usize| {
+                Command::new(env!("CARGO_BIN_EXE_production-feed"))
+                    .arg(order)
+                    .arg(dir)
+                    .arg("--regroup")
+                    .arg(cap.to_string())
+                    .output()
+                    .unwrap()
+            };
+            let failed = regroup(16 * peak - 1);
+            assert!(!failed.status.success());
+            assert!(serde_json::from_slice::<Value>(&failed.stderr).is_err());
+            regroup(16 * peak)
+        } else {
+            run(order, spo)
+        };
         assert!(
             result.status.success(),
             "{}",
@@ -294,6 +333,39 @@ fn streams(dir: &Path, rows: &[Triple], sample: &Path) {
         assert_eq!(receipt["order"], order);
         assert_eq!(receipt["rows"], n);
         assert_eq!(receipt["sha256"], hex(&result.stdout));
+        if grouped {
+            let bill = &receipt["regroup"];
+            assert_eq!(receipt["schema"], "native-regroup-v1");
+            assert_eq!(
+                receipt["source_order"],
+                if order == "sop" { "spo" } else { "osp" }
+            );
+            source.sort();
+            let mut sorts = 0;
+            let mut sorted = 0;
+            let mut groups = 0;
+            for group in source.chunk_by(|a, b| a[0] == b[0]) {
+                groups += 1;
+                if group
+                    .windows(2)
+                    .any(|w| (w[0][2], w[0][1]) > (w[1][2], w[1][1]))
+                {
+                    sorts += 1;
+                    sorted += group.len();
+                }
+            }
+            assert_eq!(receipt["source_sha256"], hex(&encode(source)));
+            assert_eq!(
+                bill,
+                &serde_json::json!({
+                    "peak_pairs":peak,"groups":groups,"grant_bytes":16*peak,
+                    "pair_bytes":16,"reserved_bytes":16*peak,"sorted_groups":sorts,
+                    "sorted_rows":sorted,"scratch_file_bytes":0
+                })
+            );
+            continue;
+        }
+        assert_eq!(receipt["schema"], "native-feed-v1");
         if spo {
             let part: Vec<_> = (1..=k)
                 .map(|i| rows[(i * n - n / 2).div_ceil(k) - 1])
