@@ -6283,3 +6283,42 @@ its own budget, independently of these probes. Total nominal bytes
 therefore also weakly improve against off. This does not establish
 dominance over the previous unrestricted binding, guarded binding,
 other images, other output orders or elapsed time.
+
+### Paired counterexamples and the cost of the guarantee
+
+The A79b driver at `f7b6a18f51f5f2e3187e732773980e0d6d3c472d`
+repeats every off visit from A79. The new `guarded` and `reserve`
+rows are in `results/bind-a79b`. All 13,671 visits on the original
+sixteen graphs passed. The off rows match exactly. An initial
+reporting error referred to a missing counter for scalar visits.
+The checker now treats scalar and stream visits as immutable
+controls and checks speculative counters only on the probe paths.
+No measurement was rerun for that correction.
+
+| Bound predicate 3, seeded/refund | Off | Both | Guarded | Reserve |
+|---|---:|---:|---:|---:|
+| Trap, five answers | 216 | 256 | 192 | 192 |
+| Bridge, two answers | 120 | 88 | 104 | 88 |
+| Drain, two answers | 136 | 136 | 120 | 136 |
+
+On the original 217 dependent seeded/refund limits both new
+policies win 86 and tie 131 against off. Reserve improves on guarded
+at 28 limits with no losses on those graphs. The supplemental drain
+graph is an explicit refutation of any stronger ordering. It changes
+bridge to `0 2 4 6 3 7×59 1×187 5 3`. Only one initial rebate is
+available and two probes miss, losing the full 16-byte advantage
+over off. The reserve bound is tight, and guarded wins against
+reserve by 16 bytes. For this case alone the A79 and A79b drivers
+verified 168 and 126 extra visits.
+
+Use the A79 loop with `--panel reserve`, the new prefix driver,
+and a fresh output directory. Record drain with the old prefix
+driver and `--panel binding --graph drain` first. The two immutable
+default archives are audited separately from the extra case.
+
+```sh
+python3 -B bind_check.py --panel reserve
+python3 -B bind_check.py --panel binding --graph drain
+python3 -B bind_check.py --panel reserve --graph drain
+python3 -B -m unittest test_bind_check
+```

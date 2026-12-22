@@ -1,7 +1,7 @@
 """A79 fixed-prefix guards and deliberate extrapolation failures."""
 import unittest
 
-from bind_check import OUT, audit, check_modes, fixed
+from bind_check import DRAIN, RESERVE, OUT, audit, check_modes, fixed
 
 
 class Bind(unittest.TestCase):
@@ -29,6 +29,19 @@ class Bind(unittest.TestCase):
         self.assertEqual([tables[m][key]["read_bytes"] for m in ("off","both")],[120,88])
         self.assertGreater(tables["both"][key]["probe_hits"],0)
         tables["both"][key]["read_bytes"] += 8
+        with self.assertRaises(ValueError):
+            check_modes(tables)
+
+
+    def test_reserve_keeps_baseline_but_can_tie_while_guarded_wins(self):
+        for graph,limit,expected in [("trap",5,[216,192,192]),
+                                     ("bridge",2,[120,104,88]),
+                                     (DRAIN,2,[136,120,136])]:
+            tables,_=audit(graph,RESERVE,None,"reserve")
+            key=("pso",3,limit,"seeded","refund")
+            self.assertEqual([t[key]["read_bytes"] for t in tables.values()],expected)
+        for field in ("read_bytes","source_bytes"):
+            tables["reserve"][key][field]+=8
         with self.assertRaises(ValueError):
             check_modes(tables)
 

@@ -17,9 +17,15 @@ from transport_panel import digest
 PIN = "565231cdd3f5b9e20f3296bf6804e9ded386ba55"
 OUT = RESULTS / "bind-a79"
 MODES = ("off", "left", "affine", "both")
+RESERVE = RESULTS / "bind-a79b"
+RELEASES = {
+    "binding": (PIN, MODES, OUT),
+    "reserve": ("f7b6a18f51f5f2e3187e732773980e0d6d3c472d", ("off","guarded","reserve"), RESERVE),
+}
 
 
 PANEL = (*ORIGINAL,"trap","bridge")
+DRAIN = "drain"
 
 
 def fixture(graph,data):
@@ -29,6 +35,8 @@ def fixture(graph,data):
     # Exactly 128 preceding labels on the last plane align that cut.
     if graph=="trap":
         ps=[0,2,4,6]+[3]*4+[7]*504+[1]*123+[5,3]
+    elif graph==DRAIN:
+        ps=[0,2,4,6,3]+[7]*59+[1]*187+[5,3]
     elif graph=="bridge":
         ps=[0,2,4,6,3]+[7]*59+[3]+[1]*123+[5]
     else:
@@ -59,19 +67,20 @@ def fixed(rows,graph):
 
 
 def record(graph, args):
+    pin,modes,_=RELEASES[args.panel]
     rows = fixture(graph,args.data)
     n,s = len(rows),len({r[0] for r in rows})
     with tempfile.TemporaryDirectory() as tmp, (args.output/f"{graph}.jsonl").open("x") as fp:
         spo,image = (Path(tmp)/name for name in ("rows","image"))
         spo.write_bytes(keys(rows))
         pos = keys(sorted((p,o,s) for s,p,o in rows))
-        emit(fp,dict(pin=PIN,graph=graph,source=BUILDER,builder=digest(args.builder),
+        emit(fp,dict(pin=pin,graph=graph,source=BUILDER,builder=digest(args.builder),
                      driver=digest(args.driver),spo=digest(spo),pos=sha256(pos).hexdigest()))
         env = dict(TL_SUCCINCT_RANK="support",TL_SUCCINCT_PIVOT="multi") if graph in ORIGINAL else {}
         raw, = launch([args.builder,"build",str(n),str(s),str(GRANT>>20),"-",spo,image],pos,env,fp)
         emit(fp,dict(build=json.loads(raw),length=image.stat().st_size,image=digest(image)))
         cases = list(fixed(rows,graph))
-        for mode in MODES:
+        for mode in modes:
             emit(fp,dict(bind=mode,cases=len(cases)))
             opts = dict(TL_SUCCINCT_FOLD_CARRY="both",TL_SUCCINCT_FOLD_CREDIT="both",
                         TL_SUCCINCT_PREFIX_BIND=mode)
@@ -107,15 +116,16 @@ def check_modes(tables):
             require(row["read_bytes"]-old["read_bytes"]==delta,(mode,key))
             # A pure affine or unprobed binding either leaves the cursor
             # unchanged or eliminates a select on the same source plane.
-            if mode=="affine" or source in ("ordinal","rank"):
+            if mode in ("affine","guarded","reserve") or source in ("ordinal","rank"):
                 require(delta<=0,(mode,key))
 
 
-def audit(graph,folder,data):
+def audit(graph,folder,data,panel="binding"):
+    pin,modes,_=RELEASES[panel]
     with (folder/f"{graph}.jsonl").open() as fp:
         stream=entries(fp)
         header=next(stream)
-        require((header["graph"],header["source"],header["pin"])==(graph,BUILDER,PIN),graph)
+        require((header["graph"],header["source"],header["pin"])==(graph,BUILDER,pin),graph)
         require(all(len(bytes.fromhex(header[k]))==32 for k in ("spo","pos","builder","driver")),graph)
         expected=None
         if graph not in DUMPS or data:
@@ -131,7 +141,7 @@ def audit(graph,folder,data):
             require(item["length"]==item["build"]["total"] and item["build"]["distinct"]==len(rows),graph)
         tables={}
         count=0
-        for mode in MODES:
+        for mode in modes:
             line=next(stream)
             cases=line["cases"]
             require(line==dict(bind=mode,cases=cases) and 1<=cases<=5,line)
@@ -149,17 +159,27 @@ def audit(graph,folder,data):
             require(prefixes==sorted(set(prefixes)) and expected==descriptions,graph)
             require(descriptions[-1]==desc,graph)
             audit_factors(tables[mode],0)
-        require(next(stream,None) is None and count==len(tables["off"])*len(MODES),graph)
+        require(next(stream,None) is None and count==len(tables["off"])*len(modes),graph)
         require(all(tables["off"][k]==v for k,v in old.items()),graph)
         check_modes(tables)
+        if panel=="reserve":
+            prior,_=audit(graph,OUT,data)
+            require(tables["off"]==prior["off"],graph)
+            for key,row in tables["reserve"].items():
+                guarded=tables["guarded"][key]
+                if key[3] in ("scalar","stream","rank","ordinal"):
+                    require(row==guarded,key)
+                else:
+                    require(row["probe_words"]>=guarded["probe_words"],key)
         return tables,count
 
 
-def summarize(data):
+def summarize(data,panel="binding"):
+    _,modes,_=RELEASES[panel]
     print("checked",sum(count for _,count in data.values()))
     print("fixed",sum(len({k[1] for k in tables["off"]}) for tables,_ in data.values()))
     for source in ("rank","seeded"):
-        for mode in MODES[1:]:
+        for mode in modes[1:]:
             stats=[0]*3
             strongest=(1,None)
             worst=(1,None)
@@ -182,19 +202,22 @@ def summarize(data):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--graph", choices=PANEL)
+    parser.add_argument("--graph", choices=(*PANEL,DRAIN))
     parser.add_argument("--data", type=Path)
     parser.add_argument("--builder", type=Path)
     parser.add_argument("--driver", type=Path)
-    parser.add_argument("--output", type=Path, default=OUT)
+    parser.add_argument("--panel", choices=RELEASES, default="binding")
+    parser.add_argument("--output", type=Path)
     args=parser.parse_args()
+    if args.output is None:
+        args.output=RELEASES[args.panel][2]
     if args.builder or args.driver:
         if not (args.builder and args.driver and args.graph):
             parser.error("recording needs one graph and both executables")
         args.output.mkdir(parents=True, exist_ok=True)
         record(args.graph,args)
     graphs=(args.graph,) if args.graph else PANEL
-    summarize({g:audit(g,args.output,args.data) for g in graphs})
+    summarize({g:audit(g,args.output,args.data,args.panel) for g in graphs},args.panel)
 
 
 if __name__=="__main__":
