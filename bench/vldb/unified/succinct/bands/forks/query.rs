@@ -90,6 +90,16 @@ impl Projection<'_> {
         }
     }
 
+    pub(super) fn subtree_mass(&self, depth: usize, rows: Span, w: &mut Work) -> usize {
+        let rest = &self.tree.levels[depth..];
+        let node = Node {
+            rest,
+            base: 0,
+            capacity: self.unit() << rest.len(),
+        };
+        self.mass(node, rows, w)
+    }
+
     fn mass(&self, node: Node, rows: Span, w: &mut Work) -> usize {
         if rows.is_empty() {
             return 0;

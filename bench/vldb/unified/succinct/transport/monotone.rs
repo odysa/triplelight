@@ -62,7 +62,7 @@ impl Relation {
         grant: usize,
         w: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
-    ) -> Option<[u64; 12]> {
+    ) -> Option<[u64; 16]> {
         let plan = Plan::new(self, predicate, limit, 1, w)?;
         let (owners, live) = Owners::charge(self, plan.selection.as_ref());
         let needed = 4 * plan.envelope + (64 << 10);
@@ -85,6 +85,10 @@ impl Relation {
             counters.dense,
             u64::from(counters.finished),
             limit as u64,
+            counters.probes,
+            counters.census_edges,
+            counters.census_reads,
+            counters.batches,
         ])
     }
 }
@@ -124,8 +128,13 @@ impl Plan {
         if edges < threshold || rows.is_empty() {
             return None;
         }
-        let route = Monotone::new(edges, rows.len(), index.domain[2].len(), cap);
+        let mut route = Monotone::new(edges, rows.len(), index.domain[2].len(), cap);
         let (stage, live) = Owners::charge(index, selection.as_ref());
+        static FIT: OnceLock<bool> = OnceLock::new();
+        if *FIT.get_or_init(|| std::env::var("TL_SUCCINCT_MONOTONE_ARENA").as_deref() == Ok("fit"))
+        {
+            route.fit(live);
+        }
         let envelope = stage.max(live + route.slots());
         Some(Self {
             rows,
