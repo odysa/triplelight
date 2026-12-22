@@ -224,10 +224,7 @@ impl Sweep<'_> {
         for (rank, cell) in self.record.cells.iter().enumerate() {
             if let Some(meeting) = cell.hit {
                 product.hit(
-                    &left,
-                    &right,
-                    rank / n,
-                    rank % n,
+                    [(&left, rank / n), (&right, rank % n)],
                     meeting,
                     self.trace,
                     fixed,
@@ -314,17 +311,35 @@ impl Request<'_> {
     }
 }
 
+/// Freeze the endpoint bags and proof mode once for every strip order.
+pub struct Strip<'a>(Request<'a>);
+
 impl Policy {
+    pub fn strip<'a>(
+        self,
+        predicate: u64,
+        left: &'a [Endpoint],
+        right: &'a [Endpoint],
+        trace: bool,
+    ) -> Strip<'a> {
+        Strip(Request {
+            predicate,
+            left,
+            right,
+            trace,
+            schedule: self.schedule(),
+            layout: Layout::Paged,
+        })
+    }
+}
+
+impl Strip<'_> {
     /// Replay an ordered strip plan. None denotes an empty live side
     /// or an invalid strip word. Proof mode charges a full hits array
     /// and a reusable (H+1)-ID output vector independent of execution order.
     pub fn replay(
-        self,
+        &self,
         db: &Relation,
-        predicate: u64,
-        left: &[Endpoint],
-        right: &[Endpoint],
-        trace: bool,
         order: Order<'_>,
         limit: usize,
         w: &mut Work,
@@ -333,15 +348,7 @@ impl Policy {
             return Err(Failure::Overflow);
         }
         let mut fixed = Budget::paged(limit)?;
-        let request = Request {
-            predicate,
-            left,
-            right,
-            trace,
-            schedule: self.schedule(),
-            layout: Layout::Paged,
-        };
-        let result = request.play(db, order, limit, &mut fixed, w);
+        let result = self.0.play(db, order, limit, &mut fixed, w);
         fixed.finish(w);
         result
     }

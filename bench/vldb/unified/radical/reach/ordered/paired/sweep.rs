@@ -46,7 +46,7 @@ impl Request<'_> {
                     (i, j, search.meet(&mut cursor, peer)?)
                 };
                 if let Some(meeting) = meeting {
-                    product.hit(left, right, a, b, meeting, self.trace, budget)?;
+                    product.hit([(left, a), (right, b)], meeting, self.trace, budget)?;
                 }
             }
             product.stats.reached[active] += cursor.visits();

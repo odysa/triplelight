@@ -31,9 +31,10 @@ fn check(
     right: &[Endpoint],
     trace: bool,
 ) -> Option<[usize; 3]> {
+    let strip = policy.strip(P, left, right, trace);
     let run = |order: Order, lim| {
         let mut work = Work::default();
-        let answer = policy.replay(db, P, left, right, trace, order, lim, &mut work);
+        let answer = strip.replay(db, order, lim, &mut work);
         (answer, work)
     };
     let (first, w) = run(Order::Rows, LIMIT);
@@ -162,49 +163,23 @@ fn the_missing_diagonal_delays_the_first_position_table() {
         ] {
             for trace in [false, true] {
                 let [a, b, c] = check(policy, &db, &left, &right, trace).unwrap();
-                let replay = policy
-                    .replay(
-                        &db,
-                        P,
-                        &left,
-                        &right,
-                        trace,
-                        Order::Rows,
-                        LIMIT,
-                        &mut Work::default(),
-                    )
+                let strip = policy.strip(P, &left, &right, trace);
+                let replay = strip
+                    .replay(&db, Order::Rows, LIMIT, &mut Work::default())
                     .unwrap()
                     .unwrap();
                 let plan = replay.optimize(LIMIT, &mut Work::default()).unwrap();
                 assert_eq!(replay.product().count(), u128::from(n * (n - 1)));
                 let (fixed, end, issued) = replay.charges();
                 let work = replay.product().stats().expansion_bytes;
-                let adaptive = policy
-                    .replay(
-                        &db,
-                        P,
-                        &left,
-                        &right,
-                        trace,
-                        Order::Online,
-                        LIMIT,
-                        &mut Work::default(),
-                    )
+                let adaptive = strip
+                    .replay(&db, Order::Online, LIMIT, &mut Work::default())
                     .unwrap()
                     .unwrap();
                 let online = adaptive.product().stats().reserved;
                 let delta = adaptive.increment();
-                let external = policy
-                    .replay(
-                        &db,
-                        P,
-                        &left,
-                        &right,
-                        trace,
-                        Order::External,
-                        LIMIT,
-                        &mut Work::default(),
-                    )
+                let external = strip
+                    .replay(&db, Order::External, LIMIT, &mut Work::default())
                     .unwrap()
                     .unwrap()
                     .product()
@@ -219,8 +194,11 @@ fn the_missing_diagonal_delays_the_first_position_table() {
 #[test]
 fn precharged_limits_and_unsupported_words() {
     let (db, l, r) = missing_diagonal(5);
-    let run =
-        |order, lim| Policy::Funded.replay(&db, P, &l, &r, true, order, lim, &mut Work::default());
+    let run = |order, lim| {
+        Policy::Funded
+            .strip(P, &l, &r, true)
+            .replay(&db, order, lim, &mut Work::default())
+    };
     assert!(run(Order::Strips("Z"), LIMIT).unwrap().is_none());
     let result = run(Order::Rows, LIMIT).unwrap().unwrap();
     let plan = result.optimize(LIMIT, &mut Work::default()).unwrap();

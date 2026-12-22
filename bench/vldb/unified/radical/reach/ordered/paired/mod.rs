@@ -91,10 +91,7 @@ pub struct Witness<'a> {
 impl Product {
     fn hit(
         &mut self,
-        left: &Demand,
-        right: &Demand,
-        a: usize,
-        b: usize,
+        [(left, a), (right, b)]: [(&Demand, usize); 2],
         meeting: Meeting,
         trace: bool,
         budget: &mut Budget,
@@ -310,7 +307,7 @@ impl Request<'_> {
                         let Some(meeting) = search.meet(x, y)? else {
                             continue;
                         };
-                        product.hit(&left, &right, a, b, meeting, self.trace, budget)?;
+                        product.hit([(&left, a), (&right, b)], meeting, self.trace, budget)?;
                     }
                 }
                 product.stats.reached =

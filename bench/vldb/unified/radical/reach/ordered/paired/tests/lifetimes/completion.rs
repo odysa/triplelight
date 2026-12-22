@@ -60,9 +60,8 @@ fn example(missing: &[usize], supplied: &str, weight: u128, trace: bool, caps: &
     assert_eq!(direct, weight);
     assert_eq!(rows.len(), n * (n - 1));
     let db = Relation::routed(&rows, Shape::Runs, Routing::Reverse);
-    let run = |order: Order, limit, w: &mut Work| {
-        Policy::Funded.replay(&db, P, &left, &right, trace, order, limit, w)
-    };
+    let strip = Policy::Funded.strip(P, &left, &right, trace);
+    let run = |order: Order, limit, w: &mut Work| strip.replay(&db, order, limit, w);
     let mut input = Work::default();
     let profile = run(Order::Rows, LIMIT, &mut input).unwrap().unwrap();
     witnesses(&profile, &rows, trace, weight);

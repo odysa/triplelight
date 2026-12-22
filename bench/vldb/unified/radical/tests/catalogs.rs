@@ -82,7 +82,7 @@ fn flat_images_match_and_guarded_sizes_are_exact() {
                 visit(&old, order, &[], 0, None)
             );
         }
-        for marker in [b'A', b'B', b'C', b'Z'] {
+        for marker in *b"ABCZ" {
             if marker != bytes[3] {
                 let mut corrupt = bytes.clone();
                 corrupt[3] = marker;
