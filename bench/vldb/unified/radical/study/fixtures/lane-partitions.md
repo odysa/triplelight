@@ -223,7 +223,7 @@ integer number of full words from both rounded terms.
 Consequently the interchain dynamic program needs only the minimum
 service cost per (current charge, z), a total of at most
 64(floor(B/4)+1) states for residual byte budget B. Merge each chain
-by considering all its part counts; retain the cheapest predecessor
+by considering all its part counts and retaining the cheapest predecessor
 for equal pairs. No suffix can distinguish two realizations of the same
 state. The zero state must use the same global b value as the rest.
 All increments are nonnegative, so over-budget states can be omitted.
@@ -247,3 +247,137 @@ partial final words and several marked-gap counts.
 ```sh
 python3 -B study/fixtures/lane_budget.py
 ```
+
+
+## Two physical directions as a control
+
+The [standalone implementation](../lanes.rs) compares a single
+permutation with a control storing two successor arrays without marks
+or tags. This control costs 8r bytes with constant width, or
+12W(N)+12r bytes with variable intervals. It always reads one field
+after any interval lookup.
+
+This comparison rules out an entire family of apparent wins. Let H
+be the largest common width. Any other admissible arithmetic width
+h divides H and h ≤ H/2. Its one-direction successor array alone
+costs at least the entire two-direction array at H. Every query also
+costs at least one field. Thus **no proper arithmetic refinement can
+improve the two-direction frontier**. Similarly a variable partition
+with r ≥ 3r₀/2 representatives, where r₀ is the coarsest possible
+count, costs at least the coarsest variable dual and has identical
+directory charges. This still leaves room for small local splits
+on highly unequal families. It does not rule out duplicated
+directions for a subset of the cycles.
+
+## Implementation boundary
+
+```text
+Before   raw slots → mathematical cost surface
+
+Now      raw permutation → discover eligible cycles → gap prices
+                 │                                           ↓
+                 └──────→ emit chosen frame ← budget frontier
+                          ↓
+                reopen, check both directions → future traffic
+```
+
+This worker holds the two external RDF group structures constant.
+It only serializes the bijection on slots. One realizable fixture
+uses one predicate, a unique subject and a unique object per triple,
+and the subject rank in increasing object order as π. All raw slots
+are u32. The 32-byte header comprises TLQS0001 and six little-endian
+u32 values for N, r, h, M, decoder number and a reserved zero.
+The vector cap applies to the exact remainder. In order it contains
+starts mask and rank bases, selects, successors, optional duplicate
+inverse, marker mask and rank bases, previous anchors and direction
+words. Width zero means variable. Decoder numbers in ascending order
+are Posting, Subject, Mixed and Dual. Subject is built by scattering
+the entire inverse and constructing its marks afresh.
+
+A mixed lookup pays one direction word. In the ordinary orientation
+a forward query reads one field. For inverse queries on unmarked
+cycles of length L it reads L fields and L masks if any masks are
+present anywhere. In a marked gap of length k, the inverse of the
+target of the edge at offset i reads k fields, k−i masks and one
+eight-byte previous-mark lookup. The walk to the terminal plus the
+walk from the preceding anchor use exactly k fields. The driver
+retains the first mark test when entering the ordinary inverse walk.
+
+When flipped, an unmarked cycle swaps the long and short walks,
+except that a backward lookup checks both its own mark and its
+successor's mark when masks exist. A flipped marked gap reads k fields
+for a forward lookup. From the anchor it reads k+1 masks. From
+offset i > 0 it reads i+1 masks and one previous-mark lookup.
+Backward calls read 20 bytes, except at the first interior position
+where the displaced terminal correction costs eight extra. Add the
+direction word and any interval directory to these field counts.
+The worker runs every source forward and every target backward after
+reopening and compares both answers against the input. It also
+multiplies the measured counts by the supplied profile and requires
+exact agreement with the planner before reading the first new request.
+
+### Controls and limits
+
+* `raw` fixes h=1. `aligned` considers all common widths. `variable`
+  uses the shared directory. Append `-posting`, `-subject`, `-mixed`
+  or `-dual` to force a decoder. `single` takes the best one-direction
+  candidate and `all` also considers dual. Primary order is predicted
+  bytes, then resident bytes, decoder number and decreasing width.
+  Gap ties favor the ordinary orientation. The local DP breaks ties
+  at the earliest final cut, and the sorted global recurrence breaks
+  ties at the earliest previous state and smaller part count.
+* The mixed variable frontier clips each family at the greedy number
+  of zero-loss parts, and at the number affordable above the coarsest
+  floor even without further word costs. A prior candidate strictly
+  below 32 bytes per call rules out this mode. The frontier sorts
+  extensions by size and residue, retaining one cheapest predecessor.
+  Backtracking retains one layer per family.
+* Input lengths are limited to 4,096 slots and total forecast mass
+  to u32. This is a small-instance implementation. It can also
+  reject plans at four million local square cells, an 80 million
+  transition guard per recurrence, 500,000 attempted extensions in
+  one layer or 48 MiB of retained decision storage before extension.
+  A work guard is a separate error from an infeasible resident cap.
+  There is no claim of a bounded total RSS based on these thresholds.
+* The worker reports a conservative peak for planner vectors excluding
+  the 12N bytes of raw inputs. It includes descriptor growth overlap,
+  all stored price tables, live traceback, merge scratch, prefix and
+  interval matrices and recovered starts. Build scratch separately
+  charges the selected masks, one seen bit per representative rounded
+  to words, a full cycle buffer and anchor pairs. The selected starts
+  count again in resident bytes. Serialization and parsing each hold
+  one frame concurrently with the index. The input remains live
+  through verification. A vector upper bound is therefore 12N plus
+  the maximum of planner scratch, resident plus build scratch, and
+  twice resident plus 32. Fixed struct bytes, stack, command strings,
+  allocator metadata and OS buffers are excluded. Service retains
+  only the opened arrays and fixed state.
+* The planning counters separate source discovery reads, raw forecast
+  reads, gap price evaluations, sign comparisons, local relaxations,
+  global attempted extensions and retained states. Building reports
+  source, representative, mask and jump-ranking reads and the number
+  of rewritten successor fields. These counters exclude scratch
+  accesses, sorting comparisons, output writes and framing I/O.
+  They do not constitute a complete construction byte charge.
+  Service reads count every array field including repeated accesses.
+
+```sh
+rustc +1.100.0 --edition=2021 -D warnings -C overflow-checks=on -O \
+  --test study/lanes.rs -o "$OUT/lanes-test"
+"$OUT/lanes-test" --test-threads=1
+rustc +1.100.0 --edition=2021 -D warnings -C overflow-checks=on -O \
+  study/lanes.rs -o "$OUT/lanes"
+```
+
+The command arguments are two little-endian files (u32 successor per
+slot and one pair of u32 direct and inverse frequencies per slot), a
+new image path, resident limit and mode. When the ready record is
+positive, send nine bytes per request on standard input, consisting
+of little-endian u32 queried slot, u32 expected slot, then one byte
+zero for direct or one for inverse. A resident refusal writes no image.
+The structural frame parser requires whole-source validation before use.
+The tests check all permutations through seven at every variable
+mixed budget boundary by independent enumeration of raw intervals,
+long and short cycles together through period 97, every weighted
+position of a mixed 65+16 control, cap edges, malformed inputs,
+single-bit perturbations and explicit guard failures.
