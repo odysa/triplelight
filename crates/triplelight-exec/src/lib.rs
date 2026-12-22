@@ -423,6 +423,7 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
         .or_else(|| ctx.try_path_ids(pattern))
         .or_else(|| ctx.try_product_count(pattern))
         .or_else(|| ctx.try_chain_ids(pattern, opts))
+        .or_else(|| ctx.try_anchor_product(pattern, opts))
     {
         Some(sol) => sol,
         None => {
