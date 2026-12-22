@@ -1,0 +1,429 @@
+{
+  "capture_sha256": "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5",
+  "comparison_sha256": "a80767010cbde81bd04e2b2233ab049410c5d6920e8056c158669aedf940d8c8",
+  "cumulative": {
+    "calibrated": {
+      "http": {
+        "available": 116,
+        "missing": {
+          "queries": 81,
+          "rows": 17688686
+        },
+        "verified": 35,
+        "verified_rows": 8556500
+      },
+      "ids": {
+        "available": 690,
+        "missing": {
+          "queries": 304,
+          "rows": 1048005093
+        },
+        "verified": 386,
+        "verified_rows": 2306764642
+      },
+      "sha256": "41d4634ec3ef0f6494a4111c9c41bc0537cd39631bf5338b8af2945224283765"
+    },
+    "diagnostic": {
+      "http": {
+        "available": 116,
+        "missing": {
+          "queries": 81,
+          "rows": 17688686
+        },
+        "verified": 35,
+        "verified_rows": 8556500
+      },
+      "ids": {
+        "available": 690,
+        "missing": {
+          "queries": 302,
+          "rows": 1043965893
+        },
+        "verified": 388,
+        "verified_rows": 2310803842
+      },
+      "sha256": "a492cd530345802e83e190b23cf5f878418b55794c1e808dcb479c9e8c563fb6"
+    },
+    "historical": {
+      "http": {
+        "available": 116,
+        "missing": {
+          "queries": 116,
+          "rows": 26245186
+        },
+        "verified": 0,
+        "verified_rows": 0
+      },
+      "ids": {
+        "available": 690,
+        "missing": {
+          "queries": 661,
+          "rows": 3353043873
+        },
+        "verified": 29,
+        "verified_rows": 1725862
+      },
+      "sha256": "a1d462049120d0b376a4cda28e24cd140923a573d42ae7fec5244c7bff116f2b"
+    },
+    "primary": {
+      "http": {
+        "available": 116,
+        "missing": {
+          "queries": 10,
+          "rows": 2422244
+        },
+        "verified": 106,
+        "verified_rows": 23822942
+      },
+      "ids": {
+        "available": 690,
+        "missing": {
+          "queries": 76,
+          "rows": 537011374
+        },
+        "verified": 614,
+        "verified_rows": 2817758361
+      },
+      "sha256": "788f936f864a4672e39bac9e7f9ccff3459a92b116592f9dfcca214f27cfccfb"
+    },
+    "repeat": {
+      "http": {
+        "available": 116,
+        "missing": {
+          "queries": 0,
+          "rows": 0
+        },
+        "verified": 116,
+        "verified_rows": 26245186
+      },
+      "ids": {
+        "available": 690,
+        "missing": {
+          "queries": 8,
+          "rows": 30951225
+        },
+        "verified": 682,
+        "verified_rows": 3323818510
+      },
+      "sha256": "5a9e2e3d1fada5d9733a45721c1b4bb663dd8dab8a032f8ef5819ca5530081ac"
+    },
+    "secondary": {
+      "http": {
+        "available": 116,
+        "missing": {
+          "queries": 0,
+          "rows": 0
+        },
+        "verified": 116,
+        "verified_rows": 26245186
+      },
+      "ids": {
+        "available": 690,
+        "missing": {
+          "queries": 8,
+          "rows": 30951225
+        },
+        "verified": 682,
+        "verified_rows": 3323818510
+      },
+      "sha256": "caa07d52e0c6287f09a9c664a27dc8c21d5f099e809691b57a2f11ce87f7df59"
+    }
+  },
+  "direct_calibration_sha256": "a3d7c61429eedf101782fa0650648d6b9d57bf291de5ff4f153683ea18445c1a",
+  "format": "wd-path-supplement-v1",
+  "heap_cases": {
+    "diagnostic": {
+      "capture_sha256": "cb91d613316d357e3c4b60085fa52c1ff8dae64e501ba6b775f84b4bc47c75e5",
+      "diagnostic_mib": 1280,
+      "format": "wd-path-heap-v1",
+      "original_sha256": "72ba0ade89a0cf89f8ec8197ea2bcb751b58d8d06c7a28c34322231ab20842b3",
+      "registered_mib": 768
+    },
+    "incomplete": {
+      "accepted": 0,
+      "controls": {
+        "count": 22,
+        "timeout": 2
+      },
+      "exit_code": 3,
+      "heap_mib": 768,
+      "last_complete": 56,
+      "peak_live_completed": 9187338,
+      "private_stderr_sha256": "5ba009bb89d4f6c133e296fd0953d552a92cfa502e3fd2fb4da69f5b249cc93d",
+      "statuses": {
+        "count": 47,
+        "timeout": 10
+      },
+      "transcript_sha256": "72ba0ade89a0cf89f8ec8197ea2bcb751b58d8d06c7a28c34322231ab20842b3"
+    }
+  },
+  "outside_u64_without_observations": 3,
+  "panel": {
+    "controls": {
+      "c2rpqs": {
+        "primary": {
+          "accepted": {
+            "empty": 4,
+            "positive_within": 7,
+            "rows": 102066
+          },
+          "activity": {
+            "discoveries": 2441236,
+            "hits": 1082543,
+            "lookups": 2972637,
+            "peak_live": 781569,
+            "searches": 2677365,
+            "traversals": 856,
+            "visits": 3449908,
+            "writes": 1890091
+          },
+          "statuses": {
+            "count": 11,
+            "timeout": 1
+          }
+        },
+        "repeat": {
+          "accepted": {
+            "empty": 1,
+            "rows": 0
+          },
+          "activity": {
+            "discoveries": 6760,
+            "hits": 41765,
+            "lookups": 2327257,
+            "peak_live": 6760,
+            "searches": 3004192,
+            "traversals": 1,
+            "visits": 3134008,
+            "writes": 2285492
+          },
+          "statuses": {
+            "count": 1
+          },
+          "transitions": {
+            "timeout -> count": 1
+          }
+        }
+      },
+      "paths": {
+        "primary": {
+          "accepted": {
+            "empty": 4,
+            "positive_within": 8,
+            "rows": 108010
+          },
+          "activity": {
+            "discoveries": 2510,
+            "hits": 16633,
+            "lookups": 17476,
+            "peak_live": 2064,
+            "searches": 2505,
+            "traversals": 26,
+            "visits": 110928,
+            "writes": 843
+          },
+          "statuses": {
+            "count": 12
+          }
+        }
+      }
+    },
+    "focus": {
+      "c2rpqs": {
+        "primary": {
+          "accepted": {
+            "above": 50,
+            "positive_within": 8,
+            "rows": 86491033
+          },
+          "activity": {
+            "discoveries": 35188702,
+            "hits": 3284335,
+            "lookups": 53265643,
+            "peak_live": 9187386,
+            "searches": 111472613,
+            "traversals": 50523,
+            "visits": 218012073,
+            "writes": 49981188
+          },
+          "statuses": {
+            "count": 58,
+            "timeout": 52
+          }
+        },
+        "repeat": {
+          "accepted": {
+            "above": 38,
+            "positive_within": 7,
+            "rows": 122042336
+          },
+          "activity": {
+            "discoveries": 42704579,
+            "hits": 18230285,
+            "lookups": 276149368,
+            "peak_live": 9354941,
+            "searches": 431322300,
+            "traversals": 68059,
+            "visits": 544404772,
+            "writes": 257919067
+          },
+          "statuses": {
+            "count": 45,
+            "searches": 1,
+            "timeout": 6
+          },
+          "transitions": {
+            "timeout -> count": 45,
+            "timeout -> searches": 1,
+            "timeout -> timeout": 6
+          }
+        }
+      },
+      "paths": {
+        "primary": {
+          "accepted": {
+            "above": 168,
+            "positive_within": 4,
+            "rows": 420543168
+          },
+          "activity": {
+            "discoveries": 85423718,
+            "hits": 6221642,
+            "lookups": 27124282,
+            "peak_live": 9187314,
+            "searches": 39887330,
+            "traversals": 1854095,
+            "visits": 573614176,
+            "writes": 20902617
+          },
+          "statuses": {
+            "count": 172,
+            "timeout": 24
+          }
+        },
+        "repeat": {
+          "accepted": {
+            "above": 24,
+            "rows": 385211320
+          },
+          "activity": {
+            "discoveries": 40934130,
+            "hits": 2619550,
+            "lookups": 21216370,
+            "peak_live": 9354941,
+            "searches": 41941125,
+            "traversals": 2624057,
+            "visits": 406437618,
+            "writes": 18596820
+          },
+          "statuses": {
+            "count": 24
+          },
+          "transitions": {
+            "timeout -> count": 24
+          }
+        }
+      }
+    },
+    "secondary": {
+      "c2rpqs": {
+        "secondary": {
+          "accepted": {
+            "above": 61,
+            "empty": 2,
+            "positive_within": 5,
+            "rows": 277007662759085
+          },
+          "activity": {
+            "discoveries": 58082502,
+            "hits": 39721333,
+            "lookups": 82324463,
+            "peak_live": 10644890,
+            "searches": 94925331,
+            "traversals": 4303026,
+            "visits": 506086566,
+            "writes": 42603094
+          },
+          "statuses": {
+            "count": 68,
+            "cycle": 2,
+            "timeout": 25
+          }
+        }
+      },
+      "paths": {
+        "secondary": {
+          "accepted": {
+            "above": 15,
+            "positive_within": 2,
+            "rows": 1118495367
+          },
+          "activity": {
+            "discoveries": 257650840,
+            "hits": 114320197,
+            "lookups": 136115982,
+            "peak_live": 35004415,
+            "searches": 70428572,
+            "traversals": 9138937,
+            "visits": 648176629,
+            "writes": 21795771
+          },
+          "statuses": {
+            "count": 17,
+            "cycle": 1,
+            "nested": 2,
+            "no_seed": 3,
+            "timeout": 33
+          }
+        }
+      }
+    }
+  },
+  "phases": {
+    "primary": {
+      "above_rows": 218,
+      "by_family": {
+        "c2rpqs": 69,
+        "paths": 184
+      },
+      "cohorts": {
+        "controls": 23,
+        "focus": 230,
+        "secondary": 0
+      },
+      "counts_sha256": "b0f5039a41a92258d0183a67b9a340c57730b648f25541517132a4ba8cfdf836",
+      "empty": 8,
+      "queries": 253
+    },
+    "repeat": {
+      "above_rows": 62,
+      "by_family": {
+        "c2rpqs": 46,
+        "paths": 24
+      },
+      "cohorts": {
+        "controls": 1,
+        "focus": 69,
+        "secondary": 0
+      },
+      "counts_sha256": "c380a57eb07e057279587e9a9882264d370b8d347c0da95c8557cded8ffd4031",
+      "empty": 1,
+      "queries": 70
+    },
+    "secondary": {
+      "above_rows": 76,
+      "by_family": {
+        "c2rpqs": 68,
+        "paths": 17
+      },
+      "cohorts": {
+        "controls": 0,
+        "focus": 0,
+        "secondary": 85
+      },
+      "counts_sha256": "3eddb1ca284db6dd695f4cffb3c0f7bc9472e003c0067a77c76d7a4dcc7c86a5",
+      "empty": 2,
+      "queries": 85
+    }
+  }
+}

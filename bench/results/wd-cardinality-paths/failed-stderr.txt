@@ -1,0 +1,33 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "docs/vldb/cardinality/volume_acquire.py", line 89, in <module>
+    run(parser.parse_args())
+    ~~~^^^^^^^^^^^^^^^^^^^^^
+  File "docs/vldb/cardinality/volume_acquire.py", line 74, in run
+    raw = java.execute(directory, stage, [*command, *base, "mapped", *tail], payload,
+                       timeout=record["limits"]["process_seconds"])
+  File "docs/vldb/cardinality/java.py", line 62, in execute
+    require(task.returncode == 0, f"{label} failed with code {task.returncode}, retain private diagnostics")
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/wdbench/audit_pack.py", line 25, in require
+    raise ValueError(reason)
+ValueError: paths failed with code 3, retain private diagnostics
+      109.60 real        79.55 user         9.55 sys
+          7678132224  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              161954  page reclaims
+              368335  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                  13  signals received
+                1040  voluntary context switches
+              374527  involuntary context switches
+        184996100739  instructions retired
+         99146884824  cycles elapsed
+            40206888  peak memory footprint

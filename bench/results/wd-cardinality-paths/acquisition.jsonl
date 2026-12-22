@@ -1,0 +1,6 @@
+{"elapsed":0.0,"stage":"prepare","state":"start"}
+{"elapsed":2.191,"stage":"prepare","state":"ok"}
+{"elapsed":2.191,"stage":"files","state":"start"}
+{"elapsed":35.088,"stage":"files","state":"ok"}
+{"elapsed":35.088,"stage":"paths","state":"start"}
+{"counts":408,"elapsed":1402.957,"records":558,"stage":"paths","state":"ok"}
