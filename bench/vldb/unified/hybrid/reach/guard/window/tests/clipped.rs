@@ -6,12 +6,25 @@ fn take(f: &Factor, seen: u128, start: u8, id: u64, mode: Guard) -> (Option<usiz
     let mut bill = Lookup::default();
     let rank = w.find(f.roster(), seen, id, &mut bill);
     let cost = bill.comparisons + bill.probes;
-    if mode == Guard::Safe {
-        let (bytes, roots, nodes) = bill.schedule();
-        assert_eq!(bytes, 88_977);
+    if let Some(t) = bill.charges(mode) {
+        let (roots, nodes) = (t.roots, t.nodes);
         let live = (!seen & (u128::MAX >> (128 - f.roster().len())))
             & u128::MAX.checked_shl(start.into()).unwrap_or(0);
-        assert_eq!(roots, u64::from(live.count_ones() > 2));
+        match mode {
+            Guard::Safe => {
+                assert_eq!(roots, u64::from(live.count_ones() > 2));
+                assert_eq!(t.size, 88_977);
+                assert_eq!(t.bytes, u128::from(2 * roots + 5 * nodes));
+            }
+            Guard::Aligned | Guard::Dense => {
+                assert!(roots <= t.codes && t.codes <= u64::from(live.count_ones() > 2));
+                assert!(roots <= t.directories && t.directories <= nodes);
+                if mode == Guard::Dense {
+                    assert_eq!(t.directories, nodes);
+                }
+            }
+            _ => unreachable!(),
+        }
         assert_eq!(nodes, if roots == 0 { 0 } else { cost });
     }
     (rank, w.next, cost)
@@ -47,6 +60,10 @@ fn check(f: &Factor, seen: u128, start: u8) {
         let (scheduled, from, dag) = take(f, seen, start, id, Guard::Safe);
         assert_eq!((scheduled, from), (finger, next));
         assert!(dag <= limit && dag <= suffix + 2);
+        let triple = take(f, seen, start, id, Guard::Aligned);
+        assert_eq!(triple, take(f, seen, start, id, Guard::Dense));
+        assert_eq!((triple.0, triple.1), (finger, next));
+        assert!(triple.2 <= limit && triple.2 <= suffix.min(cost) + 2);
     }
 }
 

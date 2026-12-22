@@ -109,6 +109,8 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("finger") => Some(Guard::Finger),
         Some("clipped") => Some(Guard::Clipped),
         Some("safe") => Some(Guard::Safe),
+        Some("aligned") => Some(Guard::Aligned),
+        Some("dense") => Some(Guard::Dense),
         Some("small") => Some(Guard::Small),
         Some("implicit") => Some(Guard::Implicit),
         Some("borrowed") => Some(Guard::Borrowed),
@@ -189,6 +191,8 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         | Guard::Finger
                         | Guard::Clipped
                         | Guard::Safe
+                        | Guard::Aligned
+                        | Guard::Dense
                         | Guard::Small
                         | Guard::Implicit
                         | Guard::Borrowed
@@ -211,6 +215,8 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                             | Guard::Finger
                             | Guard::Clipped
                             | Guard::Safe
+                            | Guard::Aligned
+                            | Guard::Dense
                             | Guard::Small
                             | Guard::Implicit
                             | Guard::Borrowed
@@ -218,12 +224,16 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     )
                 ) {
                     let a = &s.lookup;
-                    if guard == Some(Guard::Safe) {
-                        let (bytes, roots, nodes) = a.schedule();
-                        out["decision_table"] = json!({
-                            "bytes":bytes, "roots":roots, "nodes":nodes,
-                            "logical_bytes": 2 * u128::from(roots) + 5 * u128::from(nodes)
+                    if let Some(t) = guard.and_then(|policy| a.charges(policy)) {
+                        let mut plan = json!({
+                            "bytes":t.size, "roots":t.roots, "nodes":t.nodes,
+                            "logical_bytes":t.bytes
                         });
+                        if guard != Some(Guard::Safe) {
+                            plan["codes"] = json!(t.codes);
+                            plan["directories"] = json!(t.directories);
+                        }
+                        out["decision_table"] = plan;
                     }
                     out["lookup"] = json!({
                         "setup_comparisons":a.setup_comparisons,"setup_moves":a.setup_moves,
@@ -246,6 +256,8 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         | Guard::Finger
                         | Guard::Clipped
                         | Guard::Safe
+                        | Guard::Aligned
+                        | Guard::Dense
                         | Guard::Small
                         | Guard::Implicit
                         | Guard::Borrowed

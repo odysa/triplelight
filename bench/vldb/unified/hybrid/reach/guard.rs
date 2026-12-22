@@ -24,6 +24,8 @@ pub enum Guard {
     Finger,
     Clipped,
     Safe,
+    Aligned,
+    Dense,
     Small,
     Implicit,
     Borrowed,

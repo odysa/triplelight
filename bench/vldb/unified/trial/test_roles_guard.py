@@ -274,6 +274,18 @@ class GuardTrials(unittest.TestCase):
         )
         visits = dict(bytes=88_977, roots=2, nodes=7, logical_bytes=39)
         roles.check_lookup(dict(row, decision_table=visits), "safe")
+        for mode, table in [
+            ("aligned", dict(bytes=63_700, directories=4, logical_bytes=39)),
+            ("dense", dict(bytes=49_751, directories=7, logical_bytes=45)),
+        ]:
+            traffic = dict(visits | table, codes=3)
+            roles.check_lookup(dict(row, decision_table=traffic), mode)
+            for change in (dict(codes=1), dict(directories=8), dict(logical_bytes=38)):
+                with (
+                    self.subTest(mode=mode, change=change),
+                    self.assertRaises(ValueError),
+                ):
+                    roles.check_lookup(dict(row, decision_table=traffic | change), mode)
         for change in (
             dict(bytes=0),
             dict(roots=True),

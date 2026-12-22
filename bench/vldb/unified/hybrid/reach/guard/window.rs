@@ -4,11 +4,11 @@ use super::super::axis::Roster;
 use super::{Factor, Guard};
 use std::cmp::Ordering::{Equal, Greater, Less};
 
-mod safe;
+mod decision;
 
 #[derive(Default, Debug, Eq, PartialEq)]
 pub struct Lookup {
-    visits: safe::Visits,
+    visits: decision::Visits,
     pub setup_comparisons: u64,
     pub setup_moves: u64,
     pub slot_bytes: usize,
@@ -126,9 +126,13 @@ impl Window {
     pub(super) fn new(policy: Option<Guard>) -> Option<Self> {
         let policy = policy?;
         match policy {
-            Guard::Dynamic | Guard::Finger | Guard::Small | Guard::Clipped | Guard::Safe => {
-                Some(Self { policy, next: 0 })
-            }
+            Guard::Dynamic
+            | Guard::Finger
+            | Guard::Small
+            | Guard::Clipped
+            | Guard::Safe
+            | Guard::Aligned
+            | Guard::Dense => Some(Self { policy, next: 0 }),
             _ => None,
         }
     }
@@ -151,8 +155,10 @@ impl Window {
         } else {
             live
         };
-        let (rank, next) = if self.policy == Guard::Safe && live.count_ones() >= 3 {
-            lookup.scheduled(roster, unseen, live, id)
+        let (rank, next) = if matches!(self.policy, Guard::Safe | Guard::Aligned | Guard::Dense)
+            && live.count_ones() >= 3
+        {
+            lookup.scheduled(self.policy, roster, unseen, live, id)
         } else {
             lookup.search(roster, hull, live, id)
         };
@@ -239,7 +245,14 @@ mod tests {
         let (f, mut bill) = factor(&[Some(8), Some(6), Some(1), None, Some(2), Some(3), Some(5)]);
         let keys = [1, 2, 3, 5, 6, 8];
         let mut probes = 0;
-        for mode in [Guard::Dynamic, Guard::Finger, Guard::Clipped, Guard::Safe] {
+        for mode in [
+            Guard::Dynamic,
+            Guard::Finger,
+            Guard::Clipped,
+            Guard::Safe,
+            Guard::Aligned,
+            Guard::Dense,
+        ] {
             for initial in 0u128..64 {
                 for arrivals in 0u32..1024 {
                     let mut w = Window::new(Some(mode)).unwrap();
