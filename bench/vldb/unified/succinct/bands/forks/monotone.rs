@@ -4,6 +4,7 @@
 //! An optional bounded suffix reuses the ordinary dense carry kernel.
 mod handoff;
 mod queue;
+mod source;
 mod suffix;
 #[cfg(test)]
 mod tests;

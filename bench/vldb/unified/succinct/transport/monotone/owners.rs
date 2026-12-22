@@ -1,7 +1,37 @@
 //! Stream outputs hold local PS ordinals. A fixed P needs only S.
 //! Across all P, the first predicate on a 64-row page and the mask of
 //! internal predicate changes decode any owner in constant time.
-use super::{Relation, Selection, Work};
+use super::{Monotone, OnceLock, Relation, Selection, Work};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Mode {
+    Rows,
+    Direct,
+    Stream,
+}
+
+impl Mode {
+    pub(super) fn requested() -> Self {
+        static MODE: OnceLock<Mode> = OnceLock::new();
+        *MODE.get_or_init(
+            || match std::env::var("TL_SUCCINCT_MONOTONE_OWNERS").as_deref() {
+                Ok("direct") => Self::Direct,
+                Ok("stream") => Self::Stream,
+                _ => Self::Rows,
+            },
+        )
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Cost {
+    pub lookups: u64,
+    pub reads: u64,
+    pub depth: u64,
+    pub bound: u64,
+    pub peak: u64,
+    pub appends: u64,
+}
 
 enum Predicates {
     Fixed(u32),
@@ -23,7 +53,11 @@ fn masks(m: usize, p: usize) -> usize {
 
 impl Owners {
     /// Peak while constructing owners, then live alongside the queues.
-    pub(super) fn charge(index: &Relation, selection: Option<&Selection>) -> (usize, usize) {
+    pub(super) fn charge(
+        index: &Relation,
+        selection: Option<&Selection>,
+        mode: Mode,
+    ) -> (usize, usize) {
         let m = index.subjects.len();
         if let Some(selection) = selection {
             let count = selection.count();
@@ -38,12 +72,19 @@ impl Owners {
         }
         let p = index.domain[1].len();
         let live = m + pages(m) + 2 * masks(m, p);
-        (live.max(m + m / 2), live)
+        let scratch = if mode == Mode::Stream {
+            Monotone::source_bytes(&index.subjects, &index.predicates) / 4
+        } else {
+            m / 2
+        };
+        (live.max(m + scratch), live)
     }
 
     pub(super) fn new(
         index: &Relation,
         selection: Option<Selection>,
+        mode: Mode,
+        cost: &mut Cost,
         w: &mut Work,
     ) -> Option<Self> {
         if let Some(selected) = selection {
@@ -61,7 +102,18 @@ impl Owners {
         let m = index.subjects.len();
         let p = index.domain[1].len();
         let mut subjects = vec![0u32; m];
-        index.owner_tags(&mut subjects, &mut vec![0u32; m / 2], w);
+        if mode == Mode::Stream {
+            let stats = Monotone::source(&index.subjects, &index.predicates, w, |row, s| {
+                subjects[row] = s
+            });
+            w.buffered += m as u64;
+            cost.depth = index.predicates.remaining() as u64;
+            cost.bound = Monotone::source_bytes(&index.subjects, &index.predicates) as u64;
+            cost.peak = stats.queue_bytes as u64;
+            cost.appends = stats.queued;
+        } else {
+            index.owner_tags(&mut subjects, &mut vec![0u32; m / 2], w);
+        }
         let mut first = vec![0u32; pages(m)];
         let mut changes = Vec::<u64>::with_capacity(masks(m, p));
         let mut end = 0;

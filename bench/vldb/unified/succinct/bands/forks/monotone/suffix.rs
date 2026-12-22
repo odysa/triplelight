@@ -122,25 +122,7 @@ impl<'a> Suffix<'a> {
         if right.is_empty() {
             return self.descend(below, left, owners, frontier, w, emit);
         }
-        let mut a = frontier.open(left.len(), w);
-        let mut b = frontier.open(right.len(), w);
-        {
-            let mut values = owners.values();
-            for i in (0..n).step_by(64) {
-                let count = (n - i).min(64);
-                let mut word = plane.slice(edges.start + i, count, w);
-                for _ in 0..count {
-                    let tag = values.next().unwrap();
-                    if word & 1 == 0 {
-                        a.push(tag);
-                    } else {
-                        b.push(tag);
-                    }
-                    word >>= 1;
-                }
-            }
-        }
-        frontier.release(owners);
+        let [a, b] = frontier.partition(plane, edges.start, [left.len(), right.len()], owners, w);
         if !self.descend(below, left, a, frontier, w, emit) {
             frontier.release(b);
             return false;
