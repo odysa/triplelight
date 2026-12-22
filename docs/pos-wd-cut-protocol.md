@@ -93,3 +93,25 @@ objective. Perform the remaining dominance comparisons by ordered
 free-room coordinates. The same public pilot still has zero gaps,
 now at two forward labels on synthetic V5. This changes work,
 not the set of attainable minimum scores.
+
+## First size refusal and bounded retry
+
+Worker `578f6798f7e8c73e1924e19849cd00fdc4d6ed68` stopped after
+all seven fixed counts and the first heavy case. The post-case
+RSS check observed 140,951,552 B against 125,829,120 B, exit 1
+with `ValueError: oracle memory limit`. Preserve the
+[partial receipt](../bench/results/vldb-pos-wd-v1/cut-attempt.json).
+Those results are already known for the retry. This is a resource
+failure even if all common counters agree.
+
+In a generated 4,896,750-word allocation control the first allocation
+strategy reached 127,893,504 B by light transfer without solving
+anything. For the retry reuse the 32-bit arrival array once the
+inverse permutation is validated. Two bytes per frame hold the
+comparison flags. The rest backs the witness tape with a shared
+overflow array, subject to the unchanged 24 MiB tape limit. The
+same-size generated geometry remained at 94,814,208 B through all
+masks, 112,295,936 B after filling the entire tape. These process
+observations are diagnostic, with no isolation of allocator effects.
+Keep the original guard, cases, solver semantics and limits. Compare
+every overlapping counter before accepting another receipt.

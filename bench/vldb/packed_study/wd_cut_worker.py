@@ -8,7 +8,7 @@ import signal
 import sys
 from time import monotonic_ns
 
-from carry_cuts import Price, invoice, local, regions, solve
+from carry_cuts import Price, Trace, invoice, local, regions, solve
 import frame_transfer
 from frame_transfer import CAP, PRICES
 import pos_stream
@@ -30,13 +30,29 @@ def trials():
             yield key, Price(*PRICES[key], h)
 
 
-def original(words, name):
+def original(words, name, scratch):
     if name == "inline":
-        return bytearray(len(words))
-    if name == "unpriced":
-        return bytearray(bool(w >> 45 & 16383) for w in words)
-    shift = 58+list(PRICES).index(name)
-    return bytearray(w >> shift & 1 for w in words)
+        for i in range(len(words)):
+            scratch[i] = 0
+    elif name == "unpriced":
+        for i, w in enumerate(words):
+            scratch[i] = bool(w >> 45 & 16383)
+    else:
+        shift = 58+list(PRICES).index(name)
+        for i, w in enumerate(words):
+            scratch[i] = w >> shift & 1
+    return scratch
+
+
+class Scratch:
+    """The loader's inverse permutation is complete. The arrival array can be overwritten."""
+    def __init__(self, order):
+        n = len(order)
+        data = memoryview(order).cast("B")
+        require(len(data) == 4*n, "unsupported scratch width")
+        self.baseline = data[:n]
+        self.candidate = data[n:2*n]
+        self.trace = Trace(data[2*n:].cast("H"))
 
 
 def backwards(words, choices):
@@ -54,10 +70,10 @@ def backwards(words, choices):
     return count
 
 
-def fixed(words, source):
+def fixed(words, source, scratch):
     bills = {}
     for name, row in source["scans"].items():
-        mask = original(words, name)
+        mask = original(words, name, scratch.baseline)
         bill = invoice(words, mask)
         check = backwards(words, mask)
         require(bill == dict(stored=row["stored"], references=row["references"],
@@ -69,16 +85,16 @@ def fixed(words, source):
     return bills
 
 
-def plan(words, spans, arm, price, frozen):
-    mask = local(words, price)
-    cold = original(words, arm)
+def plan(words, spans, arm, price, frozen, scratch):
+    mask = local(words, price, scratch.candidate)
+    cold = original(words, arm, scratch.baseline)
     require(all(not x or y for x, y in zip(cold, mask, strict=True)), "nonmonotone admission")
     if price.batch == 1:
         require(cold == mask, "different separate-scan selection")
     del cold
     start = invoice(words, mask)
     local_hash = sha256(mask).hexdigest()
-    work = solve(words, spans, mask, price)
+    work = solve(words, spans, mask, price, tape=scratch.trace)
     result = invoice(words, mask)
     require(price.charge(start)-price.charge(result) == work["saving"],
             "inactive regions changed cost")
@@ -96,16 +112,18 @@ def replay(source, report, output, guarded=False):
     words, order, masks, journal = frame_transfer.load(source, report["rows"])
     require(journal == report["journal"] and {str(k): v for k, v in masks.items()} == report["masks"],
             "wrong transfer journal")
-    del order
+    scratch = Scratch(order)
     if guarded:
         require(peak() <= MEMORY, "inflation memory limit")
     output.update(journal=journal, rows=report["rows"])
-    output["fixed"] = fixed(words, report)
+    output["fixed"] = fixed(words, report, scratch)
+    if guarded:
+        require(peak() <= MEMORY, "fixed control memory limit")
     spans, active = regions(words)
     output["active"] = active
     output["plans"] = []
     for arm, price in trials():
-        output["plans"].append(plan(words, spans, arm, price, output["fixed"][arm]))
+        output["plans"].append(plan(words, spans, arm, price, output["fixed"][arm], scratch))
         if guarded:
             require(peak() <= MEMORY, "oracle memory limit")
 

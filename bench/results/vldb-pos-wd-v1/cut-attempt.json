@@ -1,0 +1,167 @@
+{
+  "protocol": "bfb4cd27b247cbae846a957d481d8b4e0598b5ff",
+  "sources": {
+    "wd_cut_worker.py": "3d5fc0a245e079c4d1bba5c880c73b72d5ac5de8e0f338de0ab7d41aeba345e5",
+    "carry_cuts.py": "f661e8c1873aec7711d7a19109f1bc6bb27a78f99dbda6af8c7f65ddc2a45ed3",
+    "frame_transfer.py": "44459ee0623a6ef5124a8946823415221547046803863d3a45e77194a1480aa7"
+  },
+  "system": "darwin",
+  "python": "3.14.5",
+  "journal": {
+    "raw": {
+      "bytes": 39174000,
+      "sha256": "91cba3773042f2f14fdc8702a54ee7a28104040296ed592b35240e87d746ad0d"
+    },
+    "gzip": {
+      "bytes": 16597816,
+      "sha256": "6e0ff775d2b3f2fd2d1c0c5a932ac42da65f0cf956be155b573ccb123dedf883"
+    }
+  },
+  "rows": 1253567798,
+  "fixed": {
+    "inline": {
+      "stored": 4546970882,
+      "references": 0,
+      "bytes": [
+        438854533755,
+        4546970882
+      ],
+      "calls": [
+        369687854,
+        3224507
+      ]
+    },
+    "unpriced": {
+      "stored": 3084592895,
+      "references": 1935431,
+      "bytes": [
+        526320978431,
+        5960508743
+      ],
+      "calls": [
+        488704022,
+        5159383
+      ]
+    },
+    "light": {
+      "stored": 3928452125,
+      "references": 1139745,
+      "bytes": [
+        440066260804,
+        5276375905
+      ],
+      "calls": [
+        371393098,
+        4363697
+      ]
+    },
+    "heavy": {
+      "stored": 4531702988,
+      "references": 23486,
+      "bytes": [
+        438812165262,
+        4554537870
+      ],
+      "calls": [
+        369980116,
+        3247978
+      ]
+    },
+    "highcall": {
+      "stored": 4544218326,
+      "references": 4732,
+      "bytes": [
+        438854956362,
+        4547484762
+      ],
+      "calls": [
+        369693202,
+        3229234
+      ]
+    },
+    "light_transfer": {
+      "stored": 3895650318,
+      "references": 1172740,
+      "bytes": [
+        440307552169,
+        5308483156
+      ],
+      "calls": [
+        371899808,
+        4396692
+      ]
+    },
+    "transfer": {
+      "stored": 4502174430,
+      "references": 74004,
+      "bytes": [
+        438840259596,
+        4582604772
+      ],
+      "calls": [
+        370030678,
+        3298471
+      ]
+    }
+  },
+  "active": {
+    "keys": 290,
+    "mass": 320148578,
+    "peak": 47243289,
+    "components": 272,
+    "ranks": 779092,
+    "longest": 147576
+  },
+  "plans": [
+    {
+      "arm": "heavy",
+      "batch": 1,
+      "local": {
+        "stored": 4531702988,
+        "references": 23486,
+        "bytes": [
+          438812165262,
+          4554537870
+        ],
+        "calls": [
+          369980116,
+          3247978
+        ]
+      },
+      "optimum": {
+        "stored": 4531699758,
+        "references": 23492,
+        "bytes": [
+          438812168180,
+          4554540788
+        ],
+        "calls": [
+          369980120,
+          3247983
+        ]
+      },
+      "local_sha256": "8de6757aeaa1e01ff5bcbec1f22513f0397ec19908549b576606ce3e9858ce25",
+      "optimum_sha256": "d492d95b8c86ac836f40541f69c3c62f3277f6019117f0d541da5bf0ef44f029",
+      "prior_cost": 467022595674000,
+      "local_cost": 467022595674000,
+      "optimum_cost": 467022595618000,
+      "work": {
+        "forward_trials": 5199768,
+        "reverse_trials": 5193141,
+        "forward_peak": 6,
+        "reverse_peak": 6,
+        "tape_bytes": 2057590,
+        "differences": 6,
+        "improvements": 2,
+        "saving": 56000
+      }
+    }
+  ],
+  "status": "ValueError",
+  "resources": {
+    "peak_rss": 140951552,
+    "wall_ns": 42683610666,
+    "user": 42.345185,
+    "system": 0.085086
+  }
+}
