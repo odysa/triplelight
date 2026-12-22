@@ -1137,10 +1137,13 @@ and two follow-up counts, independent evidence places 1,139
 answers above 100,000 rows. A 768 MiB path counter failed.
 A [post hoc diagnostic](output_limits/path-union.md)
 at 1,280 MiB matched 24 controls. Its 384 other lengths add
-77 exclusions. With another 29 smaller answers containing
-unsupported blanks, at most 1,413 could count as matches.
-Of 752 memory refusals per meeting run, 575 independently
-exceed the row cap. Snapshot arithmetic adds 30 more.
+77 exclusions. [Eight identities](output_limits/path-equalities.md)
+add one. On 73 [dependent OPTIONALs](output_limits/wildcard.md),
+69 exceed the cap, including 17 already counted. All 52 additions
+are memory refusals. In 51, a missing parent leaves a variable free
+to bind across the graph. With 1,269 row exclusions and 29 smaller
+answers containing unsupported blanks, at most 1,360 could match.
+Snapshot arithmetic lowers that ceiling to 1,330.
 
 **Figure 5. Delivery limits on WDBench.** Bars show shares of all
 assignments and of memory refusals in each meeting sweep. Over
@@ -1151,8 +1154,8 @@ limit and cases without a conclusive classification.
 
 | Cases | Typed | Over | Extra | Blank | Other |
 |---|---:|---:|---:|---:|---:|
-| Assigned | 1,211 | 1,216 | 30 | 29 | 172 |
-| Memory | 0 | 575 | 30 | 1 | 146 |
+| Assigned | 1,211 | 1,269 | 30 | 29 | 119 |
+| Memory | 0 | 628 | 30 | 1 | 93 |
 
 Aggregation changes this constraint. On seven disconnected
 OPTIONAL queries that exceeded memory, HDT enumerated 82,508,043
@@ -1303,6 +1306,14 @@ both starts only for A, B and C. Requiring those checks leaves
 A and B on the [frontier](attribution.md) for index bytes,
 build time, peak RSS, sampled scratch, cold and warm sums.
 
+A separate [streaming build](https://github.com/odysa/triplelight/blob/fa1b42bf7817c14977668090627539edd438bf84/bench/results/unified-stream-01/README.md)
+reproduced the F runs image at 2.11 GiB peak RSS, leaving
+435 MB of scratch. Its bounded check declined after 666 s.
+Full verification then took 1,401 s. Four streaming strip
+builders each stayed below 47 MiB RSS. Their 24 scans and
+480 probes matched an independent sort by count and 64-bit
+fold. These single starts omitted Table 7's mixed workload.
+
 For a size comparison including terms, we used 1,001,790 triples
 from expanded [YAGO](https://doi.org/10.1145/3626772.3657876).
 A single compressed order was smaller than D or E but decoded
@@ -1345,10 +1356,11 @@ proofs tied meetings for both separate-role costs.
 The [positional reader](role-exposure.md) completed 1,056 of
 1,068 attempts. [Retiring](role-retirement.md) each one-way
 cursor rescued the twelve reverse skew scans, using at most
-1,256,563 of 4,194,304 records. Fewer records can cost more
-memory. Storing minima lowered counts in all 156 meeting
-configurations yet raised [occupied bytes](role-worker.md)
-in 35. [Vector conversion](role-vector.md) raised 16 peaks
+1,256,563 of 4,194,304 records.
+
+Storing minima lowered counts in all 156 meeting
+configurations yet raised [occupied bytes](role-worker.md) in 35.
+[Vector conversion](role-vector.md) raised 16 peaks
 despite equal or lower steady capacity.
 
 On a weighted [stress case](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard-forecast.md)
@@ -1366,12 +1378,16 @@ no evidence of an individual operator effect.
 
 ### 6.9 External controls
 
-An [earlier comparison](../perf-vldb-wave50.md) predates the
-combined operator. Six warm blocks used 24 GiB per arm.
-Across BSBM, LUBM and WatDiv, median geometric peer-to-TripleLight
-HTTP ratios ranged from 2.98 to 12.86 for Oxigraph and 13.94
-to 18.78 for Fuseki. We withhold QLever on BSBM after 13 of
-20 texts differed from Fuseki in every block.
+On seven small training graphs, [two HTTP studies](https://github.com/odysa/triplelight/blob/94280b01f2bba46c39164317efed5cae328e2a80/bench/results/system-peers-01/README.md)
+tested two TripleLight builds, Oxigraph, Fuseki, QLever and
+Virtuoso. No case passed on all six with the first client.
+After transport and metadata repairs, the geometric mean
+base-to-candidate latency ratio was 2.177 on 54 paired cases,
+with nine losses. Count datatypes and path multiplicities
+still differed across engines. Just eight of 63 cases passed
+on all six engines, including six intersection SELECTs.
+The ratio fell to 1.226 on that subset. These data cannot
+rank the engines overall.
 
 ## 7. Related work
 

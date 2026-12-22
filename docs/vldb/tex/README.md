@@ -7,7 +7,7 @@ paragraphs, formulas, examples and quantitative tables together.
 substitutes vector drawings for the two Mermaid figures, the
 [measured Pareto frontiers](../attribution.md), the
 [two-pass query comparison](../example/README.md) and the
-[delivery limits](../output_limits/path-union.md). Edit captions
+[delivery limits](../output_limits/wildcard.md). Edit captions
 in the manuscript. If a diagram changes, revise its TikZ rendering as
 well. The bibliography uses the source URL in the comment immediately
 before each entry as its key.
@@ -17,9 +17,13 @@ without modifications. Keep a separate checkout of this revision.
 The delivery bars use the post hoc 1,280 MiB diagnostic on the
 calibrated direct cohort. Keep its path measurements separate from
 the historical worker attempts. The earlier 768 MiB counter failed
-and contributes no new lengths. The verified cumulative packet is
+and contributes no new lengths. The path packet is
 `bench/results/wd-output-limits/paths-extended.json` with digest
 `204baca3d01e5285556e4ef908f1873e91c40bff761a5b535865785b35b87444`.
+The adjacent `path-equalities.json` adds one exclusion from eight
+length identities. The final `wildcard.json` adds 52 after removing
+17 prior overlaps. Its digest is
+`b0f11b24116011a331265d00355495bfb8c800194ca9cd41083803ea156632e1`.
 
 The preparation step checks the three file digests and
 [all eight tables](../evidence.py), the five layout points,

@@ -123,10 +123,47 @@ def products():
             (82508043, 744927942087), "component expansion")
 
 
+def advanced(paths_data, formulas, dependent):
+    """Reconcile the later lower bounds without promoting an earlier refusal."""
+    before = paths(paths_data)
+    exact, final = formulas["cumulative"], dependent["cumulative"]
+    old = paths_data["cumulative"]
+    via = formulas["projected"]
+    for parent, child in ((old, exact), (exact, final)):
+        require(all(child["evidence"][k] == value for k, value in parent["evidence"].items()),
+                "replaced earlier evidence")
+    proofs = exact["evidence"]
+    path, product = proofs["path_formula"], proofs["factor_identities"]
+    require(path["parent"] == paths_data["stages"]["secondary"]["summary"] and
+            product["parent"] == via["summary"] and via["corpus"] == old["corpus"],
+            "different predecessor")
+    require(path["prior"] == {"threshold": 5} and path["outcomes"] == {"above": 5} and
+            product["prior"] == {"threshold": 2, "unknown": 1} and
+            product["outcomes"] == {"above": 3}, "symbolic overlap")
+    exposure = dependent["classified"]["exposure"]
+    changes = dependent["classified"]["transitions"]
+    n = changes["unresolved to independent_update"]
+    prior = changes["independent_update to independent_update"] + changes["prior to prior"]
+    require(sum(changes.values()) == 73 and prior == exposure["already_over"] == 17 and
+            n == exposure["new_local"] + exposure["new_wildcard"] == 52 and
+            final["evidence"]["wildcard_floor"]["prior"]["unresolved"] == n,
+            "dependent OPTIONAL overlap")
+    for data, additions in ((exact, 1), (final, 1+n)):
+        current = coverage(data)
+        for (_, (typed, over, extra, blank, other)), (_, row) in zip(before, current, strict=True):
+            require(row == (typed, over+additions, extra, blank, other-additions),
+                    "misplaced exclusion")
+        a = data["delivery"]["all"]
+        require(a["exact"]["checked"] + a["threshold"]["checked"] + a["unresolved"] == 2658 and
+                a["exact"]["row_cap"] + a["threshold"]["row_cap"] == current[0][1][1],
+                "unbalanced evidence")
+    return current
+
+
 def rows():
     products()
-    return paths(load("wd-output-limits/paths-extended.json"))
-
+    return advanced(*(load("wd-output-limits/" + name + ".json")
+                      for name in ("paths-extended", "path-equalities", "wildcard")))
 
 def description():
     for label, values in rows():
