@@ -110,7 +110,7 @@ impl Lookup {
         let (size, cost) = match policy {
             Guard::Safe => (SAFE.len(), 2 * r + 5 * v),
             Guard::Aligned => (ALIGNED.len(), 2 * d + 4 * v),
-            Guard::Dense => (DENSE.len(), 3 * d + 3 * v),
+            Guard::Dense | Guard::DenseHull => (DENSE.len(), 3 * d + 3 * v),
             _ => return None,
         };
         Some(Charges {
@@ -123,7 +123,7 @@ impl Lookup {
         })
     }
 
-    pub(super) fn scheduled(
+    pub(super) fn scheduled<const PROJECT: bool>(
         &mut self,
         policy: Guard,
         roster: Roster<'_>,
@@ -137,18 +137,32 @@ impl Lookup {
         let n = hi + 1 - unseen.trailing_zeros() as usize;
         let mut width = hi + 1 - lo;
         let Some(mut node) = self.visits.root(policy, n, width) else {
-            return self.search(roster, unseen, live, id);
+            return self.search::<PROJECT>(roster, unseen, live, id);
         };
         self.visits.roots += 1;
         let mut base = lo;
-        while width != 0 {
+        let mut remaining = super::hull::Candidates::new(live, lo, hi + 1);
+        let cut = loop {
+            if PROJECT {
+                if let Some(cut) = remaining.settled() {
+                    break cut;
+                }
+            } else if width == 0 {
+                break base;
+            }
+            debug_assert!(width > 0);
             let (offset, left, right) = self.visits.split(policy, node, width);
             debug_assert!(offset < width);
             let pivot = base + offset;
-            let boundary = pivot == lo || pivot == hi;
-            self.comparisons += u64::from(boundary);
-            self.probes += u64::from(!boundary);
-            match id.cmp(&roster.id(pivot)) {
+            let (paid, order) = if PROJECT {
+                remaining.compare::<true>(pivot, (lo, hi), self, roster, id)
+            } else {
+                let boundary = pivot == lo || pivot == hi;
+                self.comparisons += u64::from(boundary);
+                self.probes += u64::from(!boundary);
+                (pivot, id.cmp(&roster.id(pivot)))
+            };
+            match order {
                 Less => {
                     width = offset;
                     node = left;
@@ -163,23 +177,23 @@ impl Lookup {
                     };
                 }
                 Equal => {
-                    if boundary {
+                    if paid == lo || paid == hi {
                         self.boundary += 1;
                     } else {
                         self.interior += 1;
                         self.exact += 1;
                     }
-                    let found = (live & (1 << pivot) != 0).then_some(pivot);
-                    let cut = if pivot == hi { roster.len() } else { pivot + 1 };
+                    let found = (live & (1 << paid) != 0).then_some(paid);
+                    let cut = if paid == hi { roster.len() } else { paid + 1 };
                     return (found, cut);
                 }
             }
-        }
-        if base == lo || base > hi {
+        };
+        if cut == lo || cut > hi {
             self.exterior += 1;
         } else {
             self.interior += 1;
         }
-        (None, if base > hi { roster.len() } else { base })
+        (None, if cut > hi { roster.len() } else { cut })
     }
 }

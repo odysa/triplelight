@@ -49,27 +49,7 @@ impl<'a> Fold<'a> {
         schedule: Schedule,
         charges: &mut Charges,
     ) -> Option<Self> {
-        if schedule == Schedule::Reverse
-            || !matches!(
-                guard,
-                Some(
-                    Guard::Fold
-                        | Guard::Combined
-                        | Guard::Mask
-                        | Guard::Leaders
-                        | Guard::Dynamic
-                        | Guard::Finger
-                        | Guard::Clipped
-                        | Guard::Safe
-                        | Guard::Aligned
-                        | Guard::Dense
-                        | Guard::Small
-                        | Guard::Implicit
-                        | Guard::Borrowed
-                        | Guard::Sealed
-                )
-            )
-        {
+        if schedule == Schedule::Reverse || !guard.is_some_and(Guard::folds) {
             return None;
         }
         // The explicit path checks even unreachable cell products.

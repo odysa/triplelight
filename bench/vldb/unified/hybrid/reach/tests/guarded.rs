@@ -52,6 +52,8 @@ pub(super) fn exhaustive<const J: bool>(rows: &[Triple], expected: [u128; 2]) {
                     Guard::Safe,
                     Guard::Aligned,
                     Guard::Dense,
+                    Guard::Hull,
+                    Guard::DenseHull,
                     Guard::Small,
                     Guard::Implicit,
                     Guard::Borrowed,

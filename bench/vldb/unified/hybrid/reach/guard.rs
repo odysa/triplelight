@@ -26,10 +26,42 @@ pub enum Guard {
     Safe,
     Aligned,
     Dense,
+    Hull,
+    DenseHull,
     Small,
     Implicit,
     Borrowed,
     Sealed,
+}
+
+impl Guard {
+    /// Sorted owner ranks and their independent setup costs.
+    pub fn ranked(self) -> bool {
+        self.window() || matches!(self, Self::Implicit | Self::Borrowed | Self::Sealed)
+    }
+
+    pub fn masked(self) -> bool {
+        self.ranked() || matches!(self, Self::Leaders | Self::Mask)
+    }
+
+    pub fn folds(self) -> bool {
+        self.masked() || matches!(self, Self::Fold | Self::Combined)
+    }
+
+    pub(super) fn window(self) -> bool {
+        matches!(
+            self,
+            Self::Dynamic
+                | Self::Finger
+                | Self::Clipped
+                | Self::Safe
+                | Self::Aligned
+                | Self::Dense
+                | Self::Small
+                | Self::Hull
+                | Self::DenseHull
+        )
+    }
 }
 
 /// Diagnostics for demand filtering and final suffix aggregation. The

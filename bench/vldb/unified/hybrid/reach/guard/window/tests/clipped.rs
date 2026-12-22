@@ -16,16 +16,23 @@ fn take(f: &Factor, seen: u128, start: u8, id: u64, mode: Guard) -> (Option<usiz
                 assert_eq!(t.size, 88_977);
                 assert_eq!(t.bytes, u128::from(2 * roots + 5 * nodes));
             }
-            Guard::Aligned | Guard::Dense => {
+            Guard::Aligned | Guard::Dense | Guard::DenseHull => {
                 assert!(roots <= t.codes && t.codes <= u64::from(live.count_ones() > 2));
                 assert!(roots <= t.directories && t.directories <= nodes);
-                if mode == Guard::Dense {
+                if mode != Guard::Aligned {
                     assert_eq!(t.directories, nodes);
                 }
             }
             _ => unreachable!(),
         }
-        assert_eq!(nodes, if roots == 0 { 0 } else { cost });
+        assert_eq!(
+            nodes,
+            if roots == 0 {
+                0
+            } else {
+                cost + bill.projection.scheduled_skipped
+            }
+        );
     }
     (rank, w.next, cost)
 }
@@ -64,12 +71,20 @@ fn check(f: &Factor, seen: u128, start: u8) {
         assert_eq!(triple, take(f, seen, start, id, Guard::Dense));
         assert_eq!((triple.0, triple.1), (finger, next));
         assert!(triple.2 <= limit && triple.2 <= suffix.min(cost) + 2);
+        for (mode, price) in [(Guard::Hull, cost), (Guard::DenseHull, triple.2)] {
+            let (found, after, charged) = take(f, seen, start, id, mode);
+            assert_eq!(found, expect);
+            // Cuts may cross only holes, never another eligible rank.
+            assert!(after >= next && charged <= price);
+            let remaining = |p: u8| !seen & u128::MAX.checked_shl(p.into()).unwrap_or(0);
+            assert_eq!(remaining(after), remaining(next));
+        }
     }
 }
 
 #[test]
 fn every_small_unseen_set_and_suffix_has_a_pointwise_bound() {
-    for n in 1..=9 {
+    for n in 1..=11 {
         let ids: Vec<_> = (0..n).rev().map(|i| Some(2 * i + 1)).collect();
         let (f, _) = factor(&ids);
         for seen in 0..1u128 << n {
@@ -90,5 +105,31 @@ fn clipped_pivots_stay_free_at_all_binary_widths() {
                 check(&f, seen, cut as u8);
             }
         }
+    }
+}
+
+#[test]
+fn a_moved_pivot_can_discard_an_inactive_equality_or_force_a_child() {
+    let ids: Vec<_> = (0..11).map(|x| Some(2 * x + 1)).collect();
+    let (f, _) = factor(&ids);
+    // Inactive rank 4 relative to the first live rank, then a gap
+    // immediately following the first live rank in the second case.
+    for (start, hi, id, prior, after, tests, forced) in
+        [(2u8, 8, 13, 7, 8, 3, 0), (1, 9, 4, 2, 2, 4, 1)]
+    {
+        let unseen: u128 = 1 | ((7u128 | (1 << hi)) << start);
+        assert_eq!(take(&f, !unseen, start, id, Guard::Dense), (None, prior, 5));
+        let mut w = Window::new(Some(Guard::DenseHull)).unwrap();
+        w.next = start;
+        let mut bills = Lookup::default();
+        assert_eq!(w.find(f.roster(), !unseen, id, &mut bills), None);
+        assert_eq!(w.next, after);
+        assert_eq!((bills.exact, bills.comparisons + bills.probes), (0, tests));
+        assert_eq!(bills.projection.scheduled_skipped, forced);
+        assert_eq!(bills.projection.scheduled_clamped, 1);
+        assert_eq!(
+            bills.charges(Guard::DenseHull).unwrap().nodes,
+            tests + forced
+        );
     }
 }

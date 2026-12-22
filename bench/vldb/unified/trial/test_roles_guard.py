@@ -274,6 +274,34 @@ class GuardTrials(unittest.TestCase):
         )
         visits = dict(bytes=88_977, roots=2, nodes=7, logical_bytes=39)
         roles.check_lookup(dict(row, decision_table=visits), "safe")
+        chart = dict(
+            skipped=1, legacy=1, clamped=1, scheduled_skipped=0, scheduled_clamped=0
+        )
+        roles.check_lookup(dict(row, hull=chart), "hull")
+        tree = dict(
+            row,
+            decision_table=dict(
+                visits, bytes=49_751, codes=3, directories=7, logical_bytes=45
+            ),
+        )
+        activity = dict(chart, skipped=2, scheduled_skipped=1, scheduled_clamped=1)
+        roles.check_lookup(dict(tree, hull=activity), "dense-hull")
+        for mutation in (
+            dict(skipped=1),
+            dict(legacy=2),
+            dict(clamped=0),
+            dict(scheduled_skipped=7, skipped=8),
+            dict(legacy=True),
+            dict(extra=1),
+        ):
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                roles.check_lookup(dict(tree, hull=activity | mutation), "dense-hull")
+        with self.assertRaises(ValueError):
+            roles.check_lookup(dict(row, hull=activity), "hull")
+        with self.assertRaises(ValueError):
+            roles.check_lookup(dict(row, hull=chart), "clipped")
+        with self.assertRaises(ValueError):
+            roles.check_lookup(row, "hull")
         for mode, table in [
             ("aligned", dict(bytes=63_700, directories=4, logical_bytes=39)),
             ("dense", dict(bytes=49_751, directories=7, logical_bytes=45)),

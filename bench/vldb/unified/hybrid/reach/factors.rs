@@ -180,31 +180,16 @@ impl<const J: bool> Navigator<'_, J> {
             }
             let width = demand.left.len().max(demand.right.len());
             stats.selection.largest_axis = width;
-            use Guard::{
-                Aligned, Clipped, Combined, Dense, Dynamic, Finger, Leaders, Narrow, Safe, Small,
-            };
+            use Guard::{Combined, Leaders, Narrow, Small};
             let mode = self
                 .guard
                 .expect("selected product requires an explicit policy");
             let fits = width <= u128::BITS as usize;
-            let ranked = matches!(
-                mode,
-                Dynamic
-                    | Finger
-                    | Clipped
-                    | Safe
-                    | Aligned
-                    | Dense
-                    | Small
-                    | Guard::Implicit
-                    | Guard::Borrowed
-                    | Guard::Sealed
-            );
-            if fits && ranked {
+            if fits && mode.ranked() {
                 stats.selection.lookup.prepare(&mut demand.left);
                 stats.selection.lookup.prepare(&mut demand.right);
             }
-            stats.selection.wide = !fits && (ranked || matches!(mode, Guard::Mask | Leaders));
+            stats.selection.wide = !fits && mode.masked();
             // Choose the complete cursor type once, before constructing either frontier.
             let evaluate = match (mode, width) {
                 (Guard::Sealed, 0..=32) => Product::evaluate::<J, Implicit<u32, Sealed>>,
@@ -218,9 +203,7 @@ impl<const J: bool> Navigator<'_, J> {
                 (Guard::Implicit, 65..=128) => Product::evaluate::<J, Implicit<Lanes>>,
                 (Small, 0..=16) => Product::evaluate::<J, Mask<true, u16>>,
                 (Guard::Mask, _) if fits => Product::evaluate::<J, Mask<false>>,
-                (Leaders | Dynamic | Finger | Clipped | Safe | Aligned | Dense | Small, _)
-                    if fits =>
-                {
+                _ if fits && (mode == Leaders || mode.window()) => {
                     Product::evaluate::<J, Mask<true>>
                 }
                 (Narrow | Combined, _) => Product::evaluate::<J, Horizon<true>>,

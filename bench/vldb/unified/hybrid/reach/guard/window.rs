@@ -5,10 +5,12 @@ use super::{Factor, Guard};
 use std::cmp::Ordering::{Equal, Greater, Less};
 
 mod decision;
+mod hull;
 
 #[derive(Default, Debug, Eq, PartialEq)]
 pub struct Lookup {
     visits: decision::Visits,
+    pub projection: hull::Projection,
     pub setup_comparisons: u64,
     pub setup_moves: u64,
     pub slot_bytes: usize,
@@ -42,13 +44,13 @@ impl Lookup {
         live: u128,
         id: u64,
     ) -> (Option<usize>, usize) {
-        self.search(roster, live, live, id)
+        self.search::<false>(roster, live, live, id)
     }
 
     // Keep boundary comparisons on the live suffix. The interior
     // search can retain the original unseen hull. Its low pivots may
     // then be excluded without loading a literal or probing an ID.
-    fn search(
+    fn search<const PROJECT: bool>(
         &mut self,
         roster: Roster<'_>,
         hull: u128,
@@ -96,24 +98,35 @@ impl Lookup {
         }
         self.interior += 1;
         let (mut low, mut high) = (hull.trailing_zeros() as usize + 1, hi);
-        while low < high {
-            let mid = low + (high - low) / 2;
-            if mid <= lo {
-                // The boundary check already established id > roster[lo].
-                low = mid + 1;
-                continue;
+        let mut remaining = hull::Candidates::new(live, lo + 1, hi);
+        loop {
+            if PROJECT {
+                if let Some(cut) = remaining.settled() {
+                    return (None, cut);
+                }
+            } else if low == high {
+                return (None, low);
             }
-            self.probes += 1;
-            match id.cmp(&roster.id(mid)) {
+            debug_assert!(low < high);
+            let mid = low + (high - low) / 2;
+            let (paid, order) = if PROJECT {
+                remaining.compare::<false>(mid, (lo, hi), self, roster, id)
+            } else if mid <= lo {
+                // The boundary has already established id > roster[lo].
+                (mid, Greater)
+            } else {
+                self.probes += 1;
+                (mid, id.cmp(&roster.id(mid)))
+            };
+            match order {
                 Less => high = mid,
                 Greater => low = mid + 1,
                 Equal => {
                     self.exact += 1;
-                    return ((live & (1u128 << mid) != 0).then_some(mid), mid + 1);
+                    return ((live & (1u128 << paid) != 0).then_some(paid), paid + 1);
                 }
             }
         }
-        (None, low)
     }
 }
 
@@ -125,16 +138,7 @@ pub(super) struct Window {
 impl Window {
     pub(super) fn new(policy: Option<Guard>) -> Option<Self> {
         let policy = policy?;
-        match policy {
-            Guard::Dynamic
-            | Guard::Finger
-            | Guard::Small
-            | Guard::Clipped
-            | Guard::Safe
-            | Guard::Aligned
-            | Guard::Dense => Some(Self { policy, next: 0 }),
-            _ => None,
-        }
+        policy.window().then_some(Self { policy, next: 0 })
     }
 
     pub(super) fn find(
@@ -150,17 +154,16 @@ impl Window {
         let suffix = u128::MAX.checked_shl(self.next.into()).unwrap_or(0);
         let unseen = all & !seen;
         let live = unseen & suffix;
-        let hull = if self.policy == Guard::Clipped {
-            unseen
-        } else {
-            live
-        };
-        let (rank, next) = if matches!(self.policy, Guard::Safe | Guard::Aligned | Guard::Dense)
-            && live.count_ones() >= 3
-        {
-            lookup.scheduled(self.policy, roster, unseen, live, id)
-        } else {
-            lookup.search(roster, hull, live, id)
+        let (rank, next) = match self.policy {
+            Guard::DenseHull if live.count_ones() >= 3 => {
+                lookup.scheduled::<true>(Guard::Dense, roster, unseen, live, id)
+            }
+            Guard::Safe | Guard::Aligned | Guard::Dense if live.count_ones() >= 3 => {
+                lookup.scheduled::<false>(self.policy, roster, unseen, live, id)
+            }
+            Guard::Hull | Guard::DenseHull => lookup.search::<true>(roster, unseen, live, id),
+            Guard::Clipped => lookup.search::<false>(roster, unseen, live, id),
+            _ => lookup.search::<false>(roster, live, live, id),
         };
         if self.policy != Guard::Dynamic {
             debug_assert!(next >= usize::from(self.next) && next <= roster.len());
@@ -252,6 +255,8 @@ mod tests {
             Guard::Safe,
             Guard::Aligned,
             Guard::Dense,
+            Guard::Hull,
+            Guard::DenseHull,
         ] {
             for initial in 0u128..64 {
                 for arrivals in 0u32..1024 {

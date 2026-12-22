@@ -74,11 +74,12 @@ def expected_mass(q, *, star, active_identities):
     return expected, diagonal
 
 
-DECISIONS = {"safe", "aligned", "dense"}
+DECISIONS = {"safe", "aligned", "dense", "dense-hull"}
 RANKED = {
     "dynamic",
     "finger",
     "clipped",
+    "hull",
     *DECISIONS,
     "small",
     "implicit",
@@ -88,8 +89,35 @@ RANKED = {
 MASKS = {"mask", "leaders", *RANKED}
 
 
-def check_schedule(info, data, nonempty, mode):
-    """Count each scheduled node once in the ordinary ID-test ledger."""
+def check_projection(row, mode, nonempty, paid):
+    """Forced nodes and paid clamps are disjoint. Original free steps remain separate."""
+    projected = mode in ("hull", "dense-hull")
+    require(("hull" in row) == projected, "hull mode")
+    if not projected:
+        return
+    info = row["hull"]
+    require(
+        isinstance(info, dict)
+        and set(info)
+        == {"skipped", "legacy", "clamped", "scheduled_skipped", "scheduled_clamped"}
+        and all(type(v) is int and v >= 0 for v in info.values()),
+        "hull counters",
+    )
+    skips, clamps = info["skipped"], info["clamped"]
+    dag = info["scheduled_skipped"]
+    moved = info["scheduled_clamped"]
+    require(
+        dag + info["legacy"] <= skips
+        and moved <= clamps <= paid
+        and skips + paid <= 9 * nonempty,
+        "projection work",
+    )
+    if mode == "hull":
+        require(dag == moved == 0, "unexpected scheduled projection")
+
+
+def check_schedule(info, data, nonempty, mode, projection):
+    """A forced branch reads a scheduled record without testing its ID."""
     fields = {"bytes", "roots", "nodes", "logical_bytes"}
     if mode != "safe":
         fields |= {"directories", "codes"}
@@ -101,7 +129,10 @@ def check_schedule(info, data, nonempty, mode):
     )
     roots, nodes = info["roots"], info["nodes"]
     fallback = nonempty - roots
-    direct = data["comparisons"] + data["probes"] - nodes
+    forced = projection.get("scheduled_skipped", 0)
+    shifted = projection.get("scheduled_clamped", 0)
+    require(forced <= nodes - roots and forced + shifted <= nodes, "projected nodes")
+    direct = data["comparisons"] + data["probes"] - nodes + forced
     require(
         roots <= nodes <= 9 * roots
         and fallback <= direct <= 9 * fallback
@@ -132,7 +163,7 @@ def check_schedule(info, data, nonempty, mode):
         )
     else:
         require(
-            mode == "dense"
+            mode in ("dense", "dense-hull")
             and info["bytes"] == 49_751
             and directories == nodes
             and info["logical_bytes"] == codes + 6 * nodes,
@@ -143,7 +174,7 @@ def check_schedule(info, data, nonempty, mode):
 def check_lookup(row, mode):
     require(("decision_table" in row) == (mode in DECISIONS), "decision table mode")
     if mode not in RANKED:
-        require("lookup" not in row, "unexpected ordered lookup")
+        require("lookup" not in row and "hull" not in row, "unexpected ordered lookup")
         return
     fields = {
         "setup_comparisons",
@@ -168,8 +199,9 @@ def check_lookup(row, mode):
         "lookup fields",
     )
     nonempty = sum(data[k] for k in ("exterior", "boundary", "gap", "interior"))
+    check_projection(row, mode, nonempty, data["comparisons"] + data["probes"])
     if mode in DECISIONS:
-        check_schedule(row["decision_table"], data, nonempty, mode)
+        check_schedule(row["decision_table"], data, nonempty, mode, row.get("hull", {}))
     slots = data["owner_slots"]
     if row["rank_mask"]["wide"] or not slots:
         require(not any(data.values()), "unexpected lookup setup")
@@ -612,6 +644,8 @@ def parse_args(argv=None):
             "safe",
             "aligned",
             "dense",
+            "hull",
+            "dense-hull",
             "small",
             "implicit",
             "borrowed",

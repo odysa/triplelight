@@ -111,6 +111,8 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("safe") => Some(Guard::Safe),
         Some("aligned") => Some(Guard::Aligned),
         Some("dense") => Some(Guard::Dense),
+        Some("hull") => Some(Guard::Hull),
+        Some("dense-hull") => Some(Guard::DenseHull),
         Some("small") => Some(Guard::Small),
         Some("implicit") => Some(Guard::Implicit),
         Some("borrowed") => Some(Guard::Borrowed),
@@ -182,23 +184,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     "extra_peak":s.extra_peak,"cursor_extra":s.cursor_extra,"comparisons":s.comparisons
                 });
             }
-            if matches!(
-                guard,
-                Some(
-                    Guard::Mask
-                        | Guard::Leaders
-                        | Guard::Dynamic
-                        | Guard::Finger
-                        | Guard::Clipped
-                        | Guard::Safe
-                        | Guard::Aligned
-                        | Guard::Dense
-                        | Guard::Small
-                        | Guard::Implicit
-                        | Guard::Borrowed
-                        | Guard::Sealed
-                )
-            ) {
+            if guard.is_some_and(Guard::masked) {
                 let s = &counters.selection;
                 out["rank_mask"] = json!({"wide":s.wide, "aliases":s.aliases});
                 if matches!(
@@ -208,21 +194,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     out["rank_mask"]["largest_axis"] = json!(s.largest_axis);
                     out["rank_mask"]["aligned"] = json!(s.aligned());
                 }
-                if matches!(
-                    guard,
-                    Some(
-                        Guard::Dynamic
-                            | Guard::Finger
-                            | Guard::Clipped
-                            | Guard::Safe
-                            | Guard::Aligned
-                            | Guard::Dense
-                            | Guard::Small
-                            | Guard::Implicit
-                            | Guard::Borrowed
-                            | Guard::Sealed
-                    )
-                ) {
+                if guard.is_some_and(Guard::ranked) {
                     let a = &s.lookup;
                     if let Some(t) = guard.and_then(|policy| a.charges(policy)) {
                         let mut plan = json!({
@@ -235,6 +207,12 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                         }
                         out["decision_table"] = plan;
                     }
+                    if matches!(guard, Some(Guard::Hull | Guard::DenseHull)) {
+                        let h = &a.projection;
+                        out["hull"] = json!({"skipped":h.skipped,"legacy":h.legacy,
+                            "clamped":h.clamped,"scheduled_skipped":h.scheduled_skipped,
+                            "scheduled_clamped":h.scheduled_clamped});
+                    }
                     out["lookup"] = json!({
                         "setup_comparisons":a.setup_comparisons,"setup_moves":a.setup_moves,
                         "slot_bytes":a.slot_bytes,"owner_slots":a.owner_slots,
@@ -244,26 +222,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     });
                 }
             }
-            if matches!(
-                guard,
-                Some(
-                    Guard::Narrow
-                        | Guard::Fold
-                        | Guard::Combined
-                        | Guard::Mask
-                        | Guard::Leaders
-                        | Guard::Dynamic
-                        | Guard::Finger
-                        | Guard::Clipped
-                        | Guard::Safe
-                        | Guard::Aligned
-                        | Guard::Dense
-                        | Guard::Small
-                        | Guard::Implicit
-                        | Guard::Borrowed
-                        | Guard::Sealed
-                )
-            ) {
+            if guard.is_some_and(|policy| policy == Guard::Narrow || policy.folds()) {
                 let f = &counters.selection.fold;
                 out["fold"] = json!({
                     "rows":f.rows,"slots":f.slots,"credited":f.credited,"hits":f.hits,
