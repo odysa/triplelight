@@ -92,7 +92,7 @@ def check(row,base,goal,cap,*,checkpoint=None):
     require(denied<=1 and pending<=t[16] and billed+used<=row["groups"],row)
     extra = 0
     if checkpoint is not None:
-        require(checkpoint=="callback",checkpoint)
+        require(checkpoint in ("callback","remaining"),checkpoint)
         calls,accepted,skip,group=row["events"]
         require(all(type(x)is int and x>=0 for x in row["events"]),row)
         require(accepted<=calls<=accepted+1 and accepted+delivered<=row["rows"],row)
@@ -104,6 +104,24 @@ def check(row,base,goal,cap,*,checkpoint=None):
         extra = int(skip>0)
     else:
         require("events" not in row,row)
+    if checkpoint=="remaining":
+        state,first,end,maximum,count,upper,floor,active,kept=row["range"]
+        require(all(type(x)is int and x>=0 for x in row["range"]),row)
+        require(state in (0,1,2),row)
+        if state==1:
+            require(row["buy"] in ("match","quarter") and used and not denied,row)
+            require(first<end<=n and end-first<=count<=maximum<n,row)
+            require(paid<=upper<=floor<=q,row)
+            require(kept==4*count<=held and 8*count<=active<=peak,row)
+            require(row["sorted"]>=count,row)
+            held,peak=kept,active
+        elif state==2:
+            require(end==first+1 and not any(row["range"][3:]),row)
+            require(row["buy"] in ("match","quarter") and not used and not denied,row)
+        else:
+            require(not any(row["range"]),row)
+    else:
+        require("range" not in row,row)
     require(paid+rent<=row["reads"] and used<=delivered+1+extra,row)
     require(delivered<=row["rows"] and used<=n,row)
     require(row["reads"]<=base["reads"]+paid,row)
@@ -201,7 +219,11 @@ def audit(graph,folder,data=None,*,pin=PIN,role=None,packet=None,checkpoint=None
                             x,y=batch["eager"]["offer"],batch[policy]["offer"]
                             require((x[0],x[4:7])==(y[0],y[4:7]),key)
                             if y[7]:
-                                require(x[7] and x[1]==y[1],key)
+                                if checkpoint=="remaining" and batch[policy]["range"][0]==1:
+                                    upper,floor=batch[policy]["range"][5:7]
+                                    require(x[7] and y[1]<=upper<=floor<=x[1],key)
+                                else:
+                                    require(x[7] and x[1]==y[1],key)
                         if prior and not signed and role is None:
                             old=prior[mode].get((order,prefix,goal[0],src,window))
                             if old:require(old["read_bytes"]==batch["off"]["reads"],(key,old,batch["off"]))

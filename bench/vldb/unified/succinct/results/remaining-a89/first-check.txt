@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "remaining_check.py", line 89, in <module>
+    summarize(graph, audit(graph, args.output or OUT, args.data))
+                     ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "remaining_check.py", line 48, in audit
+    rows = reference(graph,source,data,pin=PIN,role="table",packet=packet,checkpoint="remaining")
+  File "report_check.py", line 222, in audit
+    require(x[7] and x[1]==y[1],key)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "evidence.py", line 93, in require
+    raise ValueError(reason)
+ValueError: ('compose', 'pso', 1152921504606885069, 512, 'off')

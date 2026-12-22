@@ -7942,3 +7942,55 @@ Use `TL_SUCCINCT_REPORT=remaining` or `remaining-quarter`.
 In the matched driver `TL_SUCCINCT_CHECKPOINT=remaining`
 replaces both threshold arms. Run the A88 unit command with
 `TL_SUCCINCT_TERMINAL_GATHER=carry` for the clipped checks.
+
+### A89 same-image remainder audit
+
+The [15,600 visits](../bench/vldb/unified/succinct/results/remaining-a89/)
+use `df2bb6dfb99575da9a615fd604bbb68f1e604ac0` and the
+same off, sweep and priced packet images and controls as A88.
+All ordered tapes matched. The [first verifier failure](../bench/vldb/unified/succinct/results/remaining-a89/first-check.txt)
+on ontology preserved an old condition requiring the
+threshold purchase to cost exactly as much as the eager
+whole inverse. The corrected checker retains this equality
+on all whole purchases. On an interval it instead checks
+`measured ≤ U ≤ D ≤ eager measured`, unchanged rental,
+identical translation, non-increasing reservation, exact
+additional radix placements and the full charged read
+difference against A88. The recorded executions were
+checked again without replacing any row.
+
+Across all three packet settings the interval wins 135
+visits and changes only fixed-predicate PSO on composed
+ontology. These are dependent stops. Each packet setting
+contributes 34 match wins and 11 quarter wins. All other
+visits tie. With match the reduction is 26.1–30.1% among
+the changed cases, with quarter 4.2–13.1%. No new arm is
+eligible on citations or the four synthetic graphs. Full
+unbound scans, interleaved SPO and signed controls remain
+unchanged. These inequalities refer to nominal immutable
+reads and are silent on elapsed time.
+
+On ontology predicate 1152921504606885069 stopped at 512,
+with refund windows and recursive packets, the complete
+bill falls from 292,776 to 206,736 B. The inverse targets
+groups `[38390,40561)`. Its upper count is 21,973 labels,
+actual count 2,174. Reads are 48,584 B against an upper
+bound of 88,040 B and mandatory whole reads of 134,624 B.
+Peak debit falls from 509,532 to 231,080 B. The selected
+inverse itself uses 21,200 B of arrays including the final
+8,696 B packet. Buffered units fall from 1,675,666 to
+87,870, with 2,174 extra radix placements. The gap between
+reserved and actual peak illustrates the cost of avoiding
+any speculative count probe.
+
+The independent suite passed 248 default checks and five
+forced 135-test runs. The receipt suite passed 12 checks.
+Compile the driver as in A88 from the A89 source.
+
+```sh
+python3 -B remaining_check.py --data "$DATA" --output "$EMPTY" \
+  --unsigned "$OUT/stream-a82" --moved "$OUT/main-a69" --driver "$OUT/report-a89"
+python3 -B remaining_check.py --data "$DATA"
+python3 -B -m unittest test_remaining_check test_callback_check test_packet_check \
+  test_role_check test_report_check
+```
