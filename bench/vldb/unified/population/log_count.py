@@ -63,11 +63,20 @@ def ln(n):
 def factorial(n):
     if n <= 256:
         return ln(math.factorial(n))
-    # Composite trapezoid remainder on each [k, k+1] is negative.
+
+    # Enclose the change of the log factorial remainder from the
+    # exact value at 256. See telescoping.md for the difference proof.
+    def correction(k):
+        a = SCALE * (30 * k * k - 1)
+        b = 360 * k**3
+        return Log(a // b, ceildiv(a, b))
+
+    delta = correction(n) - correction(256)
+    tail = ceildiv(SCALE, 1260 * 256**5)
     v = ln(n).times(2 * n + 1) - ln(256).times(513)
     drift = (n - 256) * SCALE
     return factorial(256) + Log(
-        v.lo // 2 - drift - ceildiv(SCALE, 12 * 255), ceildiv(v.hi, 2) - drift
+        v.lo // 2 - drift + delta.lo - tail, ceildiv(v.hi, 2) - drift + delta.hi
     )
 
 
@@ -109,8 +118,8 @@ def _at_least_one(p, b):
     return SCALE - hi, SCALE - lo
 
 
-def _loss(a, b, free, p, d, e):
-    """Bound minus log of an atom via variance, before tilt displacement."""
+def _loss(a, b, free, p, d, e, displacement):
+    """Bound minus log of an atom via variance, with the trial tilt displacement."""
 
     # A positive-conditioned row has mean m = b*p/D and
     # variance m*(1+(b-1)*p-m). At fixed p this decreases in m
@@ -123,8 +132,9 @@ def _loss(a, b, free, p, d, e):
     lo = max(0, conditional(d) // (d * d) + raw // SCALE)
     hi = ceildiv(conditional(e), e * e) + ceildiv(raw, SCALE)
     lower = ln(4 * lo + SCALE) - ln(4 * SCALE)
+    centered = ln(SCALE + 2 * lo) - ln(SCALE + 2 * displacement)
     upper = ln(18 * (12 * hi + SCALE)) - ln(12 * SCALE)
-    return Log(max(0, lower.lo // 2), ceildiv(upper.hi, 2))
+    return Log(max(0, lower.lo // 2, centered.lo // 2), ceildiv(upper.hi, 2))
 
 
 @lru_cache(maxsize=4096)
@@ -150,7 +160,7 @@ def occupied(a, b, n, free=0):
         for t in (d, e)
     )
     gap = slope * (cells * SCALE).bit_length()
-    loss = _loss(a, b, free, p, d, e)
+    loss = _loss(a, b, free, p, d, e, slope)
     return Log(max(0, price.lo - gap - loss.hi), price.hi - loss.lo)
 
 
@@ -201,6 +211,12 @@ def _union_mass(u, sizes):
             high = trial
 
 
+@lru_cache(maxsize=4096)
+def _binomial_atom(r, s):
+    """Natural log of P[Binomial(r+s, r/(r+s)) = r]."""
+    return choose(r + s, r) + ln(r).times(r) + ln(s).times(s) - ln(r + s).times(r + s)
+
+
 def coverage_capacity(u, sizes):
     """Tighten a tuple-of-sets count via successive univariate extraction."""
     n = sum(sizes)
@@ -210,16 +226,22 @@ def coverage_capacity(u, sizes):
     occupied_fraction = Log(ln(lo).lo, ln(hi).hi) - ln(SCALE)
     price = occupied_fraction.times(u)
     denom = u * SCALE
-    loss = 0
-    for k in sizes:
+    # The largest set is extracted last. Only the sum of log atoms
+    # depends on its position, so one distinguished index suffices.
+    last = max(range(len(sizes)), key=sizes.__getitem__)
+    for i, k in enumerate(sizes):
         x = d * k
         price = (
             price
             + (ln(denom) - ln(x)).times(k)
             + (ln(denom) - ln(denom - x)).times(u - k)
         )
-        loss += ceildiv(ln(18 * (min(k, u - k) + 1)).hi, 2)
+        r = min(k, n - u) if i == last else k
+        price += _binomial_atom(r, u - k)
     # All components of the gradient have the same sign. Its
     # 1-norm is n*abs(d/mass-1), with mass in [lo,hi].
     slope = max(ceildiv(abs(d - v) * n * SCALE, v) for v in (lo, hi))
-    return Log(max(0, price.lo - loss - slope * (denom * u).bit_length()), price.hi)
+    # The two-set lower endpoint is exact. Otherwise the conditional
+    # atom ratios telescope to at most (u / largest_size)^2.
+    gap = ZERO if len(sizes) == 2 else (ln(u) - ln(sizes[last])).times(2)
+    return Log(max(0, price.lo - slope * (denom * u).bit_length()), price.hi + gap.hi)
