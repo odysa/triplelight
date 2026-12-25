@@ -61,3 +61,8 @@ predicates. This study measures no query speedup, admission or memory
 by itself. Use the counts as inputs to explicit cost models, label the
 dependence on historical observations, and confirm with independent
 physical construction before making claims about memory or speed.
+
+For a space reference, the [conditional counting study](occupancy.md)
+bounds the number of labelled graphs compatible with the profile.
+It separates the cost of assigning labels to predicates from that
+of placing edges once those label sets are known.
