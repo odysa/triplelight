@@ -121,8 +121,8 @@ $(b-1)(2ab+4a+5n-8)/(4a^2b)$ when $b\ge2$. With $a\ge b$
 and the cap at $A$, the resulting error in the natural log is
 strictly below one nat **per predicate** at every population
 and density. At exact scalar means the two coefficient
-uncertainties below add at most $\ln 18$. Thus the analytic gap of
-this evaluation is below $1+\ln 18<3.891$ nats for each local
+uncertainties below add at most $\ln 9$. Thus the analytic gap of
+this evaluation is below $1+\ln 9<3.198$ nats for each local
 incidence matrix. The code adds numerical error separately, including
 factorial approximation, the finite slot correction, outward
 rounding and any displacement of the trial tilt. The same marking
@@ -235,9 +235,11 @@ bounds either adjacent coefficient ratio by $M$. The odds of the
 chosen grid tilt lie between $1/K$ and $K$. The interpolation
 slope is thus at most $\ln(MK)$ in magnitude.
 
-At an exact mean this improves the uncertainty on one log
-coefficient to at most $\tfrac12\ln 18$ nats, independently of
-the number of edges. For outward evaluation of $V$, use the
+The [tail argument](scalar.md) also gives
+$-\ln\Pr[X=n]\ge(\ln(1+2V)-\ln(1+2|\mu-n|))/2$.
+Use the larger of the two lower bounds and zero. At an exact
+mean this limits uncertainty on one log coefficient to
+$\tfrac12\ln 9$ nats, independently of the number of edges. For outward evaluation of $V$, use the
 required-row variance formula on the endpoints of the interval
 for $D$, capped above by $bp$. The formula decreases in $m$
 for $m\ge\max(1,bp)$, and $m$ decreases in $D$.
@@ -251,10 +253,9 @@ Use the [correctly rounded Decimal logarithm](https://docs.python.org/3.11/libra
 on positive integer arguments below $10^{1000}$ at 100 significant
 digits. After multiplying by $K$, the rounding error is less than
 one tick. Guard integer truncation on both sides. For $\ln(n!)$
-above 256, apply composite trapezoids to $\ln x$ starting from
-the exact factorial at 256. The summed trapezoid error lies in
-$[-1/(12\cdot255),0]$ by the second derivative bound on each
-unit interval. Only the final intervals are converted to integer
+above 256, bound the [change in the factorial remainder](telescoping.md#optional-tighter-factorial-enclosure)
+from the exact factorial at 256. This costs less than
+$1/(1260\cdot256^5)$ nats per factorial before rounding. Only the final intervals are converted to integer
 bit bounds. For the stated size range the number of fixed-precision
 operations per predicate is bounded, including small cases by
 inclusion-exclusion. The report uses memory linear in the predicate
@@ -334,8 +335,29 @@ Bisection uses integer multiples of $1/K$ and outward product
 bounds. All optimum and trial odds are in $[1/(UK),U]$ since
 $K>n$. Subtract the gradient norm bound times the bit length
 of $KU^2$ as a guard on optimization error. This is the
-support analogue of the scalar tangent check. Intersect both
-support brackets, without adding their losses.
+support analogue of the scalar tangent check.
+
+### Tightening the support estimate
+
+A [binomial comparison](atoms.md#lower-bound) gives a stronger
+lower endpoint. Let $p$ be the number of predicates. Place one
+largest size $k$ last and let $s_i=U-k_i$, $r_i=k_i$ except
+$r_p=\min(k,n-U)$. Let $B(r,s)$ be the probability of $r$
+successes out of $r+s$ independent trials of probability
+$r/(r+s)$. The [conditional probability ratios](telescoping.md)
+cancel between successive extractions. With
+$J=L+\sum_i\ln B(r_i,s_i)$ this yields
+
+$$
+ J\le\ln C(U,\mathbf k)\le J+2\ln(U/k).
+$$
+
+For two sets $J$ is exact. In general $U/k<p$, so the support
+uncertainty for a whole role with 8,604 predicates is less than
+27 bits before rounding. This bound applies to the support
+count alone. The incidence matrices have their own bounds.
+The evaluator uses this bracket with the capacity displacement
+and rounding guards, intersected with the separate coverage estimates.
 
 [Mitwalli](https://dml.cz/bitstream/handle/10338.dmlcz/132830/MathSlov_52-2002-2_10.pdf)
 studies the intersection of random subsets of specified sizes.
@@ -365,7 +387,8 @@ The looser comparator chooses edges independently from the full
 grid at the same per-predicate edge counts and allows unused labels.
 
 ```sh
-python3 -W error -B -m unittest test_population test_occupancy test_marked
+python3 -W error -B -m unittest test_population test_occupancy test_marked \
+    test_atoms test_scalar test_telescoping
 python3 -B occupancy.py "$root"
 ```
 

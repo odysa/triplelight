@@ -139,7 +139,30 @@ class Counts(unittest.TestCase):
             (10**9, [2 * 10**8] * 15),
         ]:
             cert = ln.coverage_capacity(u, sizes)
-            self.assertLess(cert.hi - cert.lo, 14 * ln.SCALE * len(sizes))
+            max_gap = 2 * (ln.ln(u) - ln.ln(max(sizes))).hi
+            self.assertLess(cert.hi - cert.lo, max_gap + ln.SCALE // 10**8)
+
+    def test_two_set_atom_identity_and_ambiguous_last_set(self):
+        for u, a, b in [(7, 6, 4), (2017, 1968, 51), (4096, 2345, 2345)]:
+            exact = math.comb(u, a) * math.comb(a, a + b - u)
+            bounds = ln.coverage_capacity(u, [a, b])
+            self.includes(bounds, exact)
+            self.assertLess(bounds.hi - bounds.lo, ln.SCALE // 10**12)
+            self.assertEqual(bounds, ln.coverage_capacity(u, [b, a]))
+        sets = [77, 38, 77, 11, 4]
+        for target in (90, 180, 206):
+            bounds = ln.coverage_capacity(target, sets)
+            for shuffled in (sets[::-1], sorted(sets)):
+                self.assertEqual(
+                    bounds.bits(), ln.coverage_capacity(target, shuffled).bits()
+                )
+
+    def test_telescope_with_one_near_partition(self):
+        # Many predicates, one duplicated role assignment.
+        p = 8604
+        cert = ln.coverage_capacity(p - 1, [1] * p)
+        self.includes(cert, math.factorial(p - 1) * math.comb(p, 2))
+        self.assertLess(cert.hi - cert.lo, 27 * ln.ln(2).lo)
 
     def test_wide_and_invalid_shapes(self):
         for n, a, b in [
@@ -151,7 +174,7 @@ class Counts(unittest.TestCase):
         ]:
             bound = model.incidence(a, b, n)
             self.assertEqual(bound, model.incidence(b, a, n))
-            self.assertLess(bound.hi - bound.lo, ln.SCALE * 4)
+            self.assertLess(bound.hi - bound.lo, ln.SCALE * 33 // 10)
         for shape in [
             [],
             [(0, 0, 0)],

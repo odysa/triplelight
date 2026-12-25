@@ -58,6 +58,7 @@ jobs:
           cd bench/vldb/unified/population
           bash -n census.sh
           python3 -W error -B -m unittest test_population test_occupancy test_marked
+          python3 -W error -B -m unittest test_atoms test_scalar test_telescoping
       - name: Check the production controls and attached SPARQL snapshot
         working-directory: bench/vldb/unified
         run: |
