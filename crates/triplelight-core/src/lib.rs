@@ -3,6 +3,7 @@
 pub use triplelight_rdf::langtag;
 pub mod error;
 pub mod model;
+pub mod value_id;
 pub mod ntriples;
 pub mod rdf;
 pub mod turtle;

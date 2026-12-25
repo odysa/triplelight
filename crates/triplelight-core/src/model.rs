@@ -11,6 +11,14 @@ pub mod id_tag {
     pub const LITERAL: u64 = 3;
     /// An RDF 1.2 triple term in a stored dictionary.
     pub const TRIPLE_TERM: u64 = 4;
+    /// Canonical boolean, integer, decimal, double, date and dateTime values.
+    /// See [`crate::value_id`] for domains and payload ordering.
+    pub const INLINE_BOOL: u64 = 5;
+    pub const INLINE_INT: u64 = 6;
+    pub const INLINE_DEC: u64 = 7;
+    pub const INLINE_DBL: u64 = 8;
+    pub const INLINE_DATE: u64 = 9;
+    pub const INLINE_DATETIME: u64 = 0xa;
     /// A term first seen in a write-ahead-log delta; it can be of any kind.
     pub const DELTA: u64 = 0xd;
     /// A term computed during one query (the executor's scratch table); it can be of any kind.
@@ -18,8 +26,10 @@ pub mod id_tag {
     /// A short string literal encoded in the ID itself (in-memory store).
     pub const INLINE: u64 = 0xf;
     /// Every tag in use, with its name.
-    pub const ALL: [(u64, &str); 7] = [(IRI, "iri"), (BLANK_NODE, "blank node"), (LITERAL, "literal"),
-        (TRIPLE_TERM, "triple term"), (DELTA, "delta"), (SCRATCH, "scratch"), (INLINE, "inline")];
+    pub const ALL: [(u64, &str); 13] = [(IRI, "iri"), (BLANK_NODE, "blank node"), (LITERAL, "literal"),
+        (TRIPLE_TERM, "triple term"), (INLINE_BOOL, "boolean"), (INLINE_INT, "integer"),
+        (INLINE_DEC, "decimal"), (INLINE_DBL, "double"), (INLINE_DATE, "date"),
+        (INLINE_DATETIME, "dateTime"), (DELTA, "delta"), (SCRATCH, "scratch"), (INLINE, "inline")];
     /// The tag of `id`.
     pub const fn of(id: super::TermId) -> u64 { id.0 >> 60 }
 
