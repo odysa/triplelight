@@ -53,6 +53,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Rust toolchain
         run: rustup show active-toolchain || rustup toolchain install
+      - name: Reconcile 14 full graph phases and retain cold and warm refusals
+        run: |
+          python3 -W error -B -m unittest bench.vldb.unified.flow_audit.test_analysis
+          python3 -W error -B -m bench.vldb.unified.flow_audit | cmp - bench/results/unified-flow-01/analysis.json
       - name: Check streaming predicate populations against exhaustive small graphs
         run: |
           cd bench/vldb/unified/population

@@ -1,5 +1,8 @@
 # Full-relation migration and native probe registration
 
+The [measured results and replay](analysis.md) cover the two migrations,
+720 executed probes and two refused warm batches.
+
 The [registered order](protocol.json) fixes 14 launches on the same Linux
 boot as [the projection](../unified-scale-01/protocol.json). Use the exact
 1,253,567,798-row immutable four-index snapshot. Retain every attempt,
