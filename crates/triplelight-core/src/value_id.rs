@@ -93,10 +93,10 @@ pub fn inline_range_bounds(lower: Bound<TermId>, upper: Bound<TermId>) -> Option
     };
     let tag = id_tag::of(anchor);
     for endpoint in [lower, upper] {
-        if let Included(id) | Excluded(id) = endpoint {
-            if id_tag::of(id) != tag || !valid(id) {
-                return None;
-            }
+        if let Included(id) | Excluded(id) = endpoint
+            && (id_tag::of(id) != tag || !valid(id))
+        {
+            return None;
         }
     }
     let start = match lower {
