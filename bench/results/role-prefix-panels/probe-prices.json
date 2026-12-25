@@ -1,0 +1,1796 @@
+{
+  "extras": {
+    "largest_break_even": "0",
+    "minimum_comparisons": 6156084,
+    "minimum_without_table": 6156084,
+    "n": 960,
+    "pairs": {
+      "aligned-dense": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-aligned": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-dense": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-safe": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "dynamic-aligned": {
+        "best": 0,
+        "equal": 690,
+        "less": 0,
+        "more": 270,
+        "net": 3557436,
+        "worst": 32640
+      },
+      "dynamic-clipped": {
+        "best": 0,
+        "equal": 690,
+        "less": 0,
+        "more": 270,
+        "net": 3557436,
+        "worst": 32640
+      },
+      "dynamic-dense": {
+        "best": 0,
+        "equal": 690,
+        "less": 0,
+        "more": 270,
+        "net": 3557436,
+        "worst": 32640
+      },
+      "dynamic-finger": {
+        "best": 0,
+        "equal": 690,
+        "less": 0,
+        "more": 270,
+        "net": 3557436,
+        "worst": 32640
+      },
+      "dynamic-safe": {
+        "best": 0,
+        "equal": 690,
+        "less": 0,
+        "more": 270,
+        "net": 3557436,
+        "worst": 32640
+      },
+      "finger-aligned": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-clipped": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-dense": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-safe": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "safe-aligned": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "safe-dense": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      }
+    },
+    "searches": {
+      "aligned": 6156084,
+      "clipped": 6156084,
+      "dense": 6156084,
+      "dynamic": 9713520,
+      "finger": 6156084,
+      "safe": 6156084
+    },
+    "table_free_optimal": 960,
+    "ties_at_largest": 960
+  },
+  "extras/Forward": {
+    "largest_break_even": "0",
+    "minimum_comparisons": 3277978,
+    "minimum_without_table": 3277978,
+    "n": 240,
+    "pairs": {
+      "aligned-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-aligned": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-safe": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "dynamic-aligned": {
+        "best": 0,
+        "equal": 206,
+        "less": 0,
+        "more": 34,
+        "net": 3092,
+        "worst": 128
+      },
+      "dynamic-clipped": {
+        "best": 0,
+        "equal": 206,
+        "less": 0,
+        "more": 34,
+        "net": 3092,
+        "worst": 128
+      },
+      "dynamic-dense": {
+        "best": 0,
+        "equal": 206,
+        "less": 0,
+        "more": 34,
+        "net": 3092,
+        "worst": 128
+      },
+      "dynamic-finger": {
+        "best": 0,
+        "equal": 206,
+        "less": 0,
+        "more": 34,
+        "net": 3092,
+        "worst": 128
+      },
+      "dynamic-safe": {
+        "best": 0,
+        "equal": 206,
+        "less": 0,
+        "more": 34,
+        "net": 3092,
+        "worst": 128
+      },
+      "finger-aligned": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-clipped": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-safe": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "safe-aligned": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "safe-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      }
+    },
+    "searches": {
+      "aligned": 3277978,
+      "clipped": 3277978,
+      "dense": 3277978,
+      "dynamic": 3281070,
+      "finger": 3277978,
+      "safe": 3277978
+    },
+    "table_free_optimal": 240,
+    "ties_at_largest": 240
+  },
+  "extras/Meeting": {
+    "largest_break_even": "0",
+    "minimum_comparisons": 1221885,
+    "minimum_without_table": 1221885,
+    "n": 240,
+    "pairs": {
+      "aligned-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-aligned": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-safe": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "dynamic-aligned": {
+        "best": 0,
+        "equal": 158,
+        "less": 0,
+        "more": 82,
+        "net": 1185812,
+        "worst": 32640
+      },
+      "dynamic-clipped": {
+        "best": 0,
+        "equal": 158,
+        "less": 0,
+        "more": 82,
+        "net": 1185812,
+        "worst": 32640
+      },
+      "dynamic-dense": {
+        "best": 0,
+        "equal": 158,
+        "less": 0,
+        "more": 82,
+        "net": 1185812,
+        "worst": 32640
+      },
+      "dynamic-finger": {
+        "best": 0,
+        "equal": 158,
+        "less": 0,
+        "more": 82,
+        "net": 1185812,
+        "worst": 32640
+      },
+      "dynamic-safe": {
+        "best": 0,
+        "equal": 158,
+        "less": 0,
+        "more": 82,
+        "net": 1185812,
+        "worst": 32640
+      },
+      "finger-aligned": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-clipped": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-safe": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "safe-aligned": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "safe-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      }
+    },
+    "searches": {
+      "aligned": 1221885,
+      "clipped": 1221885,
+      "dense": 1221885,
+      "dynamic": 2407697,
+      "finger": 1221885,
+      "safe": 1221885
+    },
+    "table_free_optimal": 240,
+    "ties_at_largest": 240
+  },
+  "extras/Paired": {
+    "largest_break_even": "0",
+    "minimum_comparisons": 1626361,
+    "minimum_without_table": 1626361,
+    "n": 240,
+    "pairs": {
+      "aligned-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-aligned": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-safe": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "dynamic-aligned": {
+        "best": 0,
+        "equal": 158,
+        "less": 0,
+        "more": 82,
+        "net": 1185812,
+        "worst": 32640
+      },
+      "dynamic-clipped": {
+        "best": 0,
+        "equal": 158,
+        "less": 0,
+        "more": 82,
+        "net": 1185812,
+        "worst": 32640
+      },
+      "dynamic-dense": {
+        "best": 0,
+        "equal": 158,
+        "less": 0,
+        "more": 82,
+        "net": 1185812,
+        "worst": 32640
+      },
+      "dynamic-finger": {
+        "best": 0,
+        "equal": 158,
+        "less": 0,
+        "more": 82,
+        "net": 1185812,
+        "worst": 32640
+      },
+      "dynamic-safe": {
+        "best": 0,
+        "equal": 158,
+        "less": 0,
+        "more": 82,
+        "net": 1185812,
+        "worst": 32640
+      },
+      "finger-aligned": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-clipped": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-safe": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "safe-aligned": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "safe-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      }
+    },
+    "searches": {
+      "aligned": 1626361,
+      "clipped": 1626361,
+      "dense": 1626361,
+      "dynamic": 2812173,
+      "finger": 1626361,
+      "safe": 1626361
+    },
+    "table_free_optimal": 240,
+    "ties_at_largest": 240
+  },
+  "extras/Reverse": {
+    "largest_break_even": "0",
+    "minimum_comparisons": 29860,
+    "minimum_without_table": 29860,
+    "n": 240,
+    "pairs": {
+      "aligned-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-aligned": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-safe": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "dynamic-aligned": {
+        "best": 0,
+        "equal": 168,
+        "less": 0,
+        "more": 72,
+        "net": 1182720,
+        "worst": 32640
+      },
+      "dynamic-clipped": {
+        "best": 0,
+        "equal": 168,
+        "less": 0,
+        "more": 72,
+        "net": 1182720,
+        "worst": 32640
+      },
+      "dynamic-dense": {
+        "best": 0,
+        "equal": 168,
+        "less": 0,
+        "more": 72,
+        "net": 1182720,
+        "worst": 32640
+      },
+      "dynamic-finger": {
+        "best": 0,
+        "equal": 168,
+        "less": 0,
+        "more": 72,
+        "net": 1182720,
+        "worst": 32640
+      },
+      "dynamic-safe": {
+        "best": 0,
+        "equal": 168,
+        "less": 0,
+        "more": 72,
+        "net": 1182720,
+        "worst": 32640
+      },
+      "finger-aligned": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-clipped": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-safe": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "safe-aligned": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "safe-dense": {
+        "best": 0,
+        "equal": 240,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      }
+    },
+    "searches": {
+      "aligned": 29860,
+      "clipped": 29860,
+      "dense": 29860,
+      "dynamic": 1212580,
+      "finger": 29860,
+      "safe": 29860
+    },
+    "table_free_optimal": 240,
+    "ties_at_largest": 240
+  },
+  "extras/remainder": {
+    "largest_break_even": "0",
+    "minimum_comparisons": 6156084,
+    "minimum_without_table": 6156084,
+    "n": 960,
+    "pairs": {
+      "aligned-dense": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-aligned": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-dense": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-safe": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "dynamic-aligned": {
+        "best": 0,
+        "equal": 690,
+        "less": 0,
+        "more": 270,
+        "net": 3557436,
+        "worst": 32640
+      },
+      "dynamic-clipped": {
+        "best": 0,
+        "equal": 690,
+        "less": 0,
+        "more": 270,
+        "net": 3557436,
+        "worst": 32640
+      },
+      "dynamic-dense": {
+        "best": 0,
+        "equal": 690,
+        "less": 0,
+        "more": 270,
+        "net": 3557436,
+        "worst": 32640
+      },
+      "dynamic-finger": {
+        "best": 0,
+        "equal": 690,
+        "less": 0,
+        "more": 270,
+        "net": 3557436,
+        "worst": 32640
+      },
+      "dynamic-safe": {
+        "best": 0,
+        "equal": 690,
+        "less": 0,
+        "more": 270,
+        "net": 3557436,
+        "worst": 32640
+      },
+      "finger-aligned": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-clipped": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-dense": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "finger-safe": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "safe-aligned": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "safe-dense": {
+        "best": 0,
+        "equal": 960,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      }
+    },
+    "searches": {
+      "aligned": 6156084,
+      "clipped": 6156084,
+      "dense": 6156084,
+      "dynamic": 9713520,
+      "finger": 6156084,
+      "safe": 6156084
+    },
+    "table_free_optimal": 960,
+    "ties_at_largest": 960
+  },
+  "panels": {
+    "largest_break_even": "9/439",
+    "minimum_comparisons": 726375222,
+    "minimum_without_table": 726393098,
+    "n": 1248,
+    "pairs": {
+      "aligned-dense": {
+        "best": 0,
+        "equal": 1248,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-aligned": {
+        "best": -1761922,
+        "equal": 116,
+        "less": 806,
+        "more": 326,
+        "net": -50444082,
+        "worst": 920
+      },
+      "clipped-dense": {
+        "best": -1761922,
+        "equal": 116,
+        "less": 806,
+        "more": 326,
+        "net": -50444082,
+        "worst": 920
+      },
+      "clipped-safe": {
+        "best": -3502275,
+        "equal": 104,
+        "less": 720,
+        "more": 424,
+        "net": -95202652,
+        "worst": 2014
+      },
+      "dynamic-aligned": {
+        "best": 0,
+        "equal": 104,
+        "less": 0,
+        "more": 1144,
+        "net": 1955495392,
+        "worst": 63943844
+      },
+      "dynamic-clipped": {
+        "best": 0,
+        "equal": 104,
+        "less": 0,
+        "more": 1144,
+        "net": 2005939474,
+        "worst": 65705766
+      },
+      "dynamic-dense": {
+        "best": 0,
+        "equal": 104,
+        "less": 0,
+        "more": 1144,
+        "net": 1955495392,
+        "worst": 63943844
+      },
+      "dynamic-finger": {
+        "best": 0,
+        "equal": 104,
+        "less": 0,
+        "more": 1144,
+        "net": 2000108466,
+        "worst": 65676914
+      },
+      "dynamic-safe": {
+        "best": 0,
+        "equal": 104,
+        "less": 0,
+        "more": 1144,
+        "net": 1910736822,
+        "worst": 62203491
+      },
+      "finger-aligned": {
+        "best": -1733070,
+        "equal": 196,
+        "less": 684,
+        "more": 368,
+        "net": -44613074,
+        "worst": 20506
+      },
+      "finger-clipped": {
+        "best": -1045,
+        "equal": 160,
+        "less": 252,
+        "more": 836,
+        "net": 5831008,
+        "worst": 83585
+      },
+      "finger-dense": {
+        "best": -1733070,
+        "equal": 196,
+        "less": 684,
+        "more": 368,
+        "net": -44613074,
+        "worst": 20506
+      },
+      "finger-safe": {
+        "best": -3473423,
+        "equal": 124,
+        "less": 730,
+        "more": 394,
+        "net": -89371644,
+        "worst": 969
+      },
+      "safe-aligned": {
+        "best": -1094,
+        "equal": 112,
+        "less": 396,
+        "more": 740,
+        "net": 44758570,
+        "worst": 1740353
+      },
+      "safe-dense": {
+        "best": -1094,
+        "equal": 112,
+        "less": 396,
+        "more": 740,
+        "net": 44758570,
+        "worst": 1740353
+      }
+    },
+    "searches": {
+      "aligned": 776867810,
+      "clipped": 726423728,
+      "dense": 776867810,
+      "dynamic": 2732363202,
+      "finger": 732254736,
+      "safe": 821626380
+    },
+    "table_free_optimal": 928,
+    "ties_at_largest": 20
+  },
+  "panels/Forward": {
+    "largest_break_even": "2/125",
+    "minimum_comparisons": 63833026,
+    "minimum_without_table": 63843892,
+    "n": 312,
+    "pairs": {
+      "aligned-dense": {
+        "best": 0,
+        "equal": 312,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-aligned": {
+        "best": -17406,
+        "equal": 44,
+        "less": 76,
+        "more": 192,
+        "net": -405956,
+        "worst": 920
+      },
+      "clipped-dense": {
+        "best": -17406,
+        "equal": 44,
+        "less": 76,
+        "more": 192,
+        "net": -405956,
+        "worst": 920
+      },
+      "clipped-safe": {
+        "best": -67433,
+        "equal": 40,
+        "less": 36,
+        "more": 236,
+        "net": -1589566,
+        "worst": 2014
+      },
+      "dynamic-aligned": {
+        "best": 0,
+        "equal": 40,
+        "less": 0,
+        "more": 272,
+        "net": 167327778,
+        "worst": 6714748
+      },
+      "dynamic-clipped": {
+        "best": 0,
+        "equal": 40,
+        "less": 0,
+        "more": 272,
+        "net": 167733734,
+        "worst": 6732154
+      },
+      "dynamic-dense": {
+        "best": 0,
+        "equal": 40,
+        "less": 0,
+        "more": 272,
+        "net": 167327778,
+        "worst": 6714748
+      },
+      "dynamic-finger": {
+        "best": 0,
+        "equal": 40,
+        "less": 0,
+        "more": 272,
+        "net": 166849288,
+        "worst": 6694265
+      },
+      "dynamic-safe": {
+        "best": 0,
+        "equal": 40,
+        "less": 0,
+        "more": 272,
+        "net": 166144168,
+        "worst": 6664721
+      },
+      "finger-aligned": {
+        "best": -725,
+        "equal": 88,
+        "less": 96,
+        "more": 128,
+        "net": 478490,
+        "worst": 20506
+      },
+      "finger-clipped": {
+        "best": -1045,
+        "equal": 40,
+        "less": 140,
+        "more": 132,
+        "net": 884446,
+        "worst": 37889
+      },
+      "finger-dense": {
+        "best": -725,
+        "equal": 88,
+        "less": 96,
+        "more": 128,
+        "net": 478490,
+        "worst": 20506
+      },
+      "finger-safe": {
+        "best": -29544,
+        "equal": 44,
+        "less": 82,
+        "more": 186,
+        "net": -705120,
+        "worst": 969
+      },
+      "safe-aligned": {
+        "best": -1094,
+        "equal": 40,
+        "less": 236,
+        "more": 36,
+        "net": 1183610,
+        "worst": 50027
+      },
+      "safe-dense": {
+        "best": -1094,
+        "equal": 40,
+        "less": 236,
+        "more": 36,
+        "net": 1183610,
+        "worst": 50027
+      }
+    },
+    "searches": {
+      "aligned": 64275528,
+      "clipped": 63869572,
+      "dense": 64275528,
+      "dynamic": 231603306,
+      "finger": 64754018,
+      "safe": 65459138
+    },
+    "table_free_optimal": 134,
+    "ties_at_largest": 48
+  },
+  "panels/Meeting": {
+    "largest_break_even": "1/58",
+    "minimum_comparisons": 21946126,
+    "minimum_without_table": 21946316,
+    "n": 312,
+    "pairs": {
+      "aligned-dense": {
+        "best": 0,
+        "equal": 312,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-aligned": {
+        "best": -57012,
+        "equal": 24,
+        "less": 260,
+        "more": 28,
+        "net": -1517532,
+        "worst": 6
+      },
+      "clipped-dense": {
+        "best": -57012,
+        "equal": 24,
+        "less": 260,
+        "more": 28,
+        "net": -1517532,
+        "worst": 6
+      },
+      "clipped-safe": {
+        "best": -89646,
+        "equal": 20,
+        "less": 232,
+        "more": 60,
+        "net": -2424178,
+        "worst": 10
+      },
+      "dynamic-aligned": {
+        "best": 0,
+        "equal": 20,
+        "less": 0,
+        "more": 292,
+        "net": 57216054,
+        "worst": 2246021
+      },
+      "dynamic-clipped": {
+        "best": 0,
+        "equal": 20,
+        "less": 0,
+        "more": 292,
+        "net": 58733586,
+        "worst": 2303033
+      },
+      "dynamic-dense": {
+        "best": 0,
+        "equal": 20,
+        "less": 0,
+        "more": 292,
+        "net": 57216054,
+        "worst": 2246021
+      },
+      "dynamic-finger": {
+        "best": 0,
+        "equal": 20,
+        "less": 0,
+        "more": 292,
+        "net": 57864162,
+        "worst": 2266551
+      },
+      "dynamic-safe": {
+        "best": 0,
+        "equal": 20,
+        "less": 0,
+        "more": 292,
+        "net": 56309408,
+        "worst": 2213387
+      },
+      "finger-aligned": {
+        "best": -20530,
+        "equal": 42,
+        "less": 208,
+        "more": 62,
+        "net": -648108,
+        "worst": 25
+      },
+      "finger-clipped": {
+        "best": -165,
+        "equal": 24,
+        "less": 68,
+        "more": 220,
+        "net": 869424,
+        "worst": 36482
+      },
+      "finger-dense": {
+        "best": -20530,
+        "equal": 42,
+        "less": 208,
+        "more": 62,
+        "net": -648108,
+        "worst": 25
+      },
+      "finger-safe": {
+        "best": -53164,
+        "equal": 28,
+        "less": 234,
+        "more": 50,
+        "net": -1554754,
+        "worst": 19
+      },
+      "safe-aligned": {
+        "best": -19,
+        "equal": 24,
+        "less": 70,
+        "more": 218,
+        "net": 906646,
+        "worst": 32634
+      },
+      "safe-dense": {
+        "best": -19,
+        "equal": 24,
+        "less": 70,
+        "more": 218,
+        "net": 906646,
+        "worst": 32634
+      }
+    },
+    "searches": {
+      "aligned": 23468298,
+      "clipped": 21950766,
+      "dense": 23468298,
+      "dynamic": 80684352,
+      "finger": 22820190,
+      "safe": 24374944
+    },
+    "table_free_optimal": 280,
+    "ties_at_largest": 4
+  },
+  "panels/Paired": {
+    "largest_break_even": "1/58",
+    "minimum_comparisons": 80722014,
+    "minimum_without_table": 80722172,
+    "n": 312,
+    "pairs": {
+      "aligned-dense": {
+        "best": 0,
+        "equal": 312,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-aligned": {
+        "best": -170993,
+        "equal": 24,
+        "less": 260,
+        "more": 28,
+        "net": -5419032,
+        "worst": 6
+      },
+      "clipped-dense": {
+        "best": -170993,
+        "equal": 24,
+        "less": 260,
+        "more": 28,
+        "net": -5419032,
+        "worst": 6
+      },
+      "clipped-safe": {
+        "best": -245675,
+        "equal": 20,
+        "less": 232,
+        "more": 60,
+        "net": -8008274,
+        "worst": 10
+      },
+      "dynamic-aligned": {
+        "best": 0,
+        "equal": 20,
+        "less": 0,
+        "more": 292,
+        "net": 199036166,
+        "worst": 7151924
+      },
+      "dynamic-clipped": {
+        "best": 0,
+        "equal": 20,
+        "less": 0,
+        "more": 292,
+        "net": 204455198,
+        "worst": 7322917
+      },
+      "dynamic-dense": {
+        "best": 0,
+        "equal": 20,
+        "less": 0,
+        "more": 292,
+        "net": 199036166,
+        "worst": 7151924
+      },
+      "dynamic-finger": {
+        "best": 0,
+        "equal": 20,
+        "less": 0,
+        "more": 292,
+        "net": 202444312,
+        "worst": 7239332
+      },
+      "dynamic-safe": {
+        "best": 0,
+        "equal": 20,
+        "less": 0,
+        "more": 292,
+        "net": 196446924,
+        "worst": 7077242
+      },
+      "finger-aligned": {
+        "best": -87408,
+        "equal": 42,
+        "less": 208,
+        "more": 62,
+        "net": -3408146,
+        "worst": 25
+      },
+      "finger-clipped": {
+        "best": -15,
+        "equal": 24,
+        "less": 44,
+        "more": 244,
+        "net": 2010886,
+        "worst": 83585
+      },
+      "finger-dense": {
+        "best": -87408,
+        "equal": 42,
+        "less": 208,
+        "more": 62,
+        "net": -3408146,
+        "worst": 25
+      },
+      "finger-safe": {
+        "best": -162090,
+        "equal": 28,
+        "less": 234,
+        "more": 50,
+        "net": -5997388,
+        "worst": 19
+      },
+      "safe-aligned": {
+        "best": -19,
+        "equal": 24,
+        "less": 70,
+        "more": 218,
+        "net": 2589242,
+        "worst": 74682
+      },
+      "safe-dense": {
+        "best": -19,
+        "equal": 24,
+        "less": 70,
+        "more": 218,
+        "net": 2589242,
+        "worst": 74682
+      }
+    },
+    "searches": {
+      "aligned": 86141704,
+      "clipped": 80722672,
+      "dense": 86141704,
+      "dynamic": 285177870,
+      "finger": 82733558,
+      "safe": 88730946
+    },
+    "table_free_optimal": 280,
+    "ties_at_largest": 4
+  },
+  "panels/Reverse": {
+    "largest_break_even": "9/439",
+    "minimum_comparisons": 559874056,
+    "minimum_without_table": 559880718,
+    "n": 312,
+    "pairs": {
+      "aligned-dense": {
+        "best": 0,
+        "equal": 312,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-aligned": {
+        "best": -1761922,
+        "equal": 24,
+        "less": 210,
+        "more": 78,
+        "net": -43101562,
+        "worst": 310
+      },
+      "clipped-dense": {
+        "best": -1761922,
+        "equal": 24,
+        "less": 210,
+        "more": 78,
+        "net": -43101562,
+        "worst": 310
+      },
+      "clipped-safe": {
+        "best": -3502275,
+        "equal": 24,
+        "less": 220,
+        "more": 68,
+        "net": -83180634,
+        "worst": 273
+      },
+      "dynamic-aligned": {
+        "best": 0,
+        "equal": 24,
+        "less": 0,
+        "more": 288,
+        "net": 1531915394,
+        "worst": 63943844
+      },
+      "dynamic-clipped": {
+        "best": 0,
+        "equal": 24,
+        "less": 0,
+        "more": 288,
+        "net": 1575016956,
+        "worst": 65705766
+      },
+      "dynamic-dense": {
+        "best": 0,
+        "equal": 24,
+        "less": 0,
+        "more": 288,
+        "net": 1531915394,
+        "worst": 63943844
+      },
+      "dynamic-finger": {
+        "best": 0,
+        "equal": 24,
+        "less": 0,
+        "more": 288,
+        "net": 1572950704,
+        "worst": 65676914
+      },
+      "dynamic-safe": {
+        "best": 0,
+        "equal": 24,
+        "less": 0,
+        "more": 288,
+        "net": 1491836322,
+        "worst": 62203491
+      },
+      "finger-aligned": {
+        "best": -1733070,
+        "equal": 24,
+        "less": 172,
+        "more": 116,
+        "net": -41035310,
+        "worst": 499
+      },
+      "finger-clipped": {
+        "best": 0,
+        "equal": 72,
+        "less": 0,
+        "more": 240,
+        "net": 2066252,
+        "worst": 55398
+      },
+      "finger-dense": {
+        "best": -1733070,
+        "equal": 24,
+        "less": 172,
+        "more": 116,
+        "net": -41035310,
+        "worst": 499
+      },
+      "finger-safe": {
+        "best": -3473423,
+        "equal": 24,
+        "less": 180,
+        "more": 108,
+        "net": -81114382,
+        "worst": 462
+      },
+      "safe-aligned": {
+        "best": -14,
+        "equal": 24,
+        "less": 20,
+        "more": 268,
+        "net": 40079072,
+        "worst": 1740353
+      },
+      "safe-dense": {
+        "best": -14,
+        "equal": 24,
+        "less": 20,
+        "more": 268,
+        "net": 40079072,
+        "worst": 1740353
+      }
+    },
+    "searches": {
+      "aligned": 602982280,
+      "clipped": 559880718,
+      "dense": 602982280,
+      "dynamic": 2134897674,
+      "finger": 561946970,
+      "safe": 643061352
+    },
+    "table_free_optimal": 234,
+    "ties_at_largest": 20
+  },
+  "panels/remainder": {
+    "largest_break_even": "9/439",
+    "minimum_comparisons": 231877176,
+    "minimum_without_table": 231885362,
+    "n": 1152,
+    "pairs": {
+      "aligned-dense": {
+        "best": 0,
+        "equal": 1152,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-aligned": {
+        "best": -170993,
+        "equal": 116,
+        "less": 734,
+        "more": 302,
+        "net": -9868908,
+        "worst": 310
+      },
+      "clipped-dense": {
+        "best": -170993,
+        "equal": 116,
+        "less": 734,
+        "more": 302,
+        "net": -9868908,
+        "worst": 310
+      },
+      "clipped-safe": {
+        "best": -245675,
+        "equal": 104,
+        "less": 648,
+        "more": 400,
+        "net": -15372908,
+        "worst": 273
+      },
+      "dynamic-aligned": {
+        "best": 0,
+        "equal": 104,
+        "less": 0,
+        "more": 1048,
+        "net": 520765624,
+        "worst": 7151924
+      },
+      "dynamic-clipped": {
+        "best": 0,
+        "equal": 104,
+        "less": 0,
+        "more": 1048,
+        "net": 530634532,
+        "worst": 7322917
+      },
+      "dynamic-dense": {
+        "best": 0,
+        "equal": 104,
+        "less": 0,
+        "more": 1048,
+        "net": 520765624,
+        "worst": 7151924
+      },
+      "dynamic-finger": {
+        "best": 0,
+        "equal": 104,
+        "less": 0,
+        "more": 1048,
+        "net": 525470258,
+        "worst": 7239332
+      },
+      "dynamic-safe": {
+        "best": 0,
+        "equal": 104,
+        "less": 0,
+        "more": 1048,
+        "net": 515261624,
+        "worst": 7077242
+      },
+      "finger-aligned": {
+        "best": -107965,
+        "equal": 196,
+        "less": 588,
+        "more": 368,
+        "net": -4704634,
+        "worst": 20506
+      },
+      "finger-clipped": {
+        "best": -15,
+        "equal": 160,
+        "less": 204,
+        "more": 788,
+        "net": 5164274,
+        "worst": 83585
+      },
+      "finger-dense": {
+        "best": -107965,
+        "equal": 196,
+        "less": 588,
+        "more": 368,
+        "net": -4704634,
+        "worst": 20506
+      },
+      "finger-safe": {
+        "best": -177983,
+        "equal": 124,
+        "less": 644,
+        "more": 384,
+        "net": -10208634,
+        "worst": 462
+      },
+      "safe-aligned": {
+        "best": -29,
+        "equal": 112,
+        "less": 372,
+        "more": 668,
+        "net": 5504000,
+        "worst": 74682
+      },
+      "safe-dense": {
+        "best": -29,
+        "equal": 112,
+        "less": 372,
+        "more": 668,
+        "net": 5504000,
+        "worst": 74682
+      }
+    },
+    "searches": {
+      "aligned": 241755870,
+      "clipped": 231886962,
+      "dense": 241755870,
+      "dynamic": 762521494,
+      "finger": 237051236,
+      "safe": 247259870
+    },
+    "table_free_optimal": 842,
+    "ties_at_largest": 20
+  },
+  "panels/skew": {
+    "largest_break_even": "969/569894",
+    "minimum_comparisons": 494498046,
+    "minimum_without_table": 494507736,
+    "n": 96,
+    "pairs": {
+      "aligned-dense": {
+        "best": 0,
+        "equal": 96,
+        "less": 0,
+        "more": 0,
+        "net": 0,
+        "worst": 0
+      },
+      "clipped-aligned": {
+        "best": -1761922,
+        "equal": 0,
+        "less": 72,
+        "more": 24,
+        "net": -40575174,
+        "worst": 920
+      },
+      "clipped-dense": {
+        "best": -1761922,
+        "equal": 0,
+        "less": 72,
+        "more": 24,
+        "net": -40575174,
+        "worst": 920
+      },
+      "clipped-safe": {
+        "best": -3502275,
+        "equal": 0,
+        "less": 72,
+        "more": 24,
+        "net": -79829744,
+        "worst": 2014
+      },
+      "dynamic-aligned": {
+        "best": 129371,
+        "equal": 0,
+        "less": 0,
+        "more": 96,
+        "net": 1434729768,
+        "worst": 63943844
+      },
+      "dynamic-clipped": {
+        "best": 135419,
+        "equal": 0,
+        "less": 0,
+        "more": 96,
+        "net": 1475304942,
+        "worst": 65705766
+      },
+      "dynamic-dense": {
+        "best": 129371,
+        "equal": 0,
+        "less": 0,
+        "more": 96,
+        "net": 1434729768,
+        "worst": 63943844
+      },
+      "dynamic-finger": {
+        "best": 135583,
+        "equal": 0,
+        "less": 0,
+        "more": 96,
+        "net": 1474638208,
+        "worst": 65676914
+      },
+      "dynamic-safe": {
+        "best": 124300,
+        "equal": 0,
+        "less": 0,
+        "more": 96,
+        "net": 1395475198,
+        "worst": 62203491
+      },
+      "finger-aligned": {
+        "best": -1733070,
+        "equal": 0,
+        "less": 96,
+        "more": 0,
+        "net": -39908440,
+        "worst": -125
+      },
+      "finger-clipped": {
+        "best": -1045,
+        "equal": 0,
+        "less": 48,
+        "more": 48,
+        "net": 666734,
+        "worst": 28852
+      },
+      "finger-dense": {
+        "best": -1733070,
+        "equal": 0,
+        "less": 96,
+        "more": 0,
+        "net": -39908440,
+        "worst": -125
+      },
+      "finger-safe": {
+        "best": -3473423,
+        "equal": 0,
+        "less": 86,
+        "more": 10,
+        "net": -79163010,
+        "worst": 969
+      },
+      "safe-aligned": {
+        "best": -1094,
+        "equal": 0,
+        "less": 24,
+        "more": 72,
+        "net": 39254570,
+        "worst": 1740353
+      },
+      "safe-dense": {
+        "best": -1094,
+        "equal": 0,
+        "less": 24,
+        "more": 72,
+        "net": 39254570,
+        "worst": 1740353
+      }
+    },
+    "searches": {
+      "aligned": 535111940,
+      "clipped": 494536766,
+      "dense": 535111940,
+      "dynamic": 1969841708,
+      "finger": 495203500,
+      "safe": 574366510
+    },
+    "table_free_optimal": 86,
+    "ties_at_largest": 10
+  }
+}

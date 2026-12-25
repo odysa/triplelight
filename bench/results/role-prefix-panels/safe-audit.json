@@ -1,0 +1,441 @@
+{
+  "attempts": 2208,
+  "books": {
+    "safe": {
+      "bytes": 88977,
+      "sha256": "5a7cf50cb361290d63cc6212bb320a7457e679a79cba5adf7a9ba12736b05f27"
+    }
+  },
+  "complete": true,
+  "control": "3ad7a3c4e2afe9f5f319abc4fc7a40206a80608a",
+  "forecast": "04484e9196661df9bc458ef41b3a28651fa10e23",
+  "groups": {
+    "extras": {
+      "safe": {
+        "calls": 8505894,
+        "comparisons": 6146778,
+        "distinct_bytes": 897,
+        "dynamic": 9713520,
+        "dynamic_equal": 690,
+        "dynamic_less": 270,
+        "finger": 6156084,
+        "finger_equal": 960,
+        "logical_bytes": 42521000,
+        "n": 960,
+        "node": 6079772,
+        "probe_changes": 0,
+        "probes": 9306,
+        "root": 6061070,
+        "roots": 6061070,
+        "search": 6156084,
+        "setup": 125568,
+        "wide": 16
+      }
+    },
+    "extras/Forward": {
+      "safe": {
+        "calls": 3280980,
+        "comparisons": 3277948,
+        "distinct_bytes": 897,
+        "dynamic": 3281070,
+        "dynamic_equal": 206,
+        "dynamic_less": 34,
+        "finger": 3277978,
+        "finger_equal": 240,
+        "logical_bytes": 22865612,
+        "n": 240,
+        "node": 3266536,
+        "probe_changes": 0,
+        "probes": 30,
+        "root": 3266466,
+        "roots": 3266466,
+        "search": 3277978,
+        "setup": 31392,
+        "wide": 4
+      }
+    },
+    "extras/Meeting": {
+      "safe": {
+        "calls": 2005155,
+        "comparisons": 1218783,
+        "distinct_bytes": 36,
+        "dynamic": 2407697,
+        "dynamic_equal": 158,
+        "dynamic_less": 82,
+        "finger": 1221885,
+        "finger_equal": 240,
+        "logical_bytes": 8408966,
+        "n": 240,
+        "node": 1203062,
+        "probe_changes": 0,
+        "probes": 3102,
+        "root": 1196828,
+        "roots": 1196828,
+        "search": 1221885,
+        "setup": 31392,
+        "wide": 4
+      }
+    },
+    "extras/Paired": {
+      "safe": {
+        "calls": 2409631,
+        "comparisons": 1623259,
+        "distinct_bytes": 36,
+        "dynamic": 2812173,
+        "dynamic_equal": 158,
+        "dynamic_less": 82,
+        "finger": 1626361,
+        "finger_equal": 240,
+        "logical_bytes": 11193398,
+        "n": 240,
+        "node": 1600838,
+        "probe_changes": 0,
+        "probes": 3102,
+        "root": 1594604,
+        "roots": 1594604,
+        "search": 1626361,
+        "setup": 31392,
+        "wide": 4
+      }
+    },
+    "extras/Reverse": {
+      "safe": {
+        "calls": 810128,
+        "comparisons": 26788,
+        "distinct_bytes": 29,
+        "dynamic": 1212580,
+        "dynamic_equal": 168,
+        "dynamic_less": 72,
+        "finger": 29860,
+        "finger_equal": 240,
+        "logical_bytes": 53024,
+        "n": 240,
+        "node": 9336,
+        "probe_changes": 0,
+        "probes": 3072,
+        "root": 3172,
+        "roots": 3172,
+        "search": 29860,
+        "setup": 31392,
+        "wide": 4
+      }
+    },
+    "panels": {
+      "safe": {
+        "calls": 779210832,
+        "comparisons": 651513990,
+        "distinct_bytes": 788,
+        "dynamic": 2732363202,
+        "dynamic_equal": 104,
+        "dynamic_less": 1144,
+        "finger": 732254736,
+        "finger_equal": 124,
+        "finger_less": 394,
+        "finger_more": 730,
+        "logical_bytes": 3286579182,
+        "n": 1248,
+        "node": 524475806,
+        "probe_changes": 48,
+        "probes": 170112390,
+        "root": 332100076,
+        "roots": 332100076,
+        "search": 821626380,
+        "setup": 93376,
+        "wide": 0
+      }
+    },
+    "panels/Forward": {
+      "safe": {
+        "calls": 63664180,
+        "comparisons": 49095498,
+        "distinct_bytes": 772,
+        "dynamic": 231603306,
+        "dynamic_equal": 40,
+        "dynamic_less": 272,
+        "finger": 64754018,
+        "finger_equal": 44,
+        "finger_less": 186,
+        "finger_more": 82,
+        "logical_bytes": 234991432,
+        "n": 312,
+        "node": 39413672,
+        "probe_changes": 0,
+        "probes": 16363640,
+        "root": 18961536,
+        "roots": 18961536,
+        "search": 65459138,
+        "setup": 23344,
+        "wide": 0
+      }
+    },
+    "panels/Meeting": {
+      "safe": {
+        "calls": 14237378,
+        "comparisons": 15249368,
+        "distinct_bytes": 598,
+        "dynamic": 80684352,
+        "dynamic_equal": 20,
+        "dynamic_less": 292,
+        "finger": 22820190,
+        "finger_equal": 28,
+        "finger_less": 50,
+        "finger_more": 234,
+        "logical_bytes": 141408250,
+        "n": 312,
+        "node": 23190798,
+        "probe_changes": 48,
+        "probes": 9125576,
+        "root": 12727130,
+        "roots": 12727130,
+        "search": 24374944,
+        "setup": 23344,
+        "wide": 0
+      }
+    },
+    "panels/Paired": {
+      "safe": {
+        "calls": 66146502,
+        "comparisons": 61542114,
+        "distinct_bytes": 776,
+        "dynamic": 285177870,
+        "dynamic_equal": 20,
+        "dynamic_less": 292,
+        "finger": 82733558,
+        "finger_equal": 28,
+        "finger_less": 50,
+        "finger_more": 234,
+        "logical_bytes": 454086038,
+        "n": 312,
+        "node": 73890850,
+        "probe_changes": 0,
+        "probes": 27188832,
+        "root": 42315894,
+        "roots": 42315894,
+        "search": 88730946,
+        "setup": 23344,
+        "wide": 0
+      }
+    },
+    "panels/Reverse": {
+      "safe": {
+        "calls": 635162772,
+        "comparisons": 525627010,
+        "distinct_bytes": 756,
+        "dynamic": 2134897674,
+        "dynamic_equal": 24,
+        "dynamic_less": 288,
+        "finger": 561946970,
+        "finger_equal": 24,
+        "finger_less": 108,
+        "finger_more": 180,
+        "logical_bytes": 2456093462,
+        "n": 312,
+        "node": 387980486,
+        "probe_changes": 0,
+        "probes": 117434342,
+        "root": 258095516,
+        "roots": 258095516,
+        "search": 643061352,
+        "setup": 23344,
+        "wide": 0
+      }
+    }
+  },
+  "paired": {},
+  "probe_changes": {
+    "safe/plus/joint-citations/18": [
+      126906,
+      127009
+    ],
+    "safe/plus/joint-citations/19": [
+      131528,
+      124428
+    ],
+    "safe/plus/joint-citations/20": [
+      130388,
+      128971
+    ],
+    "safe/plus/joint-citations/21": [
+      128999,
+      134099
+    ],
+    "safe/plus/joint-citations/22": [
+      129902,
+      129600
+    ],
+    "safe/plus/joint-citations/23": [
+      133603,
+      130977
+    ],
+    "safe/plus/joint-skew/18": [
+      64527,
+      62554
+    ],
+    "safe/plus/joint-skew/19": [
+      62360,
+      61185
+    ],
+    "safe/plus/joint-skew/20": [
+      63778,
+      61623
+    ],
+    "safe/plus/joint-skew/21": [
+      64427,
+      63898
+    ],
+    "safe/plus/joint-skew/22": [
+      64844,
+      63990
+    ],
+    "safe/plus/joint-skew/23": [
+      65259,
+      60523
+    ],
+    "safe/plus/role-citations/18": [
+      129594,
+      129866
+    ],
+    "safe/plus/role-citations/19": [
+      127271,
+      130770
+    ],
+    "safe/plus/role-citations/20": [
+      131177,
+      131053
+    ],
+    "safe/plus/role-citations/21": [
+      124266,
+      127718
+    ],
+    "safe/plus/role-citations/22": [
+      131762,
+      131238
+    ],
+    "safe/plus/role-citations/23": [
+      130179,
+      134292
+    ],
+    "safe/plus/role-skew/18": [
+      63241,
+      62871
+    ],
+    "safe/plus/role-skew/19": [
+      60973,
+      65148
+    ],
+    "safe/plus/role-skew/20": [
+      60690,
+      65474
+    ],
+    "safe/plus/role-skew/21": [
+      61753,
+      63210
+    ],
+    "safe/plus/role-skew/22": [
+      63755,
+      64229
+    ],
+    "safe/plus/role-skew/23": [
+      63176,
+      63185
+    ],
+    "safe/star/joint-citations/18": [
+      130875,
+      135380
+    ],
+    "safe/star/joint-citations/19": [
+      127665,
+      134922
+    ],
+    "safe/star/joint-citations/20": [
+      131231,
+      123142
+    ],
+    "safe/star/joint-citations/21": [
+      126702,
+      126508
+    ],
+    "safe/star/joint-citations/22": [
+      123100,
+      134441
+    ],
+    "safe/star/joint-citations/23": [
+      126246,
+      132105
+    ],
+    "safe/star/joint-skew/18": [
+      62327,
+      60798
+    ],
+    "safe/star/joint-skew/19": [
+      62986,
+      62436
+    ],
+    "safe/star/joint-skew/20": [
+      64494,
+      61309
+    ],
+    "safe/star/joint-skew/21": [
+      65532,
+      63881
+    ],
+    "safe/star/joint-skew/22": [
+      63700,
+      64694
+    ],
+    "safe/star/joint-skew/23": [
+      64238,
+      63377
+    ],
+    "safe/star/role-citations/18": [
+      128307,
+      129151
+    ],
+    "safe/star/role-citations/19": [
+      129776,
+      130412
+    ],
+    "safe/star/role-citations/20": [
+      128818,
+      132706
+    ],
+    "safe/star/role-citations/21": [
+      126968,
+      130745
+    ],
+    "safe/star/role-citations/22": [
+      131931,
+      129042
+    ],
+    "safe/star/role-citations/23": [
+      127179,
+      129281
+    ],
+    "safe/star/role-skew/18": [
+      64168,
+      63256
+    ],
+    "safe/star/role-skew/19": [
+      64637,
+      62961
+    ],
+    "safe/star/role-skew/20": [
+      63986,
+      62045
+    ],
+    "safe/star/role-skew/21": [
+      62771,
+      62172
+    ],
+    "safe/star/role-skew/22": [
+      63999,
+      64750
+    ],
+    "safe/star/role-skew/23": [
+      62264,
+      62153
+    ]
+  },
+  "register": "c55aedea720411464a6c51e954f0c7842fc0dc1a",
+  "source": "31d31d2a0573a1177d93bbef678a735ddb9b03f7"
+}
