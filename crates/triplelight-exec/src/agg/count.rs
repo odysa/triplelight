@@ -2,6 +2,7 @@
 mod mass;
 mod ordered;
 mod product;
+mod scalar;
 mod weighted;
 pub(crate) use weighted::WeightedFactor;
 use crate::{Ctx, Row, UNBOUND, bgp, pattern, storage_failure};
@@ -10,7 +11,7 @@ use crate::{
     storage::Snapshot,
 };
 use pattern::Slot;
-use triplelight_rdf::{Literal, Variable};
+use triplelight_rdf::Variable;
 use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern, NamedNodePattern};
 use std::collections::HashSet;
 
@@ -207,9 +208,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         );
         if let Some(tr) = tr { tr.finish("count-single", out.len()) }
         Some(out)
-    }
-    fn count_literal(&self, n: impl ToString) -> TermId {
-        self.intern(&Literal::new_typed_literal(n.to_string(), triplelight_rdf::vocab::xsd::INTEGER).into())
     }
     fn count_groups(
         &self,

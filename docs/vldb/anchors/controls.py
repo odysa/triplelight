@@ -98,7 +98,7 @@ def capture(private, worker, loader, revision):
                                        loader=desc["loader"]))
 
 
-def replay(private):
+def replay(private, *, collect=None):
     items = list(generated())
     questions = {c.request.query: c for c in items}
     for c in items:
@@ -115,6 +115,8 @@ def replay(private):
                             status=row["status"], route=row["route"], work=row["work"],
                             verified=row["check"] == result and row["route"] == expect,
                             evidence=row["check"].removeprefix("hdt_")))
+    if collect is not None:
+        collect.extend(answers)
     return dict(source=read(private / "source.json"), cases=len(items), attempts=len(answers),
                 query_set=digest(encoded([digest(q) for q in questions])),
                 oracle=digest(encoded([c.signature for c in items])), signed=digest(encoded(answers)),

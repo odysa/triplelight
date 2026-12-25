@@ -1,0 +1,153 @@
+{
+  "empty": {
+    "edges": 0,
+    "forward": 0,
+    "heavy": 0,
+    "live": 0,
+    "missing": 0,
+    "owners": 0,
+    "parents": 0,
+    "qualified": 0,
+    "race": [
+      0
+    ],
+    "reverse": 0,
+    "tail": 0
+  },
+  "global_only": {
+    "edges": 0,
+    "forward": 0,
+    "heavy": 0,
+    "live": 2,
+    "missing": 2,
+    "owners": 0,
+    "parents": 0,
+    "qualified": 0,
+    "race": [
+      0
+    ],
+    "reverse": 0,
+    "tail": 113
+  },
+  "heavy": {
+    "edges": 64,
+    "forward": 128,
+    "heavy": 1,
+    "live": 64,
+    "missing": 0,
+    "owners": 1,
+    "parents": 128,
+    "qualified": 64,
+    "race": [
+      256
+    ],
+    "reverse": 259,
+    "tail": 32
+  },
+  "late": {
+    "edges": 3,
+    "forward": 6,
+    "heavy": 1,
+    "live": 2,
+    "missing": 0,
+    "owners": 1,
+    "parents": 1,
+    "qualified": 1,
+    "race": [
+      7,
+      9
+    ],
+    "reverse": 5,
+    "tail": 2
+  },
+  "many_owners": {
+    "edges": 2,
+    "forward": 4,
+    "heavy": 0,
+    "live": 1,
+    "missing": 0,
+    "owners": 256,
+    "parents": 0,
+    "qualified": 0,
+    "race": [
+      8
+    ],
+    "reverse": 512,
+    "tail": 256
+  },
+  "missing_link": {
+    "edges": 0,
+    "forward": 0,
+    "heavy": 0,
+    "live": 2,
+    "missing": 2,
+    "owners": 0,
+    "parents": 0,
+    "qualified": 0,
+    "race": [
+      0
+    ],
+    "reverse": 0,
+    "tail": 2
+  },
+  "missing_tail": {
+    "edges": 2,
+    "forward": 0,
+    "heavy": 0,
+    "live": 2,
+    "missing": 1,
+    "owners": 0,
+    "parents": 0,
+    "qualified": 0,
+    "race": [
+      0
+    ],
+    "reverse": 0,
+    "tail": 0
+  },
+  "rare": {
+    "edges": 256,
+    "forward": 512,
+    "heavy": 1,
+    "live": 1,
+    "missing": 0,
+    "owners": 1,
+    "parents": 1,
+    "qualified": 1,
+    "race": [
+      5
+    ],
+    "reverse": 5,
+    "tail": 2
+  },
+  "tie": {
+    "edges": 2,
+    "forward": 4,
+    "heavy": 0,
+    "live": 1,
+    "missing": 0,
+    "owners": 2,
+    "parents": 0,
+    "qualified": 0,
+    "race": [
+      4
+    ],
+    "reverse": 4,
+    "tail": 2
+  },
+  "two_light": {
+    "edges": 256,
+    "forward": 512,
+    "heavy": 0,
+    "live": 1,
+    "missing": 0,
+    "owners": 2,
+    "parents": 0,
+    "qualified": 0,
+    "race": [
+      4
+    ],
+    "reverse": 4,
+    "tail": 2
+  }
+}

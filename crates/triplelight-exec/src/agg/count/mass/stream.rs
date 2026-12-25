@@ -97,6 +97,32 @@ impl Spoke {
         count.unwrap_or_else(|e| storage_failure(e))
     }
 
+    /// One neighbor of an already bound endpoint. Both directions
+    /// use a fixed predicate and the same active graph.
+    pub(super) fn neighbor(
+        self,
+        graph: &(impl Snapshot + ?Sized),
+        key: TermId,
+        lower: TermId,
+        reverse: bool,
+        work: &mut Work,
+    ) -> Option<TermId> {
+        let Prefix::Binary(order, predicate) = self.prefix else {
+            return None;
+        };
+        let perm = match (reverse, order) {
+            (false, p) => p,
+            (true, Perm::Pos) => Perm::Pso,
+            (true, Perm::Pso) => Perm::Pos,
+            _ => unreachable!("binary predicate prefix"),
+        };
+        work.seeks += 1;
+        graph
+            .seek(perm, &[predicate, key], lower)
+            .unwrap_or_else(|e| storage_failure(e))
+            .map(|id| checked(id, lower))
+    }
+
     pub(super) fn roots<'a>(&'a self, graph: &'a (impl Snapshot + ?Sized)) -> Roots<'a> {
         let (perm, keys) = self.interval().expect("positive root source");
         Roots {

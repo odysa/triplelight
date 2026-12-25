@@ -24,6 +24,9 @@ impl Mass {
     pub(super) fn excess(self) -> Self {
         Self(self.0.saturating_sub(1))
     }
+    pub(super) fn fits(self) -> bool {
+        self.0 < Self::LIMIT
+    }
     pub(super) fn exact(self) -> u64 {
         u64::try_from(self.0).unwrap_or_else(|_| {
             storage_failure(std::io::Error::new(

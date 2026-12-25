@@ -43,7 +43,8 @@ On the native worker issue both settings for each of those 38 requests.
 Rebuild a private temporary store with the pinned loader before each
 full pass. Keep every wrong value, missing activation or unexpected
 activation on a negative control. A clean budget row alone cannot
-establish the selected operator.
+establish the selected operator. The [generated evidence](charged.md)
+checks both activation and the earlier predictions of logical work.
 
 ## Evidence and cutoffs
 
@@ -79,6 +80,15 @@ worker, taken before and after the request and about every 10 ms
 during it. They can miss short peaks and include unrelated process
 state. A worker restart preserves the host file cache. The protocol
 makes no elapsed-time comparison.
+
+## Pinned worker and order
+
+The [schedule](../../../bench/results/wd-anchors/schedule.json) assigns
+both settings of the same worker revision
+`cfb075bd660f59c2de7db42e15506e0f99872125`. The schedule has SHA-256 digest
+`47962810b8e372d8e614fde37c7ab83fffffb50bd6f46e21fb49cacb1acf5ce7`.
+The two registration runs used different Python hash seeds and
+produced byte-identical assignments.
 
 ## Reproduction
 

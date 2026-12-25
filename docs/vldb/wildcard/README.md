@@ -143,7 +143,9 @@ none exists. If the second predicate is empty globally, the third
 also starts unbound after a present first edge. In every other case
 a present first edge contributes at least one continuation. These
 are safe intervals. The preceding tightness and oracle arguments
-are limited to the two-edge case.
+are limited to the two-edge case. A [later calculation](envelope.md)
+uses these same projections to give tight bounds for mixtures of
+two- and three-edge branches under the same fresh-predicate assumptions.
 
 ## Protocol
 
