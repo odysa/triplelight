@@ -860,6 +860,31 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
     // objects into one sorted run would instead leave 50.
     assert_eq!(repeated_sum[0][..2], rectangle[0][..2]);
     assert_eq!(repeated_sum[0][2], duplicate[0][1]);
+    for (seeds, copies) in [
+        ("VALUES ?k { <urn:s> <urn:a> }", 1),
+        ("VALUES ?k { UNDEF <urn:s> }", 2),
+        ("VALUES ?k { 1 <urn:s> <urn:absent> }", 1),
+        ("VALUES ?z { 1 2 1 }", 3),
+        ("VALUES ?v { 1 UNDEF }", 1),
+    ] {
+        let mixed = check(&repeated.replace("VALUES ?k { <urn:s> <urn:s> }", seeds));
+        assert_eq!(mixed[0][..2], rectangle[0][..2]);
+        assert_eq!(
+            mixed[0][2],
+            Some(triplelight::rdf::Literal::from(15_i64 * copies).into())
+        );
+    }
+    // A real prebound hit overlaps the free expansion. Neither its
+    // multiplicity nor its pairing with the other arm may be changed.
+    let overlap = check(&format!(
+        r#"SELECT (SUM(IF(?v=5,1,0)) AS ?fives) (SUM(IF(?v=5 && ?w=<urn:a>,1,0)) AS ?pairs)
+        (COUNT(*) AS ?n) WHERE {{ VALUES ?v {{ "5.0E0"^^<{XSD}double> UNDEF }}
+        ?k <urn:d> ?v . ?k <urn:w> ?w }}"#
+    ));
+    assert_eq!(
+        overlap[0],
+        [10_i64, 2, 20].map(|n| Some(triplelight::rdf::Literal::from(n).into()))
+    );
     assert_eq!(
         check(
             "SELECT (SUM(DISTINCT ?v) AS ?s) (AVG(DISTINCT ?v) AS ?a) WHERE {
