@@ -8,11 +8,16 @@ use triplelight::{
 };
 
 fn build(root: &Path, inline: bool) -> Store {
+    build_with_mode(root, if inline { "1" } else { "0" })
+}
+
+fn build_with_mode(root: &Path, mode: &str) -> Store {
+    let inline = mode != "0";
     let dir = root.join(if inline { "values" } else { "original" });
     fs::create_dir(&dir).unwrap();
     let base = dir.join("base-0");
     let output = Command::new(env!("CARGO_BIN_EXE_triplelight"))
-        .env("TL_VALUE_IDS", if inline { "1" } else { "0" })
+        .env("TL_VALUE_IDS", mode)
         .env("TL_ADAPTIVE", if inline { "stratified" } else { "" })
         .arg("build-disk")
         .arg(root.join("source.nt"))
@@ -573,5 +578,52 @@ fn grouped_join_folds_preserve_checked_integer_and_double_sums() {
         }
     }
     drop((legacy, inline));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn source_ordered_float_fold_is_stable_when_wal_sorts_references() {
+    let root = std::env::temp_dir().join(format!("tl-source-replay-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    fs::write(
+        root.join("source.nt"),
+        r#"<urn:root> <urn:group> <urn:g> .
+<urn:k> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:Key> .
+<urn:a> <urn:marker> <urn:k> .
+<urn:b> <urn:marker> <urn:k> .
+<urn:c> <urn:marker> <urn:k> .
+<urn:g> <urn:include> <urn:k> .
+"#,
+    )
+    .unwrap();
+    let store = build_with_mode(&root, "source");
+    // Three new witness IRIs first occur as objects in order 1, 2, 3.
+    // Sorting these statements by subject visits them in order 1, 3, 2.
+    // In binary32 this changes which addition loses the unit contribution.
+    store
+        .update(
+            r#"INSERT DATA {
+        <urn:a> <urn:ref> <urn:w1> .
+        <urn:c> <urn:ref> <urn:w2> .
+        <urn:b> <urn:ref> <urn:w3> .
+        <urn:w1> <urn:owner> <urn:k> . <urn:w1> <urn:value> "16777216" .
+        <urn:w2> <urn:owner> <urn:k> . <urn:w2> <urn:value> "1" .
+        <urn:w3> <urn:owner> <urn:k> . <urn:w3> <urn:value> "-16777216" .
+    }"#,
+        )
+        .unwrap();
+    let query = "SELECT ?g (SUM(xsd:float(xsd:string(?v))) AS ?result) WHERE {
+        { SELECT DISTINCT ?g WHERE { ?root <urn:group> ?g } }
+        ?k a <urn:Key> . ?w <urn:owner> ?k . ?w <urn:value> ?v .
+        FILTER EXISTS { ?g <urn:include> ?k }
+    } GROUP BY ?g";
+    let before = answers(&*store.snapshot(), query, false);
+    assert_eq!(before.len(), 1);
+    drop(store);
+    let reopened = open(&root.join("values"));
+    assert_eq!(answers(&*reopened.snapshot(), query, false), before);
+    reopened.compact().unwrap();
+    assert_eq!(answers(&*reopened.snapshot(), query, false), before);
+    drop(reopened);
     fs::remove_dir_all(root).unwrap();
 }
