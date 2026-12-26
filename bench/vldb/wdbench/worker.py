@@ -100,8 +100,8 @@ CRJ_MODIFIERS = {"support": ("scalar", "bits"), "bridge": ("scalar", "bits"),
 UNARY_CONTROLS = {"crj_select": ("bound",), "path_factor": ("bag", "point", "tail", "both")}
 MODIFIER_FIELDS = {**{k: "crj_" + k for k in CRJ_MODIFIERS}, **{k: k for k in UNARY_CONTROLS}}
 PHYSICAL_AXES = {
-    "chain": ("replay", "weighted", "masked", "layered", "closed-fifo", "closed-layered",
-              "paid-fifo", "paid-heads", "paid-returns", "paid-pivots"),
+    "chain": ("off", "replay", "weighted", "masked", "layered", "closed-fifo", "closed-layered",
+              "paid-fifo", "paid-heads", "paid-returns", "paid-pivots", "paid-terminal"),
     "product": ("anchors", "off"),
     "sip": ("auto", "stream", "bitmap", "off"),
 }
@@ -126,8 +126,9 @@ def physical_controls(args):
 
 def worker_env(args):
     """No experiment options or trace destinations leak from the parent."""
-    reserved = ("TRIPLELIGHT_", "TL_CRJ", "TL_REPR_", "TL_MEMORY_", "TL_FACTOR_")
-    env = {k: v for k, v in os.environ.items() if k != "TL_PHYSICAL" and not k.startswith(reserved)}
+    # An allowlist of older switches misses new reader and pricing knobs.
+    # Replay only the experimental controls registered for this launch.
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("TRIPLELIGHT_", "TL_"))}
     physical = physical_controls(args)
     if physical:
         env["TL_PHYSICAL"] = ",".join(f"{key}={value}" for key, value in physical.items())
