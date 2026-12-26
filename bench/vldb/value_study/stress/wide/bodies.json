@@ -1,0 +1,442 @@
+{
+  "0ae296fd62dd": {
+    "sha256": "0ae296fd62dd9b5b8f6c41c17a07667b62be7dd8b893b3753bbead2e5ecbe2aa",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"5\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"2.5\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "5e2275bd559103de0257cc2246cc9da31f0e78504601040aa28f2ab44edc2221"
+    ]
+  },
+  "0e3a1055b28a": {
+    "sha256": "0e3a1055b28a1f4aad8bcdeef19ad9224f2f240633d35cabe22af4d895dc2c58",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"3\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "2df5ed477a998feeb90e564dc384207e502419b594f39edc8e02d4214048916f"
+    ]
+  },
+  "1217102439fd": {
+    "sha256": "1217102439fd8509c4e82d2c83da3ea4ff8bc7aa528dd9042122f193e5093083",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"38\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"0.1890547263681592039800995025\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "9bf4cb0f6f7d2473d0226c31817cad6cf436dc2ad0d3c9813760930775545ede"
+    ]
+  },
+  "1685530f160b": {
+    "sha256": "1685530f160bba03fdedd968ccd357a4b1cfe99c82cf141337b7451a6b21b105",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"-3\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#double\"},\"a\":{\"type\":\"literal\",\"value\":\"-1\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#double\"}}]}}\n",
+    "typed": [
+      1,
+      "5443f074d72e8f11cc300479bf7f1b1f081aa78bd15fcc35ad57f592e778ca79"
+    ]
+  },
+  "1bd1863cffbb": {
+    "sha256": "1bd1863cffbbd93b0c7111bec253086b1dfc57922aa7225f95a999257a44000c",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"21\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"7.0\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "695859a27922500333182e34bf27a391dc5a16abb309cec678f20e2255766178"
+    ]
+  },
+  "1c07ed648a40": {
+    "sha256": "1c07ed648a40192400f3b15c72544ff52e7e8f89936ccf70bf57753dc096862d",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "a5247bca9d6d0db41add0cf5fd86a17a2067548dffcf0ca5e75f7d1686e2c99a"
+    ]
+  },
+  "20ff044e1407": {
+    "sha256": "20ff044e1407a12396ed86af6dd369a0a0f92227f6a75029e7ace339f2060845",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"21\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"7.0\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "695859a27922500333182e34bf27a391dc5a16abb309cec678f20e2255766178"
+    ]
+  },
+  "230b61262407": {
+    "sha256": "230b612624073bd657b529fbc0b895feeb1027f73868600f759af3f610adfeb1",
+    "text": "{\"head\":{\"vars\":[\"a\"]},\"results\":{\"bindings\":[{\"a\":{\"type\":\"literal\",\"value\":\"-0.666666666666666666666667\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "0e7556f011c7e34a57c26be5cc44a839c04eb52ce026e04c130d2e5992ea5bf4"
+    ]
+  },
+  "23eb662675d8": {
+    "sha256": "23eb662675d83af50420c2cf40101bddc813f36c4c7d2d2e55266ae4a53943f3",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"9223372036854775809\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"4611686018427387904.5\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "fbff6f5f803cb71659370cef4684a27fce400e2f3768e5cec3002e1603950a46"
+    ]
+  },
+  "29284ce7658a": {
+    "sha256": "29284ce7658a5ed2b519eccee91ff4c20e8e7fce0392b08b411c29282d915f22",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"-2\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"-0.6666666666666666666666666667\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "dde7ba737a914709484e81b0a551d2778544907f1d9cf8259090d6c864e62b20"
+    ]
+  },
+  "2abb53bc0ee2": {
+    "sha256": "2abb53bc0ee253eefc23063f63878473ec570a8c506544ed31021c3c028d4a68",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"1\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"0.333333333333333333333333\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "33489166a358fd6cab393a554004da10ddbefc548afe7add8e8d3f13b5d13232"
+    ]
+  },
+  "33738f11f5b8": {
+    "sha256": "33738f11f5b811d39cc35419f85289691511dfeb350897cd52b561d8123b79c0",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"18446744073709551614\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"9223372036854775807.0\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "e05d68126d2641274837ef115d2e3dddb3a65e5a85d55a8d67aa7f1bee5b344a"
+    ]
+  },
+  "3c1b49ee71b1": {
+    "sha256": "3c1b49ee71b1d432b813539768072b38fd3eb9c9ea20bbafba3adbbebbdd7821",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"-1\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"-0.125\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "5bc6e2cbfe44a7e27db6b1aad2a0f3eb1fb985fbeeccb7d08948a23267141828"
+    ]
+  },
+  "3cbe1e76df6c": {
+    "sha256": "3cbe1e76df6c9c2a30746e6b0550b65526b743db86fb3973346fe851058cfbd0",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"9223372036854775808\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"4611686018427387904.0\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "7ef441b857a1d698a879eecab73b296b6e9539bb503bc3b0372593b33f11049b"
+    ]
+  },
+  "4d6b27182538": {
+    "sha256": "4d6b271825387df034601ab1f01aaa8a610eb3187fe99933dcd623bd4581944d",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"4\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"1.5\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "eed810d68b52e8a7eb74fb86d296ae7f407ce2e1060b69ee750808ce80576d62"
+    ]
+  },
+  "4de831471bee": {
+    "sha256": "4de831471bee1300713e6dbfba3755bf88d444bc79b0f01de66bf7540bdfab12",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"18446744073709551614\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"3074457345618258602.333333333333333333333333\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "4349edf9e4e9268411a557024d96351523928b39014bddce217bb0416801203a"
+    ]
+  },
+  "52890a069c75": {
+    "sha256": "52890a069c752e6d3788a3bdd459730d8c90c9f8c3efb00525d69e3553e82477",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"4.0\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"1.333333333333333333333333\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "6f6a209d23fb330782e0b1a543ef3cb9705ced96f751e8b865ea35ddb044c5bd"
+    ]
+  },
+  "59bd49559489": {
+    "sha256": "59bd495594898fb154b434f020416a0a8a206f532e18ee46cfaa63f1ead3b8f7",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"-38\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"-0.1890547263681592039800995025\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "48374ea551cfaf2ec8f719b6e5396c8db0e161dccf323b61b215e1293787d337"
+    ]
+  },
+  "6141c9d9326f": {
+    "sha256": "6141c9d9326f1c70d1bebc7d7d49b25b3d699d096fc829044dc51c124a9a9fb9",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"-38\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"-0.1890547263681592039801\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "304ce2c13a1c09d1334d114aa60252f8f5bb4a5427992facc9624166931c9418"
+    ]
+  },
+  "64ea6e04604e": {
+    "sha256": "64ea6e04604e39fe0cc405b393005690d956535c83e2cfdfa82e077a3bbd5bbf",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"6\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"2.0\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "b3ccc6cab6e312d9883cbc5aac7b49444ac4825e3e8efa73c1cb58d5e6ef9666"
+    ]
+  },
+  "6578eadfe8db": {
+    "sha256": "6578eadfe8dbf5d428999c8edc1737999b0f3069e500b058a1ffa3b22cf34bca",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"9223372036854775807\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"3074457345618258602.333333333333333333333333\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "f0212eb413ce090311570b989f41813ea61a83f95ce7a1cfd88b3294c07da1db"
+    ]
+  },
+  "689915f4472f": {
+    "sha256": "689915f4472f173c691c38ac211e22894ee69b630b28eba50d68cb6e9557c01c",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"3.0\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"},\"a\":{\"type\":\"literal\",\"value\":\"1.5\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "d5288e4e3a32804ae53cde7cbf583784fdb6a5c347161fca28cbd59e92e168b3"
+    ]
+  },
+  "7718a1a71959": {
+    "sha256": "7718a1a71959f3258825805bdccc4a14e31186cb1fa4bd91cc8c04b4d207bc3d",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"9223372036854775808\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"4611686018427387904.0\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "7ef441b857a1d698a879eecab73b296b6e9539bb503bc3b0372593b33f11049b"
+    ]
+  },
+  "79ec27165ae2": {
+    "sha256": "79ec27165ae271d8f08f078c58857ff891c853b9c0a2f363ef90559676ea9c93",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"5\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"2.5\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "5e2275bd559103de0257cc2246cc9da31f0e78504601040aa28f2ab44edc2221"
+    ]
+  },
+  "7fbbb2bcce38": {
+    "sha256": "7fbbb2bcce386b15689d5f858554f7f2ebde425d693393f72f5786e629f5c2c5",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"-2\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"-0.666666666666666666666667\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "4c0372ea5066473b2a61f340f8f9d5b14327346d5baaf8e34cab47ab154fef8c"
+    ]
+  },
+  "80553fddeaeb": {
+    "sha256": "80553fddeaeb738147e2be129c3ac219448413ff191dcdce6cac284797f75608",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"9223372036854775808\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "9494d2a937bf2b7a2853936cf7bb99037c534897a4d8ab5e785730e4b794ea9c"
+    ]
+  },
+  "828c61048884": {
+    "sha256": "828c6104888428ac63375d77acc5a7b55233f57732b1b328203bffddb43941e7",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"-38\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"-0.1890547263681592039801\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "304ce2c13a1c09d1334d114aa60252f8f5bb4a5427992facc9624166931c9418"
+    ]
+  },
+  "82a79b1d6898": {
+    "sha256": "82a79b1d68981a95c40acefe09952984d104e43f17bf059343ac8ca1c43ed122",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"4\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"1.5\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "eed810d68b52e8a7eb74fb86d296ae7f407ce2e1060b69ee750808ce80576d62"
+    ]
+  },
+  "88b0601e25cf": {
+    "sha256": "88b0601e25cfba691279ff4f0cf6c50135d6306a38d34675d5de1925ed9d8b4d",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"2.0\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"},\"a\":{\"type\":\"literal\",\"value\":\"1.0\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "10a30af4595541dbdb9a8e0d562768001473654515da1b365e4b059d547c49a8"
+    ]
+  },
+  "8a9e220e65b9": {
+    "sha256": "8a9e220e65b991adfe8c4dec085ce946b6709fb386bf51a0c86824d28786f303",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"-1\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"-0.125\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "5bc6e2cbfe44a7e27db6b1aad2a0f3eb1fb985fbeeccb7d08948a23267141828"
+    ]
+  },
+  "8d92a9934955": {
+    "sha256": "8d92a99349550b2d2da6dc9bb14c4126043c8471c92ea05dfea23e9cb1d749bf",
+    "text": "{\"head\":{\"vars\":[\"a\"]},\"results\":{\"bindings\":[{\"a\":{\"type\":\"literal\",\"value\":\"-0.6666666666666666666666666667\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "15a23f5accea7a861347e956b77a86f5e65f3e3c74861dc5b16628d74da1a127"
+    ]
+  },
+  "907027759a95": {
+    "sha256": "907027759a9571e76dc0915a992cae47a0f6a7c79e997e900defbe251f854674",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"9223372036854775808\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"9223372036854775808.0\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "dde89908dd22a190f9076680900881fe218c4fcce4a4a47f4ca4e16dc0a2b76a"
+    ]
+  },
+  "9361f280c9e4": {
+    "sha256": "9361f280c9e45cc6a004f9bedc271739b6033ffa5fc4544c007453bf4fb2d8f1",
+    "text": "{ \"head\": {\n    \"vars\": [ \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"0.0000000894069671630859375\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "fb32baf773d50a0b001f7f6beca0a85281d8319f929444160935d7378938f26a"
+    ]
+  },
+  "9562b545dc38": {
+    "sha256": "9562b545dc38742c92ad3bf18863a50caca8d02ed7a93e4799fdfca4aa4ba90c",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#double\" , \"value\": \"-3.0e0\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#double\" , \"value\": \"-1.0e0\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "df883d218ec14e2fddf8338044955db08154c8750f6562280c25f039c734fc0e"
+    ]
+  },
+  "971b35cbeb38": {
+    "sha256": "971b35cbeb38e384e32cc0122d786a11e831c16973486bfcc3cbd0a681ce49f7",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"0\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"0\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "ad597a3968b5021cf14dd23a913a79677c764860828ffa1ceb7b317c9ea2b7a3"
+    ]
+  },
+  "9c5109d75847": {
+    "sha256": "9c5109d758479522e8ff294078f8cfffa3ee359c5775c5ac7cce67a483aa7784",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"6\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"2.0\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "b3ccc6cab6e312d9883cbc5aac7b49444ac4825e3e8efa73c1cb58d5e6ef9666"
+    ]
+  },
+  "9e08c957a7f3": {
+    "sha256": "9e08c957a7f3b55cbc63518b2c7ac55788edc539149b0a6fe88c0b4ccbd78012",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"3.0\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"1.5\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "d5288e4e3a32804ae53cde7cbf583784fdb6a5c347161fca28cbd59e92e168b3"
+    ]
+  },
+  "a67edb300af7": {
+    "sha256": "a67edb300af7b102bf1256776acdfe102e462eb22cc206a438db0c436e9d4675",
+    "text": "{ \"head\": {\n    \"vars\": [ \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"-0.0000000894069671630859375\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "17751562491f2084a9bf026ac737806b62b013574b538ce06ef92faca15212ae"
+    ]
+  },
+  "aeea52712594": {
+    "sha256": "aeea52712594d643ee22a458bdedad9085bfc0c333208743a1fb41bc5abf741a",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"1\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"0.3333333333333333333333333333\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "8192d9c23e4e5a88c4137c3368af9b6a3f3e11d049f45530ef0377a87249f820"
+    ]
+  },
+  "b50ee92c214d": {
+    "sha256": "b50ee92c214db9c2c4b5fec9196a13c3a583aab03845c9bb74a8002182282368",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"0\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"0\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"}}]}}\n",
+    "typed": [
+      1,
+      "ad597a3968b5021cf14dd23a913a79677c764860828ffa1ceb7b317c9ea2b7a3"
+    ]
+  },
+  "b58217ddb5d8": {
+    "sha256": "b58217ddb5d83e63f41c830ba1186ab290ce99828bcc2e4ccff35bb0441a30e3",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"-18446744073709551616\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"-9223372036854775808.0\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "e56ce63c4550dc9832877faa81c04d08da1ed2b91a159f04f1767ef2f7b3ad91"
+    ]
+  },
+  "ba4c838c7859": {
+    "sha256": "ba4c838c7859658ea7e725677ab5a2e63ace0a74a98535b991691f28763a1dda",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"18446744073709551614\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"9223372036854775807.0\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "e05d68126d2641274837ef115d2e3dddb3a65e5a85d55a8d67aa7f1bee5b344a"
+    ]
+  },
+  "bcd127a898ca": {
+    "sha256": "bcd127a898ca6852ed2d80f2b5cc4b6e5c39f12d6682cc24194954aaf96d9aae",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"38\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"0.1890547263681592039801\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "68f75aa0044ad6183e9655256fd1f2661cfed8d7230d2655492d50aa6036de1d"
+    ]
+  },
+  "bfdf7bc6b6a5": {
+    "sha256": "bfdf7bc6b6a54aedfd051f5687e2c21c79387255e77aa78c73b14f8108ab727d",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"1\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"0.333333333333333333333333\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "33489166a358fd6cab393a554004da10ddbefc548afe7add8e8d3f13b5d13232"
+    ]
+  },
+  "c0e5bf6b27da": {
+    "sha256": "c0e5bf6b27da19a576d42a4b3667bb0e01da8200bcddc3fd9d9ae17dc29cbc5e",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"-18446744073709551616\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"},\"a\":{\"type\":\"literal\",\"value\":\"-9223372036854775808.0\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "e56ce63c4550dc9832877faa81c04d08da1ed2b91a159f04f1767ef2f7b3ad91"
+    ]
+  },
+  "cf1fca106cb9": {
+    "sha256": "cf1fca106cb9534af1b868ac9546bab58d81e589244af0e6cdc09c434b027d38",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"1\" }\n      } ,\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"2\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      2,
+      "66ee134f5c82bcf83a01494e8e618ee6e2418b24c7efd489ccd194f0ba514f81"
+    ]
+  },
+  "d0c78c563762": {
+    "sha256": "d0c78c56376291bd65bb1ccc9b686e02b667cd5d3f0129141e55929446b2e6e3",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"-2\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"-0.666666666666666666666667\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "4c0372ea5066473b2a61f340f8f9d5b14327346d5baaf8e34cab47ab154fef8c"
+    ]
+  },
+  "d4431d89fea4": {
+    "sha256": "d4431d89fea4e8c60579c1ec29b81bc1f95bcd9edb79897351e555e9c2b7420b",
+    "text": "{ \"head\": {\n    \"vars\": [ \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"-0.666666666666666666666667\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "0e7556f011c7e34a57c26be5cc44a839c04eb52ce026e04c130d2e5992ea5bf4"
+    ]
+  },
+  "d86348e32883": {
+    "sha256": "d86348e32883482a25caa35ae0309e038ba0f7caa9e75494325f4dbfefcd1331",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"2.0\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"1.0\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "10a30af4595541dbdb9a8e0d562768001473654515da1b365e4b059d547c49a8"
+    ]
+  },
+  "e6f6b2810e47": {
+    "sha256": "e6f6b2810e47db865a3382f80c95ead9dfb14eaad3f97d1f2876c71a48584ff2",
+    "text": "{ \"head\": {\n    \"vars\": [ \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"0.0000000298023223876953125\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "3531cfa83ab240d7c35d0ad37f88f842281349f41f1b924bc809d216099d1ea2"
+    ]
+  },
+  "e80f183da29e": {
+    "sha256": "e80f183da29e6b391f8c40c0d2f15d197cf244d32bb75910b12a95fce68145ec",
+    "text": "{\"head\":{\"vars\":[\"s\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"3\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"}}]}}\n",
+    "typed": [
+      1,
+      "2df5ed477a998feeb90e564dc384207e502419b594f39edc8e02d4214048916f"
+    ]
+  },
+  "e9a45eecf3b0": {
+    "sha256": "e9a45eecf3b06d3cdba9bb4599c620c13a6a6507275323afd57bbe465d84f234",
+    "text": "{\"head\":{\"vars\":[\"s\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"1\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"}},{\"s\":{\"type\":\"literal\",\"value\":\"2\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"}}]}}\n",
+    "typed": [
+      2,
+      "66ee134f5c82bcf83a01494e8e618ee6e2418b24c7efd489ccd194f0ba514f81"
+    ]
+  },
+  "f71eccb4f5b1": {
+    "sha256": "f71eccb4f5b13a182cc30dac10703b052421f4ee0398a89635c3ca2fed8a1b32",
+    "text": "{\"head\":{\"vars\":[\"s\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"18446744073709551614\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#integer\"}}]}}\n",
+    "typed": [
+      1,
+      "4fb90e68b174891acbf186f1dc54884eeca40a5de5dc9f86b4e4244cd42214dc"
+    ]
+  },
+  "f8531149ea55": {
+    "sha256": "f8531149ea55da19cb0241825ee5f8826328efe545f230be37e61f9230493571",
+    "text": "{\"head\":{\"vars\":[\"s\",\"a\"]},\"results\":{\"bindings\":[{\"s\":{\"type\":\"literal\",\"value\":\"4.0\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"},\"a\":{\"type\":\"literal\",\"value\":\"1.3333333333333333333333333333\",\"datatype\":\"http://www.w3.org/2001/XMLSchema#decimal\"}}]}}\n",
+    "typed": [
+      1,
+      "3c1074a893aa6ff5d490786f8ad98bee2173ca0975443f6bc667dbfed392c8d9"
+    ]
+  },
+  "fccefef8af02": {
+    "sha256": "fccefef8af02af0d247543396d70f4aa9f9ac06414ffecf0a546e989b3b89117",
+    "text": "{ \"head\": {\n    \"vars\": [ \"s\" , \"a\" ]\n  } ,\n  \"results\": {\n    \"bindings\": [\n      { \n        \"s\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#integer\" , \"value\": \"38\" } ,\n        \"a\": { \"type\": \"literal\" , \"datatype\": \"http://www.w3.org/2001/XMLSchema#decimal\" , \"value\": \"0.1890547263681592039801\" }\n      }\n    ]\n  }\n}\n",
+    "typed": [
+      1,
+      "68f75aa0044ad6183e9655256fd1f2661cfed8d7230d2655492d50aa6036de1d"
+    ]
+  }
+}

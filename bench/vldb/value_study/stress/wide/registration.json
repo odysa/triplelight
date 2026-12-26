@@ -1,0 +1,55 @@
+{
+  "engine": {
+    "binary_sha256": null,
+    "deadline_s": 8,
+    "diagnostic_flag": "--wide-integer-aggregates",
+    "environment": {
+      "RAYON_NUM_THREADS": "1",
+      "TL_ADAPTIVE": "",
+      "TL_VALUE_IDS": "0"
+    },
+    "image": "copy of parent main",
+    "image_sha256": {
+      "MANIFEST": "059649f021a9fefe9c6366a81b46cfd17ed33f4fea940808102f8503f28e3ad0",
+      "dictionary.unified": "45ab99d4c13bc5b8c651cfcab8308f4e90982fdd97377556c6f0e79a0503f192",
+      "osp": "1e3169ed1fafb83aa9fd030ce3ab23b647875f1b04ea504f14253850bf7e324f",
+      "pos": "921a4db7cfd582a45e9371b8fa514fa330614e384d30d60f3c302b9695709b67",
+      "pso": "0e9159cfbfaa1da71d950a452046d7a6e44d737f1e288c73a2b51c44e0d8f69a",
+      "spo": "b4f876c8dd1924dd7b9d1a5c79c272943fe64ca578430c5f138e1c18b9c685ed"
+    },
+    "parent": "15effd763691c6a13900b576aad88b85699a55b4",
+    "profile": "dev",
+    "query_flags": [
+      "--disk"
+    ],
+    "revision": "f33b66f7591cb9203f4deb5656cdbbefd1786f44",
+    "tree": "8a1a20bad737d2ab324af5f03464a8926493e47d"
+  },
+  "files": {
+    "bodies.json": "5cabc4455ad8a6fca93158c43ec33ed393be16c837248381324553bf641b0aa8",
+    "cases.tsv": "34fa7b15415f546859e3f89471edec920484a02c49ec206427288bc7c47d2d47",
+    "inputs.json": "70832ab0fe0ec500f7289ee024accb0f9be53ee0e643b70d1f7acc96664c730d"
+  },
+  "jena": {
+    "arq": "5.4.0",
+    "jars": 86,
+    "java": 21,
+    "ordered_jars_sha256": "e3c270a054d9db64094fb480fca9764696cffae518fea8718ce1ad03ee7f3213",
+    "original_class_sha256": "f4ffb3624baf547ce24867e49d5954fa45667861068425a738a3260d92c7eca0"
+  },
+  "origin": {
+    "comparison_sha256": "477ddd9fb960575945b9d44e0e4d59758751ed8e539ace88ac3ff55943f503f8",
+    "driver_sha256": "77f681d30fba9a858af176ec7f5eca15303f435f45cd8be143625d99fac46ef2"
+  },
+  "parent": {
+    "registration_sha256": "39d9cd41569e5b9fa05b2d5e5c1cb28593f4bbda42d755568110f8de40817312",
+    "revision": "15a7e19622a3efa7204c1354fac1ed2dec0b9540"
+  },
+  "requests": {
+    "division_only": 3,
+    "matrix": 120,
+    "probes": 28
+  },
+  "schema": "aggregate-wide-151-v1",
+  "scope": "retrospective, strict typed result bags"
+}
