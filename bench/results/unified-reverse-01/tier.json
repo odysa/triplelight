@@ -1,0 +1,61 @@
+{
+  "payload_sha256": "36d09de93abdd9fac60347010485ed40a8946393219db34d7c6e729aa14e4be2",
+  "pilot": false,
+  "outcomes": {
+    "target": {
+      "ok": 10
+    },
+    "scans": {
+      "ok": 2,
+      "timeout": 8
+    }
+  },
+  "coverage": {
+    "target/proof": {
+      "planned": 6970,
+      "verdicts": {
+        "completed": 6970
+      },
+      "clock_unresolved": 0
+    },
+    "target/first": {
+      "planned": 6970,
+      "verdicts": {
+        "completed": 6970
+      },
+      "clock_unresolved": 0
+    },
+    "target/warm": {
+      "planned": 6970,
+      "verdicts": {
+        "completed": 6970
+      },
+      "clock_unresolved": 0
+    },
+    "scans/proof": {
+      "planned": 580,
+      "verdicts": {
+        "completed": 224,
+        "timeout": 8,
+        "blocked": 348
+      },
+      "clock_unresolved": 0
+    },
+    "scans/first": {
+      "planned": 580,
+      "verdicts": {
+        "completed": 116,
+        "blocked": 464
+      },
+      "clock_unresolved": 0
+    },
+    "scans/warm": {
+      "planned": 580,
+      "verdicts": {
+        "completed": 116,
+        "blocked": 464
+      },
+      "clock_unresolved": 0
+    }
+  }
+}

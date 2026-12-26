@@ -73,6 +73,15 @@ jobs:
           python3 -B full_packet.py audit "$evidence/initial.json.gz" \
             --sha256 fecbea92107150601dd906f606d3a6a5ab878e29fd93b78f48ef92ac6d9c1f41 \
             --tables "$RUNNER_TEMP/reverse-initial" | cmp - "$evidence/initial.json"
+      - name: Check tiered reverse-list coverage and every failed scan
+        run: |
+          r=bench/results/unified-reverse-01
+          s=bench/vldb/unified/trial/reverse_study
+          python3 -B "$s/full_packet.py" audit "$r/tier.json.gz" \
+            --sha256 36d09de93abdd9fac60347010485ed40a8946393219db34d7c6e729aa14e4be2 \
+            --tables "$RUNNER_TEMP/reverse-tier" | cmp - "$r/tier.json"
+          python3 -IB "$r/tier_analysis.py" "$RUNNER_TEMP/reverse-tier" "$RUNNER_TEMP/reverse-tier-report"
+          python3 -IB "$r/test_tier_analysis.py" "$RUNNER_TEMP/reverse-tier" -v
       - name: Check the production controls and attached SPARQL snapshot
         working-directory: bench/vldb/unified
         run: |
