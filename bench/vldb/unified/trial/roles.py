@@ -74,11 +74,74 @@ def expected_mass(q, *, star, active_identities):
     return expected, diagonal
 
 
-RANKED = {"dynamic", "finger", "small", "implicit", "borrowed", "sealed"}
+DECISIONS = {"safe", "aligned", "dense"}
+RANKED = {
+    "dynamic",
+    "finger",
+    "clipped",
+    *DECISIONS,
+    "small",
+    "implicit",
+    "borrowed",
+    "sealed",
+}
 MASKS = {"mask", "leaders", *RANKED}
 
 
+def check_schedule(info, data, nonempty, mode):
+    """Count each scheduled node once in the ordinary ID-test ledger."""
+    fields = {"bytes", "roots", "nodes", "logical_bytes"}
+    if mode != "safe":
+        fields |= {"directories", "codes"}
+    require(
+        isinstance(info, dict)
+        and set(info) == fields
+        and all(type(v) is int and v >= 0 for v in info.values()),
+        "decision table counters",
+    )
+    roots, nodes = info["roots"], info["nodes"]
+    fallback = nonempty - roots
+    direct = data["comparisons"] + data["probes"] - nodes
+    require(
+        roots <= nodes <= 9 * roots
+        and fallback <= direct <= 9 * fallback
+        and fallback <= data["comparisons"] <= 2 * nonempty
+        and data["probes"] <= nodes + 7 * fallback
+        and data["exact"] <= data["interior"] <= data["probes"]
+        and data["boundary"] <= data["issued"] <= data["boundary"] + data["exact"],
+        "decision table work",
+    )
+    if mode == "safe":
+        require(
+            info["bytes"] == 88_977
+            and info["logical_bytes"] == 2 * roots + 5 * nodes
+            and direct <= 2 * fallback
+            and data["probes"] <= nodes
+            and data["interior"] <= roots,
+            "unconditional plan",
+        )
+        return
+    codes, directories = info["codes"], info["directories"]
+    require(roots <= codes <= nonempty, "shape guard")
+    if mode == "aligned":
+        require(
+            info["bytes"] == 63_700
+            and roots <= directories <= nodes
+            and info["logical_bytes"] == codes + 2 * directories + 4 * nodes,
+            "aligned plan",
+        )
+    else:
+        require(
+            mode == "dense"
+            and info["bytes"] == 49_751
+            and directories == nodes
+            and info["logical_bytes"] == codes + 6 * nodes,
+            "dense plan",
+        )
+
+
 def check_lookup(row, mode):
+    require(("decision_table" in row) == (mode in DECISIONS), "decision table mode")
     if mode not in RANKED:
         require("lookup" not in row, "unexpected ordered lookup")
         return
@@ -104,6 +167,9 @@ def check_lookup(row, mode):
         and all(type(x) is int and x >= 0 for x in data.values()),
         "lookup fields",
     )
+    nonempty = sum(data[k] for k in ("exterior", "boundary", "gap", "interior"))
+    if mode in DECISIONS:
+        check_schedule(row["decision_table"], data, nonempty, mode)
     slots = data["owner_slots"]
     if row["rank_mask"]["wide"] or not slots:
         require(not any(data.values()), "unexpected lookup setup")
@@ -117,13 +183,14 @@ def check_lookup(row, mode):
         and data["setup_moves"] <= 2 * slots + slots * 127 // 2,
         "owner setup",
     )
-    nonempty = sum(data[k] for k in ("exterior", "boundary", "gap", "interior"))
     count = data["empty"] + nonempty
     require(
         count + row["rank_mask"]["aliases"] == row["fold"]["tested"]
         and count == data["issued"] + row["fold"]["rejected"],
         "unaccounted arrivals",
     )
+    if mode in DECISIONS:
+        return
     require(
         nonempty + data["gap"] + data["interior"] <= data["comparisons"] <= 2 * nonempty
         and data["exact"] <= data["interior"] <= data["probes"] <= 7 * data["interior"]
@@ -541,6 +608,10 @@ def parse_args(argv=None):
             "leaders",
             "dynamic",
             "finger",
+            "clipped",
+            "safe",
+            "aligned",
+            "dense",
             "small",
             "implicit",
             "borrowed",

@@ -206,6 +206,22 @@ jobs:
           python3 -B -m docs.vldb.role_front --generate | cmp - "$a/borrowed.json"
           python3 -B -m docs.vldb.role_front_native "$d/role-recovery-v14" "$d/role-recovery-v13" --manifest "$b" --reference-manifest "$i" | cmp - "$a/borrowed-audit.json"
           python3 -B -m docs.vldb.role_sides_width "$a/sides-width.json.gz" "$a/borrowed-width.json.gz" | cmp - "$a/sides-width-audit.json"
+      - name: Verify ordered search costs for 8832 native requests against independent pivots
+        run: |
+          d=bench/results
+          a="$d/role-prefix-panels"
+          r=aeade0b80646b1da357e6e318f6b9a734fb558ce703abac02741fc905673a674
+          python3 -W error -B -m unittest docs.vldb.test_role_regret docs.vldb.test_role_regret_profile docs.vldb.test_role_selective docs.vldb.test_role_probe_book
+          python3 -B -m docs.vldb.role_regret_study | cmp - "$a/regret.json"
+          python3 -B -m docs.vldb.role_regret_profile | cmp - "$a/regret-profile.json"
+          python3 -B -m docs.vldb.role_selective_oracle | cmp - "$a/selective.json"
+          python3 -B -m docs.vldb.role_selective_profile | cmp - "$a/selective-profile.json"
+          python3 -B -m docs.vldb.role_selective_hindsight | cmp - "$a/selective-hindsight.json"
+          python3 -B -m docs.vldb.role_probe_native g23 "$d/role-recovery-v16" "$d/role-recovery-v11" --manifest 76da0fbf8450e87d7b31b0b929a87618981534557f24822519c93c676ebe9e14 --reference-manifest "$r" | cmp - "$a/clipped-audit.json"
+          python3 -B -m docs.vldb.role_probe_native g24 "$d/role-recovery-v17" "$d/role-recovery-v11" --manifest 4fc0972004261ee788ea365f4837e771f4fa00b32466353cfaf691010e471beb --reference-manifest "$r" | cmp - "$a/safe-audit.json"
+          python3 -B -m docs.vldb.role_probe_native g25 "$d/role-recovery-v18" "$d/role-recovery-v11" --manifest 5a386bf495668cf33ed398edbfe6162fad2e0e4aa9e7e896adc3e75373c3752b --reference-manifest "$r" | cmp - "$a/selective-audit.json"
+          python3 -B -m unittest docs.vldb.test_role_probe_prices
+          python3 -B -m docs.vldb.role_probe_prices | cmp - bench/results/role-prefix-panels/probe-prices.json
       - name: Price sealed certificate lifetimes and replay exact capacity boundaries
         run: |
           d=bench/results

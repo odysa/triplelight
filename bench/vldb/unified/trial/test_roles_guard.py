@@ -272,7 +272,43 @@ class GuardTrials(unittest.TestCase):
             fold=dict(tested=9, rejected=5),
             lookup=lookup,
         )
-        for mode in ("dynamic", "finger", "small", "implicit", "borrowed", "sealed"):
+        visits = dict(bytes=88_977, roots=2, nodes=7, logical_bytes=39)
+        roles.check_lookup(dict(row, decision_table=visits), "safe")
+        for mode, table in [
+            ("aligned", dict(bytes=63_700, directories=4, logical_bytes=39)),
+            ("dense", dict(bytes=49_751, directories=7, logical_bytes=45)),
+        ]:
+            traffic = dict(visits | table, codes=3)
+            roles.check_lookup(dict(row, decision_table=traffic), mode)
+            for change in (dict(codes=1), dict(directories=8), dict(logical_bytes=38)):
+                with (
+                    self.subTest(mode=mode, change=change),
+                    self.assertRaises(ValueError),
+                ):
+                    roles.check_lookup(dict(row, decision_table=traffic | change), mode)
+        for change in (
+            dict(bytes=0),
+            dict(roots=True),
+            dict(nodes=8),
+            dict(roots=1, logical_bytes=37),
+            dict(nodes=6, logical_bytes=34),
+            dict(nodes=12, logical_bytes=64),
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                roles.check_lookup(dict(row, decision_table=visits | change), "safe")
+        with self.assertRaises(ValueError):
+            roles.check_lookup(row, "safe")
+        with self.assertRaises(ValueError):
+            roles.check_lookup(dict(row, decision_table=visits), "clipped")
+        for mode in (
+            "dynamic",
+            "finger",
+            "clipped",
+            "small",
+            "implicit",
+            "borrowed",
+            "sealed",
+        ):
             roles.check_lookup(row, mode)
             for change in (
                 dict(issued=3),

@@ -1,0 +1,830 @@
+{
+  "attempts": 4416,
+  "books": {
+    "aligned": {
+      "bytes": 63700,
+      "sha256": "e9b2118f77219f3354715d7b143616b6dda5ab7512124a0e7fad11c311751a7e"
+    },
+    "dense": {
+      "bytes": 49751,
+      "sha256": "2dba54fa2d4c0ddd0e9574ee61a2c7f414a08c527cf5c4f7488266314c8ca670"
+    }
+  },
+  "complete": true,
+  "control": "3ad7a3c4e2afe9f5f319abc4fc7a40206a80608a",
+  "forecast": "1227ec6ce4af63c7cc8ce34fb7f2c29a382b9cde",
+  "groups": {
+    "extras": {
+      "aligned": {
+        "calls": 8505894,
+        "comparisons": 6146778,
+        "distinct_bytes": 0,
+        "dynamic": 9713520,
+        "dynamic_equal": 690,
+        "dynamic_less": 270,
+        "finger": 6156084,
+        "finger_equal": 960,
+        "n": 960,
+        "probe_changes": 0,
+        "probes": 9306,
+        "roots": 0,
+        "search": 6156084,
+        "setup": 125568,
+        "wide": 16
+      },
+      "dense": {
+        "calls": 8505894,
+        "comparisons": 6146778,
+        "distinct_bytes": 0,
+        "dynamic": 9713520,
+        "dynamic_equal": 690,
+        "dynamic_less": 270,
+        "finger": 6156084,
+        "finger_equal": 960,
+        "n": 960,
+        "probe_changes": 0,
+        "probes": 9306,
+        "roots": 0,
+        "search": 6156084,
+        "setup": 125568,
+        "wide": 16
+      }
+    },
+    "extras/Forward": {
+      "aligned": {
+        "calls": 3280980,
+        "comparisons": 3277948,
+        "distinct_bytes": 0,
+        "dynamic": 3281070,
+        "dynamic_equal": 206,
+        "dynamic_less": 34,
+        "finger": 3277978,
+        "finger_equal": 240,
+        "n": 240,
+        "probe_changes": 0,
+        "probes": 30,
+        "roots": 0,
+        "search": 3277978,
+        "setup": 31392,
+        "wide": 4
+      },
+      "dense": {
+        "calls": 3280980,
+        "comparisons": 3277948,
+        "distinct_bytes": 0,
+        "dynamic": 3281070,
+        "dynamic_equal": 206,
+        "dynamic_less": 34,
+        "finger": 3277978,
+        "finger_equal": 240,
+        "n": 240,
+        "probe_changes": 0,
+        "probes": 30,
+        "roots": 0,
+        "search": 3277978,
+        "setup": 31392,
+        "wide": 4
+      }
+    },
+    "extras/Meeting": {
+      "aligned": {
+        "calls": 2005155,
+        "comparisons": 1218783,
+        "distinct_bytes": 0,
+        "dynamic": 2407697,
+        "dynamic_equal": 158,
+        "dynamic_less": 82,
+        "finger": 1221885,
+        "finger_equal": 240,
+        "n": 240,
+        "probe_changes": 0,
+        "probes": 3102,
+        "roots": 0,
+        "search": 1221885,
+        "setup": 31392,
+        "wide": 4
+      },
+      "dense": {
+        "calls": 2005155,
+        "comparisons": 1218783,
+        "distinct_bytes": 0,
+        "dynamic": 2407697,
+        "dynamic_equal": 158,
+        "dynamic_less": 82,
+        "finger": 1221885,
+        "finger_equal": 240,
+        "n": 240,
+        "probe_changes": 0,
+        "probes": 3102,
+        "roots": 0,
+        "search": 1221885,
+        "setup": 31392,
+        "wide": 4
+      }
+    },
+    "extras/Paired": {
+      "aligned": {
+        "calls": 2409631,
+        "comparisons": 1623259,
+        "distinct_bytes": 0,
+        "dynamic": 2812173,
+        "dynamic_equal": 158,
+        "dynamic_less": 82,
+        "finger": 1626361,
+        "finger_equal": 240,
+        "n": 240,
+        "probe_changes": 0,
+        "probes": 3102,
+        "roots": 0,
+        "search": 1626361,
+        "setup": 31392,
+        "wide": 4
+      },
+      "dense": {
+        "calls": 2409631,
+        "comparisons": 1623259,
+        "distinct_bytes": 0,
+        "dynamic": 2812173,
+        "dynamic_equal": 158,
+        "dynamic_less": 82,
+        "finger": 1626361,
+        "finger_equal": 240,
+        "n": 240,
+        "probe_changes": 0,
+        "probes": 3102,
+        "roots": 0,
+        "search": 1626361,
+        "setup": 31392,
+        "wide": 4
+      }
+    },
+    "extras/Reverse": {
+      "aligned": {
+        "calls": 810128,
+        "comparisons": 26788,
+        "distinct_bytes": 0,
+        "dynamic": 1212580,
+        "dynamic_equal": 168,
+        "dynamic_less": 72,
+        "finger": 29860,
+        "finger_equal": 240,
+        "n": 240,
+        "probe_changes": 0,
+        "probes": 3072,
+        "roots": 0,
+        "search": 29860,
+        "setup": 31392,
+        "wide": 4
+      },
+      "dense": {
+        "calls": 810128,
+        "comparisons": 26788,
+        "distinct_bytes": 0,
+        "dynamic": 1212580,
+        "dynamic_equal": 168,
+        "dynamic_less": 72,
+        "finger": 29860,
+        "finger_equal": 240,
+        "n": 240,
+        "probe_changes": 0,
+        "probes": 3072,
+        "roots": 0,
+        "search": 29860,
+        "setup": 31392,
+        "wide": 4
+      }
+    },
+    "panels": {
+      "aligned": {
+        "calls": 779210832,
+        "code": 88847632,
+        "comparisons": 651043586,
+        "directory": 55860850,
+        "distinct_bytes": 227,
+        "dynamic": 2732363202,
+        "dynamic_equal": 104,
+        "dynamic_less": 1144,
+        "finger": 732254736,
+        "finger_equal": 196,
+        "finger_less": 368,
+        "finger_more": 684,
+        "logical_bytes": 648310716,
+        "n": 1248,
+        "node": 111935346,
+        "probe_changes": 48,
+        "probes": 125824224,
+        "roots": 53053910,
+        "search": 776867810,
+        "setup": 93376,
+        "wide": 0
+      },
+      "dense": {
+        "calls": 779210832,
+        "code": 88847632,
+        "comparisons": 651043586,
+        "directory": 111935346,
+        "distinct_bytes": 198,
+        "dynamic": 2732363202,
+        "dynamic_equal": 104,
+        "dynamic_less": 1144,
+        "finger": 732254736,
+        "finger_equal": 196,
+        "finger_less": 368,
+        "finger_more": 684,
+        "logical_bytes": 760459708,
+        "n": 1248,
+        "node": 111935346,
+        "probe_changes": 48,
+        "probes": 125824224,
+        "roots": 53053910,
+        "search": 776867810,
+        "setup": 93376,
+        "wide": 0
+      }
+    },
+    "panels/Forward": {
+      "aligned": {
+        "calls": 63664180,
+        "code": 1223684,
+        "comparisons": 49403082,
+        "directory": 1076422,
+        "distinct_bytes": 227,
+        "dynamic": 231603306,
+        "dynamic_equal": 40,
+        "dynamic_less": 272,
+        "finger": 64754018,
+        "finger_equal": 88,
+        "finger_less": 128,
+        "finger_more": 96,
+        "logical_bytes": 11881832,
+        "n": 312,
+        "node": 2126326,
+        "probe_changes": 0,
+        "probes": 14872446,
+        "roots": 731280,
+        "search": 64275528,
+        "setup": 23344,
+        "wide": 0
+      },
+      "dense": {
+        "calls": 63664180,
+        "code": 1223684,
+        "comparisons": 49403082,
+        "directory": 2126326,
+        "distinct_bytes": 198,
+        "dynamic": 231603306,
+        "dynamic_equal": 40,
+        "dynamic_less": 272,
+        "finger": 64754018,
+        "finger_equal": 88,
+        "finger_less": 128,
+        "finger_more": 96,
+        "logical_bytes": 13981640,
+        "n": 312,
+        "node": 2126326,
+        "probe_changes": 0,
+        "probes": 14872446,
+        "roots": 731280,
+        "search": 64275528,
+        "setup": 23344,
+        "wide": 0
+      }
+    },
+    "panels/Meeting": {
+      "aligned": {
+        "calls": 14237378,
+        "code": 2900034,
+        "comparisons": 15466598,
+        "directory": 2297290,
+        "distinct_bytes": 190,
+        "dynamic": 80684352,
+        "dynamic_equal": 20,
+        "dynamic_less": 292,
+        "finger": 22820190,
+        "finger_equal": 42,
+        "finger_less": 62,
+        "finger_more": 208,
+        "logical_bytes": 26056246,
+        "n": 312,
+        "node": 4640408,
+        "probe_changes": 48,
+        "probes": 8001700,
+        "roots": 1894858,
+        "search": 23468298,
+        "setup": 23344,
+        "wide": 0
+      },
+      "dense": {
+        "calls": 14237378,
+        "code": 2900034,
+        "comparisons": 15466598,
+        "directory": 4640408,
+        "distinct_bytes": 169,
+        "dynamic": 80684352,
+        "dynamic_equal": 20,
+        "dynamic_less": 292,
+        "finger": 22820190,
+        "finger_equal": 42,
+        "finger_less": 62,
+        "finger_more": 208,
+        "logical_bytes": 30742482,
+        "n": 312,
+        "node": 4640408,
+        "probe_changes": 48,
+        "probes": 8001700,
+        "roots": 1894858,
+        "search": 23468298,
+        "setup": 23344,
+        "wide": 0
+      }
+    },
+    "panels/Paired": {
+      "aligned": {
+        "calls": 66146502,
+        "code": 9020058,
+        "comparisons": 62075576,
+        "directory": 7358280,
+        "distinct_bytes": 227,
+        "dynamic": 285177870,
+        "dynamic_equal": 20,
+        "dynamic_less": 292,
+        "finger": 82733558,
+        "finger_equal": 42,
+        "finger_less": 62,
+        "finger_more": 208,
+        "logical_bytes": 82874922,
+        "n": 312,
+        "node": 14784576,
+        "probe_changes": 0,
+        "probes": 24066128,
+        "roots": 6349726,
+        "search": 86141704,
+        "setup": 23344,
+        "wide": 0
+      },
+      "dense": {
+        "calls": 66146502,
+        "code": 9020058,
+        "comparisons": 62075576,
+        "directory": 14784576,
+        "distinct_bytes": 198,
+        "dynamic": 285177870,
+        "dynamic_equal": 20,
+        "dynamic_less": 292,
+        "finger": 82733558,
+        "finger_equal": 42,
+        "finger_less": 62,
+        "finger_more": 208,
+        "logical_bytes": 97727514,
+        "n": 312,
+        "node": 14784576,
+        "probe_changes": 0,
+        "probes": 24066128,
+        "roots": 6349726,
+        "search": 86141704,
+        "setup": 23344,
+        "wide": 0
+      }
+    },
+    "panels/Reverse": {
+      "aligned": {
+        "calls": 635162772,
+        "code": 75703856,
+        "comparisons": 524098330,
+        "directory": 45128858,
+        "distinct_bytes": 227,
+        "dynamic": 2134897674,
+        "dynamic_equal": 24,
+        "dynamic_less": 288,
+        "finger": 561946970,
+        "finger_equal": 24,
+        "finger_less": 116,
+        "finger_more": 172,
+        "logical_bytes": 527497716,
+        "n": 312,
+        "node": 90384036,
+        "probe_changes": 0,
+        "probes": 78883950,
+        "roots": 44078046,
+        "search": 602982280,
+        "setup": 23344,
+        "wide": 0
+      },
+      "dense": {
+        "calls": 635162772,
+        "code": 75703856,
+        "comparisons": 524098330,
+        "directory": 90384036,
+        "distinct_bytes": 198,
+        "dynamic": 2134897674,
+        "dynamic_equal": 24,
+        "dynamic_less": 288,
+        "finger": 561946970,
+        "finger_equal": 24,
+        "finger_less": 116,
+        "finger_more": 172,
+        "logical_bytes": 618008072,
+        "n": 312,
+        "node": 90384036,
+        "probe_changes": 0,
+        "probes": 78883950,
+        "roots": 44078046,
+        "search": 602982280,
+        "setup": 23344,
+        "wide": 0
+      }
+    }
+  },
+  "paired": {
+    "n": 2208,
+    "probe_changes": 48
+  },
+  "probe_changes": {
+    "aligned/plus/joint-citations/18": [
+      126906,
+      130215
+    ],
+    "aligned/plus/joint-citations/19": [
+      131528,
+      126703
+    ],
+    "aligned/plus/joint-citations/20": [
+      130388,
+      130147
+    ],
+    "aligned/plus/joint-citations/21": [
+      128999,
+      128082
+    ],
+    "aligned/plus/joint-citations/22": [
+      129902,
+      136939
+    ],
+    "aligned/plus/joint-citations/23": [
+      133603,
+      128383
+    ],
+    "aligned/plus/joint-skew/18": [
+      64527,
+      65583
+    ],
+    "aligned/plus/joint-skew/19": [
+      62360,
+      61557
+    ],
+    "aligned/plus/joint-skew/20": [
+      63778,
+      62800
+    ],
+    "aligned/plus/joint-skew/21": [
+      64427,
+      61624
+    ],
+    "aligned/plus/joint-skew/22": [
+      64844,
+      65931
+    ],
+    "aligned/plus/joint-skew/23": [
+      65259,
+      65047
+    ],
+    "aligned/plus/role-citations/18": [
+      129594,
+      129546
+    ],
+    "aligned/plus/role-citations/19": [
+      127271,
+      131667
+    ],
+    "aligned/plus/role-citations/20": [
+      131177,
+      127362
+    ],
+    "aligned/plus/role-citations/21": [
+      124266,
+      134385
+    ],
+    "aligned/plus/role-citations/22": [
+      131762,
+      134098
+    ],
+    "aligned/plus/role-citations/23": [
+      130179,
+      128387
+    ],
+    "aligned/plus/role-skew/18": [
+      63241,
+      61880
+    ],
+    "aligned/plus/role-skew/19": [
+      60973,
+      64105
+    ],
+    "aligned/plus/role-skew/20": [
+      60690,
+      62493
+    ],
+    "aligned/plus/role-skew/21": [
+      61753,
+      62538
+    ],
+    "aligned/plus/role-skew/22": [
+      63755,
+      62700
+    ],
+    "aligned/plus/role-skew/23": [
+      63176,
+      63619
+    ],
+    "aligned/star/joint-citations/18": [
+      130875,
+      127602
+    ],
+    "aligned/star/joint-citations/19": [
+      127665,
+      131127
+    ],
+    "aligned/star/joint-citations/20": [
+      131231,
+      131023
+    ],
+    "aligned/star/joint-citations/21": [
+      126702,
+      127016
+    ],
+    "aligned/star/joint-citations/22": [
+      123100,
+      130738
+    ],
+    "aligned/star/joint-citations/23": [
+      126246,
+      130422
+    ],
+    "aligned/star/joint-skew/18": [
+      62327,
+      63535
+    ],
+    "aligned/star/joint-skew/19": [
+      62986,
+      64094
+    ],
+    "aligned/star/joint-skew/20": [
+      64494,
+      62921
+    ],
+    "aligned/star/joint-skew/21": [
+      65532,
+      64710
+    ],
+    "aligned/star/joint-skew/22": [
+      63700,
+      63579
+    ],
+    "aligned/star/joint-skew/23": [
+      64238,
+      63984
+    ],
+    "aligned/star/role-citations/18": [
+      128307,
+      128259
+    ],
+    "aligned/star/role-citations/19": [
+      129776,
+      125039
+    ],
+    "aligned/star/role-citations/20": [
+      128818,
+      130663
+    ],
+    "aligned/star/role-citations/21": [
+      126968,
+      123862
+    ],
+    "aligned/star/role-citations/22": [
+      131931,
+      132552
+    ],
+    "aligned/star/role-citations/23": [
+      127179,
+      127748
+    ],
+    "aligned/star/role-skew/18": [
+      64168,
+      63572
+    ],
+    "aligned/star/role-skew/19": [
+      64637,
+      64528
+    ],
+    "aligned/star/role-skew/20": [
+      63986,
+      63095
+    ],
+    "aligned/star/role-skew/21": [
+      62771,
+      62998
+    ],
+    "aligned/star/role-skew/22": [
+      63999,
+      64252
+    ],
+    "aligned/star/role-skew/23": [
+      62264,
+      62972
+    ],
+    "dense/plus/joint-citations/18": [
+      126906,
+      132963
+    ],
+    "dense/plus/joint-citations/19": [
+      131528,
+      130553
+    ],
+    "dense/plus/joint-citations/20": [
+      130388,
+      128579
+    ],
+    "dense/plus/joint-citations/21": [
+      128999,
+      129696
+    ],
+    "dense/plus/joint-citations/22": [
+      129902,
+      132743
+    ],
+    "dense/plus/joint-citations/23": [
+      133603,
+      127136
+    ],
+    "dense/plus/joint-skew/18": [
+      64527,
+      61950
+    ],
+    "dense/plus/joint-skew/19": [
+      62360,
+      63139
+    ],
+    "dense/plus/joint-skew/20": [
+      63778,
+      63804
+    ],
+    "dense/plus/joint-skew/21": [
+      64427,
+      61376
+    ],
+    "dense/plus/joint-skew/22": [
+      64844,
+      61760
+    ],
+    "dense/plus/joint-skew/23": [
+      65259,
+      61288
+    ],
+    "dense/plus/role-citations/18": [
+      129594,
+      130686
+    ],
+    "dense/plus/role-citations/19": [
+      127271,
+      129240
+    ],
+    "dense/plus/role-citations/20": [
+      131177,
+      131413
+    ],
+    "dense/plus/role-citations/21": [
+      124266,
+      130618
+    ],
+    "dense/plus/role-citations/22": [
+      131762,
+      128038
+    ],
+    "dense/plus/role-citations/23": [
+      130179,
+      130755
+    ],
+    "dense/plus/role-skew/18": [
+      63241,
+      61628
+    ],
+    "dense/plus/role-skew/19": [
+      60973,
+      62494
+    ],
+    "dense/plus/role-skew/20": [
+      60690,
+      62779
+    ],
+    "dense/plus/role-skew/21": [
+      61753,
+      64941
+    ],
+    "dense/plus/role-skew/22": [
+      63755,
+      62786
+    ],
+    "dense/plus/role-skew/23": [
+      63176,
+      62943
+    ],
+    "dense/star/joint-citations/18": [
+      130875,
+      125366
+    ],
+    "dense/star/joint-citations/19": [
+      127665,
+      134594
+    ],
+    "dense/star/joint-citations/20": [
+      131231,
+      133085
+    ],
+    "dense/star/joint-citations/21": [
+      126702,
+      125589
+    ],
+    "dense/star/joint-citations/22": [
+      123100,
+      131139
+    ],
+    "dense/star/joint-citations/23": [
+      126246,
+      132186
+    ],
+    "dense/star/joint-skew/18": [
+      62327,
+      62672
+    ],
+    "dense/star/joint-skew/19": [
+      62986,
+      62661
+    ],
+    "dense/star/joint-skew/20": [
+      64494,
+      63583
+    ],
+    "dense/star/joint-skew/21": [
+      65532,
+      62532
+    ],
+    "dense/star/joint-skew/22": [
+      63700,
+      62963
+    ],
+    "dense/star/joint-skew/23": [
+      64238,
+      62152
+    ],
+    "dense/star/role-citations/18": [
+      128307,
+      132472
+    ],
+    "dense/star/role-citations/19": [
+      129776,
+      129817
+    ],
+    "dense/star/role-citations/20": [
+      128818,
+      125361
+    ],
+    "dense/star/role-citations/21": [
+      126968,
+      130038
+    ],
+    "dense/star/role-citations/22": [
+      131931,
+      124484
+    ],
+    "dense/star/role-citations/23": [
+      127179,
+      129815
+    ],
+    "dense/star/role-skew/18": [
+      64168,
+      63648
+    ],
+    "dense/star/role-skew/19": [
+      64637,
+      64931
+    ],
+    "dense/star/role-skew/20": [
+      63986,
+      64151
+    ],
+    "dense/star/role-skew/21": [
+      62771,
+      60739
+    ],
+    "dense/star/role-skew/22": [
+      63999,
+      64032
+    ],
+    "dense/star/role-skew/23": [
+      62264,
+      64104
+    ]
+  },
+  "register": "0adaa0b9461f67ecc18014596510f2ee622645cd",
+  "source": "b0e00e267b2cacceeaea3b1fb4bf85e531f9326b"
+}
