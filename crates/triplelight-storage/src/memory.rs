@@ -294,16 +294,18 @@ impl TermArena {
             _ => return None,
         })
     }
-    /// All stored terms in ascending ID order.
-    fn sorted_entries(&self) -> Vec<(TermId, triplelight_rdf::TermRef<'_>)> {
-        let mut out: Vec<_> = self
-            .direct
+    fn entries(&self) -> impl Iterator<Item = (TermId, &ArenaEntry)> {
+        self.direct
             .iter()
             .enumerate()
             .filter(|(_, e)| e.kind != 0)
-            .map(|(i, e)| TermId((tag_of(e.kind) << 60) | i as u64))
-            .chain(self.inline.keys().copied())
-            .map(|id| (id, self.get(id).expect("stored ID resolves")))
+            .map(|(i, e)| (TermId((tag_of(e.kind) << 60) | i as u64), e))
+            .chain(self.inline.iter().map(|(&id, e)| (id, e)))
+    }
+    /// All stored terms in ascending ID order.
+    fn sorted_entries(&self) -> Vec<(TermId, triplelight_rdf::TermRef<'_>)> {
+        let mut out: Vec<_> = self.entries()
+            .map(|(id, _)| (id, self.get(id).expect("stored ID resolves")))
             .collect();
         out.sort_unstable_by_key(|(id, _)| *id);
         out
@@ -507,8 +509,20 @@ impl MemorySnapshot {
     pub fn write_snapshot(&self, mut out: impl std::io::Write) -> std::io::Result<()> {
         out.write_all(if self.arena.values { b"RDFSNP02" } else { b"RDFSNP01" })?;
         out.write_all(&(self.arena.len as u64).to_le_bytes())?;
-        for (id, term) in self.terms() {
-            let text = term.to_string();
+        // RDFSNP02 reconstructs literal ranks by appending each declaration
+        // to the arena. Preserve that order, placing zero-byte entries before
+        // any term starting at the same offset. RDFSNP01 stays in ID order.
+        let mut declarations: Vec<_> = self.arena.entries().map(|(id, entry)| {
+            let rank = if self.arena.values {
+                (entry.start, entry.len != 0 || entry.aux_len != 0)
+            } else {
+                (0, false)
+            };
+            (rank, id)
+        }).collect();
+        declarations.sort_unstable();
+        for (_, id) in declarations {
+            let text = self.arena.get(id).expect("stored ID resolves").to_string();
             out.write_all(&id.0.to_le_bytes())?;
             out.write_all(&(text.len() as u64).to_le_bytes())?;
             out.write_all(text.as_bytes())?;
