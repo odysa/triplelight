@@ -817,6 +817,45 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         rectangle[0][2],
         Some(triplelight::rdf::Literal::from(15_i64).into())
     );
+    // Each arm reaches a complete BGP with one seed. The seed can
+    // already bind its center or carry an unrelated value.
+    for center in ["<urn:s>", "?k"] {
+        let bgp = format!("{center} <urn:d> ?v . {center} <urn:w> ?w");
+        for body in [
+            format!("{{ {bgp} }} UNION {{ ?k <urn:none> ?v }}"),
+            format!("{bgp} OPTIONAL {{ ?k <urn:none> ?m }}"),
+            format!("VALUES ?z {{ 1 }} {bgp}"),
+            format!("VALUES ?k {{ <urn:s> }} {bgp}"),
+        ] {
+            assert_eq!(
+                check(&format!(
+                    "SELECT (SUM(?v) AS ?sum) (SUM(DISTINCT ?v) AS ?distinct) (COUNT(?w) AS ?n)
+                     WHERE {{ {body} }}"
+                )),
+                rectangle
+            );
+        }
+    }
+    assert_eq!(
+        check(
+            "SELECT (SUM(DISTINCT ?v) AS ?s) (AVG(DISTINCT ?v) AS ?a) WHERE {
+             VALUES ?k { <urn:s> } ?k <urn:i> ?v . ?k <urn:i> ?w }"
+        ),
+        sum
+    );
+    // Two seeds still have independent multiplicities. A repeated
+    // product must not lose a copy or change its witness pairing.
+    let duplicate = check(
+        "SELECT (SUM(IF(?v = 5, 1, 0)) AS ?fives) (COUNT(*) AS ?n) WHERE {
+         VALUES ?k { <urn:s> <urn:s> } ?k <urn:d> ?v . ?k <urn:w> ?w }",
+    );
+    assert_eq!(
+        duplicate[0],
+        [10_i64, 30].map(|n| Some(triplelight::rdf::Literal::from(n).into()))
+    );
+    let two_runs = "SELECT (SUM(?v) AS ?sum) WHERE {
+        { ?k <urn:d> ?v . ?k <urn:w> ?w } UNION { ?k <urn:d> ?v . ?k <urn:w> ?w } }";
+    assert_eq!(check(two_runs)[0][0], rectangle[0][0]);
     assert_eq!(
         check("SELECT (SUM(DISTINCT ?v) AS ?s) WHERE { ?k <urn:w> ?w . ?k <urn:i> ?v }")[0][0],
         sum[0][0]
@@ -1038,6 +1077,7 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
     for query in [
         grouped,
         inner_star,
+        two_runs,
         "SELECT (SUM(?v) AS ?s) WHERE {
          VALUES ?k { <urn:s> } OPTIONAL { ?k <urn:d> ?v . ?k <urn:w> ?c } }",
         "SELECT (SUM(?v) AS ?s) WHERE { ?k <urn:d> ?v . ?k <urn:w> ?w }",
@@ -1066,6 +1106,14 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         OPTIONAL { ?k <urn:missing> ?c } }",
     );
     assert_eq!(ordered[0][0], None);
+    assert_eq!(
+        check(
+            "SELECT (SUM(?v) AS ?sum) WHERE {
+             { SELECT DISTINCT ?v WHERE { VALUES ?k { <urn:s> }
+               ?k <urn:i> ?v . ?k <urn:w> ?w } ORDER BY DESC(?v) LIMIT 3 } }"
+        ),
+        ordered
+    );
     assert_eq!(
         check(
             "SELECT (SUM(?v) AS ?sum) WHERE {
