@@ -121,7 +121,7 @@ def check_attempt(meta, row):
             and uint(row["bytes"], 1) and row["bytes"] <= meta["max_bytes"], "invalid typed result")
     require(row.get("blank_nodes", 0) <= count, "more isolated blanks than result rows")
     require(mode != "ids" or (uint(row["id_rows"]) and row["id_rows"] == count), "ID count mismatch")
-    if meta.get("panel") == "reference-limits" and "reference_sha256" in meta:
+    if meta.get("panel") in ("reference-limits", "ids-tail") and "reference_sha256" in meta:
         require(reference in {"match", "mismatch"}, "missing V3 verdict")
     require(reference == "unverified" or (reference in {"match", "mismatch"} and "reference_sha256" in meta),
             "unbound reference verdict")

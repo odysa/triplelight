@@ -38,6 +38,7 @@ def controls(receipt):
     source["query_sha256"] = receipt["query_sha256"]
     require(same(source, {k: receipt[k] for k in graph.SCHEDULE}), "source schedule")
     paired_cases.validate(panel, source["query_sha256"])
+    paired_cases.check_reference(receipt)
     require(
         receipt["requested_anchor"] == receipt.get("crj_anchor", "baseline")
         and ("crj_disjoint" not in receipt or receipt["crj_disjoint"] in thermal.DISJOINT)

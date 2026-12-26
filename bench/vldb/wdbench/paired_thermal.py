@@ -10,14 +10,14 @@ import sys
 import time
 
 import paired_subset as subset
-from paired_cases import encoded, require
+from paired_cases import check_reference, encoded, require
 from prepare import digest
 import residency
 import run
 import worker
 
 FORMAT = "wdbench-thermal-v1"
-PANELS = ("crj", "bindings", "anchors-forced")
+PANELS = ("crj", "bindings", "anchors-forced", "ids-tail")
 START_FAILURES = {"startup_oom", "startup_timeout", "startup_failure"}
 CGROUP_MIB = 12_288
 DISJOINT = ("loop", "loop-guards")
@@ -109,6 +109,7 @@ def register(args, workers, panel, selected):
         kernel_sha256=digest(data.pop("kernel").encode()),
     )
     expected = run.reference(args.reference, data)
+    check_reference(data)
     require(data["cross_variant"] is False, "require a reference for the mapped store")
     return data, expected
 
