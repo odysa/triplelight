@@ -1,0 +1,87 @@
+{
+  "archives": {
+    "bsbmtools-v0.2.zip": {
+      "url": "https://downloads.sourceforge.net/project/bsbmtools/bsbmtools/bsbmtools-0.2/bsbmtools-v0.2.zip",
+      "sha256": "40f5e59baadec3af0014b7647989d3e0fc0476af25e84a4bc9d7f8cd81520aaa"
+    },
+    "uba1.7.zip": {
+      "url": "http://swat.cse.lehigh.edu/projects/lubm/uba1.7.zip",
+      "sha256": "3d44f468e36b7f3cd532f0f5693a019d020877846397b1fa657367cbd53f380a"
+    },
+    "watdiv_v06.tar": {
+      "url": "https://dsg.uwaterloo.ca/watdiv/watdiv_v06.tar",
+      "sha256": "fb8d930b74b3fbc8f948101bfaf658a90d2f74002f1fefda465c45ffd33a71d2"
+    }
+  },
+  "watdiv": {
+    "seed": 20261112,
+    "date": "2026-12-25",
+    "words_sha256": "be41ad97963bf8dabedd5871d5d691596175269d540956b0f9965a885c2bbab9",
+    "saved_sha256": "41f3a5906b780c7031823a7ee6a7a1155858c18a7b29904133167b981e5ecdd0"
+  },
+  "fixtures": {
+    "bsbm": {
+      "source": "f3459878d3f887ceb86927ad48e75ab3cdffd3525f9196cc1c9ff91872a822f9",
+      "source_bytes": 1256488391,
+      "lines": 9207080,
+      "distinct": 9207080,
+      "model": "memory",
+      "scale": 1
+    },
+    "bi11": {
+      "source": "9f39847f0d8dd263991e47b8147121fe54b6a67e2aad1cc6f7a925b59fd23ca9",
+      "source_bytes": 13974446481,
+      "lines": 101277080,
+      "distinct": 101277080,
+      "model": "tdb2",
+      "scale": 11
+    },
+    "watdiv": {
+      "source": "187cb2a6f89ff54fcc97b4ab50f66459c8f86ec54f23e9b7806cea1b5ac1749b",
+      "source_bytes": 565257945,
+      "lines": 4291667,
+      "distinct": 4291667,
+      "model": "memory"
+    },
+    "lubm": {
+      "source": "6c5ca5435ba345da61db8200d4cd64b2056568d57c94b4e9cc8c24e0d7f87ac2",
+      "source_bytes": 1595369550,
+      "lines": 9720000,
+      "distinct": 9720000,
+      "model": "memory"
+    },
+    "bsbm-pc28500": {
+      "source": "3a207c6725820036eec87d08dd414090d3548ac2839ca192414dad6e352f680e",
+      "source_bytes": 2621082809,
+      "lines": 10102032,
+      "distinct": 10102032,
+      "model": "memory",
+      "products": 28500
+    },
+    "bsbm100m": {
+      "source": "4ebb5248d45c5a4d1ef7d1da3cb901741c89639f8ed8a4c0af7c9bc3ddc4b2a8",
+      "source_bytes": 26213833602,
+      "lines": 100000748,
+      "distinct": 100000748,
+      "model": "tdb2",
+      "products": 284826
+    },
+    "watdiv-sf100": {
+      "source": "947ad62646c4ecca28686d72db060c6b6fbb72b49308bb2f89761e31f87bc713",
+      "source_bytes": 1558148905,
+      "lines": 10997468,
+      "distinct": 10914314,
+      "model": "memory",
+      "scale": 100
+    },
+    "lubm100": {
+      "source": "18c7d387a6837b9aed29a7f27d3d826c5a92b1e9f71cf2b908b117cdf6abf997",
+      "source_bytes": 2376796371,
+      "lines": 13879970,
+      "distinct": 13409395,
+      "model": "memory",
+      "universities": 100,
+      "owl_files": 2007
+    }
+  }
+}
