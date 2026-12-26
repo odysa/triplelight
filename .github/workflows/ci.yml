@@ -330,6 +330,7 @@ jobs:
           export PYTHONPATH="$PWD:$PWD/$w"
           bash -n "$w/delegated.sh"
           bash -n "$w/paired_full.sh"
+          bash "$w/w1_replay.sh"
           python3 -B "$w/residency.py" --help > /dev/null
           python3 -B -W error -m ci.check_wdbench
           python3 -B -W error -m unittest \
