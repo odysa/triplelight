@@ -63,9 +63,20 @@ fn answers(snap: &impl Snapshot, text: &str, push: bool) -> Vec<String> {
 }
 
 fn compare(original: &Store, values: &Store, n: usize) {
+    use triplelight::{rdf::NamedNode, storage::Dictionary};
     let a = original.snapshot();
     let b = values.snapshot();
     assert!(b.inline_values());
+    let lookup = |name| b.lookup(&NamedNode::new(name).unwrap().into()).unwrap();
+    let predicate = lookup("urn:p").unwrap();
+    for (name, count) in [("urn:s1", 1), ("urn:d", 4)] {
+        if let Some(subject) = lookup(name) {
+            assert_eq!(
+                b.indexed_object_count(predicate, subject).unwrap(),
+                Some(count)
+            );
+        }
+    }
     let all = "SELECT * WHERE { ?s <urn:p> ?x }";
     assert_eq!(answers(&*b, all, true).len(), n);
     let check = |q: &str| {
@@ -879,6 +890,28 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         partial[0][0].as_ref().unwrap().to_string(),
         format!(r#""100000000000000000"^^<{XSD}double>"#)
     );
+    let groups = check(
+        "SELECT ?k (SUM(?v) AS ?s) WHERE { VALUES ?k { <urn:a> <urn:b> }
+        { ?k <urn:round> ?v . ?k <urn:mark> ?w FILTER(?v != 7) } } GROUP BY ?k ORDER BY ?k",
+    );
+    assert_eq!(groups[0][1], rectangle[0][1]);
+    assert_eq!(groups[1][1], partial[0][0]);
+    // A second branch can contain an overlapping prebound object.
+    // Repairing the first independently perturbs the final rounding.
+    let branches = check(&format!(
+        r#"SELECT (SUM(?v) AS ?s) WHERE {{
+        {{ VALUES ?z {{ 1 2 }} <urn:a> <urn:round> ?v . <urn:a> <urn:mark> ?w }}
+        UNION {{ VALUES ?v {{ "0.0E0"^^<{XSD}double> UNDEF }}
+        <urn:b> <urn:round> ?v . <urn:b> <urn:mark> ?w FILTER(?v != 7) }} }}"#
+    ));
+    assert_eq!(branches, partial);
+    // The prebound term exists for b only. Its absence from the final
+    // batch proves that every surviving binding of v was free.
+    let absent_here = check(&format!(
+        r#"SELECT (SUM(?v) AS ?s) WHERE {{ VALUES ?v {{ "7.0E0"^^<{XSD}double> UNDEF }}
+        <urn:a> <urn:round> ?v . <urn:a> <urn:mark> ?w }}"#
+    ));
+    assert_eq!(absent_here[0][0], rectangle[0][1]);
     // A blank pattern label is the same hidden subject column in both arms.
     let blank = check(
         "SELECT (SUM(?v) AS ?s) WHERE {

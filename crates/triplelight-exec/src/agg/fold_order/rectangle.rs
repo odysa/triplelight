@@ -5,7 +5,7 @@ use crate::model::TermId;
 
 #[derive(Clone, Copy)]
 pub(super) enum Subject {
-    Fixed(TermId),
+    Fixed,
     Column(usize),
 }
 
@@ -42,23 +42,23 @@ pub(super) fn verified_copies<'a, T>(
 }
 
 impl Subject {
-    pub(super) fn id(self, row: &[TermId]) -> TermId {
+    pub(super) fn id(self, row: &[TermId]) -> Option<TermId> {
         match self {
-            Self::Fixed(id) => id,
-            Self::Column(i) => row[i],
+            Self::Fixed => None,
+            Self::Column(i) => Some(row[i]),
         }
     }
 
     /// Return the number of rows for this subject and, only when proved,
     /// the number of witnesses per object. Mixed inputs may restart the
-    /// same subject. Split on an ID decrease and require every object in
-    /// the exact PSO prefix. No suffix retries after a failed proof.
+    /// same subject. Split on an ID decrease before checking the full
+    /// batch. No suffix retries after a failed proof.
     pub(super) fn inspect<T>(
         self,
         rows: &mut [T],
         stride: usize,
         object: usize,
-        degree: Option<u64>,
+        mixed: bool,
         read: &impl Fn(&mut [T]) -> &mut [TermId],
         poll: &mut impl FnMut(),
     ) -> (usize, Option<usize>) {
@@ -71,7 +71,7 @@ impl Subject {
         for chunk in rows.chunks_exact_mut(stride) {
             poll();
             let row = read(chunk);
-            if self.id(row) != subject || (degree.is_some() && row[object] < last) {
+            if self.id(row) != subject || (mixed && row[object] < last) {
                 break;
             }
             last = row[object];
@@ -80,13 +80,7 @@ impl Subject {
             }
             count += 1;
         }
-        if width == count
-            || !count.is_multiple_of(width)
-            || match degree {
-                Some(n) => (count / width) as u64 != n,
-                None => width < 2,
-            }
-        {
+        if !count.is_multiple_of(width) || (!mixed && (width == count || width < 2)) {
             return (count, None);
         }
         // Each block fits in this materialized slice. No new row or
@@ -143,8 +137,7 @@ mod tests {
             .flat_map(|(&o, &w)| [TermId(w), TermId(o), TermId(7)])
             .collect();
         let mut polls = 0;
-        let result =
-            Subject::Fixed(TermId(7)).inspect(&mut rows, 3, 1, None, &|r| r, &mut || polls += 1);
+        let result = Subject::Fixed.inspect(&mut rows, 3, 1, false, &|r| r, &mut || polls += 1);
         assert!(polls <= 2 * objects.len());
         result
     }
@@ -181,7 +174,7 @@ mod tests {
         ]
         .map(|r| r.map(TermId));
         let inspect = |rows: &mut [[TermId; 4]]| {
-            Subject::Column(0).inspect(rows, 1, 1, None, &|r| &mut r[0], &mut || {})
+            Subject::Column(0).inspect(rows, 1, 1, false, &|r| &mut r[0], &mut || {})
         };
         assert_eq!(inspect(&mut rows), (4, Some(2)));
         rows[3][3] = TermId(8);
@@ -189,7 +182,7 @@ mod tests {
     }
 
     #[test]
-    fn mixed_inputs_need_a_complete_prefix_on_each_side_of_a_reset() {
+    fn mixed_inputs_need_identical_witnesses_on_each_side_of_a_reset() {
         let mut rows = [
             [7, 4, 1],
             [7, 4, 2],
@@ -200,15 +193,13 @@ mod tests {
             [9, 4, 3],
         ]
         .map(|r| r.map(TermId));
-        let inspect = |rows: &mut [[TermId; 3]], degree| {
-            Subject::Column(0).inspect(rows, 1, 1, Some(degree), &|r| &mut r[0], &mut || {})
+        let inspect = |rows: &mut [[TermId; 3]]| {
+            Subject::Column(0).inspect(rows, 1, 1, true, &|r| &mut r[0], &mut || {})
         };
-        assert_eq!(inspect(&mut rows, 2), (4, Some(2)));
-        assert_eq!(inspect(&mut rows[4..], 2), (2, Some(1)));
-        assert_eq!(inspect(&mut rows, 3), (4, None));
-        assert_eq!(inspect(&mut rows, 1), (4, None));
-        assert_eq!(inspect(&mut rows[1..], 2), (3, None));
+        assert_eq!(inspect(&mut rows), (4, Some(2)));
+        assert_eq!(inspect(&mut rows[4..]), (2, Some(1)));
+        assert_eq!(inspect(&mut rows[1..]), (3, None));
         rows[3][2] = TermId(99);
-        assert_eq!(inspect(&mut rows, 2), (4, None));
+        assert_eq!(inspect(&mut rows), (4, None));
     }
 }

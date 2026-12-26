@@ -2,6 +2,7 @@
 //! and checked overflow. Request that order at materialized scans, before
 //! any consumer duplicates, filters, projects or combines their rows.
 //! Index iterators and intermediate joins retain their native ID order.
+mod mixed;
 mod rectangle;
 
 use super::{
@@ -10,7 +11,7 @@ use super::{
 };
 use crate::{
     impure, memo_safe,
-    model::{Perm, id_tag},
+    model::id_tag,
     sparql::{Expression, NamedNodePattern, TermPattern, TriplePattern},
     triple_term_free,
 };
@@ -24,6 +25,7 @@ use triplelight_core::value_id;
 pub(crate) struct FoldDemand {
     slot: Option<usize>,
     direct: bool,
+    mixed: bool,
 }
 
 pub(crate) struct FoldOrder {
@@ -38,7 +40,7 @@ enum Seeds {
     Single,
     ProbeBatch,
     Identical(usize),
-    Mixed(TermId),
+    Mixed(mixed::Plan),
 }
 
 fn sole_input(expr: &Expression) -> Option<&Variable> {
@@ -82,6 +84,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let mut ambiguous = false;
         let mut needed = false;
         let mut only_counts = true;
+        let mut single_operand = true;
         for (_, agg) in aggs {
             let AggregateExpression::FunctionCall { name, expr, .. } = agg else {
                 direct = false;
@@ -92,6 +95,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
             only_counts &= matches!(name, AggregateFunction::Count);
             if !matches!(name, AggregateFunction::Sum | AggregateFunction::Avg) {
+                single_operand &= matches!(
+                    name,
+                    AggregateFunction::Count | AggregateFunction::Min | AggregateFunction::Max
+                );
                 direct = false;
                 continue;
             }
@@ -100,6 +107,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             if let Some(v) = sole_input(expr) {
                 let col = *self.vars.get(v.as_str())?;
                 ambiguous |= slot.replace(col).is_some_and(|prior| prior != col);
+            } else {
+                single_operand = false;
             }
         }
         if only_counts {
@@ -128,7 +137,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             slot = None;
         }
         direct &= slot.is_some_and(|col| !keys.iter().any(|k| self.var(k) == col));
-        needed.then_some(FoldDemand { slot, direct })
+        let mixed = needed && single_operand && slot.is_some() && self.mixed_source(inner);
+        needed.then_some(FoldDemand {
+            slot,
+            direct,
+            mixed,
+        })
     }
 
     /// A nested scope must restore its parent on cancellation and on a
@@ -177,9 +191,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 // A plain filtered scan is still recoverable after its
                 // predicate has run. Never replay a volatile expression.
                 let order = match inner.as_ref() {
-                    GraphPattern::Bgp { patterns } => self
-                        .scan_order(patterns, &input)
-                        .filter(|order| !matches!(order.seeds, Seeds::Mixed(_))),
+                    GraphPattern::Bgp { patterns } => self.scan_order(patterns, &input),
                     _ => None,
                 };
                 let rows = self.with_fold(None, || self.eval_op(p, input));
@@ -243,8 +255,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             && matches!(pattern.predicate, NamedNodePattern::NamedNode(_))
         {
             match &pattern.subject {
-                TermPattern::NamedNode(s) => Some(Subject::Fixed(self.lookup(&s.clone().into())?)),
-                TermPattern::Variable(v) => Some(Subject::Column(self.var(v))),
+                TermPattern::NamedNode(_) => Some(Subject::Fixed),
+                TermPattern::Variable(_) | TermPattern::BlankNode(_) => {
+                    let crate::Slot::Var(slot) = self.slot_of(&pattern.subject) else {
+                        return None;
+                    };
+                    Some(Subject::Column(slot))
+                }
                 _ => None,
             }
         } else {
@@ -252,17 +269,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         let inputs = if seeds.len() == 1 {
             (seeds[0][object] == UNBOUND).then_some(Seeds::Single)?
+        } else if patterns.len() == 1 {
+            self.probe_seeds(seeds, object, &pattern.predicate)?
         } else {
-            let NamedNodePattern::NamedNode(p) = &pattern.predicate else {
-                return None;
-            };
-            let predicate = self.lookup(&p.clone().into())?;
-            if patterns.len() == 1 {
-                self.probe_seeds(seeds, object, predicate)?
-            } else {
-                rectangle?;
-                self.join_seeds(seeds, object, predicate)?
-            }
+            self.join_seeds(seeds, object, rectangle?, pattern, demand.mixed)?
         };
         Some(FoldOrder {
             object,
@@ -272,7 +282,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         })
     }
 
-    fn probe_seeds(&self, seeds: &[Row], object: usize, predicate: TermId) -> Option<Seeds> {
+    fn probe_seeds(
+        &self,
+        seeds: &[Row],
+        object: usize,
+        predicate: &NamedNodePattern,
+    ) -> Option<Seeds> {
+        let NamedNodePattern::NamedNode(p) = predicate else {
+            return None;
+        };
         let mut scratch = false;
         let mut poll = self.fold_poll();
         for seed in seeds {
@@ -287,39 +305,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         // Virtual graphs can contain scratch IDs, and masks may be unknown.
         if scratch
             && (self.data.get().is_some()
-                || self.snap.object_tag_mask(predicate)? & (1_u16 << id_tag::SCRATCH) != 0)
+                || self.snap.object_tag_mask(self.lookup(&p.clone().into())?)?
+                    & (1_u16 << id_tag::SCRATCH)
+                    != 0)
         {
             return None;
         }
         Some(Seeds::ProbeBatch)
-    }
-
-    /// A required join drops every prebound object proved absent in
-    /// this graph. A real hit might overlap a free expansion, so decline
-    /// the whole batch. Prefix counts are exact indexed lookups.
-    fn join_seeds(&self, seeds: &[Row], object: usize, predicate: TermId) -> Option<Seeds> {
-        let mut poll = self.fold_poll();
-        let mut identical = true;
-        let mut free = false;
-        let mut absent = None;
-        for seed in seeds {
-            poll();
-            identical &= seed == &seeds[0];
-            let id = seed[object];
-            if id == UNBOUND {
-                free = true;
-            } else if absent != Some(id) {
-                if self.count(Perm::Pos, &[predicate, id]) != 0 {
-                    return None;
-                }
-                absent = Some(id);
-            }
-        }
-        free.then_some(if identical {
-            Seeds::Identical(seeds.len())
-        } else {
-            Seeds::Mixed(predicate)
-        })
     }
 
     pub(crate) fn ordered_scan_rows(
@@ -559,9 +551,27 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         // Verify every copy before mutating any row. Keep all copies
         // charged while ranking the first, including its rendered keys.
         let live_rows = rows.len() / stride;
-        if matches!(order.seeds, Seeds::Identical(_) | Seeds::Mixed(_)) && order.rectangle.is_none()
-        {
+        if matches!(order.seeds, Seeds::Identical(_)) && order.rectangle.is_none() {
             return;
+        }
+        if let Seeds::Mixed(plan) = order.seeds {
+            let Some(subject) = order.rectangle else {
+                return;
+            };
+            if !plan.verify(
+                rows,
+                stride,
+                order.object,
+                subject,
+                &row,
+                &mut poll,
+                |p, s| {
+                    on_data!(self, |g| g.indexed_object_count(p, s))
+                        .unwrap_or_else(|e| storage_failure(e))
+                },
+            ) {
+                return;
+            }
         }
         let (rows, copies) = match order.seeds {
             Seeds::Identical(count) => {
@@ -578,36 +588,21 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let mut first_literal = None;
         let mut start = 0;
         let mut inspected = 0;
-        let mut cached_degree = None;
+        let mixed = matches!(order.seeds, Seeds::Mixed(_));
         while start < n {
             poll();
             let rectangle = if start >= inspected
                 && let Some(subject) = order.rectangle
             {
-                // Reuse one indexed count across consecutive runs
-                // for the same subject, including object resets.
-                let degree = if let Seeds::Mixed(predicate) = order.seeds {
-                    let key = subject.id(row(&mut rows[at(start)]));
-                    if cached_degree.is_none_or(|(previous, _)| previous != key) {
-                        cached_degree = Some((key, self.count(Perm::Pso, &[predicate, key])));
-                    }
-                    cached_degree.map(|(_, n)| n)
-                } else {
-                    None
-                };
                 let (length, width) = subject.inspect(
                     &mut rows[start * stride..],
                     stride,
                     order.object,
-                    degree,
+                    mixed,
                     &row,
                     &mut poll,
                 );
                 inspected = start + length;
-                if degree.is_some() && width.is_none() {
-                    start = inspected;
-                    continue;
-                }
                 width
             } else {
                 None
