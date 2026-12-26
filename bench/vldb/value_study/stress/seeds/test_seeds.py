@@ -72,6 +72,17 @@ class Expectations(unittest.TestCase):
         with self.assertRaises(ValueError):
             check.parse(b'{"bindings":[],"bindings":[]}')
 
+    def test_pair_comparison_preserves_all_categories(self):
+        keys = ("i-one-bag", "d-twice-bag", "d-twice-unordered", "i-absent-fold")
+        subset = {k: self.cases[k] for k in keys}
+        left = {k: p.rows for k, p in subset.items()}
+        right = {k: list(reversed(v)) for k, v in left.items()}
+        left[keys[2]], right[keys[2]] = left[keys[2]][:LIMIT], right[keys[2]][:LIMIT]
+        right[keys[1]].pop()
+        right[keys[3]] = None
+        self.assertEqual(check.compare(subset, left, right),
+                         dict(same=1, different=[keys[1]], inconclusive=[keys[2]], incomplete=[keys[3]]))
+
     def test_capture_and_extension(self):
         subset = {k: self.cases[k] for k in ("d-twice-bag", "i-hit-fold", "i-twice-unordered")}
         by_query = {p.query.decode(): p for p in subset.values()}
