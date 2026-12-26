@@ -6,7 +6,8 @@ on generated DBLP-like graphs. The [benchmark paper](https://arxiv.org/abs/0806.
 describes the generator and the motivation for each query. The local
 contribution here is a controlled replay, independent result checks and
 a storage interaction study. The [exact donor-selection model](donor-selection.md)
-examines limits on projected reads.
+examines limits on projected reads. The [grouped Q4 variants](group_counts.md)
+exercise bag and distinct counts on ordered comparisons.
 
 ## Verify the published observations offline
 
