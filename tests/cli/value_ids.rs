@@ -794,6 +794,13 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
     }
     assert_eq!(
         check(
+            "SELECT (SUM(?v + 0) AS ?s) WHERE {
+        ?k <urn:copy> <urn:a> OPTIONAL { ?k <urn:i> ?v } }"
+        )[0][0],
+        sum[0][0]
+    );
+    assert_eq!(
+        check(
             "SELECT (SUM(?v) AS ?sum) (AVG(?v) AS ?avg) WHERE {
         ?k <urn:i> ?v OPTIONAL { ?k <urn:copy> ?c FILTER(?c = <urn:a>) } }"
         ),
@@ -843,6 +850,34 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         arms[0][0].as_ref().unwrap().to_string(),
         format!(r#""5"^^<{XSD}double>"#)
     );
+    // The first arm must remain charged while the second arm holds
+    // rendered keys. Measure that workspace rather than assuming a
+    // particular string capacity or machine word size.
+    let single = "SELECT (SUM(?v) AS ?s) WHERE { ?k <urn:d> ?v }";
+    let union = "SELECT (SUM(?v) AS ?s) WHERE {
+        { ?k <urn:d> ?v } UNION { ?k <urn:d> ?v } }";
+    let bounded = |store: &Store, text: &str, limit| {
+        let memory = MemoryBudget::new(limit).with_accounting();
+        let opts = Options {
+            general_group: true,
+            memory_budget: Some(&memory),
+            ..Default::default()
+        };
+        let result = query_with(&*store.snapshot(), text, &opts);
+        assert_eq!(memory.used(), 0);
+        (result, memory.report().unwrap().peak_reserved_bytes)
+    };
+    let (one, baseline) = bounded(&values, single, 1 << 20);
+    one.unwrap();
+    let (both, peak) = bounded(&values, union, 1 << 20);
+    both.unwrap();
+    assert!(peak > baseline);
+    bounded(&values, union, peak).0.unwrap();
+    assert_eq!(
+        bounded(&values, union, peak - 1).0.unwrap_err().kind,
+        triplelight::exec::QueryErrorKind::ResourceLimit
+    );
+    bounded(&legacy, union, peak - 1).0.unwrap();
     let correlated = check(
         "SELECT (SUM(?v) AS ?sum) (SUM(IF(BOUND(?a), IF(?a = <urn:a>, ?v, -?v), 0)) AS ?hits)
         WHERE { ?k <urn:i> ?v OPTIONAL { ?a <urn:ref> ?v } }",

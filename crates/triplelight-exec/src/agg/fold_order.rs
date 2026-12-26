@@ -27,7 +27,23 @@ struct FoldInput<'a> {
 #[derive(Clone, Copy)]
 enum Operand<'a> {
     Variable(&'a Variable),
-    Expression,
+    Expression(Option<&'a Variable>),
+}
+
+/// A probe can supply an expression's input only when all its variable
+/// reads refer to the same column. Do not descend into EXISTS or callbacks.
+fn sole_input(expr: &Expression) -> Option<&Variable> {
+    fn visit<'a>(e: &'a Expression, found: &mut Option<&'a Variable>) -> bool {
+        match e {
+            Expression::Variable(v) | Expression::Bound(v) => *found.get_or_insert(v) == v,
+            _ => e.children().all(|child| visit(child, found)),
+        }
+    }
+    let mut found = None;
+    if impure(expr) || !visit(expr, &mut found) {
+        return None;
+    }
+    found
 }
 
 fn fold_input<'a>(
@@ -49,8 +65,13 @@ fn fold_input<'a>(
                 return None;
             }
             target = Some(Operand::Variable(v));
-        } else {
-            target.get_or_insert(Operand::Expression);
+        } else if target.is_none() {
+            let leaf = if aggs.len() == 1 {
+                sole_input(expr)
+            } else {
+                None
+            };
+            target = Some(Operand::Expression(leaf));
         }
     }
     let target = target?;
@@ -131,7 +152,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let (
             GraphPattern::Bgp { patterns: lhs },
             GraphPattern::Bgp { patterns: rhs },
-            Operand::Variable(leaf),
+            Operand::Variable(leaf) | Operand::Expression(Some(leaf)),
         ) = (left, right, target)
         else {
             return false;
@@ -202,7 +223,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 let target = match fold.target {
                     Operand::Variable(v) if v == variable => match expression {
                         Expression::Variable(v) => Operand::Variable(v),
-                        _ => Operand::Expression,
+                        _ => Operand::Expression(sole_input(expression)),
                     },
                     other => other,
                 };
@@ -234,7 +255,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
             GraphPattern::Union { left, right } => {
                 let mut rows = child(left, input.clone());
-                rows.extend(child(right, input));
+                let rhs = {
+                    // The left bag is live while the right arm may be
+                    // holding rendered sort keys. Release its separate
+                    // charge before accounting for the combined output.
+                    let _held = self.reserve((rows.len() as u64).saturating_mul(self.row_bytes()));
+                    child(right, input)
+                };
+                rows.extend(rhs);
                 rows
             }
             GraphPattern::Project { inner, variables } if !matches!(fold.target, Operand::Variable(v) if !variables.contains(v)) => {
@@ -273,7 +301,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         let leaf = match fold.target {
             Operand::Variable(v) => v,
-            Operand::Expression => {
+            Operand::Expression(_) => {
                 let mut objects = patterns.iter().filter_map(|t| match &t.object {
                     TermPattern::Variable(v) => Some(v),
                     _ => None,
