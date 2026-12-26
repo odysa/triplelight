@@ -143,7 +143,7 @@ exclude term decoding. Owned results include conversion, and HTTP measures recei
 
 ### Embedded queries
 
-Only queries with matching answers on every configuration in a group enter its latency plot.
+Each latency plot includes only calls that matched across all configurations in its group.
 The generated workloads compare two TripleLight APIs, PyOxigraph and two DuckDB SQL layouts.
 The second group compares fully materialized Python JSON. These are [historical builds and timings](docs/competitors.md#embedded-queries).
 
@@ -158,8 +158,8 @@ qualify across all six configurations. See [coverage and exclusions](docs/compet
 ![Latency, service requests per second and eligible cases for two TripleLight builds, Oxigraph, Jena Fuseki, QLever and Virtuoso](docs/site/assets/comparison-http.svg)
 
 [Larger graphs](docs/competitors.md#paired-runs-on-larger-graphs) have a separate paired
-comparison for embedded Rust and HTTP. The [full inventory](docs/competitors.md)
-also covers earlier sessions and systems that failed qualification.
+comparison for embedded Rust and HTTP. The [coverage diagram](docs/competitors.md#coverage-by-interface)
+shows which engines have timings, correctness checks or incomplete runs for each interface.
 
 ## Features
 

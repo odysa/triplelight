@@ -28,8 +28,8 @@
 <path d="M28 183H1040" stroke="#CFDBE1"/>
 <text x="28" y="211" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">BSBM</text>
 <text x="163" y="211" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Oxigraph</text>
-<path d="M476.65 204H490.53" stroke="#275D94" stroke-width="4"/>
-<circle cx="481.57" cy="204" r="6" fill="#00665E"/>
+<path d="M476.65 204H490.53m0 -7v14M476.65 197v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="481.57" cy="204" r="4.5" fill="#00665E"/>
 <text x="758" y="211" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">5.09×</text>
 <text x="899" y="211" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">11.292</text>
 <text x="1040" y="211" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">233.571</text>
@@ -37,8 +37,8 @@
 <path d="M28 227H1040" stroke="#CFDBE1"/>
 <text x="28" y="255" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">LUBM</text>
 <text x="163" y="255" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Oxigraph</text>
-<path d="M628.99 248H645.1" stroke="#275D94" stroke-width="4"/>
-<circle cx="636.8" cy="248" r="6" fill="#00665E"/>
+<path d="M628.99 248H645.1m0 -7v14M628.99 241v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="636.8" cy="248" r="4.5" fill="#00665E"/>
 <text x="758" y="255" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">25.53×</text>
 <text x="899" y="255" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">116.831</text>
 <text x="1040" y="255" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">18,485.230</text>
@@ -46,8 +46,8 @@
 <path d="M28 271H1040" stroke="#CFDBE1"/>
 <text x="28" y="299" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">WatDiv</text>
 <text x="163" y="299" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Oxigraph</text>
-<path d="M658.6 292H672.2" stroke="#275D94" stroke-width="4"/>
-<circle cx="666.2" cy="292" r="6" fill="#00665E"/>
+<path d="M658.6 292H672.2m0 -7v14M658.6 285v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="666.2" cy="292" r="4.5" fill="#00665E"/>
 <text x="758" y="299" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">34.66×</text>
 <text x="899" y="299" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">24.030</text>
 <text x="1040" y="299" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">40,231.119</text>
@@ -73,16 +73,16 @@
 <path d="M28 417H1040" stroke="#CFDBE1"/>
 <text x="28" y="445" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">BSBM</text>
 <text x="163" y="445" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Oxigraph</text>
-<path d="M423.95 438H440.38" stroke="#275D94" stroke-width="4"/>
-<circle cx="430.18" cy="438" r="6" fill="#00665E"/>
+<path d="M423.95 438H440.38m0 -7v14M423.95 431v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="430.18" cy="438" r="4.5" fill="#00665E"/>
 <text x="758" y="445" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">2.98×</text>
 <text x="899" y="445" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">25.746</text>
 <text x="1040" y="445" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">264.259</text>
 <path d="M28 461H1040" stroke="#CFDBE1"/>
 <text x="28" y="489" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">BSBM</text>
 <text x="163" y="489" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Jena Fuseki</text>
-<path d="M566.34 482H594.09" stroke="#275D94" stroke-width="4"/>
-<circle cx="580.24" cy="482" r="6" fill="#00665E"/>
+<path d="M566.34 482H594.09m0 -7v14M566.34 475v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="580.24" cy="482" r="4.5" fill="#00665E"/>
 <text x="758" y="489" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">14.19×</text>
 <text x="899" y="489" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">26.621</text>
 <text x="1040" y="489" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">4,086.746</text>
@@ -94,24 +94,24 @@
 <path d="M28 549H1040" stroke="#CFDBE1"/>
 <text x="28" y="577" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">LUBM</text>
 <text x="163" y="577" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Oxigraph</text>
-<path d="M550.21 570H564.87" stroke="#275D94" stroke-width="4"/>
-<circle cx="557.7" cy="570" r="6" fill="#00665E"/>
+<path d="M550.21 570H564.87m0 -7v14M550.21 563v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="557.7" cy="570" r="4.5" fill="#00665E"/>
 <text x="758" y="577" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">11.22×</text>
 <text x="899" y="577" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">220.716</text>
 <text x="1040" y="577" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">19,748.230</text>
 <path d="M28 593H1040" stroke="#CFDBE1"/>
 <text x="28" y="621" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">LUBM</text>
 <text x="163" y="621" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Jena Fuseki</text>
-<path d="M597.01 614H611.02" stroke="#275D94" stroke-width="4"/>
-<circle cx="607.25" cy="614" r="6" fill="#00665E"/>
+<path d="M597.01 614H611.02m0 -7v14M597.01 607v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="607.25" cy="614" r="4.5" fill="#00665E"/>
 <text x="758" y="621" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">18.78×</text>
 <text x="899" y="621" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">218.227</text>
 <text x="1040" y="621" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">14,491.355</text>
 <path d="M28 637H1040" stroke="#CFDBE1"/>
 <text x="28" y="665" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">LUBM</text>
 <text x="163" y="665" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">QLever</text>
-<path d="M558.69 658H570.34" stroke="#275D94" stroke-width="4"/>
-<circle cx="564.38" cy="658" r="6" fill="#00665E"/>
+<path d="M558.69 658H570.34m0 -7v14M558.69 651v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="564.38" cy="658" r="4.5" fill="#00665E"/>
 <text x="758" y="665" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">12.03×</text>
 <text x="899" y="665" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">199.301</text>
 <text x="1040" y="665" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">3,210.400</text>
@@ -119,24 +119,24 @@
 <path d="M28 681H1040" stroke="#CFDBE1"/>
 <text x="28" y="709" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">WatDiv</text>
 <text x="163" y="709" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Oxigraph</text>
-<path d="M562.1 702H575.68" stroke="#275D94" stroke-width="4"/>
-<circle cx="570.76" cy="702" r="6" fill="#00665E"/>
+<path d="M562.1 702H575.68m0 -7v14M562.1 695v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="570.76" cy="702" r="4.5" fill="#00665E"/>
 <text x="758" y="709" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">12.85×</text>
 <text x="899" y="709" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">47.097</text>
 <text x="1040" y="709" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">41,734.680</text>
 <path d="M28 725H1040" stroke="#CFDBE1"/>
 <text x="28" y="753" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">WatDiv</text>
 <text x="163" y="753" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Jena Fuseki</text>
-<path d="M568.72 746H586.61" stroke="#275D94" stroke-width="4"/>
-<circle cx="578.57" cy="746" r="6" fill="#00665E"/>
+<path d="M568.72 746H586.61m0 -7v14M568.72 739v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="578.57" cy="746" r="4.5" fill="#00665E"/>
 <text x="758" y="753" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">13.94×</text>
 <text x="899" y="753" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">45.857</text>
 <text x="1040" y="753" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">10,261.382</text>
 <path d="M28 769H1040" stroke="#CFDBE1"/>
 <text x="28" y="797" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">WatDiv</text>
 <text x="163" y="797" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">QLever</text>
-<path d="M612.46 790H628.85" stroke="#275D94" stroke-width="4"/>
-<circle cx="618.1" cy="790" r="6" fill="#00665E"/>
+<path d="M612.46 790H628.85m0 -7v14M612.46 783v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="618.1" cy="790" r="4.5" fill="#00665E"/>
 <text x="758" y="797" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">21.02×</text>
 <text x="899" y="797" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">48.817</text>
 <text x="1040" y="797" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">1,970.541</text>

@@ -11,7 +11,7 @@
 <text x="876" y="41" font-size="18" fill="#405667" font-weight="600" text-anchor="start">p99</text>
 <text x="1040" y="41" font-size="18" fill="#405667" font-weight="400" text-anchor="end">ms · log scale</text>
 <path d="M28 100H1040" stroke="#CFDBE1" stroke-width="2"/>
-<text x="28" y="139" font-size="21" fill="#102D40" font-weight="700" text-anchor="start">Generated queries   /   6 of 10 queries qualified, 12 warm calls per configuration</text>
+<text x="28" y="139" font-size="21" fill="#102D40" font-weight="700" text-anchor="start">Generated   /   6 of 10 query labels · 5 distinct texts · 12 warm calls per configuration</text>
 <text x="28" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="start">Configuration</text>
 <text x="313" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Calls</text>
 <text x="794" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">p50</text>
@@ -68,7 +68,7 @@
 <text x="918" y="402" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">850.064</text>
 <text x="1040" y="402" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">850.064</text>
 <path d="M28 420H1040" stroke="#CFDBE1"/>
-<text x="28" y="476" font-size="21" fill="#102D40" font-weight="700" text-anchor="start">Python JSON   /   74 of 74 queries qualified, 148 warm calls per binding</text>
+<text x="28" y="476" font-size="21" fill="#102D40" font-weight="700" text-anchor="start">Python JSON   /   74 of 74 labels · 72 distinct texts · 148 warm calls per binding</text>
 <text x="28" y="512" font-size="17" fill="#405667" font-weight="600" text-anchor="start">Configuration</text>
 <text x="313" y="512" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Calls</text>
 <text x="794" y="512" font-size="17" fill="#405667" font-weight="600" text-anchor="end">p50</text>

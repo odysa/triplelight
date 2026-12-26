@@ -158,6 +158,10 @@ def figure(title, subtitle, parts, footnotes, height, paired_axis=False):
         if paired_axis
         else "Dots mark p50 and bars end at p99."
     )
+    return frame(title, subtitle, parts, footnotes, height, key, legend(paired_axis))
+
+
+def frame(title, subtitle, parts, footnotes, height, key, legend_items):
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1068 {height}" '
         f'width="1068" height="{height}" role="img" aria-labelledby="title description">',
@@ -167,7 +171,7 @@ def figure(title, subtitle, parts, footnotes, height, paired_axis=False):
         f'<rect width="1068" height="{height}" rx="15" fill="#FAFCFD"/>',
         label(28, 44, title, 30, INK, 700),
         label(28, 77, subtitle, 20, GRAY),
-        *legend(paired_axis),
+        *legend_items,
         f'<path d="M28 100H1040" stroke="{RULE}" stroke-width="2"/>',
     ]
     for part in parts:
@@ -187,7 +191,10 @@ def paired():
         raise ValueError("Wave 50 input changed")
     parts = []
     graphs = {"bsbm-pc28500": "BSBM", "lubm100": "LUBM", "watdiv-sf100": "WatDiv"}
-    for mode, peers in (("owned", ["oxigraph"]), ("http", ["oxigraph", "fuseki", "qlever"])):
+    for mode, peers in (
+        ("owned", ["oxigraph"]),
+        ("http", ["oxigraph", "fuseki", "qlever"]),
+    ):
         y = 137 if mode == "owned" else 371
         title = (
             "Embedded Rust   /   owned RDF terms"
@@ -196,7 +203,12 @@ def paired():
         )
         parts.append(label(28, y, title, 21, INK, 700))
         y += 34
-        parts.extend([label(28, y, "Workload", 17, GRAY, 600), label(163, y, "Peer", 17, GRAY, 600)])
+        parts.extend(
+            [
+                label(28, y, "Workload", 17, GRAY, 600),
+                label(163, y, "Peer", 17, GRAY, 600),
+            ]
+        )
         for xx, heading in [(758, "Ratio"), (899, "TripleLight ms"), (1040, "Peer ms")]:
             parts.append(label(xx, y, heading, 17, GRAY, 600, "end"))
 
@@ -229,8 +241,8 @@ def paired():
                     geo = metrics["geomean_ratio"]
                     low, mid, high = (x(geo[k]) for k in ("low", "median", "high"))
                     parts += [
-                        f'<path d="M{low} {y}H{high}" stroke="{BLUE}" stroke-width="4"/>',
-                        f'<circle cx="{mid}" cy="{y}" r="6" fill="{TEAL}"/>',
+                        f'<path d="M{low} {y}H{high}m0 -7v14M{low} {y - 7}v14" stroke="{BLUE}" stroke-width="3"/>',
+                        f'<circle cx="{mid}" cy="{y}" r="4.5" fill="{TEAL}"/>',
                         label(758, y + 7, f"{geo['median']:.2f}×", 19, TEAL, 700, "end"),
                     ]
                     for xx, arm in [(899, "triplelight"), (1040, peer)]:
@@ -263,6 +275,57 @@ def paired():
     )
 
 
+def coverage():
+    """The accessible table is the source for all historical and untimed studies."""
+    guide = (ROOT / "docs/competitors.md").read_text(encoding="utf-8")
+    header = "| System or binding | Embedded | HTTP | Scope |"
+    _, table = guide.split(header + "\n")
+    colors = {
+        "Chart": (TEAL, "#D6F1EC"),
+        "Timed": (BLUE, "#E1EDFA"),
+        "Checked": (GRAY, "#EDF1F5"),
+        "Stopped": ("#87410B", "#FFEDD9"),
+        "Excluded": ("#654B68", "#F3E8F5"),
+    }
+    parts = [
+        label(28, 134, "System or binding", 18, GRAY, 600),
+        label(400, 134, "Embedded", 18, GRAY, 600, "middle"),
+        label(551, 134, "HTTP", 18, GRAY, 600, "middle"),
+        label(637, 134, "Scope", 18, GRAY, 600),
+    ]
+    y = 168
+    for line in table.split("\n\n")[0].splitlines()[1:]:
+        name, local, server, scope = (s.strip() for s in line.strip("|").split("|"))
+        parts += [
+            f'<path d="M28 {y - 20}H1040" stroke="{RULE}"/>',
+            label(28, y + 6, name, 18, INK, 600),
+            label(637, y + 6, scope, 18),
+        ]
+        for x, status in ((400, local), (551, server)):
+            if status == "—":
+                parts.append(label(x, y + 6, status, 18, GRAY, 400, "middle"))
+            else:
+                fg, bg = colors[status]
+                parts += [
+                    f'<rect x="{x - 64}" y="{y - 15}" width="128" height="30" rx="6" fill="{bg}"/>',
+                    label(x, y + 6, status, 18, fg, 600, "middle"),
+                ]
+        y += 40
+    parts.append(f'<path d="M28 {y - 20}H1040" stroke="{RULE}"/>')
+    return frame(
+        "Coverage by interface",
+        "Each cell summarizes the available studies. A dash means no result for this interface.",
+        [parts],
+        [
+            "Chart means a timing appears in the plots. Timed means a separate study reports times. Checks can pass or fail.",
+            "Stopped marks a blocked run. Excluded marks a license decision. Workloads and answer checks vary by study.",
+        ],
+        y + 64,
+        "See the accompanying table for all systems, evidence and limitations.",
+        [],
+    )
+
+
 def charts():
     panels = read("embedded-controls-01/receipt.json")["panels"]
     common = read("system-peers-01/semantics.json")["repair"]["common"]
@@ -275,13 +338,13 @@ def charts():
             [
                 panel(
                     139,
-                    "Generated queries   /   6 of 10 queries qualified, 12 warm calls per configuration",
+                    "Generated   /   6 of 10 query labels · 5 distinct texts · 12 warm calls per configuration",
                     embedded(panels, GENERATED),
                     [10, 100, 1000, 10000, 100000],
                 ),
                 panel(
                     476,
-                    "Python JSON   /   74 of 74 queries qualified, 148 warm calls per binding",
+                    "Python JSON   /   74 of 74 labels · 72 distinct texts · 148 warm calls per binding",
                     embedded(panels, CAPTURED),
                     [0.1, 1, 10, 100, 1000, 10000, 100000],
                 ),
@@ -301,19 +364,20 @@ def charts():
             [
                 panel(
                     139,
-                    "Seven training graphs   /   8 of 63 cases qualified, 48 timed requests per configuration",
+                    "8 of 63 cases   /   6 of 7 graphs · 48 timed requests per configuration",
                     service,
                     [0.5, 1, 5, 10, 50, 200],
                 )
             ],
             [
                 "Cases show how many graph and query pairs passed for each server. No COUNT qualified on all six.",
-                "One client reads each response in full. QPS uses total service time. With 48 samples, p99 equals the maximum.",
+                "One client reads each response in full. QPS excludes QLever cache clearing. Here p99 equals the maximum.",
             ],
             557,
         ),
     )
     yield "paired", paired()
+    yield "coverage", coverage()
 
 
 def main():

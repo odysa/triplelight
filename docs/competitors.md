@@ -1,16 +1,18 @@
 # Comparing TripleLight with other engines
 
-These figures compare historical configurations on **the same answers within each group**.
+The three timing charts compare historical configurations on **the same answers within each group**.
 Each timing includes a call only when every configuration in that group returned an answer
 that passed its strict check. The counts keep every assignment, including failures.
 The groups use different graphs, result formats and tests. Their timings cannot be pooled.
 
-A dot marks p50. The line ends at p99. Its position is logarithmic in milliseconds.
-The tables use nearest ranks. Small samples often put the maximum at p95 or p99.
+The embedded and HTTP latency charts use milliseconds on a logarithmic axis. A dot marks
+p50 and the line ends at p99. Percentiles use nearest ranks. Small samples often put the
+maximum at p95 or p99. The [paired chart](#paired-runs-on-larger-graphs) uses time ratios.
+See [coverage by interface](#coverage-by-interface) for the full set of systems.
 
 ## Embedded queries
 
-![Warm latency across five embedded configurations on six common queries, then two Python JSON bindings on 74 other queries](site/assets/comparison-embedded.svg)
+![Warm latency across five embedded configurations on six common query labels, then two Python JSON bindings on 74 other labels](site/assets/comparison-embedded.svg)
 
 ### Generated BSBM, BI11, LUBM and WatDiv queries
 
@@ -18,6 +20,7 @@ The [embedded receipt](../bench/results/embedded-controls-01/README.md) covers a
 [TripleLight V10 build](https://github.com/odysa/triplelight/tree/8e9283fdc2571c551fc48c4220d1bd93688b3203).
 Ten query labels ran twice, each with a first call and a warm call. **Six labels**
 qualified for every configuration, giving 12 measured calls per phase and configuration.
+They use five distinct query texts. A query on two graphs keeps both observations.
 The Rust exporter produces owned terms. The Python APIs consume iterators. DuckDB executes
 SQL translations over a triples table or a query-specific wide schema.
 
@@ -37,7 +40,10 @@ limit was recorded. The strict counts retain all of these outcomes.
 ### Captured Python JSON queries
 
 Both bindings produced complete JSON for four further suites. All **74 labels** qualified,
-giving 148 calls per phase and binding. The first call in a process can use a warm file cache.
+giving 148 calls per phase and binding. There are 72 distinct texts in the
+[query manifest](../bench/vldb/value_study/oracle.tsv). LUBM labels q1 and q10 share a text.
+So do q6 and q14, which account for the four slowest warm TripleLight calls in this group.
+The first call in a process can use a warm file cache.
 
 | Binding | Strict / assigned | First p50 / p95 / p99 (ms) | Warm p50 / p95 / p99 (ms) |
 | --- | ---: | ---: | ---: |
@@ -55,14 +61,16 @@ The [corrected HTTP run](../bench/results/system-peers-01/README.md) tested seve
 generated training graphs on one four-vCPU Linux host. The two TripleLight rows are
 [base](https://github.com/odysa/triplelight/tree/b8eba3b6cc6548995546b2e63aed8fdb8034e5a7)
 and [candidate](https://github.com/odysa/triplelight/tree/b936ea84ab187a3485b9511a9ea9c31664bff52d).
-They predate the current defaults. Each graph and query pair had two starts with a warmup
-and three timed POSTs per start. Eligibility requires a verified graph and all eight correct
-responses. Only **eight of 63** cases qualified across all six configurations. Six were
-intersections and two were inverse paths. All were SELECTs.
+They predate the current defaults. The schedule called for two starts per server and graph.
+Each start included a warmup and three timed POSTs per query. Four of 84 starts were
+skipped on the disjoint graph. Eligibility requires a verified graph and all eight correct
+responses. Only **eight of 63** cases qualified across all six configurations. They span
+six graphs and include six intersections and two inverse paths. All were SELECTs.
 
 The 48 service observations per configuration include the complete response to a single
 client using fresh connections. Service QPS is 48 divided by the total measured service
-seconds. It excludes client gaps and cannot predict concurrent throughput.
+seconds. It excludes client gaps and [QLever cache clearing](../bench/vldb/system/peers.md).
+This rate cannot predict concurrent throughput.
 
 | Server | Eligible / assigned cases | p50 (ms) | p95 (ms) | p99 (ms) | Service QPS |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -104,8 +112,9 @@ The [six-block study](perf-vldb-wave50.md#six-paired-blocks) used one four-vCPU 
 and boot. Each comparison had a separate interleaved TripleLight run. Each process completed
 a warmup, then a timed pass of 20 BSBM Explore, 14 LUBM or 20 WatDiv requests.
 The plots show **peer time divided by TripleLight time**. A point is the median of the
-six block-level geometric means of paired query ratios. The last columns show median
-whole-suite times. One expensive WatDiv query dominates some of these totals.
+six block-level geometric means of paired query ratios. End ticks mark the smallest and
+largest of those six means. The last columns show median whole-suite times. Both medians
+average the two middle values. One expensive WatDiv query dominates some of these totals.
 
 Eleven comparisons passed the typed checks. QLever's BSBM attempts included a startup
 failure, a response rejection and 156 answer mismatches across 13 query labels in the
@@ -113,9 +122,45 @@ last attempt. The figure leaves that comparison without a ratio. The
 [17 attempt directories](../bench/results/vldb-wave50/) include those three attempts,
 the 11 eligible pairs and three TripleLight-only ID runs.
 
+## Coverage by interface
+
+![Evidence by system for embedded and HTTP execution. The table below supplies the complete text.](site/assets/comparison-coverage.svg)
+
+**Chart** means at least one configuration appears in a timing chart above.
+**Timed** means a separate study reports workload timings.
+**Checked** includes both passing and failing answer tests without comparable timings.
+**Stopped** marks a blocked run and **Excluded** a license screen. A dash means this
+inventory has no result for that interface. Cells describe the cited versions and
+workloads. Some rows group related bindings or small fixture tests.
+
+| System or binding | Embedded | HTTP | Scope |
+| --- | --- | --- | --- |
+| TripleLight | Chart | Chart | Historical builds and separate controls |
+| Oxigraph | Chart | Chart | Rust results and HTTP responses |
+| PyOxigraph | Chart | — | Python iteration and JSON |
+| DuckDB SQL | Chart | Timed | Translated SQL and an HTTP wrapper |
+| Apache Jena | Timed | Chart | TDB2 in Java and Fuseki over HTTP |
+| QLever | — | Chart | No paired BSBM Explore ratio |
+| Virtuoso | — | Chart | Path and count differences retained |
+| Eclipse RDF4J | Timed | Timed | Java stores and an HTTP wrapper |
+| Oxigraph JS | Timed | — | In-memory WebAssembly |
+| quadstore + Comunica | Timed | — | LevelDB with a WatDiv retry |
+| HDT + Jena | Timed | — | Separate read-only Java session |
+| LadybugDB | Timed | — | Property graph mappings |
+| Blazegraph | Checked | — | LUBM answers after reopening |
+| Ontop on DuckDB | Checked | — | Partial aggregate and BI coverage |
+| RDF Fusion, sparq-rdf | Checked | — | Small fixtures |
+| Grafeo, goRDFlib, dotNetRDF | Checked | — | Small fixtures |
+| Oxiland, Redland, Oxrdflib | Checked | — | Too few groups on fixtures |
+| RDFLib and storage adapters | Checked | — | Term preservation and filter checks |
+| DuckDB RDF, SQLite adapter | Checked | — | Incomplete fixture checks |
+| Oxilite | Stopped | — | Import reached the memory limit |
+| Mulgara | Stopped | — | Startup failed before queries |
+| GraphDB, RDFox | Excluded | — | License review only |
+
 ## Earlier comparisons and untimed checks
 
-These studies used different graphs, session boundaries or answer rules. Their results stay outside the charts.
+These studies used different graphs, session boundaries or answer rules. Their timings stay outside the three charts above.
 
 ### Earlier embedded sessions
 
@@ -172,6 +217,7 @@ The [generator](../bench/vldb/system/peer_charts.py) checks the input digests an
 stores each outcome and duration. The [HTTP report](../bench/results/system-peers-01/repair/report.json)
 supplies eligibility, and the [independent audit](../bench/results/system-peers-01/semantics.json)
 supplies the eight common cases and their service times. The paired chart reads all 17 [block summaries](../bench/results/vldb-wave50/).
+The coverage diagram reads the [interface table](#coverage-by-interface) above.
 These checks reproduce the arithmetic.
 The embedded public records omit raw bodies. HTTP has a separate replay from saved responses.
 
@@ -179,7 +225,7 @@ Run from the repository root with Python 3.12 or later.
 
 ```sh
 python3 -IB bench/vldb/system/peer_charts.py
-python3 -B -m unittest discover -s bench/vldb/system -p test_peer_charts.py
+python3 -B -m unittest discover -s bench/vldb/system -p test_peers_charts.py
 ```
 
 Pass `--write` to regenerate the SVG files in `docs/site/assets/`. To verify the inputs,

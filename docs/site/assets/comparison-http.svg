@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1068 557" width="1068" height="557" role="img" aria-labelledby="title description">
 <title id="title">HTTP server latency</title>
-<desc id="description">The same eight SELECT cases on six configurations. Lower times and higher service QPS are better. Dots mark p50 and bars end at p99. Cases show how many graph and query pairs passed for each server. No COUNT qualified on all six. One client reads each response in full. QPS uses total service time. With 48 samples, p99 equals the maximum.</desc>
+<desc id="description">The same eight SELECT cases on six configurations. Lower times and higher service QPS are better. Dots mark p50 and bars end at p99. Cases show how many graph and query pairs passed for each server. No COUNT qualified on all six. One client reads each response in full. QPS excludes QLever cache clearing. Here p99 equals the maximum.</desc>
 <g font-family="Arial, Helvetica, sans-serif">
 <rect width="1068" height="557" rx="15" fill="#FAFCFD"/>
 <text x="28" y="44" font-size="30" fill="#102D40" font-weight="700" text-anchor="start">HTTP server latency</text>
@@ -11,7 +11,7 @@
 <text x="876" y="41" font-size="18" fill="#405667" font-weight="600" text-anchor="start">p99</text>
 <text x="1040" y="41" font-size="18" fill="#405667" font-weight="400" text-anchor="end">ms · log scale</text>
 <path d="M28 100H1040" stroke="#CFDBE1" stroke-width="2"/>
-<text x="28" y="139" font-size="21" fill="#102D40" font-weight="700" text-anchor="start">Seven training graphs   /   8 of 63 cases qualified, 48 timed requests per configuration</text>
+<text x="28" y="139" font-size="21" fill="#102D40" font-weight="700" text-anchor="start">8 of 63 cases   /   6 of 7 graphs · 48 timed requests per configuration</text>
 <text x="28" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="start">Configuration</text>
 <text x="313" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Cases</text>
 <text x="732" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">p50</text>
@@ -86,6 +86,6 @@
 <text x="1040" y="448" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">239.060</text>
 <path d="M28 466H1040" stroke="#CFDBE1"/>
 <text x="28" y="503" font-size="18" fill="#405667" font-weight="400" text-anchor="start">Cases show how many graph and query pairs passed for each server. No COUNT qualified on all six.</text>
-<text x="28" y="531" font-size="18" fill="#405667" font-weight="400" text-anchor="start">One client reads each response in full. QPS uses total service time. With 48 samples, p99 equals the maximum.</text>
+<text x="28" y="531" font-size="18" fill="#405667" font-weight="400" text-anchor="start">One client reads each response in full. QPS excludes QLever cache clearing. Here p99 equals the maximum.</text>
 </g>
 </svg>

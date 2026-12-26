@@ -224,15 +224,18 @@ DOCS = {
             </dl>"""),
             ("timing", "What the timers include", """<p>Embedded timings include full result consumption through the language API. HTTP timings include the request and complete response. Use the report for each cohort to check storage mode, cache and resource settings, query mix, and warmup schedule.</p>
                 <p>The embedded Python DuckDB baseline uses SQL translations over a triples table. The benchmark-specific answer gates include checks against Apache Jena, with the documented comparison rules for each suite.</p>"""),
-            ("embedded", "Embedded queries", f"""<p>Six of ten generated queries had matching answers on five configurations. The Python JSON comparison uses 74 other queries. Open the figure for a larger view.</p>
-                <a href="assets/comparison-embedded.svg"><img class="comparison" src="assets/comparison-embedded.svg" alt="Warm embedded latency. TripleLight Rust has the lowest median on the six shared queries. The JSON rows use separate timings."></a>
+            ("embedded", "Embedded queries", f"""<p>Six of ten generated query labels matched on all five configurations. They cover five distinct texts. The Python JSON comparison uses 74 labels with 72 distinct texts. Open the figure for a larger view.</p>
+                <a href="assets/comparison-embedded.svg"><img class="comparison" src="assets/comparison-embedded.svg" alt="Warm embedded latency. TripleLight Rust has the lowest median on the six shared query labels. The JSON rows use separate timings."></a>
                 <p>{source("bench/results/embedded-controls-01/README.md", "Embedded results, answer differences and replay")}</p>"""),
-            ("http", "HTTP servers", f"""<p>Eight of 63 cases qualified on six configurations. All eight were SELECTs. The TripleLight candidate had the lowest median. Oxigraph and Virtuoso had lower p95 and p99.</p>
+            ("http", "HTTP servers", f"""<p>Eight of 63 cases qualified on all six configurations. They were SELECTs on six of seven graphs. The TripleLight candidate had the lowest median. Oxigraph and Virtuoso had lower p95 and p99.</p>
                 <a href="assets/comparison-http.svg"><img class="comparison" src="assets/comparison-http.svg" alt="Latency and service throughput for two TripleLight versions, Oxigraph, Jena Fuseki, QLever and Virtuoso on 48 requests per configuration."></a>
                 <p>{source("bench/results/system-peers-01/README.md", "HTTP results, exclusions and replay")}</p>"""),
-            ("paired", "Larger graphs", f"""<p>On roughly ten-million-triple graphs each peer had its own interleaved TripleLight control. The QLever comparison on BSBM failed the answer check.</p>
+            ("paired", "Larger graphs", f"""<p>On graphs of roughly ten million triples, each peer had its own interleaved TripleLight control. The chart shows the median and range of six geometric mean ratios per pair. The QLever comparison on BSBM failed the answer check.</p>
                 <a href="assets/comparison-paired.svg"><img class="comparison" src="assets/comparison-paired.svg" alt="Paired Rust and HTTP runs on BSBM, LUBM and WatDiv. Eleven comparisons qualified and one has no timing."></a>
                 <p>{source("docs/perf-vldb-wave50.md", "Six paired runs per workload and configuration")}</p>"""),
+            ("coverage", "Coverage by interface", """<p>Chart marks a system in one of the plots above. Timed means another study reports workload times. Checked includes passes and failures. A dash means this inventory has no result for that interface.</p>
+                <a href="assets/comparison-coverage.svg"><img class="comparison" src="assets/comparison-coverage.svg" alt="Coverage by interface. TripleLight and Oxigraph have timing charts in both modes. Jena, DuckDB and RDF4J also have results in both modes across separate studies."></a>
+                <p><a href="https://github.com/odysa/triplelight/blob/main/docs/competitors.md#coverage-by-interface">Read the table, study limits and linked evidence</a></p>"""),
             ("results", "Results and methodology", f"""<ul class="reference-list">
                 <li>{source("bench/results/wd-linux-expanded-01/review/results.md", "WDBench on a billion triples")}</li>
                 <li>{source("docs/benchmark-overview.md", "Published benchmark tables")}</li>
