@@ -627,3 +627,89 @@ fn source_ordered_float_fold_is_stable_when_wal_sorts_references() {
     drop(reopened);
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn ordered_group_membership_crosses_word_boundaries_in_both_directions() {
+    use triplelight::exec::MemoryBudget;
+
+    let root = std::env::temp_dir().join(format!("tl-many-groups-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    // Hub a contributes three events whose sequential binary32 sum is
+    // zero (the ordinary wide fold gives one). Hub b contributes six.
+    let mut source = String::from(
+        r#"<urn:a> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:Key> .
+<urn:b> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:Key> .
+<urn:w1> <urn:owner> <urn:a> .
+<urn:w1> <urn:value> "16777216" .
+<urn:w2> <urn:owner> <urn:a> .
+<urn:w2> <urn:value> "1" .
+<urn:w3> <urn:owner> <urn:a> .
+<urn:w3> <urn:value> "-16777216" .
+<urn:w4> <urn:owner> <urn:b> .
+<urn:w4> <urn:value> "6" .
+"#,
+    );
+    let membership = |i: usize| (i + 1) % 4;
+    for i in 0..129 {
+        for (hub, bit) in [("a", 1), ("b", 2)] {
+            if membership(i) & bit != 0 {
+                source.push_str(&format!("<urn:g{i:03}> <urn:include> <urn:{hub}> .\n<urn:{hub}> <urn:exclude> <urn:g{i:03}> .\n"));
+            }
+        }
+    }
+    fs::write(root.join("source.nt"), source).unwrap();
+    let store = build_with_mode(&root, "source");
+    let budget = MemoryBudget::new(1 << 20);
+    let opts = Options {
+        memory_budget: Some(&budget),
+        ..Default::default()
+    };
+    for n in [63, 64, 65, 129] {
+        let group = |i: usize| format!("<urn:g{i:03}>");
+        let values = (0..n).map(group).collect::<Vec<_>>().join(" ");
+        for (filter, complement) in [
+            ("EXISTS { ?g <urn:include> ?k }", 0),
+            ("NOT EXISTS { ?k <urn:exclude> ?g }", 3),
+        ] {
+            for function in ["SUM", "AVG"] {
+                let query = format!(
+                    "PREFIX xsd: <{XSD}>
+                    SELECT ?g ({function}(xsd:float(xsd:string(?v))) AS ?result)
+                    WHERE {{ VALUES ?g {{ {values} }}
+                        ?k a <urn:Key> . ?w <urn:owner> ?k . ?w <urn:value> ?v .
+                        FILTER {filter}
+                    }} GROUP BY ?g ORDER BY ?g"
+                );
+                let QueryResult::Solutions { rows, .. } =
+                    query_with(&*store.snapshot(), &query, &opts).unwrap()
+                else {
+                    unreachable!()
+                };
+                let actual = rows
+                    .iter()
+                    .map(|row| {
+                        let text = row[1].as_ref().unwrap().to_string();
+                        assert!(text.ends_with(&format!("^^<{XSD}float>")));
+                        let value = text.split('"').nth(1).unwrap().parse::<f32>().unwrap();
+                        (row[0].as_ref().unwrap().to_string(), value)
+                    })
+                    .collect::<Vec<_>>();
+                let expected = (0..n)
+                    .filter_map(|i| {
+                        let value: f32 = match membership(i) ^ complement {
+                            0 => return None,
+                            1 => 0.0,
+                            3 if function == "AVG" => 1.5,
+                            _ => 6.0,
+                        };
+                        Some((group(i), value))
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(actual, expected, "{n} {filter} {function}");
+                assert_eq!(budget.used(), 0);
+            }
+        }
+    }
+    drop(store);
+    fs::remove_dir_all(root).unwrap();
+}

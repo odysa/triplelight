@@ -540,7 +540,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Resolve the algebra and the variable layout here. Ordered replay
     /// only consumes typed events and returns numeric groups.
     fn ordered_fold(&self, plan: &AntiJoinPlan<'_>, groups: usize, rows: usize) -> Option<ordered::Ordered<'_>> {
-        if !(1..=64).contains(&groups) || rows == 0 { return None; }
+        if groups == 0 || rows == 0 { return None; }
         self.snap.iri_source_order(&mut []).unwrap_or_else(|e| storage_failure(e))?;
         let mut witness = None;
         for pattern in plan.right_pats {
@@ -549,7 +549,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 if col != plan.k_col && witness.replace(col).is_some_and(|prior| prior != col) { return None; }
             }
         }
-        ordered::Ordered::new(witness?, rows, self.budget)
+        ordered::Ordered::new(witness?, rows, groups, self.budget)
     }
 
     fn charge_hubs(held: &mut Option<crate::Reservation<'_>>, ordered: &mut Option<ordered::Ordered<'_>>, hubs: usize) {
@@ -648,7 +648,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return Some(Vec::new());
         }
 
-        if let Some(events) = ordered
+        if let Some(mut events) = ordered
             && let Some(values) = events.finish(self.snap, || self.check(), plan, pred_id, group_ids) {
             return Some(self.anti_rows(plan, values.into_iter().map(|(g, v)| (g, Some(v)))));
         }

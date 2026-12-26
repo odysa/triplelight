@@ -6,6 +6,40 @@
 use super::{AggKind, AntiJoinPlan, IdMap, Num, Perm, Snapshot, TermId, expr, storage_failure};
 use crate::Reservation;
 
+const WORD: usize = u64::BITS as usize;
+// A one-word plan could already replay 64 copies of every event. Bound
+// the additional contributions even for the dense NOT EXISTS case.
+const EXTRA_ADDITIONS: usize = 1 << 26;
+const GROUP_BYTES_LIMIT: usize = 8 << 20;
+
+type Total = (f32, i64);
+
+fn workspace(rows: usize, groups: usize) -> Option<u64> {
+    if groups == 0 || rows == 0 || groups.saturating_sub(WORD).checked_mul(rows)? > EXTRA_ADDITIONS
+    {
+        return None;
+    }
+    // The ID index and masks are dropped before allocating output pairs.
+    // Allow 48 bytes per key for the 16-byte ID/index pair, hash table
+    // capacity rounding and control bytes. Totals live across both phases.
+    let index = groups
+        .checked_mul(48)?
+        .checked_add(groups.div_ceil(WORD).checked_mul(size_of::<u64>())?)?;
+    let output = groups.checked_mul(size_of::<(TermId, Num)>())?;
+    let group_bytes = groups
+        .checked_mul(size_of::<Total>())?
+        .checked_add(index.max(output))?;
+    if group_bytes > GROUP_BYTES_LIMIT {
+        return None;
+    }
+    let per_event = size_of::<Event>() + 2 * size_of::<(TermId, u64)>();
+    u64::try_from(
+        rows.checked_mul(per_event)?
+            .checked_add(group_bytes.max(4096))?,
+    )
+    .ok()
+}
+
 struct Event {
     source: [u64; 2],
     hub: TermId,
@@ -23,12 +57,10 @@ impl<'a> Ordered<'a> {
     pub(super) fn new(
         witness: usize,
         rows: usize,
+        groups: usize,
         budget: Option<&'a crate::MemoryBudget>,
     ) -> Option<Self> {
-        let bytes = size_of::<Event>() + 2 * size_of::<(TermId, u64)>();
-        let cost = (rows as u64)
-            .saturating_mul(bytes as u64)
-            .saturating_add(4096);
+        let cost = workspace(rows, groups)?;
         let held = budget.map(|b| b.try_charge(cost)).transpose().ok()?;
         Some(Self {
             witness,
@@ -59,8 +91,10 @@ impl<'a> Ordered<'a> {
         true
     }
 
+    // The caller retains the workspace reservation while consuming the
+    // result pairs and materializing the answer rows.
     pub(super) fn finish<S: Snapshot + ?Sized>(
-        mut self,
+        &mut self,
         snap: &S,
         check: impl Fn(),
         plan: &AntiJoinPlan<'_>,
@@ -94,6 +128,7 @@ impl<'a> Ordered<'a> {
         if terms.windows(2).any(|t| t[0].1 == t[1].1) {
             return None;
         }
+        drop(terms);
         self.events.sort_unstable_by_key(|e| e.source);
         // Multiple bindings at the same witness are safe only for identical
         // contributions. Physical BGP order can change across compaction.
@@ -112,53 +147,100 @@ impl<'a> Ordered<'a> {
             _ => return None,
         };
         let mut probe = snap.probe(reverse);
-        let bits: IdMap<u64> = groups
+        let mut work = 0usize;
+        let mut poll = |units: usize| {
+            work += units;
+            if work >= 4096 {
+                check();
+                work = 0;
+            }
+        };
+        let positions: IdMap<usize> = groups
             .iter()
+            .copied()
             .enumerate()
-            .map(|(i, &g)| (g, 1u64 << i))
+            .map(|(i, id)| {
+                poll(1);
+                (id, i)
+            })
             .collect();
-        let active = u64::MAX >> (64 - groups.len());
-        let mut sums = [0.0f32; 64];
-        let mut counts = [0i64; 64];
+        let mut membership = vec![0u64; groups.len().div_ceil(WORD)];
+        let mut totals: Vec<Total> = vec![(0.0, 0); groups.len()];
         for block in self.events.chunk_by(|a, b| a.source[0] == b.source[0]) {
             check();
-            let key = block[0].hub;
-            let mut mask = 0;
+            membership.fill(0);
             if let Some(p) = pred {
-                super::super::visit(probe.as_mut(), &[p, key], |g| {
-                    mask |= bits.get(&g).copied().unwrap_or(0);
+                super::super::visit(probe.as_mut(), &[p, block[0].hub], |g| {
+                    poll(1);
+                    if let Some(&i) = positions.get(&g) {
+                        membership[i / WORD] |= 1u64 << (i % WORD);
+                    }
                 });
             }
-            if plan.negated {
-                mask ^= active;
-            }
-            while mask != 0 {
-                let j = mask.trailing_zeros() as usize;
-                mask &= mask - 1;
-                counts[j] += block.len() as i64;
-                for batch in block.chunks(4096) {
-                    if batch.len() == 4096 {
-                        check();
-                    }
-                    for event in batch {
-                        sums[j] += event.amount;
+            // Probe each hub once, even if its groups span many words.
+            // Complement only valid positions of a partial final word.
+            for (chunk, &matched) in totals.chunks_mut(WORD).zip(&membership) {
+                let mut mask = if plan.negated {
+                    !matched & (u64::MAX >> (WORD - chunk.len()))
+                } else {
+                    matched
+                };
+                while mask != 0 {
+                    let (sum, count) = &mut chunk[mask.trailing_zeros() as usize];
+                    mask &= mask - 1;
+                    *count += block.len() as i64;
+                    for batch in block.chunks(4096) {
+                        poll(batch.len());
+                        for event in batch {
+                            *sum += event.amount;
+                        }
                     }
                 }
             }
         }
+        drop(positions);
+        drop(membership);
+        self.events = Vec::new();
         let mut rows = Vec::with_capacity(groups.len());
-        for (i, &group) in groups.iter().enumerate() {
-            if counts[i] == 0 {
+        for (&group, (value, count)) in groups.iter().zip(totals) {
+            poll(1);
+            if count == 0 {
                 continue;
             }
-            let sum = Num::Flt(f64::from(sums[i]));
+            let sum = Num::Flt(f64::from(value));
             let n = match plan.kind {
                 AggKind::Sum => sum,
-                AggKind::Avg => expr::num_op('/', sum, Num::Int(counts[i]))?,
+                AggKind::Avg => expr::num_op('/', sum, Num::Int(count))?,
                 _ => return None,
             };
             rows.push((group, n));
         }
         Some(rows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::MemoryBudget;
+
+    #[test]
+    fn wide_replay_declines_excess_work_or_space_before_allocating() {
+        // Price the worst case without constructing an oversized fixture.
+        assert!(workspace(EXTRA_ADDITIONS / WORD, 2 * WORD).is_some());
+        assert!(workspace(EXTRA_ADDITIONS / WORD + 1, 2 * WORD).is_none());
+        assert!(workspace(usize::MAX, WORD + 2).is_none());
+        assert!(workspace(usize::MAX, WORD).is_none());
+        assert!(Ordered::new(0, 1, GROUP_BYTES_LIMIT, None).is_none());
+
+        let need = workspace(4, WORD + 1).unwrap();
+        let small = MemoryBudget::new(need - 1);
+        assert!(Ordered::new(0, 4, WORD + 1, Some(&small)).is_none());
+        assert_eq!(small.used(), 0);
+        let exact = MemoryBudget::new(need);
+        let ordered = Ordered::new(0, 4, WORD + 1, Some(&exact)).unwrap();
+        assert_eq!(exact.used(), need);
+        drop(ordered);
+        assert_eq!(exact.used(), 0);
     }
 }
