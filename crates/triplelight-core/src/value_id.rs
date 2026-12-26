@@ -14,7 +14,7 @@ use triplelight_rdf::vocab::xsd;
 mod calendar;
 mod number;
 
-pub use number::promotion;
+pub use number::{inline_num, promotion};
 
 #[cfg(test)]
 mod tests;
@@ -46,26 +46,11 @@ pub fn try_encode_canonical<'a>(term: impl Into<TermRef<'a>>) -> Option<TermId> 
                 _ => return None,
             },
         ),
-        xsd::INTEGER => (id_tag::INLINE_INT, number::integer(text)?),
-        xsd::DECIMAL => (id_tag::INLINE_DEC, number::decimal(text)?),
-        xsd::DOUBLE => (id_tag::INLINE_DBL, number::double(text)?),
         xsd::DATE => (id_tag::INLINE_DATE, calendar::encode(text, false)?),
         xsd::DATE_TIME => (id_tag::INLINE_DATETIME, calendar::encode(text, true)?),
-        _ => return None,
+        _ => number::encode(lit)?,
     };
     Some(TermId(tag << 60 | payload))
-}
-
-/// Recover a numeric operand without looking up a lexical string. Reject
-/// nonnumeric tags and unused double codes, including negative zero.
-pub fn inline_num(id: TermId) -> Option<InlineNum> {
-    let payload = id.0 & MASK;
-    Some(match id_tag::of(id) {
-        id_tag::INLINE_INT => InlineNum::Integer(number::signed(payload)),
-        id_tag::INLINE_DEC => number::parts(payload),
-        id_tag::INLINE_DBL => InlineNum::Double(number::float(payload)?),
-        _ => return None,
-    })
 }
 
 /// Recover the exact RDF literal, or reject foreign tags and unused payloads.
@@ -73,12 +58,9 @@ pub fn decode_inline(id: TermId) -> Option<Term> {
     let payload = id.0 & MASK;
     let (text, datatype) = match id_tag::of(id) {
         id_tag::INLINE_BOOL if payload <= 1 => return Some(Literal::from(payload == 1).into()),
-        id_tag::INLINE_INT => return Some(Literal::from(number::signed(payload)).into()),
-        id_tag::INLINE_DEC => (number::decimal_text(payload), xsd::DECIMAL),
-        id_tag::INLINE_DBL => (number::scientific(number::float(payload)?), xsd::DOUBLE),
         id_tag::INLINE_DATE => (calendar::decode(payload, false)?, xsd::DATE),
         id_tag::INLINE_DATETIME => (calendar::decode(payload, true)?, xsd::DATE_TIME),
-        _ => return None,
+        _ => return number::decode(id),
     };
     Some(Literal::new_typed_literal(text, datatype).into())
 }
@@ -120,10 +102,8 @@ pub fn valid(id: TermId) -> bool {
     let payload = id.0 & MASK;
     match id_tag::of(id) {
         id_tag::INLINE_BOOL => payload <= 1,
-        id_tag::INLINE_INT | id_tag::INLINE_DEC => true,
-        id_tag::INLINE_DBL => number::float(payload).is_some(),
         id_tag::INLINE_DATE => calendar::valid(payload),
         id_tag::INLINE_DATETIME => calendar::valid(payload / calendar::DAY),
-        _ => false,
+        _ => number::valid(id),
     }
 }
