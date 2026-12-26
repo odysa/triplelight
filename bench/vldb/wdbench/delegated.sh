@@ -26,6 +26,7 @@ if [[ "$1" = check ]]; then
     exec python3 -B -m unittest discover -s bench/vldb/wdbench -p test_cgroup.py -v
 fi
 case "$1" in
+    expanded) shift; program=expanded_run.py ;;
     subset) shift; program=paired_subset.py ;;
     thermal) shift; program=paired_thermal.py ;;
     *) program=run.py ;;
