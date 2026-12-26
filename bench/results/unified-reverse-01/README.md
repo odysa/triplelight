@@ -104,3 +104,5 @@ directory. There is no measured compact broad-scan speedup.
 The request-level regression criterion failed. The four extreme calls
 drive the targeted sum, while the compact representations use more build
 memory and deliver lower build rates. All readers remain opt-in experiments.
+
+See the [separate tiered replay](tier.md) for the two mirrored five-reader runs, posting coverage and broad-scan failures.
