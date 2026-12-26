@@ -1,0 +1,67 @@
+{
+  "blocks": [
+    {
+      "panel": "price-panel-1",
+      "plan": "fbfba0438ed3f5a694c8c0e5c92d6c3649ea43b6b659dc695fe3a607c6b1209c",
+      "seal": "3d51ed7bd8c2896255782630d1b5c8d435ac23a7c1289f7bbd72c2010a47db6c",
+      "version": 7
+    },
+    {
+      "panel": "price-panel-1",
+      "plan": "076b19cc19c2c7005d5e60131ad6837603384db4cbc8ecb6013e90a8f5d6d0d7",
+      "seal": "c08bd47accd08c03cbff004e98ad05fdbf1f34fd015e915ec6fe993556576ac0",
+      "version": 8
+    },
+    {
+      "panel": "price-panel-1",
+      "plan": "48b9968bccbc6e75612aa42bbb8f079957c0f6f7105a97f5a5388e96b5437f4c",
+      "seal": "4257288813fca20220f1ec745f1f996a6f54773ee4b35bfa1629f5a020fe4b8d",
+      "version": 10
+    },
+    {
+      "panel": "price-panel-1",
+      "plan": "2f52c5bc3d050a38172efadda2bdb3b4457ec8e38aca0d92ac5fef01d473cf5d",
+      "seal": "491da142255d4d408dc00c8dbe93d3bc02f26954ca2ca4c8c18ccc92f8b0d9d7",
+      "version": 11
+    },
+    {
+      "panel": "price-cap-1",
+      "plan": "caaf3fc4c1bc014bac785f20ea62d5b9c5a7f21aaf31d2057024cb6411373472",
+      "seal": "fd430e52b4452d269919ecec90aeca3065e9a5742e05777421ed3a459b606dfd",
+      "version": 11
+    },
+    {
+      "panel": "price-cap-1",
+      "plan": "e5076f1b77277886bf84d51eb7d3e621632987d964c3e25502fc70cd8c3f3287",
+      "seal": "33535295e4d9aa957b4e2ac90fed20f203c5d2af8adff9b35b3afa415cae78b5",
+      "version": 13
+    },
+    {
+      "panel": "price-online-1",
+      "plan": "ed8ca6d7ab1228edbcd30bb9868df238245c4d56ac323c54959ea4cc83773073",
+      "seal": "7466c4b2c4a87c73ff84414721558fd0b081affdf91174132cf0003717014280",
+      "version": 13
+    },
+    {
+      "panel": "price-online-1",
+      "plan": "4dd27c6a0a674e6407f1c332f165087b578c8e92ba00dd464fdc047bfe26484c",
+      "seal": "a18af6755cfade4bb4216cf32d4ecf72410ce837dab53a609bf6d00bba2dd4f9",
+      "version": 14
+    },
+    {
+      "panel": "price-online-1",
+      "plan": "a04508896e307dede775f247324f353ba71958d45c111094b85eb367587b502c",
+      "seal": "2c1f30d0ae590c751ee2269cbd9385fc2acfd4197b754f026102422520b06d41",
+      "version": 15
+    }
+  ],
+  "engine": {
+    "source": "cb2e5f01a06c27f4d04ca6d3b8990f1d957ead69",
+    "triplelight": "ea24d0188896147fb87f312bdf488975de9d91da99f5ac4eb95b075ee933877e",
+    "wdbench-ids": "b68e1a50a18593b44f382fd7b22aebdd515fe697b2a82bd1cda15e56cb424f01"
+  },
+  "files": 1065,
+  "raw_bytes": 5374756,
+  "schema": "common-goal-captures-1",
+  "sha256": "74029761342f059c07c85cad47656b1b5c7c521a9e76be758cb3df14ab98f18a"
+}
