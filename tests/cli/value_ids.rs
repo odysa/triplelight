@@ -91,6 +91,19 @@ fn mixed_fold_keeps_bound_rows_and_aliases_separate() {
                 failures.push((text, expected, actual));
             }
         };
+        // The filter is above the join. Every whole BGP expansion must
+        // be restored before removing uneven or different witnesses.
+        for filter in [
+            format!("IF(sameTerm(?v, {bound}), ?w != <urn:w0>, ?w != <urn:w1>)"),
+            format!("!sameTerm(?v, {bound}) || ?w != <urn:w1>"),
+        ] {
+            let input = format!("VALUES ?z {{ 2 1 }} {star} FILTER({filter})");
+            check(format!("SELECT ?v ?k ?w WHERE {{ {input} }}"));
+            check(format!(
+                "SELECT (SUM(?v) AS ?s) (SUM(DISTINCT ?v) AS ?d) (COUNT(?w) AS ?n)
+                 WHERE {{ {input} }}"
+            ));
+        }
         for seed in [
             format!("{bound} UNDEF"),
             format!("UNDEF {bound} UNDEF"),
