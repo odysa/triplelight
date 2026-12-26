@@ -42,6 +42,8 @@ enum Ownership {
     Online { paid: u64 },
     Posting { paid: u64 },
     Composite { paid: u64 },
+    Rebate { paid: u64, omitted: u64 },
+    OppositeTie { paid: u64, omitted: u64, issued: u64, pending: u64 },
     Harmonic,
     Fringe,
 }
@@ -73,6 +75,9 @@ impl Tiny {
                 mode if mode.balanced() => Ownership::Balance { demands: 0, stride: 1 },
                 mode if mode.ceiling() => Ownership::Ceiling { demands: 0 },
                 mode if mode.posting_meeting() => Ownership::Posting { paid: 0 },
+                mode if mode.opposite_ties() =>
+                    Ownership::OppositeTie { paid: 0, omitted: 0, issued: 0, pending: 0 },
+                mode if mode.rebates() => Ownership::Rebate { paid: 0, omitted: 0 },
                 mode if mode.composite().is_some() => Ownership::Composite { paid: 0 },
                 mode if mode.online_ceiling() => Ownership::Online { paid: 0 },
                 mode if mode.harmonic() => Ownership::Harmonic,
@@ -124,6 +129,10 @@ impl Tiny {
                 Ownership::Ceiling { demands } => write!(w, "{{\"v\":13,\"ceiling_m\":{demands},")?,
                 Ownership::Online { paid } => write!(w, "{{\"v\":14,\"online_m\":{paid},")?,
                 Ownership::Posting { paid } => write!(w, "{{\"v\":15,\"online_m\":{paid},")?,
+                Ownership::OppositeTie { paid, omitted, issued, pending } =>
+                    write!(w, "{{\"v\":85,\"composite_h\":{paid},\"omitted\":{omitted},\"issued\":{issued},\"pending\":{pending},")?,
+                Ownership::Rebate { paid, omitted } =>
+                    write!(w, "{{\"v\":83,\"composite_h\":{paid},\"omitted\":{omitted},")?,
                 Ownership::Composite { paid } => write!(w, "{{\"v\":76,\"composite_h\":{paid},")?,
                 Ownership::Fringe => write!(w, "{{\"v\":5,\"fringe_k\":{FRINGE_K},")?,
             }
@@ -235,6 +244,9 @@ pub(super) struct Meter {
     posting_extensions: u64,
     // Only the selected rolling clock writes these seven aggregate counts.
     clock_totals: [u64; 7],
+    composite_omitted: u64,
+    composite_issued: u64,
+    composite_pending: u64,
     ceiling_blocked: u64,
     fringe_lookups: u64,
     fringe_candidates: u64,
@@ -726,21 +738,41 @@ impl Meter {
         self.posting_extensions += u64::from(extended);
     }
 
-    pub(super) fn composite_close(&mut self, totals: [u64;7]) -> Option<()> {
+    pub(super) fn composite_close(&mut self, totals: [u64;7], [omitted, issued, pending]: [u64; 3]) -> Option<()> {
         let [prior, prior_f, ..] = self.clock_totals;
         let [h,f,u,r,early,waived,quotes] = totals;
-        if f < prior_f || h != prior.checked_add(u64::from(f > prior_f))?
+        let classified = f.checked_add(issued)?;
+        let claims = u.checked_add(pending)?;
+        if omitted < self.composite_omitted || omitted.checked_add(issued)? > waived
+            || issued < self.composite_issued || pending > issued
+            || issued - pending < self.composite_issued - self.composite_pending
+            || f < prior_f || h != prior.checked_add(u64::from(f > prior_f))?
             || self.events != f.checked_add(r)? || self.rounds != f.checked_add(waived)?
-            || waived > early || early > r || r > f || u > r || h > u
-            || self.watermark_misses != u || self.watermark_hits != f.checked_sub(u)?
-            || self.posting_visits > f || quotes > self.posting_visits.checked_add(waived)?
+            || waived > early || early > r || r > classified || claims > r || h > u || u > f
+            || self.watermark_misses != claims || self.watermark_hits != classified.checked_sub(claims)?
+            || self.posting_visits > classified || quotes > self.posting_visits.checked_add(waived)?
         { return None }
         self.clock_totals = totals;
+        self.composite_omitted = omitted;
+        self.composite_issued = issued;
+        self.composite_pending = pending;
         if let Some(t) = &mut self.trace {
-            t.ownership = Ownership::Composite { paid: h };
+            t.ownership = if matches!(t.ownership, Ownership::OppositeTie { .. }) {
+                Ownership::OppositeTie { paid: h, omitted, issued, pending }
+            } else if matches!(t.ownership, Ownership::Rebate { .. }) {
+                Ownership::Rebate { paid: h, omitted }
+            } else {
+                Ownership::Composite { paid: h }
+            };
         }
         self.posting_closed()
     }
+
+    #[cfg(test)]
+    pub(super) fn omitted(&self) -> u64 { self.composite_omitted }
+
+    #[cfg(test)]
+    pub(super) fn pending(&self) -> (u64, u64) { (self.composite_issued, self.composite_pending) }
 
     #[cfg(test)]
     pub(super) fn composite_counts(&self) -> [u64;7] { self.clock_totals }
@@ -1070,6 +1102,13 @@ impl Meter {
                 write!(&mut product, ",\"composite_p\":{p},\"composite_q\":{q},\"composite_h\":{h},\
                     \"composite_f\":{f},\"composite_u\":{u},\"composite_r\":{r},\
                     \"composite_early\":{early},\"composite_waived\":{waived},\"composite_quotes\":{quotes}").unwrap();
+                if mode.opposite_ties() {
+                    write!(&mut product, ",\"composite_issued\":{},\"composite_pending\":{}",
+                        self.composite_issued, self.composite_pending).unwrap();
+                }
+                if mode.rebates() {
+                    write!(&mut product, ",\"composite_omitted\":{}", self.composite_omitted).unwrap();
+                }
             }
             if mode.posting_meeting() || mode.composite().is_some() {
                 use std::fmt::Write;

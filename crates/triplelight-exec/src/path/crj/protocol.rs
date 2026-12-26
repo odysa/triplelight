@@ -86,6 +86,8 @@ pub(super) enum Race {
     OnlineMeeting,
     PostingMeeting,
     Composite { meeting: bool, price: Ratio },
+    Rebate { meeting: bool, price: Ratio },
+    OppositeTie { meeting: bool, price: Ratio },
     Harmonic { meeting: bool },
 }
 
@@ -123,9 +125,17 @@ impl Ratio {
 impl Mode {
     pub(super) fn composite(self) -> Option<Ratio> {
         match self {
-            Self::Rolling { schedule: Race::Composite { price, .. }, .. } => Some(price),
+            Self::Rolling { schedule: Race::Composite { price, .. } | Race::Rebate { price, .. } | Race::OppositeTie { price, .. }, .. } => Some(price),
             _ => None,
         }
+    }
+
+    pub(super) fn rebates(self) -> bool {
+        matches!(self, Self::Rolling { schedule: Race::Rebate { .. } | Race::OppositeTie { .. }, .. })
+    }
+
+    pub(super) fn opposite_ties(self) -> bool {
+        matches!(self, Self::Rolling { schedule: Race::OppositeTie { .. }, .. })
     }
 
     pub(super) fn watermarked(self) -> bool {
@@ -240,6 +250,30 @@ impl Mode {
             "union-composite-double-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::Composite { meeting: true, price: Ratio::Double } },
             "union-composite-double-direct-reverse" => Self::Rolling { reverse: true, schedule: Race::Composite { meeting: false, price: Ratio::Double } },
             "union-composite-double-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::Composite { meeting: true, price: Ratio::Double } },
+            "union-rebate-quarter-direct-forward" => Self::Rolling { reverse: false, schedule: Race::Rebate { meeting: false, price: Ratio::Quarter } },
+            "union-rebate-quarter-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::Rebate { meeting: true, price: Ratio::Quarter } },
+            "union-rebate-quarter-direct-reverse" => Self::Rolling { reverse: true, schedule: Race::Rebate { meeting: false, price: Ratio::Quarter } },
+            "union-rebate-quarter-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::Rebate { meeting: true, price: Ratio::Quarter } },
+            "union-rebate-equal-direct-forward" => Self::Rolling { reverse: false, schedule: Race::Rebate { meeting: false, price: Ratio::Equal } },
+            "union-rebate-equal-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::Rebate { meeting: true, price: Ratio::Equal } },
+            "union-rebate-equal-direct-reverse" => Self::Rolling { reverse: true, schedule: Race::Rebate { meeting: false, price: Ratio::Equal } },
+            "union-rebate-equal-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::Rebate { meeting: true, price: Ratio::Equal } },
+            "union-rebate-double-direct-forward" => Self::Rolling { reverse: false, schedule: Race::Rebate { meeting: false, price: Ratio::Double } },
+            "union-rebate-double-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::Rebate { meeting: true, price: Ratio::Double } },
+            "union-rebate-double-direct-reverse" => Self::Rolling { reverse: true, schedule: Race::Rebate { meeting: false, price: Ratio::Double } },
+            "union-rebate-double-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::Rebate { meeting: true, price: Ratio::Double } },
+            "union-opposite-quarter-direct-forward" => Self::Rolling { reverse: false, schedule: Race::OppositeTie { meeting: false, price: Ratio::Quarter } },
+            "union-opposite-quarter-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::OppositeTie { meeting: true, price: Ratio::Quarter } },
+            "union-opposite-quarter-direct-reverse" => Self::Rolling { reverse: true, schedule: Race::OppositeTie { meeting: false, price: Ratio::Quarter } },
+            "union-opposite-quarter-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::OppositeTie { meeting: true, price: Ratio::Quarter } },
+            "union-opposite-equal-direct-forward" => Self::Rolling { reverse: false, schedule: Race::OppositeTie { meeting: false, price: Ratio::Equal } },
+            "union-opposite-equal-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::OppositeTie { meeting: true, price: Ratio::Equal } },
+            "union-opposite-equal-direct-reverse" => Self::Rolling { reverse: true, schedule: Race::OppositeTie { meeting: false, price: Ratio::Equal } },
+            "union-opposite-equal-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::OppositeTie { meeting: true, price: Ratio::Equal } },
+            "union-opposite-double-direct-forward" => Self::Rolling { reverse: false, schedule: Race::OppositeTie { meeting: false, price: Ratio::Double } },
+            "union-opposite-double-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::OppositeTie { meeting: true, price: Ratio::Double } },
+            "union-opposite-double-direct-reverse" => Self::Rolling { reverse: true, schedule: Race::OppositeTie { meeting: false, price: Ratio::Double } },
+            "union-opposite-double-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::OppositeTie { meeting: true, price: Ratio::Double } },
             "union-forward" => Self::Union { reverse: false },
             "union-reverse" => Self::Union { reverse: true },
             "fringe-forward" => Self::Fringe { reverse: false },
@@ -419,6 +453,30 @@ impl Mode {
             Self::Rolling { reverse: false, schedule: Race::Composite { meeting: true, price: Ratio::Double } } => "union-composite-double-meeting-forward",
             Self::Rolling { reverse: true, schedule: Race::Composite { meeting: false, price: Ratio::Double } } => "union-composite-double-direct-reverse",
             Self::Rolling { reverse: true, schedule: Race::Composite { meeting: true, price: Ratio::Double } } => "union-composite-double-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Rebate { meeting: false, price: Ratio::Quarter } } => "union-rebate-quarter-direct-forward",
+            Self::Rolling { reverse: false, schedule: Race::Rebate { meeting: true, price: Ratio::Quarter } } => "union-rebate-quarter-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::Rebate { meeting: false, price: Ratio::Quarter } } => "union-rebate-quarter-direct-reverse",
+            Self::Rolling { reverse: true, schedule: Race::Rebate { meeting: true, price: Ratio::Quarter } } => "union-rebate-quarter-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Rebate { meeting: false, price: Ratio::Equal } } => "union-rebate-equal-direct-forward",
+            Self::Rolling { reverse: false, schedule: Race::Rebate { meeting: true, price: Ratio::Equal } } => "union-rebate-equal-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::Rebate { meeting: false, price: Ratio::Equal } } => "union-rebate-equal-direct-reverse",
+            Self::Rolling { reverse: true, schedule: Race::Rebate { meeting: true, price: Ratio::Equal } } => "union-rebate-equal-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Rebate { meeting: false, price: Ratio::Double } } => "union-rebate-double-direct-forward",
+            Self::Rolling { reverse: false, schedule: Race::Rebate { meeting: true, price: Ratio::Double } } => "union-rebate-double-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::Rebate { meeting: false, price: Ratio::Double } } => "union-rebate-double-direct-reverse",
+            Self::Rolling { reverse: true, schedule: Race::Rebate { meeting: true, price: Ratio::Double } } => "union-rebate-double-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::OppositeTie { meeting: false, price: Ratio::Quarter } } => "union-opposite-quarter-direct-forward",
+            Self::Rolling { reverse: false, schedule: Race::OppositeTie { meeting: true, price: Ratio::Quarter } } => "union-opposite-quarter-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::OppositeTie { meeting: false, price: Ratio::Quarter } } => "union-opposite-quarter-direct-reverse",
+            Self::Rolling { reverse: true, schedule: Race::OppositeTie { meeting: true, price: Ratio::Quarter } } => "union-opposite-quarter-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::OppositeTie { meeting: false, price: Ratio::Equal } } => "union-opposite-equal-direct-forward",
+            Self::Rolling { reverse: false, schedule: Race::OppositeTie { meeting: true, price: Ratio::Equal } } => "union-opposite-equal-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::OppositeTie { meeting: false, price: Ratio::Equal } } => "union-opposite-equal-direct-reverse",
+            Self::Rolling { reverse: true, schedule: Race::OppositeTie { meeting: true, price: Ratio::Equal } } => "union-opposite-equal-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::OppositeTie { meeting: false, price: Ratio::Double } } => "union-opposite-double-direct-forward",
+            Self::Rolling { reverse: false, schedule: Race::OppositeTie { meeting: true, price: Ratio::Double } } => "union-opposite-double-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::OppositeTie { meeting: false, price: Ratio::Double } } => "union-opposite-double-direct-reverse",
+            Self::Rolling { reverse: true, schedule: Race::OppositeTie { meeting: true, price: Ratio::Double } } => "union-opposite-double-meeting-reverse",
             Self::Union { reverse: false } => "union-forward",
             Self::Union { reverse: true } => "union-reverse",
             Self::Fringe { reverse: false } => "fringe-forward",

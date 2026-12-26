@@ -110,6 +110,18 @@ struct Active {
 }
 
 impl Visit {
+    /// Only the last classified cell of a posting may still be unpaid.
+    /// Return its stable insertion ordinal when it first comes due again.
+    pub(super) fn at_watermark(&self) -> Option<u32> {
+        let active = self.0.as_ref()?;
+        (active.old == Some(active.through)).then_some(active.slot)
+    }
+
+    /// The pending-cell bitmap is indexed by this stable ordinal.
+    pub(super) fn ordinal(&self) -> Option<u32> {
+        Some(self.0.as_ref()?.slot)
+    }
+
     /// An early opposite delivery can cancel this proposal. No insertion,
     /// ordinal write, visit counter or high-water update is permitted here.
     pub(super) fn quote(
