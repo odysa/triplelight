@@ -3,10 +3,7 @@
 //! themselves must be added one at a time, including repeated witnesses.
 //! The ordinary aggregate remains the fallback if the source order is
 //! unavailable or operands change type.
-use super::{
-    AggKind, AntiJoinPlan, Ctx, IdMap, Num, Perm, Row, Snapshot, TermId, TermPattern, expr,
-    storage_failure,
-};
+use super::{AggKind, AntiJoinPlan, IdMap, Num, Perm, Snapshot, TermId, expr, storage_failure};
 use crate::Reservation;
 
 struct Event {
@@ -23,37 +20,16 @@ pub(super) struct Ordered<'a> {
 }
 
 impl<'a> Ordered<'a> {
-    pub(super) fn new<S: Snapshot + ?Sized>(
-        ctx: &Ctx<'a, S>,
-        plan: &AntiJoinPlan<'_>,
-        groups: usize,
+    pub(super) fn new(
+        witness: usize,
         rows: usize,
+        budget: Option<&'a crate::MemoryBudget>,
     ) -> Option<Self> {
-        if !(1..=64).contains(&groups)
-            || rows == 0
-            || ctx
-                .snap
-                .iri_source_order(&mut [])
-                .unwrap_or_else(|e| storage_failure(e))
-                .is_none()
-        {
-            return None;
-        }
-        let mut witness = None;
-        for pattern in plan.right_pats {
-            if let TermPattern::Variable(v) = &pattern.subject {
-                let col = ctx.var(v);
-                if col != plan.k_col && witness.replace(col).is_some_and(|prior| prior != col) {
-                    return None;
-                }
-            }
-        }
-        let witness = witness?;
         let bytes = size_of::<Event>() + 2 * size_of::<(TermId, u64)>();
         let cost = (rows as u64)
             .saturating_mul(bytes as u64)
             .saturating_add(4096);
-        let held = ctx.budget.map(|b| b.try_charge(cost)).transpose().ok()?;
+        let held = budget.map(|b| b.try_charge(cost)).transpose().ok()?;
         Some(Self {
             witness,
             events: Vec::with_capacity(rows),
@@ -85,11 +61,12 @@ impl<'a> Ordered<'a> {
 
     pub(super) fn finish<S: Snapshot + ?Sized>(
         mut self,
-        ctx: &Ctx<'_, S>,
+        snap: &S,
+        check: impl Fn(),
         plan: &AntiJoinPlan<'_>,
         pred: Option<TermId>,
         groups: &[TermId],
-    ) -> Option<Vec<Row>> {
+    ) -> Option<Vec<(TermId, Num)>> {
         // A subset of integral terms whose total absolute value fits the
         // exact integer range of binary32 is invariant under regrouping.
         if self.bound <= (1u64 << 24) as f64 && self.events.len() <= 1 << 24 {
@@ -101,12 +78,11 @@ impl<'a> Ordered<'a> {
         }
         terms.sort_unstable();
         terms.dedup();
-        ctx.snap
-            .iri_source_order(&mut terms)
+        snap.iri_source_order(&mut terms)
             .unwrap_or_else(|e| storage_failure(e))?;
         for (i, event) in self.events.iter_mut().enumerate() {
             if i.is_multiple_of(4096) {
-                ctx.check();
+                check();
             }
             for id in &mut event.source {
                 *id = terms[terms.binary_search_by_key(&TermId(*id), |t| t.0).ok()?].1;
@@ -135,7 +111,7 @@ impl<'a> Ordered<'a> {
             Perm::Pso => Perm::Pos,
             _ => return None,
         };
-        let mut probe = ctx.snap.probe(reverse);
+        let mut probe = snap.probe(reverse);
         let bits: IdMap<u64> = groups
             .iter()
             .enumerate()
@@ -145,7 +121,7 @@ impl<'a> Ordered<'a> {
         let mut sums = [0.0f32; 64];
         let mut counts = [0i64; 64];
         for block in self.events.chunk_by(|a, b| a.source[0] == b.source[0]) {
-            ctx.check();
+            check();
             let key = block[0].hub;
             let mut mask = 0;
             if let Some(p) = pred {
@@ -162,7 +138,7 @@ impl<'a> Ordered<'a> {
                 counts[j] += block.len() as i64;
                 for batch in block.chunks(4096) {
                     if batch.len() == 4096 {
-                        ctx.check();
+                        check();
                     }
                     for event in batch {
                         sums[j] += event.amount;
@@ -175,16 +151,13 @@ impl<'a> Ordered<'a> {
             if counts[i] == 0 {
                 continue;
             }
-            let mut row = ctx.empty_row();
-            row[plan.key_col] = group;
             let sum = Num::Flt(f64::from(sums[i]));
             let n = match plan.kind {
                 AggKind::Sum => sum,
                 AggKind::Avg => expr::num_op('/', sum, Num::Int(counts[i]))?,
                 _ => return None,
             };
-            row[plan.out_col] = ctx.intern(&n.term());
-            rows.push(row);
+            rows.push((group, n));
         }
         Some(rows)
     }

@@ -111,7 +111,6 @@ fn bad(s: &'static str) -> io::Error {
 
 pub(super) struct Builder {
     values: bool,
-    file_order: bool,
     terms: ExternalSort,
     triples: u64,
     /// Named-graph rows (task #36), added after every triple: quads (s, p, o, g), then the name of every graph in
@@ -198,7 +197,6 @@ impl Builder {
             graph_names: 0,
             orders: kept_orders_setting(),
             values: crate::base_format::values::enabled(),
-            file_order: false,
             scratch: Vec::new(),
         }
     }
@@ -310,7 +308,8 @@ impl Builder {
             Rows::Rebuild(base) if base.iri_source_order(&mut [])?.is_some() => Some(base),
             _ => None,
         };
-        let mut origins = (inherited.is_some() || self.file_order && self.values
+        let file_order = matches!(source, Rows::Occurrences | Rows::Shards(_));
+        let mut origins = (inherited.is_some() || file_order && self.values
             && std::env::var_os("TL_VALUE_IDS").is_some_and(|v| v == "source"))
             .then(|| crate::base_format::directory::source::Stage::new(&scratch, matches!(source, Rows::Shards(_))))
             .transpose()?;
@@ -679,7 +678,6 @@ fn single_shard(dir: &Path, path: Option<&Path>, dedup: Dedup, budget: usize, wo
     };
     let terms = ExternalSort::with_target(dir, run, TERM_SORT_RECORD_MAX)?;
     let mut builder = Builder::with_terms(terms);
-    builder.file_order = true;
     let rows = if let Some(path) = path {
         let input = BufReader::with_capacity(256 * 1024, File::open(path)?);
         // Only regular files can reduce the hint table to the source
@@ -713,7 +711,6 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     boundaries.push(size);
     fs::create_dir(dir)?;
     let mut combined = Builder::new(dir)?;
-    combined.file_order = true;
     let scratch = combined.scratch_dir();
     let results = std::thread::scope(|scope| {
         let mut handles = Vec::new();

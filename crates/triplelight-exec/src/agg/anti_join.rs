@@ -533,6 +533,21 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         Some(masks)
     }
 
+    /// Resolve the algebra and the variable layout here. Ordered replay
+    /// only consumes typed events and returns numeric groups.
+    fn ordered_fold(&self, plan: &AntiJoinPlan<'_>, groups: usize, rows: usize) -> Option<ordered::Ordered<'_>> {
+        if !(1..=64).contains(&groups) || rows == 0 { return None; }
+        self.snap.iri_source_order(&mut []).unwrap_or_else(|e| storage_failure(e))?;
+        let mut witness = None;
+        for pattern in plan.right_pats {
+            if let TermPattern::Variable(v) = &pattern.subject {
+                let col = self.var(v);
+                if col != plan.k_col && witness.replace(col).is_some_and(|prior| prior != col) { return None; }
+            }
+        }
+        ordered::Ordered::new(witness?, rows, self.budget)
+    }
+
     fn charge_hubs(held: &mut Option<crate::Reservation<'_>>, ordered: &mut Option<ordered::Ordered<'_>>, hubs: usize) {
         let bytes = hubs as u64 * KEY_ENTRY_BYTES;
         if let Some(charge) = held && charge.try_resize(bytes).is_err() {
@@ -615,7 +630,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let entry = by_k.entry(k_id);
             let vacant = matches!(entry, std::collections::hash_map::Entry::Vacant(_));
             if i == 0 && matches!(val, Some(Num::Flt(_))) {
-                ordered = ordered::Ordered::new(self, plan, group_ids.len(), right_flat.len() / w);
+                ordered = self.ordered_fold(plan, group_ids.len(), right_flat.len() / w);
             }
             if ordered.as_mut().is_some_and(|o| !o.push(k_id, row, val)) { ordered = None; }
             Self::ksum_push(entry.or_insert_with(Self::ksum_default), val);
@@ -630,8 +645,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
 
         if let Some(events) = ordered
-            && let Some(rows) = events.finish(self, plan, pred_id, group_ids) {
-            return Some(rows);
+            && let Some(values) = events.finish(self.snap, || self.check(), plan, pred_id, group_ids) {
+            return Some(self.anti_rows(plan, values.into_iter().map(|(g, v)| (g, Some(v)))));
         }
 
         // Deterministic hub-key order ensures reproducible floating-point folds and contiguous scans for NOT EXISTS.
@@ -752,9 +767,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
         };
 
-        let mut out = Vec::with_capacity(results.len());
-        for item in results.into_iter().flatten() {
-            let (g_id, val) = item;
+        Some(self.anti_rows(plan, results.into_iter().flatten()))
+    }
+
+    fn anti_rows(&self, plan: &AntiJoinPlan<'_>, groups: impl Iterator<Item = (TermId, Option<Num>)>) -> Vec<Row> {
+        let mut out = Vec::with_capacity(groups.size_hint().0);
+        for (g_id, val) in groups {
             let mut row = self.empty_row();
             row[plan.key_col] = g_id;
             if let Some(n) = val {
@@ -762,7 +780,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
             out.push(row);
         }
-        Some(out)
+        out
     }
 }
 
