@@ -570,17 +570,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         let v = if let Some(&v) = num_memo.get(&v_id) {
                             v
                         } else {
-                            let mut v = None;
-                            if v_id.0 >> 60 == 0xe {
-                                let borrow = self.scratch.borrow();
-                                v = expr::term_num(&borrow.1[(v_id.0 & !(0xf << 60)) as usize]);
-                            } else {
-                                self.snap
-                                    .with_term(v_id, &mut |t| {
-                                        v = expr::term_ref_num(t);
-                                    })
-                                    .unwrap_or_else(|e| storage_failure(e));
-                            }
+                            let v = self.decode_num_id(v_id);
                             if num_memo.len() < MEMO_CAP {
                                 num_memo.insert(v_id, v);
                             }

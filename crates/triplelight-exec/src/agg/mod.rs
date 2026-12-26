@@ -701,19 +701,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             })
     }
 
-    /// Zero-alloc lookup of a numeric term ID (handles scratch tag `0xe` directly without cloning a `Term`).
-    pub(super) fn decode_num_id(&self, id: TermId) -> Option<Num> {
-        let mut v = None;
-        if id.0 >> 60 == 0xe {
-            let borrow = self.scratch.borrow();
-            v = expr::term_num(&borrow.1[(id.0 & !(0xf << 60)) as usize]);
-        } else {
-            on_data!(self, |g| g.with_term(id, &mut |t| { v = expr::term_ref_num(t); }))
-                .unwrap_or_else(|e| storage_failure(e));
-        }
-        v
-    }
-
     /// Merge thread-local `(count, sum)` state vectors and materialize exact single-key `COUNT`/`SUM`/`AVG` rows.
     /// Callers prove that no intermediate sum can overflow in any order.
     pub(super) fn merge_and_materialize_exact_num_groups(
@@ -858,9 +845,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                                 bail.store(true, Ordering::Relaxed);
                                                 return None;
                                             }
-                                            let mut v = None;
-                                            snap.with_term(id, &mut |t| { v = expr::term_ref_num(t); })
-                                                .unwrap_or_else(|e| storage_failure(e));
+                                            let v = expr::stored_number(snap, id);
                                             if !Self::safe_partial(v, n_rows as u64) {
                                                 bail.store(true, Ordering::Relaxed);
                                                 return None;
@@ -982,39 +967,22 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             (State::Sum(acc, n), _) => {
                                 *n += 1;
                                 if let Some(a) = *acc {
-                                    let x = if let Some(&v) = nums.get(&id) {
-                                        v
-                                    } else {
-                                        let v = self.decode_num_id(id);
-                                        nums.insert(id, v);
-                                        v
-                                    };
+                                    let x = self.memo_number(id, &mut nums);
                                     *acc = x.and_then(|x| expr::num_add(a, x));
                                 }
                             }
-                            (State::Best(best), Kind::Min) => {
-                                if let Some(b) = *best {
-                                    if id != b {
-                                        let ta = terms.entry(id).or_insert_with(|| self.resolve(id)).clone();
-                                        let tb = terms.entry(b).or_insert_with(|| self.resolve(b));
-                                        if expr::order_cmp(Some(&ta), Some(tb)) == Ordering::Less {
-                                            *best = Some(id);
-                                        }
-                                    }
-                                } else {
-                                    *best = Some(id);
-                                }
-                            }
-                            (State::Best(best), Kind::Max) => {
-                                if let Some(b) = *best {
-                                    if id != b {
-                                        let ta = terms.entry(id).or_insert_with(|| self.resolve(id)).clone();
-                                        let tb = terms.entry(b).or_insert_with(|| self.resolve(b));
-                                        if expr::order_cmp(Some(&ta), Some(tb)) != Ordering::Less {
-                                            *best = Some(id);
-                                        }
-                                    }
-                                } else {
+                            (State::Best(best), Kind::Min | Kind::Max) => {
+                                if best.is_none_or(|b| {
+                                    if id == b { return false }
+                                    let order = expr::inline_order(id, b, |id| self.memo_number(id, &mut nums))
+                                        .unwrap_or_else(|| {
+                                            let ta = terms.entry(id).or_insert_with(|| self.resolve(id)).clone();
+                                            let tb = terms.entry(b).or_insert_with(|| self.resolve(b));
+                                            expr::order_cmp(Some(&ta), Some(tb))
+                                        });
+                                    // Keep the first minimum and the last maximum on ties.
+                                    order.is_lt() == matches!(s.kind, Kind::Min)
+                                }) {
                                     *best = Some(id);
                                 }
                             }

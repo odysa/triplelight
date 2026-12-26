@@ -1200,8 +1200,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         st.cache_pattern_counts(&tps, dynsnap).unwrap_or_else(|e| storage_failure(std::io::Error::other(e)));
         // A ranged pattern scans only its range's rows (`bgp::Bgp::extend_range`): plan with that count.
         for (p, tp) in pats.iter().zip(&tps) {
-            if let [Slot::Var(_), Slot::Const(Some(pid)), Slot::Var(o)] = *p && let Some(r) = ranges.get(&(pid, o)) {
-                st.set_exact_count(*tp, r.rows);
+            if let [Slot::Var(_), Slot::Const(Some(pid)), Slot::Var(o)] = *p
+                && let Some(range::ObjRange::Objects { rows, .. }) = ranges.get(&(pid, o)) {
+                st.set_exact_count(*tp, *rows);
             }
         }
         let prefix_ns = elapsed(phase);
@@ -1250,6 +1251,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         self.value_scoped(e, r, &expr::BlankScope::default())
     }
     fn value_scoped(&self, e: &Expression, r: &Row, blanks: &expr::BlankScope) -> Option<Term> {
+        if let Some(result) = self.inline_comparison(e, r) {
+            return Some(triplelight_rdf::Literal::from(result).into());
+        }
         expr::eval(
             e,
             &|variable| self.var_value(variable, r),

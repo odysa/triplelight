@@ -18,7 +18,7 @@ use super::{storage_failure, UNBOUND};
 use selection::Selection;
 use super::plan_trace::Trace;
 use super::pattern::{vars_of, Slot};
-use super::pattern::range::{ObjRange, Ranges};
+use super::pattern::range::{InlineRange, ObjRange, Ranges};
 use crate::model::{Perm, TermId, TripleBatch};
 use crate::storage::{Probe, Snapshot};
 use rayon::prelude::*;
@@ -189,8 +189,10 @@ const LF_SMALL_LIST_MAX: usize = 8;
 /// Only a deterministic, duplicate-insensitive consumer supplies a witness proof.
 type FilterRows<'a> = dyn FnMut(&mut Vec<TermId>, &HashSet<usize>) + 'a;
 
+type JoinedFilter<'a> = dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, Option<&InlineRange>) + 'a;
+
 struct Consumer<'a> {
-    filter: Option<&'a mut FilterRows<'a>>,
+    filter: Option<&'a mut JoinedFilter<'a>>,
     distinct: Option<witness::Witnesses>,
 }
 
@@ -255,7 +257,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             _ => None,
         });
         let c = match self.ranged(pat, |v| bound.contains(&v)) {
-            Some(r) => r.rows as f64,
+            Some(r) => r.rows() as f64,
             None => { let (perm, prefix, n) = choose_perm(&fixed); self.count(perm, &prefix[..n]) as f64 }
         };
         let connected = pat.iter().any(|s| matches!(s, Slot::Var(v) if bound.contains(v)));
@@ -270,9 +272,8 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         self.ranges?.get(&(p, o))
     }
 
-    /// `pat` read through its pushed-down object range: POS with the predicate and each candidate object bound, so
-    /// only triples whose object can pass the range filter are produced (the filter itself still runs afterwards).
-    fn extend_range(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
+    /// Only a completed interval scan supplies proof to the filter consumer.
+    fn extend_range(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<(Vec<TermId>, Option<&'a InlineRange>)> {
         let w = self.w;
         if w == 0 || rows.is_empty() { return None }
         let first = &rows[..w];
@@ -281,25 +282,41 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if rows.chunks_exact(w).any(|row| row[o] != UNBOUND || row[s] != UNBOUND) { return None }
         // POS key order: predicate, object, subject.
         let order = Perm::Pos.order();
-        let mut matches = if self.budget.is_some() { Vec::new() } else { Vec::with_capacity(r.rows.min(1 << 24) as usize) };
-        let mut keep = |b: TripleBatch, all: bool| {
+        let mut matches = match r {
+            ObjRange::Objects { rows, .. } if self.budget.is_none() =>
+                Vec::with_capacity((*rows).min(1 << 24) as usize),
+            _ => Vec::new(),
+        };
+        let mut keep = |b: TripleBatch, subset: Option<&[TermId]>| {
             self.check();
-            // `r.objects` is ascending, so membership is a binary search.
             matches.extend((0..b.len())
                 .filter(|&i| (s != o || b.cols[1][i] == b.cols[2][i])
-                    && (all || r.objects.binary_search(&b.cols[1][i]).is_ok()))
+                    && subset.is_none_or(|ids| ids.binary_search(&b.cols[1][i]).is_ok()))
                 .map(|i| [b.cols[0][i], b.cols[1][i], b.cols[2][i]]));
             self.check_budget(rows.len().saturating_mul(matches.len().saturating_add(1)));
         };
-        // One probe per object, unless that costs more than one scan of the predicate (a dense range).
-        if r.objects.len() as u64 * PROBE_ROWS > self.count(Perm::Pos, &[p]) {
-            for b in self.snap.scan(Perm::Pos, &[p]) { keep(b.unwrap_or_else(|e| storage_failure(e)), false) }
-        } else {
-            for &obj in &r.objects {
-                for b in self.snap.scan(Perm::Pos, &[p, obj]) { keep(b.unwrap_or_else(|e| storage_failure(e)), true) }
+        let proof = match r {
+            ObjRange::Inline { range, .. } => {
+                range.scan(self.snap, p, |batch| keep(batch, None));
+                Some(range)
             }
-        }
-        if matches.is_empty() { return Some(Vec::new()) }
+            ObjRange::Objects { objects, .. } => {
+                // Probe each object unless that costs more than one predicate scan.
+                if objects.len() as u64 * PROBE_ROWS > self.count(Perm::Pos, &[p]) {
+                    for b in self.snap.scan(Perm::Pos, &[p]) {
+                        keep(b.unwrap_or_else(|e| storage_failure(e)), Some(objects))
+                    }
+                } else {
+                    for &obj in objects {
+                        for b in self.snap.scan(Perm::Pos, &[p, obj]) {
+                            keep(b.unwrap_or_else(|e| storage_failure(e)), None)
+                        }
+                    }
+                }
+                None
+            }
+        };
+        if matches.is_empty() { return Some((Vec::new(), proof)) }
         let n_rows = rows.len() / w;
         let out = if n_rows >= PAR_EXTEND_MIN_ROWS {
             let parts: Vec<Vec<TermId>> = rows.par_chunks(w * PAR_EXTEND_CHUNK).map(|chunk| {
@@ -321,7 +338,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             }
             out
         };
-        Some(out)
+        Some((out, proof))
     }
 
     /// Index nested-loop join of `rows` with one pattern: one index range read per input row.
@@ -329,8 +346,12 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
 
     /// `extend`, also naming the access path it took (for `plan_trace`).
     fn extend_via(&self, pat: &[Slot; 3], rows: &[TermId]) -> (Vec<TermId>, &'static str) {
+        if let Some((out, _)) = self.extend_range(pat, rows) { return (out, "range") }
+        self.extend_unranged(pat, rows)
+    }
+
+    fn extend_unranged(&self, pat: &[Slot; 3], rows: &[TermId]) -> (Vec<TermId>, &'static str) {
         let w = self.w;
-        if let Some(out) = self.extend_range(pat, rows) { return (out, "range") }
         if let Some(out) = self.extend_product(pat, rows) { return (out, "product") }
         if let Some(out) = self.extend_member_set(pat, rows) { return (out, "member-set") }
         if let Some(out) = self.extend_merge(pat, rows) { return (out, "merge") }

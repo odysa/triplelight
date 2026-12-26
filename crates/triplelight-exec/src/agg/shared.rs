@@ -11,6 +11,7 @@
 //! - **Sparse hash map** (`IdMap<[u64; 2]>`): when key IDs are sparse, fragmented, or exceed the tile/u32 bounds.
 use crate::id_hash::IdMap;
 use crate::model::{id_tag, Perm, TermId};
+use crate::pattern::range::FIRST_UNORDERED;
 use crate::pattern::{self, Slot};
 use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern, OrderExpression, TriplePattern};
 mod ranked;
@@ -31,8 +32,6 @@ const PAR_MIN_ROWS: u64 = 4096;
 const FIRST_LITERAL: TermId = TermId(id_tag::LITERAL << 60);
 /// One past the last stored base-dictionary literal ID.
 const END_LITERAL: TermId = TermId((id_tag::LITERAL + 1) << 60);
-/// First ID that is not ordered by base dictionary N-Triples text (delta, scratch, inline).
-const FIRST_UNORDERED: TermId = TermId(id_tag::DELTA << 60);
 /// Maximum distinct objects of `p_val` to enumerate without `literal_text_bound` (and max ID list retained in `object_memo`).
 const SMALL_DOMAIN_LIMIT: usize = 1 << 16;
 /// Maximum distinct stored-literal objects of `p_val` checked once for the canonical-form proof.
@@ -676,10 +675,11 @@ fn parse_side<'p>(&self, mut cur: &'p GraphPattern) -> Option<SideSpec<'p>> {
 
 /// Resolves the exact matching distinct object IDs of `p_val` for both sides.
 ///
-/// 1. Fast path: when both sides constrain `val_col` with canonical `xsd:date` or `xsd:dateTime` bounds and the
+/// 1. With an object tag mask, take the disjoint value spans and recheck only unproved bounds.
+/// 2. Otherwise, when both sides constrain `val_col` with canonical `xsd:date` or `xsd:dateTime` bounds and the
 ///    store supports `literal_text_bound`, narrows directly to each side's ID interval (with no selectivity cap)
 ///    after verifying once (cached in `object_memo`) that stored literals of that datatype are canonical.
-/// 2. General fallback: when `p_val` has at most `SMALL_DOMAIN_LIMIT` distinct objects, enumerates them once and
+/// 3. General fallback: when `p_val` has at most `SMALL_DOMAIN_LIMIT` distinct objects, enumerates them once and
 ///    evaluates each side's `early` filter directly (works for any datatype, filter, or snapshot).
 fn resolve_side_values(
     &self,
@@ -750,6 +750,9 @@ fn extract_text_bounds(&self, val_col: usize, early: &[(&Expression, Vec<usize>)
 }
 
 fn try_bounded_values(&self, p_val: TermId, side: &SideSpec<'_>) -> Option<Vec<TermId>> {
+    if let Some(values) = self.inline_filtered_values(p_val, side.val_col, &side.early) {
+        return Some(values);
+    }
     let bounds = self.extract_text_bounds(side.val_col, &side.early)?;
     let kind = bounds[0].kind;
     let (mut lo, mut hi) = (FIRST_LITERAL, END_LITERAL);

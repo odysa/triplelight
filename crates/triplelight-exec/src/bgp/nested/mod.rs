@@ -29,6 +29,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
             .as_mut()
             .and_then(|d| d.union(self.snap, pat, bound, &rows, || self.check()));
         let fused = union.is_some();
+        let mut proof = None;
         let (mut out, access) = if !fused && self.retain_members(pat, &mut rows) {
             (rows, "member-merge")
         } else {
@@ -52,8 +53,11 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
                 && let Some(out) = self.extend_selected(pat, &rows, bound, selection)
             {
                 (out, "path-membership")
+            } else if let Some((out, scanned)) = self.extend_range(pat, &rows) {
+                proof = scanned;
+                (out, "range")
             } else {
-                self.extend_via(pat, &rows)
+                self.extend_unranged(pat, &rows)
             };
             self.check_budget(input.saturating_add(result.0.len()));
             result
@@ -65,7 +69,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
             }
         }
         if let Some(filter) = &mut post.filter {
-            filter(&mut out, bound);
+            filter(&mut out, bound, proof);
         }
         if let Some(d) = &mut post.distinct {
             d.after_join(pat, bound, &mut out, fused, || self.check());
@@ -94,7 +98,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
             false,
             rows,
             &mut Consumer {
-                filter: Some(filter),
+                filter: Some(&mut |rows, bound, _| filter(rows, bound)),
                 distinct: None,
             },
             &mut None,
@@ -277,7 +281,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
             order,
             rows,
             &mut Consumer {
-                filter: Some(filter),
+                filter: Some(&mut |rows, bound, _| filter(rows, bound)),
                 distinct: None,
             },
             &mut None,

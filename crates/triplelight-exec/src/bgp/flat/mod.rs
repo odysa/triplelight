@@ -87,7 +87,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     filters,
                     &bound,
                     &mut vec![false; filters.len()],
-                    &mut numeric_memo,
+                    &mut numeric_memo, &[],
                 );
                 out.extend_from_slice(&flat);
             }
@@ -153,7 +153,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 filters,
                 available,
                 &mut applied,
-                &mut numeric_memo,
+                &mut numeric_memo, &[],
             );
         };
         let initial = vec![vec![UNBOUND; width]];
@@ -236,7 +236,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             // A zero-row pushed range already proves this BGP empty. Automatic table
             // selection cannot improve it, and even catalog lookup matters at this scale.
             let consider_table = self.force_wide_tables
-                || (self.auto_wide_tables && !ranges.values().any(|range| range.rows == 0));
+                || (self.auto_wide_tables && !ranges.values().any(|range| range.rows() == 0));
             let candidate = consider_table.then(|| g.wide_tables()).flatten()
                 // Most BGPs cannot touch any built table. Avoid star recognition and
                 // catalog lookup when none of their fixed predicates is a table column.
@@ -262,7 +262,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                                 let Slot::Var(slot) = object else { return None };
                                 Some(ranges.get(&(predicate, slot)).map_or_else(
                                     || g.count(Perm::Pso, &[predicate]).unwrap_or_else(|e| storage_failure(e)),
-                                    |range| range.rows,
+                                    |range| range.rows(),
                                 ))
                             }).min().unwrap_or(0);
                             // The provisional 4% selectivity gate can reject an index plan
@@ -305,7 +305,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         .map(|(_, vs)| vs.iter().all(|slot| bound.contains(slot)))
                         .collect();
                     let mut post = |rows: &mut Vec<TermId>, available: &HashSet<usize>| {
-                        self.apply_filters(rows, w, filters, available, &mut applied, &mut numeric_filter_memo)
+                        self.apply_filters(rows, w, filters, available, &mut applied, &mut numeric_filter_memo, &[])
                     };
                     // The remaining patterns extend the table-produced rows
                     // through the ordinary indexes, preserving their joins.
@@ -345,7 +345,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         filters,
                         &all,
                         &mut vec![false; filters.len()],
-                        &mut numeric_filter_memo,
+                        &mut numeric_filter_memo, &[],
                     )
                 }
                 if let (Some(tr), Some(t)) = (tr.as_mut(), t) {
@@ -358,7 +358,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 let distinct = projection.filter(|_| self.budget.is_none())
                     .and_then(|p| p.witnesses(&pats, w, |name| self.vars.get(name).copied()));
                 let mut applied = vec![false; filters.len()];
-                let mut filter = |rows: &mut Vec<TermId>, bound: &HashSet<usize>| {
+                let mut filter = |rows: &mut Vec<TermId>, bound: &HashSet<usize>, proof: Option<&range::InlineRange>| {
                     self.apply_filters(
                         rows,
                         w,
@@ -366,6 +366,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         bound,
                         &mut applied,
                         &mut numeric_filter_memo,
+                        proof.map_or(&[], range::InlineRange::coverage),
                     );
                 };
                 let mut post = super::Consumer { filter: (!filters.is_empty()).then_some(&mut filter), distinct };

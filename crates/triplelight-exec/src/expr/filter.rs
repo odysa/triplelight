@@ -3,12 +3,31 @@
 //! evaluator and owns the batch-local caches and correlated EXISTS plans.
 use crate::{distributive, memo_safe, walk_sort_and_aggregate_exprs, walk_vars};
 use crate::{expr, id_hash, impure, phase, Ctx, Row, UNBOUND};
-use crate::model::TermId;
+use crate::model::{TermId, id_tag};
 use crate::sparql::{Expression, GraphPattern};
 use crate::storage::Snapshot;
 use std::collections::HashSet;
 use std::hash::BuildHasher;
 use triplelight_rdf::Term;
+
+/// Which input rows the access path has already checked for one conjunct.
+/// Other variables and other comparisons retain their ordinary evaluator.
+#[derive(Clone, Copy)]
+pub(crate) enum Coverage {
+    None,
+    All,
+    Tag { column: usize, tag: u64 },
+}
+
+impl Coverage {
+    pub(crate) fn covers_tag(self, tag: u64) -> bool {
+        match self {
+            Self::All => true,
+            Self::Tag { tag: checked, .. } => checked == tag,
+            Self::None => false,
+        }
+    }
+}
 
 /// A short bounded probe per key, scoped to a single pure conjunct. A full-key
 /// comparison covers collisions and unbound terms. The seed disperses
@@ -83,7 +102,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         // the numeric path cannot evaluate takes `ebv`.
         let fast = expr::NumFilter::compile(expr, &self.vars);
         let mut nums: id_hash::IdMap<Option<expr::Num>> = id_hash::IdMap::default();
-        let mut val = |id: TermId| *nums.entry(id).or_insert_with(|| expr::term_num(&self.resolve(id)));
+        let mut val = |id| self.memo_number(id, &mut nums);
         phase::filter(|| rows.into_iter().filter(|r| match fast.as_ref().map(|f| f.eval(r, &mut val)) {
             Some(Ok(b)) => b == Some(true),
             _ => self.ebv(expr, r),
@@ -91,11 +110,20 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     /// Applies each not-yet-applied filter whose variables are all bound, keeping rows whose filter is true.
-    pub(crate) fn apply_filters(&self, rows: &mut Vec<TermId>, w: usize, filters: &[(&Expression, Vec<usize>)], bound: &HashSet<usize>, applied: &mut [bool], numeric_memo: &mut id_hash::IdMap<Option<expr::Num>>) {
+    pub(crate) fn apply_filters(
+        &self, rows: &mut Vec<TermId>, w: usize, filters: &[(&Expression, Vec<usize>)],
+        bound: &HashSet<usize>, applied: &mut [bool],
+        numeric_memo: &mut id_hash::IdMap<Option<expr::Num>>, checked: &[Coverage],
+    ) {
         phase::filter(|| for (k, (e, vs)) in filters.iter().enumerate() {
             if applied[k] || !vs.iter().all(|v| bound.contains(v)) { continue }
             applied[k] = true;
             if w == 0 || rows.is_empty() { continue }
+            let proven = match checked.get(k).copied().unwrap_or(Coverage::None) {
+                Coverage::All => continue,
+                Coverage::Tag { column, tag } => Some((column, tag)),
+                Coverage::None => None,
+            };
             if let Some(kept) = self.filter_text_literals(e, rows, w) {
                 *rows = kept;
                 continue;
@@ -119,15 +147,17 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let lexical = self.lexical_test(e);
             let fast = expr::NumFilter::compile(e, &self.vars);
             let mut val = |id: TermId| {
+                if let Some(n) = expr::inline_number(id) { return Some(n) }
                 if let Some(&n) = numeric_memo.get(&id) { return n }
-                let n = expr::term_num(&self.resolve(id));
+                let n = self.decode_num_id(id);
                 if self.budget.is_none() && numeric_memo.len() < 8192 { numeric_memo.insert(id, n); }
                 n
             };
-            let evaluate = |r: &[TermId]| match fast.as_ref().map(|f| f.eval(r, &mut val)) {
-                Some(Ok(b)) => b == Some(true),
-                _ => lexical.as_ref().map_or_else(|| eval_ebv(r), |accepts| accepts(r)),
-            };
+            let evaluate = |r: &[TermId]| proven.is_some_and(|(col, tag)| id_tag::of(r[col]) == tag)
+                || match fast.as_ref().map(|f| f.eval(r, &mut val)) {
+                    Some(Ok(b)) => b == Some(true),
+                    _ => lexical.as_ref().map_or_else(|| eval_ebv(r), |accepts| accepts(r)),
+                };
             // A full filter decision avoids decoding, arithmetic and any
             // general fallback on hits. Numeric pair keys cover repeated
             // comparisons against a reference value without assuming that

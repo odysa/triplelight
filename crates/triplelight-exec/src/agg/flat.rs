@@ -326,9 +326,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         let v = if let Some(&cached) = nums.get(&num_id) {
                             cached
                         } else {
-                            let mut v = None;
-                            snap.with_term(num_id, &mut |t| { v = expr::term_ref_num(t); })
-                                .unwrap_or_else(|e| storage_failure(e));
+                            let v = expr::stored_number(snap, num_id);
                             if !Self::safe_partial(v, max_group) {
                                 bail.store(true, Ordering::Relaxed);
                                 return None;
