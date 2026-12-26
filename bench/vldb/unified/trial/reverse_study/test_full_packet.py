@@ -85,6 +85,7 @@ def attempt(plan, job):
                         ns = 5
                     elif pos == 0:
                         ns = 30
+                hot = replica and scope == "target" and pos in panel.SLOTS
                 row = dict(
                     slot=i,
                     rows=ref["rows"],
@@ -92,7 +93,7 @@ def attempt(plan, job):
                     fold=ref["fold"],
                     ns=ns,
                     metered=arm != "A",
-                    read_bytes=None if arm == "A" else 100,
+                    read_bytes=None if arm == "A" else replica - 16 if hot else 100,
                     decoded=ref["rows"],
                     buffered=0,
                     sorted=0,
@@ -107,8 +108,8 @@ def attempt(plan, job):
                             hits=int(target == tuple(anchor)),
                             lookups=lookups,
                             comparisons=lookups,
-                            opened_blocks=0,
-                            block_headers=0,
+                            opened_blocks=11623 if hot else 0,
+                            block_headers=11623 if hot else 0,
                             fence_probes=0,
                         )
                         row["extra"] = dict(lists=listing, reverse=meter)
@@ -132,6 +133,7 @@ class FullPacket(unittest.TestCase):
         report = full.audit(doc)
         self.assertEqual(len(report["events"]), 4 * (697 + 58) * 3)
         self.assertEqual(len(report["slots"]), 6 * (697 + 58) * 2)
+        self.assertEqual(len(report["hot_slots"]), 4 * 4 * 3)
         self.assertEqual(
             report["summary"]["coverage"]["scans/proof"]["verdicts"],
             {"completed": 175, "timeout": 1, "blocked": 56},

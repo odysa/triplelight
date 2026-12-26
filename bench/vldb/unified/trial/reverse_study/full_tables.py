@@ -9,6 +9,7 @@ from itertools import combinations
 import json
 
 import comparisons
+import hot_slots
 from panel import SLOTS
 from receipts import posting
 
@@ -159,6 +160,7 @@ def report(plan, checked, base, packet):
     tables = defaultdict(list)
     outcomes = defaultdict(Counter)
     timed = defaultdict(dict)
+    details = []
     for start, size, phases in checked:
         arm = start["arm"]
         launch = dict(trial=start["trial"], position=start["slot"], arm=arm)
@@ -181,6 +183,8 @@ def report(plan, checked, base, packet):
             outcomes[scope][item["status"]] += 1
             events = list(annotate(key, packet(item["name"]), raw, item["verdicts"]))
             tables["events"].extend(events)
+            if scope == "target":
+                details.extend(hot_slots.explain(packet("target"), start, events))
             for window in ("proof", "first", "warm"):
                 rows = [row for row in events if row["window"] == window]
                 buckets = groups(rows)
@@ -204,6 +208,7 @@ def report(plan, checked, base, packet):
                 if group == "all":
                     tables["slots"].extend(pairs)
                 tables["regressions"].append(paired_totals(dict(key, group=group), pairs))
+    tables["hot_slots"] = list(hot_slots.compare(details))
     summary = dict(pilot=plan["trials"] == 1, outcomes=outcomes, coverage={})
     for scope in outcomes:
         for window in ("proof", "first", "warm"):

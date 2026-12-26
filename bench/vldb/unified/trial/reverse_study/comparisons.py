@@ -9,6 +9,8 @@ from collections import Counter
 import csv
 import json
 
+import hot_slots
+
 WORK = ("read_bytes", "decoded", "buffered", "sorted")
 CONTROLS = ("A", "D-fixed")
 
@@ -135,9 +137,11 @@ class Report:
         self.starts = []
         self.events = []
         self.pairs = []
+        self.hot_slots = []
 
     def add_panel(self, plan, pilot, matched, jobs, checked, base):
         by_arm = {}
+        details = []
         missing = ["blocked"] * len(plan["gold"])
         blocked = {"proof": missing, "time": missing * 2}
         for job in jobs:
@@ -156,6 +160,8 @@ class Report:
             rows = list(events(key, plan, start, verdicts))
             by_arm[trial, arm] = key, rows
             self.events.extend(rows)
+            details.extend(hot_slots.explain(plan, start, rows))
+        self.hot_slots.extend(hot_slots.compare(details))
         for (trial, arm), (key, rows) in by_arm.items():
             if arm not in CONTROLS:
                 for control in CONTROLS:
@@ -181,7 +187,12 @@ class Report:
 
     def write(self, directory):
         directory.mkdir()
-        for name, rows in (("starts", self.starts), ("events", self.events), ("pairs", self.pairs)):
+        for name, rows in (
+            ("starts", self.starts),
+            ("events", self.events),
+            ("pairs", self.pairs),
+            ("hot_slots", self.hot_slots),
+        ):
             if rows:
                 with (directory / (name + ".tsv")).open("x", newline="") as output:
                     writer = csv.DictWriter(

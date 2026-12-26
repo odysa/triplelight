@@ -186,6 +186,22 @@ fn strided_seeks_cross_block_boundaries_and_reject_noncanonical_shifts() {
     assert!(Posting::<STRIDE>::read(&mut wire.as_slice()).is_err());
 }
 
+#[test]
+fn one_low_bit_slip_per_block_reaches_the_stride_overhead_bound() {
+    // Independent pressure.py model, against the real serialized entry.
+    let mut ids: Vec<u64> = (0..1024u64).map(|i| (1 << 60) + (i << 33)).collect();
+    assert_eq!(encoded::<STRIDE>(&ids).len(), 140);
+    for chunk in ids.chunks_mut(BLOCK) {
+        chunk[1] += 1;
+    }
+    exercise::<STRIDE>(&ids);
+    let packed = encoded::<PACKED>(&ids).len();
+    let stride = encoded::<STRIDE>(&ids).len();
+    assert_eq!((packed, stride), (8264, 8268));
+    assert_eq!(packed + FRAME, 207_800 / 25);
+    assert_eq!(stride + FRAME, 207_900 / 25);
+}
+
 fn fixture() -> Vec<Triple> {
     let mut rows = Vec::new();
     for s in 0..8192 {

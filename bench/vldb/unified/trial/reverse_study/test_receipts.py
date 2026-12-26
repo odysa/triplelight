@@ -64,8 +64,8 @@ def synthetic(name="synthetic", trials=2, *, offset=0, base=2800):
             meter = dict(
                 hits=int(selected),
                 lookups=int(selected),
-                block_headers=0,
-                opened_blocks=0,
+                block_headers=int(selected),
+                opened_blocks=int(selected),
                 comparisons=int(selected),
                 fence_probes=0,
             )
@@ -119,7 +119,7 @@ def synthetic(name="synthetic", trials=2, *, offset=0, base=2800):
                     sha256=ref["sha256"] if proof else None,
                     ns=(i + 1) * (1 if selected else 2),
                     metered=not native,
-                    read_bytes=None if native else 16,
+                    read_bytes=None if native else 48 if selected else 16,
                     decoded=ref["rows"],
                     buffered=0,
                     sorted=0,
@@ -148,7 +148,7 @@ class TestReceipts(unittest.TestCase):
         self.assertEqual((picked["max_rss_bytes"], picked["temporary_peak_sampled_bytes"]), (8192, 512))
         pair = next(x for x in summary.pairs if x["arm"] == "D-lists" and x["label"] == "four")
         self.assertEqual((pair["speedup"], pair["ns"], pair["max_ns"], pair["max_label"]), (2, 10, 4, "612"))
-        self.assertEqual((pair["read_bytes"], pair["control_read_bytes"]), (64, None))
+        self.assertEqual((pair["read_bytes"], pair["control_read_bytes"]), (192, None))
         with TemporaryDirectory() as tmp:
             tables = Path(tmp) / "tables"
             summary.write(tables)
