@@ -13,6 +13,34 @@ pub(super) fn same_witness(a: &[TermId], b: &[TermId], object: usize) -> bool {
     a[..object] == b[..object] && a[object + 1..] == b[object + 1..]
 }
 
+/// Repeated seeds alone do not establish the physical order of a join.
+/// Require equally sized complete copies, including the object itself,
+/// before restoring one copy and replaying its object sequence.
+pub(super) fn verified_copies<'a, T>(
+    rows: &'a mut [T],
+    stride: usize,
+    count: usize,
+    read: &impl Fn(&mut [T]) -> &mut [TermId],
+    poll: &mut impl FnMut(),
+) -> Option<(&'a mut [T], &'a mut [T])> {
+    if rows.is_empty() || !rows.len().is_multiple_of(stride.checked_mul(count)?) {
+        return None;
+    }
+    let (first, rest) = rows.split_at_mut(rows.len() / count);
+    for copy in rest.chunks_exact_mut(first.len()) {
+        for (a, b) in first
+            .chunks_exact_mut(stride)
+            .zip(copy.chunks_exact_mut(stride))
+        {
+            poll();
+            if read(a) != read(b) {
+                return None;
+            }
+        }
+    }
+    Some((first, rest))
+}
+
 impl Subject {
     /// Return the number of rows for this subject and, only when proved,
     /// the number of witnesses per object. A failed proof still consumes
@@ -75,6 +103,24 @@ impl Subject {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn duplicate_inputs_require_exact_complete_output_copies() {
+        let mut flat = [1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4].map(TermId);
+        let mut polls = 0;
+        let (first, rest) = verified_copies(&mut flat, 2, 3, &|r| r, &mut || polls += 1).unwrap();
+        assert_eq!((first.len(), rest.len(), polls), (4, 8, 4));
+        assert!(verified_copies(&mut flat[..10], 2, 3, &|r| r, &mut || {}).is_none());
+        assert!(verified_copies(&mut flat[..9], 2, 2, &|r| r, &mut || {}).is_none());
+        assert!(verified_copies(&mut flat[..0], 2, 3, &|r| r, &mut || {}).is_none());
+        for i in [6, 11] {
+            let mut wrong = flat;
+            wrong[i] = TermId(9);
+            assert!(verified_copies(&mut wrong, 2, 3, &|r| r, &mut || {}).is_none());
+        }
+        let mut interleaved = [[1, 2], [1, 2], [3, 4], [3, 4]].map(|r| r.map(TermId));
+        assert!(verified_copies(&mut interleaved, 1, 2, &|r| &mut r[0], &mut || {}).is_none());
+    }
 
     fn inspect(objects: &[u64], witnesses: &[u64]) -> (usize, Option<usize>) {
         let mut rows: Vec<_> = objects

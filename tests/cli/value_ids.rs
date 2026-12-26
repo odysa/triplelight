@@ -1088,6 +1088,21 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         triplelight::exec::QueryErrorKind::ResourceLimit
     );
     bounded(&legacy, union, peak - 1).0.unwrap();
+    // Both layouts hold all result rows. The extra rank workspace is
+    // exactly one copy, independent of the number of identical seeds.
+    let rank_bytes = |query: &str| {
+        let (old, rows) = bounded(&legacy, query, 1 << 20);
+        let (new, total) = bounded(&values, query, 1 << 20);
+        old.unwrap();
+        new.unwrap();
+        total.checked_sub(rows).unwrap()
+    };
+    let rank_peak = rank_bytes(repeated);
+    assert!(rank_peak > 0);
+    assert_eq!(
+        rank_bytes(&repeated.replace("<urn:s> <urn:s>", "<urn:s>")),
+        rank_peak
+    );
     for query in [
         grouped,
         inner_star,

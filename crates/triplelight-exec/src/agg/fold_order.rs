@@ -29,8 +29,15 @@ pub(crate) struct FoldDemand {
 pub(crate) struct FoldOrder {
     object: usize,
     direct: bool,
-    repeated: bool,
+    seeds: Seeds,
     rectangle: Option<Subject>,
+}
+
+#[derive(Clone, Copy)]
+enum Seeds {
+    Single,
+    ProbeBatch,
+    Identical(usize),
 }
 
 fn sole_input(expr: &Expression) -> Option<&Variable> {
@@ -198,6 +205,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// A single unbound object, unused as subject or predicate, is a
     /// leaf. Batched probes need the additional guarantee that every
     /// seed emits a strictly increasing ID run for each fixed subject.
+    /// A repeated join also needs proof of identical inputs and outputs.
     pub(crate) fn scan_order(
         &self,
         patterns: &[TriplePattern],
@@ -207,12 +215,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if seeds.is_empty() || !triple_term_free(patterns) {
             return None;
         }
-        let repeated = seeds.len() > 1;
-        if repeated
-            && !matches!(patterns, [t] if matches!(t.predicate, NamedNodePattern::NamedNode(_)))
-        {
-            return None;
-        }
+        let inputs = match (seeds, patterns) {
+            ([_], _) => Seeds::Single,
+            (_, [t]) if matches!(t.predicate, NamedNodePattern::NamedNode(_)) => Seeds::ProbeBatch,
+            (_, [_, _, ..]) => Seeds::Identical(seeds.len()),
+            _ => return None,
+        };
         let mut objects = patterns.iter().filter_map(|t| match &t.object {
             TermPattern::Variable(v) if demand.slot.is_none_or(|slot| self.var(v) == slot) => {
                 Some((v, t))
@@ -234,8 +242,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             if n.is_multiple_of(4096) {
                 self.check();
             }
+            if matches!(inputs, Seeds::Identical(_)) && row != &seeds[0] {
+                return None;
+            }
             if row[object] != UNBOUND {
-                if !repeated || id_tag::of(row[object]) != id_tag::SCRATCH {
+                if !matches!(inputs, Seeds::ProbeBatch)
+                    || id_tag::of(row[object]) != id_tag::SCRATCH
+                {
                     return None;
                 }
                 scratch = true;
@@ -257,12 +270,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
         }
         // Each complete BGP is restored before its caller combines
-        // branches. A single seed can bind the center or other columns:
+        // branches. A seed can bind the center or other columns:
         // the object is free and every other slot is checked across all
         // witness blocks. Never infer blocks across distinct seeds.
         let rectangle = if demand.slot == Some(object)
             && patterns.len() > 1
-            && !repeated
             && matches!(pattern.predicate, NamedNodePattern::NamedNode(_))
         {
             match &pattern.subject {
@@ -273,10 +285,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         } else {
             None
         };
+        if matches!(inputs, Seeds::Identical(_)) && rectangle.is_none() {
+            return None;
+        }
         Some(FoldOrder {
             object,
             direct: demand.direct,
-            repeated,
+            seeds: inputs,
             rectangle,
         })
     }
@@ -304,7 +319,7 @@ impl FoldOrder {
         // OPTIONAL can retain a missing seed. It is its own result and
         // must never be included in either adjacent expansion.
         let (x, y) = (a[self.object], b[self.object]);
-        (!self.repeated
+        (!matches!(self.seeds, Seeds::ProbeBatch)
             || (x != UNBOUND
                 && y != UNBOUND
                 && x < y
@@ -515,6 +530,22 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         })) {
             return;
         }
+        // Verify every copy before mutating any row. Keep all copies
+        // charged while ranking the first, including its rendered keys.
+        let live_rows = rows.len() / stride;
+        let (rows, copies) = match order.seeds {
+            Seeds::Identical(count) => {
+                if order.rectangle.is_none() {
+                    return;
+                }
+                let Some(parts) = rectangle::verified_copies(rows, stride, count, &row, &mut poll)
+                else {
+                    return;
+                };
+                parts
+            }
+            _ => rows.split_at_mut(rows.len()),
+        };
         let n = rows.len() / stride;
         let at = |i: usize| i * stride..(i + 1) * stride;
         let mut first_literal = None;
@@ -558,14 +589,25 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     run,
                     stride,
                     width,
-                    n,
+                    live_rows,
                     |chunk| &mut row(chunk)[order.object],
                     &mut first_literal,
                     &mut poll,
                 )
                 .is_none()
             {
-                return;
+                break;
+            }
+        }
+        if !copies.is_empty() {
+            for copy in copies.chunks_exact_mut(rows.len()) {
+                for (original, target) in rows
+                    .chunks_exact_mut(stride)
+                    .zip(copy.chunks_exact_mut(stride))
+                {
+                    poll();
+                    row(target)[order.object] = row(original)[order.object];
+                }
             }
         }
     }
