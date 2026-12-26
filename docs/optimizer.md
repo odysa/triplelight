@@ -1,19 +1,25 @@
 # Optimizer
 
-**How the engine uses it today.** The executor orders each basic graph pattern greedily, using the exact
-index-prefix count for a sampled current binding and penalizing disconnected patterns. Eligible cyclic patterns use
-leapfrog triejoin; their variable order comes from `choose_variable_order` when the same planner gate passes
-(statistics, default data context, at most seven patterns, enough estimated work), and from the legacy order otherwise. The cost-based binary
-order described below replaces the greedy one only when statistics are available (persisted with disk stores, built
-in the background in memory), the pattern has two to seven triples (`MAX_RUNTIME_DP_PATTERNS`), its input is a single
-all-unbound row in the default data context, and the estimated greedy work is at least `MIN_OPTIMIZER_WORK`
-(100,000). The `plan_bgp` API keeps `enable_leapfrog` off by default. The sections
-below record the design and its validation as it was built (task history: "P1").
+For a basic graph pattern (BGP), the executor normally chooses the next triple pattern by
+an exact index-prefix count on a sampled binding, penalizing disconnected patterns.
+Eligible cyclic patterns use leapfrog triejoin.
 
-The optimizer consumes dictionary-encoded `TriplePattern`s and statistics from
-the same read snapshot. It emits scans, index nested loops, optional merge/hash joins, or a capability-gated
-leapfrog plan. P1 costs are heuristic work units; they have not been calibrated
-against elapsed time or shown to beat another RDF store.
+A cost-based order can replace the greedy one for two to seven patterns when statistics
+are available, execution starts from one unbound row in the default context, and estimated
+greedy work reaches 100,000. Eligible trie joins also use `choose_variable_order` under
+a work and size gate. The separate `plan_bgp` API keeps `enable_leapfrog` off by default.
+See [EXPLAIN](explain.md) for the observed plan. Running it executes the query.
+
+A filter can move into a BGP only when the triple patterns bind its variables and the
+expression is safe to move. For example, `FILTER(BOUND(?missing))` must still reject
+a mapping where `?missing` is unbound. The [grouped join tests](../crates/triplelight-exec/src/agg/flat.rs)
+check both positive and negated `BOUND` conditions and comparisons with unbound terms.
+
+The planner consumes dictionary-encoded `TriplePattern`s and applicable statistics. It can
+emit scans, index nested loops, optional merge/hash joins or a capability-gated leapfrog plan.
+The cost estimates use heuristic work units. The sections below document the planner and its
+validation. The executor also has two opt-in paths for [ordered grouped counts](#grouped-counts-over-ordered-strings)
+and [competitive reachability joins](#competitive-reachability-joins).
 
 ## Integration
 
@@ -208,5 +214,57 @@ count greedy order; wider cyclic BGPs retain its legacy trie variable order.
 This bound is checked before cloning query statistics, refining exact counts or
 compiling star subsets. C3's six-pattern optimization remains eligible.
 Library callers retain the configurable DP/connected-greedy search APIs.
-The policy trades opportunities on wide queries for bounded server preparation;
-it is not a claim that wide queries cannot benefit from cost optimization.
+The gate bounds preparation work and can miss better plans for wide queries.
+
+## Grouped counts over ordered strings
+
+Ordinary `GROUP BY` and `COUNT` need no special settings. For an experiment, set
+`TL_LT_GROUP=sparse` before starting a process. The following query groups a strict
+string comparison by its lower operand. Both sides meet at `?g`.
+
+```sparql
+SELECT ?x (COUNT(*) AS ?n) (COUNT(DISTINCT ?y) AS ?d)
+          (COUNT(DISTINCT ?g) AS ?k)
+WHERE {
+  ?a <urn:in> ?g . ?a <urn:label> ?x .
+  ?b <urn:in> ?g . ?b <urn:label> ?y .
+  FILTER(?x < ?y)
+}
+GROUP BY ?x
+```
+
+In the [test graph](../crates/triplelight-exec/src/join/ordered_counts_tests.rs),
+four items in one group have labels `"A"`, `"a"`, `"A"` and `"é"`. Two in another group have
+labels `"A"` and `"a"`. For `?x = "A"`, the first group yields four matches and the second
+yields one. The result is `?n = 5`, `?d = 2`, `?k = 2`. The partner `"a"` counts once
+toward `?d` even though it occurs under both keys.
+
+The operator ranks labels and corrects overlaps without enumerating every matching pair.
+Each side can still generate many rows before the reduction.
+
+The [recognizer](../crates/triplelight-exec/src/join/ordered_pairs/grouped.rs) requires
+simple entailment on the default graph, a final projection with direct count aliases,
+one mandatory BGP and one built-in `<` or `>` comparison of bound `xsd:string` variables.
+One shared variable must separate the two sides. Group by either operand. A distinct count on the
+shared variable fixes the split. Extra joins across that split, non-string labels, outer
+modifiers and unsupported aggregates leave the regular evaluator in charge.
+
+Use `TRIPLELIGHT_TRACE_PLAN=1` and look for `strategy=ordered-count-` to check which
+plan ran. Disable tracing for timing. The [eight derived SP²Bench queries](../bench/vldb/sp2/group_counts.md)
+compare `direct`, `dense`, `sparse`, `replay` and `mirror`. The last two require a distinct
+partner count and equivalent sides under variable renaming. These queries change the
+projection of SP²Bench Q4, so report their results separately.
+
+## Competitive reachability joins
+
+A [competitive reachability join](../crates/triplelight-exec/src/path/crj.rs) (CRJ) can share
+work across repeated endpoint pairs in eligible property paths. The operator decides
+reachability once per distinct pair, then preserves the multiplicities of the surrounding
+join. Unresolved pairs cannot support a conclusion. A speculative batch must finish
+before its decisions can filter the input.
+
+Leave `TL_CRJ` unset for ordinary path evaluation. For a controlled comparison, start
+a fresh process with `TL_CRJ=paired` or `TL_CRJ=meeting`. The process caches this
+[choice](../crates/triplelight-exec/src/path/crj/protocol.rs). Check
+[observed operator work](../bench/results/crj-visible-01/README.md)
+separately from [timed responses](experimental-evidence.md#reachability-and-grouped-counts).

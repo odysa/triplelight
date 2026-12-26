@@ -1,6 +1,9 @@
 # Benchmark overview
 
-For the latest same-host GCP development comparison against QLever, including query-level tables and methodology, see [development measurements](benchmarks-development.md). These warm measurements are separate from the historical sessions below and are not final paper results.
+For WDBench, strict answer checks, opt-in query plans and storage experiments, start with
+[experiments and replay guides](experimental-evidence.md). The earlier
+[warm comparison with QLever](benchmarks-development.md) and the historical sessions below
+use their own workloads and answer rules.
 
 Each table describes one workload and session. Embedded measurements use the named language API. Server
 measurements include HTTP and JSON transfer. The [index inventory](embedded-store-inventory.md#index-layouts-in-the-benchmarks)
@@ -26,8 +29,8 @@ every query. TripleLight ran at commit `e2e9cb2f`. Engine cache settings differ 
 it answers SQL over one triples table: hand-written templates for BSBM BI, and a translator written only for the
 aggregate suite for LUBM and WatDiv (generation inside the timer). pyoxigraph has no BI total because its BI
 qualification timed out before completing (the 11 answers it produced passed); separately, in a nine-term identity
-test it merges literals that RDF treats as distinct terms. Evidence:
-[report and raw answers]((internal link removed)).
+test it merges literals that RDF treats as distinct terms.
+See [session details for Python on disk](benchmarks.md#embedded-in-process-python-api-bsbm-bi-10m-lubm-100-and-watdiv-aggregates).
 
 ### Embedded (in-process): Node.js API
 
@@ -57,7 +60,7 @@ oxigraph's JS API does not report result columns, so the adapter takes them from
 not independently verify the projection of empty results. A first scored attempt stopped when quadstore WatDiv hit a 900-second whole-phase cap (which
 includes opening the store); the cap was raised to 1,800 seconds, registered before the second attempt, and the two
 attempts are not mixed. Missing totals mean an engine did not finish qualification, not a zero or a measured loss.
-Evidence: [report and raw answers]((internal link removed)).
+See [session details for Node.js on disk](benchmarks.md#embedded-in-process-nodejs-api-bsbm-bi-10m-lubm-100-and-watdiv-aggregates).
 
 ### Embedded in-memory (Python API)
 
@@ -75,8 +78,8 @@ All 1,104 scheduled requests passed the frozen answer gates against Apache Jena.
 TripleLight's whole-phase memory peak was higher (up to 9.3 GiB, against 7.7 GiB for pyoxigraph and about 4–5 GiB for
 DuckDB, which is internally limited to 8 GB while the others have no internal ceiling). DuckDB answers SQL over one
 triples table, with SQL generation inside the timer. pyoxigraph's two WatDiv passes differ by 2.5×; both are kept. This
-group is separate from the Node in-memory, on-disk Python and HTTP tables. Evidence:
-[report and raw answers]((internal link removed)).
+group is separate from the Node in-memory, on-disk Python and HTTP tables.
+See the [in-memory Python session details](benchmarks.md#embedded-in-memory-python-api-triplelight-in-memory-vs-pyoxigraph-vs-duckdb).
 
 ### Embedded in-memory (Node.js API)
 
@@ -93,8 +96,8 @@ workloads and answer checks. Summed query seconds, pass 1 / pass 2. **Lower is b
 All 696 scheduled requests passed the frozen answer gates against Apache Jena. Loading is outside the query timer.
 The trade-off is memory: TripleLight's whole-phase peak reached 8.1 / 9.4 GiB on LUBM against oxigraph's 4.1 / 4.0 GiB.
 This group is separate from the on-disk Node table above: different storage, source commit (`fd204cec`) and session,
-so it does not measure in-memory against on-disk TripleLight. Evidence:
-[report and raw answers]((internal link removed)).
+so it does not measure in-memory against on-disk TripleLight.
+See the [in-memory Node.js session details](benchmarks.md#embedded-in-memory-nodejs-api-triplelight-in-memory-vs-oxigraph-js).
 
 ### Embedded JVM baselines (Java API, no TripleLight row)
 
@@ -110,8 +113,8 @@ checks, as reference points only; it does not rank TripleLight against them. Sum
 
 All 1,272 scheduled requests passed the frozen answer gates. RDF4J's three backends are excluded from BI because they
 disagree with Jena on query q5 (an unbound GROUP BY key in a join). Each answer was validated before the next request,
-so requests are not back to back as in the Python and Node tables. Evidence:
-[report and raw answers]((internal link removed)).
+so requests are not back to back as in the Python and Node tables.
+See the [JVM session details](benchmarks.md#embedded-in-process-jvm-baselines-jena-and-rdf4j-native-java-apis).
 
 ### Embedded HDT baseline (Java API, separate session, no TripleLight row)
 
@@ -127,7 +130,7 @@ seconds, pass 1 / pass 2. **Lower is better.**
 
 All 408 scheduled requests passed the frozen answer gates. Each phase opens a pre-built HDT store; building it is not
 timed. This is not a same-session comparison with Jena TDB2 6.2.0, and like the JVM table it does not rank TripleLight.
-Evidence: [report and raw answers]((internal link removed)).
+See the [HDT session details](benchmarks.md#embedded-in-process-hdt-baseline-hdt-3010-through-jena-432-standalone).
 
 ### Server (HTTP)
 

@@ -1,26 +1,95 @@
 # Embedded Rust API
 
-`triplelight::embedded::Database` opens a local persistent disk store in-process. It does not require a server or HTTP. Add triplelight as a Rust dependency and use:
+Use `triplelight::embedded::Database` to run queries in your application. The native persistent
+store runs on Linux and macOS. The repository pins Rust 1.100.0. Add TripleLight to `Cargo.toml`
+and open a database directory, or use `Database::in_memory()` for a temporary graph.
 
-```rust,no_run
-use triplelight::embedded::Database;
-use triplelight::exec::QueryResult;
-
-let db = Database::open("./example.triplelight")?;
-db.update("INSERT DATA { <https://example/s> <https://example/p> <https://example/o> }")?;
-let read = db.read();
-match read.query("ASK { <https://example/s> <https://example/p> <https://example/o> }")? {
-    QueryResult::Boolean(found) => assert!(found),
-    _ => unreachable!(),
-}
-# Ok::<(), Box<dyn std::error::Error>>(())
+```toml
+[dependencies]
+triplelight = { git = "https://github.com/odysa/triplelight" }
 ```
 
-`DatabaseOptions` can initialize a new directory from N-Triples. `query` returns owned results; `read` creates a stable view retained across later updates and compactions. `update` commits atomically and synchronizes the WAL before returning. `load` imports `.nt`, `.ttl`, `.nq` or `.trig` into an existing store atomically, parsing the entire input in memory before committing (`.nq` and `.trig` put quads into their named graphs). `query_json` batches dictionary decoding for SELECT/ASK into SPARQL Results JSON. `compact` creates a new disk generation. The query and update implementation supports a subset of SPARQL; unsupported operations return an error. Results are currently materialized in memory.
+```rust
+use triplelight::embedded::{Database, DatabaseError};
+use triplelight::exec::QueryResult;
 
-Rust callers can run SPARQL `LOAD` through `Database::update_with_loader`. The caller resolves each source IRI to the triples of one RDF document. A compound update commits atomically after resolution. An unresolved `LOAD SILENT` is skipped, and an unresolved ordinary `LOAD` fails the request.
+fn main() -> Result<(), DatabaseError> {
+    let db = Database::open("./example.triplelight")?;
+    db.update("INSERT DATA { <urn:alice> <urn:knows> <urn:bob> }")?;
+    let read = db.read();
+    let result = read.query("ASK { <urn:alice> <urn:knows> <urn:bob> }")?;
+    assert!(matches!(result, QueryResult::Boolean(true)));
+    Ok(())
+}
+```
 
-One process may open a directory at a time; share one database among application threads, for example through `Arc<Database>`. An advisory OS file lock rejects concurrent opens before recovery and remains held until the store drops. Programs and older TripleLight builds that ignore the lock must not open the directory concurrently; do not delete or replace its `LOCK` file. File-lock semantics depend on the filesystem. The persistent store supports Unix platforms (Linux, macOS) and needs Rust 1.100 (the version `rust-toolchain.toml` pins). `Database::in_memory()` has no directory or lock. This is an early (0.1) Rust interface: not a stable ABI, not full SPARQL (unsupported features return an error), and not a multi-process server. The C ABI, Python, Node.js, WebAssembly, Go and Java bindings wrap this same database; see `bindings/*/README.md`.
+## Choosing a result format
+
+A call to `db.read()` pins a consistent snapshot across queries, updates and compactions.
+Keep that view when working with stored IDs. See the [Rust API](../../src/embedded.rs).
+
+| You need | Call | What is returned |
+| --- | --- | --- |
+| Owned RDF terms | `db.query(text)` or `read.query(text)` | Rows, a Boolean or a graph |
+| Compact SELECT rows | `read.query_ids(text)` | IDs for use with this snapshot |
+| SELECT or ASK as JSON | `db.query_json(text)` | A complete SPARQL Results JSON string |
+| JSON to a file or socket | `db.query_json_to_writer(text, &mut out)` | Writes the result in windows for ID rows |
+
+Use `read.serialize_ids(&ids)` with `QueryResult::Ids(ids)`. To decode selected stored IDs,
+`read.with_terms` passes the input position and term to a callback in any order. Computed
+terms belong to `ids.scratch`. IDs can change across snapshots. Keep RDF terms for comparisons
+across databases or generations.
+
+Embedded queries materialize the answer before output. The JSON writer avoids building a second
+complete string for ID rows. Query failure before output leaves the writer untouched. Discard
+partial output on any write or decoding error.
+
+## Limiting a query
+
+Use `query_with_limits` or `query_ids_with_limits` on a read snapshot to request cancellation,
+a deadline or a memory budget. The following example gives one query five seconds and a 64 MiB
+working-memory budget.
+
+```rust
+use std::time::Duration;
+use triplelight::embedded::{Database, DatabaseError};
+use triplelight::exec::{Entailment, Interrupt, MemoryBudget, QueryLimits, QueryResult};
+
+fn count(db: &Database) -> Result<QueryResult, DatabaseError> {
+    let interrupt = Interrupt::with_timeout(Duration::from_secs(5));
+    let memory = MemoryBudget::new(64 * 1024 * 1024);
+    let limits = QueryLimits { interrupt: Some(&interrupt), memory: Some(&memory) };
+    db.read().query_with_limits(
+        "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }",
+        Entailment::Simple,
+        limits,
+    )
+}
+```
+
+The executor checks for interruption periodically. Another thread can call `interrupt.cancel()`.
+The [budget](../../crates/triplelight-exec/src/limits/mod.rs) covers estimated working memory in
+participating operators. Process memory also includes caches and other allocations.
+Use `MemoryBudget::spilling(bytes)` to let eligible operators write runs under
+`TRIPLELIGHT_SCRATCH_DIR` or the system temporary directory. An interruption or resource
+refusal returns an error without a partial result.
+
+## Loading and updating data
+
+- For a new store, pass `DatabaseOptions { initial: Some(path), ..Default::default() }` to
+  `Database::open_with`. The path is a `PathBuf` naming an N-Triples source.
+- Use `db.load(path)` for an atomic import into an open database. It parses the full input in memory.
+  N-Triples and Turtle load into the default graph. N-Quads and TriG also accept IRI-named graphs.
+- Use `db.update(text)` for a SPARQL Update request. Operations commit together. Persistent commits
+  sync the write-ahead log before returning. `db.compact()` creates a new base generation.
+- To run SPARQL `LOAD`, call `Database::update_with_loader`. The resolver returns all triples from
+  one document per source IRI. Resolution happens in request order before the writer lock.
+  Failure skips a `LOAD SILENT` operation or aborts the entire request for ordinary `LOAD`.
+
+Share one `Database` across threads, for example with `Arc<Database>`. An embedded disk handle takes
+an exclusive advisory lock. Leave the store's `LOCK` file in place. Multiple read-only servers can
+[share an existing store](../persistence.md#the-store-directory) while no writer has it open.
+In-memory databases have no directory or lock.
 
 ## Async
 
@@ -34,25 +103,36 @@ triplelight = { git = "https://github.com/odysa/triplelight", features = ["async
 
 ```rust
 use triplelight::async_embedded::Database;
+use triplelight::embedded::DatabaseError;
 
-let db = Database::open("./example.db").await?;
-db.update("INSERT DATA { <https://ex/s> <https://ex/p> <https://ex/o> }").await?;
-let json = db.query_json("ASK { <https://ex/s> <https://ex/p> <https://ex/o> }").await?;
-let snapshot = db.read().await?; // a stable view, unaffected by later updates
+async fn query_example() -> Result<String, DatabaseError> {
+    let db = Database::open("./example.db").await?;
+    db.update("INSERT DATA { <urn:alice> <urn:knows> <urn:bob> }").await?;
+    let read = db.read().await?;
+    read.query_json("ASK { <urn:alice> <urn:knows> <urn:bob> }").await
+}
 ```
 
-- **How it runs:** query execution and storage are synchronous. Each call runs on a worker thread and returns its
-  result through an [AsyncBand](https://github.com/apache/asyncband) oneshot, so the executor thread never blocks.
-- **Concurrency:** at most `min(cores, 8)` calls of one database run at once, and clones share that limit. Change it
-  with `Database::with_concurrency(n)`.
-- **Cancellation:** dropping a future that is still waiting for its turn cancels it. Once its work has started, it
-  runs to the end: an update whose future you drop may still commit.
-- **Wrapping a sync handle:** `Database::from_sync` wraps a database you opened synchronously, and `as_sync` returns
-  the sync handle for calls the async API doesn't wrap.
-- **Limits:** this is not native async disk I/O, and it isn't available in the WebAssembly build.
+Each call runs on a worker thread and returns its result through an
+[AsyncBand](https://github.com/apache/asyncband) oneshot. Clones share a limit of
+`min(cores, 8)` simultaneous calls per database. Adjust it with `Database::with_concurrency(n)`.
+Dropping a waiting future cancels it. An update that has already started may still commit.
+
+Wrap an existing handle with `Database::from_sync` and call `as_sync` for operations outside the
+async API. The WebAssembly build uses the in-memory synchronous API.
 
 ## Bulk disk build
 
-`triplelight build-disk source.nt new-directory --build-external` uses a scratch-backed N-Triples builder. `--parallel-load=N` sets ingestion workers (default: available cores; `1` selects the serial path). The external builder uses at most eight parsing workers and three concurrent index builders, reducing worker count if the configured budget cannot fit their run buffers. Turtle uses the existing in-memory path.
+`triplelight build-disk source.nt new-directory` creates an immutable snapshot for
+`triplelight query new-directory 'ASK { ?s ?p ?o }' --disk`. For a writable database,
+initialize a separate store with `Database::open_with`.
 
-`--build-memory-mb=N` is an **advisory** strategy and run-buffer target, not a process RSS limit. File buffers, metadata, allocator overhead, concurrent work and caches consume additional memory; the serial fallback keeps its existing 128 MiB run buffer even if a smaller target is requested. For example, one exploratory LUBM-100 session observed up to 2.62 GB maximum RSS at a 1 GiB setting. Scratch disk use is not included in the setting.
+The default N-Triples build uses scratch files and keeps four orders. `--parallel-load=N` defaults
+to available cores. Set it to 1 for serial ingestion. Regular files can use up to eight parsing
+workers within the build budget. Pipes use one reader. Index construction runs up to N workers
+with one job per retained order. Turtle builds use memory and keep all six orders.
+
+`--build-memory-mb=N` guides strategy and run-buffer sizing. Caches, concurrent operations,
+file buffers and allocator overhead also consume memory. Allow separate disk space for scratch.
+See [building a base](../persistence.md#building-a-base) for the six-order path and
+`--build-external`.

@@ -1,0 +1,111 @@
+# Experiments and replay guides
+
+The reports below use different source revisions, graphs and query limits.
+A replay checks the published records. A fresh measurement also requires the inputs
+and engine builds in the corresponding protocol.
+
+## Comparing answers and time
+
+| Interface | What the timer covers | What to check |
+| --- | --- | --- |
+| Rust IDs | Query execution through creation of SELECT IDs | Decode against the same snapshot outside this clock |
+| Owned Rust terms | Execution and conversion into owned RDF terms | Check the typed rows, including duplicates |
+| HTTP | Request through receipt of the complete response | Check status and body completeness before grading |
+| Language bindings | The operations named by the binding harness | Iterator consumption and JSON conversion vary across suites |
+
+See the [interface protocol](../bench/vldb/wdbench/result-interfaces.md) for the individual clocks.
+Compare policies on the same interface and the same verified query IDs. Count every attempt in
+the completion table. Keep missing references, timeouts, resource refusals and answer disagreements
+separate. Agreement between two TripleLight interfaces checks consistency only.
+
+For supported SELECT responses, the [offline verifier](../bench/vldb/verify_select.md) checks
+duplicate solution counts, unbound positions, lexical forms, datatypes and language tags.
+It compares unordered bags by default. Require sequence equality only when the protocol fixes
+a deterministic order. Blank nodes and RDF 1.2 terms need separate comparison rules.
+The [earlier development tables](benchmarks-development.md) include policy-compatible answers
+under their own rules. Keep those separate from strict matches.
+
+## WDBench on Linux
+
+The [verified import](../bench/results/wd-linux-import-01/README.md) contains 1,253,567,798 triples.
+The [mapping](../bench/vldb/wdbench/README.md) replaces 55 objects affecting 56 triples. The four
+indexes, dictionary and manifest occupy 26,451,598,094 logical bytes, or 21.1011 bytes per triple.
+This one build took 1,787.28 seconds. Input, scratch and logs are extra.
+
+Each run attempted 2,658 queries under a 12 GiB worker limit, with a 6 GiB cache and a
+1 GiB query budget. The engine deadline was 60 seconds. Output was capped at 100,000 rows
+and 32 MiB. The primary V3 reference covers 1,249 queries. Both comparisons ran their
+own P control.
+
+| Comparison | Policies | Rust ID matches | HTTP matches |
+| --- | --- | ---: | ---: |
+| [W1](../bench/results/wd-linux-full-01/README.md) | Historical main A → experimental P | 1,236 → 1,239 | 1,236 → 1,239 |
+| [W4](../bench/results/wd-linux-expanded-01/README.md) | P → expanded policy X | 1,239 → 1,246 | 1,239 → 1,246 |
+
+Under X, each interface returned another 16 complete typed answers without a primary reference.
+The 16 agreed with later independent checks and stay outside the primary timing set. The
+remaining 1,396 outcomes per interface included 739 memory refusals, 651 output caps, three
+timeouts and three cases outside the blank-node comparison rules. All seven new matches
+came from P memory refusals. Six settings changed together. Operator activation requires
+a separate trace.
+
+On W4's 1,239 shared matches, total native time fell from 361.912 to 323.734 seconds for Rust IDs
+and from 333.707 to 301.017 seconds for HTTP. The median and p99 of each latency series rose.
+Removing the slowest 13 pairs per interface leaves only 0.870 and 0.335 seconds saved,
+respectively. See the [full dispositions and sensitivity analysis](../bench/results/wd-linux-expanded-01/review/results.md)
+for the single ordered pass per policy, timing definitions and output caps.
+
+Run these offline checks from the root of a full checkout with Bash and Python 3.11 or later.
+
+```sh
+bash bench/vldb/wdbench/w1_replay.sh
+bash bench/vldb/wdbench/w4_replay.sh
+```
+
+The [Oxigraph 0.5.14 control](../bench/results/wd-linux-oxigraph-01/README.md) had 39,672 fewer
+triples after import. The audit traced the deficit to decimal spellings. The graph check
+blocked all query dispatch, so this run supplies no peer latency comparison.
+
+## Reachability and grouped counts
+
+- [Competitive reachability joins](optimizer.md#competitive-reachability-joins) were tested
+  on [15 selected stress queries](../bench/results/crj-interfaces-1/README.md). A combined
+  opt-in policy raised completion from 40/60 to 56/60 on each of Rust IDs, owned terms and HTTP.
+  All 288 completed responses matched typed references. The other 72 hit memory limits.
+- [Operator traces](../bench/results/crj-visible-01/README.md) describe ten registered requests.
+  A separate [pending-bit experiment](../bench/results/crj-packed-01/README.md) saved eight
+  charged bytes on 180 of 432 requests. The maximum remained 2,184 bytes. These are internal
+  memory charges. Process memory and elapsed time require separate measurements.
+- [Grouped counts over ordered strings](optimizer.md#grouped-counts-over-ordered-strings) have an
+  [independent checker for eight derived queries](../bench/vldb/sp2/group_counts.md).
+  It verifies counts of matching solutions, distinct partners and distinct shared keys.
+  [Original SP²Bench results](../bench/results/system-sp2-v1/README.md) use different projections.
+
+## Storage and construction
+
+- [Balanced builds](../bench/results/value-builds-local-01/README.md) cover one synthetic
+  graph of 9,207,080 distinct triples. Holding the value layout and lag codec fixed, switching
+  from `lag-source` to `lag-shared` saved 9.71% of store bytes and increased paired median
+  build time by 5.48%. All 65 structural checks passed. The experimental V24 build had
+  separate CLI and storage trace test failures. This study measured no query answers.
+- [Ordered value IDs](../crates/triplelight-core/src/value_id.rs) and
+  [numeric filter boundaries](numeric-filter-cuts.md) are core primitives. The default disk
+  writer still assigns dictionary IDs. Historical [value-ID runs](../bench/results/value-ids-local-01/README.md)
+  used experimental builds. In a separate [aggregate challenge](../bench/results/value-folds-local-01/README.md),
+  V10 agreed with the historical main build on all 120 fixed cases and with Jena on 40.
+  Disagreements included floating-point evaluation order and integer overflow.
+- [Compact relations](../bench/results/unified-scale-01/README.md) use a 100-million-row
+  projection of opaque IDs. Their sizes exclude the RDF dictionary. All four compact readers
+  in the [reverse-list follow-up](../bench/results/unified-reverse-01/tier.md) timed out on
+  both broad-scan proofs. These tests bypass SPARQL planning and result conversion.
+- [Foreground reads during WAL updates and compaction](../bench/vldb/wal_replay/README.md)
+  separate absolute latency from the increase over each baseline. The replay retains the
+  ineligible pilot.
+
+## Cross-engine comparisons
+
+The [eight embedded suites](../bench/results/embedded-controls-01/README.md) retain 792 assignments
+across implementations and layouts. Of these, 752 matched strictly, 32 differed, four failed
+and four were blocked. The [six-engine HTTP studies](../bench/results/system-peers-01/README.md)
+used seven small training graphs. Only eight of 63 cases qualified across all six engines
+in the second study. Use each report's matched subset for latency comparisons.
