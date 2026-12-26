@@ -124,45 +124,52 @@ impl FoldOrder {
         })
     }
 
+    /// If every prefix of the absolute sum fits, changing the encounter
+    /// order cannot trigger a checked overflow, even with DISTINCT.
+    fn order_independent(&self, ids: impl Iterator<Item = TermId>) -> bool {
+        if !self.direct {
+            return false;
+        }
+        let mut ids = ids;
+        ids.try_fold(i64::MAX as u64, |left, id| {
+            let value_id::InlineNum::Integer(i) = value_id::inline_num(id)? else {
+                return None;
+            };
+            left.checked_sub(i.unsigned_abs())
+        })
+        .is_some()
+    }
+}
+
+impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Within a graph/subject/predicate run only the leaf object may
     /// differ. The fresh input binds no other variables and any marker
     /// contributes no columns, so updating that slot permutes whole rows.
-    pub(super) fn restore<S: Snapshot + ?Sized, T>(
+    pub(super) fn restore_fold_order<T>(
         &self,
-        ctx: &Ctx<'_, S>,
+        plan: Option<FoldOrder>,
         rows: &mut [T],
         stride: usize,
         row: impl Fn(&mut [T]) -> &mut [TermId],
     ) {
+        let Some(order) = plan else { return };
         let mut ticks = 0usize;
         let mut poll = || {
             if ticks.is_multiple_of(4096) {
-                ctx.check();
+                self.check();
             }
             ticks = ticks.wrapping_add(1);
         };
-        // If the sum of absolute values fits i64, every possible partial
-        // sum fits too, even with grouping and DISTINCT. No keys are needed.
-        if self.direct
-            && rows
-                .chunks_exact_mut(stride)
-                .try_fold(i64::MAX as u64, |left, r| {
-                    poll();
-                    let value_id::InlineNum::Integer(i) =
-                        value_id::inline_num(row(r)[self.object])?
-                    else {
-                        return None;
-                    };
-                    left.checked_sub(i.unsigned_abs())
-                })
-                .is_some()
-        {
+        if order.order_independent(rows.chunks_exact_mut(stride).map(|chunk| {
+            poll();
+            row(chunk)[order.object]
+        })) {
             return;
         }
         let n = rows.len() / stride;
         let at = |i: usize| i * stride..(i + 1) * stride;
         let bound = |text: &str| {
-            ctx.snap
+            self.snap
                 .literal_text_bound(text, false)
                 .unwrap_or_else(|e| storage_failure(e))
         };
@@ -170,9 +177,9 @@ impl FoldOrder {
         let mut start = 0;
         while start < n {
             poll();
-            let prefix = self.prefix(row(&mut rows[at(start)]));
+            let prefix = order.prefix(row(&mut rows[at(start)]));
             let mut end = start + 1;
-            while end < n && self.prefix(row(&mut rows[at(end)])) == prefix {
+            while end < n && order.prefix(row(&mut rows[at(end)])) == prefix {
                 poll();
                 end += 1;
             }
@@ -182,7 +189,7 @@ impl FoldOrder {
             if count == 1
                 || !run.chunks_exact_mut(stride).any(|r| {
                     poll();
-                    value_id::valid(row(r)[self.object])
+                    value_id::valid(row(r)[order.object])
                 })
             {
                 continue;
@@ -194,21 +201,21 @@ impl FoldOrder {
             };
             let mixed = run.chunks_exact_mut(stride).any(|r| {
                 poll();
-                id_tag::of(row(r)[self.object]) == id_tag::LITERAL
+                id_tag::of(row(r)[order.object]) == id_tag::LITERAL
             });
             // Rank inline literals at their insertion points among the remaining
             // dictionary entries. Their spellings break ties ahead of the entry
             // at that position. Other tags retain their relative ID order.
             type Key = (TermId, usize, String, TermId);
             let mut bytes = (n as u64)
-                .saturating_mul(ctx.row_bytes())
+                .saturating_mul(self.row_bytes())
                 .saturating_add((count as u64).saturating_mul(size_of::<Key>() as u64));
-            let mut held = ctx.reserve(bytes);
+            let mut held = self.reserve(bytes);
             let mut keys = Vec::with_capacity(count);
             for chunk in run.chunks_exact_mut(stride) {
                 poll();
-                let id = row(chunk)[self.object];
-                if let Some((position, order)) = ctx.snap.inline_delta_position(id) {
+                let id = row(chunk)[order.object];
+                if let Some((position, order)) = self.snap.inline_delta_position(id) {
                     keys.push((position, order, String::new(), id));
                 } else if let Some(term) = value_id::decode_inline(id) {
                     let text = term.to_string();
@@ -231,7 +238,7 @@ impl FoldOrder {
             });
             for (chunk, (_, _, _, id)) in run.chunks_exact_mut(stride).zip(keys) {
                 poll();
-                row(chunk)[self.object] = id;
+                row(chunk)[order.object] = id;
             }
         }
     }

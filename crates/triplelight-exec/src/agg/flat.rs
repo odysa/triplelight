@@ -80,7 +80,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         let order = self.fold_order(inner, keys, aggs, &input);
         let mut flat = self.eval_bgp_filtered_flat(patterns, input, &early);
-        if let Some(order) = order { order.restore(self, &mut flat, w, |chunk| chunk); }
+        self.restore_fold_order(order, &mut flat, w, |chunk| chunk);
         let rows_out = flat.len() / w;
         bgp_operator.finish(rows_out);
         if let Some(operator) = filter_operator { operator.finish(rows_out); }

@@ -221,7 +221,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if let Some(rows) = phase::group(|| self.try_anti_join_group(inner, keys, aggs, &input)) { return rows; }
         let order = self.fold_order(inner, keys, aggs, &input);
         let mut rows = self.eval(inner, input);
-        if let Some(order) = order { order.restore(self, &mut rows, 1, |chunk| chunk[0].as_mut_slice()); }
+        self.restore_fold_order(order, &mut rows, 1, |chunk| chunk[0].as_mut_slice());
         phase::group(|| self.group_rows(keys, aggs, rows))
     }
 
