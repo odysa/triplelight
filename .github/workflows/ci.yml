@@ -531,6 +531,11 @@ jobs:
           b=bench/vldb/value_study
           python3 -B -W error -m unittest discover -s "$b"
           python3 -B "$b/report.py" bench/results/value-ids-local-01 --eight value --eight source-check --eight source --eight repaired --eight final
+      - name: Replay strict embedded controls and retain coverage failures
+        run: |
+          d=bench/results/embedded-controls-01
+          python3 -IB -W error -m unittest discover -s "$d" -p test_replay.py
+          python3 -IB "$d/replay.py" "$d/receipt.json" --sha256 82fed6feeaec82ea21c18409f5ac8c5d6ff2124158f0e7aa919b7ef283325914 --check "$d/summary.json"
       - name: Replay retained aggregate and seed disagreements
         run: |
           s=bench/vldb/value_study/stress
