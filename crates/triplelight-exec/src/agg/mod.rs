@@ -219,8 +219,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if self.count_pushdown && let Some(rows) = phase::count(|| self.try_count_group(inner, keys, aggs, &input)) { return rows; }
         let input = match self.try_flat_count_group(inner, keys, aggs, input) { Ok(rows) => return rows, Err(input) => input };
         if let Some(rows) = phase::group(|| self.try_anti_join_group(inner, keys, aggs, &input)) { return rows; }
-        let order = self.fold_order(inner, keys, aggs, &input);
-        let rows = self.eval_fold_input(inner, input, order);
+        let rows = self.eval_fold_input(inner, input, keys, aggs);
         phase::group(|| self.group_rows(keys, aggs, rows))
     }
 

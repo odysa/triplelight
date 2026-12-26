@@ -16,16 +16,24 @@ use triplelight_core::value_id;
 pub(super) struct FoldOrder {
     object: usize,
     direct: bool,
-    // Number of operators to descend before restoring the BGP's order.
-    depth: usize,
 }
 
+#[derive(Clone, Copy)]
+struct FoldInput<'a> {
+    target: Operand<'a>,
+    direct: bool,
+}
+
+#[derive(Clone, Copy)]
 enum Operand<'a> {
     Variable(&'a Variable),
     Expression,
 }
 
-fn operand(aggs: &[(Variable, AggregateExpression)]) -> Option<Operand<'_>> {
+fn fold_input<'a>(
+    keys: &[Variable],
+    aggs: &'a [(Variable, AggregateExpression)],
+) -> Option<FoldInput<'a>> {
     let mut target = None;
     for (_, agg) in aggs {
         let AggregateExpression::FunctionCall {
@@ -45,10 +53,38 @@ fn operand(aggs: &[(Variable, AggregateExpression)]) -> Option<Operand<'_>> {
             target.get_or_insert(Operand::Expression);
         }
     }
-    target
+    let target = target?;
+    // A grouping key or companion aggregate can expose the encounter
+    // order even if the sum itself would be exact in every order.
+    let direct = matches!(target, Operand::Variable(v) if !keys.contains(v))
+        && aggs.iter().all(|(_, agg)| {
+            matches!(
+                agg,
+                AggregateExpression::FunctionCall {
+                    name: AggregateFunction::Sum | AggregateFunction::Avg,
+                    expr: Expression::Variable(_),
+                    ..
+                }
+            )
+        });
+    Some(FoldInput { target, direct })
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    fn root_fold<'a>(
+        &self,
+        keys: &[Variable],
+        aggs: &'a [(Variable, AggregateExpression)],
+        input: &[Row],
+    ) -> Option<FoldInput<'a>> {
+        if !self.snap.inline_values()
+            || !matches!(input, [row] if row.iter().all(|&id| id == UNBOUND))
+        {
+            return None;
+        }
+        fold_input(keys, aggs)
+    }
+
     pub(super) fn fold_order(
         &self,
         inner: &GraphPattern,
@@ -56,83 +92,31 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         aggs: &[(Variable, AggregateExpression)],
         input: &[Row],
     ) -> Option<FoldOrder> {
-        if !self.snap.inline_values()
-            || !matches!(input, [row] if row.iter().all(|&id| id == UNBOUND))
-        {
-            return None;
-        }
-        let mut target = operand(aggs)?;
-        let mut base = inner;
+        self.scan_order(inner, self.root_fold(keys, aggs, input)?)
+    }
+
+    /// Preserve the normal BGP evaluation boundary, including its pushed
+    /// filters and any graph binding. No index stream is ever reordered.
+    fn scan_order(&self, mut p: &GraphPattern, fold: FoldInput<'_>) -> Option<FoldOrder> {
         let mut graph = None;
-        let mut depth = 0;
-        let mut restore_at = 0;
-        let mut transparent = true;
-        // Follow only a single input. An OPTIONAL can multiply its left
-        // rows, and BIND can make every other column depend on the leaf.
-        // Restore before either operation, leaving filters closest to the
-        // BGP on the normal pushdown path. Stop at any subquery or slice.
         loop {
-            depth += 1;
-            match base {
-                GraphPattern::Filter { inner, expr } => {
-                    // Keep a filter over a conditional join together:
-                    // the optional extrema plan consumes the pair.
-                    transparent &= !impure(expr)
-                        && !matches!(
-                            inner.as_ref(),
-                            GraphPattern::LeftJoin {
-                                expression: Some(_),
-                                ..
-                            }
-                        );
-                    base = inner;
-                }
+            match p {
+                GraphPattern::Filter { inner, .. } => p = inner,
                 GraphPattern::Graph { name, inner } if graph.is_none() => {
                     graph = Some(name);
-                    base = inner;
+                    p = inner;
                 }
+                GraphPattern::Bgp { patterns } => return self.leaf_order(patterns, graph, fold),
                 GraphPattern::LeftJoin {
                     left,
                     right,
-                    expression,
-                } if graph.is_none()
-                    && transparent
-                    && !expression.as_ref().is_some_and(impure)
-                    && memo_safe(right) =>
-                {
-                    if expression.is_none() && self.probe_supplies_leaf(left, right, &target) {
-                        // Restore each probe's output, not its input.
-                        base = right;
-                        break;
-                    }
-                    restore_at = depth;
-                    base = left;
+                    expression: None,
+                } if graph.is_none() && self.probe_supplies_leaf(left, right, &fold.target) => {
+                    p = right;
                 }
-                GraphPattern::Extend {
-                    inner,
-                    variable,
-                    expression,
-                } if graph.is_none() && transparent && !impure(expression) => {
-                    if matches!(target, Operand::Variable(v) if v == variable) {
-                        target = match expression {
-                            Expression::Variable(v) => Operand::Variable(v),
-                            _ => Operand::Expression,
-                        };
-                    }
-                    restore_at = depth;
-                    base = inner;
-                }
-                _ => break,
+                _ => return None,
             }
         }
-        let GraphPattern::Bgp { patterns } = base else {
-            return None;
-        };
-        let mut order = self.leaf_order(patterns, graph, keys, aggs, target)?;
-        order.depth = restore_at;
-        // The pre-expansion absolute sum does not bound the final sum.
-        order.direct &= restore_at == 0;
-        Some(order)
     }
 
     /// A bound subject and fixed predicate make each right expansion a
@@ -172,38 +156,91 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         fixed && !bound(leaf) && self.unique_bgp_rows(lhs, None)
     }
 
-    /// Evaluate exactly the operators above the chosen boundary. The
-    /// ordinary operators still own all evaluation, filtering and expansion.
     pub(super) fn eval_fold_input(
         &self,
         inner: &GraphPattern,
         input: Vec<Row>,
-        order: Option<FoldOrder>,
+        keys: &[Variable],
+        aggs: &[(Variable, AggregateExpression)],
     ) -> Vec<Row> {
-        let Some(mut order) = order else {
-            return self.eval(inner, input);
-        };
-        if order.depth == 0 {
-            let mut rows = self.eval(inner, input);
+        match self.root_fold(keys, aggs, &input) {
+            None => self.eval(inner, input),
+            Some(fold) => self.eval_fold(inner, input, fold),
+        }
+    }
+
+    /// Propagate the operand only along edges that preserve encounter
+    /// order. Restore before extending or duplicating a row, before a
+    /// projection hides its other bindings, and separately in each arm
+    /// of a union. ORDER BY, slices and nested groups own their order.
+    fn eval_fold(&self, p: &GraphPattern, input: Vec<Row>, fold: FoldInput<'_>) -> Vec<Row> {
+        if let Some(order) = self.scan_order(p, fold) {
+            let mut rows = self.eval(p, input);
             self.restore_fold_order(Some(order), &mut rows, 1, |chunk| chunk[0].as_mut_slice());
             return rows;
         }
-        order.depth -= 1;
-        let operator = self.begin_op(inner, input.len());
-        let child = |p| self.eval_fold_input(p, input, Some(order));
-        let rows = match inner {
+        // A partial sum bound cannot account for later rows or fanout.
+        let next = FoldInput {
+            direct: false,
+            ..fold
+        };
+        let child = |p, rows| self.eval_fold(p, rows, next);
+        let operator = self.begin_op(p, input.len());
+        let rows = match p {
             GraphPattern::LeftJoin {
                 left,
                 right,
                 expression,
-            } => self.extend_optional(child(left), right, expression),
+            } if !expression.as_ref().is_some_and(impure) && memo_safe(right) => {
+                self.extend_optional(child(left, input), right, expression)
+            }
             GraphPattern::Extend {
                 inner,
                 variable,
                 expression,
-            } => self.extend_evaluated(child(inner), variable, expression),
-            GraphPattern::Filter { inner, expr } => self.filter_solutions(expr, child(inner)),
-            _ => unreachable!("fold order stops before this operator"),
+            } if !impure(expression) => {
+                let target = match fold.target {
+                    Operand::Variable(v) if v == variable => match expression {
+                        Expression::Variable(v) => Operand::Variable(v),
+                        _ => Operand::Expression,
+                    },
+                    other => other,
+                };
+                let rows = self.eval_fold(inner, input, FoldInput { target, ..next });
+                self.extend_evaluated(rows, variable, expression)
+            }
+            // Let ordinary filters keep BGP pushdown and the optional
+            // extrema optimization for conditional joins.
+            GraphPattern::Filter { inner, expr }
+                if !impure(expr)
+                    && !matches!(
+                        inner.as_ref(),
+                        GraphPattern::Bgp { .. }
+                            | GraphPattern::LeftJoin {
+                                expression: Some(_),
+                                ..
+                            }
+                    ) =>
+            {
+                self.filter_solutions(expr, child(inner, input))
+            }
+            GraphPattern::Minus { left, right } if memo_safe(right) => {
+                self.eval_minus(child(left, input), right)
+            }
+            GraphPattern::Join { left, right }
+                if matches!(right.as_ref(), GraphPattern::Values { .. }) =>
+            {
+                self.eval(right, child(left, input))
+            }
+            GraphPattern::Union { left, right } => {
+                let mut rows = child(left, input.clone());
+                rows.extend(child(right, input));
+                rows
+            }
+            GraphPattern::Project { inner, variables } if !matches!(fold.target, Operand::Variable(v) if !variables.contains(v)) => {
+                self.project_rows(child(inner, vec![self.empty_row()]), variables, input)
+            }
+            _ => self.eval_op(p, input),
         };
         self.finish_op(operator, rows)
     }
@@ -218,7 +255,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if !self.snap.inline_values() {
             return None;
         }
-        self.leaf_order(patterns, graph, keys, aggs, operand(aggs)?)
+        self.leaf_order(patterns, graph, fold_input(keys, aggs)?)
     }
 
     /// A variable used only once as an object is a leaf. Reordering it
@@ -229,14 +266,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         &self,
         patterns: &[TriplePattern],
         graph: Option<&NamedNodePattern>,
-        keys: &[Variable],
-        aggs: &[(Variable, AggregateExpression)],
-        target: Operand<'_>,
+        fold: FoldInput<'_>,
     ) -> Option<FoldOrder> {
         if !triple_term_free(patterns) {
             return None;
         }
-        let leaf = match target {
+        let leaf = match fold.target {
             Operand::Variable(v) => v,
             Operand::Expression => {
                 let mut objects = patterns.iter().filter_map(|t| match &t.object {
@@ -270,23 +305,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if !found {
             return None;
         }
-        let object = self.var(leaf);
-        // Grouping by the leaf exposes its encounter order to a surrounding
-        // slice or aggregate, even when this SUM is exact in every order.
-        let direct = !keys.iter().any(|v| self.var(v) == object)
-            && aggs.iter().all(|(_, agg)| {
-                matches!(agg,
-                    AggregateExpression::FunctionCall {
-                        name: AggregateFunction::Sum | AggregateFunction::Avg,
-                        expr: Expression::Variable(v),
-                        ..
-                    } if self.var(v) == object
-                )
-            });
         Some(FoldOrder {
-            object,
-            direct,
-            depth: 0,
+            object: self.var(leaf),
+            direct: fold.direct,
         })
     }
 }

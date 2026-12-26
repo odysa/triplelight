@@ -854,29 +854,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 l
             }
             GraphPattern::Extend { inner, variable, expression } => self.eval_extend(inner, variable, expression, input),
-            GraphPattern::Minus { left, right } => self.eval_minus(left, right, input),
+            GraphPattern::Minus { left, right } => self.eval_minus(self.eval(left, input), right),
             GraphPattern::Values { variables, bindings } => self.eval_values(variables, bindings, input),
             GraphPattern::OrderBy { inner, expression } => self.eval_order_by(inner, expression, input),
             GraphPattern::Project { inner, variables } => {
                 // Inner variables are scoped to the subquery: evaluate from an empty row, then join back.
-                let mut projected = self.eval(inner, vec![self.empty_row()]);
-                // Rows share the query's fixed slot layout. Compute the hidden
-                // slots once and skip the row pass entirely for an identity projection.
-                let mut visible = vec![false; self.vars.len()];
-                for v in variables { visible[self.var(v)] = true; }
-                let hidden: Vec<_> = (0..visible.len()).filter(|&i| !visible[i]).collect();
-                if !hidden.is_empty() {
-                    for chunk in projected.chunks_mut(4096) {
-                        self.check();
-                        for row in chunk {
-                            for &slot in &hidden { row[slot] = UNBOUND; }
-                        }
-                    }
-                }
-                if input.len() == 1 && input[0].iter().all(|&id| id == UNBOUND) {
-                    return projected;
-                }
-                phase::join(|| self.join_within_budget(input, projected))
+                self.project_rows(self.eval(inner, vec![self.empty_row()]), variables, input)
             }
             GraphPattern::Distinct { inner } | GraphPattern::Reduced { inner } => {
                 let mut rows = self.eval(inner, input);
@@ -967,8 +950,27 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         (early.into_iter().map(|c| (c, expr_vars(c).iter().map(|n| self.vars[n]).collect())).collect(), late)
     }
 
-    fn eval_minus(&self, left: &GraphPattern, right: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
-        let l = self.eval(left, input);
+    fn project_rows(&self, mut projected: Vec<Row>, variables: &[Variable], input: Vec<Row>) -> Vec<Row> {
+        // Rows share the query's fixed slot layout. Compute the hidden
+        // slots once and skip the row pass entirely for an identity projection.
+        let mut visible = vec![false; self.vars.len()];
+        for v in variables { visible[self.var(v)] = true; }
+        let hidden: Vec<_> = (0..visible.len()).filter(|&i| !visible[i]).collect();
+        if !hidden.is_empty() {
+            for chunk in projected.chunks_mut(4096) {
+                self.check();
+                for row in chunk {
+                    for &slot in &hidden { row[slot] = UNBOUND; }
+                }
+            }
+        }
+        if input.len() == 1 && input[0].iter().all(|&id| id == UNBOUND) {
+            return projected;
+        }
+        phase::join(|| self.join_within_budget(input, projected))
+    }
+
+    fn eval_minus(&self, l: Vec<Row>, right: &GraphPattern) -> Vec<Row> {
         let r = self.eval(right, vec![self.empty_row()]);
         l.into_iter().filter(|a| !r.iter().any(|b| {
             let mut shared = false;
