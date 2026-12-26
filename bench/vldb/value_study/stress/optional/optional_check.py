@@ -9,11 +9,23 @@ import re
 
 from probes import cases, fixture, source
 from fixture import digest, parse, require
-from folds import bindings, numeric
+from folds import XSD, bindings, numeric
 
 
 def encode(value):
     return (json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n").encode()
+
+
+def answer_term(term):
+    if term["type"] == "uri":
+        return set(term) == {"type", "value"}
+    if term.get("datatype") == XSD + "int":
+        # Keep the derived datatype in the strict signature.
+        text = term["value"]
+        return (term["type"] == "literal" and set(term) == {"type", "datatype", "value"}
+                and len(text) <= 1024 and re.fullmatch(r"[+-]?[0-9]+", text)
+                and -(1 << 31) <= int(text) < (1 << 31))
+    return numeric(term) is not None
 
 
 def signature(raw, blank_key):
@@ -30,8 +42,7 @@ def signature(raw, blank_key):
                 require(set(term) == {"type", "value"} and term["type"] == "bnode" and term["value"],
                         "invalid blank key")
             else:
-                require((set(term) == {"type", "value"} and term["type"] == "uri")
-                        or numeric(term) is not None, "unexpected answer term")
+                require(answer_term(term), "unexpected answer term")
         if blank_key:
             require("k" in row, "blank key missing")
             classes[row["k"]["value"]].append(encode({k: v for k, v in row.items() if k != "k"}))

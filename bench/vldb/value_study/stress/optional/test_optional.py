@@ -59,6 +59,15 @@ class Optional(unittest.TestCase):
         self.assertNotEqual(check.signature(reply(case, [dict(case.rows[0], s=literal(0))]), False),
                             check.expected(case))
 
+    def test_derived_int_stays_distinct_and_obeys_its_range(self):
+        case = self.probes["tie-groups"]
+        rows = [dict(row, v=literal(1)) if row["v"] == literal(1, "int") else row for row in case.rows]
+        self.assertNotEqual(check.signature(reply(case, rows), False), check.expected(case))
+        for bound in (-(1 << 31), (1 << 31) - 1):
+            self.assertTrue(check.answer_term(literal(bound, "int")))
+        for invalid in (-(1 << 31) - 1, 1 << 31, "++1"):
+            self.assertFalse(check.answer_term(literal(invalid, "int")))
+
     def test_raw_replies_keep_wrong_missing_and_invalid_separate(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "inputs"
