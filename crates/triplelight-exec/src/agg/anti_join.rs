@@ -247,8 +247,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             AggKind::Sum | AggKind::Avg => {
                 // This eager fold consumes the right relation before the
                 // general grouping operator has a chance to restore its order.
-                let order = self.scan_order(plan.right_pats, input).map(|order| order.probe());
-                self.restore_fold_order(order, &mut right_flat, w, |chunk| chunk);
+                self.restore_eager_probe(plan.right_pats, input, &mut right_flat);
                 self.eval_anti_join_sum_avg(&plan, pred_id, &group_ids, &right_flat, w)
             }
         }

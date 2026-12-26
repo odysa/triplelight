@@ -76,14 +76,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 }) { return l }
                 let op = plan_trace::operator(right, l.len());
                 let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, l.len()));
-                let order = self.scan_order(patterns, &l);
-                let (out, matched) = match predicate {
-                    None => (l, 0),
-                    Some(p) => phase::bgp(|| self.optional_probe(l, s, o, p)),
-                };
-                if let Some(tr) = trace { tr.finish("optional-probe", matched) }
-                op.finish(matched);
-                return self.ordered_scan_rows(order, out);
+                return self.ordered_scan_rows(patterns, l, |l| {
+                    let (out, matched) = match predicate {
+                        None => (l, 0),
+                        Some(p) => phase::bgp(|| self.optional_probe(l, s, o, p)),
+                    };
+                    if let Some(tr) = trace { tr.finish("optional-probe", matched) }
+                    op.finish(matched);
+                    out
+                });
             }
             // With at most one variable, a bound row is unchanged on both
             // a hit and a miss. All free rows have the same right domain.
@@ -99,9 +100,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
             if unary {
                 let Some(v) = column else { return l };
-                let order = self.scan_order(patterns, &l);
-                let out = phase::bgp(|| self.optional_column(l, v, fixed));
-                return self.ordered_scan_rows(order, out);
+                return self.ordered_scan_rows(patterns, l, |l| phase::bgp(|| self.optional_column(l, v, fixed)));
             }
         }
         let mut projection = None;

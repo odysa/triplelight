@@ -37,7 +37,7 @@ enum Mixing {
     Filtered,
 }
 
-pub(crate) struct FoldOrder {
+struct FoldOrder {
     object: usize,
     direct: bool,
     seeds: Seeds,
@@ -272,12 +272,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             GraphPattern::Filter { inner, expr } if !stable_filter(expr) => {
                 // A plain filtered scan is still recoverable after its
                 // predicate has run. Never replay a volatile expression.
-                let order = match inner.as_ref() {
-                    GraphPattern::Bgp { patterns } => self.scan_order(patterns, &input),
-                    _ => None,
+                let evaluate = |input| self.with_fold(None, || self.eval_op(p, input));
+                return match inner.as_ref() {
+                    GraphPattern::Bgp { patterns } => {
+                        self.ordered_scan_rows(patterns, input, evaluate)
+                    }
+                    _ => evaluate(input),
                 };
-                let rows = self.with_fold(None, || self.eval_op(p, input));
-                return self.ordered_scan_rows(order, rows);
             }
             GraphPattern::LeftJoin {
                 expression: Some(e),
@@ -304,11 +305,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// seed emits a strictly increasing ID run for each fixed subject.
     /// A repeated join needs proof of identical copies or of complete
     /// free-object expansions in the active graph.
-    pub(crate) fn scan_order(
-        &self,
-        patterns: &[TriplePattern],
-        seeds: &[Row],
-    ) -> Option<FoldOrder> {
+    fn scan_order(&self, patterns: &[TriplePattern], seeds: &[Row]) -> Option<FoldOrder> {
         let demand = self.fold.get()?;
         if seeds.is_empty() || !triple_term_free(patterns) {
             return None;
@@ -413,23 +410,52 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         Some(Seeds::ProbeBatch)
     }
 
+    /// The proof belongs to this scan's seeds. Consume them exactly once
+    /// and restore only the completed output, before the next operator.
     pub(crate) fn ordered_scan_rows(
         &self,
-        plan: Option<FoldOrder>,
-        mut rows: Vec<Row>,
+        patterns: &[TriplePattern],
+        seeds: Vec<Row>,
+        scan: impl FnOnce(Vec<Row>) -> Vec<Row>,
     ) -> Vec<Row> {
-        self.restore_fold_order(plan, &mut rows, 1, |chunk| chunk[0].as_mut_slice());
+        let order = self.scan_order(patterns, &seeds);
+        let mut rows = scan(seeds);
+        if let Some(order) = order {
+            self.restore_scan(order, &mut rows, 1, |chunk| chunk[0].as_mut_slice());
+        }
         rows
+    }
+
+    pub(super) fn ordered_group_scan(
+        &self,
+        patterns: &[TriplePattern],
+        seeds: Vec<Row>,
+        filters: &[(&Expression, Vec<usize>)],
+    ) -> Vec<TermId> {
+        let order = self.scan_order(patterns, &seeds);
+        let mut flat = self.eval_bgp_filtered_flat(patterns, seeds, filters);
+        if let Some(order) = order {
+            self.restore_scan(order, &mut flat, self.vars.len(), |chunk| chunk);
+        }
+        flat
+    }
+
+    /// This eager right relation is only part of a larger join. Its
+    /// witness blocks cannot establish the complete group input.
+    pub(super) fn restore_eager_probe(
+        &self,
+        patterns: &[TriplePattern],
+        seeds: &[Row],
+        flat: &mut [TermId],
+    ) {
+        if let Some(mut order) = self.scan_order(patterns, seeds) {
+            order.rectangle = None;
+            self.restore_scan(order, flat, self.vars.len(), |chunk| chunk);
+        }
     }
 }
 
 impl FoldOrder {
-    /// An eager probe is part of a larger join, not the complete input.
-    pub(super) fn probe(mut self) -> Self {
-        self.rectangle = None;
-        self
-    }
-
     fn same_run(&self, a: &[TermId], b: &[TermId]) -> bool {
         // The graph is a set. Even identical consecutive seed bindings
         // start a fresh run when the object ID returns to its first hit.
@@ -632,78 +658,95 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         }
     }
 
-    pub(super) fn restore_fold_order<T>(
+    /// The context owns the active graph, budget and lexical key cache.
+    /// The plan supplies only blocks whose witnesses permit a permutation.
+    fn restore_scan<T>(
         &self,
-        plan: Option<FoldOrder>,
+        order: FoldOrder,
         rows: &mut [T],
         stride: usize,
         row: impl Fn(&mut [T]) -> &mut [TermId],
     ) {
-        let Some(order) = plan else { return };
-        let mut poll = self.fold_poll();
-        if order.order_independent(rows.chunks_exact_mut(stride).map(|chunk| {
+        let live_rows = rows.len() / stride;
+        let mut first_literal = None;
+        order.restore(
+            rows,
+            stride,
+            &row,
+            self.fold_poll(),
+            |p, s| {
+                on_data!(self, |g| g.indexed_object_count(p, s))
+                    .unwrap_or_else(|e| storage_failure(e))
+            },
+            |run, width, poll| {
+                self.restore_leaf_blocks(
+                    run,
+                    stride,
+                    width,
+                    live_rows,
+                    |chunk| &mut row(chunk)[order.object],
+                    &mut first_literal,
+                    poll,
+                )
+            },
+        );
+    }
+}
+
+impl FoldOrder {
+    fn restore<T, P: FnMut()>(
+        &self,
+        rows: &mut [T],
+        stride: usize,
+        row: &impl Fn(&mut [T]) -> &mut [TermId],
+        mut poll: P,
+        mut degree: impl FnMut(TermId, TermId) -> Option<u64>,
+        mut restore_block: impl FnMut(&mut [T], usize, &mut P) -> Option<()>,
+    ) {
+        if self.order_independent(rows.chunks_exact_mut(stride).map(|chunk| {
             poll();
-            row(chunk)[order.object]
+            row(chunk)[self.object]
         })) {
             return;
         }
         // Verify every copy before mutating any row. Keep all copies
         // charged while ranking the first, including its rendered keys.
-        let live_rows = rows.len() / stride;
-        if matches!(order.seeds, Seeds::Identical(_)) && order.rectangle.is_none() {
+        if matches!(self.seeds, Seeds::Identical(_)) && self.rectangle.is_none() {
             return;
         }
-        if let Seeds::Mixed(plan) = order.seeds {
-            let Some(subject) = order.rectangle else {
+        if self.single_center {
+            let Some(subject) = self.rectangle else {
                 return;
             };
-            if order.single_center {
-                let mut first = None;
-                for chunk in rows.chunks_exact_mut(stride) {
-                    poll();
-                    let center = subject.id(row(chunk));
-                    if *first.get_or_insert(center) != center {
-                        return;
-                    }
+            let mut first = None;
+            for chunk in rows.chunks_exact_mut(stride) {
+                poll();
+                let center = subject.id(row(chunk));
+                if *first.get_or_insert(center) != center {
+                    return;
                 }
             }
-            let count = |p, s| {
-                on_data!(self, |g| g.indexed_object_count(p, s))
-                    .unwrap_or_else(|e| storage_failure(e))
+        }
+        if let Seeds::Mixed(plan) = self.seeds {
+            let Some(subject) = self.rectangle else {
+                return;
             };
-            if let Some(pattern) = order.overlap
+            if let Some(pattern) = self.overlap
                 && let Some(layout) =
-                    pattern.resolve(rows, stride, order.object, subject, &row, &mut poll, |id| {
-                        plan.degree(id, count)
+                    pattern.resolve(rows, stride, self.object, subject, row, &mut poll, |id| {
+                        plan.degree(id, &mut degree)
                     })
             {
-                layout.restore(
-                    rows,
-                    stride,
-                    order.object,
-                    &row,
-                    &mut poll,
-                    |run, width, poll| {
-                        self.restore_leaf_blocks(
-                            run,
-                            stride,
-                            width,
-                            live_rows,
-                            |c| &mut row(c)[order.object],
-                            &mut None,
-                            poll,
-                        )
-                    },
-                );
+                layout.restore(rows, stride, self.object, row, &mut poll, restore_block);
                 return;
             }
-            if !plan.verify(rows, stride, order.object, subject, &row, &mut poll, count) {
+            if !plan.verify(rows, stride, self.object, subject, row, &mut poll, degree) {
                 return;
             }
         }
-        let (rows, copies) = match order.seeds {
+        let (rows, copies) = match self.seeds {
             Seeds::Identical(count) => {
-                let Some(parts) = rectangle::verified_copies(rows, stride, count, &row, &mut poll)
+                let Some(parts) = rectangle::verified_copies(rows, stride, count, row, &mut poll)
                 else {
                     return;
                 };
@@ -713,21 +756,20 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         };
         let n = rows.len() / stride;
         let at = |i: usize| i * stride..(i + 1) * stride;
-        let mut first_literal = None;
         let mut start = 0;
         let mut inspected = 0;
-        let mixed = matches!(order.seeds, Seeds::Mixed(_));
+        let mixed = matches!(self.seeds, Seeds::Mixed(_));
         while start < n {
             poll();
             let rectangle = if start >= inspected
-                && let Some(subject) = order.rectangle
+                && let Some(subject) = self.rectangle
             {
                 let (length, width) = subject.inspect(
                     &mut rows[start * stride..],
                     stride,
-                    order.object,
+                    self.object,
                     mixed,
-                    &row,
+                    row,
                     &mut poll,
                 );
                 inspected = start + length;
@@ -742,7 +784,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 while end < n {
                     poll();
                     let (left, right) = rows.split_at_mut(end * stride);
-                    if !order.same_run(row(&mut left[at(end - 1)]), row(&mut right[..stride])) {
+                    if !self.same_run(row(&mut left[at(end - 1)]), row(&mut right[..stride])) {
                         break;
                     }
                     end += 1;
@@ -751,18 +793,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             };
             let run = &mut rows[start * stride..end * stride];
             start = end;
-            if self
-                .restore_leaf_blocks(
-                    run,
-                    stride,
-                    width,
-                    live_rows,
-                    |chunk| &mut row(chunk)[order.object],
-                    &mut first_literal,
-                    &mut poll,
-                )
-                .is_none()
-            {
+            if restore_block(run, width, &mut poll).is_none() {
                 break;
             }
         }
@@ -773,7 +804,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     .zip(copy.chunks_exact_mut(stride))
                 {
                     poll();
-                    row(target)[order.object] = row(original)[order.object];
+                    row(target)[self.object] = row(original)[self.object];
                 }
             }
         }

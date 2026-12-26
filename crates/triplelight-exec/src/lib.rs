@@ -1065,9 +1065,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// BGP evaluation that applies each filter in `filters` as soon as all its variables are bound.
     /// Timed as the `bgp` phase (S6): every BGP evaluation, with or without pushed-down FILTER conjuncts, goes through here.
     fn eval_bgp_filtered(&self, patterns: &[TriplePattern], rows: Vec<Row>, filters: &[(&Expression, Vec<usize>)]) -> Vec<Row> {
-        let order = self.scan_order(patterns, &rows);
-        let out = phase::bgp(|| self.eval_bgp_filtered_untimed(patterns, rows, filters));
-        self.ordered_scan_rows(order, out)
+        self.ordered_scan_rows(patterns, rows, |rows| {
+            phase::bgp(|| self.eval_bgp_filtered_untimed(patterns, rows, filters))
+        })
     }
 
     /// `eval_bgp_filtered` as one flat buffer of rows, for a BGP with at least one variable and no triple terms.
