@@ -529,3 +529,49 @@ fn memory_value_ids_preserve_first_interned_order_across_groups() {
     }
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn grouped_join_folds_preserve_checked_integer_and_double_sums() {
+    let root = std::env::temp_dir().join(format!("tl-join-fold-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let source = format!(
+        r#"<urn:a> <urn:p> "+1"^^<{XSD}integer> .
+<urn:a> <urn:p> "-1"^^<{XSD}integer> .
+<urn:a> <urn:p> "9223372036854775807"^^<{XSD}integer> .
+<urn:b> <urn:p> "-1.0E18"^^<{XSD}double> .
+<urn:b> <urn:p> "1.0E18"^^<{XSD}double> .
+<urn:b> <urn:p> "5.0E0"^^<{XSD}double> .
+<urn:root> <urn:group> <urn:ga> .
+<urn:root> <urn:group> <urn:gb> .
+<urn:ga> <urn:include> <urn:a> .
+<urn:gb> <urn:include> <urn:b> .
+"#
+    );
+    fs::write(root.join("source.nt"), source).unwrap();
+    let legacy = build(&root, false);
+    let inline = build(&root, true);
+    // Each group has exactly one contributing subject. A join and
+    // a membership test therefore encounter the same three objects.
+    for body in [
+        "?g <urn:include> ?k . ?k <urn:p> ?v",
+        "{ SELECT DISTINCT ?g WHERE { ?root <urn:group> ?g } }
+         ?k <urn:p> ?v FILTER EXISTS { ?g <urn:include> ?k }",
+    ] {
+        for function in ["SUM", "AVG"] {
+            let query = format!(
+                "SELECT ?g ({function}(?v) AS ?result) WHERE {{ {body} }} GROUP BY ?g ORDER BY ?g"
+            );
+            let expected = answers(&*legacy.snapshot(), &query, false);
+            assert_eq!(expected.len(), 2);
+            for push in [true, false] {
+                assert_eq!(
+                    answers(&*inline.snapshot(), &query, push),
+                    expected,
+                    "{query}, push={push}"
+                );
+            }
+        }
+    }
+    drop((legacy, inline));
+    fs::remove_dir_all(root).unwrap();
+}
