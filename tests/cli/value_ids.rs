@@ -921,6 +921,7 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
     for body in [
         "VALUES ?z { 1 1 } ?k <urn:d> ?v",
         "VALUES ?k { <urn:s> <urn:s> } ?k <urn:d> ?v",
+        r#"VALUES ?v { UNDEF UNDEF "42" } ?k <urn:d> ?v"#,
         "VALUES ?k { <urn:s> <urn:s> } OPTIONAL { ?k <urn:d> ?v }",
         "VALUES ?z { 1 1 } OPTIONAL { <urn:s> <urn:d> ?v }",
     ] {
@@ -931,6 +932,27 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
             arms
         );
     }
+    // Unlike a required scan, OPTIONAL keeps an unmatched scratch
+    // binding between the two copies. Its 7 must not move to the end.
+    let absent = check(
+        r#"SELECT (SUM(IF(isNumeric(?v), ?v, 7)) AS ?s) (COUNT(?v) AS ?n) WHERE {
+        VALUES ?v { UNDEF "42" UNDEF } OPTIONAL { <urn:s> <urn:d> ?v } }"#,
+    );
+    assert_eq!(absent[0][0], arms[0][0]);
+    assert_eq!(
+        absent[0][1],
+        Some(triplelight::rdf::Literal::from(7_i64).into())
+    );
+    // Existing terms are actual seeds. Their supplied order gives zero.
+    let supplied = check(&format!(
+        r#"SELECT (SUM(?v) AS ?s) WHERE {{
+        VALUES ?v {{ "1.0E18"^^<{XSD}double> "5.0E0"^^<{XSD}double> "-1.0E18"^^<{XSD}double> }}
+        <urn:s> <urn:d> ?v }}"#
+    ));
+    assert_eq!(
+        supplied[0][0].as_ref().unwrap().to_string(),
+        format!(r#""0"^^<{XSD}double>"#)
+    );
     // The first arm must remain charged while the second arm holds
     // rendered keys. Measure that workspace rather than assuming a
     // particular string capacity or machine word size.

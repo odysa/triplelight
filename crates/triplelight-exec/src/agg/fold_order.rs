@@ -229,11 +229,30 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return None;
         }
         let object = self.var(leaf);
+        let mut scratch = false;
         for (n, row) in seeds.iter().enumerate() {
             if n.is_multiple_of(4096) {
                 self.check();
             }
             if row[object] != UNBOUND {
+                if !repeated || id_tag::of(row[object]) != id_tag::SCRATCH {
+                    return None;
+                }
+                scratch = true;
+            }
+        }
+        if scratch {
+            // An absent VALUES term cannot contribute to a required
+            // scan. Do not infer absence merely from the tag: a virtual
+            // graph can contain scratch IDs, and masks may be unknown.
+            let NamedNodePattern::NamedNode(p) = &pattern.predicate else {
+                return None;
+            };
+            if self.data.get().is_some() {
+                return None;
+            }
+            let mask = self.snap.object_tag_mask(self.lookup(&p.clone().into())?)?;
+            if mask & (1_u16 << id_tag::SCRATCH) != 0 {
                 return None;
             }
         }
@@ -280,7 +299,15 @@ impl FoldOrder {
     fn same_run(&self, a: &[TermId], b: &[TermId]) -> bool {
         // The graph is a set. Even identical consecutive seed bindings
         // start a fresh run when the object ID returns to its first hit.
-        (!self.repeated || a[self.object] < b[self.object])
+        // OPTIONAL can retain a missing seed. It is its own result and
+        // must never be included in either adjacent expansion.
+        let (x, y) = (a[self.object], b[self.object]);
+        (!self.repeated
+            || (x != UNBOUND
+                && y != UNBOUND
+                && x < y
+                && id_tag::of(x) != id_tag::SCRATCH
+                && id_tag::of(y) != id_tag::SCRATCH))
             && rectangle::same_witness(a, b, self.object)
     }
 
