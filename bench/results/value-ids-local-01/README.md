@@ -1,11 +1,11 @@
 # Value-ID release comparisons on eight local workloads
 
-These are historical measurements of four **experimental** revisions.
+These are historical measurements of five **experimental** revisions.
 No revision here qualifies for a default change. The releases have since
 failed additional aggregate-order challenges outside these workloads.
 
 [Reproduction commands](../../vldb/value_study/README.md) cover the driver
-and the [eight fixed inputs](../../vldb/value_study/SOURCES.md). All 39
+and the [eight fixed inputs](../../vldb/value_study/SOURCES.md). All 47
 archives use one 10-core Apple M1 Max with 64 GiB RAM on one macOS boot.
 The baseline is `e7110ab72`. Each timing comparison uses fresh builds,
 then reverses arm order on the second start. The candidate verifier also
@@ -18,7 +18,7 @@ build memory, a 6,144 MiB read cache and four base orders were requested.
 b=bench/vldb/value_study
 r=bench/results/value-ids-local-01
 python3 -B -W error -m unittest discover -s "$b"
-python3 -B "$b/report.py" "$r" --eight value --eight source-check --eight source --eight repaired
+python3 -B "$b/report.py" "$r" --eight value --eight source-check --eight source --eight repaired --eight final
 ```
 
 [The manifest](campaign.json) pins each compressed receipt, scheduled
@@ -37,9 +37,10 @@ independent answers from digests.
 | source-check | 78da18e4b | 1,008 | 0 | 0 | 1,008 |
 | source | 4632f179c | 6,192 | 72 | 0 | 6,264 |
 | repaired | 15effd763 | 6,192 | 72 | 0 | 6,264 |
-| Total | | 24,840 | 288 | 24 | 25,152 |
+| final | 8e9283fdc | 6,192 | 72 | 0 | 6,264 |
+| Total | | 31,032 | 360 | 24 | 31,416 |
 
-All 166 builds and image verifications completed. No OOM, timeout, other
+All 202 builds and image verifications completed. No OOM, timeout, other
 error, missing reference or unverified response occurred. A pilot lacked
 the HTTP feature. All strict disagreements in this ledger are synthetic
 BI Q4 on 101,277,080 triples. Changing the order of rounded additions
@@ -89,3 +90,30 @@ The two synthetic BI sizes and the captured BSBM sizes are different inputs.
   candidate and 45 were slower in both starts and overall. None of these
   pooled median ratios exceeded 1.5. Per-call tails are a different metric.
   These two starts give descriptive comparisons only.
+
+## Final V10 comparison
+
+The `final` panel uses the same definitions and the same fixed workload
+identities as `repaired`. Its 36 fresh builds and 6,264 scheduled calls
+include the same 72 strict disagreements. Stratified source passed all
+3,024 scheduled calls. The eight-workload result does not resolve the
+[separate fold failures](../value-folds-local-01/README.md).
+
+| Input | Store bytes/triple, base → source | M triples/s, base → source | HTTP | Rust IDs | Rust owned |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Synthetic BI 9.21M | 13.355 → 9.708 | 4.484 → 4.505 | 0.999 | 0.961 | 1.007 |
+| Synthetic BI 101.28M | 14.313 → 10.799 | 2.744 → 2.615 | 0.985 | 1.116 | 1.125 |
+| BSBM 10.10M | 35.398 → 29.593 | 2.381 → 2.331 | 0.849 | 0.693 | 0.716 |
+| BSBM 100.00M | 36.220 → 29.839 | 1.624 → 1.599 | 0.929 | 0.792 | 0.790 |
+| LUBM 13.41M | 14.512 → 9.152 | 3.356 → 3.407 | 0.995 | 1.040 | 0.980 |
+| WatDiv 10.91M | 19.241 → 16.540 | 4.020 → 3.732 | 1.005 | 0.901 | 1.029 |
+| Generated LUBM 9.72M | 14.716 → 9.576 | 3.413 → 3.152 | 0.937 | 1.160 | 1.157 |
+| Generated WatDiv 4.29M | 12.062 → 9.940 | 3.986 → 3.885 | 1.101 | 0.975 | 1.010 |
+
+The smaller stores recur across revisions. The new source reader has
+the same observed sizes as the previous one. Of 252 query and interface
+pairs, 249 had comparable warm medians. The candidate was slower on 110
+and slower in both starts and overall on 52. None had a pooled median
+ratio above 1.5. The slowdown on the largest synthetic BI point includes
+Q3 in both Rust readers. The small aggregate HTTP improvement on captured
+LUBM reverses when each distinct query text receives equal weight.

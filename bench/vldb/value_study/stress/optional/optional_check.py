@@ -89,11 +89,13 @@ def observe(folder, probes):
     raw = {p.stem: p.read_bytes() for p in folder.glob("*.json")}
     require(folder.is_dir() and raw.keys() <= probes.keys(), "unexpected file or missing answer directory")
     receipt = folder / "collection.receipt"
-    if not receipt.exists():
-        meta = None
+    return replay(raw, probes, parse(receipt.read_bytes()) if receipt.exists() else None)
+
+
+def replay(raw, probes, meta):
+    if meta is None:
         states = {k: "ok" if k in raw else "missing" for k in probes}
     else:
-        meta = parse(receipt.read_bytes())
         require(isinstance(meta, dict)
                 and set(meta) == {"inputs_sha256", "binary_sha256", "revision", "layout", "states", "wires"}
                 and meta["inputs_sha256"] == digest(encode(manifest(probes)))

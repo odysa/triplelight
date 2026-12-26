@@ -45,7 +45,8 @@ exceeding any multiplicity.
 
 ## Portable evidence
 
-The artifact is kept separately from the source tree. The canonical ZIP
+The [compact archive](../../../../results/value-folds-local-01/seed-scorecard-v10.zip.gz)
+is included in the evidence directory. The canonical ZIP
 contains exact synthetic inputs, stdout bodies keyed by digest, the
 receipts, typed classifications, transition lists, verifier and tests.
 The optional gzip transport contains exactly that ZIP. It uses Python
@@ -86,22 +87,3 @@ It cannot confirm an executable's build ancestry or inspect the
 original images. The collector checked their contents at capture and
 the exporter rechecked the image digests. No executable, image or
 timing data is required for offline verification.
-
-## Integration
-
-The five commits below add only files in
-`bench/vldb/value_study/stress/seeds/`. Apply them in order to a
-checkout without that directory. This path uses only the Python
-standard library and does not import the surrounding stress tools.
-The containing branch also has unrelated stress history that can
-be left out. The first two commits supply the original probes and
-runner, the next two supply the extended checker, and the final one
-supplies the portable package and tests.
-
-```bash
-git cherry-pick 663702e0c 04f40f917 bb4c13ee7 793796d31 06d5a2baa
-```
-
-This separate release note is optional. The verifier checks the exact
-source versions in the archive. Use the corresponding sources when
-replaying an older archive after later code changes.
