@@ -1,0 +1,1405 @@
+{
+  "format": "wdbench-linux-memory-v1",
+  "inputs_sha256": "0263406a021a23d24627a7dc2761885395dca3499fc4b165f57ffd2f979e4dd1",
+  "active_slots": 20,
+  "fallback_caps_mib": [
+    2048,
+    4096
+  ],
+  "assigned": 236,
+  "outcomes": {
+    "memory_limit": 117,
+    "verified_match": 104,
+    "worker_oom": 15
+  },
+  "cold_slots": 20,
+  "slots": [
+    {
+      "phase": "main",
+      "panel": "reference-limits",
+      "cap_mib": 12288,
+      "cache_mib": 6144,
+      "arm": "A",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 1060825,
+      "total_pages": 6457914,
+      "service_ns": 18340328591,
+      "issues": [],
+      "assigned": 11,
+      "verified": 0,
+      "outcomes": {
+        "memory_limit": 11
+      },
+      "count_only": {},
+      "worker_stops": {
+        "complete": 1
+      },
+      "peak_bytes": 8771756032,
+      "lifetime": {
+        "max_events": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom_kill": {
+          "observed": 1,
+          "total": 0
+        },
+        "pgmajfault": {
+          "observed": 1,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 0,
+      "service_verified_per_s": 0.0,
+      "request_wall_ns": 15940752498
+    },
+    {
+      "phase": "main",
+      "panel": "reference-limits",
+      "cap_mib": 12288,
+      "cache_mib": 6144,
+      "arm": "P",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 334980,
+      "total_pages": 6457914,
+      "service_ns": 5044530793,
+      "issues": [],
+      "assigned": 11,
+      "verified": 3,
+      "outcomes": {
+        "memory_limit": 8,
+        "verified_match": 3
+      },
+      "count_only": {},
+      "worker_stops": {
+        "complete": 1
+      },
+      "peak_bytes": 5498314752,
+      "lifetime": {
+        "max_events": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom_kill": {
+          "observed": 1,
+          "total": 0
+        },
+        "pgmajfault": {
+          "observed": 1,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 0,
+      "service_verified_per_s": 0.5947034765181579,
+      "request_wall_ns": 2625478000
+    },
+    {
+      "phase": "main",
+      "panel": "reference-limits",
+      "cap_mib": 8192,
+      "cache_mib": 6144,
+      "arm": "P",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 334974,
+      "total_pages": 6457914,
+      "service_ns": 4957491135,
+      "issues": [],
+      "assigned": 11,
+      "verified": 3,
+      "outcomes": {
+        "memory_limit": 8,
+        "verified_match": 3
+      },
+      "count_only": {},
+      "worker_stops": {
+        "complete": 1
+      },
+      "peak_bytes": 5454970880,
+      "lifetime": {
+        "max_events": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom_kill": {
+          "observed": 1,
+          "total": 0
+        },
+        "pgmajfault": {
+          "observed": 1,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 0,
+      "service_verified_per_s": 0.605144803753643,
+      "request_wall_ns": 2513869121
+    },
+    {
+      "phase": "main",
+      "panel": "reference-limits",
+      "cap_mib": 8192,
+      "cache_mib": 6144,
+      "arm": "A",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 1009095,
+      "total_pages": 6457914,
+      "service_ns": 18790779767,
+      "issues": [],
+      "assigned": 11,
+      "verified": 0,
+      "outcomes": {
+        "memory_limit": 11
+      },
+      "count_only": {},
+      "worker_stops": {
+        "complete": 1
+      },
+      "peak_bytes": 8589934592,
+      "lifetime": {
+        "max_events": {
+          "observed": 1,
+          "total": 104
+        },
+        "oom": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom_kill": {
+          "observed": 1,
+          "total": 0
+        },
+        "pgmajfault": {
+          "observed": 1,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 0,
+      "service_verified_per_s": 0.0,
+      "request_wall_ns": 16312486847
+    },
+    {
+      "phase": "main",
+      "panel": "reference-limits",
+      "cap_mib": 4096,
+      "cache_mib": 6144,
+      "arm": "A",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 206221,
+      "total_pages": 6457914,
+      "service_ns": 22063213833,
+      "issues": [],
+      "assigned": 11,
+      "verified": 0,
+      "outcomes": {
+        "memory_limit": 10,
+        "worker_oom": 1
+      },
+      "count_only": {},
+      "worker_stops": {
+        "worker_oom": 1,
+        "complete": 1
+      },
+      "peak_bytes": 4294967296,
+      "lifetime": {
+        "max_events": {
+          "observed": 2,
+          "total": 10243
+        },
+        "oom": {
+          "observed": 2,
+          "total": 1
+        },
+        "oom_kill": {
+          "observed": 2,
+          "total": 2
+        },
+        "pgmajfault": {
+          "observed": 2,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 1,
+      "service_verified_per_s": 0.0,
+      "request_wall_ns": 17414221447
+    },
+    {
+      "phase": "main",
+      "panel": "reference-limits",
+      "cap_mib": 4096,
+      "cache_mib": 6144,
+      "arm": "P",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 50827,
+      "total_pages": 6457914,
+      "service_ns": 5232830003,
+      "issues": [],
+      "assigned": 11,
+      "verified": 3,
+      "outcomes": {
+        "memory_limit": 8,
+        "verified_match": 3
+      },
+      "count_only": {},
+      "worker_stops": {
+        "complete": 1
+      },
+      "peak_bytes": 4294967296,
+      "lifetime": {
+        "max_events": {
+          "observed": 1,
+          "total": 732
+        },
+        "oom": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom_kill": {
+          "observed": 1,
+          "total": 0
+        },
+        "pgmajfault": {
+          "observed": 1,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 0,
+      "service_verified_per_s": 0.5733035467003685,
+      "request_wall_ns": 2761913931
+    },
+    {
+      "phase": "main",
+      "panel": "reference-limits",
+      "cap_mib": 2048,
+      "cache_mib": 6144,
+      "arm": "P",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 207391,
+      "total_pages": 6457914,
+      "service_ns": 5586808092,
+      "issues": [],
+      "assigned": 11,
+      "verified": 3,
+      "outcomes": {
+        "memory_limit": 7,
+        "verified_match": 3,
+        "worker_oom": 1
+      },
+      "count_only": {},
+      "worker_stops": {
+        "worker_oom": 1,
+        "complete": 1
+      },
+      "peak_bytes": 2147483648,
+      "lifetime": {
+        "max_events": {
+          "observed": 2,
+          "total": 454
+        },
+        "oom": {
+          "observed": 2,
+          "total": 1
+        },
+        "oom_kill": {
+          "observed": 2,
+          "total": 2
+        },
+        "pgmajfault": {
+          "observed": 2,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 1,
+      "service_verified_per_s": 0.5369792465747721,
+      "request_wall_ns": 982728477
+    },
+    {
+      "phase": "main",
+      "panel": "reference-limits",
+      "cap_mib": 2048,
+      "cache_mib": 6144,
+      "arm": "A",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 206250,
+      "total_pages": 6457914,
+      "service_ns": 12044740826,
+      "issues": [],
+      "assigned": 11,
+      "verified": 0,
+      "outcomes": {
+        "memory_limit": 8,
+        "worker_oom": 3
+      },
+      "count_only": {},
+      "worker_stops": {
+        "worker_oom": 3,
+        "complete": 1
+      },
+      "peak_bytes": 2147483648,
+      "lifetime": {
+        "max_events": {
+          "observed": 4,
+          "total": 2252
+        },
+        "oom": {
+          "observed": 4,
+          "total": 3
+        },
+        "oom_kill": {
+          "observed": 4,
+          "total": 6
+        },
+        "pgmajfault": {
+          "observed": 4,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 3,
+      "service_verified_per_s": 0.0,
+      "request_wall_ns": 3124453109
+    },
+    {
+      "phase": "fallback",
+      "panel": "reference-limits",
+      "cap_mib": 12288,
+      "cache_mib": 256,
+      "arm": "P",
+      "skipped": "no qualifying main kill observed"
+    },
+    {
+      "phase": "fallback",
+      "panel": "reference-limits",
+      "cap_mib": 12288,
+      "cache_mib": 256,
+      "arm": "A",
+      "skipped": "no qualifying main kill observed"
+    },
+    {
+      "phase": "fallback",
+      "panel": "reference-limits",
+      "cap_mib": 8192,
+      "cache_mib": 256,
+      "arm": "A",
+      "skipped": "no qualifying main kill observed"
+    },
+    {
+      "phase": "fallback",
+      "panel": "reference-limits",
+      "cap_mib": 8192,
+      "cache_mib": 256,
+      "arm": "P",
+      "skipped": "no qualifying main kill observed"
+    },
+    {
+      "phase": "fallback",
+      "panel": "reference-limits",
+      "cap_mib": 4096,
+      "cache_mib": 256,
+      "arm": "P",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 334980,
+      "total_pages": 6457914,
+      "service_ns": 5052626835,
+      "issues": [],
+      "assigned": 11,
+      "verified": 3,
+      "outcomes": {
+        "memory_limit": 8,
+        "verified_match": 3
+      },
+      "count_only": {},
+      "worker_stops": {
+        "complete": 1
+      },
+      "peak_bytes": 4121223168,
+      "lifetime": {
+        "max_events": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom_kill": {
+          "observed": 1,
+          "total": 0
+        },
+        "pgmajfault": {
+          "observed": 1,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 0,
+      "service_verified_per_s": 0.5937505574761094,
+      "request_wall_ns": 2599150893
+    },
+    {
+      "phase": "fallback",
+      "panel": "reference-limits",
+      "cap_mib": 4096,
+      "cache_mib": 256,
+      "arm": "A",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 555448,
+      "total_pages": 6457914,
+      "service_ns": 18522371321,
+      "issues": [],
+      "assigned": 11,
+      "verified": 0,
+      "outcomes": {
+        "memory_limit": 11
+      },
+      "count_only": {},
+      "worker_stops": {
+        "complete": 1
+      },
+      "peak_bytes": 4294967296,
+      "lifetime": {
+        "max_events": {
+          "observed": 1,
+          "total": 2520
+        },
+        "oom": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom_kill": {
+          "observed": 1,
+          "total": 0
+        },
+        "pgmajfault": {
+          "observed": 1,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 0,
+      "service_verified_per_s": 0.0,
+      "request_wall_ns": 16110891948
+    },
+    {
+      "phase": "fallback",
+      "panel": "reference-limits",
+      "cap_mib": 2048,
+      "cache_mib": 256,
+      "arm": "A",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 67415,
+      "total_pages": 6457914,
+      "service_ns": 20980944620,
+      "issues": [],
+      "assigned": 11,
+      "verified": 0,
+      "outcomes": {
+        "memory_limit": 10,
+        "worker_oom": 1
+      },
+      "count_only": {},
+      "worker_stops": {
+        "worker_oom": 1,
+        "complete": 1
+      },
+      "peak_bytes": 2147483648,
+      "lifetime": {
+        "max_events": {
+          "observed": 2,
+          "total": 13494
+        },
+        "oom": {
+          "observed": 2,
+          "total": 1
+        },
+        "oom_kill": {
+          "observed": 2,
+          "total": 2
+        },
+        "pgmajfault": {
+          "observed": 2,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 1,
+      "service_verified_per_s": 0.0,
+      "request_wall_ns": 16410401941
+    },
+    {
+      "phase": "fallback",
+      "panel": "reference-limits",
+      "cap_mib": 2048,
+      "cache_mib": 256,
+      "arm": "P",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 207405,
+      "total_pages": 6457914,
+      "service_ns": 6719283308,
+      "issues": [],
+      "assigned": 11,
+      "verified": 3,
+      "outcomes": {
+        "memory_limit": 7,
+        "verified_match": 3,
+        "worker_oom": 1
+      },
+      "count_only": {},
+      "worker_stops": {
+        "worker_oom": 1,
+        "complete": 1
+      },
+      "peak_bytes": 2147483648,
+      "lifetime": {
+        "max_events": {
+          "observed": 2,
+          "total": 3609
+        },
+        "oom": {
+          "observed": 2,
+          "total": 4
+        },
+        "oom_kill": {
+          "observed": 2,
+          "total": 2
+        },
+        "pgmajfault": {
+          "observed": 2,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 1,
+      "service_verified_per_s": 0.4464761883798218,
+      "request_wall_ns": 2073595892
+    },
+    {
+      "phase": "tail",
+      "panel": "ids-tail",
+      "cap_mib": 2048,
+      "cache_mib": 6144,
+      "arm": "A",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 82060,
+      "total_pages": 6457914,
+      "service_ns": 51166362530,
+      "issues": [],
+      "assigned": 13,
+      "verified": 8,
+      "outcomes": {
+        "verified_match": 8,
+        "worker_oom": 4,
+        "memory_limit": 1
+      },
+      "count_only": {},
+      "worker_stops": {
+        "worker_oom": 4,
+        "complete": 1
+      },
+      "peak_bytes": 2147483648,
+      "lifetime": {
+        "max_events": {
+          "observed": 5,
+          "total": 2969
+        },
+        "oom": {
+          "observed": 5,
+          "total": 4
+        },
+        "oom_kill": {
+          "observed": 5,
+          "total": 8
+        },
+        "pgmajfault": {
+          "observed": 5,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 4,
+      "service_verified_per_s": 0.15635272089762914,
+      "request_wall_ns": 39049694425
+    },
+    {
+      "phase": "tail",
+      "panel": "ids-tail",
+      "cap_mib": 2048,
+      "cache_mib": 6144,
+      "arm": "P",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 14652,
+      "total_pages": 6457914,
+      "service_ns": 24672465107,
+      "issues": [],
+      "assigned": 13,
+      "verified": 10,
+      "outcomes": {
+        "verified_match": 10,
+        "worker_oom": 3
+      },
+      "count_only": {},
+      "worker_stops": {
+        "worker_oom": 3,
+        "complete": 1
+      },
+      "peak_bytes": 2147483648,
+      "lifetime": {
+        "max_events": {
+          "observed": 4,
+          "total": 1887
+        },
+        "oom": {
+          "observed": 4,
+          "total": 3
+        },
+        "oom_kill": {
+          "observed": 4,
+          "total": 6
+        },
+        "pgmajfault": {
+          "observed": 4,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 3,
+      "service_verified_per_s": 0.4053101283812467,
+      "request_wall_ns": 15318032078
+    },
+    {
+      "phase": "tail",
+      "panel": "ids-tail",
+      "cap_mib": 4096,
+      "cache_mib": 6144,
+      "arm": "P",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 33,
+      "total_pages": 6457914,
+      "service_ns": 53462150669,
+      "issues": [],
+      "assigned": 13,
+      "verified": 12,
+      "outcomes": {
+        "verified_match": 12,
+        "worker_oom": 1
+      },
+      "count_only": {},
+      "worker_stops": {
+        "worker_oom": 1
+      },
+      "peak_bytes": 4294967296,
+      "lifetime": {
+        "max_events": {
+          "observed": 1,
+          "total": 1117
+        },
+        "oom": {
+          "observed": 1,
+          "total": 1
+        },
+        "oom_kill": {
+          "observed": 1,
+          "total": 2
+        },
+        "pgmajfault": {
+          "observed": 1,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 1,
+      "service_verified_per_s": 0.22445786130632028,
+      "request_wall_ns": 50162952206
+    },
+    {
+      "phase": "tail",
+      "panel": "ids-tail",
+      "cap_mib": 4096,
+      "cache_mib": 6144,
+      "arm": "A",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 70692,
+      "total_pages": 6457914,
+      "service_ns": 106102938201,
+      "issues": [],
+      "assigned": 13,
+      "verified": 10,
+      "outcomes": {
+        "verified_match": 10,
+        "memory_limit": 3
+      },
+      "count_only": {},
+      "worker_stops": {
+        "complete": 1
+      },
+      "peak_bytes": 4294967296,
+      "lifetime": {
+        "max_events": {
+          "observed": 1,
+          "total": 8951
+        },
+        "oom": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom_kill": {
+          "observed": 1,
+          "total": 0
+        },
+        "pgmajfault": {
+          "observed": 1,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 0,
+      "service_verified_per_s": 0.09424809689111656,
+      "request_wall_ns": 102831502689
+    },
+    {
+      "phase": "tail",
+      "panel": "ids-tail",
+      "cap_mib": 8192,
+      "cache_mib": 6144,
+      "arm": "A",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 1009612,
+      "total_pages": 6457914,
+      "service_ns": 91584120465,
+      "issues": [],
+      "assigned": 13,
+      "verified": 10,
+      "outcomes": {
+        "verified_match": 10,
+        "memory_limit": 3
+      },
+      "count_only": {},
+      "worker_stops": {
+        "complete": 1
+      },
+      "peak_bytes": 8589934592,
+      "lifetime": {
+        "max_events": {
+          "observed": 1,
+          "total": 214
+        },
+        "oom": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom_kill": {
+          "observed": 1,
+          "total": 0
+        },
+        "pgmajfault": {
+          "observed": 1,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 0,
+      "service_verified_per_s": 0.10918923443526024,
+      "request_wall_ns": 88272844830
+    },
+    {
+      "phase": "tail",
+      "panel": "ids-tail",
+      "cap_mib": 8192,
+      "cache_mib": 6144,
+      "arm": "P",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 419508,
+      "total_pages": 6457914,
+      "service_ns": 55032019457,
+      "issues": [],
+      "assigned": 13,
+      "verified": 13,
+      "outcomes": {
+        "verified_match": 13
+      },
+      "count_only": {},
+      "worker_stops": {
+        "complete": 1
+      },
+      "peak_bytes": 6117396480,
+      "lifetime": {
+        "max_events": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom_kill": {
+          "observed": 1,
+          "total": 0
+        },
+        "pgmajfault": {
+          "observed": 1,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 0,
+      "service_verified_per_s": 0.23622611214835978,
+      "request_wall_ns": 51700412499
+    },
+    {
+      "phase": "tail",
+      "panel": "ids-tail",
+      "cap_mib": 12288,
+      "cache_mib": 6144,
+      "arm": "P",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 420309,
+      "total_pages": 6457914,
+      "service_ns": 52395393874,
+      "issues": [],
+      "assigned": 13,
+      "verified": 13,
+      "outcomes": {
+        "verified_match": 13
+      },
+      "count_only": {},
+      "worker_stops": {
+        "complete": 1
+      },
+      "peak_bytes": 6161453056,
+      "lifetime": {
+        "max_events": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom_kill": {
+          "observed": 1,
+          "total": 0
+        },
+        "pgmajfault": {
+          "observed": 1,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 0,
+      "service_verified_per_s": 0.2481134130084467,
+      "request_wall_ns": 48982760010
+    },
+    {
+      "phase": "tail",
+      "panel": "ids-tail",
+      "cap_mib": 12288,
+      "cache_mib": 6144,
+      "arm": "A",
+      "cold": true,
+      "before_pages": 0,
+      "after_pages": 1122997,
+      "total_pages": 6457914,
+      "service_ns": 91344507073,
+      "issues": [],
+      "assigned": 13,
+      "verified": 10,
+      "outcomes": {
+        "verified_match": 10,
+        "memory_limit": 3
+      },
+      "count_only": {},
+      "worker_stops": {
+        "complete": 1
+      },
+      "peak_bytes": 9065783296,
+      "lifetime": {
+        "max_events": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom": {
+          "observed": 1,
+          "total": 0
+        },
+        "oom_kill": {
+          "observed": 1,
+          "total": 0
+        },
+        "pgmajfault": {
+          "observed": 1,
+          "total": 0
+        },
+        "read_bytes": {
+          "observed": 0,
+          "total": null
+        }
+      },
+      "local_kill_segments": 0,
+      "service_verified_per_s": 0.10947565781933967,
+      "request_wall_ns": 87986324412
+    }
+  ],
+  "pairs": {
+    "main-12288": {
+      "changed_cases": {
+        "memory_limit -> verified_match": [
+          "c2rpqs/462",
+          "paths/128",
+          "c2rpqs/176"
+        ]
+      },
+      "shared_verified": 0
+    },
+    "tail-12288": {
+      "changed_cases": {
+        "memory_limit -> verified_match": [
+          "c2rpqs/462",
+          "paths/128",
+          "c2rpqs/176"
+        ]
+      },
+      "shared_verified": 10,
+      "ids_ns": {
+        "right_minus_left": {
+          "c2rpqs/129": -8541003082,
+          "c2rpqs/133": -9480144910,
+          "c2rpqs/528": 3022665990,
+          "c2rpqs/125": -8841627792,
+          "c2rpqs/527": 863012441,
+          "paths/213": 719384199,
+          "c2rpqs/263": 490465532,
+          "c2rpqs/132": -8724293493,
+          "c2rpqs/230": 2401020231,
+          "c2rpqs/427": 2761190787
+        },
+        "faster": 4,
+        "slower": 6,
+        "n": 10,
+        "total": -25329330097,
+        "p50": 490465532,
+        "p95": 3022665990,
+        "p99": 3022665990
+      },
+      "wall_ns": {
+        "right_minus_left": {
+          "c2rpqs/129": -8540070382,
+          "c2rpqs/133": -9482335858,
+          "c2rpqs/528": 3017799045,
+          "c2rpqs/125": -8841666563,
+          "c2rpqs/527": 858098192,
+          "paths/213": 733730052,
+          "c2rpqs/263": 490275244,
+          "c2rpqs/132": -8724283794,
+          "c2rpqs/230": 2383065050,
+          "c2rpqs/427": 2761180527
+        },
+        "faster": 4,
+        "slower": 6,
+        "n": 10,
+        "total": -25344208487,
+        "p50": 490275244,
+        "p95": 3017799045,
+        "p99": 3017799045
+      }
+    },
+    "main-8192": {
+      "changed_cases": {
+        "memory_limit -> verified_match": [
+          "c2rpqs/462",
+          "paths/128",
+          "c2rpqs/176"
+        ]
+      },
+      "shared_verified": 0
+    },
+    "tail-8192": {
+      "changed_cases": {
+        "memory_limit -> verified_match": [
+          "c2rpqs/462",
+          "paths/128",
+          "c2rpqs/176"
+        ]
+      },
+      "shared_verified": 10,
+      "ids_ns": {
+        "right_minus_left": {
+          "c2rpqs/129": -8330062865,
+          "c2rpqs/133": -9912715072,
+          "c2rpqs/528": 2832583565,
+          "c2rpqs/125": -9003789296,
+          "c2rpqs/527": 849062569,
+          "paths/213": 3700384352,
+          "c2rpqs/263": 511214739,
+          "c2rpqs/132": -8770730344,
+          "c2rpqs/230": 2436887974,
+          "c2rpqs/427": 2805348746
+        },
+        "faster": 4,
+        "slower": 6,
+        "n": 10,
+        "total": -22881815632,
+        "p50": 511214739,
+        "p95": 3700384352,
+        "p99": 3700384352
+      },
+      "wall_ns": {
+        "right_minus_left": {
+          "c2rpqs/129": -8333856672,
+          "c2rpqs/133": -9912957143,
+          "c2rpqs/528": 2831160011,
+          "c2rpqs/125": -9003962783,
+          "c2rpqs/527": 844860310,
+          "paths/213": 3719970194,
+          "c2rpqs/263": 511288398,
+          "c2rpqs/132": -8770890968,
+          "c2rpqs/230": 2458501537,
+          "c2rpqs/427": 2805268714
+        },
+        "faster": 4,
+        "slower": 6,
+        "n": 10,
+        "total": -22850618402,
+        "p50": 511288398,
+        "p95": 3719970194,
+        "p99": 3719970194
+      }
+    },
+    "main-4096": {
+      "changed_cases": {
+        "memory_limit -> verified_match": [
+          "c2rpqs/462",
+          "paths/128"
+        ],
+        "worker_oom -> verified_match": [
+          "c2rpqs/176"
+        ]
+      },
+      "shared_verified": 0
+    },
+    "fallback-4096": {
+      "changed_cases": {
+        "memory_limit -> verified_match": [
+          "c2rpqs/462",
+          "paths/128",
+          "c2rpqs/176"
+        ]
+      },
+      "shared_verified": 0
+    },
+    "tail-4096": {
+      "changed_cases": {
+        "memory_limit -> verified_match": [
+          "c2rpqs/462",
+          "paths/128",
+          "c2rpqs/176"
+        ],
+        "verified_match -> worker_oom": [
+          "c2rpqs/427"
+        ]
+      },
+      "shared_verified": 9,
+      "ids_ns": {
+        "right_minus_left": {
+          "c2rpqs/129": -8541818444,
+          "c2rpqs/133": -9665269704,
+          "c2rpqs/528": 2827320301,
+          "c2rpqs/125": -9018409713,
+          "c2rpqs/527": 850196779,
+          "paths/213": -9852062012,
+          "c2rpqs/263": 534382696,
+          "c2rpqs/132": -8891641904,
+          "c2rpqs/230": 2477055534
+        },
+        "faster": 5,
+        "slower": 4,
+        "n": 9,
+        "total": -39280246467,
+        "p50": -8541818444,
+        "p95": 2827320301,
+        "p99": 2827320301
+      },
+      "wall_ns": {
+        "right_minus_left": {
+          "c2rpqs/129": -8549140084,
+          "c2rpqs/133": -9666821080,
+          "c2rpqs/528": 2803999577,
+          "c2rpqs/125": -9018952985,
+          "c2rpqs/527": 830147875,
+          "paths/213": -9890458843,
+          "c2rpqs/263": 534077813,
+          "c2rpqs/132": -8891736822,
+          "c2rpqs/230": 2488593908
+        },
+        "faster": 5,
+        "slower": 4,
+        "n": 9,
+        "total": -39360290641,
+        "p50": -8549140084,
+        "p95": 2803999577,
+        "p99": 2803999577
+      }
+    },
+    "cache-4096-A": {
+      "changed_cases": {
+        "worker_oom -> memory_limit": [
+          "c2rpqs/176"
+        ]
+      },
+      "shared_verified": 0
+    },
+    "cache-4096-P": {
+      "changed_cases": {},
+      "shared_verified": 3,
+      "ids_ns": {
+        "right_minus_left": {
+          "c2rpqs/462": -770546,
+          "paths/128": 33380,
+          "c2rpqs/176": -5952061
+        },
+        "faster": 2,
+        "slower": 1,
+        "n": 3,
+        "total": -6689227,
+        "p50": -770546,
+        "p95": 33380,
+        "p99": 33380
+      },
+      "wall_ns": {
+        "right_minus_left": {
+          "c2rpqs/462": -1041558,
+          "paths/128": -8289605,
+          "c2rpqs/176": -7960099
+        },
+        "faster": 3,
+        "slower": 0,
+        "n": 3,
+        "total": -17291262,
+        "p50": -7960099,
+        "p95": -1041558,
+        "p99": -1041558
+      }
+    },
+    "main-2048": {
+      "changed_cases": {
+        "memory_limit -> verified_match": [
+          "c2rpqs/462"
+        ],
+        "worker_oom -> verified_match": [
+          "paths/128",
+          "c2rpqs/176"
+        ]
+      },
+      "shared_verified": 0
+    },
+    "fallback-2048": {
+      "changed_cases": {
+        "memory_limit -> verified_match": [
+          "c2rpqs/462",
+          "paths/128",
+          "c2rpqs/176"
+        ]
+      },
+      "shared_verified": 0
+    },
+    "tail-2048": {
+      "changed_cases": {
+        "verified_match -> worker_oom": [
+          "c2rpqs/528",
+          "c2rpqs/230"
+        ],
+        "worker_oom -> verified_match": [
+          "c2rpqs/125",
+          "paths/128",
+          "c2rpqs/176"
+        ],
+        "memory_limit -> verified_match": [
+          "c2rpqs/462"
+        ]
+      },
+      "shared_verified": 6,
+      "ids_ns": {
+        "right_minus_left": {
+          "c2rpqs/129": -8566957022,
+          "c2rpqs/133": -9992613983,
+          "c2rpqs/527": 908610091,
+          "c2rpqs/263": -10029056,
+          "c2rpqs/132": -8947370174,
+          "c2rpqs/427": 2718208464
+        },
+        "faster": 4,
+        "slower": 2,
+        "n": 6,
+        "total": -23890151680,
+        "p50": -8566957022,
+        "p95": 2718208464,
+        "p99": 2718208464
+      },
+      "wall_ns": {
+        "right_minus_left": {
+          "c2rpqs/129": -8570581035,
+          "c2rpqs/133": -9993105743,
+          "c2rpqs/527": 924552418,
+          "c2rpqs/263": -10292964,
+          "c2rpqs/132": -8957666867,
+          "c2rpqs/427": 2718522625
+        },
+        "faster": 4,
+        "slower": 2,
+        "n": 6,
+        "total": -23888571566,
+        "p50": -8570581035,
+        "p95": 2718522625,
+        "p99": 2718522625
+      }
+    },
+    "cache-2048-A": {
+      "changed_cases": {
+        "worker_oom -> memory_limit": [
+          "paths/128",
+          "c2rpqs/176"
+        ]
+      },
+      "shared_verified": 0
+    },
+    "cache-2048-P": {
+      "changed_cases": {},
+      "shared_verified": 3,
+      "ids_ns": {
+        "right_minus_left": {
+          "c2rpqs/462": -9315,
+          "paths/128": -569561,
+          "c2rpqs/176": -161083
+        },
+        "faster": 3,
+        "slower": 0,
+        "n": 3,
+        "total": -739959,
+        "p50": -161083,
+        "p95": -9315,
+        "p99": -9315
+      },
+      "wall_ns": {
+        "right_minus_left": {
+          "c2rpqs/462": 109759,
+          "paths/128": -3368906,
+          "c2rpqs/176": -938542
+        },
+        "faster": 2,
+        "slower": 1,
+        "n": 3,
+        "total": -4197689,
+        "p50": -938542,
+        "p95": 109759,
+        "p99": 109759
+      }
+    }
+  },
+  "fixed_tail": {
+    "cases": [
+      "c2rpqs/129",
+      "c2rpqs/132",
+      "c2rpqs/133",
+      "c2rpqs/263",
+      "c2rpqs/527"
+    ],
+    "P_minus_A_ids_ns": {
+      "12288": -25391963512,
+      "8192": -25653230973,
+      "4096": -25714150577,
+      "2048": -26608360144
+    }
+  }
+}
