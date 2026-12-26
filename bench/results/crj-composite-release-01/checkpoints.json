@@ -1,0 +1,128 @@
+{
+  "independent": {
+    "checkpoints": 6920,
+    "cost": 21492,
+    "cuts": 14184,
+    "extra_canceled_unit_over": 0,
+    "extra_quote_unit_over": 32,
+    "f": 3676,
+    "incompatible": 36,
+    "jobs": 432,
+    "midpoint_excess": 144,
+    "no_active_ends": 24,
+    "opt": 11776,
+    "pending": 252,
+    "quoted_then_waived": 40,
+    "quotes": 248,
+    "r": 3244,
+    "rounds": 3752,
+    "rows": 1464,
+    "skips": 228,
+    "strict": 328,
+    "synthetic": 48,
+    "tight": 128,
+    "u": 2964,
+    "visits": 1972,
+    "waived": 76,
+    "zero_price": 24
+  },
+  "interrupted": {
+    "double": {
+      "cases": 52,
+      "count": 88,
+      "example": {
+        "f": 12,
+        "full_opt": 58,
+        "job": "start-union-composite-double-direct-forward-i0",
+        "local": 6,
+        "meeting": false,
+        "prefix_opt": 34,
+        "price": 70,
+        "r": 12,
+        "rate": "double",
+        "root": 11,
+        "round": 13,
+        "surplus": 2,
+        "u": 10
+      },
+      "max_surplus": 2
+    },
+    "equal": {
+      "cases": 8,
+      "count": 16,
+      "example": {
+        "f": 13,
+        "full_opt": 34,
+        "job": "interior-union-composite-equal-direct-forward-i0",
+        "local": 6,
+        "meeting": false,
+        "prefix_opt": 23,
+        "price": 47,
+        "r": 12,
+        "rate": "equal",
+        "root": 11,
+        "round": 14,
+        "surplus": 1,
+        "u": 10
+      },
+      "max_surplus": 1
+    },
+    "quarter": {
+      "cases": 12,
+      "count": 40,
+      "example": {
+        "f": 12,
+        "full_opt": 85,
+        "job": "start-union-composite-quarter-direct-forward-i0",
+        "local": 6,
+        "meeting": false,
+        "prefix_opt": 52,
+        "price": 107,
+        "r": 11,
+        "rate": "quarter",
+        "root": 11,
+        "round": 13,
+        "surplus": 3,
+        "u": 10
+      },
+      "max_surplus": 4
+    }
+  },
+  "meter_deltas": {
+    "probe_ns": 416,
+    "scheduler_ns": 424
+  },
+  "quote_excess_examples": {
+    "double": {
+      "cost": 54,
+      "job": "ceil-union-composite-double-direct-forward-i0",
+      "opt": 27,
+      "quotes": 1,
+      "waived": 0
+    },
+    "equal": {
+      "cost": 68,
+      "job": "interior-union-composite-equal-direct-forward-i0",
+      "opt": 34,
+      "quotes": 3,
+      "waived": 0
+    },
+    "quarter": {
+      "cost": 170,
+      "job": "start-union-composite-quarter-direct-forward-i0",
+      "opt": 85,
+      "quotes": 5,
+      "waived": 0
+    }
+  },
+  "rejected": [
+    "answer bag",
+    "meter quotes",
+    "meter waived",
+    "synthetic ends",
+    "trace events",
+    "trace inverse",
+    "trace plus",
+    "trace skips"
+  ]
+}

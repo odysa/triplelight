@@ -72,6 +72,23 @@ impl Tariff {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Cycle { Transfer, Descent, Both, Priced, Anchor, Reserve }
 
+/// Additional non-origin discoveries retained and checked per fringe search.
+pub(super) const FRINGE_K: usize = 8;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Race {
+    Solo,
+    Paired,
+    Meeting,
+    Watermark { meeting: bool },
+    Balance { meeting: bool },
+    CeilingMeeting,
+    OnlineMeeting,
+    PostingMeeting,
+    Composite { meeting: bool, price: Ratio },
+    Harmonic { meeting: bool },
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
     Cycle { wide: bool, rule: Cycle },
@@ -79,6 +96,10 @@ pub(super) enum Mode {
     Sink { wide: bool, solo: bool }, Spokes { wide: bool, contacts: Contacts }, Assist(Assistance), Frontier, WideFrontier, Cited, WideCited,
     Observe, ObserveOrder, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
     Cover { reverse: bool }, Matched,
+    Partial { reverse: bool },
+    Union { reverse: bool },
+    Rolling { reverse: bool, schedule: Race },
+    Fringe { reverse: bool },
     Seal { meeting: bool },
     Residual { meeting: bool, relay: bool },
     Arena { meeting: bool, seal: bool },
@@ -86,7 +107,63 @@ pub(super) enum Mode {
     Shared { meeting: bool, advance: bool },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Ratio { Quarter, Equal, Double }
+
+impl Ratio {
+    pub(super) fn parts(self) -> (i64,i64) {
+        match self {
+            Self::Quarter => (1,4),
+            Self::Equal => (1,1),
+            Self::Double => (2,1),
+        }
+    }
+}
+
 impl Mode {
+    pub(super) fn composite(self) -> Option<Ratio> {
+        match self {
+            Self::Rolling { schedule: Race::Composite { price, .. }, .. } => Some(price),
+            _ => None,
+        }
+    }
+
+    pub(super) fn watermarked(self) -> bool {
+        self.censused() || self.online_ceiling() || self.composite().is_some()
+            || self.harmonic()
+            || matches!(self, Self::Rolling { schedule: Race::Watermark { .. }, .. })
+    }
+
+    pub(super) fn harmonic(self) -> bool {
+        matches!(self, Self::Rolling { schedule: Race::Harmonic { .. }, .. })
+    }
+
+    pub(super) fn balanced(self) -> bool {
+        matches!(self, Self::Rolling { schedule: Race::Balance { .. }, .. })
+    }
+
+    pub(super) fn ceiling(self) -> bool {
+        matches!(self, Self::Rolling { schedule: Race::CeilingMeeting, .. })
+    }
+
+    pub(super) fn online_ceiling(self) -> bool {
+        matches!(self, Self::Rolling { schedule: Race::OnlineMeeting | Race::PostingMeeting, .. })
+    }
+
+    pub(super) fn posting_meeting(self) -> bool {
+        matches!(self, Self::Rolling { schedule: Race::PostingMeeting, .. })
+    }
+
+    pub(super) fn censused(self) -> bool { self.balanced() || self.ceiling() }
+
+    /// All certificate policies require one fixed opposite role.
+    pub(super) fn certificate_direction(self) -> Option<bool> {
+        match self {
+            Self::Partial { reverse } | Self::Rolling { reverse, .. } | Self::Union { reverse } | Self::Fringe { reverse } => Some(reverse),
+            _ => None,
+        }
+    }
+
     pub(super) fn tariff(self) -> Option<Tariff> {
         match self {
             Self::Cycle { rule: Cycle::Priced, .. } => Some(Tariff::Four),
@@ -125,6 +202,48 @@ impl Mode {
             "observe-order" => Self::ObserveOrder,
             "forward" => Self::Forward,
             "reverse" => Self::Reverse,
+            "partial-forward" => Self::Partial { reverse: false },
+            "partial-reverse" => Self::Partial { reverse: true },
+            "union-rolling-forward" => Self::Rolling { reverse: false, schedule: Race::Solo },
+            "union-rolling-reverse" => Self::Rolling { reverse: true, schedule: Race::Solo },
+            "union-paired-forward" => Self::Rolling { reverse: false, schedule: Race::Paired },
+            "union-paired-reverse" => Self::Rolling { reverse: true, schedule: Race::Paired },
+            "union-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::Meeting },
+            "union-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::Meeting },
+            "union-watermark-forward" => Self::Rolling { reverse: false, schedule: Race::Watermark { meeting: false } },
+            "union-watermark-reverse" => Self::Rolling { reverse: true, schedule: Race::Watermark { meeting: false } },
+            "union-watermark-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::Watermark { meeting: true } },
+            "union-watermark-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::Watermark { meeting: true } },
+            "union-harmonic-forward" => Self::Rolling { reverse: false, schedule: Race::Harmonic { meeting: false } },
+            "union-harmonic-reverse" => Self::Rolling { reverse: true, schedule: Race::Harmonic { meeting: false } },
+            "union-harmonic-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::Harmonic { meeting: true } },
+            "union-harmonic-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::Harmonic { meeting: true } },
+            "union-balance-forward" => Self::Rolling { reverse: false, schedule: Race::Balance { meeting: false } },
+            "union-balance-reverse" => Self::Rolling { reverse: true, schedule: Race::Balance { meeting: false } },
+            "union-balance-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::Balance { meeting: true } },
+            "union-balance-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::Balance { meeting: true } },
+            "union-ceiling-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::CeilingMeeting },
+            "union-ceiling-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::CeilingMeeting },
+            "union-online-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::OnlineMeeting },
+            "union-online-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::OnlineMeeting },
+            "union-posting-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::PostingMeeting },
+            "union-posting-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::PostingMeeting },
+            "union-composite-quarter-direct-forward" => Self::Rolling { reverse: false, schedule: Race::Composite { meeting: false, price: Ratio::Quarter } },
+            "union-composite-quarter-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::Composite { meeting: true, price: Ratio::Quarter } },
+            "union-composite-quarter-direct-reverse" => Self::Rolling { reverse: true, schedule: Race::Composite { meeting: false, price: Ratio::Quarter } },
+            "union-composite-quarter-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::Composite { meeting: true, price: Ratio::Quarter } },
+            "union-composite-equal-direct-forward" => Self::Rolling { reverse: false, schedule: Race::Composite { meeting: false, price: Ratio::Equal } },
+            "union-composite-equal-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::Composite { meeting: true, price: Ratio::Equal } },
+            "union-composite-equal-direct-reverse" => Self::Rolling { reverse: true, schedule: Race::Composite { meeting: false, price: Ratio::Equal } },
+            "union-composite-equal-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::Composite { meeting: true, price: Ratio::Equal } },
+            "union-composite-double-direct-forward" => Self::Rolling { reverse: false, schedule: Race::Composite { meeting: false, price: Ratio::Double } },
+            "union-composite-double-meeting-forward" => Self::Rolling { reverse: false, schedule: Race::Composite { meeting: true, price: Ratio::Double } },
+            "union-composite-double-direct-reverse" => Self::Rolling { reverse: true, schedule: Race::Composite { meeting: false, price: Ratio::Double } },
+            "union-composite-double-meeting-reverse" => Self::Rolling { reverse: true, schedule: Race::Composite { meeting: true, price: Ratio::Double } },
+            "union-forward" => Self::Union { reverse: false },
+            "union-reverse" => Self::Union { reverse: true },
+            "fringe-forward" => Self::Fringe { reverse: false },
+            "fringe-reverse" => Self::Fringe { reverse: true },
             "heuristic" => Self::Heuristic,
             "independent" => Self::Independent,
             "paired" => Self::Paired,
@@ -262,6 +381,48 @@ impl Mode {
             Self::Assist(Assistance::Quarter) => "assist-quarter",
             Self::Forward => "forward",
             Self::Reverse => "reverse",
+            Self::Partial { reverse: false } => "partial-forward",
+            Self::Partial { reverse: true } => "partial-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Solo } => "union-rolling-forward",
+            Self::Rolling { reverse: true, schedule: Race::Solo } => "union-rolling-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Paired } => "union-paired-forward",
+            Self::Rolling { reverse: true, schedule: Race::Paired } => "union-paired-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Meeting } => "union-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::Meeting } => "union-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Watermark { meeting: false } } => "union-watermark-forward",
+            Self::Rolling { reverse: true, schedule: Race::Watermark { meeting: false } } => "union-watermark-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Watermark { meeting: true } } => "union-watermark-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::Watermark { meeting: true } } => "union-watermark-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Harmonic { meeting: false } } => "union-harmonic-forward",
+            Self::Rolling { reverse: true, schedule: Race::Harmonic { meeting: false } } => "union-harmonic-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Harmonic { meeting: true } } => "union-harmonic-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::Harmonic { meeting: true } } => "union-harmonic-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Balance { meeting: false } } => "union-balance-forward",
+            Self::Rolling { reverse: true, schedule: Race::Balance { meeting: false } } => "union-balance-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Balance { meeting: true } } => "union-balance-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::Balance { meeting: true } } => "union-balance-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::CeilingMeeting } => "union-ceiling-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::CeilingMeeting } => "union-ceiling-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::OnlineMeeting } => "union-online-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::OnlineMeeting } => "union-online-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::PostingMeeting } => "union-posting-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::PostingMeeting } => "union-posting-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Composite { meeting: false, price: Ratio::Quarter } } => "union-composite-quarter-direct-forward",
+            Self::Rolling { reverse: false, schedule: Race::Composite { meeting: true, price: Ratio::Quarter } } => "union-composite-quarter-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::Composite { meeting: false, price: Ratio::Quarter } } => "union-composite-quarter-direct-reverse",
+            Self::Rolling { reverse: true, schedule: Race::Composite { meeting: true, price: Ratio::Quarter } } => "union-composite-quarter-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Composite { meeting: false, price: Ratio::Equal } } => "union-composite-equal-direct-forward",
+            Self::Rolling { reverse: false, schedule: Race::Composite { meeting: true, price: Ratio::Equal } } => "union-composite-equal-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::Composite { meeting: false, price: Ratio::Equal } } => "union-composite-equal-direct-reverse",
+            Self::Rolling { reverse: true, schedule: Race::Composite { meeting: true, price: Ratio::Equal } } => "union-composite-equal-meeting-reverse",
+            Self::Rolling { reverse: false, schedule: Race::Composite { meeting: false, price: Ratio::Double } } => "union-composite-double-direct-forward",
+            Self::Rolling { reverse: false, schedule: Race::Composite { meeting: true, price: Ratio::Double } } => "union-composite-double-meeting-forward",
+            Self::Rolling { reverse: true, schedule: Race::Composite { meeting: false, price: Ratio::Double } } => "union-composite-double-direct-reverse",
+            Self::Rolling { reverse: true, schedule: Race::Composite { meeting: true, price: Ratio::Double } } => "union-composite-double-meeting-reverse",
+            Self::Union { reverse: false } => "union-forward",
+            Self::Union { reverse: true } => "union-reverse",
+            Self::Fringe { reverse: false } => "fringe-forward",
+            Self::Fringe { reverse: true } => "fringe-reverse",
             Self::Heuristic => "heuristic",
             Self::Independent => "independent",
             Self::Paired => "paired",
@@ -422,6 +583,126 @@ pub(super) fn config() -> Option<&'static Config> {
 
 #[cfg(test)]
 #[test]
+fn posting_meeting_is_a_distinct_online_only_control() {
+    for (side, reverse) in [("forward", false), ("reverse", true)] {
+        let name = format!("union-posting-meeting-{side}");
+        let cfg = Config::parse(&name).unwrap();
+        assert_eq!(cfg.mode, Mode::Rolling { reverse, schedule: Race::PostingMeeting });
+        assert_eq!(cfg.mode.certificate_direction(), Some(reverse));
+        assert!(cfg.mode.posting_meeting() && cfg.mode.online_ceiling() && cfg.mode.watermarked());
+        assert!(!cfg.mode.censused() && !cfg.mode.staged());
+        assert_eq!(cfg.name(cfg.mode), name);
+        assert!(Config::parse(&format!("union-posting-{side}")).is_none());
+        assert!(Config::parse(&format!("plain-{name}")).is_none());
+    }
+    assert!(Config::parse("union-posting-meeting").is_none());
+}
+
+#[cfg(test)]
+#[test]
+fn online_clock_never_enters_a_census_or_indexed_layout() {
+    for (side, reverse) in [("forward", false), ("reverse", true)] {
+        let name = format!("union-online-meeting-{side}");
+        let cfg = Config::parse(&name).unwrap();
+        assert_eq!(cfg.mode, Mode::Rolling { reverse, schedule: Race::OnlineMeeting });
+        assert_eq!(cfg.mode.certificate_direction(), Some(reverse));
+        assert!(cfg.mode.online_ceiling() && cfg.mode.watermarked());
+        assert!(!cfg.mode.censused() && !cfg.mode.staged());
+        assert_eq!(cfg.name(cfg.mode), name);
+        assert!(Config::parse(&format!("union-online-{side}")).is_none());
+        assert!(Config::parse(&format!("plain-{name}")).is_none());
+    }
+    assert!(Config::parse("union-online-meeting").is_none());
+}
+
+#[cfg(test)]
+#[test]
+fn ceiling_requires_meetings_and_an_explicit_materialized_direction() {
+    for (side, reverse) in [("forward", false), ("reverse", true)] {
+        let name = format!("union-ceiling-meeting-{side}");
+        let cfg = Config::parse(&name).unwrap();
+        assert_eq!(cfg.mode, Mode::Rolling { reverse, schedule: Race::CeilingMeeting });
+        assert_eq!(cfg.mode.certificate_direction(), Some(reverse));
+        assert!(cfg.mode.ceiling() && cfg.mode.censused() && cfg.mode.watermarked());
+        assert!(!cfg.mode.balanced() && !cfg.mode.staged());
+        assert_eq!(cfg.name(cfg.mode), name);
+        assert!(Config::parse(&format!("union-ceiling-{side}")).is_none());
+        assert!(Config::parse(&format!("plain-{name}")).is_none());
+    }
+    assert!(Config::parse("union-ceiling-meeting").is_none());
+}
+
+#[cfg(test)]
+#[test]
+fn balance_is_explicit_and_materialized_only() {
+    for (side, reverse) in [("forward", false), ("reverse", true)] {
+        for (suffix, meeting) in [("", false), ("-meeting", true)] {
+            let name = format!("union-balance{suffix}-{side}");
+            let cfg = Config::parse(&name).unwrap();
+            assert_eq!(cfg.mode, Mode::Rolling { reverse, schedule: Race::Balance { meeting } });
+            assert_eq!(cfg.mode.certificate_direction(), Some(reverse));
+            assert!(cfg.mode.balanced() && cfg.mode.watermarked());
+            assert_eq!(cfg.name(cfg.mode), name);
+            assert!(Config::parse(&format!("plain-{name}")).is_none());
+        }
+    }
+    assert!(Config::parse("union-balance").is_none());
+    assert!(Config::parse("union-balance-meeting").is_none());
+}
+
+#[cfg(test)]
+#[test]
+fn watermark_requires_an_explicit_rolling_direction() {
+    for (side, reverse) in [("forward", false), ("reverse", true)] {
+        for (suffix, meeting) in [("", false), ("-meeting", true)] {
+            let name = format!("union-watermark{suffix}-{side}");
+            let cfg = Config::parse(&name).unwrap();
+            assert_eq!(cfg.mode, Mode::Rolling { reverse, schedule: Race::Watermark { meeting } });
+            assert_eq!(cfg.mode.certificate_direction(), Some(reverse));
+            assert!(cfg.mode.watermarked());
+            assert_eq!(cfg.name(cfg.mode), name);
+            assert!(Config::parse(&format!("plain-{name}")).is_none());
+        }
+    }
+    assert!(Config::parse("union-watermark").is_none());
+    assert!(Config::parse("union-watermark-meeting").is_none());
+}
+
+#[cfg(test)]
+#[test]
+fn harmonic_modes_require_an_explicit_direction() {
+    for (side, reverse) in [("forward", false), ("reverse", true)] {
+        for (suffix, meeting) in [("", false), ("-meeting", true)] {
+            let name = format!("union-harmonic{suffix}-{side}");
+            let cfg = Config::parse(&name).unwrap();
+            assert_eq!(cfg.mode, Mode::Rolling { reverse, schedule: Race::Harmonic { meeting } });
+            assert_eq!(cfg.mode.certificate_direction(), Some(reverse));
+            assert!(cfg.mode.harmonic() && cfg.mode.watermarked());
+            assert!(!cfg.mode.censused() && !cfg.mode.online_ceiling() && !cfg.mode.staged());
+            assert!(cfg.replay.is_none());
+            assert_eq!(cfg.name(cfg.mode), name);
+            assert!(Config::parse(&format!("plain-{name}")).is_none());
+        }
+    }
+    assert!(Config::parse("union-harmonic").is_none());
+    assert!(Config::parse("union-harmonic-meeting").is_none());
+}
+
+#[cfg(test)]
+#[test]
+fn fringe_requires_explicit_direction_and_a_single_goal() {
+    for (name, reverse) in [("fringe-forward", false), ("fringe-reverse", true)] {
+        let cfg = Config::parse(name).unwrap();
+        assert_eq!(cfg.name(cfg.mode), name);
+        assert_eq!(cfg.mode.certificate_direction(), Some(reverse));
+        assert_eq!(cfg.replay, None);
+        assert!(Config::parse(&format!("plain-{name}")).is_none());
+    }
+    assert!(Config::parse("fringe").is_none());
+}
+
+#[cfg(test)]
+#[test]
 fn replay_controls_round_trip_only_staged_schedules() {
     for (prefix, layout) in Layout::CONTROLS {
         for (suffix, schedule) in [("1","solo1"), ("4","solo4"), ("-sink1","sink1"), ("-sink4","sink4"),
@@ -468,4 +749,22 @@ pub(super) struct Counts {
     pub(super) sources: usize,
     pub(super) targets: usize,
     pub(super) pairs: usize,
+}
+
+#[cfg(test)]
+#[test]
+fn composite_prices_require_direction_and_evidence() {
+    for price in ["quarter","equal","double"] {
+        for evidence in ["meeting","direct"] {
+            for side in ["forward","reverse"] {
+                let name = format!("union-composite-{price}-{evidence}-{side}");
+                let cfg = Config::parse(&name).unwrap();
+                assert!(cfg.mode.composite().is_some() && cfg.mode.watermarked());
+                assert!(!cfg.mode.censused() && !cfg.mode.staged() && !cfg.mode.online_ceiling());
+                assert_eq!(cfg.mode.certificate_direction(), Some(side == "reverse"));
+                assert_eq!(cfg.name(cfg.mode), name);
+            }
+        }
+    }
+    assert!(Config::parse("union-composite-equal-forward").is_none());
 }

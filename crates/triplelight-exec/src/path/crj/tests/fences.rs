@@ -158,8 +158,8 @@ fn underfunded_growth_discards_all_lag_state_and_preserves_the_bag() {
         for limit in [peak - 1, peak] {
             let budget = MemoryBudget::new(limit);
             let mut rows = input.clone();
-            let batch = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
-            assert_eq!(batch.replay(&mut rows, (0, 1), bytes), limit == peak);
+            let batch = Crj::new(&graph, link(false, false), &cfg, Some(&budget), bytes, None).unwrap();
+            assert_eq!(batch.replay(&mut rows, (0, 1)), limit == peak);
             assert_eq!(&rows, if limit == peak { &keep } else { &input });
             assert_eq!(budget.used(), 0);
         }

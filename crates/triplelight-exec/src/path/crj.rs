@@ -95,12 +95,16 @@ impl<'g> Crj<'g> {
         g: &'g S, walk: Walk, cfg: &'g Config, budget: Option<&'g MemoryBudget>,
         input: u64, interrupt: Option<&'g Interrupt>,
     ) -> Option<Self> {
-        let mut space = Space::new(budget, input, interrupt)?;
-        let searches = Searches::new(g, walk.predicate, walk.reverse, walk.zero, &mut space);
+        // The input is already live when each side decides whether a
+        // packed probe fits. Give both probes only the remaining budget.
+        let mut space = Space::new(budget, 0, interrupt)?;
+        let mut meter = Meter::new(cfg);
+        if input != 0 { meter.reserve_rows(&mut space, input)? }
+        let searches = Searches::new(g, walk.predicate, walk.reverse, walk.zero, cfg.mode, &mut space);
         // The adaptive policy keeps full meeting state for row filters.
         // A global count can specialize this before its first event.
         let mode = if cfg.mode == Mode::Auto { Mode::Meeting } else { cfg.mode };
-        Some(Self { cfg, mode, walk, searches, verdicts: Table::new(), space, meter: Meter::new(cfg), calls: 0, failure: None })
+        Some(Self { cfg, mode, walk, searches, verdicts: Table::new(), space, meter, calls: 0, failure: None })
     }
 
     /// A product may be turned exactly once before the first demand.
@@ -372,7 +376,11 @@ impl<'g> Crj<'g> {
         self.pivot((s, t), Some(Hub::Two { left, right, outside: &outside }))
     }
 
-    fn retained(&self) -> bool { self.failure.is_none() && self.mode != Mode::Independent }
+    fn retained(&self) -> bool {
+        // A pruned frontier proves only the selected goal. Its positive
+        // arrivals do not enumerate the complete reachable set.
+        self.failure.is_none() && self.mode != Mode::Independent && self.mode.certificate_direction().is_none()
+    }
 
     /// Missing roots are pending. None means that no retained evidence
     /// can be consumed (aborted batch or unshared traversal policy).
@@ -404,7 +412,7 @@ impl<'g> Crj<'g> {
             None => self.cfg.mode,
         };
         if self.calls == 0 && self.mode == Mode::Paired { self.mode = policy }
-        if policy.staged() || self.mode != policy || pair.0 == UNBOUND || pair.1 == UNBOUND {
+        if policy.staged() || policy.censused() || self.mode != policy || pair.0 == UNBOUND || pair.1 == UNBOUND {
             self.failure = Some("policy");
             return None
         }
@@ -457,16 +465,34 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// producer must discard any partial output if a test returns None.
     pub(crate) fn crj_pairs(&self, path: &Ppe) -> Option<super::Crj<'_>> {
         let cfg = config()?;
-        if matches!(cfg.mode, Mode::Observe | Mode::ObserveOrder) { return None }
+        // Partial closure reuse requires an up-front check of every goal.
+        // Only the materialized row filter supplies that contract.
+        if matches!(cfg.mode, Mode::Observe | Mode::ObserveOrder) || cfg.mode.certificate_direction().is_some() { return None }
+        self.crj_batch(path, cfg, 0)
+    }
+
+    fn crj_batch(&self, path: &Ppe, cfg: &'static Config, input: u64) -> Option<super::Crj<'_>> {
         let walk = Walk::from_path(&self.resolve_path(path), false)?;
         if walk.once { return None }
-        on_data!(self, |g| Crj::new(g, walk, cfg, self.budget, 0, self.interrupt))
+        on_data!(self, |g| Crj::new(g, walk, cfg, self.budget, input, self.interrupt))
     }
 }
 
 #[cfg(test)]
 mod tests {
     mod fences;
+    mod fringe;
+    mod partial;
+    mod union;
+    mod race;
+    mod watermark;
+    mod balance;
+    mod harmonic;
+    mod ceiling;
+    mod online;
+    mod posting;
+    mod composite;
+    mod composite_oracle;
 
     use crate::bgp::sorted_probe_tests::Triples;
     use crate::model::Perm;
@@ -797,7 +823,7 @@ mod tests {
             let budget = MemoryBudget::new(bytes);
             let attempt = Crj::new(graph, link(inverse, false), cfg, Some(&budget), 0, None).unwrap();
             let mut rows = input.to_vec();
-            let success = attempt.replay(&mut rows, (0, 1), 0);
+            let success = attempt.replay(&mut rows, (0, 1));
             assert_eq!(success, bytes == peak);
             assert_eq!(rows, if success { expected } else { input });
             assert_eq!(budget.used(), 0);
@@ -823,7 +849,7 @@ mod tests {
                 let budget = MemoryBudget::new(bytes);
                 let mut rows = input.clone();
                 let attempt = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
-                let complete = attempt.replay(&mut rows, (0,1), 0);
+                let complete = attempt.replay(&mut rows, (0,1));
                 assert_eq!(complete, bytes == peak);
                 assert_eq!(rows, if complete { &expected[..] } else { &input[..] });
                 assert_eq!(budget.used(), 0);
@@ -1322,8 +1348,8 @@ mod tests {
         for bytes in [0, 150, 4096] {
             let budget = MemoryBudget::new(bytes);
             let mut rows = input.clone();
-            let batch = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
-            assert!(!batch.replay(&mut rows, (0, 1), 144));
+            let batch = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 144, None);
+            assert!(!batch.is_some_and(|batch| batch.replay(&mut rows, (0, 1))));
             assert_eq!(rows, input);
             assert_eq!(budget.used(), 0);
         }
