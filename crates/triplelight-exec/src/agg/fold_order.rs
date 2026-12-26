@@ -40,6 +40,16 @@ fn sole_input(expr: &Expression) -> Option<&Variable> {
     if visit(expr, &mut found) { found } else { None }
 }
 
+/// EXISTS is stable when its graph pattern can be memoized. A volatile
+/// predicate must still observe the ordinary input sequence.
+fn stable_filter(expr: &Expression) -> bool {
+    match expr {
+        Expression::Exists(pattern) => memo_safe(pattern),
+        Expression::FunctionCall(..) => !impure(expr),
+        _ => expr.children().all(stable_filter),
+    }
+}
+
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     pub(super) fn group_demand(
         &self,
@@ -53,19 +63,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         {
             return None;
         }
-        if aggs.is_empty() {
-            // Like DISTINCT, a key-only group retains first encounters.
-            return self.fold.get().filter(|d| {
-                d.slot
-                    .is_some_and(|slot| keys.iter().any(|v| self.var(v) == slot))
-            });
-        }
         // An absolute sum bounds only this complete input, never a
         // partial sum before fanout or a group key's encounter order.
         let mut direct = matches!(inner, GraphPattern::Bgp { .. });
         let mut slot = None;
         let mut ambiguous = false;
         let mut needed = false;
+        let mut only_counts = true;
         for (_, agg) in aggs {
             let AggregateExpression::FunctionCall { name, expr, .. } = agg else {
                 direct = false;
@@ -74,6 +78,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             if impure(expr) || matches!(name, AggregateFunction::Custom(_)) {
                 return None;
             }
+            only_counts &= matches!(name, AggregateFunction::Count);
             if !matches!(name, AggregateFunction::Sum | AggregateFunction::Avg) {
                 direct = false;
                 continue;
@@ -81,9 +86,17 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             needed = true;
             direct &= matches!(expr, Expression::Variable(_));
             if let Some(v) = sole_input(expr) {
-                let col = self.var(v);
+                let col = *self.vars.get(v.as_str())?;
                 ambiguous |= slot.replace(col).is_some_and(|prior| prior != col);
             }
+        }
+        if only_counts {
+            // Like DISTINCT, grouping by the demanded key preserves first
+            // encounters. Pure counts cannot depend on within-key order.
+            return self.fold.get().filter(|d| {
+                d.slot
+                    .is_some_and(|slot| keys.iter().any(|v| self.var(v) == slot))
+            });
         }
         if ambiguous {
             slot = None;
@@ -94,7 +107,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     /// A nested scope must restore its parent on cancellation and on a
     /// budget unwind (a caller may retry a different physical plan).
-    pub(super) fn with_fold<T>(&self, next: Option<FoldDemand>, run: impl FnOnce() -> T) -> T {
+    pub(crate) fn with_fold<T>(&self, next: Option<FoldDemand>, run: impl FnOnce() -> T) -> T {
         if self.fold.get() == next {
             return run();
         }
@@ -134,11 +147,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     Some(demand)
                 }
             }
-            GraphPattern::Filter { expr, .. }
-                if impure(expr)
-                    && !matches!(expr, Expression::Exists(pattern) if memo_safe(pattern)) =>
-            {
-                None
+            GraphPattern::Filter { inner, expr } if !stable_filter(expr) => {
+                // A plain filtered scan is still recoverable after its
+                // predicate has run. Never replay a volatile expression.
+                let order = match inner.as_ref() {
+                    GraphPattern::Bgp { patterns } => self.scan_order(patterns, &input),
+                    _ => None,
+                };
+                let rows = self.with_fold(None, || self.eval_op(p, input));
+                return self.ordered_scan_rows(order, rows);
             }
             GraphPattern::LeftJoin {
                 expression: Some(e),

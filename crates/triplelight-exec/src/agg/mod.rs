@@ -219,7 +219,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     pub(crate) fn eval_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: Vec<Row>) -> Vec<Row> {
         let demand = self.group_demand(inner, keys, aggs, &input);
         self.with_fold(demand, || {
-            if self.count_pushdown && let Some(rows) = phase::count(|| self.try_count_group(inner, keys, aggs, &input)) { return rows; }
+            // An enclosing fold can observe the order of these grouping
+            // keys. Index counts alone bypass the ordered scan boundary.
+            if demand.is_none() && self.count_pushdown && let Some(rows) = phase::count(|| self.try_count_group(inner, keys, aggs, &input)) { return rows; }
             let input = match self.try_flat_count_group(inner, keys, aggs, input) { Ok(rows) => return rows, Err(input) => input };
             if let Some(rows) = phase::group(|| self.try_anti_join_group(inner, keys, aggs, &input)) { return rows; }
             let rows = self.eval(inner, input);

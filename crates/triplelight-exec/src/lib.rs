@@ -819,6 +819,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         };
         self.finish_op(operator, rows)
     }
+    /// While the next arm may allocate encounter-order keys, earlier
+    /// materialized rows must still fit. Ownership returns to the caller.
+    fn eval_retaining(&self, held: &[Row], p: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
+        let _prior = self.fold.get().and_then(|_| self.reserve((held.len() as u64).saturating_mul(self.row_bytes())));
+        self.eval(p, input)
+    }
     fn begin_op(&self, p: &GraphPattern, rows: usize) -> plan_trace::OperatorGuard {
         self.check();
         plan_trace::operator(p, rows)
@@ -849,7 +855,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 // Push bindings only through operators that preserve the
                 // bottom-up join, including the domains of optional matches.
                 if self.can_bind(right, &l) { self.eval(right, l) } else {
-                    let r = self.eval(right, vec![self.empty_row()]);
+                    let r = self.eval_retaining(&l, right, vec![self.empty_row()]);
                     phase::join(|| self.join_within_budget(l, r))
                 }
             }
@@ -857,10 +863,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::Filter { expr, inner } => self.eval_filter(expr, inner, input),
             GraphPattern::Union { left, right } => {
                 let mut l = self.eval(left, input.clone());
-                // A right-arm scan may hold sort keys alongside the materialized left bag.
-                let held = self.fold.get().and_then(|_| self.reserve((l.len() as u64).saturating_mul(self.row_bytes())));
-                let r = self.eval(right, input);
-                drop(held);
+                let r = self.eval_retaining(&l, right, input);
                 l.extend(r);
                 l
             }
@@ -870,7 +873,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::OrderBy { inner, expression } => self.eval_order_by(inner, expression, input),
             GraphPattern::Project { inner, variables } => {
                 // Inner variables are scoped to the subquery: evaluate from an empty row, then join back.
-                let mut projected = self.eval(inner, vec![self.empty_row()]);
+                let mut projected = self.eval_retaining(&input, inner, vec![self.empty_row()]);
                 // Rows share the query's fixed slot layout. Compute the hidden
                 // slots once and skip the row pass entirely for an identity projection.
                 let mut visible = vec![false; self.vars.len()];
@@ -960,11 +963,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 let rows = self.eval_bgp_filtered(patterns, input, &early);
                 bgp_operator.finish(rows.len());
                 if late.is_empty() { return rows }
-                return phase::filter(|| rows.into_iter().filter(|r| late.iter().all(|c| self.ebv(c, r))).collect());
+                return self.with_fold(None, || phase::filter(|| rows.into_iter().filter(|r| late.iter().all(|c| self.ebv(c, r))).collect()));
             }
         }
         let rows = self.eval(inner, input);
-        self.filter_solutions(expr, rows)
+        // Only the filter input feeds the fold. EXISTS probes do not.
+        self.with_fold(None, || self.filter_solutions(expr, rows))
     }
 
     /// The conjuncts of `expr` over `inner`'s BGP split into those applied inside the BGP (`eval_bgp_filtered`), with
@@ -980,7 +984,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 
     fn eval_minus(&self, left: &GraphPattern, right: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
         let l = self.eval(left, input);
-        let r = self.eval(right, vec![self.empty_row()]);
+        let r = self.with_fold(None, || self.eval(right, vec![self.empty_row()]));
         l.into_iter().filter(|a| !r.iter().any(|b| {
             let mut shared = false;
             for (x, y) in a.iter().zip(b) {
@@ -1029,7 +1033,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     let rows: Vec<Row> = input.iter().filter(|r| r[i] == UNBOUND || r[i] == gid).cloned().collect();
                     if rows.is_empty() { continue }
                     let Some(g) = view(gid) else { continue };
-                    for mut r in self.with_graph(g, || self.eval(inner, rows)) {
+                    for mut r in self.with_graph(g, || self.eval_retaining(&out, inner, rows)) {
                         if r[i] == UNBOUND { r[i] = gid } else if r[i] != gid { continue }
                         out.push(r);
                     }
