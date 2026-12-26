@@ -1,0 +1,514 @@
+{
+  "panels": {
+    "generator-check": {
+      "purpose": "qualification",
+      "control": null,
+      "cases": {
+        "bsbm-pc28500": {
+          "sha256": "0914b7ef795e94c24622189224f52e0205a67d87847ba5561673378b8507b3ce",
+          "arms": [
+            "main",
+            "stratified-inline"
+          ]
+        },
+        "watdiv-sf100": {
+          "sha256": "fe1b881e8d44c620d97b9edbc00b57f3f3edd98ee847aeceb7e104243059c03b",
+          "arms": [
+            "main",
+            "stratified-inline"
+          ]
+        },
+        "lubm100": {
+          "sha256": "bf637fc3ccde094d96c4485c350517f5b32ed0bd2c2c0d9798765147bf6baac1",
+          "arms": [
+            "main",
+            "stratified-inline"
+          ]
+        },
+        "bsbm100m": {
+          "sha256": "f0d3e139bc5836d4915cdcea2a0f1a4f950ede2359fd24109637a51a59b7cda6",
+          "arms": [
+            "main",
+            "stratified-inline"
+          ]
+        }
+      },
+      "settings": {
+        "version": 1,
+        "trials": 1,
+        "warm": 1,
+        "modes": [
+          "http",
+          "owned",
+          "ids"
+        ],
+        "threads": 4,
+        "cache_mib": 6144,
+        "build_mib": 4096,
+        "timeout_s": 180,
+        "batch_timeout_s": 1800
+      },
+      "candidate": {
+        "commit": "d69e70cc5a3df22a9ae7ed3f5936db06678d48d9",
+        "embedded": "7192494d5d14a44fe6addc5a15e6c40db635a0672da73ed7e78c7f3f7c144516",
+        "server": "d47af10a254b9593474cc3430defc55ed832e5fc507e7163387f2d398f511dc0"
+      },
+      "outcomes": {
+        "completed": 1332
+      }
+    },
+    "pairs-check": {
+      "purpose": "pilot",
+      "control": null,
+      "cases": {
+        "watdiv": {
+          "sha256": "9f70b954c21e5026708c86ec9e42d7f238e00a33be82a87d50ac3add44ae4b56",
+          "arms": [
+            "main",
+            "stratified-inline"
+          ]
+        }
+      },
+      "settings": {
+        "version": 2,
+        "trials": 1,
+        "warm": 2,
+        "modes": [
+          "http",
+          "owned",
+          "ids"
+        ],
+        "threads": 4,
+        "cache_mib": 6144,
+        "build_mib": 4096,
+        "timeout_s": 180,
+        "batch_timeout_s": 1800
+      },
+      "candidate": {
+        "commit": "d69e70cc5a3df22a9ae7ed3f5936db06678d48d9",
+        "embedded": "7192494d5d14a44fe6addc5a15e6c40db635a0672da73ed7e78c7f3f7c144516",
+        "server": "d47af10a254b9593474cc3430defc55ed832e5fc507e7163387f2d398f511dc0"
+      },
+      "outcomes": {
+        "completed": 24
+      }
+    },
+    "value": {
+      "purpose": "timing",
+      "control": "main",
+      "cases": {
+        "bsbm": {
+          "sha256": "e02080636781952761f794969d0c9706606500cd6dbb6377442651c0a285f691",
+          "arms": [
+            "main",
+            "plain",
+            "inline",
+            "adaptive",
+            "adaptive-inline",
+            "stratified",
+            "stratified-inline"
+          ]
+        },
+        "watdiv": {
+          "sha256": "cf99d4efda86f8c77c6c116c696708d4ef9c770f0c4788aac26d4d503850d885",
+          "arms": [
+            "main",
+            "plain",
+            "inline",
+            "adaptive",
+            "adaptive-inline",
+            "stratified",
+            "stratified-inline"
+          ]
+        },
+        "bsbm-pc28500": {
+          "sha256": "a9e5da3167251a720442a4b382a5b44a91c0aa18ad0810fd28c146ad0dfba5f2",
+          "arms": [
+            "main",
+            "stratified",
+            "stratified-inline"
+          ]
+        },
+        "lubm100": {
+          "sha256": "dc84ac2b1da3776db3e108512f38fb331ff890d853be6f7880f26edc9af9c073",
+          "arms": [
+            "main",
+            "stratified",
+            "stratified-inline"
+          ]
+        },
+        "watdiv-sf100": {
+          "sha256": "d5ba303c1689fed77de2f9ef736dd80fbfedd10c51d209a0dea1abd89e89380d",
+          "arms": [
+            "main",
+            "stratified",
+            "stratified-inline"
+          ]
+        },
+        "bi11": {
+          "sha256": "2460e0bdb2d3678c88f281766e3bde88ce9226da547490162f0e735664c44f04",
+          "arms": [
+            "main",
+            "inline",
+            "stratified",
+            "stratified-inline"
+          ]
+        },
+        "bsbm100m": {
+          "sha256": "6e841dec88396b53300aeb296d9863b9d20aa956ee51fd672ef9359b54cd9864",
+          "arms": [
+            "main",
+            "stratified",
+            "stratified-inline"
+          ]
+        },
+        "lubm": {
+          "sha256": "c3d5415051f7fe4f0584fa1be421efb916fc9d050e96e674b81e0ae857747d08",
+          "arms": [
+            "main",
+            "plain",
+            "inline",
+            "adaptive",
+            "adaptive-inline",
+            "stratified",
+            "stratified-inline"
+          ]
+        }
+      },
+      "settings": {
+        "version": 2,
+        "trials": 2,
+        "warm": 4,
+        "modes": [
+          "http",
+          "owned",
+          "ids"
+        ],
+        "threads": 4,
+        "cache_mib": 6144,
+        "build_mib": 4096,
+        "timeout_s": 180,
+        "batch_timeout_s": 1800
+      },
+      "candidate": {
+        "commit": "d69e70cc5a3df22a9ae7ed3f5936db06678d48d9",
+        "embedded": "7192494d5d14a44fe6addc5a15e6c40db635a0672da73ed7e78c7f3f7c144516",
+        "server": "d47af10a254b9593474cc3430defc55ed832e5fc507e7163387f2d398f511dc0"
+      },
+      "outcomes": {
+        "completed": 10044,
+        "wrong": 144
+      }
+    },
+    "missing-http": {
+      "purpose": "pilot",
+      "control": null,
+      "cases": {
+        "bi11": {
+          "sha256": "e930c78422f95961ea999b8dedbc1ab35e09c0131f31ac60350b3610f14f021e",
+          "arms": [
+            "stratified-source"
+          ]
+        },
+        "bsbm": {
+          "sha256": "5f918562043e0ed2c68fdc273717ab50e50574248b97333576ed75cd15f3e3ad",
+          "arms": [
+            "stratified-source"
+          ]
+        }
+      },
+      "settings": {
+        "version": 3,
+        "trials": 1,
+        "warm": 2,
+        "modes": [
+          "http",
+          "owned",
+          "ids"
+        ],
+        "threads": 4,
+        "cache_mib": 6144,
+        "build_mib": 4096,
+        "timeout_s": 180,
+        "batch_timeout_s": 1800
+      },
+      "candidate": {
+        "commit": "78da18e4b69f463d4fc5bb97c62fa8ef56ec8557",
+        "embedded": "c3b44d069d3454f6a421131ff4530bc3c905b803f27dffd40d12284a2d76b6a5",
+        "server": "fb00cab67e61fb33cd509a97368519756d37c871bdbaeaba3945b88a91f91f64"
+      },
+      "outcomes": {
+        "blocked": 24,
+        "completed": 48
+      }
+    },
+    "source-check": {
+      "purpose": "qualification",
+      "control": null,
+      "cases": {
+        "bi11": {
+          "sha256": "ae599fe5265198a0aed3aadfb77ea1dc101593d31a6bc7a9c75116bb964987fe",
+          "arms": [
+            "stratified-source"
+          ]
+        },
+        "bsbm": {
+          "sha256": "776088f77b23329711e56ce9715939da9f4c06234b8a20324c0b773adb6ed0db",
+          "arms": [
+            "stratified-source"
+          ]
+        },
+        "lubm": {
+          "sha256": "648ff510b332087747667dd653bf6252de3b5c20c0aca6660311c0fca35b3bb3",
+          "arms": [
+            "stratified-source"
+          ]
+        },
+        "watdiv": {
+          "sha256": "2dcddd1f8eb685950fd6d8aa7b52a5d850209025f927656da6891a0cac966791",
+          "arms": [
+            "stratified-source"
+          ]
+        },
+        "bsbm100m": {
+          "sha256": "d8a385228d882d3f6a7131549e3d2bb1c4b4522f11efe6410d82f4e498e771b8",
+          "arms": [
+            "stratified-source"
+          ]
+        },
+        "bsbm-pc28500": {
+          "sha256": "e86c12677bee3a5a8e7507b795f1b1c94bf38f96dcedc77595679e8a9664bbb2",
+          "arms": [
+            "stratified-source"
+          ]
+        },
+        "lubm100": {
+          "sha256": "f5da4d6fa3ac6bc28b86c9815bf4d9747285a956649766731ff63556a5481299",
+          "arms": [
+            "stratified-source"
+          ]
+        },
+        "watdiv-sf100": {
+          "sha256": "8fe5657c34dd84b3552d7b78133861c489cd93c0cd4d4c78e464df4aeaae8524",
+          "arms": [
+            "stratified-source"
+          ]
+        }
+      },
+      "settings": {
+        "version": 3,
+        "trials": 1,
+        "warm": 2,
+        "modes": [
+          "http",
+          "owned",
+          "ids"
+        ],
+        "threads": 4,
+        "cache_mib": 6144,
+        "build_mib": 4096,
+        "timeout_s": 180,
+        "batch_timeout_s": 1800
+      },
+      "candidate": {
+        "commit": "78da18e4b69f463d4fc5bb97c62fa8ef56ec8557",
+        "embedded": "1f7692469e011a8f91a2642d7dcf982b1b611fee0b683eae3853141b8eb18562",
+        "server": "f67f9d17d8324c251b05eaf4c40dd960ad0bb2867be9abad170f9941f0c6a618"
+      },
+      "outcomes": {
+        "completed": 1008
+      }
+    },
+    "source": {
+      "purpose": "timing",
+      "control": "main",
+      "cases": {
+        "bsbm": {
+          "sha256": "dff1a3887dc2a5407957a1a6081d81f30badb9850da6dcd2fa2c140eeebd59c5",
+          "arms": [
+            "main",
+            "plain",
+            "stratified-source"
+          ]
+        },
+        "bi11": {
+          "sha256": "0a8cbb4433185f5b25ad15ba89fe2a2065a9cd9b3326faefc5986401acb72283",
+          "arms": [
+            "main",
+            "stratified-inline",
+            "stratified-source"
+          ]
+        },
+        "bsbm-pc28500": {
+          "sha256": "a7f07535c5cc9d52147be9ef1e1e650cc43b593009908309316ed0c312dfae8c",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "bsbm100m": {
+          "sha256": "9558c93e7e84d469ec7937243e63db5bfe11f4e6635b7003acb4cd4cea826a5d",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "lubm100": {
+          "sha256": "624fdea9ea2c9c567c37589d74f211228d1d5f96205b3c00fbef6c3614b972dc",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "watdiv-sf100": {
+          "sha256": "e92d978afd78e59617a6d5db93224fc983bd996e2aa250af13b4785465625d80",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "watdiv": {
+          "sha256": "498b677ebea66b18063f59c6faea8e678dd63d21b138418c4fa1d95bf0257876",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "lubm": {
+          "sha256": "cab50075d55a3c95be6e09e33c2f666b0246e6a503d3e111273343f95f36b1c2",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        }
+      },
+      "settings": {
+        "version": 4,
+        "trials": 2,
+        "warm": 4,
+        "modes": [
+          "http",
+          "owned",
+          "ids"
+        ],
+        "threads": 4,
+        "cache_mib": 6144,
+        "build_mib": 4096,
+        "timeout_s": 180,
+        "batch_timeout_s": 1800
+      },
+      "candidate": {
+        "commit": "4632f179cbad3e357993c030b6a919bf12b4cfeb",
+        "embedded": "2dff68a26bc0e4832ecd5cd954d65c15131fdcbb16a1264b0ca18759f52971a2",
+        "server": "25a528d8672b864a84782e93c48412ee929f40350d06da5439f409e029913653"
+      },
+      "outcomes": {
+        "completed": 6192,
+        "wrong": 72
+      }
+    },
+    "repaired": {
+      "purpose": "timing",
+      "control": "main",
+      "cases": {
+        "bsbm": {
+          "sha256": "3aa0df63583c898f444eaa8de1cfaf275f2c697ac3dae2e7266400462cc60e4e",
+          "arms": [
+            "main",
+            "plain",
+            "stratified-source"
+          ]
+        },
+        "bi11": {
+          "sha256": "4d7de09421eacec76ff7224477dc5193d3e8346d626ed493f2837963676253dd",
+          "arms": [
+            "main",
+            "stratified-inline",
+            "stratified-source"
+          ]
+        },
+        "bsbm-pc28500": {
+          "sha256": "1a0500f187b44c9eb986525f43e8b05ae384ba753cce29970963c2b7b5d0e0e9",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "bsbm100m": {
+          "sha256": "a788123a682195550dc2df3b4d546a72b100119f2217f0bbb76db35a0ea2821f",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "lubm100": {
+          "sha256": "b8f9a2754c8473ff384601ea7b2ccc1fd9dcdf344f9135894eef57b57d008d6e",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "watdiv-sf100": {
+          "sha256": "09101295fcc58dce5b7e6f2913d8c5fae20216468b45679dd2820e0f4f7d9b9e",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "watdiv": {
+          "sha256": "caf707cfcebdd53c9139fc5148a0fdc0d9b0ba7c7cfc801ce79b6e6ca43e1a05",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "lubm": {
+          "sha256": "db79f3185299925c6670631cc1deefda727c7a43fab93bd157bc9d66dd31916e",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        }
+      },
+      "settings": {
+        "version": 4,
+        "trials": 2,
+        "warm": 4,
+        "modes": [
+          "http",
+          "owned",
+          "ids"
+        ],
+        "threads": 4,
+        "cache_mib": 6144,
+        "build_mib": 4096,
+        "timeout_s": 180,
+        "batch_timeout_s": 1800
+      },
+      "candidate": {
+        "commit": "15effd763691c6a13900b576aad88b85699a55b4",
+        "embedded": "0201faff37751faf335124bcfca06124815dac9945d23d23044db845c56aa07f",
+        "server": "965354b4acd403bac4ba33864059c4a4da39dcf4df935b7748fde7ddf4a862e0"
+      },
+      "outcomes": {
+        "completed": 6192,
+        "wrong": 72
+      }
+    }
+  },
+  "main": {
+    "commit": "e7110ab72614d89283e0318f4a3519232be670b6",
+    "embedded": "84dfa728b880127d4158cf218bdfb6a724c3de3b595afbd4ab82d2ab9e9d7949",
+    "server": "6748a0615fdad05463b64979fdbe49e257e9c8dabcf9ca3c03609e402e561a7c"
+  },
+  "host": {
+    "arch": "arm64",
+    "boot": "13b4eb3536e1188fe647c1a4e74b8a1c4ed05ffd51958a9e38c738edcd3437e2",
+    "cpu": "Apple M1 Max",
+    "cpu_count": 10,
+    "kernel": "27.0.0",
+    "python": "3.14.5",
+    "ram": 68719476736,
+    "system": "Darwin"
+  }
+}
