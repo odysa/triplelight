@@ -1,7 +1,7 @@
 //! Aggregate diagnostics never contain graph IDs. The separate, bounded
 //! replay stream is private, untimed and off by default.
 use super::index::Space;
-use super::protocol::{Config, Counts, Mode, Opening, Pair, Proof};
+use super::protocol::{Config, Counts, FRINGE_K, Mode, Opening, Pair, Proof};
 use crate::{model::TermId, path::Walk};
 use std::{fs::{File, OpenOptions}, io::{self, Write}, path::Path, time::Instant};
 
@@ -31,22 +31,66 @@ struct Event {
 }
 
 #[derive(Default)]
+enum Ownership {
+    #[default]
+    First,
+    Union,
+    Rolling,
+    Watermark,
+    Balance { demands: u64, stride: u64 },
+    Ceiling { demands: u64 },
+    Online { paid: u64 },
+    Posting { paid: u64 },
+    Composite { paid: u64 },
+    Harmonic,
+    Fringe,
+}
+
+#[derive(Default)]
 struct Tiny {
     #[cfg(feature = "crj-expanded-trace")]
     expanded: bool,
     events: Vec<Event>,
     decisions: Vec<(Pair, u64, Proof)>,
+    // Free advances are not deliveries. Record them separately, after
+    // the indicated paid round and in their precise queue order.
+    skips: Option<Vec<[u64; 6]>>,
+    // A skip must cite the first owner under this particular retention rule.
+    ownership: Ownership,
     // One entry for each finished strip. The positions are global
     // exclusive ends in the round and pivot streams, respectively.
     strips: Vec<[u64; 3]>,
 }
 
 impl Tiny {
+    fn requested(cfg: &Config) -> Option<Self> {
+        cfg.trace.as_ref().map(|_| Tiny {
+            #[cfg(feature = "crj-expanded-trace")]
+            expanded: expanded::enabled(cfg),
+            skips: cfg.mode.certificate_direction().map(|_| Vec::new()),
+            ownership: match cfg.mode {
+                Mode::Union { .. } => Ownership::Union,
+                mode if mode.balanced() => Ownership::Balance { demands: 0, stride: 1 },
+                mode if mode.ceiling() => Ownership::Ceiling { demands: 0 },
+                mode if mode.posting_meeting() => Ownership::Posting { paid: 0 },
+                mode if mode.composite().is_some() => Ownership::Composite { paid: 0 },
+                mode if mode.online_ceiling() => Ownership::Online { paid: 0 },
+                mode if mode.harmonic() => Ownership::Harmonic,
+                mode if mode.watermarked() => Ownership::Watermark,
+                Mode::Rolling { .. } => Ownership::Rolling,
+                Mode::Fringe { .. } => Ownership::Fringe,
+                _ => Ownership::First,
+            },
+            ..Tiny::default()
+        })
+    }
+
     /// The trace shares the execution reservation. Once omitted, all
     /// its buffers can be refunded without changing the recorded peak.
     fn release(self, space: &mut Space<'_>) {
         let bytes = self.events.capacity() * size_of::<Event>()
             + self.decisions.capacity() * size_of::<(Pair, u64, Proof)>()
+            + self.skips.as_ref().map_or(0, Vec::capacity) * size_of::<[u64; 6]>()
             + self.strips.capacity() * size_of::<[u64; 3]>();
         space.release(self, bytes as u64);
     }
@@ -64,13 +108,34 @@ impl Tiny {
 
     // The expanded recorder must produce exactly the original private v1
     // bytes, including the ordering of zero and paid decisions.
-    fn encode(&self, w: &mut impl Write, strategy: &str, plus: bool, inverse: bool, known: bool, cap: Option<&Cap>, poll: impl Fn(usize)) -> io::Result<()> {
+    fn write_header(&self, w: &mut impl Write, cap: Option<&Cap>) -> io::Result<()> {
         if let Some(c) = cap {
             write!(w, "{{\"v\":2,\"slots\":{},\"transposed\":{},\"strip_retire\":{},\"strips\":{:?},",
                 c.slots, c.transposed, c.retire, self.strips)?;
+        } else if let Some(skips) = &self.skips {
+            match self.ownership {
+                Ownership::First => w.write_all(b"{\"v\":3,")?,
+                Ownership::Union => w.write_all(b"{\"v\":4,")?,
+                Ownership::Rolling => w.write_all(b"{\"v\":7,")?,
+                Ownership::Watermark => w.write_all(b"{\"v\":8,")?,
+                Ownership::Harmonic => w.write_all(b"{\"v\":11,")?,
+                Ownership::Balance { demands, stride } => write!(w,
+                    "{{\"v\":10,\"balance_m\":{demands},\"balance_s\":{stride},")?,
+                Ownership::Ceiling { demands } => write!(w, "{{\"v\":13,\"ceiling_m\":{demands},")?,
+                Ownership::Online { paid } => write!(w, "{{\"v\":14,\"online_m\":{paid},")?,
+                Ownership::Posting { paid } => write!(w, "{{\"v\":15,\"online_m\":{paid},")?,
+                Ownership::Composite { paid } => write!(w, "{{\"v\":76,\"composite_h\":{paid},")?,
+                Ownership::Fringe => write!(w, "{{\"v\":5,\"fringe_k\":{FRINGE_K},")?,
+            }
+            write!(w, "\"skips\":{skips:?},")?;
         } else {
             w.write_all(b"{\"v\":1,")?;
         }
+        Ok(())
+    }
+
+    fn encode(&self, w: &mut impl Write, strategy: &str, plus: bool, inverse: bool, known: bool, cap: Option<&Cap>, poll: impl Fn(usize)) -> io::Result<()> {
+        self.write_header(w, cap)?;
         write!(w, "\"strategy\":\"{}\",\"plus\":{plus},\"inverse\":{inverse},\"predicate_known\":{known},\"pairs\":[", strategy)?;
         for (i, &((TermId(s), TermId(t)), _, _)) in self.decisions.iter().enumerate() {
             poll(i);
@@ -154,6 +219,28 @@ pub(super) struct Meter {
     deferred: u64,
     repaid: u64,
     sealed: u64,
+    certificate_roots: u64,
+    redundant_roots: u64,
+    composed_roots: u64,
+    union_vertices: usize,
+    union_bytes: u64,
+    watermark_entries: usize,
+    watermark_bytes: u64,
+    watermark_hits: u64,
+    watermark_misses: u64,
+    harmonic_idle_fresh: u64,
+    harmonic_paid_repeat: u64,
+    posting_visits: u64,
+    posting_commits: u64,
+    posting_extensions: u64,
+    // Only the selected rolling clock writes these seven aggregate counts.
+    clock_totals: [u64; 7],
+    ceiling_blocked: u64,
+    fringe_lookups: u64,
+    fringe_candidates: u64,
+    skipped_vertices: u64,
+    pending_skips: u64,
+    positive_after_skip: u64,
     relayed: u64,
     exposed: u64,
     assisted: u64,
@@ -215,11 +302,7 @@ pub(super) struct Meter {
 
 impl Meter {
     pub(super) fn new(cfg: &Config) -> Self {
-        let trace = cfg.trace.as_ref().map(|_| Tiny {
-            #[cfg(feature = "crj-expanded-trace")]
-            expanded: expanded::enabled(cfg),
-            ..Tiny::default()
-        });
+        let trace = Tiny::requested(cfg);
         Self { timed: cfg.log.is_some(), frames: super::frames::Trial::new(cfg.log.is_some()), trace, ..Self::default() }
     }
 
@@ -228,6 +311,28 @@ impl Meter {
         #[cfg(feature = "crj-expanded-trace")]
         { self.trace_limit = _limit; }
         trace.release(space);
+    }
+
+    #[cfg(test)]
+    pub(super) fn partial_counts(&self) -> [u64; 5] {
+        [self.certificate_roots, self.skipped_vertices, self.pending_skips, self.positive_after_skip, self.sealed]
+    }
+
+    #[cfg(test)]
+    pub(super) fn union_counts(&self) -> (usize, u64, u64, u64) {
+        (self.union_vertices, self.union_bytes, self.composed_roots, self.redundant_roots)
+    }
+
+    #[cfg(test)]
+    pub(super) fn union_skips(&self) -> Option<&[[u64; 6]]> {
+        let trace = self.trace.as_ref()?;
+        if matches!(trace.ownership, Ownership::First) { return None }
+        trace.skips.as_deref()
+    }
+
+    #[cfg(test)]
+    pub(super) fn fringe_counts(&self) -> (u64, u64) {
+        (self.fringe_lookups, self.fringe_candidates)
     }
 
     #[cfg(test)]
@@ -578,6 +683,179 @@ impl Meter {
         self.rounds += 1;
     }
 
+    pub(super) fn fringe_lookup(&mut self) { self.fringe_lookups += 1 }
+
+    pub(super) fn fringe_candidate(&mut self) { self.fringe_candidates += 1 }
+
+    pub(super) fn certificate(&mut self) { self.certificate_roots += 1 }
+
+    pub(super) fn watermark_attempt(&mut self, fresh: Option<bool>, entries: usize, bytes: u64) {
+        self.watermark_entries = entries;
+        self.watermark_bytes = bytes;
+        if let Some(fresh) = fresh {
+            self.watermark_repeat_visit(fresh);
+        }
+    }
+
+    pub(super) fn harmonic_step(&mut self, fresh: bool, paired: bool) {
+        self.harmonic_idle_fresh += u64::from(fresh && !paired);
+        self.harmonic_paid_repeat += u64::from(!fresh && paired);
+    }
+
+    // Reconstruct the funded count from classifications independently
+    // of the clock. Complete runs must also agree with physical events.
+    pub(super) fn harmonic_counts(&self) -> [u64; 5] {
+        let u = self.watermark_misses;
+        let idle = self.harmonic_idle_fresh;
+        let paid = self.harmonic_paid_repeat;
+        [self.rounds, u, u - idle + paid, idle, paid]
+    }
+
+    pub(super) fn posting_open(&mut self, fresh: Option<bool>, entries: usize, bytes: u64) {
+        self.watermark_attempt(fresh, entries, bytes);
+        self.posting_visits += u64::from(fresh.is_some());
+    }
+
+    pub(super) fn watermark_repeat_visit(&mut self, fresh: bool) {
+        self.watermark_misses += u64::from(fresh);
+        self.watermark_hits += u64::from(!fresh);
+    }
+
+    pub(super) fn posting_commit(&mut self, extended: bool) {
+        self.posting_commits += 1;
+        self.posting_extensions += u64::from(extended);
+    }
+
+    pub(super) fn composite_close(&mut self, totals: [u64;7]) -> Option<()> {
+        let [prior, prior_f, ..] = self.clock_totals;
+        let [h,f,u,r,early,waived,quotes] = totals;
+        if f < prior_f || h != prior.checked_add(u64::from(f > prior_f))?
+            || self.events != f.checked_add(r)? || self.rounds != f.checked_add(waived)?
+            || waived > early || early > r || r > f || u > r || h > u
+            || self.watermark_misses != u || self.watermark_hits != f.checked_sub(u)?
+            || self.posting_visits > f || quotes > self.posting_visits.checked_add(waived)?
+        { return None }
+        self.clock_totals = totals;
+        if let Some(t) = &mut self.trace {
+            t.ownership = Ownership::Composite { paid: h };
+        }
+        self.posting_closed()
+    }
+
+    #[cfg(test)]
+    pub(super) fn composite_counts(&self) -> [u64;7] { self.clock_totals }
+
+    pub(super) fn posting_closed(&self) -> Option<()> {
+        (self.posting_visits == self.posting_commits
+            && self.clock_totals[0] <= self.posting_visits && self.posting_visits <= self.rounds
+            && self.watermark_entries as u64 <= self.posting_extensions
+            && self.posting_extensions <= self.posting_visits.min(self.watermark_misses)).then_some(())
+    }
+
+    #[cfg(test)]
+    pub(super) fn posting_counts(&self) -> [u64; 3] {
+        [self.posting_visits, self.posting_commits, self.posting_extensions]
+    }
+
+    /// Compare the decision clock to the delivered events before any
+    /// binding is committed. Preserve diagnostics on a failed attempt.
+    pub(super) fn balance_close(&mut self, counts: [u64; 7], blocked: Option<u64>) -> Option<()> {
+        if counts[1] != counts[0].saturating_sub(1).isqrt() + 1 { return None }
+        self.clock_close(counts, blocked, false)
+    }
+
+    /// The distinct root's selected delivery count can stay constant only
+    /// on a free verdict. Reconcile before exposing this pivot to replay.
+    pub(super) fn online_close(&mut self, counts: [u64; 7], blocked: u64) -> Option<()> {
+        let [m, stride, f, ..] = counts;
+        let [prior_m, _, prior_f, ..] = self.clock_totals;
+        if stride != 0 || f < prior_f || m != prior_m.checked_add(u64::from(f > prior_f))? {
+            return None
+        }
+        self.clock_close(counts, Some(blocked), true)
+    }
+
+    fn clock_close(&mut self, counts: [u64; 7], blocked: Option<u64>, online: bool) -> Option<()> {
+        self.clock_totals = counts;
+        let [demands, stride, f, u, r, idle, repeat] = counts;
+        if let Some(tiny) = &mut self.trace {
+            tiny.ownership = if online && matches!(tiny.ownership, Ownership::Posting { .. }) {
+                Ownership::Posting { paid: demands }
+            } else if online { Ownership::Online { paid: demands } }
+                else if blocked.is_some() { Ownership::Ceiling { demands } }
+                else { Ownership::Balance { demands, stride } };
+        }
+        self.ceiling_blocked = blocked.unwrap_or_default();
+        let hits = f.checked_sub(u)?;
+        let funded = u.checked_sub(idle)?.checked_add(repeat)?;
+        let clock_ok = if let Some(denied) = blocked {
+            // Each blocked bid is an idle step. Check the terminal
+            // square against the exact cap, with no integer rounding.
+            let cap = u128::from(u).pow(2).checked_mul(u128::from(demands));
+            let product = u128::from(f) * u128::from(u);
+            let paid = u128::from(r) * u128::from(r.saturating_sub(1));
+            idle == 0 && u <= r && denied <= f.checked_sub(r)?
+                && (r == 0 || paid < product)
+                && cap.is_none_or(|c| u128::from(r).pow(2) <= c)
+        } else {
+            r == u.max(f.div_ceil(stride))
+        };
+        (self.rounds == f && self.events == f.checked_add(r)? && self.edges <= self.events
+            && self.watermark_misses == u && self.watermark_hits == hits
+            && self.watermark_entries as u64 <= u && repeat <= hits
+            && funded == r && clock_ok
+            && u128::from(f) <= u128::from(demands) * u128::from(u)).then_some(())
+    }
+
+    #[cfg(test)]
+    pub(super) fn ceiling_counts(&self) -> [u64; 7] {
+        let [m, _, f, u, r, idle, repeat] = self.clock_totals;
+        [m, f, u, r, idle, repeat, self.ceiling_blocked]
+    }
+
+    #[cfg(test)]
+    pub(super) fn ceiling_header(&self) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        self.trace.as_ref().unwrap().write_header(&mut bytes, None).unwrap();
+        bytes
+    }
+
+    #[cfg(test)]
+    pub(super) fn balance_counts(&self) -> [u64; 7] { self.clock_totals }
+
+    #[cfg(test)]
+    pub(super) fn watermark_counts(&self) -> (usize, u64, u64, u64) {
+        (self.watermark_entries, self.watermark_bytes, self.watermark_hits, self.watermark_misses)
+    }
+
+    pub(super) fn published(&mut self, vertices: usize, bytes: u64, skipped: bool) {
+        if vertices == self.union_vertices {
+            self.redundant_roots += 1;
+        } else {
+            self.certificate();
+            self.composed_roots += u64::from(skipped);
+        }
+        self.union_vertices = vertices;
+        self.union_bytes = bytes;
+    }
+
+    pub(super) fn won_after_skip(&mut self) { self.positive_after_skip += 1 }
+
+    pub(super) fn skip_vertex(
+        &mut self, (s, t): Pair, node: TermId, root: TermId, pending: bool, space: &mut Space<'_>,
+    ) -> Option<()> {
+        if self.skipped_vertices.is_multiple_of(256) { space.check() }
+        self.skipped_vertices += 1;
+        self.pending_skips += u64::from(pending);
+        if self.skipped_vertices > 65536 { self.drop_trace(Some("skip_limit"), space) }
+        if let Some(skips) = self.trace.as_mut().and_then(|t| t.skips.as_mut()) {
+            let n = skips.len();
+            if n == skips.capacity() { space.grow(skips, (2 * n).max(4))? }
+            skips.push([self.rounds, s.0, t.0, node.0, root.0, u64::from(pending)]);
+        }
+        Some(())
+    }
+
     pub(super) fn event(
         &mut self, pair: Pair, reverse: bool, k: u64, neighbor: Option<TermId>, exhausted: bool,
         space: &mut Space<'_>,
@@ -739,6 +1017,71 @@ impl Meter {
             if matches!(mode, Mode::Seal { .. } | Mode::Arena { seal: true, .. }) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"sealed\":{}", self.sealed).unwrap();
+            }
+            if mode.certificate_direction().is_some() {
+                use std::fmt::Write;
+                write!(&mut product, ",\"certificate_roots\":{},\"skipped_vertices\":{},\"pending_skips\":{},\"positive_after_skip\":{},\"sealed\":{}",
+                    self.certificate_roots, self.skipped_vertices, self.pending_skips, self.positive_after_skip, self.sealed).unwrap();
+            }
+            if matches!(mode, Mode::Union { .. } | Mode::Rolling { .. }) {
+                use std::fmt::Write;
+                write!(&mut product, ",\"redundant_roots\":{},\"composed_roots\":{},\"union_vertices\":{},\"union_bytes\":{},\"list_ends\":{}",
+                    self.redundant_roots, self.composed_roots, self.union_vertices, self.union_bytes, self.events - self.edges).unwrap();
+            }
+            if mode.watermarked() {
+                use std::fmt::Write;
+                write!(&mut product, ",\"watermark_entries\":{},\"watermark_bytes\":{},\"watermark_hits\":{},\"watermark_misses\":{}",
+                    self.watermark_entries, self.watermark_bytes, self.watermark_hits, self.watermark_misses).unwrap();
+                if mode.harmonic() {
+                    let [f, u, r, idle, paid] = self.harmonic_counts();
+                    if reason == "eligible" {
+                        debug_assert!(u <= r && r <= f);
+                        debug_assert_eq!(f, u + self.watermark_hits);
+                        debug_assert_eq!(self.events, f + r);
+                    }
+                    write!(&mut product, ",\"harmonic_f\":{f},\"harmonic_u\":{u},\"harmonic_r\":{r},\"harmonic_idle_fresh\":{idle},\"harmonic_paid_repeat\":{paid}").unwrap();
+                }
+            }
+            if mode.balanced() {
+                use std::fmt::Write;
+                let [m, s, f, u, r, idle, repeat] = self.clock_totals;
+                write!(&mut product, ",\"balance_m\":{m},\"balance_s\":{s},\"balance_f\":{f},\
+                    \"balance_u\":{u},\"balance_r\":{r},\"balance_idle_fresh\":{idle},\
+                    \"balance_paid_repeat\":{repeat}").unwrap();
+            }
+            if mode.ceiling() {
+                use std::fmt::Write;
+                let [m, _, f, u, r, idle, repeat] = self.clock_totals;
+                write!(&mut product, ",\"ceiling_m\":{m},\"ceiling_f\":{f},\"ceiling_u\":{u},\
+                    \"ceiling_r\":{r},\"ceiling_idle_fresh\":{idle},\"ceiling_paid_repeat\":{repeat},\
+                    \"ceiling_blocked\":{}", self.ceiling_blocked).unwrap();
+            }
+            if mode.online_ceiling() {
+                use std::fmt::Write;
+                let [m, _, f, u, r, idle, repeat] = self.clock_totals;
+                write!(&mut product, ",\"online_m\":{m},\"online_f\":{f},\"online_u\":{u},\
+                    \"online_r\":{r},\"online_idle_fresh\":{idle},\"online_paid_repeat\":{repeat},\
+                    \"online_blocked\":{}", self.ceiling_blocked).unwrap();
+            }
+            if let Some(price) = mode.composite() {
+                use std::fmt::Write;
+                let (p,q) = price.parts();
+                let [h,f,u,r,early,waived,quotes] = self.clock_totals;
+                write!(&mut product, ",\"composite_p\":{p},\"composite_q\":{q},\"composite_h\":{h},\
+                    \"composite_f\":{f},\"composite_u\":{u},\"composite_r\":{r},\
+                    \"composite_early\":{early},\"composite_waived\":{waived},\"composite_quotes\":{quotes}").unwrap();
+            }
+            if mode.posting_meeting() || mode.composite().is_some() {
+                use std::fmt::Write;
+                write!(&mut product, ",\"posting_visits\":{},\"posting_commits\":{},\"posting_extensions\":{}",
+                    self.posting_visits, self.posting_commits, self.posting_extensions).unwrap();
+            }
+            if matches!(mode, Mode::Fringe { .. }) {
+                use std::fmt::Write;
+                write!(&mut product, ",\"fringe_k\":{FRINGE_K},\"fringe_lookups\":{},\"fringe_candidates\":{},\"fringe_vertices\":{},\"fringe_bytes\":{}",
+                    self.fringe_lookups, self.fringe_candidates, self.union_vertices, self.union_bytes).unwrap();
+                write!(&mut product, ",\"redundant_roots\":{},\"composed_roots\":{},\"list_ends\":{}",
+                    self.redundant_roots, self.composed_roots, self.events - self.edges).unwrap();
             }
             if let Mode::Weighted { price, .. } = mode {
                 use std::fmt::Write;
@@ -908,6 +1251,40 @@ fn forecast(
 }
 
 #[cfg(test)]
+#[test]
+fn certificate_tapes_pin_distinct_retention_rules() {
+    use super::protocol::Race;
+    for reverse in [false, true] {
+        for (mode, expected) in [
+            (Mode::Rolling { reverse, schedule: Race::Solo }, r#"{"v":7,"skips":[],"#),
+            (Mode::Rolling { reverse, schedule: Race::Paired }, r#"{"v":7,"skips":[],"#),
+            (Mode::Rolling { reverse, schedule: Race::Meeting }, r#"{"v":7,"skips":[],"#),
+            (Mode::Rolling { reverse, schedule: Race::Watermark { meeting: false } }, r#"{"v":8,"skips":[],"#),
+            (Mode::Rolling { reverse, schedule: Race::Watermark { meeting: true } }, r#"{"v":8,"skips":[],"#),
+            (Mode::Rolling { reverse, schedule: Race::Balance { meeting: false } },
+                r#"{"v":10,"balance_m":0,"balance_s":1,"skips":[],"#),
+            (Mode::Rolling { reverse, schedule: Race::Balance { meeting: true } },
+                r#"{"v":10,"balance_m":0,"balance_s":1,"skips":[],"#),
+            (Mode::Rolling { reverse, schedule: Race::Harmonic { meeting: false } }, r#"{"v":11,"skips":[],"#),
+            (Mode::Rolling { reverse, schedule: Race::Harmonic { meeting: true } }, r#"{"v":11,"skips":[],"#),
+            (Mode::Rolling { reverse, schedule: Race::CeilingMeeting }, r#"{"v":13,"ceiling_m":0,"skips":[],"#),
+            (Mode::Rolling { reverse, schedule: Race::OnlineMeeting }, r#"{"v":14,"online_m":0,"skips":[],"#),
+            (Mode::Rolling { reverse, schedule: Race::PostingMeeting }, r#"{"v":15,"online_m":0,"skips":[],"#),
+            (Mode::Partial { reverse }, r#"{"v":3,"skips":[],"#),
+            (Mode::Union { reverse }, r#"{"v":4,"skips":[],"#),
+            (Mode::Rolling { reverse, schedule: super::protocol::Race::Paired }, r#"{"v":7,"skips":[],"#),
+            (Mode::Fringe { reverse }, r#"{"v":5,"fringe_k":8,"skips":[],"#),
+        ] {
+            let mut cfg = Config::new(mode);
+            cfg.trace = Some(Default::default());
+            let mut bytes = Vec::new();
+            Tiny::requested(&cfg).unwrap().write_header(&mut bytes, None).unwrap();
+            assert_eq!(bytes, expected.as_bytes());
+        }
+    }
+}
+
+#[cfg(test)]
 mod trace_budget_tests {
     use super::*;
     use crate::MemoryBudget;
@@ -917,6 +1294,10 @@ mod trace_budget_tests {
     fn event(meter: &mut Meter, space: &mut Space<'_>) {
         meter.round(space);
         meter.event(PAIR, false, meter.work().0 + 1, Some(PAIR.1), false, space).unwrap();
+    }
+
+    fn skip(meter: &mut Meter, space: &mut Space<'_>) {
+        meter.skip_vertex(PAIR, PAIR.0, PAIR.1, false, space).unwrap();
     }
 
     fn decision(meter: &mut Meter, space: &mut Space<'_>) {
@@ -933,7 +1314,7 @@ mod trace_budget_tests {
         {
             let mut space = Space::new(Some(&budget), 0, None).unwrap();
             let files = tape_tests::Files::new();
-            let mut meter = Meter::new(&files.config(Mode::Forward));
+            let mut meter = Meter::new(&files.config(Mode::Union { reverse: false }));
             let other = 73;
             meter.reserve_factors(&mut space, other, Some(2)).unwrap();
             event(&mut meter, &mut space);
@@ -944,13 +1325,16 @@ mod trace_budget_tests {
             assert!(both > event_bytes);
             meter.close_strip(1, Some((1, 0)), &mut space).unwrap();
             assert!(budget.used() > both);
+            skip(&mut meter, &mut space);
             prepare(&mut meter, &mut space);
+            assert!(meter.union_skips().is_some());
             let peak = space.peak();
             let charged = budget.used() - other;
             assert!(charged > 0);
             let hold = budget.try_charge(budget.available()).unwrap();
             assert!(space.input(1).is_none());
             omit(&mut meter, &mut space);
+            assert!(meter.union_skips().is_none());
             assert_eq!(budget.available(), charged);
             assert_eq!(space.peak(), peak);
             omit(&mut meter, &mut space);
@@ -965,6 +1349,7 @@ mod trace_budget_tests {
     #[test]
     fn preserve_the_last_allowed_record_then_refund_all_capacity() {
         check_release(|m, s| { for _ in 1..65536 { event(m, s) } }, event);
+        check_release(|m, s| { for _ in 1..65536 { skip(m, s) } }, skip);
         check_release(|m, s| { for _ in 1..4096 { decision(m, s) } }, decision);
     }
 

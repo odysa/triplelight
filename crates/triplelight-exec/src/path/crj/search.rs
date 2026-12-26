@@ -3,18 +3,22 @@
 //! discovery order, independently of how other searches are interleaved.
 mod arena;
 mod assist;
+mod balance;
+mod composite;
 mod contact;
 pub(super) use contact::{Plan as ContactPlan, Product as Contact, Shore};
 mod cover;
 mod deferred;
+mod harmonic;
 mod postings;
 mod spokes;
 mod sink;
+mod watermark;
 
 use super::Earlier;
 use super::labels::Labels;
 use super::index::{Discoveries, END, Record, Space, Table};
-use super::protocol::{Mode, Pair, Proof};
+use super::protocol::{FRINGE_K, Mode, Pair, Proof, Race};
 use super::telemetry::Meter;
 use crate::{UNBOUND, model::{Perm, TermId}, storage::{Probe, Snapshot}, storage_failure};
 use std::num::NonZeroU32;
@@ -90,6 +94,22 @@ impl Cursor {
     }
 
     fn done(&self) -> bool { self.node == UNBOUND }
+
+    /// Move to the next posting after a paid end or a certified skip.
+    /// A nonempty return to the root is never a second expansion.
+    fn advance(&mut self, seen: &Discoveries<Arrival>) {
+        self.last = UNBOUND;
+        if self.next != END && seen.get(self.next).value == self.root {
+            self.next = seen.get(self.next).next;
+        }
+        if self.next == END {
+            self.node = UNBOUND;
+        } else {
+            let next = seen.get(self.next);
+            self.node = next.value;
+            self.next = next.next;
+        }
+    }
 }
 
 impl Record for Cursor {
@@ -106,6 +126,18 @@ struct Arrival {
 impl Record for Arrival {
     type Key = (u32, TermId);
     fn key(&self) -> Self::Key { (self.origin, self.value) }
+}
+
+/// The first successful publication covering a vertex is its permanent
+/// witness. It may depend on earlier publications, never on a future one.
+struct Certified {
+    vertex: TermId,
+    owner: TermId,
+}
+
+impl Record for Certified {
+    type Key = TermId;
+    fn key(&self) -> TermId { self.vertex }
 }
 
 #[derive(Clone, Copy)]
@@ -172,6 +204,16 @@ impl<'g> Side<'g> {
         self.roots.recycle(space);
         self.seen.recycle(space);
     }
+
+    /// Only the posting and its predecessor identify the next delivery.
+    /// The scheduler receives no access to the mutable frontier.
+    fn next_cell(&self, id: u32) -> (TermId, TermId) {
+        let c = self.roots.get(id);
+        debug_assert!(!c.done());
+        (c.node, c.last)
+    }
+
+    fn unpaid(&self, id: u32) -> bool { self.roots.get(id).work == 0 }
 
     fn exhausted(&self, id: u32) -> bool { self.roots.get(id).done() }
 
@@ -249,17 +291,7 @@ impl<'g> Side<'g> {
             meter.event(pair, reverse, c.work, y, false, space)?;
             Self::append_arrival(&mut self.seen, c, id, value, space)?;
         } else {
-            c.last = UNBOUND;
-            // A return is a valid witness but never a second expansion.
-            if c.next != END && self.seen.get(c.next).value == c.root {
-                c.next = self.seen.get(c.next).next;
-            }
-            if c.next == END { c.node = UNBOUND }
-            else {
-                let next = self.seen.get(c.next);
-                c.node = next.value;
-                c.next = next.next;
-            }
+            c.advance(&self.seen);
             meter.event(pair, reverse, c.work, None, c.done(), space)?;
         }
         Some(y)
@@ -354,6 +386,18 @@ impl<'g> Side<'g> {
         }
     }
 
+    /// Only the first *complete*, unpruned negative can witness a
+    /// common goal. A failed cycle at the goal says nothing about
+    /// reaching that vertex as the endpoint of a nonempty prefix.
+    fn certify_first(&mut self, id: u32, goal: TermId, meter: &mut Meter, space: &Space<'_>) {
+        if self.seal.is_some() { return }
+        let cursor = self.roots.get(id);
+        if cursor.root == goal || !cursor.done() || self.has(id, goal) { return }
+        space.check();
+        self.seal = Some(id);
+        meter.certificate();
+    }
+
     /// Known direct answers must be checked first. If the sole pending
     /// vertex belongs to a closed set that excludes the goal, no future
     /// expansion can reach it. Leave this cursor intact for other goals.
@@ -366,6 +410,75 @@ impl<'g> Side<'g> {
         let Some(old) = self.seal else { return false };
         let contains = |v| self.roots.get(old).root == v || self.has(old, v);
         contains(node) && !contains(goal)
+    }
+
+    /// Consult each posting only at its boundary. In a fringe search both
+    /// a miss and a skip consume one position, even on consecutive skips.
+    fn skip_negative<const FRINGE: bool>(
+        &mut self, id: u32, pair: Pair, negatives: Option<&Table<Certified>>,
+        remaining: &mut usize, meter: &mut Meter, space: &mut Space<'_>,
+    ) -> Option<bool> {
+        let mut skipped = false;
+        while !self.exhausted(id) {
+            if FRINGE {
+                if *remaining == 0 { break }
+                *remaining -= 1;
+                meter.fringe_lookup();
+            }
+            let cursor = self.roots.get(id);
+            if FRINGE && cursor.last != UNBOUND { return None }
+            let node = cursor.node;
+            let owner = if let Some(table) = negatives {
+                let Some(i) = table.find(node) else { break };
+                table.get(i).owner
+            } else {
+                let Some(paid) = self.seal else { break };
+                let root = self.roots.get(paid).root;
+                if node != root && !self.has(paid, node) { break }
+                root
+            };
+            let cursor = self.roots.edit(id);
+            debug_assert_eq!(cursor.last, UNBOUND);
+            cursor.advance(&self.seen);
+            meter.skip_vertex(pair, node, owner, !cursor.done(), space)?;
+            skipped = true;
+        }
+        Some(skipped)
+    }
+
+    /// All discoveries in a completed miss exclude the goal. Their exits
+    /// were either exhausted here or certified by an earlier miss. The
+    /// retained prefix need not itself be closed. A failed insertion
+    /// abandons the batch before a later pivot can consult the table.
+    fn publish<const FRINGE: bool>(
+        &self, id: u32, negatives: &mut Table<Certified>, meter: &mut Meter, space: &mut Space<'_>,
+    ) -> Option<()> {
+        let cursor = self.roots.get(id);
+        debug_assert!(cursor.done());
+        space.check();
+        let owner = cursor.root;
+        if FRINGE { meter.fringe_candidate() }
+        negatives.intern(Certified { vertex: owner, owner }, space)?;
+        let mut next = cursor.first;
+        let mut remaining = FRINGE_K;
+        for i in 0..cursor.len {
+            if FRINGE && remaining == 0 { break }
+            if i.is_multiple_of(256) { space.check() }
+            let entry = self.seen.get(next);
+            debug_assert_eq!(entry.origin, id);
+            next = entry.next;
+            if FRINGE {
+                // Cursor::advance suppresses a nonempty return to the
+                // origin. Retain exactly the same distinct vertex prefix.
+                if entry.value == owner { continue }
+                remaining -= 1;
+                meter.fringe_candidate();
+            }
+            negatives.intern(Certified { vertex: entry.value, owner }, space)?;
+        }
+        debug_assert!(next == END || FRINGE && remaining == 0);
+        space.check();
+        Some(())
     }
 
     /// Compose two *nonempty* paths at a previously opened root.
@@ -466,16 +579,29 @@ impl<'g> Side<'g> {
     }
 }
 
+// Only one scheduling policy owns a batch. None of the policies
+// changes a cursor or the layout of a retained discovery.
+enum Scheduler {
+    Deferred(deferred::Ledger),
+    Watermark(watermark::Directory),
+    Balance(watermark::Directory, balance::Clock),
+    Composite(watermark::Directory, composite::Clock),
+    Harmonic(watermark::Directory, harmonic::Clock),
+}
+
 pub(super) struct Searches<'g> {
     p: Option<TermId>,
-    debts: deferred::Ledger,
+    scheduler: Scheduler,
+    // The union and fringe tables certify individual vertices for one
+    // immutable direction and goal. Only the full union must be closed.
+    negatives: Table<Certified>,
     forward: Side<'g>,
     reverse: Side<'g>,
     domain: Option<(Box<dyn Probe + 'g>, Box<dyn Probe + 'g>)>,
 }
 
 impl<'g> Searches<'g> {
-    pub(super) fn new<S: Snapshot + ?Sized>(g: &'g S, p: Option<TermId>, inverse: bool, zero: bool, space: &mut Space<'_>) -> Self {
+    pub(super) fn new<S: Snapshot + ?Sized>(g: &'g S, p: Option<TermId>, inverse: bool, zero: bool, mode: Mode, space: &mut Space<'_>) -> Self {
         let (f, r) = if inverse { (Perm::Pos, Perm::Pso) } else { (Perm::Pso, Perm::Pos) };
         let mut side = |order| {
             let probe = if let Some(access) = super::frames::compressed() {
@@ -486,7 +612,19 @@ impl<'g> Searches<'g> {
             Side::new(probe)
         };
         Self {
-            debts: deferred::Ledger::default(),
+            scheduler: if mode.composite().is_some() {
+                Scheduler::Composite(watermark::Directory::new(), composite::Clock::default())
+            } else if mode.censused() || mode.online_ceiling() {
+                let capped = mode.ceiling() || mode.online_ceiling();
+                Scheduler::Balance(watermark::Directory::new(), balance::Clock::new(capped))
+            } else if mode.harmonic() {
+                Scheduler::Harmonic(watermark::Directory::new(), harmonic::Clock::default())
+            } else if mode.watermarked() {
+                Scheduler::Watermark(watermark::Directory::new())
+            } else {
+                Scheduler::Deferred(deferred::Ledger::default())
+            },
+            negatives: Table::new(),
             p, forward: side(f), reverse: side(r),
             domain: zero.then(|| (g.probe(Perm::Spo), g.probe(Perm::Osp))),
         }
@@ -561,10 +699,129 @@ impl<'g> Searches<'g> {
         self.p.is_none().then_some(Proof::Zero(false))
     }
 
+    /// The selected role can discard a root after its verdict. Only
+    /// posting boundaries can use the operator-local negative certificate.
+    /// The opposite directory must contain exactly one goal throughout,
+    /// since a pruned search cannot safely resume against a different goal.
+    fn certified<const FRINGE: bool>(
+        &mut self, pair: Pair, p: TermId, roots: (u32, u32), mode: Mode,
+        meter: &mut Meter, space: &mut Space<'_>,
+    ) -> Option<Proof> {
+        let reverse = mode.certificate_direction()?;
+        let compose = FRINGE || matches!(mode, Mode::Union { .. } | Mode::Rolling { .. });
+        let schedule = match mode {
+            Mode::Rolling { schedule, .. } => schedule,
+            _ => Race::Solo,
+        };
+        let mut remaining = FRINGE_K + 1;
+        let id = if reverse { roots.1 } else { roots.0 };
+        let mut boundary = true;
+        let mut skipped = false;
+        let mut visit = watermark::Visit::default();
+        loop {
+            let side = if reverse { &mut self.reverse } else { &mut self.forward };
+            if boundary {
+                skipped |= side.skip_negative::<FRINGE>(
+                    id, pair, compose.then_some(&self.negatives), &mut remaining, meter, space,
+                )?;
+                if side.exhausted(id) { break }
+            }
+            let (at_end, verdict) = if let Race::Composite { meeting, price } = schedule {
+                self.composite_round(pair, p, roots, (reverse,meeting,price), &mut visit, meter, space)?
+            } else {
+                // Decide from the selected cursor before either side moves.
+                // A repeat still pays its selected delivery. A funded pair
+                // always pays forward then reverse, even on immediate success.
+                let opposite = match schedule {
+                    Race::Composite { .. } => return None,
+                    Race::Solo => false,
+                    Race::Paired | Race::Meeting => true,
+                    Race::Watermark { .. } => {
+                        let Scheduler::Watermark(table) = &mut self.scheduler else { return None };
+                        table.first(side.next_cell(id), meter, space)?
+                    }
+                    Race::Harmonic { .. } => {
+                        let Scheduler::Harmonic(table, clock) = &mut self.scheduler else { return None };
+                        let fresh = table.first(side.next_cell(id), meter, space)?;
+                        let paired = clock.advance(fresh)?;
+                        meter.harmonic_step(fresh, paired);
+                        paired
+                    }
+                    Race::Balance { .. } | Race::CeilingMeeting | Race::OnlineMeeting | Race::PostingMeeting => {
+                        let Scheduler::Balance(table, clock) = &mut self.scheduler else { return None };
+                        let (vertex, predecessor) = side.next_cell(id);
+                        let fresh = if schedule == Race::PostingMeeting {
+                            visit.classify(table, vertex, predecessor, meter, space)?
+                        } else {
+                            table.first((vertex, predecessor), meter, space)?
+                        };
+                        if mode.online_ceiling() {
+                            clock.fund_online(fresh, side.unpaid(id))?
+                        } else {
+                            clock.fund(fresh)?
+                        }
+                    }
+                };
+                meter.round(space);
+                let (f, r) = roots;
+                let mut changed = [None; 2];
+                if !reverse || opposite {
+                    changed[0] = self.forward.step(f, p, pair, false, meter, space)?;
+                }
+                if reverse || opposite {
+                    changed[1] = self.reverse.step(r, p, pair, true, meter, space)?;
+                }
+                let boundary = changed[usize::from(reverse)].is_none() && (!FRINGE || remaining != 0);
+                let mut verdict = self.known(pair, roots, meter.direct(changed), &mut None, space);
+                // A new arrival is required to establish the first meeting.
+                // Direct and terminal proofs retain their ordinary priority.
+                if verdict.is_none()
+                    && matches!(schedule, Race::Meeting | Race::CeilingMeeting | Race::OnlineMeeting
+                        | Race::PostingMeeting | Race::Watermark { meeting: true }
+                        | Race::Harmonic { meeting: true } | Race::Balance { meeting: true })
+                    && (changed[0].is_some_and(|v| self.reverse.has(r, v))
+                        || changed[1].is_some_and(|v| self.forward.has(f, v)))
+                {
+                    verdict = Some(Proof::Meet);
+                }
+                if schedule == Race::PostingMeeting && (boundary || verdict.is_some()) {
+                    let Scheduler::Balance(table, _) = &mut self.scheduler else { return None };
+                    visit.finish(table, meter)?;
+                }
+                (boundary, verdict)
+            };
+            boundary = at_end;
+            if let Some(proof) = verdict {
+                if proof.yes() {
+                    if skipped { meter.won_after_skip() }
+                    return Some(proof)
+                }
+                // Opposite exhaustion proves the verdict, but cannot
+                // certify the selected role's unfinished frontier.
+                if !self.side(reverse).exhausted(id) { return Some(proof) }
+                break
+            }
+        }
+        // A failed '+' return rules out nonempty cycles at the goal,
+        // but that vertex must never enter a certified negative set.
+        if pair.0 != pair.1 {
+            let side = if reverse { &mut self.reverse } else { &mut self.forward };
+            if compose {
+                side.publish::<FRINGE>(id, &mut self.negatives, meter, space)?;
+                meter.published(self.negatives.len(), self.negatives.bytes(), skipped);
+            } else if !skipped {
+                let goal = if reverse { pair.0 } else { pair.1 };
+                side.certify_first(id, goal, meter, space);
+            }
+        }
+        Some(if skipped { Proof::Seal } else { Proof::Exhaust })
+    }
+
     pub(super) fn schedule(
         &mut self, table: &mut Table<super::Verdict>, mode: Mode, meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<()> {
         match mode {
+            mode if mode.censused() => self.schedule_balance(table, mode, meter, space),
             Mode::Cover { .. } | Mode::Matched => self.schedule_matching(table, mode, meter, space),
             _ => self.schedule_sink(table, mode, meter, space),
         }
@@ -574,11 +831,38 @@ impl<'g> Searches<'g> {
         &mut self, pair: Pair, mode: Mode, mut hub: Option<Hub<'_>>, earlier: Option<Earlier<'_>>, meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<Proof> {
         let (s, t) = pair;
-        let f = self.forward.open(s, mode == Mode::Independent, space)?;
-        let r = self.reverse.open(t, mode == Mode::Independent, space)?;
+        // Each distinct pair in a common-goal batch has a distinct
+        // selected root. Retain its verdict and the independent table
+        // of certified vertices. The opposite frontier stays live.
+        let (reset_f,reset_r) = match mode {
+            Mode::Independent => (true,true),
+            Mode::Rolling { reverse, .. } => (!reverse,reverse),
+            _ => (false,false),
+        };
+        let f = self.forward.open(s, reset_f, space)?;
+        let r = self.reverse.open(t, reset_r, space)?;
+        // Defend even a direct caller before consulting a pruned cursor.
+        if let Some(reverse) = mode.certificate_direction()
+            && self.side(!reverse).count() != 1 { return None }
         if let Some(proof) = self.trivial(pair, meter) { return Some(proof) }
         let p = self.p?;
         if let Some(proof) = self.known(pair, (f, r), None, &mut hub, space) { return Some(proof) }
+        if mode.certificate_direction().is_some() {
+            return if matches!(mode, Mode::Fringe { .. }) {
+                self.certified::<true>(pair, p, (f, r), mode, meter, space)
+            } else {
+                let verdict = self.certified::<false>(pair, p, (f, r), mode, meter, space);
+                if mode.online_ceiling() {
+                    let Scheduler::Balance(_, clock) = &self.scheduler else { return None };
+                    clock.close_online(meter)?;
+                    if mode.posting_meeting() { meter.posting_closed()? }
+                } else if let Some(price) = mode.composite() {
+                    let Scheduler::Composite(_, clock) = &self.scheduler else { return None };
+                    clock.close(price, meter)?;
+                }
+                verdict
+            };
+        }
         if let Mode::Spokes { wide, contacts } = mode {
             if self.forward.intersects(f, &self.reverse, r, space) { return Some(Proof::Meet) }
             let plan = spokes::Plan::new(pair, p, (f, r), wide, contacts);
@@ -595,7 +879,8 @@ impl<'g> Searches<'g> {
         }
         if let Mode::Deferred(opening) = mode {
             let pivot = deferred::Pivot::new(pair, p, (f, r), opening);
-            return self.debts.resolve(pivot, [&mut self.forward, &mut self.reverse], meter, space);
+            let Scheduler::Deferred(debts) = &mut self.scheduler else { return None };
+            return debts.resolve(pivot, [&mut self.forward, &mut self.reverse], meter, space);
         }
         // The initial intersection accounts for all progress made on
         // other demands. Later rounds need check only newly seen vertices.

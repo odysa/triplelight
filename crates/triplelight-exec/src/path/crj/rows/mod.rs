@@ -30,9 +30,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             Ok(slots) => slots,
             Err(reason) => { report(reason, Counts::default()); return false }
         };
+        // Keep the materialized input guard for the online clock, using
+        // the required reservation pass. No distinct-pair census or tape.
+        let online_goal = cfg.mode.certificate_direction().filter(|_| cfg.mode.online_ceiling() || cfg.mode.composite().is_some())
+            .map(|reverse| if reverse { slots.0 } else { slots.1 });
+        let mut same_goal = true;
         let mut input = (rows.capacity() as u64).saturating_mul(size_of::<Row>() as u64);
         for (i, row) in rows.iter().enumerate() {
             if i.is_multiple_of(4096) { self.check() }
+            if let Some(goal) = online_goal { same_goal &= row[goal] == rows[0][goal] }
             input = input.saturating_add((row.capacity() * size_of::<TermId>()) as u64);
         }
         if let Some(sharing) = diagonal && let Some(w) = walk.as_ref()
@@ -64,12 +70,27 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             report("strip_only", Counts::default());
             return false
         }
-        let Some(batch) = self.crj_pairs(path) else {
+        // Skip only for one common goal. Reject the entire experiment
+        // before opening a cursor or touching a binding on mismatch.
+        if let Some(reverse) = cfg.mode.certificate_direction()
+            && (!same_goal || online_goal.is_none() && !common_goal(rows, slots, reverse, || self.check())) {
+            report("mixed_goal", Counts::default());
+            return false
+        }
+        let Some(batch) = self.crj_batch(path, cfg, input) else {
             report("capacity", Counts::default());
             return false
         };
-        batch.replay(rows, slots, input)
+        batch.replay(rows, slots)
     }
+}
+
+pub(super) fn common_goal(rows: &[Row], (s, t): (usize, usize), reverse: bool, check: impl Fn()) -> bool {
+    let slot = if reverse { s } else { t };
+    rows.iter().enumerate().all(|(i, row)| {
+        if i.is_multiple_of(4096) { check() }
+        row[slot] == rows[0][slot]
+    })
 }
 
 fn columns(
@@ -156,10 +177,10 @@ impl Table<Verdict> {
 
 impl Crj<'_> {
     /// Keep the original input available until a complete proof can commit.
-    pub(super) fn replay(mut self, rows: &mut Vec<Row>, slots: (usize, usize), input: u64) -> bool {
+    pub(super) fn replay(mut self, rows: &mut Vec<Row>, slots: (usize, usize)) -> bool {
         let n = rows.len();
         let started = self.meter.begin();
-        let complete = self.meter.reserve_rows(&mut self.space, input).is_some() && self.filter(rows, slots).is_some();
+        let complete = self.filter(rows, slots).is_some();
         if !complete { self.failure.get_or_insert("capacity"); }
         self.meter.finish_filter(started, complete.then_some(rows.len()));
         self.finish(n);
@@ -204,7 +225,9 @@ impl Crj<'_> {
         let mut accept = Vec::new();
         self.space.grow(&mut accept, n)?;
         accept.resize(n, 0u64);
-        if self.mode.staged() {
+        // Both census clocks require the complete first-occurrence order.
+        // Leave indexed, factorized and streaming control sets unchanged.
+        if self.mode.staged() || self.mode.censused() {
             let started = self.meter.begin();
             self.group(rows, (a,b), None)?;
             self.meter.grouped(started);
