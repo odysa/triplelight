@@ -88,6 +88,24 @@ impl Clock {
         visit.quote(table, key)
     }
 
+    fn propose(
+        &mut self, price: Ratio, visit: &mut watermark::Visit, table: &mut watermark::Directory,
+        key: Pair, meter: &mut Meter, space: &mut Space<'_>,
+    ) -> Option<(Lead, Option<bool>)> {
+        // At zero, the control classifies this cell unconditionally.
+        // Reuse that one decision to detect a fresh tie. This does not
+        // require an extra hash lookup, even at posting START.
+        let classified = if self.opposite_ties && self.gap == 0 {
+            Some(visit.classify(table, key.0, key.1, meter, space)?)
+        } else { None };
+        let lead = if classified == Some(true) {
+            Lead::Fresh
+        } else {
+            self.before(price, visit, table, key)?
+        };
+        Some((lead, classified))
+    }
+
     fn before(
         &mut self, price: Ratio, visit: &watermark::Visit, table: &watermark::Directory,
         key: Pair,
@@ -123,13 +141,14 @@ impl Clock {
     }
 
     /// Return whether the selected delivery needs a following tie event.
-    fn commit(&mut self, price: Ratio, lead: Lead, cell: Option<(bool, bool)>) -> Option<bool> {
+    fn commit(&mut self, price: Ratio, lead: Lead, cell: Option<(&watermark::Visit, bool, bool)>) -> Option<bool> {
         let (p,q) = price.parts();
         let unit = p+q;
         let early = lead != Lead::Selected;
         let [paid,f,u,r,cross,waived,_] = &mut self.totals;
         let mut tie = false;
-        if let Some((fresh,first)) = cell {
+        if let Some((visit,fresh,first)) = cell {
+            self.pending.delivered(visit)?;
             self.gap += if fresh { unit } else { p };
             match lead {
                 Lead::Fresh if !fresh || self.gap != unit => return None,
@@ -191,17 +210,7 @@ impl Searches<'_> {
         let key = self.side(reverse).next_cell(id);
         let first = self.side(reverse).unpaid(id);
         let Scheduler::Composite(table, clock) = &mut self.scheduler else { return None };
-        // At zero, the control classifies this cell unconditionally.
-        // Reuse that one decision to detect a fresh tie. This does not
-        // require an extra hash lookup, even at posting START.
-        let classified = if clock.opposite_ties && clock.gap == 0 {
-            Some(visit.classify(table, key.0, key.1, meter, space)?)
-        } else { None };
-        let lead = if classified == Some(true) {
-            Lead::Fresh
-        } else {
-            clock.before(price, visit, table, key)?
-        };
+        let (lead, classified) = clock.propose(price, visit, table, key, meter, space)?;
         meter.round(space);
         let mut changed = [None;2];
         if lead != Lead::Selected {
@@ -224,8 +233,7 @@ impl Searches<'_> {
             Some(initial) => initial,
             None => visit.classify(table, key.0, key.1, meter, space)?,
         };
-        clock.pending.delivered(visit)?;
-        let tie = clock.commit(price, lead, Some((fresh,first)))?;
+        let tie = clock.commit(price, lead, Some((visit,fresh,first)))?;
         changed[selected] = self.side_mut(reverse)
             .step(id, predicate, pair, reverse, meter, space)?;
         if tie {
