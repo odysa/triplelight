@@ -1,0 +1,133 @@
+{
+  "aggregates_sha256": {
+    "concordance": "5f20dae932a2271e4ed8f950aa286977bd2d1d03b2c9f38541f30c170e123a7a",
+    "predicate": "c94020977da6a04579cea0221e8d4486bf917bc49c7cc35d6fedc90c976023e1",
+    "request": "57771c80f5313241459f22eeee22333651579d3b423aff9aa9d2aa079876451a"
+  },
+  "profiles": {
+    "predicate": {
+      "meeting": {
+        "extra_predecessor": {
+          "changed": 4,
+          "checked": 9,
+          "total_event_opt_delta": 8
+        },
+        "prices": {
+          "cells": {
+            "fixed": 5,
+            "upper": 1739
+          },
+          "events": {
+            "fixed": 5,
+            "upper": 12729
+          },
+          "events+16*cells": {
+            "fixed": 5,
+            "upper": 42549
+          },
+          "events+4*cells": {
+            "fixed": 5,
+            "upper": 20613
+          },
+          "events+cells": {
+            "fixed": 5,
+            "upper": 14744
+          }
+        }
+      },
+      "paired": {
+        "extra_predecessor": {
+          "changed": 4,
+          "checked": 9,
+          "total_event_opt_delta": 8
+        },
+        "prices": {
+          "cells": {
+            "fixed": 5,
+            "upper": 1739
+          },
+          "events": {
+            "fixed": 5,
+            "upper": 12971
+          },
+          "events+16*cells": {
+            "fixed": 5,
+            "upper": 42570
+          },
+          "events+4*cells": {
+            "fixed": 5,
+            "upper": 20694
+          },
+          "events+cells": {
+            "fixed": 5,
+            "upper": 14915
+          }
+        }
+      }
+    },
+    "request": {
+      "meeting": {
+        "extra_predecessor": {
+          "changed": 4,
+          "checked": 6,
+          "total_event_opt_delta": 8
+        },
+        "prices": {
+          "cells": {
+            "fixed": 1,
+            "upper": 1767
+          },
+          "events": {
+            "fixed": 5,
+            "upper": 12729
+          },
+          "events+16*cells": {
+            "fixed": 4,
+            "upper": 42751
+          },
+          "events+4*cells": {
+            "fixed": 4,
+            "upper": 20654
+          },
+          "events+cells": {
+            "fixed": 5,
+            "upper": 14744
+          }
+        }
+      },
+      "paired": {
+        "extra_predecessor": {
+          "changed": 4,
+          "checked": 6,
+          "total_event_opt_delta": 8
+        },
+        "prices": {
+          "cells": {
+            "fixed": 1,
+            "upper": 1768
+          },
+          "events": {
+            "fixed": 5,
+            "upper": 12971
+          },
+          "events+16*cells": {
+            "fixed": 4,
+            "upper": 42772
+          },
+          "events+4*cells": {
+            "fixed": 4,
+            "upper": 20735
+          },
+          "events+cells": {
+            "fixed": 5,
+            "upper": 14915
+          }
+        }
+      }
+    }
+  },
+  "worker_sha256": {
+    "expanded": "13274bd3d95fe55c9c771ba90db0d103e2b191c782a649dcd250b0f1fd2d87f7",
+    "standard": "88ea24110a88c6b8d64467ba069f83c2026070b8810c0efe163d9bc4561717e4"
+  }
+}

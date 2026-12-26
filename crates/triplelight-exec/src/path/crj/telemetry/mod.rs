@@ -1,9 +1,14 @@
 //! Aggregate diagnostics never contain graph IDs. The separate, bounded
-//! replay stream is for private tiny fixtures only and is off by default.
+//! replay stream is private, untimed and off by default.
 use super::index::Space;
 use super::protocol::{Config, Counts, Mode, Opening, Pair, Proof};
 use crate::{model::TermId, path::Walk};
 use std::{fs::{File, OpenOptions}, io::{self, Write}, path::Path, time::Instant};
+
+#[cfg(feature = "crj-expanded-trace")]
+mod expanded;
+#[cfg(test)]
+mod tape_tests;
 
 fn append(path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
@@ -27,6 +32,8 @@ struct Event {
 
 #[derive(Default)]
 struct Tiny {
+    #[cfg(feature = "crj-expanded-trace")]
+    expanded: bool,
     events: Vec<Event>,
     decisions: Vec<(Pair, u64, Proof)>,
     // One entry for each finished strip. The positions are global
@@ -44,8 +51,20 @@ impl Tiny {
         space.release(self, bytes as u64);
     }
 
+    fn limits(&self) -> (u64, usize) {
+        #[cfg(feature = "crj-expanded-trace")]
+        if self.expanded { return (1_048_576, 524_288) }
+        (65_536, 4_096)
+    }
+
     fn write(&self, file: &Path, strategy: &str, plus: bool, inverse: bool, known: bool, cap: Option<&Cap>) -> io::Result<()> {
         let mut w = io::BufWriter::new(append(file)?);
+        self.encode(&mut w, strategy, plus, inverse, known, cap, |_| {})
+    }
+
+    // The expanded recorder must produce exactly the original private v1
+    // bytes, including the ordering of zero and paid decisions.
+    fn encode(&self, w: &mut impl Write, strategy: &str, plus: bool, inverse: bool, known: bool, cap: Option<&Cap>, poll: impl Fn(usize)) -> io::Result<()> {
         if let Some(c) = cap {
             write!(w, "{{\"v\":2,\"slots\":{},\"transposed\":{},\"strip_retire\":{},\"strips\":{:?},",
                 c.slots, c.transposed, c.retire, self.strips)?;
@@ -54,12 +73,14 @@ impl Tiny {
         }
         write!(w, "\"strategy\":\"{}\",\"plus\":{plus},\"inverse\":{inverse},\"predicate_known\":{known},\"pairs\":[", strategy)?;
         for (i, &((TermId(s), TermId(t)), _, _)) in self.decisions.iter().enumerate() {
+            poll(i);
             if i != 0 { w.write_all(b",")? }
             write!(w, "[{s},{t}]")?;
         }
         w.write_all(b"],\"zero\":[")?;
         let mut sep = "";
-        for &((TermId(s), TermId(t)), _, proof) in &self.decisions {
+        for (i, &((TermId(s), TermId(t)), _, proof)) in self.decisions.iter().enumerate() {
+            poll(i);
             if let Proof::Zero(value) = proof {
                 write!(w, "{sep}[{s},{t},{value}]")?;
                 sep = ",";
@@ -67,6 +88,7 @@ impl Tiny {
         }
         w.write_all(b"],\"events\":[")?;
         for (i, e) in self.events.iter().enumerate() {
+            poll(i);
             if i != 0 { w.write_all(b",")? }
             let (TermId(s), TermId(t)) = e.pair;
             let (side, root) = if e.reverse { ('r', t) } else { ('f', s) };
@@ -77,7 +99,8 @@ impl Tiny {
         w.write_all(b"],\"decisions\":[")?;
         sep = "";
         for zero in [true, false] {
-            for &((TermId(s), TermId(t)), round, proof) in &self.decisions {
+            for (i, &((TermId(s), TermId(t)), round, proof)) in self.decisions.iter().enumerate() {
+                poll(i);
                 if matches!(proof, Proof::Zero(_)) != zero { continue }
                 write!(w, "{sep}[{round},{s},{t},\"{}\",{}]", proof.name(), proof.yes())?;
                 sep = ",";
@@ -179,6 +202,8 @@ pub(super) struct Meter {
     total_ns: u128,
     probe_ns: u128,
     trace: Option<Tiny>,
+    #[cfg(feature = "crj-expanded-trace")]
+    trace_limit: Option<&'static str>,
     cap: Option<Cap>,
     factor_bytes: u64,
     input_bytes: u64,
@@ -190,7 +215,19 @@ pub(super) struct Meter {
 
 impl Meter {
     pub(super) fn new(cfg: &Config) -> Self {
-        Self { timed: cfg.log.is_some(), frames: super::frames::Trial::new(cfg.log.is_some()), trace: cfg.trace.as_ref().map(|_| Tiny::default()), ..Self::default() }
+        let trace = cfg.trace.as_ref().map(|_| Tiny {
+            #[cfg(feature = "crj-expanded-trace")]
+            expanded: expanded::enabled(cfg),
+            ..Tiny::default()
+        });
+        Self { timed: cfg.log.is_some(), frames: super::frames::Trial::new(cfg.log.is_some()), trace, ..Self::default() }
+    }
+
+    fn drop_trace(&mut self, _limit: Option<&'static str>, space: &mut Space<'_>) {
+        let Some(trace) = self.trace.take() else { return };
+        #[cfg(feature = "crj-expanded-trace")]
+        { self.trace_limit = _limit; }
+        trace.release(space);
     }
 
     #[cfg(test)]
@@ -412,15 +449,11 @@ impl Meter {
         result
     }
 
-    fn omit_trace(&mut self, space: &mut Space<'_>) {
-        if let Some(trace) = self.trace.take() { trace.release(space) }
-    }
-
     pub(super) fn return_event(&mut self, edge: bool, space: &mut Space<'_>) {
         self.events += 1;
         self.edges += u64::from(edge);
         // The v1 pair trace cannot express cross-root certificates.
-        self.omit_trace(space);
+        self.drop_trace(None, space);
     }
 
     pub(super) fn pruned(&mut self) { self.pruned_edges += 1 }
@@ -484,7 +517,7 @@ impl Meter {
 
     pub(super) fn sink_frame(&mut self, depth: usize, space: &mut Space<'_>) {
         // Tiny v1 cannot express decisions outside the input order.
-        self.omit_trace(space);
+        self.drop_trace(None, space);
         self.sink_frames += 1;
         self.sink_max_depth = self.sink_max_depth.max(depth as u64);
     }
@@ -537,7 +570,7 @@ impl Meter {
         self.assisted += u64::from(advance);
         // Tiny v1 infers the event root from the demand. Never log an
         // auxiliary advancement as a principal traversal.
-        if advance { self.omit_trace(space) }
+        if advance { self.drop_trace(None, space) }
     }
 
     pub(super) fn round(&mut self, space: &Space<'_>) {
@@ -552,9 +585,9 @@ impl Meter {
         self.events += 1;
         self.edges += u64::from(neighbor.is_some());
         self.frames.event(pair, self.rounds, reverse, k, neighbor, exhausted);
-        if self.events > 65536 { self.omit_trace(space) }
         if let Some(t) = &mut self.trace {
             let n = t.events.len();
+            if self.events > t.limits().0 { self.drop_trace(Some("event_limit"), space); return Some(()) }
             if n == t.events.capacity() { space.grow(&mut t.events, (2 * n).max(4))? }
             t.events.push(Event { round: self.rounds, pair, reverse, k, neighbor, exhausted });
         }
@@ -569,7 +602,7 @@ impl Meter {
         self.frames.verdict(proof);
         if let Some(t) = &mut self.trace {
             let n = t.decisions.len();
-            if n == 4096 { self.omit_trace(space); return Some(()) }
+            if n == t.limits().1 { self.drop_trace(Some("pair_limit"), space); return Some(()) }
             if n == t.decisions.capacity() { space.grow(&mut t.decisions, (2 * n).max(4))? }
             let round = if matches!(proof, Proof::Zero(_)) { 0 } else { self.rounds };
             t.decisions.push((pair, round, proof));
@@ -577,12 +610,16 @@ impl Meter {
         Some(())
     }
 
-    pub(super) fn report(&self, (cfg, mode): (&Config, Mode), walk: Option<&Walk>, rows: usize, cardinalities: Counts, reason: &str, peak: u64) {
+    pub(super) fn report(&self, (cfg, mode): (&Config, Mode), walk: Option<&Walk>, rows: usize, cardinalities: Counts, reason: &str, space: Option<&mut Space<'_>>) {
         let fallback = matches!(reason, "capacity" | "policy" | "staging" | "producer");
         let eligible = fallback || matches!(reason, "eligible" | "observe_capacity");
         let plus = walk.is_some_and(|w| !w.zero);
         let inverse = walk.is_some_and(|w| w.reverse);
         let known = walk.is_some_and(|w| w.predicate.is_some());
+        #[cfg(feature = "crj-expanded-trace")]
+        let (peak, status) = self.expanded_report(cfg, mode, [plus, inverse, known], cardinalities.pairs, reason, space);
+        #[cfg(not(feature = "crj-expanded-trace"))]
+        let (peak, status) = (space.map_or(0, |s| s.peak()), None::<&str>);
         if let Some(path) = &cfg.log {
             let Counts { mut sources, mut targets, pairs } = cardinalities;
             let mut product = String::new();
@@ -745,6 +782,13 @@ impl Meter {
                 }
             }
             self.frames.report(&mut product);
+            let omitted = if let Some(status) = status {
+                use std::fmt::Write;
+                write!(&mut product, r#","trace_profile":"expanded-v1","trace_status":"{status}""#).unwrap();
+                status != "complete"
+            } else {
+                cfg.trace.is_some() && self.trace.is_none()
+            };
             let [gap_hits, walk_hits] = self.return_reuses;
             let pruned_edges = self.pruned_edges;
             let line = format!(
@@ -753,13 +797,13 @@ impl Meter {
                  \"predicate_known\":{known},\"events\":{},\"seeks\":{},\"edges\":{},\"rounds\":{},\"scheduler_ns\":{},\
                  \"fallback\":{fallback},\"counts\":{},\"probe_ns\":{},\"peak_bytes\":{peak},\"pruned_edges\":{pruned_edges},\"gap_hits\":{gap_hits},\"walk_hits\":{walk_hits},\"trace_omitted\":{}{product}}}\n",
                 cfg.name(mode), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
-                self.counts, self.probe_ns, cfg.trace.is_some() && self.trace.is_none()
+                self.counts, self.probe_ns, omitted
             );
             if let Err(e) = append(path).and_then(|mut f| f.write_all(line.as_bytes())) {
                 eprintln!("TL_CRJ_LOG write failed: {e}");
             }
         }
-        if !fallback && let (Some(path), Some(trace)) = (&cfg.trace, &self.trace)
+        if status.is_none() && !fallback && let (Some(path), Some(trace)) = (&cfg.trace, &self.trace)
             && let Err(e) = trace.write(path, &cfg.name(mode), plus, inverse, known, self.cap.as_ref())
         {
             eprintln!("TL_CRJ_TRACE write failed: {e}");
@@ -872,7 +916,7 @@ mod trace_budget_tests {
 
     fn event(meter: &mut Meter, space: &mut Space<'_>) {
         meter.round(space);
-        meter.event(PAIR, false, meter.events + 1, Some(PAIR.1), false, space).unwrap();
+        meter.event(PAIR, false, meter.work().0 + 1, Some(PAIR.1), false, space).unwrap();
     }
 
     fn decision(meter: &mut Meter, space: &mut Space<'_>) {
@@ -888,24 +932,25 @@ mod trace_budget_tests {
         let budget = MemoryBudget::new(8 << 20);
         {
             let mut space = Space::new(Some(&budget), 0, None).unwrap();
-            let mut meter = Meter {
-                trace: Some(Tiny::default()),
-                ..Meter::default()
-            };
+            let files = tape_tests::Files::new();
+            let mut meter = Meter::new(&files.config(Mode::Forward));
             let other = 73;
             meter.reserve_factors(&mut space, other, Some(2)).unwrap();
             event(&mut meter, &mut space);
+            let event_bytes = budget.used();
+            assert!(event_bytes > other);
             decision(&mut meter, &mut space);
+            let both = budget.used();
+            assert!(both > event_bytes);
             meter.close_strip(1, Some((1, 0)), &mut space).unwrap();
+            assert!(budget.used() > both);
             prepare(&mut meter, &mut space);
-            assert!(meter.trace.is_some());
             let peak = space.peak();
             let charged = budget.used() - other;
             assert!(charged > 0);
             let hold = budget.try_charge(budget.available()).unwrap();
             assert!(space.input(1).is_none());
             omit(&mut meter, &mut space);
-            assert!(meter.trace.is_none());
             assert_eq!(budget.available(), charged);
             assert_eq!(space.peak(), peak);
             omit(&mut meter, &mut space);

@@ -12,6 +12,7 @@ default-run = "wdbench-ids"
 owned = []
 burst = []
 runtime-probe = []
+crj-expanded-trace = ["triplelight/crj-expanded-trace"]
 spill-probe = []
 component = []
 chain = []

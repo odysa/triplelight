@@ -17,7 +17,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let Some(cfg) = config() else { return false };
         let n = rows.len();
         let walk = Walk::from_path(p, false);
-        let report = |reason, counts| Meter::default().report((cfg, cfg.mode), walk.as_ref(), n, counts, reason, 0);
+        let report = |reason, counts| Meter::default().report((cfg, cfg.mode), walk.as_ref(), n, counts, reason, None);
         let diagonal = if rectangle::strip_slots().is_none()
             && matches!((s, o), (Endpoint::Column(a), Endpoint::Column(b)) if a == b) {
             match cfg.mode {
@@ -48,7 +48,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             meter.end(started);
             let ok = result.is_some();
             let why = if ok { "eligible" } else { "capacity" };
-            meter.report((cfg, cfg.mode), Some(w), n, result.unwrap_or_default(), why, space.peak());
+            meter.report((cfg, cfg.mode), Some(w), n, result.unwrap_or_default(), why, Some(&mut space));
             return ok
         }
         if matches!(cfg.mode, Mode::Observe | Mode::ObserveOrder) {
@@ -56,7 +56,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let order = (cfg.mode == Mode::ObserveOrder).then_some(&mut meter);
             let counts = count(rows, slots, input, self.budget, order, || self.check());
             let reason = if counts.is_some() { "eligible" } else { "observe_capacity" };
-            meter.report((cfg, cfg.mode), walk.as_ref(), n, counts.unwrap_or_default(), reason, 0);
+            meter.report((cfg, cfg.mode), walk.as_ref(), n, counts.unwrap_or_default(), reason, None);
             return false
         }
         // A declined strip plan must not retry with unlimited root retention.

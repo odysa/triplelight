@@ -74,6 +74,7 @@ workspace = true
 
 [features]
 default = ["rdfs", "shacl", "shell-editing"]
+crj-expanded-trace = ["triplelight-exec/crj-expanded-trace"]
 shell-editing = ["dep:rustyline"]
 # Query-time RDFS inference.
 rdfs = ["dep:triplelight-rdfs", "triplelight-exec/rdfs"]

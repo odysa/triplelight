@@ -26,7 +26,7 @@ pub(super) fn adaptive() -> bool {
 }
 
 pub(super) fn skipped(rows: usize, reason: &str) {
-    if let Some(cfg) = config() { Meter::default().report((cfg, cfg.mode), None, rows, Counts::default(), reason, 0) }
+    if let Some(cfg) = config() { Meter::default().report((cfg, cfg.mode), None, rows, Counts::default(), reason, None) }
 }
 
 struct Verdict {
@@ -293,7 +293,7 @@ impl<'g> Crj<'g> {
         self.space.check();
         self.meter.rescanned(started, replay, stats, keep);
         let reason = if result.is_some() { "eligible" } else { "producer" };
-        self.meter.report((self.cfg,self.mode), Some(&self.walk), rows, counts, reason, self.space.peak());
+        self.meter.report((self.cfg,self.mode), Some(&self.walk), rows, counts, reason, Some(&mut self.space));
         result.map(|_| rows)
     }
 
@@ -448,7 +448,7 @@ impl<'g> Crj<'g> {
         let pairs = if self.meter.implicit_product() { self.calls } else { self.verdicts.len() };
         let counts = self.meter.strip_counts().unwrap_or(Counts { sources, targets, pairs });
         let reason = self.failure.unwrap_or("eligible");
-        self.meter.report((self.cfg, self.mode), Some(&self.walk), rows, counts, reason, self.space.peak());
+        self.meter.report((self.cfg, self.mode), Some(&self.walk), rows, counts, reason, Some(&mut self.space));
     }
 }
 
