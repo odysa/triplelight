@@ -451,8 +451,67 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         }
     }
 
-    /// Only the leaf object may differ within the run, so updating
-    /// its slot permutes whole rows and preserves every witness.
+    /// Only the leaf object may differ between equal-width blocks of
+    /// witnesses. Updating its slot then permutes complete blocks.
+    fn restore_leaf_blocks<T>(
+        &self,
+        run: &mut [T],
+        stride: usize,
+        width: usize,
+        live_rows: usize,
+        slot: impl Fn(&mut [T]) -> &mut TermId,
+        first_literal: &mut Option<TermId>,
+        poll: &mut impl FnMut(),
+    ) -> Option<()> {
+        let block = width * stride;
+        if run.len() <= block
+            || !run.chunks_exact_mut(block).any(|r| {
+                poll();
+                value_id::valid(*slot(&mut r[..stride]))
+            })
+        {
+            return Some(());
+        }
+        let mixed = run.chunks_exact_mut(block).any(|r| {
+            poll();
+            id_tag::of(*slot(&mut r[..stride])) == id_tag::LITERAL
+        });
+        let ids = run.chunks_exact_mut(block).map(|chunk| {
+            let id = *slot(&mut chunk[..stride]);
+            (id, id)
+        });
+        let (keys, _held) = self.sorted_fold_keys(live_rows, ids, mixed, first_literal, poll)?;
+        for (witnesses, (_, _, _, id)) in run.chunks_exact_mut(block).zip(keys) {
+            for chunk in witnesses.chunks_exact_mut(stride) {
+                poll();
+                *slot(chunk) = id;
+            }
+        }
+        Some(())
+    }
+
+    /// A two-arm OPTIONAL constructs the witness blocks itself. The
+    /// expansion budget already holds every live row, so charge keys
+    /// only. Cache the literal boundary across centers in this operator.
+    pub(crate) fn optional_arm_order(&self) -> impl FnMut(usize, &mut [Row], usize) + '_ {
+        let target = self.fold.get().and_then(|d| d.slot);
+        let mut first_literal = None;
+        let mut poll = self.fold_poll();
+        move |object, rows, width| {
+            if target == Some(object) && width != 0 && rows.len().is_multiple_of(width) {
+                let _ = self.restore_leaf_blocks(
+                    rows,
+                    1,
+                    width,
+                    0,
+                    |r| &mut r[0][object],
+                    &mut first_literal,
+                    &mut poll,
+                );
+            }
+        }
+    }
+
     pub(super) fn restore_fold_order<T>(
         &self,
         plan: Option<FoldOrder>,
@@ -505,35 +564,20 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 (end, 1)
             };
             let run = &mut rows[start * stride..end * stride];
-            let count = (end - start) / width;
-            let block = width * stride;
             start = end;
-            if count == 1
-                || !run.chunks_exact_mut(block).any(|r| {
-                    poll();
-                    value_id::valid(row(&mut r[..stride])[order.object])
-                })
+            if self
+                .restore_leaf_blocks(
+                    run,
+                    stride,
+                    width,
+                    n,
+                    |chunk| &mut row(chunk)[order.object],
+                    &mut first_literal,
+                    &mut poll,
+                )
+                .is_none()
             {
-                continue;
-            }
-            let mixed = run.chunks_exact_mut(block).any(|r| {
-                poll();
-                id_tag::of(row(&mut r[..stride])[order.object]) == id_tag::LITERAL
-            });
-            let ids = run.chunks_exact_mut(block).map(|chunk| {
-                let id = row(&mut chunk[..stride])[order.object];
-                (id, id)
-            });
-            let Some((keys, _held)) =
-                self.sorted_fold_keys(n, ids, mixed, &mut first_literal, &mut poll)
-            else {
                 return;
-            };
-            for (witnesses, (_, _, _, id)) in run.chunks_exact_mut(block).zip(keys) {
-                for chunk in witnesses.chunks_exact_mut(stride) {
-                    poll();
-                    row(chunk)[order.object] = id;
-                }
             }
         }
     }
