@@ -157,10 +157,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
             only_counts &= matches!(name, AggregateFunction::Count);
             if !matches!(name, AggregateFunction::Sum | AggregateFunction::Avg) {
-                single_operand &= matches!(
-                    name,
-                    AggregateFunction::Count | AggregateFunction::Min | AggregateFunction::Max
-                );
+                // MIN and MAX can tie on their sort key while returning
+                // distinct language tags. Do not change just one argument
+                // of an expression that can observe both leaf orders.
+                single_operand &= match name {
+                    AggregateFunction::Count => true,
+                    AggregateFunction::Min | AggregateFunction::Max => mixed::unary(expr),
+                    _ => false,
+                };
                 direct = false;
                 continue;
             }

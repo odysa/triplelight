@@ -72,7 +72,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let GraphPattern::Join { left, right } = inner.as_ref() else {
             return false;
         };
-        let GraphPattern::Values { variables, .. } = left.as_ref() else {
+        let GraphPattern::Values {
+            variables,
+            bindings,
+        } = left.as_ref()
+        else {
             return false;
         };
         let GraphPattern::Bgp { patterns } = right.as_ref() else {
@@ -81,7 +85,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let [seed] = variables.as_slice() else {
             return false;
         };
-        if self.data.get().is_some()
+        // Keep the existing Single and Identical proofs unchanged.
+        let mut poll = self.fold_poll();
+        if !bindings.iter().skip(1).any(|b| {
+            poll();
+            b != &bindings[0]
+        }) || self.data.get().is_some()
             || !local(expr)
             || !stable_filter(expr)
             || !self.mixed_source(inner)
