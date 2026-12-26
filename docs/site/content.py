@@ -236,6 +236,12 @@ DOCS = {
             ("coverage", "Coverage by interface", """<p>Chart marks a system in one of the plots above. Timed means another study reports workload times. Checked includes passes and failures. A dash means this inventory has no result for that interface.</p>
                 <a href="assets/comparison-coverage.svg"><img class="comparison" src="assets/comparison-coverage.svg" alt="Coverage by interface. TripleLight and Oxigraph have timing charts in both modes. Jena, DuckDB and RDF4J also have results in both modes across separate studies."></a>
                 <p><a href="https://github.com/odysa/triplelight/blob/main/docs/competitors.md#coverage-by-interface">Read the table, study limits and linked evidence</a></p>"""),
+            ("earlier-embedded", "Earlier embedded studies", """<p>Compare engines within one group and column. The first seven groups show seconds per pass. The graph mapping, inference and validation studies show milliseconds. Jena reused indexes in SHACL validation and TripleLight rebuilt them.</p>
+                <a href="assets/history-embedded.svg"><img class="comparison" src="assets/history-embedded.svg" alt="Python, Node.js and Java timings, LadybugDB graph mappings and Jena comparisons. TripleLight led on inferred query totals. Jena led on validation."></a>
+                <p><a href="https://github.com/odysa/triplelight/blob/main/docs/competitors.md#earlier-embedded-sessions">See the embedded workloads, limits and failures</a></p>"""),
+            ("earlier-http", "Earlier HTTP studies", """<p>Each workload and scale has its own comparison. Virtuoso won the BSBM Explore total at 100M and truncated two large LUBM answers. The analytical runs accepted rounding and some QLever results required datatype relaxation.</p>
+                <a href="assets/history-http.svg"><img class="comparison" src="assets/history-http.svg" alt="Historical query suites on macOS and Linux, plus aggregate and business intelligence pass totals with separate answer criteria."></a>
+                <p><a href="https://github.com/odysa/triplelight/blob/main/docs/competitors.md#earlier-http-sessions">See the HTTP workloads, checks and cache settings</a></p>"""),
             ("results", "Results and methodology", f"""<ul class="reference-list">
                 <li>{source("bench/results/wd-linux-expanded-01/review/results.md", "WDBench on a billion triples")}</li>
                 <li>{source("docs/benchmark-overview.md", "Published benchmark tables")}</li>

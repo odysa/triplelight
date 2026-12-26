@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1068 1112" width="1068" height="1112" role="img" aria-labelledby="title description">
 <title id="title">Coverage by interface</title>
-<desc id="description">Each cell summarizes the available studies. A dash means no result for this interface. See the accompanying table for all systems, evidence and limitations. Chart means a timing appears in the plots. Timed means a separate study reports times. Checks can pass or fail. Stopped marks a blocked run. Excluded marks a license decision. Workloads and answer checks vary by study.</desc>
+<desc id="description">Each cell summarizes the available studies. A dash means no result for this interface. See the accompanying table for all systems, evidence and limitations. Chart marks the three primary plots. Timed marks earlier studies. Checked includes passing and failing tests. Stopped marks a blocked run. Excluded marks a license decision. Workloads and answer checks vary by study.</desc>
 <g font-family="Arial, Helvetica, sans-serif">
 <rect width="1068" height="1112" rx="15" fill="#FAFCFD"/>
 <text x="28" y="44" font-size="30" fill="#102D40" font-weight="700" text-anchor="start">Coverage by interface</text>
@@ -39,7 +39,7 @@
 <text x="551" y="294" font-size="18" fill="#275D94" font-weight="600" text-anchor="middle">Timed</text>
 <path d="M28 308H1040" stroke="#CFDBE1"/>
 <text x="28" y="334" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Apache Jena</text>
-<text x="637" y="334" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">TDB2 in Java and Fuseki over HTTP</text>
+<text x="637" y="334" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">TDB2, RDFS, SHACL and Fuseki</text>
 <rect x="336" y="313" width="128" height="30" rx="6" fill="#E1EDFA"/>
 <text x="400" y="334" font-size="18" fill="#275D94" font-weight="600" text-anchor="middle">Timed</text>
 <rect x="487" y="313" width="128" height="30" rx="6" fill="#D6F1EC"/>
@@ -125,7 +125,7 @@
 <text x="551" y="854" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
 <path d="M28 868H1040" stroke="#CFDBE1"/>
 <text x="28" y="894" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">DuckDB RDF, SQLite adapter</text>
-<text x="637" y="894" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Incomplete fixture checks</text>
+<text x="637" y="894" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Failed fixture checks</text>
 <rect x="336" y="873" width="128" height="30" rx="6" fill="#EDF1F5"/>
 <text x="400" y="894" font-size="18" fill="#405667" font-weight="600" text-anchor="middle">Checked</text>
 <text x="551" y="894" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
@@ -148,7 +148,7 @@
 <text x="400" y="1014" font-size="18" fill="#654B68" font-weight="600" text-anchor="middle">Excluded</text>
 <text x="551" y="1014" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
 <path d="M28 1028H1040" stroke="#CFDBE1"/>
-<text x="28" y="1058" font-size="18" fill="#405667" font-weight="400" text-anchor="start">Chart means a timing appears in the plots. Timed means a separate study reports times. Checks can pass or fail.</text>
+<text x="28" y="1058" font-size="18" fill="#405667" font-weight="400" text-anchor="start">Chart marks the three primary plots. Timed marks earlier studies. Checked includes passing and failing tests.</text>
 <text x="28" y="1086" font-size="18" fill="#405667" font-weight="400" text-anchor="start">Stopped marks a blocked run. Excluded marks a license decision. Workloads and answer checks vary by study.</text>
 </g>
 </svg>

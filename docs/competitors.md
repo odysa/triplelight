@@ -139,7 +139,7 @@ workloads. Some rows group related bindings or small fixture tests.
 | Oxigraph | Chart | Chart | Rust results and HTTP responses |
 | PyOxigraph | Chart | — | Python iteration and JSON |
 | DuckDB SQL | Chart | Timed | Translated SQL and an HTTP wrapper |
-| Apache Jena | Timed | Chart | TDB2 in Java and Fuseki over HTTP |
+| Apache Jena | Timed | Chart | TDB2, RDFS, SHACL and Fuseki |
 | QLever | — | Chart | No paired BSBM Explore ratio |
 | Virtuoso | — | Chart | Path and count differences retained |
 | Eclipse RDF4J | Timed | Timed | Java stores and an HTTP wrapper |
@@ -153,16 +153,18 @@ workloads. Some rows group related bindings or small fixture tests.
 | Grafeo, goRDFlib, dotNetRDF | Checked | — | Small fixtures |
 | Oxiland, Redland, Oxrdflib | Checked | — | Too few groups on fixtures |
 | RDFLib and storage adapters | Checked | — | Term preservation and filter checks |
-| DuckDB RDF, SQLite adapter | Checked | — | Incomplete fixture checks |
+| DuckDB RDF, SQLite adapter | Checked | — | Failed fixture checks |
 | Oxilite | Stopped | — | Import reached the memory limit |
 | Mulgara | Stopped | — | Startup failed before queries |
 | GraphDB, RDFox | Excluded | — | License review only |
 
 ## Earlier comparisons and untimed checks
 
-These studies used different graphs, session boundaries or answer rules. Their timings stay outside the three charts above.
+These studies used different graphs, session boundaries or answer rules. The next two figures preserve their original groups. Compare engines within one column of a single group. Labels after a workload name give query or request counts. Shorter lines mean less time. Each tick marks a factor of ten.
 
 ### Earlier embedded sessions
+
+![Two pass totals for embedded Python, Node.js and Java workloads, followed by LadybugDB mappings and Jena inference and validation times. Incomplete runs have no bars.](site/assets/history-embedded.svg)
 
 The [aggregate tests](benchmark-overview.md) accepted both `xsd:int` and `xsd:integer`
 counts. For BSBM Business Intelligence (BI), the checker allowed numeric rounding
@@ -181,7 +183,31 @@ and datatype differences across 15 warmups and 45 measured requests per pass.
 
 Disk and RAM were scored separately. DuckDB used workload-specific SQL.
 The quadstore retry doubled the WatDiv limit to 1,800 seconds. Oxigraph JS relied
-on reference column names. Neither timed Java session included TripleLight. HDT ran alone.
+on reference column names. Neither Java aggregate session included TripleLight. HDT ran alone.
+
+In a separate [in-memory study of RDFS and SHACL](rdfs-shacl-laptop-v1/README.md), the
+14 inferred LUBM-10 queries took 131.94 ms in TripleLight and 234.06 ms in Jena by
+sum of warm medians. Jena finished conforming validation in 94.39 ms versus
+2,870.98 ms for TripleLight. Jena reused indexes across calls. TripleLight rebuilt
+them each time. Both systems produced the same 106,409 violations on the failing input.
+
+### Earlier HTTP sessions
+
+![HTTP workload times on macOS and Linux followed by aggregate and BI totals. QLever needs relaxed checks and the Virtuoso LUBM-1000 response was truncated.](site/assets/history-http.svg)
+
+Rounds 5 and 8 used 10–15 million triples per graph. The two LUBM-1000 columns from
+round 11 show all queries and the subset without Q6 and Q14. Virtuoso truncated
+both responses, so the chart omits its full total. On BSBM Explore at 100M triples
+in [round 12](report/evaluation.md#results-at-100140m-triples), Virtuoso led
+by summed medians (223 ms versus 260 ms for TripleLight). TripleLight led on 12
+of 20 queries. The historical checker accepted QLever’s BSBM answers after mapping
+two integer types. Each BI scale used its own session and 15 warmup requests before
+45 measured requests per pass. QLever passed the primary BI check on 9/60 at 10M
+and 25/60 at 100M. Only the value comparison passed all 60 for QLever at each scale.
+
+The [cache study](perf-vldb-wave22.md#same-mode-comparisons) compares QLever
+with clearing, a 1 MB budget and replay alongside Virtuoso, Fuseki with statistics
+and Oxigraph on LUBM and WatDiv. It lists Oxigraph’s owned Rust results separately.
 
 ### Other timed studies
 
@@ -218,6 +244,9 @@ stores each outcome and duration. The [HTTP report](../bench/results/system-peer
 supplies eligibility, and the [independent audit](../bench/results/system-peers-01/semantics.json)
 supplies the eight common cases and their service times. The paired chart reads all 17 [block summaries](../bench/results/vldb-wave50/).
 The coverage diagram reads the [interface table](#coverage-by-interface) above.
+The [historical charts](../bench/vldb/system/peer_history.py) read published tables in the
+[overview](benchmark-overview.md), [methodology](benchmarks.md), [evaluation](report/evaluation.md)
+and [Jena study](rdfs-shacl-laptop-v1/README.md). They retain the precision of those tables.
 These checks reproduce the arithmetic.
 The embedded public records omit raw bodies. HTTP has a separate replay from saved responses.
 
@@ -225,7 +254,8 @@ Run from the repository root with Python 3.12 or later.
 
 ```sh
 python3 -IB bench/vldb/system/peer_charts.py
-python3 -B -m unittest discover -s bench/vldb/system -p test_peers_charts.py
+python3 -IB bench/vldb/system/peer_history.py
+python3 -B -m unittest discover -s bench/vldb/system -p 'test_peers*.py'
 ```
 
 Pass `--write` to regenerate the SVG files in `docs/site/assets/`. To verify the inputs,
