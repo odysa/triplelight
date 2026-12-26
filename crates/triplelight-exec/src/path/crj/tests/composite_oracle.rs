@@ -20,6 +20,13 @@ fn capture_composite_oracle() {
     let output = std::path::PathBuf::from(
         std::env::var_os("TL_COMPOSITE_OUT").expect("set a new output directory"),
     );
+    let arm = std::env::var_os("TL_COMPOSITE_SCHEDULE");
+    let schedule: fn(bool, Ratio) -> Race = match arm.as_deref().map(|s| s.to_str().expect("non-UTF8 schedule")) {
+        None | Some("composite") => |meeting, price| Race::Composite { meeting, price },
+        Some("rebate") => |meeting, price| Race::Rebate { meeting, price },
+        Some("opposite") => |meeting, price| Race::OppositeTie { meeting, price },
+        Some(name) => panic!("unregistered schedule {name}"),
+    };
     std::fs::create_dir(&output).unwrap();
     let mut answers = std::fs::OpenOptions::new()
         .create_new(true)
@@ -31,7 +38,7 @@ fn capture_composite_oracle() {
             for meeting in [false, true] {
                 for reverse in [false, true] {
                     for inverse in [false, true] {
-                        let schedule = Race::Composite { meeting, price };
+                        let schedule = schedule(meeting, price);
                         let mut cfg = options(Mode::Rolling { reverse, schedule });
                         cfg.trace = Some(output.join("trace.jsonl"));
                         cfg.log = Some(output.join("meters.jsonl"));
