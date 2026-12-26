@@ -769,6 +769,16 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         sum[0][0],
         Some(triplelight::rdf::Literal::from(i64::MAX).into())
     );
+    // The checked sum can also be fed exclusively by the right-hand
+    // probe. Each of its two left bindings must keep its own matches.
+    let probes = check(
+        "SELECT ?c (SUM(?v) AS ?sum) (AVG(?v) AS ?avg) WHERE {
+        ?k <urn:copy> ?c OPTIONAL { ?k <urn:i> ?v } } GROUP BY ?c ORDER BY ?c",
+    );
+    assert_eq!(probes.len(), 2);
+    for probe in probes {
+        assert_eq!(probe[1..], sum[0]);
+    }
     assert_eq!(
         check(
             "SELECT (SUM(DISTINCT ?v) AS ?sum) (AVG(DISTINCT ?v) AS ?avg) WHERE {
