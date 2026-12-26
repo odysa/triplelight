@@ -769,6 +769,19 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         sum[0][0],
         Some(triplelight::rdf::Literal::from(i64::MAX).into())
     );
+    for body in [
+        "?k <urn:i> ?v MINUS { ?k <urn:missing> ?c }",
+        "{ SELECT * WHERE { ?k <urn:i> ?v } }",
+        "?k <urn:i> ?v VALUES ?z { 1 }",
+        "{ ?k <urn:i> ?v } UNION { ?k <urn:missing> ?v }",
+    ] {
+        assert_eq!(
+            check(&format!(
+                "SELECT (SUM(?v) AS ?s) (AVG(?v) AS ?a) WHERE {{ {body} }}"
+            )),
+            sum
+        );
+    }
     // The checked sum can also be fed exclusively by the right-hand
     // probe. Each of its two left bindings must keep its own matches.
     let probes = check(
@@ -812,6 +825,24 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         joined[0][1],
         Some(triplelight::rdf::Literal::from(6_i64).into())
     );
+    // VALUES expands each object twice. UNION instead concatenates two
+    // complete runs. Globally sorting those runs would change 5 into 10.
+    assert_eq!(
+        check(
+            "SELECT (SUM(?v) AS ?s) (COUNT(?v) AS ?n) WHERE {
+        ?k <urn:d> ?v VALUES ?z { 1 1 } }"
+        ),
+        joined
+    );
+    let arms = check(
+        "SELECT (SUM(?v + 0) AS ?s) (COUNT(?v) AS ?n) WHERE {
+        { ?k <urn:d> ?v } UNION { ?k <urn:d> ?v } }",
+    );
+    assert_eq!(arms[0][1], joined[0][1]);
+    assert_eq!(
+        arms[0][0].as_ref().unwrap().to_string(),
+        format!(r#""5"^^<{XSD}double>"#)
+    );
     let correlated = check(
         "SELECT (SUM(?v) AS ?sum) (SUM(IF(BOUND(?a), IF(?a = <urn:a>, ?v, -?v), 0)) AS ?hits)
         WHERE { ?k <urn:i> ?v OPTIONAL { ?a <urn:ref> ?v } }",
@@ -828,6 +859,13 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         OPTIONAL { ?k <urn:missing> ?c } }",
     );
     assert_eq!(ordered[0][0], None);
+    assert_eq!(
+        check(
+            "SELECT (SUM(?v) AS ?sum) WHERE {
+        { SELECT ?v WHERE { ?k <urn:i> ?v } ORDER BY DESC(?v) } }"
+        ),
+        ordered
+    );
     #[cfg(feature = "rdf-12")]
     assert_eq!(
         check(
