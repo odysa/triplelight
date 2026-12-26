@@ -628,7 +628,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         // Preserve physical encounter order when a surrounding slice or a
         // noncommutative aggregate can observe it.
-        if !keys.is_empty() && !self.range_reorderable.contains(&(base.as_ptr() as usize)) {
+        if !keys.is_empty() && !self.ranges.allows(base) {
             return None;
         }
         let key = keys.first().map(|v| self.var(v));

@@ -285,6 +285,6 @@ fn empty_interval_does_not_discard_cross_type_promotions() {
     assert_eq!(got, [Some(lit("1.5", xsd::DECIMAL))]);
     assert_eq!(
         *data.starts.lock().unwrap(),
-        [TermId(id_tag::INLINE_DEC << 60)]
+        [encoded(&lit("1.000001", xsd::DECIMAL))]
     );
 }

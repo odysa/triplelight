@@ -4,7 +4,7 @@
 //! orders, over the overlay's dictionary (base terms plus delta terms), so a term has one ID in every graph. The
 //! default graph is the overlay itself. Updates to any graph are batched the same way: a map of changed rows, merged
 //! into the sorted changes once per order.
-use super::{DictRef, Delta, Overlay, DELTA_TAG, key, merged_count, merged_scan, merged_seek, range, slot};
+use super::{DictRef, Delta, Overlay, key, merged_count, merged_scan, merged_seek, range, slot};
 use crate::model::{Change, DatasetChange, GraphScope, GraphTarget, Perm, TermId, TripleBatch};
 use crate::storage::{Dictionary, Snapshot, StorageError};
 use triplelight_rdf::{NamedNode, Term, TermRef, Triple};
@@ -67,7 +67,7 @@ pub struct NamedGraph {
 }
 
 impl NamedGraph {
-    fn dict(&self) -> DictRef<'_> { DictRef { base: &*self.base, delta: &self.delta } }
+    fn dict(&self) -> DictRef<'_> { self.delta.dictionary.over(&*self.base) }
     /// Exactly the base's rows for this graph (nothing changed since the base was written).
     fn pristine(&self) -> bool { self.stored.is_some() && self.rows.is_empty() }
     fn spo_rows(&self) -> std::io::Result<Vec<[TermId; 3]>> { all_rows(self, Perm::Spo) }
@@ -329,7 +329,7 @@ struct Work<'a> {
 
 impl Work<'_> {
     fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> {
-        Ok(self.base.lookup(term)?.or_else(|| self.d.terms.get(term).copied()))
+        self.d.dictionary.over(&**self.base).lookup(term)
     }
     fn intern(&mut self, term: Term) -> Result<TermId, StorageError> {
         if let Some(id) = self.lookup(&term)? { return Ok(id) }
@@ -346,17 +346,7 @@ impl Work<'_> {
             Term::Literal(l) if l.direction().is_some() => self.d.rdf12 = true,
             _ => {}
         }
-        // The base lookup above has priority, even on an old store whose
-        // canonical values were assigned ordinary dictionary IDs.
-        if self.values && let Some(id) = triplelight_core::value_id::try_encode_canonical(&term) {
-            self.d.inline_values = true;
-            self.d.terms.insert(term, id);
-            return Ok(id);
-        }
-        let id = TermId((DELTA_TAG << 60) | self.d.rev.len() as u64);
-        self.d.terms.insert(term.clone(), id);
-        self.d.rev.push(term);
-        Ok(id)
+        Ok(self.d.dictionary.insert_new(term, self.values))
     }
     fn ids(&mut self, t: &Triple, insert: bool) -> Result<Option<[TermId; 3]>, StorageError> {
         let terms: [Term; 3] = [t.subject.clone().into(), t.predicate.clone().into(), t.object.clone()];
@@ -478,7 +468,7 @@ impl Overlay {
     /// contains it changes nothing, which recovery after compaction relies on.
     pub(super) fn apply_dataset(&self, changes: &[DatasetChange], record: bool) -> std::io::Result<(Overlay, usize, Vec<DatasetChange>)> {
         let mut w = Work {
-            values: self.inline_values() || crate::value_mode::enabled(),
+            values: self.inline_values() || crate::base_format::values::enabled(),
             base: &self.base,
             d: (*self.delta).clone(),
             old: &self.named.graphs,

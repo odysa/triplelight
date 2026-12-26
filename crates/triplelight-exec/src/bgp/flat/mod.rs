@@ -51,7 +51,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             }))
             .collect();
         let predicates: Vec<TermId> = star.columns.iter().map(|(p, _)| *p).collect();
-        let table_ranges = table_ranges.unwrap_or_else(|| self.table_intervals(&star.columns, filters));
+        let table_ranges = table_ranges.unwrap_or_else(|| self.ranges.table_intervals(&self.vars, self.data.get().is_none(), &star.columns, filters));
         let mut numeric_memo: crate::id_hash::IdMap<Option<expr::Num>> = crate::id_hash::IdMap::default();
         let mut out = Vec::new();
         let mut flat = Vec::new();
@@ -215,7 +215,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         }
         let w = self.vars.len();
         let unbound_start = rows.len() == 1 && rows[0].iter().all(|&x| x == UNBOUND);
-        let ranges = self.object_ranges(patterns, &pats, filters, &rows[0]);
+        let ranges = self.ranges.object_ranges(&self.vars, self.data.get().is_none(), patterns, &pats, filters, &rows[0]);
         let flat: Vec<TermId> = rows.concat();
         // Numeric literals often flow through multiple range predicates in the same BGP. Keep decoded
         // values for the whole BGP instead of resolving and parsing them again for every predicate.
@@ -251,7 +251,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         if !self.force_wide_tables && (star.pattern_indices.len() != pats.len()
                             || star.pattern_indices.len() != 2
                             || !star.columns.iter().all(|(_, object)| matches!(object, Slot::Var(_)))
-                            || !self.range_reorderable.contains(&(patterns.as_ptr() as usize))) {
+                            || !self.ranges.allows(patterns)) {
                             return None;
                         }
                         let tables = catalog.tables_with(&star.predicates);
@@ -274,7 +274,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                             if subjects == 0 || (index_start_rows as f64) < 0.04 * subjects as f64 {
                                 return None;
                             }
-                            let bounds = self.table_intervals(&star.columns, filters);
+                            let bounds = self.ranges.table_intervals(&self.vars, self.data.get().is_none(), &star.columns, filters);
                             if !bounds.iter().any(Option::is_some) { return None }
                             if !table_plan::select_auto(catalog, &star, &tables, index_start_rows, &bounds) {
                                 return None;
@@ -358,7 +358,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 let distinct = projection.filter(|_| self.budget.is_none())
                     .and_then(|p| p.witnesses(&pats, w, |name| self.vars.get(name).copied()));
                 let mut applied = vec![false; filters.len()];
-                let mut filter = |rows: &mut Vec<TermId>, bound: &HashSet<usize>, proof: Option<&range::InlineRange>| {
+                let mut filter = |rows: &mut Vec<TermId>, bound: &HashSet<usize>, proof: Option<&[crate::expr::Coverage]>| {
                     self.apply_filters(
                         rows,
                         w,
@@ -366,7 +366,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         bound,
                         &mut applied,
                         &mut numeric_filter_memo,
-                        proof.map_or(&[], range::InlineRange::coverage),
+                        proof.unwrap_or_default(),
                     );
                 };
                 let mut post = super::Consumer { filter: (!filters.is_empty()).then_some(&mut filter), distinct };

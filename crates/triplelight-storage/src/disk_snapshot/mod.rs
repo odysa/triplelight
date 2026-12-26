@@ -212,7 +212,7 @@ enum DictionaryBackend {
     Unified(super::lazy_dictionary::LazyIndex),
 }
 pub struct DiskSnapshot {
-    values: Option<crate::value_directory::ValueDirectory>,
+    values: Option<crate::base_format::directory::ValueDirectory>,
     /// The base directory: derived-order regrouping spills large groups into scratch here (on the store's device,
     /// not a tmpfs `/tmp` whose pages a cgroup charges as memory).
     dir: std::path::PathBuf,
@@ -246,7 +246,7 @@ impl DiskSnapshot {
     /// Writes a new snapshot; the manifest is written last and old paths are never replaced.
     pub fn create(dir: impl AsRef<Path>, source: &MemorySnapshot) -> io::Result<()> {
         let dir = dir.as_ref();
-        if source.inline_values() || crate::value_mode::enabled() {
+        if source.inline_values() || crate::base_format::values::enabled() {
             return super::external_build::from_snapshot_keeping(dir, source, ALL_ORDERS);
         }
         fs::create_dir(dir)?;
@@ -416,7 +416,7 @@ impl DiskSnapshot {
         };
         let values = if version == 8 {
             let identity = identities.next().ok_or_else(|| bad("missing value directory identity"))?;
-            Some(crate::value_directory::ValueDirectory::open(dir, identity, shares, named_graphs || rdf12)?)
+            Some(crate::base_format::directory::ValueDirectory::open(dir, identity, shares, named_graphs || rdf12)?)
         } else { None };
         Ok(Self {
             values,

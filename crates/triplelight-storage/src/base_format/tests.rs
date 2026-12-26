@@ -1,7 +1,7 @@
 //! Cross-layer invariants for opt-in value IDs. All switches here are thread local.
 use crate::model::{Change, DatasetChange, GraphTarget, Perm, id_tag};
 use crate::store::Store;
-use crate::value_mode::with;
+use crate::base_format::values::with;
 use crate::{Dictionary, DiskSnapshot, MemorySnapshot, Snapshot};
 use std::fs;
 use std::path::PathBuf;
@@ -125,6 +125,7 @@ fn old_and_new_snapshots_are_independent_of_process_mode() {
         assert_eq!(&manifest[..8], if mode { b"RDFSNAP8" } else { b"RDFSNAP6" });
         let disk = with(!mode, || DiskSnapshot::open(&dir)).unwrap();
         disk.verify().unwrap();
+        disk.verify_with_scratch(&tmp.0).unwrap();
         verify(&disk, mode);
         if mode {
             let mut bad = manifest;

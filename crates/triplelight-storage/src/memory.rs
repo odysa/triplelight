@@ -437,7 +437,7 @@ impl MemorySnapshot {
         }
     }
     fn try_build_triples<E>(triples: impl IntoIterator<Item = Result<Triple, E>>, parallel_sort: bool) -> Result<Self, E> {
-        let arena = TermArena { values: crate::value_mode::enabled(), ..Default::default() };
+        let arena = TermArena { values: crate::base_format::values::enabled(), ..Default::default() };
         let mut store = Self { arena, indexes: Default::default() };
         // Only the subject-predicate-object rows grow during the load; the other five orders are derived once the
         // deduplicated triple count is known, so no permutation carries growth slack or duplicates.
@@ -697,7 +697,7 @@ impl Snapshot for MemorySnapshot {
     fn object_tag_mask(&self, predicate: TermId) -> Option<u16> {
         if !self.arena.values { return None; }
         let rows = self.index(Perm::Pos).tail(&[predicate]);
-        Some(crate::value_mode::mask(rows, |row| row[0]))
+        Some(crate::base_format::values::mask(rows, |row| row[0]))
     }
     #[cfg(feature = "rdf-12")]
     fn has_rdf12_terms(&self) -> bool {

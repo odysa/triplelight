@@ -16,19 +16,68 @@ const PAYLOAD_BITS: u32 = u32::BITS - TAG_BITS;
 const PAYLOADS: u64 = 1 << PAYLOAD_BITS;
 const COMPACT_MASK: u64 = (((1 << TAG_BITS) - 1) << 60) | (PAYLOADS - 1);
 
+// Value IDs can use all 60 bits, yet sorted scratch need only preserve
+// equality and order. Reserve the largest temporary tag for ranks in the
+// sorted set of *distinct* inline IDs. It sorts above every dictionary tag.
+// Over budget, abandon the whole table before choosing the row width.
+// No rank reaches an index, a dictionary or the WAL.
+const RANK: u64 = 7;
+
+pub(super) struct ValueRanks {
+    keys: Option<Vec<u64>>,
+    max: usize,
+}
+
+impl ValueRanks {
+    pub(super) fn new(budget: usize) -> Self {
+        // Fixed-size cap including the vector's geometric growth.
+        let limit = (budget / 16 / size_of::<u64>()).min(1 << 20);
+        let max = if limit == 0 { 0 } else { 1 << limit.ilog2() };
+        Self { keys: Some(Vec::new()), max }
+    }
+
+    pub(super) fn push(&mut self, id: TermId) {
+        if let Some(keys) = &mut self.keys {
+            if keys.len() == self.max {
+                self.keys = None;
+            } else {
+                keys.push(id.0);
+            }
+        }
+    }
+
+    // Once the budget is crossed no suffix can make the table complete again.
+    pub(super) fn finish(&mut self) -> Option<&[u64]> {
+        let keys = self.keys.as_deref_mut()?;
+        keys.sort_unstable();
+        Some(keys)
+    }
+}
+
 /// The base dictionary assigns consecutive ordinals under tags 1 through 4.
 /// Three bits retain these tags, leaving 29 for the ordinal. Big-endian order
 /// and equality are unchanged. Only the raw scratch file and sort runs use this layout.
 #[derive(Clone, Copy)]
-pub(super) struct TripleLayout {
+pub(super) struct TripleLayout<'a> {
+    values: &'a [u64],
     compact: bool,
     ordered: u8,
     previous: [u64; 3],
 }
-impl TripleLayout {
-    pub(super) fn for_terms(count: u64, has_values: bool) -> Self {
+impl<'a> TripleLayout<'a> {
+    pub(super) fn with_ranks(count: u64, ranks: Option<&'a [u64]>) -> Self {
+        let mut layout = Self::for_terms(count);
+        layout.compact &= ranks.is_some();
+        if layout.compact {
+            layout.values = ranks.unwrap_or_default();
+        }
+        layout
+    }
+
+    pub(super) fn for_terms(count: u64) -> Self {
         Self {
-            compact: !has_values && count <= PAYLOADS,
+            values: &[],
+            compact: count <= PAYLOADS,
             ordered: crate::ALL_ORDERS,
             previous: [0; 3],
         }
@@ -57,10 +106,15 @@ impl TripleLayout {
         if self.compact {
             let mut row = [[0; 4]; 3];
             for (id, field) in ids.into_iter().zip(&mut row) {
-                if id & !COMPACT_MASK != 0 {
-                    return Err(bad("dictionary ID exceeds scratch width"));
-                }
-                let packed = ((id >> 60) << PAYLOAD_BITS) as u32 | (id as u32);
+                let packed = if id >> 60 > 4 {
+                    let index = self.values.binary_search(&id).map_err(|_| bad("unknown inline scratch value"))?;
+                    ((RANK << PAYLOAD_BITS) as u32) | index as u32
+                } else {
+                    if id & !COMPACT_MASK != 0 {
+                        return Err(bad("dictionary ID exceeds scratch width"));
+                    }
+                    ((id >> 60) << PAYLOAD_BITS) as u32 | (id as u32)
+                };
                 *field = packed.to_be_bytes();
             }
             out.write_all(row.as_flattened())?;
@@ -82,9 +136,9 @@ impl TripleLayout {
         run_budget: usize,
     ) -> io::Result<[u8; 32]> {
         if self.compact {
-            build_index::<3, 12>(dir, raw, count, name, run_budget, perm.order(), self.is_ordered(perm))
+            build_index::<3, 12>(dir, raw, count, name, run_budget, perm.order(), self.is_ordered(perm), self.values)
         } else {
-            build_index::<3, 24>(dir, raw, count, name, run_budget, perm.order(), self.is_ordered(perm))
+            build_index::<3, 24>(dir, raw, count, name, run_budget, perm.order(), self.is_ordered(perm), self.values)
         }
     }
 }
@@ -99,7 +153,7 @@ pub(super) fn build_quad(
     run_budget: usize,
 ) -> io::Result<[u8; 32]> {
     let [a, b, c] = perm.order();
-    build_index::<4, 32>(dir, raw, count, name, run_budget, [0, a + 1, b + 1, c + 1], false)
+    build_index::<4, 32>(dir, raw, count, name, run_budget, [0, a + 1, b + 1, c + 1], false, &[])
 }
 
 /// The smallest run that keeps the same number of spills. Preserve room for
@@ -123,6 +177,7 @@ fn build_index<const N: usize, const W: usize>(
     run_budget: usize,
     order: [usize; N],
     ordered: bool,
+    values: &[u64],
 ) -> io::Result<[u8; 32]>
 where
     disk_index::Width<N>: disk_index::SupportedWidth<N>,
@@ -153,13 +208,13 @@ where
     });
     let path = dir.join(name);
     if ordered {
-        return write_index::<N, W>(&path, records);
+        return write_index::<N, W>(&path, records, values);
     }
     let mut sorter = FixedSort::<W>::new(scratch, balanced_budget::<W>(count, run_budget))?;
     for record in records {
         sorter.push(record?)?;
     }
-    write_index::<N, W>(&path, sorter.finish_stream()?)
+    write_index::<N, W>(&path, sorter.finish_stream()?, values)
 }
 
 /// Both paths deduplicate equal neighbors and enforce strict order in the
@@ -167,11 +222,23 @@ where
 fn write_index<const N: usize, const W: usize>(
     path: &Path,
     stream: impl Iterator<Item = io::Result<[u8; W]>>,
+    values: &[u64],
 ) -> io::Result<[u8; 32]>
 where
     disk_index::Width<N>: disk_index::SupportedWidth<N>,
 {
-    let rows = UniqueRows::<N, W, _>::new(stream);
+    let rows = UniqueRows::<N, W, _>::new(stream).map(|row| {
+        let mut row = row?;
+        if W == 4 * N && !values.is_empty() {
+            for id in &mut row {
+                if id.0 >> 60 == RANK {
+                    let rank = (id.0 & (PAYLOADS - 1)) as usize;
+                    id.0 = *values.get(rank).ok_or_else(|| bad("invalid scratch value rank"))?;
+                }
+            }
+        }
+        Ok(row)
+    });
     let mut output = BufWriter::with_capacity(
         256 * 1024,
         OpenOptions::new()
@@ -252,7 +319,7 @@ mod tests {
         for s in 1..=3 {
             for p in 4..=6 {
                 for o in 7..=9 {
-                    let mut layout = TripleLayout::for_terms(9, false);
+                    let mut layout = TripleLayout::for_terms(9);
                     let next = [s, p, o];
                     for row in [prev, prev, next, next] {
                         layout.write(&mut io::sink(), row).unwrap();
@@ -274,7 +341,7 @@ mod tests {
         let raw = dir.join("raw");
         let count = 20_000;
         for terms in [PAYLOADS, PAYLOADS + 1] {
-            let mut layout = TripleLayout::for_terms(terms, false);
+            let mut layout = TripleLayout::for_terms(terms);
             let mut data = Vec::new();
             // Objects restart at every subject, so only three orders survive.
             for i in 0..count {
@@ -304,7 +371,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("triplelight-raw-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         let raw = dir.join("raw");
-        let mut layout = TripleLayout::for_terms(3, false);
+        let mut layout = TripleLayout::for_terms(3);
         let mut data = Vec::new();
         for n in 1..=2 {
             layout.write(&mut data, [n, n, n]).unwrap();
@@ -337,9 +404,9 @@ mod tests {
     fn compact_layout_covers_large_dictionaries_without_truncating_the_tag() {
         use crate::model::id_tag;
 
-        let mut layout = TripleLayout::for_terms(1 << 29, false);
+        let mut layout = TripleLayout::for_terms(1 << 29);
         assert!(layout.compact);
-        assert!(!TripleLayout::for_terms((1 << 29) + 1, false).compact);
+        assert!(!TripleLayout::for_terms((1 << 29) + 1).compact);
         let mut bytes = Vec::new();
         let ids = [
             (id_tag::IRI << 60) | (1 << 28),
@@ -356,11 +423,39 @@ mod tests {
     }
 
     #[test]
+    fn ranked_inline_and_full_sort_runs_produce_identical_indexes() {
+        use triplelight_core::value_id::try_encode_canonical;
+        use triplelight_rdf::{LiteralRef, vocab::xsd};
+        let keys = [
+            ("9999-12-31T23:59:59.999999", xsd::DATE_TIME),
+            ("0", xsd::INTEGER), ("0.0", xsd::DECIMAL),
+            ("-1.0E19", xsd::DOUBLE), ("false", xsd::BOOLEAN),
+            ("-0999-12-31", xsd::DATE), ("576460752303423487", xsd::INTEGER),
+            ("-576460752303423488", xsd::INTEGER),
+        ].map(|(v,d)|try_encode_canonical(LiteralRef::new_typed_literal(v,d)).unwrap());
+        let mut exact = ValueRanks::new(1024);
+        let mut overflow = ValueRanks::new(1023);
+        for id in keys {
+            exact.push(id);
+            overflow.push(id);
+        }
+        let narrow = TripleLayout::with_ranks(4096, exact.finish());
+        let wide = TripleLayout::with_ranks(4096, overflow.finish());
+        assert!(narrow.compact && !wide.compact);
+        let mut absent = narrow;
+        assert!(absent.write(&mut Vec::new(), [(8 << 60) + 1; 3]).is_err());
+        compare_layouts("ranked", narrow, wide, &keys);
+    }
+
+    #[test]
     fn compact_and_full_sort_runs_produce_identical_indexes() {
-        let dir = std::env::temp_dir().join(format!("triplelight-sort-{}", std::process::id()));
+        compare_layouts("ordinary", TripleLayout::for_terms(PAYLOADS),
+            TripleLayout::for_terms(PAYLOADS + 1), &[]);
+    }
+
+    fn compare_layouts(name: &str, mut narrow: TripleLayout<'_>, mut wide: TripleLayout<'_>, keys: &[TermId]) {
+        let dir = std::env::temp_dir().join(format!("triplelight-sort-{name}-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
-        let mut narrow = TripleLayout::for_terms(PAYLOADS, false);
-        let mut wide = TripleLayout::for_terms(PAYLOADS + 1, false);
         assert!(narrow.write(&mut Vec::new(), [PAYLOADS; 3]).is_err());
         let mut compact = Vec::new();
         let mut full = Vec::new();
@@ -371,7 +466,11 @@ mod tests {
             let ids = [
                 ((1 + n % 2) << 60) | (PAYLOADS - 1 - n),
                 (1 << 60) | (n % 7),
-                ((1 + n % 4) << 60) | ((n * 1_000_003) % PAYLOADS),
+                if !keys.is_empty() && n % 5 != 0 {
+                    keys[n as usize % keys.len()].0
+                } else {
+                    ((1 + n % 4) << 60) | ((n * 1_000_003) % PAYLOADS)
+                },
             ];
             narrow.write(&mut compact, ids).unwrap();
             wide.write(&mut full, ids).unwrap();

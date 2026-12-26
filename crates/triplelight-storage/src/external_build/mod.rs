@@ -85,7 +85,7 @@ pub(super) fn in_memory_fits(path: &Path) -> io::Result<bool> {
     let budget = (budget_mb() as u128) * 1_048_576;
     // The in-memory path writes all six orders (RDFSNAP3), so any smaller order set takes the external builder.
     let six = kept_orders_setting() == super::base_format::ALL_ORDERS;
-    Ok(six && !crate::value_mode::enabled() && !FORCE_EXTERNAL.load(Ordering::Relaxed) && (bytes as u128) * 3 <= budget)
+    Ok(six && !crate::base_format::values::enabled() && !FORCE_EXTERNAL.load(Ordering::Relaxed) && (bytes as u128) * 3 <= budget)
 }
 mod coded;
 pub use coded::from_dictionary;
@@ -141,9 +141,10 @@ enum Rows<'a> {
 impl Builder {
     fn new(dir: &Path) -> io::Result<Self> { Self::with_budget(dir, MEMORY) }
     /// A builder that writes only `orders` (bits of `Perm::ALL` positions) instead of the process setting.
-    fn keeping(dir: &Path, orders: u8) -> io::Result<Self> {
+    fn keeping(dir: &Path, orders: u8, source: &dyn Snapshot) -> io::Result<Self> {
         let mut b = Self::new(dir)?;
         b.orders = orders;
+        b.values |= source.inline_values();
         Ok(b)
     }
     /// An error once this shard holds as many triples as a row ID's low 56 bits can number.
@@ -194,7 +195,7 @@ impl Builder {
             quads: 0,
             graph_names: 0,
             orders: kept_orders_setting(),
-            values: crate::value_mode::enabled(),
+            values: crate::base_format::values::enabled(),
             scratch: Vec::new(),
         }
     }
@@ -300,7 +301,7 @@ impl Builder {
         // default-graph OSP. Spill its membership stream under a fixed budget.
         let mut extra = (self.values && (self.graph_names != 0 || cfg!(feature = "rdf-12")))
             .then(|| FixedSort::<8>::new(&scratch, mapping_budget.min(4 << 20))).transpose()?;
-        let mut any_inline = false;
+        let mut ranks = permutation::ValueRanks::new(mapping_budget);
         let mut runs = super::lazy_dictionary::StagedRuns::new();
         let mut r = Vec::new();
         while stream.next_record_into(&mut r)? {
@@ -316,10 +317,10 @@ impl Builder {
                     return Err(bad("too many RDF terms"));
                 }
                 if self.values && kind == crate::model::id_tag::LITERAL
-                    && let Some(id) = crate::value_directory::encode_text(text)
+                    && let Some(id) = crate::base_format::directory::encode_text(text)
                 {
                     current = id;
-                    any_inline = true;
+                    ranks.push(id);
                     if let Some(sort) = &mut extra { sort.push(id.0.to_be_bytes())?; }
                 } else {
                     current = TermId((kind << 60) | unique);
@@ -350,7 +351,7 @@ impl Builder {
         stream.discard()?;
         checkpoint(1)?;
         let mut assignments = mapping.finish_stream()?;
-        let mut layout = permutation::TripleLayout::for_terms(unique, any_inline);
+        let mut layout = permutation::TripleLayout::with_ranks(unique, ranks.finish());
         let raw = scratch.join(".triples.raw");
         let quad_raw = scratch.join(".quads.raw");
         let mut triples = BufWriter::with_capacity(
@@ -488,7 +489,7 @@ impl Builder {
         if rdf12 { identities.push(write_triple_terms(dir, self.values)?) }
         if self.values {
             if !named && !rdf12 { extra = None; }
-            identities.push(crate::value_directory::ValueDirectory::publish(dir, extra)?);
+            identities.push(crate::base_format::directory::ValueDirectory::publish(dir, extra)?);
         }
         // Finish and remove all scratch before publishing the manifest.
         drop(self.terms);
@@ -884,14 +885,13 @@ pub(super) fn from_dataset_keeping(dir: &Path, source: &dyn triplelight_core::st
     let names = source.graph_names()?;
     if names.is_empty() { return from_snapshot_keeping(dir, source.default_graph(), orders) }
     fs::create_dir(dir)?;
-    let mut builder = Builder::keeping(dir, orders)?;
+    let mut builder = Builder::keeping(dir, orders, source.default_graph())?;
     let text = |view: &dyn Snapshot, id: TermId| -> io::Result<String> {
         let mut out = String::new();
         view.with_term(id, &mut |v| out = v.to_string())?;
         Ok(out)
     };
     let default = source.default_graph();
-    builder.values |= default.inline_values();
     for batch in default.scan(Perm::Spo, &[]) {
         let batch = batch?;
         for i in 0..batch.len() {
@@ -916,8 +916,7 @@ pub(super) fn from_snapshot(dir: &Path, source: &dyn Snapshot) -> io::Result<()>
 }
 pub(super) fn from_snapshot_keeping(dir: &Path, source: &dyn Snapshot, orders: u8) -> io::Result<()> {
     fs::create_dir(dir)?;
-    let mut builder = Builder::keeping(dir, orders)?;
-    builder.values |= source.inline_values();
+    let mut builder = Builder::keeping(dir, orders, source)?;
     for batch in source.scan(Perm::Spo, &[]) {
         let batch = batch?;
         if batch.cols.iter().any(|c| c.len() != batch.len()) {
@@ -1035,7 +1034,7 @@ mod tests {
             DedupShard { rows: root.join("empty"), locals: 0, triples: 0, lookback: 0 },
             DedupShard { rows: root.join("rows"), locals: 2, triples: 1, lookback: 2 },
         ];
-        let mut layout = permutation::TripleLayout::for_terms(2, false);
+        let mut layout = permutation::TripleLayout::for_terms(2);
         let mut direct = DirectMap::new(&shards, 16).unwrap();
         assert!(DirectMap::new(&shards, 15).is_none());
         let mut sorted = FixedSort::new(&root, 1 << 20).unwrap();
@@ -1073,7 +1072,7 @@ mod tests {
         let triples = 15_000;
         let locals = 2 * triples + 1;
         let sh = DedupShard { rows: root.join("rows"), locals, triples, lookback: 3 };
-        let mut layout = permutation::TripleLayout::for_terms(locals, false);
+        let mut layout = permutation::TripleLayout::for_terms(locals);
         let global = |local| (1u64 << 60) | (locals - local - 1);
         let mut sorted = FixedSort::<17>::new(&root, 192 << 10).unwrap();
         for local in (0..locals).rev() {
@@ -1124,7 +1123,7 @@ mod tests {
         };
         for n in [11, 13] {
             fs::write(&sh.rows, vec![0; n]).unwrap();
-            let result = remap_rows(&sh, &mut Vec::new(), &mut permutation::TripleLayout::for_terms(3, false), |local, _| Ok((1 << 60) | local));
+            let result = remap_rows(&sh, &mut Vec::new(), &mut permutation::TripleLayout::for_terms(3), |local, _| Ok((1 << 60) | local));
             assert!(result.is_err());
         }
         fs::remove_file(sh.rows).unwrap();
@@ -1145,7 +1144,7 @@ mod tests {
                 record[9..].copy_from_slice(&((1 << 60) | id).to_be_bytes());
                 sorted.push(record).unwrap();
             }
-            let mut layout = permutation::TripleLayout::for_terms(3, false);
+            let mut layout = permutation::TripleLayout::for_terms(3);
             remap_dedup(&mut sorted.finish_stream().unwrap(), None, &[sh], &mut Vec::new(), 1, &mut layout)
         };
         let row = [0, 0, 0];

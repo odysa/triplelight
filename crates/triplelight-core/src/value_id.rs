@@ -137,3 +137,11 @@ pub fn calendar_year(id: TermId) -> Option<i32> {
     };
     Some(calendar::parts(ordinal)?.0)
 }
+
+/// Project an integer or decimal endpoint onto another exact numeric tag.
+/// Return the first ID with value >= the endpoint (or > when `after`),
+/// clamped to the two tag boundaries. None leaves the comparison residual.
+/// No floating conversion or rounding to nearest is involved.
+pub fn fixed_cut(id: TermId, target: u64, after: bool) -> Option<TermId> {
+    number::cut(id, target, after)
+}

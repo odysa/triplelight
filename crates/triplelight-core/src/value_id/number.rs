@@ -125,3 +125,24 @@ pub(super) fn scientific(value: f64) -> String {
     }
     text
 }
+
+pub(super) fn cut(
+    id: crate::model::TermId,
+    target: u64,
+    after: bool,
+) -> Option<crate::model::TermId> {
+    use crate::model::{TermId, id_tag};
+    // Represent both sides in integer millionths. Even 2^59 × 10^6
+    // fits i128. For c = q*u + r with 0 <= r < u the first qualifying
+    // lattice point is q + (r != 0) for >= and q + 1 for >, including c < 0.
+    let step = |tag| match tag {
+        id_tag::INLINE_INT => Some(i128::from(UNIT)),
+        id_tag::INLINE_DEC => Some(1),
+        _ => None,
+    };
+    let c = i128::from(signed(id.0 & super::MASK)) * step(id_tag::of(id))?;
+    let u = step(target)?;
+    let first = c.div_euclid(u) + i128::from(after || c.rem_euclid(u) != 0);
+    let offset = (first + i128::from(BIAS)).clamp(0, 1 << 60);
+    Some(TermId((target << 60) + offset as u64))
+}

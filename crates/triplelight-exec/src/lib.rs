@@ -577,10 +577,8 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     general_group: bool,
     /// `Options::count_pushdown`.
     count_pushdown: bool,
-    /// `Options::range_pushdown`.
-    range_pushdown: bool,
-    /// `Options::numeric_range_pushdown`.
-    numeric_range_pushdown: bool,
+    /// Query-local proof of which accesses can use stored value order.
+    ranges: range::Planner<'a, S>,
     /// `Options::char_pairs`.
     char_pairs: bool,
     /// `Options::sorted_probe`.
@@ -592,12 +590,6 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     /// CSR adjacencies of single-predicate closures for this query and their policy, including `Options::csr_paths`
     /// (`path/mod.rs`).
     csr: RefCell<path::CsrCache>,
-    /// Range pushdown's per-predicate check (`range.rs`), per query, in front of the snapshot's `object_memo`: the
-    /// stored-literal objects of a predicate if its literals of that datatype are all canonical, else `None`.
-    range_checks: RefCell<HashMap<(TermId, &'static str), Option<std::sync::Arc<[TermId]>>>>,
-    /// BGPs (by the address of their pattern list in the query) whose solution order cannot change the answers:
-    /// the only ones range pushdown may reorder (`range::reorderable_bgps`).
-    range_reorderable: HashSet<usize>,
     projected_bgp: Option<bgp::ProjectedBgp>,
     /// A bound on the next ORDER BY, consumed before evaluating its input. An intervening
     /// DISTINCT can require projection and stable duplicate elimination before the cutoff.
@@ -646,12 +638,6 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             | Query::Construct { pattern, dataset, base_iri, .. }
             | Query::Describe { pattern, dataset, base_iri, .. } => (pattern, dataset, base_iri),
         };
-        let mut range_reorderable = HashSet::new();
-        // With FROM / FROM NAMED the default graph is not `snap`, so no BGP is marked.
-        if opts.range_pushdown && spec.is_none() {
-            let nodes = |p: &triplelight_rdf::NamedNode| range::iri_objects(snap, p);
-            range::reorderable_bgps(pattern, true, &nodes, &mut range_reorderable);
-        }
         Self {
             snap,
             data: std::cell::Cell::new(views.default_graph()),
@@ -667,15 +653,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             wcoj: opts.wcoj,
             general_group: opts.general_group,
             count_pushdown: opts.count_pushdown,
-            range_pushdown: opts.range_pushdown,
-            numeric_range_pushdown: opts.numeric_range_pushdown,
+            ranges: range::Planner::new(snap, pattern, opts, spec.is_none()),
             char_pairs: opts.char_pairs,
             sorted_probe: opts.sorted_probe,
             force_wide_tables: opts.force_wide_tables,
             auto_wide_tables: opts.auto_wide_tables,
             csr: RefCell::new(path::CsrCache::new(opts.csr_paths, csr_limits)),
-            range_checks: RefCell::new(HashMap::new()),
-            range_reorderable,
             projected_bgp: match query {
                 Query::Select { .. } if spec.is_none() => bgp::ProjectedBgp::from_select(pattern),
                 _ => None,
@@ -1201,8 +1184,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         // A ranged pattern scans only its range's rows (`bgp::Bgp::extend_range`): plan with that count.
         for (p, tp) in pats.iter().zip(&tps) {
             if let [Slot::Var(_), Slot::Const(Some(pid)), Slot::Var(o)] = *p
-                && let Some(range::ObjRange::Objects { rows, .. }) = ranges.get(&(pid, o)) {
-                st.set_exact_count(*tp, *rows);
+                && let Some(rows) = ranges.get(&(pid, o)).and_then(range::ObjRange::exact_rows) {
+                st.set_exact_count(*tp, rows);
             }
         }
         let prefix_ns = elapsed(phase);

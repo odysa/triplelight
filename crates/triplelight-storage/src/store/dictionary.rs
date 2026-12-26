@@ -1,0 +1,147 @@
+//! One dictionary for all graphs in a transaction. Resolve an existing
+//! term before assigning any value ID, even when upgrading an older base.
+use crate::model::{TermId, id_tag};
+use crate::storage::{Dictionary, Snapshot, StorageError};
+use std::collections::HashMap;
+use triplelight_rdf::{Term, TermRef};
+
+const DELTA_TAG: u64 = id_tag::DELTA;
+
+#[derive(Default, Clone)]
+pub(super) struct Additions {
+    terms: HashMap<Term, TermId>,
+    rev: Vec<Term>,
+    values: bool,
+}
+
+impl Additions {
+    pub(super) fn over<'a>(&'a self, base: &'a dyn Snapshot) -> DictRef<'a> {
+        DictRef { base, delta: self }
+    }
+
+    pub(super) fn has_values(&self) -> bool {
+        self.values
+    }
+
+    // Work has resolved the term against the current graph dictionary
+    // and, for an RDF 1.2 triple term, already interned its components.
+    pub(super) fn insert_new(&mut self, term: Term, values: bool) -> TermId {
+        let id = if values && let Some(id) = triplelight_core::value_id::try_encode_canonical(&term)
+        {
+            self.values = true;
+            id
+        } else {
+            let id = TermId((DELTA_TAG << 60) | self.rev.len() as u64);
+            self.rev.push(term.clone());
+            id
+        };
+        self.terms.insert(term, id);
+        id
+    }
+}
+
+/// The dictionary of a base plus a delta: base terms first, then terms first seen in the delta. Shared by the
+/// default graph (`Overlay`) and every named graph view.
+#[derive(Clone, Copy)]
+pub(super) struct DictRef<'a> {
+    base: &'a dyn Snapshot,
+    delta: &'a Additions,
+}
+
+impl DictRef<'_> {
+    fn inline_delta(&self, id: TermId) -> Option<Term> {
+        if !self.delta.values {
+            return None;
+        }
+        triplelight_core::value_id::decode_inline(id)
+    }
+
+    fn delta_term(&self, id: TermId) -> Result<&Term, StorageError> {
+        self.delta
+            .rev
+            .get((id.0 & !(0xf << 60)) as usize)
+            .ok_or_else(|| StorageError::other("unknown delta term ID"))
+    }
+}
+
+impl Dictionary for DictRef<'_> {
+    /// A base ID is answered by the base (one block read on a disk base with the `triple_terms` table); a delta
+    /// triple term's parts were interned with it, so the default lookup finds them.
+    #[cfg(feature = "rdf-12")]
+    fn triple_term_parts(&self, id: TermId) -> Result<Option<[TermId; 3]>, StorageError> {
+        if id.0 >> 60 != DELTA_TAG {
+            return self.base.triple_term_parts(id);
+        }
+        let Term::Triple(t) = self.delta_term(id)? else {
+            return Ok(None);
+        };
+        let t = (**t).clone();
+        let part = |term: Term| {
+            self.lookup(&term)?
+                .ok_or_else(|| StorageError::other("triple-term part missing from the dictionary"))
+        };
+        Ok(Some([
+            part(t.subject.into())?,
+            part(t.predicate.into())?,
+            part(t.object)?,
+        ]))
+    }
+    fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> {
+        Ok(self
+            .base
+            .lookup(term)?
+            .or_else(|| self.delta.terms.get(term).copied()))
+    }
+    fn iri_ids_in_text_order(&self) -> bool {
+        self.base.iri_ids_in_text_order()
+    }
+    /// The base's literal IDs keep their order; inline values and new delta terms are outside
+    /// every range this returns (callers cover them separately).
+    fn literal_text_bound(&self, text: &str, strict: bool) -> Result<Option<TermId>, StorageError> {
+        self.base.literal_text_bound(text, strict)
+    }
+    fn resolve(&self, id: TermId) -> Result<Term, StorageError> {
+        if let Some(t) = self.inline_delta(id) {
+            return Ok(t);
+        }
+        if id.0 >> 60 == DELTA_TAG {
+            Ok(self.delta_term(id)?.clone())
+        } else {
+            self.base.resolve(id)
+        }
+    }
+    fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> {
+        if let Some(t) = self.inline_delta(id) {
+            f(t.as_ref());
+            return Ok(());
+        }
+        if id.0 >> 60 == DELTA_TAG {
+            f(self.delta_term(id)?.as_ref());
+            Ok(())
+        } else {
+            self.base.with_term(id, f)
+        }
+    }
+    fn with_terms(
+        &self,
+        ids: &[TermId],
+        f: &mut dyn FnMut(usize, TermRef<'_>),
+    ) -> Result<(), StorageError> {
+        // Delta terms are in memory; pass base IDs to the base in one batch, keeping input positions.
+        let (mut base_ids, mut base_pos) = (Vec::new(), Vec::new());
+        for (i, &id) in ids.iter().enumerate() {
+            if let Some(t) = self.inline_delta(id) {
+                f(i, t.as_ref());
+                continue;
+            }
+            if id.0 >> 60 == DELTA_TAG {
+                f(i, self.delta_term(id)?.as_ref())
+            } else {
+                base_ids.push(id);
+                base_pos.push(i)
+            }
+        }
+        self.base
+            .with_terms(&base_ids, &mut |j, t| f(base_pos[j], t))
+    }
+}

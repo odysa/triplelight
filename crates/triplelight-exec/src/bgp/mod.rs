@@ -18,7 +18,7 @@ use super::{storage_failure, UNBOUND};
 use selection::Selection;
 use super::plan_trace::Trace;
 use super::pattern::{vars_of, Slot};
-use super::pattern::range::{InlineRange, ObjRange, Ranges};
+use super::pattern::range::{ObjRange, Ranges};
 use crate::model::{Perm, TermId, TripleBatch};
 use crate::storage::{Probe, Snapshot};
 use rayon::prelude::*;
@@ -189,7 +189,7 @@ const LF_SMALL_LIST_MAX: usize = 8;
 /// Only a deterministic, duplicate-insensitive consumer supplies a witness proof.
 type FilterRows<'a> = dyn FnMut(&mut Vec<TermId>, &HashSet<usize>) + 'a;
 
-type JoinedFilter<'a> = dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, Option<&InlineRange>) + 'a;
+type JoinedFilter<'a> = dyn FnMut(&mut Vec<TermId>, &HashSet<usize>, Option<&[crate::expr::Coverage]>) + 'a;
 
 struct Consumer<'a> {
     filter: Option<&'a mut JoinedFilter<'a>>,
@@ -273,7 +273,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     }
 
     /// Only a completed interval scan supplies proof to the filter consumer.
-    fn extend_range(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<(Vec<TermId>, Option<&'a InlineRange>)> {
+    fn extend_range(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<(Vec<TermId>, Option<&'a [crate::expr::Coverage]>)> {
         let w = self.w;
         if w == 0 || rows.is_empty() { return None }
         let first = &rows[..w];
@@ -282,40 +282,10 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if rows.chunks_exact(w).any(|row| row[o] != UNBOUND || row[s] != UNBOUND) { return None }
         // POS key order: predicate, object, subject.
         let order = Perm::Pos.order();
-        let mut matches = match r {
-            ObjRange::Objects { rows, .. } if self.budget.is_none() =>
-                Vec::with_capacity((*rows).min(1 << 24) as usize),
-            _ => Vec::new(),
-        };
-        let mut keep = |b: TripleBatch, subset: Option<&[TermId]>| {
+        let (matches, proof) = r.collect_pos(self.snap, p, s == o, PROBE_ROWS, self.budget.is_some(), |n| {
             self.check();
-            matches.extend((0..b.len())
-                .filter(|&i| (s != o || b.cols[1][i] == b.cols[2][i])
-                    && subset.is_none_or(|ids| ids.binary_search(&b.cols[1][i]).is_ok()))
-                .map(|i| [b.cols[0][i], b.cols[1][i], b.cols[2][i]]));
-            self.check_budget(rows.len().saturating_mul(matches.len().saturating_add(1)));
-        };
-        let proof = match r {
-            ObjRange::Inline { range, .. } => {
-                range.scan(self.snap, p, |batch| keep(batch, None));
-                Some(range)
-            }
-            ObjRange::Objects { objects, .. } => {
-                // Probe each object unless that costs more than one predicate scan.
-                if objects.len() as u64 * PROBE_ROWS > self.count(Perm::Pos, &[p]) {
-                    for b in self.snap.scan(Perm::Pos, &[p]) {
-                        keep(b.unwrap_or_else(|e| storage_failure(e)), Some(objects))
-                    }
-                } else {
-                    for &obj in objects {
-                        for b in self.snap.scan(Perm::Pos, &[p, obj]) {
-                            keep(b.unwrap_or_else(|e| storage_failure(e)), None)
-                        }
-                    }
-                }
-                None
-            }
-        };
+            self.check_budget(rows.len().saturating_mul(n.saturating_add(1)));
+        });
         if matches.is_empty() { return Some((Vec::new(), proof)) }
         let n_rows = rows.len() / w;
         let out = if n_rows >= PAR_EXTEND_MIN_ROWS {

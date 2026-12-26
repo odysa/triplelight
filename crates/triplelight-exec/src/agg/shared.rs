@@ -186,7 +186,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         || input[0].iter().any(|&id| id != UNBOUND)
         || self.data.get().is_some()
         || self.general_group
-        || !self.range_pushdown
+        || !self.ranges.enabled()
         || self.vars.is_empty()
     {
         return None;
@@ -750,7 +750,9 @@ fn extract_text_bounds(&self, val_col: usize, early: &[(&Expression, Vec<usize>)
 }
 
 fn try_bounded_values(&self, p_val: TermId, side: &SideSpec<'_>) -> Option<Vec<TermId>> {
-    if let Some(values) = self.inline_filtered_values(p_val, side.val_col, &side.early) {
+    if let Some(values) = self.ranges.inline_filtered_values(
+        &self.vars, p_val, side.val_col, &side.early, || self.check(), |expr, row| self.ebv(expr, row),
+    ) {
         return Some(values);
     }
     let bounds = self.extract_text_bounds(side.val_col, &side.early)?;

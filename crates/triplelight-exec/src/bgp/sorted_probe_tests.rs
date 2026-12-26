@@ -529,7 +529,7 @@ fn parallel_extend_paths_match_serial_output() {
     let mut ranges = Ranges::new();
     ranges.insert(
         (TermId(1002), 2),
-        ObjRange::Objects { objects: vec![TermId(502), TermId(505), TermId(509)], rows: 3 },
+        ObjRange::objects(vec![TermId(502), TermId(505), TermId(509)], 3),
     );
     let bgp_r = Bgp { snap: &snap, w: w3, ranges: Some(&ranges), sorted_probe: false, interrupt: None, budget: None };
     let range_pat = [Slot::Var(1), Slot::Const(Some(TermId(1002))), Slot::Var(2)];

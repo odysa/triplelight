@@ -16,14 +16,14 @@ use triplelight_rdf::Term;
 pub(crate) enum Coverage {
     None,
     All,
-    Tag { column: usize, tag: u64 },
+    Tags { column: usize, tags: u16 },
 }
 
 impl Coverage {
     pub(crate) fn covers_tag(self, tag: u64) -> bool {
         match self {
             Self::All => true,
-            Self::Tag { tag: checked, .. } => checked == tag,
+            Self::Tags { tags, .. } => tags & (1 << tag) != 0,
             Self::None => false,
         }
     }
@@ -121,7 +121,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             if w == 0 || rows.is_empty() { continue }
             let proven = match checked.get(k).copied().unwrap_or(Coverage::None) {
                 Coverage::All => continue,
-                Coverage::Tag { column, tag } => Some((column, tag)),
+                Coverage::Tags { column, tags } => Some((column, tags)),
                 Coverage::None => None,
             };
             if let Some(kept) = self.filter_text_literals(e, rows, w) {
@@ -153,7 +153,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 if self.budget.is_none() && numeric_memo.len() < 8192 { numeric_memo.insert(id, n); }
                 n
             };
-            let evaluate = |r: &[TermId]| proven.is_some_and(|(col, tag)| id_tag::of(r[col]) == tag)
+            let evaluate = |r: &[TermId]| proven.is_some_and(|(col, tags)| tags & (1 << id_tag::of(r[col])) != 0)
                 || match fast.as_ref().map(|f| f.eval(r, &mut val)) {
                     Some(Ok(b)) => b == Some(true),
                     _ => lexical.as_ref().map_or_else(|| eval_ebv(r), |accepts| accepts(r)),

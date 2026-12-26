@@ -208,7 +208,7 @@ mod tests {
     fn range_products_filter_equalities_before_reserving_the_output() {
         let snap = Triples::new(&[[7, 9, 7], [7, 9, 2], [8, 9, 7]]);
         let mut ranges = Ranges::new();
-        ranges.insert((TermId(9), 1), ObjRange::Objects { objects: vec![TermId(2), TermId(7)], rows: 3 });
+        ranges.insert((TermId(9), 1), ObjRange::objects(vec![TermId(2), TermId(7)], 3));
         let plan = Bgp { snap: &snap, w: 2, ranges: Some(&ranges), sorted_probe: true, interrupt: None, budget: None };
         let pat = [Slot::Var(1), Slot::Const(Some(TermId(9))), Slot::Var(1)];
         for n in [3, PAR_EXTEND_MIN_ROWS] {
