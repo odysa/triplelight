@@ -1,0 +1,2716 @@
+{
+  "assignments": 10632,
+  "collector_sha256": "cc91d7340ccad7c86b2ac8728429a996798c97cde4f3b1208e57b659ae22b7e1",
+  "controls": {
+    "P": {
+      "anchor": "frontier",
+      "bridge": null,
+      "chain": "paid-pivots",
+      "closed": null,
+      "crj": "meeting",
+      "crj_select": null,
+      "disjoint": null,
+      "path_factor": null,
+      "product": "anchors",
+      "sip": "auto",
+      "support": null
+    },
+    "X": {
+      "anchor": "frontier",
+      "bridge": "bits",
+      "chain": "paid-pivots",
+      "closed": "components",
+      "crj": "meeting",
+      "crj_select": "bound",
+      "disjoint": "1",
+      "path_factor": "both",
+      "product": "anchors",
+      "sip": "auto",
+      "support": "bits"
+    }
+  },
+  "count_conflicts": [],
+  "issues": [],
+  "limits": {
+    "cache_mib": 6144,
+    "cgroup_v2": {
+      "memory.max": 12884901888,
+      "memory.oom.group": 1,
+      "memory.swap.max": 0
+    },
+    "grace_s": 2,
+    "max_bytes": 33554432,
+    "max_rows": 100000,
+    "memory_mib": 1024,
+    "timeout_s": 60
+  },
+  "masks": {
+    "complete_0000": {
+      "ids_sha256": "884e31e013c12b7df1397b5be7dc25ff3a65fa6b52ef77ca2ca8347257c8f239",
+      "n": 1396
+    },
+    "complete_0110": {
+      "ids_sha256": "6feb4f879cc4e4d85b42635dc73e1e644175dfb56db356c2b5344646cf90fa67",
+      "n": 7
+    },
+    "complete_1111": {
+      "ids_sha256": "831853e570eedd93be3b750cb34df6b96a48242cfbeb3c93b7185efefdfbc9d7",
+      "n": 1255
+    },
+    "verified_0000": {
+      "ids_sha256": "033594ec243051b46c99fae5d5acf4a9da7f8b571b87d056b88cd2ae4d0c3e6a",
+      "n": 1412
+    },
+    "verified_0110": {
+      "ids_sha256": "6feb4f879cc4e4d85b42635dc73e1e644175dfb56db356c2b5344646cf90fa67",
+      "n": 7
+    },
+    "verified_1111": {
+      "ids_sha256": "0bb33ac2bcbb520d6417055c65274a53372afbac2577511fccd4bcd163b708a2",
+      "n": 1239
+    }
+  },
+  "no_primary": {
+    "ids_sha256": "69aede3716e838585b1d9b35358b48e8767cb7cf360d255e8e02f8a1c6153625",
+    "n": 1409
+  },
+  "order": [
+    "P-ids",
+    "X-ids",
+    "X-http",
+    "P-http"
+  ],
+  "pairs": {
+    "P-http/X-http": {
+      "completion_both": 1255,
+      "completion_neither": 1396,
+      "completion_net": 7,
+      "count_disputes": [],
+      "different_answers": [],
+      "gained_completion": [
+        "multiple_bgps/171",
+        "c2rpqs/273",
+        "paths/201",
+        "c2rpqs/6",
+        "c2rpqs/217",
+        "c2rpqs/464",
+        "c2rpqs/152"
+      ],
+      "gained_matches": [
+        "multiple_bgps/171",
+        "c2rpqs/273",
+        "paths/201",
+        "c2rpqs/6",
+        "c2rpqs/217",
+        "c2rpqs/464",
+        "c2rpqs/152"
+      ],
+      "lost_completion": [],
+      "lost_matches": [],
+      "matches_both": 1239,
+      "matches_neither": 1412,
+      "matches_net": 7,
+      "transitions": {
+        "memory_limit->memory_limit": 738,
+        "memory_limit->oversized_bytes": 2,
+        "memory_limit->timeout": 1,
+        "memory_limit->verified_match": 7,
+        "no_reference->no_reference": 16,
+        "oversized_bytes->oversized_bytes": 533,
+        "oversized_rows->oversized_rows": 116,
+        "timeout->memory_limit": 1,
+        "timeout->timeout": 2,
+        "unsupported_bnode->unsupported_bnode": 3,
+        "verified_match->verified_match": 1239
+      }
+    },
+    "P-http/X-ids": {
+      "completion_both": 1255,
+      "completion_neither": 1396,
+      "completion_net": 7,
+      "count_disputes": [],
+      "different_answers": [],
+      "gained_completion": [
+        "multiple_bgps/171",
+        "c2rpqs/273",
+        "paths/201",
+        "c2rpqs/6",
+        "c2rpqs/217",
+        "c2rpqs/464",
+        "c2rpqs/152"
+      ],
+      "gained_matches": [
+        "multiple_bgps/171",
+        "c2rpqs/273",
+        "paths/201",
+        "c2rpqs/6",
+        "c2rpqs/217",
+        "c2rpqs/464",
+        "c2rpqs/152"
+      ],
+      "lost_completion": [],
+      "lost_matches": [],
+      "matches_both": 1239,
+      "matches_neither": 1412,
+      "matches_net": 7,
+      "transitions": {
+        "memory_limit->memory_limit": 738,
+        "memory_limit->oversized_rows": 2,
+        "memory_limit->timeout": 1,
+        "memory_limit->verified_match": 7,
+        "no_reference->no_reference": 16,
+        "oversized_bytes->oversized_bytes": 1,
+        "oversized_bytes->oversized_rows": 532,
+        "oversized_rows->oversized_rows": 116,
+        "timeout->memory_limit": 1,
+        "timeout->timeout": 2,
+        "unsupported_bnode->unsupported_bnode": 3,
+        "verified_match->verified_match": 1239
+      }
+    },
+    "P-ids/P-http": {
+      "completion_both": 1255,
+      "completion_neither": 1403,
+      "completion_net": 0,
+      "count_disputes": [],
+      "different_answers": [],
+      "gained_completion": [],
+      "gained_matches": [],
+      "lost_completion": [],
+      "lost_matches": [],
+      "matches_both": 1239,
+      "matches_neither": 1419,
+      "matches_net": 0,
+      "transitions": {
+        "memory_limit->memory_limit": 747,
+        "no_reference->no_reference": 16,
+        "oversized_bytes->oversized_bytes": 1,
+        "oversized_rows->oversized_bytes": 531,
+        "oversized_rows->oversized_rows": 116,
+        "timeout->memory_limit": 1,
+        "timeout->oversized_bytes": 1,
+        "timeout->timeout": 3,
+        "unsupported_bnode->unsupported_bnode": 3,
+        "verified_match->verified_match": 1239
+      }
+    },
+    "P-ids/X-http": {
+      "completion_both": 1255,
+      "completion_neither": 1396,
+      "completion_net": 7,
+      "count_disputes": [],
+      "different_answers": [],
+      "gained_completion": [
+        "multiple_bgps/171",
+        "c2rpqs/273",
+        "paths/201",
+        "c2rpqs/6",
+        "c2rpqs/217",
+        "c2rpqs/464",
+        "c2rpqs/152"
+      ],
+      "gained_matches": [
+        "multiple_bgps/171",
+        "c2rpqs/273",
+        "paths/201",
+        "c2rpqs/6",
+        "c2rpqs/217",
+        "c2rpqs/464",
+        "c2rpqs/152"
+      ],
+      "lost_completion": [],
+      "lost_matches": [],
+      "matches_both": 1239,
+      "matches_neither": 1412,
+      "matches_net": 7,
+      "transitions": {
+        "memory_limit->memory_limit": 738,
+        "memory_limit->oversized_bytes": 2,
+        "memory_limit->verified_match": 7,
+        "no_reference->no_reference": 16,
+        "oversized_bytes->oversized_bytes": 1,
+        "oversized_rows->oversized_bytes": 531,
+        "oversized_rows->oversized_rows": 116,
+        "timeout->memory_limit": 1,
+        "timeout->oversized_bytes": 1,
+        "timeout->timeout": 3,
+        "unsupported_bnode->unsupported_bnode": 3,
+        "verified_match->verified_match": 1239
+      }
+    },
+    "P-ids/X-ids": {
+      "completion_both": 1255,
+      "completion_neither": 1396,
+      "completion_net": 7,
+      "count_disputes": [],
+      "different_answers": [],
+      "gained_completion": [
+        "multiple_bgps/171",
+        "c2rpqs/273",
+        "paths/201",
+        "c2rpqs/6",
+        "c2rpqs/217",
+        "c2rpqs/464",
+        "c2rpqs/152"
+      ],
+      "gained_matches": [
+        "multiple_bgps/171",
+        "c2rpqs/273",
+        "paths/201",
+        "c2rpqs/6",
+        "c2rpqs/217",
+        "c2rpqs/464",
+        "c2rpqs/152"
+      ],
+      "lost_completion": [],
+      "lost_matches": [],
+      "matches_both": 1239,
+      "matches_neither": 1412,
+      "matches_net": 7,
+      "transitions": {
+        "memory_limit->memory_limit": 738,
+        "memory_limit->oversized_rows": 2,
+        "memory_limit->verified_match": 7,
+        "no_reference->no_reference": 16,
+        "oversized_bytes->oversized_bytes": 1,
+        "oversized_rows->oversized_rows": 647,
+        "timeout->memory_limit": 1,
+        "timeout->oversized_rows": 1,
+        "timeout->timeout": 3,
+        "unsupported_bnode->unsupported_bnode": 3,
+        "verified_match->verified_match": 1239
+      }
+    },
+    "X-ids/X-http": {
+      "completion_both": 1262,
+      "completion_neither": 1396,
+      "completion_net": 0,
+      "count_disputes": [],
+      "different_answers": [],
+      "gained_completion": [],
+      "gained_matches": [],
+      "lost_completion": [],
+      "lost_matches": [],
+      "matches_both": 1246,
+      "matches_neither": 1412,
+      "matches_net": 0,
+      "transitions": {
+        "memory_limit->memory_limit": 739,
+        "no_reference->no_reference": 16,
+        "oversized_bytes->oversized_bytes": 1,
+        "oversized_rows->oversized_bytes": 534,
+        "oversized_rows->oversized_rows": 116,
+        "timeout->timeout": 3,
+        "unsupported_bnode->unsupported_bnode": 3,
+        "verified_match->verified_match": 1246
+      }
+    }
+  },
+  "primary": {
+    "ids_sha256": "645d0056efb7cc5f84d8897fa4f0ad6897c5b5f8aa37c9e9df5118a08ca35ba4",
+    "n": 1249
+  },
+  "reference_limits": {
+    "c2rpqs/152": {
+      "P-http": "memory_limit",
+      "P-ids": "memory_limit",
+      "X-http": "verified_match",
+      "X-ids": "verified_match"
+    },
+    "c2rpqs/176": {
+      "P-http": "verified_match",
+      "P-ids": "verified_match",
+      "X-http": "verified_match",
+      "X-ids": "verified_match"
+    },
+    "c2rpqs/217": {
+      "P-http": "memory_limit",
+      "P-ids": "memory_limit",
+      "X-http": "verified_match",
+      "X-ids": "verified_match"
+    },
+    "c2rpqs/273": {
+      "P-http": "memory_limit",
+      "P-ids": "memory_limit",
+      "X-http": "verified_match",
+      "X-ids": "verified_match"
+    },
+    "c2rpqs/462": {
+      "P-http": "verified_match",
+      "P-ids": "verified_match",
+      "X-http": "verified_match",
+      "X-ids": "verified_match"
+    },
+    "c2rpqs/464": {
+      "P-http": "memory_limit",
+      "P-ids": "memory_limit",
+      "X-http": "verified_match",
+      "X-ids": "verified_match"
+    },
+    "c2rpqs/6": {
+      "P-http": "memory_limit",
+      "P-ids": "memory_limit",
+      "X-http": "verified_match",
+      "X-ids": "verified_match"
+    },
+    "multiple_bgps/139": {
+      "P-http": "memory_limit",
+      "P-ids": "memory_limit",
+      "X-http": "memory_limit",
+      "X-ids": "memory_limit"
+    },
+    "multiple_bgps/171": {
+      "P-http": "memory_limit",
+      "P-ids": "memory_limit",
+      "X-http": "verified_match",
+      "X-ids": "verified_match"
+    },
+    "paths/128": {
+      "P-http": "verified_match",
+      "P-ids": "verified_match",
+      "X-http": "verified_match",
+      "X-ids": "verified_match"
+    },
+    "paths/201": {
+      "P-http": "memory_limit",
+      "P-ids": "memory_limit",
+      "X-http": "verified_match",
+      "X-ids": "verified_match"
+    }
+  },
+  "reference_sha256": "c234608778c83fe0476dc99a43a6a4b986178caef9758aec30cabe50b5ad1504",
+  "roster_sha256": "2b2d424935a607008f7fc2326065ab51841d16f385f1e0c6059b7b3a779cd004",
+  "runs": {
+    "P-http": {
+      "all_attempt_wall_ns": {
+        "n": 2658,
+        "p50": 53303191,
+        "p95": 3261949492,
+        "p99": 14256538557,
+        "total": 2440989970394
+      },
+      "attempted": 2658,
+      "audit": {
+        "assigned": 2658,
+        "attempted": 2658,
+        "blank_conflicts": [],
+        "count_disputes": {},
+        "count_only": {
+          "unverified": 116
+        },
+        "incomplete": {
+          "memory_limit": 748,
+          "oversized_bytes": 533,
+          "oversized_rows": 116,
+          "timeout": 3,
+          "unsupported_bnode": 3
+        },
+        "invalid_answer": 0,
+        "invalid_cases": [],
+        "missing": 0,
+        "reference_cases": 1249,
+        "typed_match": 1239,
+        "typed_unverified": 16,
+        "typed_wrong": 0,
+        "wrong_cases": []
+      },
+      "by_reference": {
+        "no_primary": {
+          "memory_limit": 740,
+          "no_reference": 16,
+          "oversized_bytes": 531,
+          "oversized_rows": 116,
+          "timeout": 3,
+          "unsupported_bnode": 3
+        },
+        "primary_v3": {
+          "memory_limit": 8,
+          "oversized_bytes": 2,
+          "verified_match": 1239
+        }
+      },
+      "capped_verified_sensitivity": {
+        "horizon_ns": 62000000000,
+        "lower_wall_ns": {
+          "n": 2658,
+          "p50": 0,
+          "p95": 275379653,
+          "p99": 2378144033,
+          "total": 513850512941
+        },
+        "unknown": {
+          "memory_limit": 748,
+          "no_reference": 16,
+          "oversized_bytes": 533,
+          "oversized_rows": 116,
+          "unsupported_bnode": 3
+        },
+        "upper_wall_ns": {
+          "n": 2658,
+          "p50": 62000000000,
+          "p95": 62000000000,
+          "p99": 62000000000,
+          "total": 88311850512941
+        }
+      },
+      "censoring": {
+        "censored": 3,
+        "lower_wall_ns": {
+          "p50": 14850806,
+          "p95": 777350677,
+          "p99": 4666583136
+        },
+        "observed_wall_ns": {
+          "client_timeout": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "total": 0
+          },
+          "timeout": {
+            "n": 3,
+            "p50": 60003208663,
+            "p95": 60044254742,
+            "p99": 60044254742,
+            "total": 180048328459
+          }
+        },
+        "other_attempts": 1400,
+        "typed": 1255,
+        "upper_wall_ns": {
+          "p50": 14850806,
+          "p95": 777350677,
+          "p99": 4666583136
+        }
+      },
+      "cold": true,
+      "complete": 1255,
+      "correct": 1239,
+      "failed_attempts": 1403,
+      "funnel": {
+        "no_reference": 16,
+        "timeout": 3,
+        "unsupported": 1400,
+        "verified_match": 1239
+      },
+      "memory": {
+        "after_request": {
+          "anon_bytes": {
+            "max": 7792934912,
+            "n": 2658,
+            "p50": 2450141184,
+            "p95": 5266288640,
+            "p99": 6599659520
+          },
+          "current_bytes": {
+            "max": 10742468608,
+            "n": 2658,
+            "p50": 2495799296,
+            "p95": 5737414656,
+            "p99": 7525257216
+          },
+          "file_bytes": {
+            "max": 4873084928,
+            "n": 2658,
+            "p50": 4562944,
+            "p95": 785502208,
+            "p99": 2424745984
+          }
+        },
+        "lifetime": {
+          "max_events": {
+            "observed": 534,
+            "total": 0
+          },
+          "oom": {
+            "observed": 534,
+            "total": 0
+          },
+          "oom_kill": {
+            "observed": 534,
+            "total": 0
+          },
+          "pgmajfault": {
+            "observed": 534,
+            "total": 0
+          },
+          "read_bytes": {
+            "observed": 0,
+            "total": null
+          }
+        },
+        "max_worker_peak_bytes": 10743926784,
+        "segments": 534,
+        "stops": {
+          "complete": 1,
+          "oversized_bytes": 533
+        }
+      },
+      "outcomes": {
+        "memory_limit": 748,
+        "no_reference": 16,
+        "oversized_bytes": 533,
+        "oversized_rows": 116,
+        "timeout": 3,
+        "unsupported_bnode": 3,
+        "verified_match": 1239
+      },
+      "selected": 2658,
+      "unattempted": 0
+    },
+    "P-ids": {
+      "all_attempt_wall_ns": {
+        "n": 2658,
+        "p50": 59904699,
+        "p95": 3562301567,
+        "p99": 16478673461,
+        "total": 2722343800839
+      },
+      "attempted": 2658,
+      "audit": {
+        "assigned": 2658,
+        "attempted": 2658,
+        "blank_conflicts": [],
+        "count_disputes": {},
+        "count_only": {
+          "agree": 1,
+          "unverified": 650
+        },
+        "incomplete": {
+          "memory_limit": 747,
+          "oversized_bytes": 1,
+          "oversized_rows": 647,
+          "timeout": 5,
+          "unsupported_bnode": 3
+        },
+        "invalid_answer": 0,
+        "invalid_cases": [],
+        "missing": 0,
+        "reference_cases": 1249,
+        "typed_match": 1239,
+        "typed_unverified": 16,
+        "typed_wrong": 0,
+        "wrong_cases": []
+      },
+      "by_reference": {
+        "no_primary": {
+          "memory_limit": 739,
+          "no_reference": 16,
+          "oversized_bytes": 1,
+          "oversized_rows": 646,
+          "timeout": 4,
+          "unsupported_bnode": 3
+        },
+        "primary_v3": {
+          "memory_limit": 8,
+          "oversized_rows": 1,
+          "timeout": 1,
+          "verified_match": 1239
+        }
+      },
+      "capped_verified_sensitivity": {
+        "horizon_ns": 62000000000,
+        "lower_wall_ns": {
+          "n": 2658,
+          "p50": 0,
+          "p95": 476762999,
+          "p99": 3256697080,
+          "total": 754758283752
+        },
+        "unknown": {
+          "memory_limit": 747,
+          "no_reference": 16,
+          "oversized_bytes": 1,
+          "oversized_rows": 647,
+          "unsupported_bnode": 3
+        },
+        "upper_wall_ns": {
+          "n": 2658,
+          "p50": 62000000000,
+          "p95": 62000000000,
+          "p99": 62000000000,
+          "total": 88432758283752
+        }
+      },
+      "censoring": {
+        "censored": 5,
+        "lower_wall_ns": {
+          "p50": 28643610,
+          "p95": 1199847798,
+          "p99": 7972018105
+        },
+        "observed_wall_ns": {
+          "client_timeout": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "total": 0
+          },
+          "timeout": {
+            "n": 5,
+            "p50": 60004541403,
+            "p95": 60042747750,
+            "p99": 60042747750,
+            "total": 300065162266
+          }
+        },
+        "other_attempts": 1398,
+        "typed": 1255,
+        "upper_wall_ns": {
+          "p50": 28643610,
+          "p95": 1199847798,
+          "p99": 7972018105
+        }
+      },
+      "cold": true,
+      "complete": 1255,
+      "correct": 1239,
+      "failed_attempts": 1403,
+      "funnel": {
+        "no_reference": 16,
+        "timeout": 5,
+        "unsupported": 1398,
+        "verified_match": 1239
+      },
+      "memory": {
+        "after_request": {
+          "anon_bytes": {
+            "max": 12470771712,
+            "n": 2658,
+            "p50": 9357004800,
+            "p95": 10635563008,
+            "p99": 11409424384
+          },
+          "current_bytes": {
+            "max": 12884901888,
+            "n": 2658,
+            "p50": 11989028864,
+            "p95": 12884643840,
+            "p99": 12884828160
+          },
+          "file_bytes": {
+            "max": 5227974656,
+            "n": 2658,
+            "p50": 2507771904,
+            "p95": 3683672064,
+            "p99": 4575961088
+          }
+        },
+        "lifetime": {
+          "max_events": {
+            "observed": 1,
+            "total": 144412
+          },
+          "oom": {
+            "observed": 1,
+            "total": 0
+          },
+          "oom_kill": {
+            "observed": 1,
+            "total": 0
+          },
+          "pgmajfault": {
+            "observed": 1,
+            "total": 30
+          },
+          "read_bytes": {
+            "observed": 0,
+            "total": null
+          }
+        },
+        "max_worker_peak_bytes": 12884901888,
+        "segments": 1,
+        "stops": {
+          "complete": 1
+        }
+      },
+      "outcomes": {
+        "memory_limit": 747,
+        "no_reference": 16,
+        "oversized_bytes": 1,
+        "oversized_rows": 647,
+        "timeout": 5,
+        "unsupported_bnode": 3,
+        "verified_match": 1239
+      },
+      "selected": 2658,
+      "unattempted": 0
+    },
+    "X-http": {
+      "all_attempt_wall_ns": {
+        "n": 2658,
+        "p50": 54543336,
+        "p95": 3297585157,
+        "p99": 13578418250,
+        "total": 2390075082623
+      },
+      "attempted": 2658,
+      "audit": {
+        "assigned": 2658,
+        "attempted": 2658,
+        "blank_conflicts": [],
+        "count_disputes": {},
+        "count_only": {
+          "unverified": 116
+        },
+        "incomplete": {
+          "memory_limit": 739,
+          "oversized_bytes": 535,
+          "oversized_rows": 116,
+          "timeout": 3,
+          "unsupported_bnode": 3
+        },
+        "invalid_answer": 0,
+        "invalid_cases": [],
+        "missing": 0,
+        "reference_cases": 1249,
+        "typed_match": 1246,
+        "typed_unverified": 16,
+        "typed_wrong": 0,
+        "wrong_cases": []
+      },
+      "by_reference": {
+        "no_primary": {
+          "memory_limit": 738,
+          "no_reference": 16,
+          "oversized_bytes": 533,
+          "oversized_rows": 116,
+          "timeout": 3,
+          "unsupported_bnode": 3
+        },
+        "primary_v3": {
+          "memory_limit": 1,
+          "oversized_bytes": 2,
+          "verified_match": 1246
+        }
+      },
+      "capped_verified_sensitivity": {
+        "horizon_ns": 62000000000,
+        "lower_wall_ns": {
+          "n": 2658,
+          "p50": 0,
+          "p95": 262810470,
+          "p99": 2422406884,
+          "total": 481795812092
+        },
+        "unknown": {
+          "memory_limit": 739,
+          "no_reference": 16,
+          "oversized_bytes": 535,
+          "oversized_rows": 116,
+          "unsupported_bnode": 3
+        },
+        "upper_wall_ns": {
+          "n": 2658,
+          "p50": 62000000000,
+          "p95": 62000000000,
+          "p99": 62000000000,
+          "total": 87845795812092
+        }
+      },
+      "censoring": {
+        "censored": 3,
+        "lower_wall_ns": {
+          "p50": 16688974,
+          "p95": 703001163,
+          "p99": 4396503328
+        },
+        "observed_wall_ns": {
+          "client_timeout": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "total": 0
+          },
+          "timeout": {
+            "n": 3,
+            "p50": 60001500134,
+            "p95": 60042555474,
+            "p99": 60042555474,
+            "total": 180044912517
+          }
+        },
+        "other_attempts": 1393,
+        "typed": 1262,
+        "upper_wall_ns": {
+          "p50": 16688974,
+          "p95": 703001163,
+          "p99": 4396503328
+        }
+      },
+      "cold": true,
+      "complete": 1262,
+      "correct": 1246,
+      "failed_attempts": 1396,
+      "funnel": {
+        "no_reference": 16,
+        "timeout": 3,
+        "unsupported": 1393,
+        "verified_match": 1246
+      },
+      "memory": {
+        "after_request": {
+          "anon_bytes": {
+            "max": 7795904512,
+            "n": 2658,
+            "p50": 2387980288,
+            "p95": 5264506880,
+            "p99": 6594187264
+          },
+          "current_bytes": {
+            "max": 10938331136,
+            "n": 2658,
+            "p50": 2434428928,
+            "p95": 5639831552,
+            "p99": 7620317184
+          },
+          "file_bytes": {
+            "max": 4811599872,
+            "n": 2658,
+            "p50": 3629056,
+            "p95": 400142336,
+            "p99": 1934913536
+          }
+        },
+        "lifetime": {
+          "max_events": {
+            "observed": 536,
+            "total": 0
+          },
+          "oom": {
+            "observed": 536,
+            "total": 0
+          },
+          "oom_kill": {
+            "observed": 536,
+            "total": 0
+          },
+          "pgmajfault": {
+            "observed": 536,
+            "total": 5
+          },
+          "read_bytes": {
+            "observed": 0,
+            "total": null
+          }
+        },
+        "max_worker_peak_bytes": 10941255680,
+        "segments": 536,
+        "stops": {
+          "complete": 1,
+          "oversized_bytes": 535
+        }
+      },
+      "outcomes": {
+        "memory_limit": 739,
+        "no_reference": 16,
+        "oversized_bytes": 535,
+        "oversized_rows": 116,
+        "timeout": 3,
+        "unsupported_bnode": 3,
+        "verified_match": 1246
+      },
+      "selected": 2658,
+      "unattempted": 0
+    },
+    "X-ids": {
+      "all_attempt_wall_ns": {
+        "n": 2658,
+        "p50": 65089478,
+        "p95": 3553887366,
+        "p99": 16388573917,
+        "total": 2651919072764
+      },
+      "attempted": 2658,
+      "audit": {
+        "assigned": 2658,
+        "attempted": 2658,
+        "blank_conflicts": [],
+        "count_disputes": {},
+        "count_only": {
+          "agree": 2,
+          "unverified": 652
+        },
+        "incomplete": {
+          "memory_limit": 739,
+          "oversized_bytes": 1,
+          "oversized_rows": 650,
+          "timeout": 3,
+          "unsupported_bnode": 3
+        },
+        "invalid_answer": 0,
+        "invalid_cases": [],
+        "missing": 0,
+        "reference_cases": 1249,
+        "typed_match": 1246,
+        "typed_unverified": 16,
+        "typed_wrong": 0,
+        "wrong_cases": []
+      },
+      "by_reference": {
+        "no_primary": {
+          "memory_limit": 738,
+          "no_reference": 16,
+          "oversized_bytes": 1,
+          "oversized_rows": 648,
+          "timeout": 3,
+          "unsupported_bnode": 3
+        },
+        "primary_v3": {
+          "memory_limit": 1,
+          "oversized_rows": 2,
+          "verified_match": 1246
+        }
+      },
+      "capped_verified_sensitivity": {
+        "horizon_ns": 62000000000,
+        "lower_wall_ns": {
+          "n": 2658,
+          "p50": 0,
+          "p95": 468101258,
+          "p99": 3096585325,
+          "total": 596431540907
+        },
+        "unknown": {
+          "memory_limit": 739,
+          "no_reference": 16,
+          "oversized_bytes": 1,
+          "oversized_rows": 650,
+          "unsupported_bnode": 3
+        },
+        "upper_wall_ns": {
+          "n": 2658,
+          "p50": 62000000000,
+          "p95": 62000000000,
+          "p99": 62000000000,
+          "total": 87960431540907
+        }
+      },
+      "censoring": {
+        "censored": 3,
+        "lower_wall_ns": {
+          "p50": 29675581,
+          "p95": 1003583933,
+          "p99": 5372217610
+        },
+        "observed_wall_ns": {
+          "client_timeout": {
+            "n": 0,
+            "p50": null,
+            "p95": null,
+            "p99": null,
+            "total": 0
+          },
+          "timeout": {
+            "n": 3,
+            "p50": 60000319381,
+            "p95": 60042772150,
+            "p99": 60042772150,
+            "total": 180043409319
+          }
+        },
+        "other_attempts": 1393,
+        "typed": 1262,
+        "upper_wall_ns": {
+          "p50": 29675581,
+          "p95": 1003583933,
+          "p99": 5372217610
+        }
+      },
+      "cold": true,
+      "complete": 1262,
+      "correct": 1246,
+      "failed_attempts": 1396,
+      "funnel": {
+        "no_reference": 16,
+        "timeout": 3,
+        "unsupported": 1393,
+        "verified_match": 1246
+      },
+      "memory": {
+        "after_request": {
+          "anon_bytes": {
+            "max": 12528025600,
+            "n": 2658,
+            "p50": 9367760896,
+            "p95": 10613977088,
+            "p99": 11500773376
+          },
+          "current_bytes": {
+            "max": 12884901888,
+            "n": 2658,
+            "p50": 11928805376,
+            "p95": 12884606976,
+            "p99": 12884852736
+          },
+          "file_bytes": {
+            "max": 5068804096,
+            "n": 2658,
+            "p50": 2355855360,
+            "p95": 3582824448,
+            "p99": 4298289152
+          }
+        },
+        "lifetime": {
+          "max_events": {
+            "observed": 1,
+            "total": 125902
+          },
+          "oom": {
+            "observed": 1,
+            "total": 0
+          },
+          "oom_kill": {
+            "observed": 1,
+            "total": 0
+          },
+          "pgmajfault": {
+            "observed": 1,
+            "total": 0
+          },
+          "read_bytes": {
+            "observed": 0,
+            "total": null
+          }
+        },
+        "max_worker_peak_bytes": 12884901888,
+        "segments": 1,
+        "stops": {
+          "complete": 1
+        }
+      },
+      "outcomes": {
+        "memory_limit": 739,
+        "no_reference": 16,
+        "oversized_bytes": 1,
+        "oversized_rows": 650,
+        "timeout": 3,
+        "unsupported_bnode": 3,
+        "verified_match": 1246
+      },
+      "selected": 2658,
+      "unattempted": 0
+    }
+  },
+  "scheduled": {
+    "ids_sha256": "a0deb913a7fedd06c2ec57daeab4ee4cd19b366061ff243bda84713fc831f811",
+    "n": 2658
+  },
+  "schema": "w4-note-v1",
+  "suite": "full",
+  "supplement": {
+    "conflicts": [],
+    "oversized_oracle": "c2rpqs/469",
+    "posthoc_sha256": "3547590e7d94c93dd274103ca338862088d4b0080e127b1c058ea7cffef54332",
+    "results": {
+      "P-http": {
+        "pairs": {
+          "attempted": {
+            "agreed": 2,
+            "assigned": 2,
+            "cases": {
+              "c2rpqs/504": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/507": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              }
+            },
+            "complete": 2,
+            "count_disputes": [],
+            "disagreements": [],
+            "statuses": {
+              "ok": 2
+            }
+          },
+          "schedule": {
+            "ids_sha256": "cd701e8533bca40e8e1d94fea7a7d1c0601e0817730e5408ef4e141c8e3472af",
+            "n": 2
+          },
+          "unattempted": []
+        },
+        "witness": {
+          "attempted": {
+            "agreed": 14,
+            "assigned": 14,
+            "cases": {
+              "c2rpqs/157": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/166": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/169": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/172": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/182": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/187": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/204": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/257": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/316": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/317": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/329": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/337": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/508": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/521": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              }
+            },
+            "complete": 14,
+            "count_disputes": [],
+            "disagreements": [],
+            "statuses": {
+              "ok": 14
+            }
+          },
+          "schedule": {
+            "ids_sha256": "f2a97b5e17f1eb5fd6fde1a4ba6d57acbeb3eab529f724ce898c608a68fbf38d",
+            "n": 14
+          },
+          "unattempted": []
+        }
+      },
+      "P-ids": {
+        "pairs": {
+          "attempted": {
+            "agreed": 2,
+            "assigned": 2,
+            "cases": {
+              "c2rpqs/504": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/507": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              }
+            },
+            "complete": 2,
+            "count_disputes": [],
+            "disagreements": [],
+            "statuses": {
+              "ok": 2
+            }
+          },
+          "schedule": {
+            "ids_sha256": "cd701e8533bca40e8e1d94fea7a7d1c0601e0817730e5408ef4e141c8e3472af",
+            "n": 2
+          },
+          "unattempted": []
+        },
+        "witness": {
+          "attempted": {
+            "agreed": 14,
+            "assigned": 14,
+            "cases": {
+              "c2rpqs/157": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/166": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/169": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/172": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/182": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/187": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/204": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/257": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/316": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/317": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/329": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/337": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/508": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/521": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              }
+            },
+            "complete": 14,
+            "count_disputes": [],
+            "disagreements": [],
+            "statuses": {
+              "ok": 14
+            }
+          },
+          "schedule": {
+            "ids_sha256": "f2a97b5e17f1eb5fd6fde1a4ba6d57acbeb3eab529f724ce898c608a68fbf38d",
+            "n": 14
+          },
+          "unattempted": []
+        }
+      },
+      "X-http": {
+        "pairs": {
+          "attempted": {
+            "agreed": 2,
+            "assigned": 2,
+            "cases": {
+              "c2rpqs/504": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/507": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              }
+            },
+            "complete": 2,
+            "count_disputes": [],
+            "disagreements": [],
+            "statuses": {
+              "ok": 2
+            }
+          },
+          "schedule": {
+            "ids_sha256": "cd701e8533bca40e8e1d94fea7a7d1c0601e0817730e5408ef4e141c8e3472af",
+            "n": 2
+          },
+          "unattempted": []
+        },
+        "witness": {
+          "attempted": {
+            "agreed": 14,
+            "assigned": 14,
+            "cases": {
+              "c2rpqs/157": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/166": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/169": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/172": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/182": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/187": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/204": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/257": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/316": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/317": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/329": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/337": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/508": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/521": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              }
+            },
+            "complete": 14,
+            "count_disputes": [],
+            "disagreements": [],
+            "statuses": {
+              "ok": 14
+            }
+          },
+          "schedule": {
+            "ids_sha256": "f2a97b5e17f1eb5fd6fde1a4ba6d57acbeb3eab529f724ce898c608a68fbf38d",
+            "n": 14
+          },
+          "unattempted": []
+        }
+      },
+      "X-ids": {
+        "pairs": {
+          "attempted": {
+            "agreed": 2,
+            "assigned": 2,
+            "cases": {
+              "c2rpqs/504": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/507": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              }
+            },
+            "complete": 2,
+            "count_disputes": [],
+            "disagreements": [],
+            "statuses": {
+              "ok": 2
+            }
+          },
+          "schedule": {
+            "ids_sha256": "cd701e8533bca40e8e1d94fea7a7d1c0601e0817730e5408ef4e141c8e3472af",
+            "n": 2
+          },
+          "unattempted": []
+        },
+        "witness": {
+          "attempted": {
+            "agreed": 14,
+            "assigned": 14,
+            "cases": {
+              "c2rpqs/157": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/166": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/169": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/172": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/182": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/187": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/204": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/257": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/316": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/317": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/329": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/337": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/508": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              },
+              "c2rpqs/521": {
+                "agreement": true,
+                "differences": [],
+                "status": "ok"
+              }
+            },
+            "complete": 14,
+            "count_disputes": [],
+            "disagreements": [],
+            "statuses": {
+              "ok": 14
+            }
+          },
+          "schedule": {
+            "ids_sha256": "f2a97b5e17f1eb5fd6fde1a4ba6d57acbeb3eab529f724ce898c608a68fbf38d",
+            "n": 14
+          },
+          "unattempted": []
+        }
+      }
+    }
+  },
+  "timing": {
+    "http": {
+      "common_four_native_ns": {
+        "P": {
+          "n": 1239,
+          "p50": 13899933,
+          "p95": 629991388,
+          "p99": 3342656602,
+          "total": 333706802983
+        },
+        "X": {
+          "n": 1239,
+          "p50": 15481042,
+          "p95": 573512241,
+          "p99": 3634903333,
+          "total": 301016652100
+        },
+        "X_minus_P": {
+          "n": 1239,
+          "p50": -30457,
+          "p95": 31957319,
+          "p99": 444513910,
+          "total": -32690150883
+        },
+        "clock": "http_ns",
+        "faster": 642,
+        "over_1_5x": [
+          "c2rpqs/189",
+          "c2rpqs/205",
+          "paths/495",
+          "paths/4",
+          "paths/102",
+          "c2rpqs/287",
+          "c2rpqs/191",
+          "c2rpqs/214",
+          "c2rpqs/244",
+          "c2rpqs/500",
+          "c2rpqs/249",
+          "c2rpqs/335",
+          "single_bgps/30",
+          "c2rpqs/261",
+          "paths/409",
+          "opts/494",
+          "c2rpqs/106",
+          "paths/260",
+          "c2rpqs/535",
+          "c2rpqs/488",
+          "c2rpqs/190",
+          "c2rpqs/441",
+          "c2rpqs/489",
+          "c2rpqs/237",
+          "c2rpqs/248",
+          "single_bgps/167",
+          "c2rpqs/286",
+          "c2rpqs/108",
+          "c2rpqs/233",
+          "c2rpqs/470",
+          "paths/430",
+          "paths/108",
+          "c2rpqs/533",
+          "paths/21",
+          "paths/95",
+          "c2rpqs/437",
+          "multiple_bgps/350",
+          "paths/98",
+          "opts/153",
+          "c2rpqs/74",
+          "c2rpqs/484",
+          "c2rpqs/315",
+          "c2rpqs/134",
+          "paths/112",
+          "opts/164",
+          "c2rpqs/405",
+          "c2rpqs/255",
+          "c2rpqs/458",
+          "paths/55",
+          "c2rpqs/291",
+          "c2rpqs/422",
+          "c2rpqs/537",
+          "paths/53",
+          "c2rpqs/242",
+          "c2rpqs/135",
+          "c2rpqs/334",
+          "multiple_bgps/26",
+          "single_bgps/13",
+          "c2rpqs/12",
+          "c2rpqs/336"
+        ],
+        "sensitivity": {
+          "leave_one_max_ns": -10880343888,
+          "leave_one_min_ns": -34860842011,
+          "omitted": [
+            "paths/216",
+            "c2rpqs/222",
+            "paths/213",
+            "c2rpqs/320",
+            "c2rpqs/142",
+            "c2rpqs/292",
+            "c2rpqs/350",
+            "c2rpqs/286",
+            "c2rpqs/538",
+            "c2rpqs/287",
+            "multiple_bgps/656",
+            "c2rpqs/471",
+            "c2rpqs/214"
+          ],
+          "remaining": 1226,
+          "remaining_delta_ns": -335464117
+        },
+        "slower": 597,
+        "support": {
+          "ids_sha256": "0bb33ac2bcbb520d6417055c65274a53372afbac2577511fccd4bcd163b708a2",
+          "n": 1239
+        },
+        "ties": 0,
+        "worst": [
+          {
+            "P_ns": 2580616039,
+            "X_ns": 4751307167,
+            "case": "c2rpqs/286",
+            "delta_ns": 2170691128,
+            "rows": 296
+          },
+          {
+            "P_ns": 2526719206,
+            "X_ns": 4436849320,
+            "case": "c2rpqs/287",
+            "delta_ns": 1910130114,
+            "rows": 412
+          },
+          {
+            "P_ns": 2390629549,
+            "X_ns": 3837791676,
+            "case": "c2rpqs/214",
+            "delta_ns": 1447162127,
+            "rows": 39
+          },
+          {
+            "P_ns": 7515368,
+            "X_ns": 869305674,
+            "case": "c2rpqs/533",
+            "delta_ns": 861790306,
+            "rows": 39
+          },
+          {
+            "P_ns": 297371692,
+            "X_ns": 1068308850,
+            "case": "c2rpqs/470",
+            "delta_ns": 770937158,
+            "rows": 28
+          }
+        ]
+      },
+      "paired_native_ns": {
+        "P": {
+          "n": 1239,
+          "p50": 13899933,
+          "p95": 629991388,
+          "p99": 3342656602,
+          "total": 333706802983
+        },
+        "X": {
+          "n": 1239,
+          "p50": 15481042,
+          "p95": 573512241,
+          "p99": 3634903333,
+          "total": 301016652100
+        },
+        "X_minus_P": {
+          "n": 1239,
+          "p50": -30457,
+          "p95": 31957319,
+          "p99": 444513910,
+          "total": -32690150883
+        },
+        "clock": "http_ns",
+        "faster": 642,
+        "over_1_5x": [
+          "c2rpqs/189",
+          "c2rpqs/205",
+          "paths/495",
+          "paths/4",
+          "paths/102",
+          "c2rpqs/287",
+          "c2rpqs/191",
+          "c2rpqs/214",
+          "c2rpqs/244",
+          "c2rpqs/500",
+          "c2rpqs/249",
+          "c2rpqs/335",
+          "single_bgps/30",
+          "c2rpqs/261",
+          "paths/409",
+          "opts/494",
+          "c2rpqs/106",
+          "paths/260",
+          "c2rpqs/535",
+          "c2rpqs/488",
+          "c2rpqs/190",
+          "c2rpqs/441",
+          "c2rpqs/489",
+          "c2rpqs/237",
+          "c2rpqs/248",
+          "single_bgps/167",
+          "c2rpqs/286",
+          "c2rpqs/108",
+          "c2rpqs/233",
+          "c2rpqs/470",
+          "paths/430",
+          "paths/108",
+          "c2rpqs/533",
+          "paths/21",
+          "paths/95",
+          "c2rpqs/437",
+          "multiple_bgps/350",
+          "paths/98",
+          "opts/153",
+          "c2rpqs/74",
+          "c2rpqs/484",
+          "c2rpqs/315",
+          "c2rpqs/134",
+          "paths/112",
+          "opts/164",
+          "c2rpqs/405",
+          "c2rpqs/255",
+          "c2rpqs/458",
+          "paths/55",
+          "c2rpqs/291",
+          "c2rpqs/422",
+          "c2rpqs/537",
+          "paths/53",
+          "c2rpqs/242",
+          "c2rpqs/135",
+          "c2rpqs/334",
+          "multiple_bgps/26",
+          "single_bgps/13",
+          "c2rpqs/12",
+          "c2rpqs/336"
+        ],
+        "sensitivity": {
+          "leave_one_max_ns": -10880343888,
+          "leave_one_min_ns": -34860842011,
+          "omitted": [
+            "paths/216",
+            "c2rpqs/222",
+            "paths/213",
+            "c2rpqs/320",
+            "c2rpqs/142",
+            "c2rpqs/292",
+            "c2rpqs/350",
+            "c2rpqs/286",
+            "c2rpqs/538",
+            "c2rpqs/287",
+            "multiple_bgps/656",
+            "c2rpqs/471",
+            "c2rpqs/214"
+          ],
+          "remaining": 1226,
+          "remaining_delta_ns": -335464117
+        },
+        "slower": 597,
+        "support": {
+          "ids_sha256": "0bb33ac2bcbb520d6417055c65274a53372afbac2577511fccd4bcd163b708a2",
+          "n": 1239
+        },
+        "ties": 0,
+        "worst": [
+          {
+            "P_ns": 2580616039,
+            "X_ns": 4751307167,
+            "case": "c2rpqs/286",
+            "delta_ns": 2170691128,
+            "rows": 296
+          },
+          {
+            "P_ns": 2526719206,
+            "X_ns": 4436849320,
+            "case": "c2rpqs/287",
+            "delta_ns": 1910130114,
+            "rows": 412
+          },
+          {
+            "P_ns": 2390629549,
+            "X_ns": 3837791676,
+            "case": "c2rpqs/214",
+            "delta_ns": 1447162127,
+            "rows": 39
+          },
+          {
+            "P_ns": 7515368,
+            "X_ns": 869305674,
+            "case": "c2rpqs/533",
+            "delta_ns": 861790306,
+            "rows": 39
+          },
+          {
+            "P_ns": 297371692,
+            "X_ns": 1068308850,
+            "case": "c2rpqs/470",
+            "delta_ns": 770937158,
+            "rows": 28
+          }
+        ]
+      },
+      "paired_wall_ns": {
+        "P": {
+          "n": 1239,
+          "p50": 14028315,
+          "p95": 630116653,
+          "p99": 3342792898,
+          "total": 333850512941
+        },
+        "X": {
+          "n": 1239,
+          "p50": 15561023,
+          "p95": 573659948,
+          "p99": 3635075396,
+          "total": 301160108987
+        },
+        "X_minus_P": {
+          "n": 1239,
+          "p50": -27652,
+          "p95": 31957892,
+          "p99": 444524859,
+          "total": -32690403954
+        },
+        "clock": "wall_ns",
+        "faster": 638,
+        "over_1_5x": [
+          "c2rpqs/189",
+          "c2rpqs/205",
+          "paths/495",
+          "paths/102",
+          "c2rpqs/287",
+          "c2rpqs/191",
+          "c2rpqs/214",
+          "c2rpqs/244",
+          "c2rpqs/500",
+          "c2rpqs/249",
+          "c2rpqs/335",
+          "single_bgps/30",
+          "c2rpqs/261",
+          "paths/409",
+          "opts/494",
+          "c2rpqs/106",
+          "paths/260",
+          "c2rpqs/535",
+          "c2rpqs/488",
+          "c2rpqs/190",
+          "c2rpqs/441",
+          "c2rpqs/489",
+          "c2rpqs/237",
+          "c2rpqs/248",
+          "single_bgps/167",
+          "c2rpqs/286",
+          "c2rpqs/108",
+          "c2rpqs/233",
+          "c2rpqs/470",
+          "paths/430",
+          "paths/108",
+          "c2rpqs/533",
+          "paths/21",
+          "paths/95",
+          "c2rpqs/437",
+          "multiple_bgps/350",
+          "paths/98",
+          "opts/153",
+          "c2rpqs/74",
+          "c2rpqs/484",
+          "c2rpqs/315",
+          "c2rpqs/134",
+          "paths/112",
+          "opts/164",
+          "c2rpqs/405",
+          "c2rpqs/255",
+          "c2rpqs/458",
+          "paths/55",
+          "c2rpqs/291",
+          "c2rpqs/422",
+          "c2rpqs/537",
+          "paths/53",
+          "c2rpqs/242",
+          "c2rpqs/135",
+          "c2rpqs/334",
+          "multiple_bgps/26",
+          "single_bgps/13",
+          "c2rpqs/12",
+          "c2rpqs/336"
+        ],
+        "sensitivity": {
+          "leave_one_max_ns": -10880595446,
+          "leave_one_min_ns": -34861170603,
+          "omitted": [
+            "paths/216",
+            "c2rpqs/222",
+            "paths/213",
+            "c2rpqs/320",
+            "c2rpqs/142",
+            "c2rpqs/292",
+            "c2rpqs/350",
+            "c2rpqs/286",
+            "c2rpqs/538",
+            "c2rpqs/287",
+            "multiple_bgps/656",
+            "c2rpqs/471",
+            "c2rpqs/214"
+          ],
+          "remaining": 1226,
+          "remaining_delta_ns": -335757225
+        },
+        "slower": 601,
+        "support": {
+          "ids_sha256": "0bb33ac2bcbb520d6417055c65274a53372afbac2577511fccd4bcd163b708a2",
+          "n": 1239
+        },
+        "ties": 0,
+        "worst": [
+          {
+            "P_ns": 2580724984,
+            "X_ns": 4751491633,
+            "case": "c2rpqs/286",
+            "delta_ns": 2170766649,
+            "rows": 296
+          },
+          {
+            "P_ns": 2526848688,
+            "X_ns": 4436962112,
+            "case": "c2rpqs/287",
+            "delta_ns": 1910113424,
+            "rows": 412
+          },
+          {
+            "P_ns": 2390775301,
+            "X_ns": 3837941888,
+            "case": "c2rpqs/214",
+            "delta_ns": 1447166587,
+            "rows": 39
+          },
+          {
+            "P_ns": 7630896,
+            "X_ns": 869435498,
+            "case": "c2rpqs/533",
+            "delta_ns": 861804602,
+            "rows": 39
+          },
+          {
+            "P_ns": 297485064,
+            "X_ns": 1068431981,
+            "case": "c2rpqs/470",
+            "delta_ns": 770946917,
+            "rows": 28
+          }
+        ]
+      }
+    },
+    "ids": {
+      "common_four_native_ns": {
+        "P": {
+          "n": 1239,
+          "p50": 2807544,
+          "p95": 769193055,
+          "p99": 3900339242,
+          "total": 361911677820
+        },
+        "X": {
+          "n": 1239,
+          "p50": 3036662,
+          "p95": 690960646,
+          "p99": 4003373088,
+          "total": 323733797251
+        },
+        "X_minus_P": {
+          "n": 1239,
+          "p50": -5021,
+          "p95": 37144165,
+          "p99": 532723475,
+          "total": -38177880569
+        },
+        "clock": "ids_ns",
+        "faster": 636,
+        "over_1_5x": [
+          "single_bgps/69",
+          "single_bgps/261",
+          "single_bgps/24",
+          "c2rpqs/189",
+          "opts/335",
+          "multiple_bgps/2",
+          "paths/103",
+          "paths/51",
+          "c2rpqs/406",
+          "paths/90",
+          "multiple_bgps/677",
+          "multiple_bgps/186",
+          "c2rpqs/205",
+          "single_bgps/212",
+          "paths/616",
+          "paths/333",
+          "c2rpqs/69",
+          "c2rpqs/287",
+          "single_bgps/279",
+          "paths/26",
+          "single_bgps/219",
+          "c2rpqs/363",
+          "paths/59",
+          "paths/610",
+          "paths/295",
+          "c2rpqs/191",
+          "paths/93",
+          "c2rpqs/244",
+          "multiple_bgps/438",
+          "c2rpqs/500",
+          "multiple_bgps/162",
+          "c2rpqs/404",
+          "c2rpqs/249",
+          "single_bgps/201",
+          "paths/527",
+          "c2rpqs/335",
+          "paths/44",
+          "c2rpqs/261",
+          "c2rpqs/310",
+          "single_bgps/1",
+          "single_bgps/153",
+          "paths/177",
+          "opts/302",
+          "opts/494",
+          "opts/292",
+          "c2rpqs/513",
+          "c2rpqs/396",
+          "multiple_bgps/348",
+          "single_bgps/19",
+          "paths/36",
+          "paths/467",
+          "paths/370",
+          "c2rpqs/106",
+          "multiple_bgps/217",
+          "c2rpqs/356",
+          "opts/2",
+          "c2rpqs/535",
+          "c2rpqs/56",
+          "c2rpqs/488",
+          "c2rpqs/190",
+          "c2rpqs/441",
+          "opts/437",
+          "single_bgps/165",
+          "paths/525",
+          "paths/109",
+          "multiple_bgps/318",
+          "single_bgps/7",
+          "single_bgps/178",
+          "paths/45",
+          "c2rpqs/94",
+          "c2rpqs/237",
+          "c2rpqs/248",
+          "single_bgps/267",
+          "c2rpqs/492",
+          "c2rpqs/286",
+          "c2rpqs/31",
+          "single_bgps/67",
+          "multiple_bgps/458",
+          "c2rpqs/233",
+          "paths/482",
+          "c2rpqs/470",
+          "paths/444",
+          "single_bgps/11",
+          "c2rpqs/533",
+          "multiple_bgps/371",
+          "c2rpqs/401",
+          "single_bgps/157",
+          "single_bgps/142",
+          "paths/40",
+          "paths/16",
+          "single_bgps/14",
+          "multiple_bgps/3",
+          "single_bgps/20",
+          "multiple_bgps/295",
+          "single_bgps/179",
+          "paths/13",
+          "opts/357",
+          "single_bgps/18",
+          "paths/94",
+          "c2rpqs/324",
+          "single_bgps/32",
+          "c2rpqs/417",
+          "single_bgps/185",
+          "c2rpqs/437",
+          "paths/167",
+          "paths/2",
+          "paths/96",
+          "paths/85",
+          "c2rpqs/52",
+          "paths/98",
+          "c2rpqs/74",
+          "paths/87",
+          "c2rpqs/484",
+          "c2rpqs/134",
+          "single_bgps/44",
+          "paths/578",
+          "c2rpqs/255",
+          "c2rpqs/458",
+          "c2rpqs/291",
+          "c2rpqs/372",
+          "paths/283",
+          "paths/429",
+          "opts/307",
+          "paths/282",
+          "single_bgps/42",
+          "c2rpqs/537",
+          "paths/30",
+          "multiple_bgps/627",
+          "c2rpqs/135",
+          "c2rpqs/334",
+          "single_bgps/227",
+          "single_bgps/13",
+          "c2rpqs/420",
+          "paths/393",
+          "paths/289",
+          "multiple_bgps/381",
+          "c2rpqs/12",
+          "paths/391",
+          "c2rpqs/382",
+          "single_bgps/268",
+          "paths/150",
+          "c2rpqs/336",
+          "c2rpqs/392",
+          "c2rpqs/16"
+        ],
+        "sensitivity": {
+          "leave_one_max_ns": -16478602308,
+          "leave_one_min_ns": -40420305639,
+          "omitted": [
+            "paths/216",
+            "c2rpqs/222",
+            "paths/213",
+            "c2rpqs/320",
+            "c2rpqs/142",
+            "multiple_bgps/656",
+            "c2rpqs/292",
+            "c2rpqs/350",
+            "c2rpqs/538",
+            "c2rpqs/286",
+            "c2rpqs/471",
+            "c2rpqs/287",
+            "c2rpqs/297"
+          ],
+          "remaining": 1226,
+          "remaining_delta_ns": -869538970
+        },
+        "slower": 603,
+        "support": {
+          "ids_sha256": "0bb33ac2bcbb520d6417055c65274a53372afbac2577511fccd4bcd163b708a2",
+          "n": 1239
+        },
+        "ties": 0,
+        "worst": [
+          {
+            "P_ns": 3249238679,
+            "X_ns": 5491663749,
+            "case": "c2rpqs/286",
+            "delta_ns": 2242425070,
+            "rows": 296
+          },
+          {
+            "P_ns": 3248596200,
+            "X_ns": 5348552005,
+            "case": "c2rpqs/287",
+            "delta_ns": 2099955805,
+            "rows": 412
+          },
+          {
+            "P_ns": 53101366409,
+            "X_ns": 54845273973,
+            "case": "paths/216",
+            "delta_ns": 1743907564,
+            "rows": 149
+          },
+          {
+            "P_ns": 2764532558,
+            "X_ns": 3855616342,
+            "case": "c2rpqs/214",
+            "delta_ns": 1091083784,
+            "rows": 39
+          },
+          {
+            "P_ns": 1197816051,
+            "X_ns": 2245628313,
+            "case": "c2rpqs/233",
+            "delta_ns": 1047812262,
+            "rows": 14
+          }
+        ]
+      },
+      "paired_native_ns": {
+        "P": {
+          "n": 1239,
+          "p50": 2807544,
+          "p95": 769193055,
+          "p99": 3900339242,
+          "total": 361911677820
+        },
+        "X": {
+          "n": 1239,
+          "p50": 3036662,
+          "p95": 690960646,
+          "p99": 4003373088,
+          "total": 323733797251
+        },
+        "X_minus_P": {
+          "n": 1239,
+          "p50": -5021,
+          "p95": 37144165,
+          "p99": 532723475,
+          "total": -38177880569
+        },
+        "clock": "ids_ns",
+        "faster": 636,
+        "over_1_5x": [
+          "single_bgps/69",
+          "single_bgps/261",
+          "single_bgps/24",
+          "c2rpqs/189",
+          "opts/335",
+          "multiple_bgps/2",
+          "paths/103",
+          "paths/51",
+          "c2rpqs/406",
+          "paths/90",
+          "multiple_bgps/677",
+          "multiple_bgps/186",
+          "c2rpqs/205",
+          "single_bgps/212",
+          "paths/616",
+          "paths/333",
+          "c2rpqs/69",
+          "c2rpqs/287",
+          "single_bgps/279",
+          "paths/26",
+          "single_bgps/219",
+          "c2rpqs/363",
+          "paths/59",
+          "paths/610",
+          "paths/295",
+          "c2rpqs/191",
+          "paths/93",
+          "c2rpqs/244",
+          "multiple_bgps/438",
+          "c2rpqs/500",
+          "multiple_bgps/162",
+          "c2rpqs/404",
+          "c2rpqs/249",
+          "single_bgps/201",
+          "paths/527",
+          "c2rpqs/335",
+          "paths/44",
+          "c2rpqs/261",
+          "c2rpqs/310",
+          "single_bgps/1",
+          "single_bgps/153",
+          "paths/177",
+          "opts/302",
+          "opts/494",
+          "opts/292",
+          "c2rpqs/513",
+          "c2rpqs/396",
+          "multiple_bgps/348",
+          "single_bgps/19",
+          "paths/36",
+          "paths/467",
+          "paths/370",
+          "c2rpqs/106",
+          "multiple_bgps/217",
+          "c2rpqs/356",
+          "opts/2",
+          "c2rpqs/535",
+          "c2rpqs/56",
+          "c2rpqs/488",
+          "c2rpqs/190",
+          "c2rpqs/441",
+          "opts/437",
+          "single_bgps/165",
+          "paths/525",
+          "paths/109",
+          "multiple_bgps/318",
+          "single_bgps/7",
+          "single_bgps/178",
+          "paths/45",
+          "c2rpqs/94",
+          "c2rpqs/237",
+          "c2rpqs/248",
+          "single_bgps/267",
+          "c2rpqs/492",
+          "c2rpqs/286",
+          "c2rpqs/31",
+          "single_bgps/67",
+          "multiple_bgps/458",
+          "c2rpqs/233",
+          "paths/482",
+          "c2rpqs/470",
+          "paths/444",
+          "single_bgps/11",
+          "c2rpqs/533",
+          "multiple_bgps/371",
+          "c2rpqs/401",
+          "single_bgps/157",
+          "single_bgps/142",
+          "paths/40",
+          "paths/16",
+          "single_bgps/14",
+          "multiple_bgps/3",
+          "single_bgps/20",
+          "multiple_bgps/295",
+          "single_bgps/179",
+          "paths/13",
+          "opts/357",
+          "single_bgps/18",
+          "paths/94",
+          "c2rpqs/324",
+          "single_bgps/32",
+          "c2rpqs/417",
+          "single_bgps/185",
+          "c2rpqs/437",
+          "paths/167",
+          "paths/2",
+          "paths/96",
+          "paths/85",
+          "c2rpqs/52",
+          "paths/98",
+          "c2rpqs/74",
+          "paths/87",
+          "c2rpqs/484",
+          "c2rpqs/134",
+          "single_bgps/44",
+          "paths/578",
+          "c2rpqs/255",
+          "c2rpqs/458",
+          "c2rpqs/291",
+          "c2rpqs/372",
+          "paths/283",
+          "paths/429",
+          "opts/307",
+          "paths/282",
+          "single_bgps/42",
+          "c2rpqs/537",
+          "paths/30",
+          "multiple_bgps/627",
+          "c2rpqs/135",
+          "c2rpqs/334",
+          "single_bgps/227",
+          "single_bgps/13",
+          "c2rpqs/420",
+          "paths/393",
+          "paths/289",
+          "multiple_bgps/381",
+          "c2rpqs/12",
+          "paths/391",
+          "c2rpqs/382",
+          "single_bgps/268",
+          "paths/150",
+          "c2rpqs/336",
+          "c2rpqs/392",
+          "c2rpqs/16"
+        ],
+        "sensitivity": {
+          "leave_one_max_ns": -16478602308,
+          "leave_one_min_ns": -40420305639,
+          "omitted": [
+            "paths/216",
+            "c2rpqs/222",
+            "paths/213",
+            "c2rpqs/320",
+            "c2rpqs/142",
+            "multiple_bgps/656",
+            "c2rpqs/292",
+            "c2rpqs/350",
+            "c2rpqs/538",
+            "c2rpqs/286",
+            "c2rpqs/471",
+            "c2rpqs/287",
+            "c2rpqs/297"
+          ],
+          "remaining": 1226,
+          "remaining_delta_ns": -869538970
+        },
+        "slower": 603,
+        "support": {
+          "ids_sha256": "0bb33ac2bcbb520d6417055c65274a53372afbac2577511fccd4bcd163b708a2",
+          "n": 1239
+        },
+        "ties": 0,
+        "worst": [
+          {
+            "P_ns": 3249238679,
+            "X_ns": 5491663749,
+            "case": "c2rpqs/286",
+            "delta_ns": 2242425070,
+            "rows": 296
+          },
+          {
+            "P_ns": 3248596200,
+            "X_ns": 5348552005,
+            "case": "c2rpqs/287",
+            "delta_ns": 2099955805,
+            "rows": 412
+          },
+          {
+            "P_ns": 53101366409,
+            "X_ns": 54845273973,
+            "case": "paths/216",
+            "delta_ns": 1743907564,
+            "rows": 149
+          },
+          {
+            "P_ns": 2764532558,
+            "X_ns": 3855616342,
+            "case": "c2rpqs/214",
+            "delta_ns": 1091083784,
+            "rows": 39
+          },
+          {
+            "P_ns": 1197816051,
+            "X_ns": 2245628313,
+            "case": "c2rpqs/233",
+            "delta_ns": 1047812262,
+            "rows": 14
+          }
+        ]
+      },
+      "paired_wall_ns": {
+        "P": {
+          "n": 1239,
+          "p50": 26615081,
+          "p95": 951347786,
+          "p99": 3937700727,
+          "total": 454758283752
+        },
+        "X": {
+          "n": 1239,
+          "p50": 27672353,
+          "p95": 847836268,
+          "p99": 4078974652,
+          "total": 415903268369
+        },
+        "X_minus_P": {
+          "n": 1239,
+          "p50": 911,
+          "p95": 65725367,
+          "p99": 532818743,
+          "total": -38855015383
+        },
+        "clock": "wall_ns",
+        "faster": 619,
+        "over_1_5x": [
+          "c2rpqs/189",
+          "opts/335",
+          "paths/103",
+          "multiple_bgps/367",
+          "paths/51",
+          "c2rpqs/406",
+          "paths/90",
+          "paths/599",
+          "single_bgps/145",
+          "c2rpqs/205",
+          "c2rpqs/69",
+          "c2rpqs/287",
+          "paths/26",
+          "single_bgps/219",
+          "c2rpqs/363",
+          "paths/59",
+          "c2rpqs/191",
+          "c2rpqs/244",
+          "multiple_bgps/438",
+          "c2rpqs/500",
+          "paths/180",
+          "c2rpqs/404",
+          "c2rpqs/249",
+          "c2rpqs/335",
+          "paths/297",
+          "paths/39",
+          "paths/44",
+          "paths/529",
+          "c2rpqs/261",
+          "c2rpqs/310",
+          "paths/177",
+          "opts/494",
+          "c2rpqs/513",
+          "c2rpqs/396",
+          "single_bgps/19",
+          "paths/36",
+          "c2rpqs/106",
+          "c2rpqs/356",
+          "opts/2",
+          "c2rpqs/535",
+          "c2rpqs/56",
+          "c2rpqs/488",
+          "c2rpqs/190",
+          "c2rpqs/441",
+          "paths/109",
+          "single_bgps/178",
+          "paths/45",
+          "c2rpqs/237",
+          "c2rpqs/248",
+          "single_bgps/267",
+          "c2rpqs/286",
+          "single_bgps/67",
+          "multiple_bgps/458",
+          "c2rpqs/233",
+          "single_bgps/10",
+          "c2rpqs/470",
+          "paths/444",
+          "single_bgps/11",
+          "c2rpqs/533",
+          "paths/20",
+          "multiple_bgps/676",
+          "single_bgps/166",
+          "multiple_bgps/3",
+          "paths/37",
+          "single_bgps/20",
+          "paths/13",
+          "single_bgps/26",
+          "c2rpqs/324",
+          "c2rpqs/417",
+          "single_bgps/84",
+          "single_bgps/185",
+          "paths/636",
+          "multiple_bgps/555",
+          "c2rpqs/437",
+          "paths/167",
+          "paths/2",
+          "paths/96",
+          "paths/85",
+          "paths/98",
+          "c2rpqs/74",
+          "c2rpqs/484",
+          "c2rpqs/134",
+          "paths/112",
+          "paths/29",
+          "c2rpqs/255",
+          "c2rpqs/458",
+          "c2rpqs/291",
+          "opts/307",
+          "single_bgps/42",
+          "c2rpqs/537",
+          "c2rpqs/176",
+          "paths/30",
+          "single_bgps/211",
+          "c2rpqs/334",
+          "single_bgps/156",
+          "single_bgps/227",
+          "single_bgps/13",
+          "c2rpqs/352",
+          "c2rpqs/12",
+          "c2rpqs/382",
+          "paths/377",
+          "c2rpqs/336",
+          "c2rpqs/392",
+          "c2rpqs/16"
+        ],
+        "sensitivity": {
+          "leave_one_max_ns": -17131478616,
+          "leave_one_min_ns": -41098998763,
+          "omitted": [
+            "paths/216",
+            "c2rpqs/222",
+            "paths/213",
+            "c2rpqs/320",
+            "c2rpqs/142",
+            "c2rpqs/292",
+            "multiple_bgps/656",
+            "c2rpqs/350",
+            "c2rpqs/538",
+            "c2rpqs/286",
+            "c2rpqs/471",
+            "c2rpqs/287",
+            "c2rpqs/297"
+          ],
+          "remaining": 1226,
+          "remaining_delta_ns": -1521610668
+        },
+        "slower": 620,
+        "support": {
+          "ids_sha256": "0bb33ac2bcbb520d6417055c65274a53372afbac2577511fccd4bcd163b708a2",
+          "n": 1239
+        },
+        "ties": 0,
+        "worst": [
+          {
+            "P_ns": 3256697080,
+            "X_ns": 5500680460,
+            "case": "c2rpqs/286",
+            "delta_ns": 2243983380,
+            "rows": 296
+          },
+          {
+            "P_ns": 3273958831,
+            "X_ns": 5372217610,
+            "case": "c2rpqs/287",
+            "delta_ns": 2098258779,
+            "rows": 412
+          },
+          {
+            "P_ns": 53113884706,
+            "X_ns": 54858333633,
+            "case": "paths/216",
+            "delta_ns": 1744448927,
+            "rows": 149
+          },
+          {
+            "P_ns": 2765947196,
+            "X_ns": 3857270715,
+            "case": "c2rpqs/214",
+            "delta_ns": 1091323519,
+            "rows": 39
+          },
+          {
+            "P_ns": 1199847798,
+            "X_ns": 2247345555,
+            "case": "c2rpqs/233",
+            "delta_ns": 1047497757,
+            "rows": 14
+          }
+        ]
+      }
+    }
+  },
+  "typed_conflicts": [],
+  "worker_revision": "83eafe4243f60b9a3620b5d4ee3261bd68a6db89"
+}

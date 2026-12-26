@@ -337,6 +337,7 @@ jobs:
           bash -n "$w/delegated.sh"
           bash -n "$w/paired_full.sh"
           bash "$w/w1_replay.sh"
+          bash "$w/w4_replay.sh"
           bash -n "$w/expanded_full.sh"
           python3 -B -W error -m unittest "$w/memory_panel/test_replay.py"
           python3 -B "$w/residency.py" --help > /dev/null
