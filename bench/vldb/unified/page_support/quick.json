@@ -1,0 +1,202 @@
+{
+  "local_cap": {
+    "actual": 2,
+    "invalid": "1+2/sqrt(3)"
+  },
+  "mixed": {
+    "balanced_discounts": [
+      6,
+      5,
+      4
+    ],
+    "both_residual": [
+      8,
+      6,
+      4
+    ],
+    "capacity": [
+      7,
+      7,
+      7
+    ],
+    "pair_residual": [
+      7,
+      6,
+      5
+    ],
+    "pairs": [
+      5,
+      4,
+      3
+    ],
+    "triangle": [
+      8,
+      5,
+      3
+    ],
+    "triangle_residual": [
+      8,
+      6,
+      4
+    ]
+  },
+  "oracle": {
+    "budgets": 4440,
+    "capacity_better": 4440,
+    "capacity_miss_by": 199,
+    "capacity_sharp": 4382,
+    "certificates": 111000,
+    "frontiers": 696,
+    "graphs": 92,
+    "improved_individual": 25482,
+    "lifted_better": 6,
+    "lifted_miss_by": 82,
+    "lifted_sharp": 4410,
+    "original_better": 52,
+    "original_miss_by": 88,
+    "original_sharp": 4406,
+    "small_better": 3,
+    "small_miss_by": 79,
+    "small_sharp": 4412,
+    "strict_replica_gain": 348,
+    "with_layers_better": 28,
+    "with_layers_miss_by": 0,
+    "with_layers_sharp": 4440
+  },
+  "price_checks": 98175,
+  "rectangle": {
+    "actual": 12,
+    "certified": 11,
+    "invalid_integer_rectangle": [
+      1,
+      2,
+      3
+    ]
+  },
+  "replicas": {
+    "bounds": {
+      "balanced_discounts": [
+        12288,
+        9216,
+        6144,
+        3072,
+        0
+      ],
+      "both_residual": [
+        24576,
+        12288,
+        0,
+        0,
+        0
+      ],
+      "capacity": [
+        3072,
+        3072,
+        3072,
+        3072,
+        3072
+      ],
+      "pair_residual": [
+        9216,
+        5120,
+        1024,
+        1024,
+        1024
+      ],
+      "pairs": [
+        8192,
+        6144,
+        4096,
+        2048,
+        0
+      ],
+      "raised_uniform": [
+        24576,
+        16640,
+        8704,
+        5120,
+        1536
+      ],
+      "triangle": [
+        24576,
+        12288,
+        0,
+        0,
+        0
+      ],
+      "triangle_residual": [
+        24576,
+        12288,
+        0,
+        0,
+        0
+      ]
+    },
+    "budgets": [
+      0,
+      16384,
+      32768,
+      49152,
+      65536
+    ]
+  },
+  "spatial": {
+    "capacity": 64,
+    "certificates": {
+      "balanced_discounts": 398,
+      "both_residual": 748,
+      "capacity": 364,
+      "pair_residual": 556,
+      "pairs": 393,
+      "triangle": 411,
+      "triangle_residual": 556
+    },
+    "edges": 1572,
+    "layout": 748,
+    "pages": 25
+  },
+  "tilings": [
+    {
+      "budgets": 129,
+      "prices": [
+        196608,
+        69632,
+        12288
+      ],
+      "step": 4096,
+      "weights": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "budgets": 129,
+      "prices": [
+        393216,
+        98304,
+        40960
+      ],
+      "step": 4096,
+      "weights": [
+        8,
+        1,
+        1
+      ]
+    },
+    {
+      "budgets": 129,
+      "prices": [
+        1310720,
+        393216,
+        282624
+      ],
+      "step": 4096,
+      "weights": [
+        64,
+        4,
+        1
+      ]
+    }
+  ]
+}
