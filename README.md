@@ -161,6 +161,11 @@ qualify across all six configurations. See [coverage and exclusions](docs/compet
 comparison for embedded Rust and HTTP. The [coverage diagram](docs/competitors.md#coverage-by-interface)
 shows which engines have timings, correctness checks or incomplete runs for each interface.
 
+See the earlier [embedded](docs/site/assets/history-embedded.svg) and [HTTP](docs/site/assets/history-http.svg)
+charts for Python, Node.js, Java, RDFS, SHACL and analytical workloads.
+The [study notes](docs/competitors.md#earlier-comparisons-and-untimed-checks) explain where
+answer rules, hardware or cache settings differ.
+
 ## Features
 
 - **Supported SPARQL 1.1 queries** include SELECT, ASK, CONSTRUCT, DESCRIBE, property paths, OPTIONAL, UNION, MINUS,

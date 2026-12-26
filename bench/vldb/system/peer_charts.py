@@ -317,7 +317,7 @@ def coverage():
         "Each cell summarizes the available studies. A dash means no result for this interface.",
         [parts],
         [
-            "Chart means a timing appears in the plots. Timed means a separate study reports times. Checks can pass or fail.",
+            "Chart marks the three primary plots. Timed marks earlier studies. Checked includes passing and failing tests.",
             "Stopped marks a blocked run. Excluded marks a license decision. Workloads and answer checks vary by study.",
         ],
         y + 64,
