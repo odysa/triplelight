@@ -35,7 +35,7 @@ fn graph() -> MemSnap {
     MemSnap::new(&data)
 }
 
-fn compare(snap: &MemSnap, body: &str, n: usize, expect: bool) {
+fn compare(snap: &MemSnap, body: &str, n: usize, proof_seeks: Option<u64>) {
     let query = format!("PREFIX : <urn:> SELECT ?s WHERE {{ {body} }}");
     let QueryResult::Solutions { rows: expected, .. } =
         query_with(snap, &query, &Options::default()).unwrap()
@@ -64,16 +64,24 @@ fn compare(snap: &MemSnap, body: &str, n: usize, expect: bool) {
         };
         assert_eq!(expected, rows, "{body}: {trace:?}");
         assert_eq!(budget.used(), 0);
-        if expect && limit < super::BATCH_BYTES {
-            assert!(
-                trace.iter().any(|t| t.contains("loop_outcome=Budget")),
-                "{trace:?}"
-            );
-            assert!(budget.report().unwrap().refusals >= 1);
+        let refused = limit < super::BATCH_BYTES;
+        if let Some(seeks) = proof_seeks {
+            let work: Vec<_> = trace
+                .iter()
+                .flat_map(|t| t.split_ascii_whitespace())
+                .filter_map(|field| field.strip_prefix("loop_seeks="))
+                .map(|n| n.parse::<u64>().unwrap())
+                .collect();
+            assert_eq!(work, [if refused { 0 } else { seeks }], "{trace:?}");
+            if refused {
+                assert!(trace.iter().any(|t| t.contains("loop_outcome=Budget")));
+                assert_eq!(budget.report().unwrap().refusals, 1);
+            }
         }
+        assert!(!trace.iter().any(|t| t.contains("strategy=disjoint-star")));
         assert_eq!(
             trace.iter().any(|t| t.contains("strategy=disjoint-loop")),
-            expect && limit >= super::BATCH_BYTES,
+            proof_seeks.is_some() && !refused,
             "{body}: {trace:?}"
         );
     }
@@ -81,27 +89,41 @@ fn compare(snap: &MemSnap, body: &str, n: usize, expect: bool) {
 
 fn check(mode: &str) {
     let snap = graph();
-    let guarded = mode == "loop-guards";
+    let guarded = matches!(mode, "loop-guards" | "star-loop-guards");
     let active = guarded || mode == "loop";
-    for (body, n, proof) in [
-        ("?s :no ?s . ?u :q ?v", 0, active),
-        ("?u :q ?v . ?s :no ?s", 0, active),
-        ("?s :p ?s . ?s :only ?w . ?u :k :v", 0, guarded),
-        ("?s :p ?s . ?s :only :v . ?u :k :v", 0, guarded),
-        ("?s :p ?s . ?s :q ?w . ?u :k :v", 4, false),
-        ("?s :p ?s . ?s :q ?w . ?s :q ?w . ?u :k :v", 4, false),
-        ("?s :p ?s . ?s :k ?w . ?s :j ?w", 0, false),
-        ("?s :p ?s . ?s :n 1 . ?s :n ?x", 2, false),
-        ("?s :blank ?s . ?s :out ?z", 1, false),
-        ("?s :p ?s . ?a :k ?x . OPTIONAL { ?s :q ?x }", 4, false),
-        ("?s :q ?w OPTIONAL { ?s :no ?s . ?s :j ?w }", 2, false),
-        ("?s :p ?s . ?s :q ?w FILTER (?w != :w)", 1, false),
-        ("?s :p ?s . ?s :missing ?w", 0, false),
-        ("VALUES ?s { :c :c UNDEF } ?s :p ?s . ?s :q ?w", 6, false),
-        ("?s ?p ?s . ?s :q ?w", 2, false),
-        ("?s :p ?s . ?s :q ?w . ?s :q ?v", 4, false),
+    for body in [
+        "?s :no ?s . ?u :q ?v",
+        "?u :q ?v . ?s :no ?s",
+        "?s :no ?s . ?x :only ?a . ?x :q ?b",
     ] {
-        compare(&snap, body, n, proof);
+        compare(&snap, body, 0, active.then_some(0));
+    }
+    // The only supported subject b lies between the two loop keys a and c.
+    for body in [
+        "?s :p ?s . ?s :only ?w . ?u :k :v",
+        "?s :p ?s . ?s :only :v . ?u :k :v",
+    ] {
+        compare(&snap, body, 0, guarded.then_some(2));
+    }
+    for (body, n) in [
+        // A live diagonal leaves even a disconnected empty star to fallback.
+        ("?x :only ?a . ?x :q ?b . ?s :p ?s", 0),
+        ("?x :k ?a . ?x :j ?b . ?s :p ?s", 2),
+        ("?x :k ?a . ?x :j ?a . ?s :p ?s", 0),
+        ("?s :p ?s . ?s :q ?w . ?u :k :v", 4),
+        ("?s :p ?s . ?s :q ?w . ?s :q ?w . ?u :k :v", 4),
+        ("?s :p ?s . ?s :k ?w . ?s :j ?w", 0),
+        ("?s :p ?s . ?s :n 1 . ?s :n ?x", 2),
+        ("?s :blank ?s . ?s :out ?z", 1),
+        ("?s :p ?s . ?a :k ?x . OPTIONAL { ?s :q ?x }", 4),
+        ("?s :q ?w OPTIONAL { ?s :no ?s . ?s :j ?w }", 2),
+        ("?s :p ?s . ?s :q ?w FILTER (?w != :w)", 1),
+        ("?s :p ?s . ?s :missing ?w", 0),
+        ("VALUES ?s { :c :c UNDEF } ?s :p ?s . ?s :q ?w", 6),
+        ("?s ?p ?s . ?s :q ?w", 2),
+        ("?s :p ?s . ?s :q ?w . ?s :q ?v", 4),
+    ] {
+        compare(&snap, body, n, None);
     }
 }
 
@@ -121,6 +143,7 @@ fn original_order_and_duplicate_bindings_survive_every_guard() {
         "minimal",
         "loop",
         "loop-guards",
+        "star-loop-guards",
     ] {
         let mut child = Command::new(std::env::current_exe().unwrap());
         child
