@@ -476,3 +476,56 @@ fn inline_delta_folds_follow_intern_order_through_replay() {
     drop((legacy, inline));
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn memory_value_ids_preserve_first_interned_order_across_groups() {
+    let root = std::env::temp_dir().join(format!("tl-memory-fold-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let file = root.join("source.nt");
+    let mut source = String::new();
+    // The integer exception and MAX stay in the dictionary. Moving -1
+    // behind MAX would cause a checked overflow. The two double groups
+    // distinguish first-interned order from both numeric and text order.
+    for (s, datatype, terms) in [
+        ("a", "integer", ["+1", "-1", "9223372036854775807"]),
+        ("b", "double", ["-1.0E18", "1.0E18", "5.0E0"]),
+        ("c", "double", ["2.0E18", "7.0E0", "-2.0E18"]),
+    ] {
+        for term in terms {
+            source.push_str(&format!(
+                "<urn:{s}> <urn:p> \"{term}\"^^<{XSD}{datatype}> .\n"
+            ));
+        }
+    }
+    fs::write(&file, source).unwrap();
+    let query = "SELECT ?s (SUM(?v) AS ?sum) (AVG(?v) AS ?avg)
+                 WHERE { ?s <urn:p> ?v } GROUP BY ?s ORDER BY ?s";
+    // Keep the process-wide opt-in local to each loader.
+    let run = |mode: &str, workers: usize| {
+        let output = Command::new(env!("CARGO_BIN_EXE_triplelight"))
+            .env("TL_VALUE_IDS", mode)
+            .arg("query")
+            .arg(&file)
+            .arg(query)
+            .arg(format!("--parallel-load={workers}"))
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    };
+    for workers in [1, 2] {
+        let expected = run("0", workers);
+        for mode in ["1", "source"] {
+            assert_eq!(
+                run(mode, workers),
+                expected,
+                "{mode} with {workers} workers"
+            );
+        }
+    }
+    fs::remove_dir_all(root).unwrap();
+}
