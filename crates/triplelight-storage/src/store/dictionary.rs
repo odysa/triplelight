@@ -46,6 +46,11 @@ impl Additions {
         Ok(Some(next))
     }
 
+    /// The overlay dictionary is append-only until compaction.
+    pub(super) fn extends(&self, previous: &Self) -> bool {
+        self.terms.len() > previous.terms.len()
+    }
+
     pub(super) fn has_values(&self) -> bool {
         !self.inline.is_empty()
     }

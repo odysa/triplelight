@@ -506,6 +506,19 @@ impl Overlay {
         }).collect();
         let next = Overlay { base: self.base.clone(), delta, named: Arc::new(Catalog { graphs, stored_graphs: self.named.stored_graphs }), object_memo: Default::default() };
         let rec = if record { self.net_record(&next, touched, cleared, changes_of)? } else { Vec::new() };
+        // Only the net record survives a restart. Its order can differ
+        // from the UPDATE order even for INSERT DATA (e.g. when a new
+        // witness IRI first occurs as an object). On value-ID bases,
+        // insertion positions affect checked sums and source-ordered
+        // folds. Assign new positions in durable order before publishing.
+        // Preserve the caller's step count, including cancelled actions.
+        if !rec.is_empty() && next.inline_values() && rec != changes
+            && next.delta.dictionary.extends(&self.delta.dictionary)
+        {
+            drop(next);
+            let (replayed, _) = self.with_dataset_changes(&rec)?;
+            return Ok((replayed, changed, rec));
+        }
         Ok((next, changed, rec))
     }
 
