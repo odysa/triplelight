@@ -751,6 +751,15 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
 <urn:d> <urn:key> "10"^^<{XSD}integer> .
 <urn:e> <urn:key> "10"^^<{XSD}integer> .
 <urn:f> <urn:key> "10"^^<{XSD}integer> .
+<urn:a> <urn:round> "-1.0E18"^^<{XSD}double> .
+<urn:a> <urn:round> "1.0E18"^^<{XSD}double> .
+<urn:a> <urn:round> "5.0E0"^^<{XSD}double> .
+<urn:a> <urn:mark> <urn:wa> .
+<urn:b> <urn:round> "0.0E0"^^<{XSD}double> .
+<urn:b> <urn:round> "5.0E0"^^<{XSD}double> .
+<urn:b> <urn:round> "1.0E17"^^<{XSD}double> .
+<urn:b> <urn:round> "7.0E0"^^<{XSD}double> .
+<urn:b> <urn:mark> <urn:wb> .
 "#
         ),
     )
@@ -860,6 +869,22 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
     // objects into one sorted run would instead leave 50.
     assert_eq!(repeated_sum[0][..2], rectangle[0][..2]);
     assert_eq!(repeated_sum[0][2], duplicate[0][1]);
+    // The pushed filter removes one object from b only. Restoring a
+    // before discovering that incomplete prefix shifts the sum by 16.
+    let partial = check(
+        "SELECT (SUM(?v) AS ?s) WHERE { VALUES ?k { <urn:a> <urn:b> }
+        { ?k <urn:round> ?v . ?k <urn:mark> ?w FILTER(?v != 7) } }",
+    );
+    assert_eq!(
+        partial[0][0].as_ref().unwrap().to_string(),
+        format!(r#""100000000000000000"^^<{XSD}double>"#)
+    );
+    // A blank pattern label is the same hidden subject column in both arms.
+    let blank = check(
+        "SELECT (SUM(?v) AS ?s) WHERE {
+         VALUES ?z { 1 2 } _:x <urn:d> ?v . _:x <urn:w> ?w }",
+    );
+    assert_eq!(blank[0][0], rectangle[0][0]);
     for (seeds, copies) in [
         ("VALUES ?k { <urn:s> <urn:a> }", 1),
         ("VALUES ?k { UNDEF <urn:s> }", 2),
