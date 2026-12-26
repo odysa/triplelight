@@ -78,7 +78,7 @@ def solve(family, arena, limits):
     return _play(worlds, weights, arena, limits, priors, 0, ())
 
 
-def advised(family, allowance, weights):
+def advised(family, allowance, weights, *, cells_only=False):
     """Permit every labelled incident-list probe at every reachable state."""
     from .probes import instance
 
@@ -102,11 +102,12 @@ def advised(family, allowance, weights):
         if len(observed) > 1:
             partitions.add(tuple(partition))
     worlds = [reveal(item.graph, item.rows) for item in data]
-    worst, expected, _, states = _play(worlds, weights, Arena(), (), (), allowance, partitions)
+    worst, expected, _, states = _play(worlds, weights, Arena(), (), (), allowance, partitions,
+                                        cells_only=cells_only)
     return worst, expected, states
 
 
-def _play(worlds, weights, arena, limits, priors, allowance, partitions):
+def _play(worlds, weights, arena, limits, priors, allowance, partitions, *, cells_only=False):
     n = len(worlds) - 1
 
     def combine(groups, positions, left):
@@ -124,6 +125,12 @@ def _play(worlds, weights, arena, limits, priors, allowance, partitions):
             for k, history in zip(positions, sample.masks, strict=True):
                 mask |= history[k]
             cells = mask.bit_count()
+            if cells_only:
+                # Relax hub pruning to unpruned words with every repeated
+                # cell free. A paid closure permits exactly this replay.
+                losses = [F(cells, worlds[i].cells) for i in alive]
+                total = sum(weights[i] * x for i, x in zip(alive, losses, strict=True))
+                return max(losses), total, ()
             worst = max(max(F(events, worlds[i].events), F(cells, worlds[i].cells)) for i in alive)
             ordinary = 0 in alive
             others = len(alive) - ordinary

@@ -204,3 +204,6 @@ forward orders and both positive reverse depths. These four actions
 suffice as lower-bound controls by the preceding ordinary-run argument
 applied to the actual order of unexposed gates. The final n=100 test
 evaluates formulas only. It builds no large graph.
+
+The [general rank solver](RANKS.md) computes the exact mixture for
+every finite hub fixture, including the counterexample.
