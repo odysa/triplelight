@@ -281,6 +281,8 @@ fn direct_folds_preserve_dictionary_order_and_checked_overflow() {
 <urn:s> <urn:d> "-1.0E18"^^<{XSD}double> .
 <urn:s> <urn:d> "1.0E18"^^<{XSD}double> .
 <urn:s> <urn:d> "5.0E0"^^<{XSD}double> .
+<urn:s> <urn:marker> <urn:yes> .
+<urn:other> <urn:marker> <urn:no> .
 <urn:a> <urn:o> "1"^^<{XSD}integer> .
 <urn:b> <urn:o> "3"^^<{XSD}integer> .
 <urn:c> <urn:o> "2"^^<{XSD}integer> .
@@ -320,6 +322,22 @@ fn direct_folds_preserve_dictionary_order_and_checked_overflow() {
     assert_eq!(
         doubles[0][0].as_ref().unwrap().to_string(),
         format!(r#""5"^^<{XSD}double>"#)
+    );
+    // The marker tests subject membership without introducing a second
+    // object binding. Swapping the patterns must not change the fold.
+    assert_eq!(
+        check(
+            "SELECT (SUM(?v) AS ?s) (AVG(?v) AS ?a)
+               WHERE { ?k <urn:d> ?v . ?k <urn:marker> <urn:yes> }"
+        ),
+        doubles
+    );
+    assert_eq!(
+        check(
+            "SELECT (SUM(?v) AS ?s) (AVG(?v) AS ?a)
+               WHERE { ?k <urn:marker> <urn:yes> . ?k <urn:i> ?v }"
+        ),
+        ints
     );
     check(
         "SELECT ?p (SUM(DISTINCT ?v) AS ?s) (AVG(?v) AS ?a)
