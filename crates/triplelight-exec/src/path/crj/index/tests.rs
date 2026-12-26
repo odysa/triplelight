@@ -158,3 +158,68 @@ fn chronological_growth_predicts_every_prefix_break_without_charging_prefix_slot
         assert_eq!(space.bytes, 0);
     }
 }
+
+#[test]
+fn ordinal_marks_survive_slot_growth_without_extra_charges() {
+    let mut ordinary = Table::new();
+    let mut packed = Table::with_marks(true);
+    let (mut base, mut trial) = (
+        Space::new(None, 0, None).unwrap(),
+        Space::new(None, 0, None).unwrap(),
+    );
+    let key = |i: u32| Pair(u32::MAX - i, u64::MAX - u64::from(i));
+    let mut expected = Vec::new();
+    for id in 0..16_385 {
+        let old_slots = packed.slots.len();
+        assert_eq!(ordinary.intern(key(id), &mut base), Some((id, true)));
+        assert_eq!(packed.intern(key(id), &mut trial), Some((id, true)));
+        assert_eq!((trial.bytes, trial.peak()), (base.bytes, base.peak()));
+        let bit = !id.is_multiple_of(7);
+        assert_eq!(packed.mark(id, bit), Some(false));
+        expected.push(bit);
+        if packed.slots.len() != old_slots || id == 16_384 {
+            for (i, &want) in expected.iter().enumerate() {
+                let i = i as u32;
+                assert_eq!(packed.find(key(i).key()), Some(i));
+                assert_eq!(packed.intern(key(i), &mut trial), Some((i, false)));
+                assert_eq!(packed.mark(i, !want), Some(want));
+                assert_eq!(packed.mark(i, want), Some(!want));
+            }
+        }
+    }
+}
+
+#[test]
+fn marked_rehash_denial_keeps_bits_and_returns_the_entire_charge() {
+    // Six ordinals with eight slots leave one spare probe slot and
+    // one word of flags. A further insertion needs sixteen new slots.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    struct Key(u32);
+    impl std::hash::Hash for Key {
+        fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+            // Exercise a single linear probe chain.
+            state.write_u32(0);
+        }
+    }
+    impl Record for Key {
+        type Key = Self;
+        fn key(&self) -> Key { *self }
+    }
+    let limit = ((8 + 8 + 16) * size_of::<u32>()) as u64 - 1;
+    let budget = MemoryBudget::new(limit);
+    {
+        let mut trial = Space::new(Some(&budget), 0, None).unwrap();
+        let mut table = Table::with_marks(true);
+        for i in 0..6 {
+            assert_eq!(table.intern(Key(i), &mut trial), Some((i, true)));
+            assert_eq!(table.mark(i, true), Some(false));
+        }
+        assert_eq!(table.intern(Key(6), &mut trial), None);
+        for i in 0..6 {
+            assert_eq!(table.find(Key(i)), Some(i));
+            assert_eq!(table.mark(i, false), Some(true));
+        }
+        assert_eq!(table.find(Key(6)), None);
+    }
+    assert!(budget.try_charge(limit).is_ok());
+}

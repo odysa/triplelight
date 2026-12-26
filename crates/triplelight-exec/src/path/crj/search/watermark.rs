@@ -1,6 +1,7 @@
 //! Decide whether to advance the shared opposite search before either
 //! delivery. Every selected posting is immutable, sorted, and read from
 //! its beginning. The visited cells of any one posting form a prefix.
+use super::super::index::Marks;
 use super::{Meter, Record, Space, Table, TermId, UNBOUND};
 
 struct Prefix {
@@ -15,11 +16,19 @@ impl Record for Prefix {
     }
 }
 
-pub(super) struct Directory(Table<Prefix>);
+pub(super) struct Directory(Table<Prefix, Marks>);
 
 impl Directory {
     pub(super) fn new() -> Self {
-        Self(Table::new())
+        Self::with_marks(false)
+    }
+
+    pub(super) fn with_marks(packed: bool) -> Self {
+        Self(Table::with_marks(packed))
+    }
+
+    pub(super) fn mark(&mut self, slot: u32, pending: bool) -> Option<bool> {
+        self.0.mark(slot, pending)
     }
 
     /// Reserve START before scheduling either delivery, exactly where
