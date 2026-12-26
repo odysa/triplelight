@@ -51,6 +51,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     pub(super) fn fold_order(
         &self,
         inner: &GraphPattern,
+        keys: &[Variable],
         aggs: &[(Variable, AggregateExpression)],
         input: &[Row],
     ) -> Option<FoldOrder> {
@@ -95,15 +96,18 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return None;
         };
         let prefix = [graph.unwrap_or(Slot::Const(None)), s, p];
-        let direct = aggs.iter().all(|(_, agg)| {
-            matches!(agg,
-                AggregateExpression::FunctionCall {
-                    name: AggregateFunction::Sum | AggregateFunction::Avg,
-                    expr: Expression::Variable(v),
-                    ..
-                } if self.var(v) == object
-            )
-        });
+        // Grouping by the leaf exposes its encounter order to a surrounding
+        // slice or aggregate, even when this SUM is exact in every order.
+        let direct = !keys.iter().any(|v| self.var(v) == object)
+            && aggs.iter().all(|(_, agg)| {
+                matches!(agg,
+                    AggregateExpression::FunctionCall {
+                        name: AggregateFunction::Sum | AggregateFunction::Avg,
+                        expr: Expression::Variable(v),
+                        ..
+                    } if self.var(v) == object
+                )
+            });
         (!prefix.contains(&Slot::Var(object))).then_some(FoldOrder {
             prefix,
             object,
@@ -130,16 +134,20 @@ impl FoldOrder {
         stride: usize,
         row: impl Fn(&mut [T]) -> &mut [TermId],
     ) {
+        let mut ticks = 0usize;
+        let mut poll = || {
+            if ticks.is_multiple_of(4096) {
+                ctx.check();
+            }
+            ticks = ticks.wrapping_add(1);
+        };
         // If the sum of absolute values fits i64, every possible partial
         // sum fits too, even with grouping and DISTINCT. No keys are needed.
         if self.direct
             && rows
                 .chunks_exact_mut(stride)
-                .enumerate()
-                .try_fold(i64::MAX as u64, |left, (index, r)| {
-                    if index.is_multiple_of(4096) {
-                        ctx.check();
-                    }
+                .try_fold(i64::MAX as u64, |left, r| {
+                    poll();
                     let value_id::InlineNum::Integer(i) =
                         value_id::inline_num(row(r)[self.object])?
                     else {
@@ -161,21 +169,21 @@ impl FoldOrder {
         let mut first_literal = None;
         let mut start = 0;
         while start < n {
+            poll();
             let prefix = self.prefix(row(&mut rows[at(start)]));
             let mut end = start + 1;
             while end < n && self.prefix(row(&mut rows[at(end)])) == prefix {
-                if end.is_multiple_of(4096) {
-                    ctx.check();
-                }
+                poll();
                 end += 1;
             }
             let run = &mut rows[start * stride..end * stride];
             let count = end - start;
             start = end;
             if count == 1
-                || !run
-                    .chunks_exact_mut(stride)
-                    .any(|r| value_id::valid(row(r)[self.object]))
+                || !run.chunks_exact_mut(stride).any(|r| {
+                    poll();
+                    value_id::valid(row(r)[self.object])
+                })
             {
                 continue;
             }
@@ -184,9 +192,10 @@ impl FoldOrder {
             let Some(first) = *first_literal.get_or_insert_with(|| bound("")) else {
                 return;
             };
-            let mixed = run
-                .chunks_exact_mut(stride)
-                .any(|r| id_tag::of(row(r)[self.object]) == id_tag::LITERAL);
+            let mixed = run.chunks_exact_mut(stride).any(|r| {
+                poll();
+                id_tag::of(row(r)[self.object]) == id_tag::LITERAL
+            });
             // Rank inline literals at their insertion points among the remaining
             // dictionary entries. Their spellings break ties ahead of the entry
             // at that position. Other tags retain their relative ID order.
@@ -196,10 +205,8 @@ impl FoldOrder {
                 .saturating_add((count as u64).saturating_mul(size_of::<Key>() as u64));
             let mut held = ctx.reserve(bytes);
             let mut keys = Vec::with_capacity(count);
-            for (i, chunk) in run.chunks_exact_mut(stride).enumerate() {
-                if i.is_multiple_of(4096) {
-                    ctx.check();
-                }
+            for chunk in run.chunks_exact_mut(stride) {
+                poll();
                 let id = row(chunk)[self.object];
                 if let Some((position, order)) = ctx.snap.inline_delta_position(id) {
                     keys.push((position, order, String::new(), id));
@@ -218,8 +225,12 @@ impl FoldOrder {
                     keys.push((id, usize::MAX, String::new(), id));
                 }
             }
-            keys.sort_unstable();
+            keys.sort_unstable_by(|a, b| {
+                poll();
+                a.cmp(b)
+            });
             for (chunk, (_, _, _, id)) in run.chunks_exact_mut(stride).zip(keys) {
+                poll();
                 row(chunk)[self.object] = id;
             }
         }

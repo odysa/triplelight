@@ -270,7 +270,7 @@ fn source_ordered_float_aggregation_survives_sharding_delta_and_compaction() {
 
 #[test]
 fn direct_folds_preserve_dictionary_order_and_checked_overflow() {
-    use triplelight::exec::MemoryBudget;
+    use triplelight::exec::{MemoryBudget, QueryErrorKind};
 
     let root = std::env::temp_dir().join(format!("tl-fold-order-{}", std::process::id()));
     fs::create_dir(&root).unwrap();
@@ -283,6 +283,12 @@ fn direct_folds_preserve_dictionary_order_and_checked_overflow() {
 <urn:s> <urn:d> "5.0E0"^^<{XSD}double> .
 <urn:s> <urn:marker> <urn:yes> .
 <urn:other> <urn:marker> <urn:no> .
+<urn:s> <urn:groups> "1"^^<{XSD}integer> .
+<urn:s> <urn:groups> "2"^^<{XSD}integer> .
+<urn:s> <urn:groups> "10"^^<{XSD}integer> .
+<urn:s> <urn:promotion> "0.0"^^<{XSD}decimal> .
+<urn:s> <urn:promotion> "1"^^<{XSD}integer> .
+<urn:s> <urn:promotion> "9223372036854775807"^^<{XSD}integer> .
 <urn:a> <urn:o> "1"^^<{XSD}integer> .
 <urn:b> <urn:o> "3"^^<{XSD}integer> .
 <urn:c> <urn:o> "2"^^<{XSD}integer> .
@@ -353,6 +359,42 @@ fn direct_folds_preserve_dictionary_order_and_checked_overflow() {
          WHERE { ?k <urn:o> ?v }",
     );
     assert!(overflow[0][0].is_none());
+    // The inner integer sums are order independent. Their output order
+    // still matters: 1, 10, 2 overflows while 1, 2, 10 would fit.
+    let nested = check(
+        "SELECT (SUM(IF(?x = 1, 9223372036854775807, IF(?x = 10, 1, -1))) AS ?s)
+         WHERE { { SELECT ?v (SUM(?v) AS ?x) WHERE { <urn:s> <urn:groups> ?v } GROUP BY ?v } }",
+    );
+    assert!(nested[0][0].is_none());
+    // Decimal promotion before adding MAX + 1 avoids integer overflow.
+    // SAMPLE must observe the same first object as the sum.
+    let promoted = check(
+        "SELECT (SUM(?v) AS ?s) (SAMPLE(?v) AS ?first)
+         WHERE { <urn:s> <urn:promotion> ?v }",
+    );
+    assert_eq!(
+        promoted[0][0].as_ref().unwrap().to_string(),
+        format!(r#""9223372036854775808.0"^^<{XSD}decimal>"#)
+    );
+    assert_eq!(
+        promoted[0][1].as_ref().unwrap().to_string(),
+        format!(r#""0.0"^^<{XSD}decimal>"#)
+    );
+    assert_eq!(budget.used(), 0);
+    // Three rows alone fit. Retaining their rendered keys as well exceeds
+    // the limit. Both grouping paths must release the reservation on error.
+    let small = MemoryBudget::new(320);
+    for general_group in [true, false] {
+        let opts = Options {
+            general_group,
+            memory_budget: Some(&small),
+            ..Default::default()
+        };
+        let query = "SELECT (SUM(?v) AS ?s) WHERE { <urn:s> <urn:d> ?v }";
+        let error = query_with(&*inline.snapshot(), query, &opts).unwrap_err();
+        assert_eq!(error.kind, QueryErrorKind::ResourceLimit);
+        assert_eq!(small.used(), 0);
+    }
     drop((legacy, inline));
     fs::remove_dir_all(root).unwrap();
 }
