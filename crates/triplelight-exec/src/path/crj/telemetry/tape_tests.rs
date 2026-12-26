@@ -1,0 +1,127 @@
+use super::{Config, Counts, Meter, Mode, Proof, Space, TermId, Walk};
+use crate::MemoryBudget;
+use std::{fs, path::PathBuf, sync::atomic::{AtomicU64, Ordering}};
+
+pub(super) struct Files(pub(super) PathBuf);
+
+impl Files {
+    pub(super) fn new() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let serial = NEXT.fetch_add(1, Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!("tl-prefix-{}-{serial}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        Self(root)
+    }
+
+    fn config(&self, mode: Mode) -> Config {
+        Config {
+            log: Some(self.0.join("dispatch")),
+            trace: Some(self.0.join("trace")),
+            ..Config::new(mode)
+        }
+    }
+}
+
+impl Drop for Files {
+    fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); }
+}
+
+#[test]
+fn only_explicit_private_paired_and_meeting_get_the_larger_limits() {
+    let files = Files::new();
+    for mode in [Mode::Paired, Mode::Meeting, Mode::Forward, Mode::Auto] {
+        assert!(Meter::new(&Config::new(mode)).trace.is_none());
+        let cfg = files.config(mode);
+        let wide = cfg!(feature = "crj-expanded-trace") && matches!(mode, Mode::Paired | Mode::Meeting);
+        let mut meter = Meter::new(&cfg);
+        let (events, pairs) = meter.trace.as_ref().unwrap().limits();
+        assert_eq!((events, pairs), if wide { (1_048_576, 524_288) } else { (65_536, 4_096) });
+        let budget = MemoryBudget::new(32 << 20);
+        let mut space = Space::new(Some(&budget), 0, None).unwrap();
+        let pair = (TermId(1), TermId(2));
+        // Exercise the two sides of the event boundary without allocating a
+        // million records. No synthetic prefix is ever written to the tape.
+        meter.events = events - 1;
+        meter.event(pair, false, 1, None, true, &mut space).unwrap();
+        assert!(meter.trace.is_some());
+        meter.event(pair, true, 1, None, true, &mut space).unwrap();
+        assert!(meter.trace.is_none());
+        if wide { assert_eq!(budget.used(), 0) }
+        #[cfg(feature = "crj-expanded-trace")]
+        assert_eq!(meter.trace_limit, Some("event_limit"));
+
+        let mut meter = Meter::new(&cfg);
+        let records = &mut meter.trace.as_mut().unwrap().decisions;
+        space.grow(records, pairs).unwrap();
+        records.resize(pairs - 1, (pair, 0, Proof::Zero(false)));
+        meter.decide(pair, Proof::Exhaust, &mut space).unwrap();
+        assert!(meter.trace.is_some());
+        meter.decide(pair, Proof::Exhaust, &mut space).unwrap();
+        assert!(meter.trace.is_none());
+        if wide { assert_eq!(budget.used(), 0) }
+        #[cfg(feature = "crj-expanded-trace")]
+        assert_eq!(meter.trace_limit, Some("pair_limit"));
+        drop(space);
+        assert_eq!(budget.used(), 0);
+    }
+}
+
+#[test]
+fn paid_and_zero_decisions_preserve_exact_v1_bytes() {
+    let files = Files::new();
+    let cfg = files.config(Mode::Meeting);
+    let mut meter = Meter::new(&cfg);
+    let budget = MemoryBudget::new(1 << 20);
+    {
+        let mut space = Space::new(Some(&budget), 0, None).unwrap();
+        let pair = (TermId(101), TermId(102));
+        meter.round(&space);
+        meter.event(pair, false, 1, Some(pair.1), false, &mut space).unwrap();
+        meter.event(pair, true, 1, Some(pair.0), false, &mut space).unwrap();
+        meter.decide(pair, Proof::Forward, &mut space).unwrap();
+        meter.decide((TermId(103), TermId(103)), Proof::Zero(true), &mut space).unwrap();
+        let saved = budget.used();
+        let walk = Walk { predicate: Some(TermId(55)), reverse: false, zero: true, once: false };
+        let counts = Counts { sources: 2, targets: 2, pairs: 2 };
+        meter.report((&cfg, cfg.mode), Some(&walk), 3, counts, "eligible", Some(&mut space));
+        assert_eq!(budget.used(), saved);
+        #[cfg(feature = "crj-expanded-trace")]
+        assert!(space.peak() >= saved + 8192);
+    }
+    assert_eq!(budget.used(), 0);
+    let tape = fs::read_to_string(files.0.join("trace")).unwrap();
+    assert_eq!(tape, concat!(
+        r#"{"v":1,"strategy":"meeting","plus":false,"inverse":false,"predicate_known":true,"pairs":[[101,102],[103,103]],"#,
+        r#""zero":[[103,103,true]],"events":[[1,101,102,"f",101,1,102,false],[1,101,102,"r",102,1,101,false]],"#,
+        r#""decisions":[[0,103,103,"zero",true],[1,101,102,"forward",true]]}"#, "\n",
+    ));
+    let log = fs::read_to_string(files.0.join("dispatch")).unwrap();
+    assert!(log.contains(r#""trace_omitted":false"#));
+    assert!(!log.contains("[101,102]"));
+    assert_eq!(log.contains(r#""trace_profile":"expanded-v1","trace_status":"complete""#),
+               cfg!(feature = "crj-expanded-trace"));
+}
+
+#[cfg(feature = "crj-expanded-trace")]
+#[test]
+fn declined_incomplete_unfunded_and_failed_records_publish_no_tape() {
+    let files = Files::new();
+    let mut cfg = files.config(Mode::Paired);
+    let pair = (TermId(1), TermId(1));
+    for state in ["declined", "incomplete", "omitted", "write_error"] {
+        let budget = MemoryBudget::new(if state == "omitted" { 1024 } else { 1 << 20 });
+        let mut space = Space::new(Some(&budget), 0, None).unwrap();
+        let mut meter = Meter::new(&cfg);
+        meter.decide(pair, Proof::Zero(true), &mut space).unwrap();
+        let count = if state == "incomplete" { 2 } else { 1 };
+        let reason = if state == "declined" { "capacity" } else { "eligible" };
+        if state == "write_error" { cfg.trace = Some(files.0.clone()) }
+        meter.report((&cfg, cfg.mode), None, 2, Counts { sources: 1, targets: 1, pairs: count },
+                     reason, Some(&mut space));
+        let log = fs::read_to_string(files.0.join("dispatch")).unwrap();
+        let line = log.lines().last().unwrap();
+        assert!(line.contains(&format!(r#""trace_status":"{state}""#)));
+        assert!(line.contains(r#""trace_omitted":true"#));
+        assert!(!files.0.join("trace").exists());
+    }
+}

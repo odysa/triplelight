@@ -21,6 +21,25 @@ Query 143 exceeded both historically. Its historical exact certificate
 used a separate build with 524,288 pairs and 1,048,576 events. Raising
 only the result cap cannot extend that recorder.
 
+To opt into those larger limits, build a separate untimed worker. Use
+its path as `$IDS` in the same collection commands.
+
+```sh
+cargo build --release --locked --manifest-path bench/vldb/wdbench/Cargo.toml \
+  --bin wdbench-ids --features crj-expanded-trace --target-dir "$TRACE_TARGET"
+IDS="$TRACE_TARGET/release/wdbench-ids"
+```
+
+The feature requires a private `TL_CRJ_TRACE` path, set by `--crj-tape`.
+It applies to plain paired and meeting runs without a strip control.
+The default build retains the smaller limits. Use a separate owner-only
+file for the private stream. Each append holds a file lock and restores
+the prior length on a write error or query interruption. A process kill
+can still leave a partial record. Check the collector's range receipts.
+Trace vector growth and the buffered write compete for the ordinary
+query budget. If the write buffer cannot fit, the answer can still
+succeed with an omitted trace.
+
 The sibling directory `$OUT.private` contains raw graph IDs. Keep it
 private. Its event bytes are hashed separately for each serialized request.
 Only the usual output directory is needed to check the collector's digests
