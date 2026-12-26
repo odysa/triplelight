@@ -6,10 +6,17 @@ scheduling rule. Its exact optimum concerns the **worst prefix of two upper
 bounds on a fixed stream**. A different schedule on the same graph may
 generate a different stream.
 
+The [integer bounds and counterexamples](ROUNDING.md) separate this
+fixed-stream result from actual graph prices. With meetings, an extra
+limit on opposite purchases attains the common factor 1+√n for n
+distinct nontrivial demands, including nonsquare n. Ordinary Product
+can overshoot the distinct bound by almost half an event.
+
 Run the standard-library checks from the repository root with Python 3.11+.
 
 ```sh
-python3 -B -m unittest -v bench.vldb.crj.dual_cost.test_dual_cost
+python3 -B -m unittest -v bench.vldb.crj.dual_cost.test_dual_cost \
+  bench.vldb.crj.dual_cost.test_rounding
 ```
 
 ```python
