@@ -508,6 +508,12 @@ jobs:
             python3 -B "$w/$n.py" > "$t/$n"
           done
           python3 -B "$p/phase_replay.py" > "$t/phase"
+      - name: Replay bitmap scan decisions and typed control checks
+        working-directory: bench/results/bitmap-sip-controls-01
+        run: |
+          pin=7bf5914bf01187c91a634fe43d2a977dac7661a0ca31a5b760e875e3311e7b03
+          python3 -IB -W error replay.py packet.json --sha256 "$pin" --check summary.json
+          python3 -IB -W error test_replay.py . "$pin" -v
       - name: Check POS regret certificates and replay hot-frame witnesses
         run: |
           python3 -B -m unittest discover -s bench/vldb -p test_pos_regret.py
