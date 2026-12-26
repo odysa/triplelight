@@ -1,0 +1,240 @@
+{
+  "format": "wdbench-hdt-supplement-v1",
+  "isolated_v3_sha256": "c234608778c83fe0476dc99a43a6a4b986178caef9758aec30cabe50b5ad1504",
+  "manifest_sha256": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "blank_node_check": "isolated-v1",
+  "verifier_sha256": {
+    "hdt_pairs": "f2b54518e1f2b51fd87dde2571b74361f1c76cad21559a8bfa507d4d94c91341",
+    "hdt_pairs_scope": "d0673fd53df8f206cde1aa1cf4a0c15fb5c23960684a6a014c67340bf51d3992",
+    "hdt_witness": "cde23fa8d852979aa9de798ae86eaf79329d16d85c0499b820e8ae6a9d3043b7",
+    "hdt_witness_scope": "898e446e61e4bb46aa3be92df1bbb4f4b89d796e8f666015a40cfc6030c11af6"
+  },
+  "pairs": {
+    "sealed": {
+      "registration": "412cc3c39feadcd16bef31ecdcd797fa371e6ea1500cab2766bdc677723246ed",
+      "samples": "646c3d5b21f650051f967acf3b6db0b13eb20130432add4761833d917abae171",
+      "runtime": "4f9b6f3ca2309c07df175fb3c605d51930b788194b245e3b514ca9782434d4d0",
+      "isolated": "68ccc2478f035eb8d87f217ea92888e6fd52f8fbdc1d0a7ab81fc91c7770676d"
+    },
+    "java": "openjdk version \"21.0.1\" 2023-10-17",
+    "classes": {
+      "AnchorPlan.class": "aebe059200fcab7b9a512794b4665c380241faa00bf46efa07c16cb4c1bb5bf8",
+      "HdtIndex.class": "3f2f1eaae7bbed6e05f7c33f7a98e7f3b15c4d090da8a8a676a49ca428e59e7e",
+      "HdtPairs$Answer.class": "56fe52b7329eb536a5f229f33043dcc0f16d5cf584fb81d609ca0af8be7a3a3a",
+      "HdtPairs$Plan.class": "5874f963b94b3b5e6f0bb06d4ef26f18327dfb4a3576cdf8866fa42ffe9603d0",
+      "HdtPairs.class": "386f83244e6096b524f908525a74cdca10f0729f21d6e61ac4c9f1a9ea8bf6f6",
+      "HdtReference$1.class": "d7f37ff2da391b210249a186aa6a195db34f95b5a48ec38cc6cbf7d057251f8b",
+      "HdtReference$Body.class": "4ad32cdd8de2ef502244dfcc55da7903ea2d3da05e832140b2c72804534a0757",
+      "HdtReference$Limit.class": "b447f7344463c14c2254f6cb65dc3e3ad649579fe7e3db6d77c407f99bcab615",
+      "HdtReference.class": "b51a42482ad2d9f7afd2510812783cbee05463a319d7bfdaf30ced3bde3719f6",
+      "HdtVariant$View.class": "2cd4c9e9298b1fa80d119cbb48008ee11c446a67f367cd47dc6ec8b89313dc26",
+      "HdtVariant.class": "7956168194dd8b36ee900c0f5aea5a63092394e141f5839c68e0e1dd62bc4e37",
+      "PathBlock$Atom.class": "f0f3966bd2a58a2f3c25bd9fd901eae6257bb732f529f4655d550708e7864a00",
+      "PathBlock$Invalid.class": "7b3cdfe2856ba58ef0097e2f44361661f2dfd2953aaab51c5cc11e1f1bf6b4d8",
+      "PathBlock$Operation.class": "6753832d799f7f1a60a3de88a9102b0a90b248c78e0d89592e3a3c6ba11d0f09",
+      "PathBlock$Pair.class": "e30a365999ea6efee8c842705f0d3b0f6e3a89023b437295b5cc834ebfa37ae3",
+      "PathBlock$Route.class": "0c8da09d47af27f002735111c4c192d018e2bfef9ca8ed3761b6f82f6f864461",
+      "PathBlock$Side.class": "5338d3d0580ae1e863aa1378deb2f215dbe33ae18f27c7e9b226281d612d9b18",
+      "PathBlock$Step.class": "86b47842b7a772589874d4771db5bffdd59e6bfb89a8a4306a26e1abae94d959",
+      "PathBlock$Term.class": "faa9b9ec72bbf1751316910460f1b8974cddcbf22a678c01601622b4ae27ce46",
+      "PathBlock.class": "1ecab35e10fcb1051439c273dbf211576af0df18e4d2a94f1e155adba85395ad",
+      "VolumeGraph$Link.class": "a14cc8d27d1a47838c00e08b58d44f28d06326bd371e1e02448272da12577c91",
+      "VolumeGraph$Route.class": "8b0c6fe4415bdb00eb1663b2762fbd7e710358d605a645e62942a26e19ce91a1",
+      "VolumeGraph$Weight.class": "66ccd0278020e9eb8ea4bce8c11b0876ab2b1a52068bee288b3a87e29d25302e",
+      "VolumeGraph.class": "43b7c3171bb8c18378072cb4805d0548f6c8d47e1ce9270e9c89ba4977f91af6",
+      "VolumeMeter$Refused.class": "db0b07ee0ae5159853d389169d66594c83747b6796694eeba8f00521f3cc4eeb",
+      "VolumeMeter.class": "d193a6a7b7f462149184ac56c06f10afcb47878d9a87c574fe041def220e82b8",
+      "VolumeReach.class": "cbef70c73441206b5c189d04283722a4b864f10bb8c873ac8765f5854e5ee540"
+    },
+    "cases": {
+      "c2rpqs/416": [
+        0,
+        "b562d9866543686a321de09951d791b05b20e13d8adcb5182d88404ef12cbafc",
+        0
+      ],
+      "c2rpqs/492": [
+        3034,
+        "6ce5c4f71edbd86c6310843b4e90abb506da0a3217276964a2f88f499e79038b",
+        0
+      ],
+      "c2rpqs/239": [
+        51,
+        "0e197385a60039be163b5354ab5a46a13c9180416b70c14901509a7fddcae66c",
+        0
+      ],
+      "c2rpqs/504": [
+        6395,
+        "99b41e496b258c2913b732325ffe86b5358d6f47d700c483b840e89a54dbd932",
+        339
+      ],
+      "c2rpqs/507": [
+        2089,
+        "289be54c811869354773cec08b4ea2228d54f3439e6974602915b49d263f3f23",
+        4
+      ],
+      "c2rpqs/469": "oversized_rows"
+    }
+  },
+  "witness": {
+    "sealed": {
+      "registration": "171588bebc3437b7390299e536fc66d4d7cfa2294e3f26e932e69608a8140ed6",
+      "samples": "120bdb060212a73c0a2ced45d8e8fa26b3b592f644a8c830ab2aa1d6735d198d",
+      "runtime": "e71d74e5badd4e95ac6ed4705c0b2cf376fcf473b21844205c413a058f81f4ce",
+      "isolated": "b79bf21b21a8f9ee133ac2560901ef164b53b8ae0c0689b9d41f2953ffe11db1"
+    },
+    "java": "openjdk version \"21.0.1\" 2023-10-17",
+    "classes": {
+      "HdtIndex": "3f2f1eaae7bbed6e05f7c33f7a98e7f3b15c4d090da8a8a676a49ca428e59e7e",
+      "HdtReference$1": "d7f37ff2da391b210249a186aa6a195db34f95b5a48ec38cc6cbf7d057251f8b",
+      "HdtReference$Body": "4ad32cdd8de2ef502244dfcc55da7903ea2d3da05e832140b2c72804534a0757",
+      "HdtReference$Limit": "b447f7344463c14c2254f6cb65dc3e3ad649579fe7e3db6d77c407f99bcab615",
+      "HdtReference": "b51a42482ad2d9f7afd2510812783cbee05463a319d7bfdaf30ced3bde3719f6",
+      "HdtVariant$View": "2cd4c9e9298b1fa80d119cbb48008ee11c446a67f367cd47dc6ec8b89313dc26",
+      "HdtVariant": "7956168194dd8b36ee900c0f5aea5a63092394e141f5839c68e0e1dd62bc4e37",
+      "HdtWitness$Bag": "04149588de29d140d42c4972a043f1b34522e5fbcdb3c89a1ef549c258de4d39",
+      "HdtWitness$Closure": "bfbf05795a4d7e621cf015c4348c5992f589681bcf75a85c74c55c68dea146ae",
+      "HdtWitness$Edge": "e3e87f40486d69a7d94958151e08a742af3152e29a78bd6ce669a478899e4c3b",
+      "HdtWitness$Query": "aefa01f39834fad7b1d761a71e9cdd0d30a724ec0a06bbe24f06908ed57e8cd9",
+      "HdtWitness$Test": "5afd9a1bad91858a0897d08ae3646b626be659bd3261c0791496f8742d515ac8",
+      "HdtWitness": "0f6c3e0044599a1c5802b6f168cb34017f39437c219be2fbf2b06c9f4bfa518d",
+      "PathBlock$Atom": "f0f3966bd2a58a2f3c25bd9fd901eae6257bb732f529f4655d550708e7864a00",
+      "PathBlock$Invalid": "7b3cdfe2856ba58ef0097e2f44361661f2dfd2953aaab51c5cc11e1f1bf6b4d8",
+      "PathBlock$Operation": "6753832d799f7f1a60a3de88a9102b0a90b248c78e0d89592e3a3c6ba11d0f09",
+      "PathBlock$Pair": "e30a365999ea6efee8c842705f0d3b0f6e3a89023b437295b5cc834ebfa37ae3",
+      "PathBlock$Route": "0c8da09d47af27f002735111c4c192d018e2bfef9ca8ed3761b6f82f6f864461",
+      "PathBlock$Side": "5338d3d0580ae1e863aa1378deb2f215dbe33ae18f27c7e9b226281d612d9b18",
+      "PathBlock$Step": "86b47842b7a772589874d4771db5bffdd59e6bfb89a8a4306a26e1abae94d959",
+      "PathBlock$Term": "faa9b9ec72bbf1751316910460f1b8974cddcbf22a678c01601622b4ae27ce46",
+      "PathBlock": "1ecab35e10fcb1051439c273dbf211576af0df18e4d2a94f1e155adba85395ad",
+      "VolumeGraph$Link": "a14cc8d27d1a47838c00e08b58d44f28d06326bd371e1e02448272da12577c91",
+      "VolumeGraph$Route": "8b0c6fe4415bdb00eb1663b2762fbd7e710358d605a645e62942a26e19ce91a1",
+      "VolumeGraph$Weight": "66ccd0278020e9eb8ea4bce8c11b0876ab2b1a52068bee288b3a87e29d25302e",
+      "VolumeGraph": "43b7c3171bb8c18378072cb4805d0548f6c8d47e1ce9270e9c89ba4977f91af6",
+      "VolumeMeter$Refused": "db0b07ee0ae5159853d389169d66594c83747b6796694eeba8f00521f3cc4eeb",
+      "VolumeMeter": "d193a6a7b7f462149184ac56c06f10afcb47878d9a87c574fe041def220e82b8"
+    },
+    "cases": {
+      "c2rpqs/500": [
+        0,
+        "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634",
+        0
+      ],
+      "c2rpqs/489": [
+        11,
+        "857baeef60b1fdedeedff397d63f54b7fe06cceebc695e8ea550a987c35ee05a",
+        0
+      ],
+      "c2rpqs/193": [
+        3216,
+        "f830bde99fd4e020213f4c0fc55288e98d3df2b1f1983e7962e03accf96d10fe",
+        0
+      ],
+      "c2rpqs/239": [
+        51,
+        "0e197385a60039be163b5354ab5a46a13c9180416b70c14901509a7fddcae66c",
+        0
+      ],
+      "c2rpqs/254": [
+        990,
+        "1edc4a75e2decf9870aeb89f656a150138924c30f3c29a5956c97465186ff513",
+        0
+      ],
+      "c2rpqs/280": [
+        32047,
+        "38fed1e7918322ee30efdbe48955b2111ce988c21ee96f1d1168a834f53b7368",
+        0
+      ],
+      "c2rpqs/171": [
+        33778,
+        "c4d1de1cde36b44ff8d28aef85213c34742b245a59fc275a51f951a357c80f6e",
+        0
+      ],
+      "c2rpqs/168": [
+        421,
+        "812b3e2ccca76ba830f32d8f24dd036fbc4d608977aff5a28e64d1e1c9de4a8d",
+        0
+      ],
+      "c2rpqs/427": [
+        1,
+        "afaef30d835ab68ba9c809a5b408e01ca2c67bd8064fcb572fb1e3d7f5f13960",
+        0
+      ],
+      "c2rpqs/507": [
+        2089,
+        "289be54c811869354773cec08b4ea2228d54f3439e6974602915b49d263f3f23",
+        4
+      ],
+      "c2rpqs/166": [
+        29391,
+        "c581ab5d88264af704620decf5c64d85dac40bf636666941389ddfea3d790d08",
+        1
+      ],
+      "c2rpqs/508": [
+        31986,
+        "9609bbc5e70a4a1a24d2e48405dbc2f1f3e2d6310a2cba4e2e1dda71212d5cc0",
+        1
+      ],
+      "c2rpqs/169": [
+        29763,
+        "4fe7c1b4a5a76eeb0d2247746c1b75737291127afe3d636aab479ccf582f41f6",
+        2
+      ],
+      "c2rpqs/172": [
+        29516,
+        "be0560b69b0aa7bf4ee1d856e18a012b230f50ec1119e7eee52d14daf7518b6c",
+        2
+      ],
+      "c2rpqs/521": [
+        31814,
+        "9eaca6e0d1cb860b96c2c85f8630aae47bd105866880e93e96bc7911d0ef9350",
+        36
+      ],
+      "c2rpqs/157": [
+        29165,
+        "78987611cd661621a1e389f09ecb0b481f2263b52b9fff0c90b9a83d92fb7001",
+        1
+      ],
+      "c2rpqs/204": [
+        34408,
+        "f05a5e676616f4d4eb3a53a1c2334b006a0c0fe8203ccd88c13b78e5303b0da1",
+        4
+      ],
+      "c2rpqs/257": [
+        42106,
+        "dfc352bffbd917ad4f00e7589d6a19c3f25165683484a22cd56b69ed607f6b25",
+        1
+      ],
+      "c2rpqs/182": [
+        853,
+        "55890801403dd130526f00bb4fe28fc5130b4409b4184c5629957ad9a74188ef",
+        1
+      ],
+      "c2rpqs/337": [
+        861,
+        "a9b7e43b0d559c6efd444dfb89082113e2b749e381c77538c5b043e63d42e6a2",
+        1
+      ],
+      "c2rpqs/317": [
+        21,
+        "324c9705843f2d10922e24f08dafd033a2aed594d2333a590ece2ca45b9dd2ab",
+        1
+      ],
+      "c2rpqs/316": [
+        21,
+        "324c9705843f2d10922e24f08dafd033a2aed594d2333a590ece2ca45b9dd2ab",
+        1
+      ],
+      "c2rpqs/187": [
+        67630,
+        "fb96c00f9ac443a337f28679a675a2a06dd63d504ba392479625c7f14cda4336",
+        57
+      ],
+      "c2rpqs/329": [
+        783,
+        "e918570e1c872bcb91b17429c26008a6d411ea200b3f2587c3f3f71e2010b018",
+        2
+      ]
+    },
+    "index_receipt_sha256": "48437bfa71e140a1b0ee9583c173b5520c70f673471d93322df7415148eb02c5"
+  }
+}

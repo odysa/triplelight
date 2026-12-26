@@ -1,0 +1,19 @@
+{
+  "format": "wdbench-subset-cases-v1",
+  "panel": "anchors-forced",
+  "full_manifest_sha256": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "coverage_sha256": "03a06529c1b3f7b8d9f151e7677cac9f411ed0d10d36ce2eecbc9ee9c32ed0fc",
+  "intents_sha256": "07ae1b603b42ba78a1780f94a2804c2ea806359ac80855b37b7878db4bb34d5d",
+  "query_sha256": {
+    "c2rpqs/475": "621b933a718a5bc8522c8aab5a8a37092f38e4c791f819260529a2de4637ec1d",
+    "paths/609": "9b3591d537f89341c025b99aaf3a4de1852cdca2386bae81731f5c1d82dfa765",
+    "paths/557": "9fbfdcce6d3aa8f115c7518c5616ebcf0f4cd067a8d40ee6463c29e2ff54b785",
+    "paths/311": "4055fcd4da982015705daadbbbd6de48594c0d2a98472a1f877cd398aab7c686",
+    "paths/515": "66bd202599fa7da5c6c4a62ded383764a33a80aae6b741d3660f067e6121e8ea",
+    "paths/575": "b7ec6ea82927e7ee71dff21d682dd998209bad74e16d7d8ff7fd5342fe739376",
+    "paths/540": "53e3867734c7600841ecd2d4a322f41c8215badd59c70fe5fd7ef6ad5f7dc476",
+    "c2rpqs/478": "93da0eac162836e30aadfcc3deb4b38f93d207d290b5d7eb06cc54c706f34e0e",
+    "paths/491": "7243751141d056b7ee2659b96c5a8933500acfb918dfeb0bf531c8a92bafb5f5",
+    "paths/464": "d35aa08e052f3227a9bd416ce459067b9a75d9beef3cc777a4bfd2b4f637cff8"
+  }
+}

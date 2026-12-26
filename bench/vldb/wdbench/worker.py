@@ -93,17 +93,53 @@ def embedded(proc, query, cap, mode="ids"):
     return result, body
 
 
+ANCHOR_POLICIES = ("early", "resume", "frontier")
+DISJOINT_POLICIES = ("1", "loop", "loop-guards")
+CRJ_MODIFIERS = {"support": ("scalar", "bits"), "bridge": ("scalar", "bits"),
+                 "closed": ("domain", "vertices", "components", "count")}
+UNARY_CONTROLS = {"crj_select": ("bound",), "path_factor": ("bag", "point", "tail", "both")}
+MODIFIER_FIELDS = {**{k: "crj_" + k for k in CRJ_MODIFIERS}, **{k: k for k in UNARY_CONTROLS}}
+PHYSICAL_AXES = {
+    "chain": ("replay", "weighted", "masked", "layered", "closed-fifo", "closed-layered",
+              "paid-fifo", "paid-heads", "paid-returns", "paid-pivots"),
+    "product": ("anchors", "off"),
+    "sip": ("auto", "stream", "bitmap", "off"),
+}
+
+
+def physical_options(parser):
+    for axis, modes in PHYSICAL_AXES.items():
+        parser.add_argument("--" + axis, choices=modes, help=f"explicit {axis} physical policy")
+
+
+def physical_controls(args):
+    """Only explicitly selected physical axes, in canonical wire order."""
+    controls = {}
+    for axis, modes in PHYSICAL_AXES.items():
+        value = getattr(args, axis, None)
+        if value is not None:
+            if value not in modes:
+                raise ValueError(f"unsupported {axis} control")
+            controls[axis] = value
+    return controls
+
+
 def worker_env(args):
     """No experiment options or trace destinations leak from the parent."""
     reserved = ("TRIPLELIGHT_", "TL_CRJ", "TL_REPR_", "TL_MEMORY_", "TL_FACTOR_")
-    env = {k: v for k, v in os.environ.items() if not k.startswith(reserved)}
+    env = {k: v for k, v in os.environ.items() if k != "TL_PHYSICAL" and not k.startswith(reserved)}
+    physical = physical_controls(args)
+    if physical:
+        env["TL_PHYSICAL"] = ",".join(f"{key}={value}" for key, value in physical.items())
     for field, variable, allowed in (
         ("repr_intersect", "TL_REPR_INTERSECT", ("cursor", "packed", "auto", "adaptive", "calibrated", "cardinality")),
         ("factor_count", "TL_FACTOR_COUNT", ("off", "rows", "factor", "auto")),
         ("factor_lifetime", "TL_FACTOR_LIFETIME", ("tracked",)),
         ("factor_roots", "TL_FACTOR_ROOTS", ("stats", "directory")),
         ("sweep", "TL_CRJ_SWEEP", ("row", "column", "auto")),
-        ("crj_select", "TL_CRJ_SELECT", ("bound",)),
+        ("crj_select", "TL_CRJ_SELECT", UNARY_CONTROLS["crj_select"]),
+        ("path_factor", "TL_FACTOR_PATH", UNARY_CONTROLS["path_factor"]),
+        ("anchor", "TL_CRJ_ANCHOR", ANCHOR_POLICIES),
     ):
         value = getattr(args, field, None)
         if value is not None:

@@ -1,0 +1,125 @@
+{
+  "format": "wdbench-original-hdt-pairs-v1",
+  "graph": {
+    "dataset": "10.5281/zenodo.13741626",
+    "expected_subjects": 92498623,
+    "expected_triples": 1253567798,
+    "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "hdt_md5": "c52900d339bd9fe7a9ee6130577ccd9b",
+    "index_sha256": "7379f2c2fc052512364c0bc48e45b1dbf40dd438cec478e4dcc84b10608c24ce",
+    "graph_variant": "derived-55-v1",
+    "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+  },
+  "primary_plan": "48546f1ef62982a51fb864d3d4c3cf509110e68af746a79127fdcb8e6a6dae9b",
+  "prior_sha256": {
+    "jena_sha256": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+    "earlier_hdt_sha256": "b8ed9f5dc288638e25713609962b21265cc6b31f0b50ce505b90e9ca4c2fd94c",
+    "supplement_sha256": "7a6215509cbb3887de9265daed57f51f6e8404694b7792f1efa1f03ee6a5099d",
+    "aggregate": "b0f11b24116011a331265d00355495bfb8c800194ca9cd41083803ea156632e1",
+    "subject_scan": "2eb9226453493cad1f00df23d3c5ba27b3b7e4da2a069550426ebe4908ddd9e5"
+  },
+  "source_sha256": {
+    "vldb/wdbench/jena/HdtIndex.java": "75ec4d35e3b5e6d8089fec3bc26f435389ed45866df90479c5f04696a268c1c5",
+    "vldb/wdbench/jena/HdtReference.java": "0b8ae862f0d5bf0fcec4452dd8c26727680bf26074b848356fbc42e026f848cb",
+    "vldb/wdbench/jena/HdtVariant.java": "b1acf855403d5efcbacb69e30e9621ae323733f7631b6740a49000353d3b88ea",
+    "vldb/crj/reference/volume/PathBlock.java": "cf1d39e94d9496a241e41ba01811e12aa99b7eb517511bb0a90d20282a7a71e9",
+    "vldb/crj/reference/volume/VolumeGraph.java": "134afc0d340fec135f48addc676ff2c946e68d25913e278a8a6ff6bfa431d006",
+    "vldb/crj/reference/volume/VolumeReach.java": "f0e2fb294bc4f32a28979eef7851b01634d1d3b4731ecc5160182a1fa6623c82",
+    "vldb/crj/reference/volume/VolumeMeter.java": "a6908a159b77d0d40f92bf10653c57d1dcf8c0941e3f925cc22e0f038db2589e",
+    "vldb/crj/reference/anchors/AnchorPlan.java": "5b59a4138b98b1bf23ed8bbd0017c342d48dba1fa2f8a12d1a59d765b5013439",
+    "vldb/crj/reference/pairs/HdtPairs.java": "88ef5688ded8976de66b817ec321339ef0f02f269741716400058a6be0d53ec9"
+  },
+  "limits": {
+    "max_rows": 100000,
+    "max_bytes": 33554432,
+    "timeout_s": 60,
+    "grace_s": 2,
+    "heap_mib": 4096,
+    "processors": 2,
+    "searches": 20000000,
+    "visits": 150000000,
+    "discoveries": 150000000,
+    "live": 67108864
+  },
+  "scope": {
+    "exact_in_cap": {
+      "historical_ordinary": 1218,
+      "derived_empty": 1,
+      "positive_bindings": 3,
+      "primary_registered": 43,
+      "byte_refusal": 1
+    },
+    "membership_sha256": "0aff7e06b9a27d31bdf5468107ee1417e50b1d82901eeb431c9b058b390c4e0b"
+  },
+  "shapes": {
+    "historical": 8,
+    "over_rows": 13,
+    "blank": 2,
+    "primary": 5,
+    "memory": 1
+  },
+  "shape_ids_sha256": "ab310a6e6f9a6f759b2fe0940ee53e5f0ed1993b8b345bf979ada35d803ca9be",
+  "order": [
+    "c2rpqs/416",
+    "c2rpqs/492",
+    "c2rpqs/239",
+    "c2rpqs/504",
+    "c2rpqs/507",
+    "c2rpqs/469"
+  ],
+  "controls": {
+    "c2rpqs/416": [
+      0,
+      "b562d9866543686a321de09951d791b05b20e13d8adcb5182d88404ef12cbafc"
+    ],
+    "c2rpqs/492": [
+      3034,
+      "6ce5c4f71edbd86c6310843b4e90abb506da0a3217276964a2f88f499e79038b"
+    ],
+    "c2rpqs/239": [
+      51,
+      "0e197385a60039be163b5354ab5a46a13c9180416b70c14901509a7fddcae66c"
+    ]
+  },
+  "targets": {
+    "c2rpqs/504": {
+      "shape": "intersection",
+      "stratum": "blank",
+      "historical_count_attempts": [
+        "timeout",
+        "searches"
+      ]
+    },
+    "c2rpqs/507": {
+      "shape": "sequence",
+      "stratum": "blank",
+      "historical_count_attempts": [
+        "timeout",
+        "timeout"
+      ]
+    },
+    "c2rpqs/469": {
+      "shape": "sequence",
+      "stratum": "memory",
+      "historical_count_attempts": [
+        "timeout"
+      ]
+    }
+  },
+  "syntax": {
+    "c2rpqs/416": "closure",
+    "c2rpqs/492": "closure",
+    "c2rpqs/239": "sequence",
+    "c2rpqs/504": "intersection",
+    "c2rpqs/507": "sequence",
+    "c2rpqs/469": "sequence"
+  },
+  "query_sha256": {
+    "c2rpqs/416": "c739b3c0d4cf5e4e1a28f629181e36765c23409ef7c0016547f7290910a2cd2f",
+    "c2rpqs/492": "3e58bdeb7ce4c6d5d4b726341a505377e7d86fc158d8146047b383be3d4a1a38",
+    "c2rpqs/239": "6c81acb8c7de4ec2f19be85a9bdb8d5f83c364e8e4cd46c0144c00598c26264b",
+    "c2rpqs/504": "7cbd1c544538ab9afa02115b29445e783e4925e24e3c69e5edf1ecb5fe12f380",
+    "c2rpqs/507": "6a01ea01a3e07b1abddf8d331eca2d44a0b8744eededb0a0569fdb7ed69aca57",
+    "c2rpqs/469": "fd7d107bd170b1117981abe43904f6ad5b7e0833c00e0d70cb9aaa190df69dab"
+  }
+}

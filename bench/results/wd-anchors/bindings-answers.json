@@ -1,0 +1,74 @@
+{
+  "answers": "c72a4523c947dbafc47d20634ca6de557ae146dc96521db92a3f69cf2f5d1718",
+  "assigned": 19,
+  "checked": 16,
+  "conflicts": {},
+  "graph": {
+    "objects": 305877616,
+    "predicates": 8604,
+    "shared": 33580954,
+    "subjects": 92498623,
+    "triples": 1253567798
+  },
+  "plan": "3e606275069cfe932525052b71fe32d787b90ea7d4a0b69bd4dcf8d9b8153eeb",
+  "raw": "08f46291148b5d1aab14671dd0266982b2017adffbb9d6335092c916d9b4bf99",
+  "states": {
+    "typed": 19
+  },
+  "targets": [
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 12,
+      "rows": 21,
+      "sha256": "d55b287bca9292ce4e832f24894caf35c1cde8bbfaa9f0fd29d9deb17fac48f7",
+      "status": "typed",
+      "work": {
+        "discoveries": 30,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 9,
+        "searches": 62,
+        "traversals": 6,
+        "visits": 59,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 276,
+      "rows": 276,
+      "sha256": "d020fbf383bade246967c58095770bb5f178354d1cc8381c72d60d8c725db050",
+      "status": "typed",
+      "work": {
+        "discoveries": 299,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 275,
+        "searches": 198,
+        "traversals": 24,
+        "visits": 276,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 1062,
+      "rows": 1134,
+      "sha256": "c67d71c543060511b55a1b71349a88fc8dd718d60c8f67f2012565e96e1e6bd3",
+      "status": "typed",
+      "work": {
+        "discoveries": 19,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 3,
+        "searches": 2252,
+        "traversals": 10,
+        "visits": 3366,
+        "writes": 0
+      }
+    }
+  ]
+}

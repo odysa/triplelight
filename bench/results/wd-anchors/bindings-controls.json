@@ -1,0 +1,313 @@
+{
+  "controls": [
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 63,
+      "rows": 121,
+      "sha256": "075a2a6b84b2f860c8b874c65cf2a4fe11a48e4288b54090eb00e2b5377f5443",
+      "status": "typed",
+      "work": {
+        "discoveries": 121,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 24,
+        "searches": 125,
+        "traversals": 10,
+        "visits": 152,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 30,
+      "rows": 43,
+      "sha256": "57a6949f136d6d73224ac6f814578d0ea2ba9b6cdb66a9f2a5bee833ff2bba02",
+      "status": "typed",
+      "work": {
+        "discoveries": 43,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 9,
+        "searches": 47,
+        "traversals": 8,
+        "visits": 53,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 29,
+      "rows": 31,
+      "sha256": "c620a93aab4aae61b643f68f1cc58edc212f00ef6bf3b1405de2d28cfb49529a",
+      "status": "typed",
+      "work": {
+        "discoveries": 0,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 0,
+        "searches": 2,
+        "traversals": 0,
+        "visits": 31,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 7,
+      "rows": 13,
+      "sha256": "44ca7b7002d1b644591028e9fe6e510499339f2b3f30156a9469430f84cfe7c1",
+      "status": "typed",
+      "work": {
+        "discoveries": 13,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 7,
+        "searches": 17,
+        "traversals": 4,
+        "visits": 14,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 1,
+      "rows": 1,
+      "sha256": "8a337c7e8c171011d99c6f95cc661e08e6622c9e99e5e172365a1f083ce7d86b",
+      "status": "typed",
+      "work": {
+        "discoveries": 47609,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 47609,
+        "searches": 92559,
+        "traversals": 1,
+        "visits": 47609,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 1,
+      "rows": 1,
+      "sha256": "7ff69219d568f9f38f7c0f9c35a7178b64c3dfb126275f66d4d760ff76d77954",
+      "status": "typed",
+      "work": {
+        "discoveries": 7,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 7,
+        "searches": 14,
+        "traversals": 1,
+        "visits": 8,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 1,
+      "rows": 1,
+      "sha256": "62ef120aff5b7d233f11a3e342274bb2762f9600df3a90aae0d56ec094e7bb3e",
+      "status": "typed",
+      "work": {
+        "discoveries": 4,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 4,
+        "searches": 8,
+        "traversals": 1,
+        "visits": 4,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 1,
+      "rows": 1,
+      "sha256": "e52c4fca58803273d004b3f6b65a32bbb8283b778b3611d19af42f189c348675",
+      "status": "typed",
+      "work": {
+        "discoveries": 7,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 7,
+        "searches": 14,
+        "traversals": 1,
+        "visits": 8,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 126,
+      "rows": 126,
+      "sha256": "e2adaaee85668a12c9aa9b0763295297879073b7fbf250e950806b522e865a8b",
+      "status": "typed",
+      "work": {
+        "discoveries": 2,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 2,
+        "searches": 4,
+        "traversals": 1,
+        "visits": 127,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 5,
+      "rows": 6,
+      "sha256": "3f5630356fa4d545decda070571451af316e696ef928356bf2cfab110a6355e8",
+      "status": "typed",
+      "work": {
+        "discoveries": 13,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 13,
+        "searches": 27,
+        "traversals": 1,
+        "visits": 25,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 503,
+      "rows": 503,
+      "sha256": "a7754408a6b61604a228f27128eac03c1dca48c9de0f4913a692852e19df5cee",
+      "status": "typed",
+      "work": {
+        "discoveries": 5,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 5,
+        "searches": 10,
+        "traversals": 1,
+        "visits": 507,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 3,
+      "rows": 4,
+      "sha256": "81728012539eb7cf759822c195db4163965988f71558c3e20d2385d2d79fc4e1",
+      "status": "typed",
+      "work": {
+        "discoveries": 10,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 10,
+        "searches": 21,
+        "traversals": 1,
+        "visits": 17,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 269,
+      "rows": 269,
+      "sha256": "398b8cf549af9e636bc669c091e87a829874f0172326bd1e7e8deb96098c77ac",
+      "status": "typed",
+      "work": {
+        "discoveries": 269,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 269,
+        "searches": 166,
+        "traversals": 1,
+        "visits": 273,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 6,
+      "rows": 6,
+      "sha256": "0f76a8519edee2c78733af814e3de69a56b8c2558e93e7b2281fb2e30d66b2a6",
+      "status": "typed",
+      "work": {
+        "discoveries": 6,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 6,
+        "searches": 6,
+        "traversals": 1,
+        "visits": 5,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 8,
+      "rows": 8,
+      "sha256": "5db11954446d0c78217e27ca2b9adc08a41648fa082d9904ded36aacbbb1c36a",
+      "status": "typed",
+      "work": {
+        "discoveries": 8,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 8,
+        "searches": 5,
+        "traversals": 1,
+        "visits": 7,
+        "writes": 0
+      }
+    },
+    {
+      "blank_cells": 0,
+      "blanks": 0,
+      "distinct": 1,
+      "rows": 1,
+      "sha256": "9b4e52da58fbff208b96e1948f5d33da6acd5d443d294dd660e66121867fad61",
+      "status": "typed",
+      "work": {
+        "discoveries": 1,
+        "hits": 0,
+        "lookups": 0,
+        "peak_live": 1,
+        "searches": 0,
+        "traversals": 1,
+        "visits": 0,
+        "writes": 0
+      }
+    }
+  ],
+  "keys": [
+    "paths/7",
+    "paths/93",
+    "paths/629",
+    "paths/21",
+    "c2rpqs/429",
+    "c2rpqs/403",
+    "c2rpqs/388",
+    "c2rpqs/365",
+    "paths/559",
+    "c2rpqs/70",
+    "paths/497",
+    "c2rpqs/62",
+    "paths/375",
+    "paths/19",
+    "paths/637",
+    "paths/446",
+    "c2rpqs/462",
+    "paths/128",
+    "c2rpqs/176"
+  ]
+}
