@@ -1,0 +1,69 @@
+{
+  "deficit": 39672,
+  "diagnostic_count": 1253528126,
+  "direct": {
+    "batches": 295,
+    "body_bytes": 10514870,
+    "groups": 37315,
+    "observed": 78179,
+    "remaining_observed": 1253449947,
+    "remaining_source": 1253449947,
+    "source": 117851,
+    "source_matches": 0,
+    "surrogate_matches": 37315
+  },
+  "expected": 1253567798,
+  "first": {
+    "child_exit": 1,
+    "count": null,
+    "driver_exit": 1,
+    "loader_peak_bytes": 12884901888,
+    "read_ahead_bytes": 49152,
+    "sampled_allocated_bytes": 139668484096,
+    "status": "load_failed",
+    "unseen_rows": 470566563,
+    "unsent_bytes": 54903350055
+  },
+  "qualified": false,
+  "retry": {
+    "child_exit": 0,
+    "count": null,
+    "driver_exit": 1,
+    "loader_peak_bytes": 12884901888,
+    "read_ahead_bytes": 0,
+    "sampled_allocated_bytes": 231644983296,
+    "status": "verification_failed",
+    "unseen_rows": 0,
+    "unsent_bytes": 0
+  },
+  "surrogate": {
+    "affected": 37315,
+    "changed": 5332485,
+    "changed_without_loss": 5295170,
+    "deficit": 39672,
+    "groups": 7082306,
+    "loaded": 21057895,
+    "progress_minus_count": 27,
+    "source": 21097567
+  },
+  "workload": {
+    "full": {
+      "assigned": 2658,
+      "blocked": 2658,
+      "comparisons": 0,
+      "issued": 0,
+      "latency": null,
+      "references": 1080,
+      "throughput": null
+    },
+    "gate": {
+      "assigned": 30,
+      "blocked": 30,
+      "comparisons": 0,
+      "issued": 0,
+      "latency": null,
+      "references": 14,
+      "throughput": null
+    }
+  }
+}
