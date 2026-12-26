@@ -1,0 +1,145 @@
+//! A checked sum can overflow in one order and succeed in another. Likewise
+//! rounding may change the result of a floating-point addition. Preserve the
+//! unified dictionary's traversal order for a direct scan feeding SUM or AVG.
+use super::{
+    AggregateExpression, AggregateFunction, Ctx, GraphPattern, Row, Snapshot, TermId, UNBOUND,
+    Variable, storage_failure,
+};
+use crate::{model::id_tag, pattern::Slot, triple_term_free};
+use triplelight_core::value_id;
+
+pub(super) struct FoldOrder {
+    prefix: [Slot; 2],
+    object: usize,
+}
+
+impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    pub(super) fn fold_order(
+        &self,
+        inner: &GraphPattern,
+        aggs: &[(Variable, AggregateExpression)],
+        input: &[Row],
+    ) -> Option<FoldOrder> {
+        if !self.snap.inline_values()
+            || self.data.get().is_some()
+            || !matches!(input, [row] if row.iter().all(|&id| id == UNBOUND))
+            || !aggs.iter().any(|(_, agg)| {
+                matches!(
+                    agg,
+                    AggregateExpression::FunctionCall {
+                        name: AggregateFunction::Sum | AggregateFunction::Avg,
+                        ..
+                    }
+                )
+            })
+        {
+            return None;
+        }
+        // Do not change a subquery's order or infer the traversal of a join.
+        let base = match inner {
+            GraphPattern::Filter { inner, .. } => inner.as_ref(),
+            other => other,
+        };
+        let GraphPattern::Bgp { patterns } = base else {
+            return None;
+        };
+        let [pattern] = patterns.as_slice() else {
+            return None;
+        };
+        if !triple_term_free(patterns) {
+            return None;
+        }
+        let [s, p, Slot::Var(object)] = self.slots(pattern) else {
+            return None;
+        };
+        let prefix = [s, p];
+        (!prefix.contains(&Slot::Var(object))).then_some(FoldOrder { prefix, object })
+    }
+}
+
+impl FoldOrder {
+    fn prefix(&self, row: &[TermId]) -> [TermId; 2] {
+        self.prefix.map(|slot| match slot {
+            Slot::Const(_) => UNBOUND,
+            Slot::Var(col) => row[col],
+        })
+    }
+
+    /// Both SPO and PSO put the object last. Within one (s,p) run only
+    /// that column varies, in either the flat buffer or owned rows.
+    pub(super) fn restore<S: Snapshot + ?Sized, T>(
+        &self,
+        ctx: &Ctx<'_, S>,
+        rows: &mut [T],
+        stride: usize,
+        row: impl Fn(&mut [T]) -> &mut [TermId],
+    ) {
+        let n = rows.len() / stride;
+        let at = |i: usize| i * stride..(i + 1) * stride;
+        let bound = |text: &str| {
+            ctx.snap
+                .literal_text_bound(text, false)
+                .unwrap_or_else(|e| storage_failure(e))
+        };
+        let mut first_literal = None;
+        let mut start = 0;
+        while start < n {
+            let prefix = self.prefix(row(&mut rows[at(start)]));
+            let mut end = start + 1;
+            while end < n && self.prefix(row(&mut rows[at(end)])) == prefix {
+                end += 1;
+            }
+            let run = &mut rows[start * stride..end * stride];
+            let count = end - start;
+            start = end;
+            if count == 1
+                || !run
+                    .chunks_exact_mut(stride)
+                    .any(|r| value_id::valid(row(r)[self.object]))
+            {
+                continue;
+            }
+            // Probe the dictionary's order guarantee once. Without dictionary
+            // literals in this run there is no need for per-value disk lookups.
+            let Some(first) = *first_literal.get_or_insert_with(|| bound("")) else {
+                return;
+            };
+            let mixed = run
+                .chunks_exact_mut(stride)
+                .any(|r| id_tag::of(row(r)[self.object]) == id_tag::LITERAL);
+            // Rank inline literals at their insertion points among the remaining
+            // dictionary entries. Their spellings break ties ahead of the entry
+            // at that position. Other tags retain their relative ID order.
+            type Key = (TermId, bool, String, TermId);
+            let mut bytes = (n as u64)
+                .saturating_mul(ctx.row_bytes())
+                .saturating_add((count as u64).saturating_mul(size_of::<Key>() as u64));
+            let mut held = ctx.reserve(bytes);
+            let mut keys = Vec::with_capacity(count);
+            for (i, chunk) in run.chunks_exact_mut(stride).enumerate() {
+                if i.is_multiple_of(4096) {
+                    ctx.check();
+                }
+                let id = row(chunk)[self.object];
+                if let Some(term) = value_id::decode_inline(id) {
+                    let text = term.to_string();
+                    let rank = if mixed {
+                        let Some(rank) = bound(&text) else { return };
+                        rank
+                    } else {
+                        first
+                    };
+                    bytes = bytes.saturating_add(text.capacity() as u64);
+                    Ctx::<S>::resize(&mut held, bytes);
+                    keys.push((rank, false, text, id));
+                } else {
+                    keys.push((id, true, String::new(), id));
+                }
+            }
+            keys.sort_unstable();
+            for (chunk, (_, _, _, id)) in run.chunks_exact_mut(stride).zip(keys) {
+                row(chunk)[self.object] = id;
+            }
+        }
+    }
+}

@@ -267,3 +267,74 @@ fn source_ordered_float_aggregation_survives_sharding_delta_and_compaction() {
     }
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn direct_folds_preserve_dictionary_order_and_checked_overflow() {
+    use triplelight::exec::MemoryBudget;
+
+    let root = std::env::temp_dir().join(format!("tl-fold-order-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let source = format!(
+        r#"<urn:s> <urn:i> "+1"^^<{XSD}integer> .
+<urn:s> <urn:i> "-1"^^<{XSD}integer> .
+<urn:s> <urn:i> "9223372036854775807"^^<{XSD}integer> .
+<urn:s> <urn:d> "-1.0E18"^^<{XSD}double> .
+<urn:s> <urn:d> "1.0E18"^^<{XSD}double> .
+<urn:s> <urn:d> "5.0E0"^^<{XSD}double> .
+<urn:a> <urn:o> "1"^^<{XSD}integer> .
+<urn:b> <urn:o> "3"^^<{XSD}integer> .
+<urn:c> <urn:o> "2"^^<{XSD}integer> .
+"#
+    );
+    fs::write(root.join("source.nt"), source).unwrap();
+    let legacy = build(&root, false);
+    let inline = build(&root, true);
+    let budget = MemoryBudget::new(1 << 20);
+    let check = |query: &str| {
+        let run = |store: &Store, general_group| {
+            let opts = Options {
+                general_group,
+                memory_budget: Some(&budget),
+                ..Default::default()
+            };
+            let QueryResult::Solutions { rows, .. } =
+                query_with(&*store.snapshot(), query, &opts).unwrap()
+            else {
+                unreachable!()
+            };
+            rows
+        };
+        let expected = run(&legacy, true);
+        assert!(!expected.is_empty());
+        for general in [true, false] {
+            assert_eq!(run(&inline, general), expected, "{query} general={general}");
+        }
+        expected
+    };
+    let ints = check("SELECT (SUM(?v) AS ?s) (AVG(?v) AS ?a) WHERE { <urn:s> <urn:i> ?v }");
+    assert_eq!(
+        ints[0][0].as_ref().unwrap().to_string(),
+        format!(r#""{}"^^<{XSD}integer>"#, i64::MAX)
+    );
+    let doubles = check("SELECT (SUM(?v) AS ?s) (AVG(?v) AS ?a) WHERE { ?k <urn:d> ?v }");
+    assert_eq!(
+        doubles[0][0].as_ref().unwrap().to_string(),
+        format!(r#""5"^^<{XSD}double>"#)
+    );
+    check(
+        "SELECT ?p (SUM(DISTINCT ?v) AS ?s) (AVG(?v) AS ?a)
+         WHERE { <urn:s> ?p ?v FILTER(isNumeric(?v)) } GROUP BY ?p ORDER BY ?p",
+    );
+    let ordered = check(
+        "SELECT (SUM(?v) AS ?s) WHERE { { SELECT ?v WHERE { <urn:s> <urn:d> ?v } ORDER BY ?v } }",
+    );
+    assert_ne!(ordered[0][0], doubles[0][0]);
+    // Subject order is MAX, 1, -1. Sorting globally by object would mask the overflow.
+    let overflow = check(
+        "SELECT (SUM(IF(?k = <urn:a>, 9223372036854775807, IF(?k = <urn:b>, 1, -1))) AS ?s)
+         WHERE { ?k <urn:o> ?v }",
+    );
+    assert!(overflow[0][0].is_none());
+    drop((legacy, inline));
+    fs::remove_dir_all(root).unwrap();
+}
