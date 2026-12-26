@@ -4,6 +4,13 @@
 use super::super::protocol::Ratio;
 use super::{Meter, Pair, Proof, Scheduler, Searches, Space, TermId, UNBOUND, watermark};
 
+/// Experimental layout for the same physical schedule. Take the
+/// setting once. It can only affect the opposite-tie arm.
+pub(super) fn packed_marks() -> bool {
+    static PACKED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *PACKED.get_or_init(|| std::env::var("TL_CRJ_PENDING").as_deref() == Ok("packed"))
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Lead {
     Selected,
@@ -17,9 +24,9 @@ enum Lead {
 
 /// The physical keys covered on any immutable posting are a prefix of
 /// the shadow keys, possibly missing just its final predecessor. An
-/// insertion ordinal, never a term ID, indexes this bitmap. Empty until
-/// the first canceled fresh tie. Grow under the same old+new space charge
-/// as the rest of the traversal. No high bit of a term ID is reserved.
+/// insertion ordinal, never a term ID, indexes the bitmap. Its bits
+/// live in the posting directory or a separately charged vector that
+/// stays empty until the first canceled fresh tie.
 #[derive(Default)]
 struct Pending {
     words: Vec<u64>,
@@ -28,8 +35,22 @@ struct Pending {
 }
 
 impl Pending {
-    fn defer(&mut self, visit: &watermark::Visit, space: &mut Space<'_>) -> Option<()> {
-        let slot = visit.ordinal()? as usize;
+    fn defer(
+        &mut self, visit: &watermark::Visit, table: &mut watermark::Directory,
+        space: &mut Space<'_>,
+    ) -> Option<()> {
+        let slot = visit.ordinal()?;
+        match table.mark(slot, true) {
+            Some(true) => return None,
+            Some(false) => {}
+            None => self.allocate(slot as usize, space)?,
+        }
+        self.live = self.live.checked_add(1)?;
+        self.issued = self.issued.checked_add(1)?;
+        Some(())
+    }
+
+    fn allocate(&mut self, slot: usize, space: &mut Space<'_>) -> Option<()> {
         let word = slot / 64;
         if word >= self.words.capacity() {
             let target = (word+1).checked_next_power_of_two()?;
@@ -43,20 +64,20 @@ impl Pending {
         let bits = &mut self.words[word];
         if *bits & flag != 0 { return None }
         *bits |= flag;
-        self.live = self.live.checked_add(1)?;
-        self.issued = self.issued.checked_add(1)?;
         Some(())
     }
 
-    fn delivered(&mut self, visit: &watermark::Visit) -> Option<()> {
+    fn delivered(&mut self, visit: &watermark::Visit, table: &mut watermark::Directory) -> Option<()> {
         if self.live == 0 { return Some(()) }
         let Some(slot) = visit.at_watermark() else { return Some(()) };
-        let Some(bits) = self.words.get_mut(slot as usize / 64) else { return Some(()) };
-        let flag = 1u64 << (slot % 64);
-        if *bits & flag != 0 {
+        let paid = table.mark(slot, false).unwrap_or_else(|| {
+            let Some(bits) = self.words.get_mut(slot as usize / 64) else { return false };
+            let flag = 1u64 << (slot % 64);
+            let old = *bits & flag != 0;
             *bits &= !flag;
-            self.live = self.live.checked_sub(1)?;
-        }
+            old
+        });
+        if paid { self.live = self.live.checked_sub(1)?; }
         Some(())
     }
 }
@@ -119,7 +140,7 @@ impl Clock {
 
     fn cancel(
         &mut self, price: Ratio, lead: Lead, visit: &watermark::Visit,
-        table: &watermark::Directory, key: Pair, space: &mut Space<'_>,
+        table: &mut watermark::Directory, key: Pair, space: &mut Space<'_>,
     ) -> Option<()> {
         // Delay the quote until the opposite proof actually cancels F.
         // Fresh means the control also canceled F. A repeat means it
@@ -131,24 +152,27 @@ impl Clock {
         if lead == Lead::Fresh {
             let (p, q) = price.parts();
             self.gap += p + q;
-            self.pending.defer(visit, space)?;
+            self.pending.defer(visit, table, space)?;
             // Count classifications here. Exclude the outstanding
             // unpaid cells at close to recover physical distinct keys.
             self.totals[2] = self.totals[2].checked_add(1)?;
         }
-        self.commit(price, lead, None)?;
+        self.commit(price, lead, table, None)?;
         Some(())
     }
 
     /// Return whether the selected delivery needs a following tie event.
-    fn commit(&mut self, price: Ratio, lead: Lead, cell: Option<(&watermark::Visit, bool, bool)>) -> Option<bool> {
+    fn commit(
+        &mut self, price: Ratio, lead: Lead, table: &mut watermark::Directory,
+        cell: Option<(&watermark::Visit, bool, bool)>,
+    ) -> Option<bool> {
         let (p,q) = price.parts();
         let unit = p+q;
         let early = lead != Lead::Selected;
         let [paid,f,u,r,cross,waived,_] = &mut self.totals;
         let mut tie = false;
         if let Some((visit,fresh,first)) = cell {
-            self.pending.delivered(visit)?;
+            self.pending.delivered(visit, table)?;
             self.gap += if fresh { unit } else { p };
             match lead {
                 Lead::Fresh if !fresh || self.gap != unit => return None,
@@ -233,7 +257,7 @@ impl Searches<'_> {
             Some(initial) => initial,
             None => visit.classify(table, key.0, key.1, meter, space)?,
         };
-        let tie = clock.commit(price, lead, Some((visit,fresh,first)))?;
+        let tie = clock.commit(price, lead, table, Some((visit,fresh,first)))?;
         changed[selected] = self.side_mut(reverse)
             .step(id, predicate, pair, reverse, meter, space)?;
         if tie {

@@ -613,7 +613,8 @@ impl<'g> Searches<'g> {
         };
         Self {
             scheduler: if mode.composite().is_some() {
-                Scheduler::Composite(watermark::Directory::new(), composite::Clock::new(mode.rebates(), mode.opposite_ties()))
+                let packed = mode.opposite_ties() && composite::packed_marks();
+                Scheduler::Composite(watermark::Directory::with_marks(packed), composite::Clock::new(mode.rebates(), mode.opposite_ties()))
             } else if mode.censused() || mode.online_ceiling() {
                 let capped = mode.ceiling() || mode.online_ceiling();
                 Scheduler::Balance(watermark::Directory::new(), balance::Clock::new(capped))

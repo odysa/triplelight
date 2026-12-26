@@ -218,3 +218,53 @@ class ReleaseChecks(unittest.TestCase):
             rows[record_type] = {**rows[record_type], key: value}
             with self.subTest(field=key), self.assertRaises(Invalid):
                 _summary("opposite", {k: canonical(v) for k, v in rows.items()}, [paid], [job])
+
+    def test_paired_records_reject_trace_and_traceless_drift(self):
+        from .deferred import PACKED, _packing, _without_events, layout
+
+        # Only one of two ordinals uses extra storage. Vary time freely.
+        def pair(first):
+            return b"".join(canonical(dict(events=n, peak_bytes=peak,
+                                          probe_ns=n, scheduler_ns=3))
+                             for n, peak in enumerate((first, 200)))
+
+        self.assertEqual(sum(map(len, layout(True).values())), 20)
+        raw = {arm: dict(answers=b"A\nB\n", meters=pair(108), trace=b"E\nF\n")
+               for arm in PACKED}
+        raw["packed"]["meters"] = pair(100)
+        for arm in PACKED:
+            raw[f"plain.{arm}"] = {k: raw[arm][k] for k in ("answers", "meters")}
+        plain = raw["plain.packed"]
+        plain["meters"] = replace_line(plain["meters"], lambda m: m.update(probe_ns=8))
+        self.assertEqual(_without_events(raw), _packing(raw))
+        self.assertEqual(_packing(raw)["separate"], {"-8": 1, "0": 1})
+        for key, value in (("peak_bytes", True), ("peak_bytes", 109), ("events", 2),
+                           ("extra", 1), ("probe_ns", -1), ("scheduler_ns", False)):
+            meters = replace_line(plain["meters"], lambda m: m.update({key: value}))
+            with self.subTest(field=key, value=value), self.assertRaises(Invalid):
+                _without_events({**raw, "plain.packed": {**plain, "meters": meters}})
+        for changes in (dict(meters=pair(100).splitlines(keepends=True)[0]),
+                        dict(meters=pair(100).rstrip()), dict(answers=b"B\nA\n")):
+            with self.assertRaises(Invalid):
+                _without_events({**raw, "plain.packed": {**plain, **changes}})
+        with self.assertRaises(Invalid):
+            _packing({**raw, "packed": {**raw["packed"], "trace": b"F\nE\n"}})
+
+    def test_packed_driver_pins_are_forward_only(self):
+        from .deferred import check_driver, compare, layout
+        from .release import _DEFERRED_DRIVER, _PACKED_DRIVER
+
+        check_driver({"driver_sha256": _DEFERRED_DRIVER}, False)
+        check_driver({"driver_sha256": _PACKED_DRIVER}, False)
+        check_driver({"driver_sha256": _PACKED_DRIVER}, True)
+        with self.assertRaises(Invalid):
+            check_driver({"driver_sha256": _DEFERRED_DRIVER}, True)
+        for arm, field in (("packed", "trace"), ("plain.packed", "meters"),
+                           ("plain.composite", "trace")):
+            raw = {k: dict.fromkeys(v, b"") for k, v in layout(True).items()}
+            if field in raw[arm]:
+                del raw[arm][field]
+            else:
+                raw[arm][field] = b""
+            with self.subTest(arm=arm, field=field), self.assertRaisesRegex(Invalid, "capture matrix"):
+                compare(raw, packed=True)

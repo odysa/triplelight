@@ -59,3 +59,7 @@ A mid-proposal cancellation differs from a completed pivot. The both-ties rule c
 The tests compare outputs with transitive closure, then compare the selected, opposite and distinct work counts with the control clock. Directed vertices have fixed numeric labels, self-loops are included, the common goal is the highest label and each pivot occurs once per enumeration. Testing every root order does not enumerate every possible order of every posting or every possible goal. Prices are (1,4), (1,1) and (2,1). Direct and same-pivot meeting proofs are separate cases. The ordinary regression tests also include repeated pivots, opposite direction, inverse predicates, negative closures and a bitmap spanning multiple machine words.
 
 The [paired release capture](../../../results/crj-deferred-01/README.md) includes the event streams, costs, limitations and reproduction commands. These are finite checks of a restricted scheduling result. They do not establish a timing improvement or justify changing defaults.
+
+## Storage of deferred first touches
+
+The [packed pending experiment](../../../results/crj-packed-01/README.md) keeps the all-tie policy fixed and relocates its pending bits into the posting directory. The experiment includes fresh executions without event recording and preserves peak increases against the original composite control. Use `TL_CRJ_PENDING=packed` only in a separate process with the all-tie policy.

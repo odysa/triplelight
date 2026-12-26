@@ -117,18 +117,63 @@ pub(super) trait Record {
     fn key(&self) -> Self::Key;
 }
 
+/// Keep auxiliary bits inside the charged slot allocation. Ordinary
+/// tables use a zero-sized layout and the full power-of-two hash mask.
+pub(super) trait SlotPrefix {
+    fn words(&self, capacity: usize) -> usize;
+}
+
+impl SlotPrefix for () {
+    fn words(&self, _: usize) -> usize { 0 }
+}
+
+/// A single flag per stable ordinal. Never used by reclaiming tables
+/// or sorted tails, where ordinals can change or exceed the slot count.
+pub(super) struct Marks(bool);
+
+impl SlotPrefix for Marks {
+    fn words(&self, capacity: usize) -> usize {
+        // At most 3m/4 keys before rehash. Even m=8 leaves one empty
+        // slot after placing six keys and the single metadata word.
+        if self.0 { (capacity / 4 * 3).div_ceil(32) } else { 0 }
+    }
+}
+
 /// Slot values are ordinals into the insertion-ordered record array.
 /// Keys never change, so linear probing needs neither tombstones nor
 /// per-record control bytes.
-pub(super) struct Table<T> {
+pub(super) struct Table<T, L = ()> {
     records: Vec<T>,
     slots: Vec<u32>,
     hash: IdState,
+    layout: L,
 }
 
 impl<T: Record> Table<T> {
     pub(super) fn new() -> Self {
-        Self { records: Vec::new(), slots: Vec::new(), hash: IdState::default() }
+        Self::empty(())
+    }
+}
+
+impl<T: Record> Table<T, Marks> {
+    pub(super) fn with_marks(packed: bool) -> Self { Self::empty(Marks(packed)) }
+
+    /// Replace one bit, returning its previous state. None selects
+    /// external storage for this table's entire lifetime.
+    pub(super) fn mark(&mut self, id: u32, value: bool) -> Option<bool> {
+        if !self.layout.0 { return None }
+        assert!((id as usize) < self.len());
+        let word = &mut self.slots[id as usize / 32];
+        let bit = 1 << (id % 32);
+        let old = *word & bit != 0;
+        if value { *word |= bit } else { *word &= !bit }
+        Some(old)
+    }
+}
+
+impl<T: Record, L: SlotPrefix> Table<T, L> {
+    fn empty(layout: L) -> Self {
+        Self { records: Vec::new(), slots: Vec::new(), hash: IdState::default(), layout }
     }
 
     pub(super) fn len(&self) -> usize { self.records.len() }
@@ -138,7 +183,19 @@ impl<T: Record> Table<T> {
 
     fn slot(&self, key: T::Key) -> usize {
         let mask = self.slots.len() - 1;
-        let mut i = (self.hash.hash_one(key) as usize) & mask;
+        let hash = self.hash.hash_one(key);
+        let start = self.layout.words(self.slots.len());
+        if start != 0 {
+            // High half of a full-width product maps into
+            // the remaining slots. A wrap must skip the entire prefix.
+            let range = (self.slots.len() - start) as u128;
+            let mut i = start + ((u128::from(hash) * range) >> 64) as usize;
+            while self.slots[i] != END && self.get(self.slots[i]).key() != key {
+                i = if i == mask { start } else { i + 1 };
+            }
+            return i
+        }
+        let mut i = (hash as usize) & mask;
         while self.slots[i] != END && self.get(self.slots[i]).key() != key {
             i = (i + 1) & mask;
         }
@@ -159,8 +216,15 @@ impl<T: Record> Table<T> {
     }
 
     fn reindex(&mut self, first: usize, capacity: usize, space: &Space<'_>) {
-        self.slots.clear();
-        for _ in 0..capacity.div_ceil(4096) {
+        // grow preserves the old vector. Keep only the existing marks,
+        // zero the added words, then reconstruct every hash slot.
+        self.slots.truncate(self.layout.words(self.slots.len()));
+        let prefix = self.layout.words(capacity);
+        while self.slots.len() < prefix {
+            space.check();
+            self.slots.resize(prefix.min(self.slots.len() + 4096), 0);
+        }
+        while self.slots.len() < capacity {
             space.check();
             self.slots.resize(capacity.min(self.slots.len() + 4096), END);
         }
@@ -171,6 +235,45 @@ impl<T: Record> Table<T> {
         }
     }
 
+    pub(super) fn intern(&mut self, value: T, space: &mut Space<'_>) -> Option<(u32, bool)> {
+        self.intern_tail(value, 0, false, space)
+    }
+
+    fn intern_tail(&mut self, value: T, first: usize, limited: bool, space: &mut Space<'_>) -> Option<(u32, bool)> {
+        let key = value.key();
+        let slot = if self.slots.is_empty() { 0 } else {
+            let i = self.slot(key);
+            if self.slots[i] != END { return Some((self.slots[i], false)) }
+            i
+        };
+        if self.len() >= END as usize { return None }
+        let slot = if self.len() - first >= self.slots.len() / 4 * 3 {
+            self.rehash(first, space)?;
+            self.slot(key)
+        } else { slot };
+        let id = self.append(value, limited, space)?;
+        self.slots[slot] = id;
+        Some((id, true))
+    }
+
+    fn append(&mut self, value: T, limited: bool, space: &mut Space<'_>) -> Option<u32> {
+        let id = self.len() as u32;
+        if id == END { return None }
+        if self.len() == self.records.capacity() {
+            let capacity = self.len().checked_mul(2)?.max(4);
+            let retry = (limited && self.len() > 0).then(|| self.len() + self.len().div_ceil(2));
+            space.reserve(&mut self.records, capacity, retry)?;
+        }
+        self.records.push(value);
+        Some(id)
+    }
+
+    pub(super) fn bytes(&self) -> u64 {
+        (self.records.capacity() * size_of::<T>() + self.slots.capacity() * size_of::<u32>()) as u64
+    }
+}
+
+impl<T: Record> Table<T> {
     /// Stable in-place filtering for one closed set of ordinal users.
     /// A callback may relink the current record into the rebuilt prefix.
     /// No code may retain an old ordinal across a successful sweep.
@@ -218,39 +321,6 @@ impl<T: Record> Table<T> {
         (keys + data) as u64
     }
 
-    pub(super) fn intern(&mut self, value: T, space: &mut Space<'_>) -> Option<(u32, bool)> {
-        self.intern_tail(value, 0, false, space)
-    }
-
-    fn intern_tail(&mut self, value: T, first: usize, limited: bool, space: &mut Space<'_>) -> Option<(u32, bool)> {
-        let key = value.key();
-        let slot = if self.slots.is_empty() { 0 } else {
-            let i = self.slot(key);
-            if self.slots[i] != END { return Some((self.slots[i], false)) }
-            i
-        };
-        if self.len() >= END as usize { return None }
-        let slot = if self.len() - first >= self.slots.len() / 4 * 3 {
-            self.rehash(first, space)?;
-            self.slot(key)
-        } else { slot };
-        let id = self.append(value, limited, space)?;
-        self.slots[slot] = id;
-        Some((id, true))
-    }
-
-    fn append(&mut self, value: T, limited: bool, space: &mut Space<'_>) -> Option<u32> {
-        let id = self.len() as u32;
-        if id == END { return None }
-        if self.len() == self.records.capacity() {
-            let capacity = self.len().checked_mul(2)?.max(4);
-            let retry = (limited && self.len() > 0).then(|| self.len() + self.len().div_ceil(2));
-            space.reserve(&mut self.records, capacity, retry)?;
-        }
-        self.records.push(value);
-        Some(id)
-    }
-
     fn ordered(&self, n: usize, key: T::Key) -> Option<u32> where T::Key: Ord {
         if n == 0 || key > self.records[n-1].key() || key < self.records[0].key() { return None }
         self.records[..n].binary_search_by_key(&key, Record::key).ok().map(|i| i as u32)
@@ -281,10 +351,6 @@ impl<T: Record> Table<T> {
             space.check();
             chunk.fill(END);
         }
-    }
-
-    pub(super) fn bytes(&self) -> u64 {
-        (self.records.capacity() * size_of::<T>() + self.slots.capacity() * size_of::<u32>()) as u64
     }
 
     pub(super) fn discard(self, space: &mut Space<'_>) {

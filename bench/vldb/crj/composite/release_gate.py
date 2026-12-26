@@ -1,5 +1,6 @@
 """Verify offline by default through the verify subcommand. Capture is explicit."""
 import argparse
+from functools import partial
 import gzip
 import hashlib
 import json
@@ -13,9 +14,9 @@ if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(package.parent))
     __package__ = package.name
 
-from .deferred import ARMS, compare, name, verify_bundle
+from .deferred import check_driver, compare, layout, name, verify_bundle
 from .projection import Invalid, check
-from .release import (_DEFERRED_DRIVER, _STREAM_LIMIT, _TEST, _read, _verify_streams, build_identity,
+from .release import (_STREAM_LIMIT, _TEST, _read, _verify_streams, build_identity,
                       canonical, verify)
 from .verify import FILES, decode
 
@@ -59,20 +60,21 @@ def capture(args):
     binary = args.binary.resolve(strict=True)
     args.directory.mkdir()
     attempt = args.directory.resolve(strict=True)
-    if getattr(args, "deferred", False):
-        check(build["driver_sha256"] == _DEFERRED_DRIVER, "wrong deferred driver")
+    packed = getattr(args, "packed", False)
+    if packed or getattr(args, "deferred", False):
+        check_driver(build, packed)
         arms = {}
-        for arm in ARMS:
+        for arm, streams in layout(packed).items():
             folder = attempt / arm
             folder.mkdir()
-            arms[arm] = _execute(binary, build, folder, arm)
-        return _record_matrix(build, arms, attempt / "bundle")
+            arms[arm] = _execute(binary, build, folder, arm, streams)
+        return _record_matrix(build, arms, attempt / "bundle", packed=packed)
     raw = _execute(binary, build, attempt)
     return _record(build, raw, attempt / "bundle")
 
 
-def _record_matrix(build, arms, bundle):
-    summary = compare(arms)
+def _record_matrix(build, arms, bundle, *, packed=False):
+    summary = compare(arms, packed=packed)
     bundle.mkdir()
     archives = {}
     for arm, streams in arms.items():
@@ -82,16 +84,22 @@ def _record_matrix(build, arms, bundle):
             (bundle / filename).write_bytes(blob)
             archives[filename] = {"bytes": len(blob), "sha256": _sha(blob),
                                   "uncompressed_bytes": len(raw)}
-    receipt = canonical({"version": 2, "build": build, "archives": archives})
+    receipt = canonical({"version": 3 if packed else 2, "build": build, "archives": archives})
     (bundle / "receipt.json").write_bytes(receipt)
     return {"status": "candidate-awaiting-review", "receipt_sha256": _sha(receipt),
             "build_sha256": _sha(canonical(build)), **summary}
 
 
-def _execute(binary, build, attempt, arm=None):
+def _execute(binary, build, attempt, arm=None, streams=FILES):
     _check_binary(binary, build)
     raw_dir = attempt / "raw"
     env = {"TL_COMPOSITE_OUT": str(raw_dir), "TMPDIR": str(attempt), "LC_ALL": "C"}
+    if arm and arm.startswith("plain."):
+        env["TL_COMPOSITE_NO_TRACE"] = "1"
+        arm = arm.removeprefix("plain.")
+    if arm == "packed":
+        env["TL_CRJ_PENDING"] = "packed"
+        arm = "opposite"
     if arm is not None:
         env["TL_COMPOSITE_SCHEDULE"] = arm
     command = [str(binary), "--ignored", "--exact", _TEST, "--test-threads=1",
@@ -103,9 +111,9 @@ def _execute(binary, build, attempt, arm=None):
     (attempt / "exit").write_text(str(result.returncode) + "\n")
     _check_binary(binary, build)
     _check_test_output(result.stdout, result.returncode)
-    names = {k + ".jsonl" for k in FILES}
+    names = {k + ".jsonl" for k in streams}
     check({p.name for p in raw_dir.iterdir()} == names, "capture inventory")
-    raw = {k: _read(raw_dir / (k + ".jsonl"), _STREAM_LIMIT) for k in FILES}
+    raw = {k: _read(raw_dir / (k + ".jsonl"), _STREAM_LIMIT) for k in streams}
     return raw
 
 
@@ -115,7 +123,9 @@ def main():
     for name in ("verify", "capture"):
         command = commands.add_parser(name)
         command.add_argument("directory", type=Path)
-        command.add_argument("--deferred", action="store_true", help="check all three schedules")
+        mode = command.add_mutually_exclusive_group()
+        mode.add_argument("--deferred", action="store_true", help="check all three schedules")
+        mode.add_argument("--packed", action="store_true", help="also pair both pending layouts")
         command.add_argument("--revision", required=True)
         command.add_argument("--build-pin", required=True)
         if name == "verify":
@@ -125,7 +135,7 @@ def main():
             command.add_argument("--binary", required=True, type=Path)
     args = parser.parse_args()
     try:
-        verify_capture = verify_bundle if args.deferred else verify
+        verify_capture = partial(verify_bundle, packed=args.packed) if args.deferred or args.packed else verify
         result = (capture(args) if args.command == "capture" else
                   verify_capture(args.directory, args.revision, args.build_pin, args.receipt_pin))
     except Invalid as exc:

@@ -20,6 +20,7 @@ fn capture_composite_oracle() {
     let output = std::path::PathBuf::from(
         std::env::var_os("TL_COMPOSITE_OUT").expect("set a new output directory"),
     );
+    let trace = std::env::var_os("TL_COMPOSITE_NO_TRACE").is_none();
     let arm = std::env::var_os("TL_COMPOSITE_SCHEDULE");
     let schedule: fn(bool, Ratio) -> Race = match arm.as_deref().map(|s| s.to_str().expect("non-UTF8 schedule")) {
         None | Some("composite") => |meeting, price| Race::Composite { meeting, price },
@@ -40,7 +41,7 @@ fn capture_composite_oracle() {
                     for inverse in [false, true] {
                         let schedule = schedule(meeting, price);
                         let mut cfg = options(Mode::Rolling { reverse, schedule });
-                        cfg.trace = Some(output.join("trace.jsonl"));
+                        cfg.trace = trace.then(|| output.join("trace.jsonl"));
                         cfg.log = Some(output.join("meters.jsonl"));
                         let edges: Vec<_> = fixture
                             .edges

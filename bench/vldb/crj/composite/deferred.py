@@ -5,12 +5,13 @@ from io import BytesIO
 
 from .evidence import _archive, _digest
 from .projection import check
-from .release import (_DEFERRED_DRIVER, _GAUGES, _STREAM_LIMIT, _keys, _read,
+from .release import (_DEFERRED_DRIVER, _GAUGES, _PACKED_DRIVER, _STREAM_LIMIT, _keys, _read,
                       _verify_streams, build_identity)
 from .verify import FILES, decode, exact, validate
 from .workloads import requests
 
 ARMS = ("composite", "rebate", "opposite")
+PACKED = (*ARMS, "packed")
 
 
 def name(arm, stream):
@@ -73,28 +74,92 @@ def _summary(arm, streams, base, jobs):
             "max_bytes": {k: max(row[k] for row in rows) for k in _GAUGES}}
 
 
-def compare(raw):
-    check(raw.keys() == set(ARMS) and all(s.keys() == set(FILES) for s in raw.values()),
-          "capture matrix")
+def layout(packed):
+    """Pin the entire capture inventory, including the event-free control."""
+    arms = {arm: FILES for arm in (PACKED if packed else ARMS)}
+    if packed:
+        arms.update({f"plain.{arm}": ("answers", "meters") for arm in PACKED})
+    return arms
+
+
+def check_driver(build, packed):
+    drivers = {_PACKED_DRIVER} if packed else {_DEFERRED_DRIVER, _PACKED_DRIVER}
+    check(build["driver_sha256"] in drivers, "wrong deferred driver")
+
+
+def _same_progress(a, b):
+    check(a.keys() == b.keys(), "different meter keys")
+    for key in a:
+        if key in ("probe_ns", "scheduler_ns", "peak_bytes"):
+            check(type(b[key]) is int and b[key] >= 0, "invalid gauge")
+        else:
+            check(exact(a[key], b[key]), "changed delivery meter")
+
+
+def _without_events(raw):
+    """Compare a fresh, untraced execution against each independently replayed trace."""
+    quiet = {}
+    for arm in PACKED:
+        traced = raw[arm]
+        plain = quiet[arm] = raw[f"plain.{arm}"]
+        check(plain["answers"] == traced["answers"], "changed plain answer")
+        stream = plain["meters"]
+        check(0 < len(stream) <= _STREAM_LIMIT and stream.endswith(b"\n"), "plain stream")
+        before, after = _rows(traced["meters"]), _rows(stream)
+        check(len(before) == len(after), "plain meter count")
+        for a, b in zip(before, after, strict=True):
+            _same_progress(a, b)
+    return _packing(quiet)
+
+
+def _packing(arms):
+    """Preserve exact action and result bytes. Only clocks and peak may differ."""
+    separate = arms["opposite"]
+    packed = arms["packed"]
+    for key in separate.keys() - {"meters"}:
+        check(packed[key] == separate[key], "changed paired stream")
+    baseline, external, internal = (_rows(arms[k]["meters"])
+                                    for k in ("composite", "opposite", "packed"))
+    deltas = {"control": Counter(), "separate": Counter()}
+    for a, b, c in zip(baseline, external, internal, strict=True):
+        _same_progress(b, c)
+        check(c["peak_bytes"] <= b["peak_bytes"], "charged peak regression")
+        for label, other in (("control", a), ("separate", b)):
+            delta = c["peak_bytes"] - other["peak_bytes"]
+            deltas[label][str(delta)] += 1
+    check(any(int(k) < 0 for k in deltas["separate"]), "no observable packing")
+    return {k: dict(v) for k, v in deltas.items()}
+
+
+def compare(raw, *, packed=False):
+    names = layout(packed)
+    check(raw.keys() == names.keys() and
+          all(raw[k].keys() == set(v) for k, v in names.items()), "capture matrix")
     _, reference = _verify_streams(raw["composite"])
     base = _rows(raw["composite"]["meters"])
     jobs = tuple(requests())
     arms = {k: _summary(k, raw[k], base, jobs) for k in ARMS}
-    return {"records": len(jobs)*len(arms), "checked_cuts": reference["checked_cuts"],
-            "arms": arms}
+    result = {"records": len(jobs)*len(names), "checked_cuts": reference["checked_cuts"],
+              "arms": arms}
+    if packed:
+        arms["packed"] = _summary("opposite", raw["packed"], base, jobs)
+        result["peak_delta_bytes"] = _packing(raw)
+        result["plain_peak_delta_bytes"] = _without_events(raw)
+    return result
 
 
-def verify_bundle(folder, revision, build_pin, receipt_pin):
-    files = {name(a, k) for a in ARMS for k in FILES}
+def verify_bundle(folder, revision, build_pin, receipt_pin, *, packed=False):
+    names = layout(packed)
+    files = {name(a, k) for a, streams in names.items() for k in streams}
     check({x.name for x in folder.iterdir()} == files | {"receipt.json"}, "bundle inventory")
     encoded = _read(folder / "receipt.json", 16 << 10)
     check(_digest(encoded) == receipt_pin, "untrusted receipt")
     receipt = decode(encoded)
     _keys(receipt, "version build archives")
-    check(exact(receipt["version"], 2), "deferred receipt schema")
+    check(exact(receipt["version"], 3 if packed else 2), "deferred receipt schema")
     build = receipt["build"]
     build_identity(build, revision, build_pin)
-    check(build["driver_sha256"] == _DEFERRED_DRIVER, "wrong deferred driver")
+    check_driver(build, packed)
     archives = receipt["archives"]
     check(type(archives) is dict and archives.keys() == files, "archive inventory")
 
@@ -105,6 +170,6 @@ def verify_bundle(folder, revision, build_pin, receipt_pin):
             check(type(info[k]) is int and 0 < info[k] <= _STREAM_LIMIT, "archive size")
         return _archive(_read(folder / key, _STREAM_LIMIT), info)
 
-    raw = {a: {k: read(name(a, k)) for k in FILES} for a in ARMS}
+    raw = {a: {k: read(name(a, k)) for k in streams} for a, streams in names.items()}
     return {"status": "matched-pinned-receipt", "commit": revision,
-            "binary_sha256": build["binary_sha256"], **compare(raw)}
+            "binary_sha256": build["binary_sha256"], **compare(raw, packed=packed)}
