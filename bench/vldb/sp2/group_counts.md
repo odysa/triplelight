@@ -54,6 +54,28 @@ each invocation. Disable tracing before timing. Arms can still contain
 many duplicate witnesses. No worst-case bound on their materialized
 sizes follows from the number of distinct names.
 
+## Check the work counts
+
+The mixed projection gives the following reproducible counts on the
+pinned graphs. Each journal contributes an ordered pair once to the
+local count for each distinct pair of names. Pairs repeated in different
+journals account for the correction. Bag witnesses include all article and
+author multiplicities.
+
+| Triples | Groups by low / high | Bag witnesses | Local pairs | Duplicate pairs | Distinct pairs |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 100,019 | 8,007 / 8,006 | 223,607 | 219,989 | 8,445 | 211,544 |
+| 1,000,206 | 78,350 / 78,344 | 2,638,475 | 2,634,857 | 51,832 | 2,583,025 |
+
+For the larger graph grouped by the low name, the direct trace retains
+81,760 partner incidences in the correction step. Sparse retains 6,824
+and visits 177 distinct repeated signatures. Mirror reads 83,228 witness
+rows once and ranks 83,228 occurrences. Replay ranks 166,456 occurrences
+after the same single read. Both return 78,350 groups. The dense degree
+test certifies zero groups in either direction at either scale. These
+counts describe this workload only. A small correction list alone does
+not establish a faster query or a smaller peak working set.
+
 ## Reproduce a correctness check
 
 Use the pinned SP²Bench archive and Python dependency described in the
@@ -68,7 +90,7 @@ suite=bench/vldb/sp2
 python3 "$suite/prepare.py" "$archive" "$work/source" 100000 1000000
 n=100000
 python3 "$suite/group_counts.py" "$work/source" "$n" --emit "$work/q"
-cargo +1.100.0 build --release --locked --bin triplelight --example embedded_bench
+cargo +1.100.0 build --release --locked --features server --bin triplelight --example embedded_bench
 mkdir "$work/db"
 target/release/triplelight build-disk "$work/source/$n/graph.nt" "$work/db/base-0" \
   --build-external --orders=4 --parallel-load=1 --build-memory-mb=128
