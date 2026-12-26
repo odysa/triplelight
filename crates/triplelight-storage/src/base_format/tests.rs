@@ -285,3 +285,89 @@ fn parts_only_value_is_interned_and_resolves() {
     assert_eq!(disk.lookup(&int("7").into()).unwrap(), Some(o));
     assert_eq!(id_tag::of(o), id_tag::INLINE_INT);
 }
+
+fn memory_fold_fixture(values: bool) -> MemorySnapshot {
+    with(values, || {
+        MemorySnapshot::from_triples([
+            row("s", int("+1")),
+            row("s", int("-1")),
+            row("s", Literal::from(i64::MAX)),
+            row("other", int("9")),
+        ])
+    })
+}
+
+fn check_memory_sum(snap: &impl Snapshot, total: Option<i64>) {
+    let query = "SELECT (SUM(?v) AS ?sum) WHERE { <urn:s> <urn:p> ?v }";
+    let triplelight_exec::QueryResult::Solutions { rows, .. } =
+        triplelight_exec::query(snap, query).unwrap()
+    else {
+        unreachable!()
+    };
+    let expected: Option<Term> = total.map(|v| Literal::from(v).into());
+    assert_eq!(rows, vec![vec![expected]]);
+}
+
+#[test]
+fn memory_fold_positions_survive_overlay_changes() {
+    use crate::store::Overlay;
+    use std::sync::Arc;
+
+    // Insertion order adds +1, -1, MAX. Raw IDs would put MAX before
+    // the inline -1 and produce an unbound result on checked overflow.
+    let base = memory_fold_fixture(true);
+    check_memory_sum(&base, Some(i64::MAX));
+    let initial = Overlay::from_base(Arc::new(base));
+    check_memory_sum(&initial, Some(i64::MAX));
+
+    // Both additions follow the base. The inline -2 occupies the same
+    // insertion slot as the following dictionary exception +2.
+    let debit = row("s", int("-2"));
+    let (added, n) = initial
+        .with_changes(&[
+            (Change::Insert, debit.clone()),
+            (Change::Insert, row("s", int("+2"))),
+        ])
+        .unwrap();
+    assert_eq!(n, 2);
+    check_memory_sum(&added, Some(i64::MAX));
+    let (removed, n) = added
+        .with_changes(&[(Change::Delete, debit.clone())])
+        .unwrap();
+    assert_eq!(n, 1);
+    check_memory_sum(&removed, None);
+    let (restored, n) = removed.with_changes(&[(Change::Insert, debit)]).unwrap();
+    assert_eq!(n, 1);
+    check_memory_sum(&restored, Some(i64::MAX));
+    check_memory_sum(&initial, Some(i64::MAX));
+}
+
+#[test]
+fn memory_fold_positions_survive_portable_snapshot_roundtrip() {
+    for values in [false, true] {
+        let original = memory_fold_fixture(values);
+        let mut stream = Vec::new();
+        original.write_snapshot(&mut stream).unwrap();
+        let restored = with(!values, || {
+            MemorySnapshot::read_snapshot(&stream[..]).unwrap()
+        });
+        check_memory_sum(&restored, Some(i64::MAX));
+
+        // Earlier writers declared every dictionary in ID order. Restore
+        // that layout and verify the old stream's IDs and terms still load.
+        let mut legacy = stream[..16].to_vec();
+        for (id, term) in original.terms() {
+            let text = term.to_string();
+            legacy.extend_from_slice(&id.0.to_le_bytes());
+            legacy.extend_from_slice(&(text.len() as u64).to_le_bytes());
+            legacy.extend_from_slice(text.as_bytes());
+        }
+        legacy.extend_from_slice(&stream[legacy.len()..]);
+        if !values {
+            assert_eq!(stream, legacy);
+        }
+        let old = MemorySnapshot::read_snapshot(&legacy[..]).unwrap();
+        assert_eq!(old.terms(), original.terms());
+        assert_eq!(old.count(Perm::Spo, &[]).unwrap(), 4);
+    }
+}
