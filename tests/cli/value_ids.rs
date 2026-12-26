@@ -853,6 +853,20 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         duplicate[0],
         [10_i64, 30].map(|n| Some(triplelight::rdf::Literal::from(n).into()))
     );
+    let repeated = "SELECT (SUM(?v) AS ?sum) (SUM(DISTINCT ?v) AS ?distinct) (COUNT(?w) AS ?n)
+         WHERE { VALUES ?k { <urn:s> <urn:s> } ?k <urn:d> ?v . ?k <urn:w> ?w }";
+    let repeated_sum = check(repeated);
+    // Two independent passes each end in 25. Combining their equal
+    // objects into one sorted run would instead leave 50.
+    assert_eq!(repeated_sum[0][..2], rectangle[0][..2]);
+    assert_eq!(repeated_sum[0][2], duplicate[0][1]);
+    assert_eq!(
+        check(
+            "SELECT (SUM(DISTINCT ?v) AS ?s) (AVG(DISTINCT ?v) AS ?a) WHERE {
+             VALUES ?k { <urn:s> <urn:s> <urn:s> } ?k <urn:i> ?v . ?k <urn:i> ?w }"
+        ),
+        sum
+    );
     let two_runs = "SELECT (SUM(?v) AS ?sum) WHERE {
         { ?k <urn:d> ?v . ?k <urn:w> ?w } UNION { ?k <urn:d> ?v . ?k <urn:w> ?w } }";
     assert_eq!(check(two_runs)[0][0], rectangle[0][0]);
@@ -1078,6 +1092,7 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         grouped,
         inner_star,
         two_runs,
+        repeated,
         "SELECT (SUM(?v) AS ?s) WHERE {
          VALUES ?k { <urn:s> } OPTIONAL { ?k <urn:d> ?v . ?k <urn:w> ?c } }",
         "SELECT (SUM(?v) AS ?s) WHERE { ?k <urn:d> ?v . ?k <urn:w> ?w }",
