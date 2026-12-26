@@ -9,10 +9,11 @@ use std::cmp::Ordering;
 /// At most one leaf may influence a value or selection. This also
 /// covers aliases and computed grouping keys lowered to Extend.
 pub(super) fn unary(expr: &Expression) -> bool {
-    fn local(expr: &Expression) -> bool {
-        !matches!(expr, Expression::Exists(_)) && expr.children().all(local)
-    }
     super::sole_input(expr).is_some() && local(expr)
+}
+
+fn local(expr: &Expression) -> bool {
+    !matches!(expr, Expression::Exists(_)) && expr.children().all(local)
 }
 
 // A fixed-size conservative membership test. A single bound value is
@@ -59,6 +60,59 @@ pub(super) struct Plan {
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    /// A filter directly above a join runs after the complete BGP.
+    /// No input binding constrains the star. Only the aggregate leaf
+    /// may change physical order: all sibling variables are proven IRIs.
+    /// The verifier also requires a single emitted center and complete
+    /// prefixes before the filter drops even one witness.
+    pub(super) fn post_join_filter(&self, p: &GraphPattern, leaf: usize) -> bool {
+        let GraphPattern::Filter { inner, expr } = p else {
+            return false;
+        };
+        let GraphPattern::Join { left, right } = inner.as_ref() else {
+            return false;
+        };
+        let GraphPattern::Values { variables, .. } = left.as_ref() else {
+            return false;
+        };
+        let GraphPattern::Bgp { patterns } = right.as_ref() else {
+            return false;
+        };
+        let [seed] = variables.as_slice() else {
+            return false;
+        };
+        if self.data.get().is_some()
+            || !local(expr)
+            || !stable_filter(expr)
+            || !self.mixed_source(inner)
+        {
+            return false;
+        }
+        for pattern in patterns {
+            self.check();
+            if matches!(&pattern.subject, TermPattern::Variable(v) if v == seed) {
+                return false;
+            }
+            if let TermPattern::Variable(v) = &pattern.object {
+                if v == seed {
+                    return false;
+                }
+                if self.var(v) != leaf {
+                    let NamedNodePattern::NamedNode(predicate) = &pattern.predicate else {
+                        return false;
+                    };
+                    let mask = self
+                        .lookup(&predicate.clone().into())
+                        .and_then(|p| self.snap.object_tag_mask(p));
+                    if mask != Some(1u16 << super::id_tag::IRI) {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    }
+
     /// Only one VALUES input and one mandatory star can contribute. A
     /// second algebra arm or a join through another object can carry
     /// independent changes in encounter order. DISTINCT and REDUCED

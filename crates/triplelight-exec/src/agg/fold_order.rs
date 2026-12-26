@@ -26,8 +26,15 @@ use triplelight_core::value_id;
 pub(crate) struct FoldDemand {
     slot: Option<usize>,
     direct: bool,
-    mixed: bool,
-    direct_values: bool,
+    mixing: Mixing,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mixing {
+    Disabled,
+    Disjoint,
+    Plain,
+    Filtered,
 }
 
 pub(crate) struct FoldOrder {
@@ -36,6 +43,7 @@ pub(crate) struct FoldOrder {
     seeds: Seeds,
     rectangle: Option<Subject>,
     overlap: Option<overlap::Pattern>,
+    single_center: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -196,15 +204,26 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             };
         }
         direct &= slot.is_some_and(|col| !keys.iter().any(|k| self.var(k) == col));
-        let mixed = needed && single_operand && slot.is_some() && self.mixed_source(inner);
+        let mixing = if !needed || !single_operand || slot.is_none() {
+            Mixing::Disabled
+        } else if self.mixed_source(inner) {
+            if matches!(inner, GraphPattern::Join { left, right }
+                if matches!(left.as_ref(), GraphPattern::Values { .. })
+                && matches!(right.as_ref(), GraphPattern::Bgp { .. }))
+            {
+                Mixing::Plain
+            } else {
+                Mixing::Disjoint
+            }
+        } else if slot.is_some_and(|leaf| self.post_join_filter(inner, leaf)) {
+            Mixing::Filtered
+        } else {
+            Mixing::Disabled
+        };
         needed.then_some(FoldDemand {
             slot,
             direct,
-            mixed,
-            direct_values: mixed
-                && matches!(inner, GraphPattern::Join { left, right }
-                if matches!(left.as_ref(), GraphPattern::Values { .. })
-                && matches!(right.as_ref(), GraphPattern::Bgp { .. })),
+            mixing,
         })
     }
 
@@ -320,7 +339,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             match &pattern.subject {
                 TermPattern::NamedNode(_) => Some(Subject::Fixed),
                 TermPattern::Variable(v) => Some(Subject::Column(self.var(v))),
-                TermPattern::BlankNode(_) if demand.mixed && seeds.len() > 1 => {
+                TermPattern::BlankNode(_)
+                    if demand.mixing != Mixing::Disabled && seeds.len() > 1 =>
+                {
                     let crate::Slot::Var(slot) = self.slot_of(&pattern.subject) else {
                         return None;
                     };
@@ -336,14 +357,21 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         } else if patterns.len() == 1 {
             self.probe_seeds(seeds, object, &pattern.predicate)?
         } else {
-            self.join_seeds(seeds, object, rectangle?, pattern, demand.mixed)?
+            self.join_seeds(
+                seeds,
+                object,
+                rectangle?,
+                pattern,
+                demand.mixing != Mixing::Disabled,
+            )?
         };
         Some(FoldOrder {
             object,
             direct: demand.direct,
             seeds: inputs,
             rectangle,
-            overlap: if demand.direct_values
+            single_center: demand.mixing == Mixing::Filtered,
+            overlap: if demand.mixing == Mixing::Plain
                 && matches!(inputs, Seeds::Mixed(plan) if plan.has_bound())
             {
                 overlap::Pattern::recognize(seeds, object)
@@ -629,6 +657,16 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             let Some(subject) = order.rectangle else {
                 return;
             };
+            if order.single_center {
+                let mut first = None;
+                for chunk in rows.chunks_exact_mut(stride) {
+                    poll();
+                    let center = subject.id(row(chunk));
+                    if *first.get_or_insert(center) != center {
+                        return;
+                    }
+                }
+            }
             let count = |p, s| {
                 on_data!(self, |g| g.indexed_object_count(p, s))
                     .unwrap_or_else(|e| storage_failure(e))
