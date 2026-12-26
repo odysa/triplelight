@@ -338,6 +338,10 @@ jobs:
             "$w/test_paired_ids_tail.py" "$w/memory_ladder_test.py" \
             "$w/test_paired_physical.py" "$w/test_paired_subset.py" "$w/test_paired_thermal.py"
           python3 -B -W error -m unittest bench.vldb.crj.prefixes.test_subset bench.vldb.crj.prefixes.test_prices
+      - name: Replay the sealed WDBench process-temperature panel
+        run: |
+          python3 -B -W error -m unittest bench.vldb.wdbench.thermal_panel.test_replay
+          python3 -B -W error -m bench.vldb.wdbench.thermal_panel.replay
       - name: Recompute manuscript tables, delivery figures and joint latency bounds
         run: |
           python3 -B -m unittest docs.vldb.test_dispatch docs.vldb.test_delivery docs.vldb.test_quantile_joint docs.vldb.test_pareto docs.vldb.test_scale_table docs.vldb.test_supplements
