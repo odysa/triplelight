@@ -60,6 +60,7 @@ jobs:
           python3 -B -m unittest bench.vldb.crj.test_bound_selection
           sh bench/vldb/crj/composite/replay.sh
           python3 -IB -W error bench/vldb/crj/fifo_game/check.py
+          python3 -IB -W error bench/vldb/unified/page_support/check.py | cmp - bench/vldb/unified/page_support/quick.json
           python3 -B -m unittest bench.vldb.component_flow.test_flow
           python3 -B -m bench.vldb.component_flow.receipts
           python3 -B -m bench.vldb.component_flow.physical replay
