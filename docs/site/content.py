@@ -3,7 +3,7 @@
 from html import escape
 from textwrap import dedent
 
-REVISION = "ebe6809d8056dc3f5759b2a090b91b8c21c115f0"
+REVISION = "edf1fb64fc968b89945c495f0030cd409ab05bf0"
 SOURCE = f"https://github.com/odysa/triplelight/blob/{REVISION}/"
 
 GROUPS = [
@@ -71,7 +71,7 @@ DOCS = {
             ("query", "Create and query a graph", "<p>Create a file with one N-Triples statement. The terms are IRIs that identify two resources and their relationship.</p>" + code("Shell", f"""
                 printf '%s\\n' '<urn:alice> <urn:knows> <urn:bob> .' > example.nt
                 cargo run --release -- query example.nt '{QUERY}'
-            """) + "<p>The SPARQL JSON response contains <code>\"boolean\": true</code>.</p>"),
+            """) + '<p>The response is <code>{"head":{},"boolean":true}</code>.</p>'),
             ("shell", "Open the interactive shell", "<p>Use a new or empty directory for a durable store. A top-level semicolon ends a SPARQL statement in the shell.</p>" + code("Shell", """
                 ./target/release/triplelight my-store
             """) + code("TripleLight shell", """
@@ -86,10 +86,10 @@ DOCS = {
         "title": "Client APIs",
         "description": "Open an in-process graph and run SPARQL from your application.",
         "sections": [
-            ("python", "Python", "<p>Build the embedded binding from the repository root in a virtual environment.</p>" + code("Shell", """
+            ("python", "Python", "<p>Build the embedded binding from the repository root in a virtual environment with Python 3.9 or later.</p>" + code("Shell", """
                 python3 -m venv .venv
                 source .venv/bin/activate
-                python -m pip install maturin
+                python -m pip install 'maturin>=1.8,<2'
                 (cd bindings/python && maturin develop --release)
             """) + code("Python", """
                 from triplelight import Database
@@ -114,8 +114,8 @@ DOCS = {
                     Ok(())
                 }}
             """) + f'<p>{source("docs/embedded/README.md", "Embedded Rust API and async feature")}</p>'),
-            ("node", "Node.js", "<p>Use the Node.js binding for asynchronous queries and updates. Check its README for supported prebuilt platforms and source builds.</p>" + code("JavaScript", """
-                const { Database } = require("triplelight");
+            ("node", "Node.js", "<p>Use Node.js 18 or later. From the repository root, run <code>(cd bindings/node &amp;&amp; npm run build)</code>, then run the following example from the repository root.</p>" + code("JavaScript", """
+                const { Database } = require("./bindings/node");
 
                 async function main() {
                   const db = await Database.open("./example.db");
@@ -224,7 +224,17 @@ DOCS = {
             </dl>"""),
             ("timing", "What the timers include", """<p>Embedded timings include full result consumption through the language API. HTTP timings include the request and complete response. Use the report for each cohort to check storage mode, cache and resource settings, query mix, and warmup schedule.</p>
                 <p>The embedded Python DuckDB baseline uses SQL translations over a triples table. The benchmark-specific answer gates include checks against Apache Jena, with the documented comparison rules for each suite.</p>"""),
+            ("embedded", "Embedded queries", f"""<p>Six of ten generated queries had matching answers on five configurations. The Python JSON comparison uses 74 other queries. Open the figure for a larger view.</p>
+                <a href="assets/comparison-embedded.svg"><img class="comparison" src="assets/comparison-embedded.svg" alt="Warm embedded latency. TripleLight Rust has the lowest median on the six shared queries. The JSON rows use separate timings."></a>
+                <p>{source("bench/results/embedded-controls-01/README.md", "Embedded results, answer differences and replay")}</p>"""),
+            ("http", "HTTP servers", f"""<p>Eight of 63 cases qualified on six configurations. All eight were SELECTs. The TripleLight candidate had the lowest median. Oxigraph and Virtuoso had lower p95 and p99.</p>
+                <a href="assets/comparison-http.svg"><img class="comparison" src="assets/comparison-http.svg" alt="Latency and service throughput for two TripleLight versions, Oxigraph, Jena Fuseki, QLever and Virtuoso on 48 requests per configuration."></a>
+                <p>{source("bench/results/system-peers-01/README.md", "HTTP results, exclusions and replay")}</p>"""),
+            ("paired", "Larger graphs", f"""<p>On roughly ten-million-triple graphs each peer had its own interleaved TripleLight control. The QLever comparison on BSBM failed the answer check.</p>
+                <a href="assets/comparison-paired.svg"><img class="comparison" src="assets/comparison-paired.svg" alt="Paired Rust and HTTP runs on BSBM, LUBM and WatDiv. Eleven comparisons qualified and one has no timing."></a>
+                <p>{source("docs/perf-vldb-wave50.md", "Six paired runs per workload and configuration")}</p>"""),
             ("results", "Results and methodology", f"""<ul class="reference-list">
+                <li>{source("bench/results/wd-linux-expanded-01/review/results.md", "WDBench on a billion triples")}</li>
                 <li>{source("docs/benchmark-overview.md", "Published benchmark tables")}</li>
                 <li>{source("docs/benchmarks.md", "Methodology and workload results")}</li>
                 <li>{source("docs/embedded-store-inventory.md", "Evaluated engines and storage modes")}</li>

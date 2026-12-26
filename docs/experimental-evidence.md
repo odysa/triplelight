@@ -104,8 +104,11 @@ blocked all query dispatch, so this run supplies no peer latency comparison.
 
 ## Cross-engine comparisons
 
+[View the charts, full counts and first-call results](competitors.md).
+
 The [eight embedded suites](../bench/results/embedded-controls-01/README.md) retain 792 assignments
 across implementations and layouts. Of these, 752 matched strictly, 32 differed, four failed
-and four were blocked. The [six-engine HTTP studies](../bench/results/system-peers-01/README.md)
-used seven small training graphs. Only eight of 63 cases qualified across all six engines
-in the second study. Use each report's matched subset for latency comparisons.
+and four were blocked. The [six-configuration HTTP studies](../bench/results/system-peers-01/README.md)
+used seven small training graphs. Only eight of 63 cases qualified across all six configurations
+in the second study. These were six intersection SELECTs and two inverse path SELECTs.
+The admission deadline left 148 requests unattempted, including graph probes. Use each report's matched subset for latency comparisons.

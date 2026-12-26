@@ -44,12 +44,12 @@ A store manages its own snapshots and write-ahead log. See [storage and recovery
 
 ### Python
 
-From the repository root, build the binding in a virtual environment.
+From the repository root, build the binding in a virtual environment with Python 3.9 or later.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install maturin
+python -m pip install 'maturin>=1.8,<2'
 (cd bindings/python && maturin develop --release)
 ```
 
@@ -140,6 +140,26 @@ operators and storage prototypes. Each report identifies its queries, comparison
 
 Compare timings within the same interface and on the same verified answers. Rust ID results can
 exclude term decoding. Owned results include conversion, and HTTP measures receipt of the full body.
+
+### Embedded queries
+
+Only queries with matching answers on every configuration in a group enter its latency plot.
+The generated workloads compare two TripleLight APIs, PyOxigraph and two DuckDB SQL layouts.
+The second group compares fully materialized Python JSON. These are [historical builds and timings](docs/competitors.md#embedded-queries).
+
+![Warm latency and strict matches for the five embedded configurations and the separate Python JSON pair](docs/site/assets/comparison-embedded.svg)
+
+### HTTP servers
+
+On the eight shared SELECT cases the TripleLight candidate had the lowest median and highest
+service throughput. Oxigraph and Virtuoso had lower p95 and p99. The other 55 cases did not
+qualify across all six configurations. See [coverage and exclusions](docs/competitors.md#http-servers).
+
+![Latency, service requests per second and eligible cases for two TripleLight builds, Oxigraph, Jena Fuseki, QLever and Virtuoso](docs/site/assets/comparison-http.svg)
+
+[Larger graphs](docs/competitors.md#paired-runs-on-larger-graphs) have a separate paired
+comparison for embedded Rust and HTTP. The [full inventory](docs/competitors.md)
+also covers earlier sessions and systems that failed qualification.
 
 ## Features
 

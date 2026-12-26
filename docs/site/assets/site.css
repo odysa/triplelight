@@ -69,6 +69,7 @@ article { max-width: 760px; margin-inline: auto; }
 h1, h2, h3 { line-height: 1.12; letter-spacing: -.038em; }
 h1 { font-size: clamp(2.2rem, 5vw, 4rem); margin: 0 0 .8rem; font-weight: 790; }
 h2 { font-size: clamp(1.24rem, 2.7vw, 1.72rem); margin: 0 0 .8rem; }
+.comparison { display: block; width: 100%; height: auto; }
 article section { margin-top: 2.5rem; }
 p, dd, li { line-height: 1.62; }
 p { margin: .65rem 0 1rem; }

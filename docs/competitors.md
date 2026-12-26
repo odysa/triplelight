@@ -1,0 +1,187 @@
+# Comparing TripleLight with other engines
+
+These figures compare historical configurations on **the same answers within each group**.
+Each timing includes a call only when every configuration in that group returned an answer
+that passed its strict check. The counts keep every assignment, including failures.
+The groups use different graphs, result formats and tests. Their timings cannot be pooled.
+
+A dot marks p50. The line ends at p99. Its position is logarithmic in milliseconds.
+The tables use nearest ranks. Small samples often put the maximum at p95 or p99.
+
+## Embedded queries
+
+![Warm latency across five embedded configurations on six common queries, then two Python JSON bindings on 74 other queries](site/assets/comparison-embedded.svg)
+
+### Generated BSBM, BI11, LUBM and WatDiv queries
+
+The [embedded receipt](../bench/results/embedded-controls-01/README.md) covers a frozen
+[TripleLight V10 build](https://github.com/odysa/triplelight/tree/8e9283fdc2571c551fc48c4220d1bd93688b3203).
+Ten query labels ran twice, each with a first call and a warm call. **Six labels**
+qualified for every configuration, giving 12 measured calls per phase and configuration.
+The Rust exporter produces owned terms. The Python APIs consume iterators. DuckDB executes
+SQL translations over a triples table or a query-specific wide schema.
+
+| Configuration | Strict / assigned | Different | Errors | Blocked | First p50 / p95 / p99 (ms) | Warm p50 / p95 / p99 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TripleLight Rust | 40/40 | 0 | 0 | 0 | 45.852 / 442.601 / 442.601 | 22.737 / 299.716 / 299.716 |
+| TripleLight Python | 40/40 | 0 | 0 | 0 | 508.684 / 2,648.839 / 2,648.839 | 311.494 / 2,517.244 / 2,517.244 |
+| PyOxigraph | 24/40 | 16 | 0 | 0 | 2,219.693 / 54,231.115 / 54,231.115 | 2,183.138 / 31,704.460 / 31,704.460 |
+| DuckDB triples | 24/40 | 8 | 4 | 4 | 290.012 / 1,613.292 / 1,613.292 | 270.578 / 1,249.070 / 1,249.070 |
+| DuckDB wide | 32/40 | 8 | 0 | 0 | 189.180 / 892.822 / 892.822 | 173.773 / 850.064 / 850.064 |
+
+Matching numeric values explained 20 of 32 different answers. The remaining 12 came from
+BI11 Q4, where keyed averages and ranks differed. A timestamp conversion error on the
+triples layout stopped four first calls and blocked four warm calls. No timeout or memory
+limit was recorded. The strict counts retain all of these outcomes.
+
+### Captured Python JSON queries
+
+Both bindings produced complete JSON for four further suites. All **74 labels** qualified,
+giving 148 calls per phase and binding. The first call in a process can use a warm file cache.
+
+| Binding | Strict / assigned | First p50 / p95 / p99 (ms) | Warm p50 / p95 / p99 (ms) |
+| --- | ---: | ---: | ---: |
+| TripleLight Python | 296/296 | 5.797 / 54.003 / 87.989 | 0.195 / 8.325 / 25.056 |
+| PyOxigraph | 296/296 | 5.164 / 1,333.681 / 20,081.898 | 0.705 / 1,324.483 / 20,053.260 |
+
+PyOxigraph had the lower first-call median. TripleLight had the lower warm median.
+The distribution changes with the phase, so a single ratio would conceal this difference.
+
+## HTTP servers
+
+![Eight common SELECT cases. The TripleLight candidate has the lowest median, and Oxigraph has the lowest p95 and p99.](site/assets/comparison-http.svg)
+
+The [corrected HTTP run](../bench/results/system-peers-01/README.md) tested seven small
+generated training graphs on one four-vCPU Linux host. The two TripleLight rows are
+[base](https://github.com/odysa/triplelight/tree/b8eba3b6cc6548995546b2e63aed8fdb8034e5a7)
+and [candidate](https://github.com/odysa/triplelight/tree/b936ea84ab187a3485b9511a9ea9c31664bff52d).
+They predate the current defaults. Each graph and query pair had two starts with a warmup
+and three timed POSTs per start. Eligibility requires a verified graph and all eight correct
+responses. Only **eight of 63** cases qualified across all six configurations. Six were
+intersections and two were inverse paths. All were SELECTs.
+
+The 48 service observations per configuration include the complete response to a single
+client using fresh connections. Service QPS is 48 divided by the total measured service
+seconds. It excludes client gaps and cannot predict concurrent throughput.
+
+| Server | Eligible / assigned cases | p50 (ms) | p95 (ms) | p99 (ms) | Service QPS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| TripleLight base | 54/63 | 0.782 | 13.030 | 16.559 | 415.192 |
+| TripleLight candidate | 54/63 | 0.740 | 6.543 | 7.766 | 664.359 |
+| Oxigraph | 54/63 | 3.435 | 4.997 | 5.171 | 288.195 |
+| Jena Fuseki | 54/63 | 9.004 | 124.291 | 131.071 | 40.647 |
+| QLever | 28/63 | 3.993 | 8.678 | 10.051 | 201.335 |
+| Virtuoso | 31/63 | 4.286 | 6.535 | 7.235 | 239.060 |
+
+The candidate led on p50 and service QPS. Oxigraph and Virtuoso were faster at p95 and p99.
+Restricting the two TripleLight builds to the eight common cases lowered their paired geometric
+mean speedup from 2.177× on 54 cases to 1.226×. This comparison cannot establish a general
+ranking or predict performance on the billion-triple dataset.
+
+The corrected run registered 3,108 requests, including probes and warmups. The following
+counts include the graph probes that establish input equivalence.
+
+| Configuration | Matched | Different | Unattempted | Assigned |
+| --- | ---: | ---: | ---: | ---: |
+| TripleLight base | 481 | 0 | 37 | 518 |
+| TripleLight candidate | 481 | 0 | 37 | 518 |
+| Oxigraph | 481 | 0 | 37 | 518 |
+| Jena Fuseki | 481 | 0 | 37 | 518 |
+| QLever | 238 | 280 | 0 | 518 |
+| Virtuoso | 262 | 256 | 0 | 518 |
+
+A time limit on new starts left 148 requests unattempted. QLever returned the expected
+count spellings as `xsd:int` where the reference used `xsd:integer`. Virtuoso differed on
+path multiplicities and counts. The [first client](../bench/results/system-peers-01/first/report.json)
+had zero six-way cases. It rejected response envelopes, encountered transport failures and
+left 504 requests unattempted. No missing times were filled in.
+
+## Paired runs on larger graphs
+
+![Median ratios and suite totals on three roughly ten-million-triple graphs for embedded Rust and HTTP](site/assets/comparison-paired.svg)
+
+The [six-block study](perf-vldb-wave50.md#six-paired-blocks) used one four-vCPU Linux host
+and boot. Each comparison had a separate interleaved TripleLight run. Each process completed
+a warmup, then a timed pass of 20 BSBM Explore, 14 LUBM or 20 WatDiv requests.
+The plots show **peer time divided by TripleLight time**. A point is the median of the
+six block-level geometric means of paired query ratios. The last columns show median
+whole-suite times. One expensive WatDiv query dominates some of these totals.
+
+Eleven comparisons passed the typed checks. QLever's BSBM attempts included a startup
+failure, a response rejection and 156 answer mismatches across 13 query labels in the
+last attempt. The figure leaves that comparison without a ratio. The
+[17 attempt directories](../bench/results/vldb-wave50/) include those three attempts,
+the 11 eligible pairs and three TripleLight-only ID runs.
+
+## Earlier comparisons and untimed checks
+
+These studies used different graphs, session boundaries or answer rules. Their results stay outside the charts.
+
+### Earlier embedded sessions
+
+The [aggregate tests](benchmark-overview.md) accepted both `xsd:int` and `xsd:integer`
+counts. For BSBM Business Intelligence (BI), the checker allowed numeric rounding
+and datatype differences across 15 warmups and 45 measured requests per pass.
+
+| API and storage | Engine | LUBM (30) | WatDiv (42) | BI 10M |
+| --- | --- | --- | --- | --- |
+| Python [disk](benchmark-overview.md#embedded-in-process-python-api) and [RAM](benchmark-overview.md#embedded-in-memory-python-api) | TripleLight, DuckDB SQL | Timed | Timed | Timed |
+| Python disk and RAM | PyOxigraph | Timed | Timed | Timeout after [11/60 on disk](benchmarks.md#embedded-in-process-python-api-bsbm-bi-10m-lubm-100-and-watdiv-aggregates) and [13/60 in RAM](benchmarks.md#embedded-in-memory-python-api-triplelight-in-memory-vs-pyoxigraph-vs-duckdb) |
+| Node.js [disk](benchmarks.md#embedded-in-process-nodejs-api-bsbm-bi-10m-lubm-100-and-watdiv-aggregates) and [RAM](benchmarks.md#embedded-in-memory-nodejs-api-triplelight-in-memory-vs-oxigraph-js) | TripleLight | Timed | Timed | Timed alone |
+| Node.js disk | quadstore + Comunica on LevelDB | Timed out | Timed on retry | Timeout and wrong answers |
+| Node.js RAM | Oxigraph JS (WASM) | Timed | Timed | Earlier run timed out after 11/60 |
+| [Java disk](benchmark-overview.md#embedded-jvm-baselines-java-api-no-triplelight-row) | Jena TDB2 6.2.0 | Timed | Timed | Timed alone |
+| Java disk and RAM | RDF4J NativeStore, LMDBStore and MemoryStore | Timed | Timed | Each failed all 12 q5 checks |
+| [Java read-only](benchmark-overview.md#embedded-hdt-baseline-java-api-separate-session-no-triplelight-row) | HDT with Jena 4.3.2 | Timed | Timed | Timed |
+
+Disk and RAM were scored separately. DuckDB used workload-specific SQL.
+The quadstore retry doubled the WatDiv limit to 1,800 seconds. Oxigraph JS relied
+on reference column names. Neither timed Java session included TripleLight. HDT ran alone.
+
+### Other timed studies
+
+| Study | Systems and limits |
+| --- | --- |
+| [Python property graphs](benchmarks.md#embedded-in-process-triplelight-vs-ladybugdb) | LadybugDB used a generic mapping on LUBM and BSBM Explore, plus a tuned LUBM schema. [Later Explore timings](ladybug-hybrid-explore-v1/README.md) cover LadybugDB alone. |
+| [HTTP BI](benchmarks.md#analytical-bsbm-business-intelligence-10m-triples-three-engines-one-session) at [two scales](benchmarks.md#analytical-at-100m-bsbm-business-intelligence-989m-triples-three-engines-one-session) | TripleLight and DuckDB SQL passed with rounding. QLever [ran q3 faster than TripleLight](benchmarks.md#where-triplelight-is-behind) but needed value-only checks. Virtuoso failed q5 at 10M and in the [untimed 100M check](virtuoso100-qualification-v1/README.md). |
+| [HTTP aggregates](benchmark-overview.md#server-http) | TripleLight, DuckDB SQL and Virtuoso matched 72/72 exactly. QLever matched [0/72 exactly](benchmarks.md#aggregate-queries-72-count--group-by--distinct-queries-on-lubm-100-and-watdiv-four-engines-one-session) and 72/72 with both integer types accepted for counts. |
+| [Earlier HTTP rounds](report/evaluation.md) | RDF4J (memory and native), Fuseki and Oxigraph ran on macOS. QLever and Virtuoso ran in a Linux VM. Checks erased blank-node labels. Virtuoso [truncated two LUBM answers](report/evaluation.md#answer-agreement). |
+| [10M](perf-vldb-wave22.md#same-mode-comparisons) and [100M](perf-vldb-wave27.md#same-mode-comparisons) Explore | Oxigraph (owned Rust and HTTP) and Fuseki (HTTP) matched 20/20 at both scales. QLever matched 7/20 at each scale. Virtuoso matched 13/20 then 12/20. One [legal tie order](perf-vldb-wave27.md#exact-response-checks) failed the strict check. |
+| [QLever development sweep](benchmarks-development.md) | 84 of 85 eligible queries had paired times. LUBM q14 needed a longer timeout. Other tests detected [cache reuse](perf-vldb-wave11.md#correction-to-the-earlier-competitor-comparison) and [client hashing costs](large-answer-timing-v1/README.md). |
+
+### Checks without workload timings
+
+| Evidence | Engines and outcome |
+| --- | --- |
+| Workload checks | [Blazegraph](blazegraph-embedded-java-untimed-v1/README.md) and [PyOxigraph](python-embedded-untimed-v1/README.md) each matched all 30 LUBM answers alongside TripleLight. |
+| SQL layouts | Three DuckDB layouts passed [LUBM](duckdb-layout-lubm100-v1/README.md) and [WatDiv](index-layout-watdiv-bi-laptop-v1/README.md). Each matched 60/60 BI answers under the study rules and 24/60 exactly. |
+| Partial coverage | [Ontop on DuckDB](ontop-grounded-aggregates-v1/README.md) matched 30 LUBM and 41 WatDiv answers, excluding `distinct_L2.rq`. [BI stopped](ontop-bi-qualification-v1/README.md) on its first request. |
+| Fixture passes | [RDF Fusion](embedded-comparators-laptop-v1/README.md#rdf-fusion), [sparq-rdf](sparq-embedded-qualification-v1/README.md), [Grafeo](grafeo-embedded-qualification-v1/README.md), [goRDFlib](gordflib-embedded-qualification-v1/README.md) and [dotNetRDF](dotnetrdf-embedded-qualification-v1/README.md) passed small tests. |
+| Fixture failures | [Oxiland, Redland with Rasqal and Raptor](embedded-store-inventory.md#completed-evidence), and [Oxrdflib](oxrdflib-disk-qualification-v1/README.md) returned too few groups. The [DuckDB RDF extension](embedded-comparators-laptop-v1/README.md#duckdb-rdf) failed 4/13 checks. The [SQLite adapter](r2rml-tiny-qualification-v1/README.md) rejected 10/13 queries. |
+| Storage checks | [RDFLib](rdflib-tiny-qualification-v1/README.md) returned nine rows for `FILTER(false)` instead of zero. Adapters included [BerkeleyDB](berkeleydb-storage-qualification-v1/README.md), [LevelDB](rdflib-leveldb-qualification-v1/README.md), [SQLAlchemy with SQLite](rdflib-sqlite-qualification-v1/README.md), [COTTAS](cottas-tiny-qualification-v1/README.md), [HDT](rdflib-hdt-qualification-v1/README.md) and [archival Kyoto Cabinet](rdflib-kyotocabinet-qualification-v1/README.md). |
+| Work stopped | [Oxilite](oxilite-lubm100-resource-stop-v1/README.md) hit 12 GiB during import. [Mulgara](mulgara-embedded-startup-v1/README.md) stopped at startup. [Oxigraph](experimental-evidence.md#wdbench-on-linux) imported 39,672 fewer WDBench triples, blocking queries. |
+| [License exclusions](embedded-store-inventory.md#remaining-candidates-and-next-actions) | The study excluded GraphDB and RDFox at the license review stage. It reports no measurements for either. |
+
+External checks on [training graphs](../bench/vldb/system/oxigraph.md),
+[SP²Bench](../bench/results/system-sp2-v1/README.md) and [YAGO](../bench/vldb/yago/README.md)
+supply reference answers only.
+
+## Reproducing the figures
+
+The [generator](../bench/vldb/system/peer_charts.py) checks the input digests and uses only the Python standard library. The [embedded receipt](../bench/results/embedded-controls-01/receipt.json)
+stores each outcome and duration. The [HTTP report](../bench/results/system-peers-01/repair/report.json)
+supplies eligibility, and the [independent audit](../bench/results/system-peers-01/semantics.json)
+supplies the eight common cases and their service times. The paired chart reads all 17 [block summaries](../bench/results/vldb-wave50/).
+These checks reproduce the arithmetic.
+The embedded public records omit raw bodies. HTTP has a separate replay from saved responses.
+
+Run from the repository root with Python 3.12 or later.
+
+```sh
+python3 -IB bench/vldb/system/peer_charts.py
+python3 -B -m unittest discover -s bench/vldb/system -p test_peer_charts.py
+```
+
+Pass `--write` to regenerate the SVG files in `docs/site/assets/`. To verify the inputs,
+follow the [embedded replay](../bench/results/embedded-controls-01/README.md#reproduce-the-arithmetic)
+and [HTTP answer replay](../bench/results/system-peers-01/README.md#offline-verification).

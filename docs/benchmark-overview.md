@@ -1,5 +1,7 @@
 # Benchmark overview
 
+[Compare embedded queries and HTTP servers](competitors.md) on the same verified answers within each group.
+
 For WDBench, strict answer checks, opt-in query plans and storage experiments, start with
 [experiments and replay guides](experimental-evidence.md). The earlier
 [warm comparison with QLever](benchmarks-development.md) and the historical sessions below
