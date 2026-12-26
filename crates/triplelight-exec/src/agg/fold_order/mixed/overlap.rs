@@ -1,9 +1,8 @@
 //! A prebound term can also arrive inside every free prefix. Remember
 //! the seed positions in one word and prove all expansion boundaries
 //! before restoring the order of the free blocks.
-use super::{Row, Subject, TermId, UNBOUND};
-
 use super::super::rectangle;
+use super::{Row, Subject, TermId, UNBOUND};
 
 #[derive(Clone, Copy)]
 pub(super) struct Pattern {
@@ -76,10 +75,11 @@ impl Pattern {
         if !n.is_multiple_of(blocks) {
             return None;
         }
-        let layout = Layout {
+        let mut layout = Layout {
             seeds: self,
-            width: n / blocks,
+            witnesses: n / blocks,
             degree,
+            width: 0,
         };
         for (bound, range) in layout.runs(stride) {
             let run = &mut rows[range];
@@ -91,9 +91,20 @@ impl Pattern {
                     }
                 }
             } else {
-                let (seen, width) = subject.inspect(run, stride, object, true, read, poll);
-                if seen != run.len() / stride || width != Some(layout.width) {
-                    return None;
+                // A witness can be the outer loop of the join. Each
+                // strictly increasing cycle must span the entire object
+                // domain, with the same stride across all repetitions.
+                let mut rest = run;
+                while !rest.is_empty() {
+                    let (seen, width) = subject.inspect(rest, stride, object, true, read, poll);
+                    let width = width?;
+                    if layout.width == 0 {
+                        layout.width = width;
+                    }
+                    if width != layout.width || seen != degree.checked_mul(width)? {
+                        return None;
+                    }
+                    rest = &mut rest[seen * stride..];
                 }
             }
         }
@@ -104,6 +115,7 @@ impl Pattern {
 #[derive(Clone, Copy)]
 pub(super) struct Layout {
     seeds: Pattern,
+    witnesses: usize,
     width: usize,
     degree: usize,
 }
@@ -113,7 +125,7 @@ impl Layout {
         let mut start = 0;
         (0..self.seeds.count).map(move |i| {
             let bound = self.seeds.bound & (1u64 << i) != 0;
-            let end = start + self.width * stride * if bound { 1 } else { self.degree };
+            let end = start + self.witnesses * stride * if bound { 1 } else { self.degree };
             (bound, std::mem::replace(&mut start, end)..end)
         })
     }
@@ -129,9 +141,11 @@ impl Layout {
         poll: &mut P,
         rank: impl FnOnce(&mut [T], usize, &mut P) -> Option<()>,
     ) {
+        let cycle = self.width * self.degree * stride;
         let mut runs = self
             .runs(stride)
-            .filter_map(|(fixed, r)| (!fixed).then_some(r));
+            .filter_map(|(fixed, r)| (!fixed).then_some(r))
+            .flat_map(|r| r.step_by(cycle).map(move |start| start..start + cycle));
         let Some(first) = runs.next() else { return };
         let offset = first.end;
         let (head, tail) = rows.split_at_mut(offset);
@@ -148,6 +162,103 @@ impl Layout {
                 poll();
                 read(to)[object] = read(from)[object];
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn seed(value: TermId) -> Row {
+        vec![TermId(3), value]
+    }
+
+    fn verify(seeds: &[Row], rows: &mut [[TermId; 3]], degree: u64) -> Option<Layout> {
+        Pattern::recognize(seeds, 1)?.resolve(
+            rows,
+            1,
+            1,
+            Subject::Column(0),
+            &|r| &mut r[0],
+            &mut || {},
+            |_| Some(degree),
+        )
+    }
+
+    #[test]
+    fn fixed_mask_and_complete_cycles_preserve_bound_slots() {
+        for count in [2, 3, 63, 64] {
+            let mut seeds = vec![seed(UNBOUND); count];
+            seeds[0][1] = TermId(5);
+            if count > 2 {
+                seeds[count - 1][1] = TermId(5);
+            }
+            for width in [1, 2, 4] {
+                let mut rows = Vec::new();
+                let mut expected = Vec::new();
+                for s in &seeds {
+                    if s[1] == UNBOUND {
+                        for group in 0..(4 / width) {
+                            for value in [5, 6] {
+                                for w in 0..width {
+                                    let witness = group * width + w;
+                                    rows.push([3, value, witness].map(TermId));
+                                    expected.push([3, 11 - value, witness].map(TermId));
+                                }
+                            }
+                        }
+                    } else {
+                        for w in 0..4 {
+                            let row = [3, 5, w].map(TermId);
+                            rows.push(row);
+                            expected.push(row);
+                        }
+                    }
+                }
+                let layout = verify(&seeds, &mut rows, 2).unwrap();
+                let mut ranks = 0;
+                layout.restore(
+                    &mut rows,
+                    1,
+                    1,
+                    &|r| &mut r[0],
+                    &mut || {},
+                    |run, size, _| {
+                        ranks += 1;
+                        assert_eq!(size, width as usize);
+                        for r in run {
+                            r[1] = TermId(11 - r[1].0);
+                        }
+                        Some(())
+                    },
+                );
+                assert_eq!(ranks, 1);
+                assert_eq!(rows, expected);
+            }
+        }
+    }
+
+    #[test]
+    fn ambiguous_or_incomplete_layouts_decline_before_restoring() {
+        let free = seed(UNBOUND);
+        let bound = seed(TermId(5));
+        let mut seeds = vec![free.clone(); 65];
+        seeds[0] = bound.clone();
+        assert!(Pattern::recognize(&seeds, 1).is_none());
+        assert!(Pattern::recognize(&[bound.clone(), bound.clone()], 1).is_none());
+        assert!(Pattern::recognize(&[free.clone(), bound.clone(), seed(TermId(7))], 1).is_none());
+        let seeds = [free.clone(), bound, free];
+        let mut rows = [5, 6, 5, 5, 6].map(|v| [3, v, 1].map(TermId));
+        assert!(verify(&seeds, &mut rows, u64::MAX).is_none());
+        assert!(verify(&seeds, &mut rows, 3).is_none());
+        let original = rows;
+        for (i, j, id) in [(4, 2, 2), (4, 1, 5), (4, 0, 6), (2, 1, 6)] {
+            let mut invalid = original;
+            invalid[i][j] = TermId(id);
+            let before = invalid;
+            assert!(verify(&seeds, &mut invalid, 2).is_none());
+            assert_eq!(invalid, before);
         }
     }
 }

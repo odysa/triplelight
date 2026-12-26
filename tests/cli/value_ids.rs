@@ -78,6 +78,7 @@ fn mixed_fold_keeps_bound_rows_and_aliases_separate() {
     for w in 0..5 {
         source.push_str(&format!("<urn:s> <urn:w> <urn:w{w}> .\n"));
     }
+    source.push_str("<urn:s> <urn:pair> <urn:w0> .\n<urn:s> <urn:pair> <urn:w1> .\n");
     // A tied MIN or MAX can select a different language tag when the
     // aggregate reads two independently reordered operands.
     for (predicate, numbers) in [
@@ -104,6 +105,12 @@ fn mixed_fold_keeps_bound_rows_and_aliases_separate() {
                 failures.push((text, expected, actual));
             }
         };
+        // With fewer witnesses than objects the planner can emit a
+        // full object cycle per witness rather than a block per object.
+        check(format!(
+            "SELECT (SUM(?v) AS ?s) (SUM(DISTINCT ?v) AS ?d) (AVG(?v) AS ?avg)
+             WHERE {{ VALUES ?v {{ UNDEF {bound} }} ?k <urn:pair> ?w . ?k <urn:{p}> ?v }}"
+        ));
         // The filter is above the join. Every whole BGP expansion must
         // be restored before removing uneven or different witnesses.
         for filter in [
