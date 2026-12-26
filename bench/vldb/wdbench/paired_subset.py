@@ -39,7 +39,7 @@ def receipt(args, panel, selected, workers):
     data = manifest(selected, "subset")
     boot = Path("/proc/sys/kernel/random/boot_id")
     data.update(
-        **run.graph(False), format="wdbench-subset-v1", panel=panel,
+        **run.graph(False), format=getattr(args, "collector_format", "wdbench-subset-v1"), panel=panel,
         full_manifest_sha256=FULL, case_list_sha256=PINS[panel],
         phase="timing" if args.timing else "diagnostic", requested_anchor=args.anchor or "baseline",
         expected_triples=args.expected_triples, graph_check="cardinality only",
@@ -236,15 +236,15 @@ def collect(args):
     return int(any(n for k, n in totals.items() if k.endswith(".mismatch")))
 
 
-def main(argv=None):
-    cli = argparse.ArgumentParser(description=__doc__)
+def parser(description=__doc__, disjoint=DISJOINT_POLICIES):
+    cli = argparse.ArgumentParser(description=description)
     cli.add_argument("source", type=Path)
     cli.add_argument("store", type=Path)
     cli.add_argument("output", type=Path)
     cli.add_argument("--case-list", required=True, help="a pinned JSON file or " + ", ".join(PINS))
     cli.add_argument("--anchor", choices=("baseline", *ANCHOR_POLICIES), default="baseline")
     cli.add_argument("--crj", choices=CRJ, help="independent CRJ policy")
-    cli.add_argument("--disjoint", choices=DISJOINT_POLICIES, help="empty-star or self-loop guard")
+    cli.add_argument("--disjoint", choices=disjoint, help="empty-star or self-loop guard")
     for field, modes in {**CRJ_MODIFIERS, **UNARY_CONTROLS}.items():
         cli.add_argument("--" + field.replace("_", "-"), choices=modes)
     cli.add_argument("--timing", action="store_true", help="separate untraced pass")
@@ -264,7 +264,10 @@ def main(argv=None):
     cli.add_argument("--max-bytes", type=int, default=32 << 20)
     cli.add_argument("--cgroup-parent", type=Path)
     cli.add_argument("--cgroup-memory-mb", type=int)
-    args = cli.parse_args(argv)
+    return cli
+
+
+def execute(cli, args):
     if any(getattr(args, k) for k in CRJ_MODIFIERS) and args.crj not in ("meeting", "auto"):
         cli.error("--support, --closed and --bridge require --crj meeting or --crj auto")
     if args.crj_tape and (modifiers(args) or args.disjoint):
@@ -286,6 +289,11 @@ def main(argv=None):
         cli.error("provide both cgroup options")
     args.cgroup = run.Budget(args.cgroup_parent, args.cgroup_memory_mb) if args.cgroup_parent else None
     return collect(args)
+
+
+def main(argv=None):
+    cli = parser()
+    return execute(cli, cli.parse_args(argv))
 
 
 if __name__ == "__main__":
