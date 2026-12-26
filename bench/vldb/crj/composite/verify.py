@@ -84,13 +84,13 @@ def price_summary(receipts):
     return dict(counts=dict(totals),groups=groups_out)
 
 
-def validate(streams,jobs):
+def validate(streams,jobs,arm="composite"):
     digests={key:hashlib.sha256() for key in FILES}
     failures=[]
     passed=[]
     n=0
     for n,job in enumerate(jobs,1):
-        receipt=expected(job)
+        receipt=expected(job,arm)
         errors=[]
         for name,want in zip(FILES,(receipt.trace,receipt.meter,receipt.answer),strict=True):
             raw=streams[name].readline()

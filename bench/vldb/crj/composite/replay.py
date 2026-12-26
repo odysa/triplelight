@@ -1,4 +1,4 @@
-"""Predict the v76 wire record with complete keys and absolute prices."""
+"""Predict the three common-goal wire records with complete keys and absolute prices."""
 from dataclasses import dataclass,field
 from .projection import Plan,Price,check,compile_plan,cuts
 from .workloads import MAX,RATES
@@ -16,6 +16,10 @@ class Receipt:
 @dataclass
 class _Replay:
     plan: Plan
+    arm: str = "composite"
+    issued: int = 0
+    omitted: int = 0
+    delivered: set = field(default_factory=set)
     attempts: int = 0
     paid: int = 0
     reverse: int = 0
@@ -72,6 +76,12 @@ class _Replay:
             return "meet",True
         return None
 
+    def classify(self,x,cell,fresh):
+        self.openings.add((x,cell.head))
+        if fresh:
+            self.extensions.add((x,cell.head))
+        self.seen.add(cell.key)
+
     def pivot(self,x):
         job=self.plan.request
         p,q=RATES[job.rate]
@@ -92,29 +102,38 @@ class _Replay:
                 continue
             self.attempts+=1
             fresh=cell.key not in self.seen
-            current=p*self.paid+q*len(self.seen)
+            # Use absolute prefix prices and explicit key sets. The engine
+            # instead uses a signed residue, posting boundaries and ordinals.
+            current=p*(self.paid+self.issued+self.omitted)+q*len(self.seen)
             following=current+p+q*int(fresh)
             crossing=(p+q)*(self.reverse+1)
-            if cell.previous==0 and current+p<=crossing<current+p+q:
+            both=self.arm!="composite" and current+p==crossing
+            new=self.arm=="opposite" and fresh and following==crossing
+            if cell.previous==0 and not both and current+p<=crossing<current+p+q:
                 self.quotes+=1
-            if following>crossing:
+            early=both or new or following>crossing
+            if early:
                 self.early+=1
                 self.advance(x)
                 if (result:=self.verdict(x,local,False)) is not None:
                     self.waived+=1
+                    if both:
+                        self.quotes+=int(cell.previous==0)
+                        self.omitted+=int(not fresh)
+                    if new:
+                        self.classify(x,cell,True)
+                        self.issued+=1
                     self.plus_after_skip+=int(skipped and result[1])
                     return result
             self.pivots.add(x)
             self.paid+=1
             ordinal+=1
-            self.openings.add((x,cell.head))
-            if fresh:
-                self.extensions.add((x,cell.head))
-            self.seen.add(cell.key)
+            self.classify(x,cell,fresh)
+            self.delivered.add(cell.key)
             self.event(x,False,cell,ordinal,last and cell.child is None)
             if cell.child is not None:
                 local.add(cell.child)
-            if following==crossing:
+            if not early and following==crossing:
                 self.advance(x)
             result=self.verdict(x,local,last and cell.child is None)
             if result is not None:
@@ -151,21 +170,26 @@ class _Replay:
     def receipt(self):
         job=self.plan.request
         p,q=RATES[job.rate]
-        h,f,u,r=len(self.pivots),self.paid,len(self.seen),self.reverse
+        h,f,u,r=len(self.pivots),self.paid,len(self.delivered),self.reverse
+        pending=len(self.seen-self.delivered)
+        shadow_f=f+self.omitted+self.issued
+        shadow_u=len(self.seen)
+        check(0<=pending<=self.issued and shadow_u==u+pending,"unpaid postings")
         cost=Price(u+r,f+r,q*(u+r)+p*(f+r))
         prices=list(cuts(self.plan))
         opt=Price(*(min(column) for column in zip(*prices)))
         check(opt.weighted<=cost.weighted and
-              max(p*f+q*u,(p+q)*r)<=opt.weighted,"single plan")
-        check(h<=u<=r<=f and self.attempts==f+self.waived,"complete counts")
+              max(p*shadow_f+q*shadow_u,(p+q)*r)<=opt.weighted,"single plan")
+        check(h<=u<=f and shadow_u<=r<=f+self.issued and self.attempts==f+self.waived,"complete counts")
         check(self.waived<=self.early<=r and len(self.events)==r+f,"event totals")
-        fields=dict(strategy=job.strategy,plus=not job.graph.star,inverse=job.inverse,
+        strategy=job.strategy.replace("union-composite-",f"union-{self.arm}-")
+        fields=dict(strategy=strategy,plus=not job.graph.star,inverse=job.inverse,
                     predicate_known=job.graph.known,composite_h=h)
         trace=dict(v=76,**fields,pairs=[self.pair(x) for x in self.plan.order],zero=self.zeros,
                    events=self.events,skips=self.skips,decisions=self.decisions)
         accepted=[[*pair,i] for i,(x,pair) in enumerate(zip(job.graph.roots,job.pairs),1)
                   if self.plan.truth[x]]
-        answer=dict(case=job.key,ok=True,rows=accepted)
+        answer=dict(case=job.key.replace(job.strategy,strategy),ok=True,rows=accepted)
         edges=sum(e[6] is not None for e in self.events)
         meter=dict(v=1,**fields,eligible=True,reason="eligible",fallback=False,trace_omitted=False,
                    rows=len(job.pairs),sources=len({x for x,_ in job.pairs}),
@@ -178,13 +202,20 @@ class _Replay:
                    positive_after_skip=self.plus_after_skip,redundant_roots=self.redundant,
                    composed_roots=self.composed,union_vertices=len(self.owners),
                    watermark_entries=len({v for v,_ in self.seen}),
-                   watermark_hits=f-u,watermark_misses=u,posting_visits=len(self.openings),
+                   watermark_hits=f+self.issued-shadow_u,watermark_misses=shadow_u,posting_visits=len(self.openings),
                    posting_commits=len(self.openings),posting_extensions=len(self.extensions),
                    composite_p=p,composite_q=q,composite_f=f,composite_u=u,composite_r=r,
                    composite_early=self.early,composite_waived=self.waived,
                    composite_quotes=self.quotes)
+        if self.arm!="composite":
+            trace.update(v=83,omitted=self.omitted)
+            meter.update(composite_omitted=self.omitted)
+        if self.arm=="opposite":
+            trace.update(v=85,issued=self.issued,pending=pending)
+            meter.update(composite_issued=self.issued,composite_pending=pending)
         return Receipt(trace,meter,answer,cost,opt)
 
 
-def expected(job):
-    return _Replay(compile_plan(job)).simulate()
+def expected(job,arm="composite"):
+    check(arm in ("composite","rebate","opposite"),"unknown scheduling policy")
+    return _Replay(compile_plan(job),arm).simulate()

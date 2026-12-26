@@ -152,3 +152,69 @@ class ReleaseChecks(unittest.TestCase):
             meter.unlink()
             with self.assertRaises(Invalid):
                 verify(*args, pin)
+
+    def test_deferred_receipt_and_control_cannot_be_interchanged(self):
+        from .deferred import ARMS, verify_bundle
+        from .release import _DEFERRED_DRIVER
+        from .release_gate import _record_matrix
+        from .replay import expected
+        from .workloads import requests
+
+        # Loopback only. Native traces come from a separate pinned bundle.
+        build = {**self.build, "driver_sha256": _DEFERRED_DRIVER}
+        pin = digest(canonical(build))
+        arms = {"composite": self.raw}
+        for arm in ARMS[1:]:
+            streams = {k: bytearray() for k in FILES}
+            for job in requests():
+                record = expected(job, arm)
+                record.meter.update(scheduler_ns=0, probe_ns=0, peak_bytes=0,
+                                    union_bytes=0, watermark_bytes=0)
+                streams["trace"].extend(canonical(record.trace))
+                streams["meters"].extend(canonical(record.meter))
+                streams["answers"].extend(canonical(record.answer))
+            arms[arm] = {k: bytes(v) for k, v in streams.items()}
+
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "bundle"
+            report = _record_matrix(build, arms, folder)
+            args = (folder, build["commit"], pin, report["receipt_sha256"])
+            got = verify_bundle(*args)
+            self.assertEqual(got["records"], 1296)
+            costs = [got["arms"][arm]["totals"]["work"] for arm in ARMS]
+            self.assertEqual(costs, [21492, 21452, 20872])
+            with self.assertRaises(Invalid):
+                verify(*args)
+            with self.assertRaises(Invalid):
+                verify_bundle(*args[:-1], "0"*64)
+            path = folder / "opposite.trace.jsonl.gz"
+            path.write_bytes((folder / "rebate.trace.jsonl.gz").read_bytes())
+            with self.assertRaises(Invalid):
+                verify_bundle(*args)
+
+    def test_repayment_is_not_a_second_first_touch(self):
+        from .deferred import _delta, _summary
+        from .replay import expected
+        from .workloads import requests
+
+        def recovered(job):
+            m = expected(job, "opposite").meter
+            return m["composite_issued"] > m["composite_pending"]
+
+        job = next(j for j in requests() if recovered(j))
+        paid = expected(job, "composite").meter
+        record = expected(job, "opposite")
+        record.meter.update(scheduler_ns=0, probe_ns=0, peak_bytes=0,
+                            union_bytes=0, watermark_bytes=0)
+        _delta(paid, record.meter)
+        for field in ("composite_pending", "composite_issued", "composite_omitted"):
+            bad = {**record.meter, field: record.meter[field] + 1}
+            with self.subTest(field=field), self.assertRaises(Invalid):
+                _delta(paid, bad)
+        for record_type, key, value in (("trace", "issued", False),
+                                        ("meters", "extra", 1),
+                                        ("answers", "rows", [[False]])):
+            rows = dict(trace=record.trace, meters=record.meter, answers=record.answer)
+            rows[record_type] = {**rows[record_type], key: value}
+            with self.subTest(field=key), self.assertRaises(Invalid):
+                _summary("opposite", {k: canonical(v) for k, v in rows.items()}, [paid], [job])
