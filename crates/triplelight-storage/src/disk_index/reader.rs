@@ -228,7 +228,7 @@ impl DiskIndex<3> {
     pub(super) fn supports_projected_tail(&self) -> bool {
         self.legacy_sha256.is_none()
             && match self.codec {
-                Some(block_codec::Format::Adaptive) => true,
+                Some(block_codec::Format::Adaptive | block_codec::Format::Stratified | block_codec::Format::Lagged) => true,
                 Some(block_codec::Format::Rotated(_)) => self.osp.is_some(),
                 _ => false,
             }
@@ -510,9 +510,12 @@ impl DiskIndex<3> {
         Ok((TailRange::All(rows, cap), scratch))
     }
 
-    // 6 KiB logical triples, 2 KiB projected lane, 2 KiB sparse repack,
-    // 2 KiB codec scratch. A shared index can additionally read two raw
-    // donors and hold decoded triples and an ordered donor lane.
+    // 6 KiB logical triples and a 2 KiB projected lane. The other
+    // 4 KiB cover either decoding (including the tag cursor) or
+    // consumer scratch. Both decode_checked and project_with return
+    // before the consumer can repack the lane. Direct gap masks can
+    // coexist with a 2 KiB repack buffer but use no tag scratch.
+    // Shared POS also holds two raw donors, triples and a donor lane.
     fn frame_workspace(&self) -> usize {
         (12 << 10) + if self.osp.is_some() { 22 << 10 } else { 0 }
     }
@@ -567,7 +570,7 @@ impl DiskIndex<3> {
         };
         static GAP_MASK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         let gap_mask = projection != Projection::Off
-            && self.codec == Some(block_codec::Format::Adaptive)
+            && matches!(self.codec, Some(block_codec::Format::Adaptive | block_codec::Format::Stratified | block_codec::Format::Lagged))
             && *GAP_MASK.get_or_init(|| std::env::var("TL_PACKED_GAPS").as_deref() == Ok("words"));
         let mut series = match (&self.osp, self.codec, projection) {
             (Some(file), Some(codec), Projection::Shared | Projection::All) => {
@@ -723,7 +726,10 @@ mod tests {
             .map(|i| {
                 [
                     TermId(i),
-                    TermId(i.wrapping_mul(0x9e37_79b9_7f4a_7c15)),
+                    // An affine sequence fits one delta even at 64-bit
+                    // width. Vary the step so every format crosses the
+                    // coalesced-read boundary verified below.
+                    TermId((i * i).wrapping_mul(0x9e37_79b9_7f4a_7c15)),
                     TermId(!i),
                 ]
             })
@@ -735,6 +741,8 @@ mod tests {
             Some(IndexVersion::V5(block_codec::Packing::Standard)),
             Some(IndexVersion::V5(block_codec::Packing::Fast)),
             Some(IndexVersion::V6(block_codec::Policy::All)),
+            Some(IndexVersion::V17),
+            Some(IndexVersion::V18),
         ] {
             let mut bytes = Vec::new();
             match version {
@@ -762,6 +770,8 @@ mod tests {
                     assert!(index.codec == Some(Format::Rotated(selected)));
                 }
                 Some(IndexVersion::V6(_)) => assert!(index.codec == Some(Format::Adaptive)),
+                Some(IndexVersion::V17) => assert!(index.codec == Some(Format::Stratified)),
+                Some(IndexVersion::V18) => assert!(index.codec == Some(Format::Lagged)),
                 Some(IndexVersion::V4) => {
                     assert!(index.codec == Some(Format::Rotated(Packing::Standard)))
                 }

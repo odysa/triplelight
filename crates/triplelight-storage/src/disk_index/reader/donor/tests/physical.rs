@@ -31,14 +31,16 @@ fn physical_donor_bytes() {
         let log = String::from_utf8(result.stderr).unwrap();
         eprintln!("{log}");
         assert!(result.status.success());
-        assert_eq!(log.matches("physical_donor ").count(), 10);
+        // Five window and read-cap combinations per wire format.
+        let cases = 5 * VERSIONS.len();
+        assert_eq!(log.matches("physical_donor ").count(), cases);
         assert_eq!(
             log.matches("packed_donor ").count(),
-            if mode == "off" { 0 } else { 10 }
+            if mode == "off" { 0 } else { cases }
         );
         assert_eq!(
             log.matches("packed_run ").count(),
-            if mode == "run" { 10 } else { 0 }
+            if mode == "run" { cases } else { 0 }
         );
     }
 }
@@ -108,7 +110,10 @@ fn check_reads(mode: &str) {
             let calls = end[2] - begin[2];
             eprintln!(
                 "physical_donor version={} mode={mode} calls={calls} read={read} once={once} repeated={repeated}",
-                i + 5
+                std::str::from_utf8(&version.magic::<3>()[6..])
+                    .unwrap()
+                    .parse::<u8>()
+                    .unwrap()
             );
             assert!(once < repeated);
             assert_eq!(read, if mode == "off" { repeated } else { once });

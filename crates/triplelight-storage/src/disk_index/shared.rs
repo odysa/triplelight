@@ -10,6 +10,8 @@ use std::{fs::File, io, path::Path};
 
 pub(super) const MAGIC: &[u8; 8] = b"RDFPOS01";
 pub(super) const ADAPTIVE: &[u8; 8] = b"RDFPOS02";
+pub(super) const STRATIFIED: &[u8; 8] = b"RDFPOS17";
+pub(super) const LAGGED: &[u8; 8] = b"RDFPOS18";
 pub(super) const REFERENCE: usize = 22;
 const ROWS: usize = BLOCK_ROWS as usize;
 const MAX_BYTES: usize = 27 + ROWS * 24;

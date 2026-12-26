@@ -45,6 +45,12 @@ fn bounded_deterministic_round_trip_for_all_block_lengths() {
                 frame.len()
             });
             assert!(all <= gap.min(dict));
+            let frame = Policy::encode_stratified(&rows).unwrap();
+            assert!(frame.len() <= all);
+            assert_eq!(frame, Policy::encode_stratified(&rows).unwrap());
+            let mut decoded = Vec::new();
+            Format::Stratified.decode_into(&frame, n, &mut decoded).unwrap();
+            assert_eq!(decoded, rows);
         }
     }
     assert!(Policy::All.encode::<3>(&[]).is_err());

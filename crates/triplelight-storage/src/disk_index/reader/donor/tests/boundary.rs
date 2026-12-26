@@ -39,7 +39,12 @@ fn clipped_references_use_no_extra_io_on_a_memo_hit() {
             let log = String::from_utf8(output.stderr).unwrap();
             eprintln!("{log}");
             assert!(output.status.success());
-            let rows = if boundary == "off" { 0 } else { 6 };
+            // Cold, warm and invalidated boundary probes per format.
+            let rows = if boundary == "off" {
+                0
+            } else {
+                3 * VERSIONS.len()
+            };
             assert_eq!(log.matches("packed_boundary ").count(), rows);
         }
     }
