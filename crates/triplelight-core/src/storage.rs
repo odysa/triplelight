@@ -238,6 +238,10 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// Whether newly interned canonical values use value IDs on this base.
     /// An overlay must still check existing terms before assigning a new ID.
     fn inline_values(&self) -> bool { false }
+    /// For an inline term first interned in this delta, the DELTA position
+    /// immediately after it and its insertion order among terms at that
+    /// position. Inline terms already present in the base return None.
+    fn inline_delta_position(&self, _id: TermId) -> Option<(TermId, usize)> { None }
     /// Conservative object-tag census for this graph. For every (s,p,o), bit
     /// `1 << id_tag::of(o)` must be set. Extra bits are safe. None means unknown.
     fn object_tag_mask(&self, _predicate: TermId) -> Option<u16> { None }

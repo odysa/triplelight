@@ -5,12 +5,18 @@ use super::{
     AggregateExpression, AggregateFunction, Ctx, GraphPattern, Row, Snapshot, TermId, UNBOUND,
     Variable, storage_failure,
 };
-use crate::{model::id_tag, pattern::Slot, triple_term_free};
+use crate::{
+    model::id_tag,
+    pattern::Slot,
+    sparql::{Expression, NamedNodePattern},
+    triple_term_free,
+};
 use triplelight_core::value_id;
 
 pub(super) struct FoldOrder {
-    prefix: [Slot; 2],
+    prefix: [Slot; 3],
     object: usize,
+    direct: bool,
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
@@ -21,7 +27,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         input: &[Row],
     ) -> Option<FoldOrder> {
         if !self.snap.inline_values()
-            || self.data.get().is_some()
             || !matches!(input, [row] if row.iter().all(|&id| id == UNBOUND))
             || !aggs.iter().any(|(_, agg)| {
                 matches!(
@@ -36,10 +41,21 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return None;
         }
         // Do not change a subquery's order or infer the traversal of a join.
-        let base = match inner {
-            GraphPattern::Filter { inner, .. } => inner.as_ref(),
-            other => other,
-        };
+        let mut base = inner;
+        let mut graph = None;
+        loop {
+            match base {
+                GraphPattern::Filter { inner, .. } => base = inner,
+                GraphPattern::Graph { name, inner } if graph.is_none() => {
+                    graph = Some(match name {
+                        NamedNodePattern::Variable(v) => Slot::Var(self.var(v)),
+                        NamedNodePattern::NamedNode(_) => Slot::Const(None),
+                    });
+                    base = inner;
+                }
+                _ => break,
+            }
+        }
         let GraphPattern::Bgp { patterns } = base else {
             return None;
         };
@@ -52,13 +68,26 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let [s, p, Slot::Var(object)] = self.slots(pattern) else {
             return None;
         };
-        let prefix = [s, p];
-        (!prefix.contains(&Slot::Var(object))).then_some(FoldOrder { prefix, object })
+        let prefix = [graph.unwrap_or(Slot::Const(None)), s, p];
+        let direct = aggs.iter().all(|(_, agg)| {
+            matches!(agg,
+                AggregateExpression::FunctionCall {
+                    name: AggregateFunction::Sum | AggregateFunction::Avg,
+                    expr: Expression::Variable(v),
+                    ..
+                } if self.var(v) == object
+            )
+        });
+        (!prefix.contains(&Slot::Var(object))).then_some(FoldOrder {
+            prefix,
+            object,
+            direct,
+        })
     }
 }
 
 impl FoldOrder {
-    fn prefix(&self, row: &[TermId]) -> [TermId; 2] {
+    fn prefix(&self, row: &[TermId]) -> [TermId; 3] {
         self.prefix.map(|slot| match slot {
             Slot::Const(_) => UNBOUND,
             Slot::Var(col) => row[col],
@@ -74,6 +103,27 @@ impl FoldOrder {
         stride: usize,
         row: impl Fn(&mut [T]) -> &mut [TermId],
     ) {
+        // If the sum of absolute values fits i64, every possible partial
+        // sum fits too, even with grouping and DISTINCT. No keys are needed.
+        if self.direct
+            && rows
+                .chunks_exact_mut(stride)
+                .enumerate()
+                .try_fold(i64::MAX as u64, |left, (index, r)| {
+                    if index.is_multiple_of(4096) {
+                        ctx.check();
+                    }
+                    let value_id::InlineNum::Integer(i) =
+                        value_id::inline_num(row(r)[self.object])?
+                    else {
+                        return None;
+                    };
+                    left.checked_sub(i.unsigned_abs())
+                })
+                .is_some()
+        {
+            return;
+        }
         let n = rows.len() / stride;
         let at = |i: usize| i * stride..(i + 1) * stride;
         let bound = |text: &str| {
@@ -87,6 +137,9 @@ impl FoldOrder {
             let prefix = self.prefix(row(&mut rows[at(start)]));
             let mut end = start + 1;
             while end < n && self.prefix(row(&mut rows[at(end)])) == prefix {
+                if end.is_multiple_of(4096) {
+                    ctx.check();
+                }
                 end += 1;
             }
             let run = &mut rows[start * stride..end * stride];
@@ -110,7 +163,7 @@ impl FoldOrder {
             // Rank inline literals at their insertion points among the remaining
             // dictionary entries. Their spellings break ties ahead of the entry
             // at that position. Other tags retain their relative ID order.
-            type Key = (TermId, bool, String, TermId);
+            type Key = (TermId, usize, String, TermId);
             let mut bytes = (n as u64)
                 .saturating_mul(ctx.row_bytes())
                 .saturating_add((count as u64).saturating_mul(size_of::<Key>() as u64));
@@ -121,7 +174,9 @@ impl FoldOrder {
                     ctx.check();
                 }
                 let id = row(chunk)[self.object];
-                if let Some(term) = value_id::decode_inline(id) {
+                if let Some((position, order)) = ctx.snap.inline_delta_position(id) {
+                    keys.push((position, order, String::new(), id));
+                } else if let Some(term) = value_id::decode_inline(id) {
                     let text = term.to_string();
                     let rank = if mixed {
                         let Some(rank) = bound(&text) else { return };
@@ -131,9 +186,9 @@ impl FoldOrder {
                     };
                     bytes = bytes.saturating_add(text.capacity() as u64);
                     Ctx::<S>::resize(&mut held, bytes);
-                    keys.push((rank, false, text, id));
+                    keys.push((rank, 0, text, id));
                 } else {
-                    keys.push((id, true, String::new(), id));
+                    keys.push((id, usize::MAX, String::new(), id));
                 }
             }
             keys.sort_unstable();

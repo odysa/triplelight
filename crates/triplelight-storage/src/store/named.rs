@@ -70,7 +70,13 @@ impl NamedGraph {
     fn dict(&self) -> DictRef<'_> { self.delta.dictionary.over(&*self.base) }
     /// Exactly the base's rows for this graph (nothing changed since the base was written).
     fn pristine(&self) -> bool { self.stored.is_some() && self.rows.is_empty() }
-    fn spo_rows(&self) -> std::io::Result<Vec<[TermId; 3]>> { all_rows(self, Perm::Spo) }
+    fn rows_for_replay(&self) -> std::io::Result<Vec<[TermId; 3]>> {
+        let mut rows = all_rows(self, Perm::Spo)?;
+        if self.delta.dictionary.has_values() {
+            rows.sort_unstable_by_key(|&r| self.delta.dictionary.replay_key(r));
+        }
+        Ok(rows)
+    }
 }
 
 impl Dictionary for NamedGraph {
@@ -508,12 +514,19 @@ impl Overlay {
     fn net_record(&self, next: &Overlay, touched: HashMap<[TermId; 3], bool>, cleared: bool, named_changes: HashMap<TermId, (HashMap<[TermId; 3], bool>, bool)>) -> std::io::Result<Vec<DatasetChange>> {
         let triple = |r: [TermId; 3]| triple_of(next, r);
         let graph_name = |g: TermId| graph_iri(next, g);
+        // Replay re-interns each term on first occurrence. Sorting a new
+        // inline object by its value bits would lose the commit's delta order.
+        let dictionary = &next.delta.dictionary;
         let flips_of = |touched: HashMap<[TermId; 3], bool>, now: &dyn Snapshot| -> std::io::Result<Vec<([TermId; 3], Change)>> {
             let mut flips = Vec::new();
             for (spo, was) in touched {
                 if (now.count(Perm::Spo, &spo)? > 0) != was { flips.push((spo, if was { Change::Delete } else { Change::Insert })) }
             }
-            flips.sort_unstable_by_key(|&(r, _)| r);
+            if dictionary.has_values() {
+                flips.sort_unstable_by_key(|&(r, _)| dictionary.replay_key(r));
+            } else {
+                flips.sort_unstable_by_key(|&(r, _)| r);
+            }
             Ok(flips)
         };
         let (mut creates, mut quads, mut drops) = (Vec::new(), Vec::new(), Vec::new());
@@ -522,6 +535,9 @@ impl Overlay {
             let (before, after) = (all_rows(self, Perm::Spo)?, all_rows(next, Perm::Spo)?);
             let mut flips = Vec::new();
             diff(&before, &after, &mut |r, c| flips.push((r, c)));
+            if dictionary.has_values() {
+                flips.sort_unstable_by_key(|&(r, _)| dictionary.replay_key(r));
+            }
             flips
         } else {
             flips_of(touched, next)?
@@ -536,7 +552,7 @@ impl Overlay {
                 (None, Some(new)) => {
                     let name = graph_name(g)?;
                     creates.push(DatasetChange::Create { graph: name.clone(), silent: true });
-                    for r in new.spo_rows()? { quads.push(DatasetChange::Quad(GraphTarget::Named(name.clone()), Change::Insert, triple(r)?)) }
+                    for r in new.rows_for_replay()? { quads.push(DatasetChange::Quad(GraphTarget::Named(name.clone()), Change::Insert, triple(r)?)) }
                 }
                 (Some(_), Some(new)) => {
                     let Some((touched, reset)) = named_changes.remove(&g) else { continue };
@@ -544,7 +560,7 @@ impl Overlay {
                     if reset {
                         quads.push(DatasetChange::Drop { target: GraphScope::Graph(name.clone()), silent: true });
                         quads.push(DatasetChange::Create { graph: name.clone(), silent: true });
-                        for r in new.spo_rows()? { quads.push(DatasetChange::Quad(GraphTarget::Named(name.clone()), Change::Insert, triple(r)?)) }
+                        for r in new.rows_for_replay()? { quads.push(DatasetChange::Quad(GraphTarget::Named(name.clone()), Change::Insert, triple(r)?)) }
                     } else {
                         for (r, c) in flips_of(touched, new)? { quads.push(DatasetChange::Quad(GraphTarget::Named(name.clone()), c, triple(r)?)) }
                     }
@@ -564,7 +580,7 @@ impl Overlay {
         for (&gid, view) in &self.named.graphs {
             let graph = graph_iri(self, gid)?;
             out.push(DatasetChange::Create { graph: graph.clone(), silent: false });
-            for r in view.spo_rows()? {
+            for r in view.rows_for_replay()? {
                 out.push(DatasetChange::Quad(GraphTarget::Named(graph.clone()), Change::Insert, triple_of(self, r)?));
             }
         }

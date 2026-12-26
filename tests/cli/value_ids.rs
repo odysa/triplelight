@@ -338,3 +338,81 @@ fn direct_folds_preserve_dictionary_order_and_checked_overflow() {
     drop((legacy, inline));
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn inline_delta_folds_follow_intern_order_through_replay() {
+    use triplelight::exec::query_dataset_with;
+
+    let root = std::env::temp_dir().join(format!("tl-delta-fold-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    fs::write(
+        root.join("source.nt"),
+        format!("<urn:k> <urn:p> \"9\"^^<{XSD}integer> .\n"),
+    )
+    .unwrap();
+    let legacy = build(&root, false);
+    let inline = build(&root, true);
+    for store in [&legacy, &inline] {
+        // In insertion order 1e18 + 5 - 1e18 rounds to zero. Lexical
+        // ordering would cancel the large values first and leave five.
+        for value in ["1.0E18", "5.0E0", "-1.0E18"] {
+            store
+                .update(&format!(
+                    r#"INSERT DATA {{ <urn:s> <urn:separate> "{value}"^^<{XSD}double> }}"#
+                ))
+                .unwrap();
+        }
+        // One commit exercises ties at the same DELTA position, a
+        // dictionary exception between two inline objects, and GRAPH.
+        store.update(&format!(
+            r#"PREFIX xsd: <{XSD}> INSERT DATA {{
+                <urn:s> <urn:batch> "-2.0E18"^^xsd:double, "2.0E18"^^xsd:double, "6.0E0"^^xsd:double .
+                <urn:s> <urn:mixed> "4.0E18"^^xsd:double, "8"^^xsd:double, "-4.0E18"^^xsd:double .
+                GRAPH <urn:g> {{
+                    <urn:s> <urn:n> "-3.0E18"^^xsd:double, "3.0E18"^^xsd:double, "7.0E0"^^xsd:double .
+                }}
+            }}"#
+        )).unwrap();
+    }
+    let compare = |a: &Store, b: &Store| {
+        for body in [
+            "<urn:s> <urn:separate> ?v",
+            "<urn:s> <urn:batch> ?v",
+            "<urn:s> <urn:mixed> ?v",
+            "GRAPH <urn:g> { <urn:s> <urn:n> ?v }",
+            "GRAPH ?g { <urn:s> <urn:n> ?v }",
+        ] {
+            let text = format!("SELECT (SUM(?v) AS ?s) (AVG(?v) AS ?a) WHERE {{ {body} }}");
+            let run = |store: &Store, general_group| {
+                let snap = store.snapshot();
+                let opts = Options {
+                    general_group,
+                    ..Default::default()
+                };
+                let QueryResult::Solutions { rows, .. } =
+                    query_dataset_with(&*snap, &*snap, &text, &opts).unwrap()
+                else {
+                    unreachable!()
+                };
+                assert!(rows[0].iter().all(Option::is_some));
+                rows
+            };
+            let expected = run(a, true);
+            for general in [false, true] {
+                assert_eq!(run(b, general), expected, "{text}, general={general}");
+            }
+        }
+    };
+    compare(&legacy, &inline);
+    drop((legacy, inline));
+    let legacy = open(&root.join("original"));
+    let inline = open(&root.join("values"));
+    compare(&legacy, &inline);
+    // Compare like generations. Compaction moves default-graph objects
+    // out of the delta and into the unified dictionary in both stores.
+    legacy.compact().unwrap();
+    inline.compact().unwrap();
+    compare(&legacy, &inline);
+    drop((legacy, inline));
+    fs::remove_dir_all(root).unwrap();
+}

@@ -11,7 +11,9 @@ const DELTA_TAG: u64 = id_tag::DELTA;
 pub(super) struct Additions {
     terms: HashMap<Term, TermId>,
     rev: Vec<Term>,
-    values: bool,
+    // An inline value takes no slot in rev. Remember where it was
+    // introduced so replay and checked reductions can recover that order.
+    inline: HashMap<TermId, (TermId, usize)>,
 }
 
 impl Additions {
@@ -45,20 +47,29 @@ impl Additions {
     }
 
     pub(super) fn has_values(&self) -> bool {
-        self.values
+        !self.inline.is_empty()
+    }
+
+    pub(super) fn inline_position(&self, id: TermId) -> Option<(TermId, usize)> {
+        self.inline.get(&id).copied()
+    }
+
+    pub(super) fn replay_key(&self, [s, p, o]: [TermId; 3]) -> (TermId, TermId, TermId, usize) {
+        let (slot, ordinal) = self.inline_position(o).unwrap_or((o, usize::MAX));
+        (s, p, slot, ordinal)
     }
 
     // Work has resolved the term against the current graph dictionary
     // and, for an RDF 1.2 triple term, already interned its components.
     pub(super) fn insert_new(&mut self, term: Term, values: bool) -> TermId {
+        let slot = TermId((DELTA_TAG << 60) | self.rev.len() as u64);
         let id = if values && let Some(id) = triplelight_core::value_id::try_encode_canonical(&term)
         {
-            self.values = true;
+            self.inline.insert(id, (slot, self.inline.len()));
             id
         } else {
-            let id = TermId((DELTA_TAG << 60) | self.rev.len() as u64);
             self.rev.push(term.clone());
-            id
+            slot
         };
         self.terms.insert(term, id);
         id
@@ -75,7 +86,7 @@ pub(super) struct DictRef<'a> {
 
 impl DictRef<'_> {
     fn inline_delta(&self, id: TermId) -> Option<Term> {
-        if !self.delta.values {
+        if !self.delta.has_values() {
             return None;
         }
         triplelight_core::value_id::decode_inline(id)
