@@ -58,6 +58,7 @@ jobs:
           python3 -B -m docs.vldb.cardinality.component_reference verify bench/results/runtime-accounting/component
           python3 -B -m unittest discover -s bench/vldb/wdbench -p test_runtime_probe.py
           python3 -B -m unittest bench.vldb.crj.test_bound_selection
+          sh bench/vldb/crj/composite/replay.sh
           python3 -B -m unittest bench.vldb.component_flow.test_flow
           python3 -B -m bench.vldb.component_flow.receipts
           python3 -B -m bench.vldb.component_flow.physical replay
