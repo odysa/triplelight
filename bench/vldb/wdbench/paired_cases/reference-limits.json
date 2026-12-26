@@ -1,0 +1,27 @@
+{
+  "format": "wdbench-subset-cases-v1",
+  "panel": "reference-limits",
+  "full_manifest_sha256": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "post_selection": {
+    "baseline": "Full-Ai-c01",
+    "mode": "ids",
+    "status": "memory_limit",
+    "max_reference_rows": 100000,
+    "samples_sha256": "448358cc12a7f6a7d0e1328d27a52a23ff35e730f19f18aac19d16d2fccb6813",
+    "coverage_sha256": "7405aee453472f8aefc00c446d7424ec8e4f71de7ff7f257c5841ec46e7be865",
+    "reference_sha256": "c234608778c83fe0476dc99a43a6a4b986178caef9758aec30cabe50b5ad1504"
+  },
+  "query_sha256": {
+    "multiple_bgps/171": "d69ad5849adb7d09a87cd8065832faff236b7bb8b72f8f311ad24bcd2dcbcefc",
+    "c2rpqs/273": "aae26ede7fc161d257dff8ba2e7281f07adc1b004b5bf4cfec2aeaeff6a77e9e",
+    "paths/201": "8abf892e00f0de7ddeffb0ff5db02d9450fda56db4a485deac3e3a48bc247726",
+    "multiple_bgps/139": "61b71840b50b9394a31528da85d07b92227f2c160900f1bbc3147a5376a2146e",
+    "c2rpqs/6": "b6e44b9020f50d19acdfb493d3b53da0a1910ddfb535b124972ba93e1073dc3d",
+    "c2rpqs/462": "aafa827c798ff3ca1c0d38d196dc4cc40fcc5bc0dc817024adf839e9b1eb2200",
+    "c2rpqs/217": "86b8a0bd862e47cdc2fbafaef246fba112fc53a0331dce5d8059911491cbeaef",
+    "paths/128": "0efe1eac46d3be96f8989ce475888d81e403a3a511e142765d9a3e328016ff2d",
+    "c2rpqs/464": "4b26b6c6319824a020a1bbd24add1dc2f554d83a505abcdd4c6731d9f0c8cb5b",
+    "c2rpqs/176": "0361e99e4e2f9b7520d957b442a4fbec3c61b6162b0db6b62ad88925df778033",
+    "c2rpqs/152": "8a4ab71c20015aac5ea1a378bdf0e211ebffba4ea3c2b06e74323a0bba90aeda"
+  }
+}

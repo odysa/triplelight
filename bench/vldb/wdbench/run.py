@@ -12,7 +12,7 @@ import sys
 import time
 
 from prepare import cases, digest, manifest
-from worker import session
+from worker import ANCHOR_POLICIES, physical_controls, physical_options, session
 from dispatch import STRATEGIES, capture
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -203,6 +203,10 @@ def run(args):
         timeout_s=args.timeout, grace_s=args.grace, memory_mib=args.memory_mb,
         max_rows=args.max_rows, max_bytes=args.max_bytes,
     )
+    if physical := physical_controls(args):
+        receipt["physical"] = physical
+    if getattr(args, "anchor", None):
+        receipt["crj_anchor"] = args.anchor
     if getattr(args, "crj", None):
         receipt.update(crj=args.crj, dispatch_log=args.dispatch_log)
         if getattr(args, "support", None) or getattr(args, "closed", None):
@@ -256,6 +260,7 @@ def run(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     blank_node_option(parser)
+    physical_options(parser)
     parser.add_argument("source", type=Path, help="verified WDBench checkout containing Queries/")
     parser.add_argument("store", type=Path, help="immutable build-disk base")
     parser.add_argument("output", type=Path, help="new output directory")
@@ -263,6 +268,8 @@ def main(argv=None):
     parser.add_argument("--http-drain", action="store_true",
                         help="experimentally discard a bounded oversized tail before reusing an HTTP worker")
     parser.add_argument("--ids", type=Path, help="wdbench-ids executable")
+    parser.add_argument("--anchor", choices=ANCHOR_POLICIES,
+                        help="opt into reverse-star handoff independently of --crj on a supporting build")
     parser.add_argument("--crj", choices=STRATEGIES, help="opt-in strategy on a CRJ-enabled build")
     parser.add_argument("--bridge", choices=("scalar","bits"), help="test a path between two anchored guards")
     parser.add_argument("--support", choices=("scalar", "bits"), help="propagate seeds through incident path joins")

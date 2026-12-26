@@ -1,0 +1,12 @@
+{
+  "format": "wdbench-subset-cases-v1",
+  "panel": "bindings",
+  "full_manifest_sha256": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "coverage_sha256": "03a06529c1b3f7b8d9f151e7677cac9f411ed0d10d36ce2eecbc9ee9c32ed0fc",
+  "intents_sha256": "07ae1b603b42ba78a1780f94a2804c2ea806359ac80855b37b7878db4bb34d5d",
+  "query_sha256": {
+    "c2rpqs/462": "aafa827c798ff3ca1c0d38d196dc4cc40fcc5bc0dc817024adf839e9b1eb2200",
+    "paths/128": "0efe1eac46d3be96f8989ce475888d81e403a3a511e142765d9a3e328016ff2d",
+    "c2rpqs/176": "0361e99e4e2f9b7520d957b442a4fbec3c61b6162b0db6b62ad88925df778033"
+  }
+}

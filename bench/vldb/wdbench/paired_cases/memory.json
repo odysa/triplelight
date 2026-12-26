@@ -1,0 +1,10 @@
+{
+  "format": "wdbench-subset-cases-v1",
+  "panel": "memory",
+  "full_manifest_sha256": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "coverage_sha256": "03a06529c1b3f7b8d9f151e7677cac9f411ed0d10d36ce2eecbc9ee9c32ed0fc",
+  "intents_sha256": "07ae1b603b42ba78a1780f94a2804c2ea806359ac80855b37b7878db4bb34d5d",
+  "query_sha256": {
+    "multiple_bgps/139": "61b71840b50b9394a31528da85d07b92227f2c160900f1bbc3147a5376a2146e"
+  }
+}

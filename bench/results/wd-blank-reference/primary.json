@@ -1,0 +1,198 @@
+{
+  "format": "wdbench-blank-primary-v1",
+  "registration_sha256": "48546f1ef62982a51fb864d3d4c3cf509110e68af746a79127fdcb8e6a6dae9b",
+  "reference_sha256": "c870d7535dc618117a1439088ae52b055c449d4dd8be2a47fdac8e4be8dd58b9",
+  "samples_sha256": "795dc18eaed7a37b7427563ef58e8605fe7adb07b6befec3fd09c3ad83283198",
+  "runtime_sha256": "cd68bd54e1c8841af1049d8b2567434b1d5eade4fcf67823e7556f95a9a5a3cc",
+  "heap_mib": 4096,
+  "java": "openjdk version \"21.0.1\" 2023-10-17",
+  "classes": {
+    "classes/HdtIndex.class": "3f2f1eaae7bbed6e05f7c33f7a98e7f3b15c4d090da8a8a676a49ca428e59e7e",
+    "classes/HdtReference$1.class": "d7f37ff2da391b210249a186aa6a195db34f95b5a48ec38cc6cbf7d057251f8b",
+    "classes/HdtReference$Body.class": "4ad32cdd8de2ef502244dfcc55da7903ea2d3da05e832140b2c72804534a0757",
+    "classes/HdtReference$Limit.class": "b447f7344463c14c2254f6cb65dc3e3ad649579fe7e3db6d77c407f99bcab615",
+    "classes/HdtReference.class": "b51a42482ad2d9f7afd2510812783cbee05463a319d7bfdaf30ced3bde3719f6",
+    "classes/HdtVariant$View.class": "2cd4c9e9298b1fa80d119cbb48008ee11c446a67f367cd47dc6ec8b89313dc26",
+    "classes/HdtVariant.class": "7956168194dd8b36ee900c0f5aea5a63092394e141f5839c68e0e1dd62bc4e37"
+  },
+  "cases": {
+    "single_bgps/29": [
+      0,
+      "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634",
+      0
+    ],
+    "single_bgps/19": [
+      2,
+      "8b9227822db3b3a176609fc23840f6defb8233be6b0bb02a3dc34cfd572cbeed",
+      0
+    ],
+    "c2rpqs/429": [
+      1,
+      "8a337c7e8c171011d99c6f95cc661e08e6622c9e99e5e172365a1f083ce7d86b",
+      0
+    ],
+    "paths/656": [
+      22326,
+      "642c3685a97896dda242974908fbd04d20900ace72b72491a11a6c4f14e325e4",
+      35
+    ],
+    "opts/341": [
+      41121,
+      "8e5ed783771dbdaa708ec114452c439bf735d4154b7e8cc9f969d6c5c3e01099",
+      16
+    ],
+    "opts/258": [
+      992,
+      "019b4b9f59554ab9bea78cbab29701ecc43bc3e28cb3e8a37a29df4f3e2242b1",
+      1
+    ],
+    "paths/657": [
+      17515,
+      "cb0fd67fa43742ccec8d757d1109757f7a73a3b237673e58ad691dbe3d29a656",
+      41
+    ],
+    "multiple_bgps/626": [
+      7142,
+      "b0704eebc672f93f509d6f1ab13f1ebf2e26a06e3313aefdc0f6ba3dc39eba70",
+      1
+    ],
+    "multiple_bgps/450": [
+      16069,
+      "f5f64497f7437a08cf701848df330435b23e1e502290ca4f4e6e27679a34c07f",
+      35
+    ],
+    "opts/22": [
+      21296,
+      "06039db5394584364927dde14d078773e21133ad9c45b3436b8ceb9216f27505",
+      15
+    ],
+    "multiple_bgps/102": "unsupported_bnode",
+    "multiple_bgps/476": [
+      7213,
+      "a6671b2bc7c99abe238ac65271a628aaaf5ba16fec0e5202d191136ef1696bd7",
+      7
+    ],
+    "multiple_bgps/584": [
+      2122,
+      "94c1a487dc124110138e4a8f14ec339b631f8453a69ce32011c16da1000ab7dc",
+      1
+    ],
+    "multiple_bgps/348": [
+      4814,
+      "be70f28a308efc6a8611bb6630e81a6df6a66b32ba115f2c41bc4a217fe21f56",
+      1
+    ],
+    "opts/356": "unsupported_bnode",
+    "multiple_bgps/99": [
+      867,
+      "bca3ab888546f7f4c3a42649d2a87e663883ed3a26f72f8bf8b67dcbf46769d5",
+      3
+    ],
+    "multiple_bgps/622": [
+      2465,
+      "2856f92b56f82b3fe17a5143bc8d02637e3e308941f5ef6cb6067905289bf671",
+      2
+    ],
+    "opts/254": [
+      36826,
+      "a07fb89d0db59f02a50c1841e8d4a9c6d2c68ee48e36a70be8fd362baee37108",
+      1
+    ],
+    "multiple_bgps/579": [
+      39325,
+      "a9e5f0f0d9f48ff5996ab8991998b2da7e8a7d7181b10cde98bc276aee4d30cc",
+      4
+    ],
+    "opts/98": [
+      660,
+      "5f87ec01dfa5b60a82cf7778ca25d4addbc8a594120ef71a877e7eea430978b7",
+      1
+    ],
+    "opts/357": [
+      7995,
+      "32955b1c7146df31043b6d9f305d680f966f37d82cb6e37d49e49868a4727006",
+      4
+    ],
+    "paths/658": [
+      22326,
+      "642c3685a97896dda242974908fbd04d20900ace72b72491a11a6c4f14e325e4",
+      35
+    ],
+    "multiple_bgps/238": [
+      56333,
+      "e4d2741ad88907d0f0563330f0d2b7da7136eaf97be1cbe247af025507b33977",
+      2
+    ],
+    "opts/301": [
+      4479,
+      "6c195f125964022d4163ed0473ae66c569e8f9c3aab47b06cd78b52eca8ea94d",
+      6
+    ],
+    "opts/470": "unsupported_bnode",
+    "single_bgps/64": [
+      8455,
+      "1ac359e335b045f8769319d07486ff49c85e8d5ad30e6b436d368565df079dfe",
+      22
+    ],
+    "multiple_bgps/166": [
+      6052,
+      "91b15b204c5e8f1f4beb68af6798d030fdf9438c9ed83c43c3be976c2735ae7a",
+      1
+    ],
+    "opts/39": [
+      35477,
+      "db124ff8a34bb87a6b4c3519c7207d58b031586706a5740bee792b19d72cb421",
+      5
+    ],
+    "paths/659": [
+      17515,
+      "cb0fd67fa43742ccec8d757d1109757f7a73a3b237673e58ad691dbe3d29a656",
+      41
+    ],
+    "opts/442": [
+      74706,
+      "7d946d8207c07120cddafc9d2469bd504f04c2e488ffab324448587a32208e23",
+      6
+    ],
+    "multiple_bgps/437": [
+      4033,
+      "4816a8256bb17d52edf3e87654e540fb36ae073786a091258405ceed9e87766c",
+      3
+    ],
+    "paths/143": "client_timeout",
+    "c2rpqs/166": "timeout",
+    "c2rpqs/508": "timeout",
+    "c2rpqs/169": "timeout",
+    "c2rpqs/172": "timeout",
+    "c2rpqs/521": "timeout",
+    "c2rpqs/157": "timeout",
+    "c2rpqs/204": "client_timeout",
+    "c2rpqs/257": "timeout",
+    "c2rpqs/182": "client_timeout",
+    "c2rpqs/337": "timeout",
+    "c2rpqs/317": "client_timeout",
+    "c2rpqs/316": "client_timeout",
+    "c2rpqs/187": "timeout",
+    "c2rpqs/329": "client_timeout"
+  },
+  "open_bag": null,
+  "coverage": {
+    "all": {
+      "ok": 25,
+      "unsupported_bnode": 3,
+      "client_timeout": 6,
+      "timeout": 9
+    },
+    "jena_blank": {
+      "ok": 25,
+      "unsupported_bnode": 3
+    },
+    "hdt_open": {
+      "client_timeout": 1
+    },
+    "hdt_path_count": {
+      "timeout": 9,
+      "client_timeout": 5
+    }
+  }
+}
