@@ -28,6 +28,7 @@ fi
 case "$1" in
     expanded) shift; program=expanded_run.py ;;
     subset) shift; program=paired_subset.py ;;
+    guards) shift; program=paired_guards.py ;;
     thermal) shift; program=paired_thermal.py ;;
     *) program=run.py ;;
 esac

@@ -86,6 +86,8 @@ fn disjoint_star_gate() {
             Some("0"),
             Some("true"),
             Some("1"),
+            Some("loop-guards"),
+            Some("star-loop-guards"),
             Some("shared"),
             Some("minimal"),
         ] {
@@ -101,7 +103,10 @@ fn disjoint_star_gate() {
         }
         return;
     }
-    let enabled = std::env::var("TL_CRJ_DISJOINT").as_deref() == Ok("1");
+    let enabled = matches!(
+        std::env::var("TL_CRJ_DISJOINT").as_deref(),
+        Ok("1" | "star-loop-guards")
+    );
     let shared = std::env::var("TL_CRJ_DISJOINT").as_deref() == Ok("shared");
     let minimal = std::env::var("TL_CRJ_DISJOINT").as_deref() == Ok("minimal");
     let mut data: Vec<_> = (0..8)
@@ -122,6 +127,7 @@ fn disjoint_star_gate() {
         ..Default::default()
     };
     let (result, trace) = plan_trace::capture(|| query_with(&empty, &sql, &options));
+    assert!(!trace.iter().any(|s| s.contains("loop_outcome=")));
     assert_eq!(
         trace.iter().any(|s| s.contains("strategy=disjoint-star")),
         enabled

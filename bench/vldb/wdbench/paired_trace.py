@@ -13,6 +13,7 @@ from prepare import digest
 from worker import PHYSICAL_AXES, Worker, session
 
 TRACE_LIMIT = 8 << 20
+STAR_LOOP = "star-loop-guards"
 PLANS = {b"anchor-reuse", b"anchor-product", b"path-scan", b"path-probe", b"path-star", b"path-factor",
          b"path-factor-decline", b"closed-domain", b"closed-vertices", b"closed-count", b"closed-components",
          b"path-frontier", b"path-product", b"path-witnesses", b"anchored-chain",
@@ -189,6 +190,23 @@ def physical_summary(traces):
     return summary
 
 
+def matches_policy(event, physical):
+    requested = physical.get(event["axis"], "off")
+    if event["axis"] == "disjoint" and requested == STAR_LOOP:
+        # The combined selector emits the proof that actually settled each BGP.
+        if event["mode"] == "loop-guards":
+            c = event["counters"]
+            require(1 <= c["loop_counts"] <= 16 and c["loop_seeks"] <= 4096
+                    and c["loop_skipped"] <= c["loop_hits"] <= c["loop_examined"]
+                    <= c["loop_loaded"] <= c["loop_rows"] <= 1 << 24, "invalid loop guard work")
+            if event["outcome"] == "Exhausted":
+                require(c["loop_examined"] == c["loop_rows"], "incomplete loop scan")
+            else:
+                require(c["loop_seeks"] and c["loop_hits"] > c["loop_skipped"], "missing successor probe")
+        return event["mode"] in ("1", "loop-guards")
+    return event["mode"] == requested
+
+
 def project(plan, crj, anchor, strategy, physical=None):
     routes, markers, events = Counter(), [], []
     for line in plan.splitlines(keepends=True):
@@ -204,6 +222,9 @@ def project(plan, crj, anchor, strategy, physical=None):
                 markers.append(handoff(line))
         if physical and (route or line.startswith(b"physical_trace ")):
             require(line.endswith(b"\n"), "partial physical trace")
+            if physical.get("disjoint") == STAR_LOOP and route and route.startswith(b"disjoint-"):
+                require(route in (b"disjoint-star", b"disjoint-loop", b"disjoint-loop-guards")
+                        and header(line).get("out") == "0", "unknown or nonempty disjoint proof")
             if event := physical_event(line, route):
                 events.append(event)
     data = dict(plans=routes, handoffs=markers, batches=list(dispatch(crj, strategy)))
@@ -211,9 +232,7 @@ def project(plan, crj, anchor, strategy, physical=None):
                      for m in markers)
     if physical:
         data["physical"] = events
-        compatible = compatible and all(
-            event["mode"] == physical.get(event["axis"], "off") for event in events
-        )
+        compatible = compatible and all(matches_policy(event, physical) for event in events)
     signature = digest(json.dumps(data, separators=(",", ":"), sort_keys=True).encode())
     return dict(data, signature_sha256=signature, error=None if compatible else "policy_conflict")
 

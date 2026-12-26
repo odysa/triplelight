@@ -335,6 +335,9 @@ jobs:
           python3 -B -W error -m unittest "$w/memory_panel/test_replay.py"
           python3 -B "$w/residency.py" --help > /dev/null
           python3 -B -W error -m ci.check_wdbench
+          python3 -B -W error -m unittest "$w/test_paired_guards.py"
+          python3 -B -W error -m unittest discover -s "$w/guard_replay" -p test_guard_replay.py
+          python3 -B -W error "$w/guard_replay/verify.py"
           python3 -B -W error -m unittest \
             "$w"/test_blank_*.py "$w"/test_gap_*.py "$w/test_hdt_pairs.py" "$w/test_hdt_witness.py" \
             "$w/test_crj_tape.py" "$w/test_expanded.py" \

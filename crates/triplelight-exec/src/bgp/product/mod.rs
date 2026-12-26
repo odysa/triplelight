@@ -11,6 +11,7 @@ const MAX_PATTERNS: usize = 16;
 enum Guard {
     Off,
     Star,
+    StarLoopGuards,
     Shared(shared::Reuse),
     Diagonal(diagonal::Policy),
     Mandatory,
@@ -27,6 +28,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         }
         match GUARD.get_or_init(|| match std::env::var("TL_CRJ_DISJOINT").as_deref() {
             Ok("1") => Guard::Star,
+            Ok("star-loop-guards") => Guard::StarLoopGuards,
             Ok("shared") => Guard::Shared(shared::Reuse::Exact),
             Ok("minimal") => Guard::Shared(shared::Reuse::Minimal),
             Ok("mandatory") => Guard::Mandatory,
@@ -36,7 +38,15 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         }) {
             Guard::Mandatory if default_start => self.mandatory_empty(pats, rows, trace.is_some()).then_some("disjoint-mandatory"),
             Guard::Diagonal(policy) if default_start => self.diagonal_empty(pats, rows, trace, *policy),
-            Guard::Star if default_start && self.empty_star_component(pats) => Some("disjoint-star"),
+            // Star eligibility excludes equal endpoints anywhere in the BGP,
+            // even on a disconnected factor. Only that shape can have a loop
+            // lead. A miss or refusal returns directly to ordinary evaluation.
+            Guard::StarLoopGuards if default_start && pats.iter().any(|p| p[0] == p[2]) => {
+                self.diagonal_empty(pats, rows, trace, diagonal::Policy::Companions)
+            }
+            Guard::Star | Guard::StarLoopGuards if default_start && self.empty_star_component(pats) => {
+                Some("disjoint-star")
+            }
             Guard::Shared(policy) if self.shared_empty(pats, rows, trace, *policy) => Some(match policy {
                 shared::Reuse::Exact => "disjoint-shared",
                 shared::Reuse::Minimal => "disjoint-minimal",
