@@ -46,7 +46,7 @@ def events(key, plan, start, verdicts):
             )
 
 
-def construction(key, start, size, base, plan):
+def construction(key, start, size, base, plan, *, anchor=0):
     build = start.get("build", {})
     header = build["log"][0] if size else {}
     process = build.get("resources", {})
@@ -56,9 +56,9 @@ def construction(key, start, size, base, plan):
     lists = (proof[1]["extra"] or {}).get("lists") if len(proof) > 1 else None
     return dict(
         key,
-        predicate=plan["queries"][0]["scan"][1],
-        object=plan["queries"][0]["scan"][2],
-        posting_rows=plan["gold"][0]["rows"],
+        predicate=plan["queries"][anchor]["scan"][1],
+        object=plan["queries"][anchor]["scan"][2],
+        posting_rows=plan["gold"][anchor]["rows"],
         start_ns=start.get("start_ns"),
         end_ns=start.get("end_ns"),
         **{
@@ -73,7 +73,7 @@ def construction(key, start, size, base, plan):
         budget_bytes=base // 25 if auxiliary is not None else None,
         auxiliary_fraction=auxiliary / base if auxiliary is not None else None,
         list_count=len(lists) if lists is not None else None,
-        selected=any(item["po"] == plan["queries"][0]["scan"][1:] for item in lists)
+        selected=any(item["po"] == plan["queries"][anchor]["scan"][1:] for item in lists)
         if lists is not None
         else None,
         **{k: (size or {}).get(k) for k in ("payload", "navigation", "replicas", "framing")},

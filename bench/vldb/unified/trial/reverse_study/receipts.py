@@ -52,11 +52,16 @@ def signature(item):
 
 
 @cache
-def archived():
+def archive_files():
     path = Path(__file__).resolve().parents[4] / "results/unified-scale-01/receipts.json.gz"
     payload = gzip.decompress(path.read_bytes())
     require(sha256(payload).hexdigest() == scale_capture.PUBLIC, "changed 100M archive")
-    files = decode(payload)
+    return decode(payload)
+
+
+@cache
+def archived():
+    files = archive_files()
     source = decode(files["result/host.json"])["dump"]
     queries = decode(files["result/packet/queries.json"])
     gold = decode(files["result/packet/expected.json"])
@@ -218,7 +223,21 @@ def build(start, plan, engine):
     return size
 
 
-def directory(extra, size, plan):
+def posting(query):
+    """A two-field POS/OPS prefix, in canonical (predicate, object) order."""
+    match query:
+        case {"scan": [None, int(p), int(o)]} | {"reverse": [int(o), int(p)]}:
+            return p, o
+        case {"range": args} | {"seek": args} | {"count": args}:
+            order, prefix, *_ = args
+            if order in (3, 5) and len(prefix) == 2:
+                return tuple(prefix if order == 3 else prefix[::-1])
+    return None
+
+
+def directory(extra, size, plan, slot):
+    query = plan["queries"][slot]
+    target = posting(query)
     lists = extra["lists"]
     keys = []
     for item in lists:
@@ -234,8 +253,8 @@ def directory(extra, size, plan):
         )
         require(item["probe_rows"] <= item["subjects"] <= plan["source"]["bytes"] // 24, "posting size")
         keys.append(tuple(key))
-        if key == plan["queries"][0]["scan"][1:]:
-            require(item["subjects"] == plan["gold"][0]["rows"], "admitted posting length")
+        if tuple(key) == target and ("scan" in query or "reverse" in query):
+            require(item["subjects"] == plan["gold"][slot]["rows"], "admitted posting length")
     require(keys == sorted(set(keys)) and sum(v["bytes"] for v in lists) == size["replicas"], "posting bytes")
     meter = extra["reverse"]
     fields = ("block_headers", "opened_blocks", "lookups", "hits", "fence_probes", "comparisons")
@@ -243,7 +262,7 @@ def directory(extra, size, plan):
         all(integer(meter[k]) for k in fields)
         and meter["hits"] <= meter["lookups"]
         and meter["opened_blocks"] <= meter["block_headers"]
-        and (not meter["hits"] or tuple(plan["queries"][0]["scan"][1:]) in keys),
+        and (not meter["hits"] or target in keys),
         "reverse work",
     )
     return lists
@@ -287,7 +306,7 @@ def answers(start, plan, engine, phase, size, folds):
         if proof:
             require("extra" in row and SHA.fullmatch(row["sha256"]), "proof digest")
             if engine.startswith("D-lists"):
-                entries = directory(row["extra"], size, plan)
+                entries = directory(row["extra"], size, plan, i)
                 require(entries == log[1]["extra"]["lists"], "changed posting directory")
             if verdicts[i] == "completed":
                 require(
@@ -366,6 +385,20 @@ def budget(images):
             require(arm != "D-paid", "paid image differs from D-fixed")
 
 
+def check_capture(path, raw):
+    stderr = (path / "stderr").read_text(errors="replace")
+    require(sha256(stderr.encode()).hexdigest() == raw["stderr"], "stderr mismatch")
+    lines = (path / "stdout").read_bytes().splitlines()
+    parsed = []
+    for line in lines:
+        try:
+            parsed.append(decode(line))
+        except json.JSONDecodeError:
+            require(raw["resources"]["status"] != "ok", "malformed output")
+            break
+    require(encode(parsed) == encode(raw["log"]), "stdout mismatch")
+
+
 def collect(folder, *, pilot=False, interrupted=False):
     """Read exactly the scheduled starts. Verify raw streams before omitting paths."""
     plan = decode((folder / "plan.json").read_bytes())
@@ -388,17 +421,7 @@ def collect(folder, *, pilot=False, interrupted=False):
             if phase not in start:
                 continue
             raw = start[phase]
-            stderr = (path / phase / "stderr").read_text(errors="replace")
-            require(sha256(stderr.encode()).hexdigest() == raw["stderr"], "stderr mismatch")
-            lines = (path / phase / "stdout").read_bytes().splitlines()
-            parsed = []
-            for line in lines:
-                try:
-                    parsed.append(decode(line))
-                except json.JSONDecodeError:
-                    require(raw["resources"]["status"] == "error", "malformed output")
-                    break
-            require(encode(parsed) == encode(raw["log"]), "stdout mismatch")
+            check_capture(path / phase, raw)
         if "image" in start and (path / "image").exists():
             require(panel.resources.identity(path / "image") == start["image"], "remaining image")
         starts.append(start)

@@ -113,7 +113,10 @@ def capture(folder, command, options, seconds, build=False):
         try:
             payload.append(json.loads(line))
         except ValueError:
-            resources_used["status"] = "error"
+            # A killed worker may leave a torn final line. Preserve the
+            # process outcome and all completely flushed answers.
+            if resources_used["status"] == "ok":
+                resources_used["status"] = "error"
             break
     return dict(resources=resources_used, log=payload, stderr=hashlib.sha256(error.encode()).hexdigest())
 
@@ -137,6 +140,8 @@ def verdicts(record, phase, gold):
         # that zero exactly. Ratio summaries exclude unresolved clocks.
         require(row["slot"] == i and type(row["ns"]) is int and row["ns"] >= 0, "slot")
         ok = (row["rows"], row["scalar"]) == (gold[j]["rows"], gold[j]["scalar"])
+        if "fold" in gold[j]:
+            ok &= row["fold"] == gold[j]["fold"]
         if proof:
             ok &= row["sha256"] == gold[j]["sha256"]
         else:
