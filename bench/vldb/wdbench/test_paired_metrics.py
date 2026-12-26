@@ -167,6 +167,29 @@ class PairedMetrics(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 metrics.analyze([("a", a), ("b", b)])
 
+    def test_incompatible_isolated_blank_counts_exclude_an_unverified_answer_pair(self):
+        paths = [(arm, fixture(self.root / arm, ["unverified"], blank_node_check=run.ISOLATED_BNODES))
+                 for arm in ("A", "P")]
+        root = paths[1][1]
+        row = parse((root / "samples.jsonl").read_bytes())
+        write(root, "samples.jsonl", [dict(row, blank_nodes=1)])
+        comparison = metrics.analyze(paths)["pairs"][0]["groups"]["all"]
+        self.assertEqual(comparison["typed_disagreements"], [row["case"]])
+        self.assertEqual(comparison["equal_typed"]["n"], 0)
+        for bad in (0, True, -1, 3):
+            write(root, "samples.jsonl", [dict(row, blank_nodes=bad)])
+            with self.assertRaisesRegex(ValueError, "blank"):
+                metrics.analyze(paths)
+
+    def test_blank_counts_require_a_complete_isolated_answer(self):
+        for label in ("unverified", "memory_limit"):
+            fields = {} if label == "unverified" else {"blank_node_check": run.ISOLATED_BNODES}
+            a = fixture(self.root / label, [label], **fields)
+            row = parse((a / "samples.jsonl").read_bytes())
+            write(a, "samples.jsonl", [dict(row, blank_nodes=1)])
+            with self.assertRaisesRegex(ValueError, "blank"):
+                list(metrics.load(a))
+
     def test_invalid_completion_clocks_duplicate_attempts_and_false_coverage(self):
         a = fixture(self.root / "a", ["match"])
         b = fixture(self.root / "b", ["match"])

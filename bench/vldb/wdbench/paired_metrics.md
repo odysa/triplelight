@@ -68,7 +68,8 @@ the reference answers or the graph from cardinality alone.
   `typed` and `verified` instead use the native clocks for their own subsets.
   HTTP includes response transfer. Rust IDs stop before serialization.
 * `pairs[].groups.all` includes the full transition matrix. `equal_typed`
-  requires equal complete row counts and typed digests. `equal_verified`
+  requires equal complete row counts, typed digests and isolated blank-node
+  counts. `equal_verified`
   additionally requires both reference matches. Check
   `typed_disagreements` even when the intersection is fast. Percentiles
   use nearest ranks. A left-over-right ratio above one favors the right.

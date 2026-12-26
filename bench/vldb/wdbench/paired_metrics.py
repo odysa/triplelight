@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from audit_pack import encoded, require, same, uint
-from paired_runs import dispatch_metrics, load
+from paired_runs import answer, dispatch_metrics, load
 from prepare import FILES
 
 DEADLINES = {"timeout", "client_timeout"}
@@ -197,7 +197,7 @@ def comparison(left, right, keys, *, timed=True):
         if a and b and a["status"] == b["status"] == "ok":
             # A shared reference cannot be missing on just one complete
             # side or assign different verdicts to the same typed bag.
-            equal = a["typed"] == b["typed"]
+            equal = answer(a) == answer(b)
             require((x == "no_reference") == (y == "no_reference")
                     and (x == y if equal else not (x == y == "verified_match")), "conflicting reference labels")
             if not equal:

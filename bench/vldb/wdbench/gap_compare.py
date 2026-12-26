@@ -13,7 +13,7 @@ import sys
 
 from . import gap_cache, gap_pack, gap_provenance, gap_bindings, gap_isolated, paired_cases, paired_metrics
 from audit_pack import encoded, ordered, parse, require, same
-from paired_runs import Run, check_attempt, strategy
+from paired_runs import Run, answer, check_attempt, strategy
 from prepare import digest
 import run
 
@@ -94,12 +94,6 @@ def references(keys):
 
 def outcome(row):
     return row["reference"] if row["status"] == "ok" else row["status"]
-
-
-def answer(row):
-    if row["status"] == "ok":
-        return (*row["typed"], row.get("blank_nodes", 0))
-    return None
 
 
 def count(row):

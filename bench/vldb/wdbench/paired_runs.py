@@ -93,6 +93,12 @@ def protocol(meta, selected):
     return dict(controls, query_manifest_sha256=manifest, boot_sha256=digest(meta["boot"].encode()))
 
 
+def answer(row):
+    if row["status"] == "ok":
+        return (*row["typed"], row.get("blank_nodes", 0))
+    return None
+
+
 def check_attempt(meta, row):
     mode, status, reference = row["mode"], row["status"], row["reference"]
     require(uint(row["wall_ns"], 1) and uint(row["start"], 1), "invalid request wall time or worker")
@@ -103,6 +109,9 @@ def check_attempt(meta, row):
     native = mode + "_ns"
     require(("http_ns" if mode == "ids" else "ids_ns") not in row
             and (native not in row or (uint(row[native]) and row[native] <= row["wall_ns"])), "invalid native clock")
+    if "blank_nodes" in row:
+        require(status == "ok" and meta.get("blank_node_check") == ISOLATED_BNODES
+                and uint(row["blank_nodes"], 1), "invalid isolated blank count")
     if status != "ok":
         require(status in FAILURES and reference == "incomplete" and "typed" not in row, "inconsistent failure")
         return
@@ -110,6 +119,7 @@ def check_attempt(meta, row):
     count, fingerprint = row["typed"]
     require(sha(fingerprint) and uint(count) and count <= meta["max_rows"]
             and uint(row["bytes"], 1) and row["bytes"] <= meta["max_bytes"], "invalid typed result")
+    require(row.get("blank_nodes", 0) <= count, "more isolated blanks than result rows")
     require(mode != "ids" or (uint(row["id_rows"]) and row["id_rows"] == count), "ID count mismatch")
     if meta.get("panel") == "reference-limits" and "reference_sha256" in meta:
         require(reference in {"match", "mismatch"}, "missing V3 verdict")
