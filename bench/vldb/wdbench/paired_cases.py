@@ -25,7 +25,24 @@ SELECTION = dict(
     coverage_sha256="7405aee453472f8aefc00c446d7424ec8e4f71de7ff7f257c5841ec46e7be865",
     reference_sha256="c234608778c83fe0476dc99a43a6a4b986178caef9758aec30cabe50b5ad1504",
 )
+# POSTHOC. Groups summarize the observed selection. The replay derives them from every assignment.
+IDS_TAIL = dict(
+    design="POSTHOC", mode="ids", clock="ids_ns", signed_delta="P - A", tie_break="case ID ascending",
+    shared_matches=1236, reference_sha256=SELECTION["reference_sha256"],
+    largest_6=["c2rpqs/230", "c2rpqs/263", "c2rpqs/427", "c2rpqs/527", "c2rpqs/528", "paths/213"],
+    smallest_4=["c2rpqs/125", "c2rpqs/129", "c2rpqs/132", "c2rpqs/133"],
+    newly_verified=sorted(BINDINGS),
+    A=dict(receipt_sha256="5ad557ceec7f4e0952b386f4dd42c6d58bbf91901483a1db69e6891ae0b27c79",
+           samples_sha256=SELECTION["samples_sha256"], coverage_sha256=SELECTION["coverage_sha256"]),
+    P=dict(receipt_sha256="fbbbec50b317b35c215fff279a766a82269ea5a9ea61f16c817d4b1986387605",
+           samples_sha256="9b1046bf14ab0d42cfb8af15543d3c76213ebaa0f2f2ef3914f6aee83a4c8474",
+           coverage_sha256="06b89401c252bb24c12b22b32418883a37fcd65135177780c43af6496a17d400"),
+)
+TAIL_GROUPS = ("largest_6", "smallest_4", "newly_verified")
+TAIL_KEYS = {key for group in TAIL_GROUPS for key in IDS_TAIL[group]}
+POSTHOC = {"reference-limits": SELECTION, "ids-tail": IDS_TAIL}
 PINS = {
+    "ids-tail": "ee74dab2b99858a24ece7fa3015f37f8b19ffc4353b682618e7a41471d092617",
     "reference-limits": "d692391c92a9a87882603d1e80183d82328079b08d2179dafa8ce156928f9fb7",
     "bindings": "75e2e2af1139e9b0d5c2f5fb1067aed26b549af04b94ad96c7479eb91622bdc7",
     "memory": "a79b9b13737bb44f07018df45eeb7c69f3772b834ecb98ee7ed61f422c5176a8",
@@ -45,7 +62,7 @@ def encoded(data):
 
 
 def registration(name, hashes):
-    basis = (dict(post_selection=SELECTION) if name == "reference-limits"
+    basis = (dict(post_selection=POSTHOC[name]) if name in POSTHOC
              else dict(coverage_sha256=COVERAGE, intents_sha256=INTENTS))
     return dict(format="wdbench-subset-cases-v1", panel=name, full_manifest_sha256=FULL, **basis,
                 query_sha256=hashes)
@@ -73,11 +90,11 @@ def select(source, case_list):
 
 
 def check_reference(meta):
-    if meta["panel"] == "reference-limits" and "reference_sha256" in meta:
+    if meta["panel"] in POSTHOC and "reference_sha256" in meta:
         require(meta.get("blank_node_check") == "isolated-v1" and meta.get("cross_variant") is False
                 and meta.get("reference_variant") == "derived-55-v1"
-                and meta["reference_sha256"] == SELECTION["reference_sha256"],
-                "reference-limits requires the isolated V3 reference for answer checks")
+                and meta["reference_sha256"] == POSTHOC[meta["panel"]]["reference_sha256"],
+                meta["panel"] + " requires the isolated V3 reference for answer checks")
 
 
 def verify_limits(samples, coverage, reference):
@@ -96,6 +113,80 @@ def verify_limits(samples, coverage, reference):
         if row["status"] == SELECTION["status"] and answer and answer[0] <= SELECTION["max_reference_rows"]:
             expected[key] = ref["query_sha256"][key]
     validate("reference-limits", expected)
+
+
+def derive_tail(a_rows, p_rows, order, answers):
+    """Derive the two tails from signed native time, keeping new matches separate."""
+    def verified(rows):
+        require([r["case"] for r in rows] == order and len(set(order)) == len(order), "incomplete IDs sweep")
+        result = {}
+        for row in rows:
+            key = row["case"]
+            require(row["mode"] == "ids", "not an IDs sweep")
+            if row["status"] != "ok":
+                verdict = "incomplete"
+            elif key not in answers:
+                verdict = "unverified"
+            else:
+                verdict = "match" if row["typed"] == answers[key] else "mismatch"
+            require(row["reference"] == verdict, "inconsistent primary verdict")
+            if verdict == "match":
+                ns = row["ids_ns"]
+                require(type(ns) is int and 0 < ns <= row["wall_ns"], "invalid IDs clock")
+                result[key] = ns
+        return result
+
+    a, p = verified(a_rows), verified(p_rows)
+    delta = {key: p[key] - a[key] for key in a.keys() & p.keys()}
+    require(len(delta) >= 10, "not enough common matches")
+    largest = sorted(delta, key=lambda k: (-delta[k], k))[:6]
+    smallest = sorted(delta, key=lambda k: (delta[k], k))[:4]
+    return dict(shared_matches=len(delta), largest_6=sorted(largest), smallest_4=sorted(smallest),
+                newly_verified=sorted(p.keys() - a.keys()))
+
+
+def check_tail(a_rows, p_rows, order, answers):
+    groups = derive_tail(a_rows, p_rows, order, answers)
+    require(all(v == IDS_TAIL[k] for k, v in groups.items()), "different post-hoc selection")
+    raw = Path(__file__).with_name("paired_cases").joinpath("ids-tail.json").read_bytes()
+    require(digest(raw) == PINS["ids-tail"], "changed ids-tail registration")
+    hashes = json.loads(raw)["query_sha256"]
+    validate("ids-tail", hashes)
+    selected = {k for group in TAIL_GROUPS for k in groups[group]}
+    require(len(selected) == 13 and [k for k in order if k in selected] == list(hashes), "different panel order")
+    return groups
+
+
+def verify_ids_tail(a_dir, p_dir, reference):
+    """Replay the post-hoc rule from byte-locked private full runs and the isolated V3 reference."""
+    require(digest(reference) == IDS_TAIL["reference_sha256"], "different isolated V3 reference")
+    ref = json.loads(reference)
+    validate("ids-tail", {k: h for k, h in ref["query_sha256"].items() if k in TAIL_KEYS})
+    rows = []
+    for name, root in (("A", a_dir), ("P", p_dir)):
+        for file in ("receipt.json", "coverage.json", "samples.jsonl"):
+            raw = (root / file).read_bytes()
+            require(digest(raw) == IDS_TAIL[name][file.split(".")[0] + "_sha256"], "different IDs " + file)
+            if file == "samples.jsonl":
+                rows.append(list(map(json.loads, raw.splitlines())))
+    return check_tail(*rows, list(ref["query_sha256"]), ref["answers"])
+
+
+def verify_tail_packs(a_path, p_path):
+    """Public replay. Load archive verification dependencies only on the analysis machine."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    from bench.vldb.wdbench import gap_compare, gap_provenance
+    from audit_pack import ordered
+
+    rows = []
+    for name, path in (("A", a_path), ("P", p_path)):
+        pack = gap_compare.load(path)
+        require(pack["reference_sha256"] == IDS_TAIL["reference_sha256"] and
+                pack["source_revision"] == gap_compare.REVISIONS[name] and
+                all(pack[field] == pin for field, pin in IDS_TAIL[name].items()), "different IDs pack")
+        rows.append(pack["samples"])
+    answers, _ = gap_provenance.frozen("isolated-v1", IDS_TAIL["reference_sha256"])
+    return check_tail(*rows, [case.key for case in ordered("full")], answers)
 
 
 def export(source, root):
@@ -121,19 +212,34 @@ def export(source, root):
     refusals = {r["case"] for r in rows if list(r.values())[5:] == ["unsupported/memory_limit"] * 10}
     require(BINDINGS | MEMORY <= refusals, "unconfirmed memory refusal")
     for name, keys in (("anchors", anchors), ("anchors-forced", forced), ("crj", crj),
-                       ("bindings", BINDINGS), ("memory", MEMORY), ("reference-limits", REFERENCE_LIMITS)):
+                       ("bindings", BINDINGS), ("memory", MEMORY), ("reference-limits", REFERENCE_LIMITS),
+                       ("ids-tail", TAIL_KEYS)):
         hashes = {c.key: digest(c.query) for c in selected if c.key in keys}
         yield name, encoded(registration(name, hashes))
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("source", type=Path)
-    cli.add_argument("output", type=Path, help="new directory")
+    cli.add_argument("source", nargs="?", type=Path)
+    cli.add_argument("output", nargs="?", type=Path, help="new directory")
     cli.add_argument("--audit-root", type=Path, default=Path(__file__).resolve().parents[3])
     cli.add_argument("--verify-limits", nargs=2, type=Path, metavar=("BASELINE_DIR", "V3_REFERENCE"),
                      help="also reproduce selection from the original IDs samples and coverage")
+    cli.add_argument("--verify-ids-tail", nargs=3, type=Path, metavar=("A_DIR", "P_DIR", "V3_REFERENCE"),
+                     help="also reproduce POSTHOC selection from both full IDs directories")
+    cli.add_argument("--verify-ids-tail-packs", nargs=2, type=Path, metavar=("A_PACK", "P_PACK"),
+                     help="standalone public POSTHOC selection check from both full IDs gap packs")
     args = cli.parse_args()
+    if args.verify_ids_tail_packs:
+        if args.source or args.output or args.verify_ids_tail or args.verify_limits:
+            cli.error("--verify-ids-tail-packs is a standalone replay")
+        print(json.dumps(verify_tail_packs(*args.verify_ids_tail_packs)))
+        sys.exit(0)
+    if args.source is None or args.output is None:
+        cli.error("regeneration requires source and output")
+    if args.verify_ids_tail:
+        a_dir, p_dir, reference = args.verify_ids_tail
+        print(json.dumps(verify_ids_tail(a_dir, p_dir, reference.read_bytes())))
     if args.verify_limits:
         baseline, reference = args.verify_limits
         verify_limits((baseline / "samples.jsonl").read_bytes(), (baseline / "coverage.json").read_bytes(),

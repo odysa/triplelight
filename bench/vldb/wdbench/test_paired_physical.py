@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager, redirect_stdout
 from io import StringIO
+import argparse
 import json
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -12,7 +13,7 @@ import paired_trace
 from prepare import Case
 from test_paired_metrics import fixture
 from test_protocol import Fixture
-from worker import PHYSICAL_AXES, worker_env
+from worker import PHYSICAL_AXES, physical_options, worker_env
 import run
 
 SETTINGS = dict(chain="paid-pivots", product="anchors", sip="auto")
@@ -21,18 +22,27 @@ WIRE = "chain=paid-pivots,product=anchors,sip=auto"
 
 class Physical(Fixture):
     def test_explicit_axes_only_and_legacy_composition(self):
-        inherited = dict(TL_PHYSICAL="crj=off,anchor=off", TL_CRJ="meeting", TL_CRJ_ANCHOR="early")
+        inherited = dict(TL_PHYSICAL="crj=off,anchor=off", TL_CRJ="meeting", TL_CRJ_ANCHOR="early",
+                         TL_PACKED_SOURCE="all", TL_PACKED_TRACE="1", TL_OPTIONAL_MASS="packed", TL_FUTURE="on")
+        parser = argparse.ArgumentParser()
+        physical_options(parser)
         with patch.dict("os.environ", inherited, clear=True):
-            self.assertEqual(worker_env(SimpleNamespace()), {})
-            self.assertEqual(len(PHYSICAL_AXES["chain"]), 10)
+            self.assertEqual(worker_env(parser.parse_args([])), {})
+            self.assertIn("paid-terminal", PHYSICAL_AXES["chain"])
+            self.assertIn("off", PHYSICAL_AXES["chain"])
             for axis, modes in PHYSICAL_AXES.items():
                 for mode in modes:
-                    env = worker_env(SimpleNamespace(**{axis: mode}))
+                    env = worker_env(parser.parse_args(["--" + axis, mode]))
                     self.assertEqual(env, {"TL_PHYSICAL": f"{axis}={mode}"})
                 with self.assertRaises(ValueError):
                     worker_env(SimpleNamespace(**{axis: "auto,crj=off"}))
-            env = worker_env(SimpleNamespace(**SETTINGS, crj="forward", anchor="frontier"))
+            env = worker_env(SimpleNamespace(isolate_policies=True, **SETTINGS, crj="forward", anchor="frontier"))
             self.assertEqual(env, dict(TL_CRJ="forward", TL_CRJ_ANCHOR="frontier", TL_PHYSICAL=WIRE))
+
+    def test_layout_and_sp2_controllers_keep_their_own_registered_settings(self):
+        knobs = dict(TL_FAST_V5="1", TL_POS_COALESCE_BYTES="128", TL_OPTIONAL_EXTREMA="trace")
+        with patch.dict("os.environ", dict(knobs, TL_PHYSICAL="chain=paid-pivots", TL_CRJ="off"), clear=True):
+            self.assertEqual(worker_env(SimpleNamespace()), knobs)
 
     def test_opt_in_metadata_for_full_and_subset(self):
         worker = self.root / "MANIFEST"
@@ -109,8 +119,35 @@ class Observed(Fixture):
         self.assertNotIn("private", json.dumps(row))
         self.assertNotIn("physical", route(legacy, {}))
 
+    def test_terminal_ceiling_charges_prefix_only_and_does_not_claim_every_attempt(self):
+        policy = {"chain": "paid-terminal"}
+        raw = CHAIN.replace("paid-pivots", "paid-terminal")
+        self.assertNotIn("prefix_work", route(raw, policy)["physical"][0]["counters"])
+        priced = raw.replace("work=37", "work=37 prefix_work=6 terminal_rows=8")
+        self.assertEqual(route(priced, policy)["physical"][0]["counters"]["prefix_work"], 6)
+        self.assertIsNotNone(route(priced)["error"])
+        refusal = (priced.replace("Complete", "TerminalLimit").replace("out=2", "out=0")
+                   .replace("staged_rows=2", "staged_rows=0").replace("prefix_work=6", "prefix_work=8"))
+        record, = route(refusal, policy)["physical"]
+        self.assertEqual(record["outcome"], "TerminalLimit")
+        for altered in (
+            refusal.replace("terminal_rows=8", "terminal_rows=7"),
+            refusal.replace("terminal_rows=8", "terminal_rows=9"),
+            refusal.replace("terminal_rows=8", ""),
+            refusal.replace("prefix_work=8", "").replace("terminal_rows=8", ""),
+            refusal.replace("staged_rows=0", "staged_rows=1"),
+            priced.replace("prefix_work=6 terminal_rows=8", "prefix_work=37 terminal_rows=37"),
+            priced.replace("paid-terminal", "paid-pivots"),
+        ):
+            with self.subTest(altered=altered), self.assertRaises(ValueError):
+                route(altered, policy)
+
     def test_chain_modes_work_and_abort(self):
+        with self.assertRaises(ValueError):
+            route(CHAIN.replace("paid-pivots", "off"), {"chain": "off"})
         for mode in PHYSICAL_AXES["chain"]:
+            if mode == "off":
+                continue
             result = route(CHAIN.replace("paid-pivots", mode), {"chain": mode})
             self.assertIsNone(result["error"])
             self.assertEqual(result["physical"][0]["counters"]["staged_rows"], 2)

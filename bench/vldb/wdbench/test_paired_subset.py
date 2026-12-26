@@ -58,6 +58,8 @@ class Subset(unittest.TestCase):
         self.assertEqual(ids["memory"], {"multiple_bgps/139"})
         self.assertEqual(ids["reference-limits"], panels.REFERENCE_LIMITS)
         self.assertEqual(len(ids["reference-limits"]), 11)
+        self.assertEqual(ids["ids-tail"], panels.TAIL_KEYS)
+        self.assertEqual(len(ids["ids-tail"]), 13)
         self.assertLess(ids["bindings"] | ids["memory"], ids["reference-limits"])
         altered = self.root / "wrong.json"
         altered.write_bytes(raw + b" ")
@@ -70,7 +72,8 @@ class Subset(unittest.TestCase):
             for case_list in (name, str(ROOT / (name + ".json"))):
                 panel, selected = panels.select(Path(SOURCE), case_list)
                 self.assertEqual(panel, name)
-                self.assertEqual(len(selected), {"anchors": 182, "bindings": 3, "memory": 1, "reference-limits": 11}.get(panel, 10))
+                self.assertEqual(len(selected), {"anchors": 182, "bindings": 3, "memory": 1,
+                                                 "reference-limits": 11, "ids-tail": 13}.get(panel, 10))
 
     def test_observation_requires_a_marker_and_disambiguates_common_preflight(self):
         plan = b"plan_trace strategy=path-scan in=1 out=1 us=33 | #0[private query text]\n"

@@ -1,7 +1,8 @@
 # Fresh workers and same-process repeats on Linux
 
 This timing-only diagnostic accepts the registered `crj`, `bindings` and
-`anchors-forced` panels. It retains the subset identity and query hashes.
+`anchors-forced` panels. W3 also accepts the [POSTHOC ids-tail panel](paired_subset.md#posthoc-w3-ids-tail)
+with the isolated V3 reference. It retains the subset identity and query hashes.
 A complete series comprises one initial attempt and three repeats by default.
 Each case and mode gets its own process under a 12 GiB memory limit with swap
 disabled. No plan trace or dispatch log is enabled.

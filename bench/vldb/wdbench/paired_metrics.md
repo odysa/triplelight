@@ -132,14 +132,32 @@ optional axes. Omit all three to preserve the previous receipt schema.
 
 | Flag | Accepted values |
 |---|---|
-| `--chain` | `replay`, `weighted`, `masked`, `layered`, `closed-fifo`, `closed-layered`, `paid-fifo`, `paid-heads`, `paid-returns`, `paid-pivots` |
+| `--chain` | `off`, `replay`, `weighted`, `masked`, `layered`, `closed-fifo`, `closed-layered`, `paid-fifo`, `paid-heads`, `paid-returns`, `paid-pivots`, `paid-terminal` |
 | `--product` | `anchors`, `off` |
 | `--sip` | `auto`, `stream`, `bitmap`, `off` |
 
-Workers clear inherited `TL_PHYSICAL`. They set it from explicit axes
+Workers clear inherited `TL_*` and `TRIPLELIGHT_*` variables. They set `TL_PHYSICAL` from explicit axes
 only, preserving independent `--anchor` and `--crj` controls.
 The receipt stores these selections in `physical`. The paired report
 retains them in `inputs.strategy.physical` and checks consistency within
 an arm and its diagnostic pass. Use different arm labels for different
 settings, including explicit off versus omission. Check the diagnostic
 markers before attributing work to a requested policy.
+
+### Terminal fanout guard
+
+Compare explicit `off`, `paid-pivots` and `paid-terminal` on the same
+worker revision that supports all three. The W1 runner did not expose
+`off` and its workers predate `paid-terminal`. Use fresh workers for
+every setting. Select the same product,
+SIP, anchor and CRJ settings across the three labels. The post-selected
+`ids-tail` cases are a diagnosis of the first IDs sweep. Keep their
+latencies separate from full-suite comparisons.
+
+A metered chain can run `paid-terminal` without arming the guard. Only an
+event with both `terminal_rows` and `prefix_work` proves admission to the
+guard. The first counts rows of the final predicate. The second measures
+the work debited after pricing and before the terminal edge. It is part
+of `work`. Do not add it again. `TerminalLimit` means the attempt stopped
+before staging any output. Ordinary evaluation can still succeed.
+An earlier ordinary work or memory refusal is a separate outcome.

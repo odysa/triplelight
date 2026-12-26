@@ -13,6 +13,7 @@ No subset contributes to gate or full coverage.
 | `bindings` | 3 | `c2rpqs/462`, `paths/128`, `c2rpqs/176` |
 | `memory` | 1 | Separate basic graph pattern control `multiple_bgps/139` |
 | `reference-limits` | 11 | Reproduced stock IDs memory limit and a V3 typed reference of at most 100,000 rows |
+| `ids-tail` | 13 | POSTHOC signed native time extremes and newly verified matches in the W1 A/P IDs pair |
 
 The first two follow the [eligibility audit](gap_audit.md) and the CRJ list
 uses the [observer census](../../../docs/vldb/wd-funnel/README.md).
@@ -43,7 +44,7 @@ cgroup_v2.py   run_queries.py
 wdbench/
   paired_subset.py  paired_trace.py  paired_cases.py
   run.py  worker.py  dispatch.py  prepare.py  framed.py  variant.json
-  paired_cases/{anchors,anchors-forced,crj,bindings,memory,reference-limits}.json
+  paired_cases/{anchors,anchors-forced,crj,bindings,memory,reference-limits,ids-tail}.json
 ```
 
 The runner uses the private query checkout and a bare immutable disk store
@@ -207,3 +208,34 @@ against the summary and across modes of each arm.
   Closed policies can emit `closed-domain`, `closed-vertices`,
   `closed-components` or `closed-count`. The requested switch alone
   never establishes a successful path or a correct answer.
+
+
+## POSTHOC W3 IDs tail
+
+The [ids-tail registration](paired_cases/ids-tail.json) was selected after
+the W1 A and P IDs runs. On each of the 1,236 queries with a verified typed
+match on both arms, compute P `ids_ns` minus A `ids_ns`. Take the six
+largest differences and the four smallest, breaking ties in both directions
+by ascending lexical case ID. Include **all** three matches in P absent
+from A separately. The registration lists each group in lexical order.
+The 13 query hashes follow the frozen full schedule. There is no ratio
+threshold, absolute value or latency assigned to a failed attempt.
+
+The selection is an exploratory diagnostic. It conditions on earlier
+outcomes and extreme measurements, so it cannot estimate held-out
+performance or establish a causal explanation. W2 and its panels remain
+unchanged. The W3 collector accepts `--case-list ids-tail` for either
+subset phase and [thermal timing](paired_thermal.md). For answer checks
+use `--isolated-bnodes --reference "$REF_V3"`.
+
+From `bench/vldb/wdbench`, replay the selection with either the public
+full IDs archives or the original run directories and isolated V3 export.
+Both paths pin each receipt, samples and coverage digest. They recompute
+verified matches before ranking and check every group against the registration.
+The second command also regenerates the query hashes from the pinned source.
+
+```sh
+python3 -B paired_cases.py --verify-ids-tail-packs "$A_IDS_PACK" "$P_IDS_PACK"
+python3 -B paired_cases.py "$SOURCE" "$FRESH_LISTS" --verify-ids-tail "$A_IDS" "$P_IDS" "$REF_V3"
+diff -r paired_cases "$FRESH_LISTS"
+```

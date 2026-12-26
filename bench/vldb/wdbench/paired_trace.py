@@ -86,14 +86,28 @@ def chain(fields):
     if "width" in fields and "mode" not in fields:
         return None
     mode, outcome = fields["mode"], fields["outcome"]
-    require(mode in PHYSICAL_AXES["chain"] and outcome in {
-        "Complete", "WorkLimit", "RowLimit", "Workspace", "Overflow", "Aborted"
+    require(mode in PHYSICAL_AXES["chain"] and mode != "off" and outcome in {
+        "Complete", "WorkLimit", "RowLimit", "Workspace", "Overflow", "Aborted", "TerminalLimit"
     }, "unknown chain route")
     notes = ("seeks", "probes", "seeds", "arrivals", "transfers", "staged_rows")
     values = counters(fields, ("out", "work", *notes))
     require(sum(values[k] for k in notes) <= values["work"]
             and values["out"] == (values["staged_rows"] if outcome == "Complete" else 0),
             "invalid chain accounting")
+    # Paid-terminal may select an ordinary paid pivot on an ineligible
+    # shape. Record a guard only if the worker actually priced the prefix.
+    guarded = {"terminal_rows", "prefix_work"}
+    require(not guarded.intersection(fields) or (mode == "paid-terminal" and guarded <= fields.keys()),
+            "incomplete terminal pricing or wrong policy")
+    if guarded <= fields.keys():
+        charge = counters(fields, ("terminal_rows", "prefix_work"))
+        # At least one lookup was debited before the prefix ceiling was armed.
+        require(charge["prefix_work"] < values["work"] and charge["prefix_work"] <= charge["terminal_rows"]
+                and max(charge.values()) <= 2**64 - 1, "unpaid terminal prefix")
+        values.update(charge)
+    if outcome == "TerminalLimit":
+        require("prefix_work" in values and values["prefix_work"] == values["terminal_rows"]
+                and values["staged_rows"] == 0, "invalid terminal refusal")
     return dict(axis="chain", mode=mode, outcome=outcome, counters=values)
 
 

@@ -145,6 +145,7 @@ jobs:
         run: |
           python3 -B -m unittest discover -s bench/vldb/crj/oracle -t .
           python3 -B -m unittest discover -s bench/vldb/crj/prefixes -t .
+          python3 -B -m unittest discover -s bench/vldb/crj/price_gate -t .
           python3 -B -m bench.vldb.crj.prefixes.report bench/results/crj-prefixes > "$RUNNER_TEMP/crj-prefixes.json"
           cmp bench/results/crj-prefixes/report.json "$RUNNER_TEMP/crj-prefixes.json"
           cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --example crj_prefix
@@ -332,8 +333,9 @@ jobs:
             "$w"/test_blank_*.py "$w"/test_gap_*.py "$w/test_hdt_pairs.py" "$w/test_hdt_witness.py" \
             "$w/test_crj_tape.py" \
             "$w/test_paired_anchor.py" "$w/test_paired_limits.py" "$w/test_paired_metrics.py" \
+            "$w/test_paired_ids_tail.py" "$w/memory_ladder_test.py" \
             "$w/test_paired_physical.py" "$w/test_paired_subset.py" "$w/test_paired_thermal.py"
-          python3 -B -W error -m unittest bench.vldb.crj.prefixes.test_subset
+          python3 -B -W error -m unittest bench.vldb.crj.prefixes.test_subset bench.vldb.crj.prefixes.test_prices
       - name: Recompute manuscript tables, delivery figures and joint latency bounds
         run: |
           python3 -B -m unittest docs.vldb.test_dispatch docs.vldb.test_delivery docs.vldb.test_quantile_joint docs.vldb.test_pareto docs.vldb.test_scale_table docs.vldb.test_supplements
