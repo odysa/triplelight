@@ -6,7 +6,7 @@ pub(crate) fn enabled() -> bool {
     if let Some(enabled) = TEST_MODE.get() {
         return enabled;
     }
-    std::env::var_os("TL_VALUE_IDS").is_some_and(|v| v == "1")
+    std::env::var_os("TL_VALUE_IDS").is_some_and(|v| v == "1" || v == "source")
 }
 
 // POS rows are ordered by object. Visit each tag run once regardless of its size.

@@ -111,6 +111,7 @@ fn bad(s: &'static str) -> io::Error {
 
 pub(super) struct Builder {
     values: bool,
+    file_order: bool,
     terms: ExternalSort,
     triples: u64,
     /// Named-graph rows (task #36), added after every triple: quads (s, p, o, g), then the name of every graph in
@@ -134,6 +135,7 @@ struct ParsedShard { terms: ExternalSort, triples: u64, rows: Option<DedupShard>
 /// How to recover triples after the global dictionary merge.
 enum Rows<'a> {
     Occurrences,
+    Rebuild(&'a dyn Snapshot),
     Shards(Vec<DedupShard>),
     Dictionary(coded::Input<'a>),
 }
@@ -196,6 +198,7 @@ impl Builder {
             graph_names: 0,
             orders: kept_orders_setting(),
             values: crate::base_format::values::enabled(),
+            file_order: false,
             scratch: Vec::new(),
         }
     }
@@ -262,8 +265,8 @@ impl Builder {
         }
         Ok(())
     }
-    fn finish(self, dir: &Path) -> io::Result<()> {
-        self.finish_rows(dir, budget_mb().saturating_mul(1_048_576), Rows::Occurrences, 1)
+    fn finish(self, dir: &Path, rows: Rows<'_>) -> io::Result<()> {
+        self.finish_rows(dir, budget_mb().saturating_mul(1_048_576), rows, 1)
     }
 
     fn finish_rows(mut self, dir: &Path, budget: usize, source: Rows<'_>, workers: usize) -> io::Result<()> {
@@ -273,7 +276,7 @@ impl Builder {
         let mut stream = self.terms.finish_stream()?;
         let mapping_budget = MEMORY.min(budget);
         let mut direct = match &source {
-            Rows::Occurrences => None,
+            Rows::Occurrences | Rows::Rebuild(_) => None,
             Rows::Shards(shards) => DirectMap::new(shards, mapping_budget),
             Rows::Dictionary(input) => Some(input.translation(budget)?),
         };
@@ -301,6 +304,16 @@ impl Builder {
         // default-graph OSP. Spill its membership stream under a fixed budget.
         let mut extra = (self.values && (self.graph_names != 0 || cfg!(feature = "rdf-12")))
             .then(|| FixedSort::<8>::new(&scratch, mapping_budget.min(4 << 20))).transpose()?;
+        // Only the raw N-Triples parser sees the import order. In particular,
+        // a compaction's SPO scan must never masquerade as the original input.
+        let inherited = match source {
+            Rows::Rebuild(base) if base.iri_source_order(&mut [])?.is_some() => Some(base),
+            _ => None,
+        };
+        let mut origins = (inherited.is_some() || self.file_order && self.values
+            && std::env::var_os("TL_VALUE_IDS").is_some_and(|v| v == "source"))
+            .then(|| crate::base_format::directory::source::Stage::new(&scratch, matches!(source, Rows::Shards(_))))
+            .transpose()?;
         let mut ranks = permutation::ValueRanks::new(mapping_budget);
         let mut runs = super::lazy_dictionary::StagedRuns::new();
         let mut r = Vec::new();
@@ -325,6 +338,10 @@ impl Builder {
                 } else {
                     current = TermId((kind << 60) | unique);
                     unique += 1;
+                    if let Some(stage) = &mut origins {
+                        if let Some(base) = inherited { stage.carry(current, text, base)?; }
+                        else { stage.record(current, &r[r.len() - 9..])?; }
+                    }
                     runs.write(&mut dict, current, text)?;
                 }
                 previous.clear();
@@ -489,7 +506,11 @@ impl Builder {
         if rdf12 { identities.push(write_triple_terms(dir, self.values)?) }
         if self.values {
             if !named && !rdf12 { extra = None; }
-            identities.push(crate::base_format::directory::ValueDirectory::publish(dir, extra)?);
+            // A rebuild inherits source tokens even when new named graphs
+            // require supplemental literal membership. Only a raw load can
+            // lack first-use information for terms in quoted triples.
+            if (named || rdf12) && inherited.is_none() { origins = None; }
+            identities.push(crate::base_format::directory::ValueDirectory::publish(dir, extra, origins)?);
         }
         // Finish and remove all scratch before publishing the manifest.
         drop(self.terms);
@@ -658,6 +679,7 @@ fn single_shard(dir: &Path, path: Option<&Path>, dedup: Dedup, budget: usize, wo
     };
     let terms = ExternalSort::with_target(dir, run, TERM_SORT_RECORD_MAX)?;
     let mut builder = Builder::with_terms(terms);
+    builder.file_order = true;
     let rows = if let Some(path) = path {
         let input = BufReader::with_capacity(256 * 1024, File::open(path)?);
         // Only regular files can reduce the hint table to the source
@@ -691,6 +713,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     boundaries.push(size);
     fs::create_dir(dir)?;
     let mut combined = Builder::new(dir)?;
+    combined.file_order = true;
     let scratch = combined.scratch_dir();
     let results = std::thread::scope(|scope| {
         let mut handles = Vec::new();
@@ -909,7 +932,7 @@ pub(super) fn from_dataset_keeping(dir: &Path, source: &dyn triplelight_core::st
         }
     }
     for &g in &names { builder.add_graph_name(text(default, g)?)?; }
-    builder.finish(dir)
+    builder.finish(dir, Rows::Rebuild(default))
 }
 pub(super) fn from_snapshot(dir: &Path, source: &dyn Snapshot) -> io::Result<()> {
     from_snapshot_keeping(dir, source, kept_orders_setting())
@@ -931,7 +954,7 @@ pub(super) fn from_snapshot_keeping(dir: &Path, source: &dyn Snapshot, orders: u
             builder.add(terms)?;
         }
     }
-    builder.finish(dir)
+    builder.finish(dir, Rows::Rebuild(source))
 }
 
 
@@ -953,7 +976,7 @@ mod tests {
             // acquired its private scratch directory.
             fs::write(dir.join(FILES[0]), marker).unwrap();
             if name != "success" { fs::write(dir.join(name), marker).unwrap() }
-            let result = builder.finish(&dir);
+            let result = builder.finish(&dir, Rows::Occurrences);
             if name == "success" {
                 result.unwrap();
                 assert!(dir.join("MANIFEST").exists());
@@ -1170,7 +1193,7 @@ mod tests {
             fs::create_dir(&dir).unwrap();
             let mut builder = Builder::new(&dir).unwrap();
             builder.add(["<urn:s>".into(), "<urn:p>".into(), text.into()]).unwrap();
-            assert_eq!(builder.finish(&dir).unwrap_err().kind(), io::ErrorKind::InvalidData, "{text}");
+            assert_eq!(builder.finish(&dir, Rows::Occurrences).unwrap_err().kind(), io::ErrorKind::InvalidData, "{text}");
             assert!(!dir.join("MANIFEST").exists());
         }
         fs::remove_dir_all(root).unwrap();

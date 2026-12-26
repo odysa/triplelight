@@ -20,6 +20,7 @@
 //!    - For `SUM`/`AVG`, fold surviving hub keys in sorted `k_id` order (`K \ excluded` for `NOT EXISTS`,
 //!      `K ∩ matched` for `EXISTS`) without subtraction so floating-point precision, `INF`, `NaN`, and errors stay exact.
 //! 5. Materialize surviving non-empty groups (only groups with at least one surviving join row exist in SPARQL).
+mod ordered;
 use super::super::{expr, expr_vars, impure, storage_failure, triple_term_free, Ctx, Row, MEMO_CAP, UNBOUND};
 use crate::id_hash::{FastMap, FastSet, IdMap};
 use crate::model::{Perm, TermId};
@@ -532,6 +533,16 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         Some(masks)
     }
 
+    fn charge_hubs(held: &mut Option<crate::Reservation<'_>>, ordered: &mut Option<ordered::Ordered<'_>>, hubs: usize) {
+        let bytes = hubs as u64 * KEY_ENTRY_BYTES;
+        if let Some(charge) = held && charge.try_resize(bytes).is_err() {
+            // Ordered replay is opportunistic. Keep the original aggregate's
+            // memory envelope available even as the hub table grows.
+            *ordered = None;
+            Self::resize(held, bytes);
+        }
+    }
+
     fn eval_anti_join_sum_avg(
         &self,
         plan: &AntiJoinPlan<'_>,
@@ -541,6 +552,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         w: usize,
     ) -> Option<Vec<Row>> {
         let row_est = if self.budget.is_some() { 0 } else { (right_flat.len() / w).min(1 << 16) };
+        let mut ordered = None;
         let mut by_k: IdMap<KSum> = IdMap::with_capacity_and_hasher(row_est, Default::default());
         let mut num_memo: IdMap<Option<Num>> = IdMap::default();
         let mut last_num: (TermId, Option<Num>) = (UNBOUND, None);
@@ -602,15 +614,24 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             };
             let entry = by_k.entry(k_id);
             let vacant = matches!(entry, std::collections::hash_map::Entry::Vacant(_));
+            if i == 0 && matches!(val, Some(Num::Flt(_))) {
+                ordered = ordered::Ordered::new(self, plan, group_ids.len(), right_flat.len() / w);
+            }
+            if ordered.as_mut().is_some_and(|o| !o.push(k_id, row, val)) { ordered = None; }
             Self::ksum_push(entry.or_insert_with(Self::ksum_default), val);
             if vacant && by_k.len().is_multiple_of(4096) {
-                Self::resize(&mut held, by_k.len() as u64 * KEY_ENTRY_BYTES);
+                Self::charge_hubs(&mut held, &mut ordered, by_k.len());
             }
         }
-        Self::resize(&mut held, by_k.len() as u64 * KEY_ENTRY_BYTES);
+        Self::charge_hubs(&mut held, &mut ordered, by_k.len());
 
         if by_k.is_empty() {
             return Some(Vec::new());
+        }
+
+        if let Some(events) = ordered
+            && let Some(rows) = events.finish(self, plan, pred_id, group_ids) {
+            return Some(rows);
         }
 
         // Deterministic hub-key order ensures reproducible floating-point folds and contiguous scans for NOT EXISTS.

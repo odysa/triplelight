@@ -242,6 +242,12 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// `1 << id_tag::of(o)` must be set. Extra bits are safe. None means unknown.
     fn object_tag_mask(&self, _predicate: TermId) -> Option<u16> { None }
 
+    /// Fill ranks for existing IRI IDs in ascending ID order, if this snapshot
+    /// preserved their relative first use at import. An empty slice tests support.
+    /// Only ordering is portable. Returns a strict upper bound for appending
+    /// newly allocated IRIs, or None if the entire batch must be ignored.
+    fn iri_source_order(&self, _ids: &mut [(TermId, u64)]) -> Result<Option<u64>, StorageError> { Ok(None) }
+
     /// Sorted scan of `perm` where the first `prefix.len()` key components (0..=3) equal `prefix`.
     /// Yields batches of at most ~4096 rows, sorted by the full key.
     fn scan<'a>(

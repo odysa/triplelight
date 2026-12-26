@@ -800,6 +800,9 @@ impl Dictionary for DiskSnapshot {
 }
 
 impl Snapshot for DiskSnapshot {
+    fn iri_source_order(&self, ids: &mut [(TermId, u64)]) -> Result<Option<u64>, StorageError> {
+        self.values.as_ref().map_or(Ok(None), |v| v.source_order(ids))
+    }
     fn inline_values(&self) -> bool { self.values.is_some() }
     fn object_tag_mask(&self, p: TermId) -> Option<u16> {
         self.values.as_ref().map(|values| values.mask(p))

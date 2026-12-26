@@ -556,6 +556,12 @@ where
         })
     }
 
+    /// Lower bound carrying the rest of the row. A compressed run endpoint
+    /// and its value can then be consumed in one directory search.
+    pub(crate) fn lower_entry(&mut self, key: [TermId; N]) -> io::Result<Option<[TermId; N]>> {
+        self.read_from(&key, |rows, at| (rows.get(at).copied(), at)).map(Option::flatten)
+    }
+
     /// If a run spans blocks and the end key of the block containing the
     /// first excess row still matches the prefix, the run cannot fit.
     fn exceeds(&self, prefix: &[TermId], start: usize, cap: usize) -> bool {

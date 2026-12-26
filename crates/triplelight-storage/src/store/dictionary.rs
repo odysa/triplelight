@@ -19,6 +19,31 @@ impl Additions {
         DictRef { base, delta: self }
     }
 
+    pub(super) fn source_order(
+        &self,
+        base: &dyn Snapshot,
+        ids: &mut [(TermId, u64)],
+    ) -> Result<Option<u64>, StorageError> {
+        let cut = ids.partition_point(|entry| id_tag::of(entry.0) != DELTA_TAG);
+        let (original, delta) = ids.split_at_mut(cut);
+        let Some(ceiling) = base.iri_source_order(original)? else {
+            return Ok(None);
+        };
+        let Some(next) = ceiling.checked_add(self.rev.len() as u64) else {
+            return Ok(None);
+        };
+        for (id, rank) in delta {
+            let offset = id.0 & ((1 << 60) - 1);
+            if id_tag::of(*id) != DELTA_TAG
+                || !matches!(self.rev.get(offset as usize), Some(Term::NamedNode(_)))
+            {
+                return Ok(None);
+            }
+            *rank = ceiling + offset;
+        }
+        Ok(Some(next))
+    }
+
     pub(super) fn has_values(&self) -> bool {
         self.values
     }

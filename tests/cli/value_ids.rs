@@ -148,3 +148,122 @@ fn typed_bags_survive_mixed_tags_wal_replay_and_compaction() {
     drop((a, b));
     fs::remove_dir_all(root).unwrap();
 }
+
+fn ordered_aggregate(s: &impl Snapshot, total: f32, n: i32) {
+    assert!(s.iri_source_order(&mut []).unwrap().is_some());
+    for (function, expected) in [("SUM", total), ("AVG", total / n as f32)] {
+        for filter in [
+            "NOT EXISTS { ?k <urn:exclude> ?g }",
+            "EXISTS { ?g <urn:include> ?k }",
+        ] {
+            let q = format!(
+                r#"PREFIX xsd: <{XSD}>
+            SELECT ?g ({function}(xsd:float(xsd:string(?v))) AS ?result)
+            WHERE {{
+                {{ SELECT DISTINCT ?g WHERE {{ ?root <urn:group> ?g }} }}
+                ?k a <urn:Key> .
+                ?w <urn:owner> ?k .
+                ?w <urn:value> ?v .
+                FILTER {filter}
+            }} GROUP BY ?g"#
+            );
+            let QueryResult::Solutions { rows, .. } =
+                query_with(s, &q, &Options::default()).unwrap()
+            else {
+                unreachable!()
+            };
+            assert_eq!(rows.len(), 1, "{q}");
+            let rendered = rows[0][1].as_ref().unwrap().to_string();
+            assert!(rendered.ends_with(&format!("^^<{XSD}float>")), "{rendered}");
+            let value: f32 = rendered.split('"').nth(1).unwrap().parse().unwrap();
+            assert_eq!(value, expected, "{q}");
+        }
+    }
+}
+
+#[test]
+fn source_ordered_float_aggregation_survives_sharding_delta_and_compaction() {
+    let root = std::env::temp_dir().join(format!("tl-ordered-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    // Both the hub and witness IRIs disagree with dictionary order.
+    // (2^24 + 1) rounds down to 2^24 before cancellation by the next hub.
+    let source = r#"<urn:root> <urn:group> <urn:g> .
+<urn:z> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:Key> .
+<urn:a> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:Key> .
+<urn:w9> <urn:owner> <urn:z> .
+<urn:w9> <urn:value> "16777216" .
+<urn:w2> <urn:owner> <urn:z> .
+<urn:w2> <urn:value> "1" .
+<urn:w3> <urn:owner> <urn:a> .
+<urn:w3> <urn:value> "-16777216" .
+<urn:w4> <urn:owner> <urn:a> .
+<urn:w4> <urn:value> "2" .
+<urn:g> <urn:include> <urn:z> .
+<urn:g> <urn:include> <urn:a> .
+<urn:z> <urn:exclude> <urn:other> .
+<urn:w9> <urn:owner> <urn:z> .
+"#;
+    let input = root.join("data.nt");
+    fs::write(&input, source).unwrap();
+    for (workers, dedup) in [(1, "0"), (4, "0"), (1, "1"), (4, "1")] {
+        let dir = root.join(format!("db-{workers}-{dedup}"));
+        fs::create_dir(&dir).unwrap();
+        let base = dir.join("base-0");
+        let out = Command::new(env!("CARGO_BIN_EXE_triplelight"))
+            .env("TL_VALUE_IDS", "source")
+            .env("TL_ADAPTIVE", "stratified")
+            .env("TRIPLELIGHT_DEDUP_TERMS", dedup)
+            .arg("build-disk")
+            .arg(&input)
+            .arg(&base)
+            .args([
+                "--build-external",
+                "--orders=4",
+                &format!("--parallel-load={workers}"),
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let disk = DiskSnapshot::open(&base).unwrap();
+        disk.verify_with_scratch(&root).unwrap();
+        ordered_aggregate(&disk, 2.0, 4);
+        drop(disk);
+        fs::write(dir.join("CURRENT"), "base-0\n").unwrap();
+        let store = open(&dir);
+        ordered_aggregate(&*store.snapshot(), 2.0, 4);
+        store
+            .update(
+                r#"INSERT DATA {
+            <urn:0> a <urn:Key> . <urn:w0> <urn:owner> <urn:0> .
+            <urn:w0> <urn:value> "1" . <urn:g> <urn:include> <urn:0> .
+        }"#,
+            )
+            .unwrap();
+        ordered_aggregate(&*store.snapshot(), 3.0, 5);
+        store
+            .update(r#"INSERT DATA { GRAPH <urn:extra> { <urn:z> <urn:other> 42 } }"#)
+            .unwrap();
+        ordered_aggregate(&*store.snapshot(), 3.0, 5);
+        drop(store);
+        let store = open(&dir);
+        ordered_aggregate(&*store.snapshot(), 3.0, 5);
+        store.compact().unwrap();
+        ordered_aggregate(&*store.snapshot(), 3.0, 5);
+        drop(store);
+        let store = open(&dir);
+        ordered_aggregate(&*store.snapshot(), 3.0, 5);
+        // A second distinct amount at the same witness has no portable
+        // source tie-break. Keep both rows in the ordinary wider fold.
+        store
+            .update(r#"INSERT DATA { <urn:w9> <urn:value> "1" }"#)
+            .unwrap();
+        ordered_aggregate(&*store.snapshot(), 5.0, 6);
+        store.compact().unwrap();
+        ordered_aggregate(&*store.snapshot(), 5.0, 6);
+    }
+    fs::remove_dir_all(root).unwrap();
+}

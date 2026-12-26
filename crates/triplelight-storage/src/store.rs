@@ -178,6 +178,9 @@ impl Dictionary for Overlay {
 }
 
 impl Snapshot for Overlay {
+    fn iri_source_order(&self, ids: &mut [(TermId, u64)]) -> Result<Option<u64>, StorageError> {
+        self.delta.dictionary.source_order(self.base.as_ref(), ids)
+    }
     fn inline_values(&self) -> bool { self.delta.dictionary.has_values() || self.base.inline_values() }
     fn object_tag_mask(&self, p: TermId) -> Option<u16> {
         let Some(base) = self.base.object_tag_mask(p) else {

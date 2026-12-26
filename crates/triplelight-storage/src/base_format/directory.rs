@@ -7,6 +7,7 @@
 //! add the stream [2, 1, value] of all distinct inline terms, in value order.
 //! Both sections use the existing checksummed block codec.
 
+pub(crate) mod source;
 use crate::disk_index::{DiskIndex, write_index_seekable};
 use crate::fixed_sort::FixedSort;
 use crate::model::{TermId, id_tag};
@@ -42,7 +43,11 @@ pub(crate) struct ValueDirectory {
 }
 
 impl ValueDirectory {
-    pub(crate) fn publish(dir: &Path, extra: Option<FixedSort<8>>) -> io::Result<[u8; 32]> {
+    pub(crate) fn publish(
+        dir: &Path,
+        extra: Option<FixedSort<8>>,
+        order: Option<source::Stage>,
+    ) -> io::Result<[u8; 32]> {
         let pos = DiskIndex::<3>::open(dir.join("pos"))?;
         let mut predicates = pos.cursor();
         let mut start = Some(ZERO);
@@ -73,7 +78,12 @@ impl ValueDirectory {
                 .write(true)
                 .open(&path)?,
         );
-        write_index_seekable(&mut writer, masks.chain(membership))?;
+        let origins = order
+            .map(source::Stage::finish)
+            .transpose()?
+            .into_iter()
+            .flatten();
+        write_index_seekable(&mut writer, masks.chain(membership).chain(origins))?;
         writer.flush()?;
         writer.get_ref().sync_all()?;
         Ok(DiskIndex::<3>::open(&path)?.identity())
@@ -135,6 +145,10 @@ impl ValueDirectory {
         self.read_mask(p).unwrap_or(u16::MAX)
     }
 
+    pub(crate) fn source_order(&self, ids: &mut [(TermId, u64)]) -> io::Result<Option<u64>> {
+        source::lookup(&self.index, ids)
+    }
+
     pub(crate) fn verify(&self, pos: &DiskIndex) -> io::Result<()> {
         self.index.validate()?;
         let mut start = Some(ZERO);
@@ -171,7 +185,9 @@ impl ValueDirectory {
         } else {
             0
         };
-        if self.index.cursor().count(&[PREDICATES])? != count || self.index.len() != count + members
+        let origins = source::verify(&self.index)?;
+        if self.index.cursor().count(&[PREDICATES])? != count
+            || self.index.len() != count + members + origins
         {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
