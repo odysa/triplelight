@@ -101,10 +101,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     }
                     AggregateFunction::Min => vals
                         .into_iter()
-                        .min_by(|a, b| expr::order_cmp(Some(a), Some(b))),
+                        .min_by(super::extreme_cmp),
                     AggregateFunction::Max => vals
                         .into_iter()
-                        .max_by(|a, b| expr::order_cmp(Some(a), Some(b))),
+                        .max_by(super::extreme_cmp),
                     AggregateFunction::Sample => vals.into_iter().next(),
                     AggregateFunction::GroupConcat { separator } => {
                         let sep = separator.as_deref().unwrap_or(" ");

@@ -35,7 +35,6 @@
 use crate::model::{DatasetChange, GraphScope, GraphTarget, Perm, TermId, TripleBatch};
 use crate::storage::{Dictionary, MemorySnapshot, Snapshot, StorageError};
 use triplelight_rdf::{Term, TermRef, Triple};
-use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -88,8 +87,8 @@ mod fault {
     pub fn hit(_point: &str) -> std::io::Result<()> { Ok(()) }
 }
 
-/// IDs for terms first seen in the delta.
-const DELTA_TAG: u64 = crate::model::id_tag::DELTA;
+mod dictionary;
+use dictionary::{Additions, DictRef};
 
 fn slot(p: Perm) -> usize { Perm::ALL.iter().position(|&q| q == p).unwrap() }
 fn key(perm: Perm, spo: [TermId; 3]) -> [TermId; 3] { let o = perm.order(); [spo[o[0]], spo[o[1]], spo[o[2]]] }
@@ -109,8 +108,7 @@ fn range<'a>(rows: &'a [[TermId; 3]], prefix: &[TermId]) -> &'a [[TermId; 3]] {
 pub struct Delta {
     adds: [Vec<[TermId; 3]>; 6],
     dels: [Vec<[TermId; 3]>; 6],
-    terms: HashMap<Term, TermId>,
-    rev: Vec<Term>,
+    dictionary: Additions,
     /// Some term first seen in this delta is an RDF 1.2 term (`Snapshot::has_rdf12_terms`).
     #[cfg(feature = "rdf-12")]
     rdf12: bool,
@@ -163,54 +161,7 @@ impl Overlay {
     fn base_for_prefix(&self, perm: Perm, prefix: &[TermId]) -> Option<&dyn Snapshot> {
         self.delta.untouched(perm, prefix).then_some(&*self.base)
     }
-    fn dict(&self) -> DictRef<'_> { DictRef { base: &*self.base, delta: &self.delta } }
-}
-
-/// The dictionary of a base plus a delta: base terms first, then terms first seen in the delta. Shared by the
-/// default graph (`Overlay`) and every named graph view.
-#[derive(Clone, Copy)]
-pub(crate) struct DictRef<'a> { base: &'a dyn Snapshot, delta: &'a Delta }
-
-impl DictRef<'_> {
-    fn delta_term(&self, id: TermId) -> Result<&Term, StorageError> {
-        self.delta.rev.get((id.0 & !(0xf << 60)) as usize).ok_or_else(|| StorageError::other("unknown delta term ID"))
-    }
-}
-
-impl Dictionary for DictRef<'_> {
-    /// A base ID is answered by the base (one block read on a disk base with the `triple_terms` table); a delta
-    /// triple term's parts were interned with it, so the default lookup finds them.
-    #[cfg(feature = "rdf-12")]
-    fn triple_term_parts(&self, id: TermId) -> Result<Option<[TermId; 3]>, StorageError> {
-        if id.0 >> 60 != DELTA_TAG { return self.base.triple_term_parts(id) }
-        let Term::Triple(t) = self.delta_term(id)? else { return Ok(None) };
-        let t = (**t).clone();
-        let part = |term: Term| self.lookup(&term)?.ok_or_else(|| StorageError::other("triple-term part missing from the dictionary"));
-        Ok(Some([part(t.subject.into())?, part(t.predicate.into())?, part(t.object)?]))
-    }
-    fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> {
-        Ok(self.base.lookup(term)?.or_else(|| self.delta.terms.get(term).copied()))
-    }
-    fn iri_ids_in_text_order(&self) -> bool { self.base.iri_ids_in_text_order() }
-    /// The base's literal IDs keep their order; terms first seen in the delta have the delta tag and are outside
-    /// every range this returns (callers cover them separately).
-    fn literal_text_bound(&self, text: &str, strict: bool) -> Result<Option<TermId>, StorageError> {
-        self.base.literal_text_bound(text, strict)
-    }
-    fn resolve(&self, id: TermId) -> Result<Term, StorageError> {
-        if id.0 >> 60 == DELTA_TAG { Ok(self.delta_term(id)?.clone()) } else { self.base.resolve(id) }
-    }
-    fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> {
-        if id.0 >> 60 == DELTA_TAG { f(self.delta_term(id)?.as_ref()); Ok(()) } else { self.base.with_term(id, f) }
-    }
-    fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), StorageError> {
-        // Delta terms are in memory; pass base IDs to the base in one batch, keeping input positions.
-        let (mut base_ids, mut base_pos) = (Vec::new(), Vec::new());
-        for (i, &id) in ids.iter().enumerate() {
-            if id.0 >> 60 == DELTA_TAG { f(i, self.delta_term(id)?.as_ref()) } else { base_ids.push(id); base_pos.push(i) }
-        }
-        self.base.with_terms(&base_ids, &mut |j, t| f(base_pos[j], t))
-    }
+    fn dict(&self) -> DictRef<'_> { self.delta.dictionary.over(&*self.base) }
 }
 
 impl Dictionary for Overlay {
@@ -227,6 +178,28 @@ impl Dictionary for Overlay {
 }
 
 impl Snapshot for Overlay {
+    fn indexed_object_count(&self, predicate: TermId, subject: TermId) -> Result<Option<u64>, StorageError> {
+        let i = slot(Perm::Pso);
+        indexed_object_count(&*self.base, &self.delta.adds[i], &self.delta.dels[i], predicate, subject)
+    }
+    fn iri_source_order(&self, ids: &mut [(TermId, u64)]) -> Result<Option<u64>, StorageError> {
+        self.delta.dictionary.source_order(self.base.as_ref(), ids)
+    }
+    fn inline_values(&self) -> bool { self.delta.dictionary.has_values() || self.base.inline_values() }
+    fn literal_fold_position(&self, id: TermId) -> Option<(TermId, usize)> {
+        // New inline objects sit at DELTA positions after the base's
+        // literal positions. Reusing a base term keeps its original rank.
+        self.delta.dictionary.inline_position(id).or_else(|| self.base.literal_fold_position(id))
+    }
+    fn object_tag_mask(&self, p: TermId) -> Option<u16> {
+        let Some(base) = self.base.object_tag_mask(p) else {
+            return self.delta.dictionary.has_values().then_some(u16::MAX);
+        };
+        // Tombstones can only make the census conservative. Inserted rows
+        // may carry base IDs as well as new delta and inline IDs.
+        let rows = range(&self.delta.adds[slot(Perm::Pos)], &[p]);
+        Some(base | crate::base_format::values::mask(rows, |row| row[1]))
+    }
     #[cfg(feature = "rdf-12")]
     fn has_rdf12_terms(&self) -> bool { self.delta.rdf12 || self.base.has_rdf12_terms() }
     fn functional_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
@@ -321,8 +294,14 @@ fn merged_scan<'a>(base: &'a dyn Snapshot, adds: &'a [[TermId; 3]], dels: &'a [[
 }
 fn merged_count(base: &dyn Snapshot, adds: &[[TermId; 3]], dels: &[[TermId; 3]], perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
     let n = base.count(perm, prefix)?;
-    if adds.is_empty() && dels.is_empty() { return Ok(n) }
-    Ok(n - range(dels, prefix).len() as u64 + range(adds, prefix).len() as u64)
+    Ok(patched_count(n, adds, dels, prefix))
+}
+fn indexed_object_count(base: &dyn Snapshot, adds: &[[TermId; 3]], dels: &[[TermId; 3]], p: TermId, s: TermId) -> Result<Option<u64>, StorageError> {
+    Ok(base.indexed_object_count(p, s)?.map(|n| patched_count(n, adds, dels, &[p, s])))
+}
+fn patched_count(n: u64, adds: &[[TermId; 3]], dels: &[[TermId; 3]], prefix: &[TermId]) -> u64 {
+    if adds.is_empty() && dels.is_empty() { return n }
+    n - range(dels, prefix).len() as u64 + range(adds, prefix).len() as u64
 }
 fn merged_seek(base: &dyn Snapshot, adds: &[[TermId; 3]], dels: &[[TermId; 3]], perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
     let k = prefix.len();

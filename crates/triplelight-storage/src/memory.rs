@@ -128,7 +128,7 @@ fn tag_of(kind: u8) -> u64 {
     }
 }
 fn is_inline(id: TermId) -> bool {
-    id.0 >> 60 == 15
+    id.0 >> 60 == 15 || triplelight_core::value_id::valid(id)
 }
 fn direct_index(id: TermId) -> usize {
     (id.0 & 0x0fff_ffff_ffff_ffff) as usize
@@ -146,6 +146,7 @@ struct ArenaEntry {
 /// The index stores only `(hash, id)`: terms are compared against the arena, never held a second time.
 #[derive(Default)]
 struct TermArena {
+    values: bool,
     text: String,
     direct: Vec<ArenaEntry>,
     inline: HashMap<TermId, ArenaEntry, FastBuildHasher>,
@@ -162,6 +163,10 @@ struct TermArena {
     rdf12: bool,
 }
 impl TermArena {
+    fn encoded(&self, term: triplelight_rdf::TermRef<'_>) -> Option<TermId> {
+        inline_ref(term).or_else(|| if self.values { triplelight_core::value_id::try_encode_canonical(term) } else { None })
+    }
+
     /// The arena slot the next non-inline term takes: non-inline IDs are dense.
     fn next_direct_index(&self) -> usize { self.direct.len() }
     fn hash(&self, (kind, value, aux): (u8, &str, &str)) -> u64 {
@@ -196,7 +201,7 @@ impl TermArena {
         if let triplelight_rdf::TermRef::Triple(t) = term {
             return self.triple_ids.get(t).copied();
         }
-        if let Some(id) = inline_ref(term) {
+        if let Some(id) = self.encoded(term) {
             return self.inline.contains_key(&id).then_some(id);
         }
         let key = parts(term);
@@ -289,16 +294,18 @@ impl TermArena {
             _ => return None,
         })
     }
-    /// All stored terms in ascending ID order.
-    fn sorted_entries(&self) -> Vec<(TermId, triplelight_rdf::TermRef<'_>)> {
-        let mut out: Vec<_> = self
-            .direct
+    fn entries(&self) -> impl Iterator<Item = (TermId, &ArenaEntry)> {
+        self.direct
             .iter()
             .enumerate()
             .filter(|(_, e)| e.kind != 0)
-            .map(|(i, e)| TermId((tag_of(e.kind) << 60) | i as u64))
-            .chain(self.inline.keys().copied())
-            .map(|id| (id, self.get(id).expect("stored ID resolves")))
+            .map(|(i, e)| (TermId((tag_of(e.kind) << 60) | i as u64), e))
+            .chain(self.inline.iter().map(|(&id, e)| (id, e)))
+    }
+    /// All stored terms in ascending ID order.
+    fn sorted_entries(&self) -> Vec<(TermId, triplelight_rdf::TermRef<'_>)> {
+        let mut out: Vec<_> = self.entries()
+            .map(|(id, _)| (id, self.get(id).expect("stored ID resolves")))
             .collect();
         out.sort_unstable_by_key(|(id, _)| *id);
         out
@@ -432,7 +439,8 @@ impl MemorySnapshot {
         }
     }
     fn try_build_triples<E>(triples: impl IntoIterator<Item = Result<Triple, E>>, parallel_sort: bool) -> Result<Self, E> {
-        let mut store = Self { arena: TermArena::default(), indexes: Default::default() };
+        let arena = TermArena { values: crate::base_format::values::enabled(), ..Default::default() };
+        let mut store = Self { arena, indexes: Default::default() };
         // Only the subject-predicate-object rows grow during the load; the other five orders are derived once the
         // deduplicated triple count is known, so no permutation carries growth slack or duplicates.
         let iter = triples.into_iter();
@@ -499,10 +507,22 @@ impl MemorySnapshot {
     /// Writes a portable snapshot stream, including dictionary IDs and all six indexes.
     /// The caller owns atomic file replacement and durability (flush/fsync).
     pub fn write_snapshot(&self, mut out: impl std::io::Write) -> std::io::Result<()> {
-        out.write_all(b"RDFSNP01")?;
+        out.write_all(if self.arena.values { b"RDFSNP02" } else { b"RDFSNP01" })?;
         out.write_all(&(self.arena.len as u64).to_le_bytes())?;
-        for (id, term) in self.terms() {
-            let text = term.to_string();
+        // RDFSNP02 reconstructs literal ranks by appending each declaration
+        // to the arena. Preserve that order, placing zero-byte entries before
+        // any term starting at the same offset. RDFSNP01 stays in ID order.
+        let mut declarations: Vec<_> = self.arena.entries().map(|(id, entry)| {
+            let rank = if self.arena.values {
+                (entry.start, entry.len != 0 || entry.aux_len != 0)
+            } else {
+                (0, false)
+            };
+            (rank, id)
+        }).collect();
+        declarations.sort_unstable();
+        for (_, id) in declarations {
+            let text = self.arena.get(id).expect("stored ID resolves").to_string();
             out.write_all(&id.0.to_le_bytes())?;
             out.write_all(&(text.len() as u64).to_le_bytes())?;
             out.write_all(text.as_bytes())?;
@@ -530,10 +550,13 @@ impl MemorySnapshot {
         }
         let mut magic = [0; 8];
         input.read_exact(&mut magic)?;
-        if &magic != b"RDFSNP01" {
-            return Err(bad());
-        }
-        let mut snapshot = Self { arena: TermArena::default(), indexes: Default::default() };
+        let values = match &magic {
+            b"RDFSNP01" => false,
+            b"RDFSNP02" => true,
+            _ => return Err(bad()),
+        };
+        let arena = TermArena { values, ..Default::default() };
+        let mut snapshot = Self { arena, indexes: Default::default() };
         let mut full: [Vec<[TermId; 3]>; 6] = Default::default();
         let n = num(&mut input)?;
         // An explicit safety cap limits allocation when reading corrupt/untrusted files.
@@ -558,7 +581,7 @@ impl MemorySnapshot {
                 #[cfg(feature = "rdf-12")]
                 Term::Triple(_) => tag == 4,
                 Term::Literal(_) => {
-                    if let Some(expected) = inline_ref(term.as_ref()) {
+                    if let Some(expected) = snapshot.arena.encoded(term.as_ref()) {
                         expected == id
                     } else {
                         tag == 3
@@ -636,7 +659,7 @@ impl MemorySnapshot {
             self.arena.push_triple(index, id, t);
             return id;
         }
-        if let Some(id) = inline_ref(term) {
+        if let Some(id) = self.arena.encoded(term) {
             self.arena.insert(id, term); // no-op if already stored
             return id;
         }
@@ -684,6 +707,25 @@ impl Dictionary for MemorySnapshot {
 }
 
 impl Snapshot for MemorySnapshot {
+    fn indexed_object_count(&self, predicate: TermId, subject: TermId) -> Result<Option<u64>, StorageError> {
+        self.count(Perm::Pso, &[predicate, subject]).map(Some)
+    }
+    fn inline_values(&self) -> bool { self.arena.values }
+    fn literal_fold_position(&self, id: TermId) -> Option<(TermId, usize)> {
+        use crate::model::id_tag;
+        // The arena appends the spelling once, at first intern. All literals
+        // formerly assigned direct IDs occupy at least one byte. Short strings
+        // already had a separate inline tag and stay after the direct terms.
+        if id_tag::of(id) != id_tag::LITERAL && !triplelight_core::value_id::valid(id) {
+            return None;
+        }
+        Some((TermId(id_tag::LITERAL << 60), self.arena.entry(id)?.start as usize))
+    }
+    fn object_tag_mask(&self, predicate: TermId) -> Option<u16> {
+        if !self.arena.values { return None; }
+        let rows = self.index(Perm::Pos).tail(&[predicate]);
+        Some(crate::base_format::values::mask(rows, |row| row[0]))
+    }
     #[cfg(feature = "rdf-12")]
     fn has_rdf12_terms(&self) -> bool {
         self.arena.rdf12

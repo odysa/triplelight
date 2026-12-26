@@ -3,6 +3,9 @@ mod comparison;
 use comparison::{equal, relation};
 mod extend;
 mod filter;
+pub(crate) use filter::Coverage;
+mod inline;
+pub(crate) use inline::{inline_number, inline_order, stored_number};
 mod lexical;
 pub(crate) mod order;
 mod sort;
@@ -674,6 +677,7 @@ impl NumFilter {
     fn compile(e: &Expression, vars: &std::collections::HashMap<String, usize>) -> Option<NumFilter> {
         let cmp = |a: &Expression, b: &Expression, o: Ordering, eq: bool| Some(NumFilter::Cmp(o, eq, NumExpr::compile(a, vars)?, NumExpr::compile(b, vars)?));
         match e {
+            Expression::Equal(a, b) => cmp(a, b, Ordering::Equal, false),
             Expression::Less(a, b) => cmp(a, b, Ordering::Less, false),
             Expression::LessOrEqual(a, b) => cmp(a, b, Ordering::Less, true),
             Expression::Greater(a, b) => cmp(a, b, Ordering::Greater, false),

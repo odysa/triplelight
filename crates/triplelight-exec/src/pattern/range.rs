@@ -1,10 +1,11 @@
-//! Range-filter pushdown (`Options::range_pushdown`): a BGP pattern `?s <p> ?d` whose object is constrained by FILTER
-//! conjuncts `?d >= c`, `?d > c`, `?d <= c`, `?d < c` (or mirrored) with canonical `xsd:date` or
-//! integer/decimal constants scans only the
-//! objects of `<p>` whose IDs can satisfy them, instead of every object. The conjuncts stay pushed filters of the
-//! BGP (`apply_filters`), so the ID interval only has to be a superset of the matching terms, never exact.
+//! Range-filter pushdown for BGP objects. Stores with a tag mask can seek
+//! straight into ordered value IDs (see `inline`). A range scan proves
+//! its same-tag comparisons. Every other conjunct still runs.
 //!
-//! # Why an ID interval is a superset
+//! # Legacy dictionary proof
+//!
+//! Without tag metadata the original date and integer/decimal proofs
+//! below still apply. The executor retains every residual filter.
 //!
 //! 1. Within a kind, a unified disk dictionary numbers terms in the order of their N-Triples text
 //!    (`Term::to_string()`, the text `find_term` and `check_text_order` compare). `Dictionary::literal_text_bound`
@@ -32,7 +33,7 @@
 //!    pattern can produce.
 //! 5. IDs that are not base dictionary literals are not in text order: overlay delta terms (`id_tag::DELTA`),
 //!    scratch and inline IDs. All of them sit above every literal and triple-term tag, so the pattern also scans every
-//!    object at or above `id_tag::DELTA` unrestricted; the residual filter decides those. Triples inserted with an
+//!    object at or above `id_tag::INLINE_BOOL` unrestricted; the residual filter decides those. Triples inserted with an
 //!    already stored literal object carry a base ID and are found by the merged overlay scan inside the interval.
 //!
 //! Numeric values have a separate proof. On first use per predicate and snapshot, at most `CHECK_LIMIT` distinct
@@ -44,7 +45,7 @@
 //! The ordinary triple-index path requires `Options::numeric_range_pushdown` for numeric bounds; it is off by
 //! default. Explicitly selected wide tables may still use numeric intervals when `range_pushdown` is on.
 //!
-//! A range is pushed only if it holds at most `MAX_FRACTION` of the predicate's triples (exact per-object counts
+//! A legacy range is pushed only if it holds at most `MAX_FRACTION` of the predicate's triples (exact per-object counts
 //! against `count(POS, [p])`); a denser one leaves the BGP's plan exactly as without the pushdown. Each decision is
 //! logged on the server's `phase_trace` line (`range_pushdown=on:0.031,...`) under `TRIPLELIGHT_TRACE_PHASES`.
 //! A wide-table scan instead applies the same canonical-literal bounds before row expansion, even for dense
@@ -54,8 +55,13 @@
 //! applied only to BGPs whose solution order cannot reach the answers (`reorderable_bgps`, computed once per query):
 //! not under SUM, AVG, MIN, MAX, SAMPLE, GROUP_CONCAT or a custom aggregate, nor under a LIMIT/OFFSET unless the
 //! ORDER BY it slices is provably tie-free (`tie_free`).
+mod inline;
+#[cfg(test)]
+mod value_tests;
+mod access;
+pub(crate) use access::ObjRange;
 use super::Slot;
-use crate::{expr, storage_failure, Ctx, UNBOUND};
+use crate::{expr, storage_failure, Options, UNBOUND};
 use crate::model::{id_tag, Perm, TermId};
 use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern};
 use crate::storage::Snapshot;
@@ -73,21 +79,14 @@ const END_LITERAL: TermId = TermId((id_tag::LITERAL + 1) << 60);
 /// The largest share of a predicate's triples a pushed range may hold (the selectivity gate in `object_range`).
 const MAX_FRACTION: f64 = 0.15;
 /// IDs from here up (delta, scratch, inline) are not in base dictionary order.
-const FIRST_UNORDERED: TermId = TermId(id_tag::DELTA << 60);
+pub(crate) const FIRST_UNORDERED: TermId = TermId(id_tag::INLINE_BOOL << 60);
 const NUMERIC_MARKER: &str = "ordered integer/decimal objects";
-
-/// The objects a ranged pattern scans (ascending: the literal ID interval, then every unordered ID) and the number of
-/// its triples with those objects.
-pub(crate) struct ObjRange {
-    pub objects: Vec<TermId>,
-    pub rows: u64,
-}
 
 /// Ranged patterns of one BGP, by (predicate, object variable column).
 pub(crate) type Ranges = HashMap<(TermId, usize), ObjRange>;
 
-/// The datatypes whose canonical forms are fixed-width and sort like their values, with that form's test. Adding
-/// xsd:dateTime needs a fixed-width form (no fractional seconds, one timezone convention) and this table entry.
+/// The legacy lexical-order proof only covers fixed-width dates. Inline
+/// calendar values use their own ordering, which admits fractional seconds.
 fn canonical(datatype: &str, value: &str) -> bool {
     datatype == xsd::DATE.as_str() && canonical_date(value)
 }
@@ -109,13 +108,13 @@ fn ordered_constant(l: &Literal, allow_numeric: bool) -> Option<&'static str> {
 /// query's answers, so a range pushdown, which changes join order and row order, may apply to them. `free` says
 /// whether the solutions of `p` itself may be reordered (true at the top: SPARQL leaves solution order unspecified).
 ///
-/// Order matters below a LIMIT/OFFSET without ORDER BY (which rows are selected) and below a GROUP with any aggregate
-/// but COUNT: SUM and AVG fold left to right (integer overflow is an error, floats round by order), MIN and MAX keep
-/// the first or last of numerically equal terms of different types, SAMPLE and GROUP_CONCAT take input order, and
+/// Protect LIMIT/OFFSET without ORDER BY and conservatively allow only COUNT below GROUP.
+/// SUM and AVG fold left to right (integer overflow is an error, floats round by order).
+/// MIN and MAX refine numeric ties, but SAMPLE and GROUP_CONCAT take input order, and
 /// a custom aggregate is unknown. A Group's own output order follows its input, so its input is free only if the
 /// group's output is. Everything else passes `free` down; EXISTS patterns and anything this walk does not reach
 /// (rewritten patterns) are never marked, so they keep the unranged plan.
-pub(crate) fn reorderable_bgps(p: &GraphPattern, free: bool, nodes: &dyn Fn(&NamedNode) -> bool, out: &mut HashSet<usize>) {
+fn reorderable_bgps(p: &GraphPattern, free: bool, nodes: &dyn Fn(&NamedNode) -> bool, out: &mut HashSet<usize>) {
     match p {
         GraphPattern::Bgp { patterns } => { if free && !patterns.is_empty() { out.insert(patterns.as_ptr() as usize); } }
         GraphPattern::Path { .. } | GraphPattern::Values { .. } => {}
@@ -149,7 +148,7 @@ pub(crate) fn slice_input(mut p: &GraphPattern) -> &GraphPattern {
 /// no object may be at or above the next tag (blank nodes, literals, triple terms, and delta, scratch and inline IDs
 /// all are, so any of those refuses; tag 0 is never a stored ID but refuses too). Two seeks, memoized per snapshot
 /// in its `object_memo`. An absent predicate binds nothing, so it qualifies.
-pub(crate) fn iri_objects<S: Snapshot + ?Sized>(snap: &S, p: &NamedNode) -> bool {
+fn iri_objects<S: Snapshot + ?Sized>(snap: &S, p: &NamedNode) -> bool {
     let Ok(found) = snap.lookup(&p.clone().into()) else { return false };
     let Some(pid) = found else { return true };
     let key = (pid, "iri-only objects");
@@ -252,10 +251,36 @@ struct Bound {
     numeric: Option<Decimal>,
 }
 
-impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+/// The graph, options and canonicality cache belong to one query. The
+/// predicate census and every proof in this planner refer to this snapshot
+/// alone. A graph switch invalidates access, as does order sensitivity.
+pub(crate) struct Planner<'a, S: Snapshot + ?Sized> {
+    snap: &'a S,
+    enabled: bool,
+    numeric: bool,
+    reorderable: HashSet<usize>,
+    checks: std::cell::RefCell<HashMap<(TermId, &'static str), Option<Arc<[TermId]>>>>,
+}
+
+impl<'a, S: Snapshot + ?Sized> Planner<'a, S> {
+    pub(crate) fn new(snap: &'a S, pattern: &GraphPattern, opts: &Options<'_>, default: bool) -> Self {
+        let enabled = opts.range_pushdown && default;
+        let mut reorderable = HashSet::new();
+        if enabled {
+            reorderable_bgps(pattern, true, &|p| iri_objects(snap, p), &mut reorderable);
+        }
+        Self { snap, enabled, numeric: opts.numeric_range_pushdown, reorderable, checks: Default::default() }
+    }
+
+    pub(crate) fn allows(&self, patterns: &[crate::sparql::TriplePattern]) -> bool {
+        self.reorderable.contains(&(patterns.as_ptr() as usize))
+    }
+
+    pub(crate) fn enabled(&self) -> bool { self.enabled }
+
     /// `(column, bound)` if `e` is a comparison of a variable with an order-preserving constant. Negations,
     /// disjunctions and anything else are not bounds (they stay ordinary filters).
-    fn range_bound(&self, e: &Expression, allow_numeric: bool) -> Option<(usize, Bound)> {
+    fn range_constant<'e>(&self, vars: &HashMap<String, usize>, e: &'e Expression) -> Option<(usize, Side, &'e Literal)> {
         let (side, v, l) = match e {
             Expression::Greater(a, b) | Expression::GreaterOrEqual(a, b) | Expression::Less(a, b) | Expression::LessOrEqual(a, b) => {
                 let (var_left, v, l) = match (a.as_ref(), b.as_ref()) {
@@ -275,31 +300,39 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
             _ => return None,
         };
+        Some((*vars.get(v.as_str())?, side, l))
+    }
+
+    fn range_bound(&self, vars: &HashMap<String, usize>, e: &Expression, allow_numeric: bool) -> Option<(usize, Bound)> {
+        let (col, side, l) = self.range_constant(vars, e)?;
         let datatype = ordered_constant(l, allow_numeric)?;
-        let col = *self.vars.get(v.as_str())?;
         let numeric = (datatype == NUMERIC_MARKER).then(|| expr::range_decimal(l.as_ref())).flatten();
         Some((col, Bound { side, datatype, text: triplelight_rdf::Term::from(l.clone()).to_string(), numeric }))
     }
 
     /// The ranged patterns of a BGP: `?s <p> ?d` where some pushed conjuncts bound `?d`, and the
-    /// stored literal objects pass the date or numeric ID-order proof. Empty when the switch
+    /// predicate has a tag mask or passes the legacy dictionary proof. Empty when the switch
     /// is off, inside GRAPH / FROM (the active graph is not `snap`), or nothing applies.
     /// Patterns whose subject or object `first` (the first input row) binds are skipped: they are read through the
     /// bound value, and computing their range would only cost (e.g. once per row of an EXISTS).
-    pub(crate) fn object_ranges(&self, patterns: &[crate::sparql::TriplePattern], pats: &[[Slot; 3]], filters: &[(&Expression, Vec<usize>)], first: &[TermId]) -> Ranges {
+    pub(crate) fn object_ranges(&self, vars: &HashMap<String, usize>, active: bool, patterns: &[crate::sparql::TriplePattern], pats: &[[Slot; 3]], filters: &[(&Expression, Vec<usize>)], first: &[TermId]) -> Ranges {
         let mut out = Ranges::new();
-        if !self.range_pushdown || filters.is_empty() || self.data.get().is_some() { return out }
+        if !self.enabled || filters.is_empty() || !active { return out }
         // Only BGPs whose solution order cannot reach the answers (`reorderable_bgps`).
-        if !self.range_reorderable.contains(&(patterns.as_ptr() as usize)) { return out }
+        if !self.allows(patterns) { return out }
         let mut bounds: HashMap<usize, Vec<Bound>> = HashMap::new();
         for (e, _) in filters {
-            if let Some((col, b)) = self.range_bound(e, self.numeric_range_pushdown) { bounds.entry(col).or_default().push(b) }
+            if let Some((col, b)) = self.range_bound(vars, e, self.numeric) { bounds.entry(col).or_default().push(b) }
         }
-        if bounds.is_empty() { return out }
         for pat in pats {
             // A constant subject is read through SPO as usual (one subject's objects need no range).
             let [Slot::Var(s), Slot::Const(Some(p)), Slot::Var(o)] = *pat else { continue };
             if s == o || first[s] != UNBOUND || first[o] != UNBOUND || out.contains_key(&(p, o)) { continue }
+            if let Some(range) = self.inline_range(vars, p, o, filters, self.numeric) {
+                let upper = if range.is_empty() { 0 } else { self.snap.count(Perm::Pos, &[p]).unwrap_or_else(|e| storage_failure(e)) };
+                out.insert((p, o), ObjRange::inline(range, upper));
+                continue;
+            }
             let Some(bs) = bounds.get(&o) else { continue };
             if let Some(r) = self.object_range(p, bs) { out.insert((p, o), r); }
         }
@@ -309,7 +342,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Conservative ID intervals for a wide-table star, in its column order. Unlike the index path, a dense
     /// interval is useful here: the scan already visits each subject and can reject values before row expansion.
     /// A single interval cannot also include unordered overlay IDs, so any such object leaves that column unbounded.
-    pub(crate) fn table_intervals(&self, columns: &[(TermId, Slot)], filters: &[(&Expression, Vec<usize>)]) -> Vec<Option<(TermId, TermId)>> {
+    pub(crate) fn table_intervals(&self, vars: &HashMap<String, usize>, active: bool, columns: &[(TermId, Slot)], filters: &[(&Expression, Vec<usize>)]) -> Vec<Option<(TermId, TermId)>> {
         let mut out = vec![None; columns.len()];
         // A fixed object is always an exact single-ID interval. Unlike a
         // FILTER range, it does not depend on dictionary text ordering.
@@ -318,13 +351,17 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 out[i] = id.0.checked_add(1).map(|next| (id, TermId(next)));
             }
         }
-        if !self.range_pushdown || filters.is_empty() || self.data.get().is_some() { return out }
+        if !self.enabled || filters.is_empty() || !active { return out }
         let mut bounds: HashMap<usize, Vec<Bound>> = HashMap::new();
         for (e, _) in filters {
-            if let Some((col, b)) = self.range_bound(e, true) { bounds.entry(col).or_default().push(b) }
+            if let Some((col, b)) = self.range_bound(vars, e, true) { bounds.entry(col).or_default().push(b) }
         }
         for (i, &(p, object)) in columns.iter().enumerate() {
             let Slot::Var(slot) = object else { continue };
+            if let Some(range) = self.inline_range(vars, p, slot, filters, true) {
+                out[i] = range.single_span();
+                continue;
+            }
             let Some(bs) = bounds.get(&slot) else { continue };
             let Some((lo, hi, _)) = self.literal_interval(p, bs) else { continue };
             // Delta, scratch and inline terms do not follow the base literal text order. The table scanner has
@@ -365,7 +402,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let mut objects = Vec::with_capacity(lit_slice.len() + unordered.len());
             objects.extend_from_slice(lit_slice);
             objects.extend_from_slice(&unordered);
-            ObjRange { objects, rows }
+            ObjRange::objects(objects, rows)
         })
     }
 
@@ -446,12 +483,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// `object_memo` (immutable views only), else per query.
     fn ordered_literal_objects(&self, p: TermId, datatype: &'static str) -> Option<Arc<[TermId]>> {
         let key = (p, datatype);
-        if let Some(r) = self.range_checks.borrow().get(&key) { return r.clone() }
+        if let Some(r) = self.checks.borrow().get(&key) { return r.clone() }
         let memo = self.snap.object_memo();
         let cached = memo.and_then(|m| { let memo = m.0.lock().ok()?; memo.get(&key).cloned() });
         let r = match cached { Some(r) => r, None => self.check_literal_objects(p, datatype) };
         if let Some(m) = memo && let Ok(mut m) = m.0.lock() { m.insert(key, r.clone()); }
-        self.range_checks.borrow_mut().insert(key, r.clone());
+        self.checks.borrow_mut().insert(key, r.clone());
         r
     }
 

@@ -19,7 +19,6 @@ pub use memory::MemorySnapshot;
 #[cfg(unix)]
 pub mod disk_index;
 
-#[cfg(unix)]
 mod base_format;
 
 #[cfg(unix)]

@@ -85,7 +85,7 @@ pub(super) fn in_memory_fits(path: &Path) -> io::Result<bool> {
     let budget = (budget_mb() as u128) * 1_048_576;
     // The in-memory path writes all six orders (RDFSNAP3), so any smaller order set takes the external builder.
     let six = kept_orders_setting() == super::base_format::ALL_ORDERS;
-    Ok(six && !FORCE_EXTERNAL.load(Ordering::Relaxed) && (bytes as u128) * 3 <= budget)
+    Ok(six && !crate::base_format::values::enabled() && !FORCE_EXTERNAL.load(Ordering::Relaxed) && (bytes as u128) * 3 <= budget)
 }
 mod coded;
 pub use coded::from_dictionary;
@@ -110,6 +110,7 @@ fn bad(s: &'static str) -> io::Error {
 }
 
 pub(super) struct Builder {
+    values: bool,
     terms: ExternalSort,
     triples: u64,
     /// Named-graph rows (task #36), added after every triple: quads (s, p, o, g), then the name of every graph in
@@ -133,6 +134,7 @@ struct ParsedShard { terms: ExternalSort, triples: u64, rows: Option<DedupShard>
 /// How to recover triples after the global dictionary merge.
 enum Rows<'a> {
     Occurrences,
+    Rebuild(&'a dyn Snapshot),
     Shards(Vec<DedupShard>),
     Dictionary(coded::Input<'a>),
 }
@@ -140,9 +142,10 @@ enum Rows<'a> {
 impl Builder {
     fn new(dir: &Path) -> io::Result<Self> { Self::with_budget(dir, MEMORY) }
     /// A builder that writes only `orders` (bits of `Perm::ALL` positions) instead of the process setting.
-    fn keeping(dir: &Path, orders: u8) -> io::Result<Self> {
+    fn keeping(dir: &Path, orders: u8, source: &dyn Snapshot) -> io::Result<Self> {
         let mut b = Self::new(dir)?;
         b.orders = orders;
+        b.values |= source.inline_values();
         Ok(b)
     }
     /// An error once this shard holds as many triples as a row ID's low 56 bits can number.
@@ -193,6 +196,7 @@ impl Builder {
             quads: 0,
             graph_names: 0,
             orders: kept_orders_setting(),
+            values: crate::base_format::values::enabled(),
             scratch: Vec::new(),
         }
     }
@@ -259,8 +263,8 @@ impl Builder {
         }
         Ok(())
     }
-    fn finish(self, dir: &Path) -> io::Result<()> {
-        self.finish_rows(dir, budget_mb().saturating_mul(1_048_576), Rows::Occurrences, 1)
+    fn finish(self, dir: &Path, rows: Rows<'_>) -> io::Result<()> {
+        self.finish_rows(dir, budget_mb().saturating_mul(1_048_576), rows, 1)
     }
 
     fn finish_rows(mut self, dir: &Path, budget: usize, source: Rows<'_>, workers: usize) -> io::Result<()> {
@@ -270,7 +274,7 @@ impl Builder {
         let mut stream = self.terms.finish_stream()?;
         let mapping_budget = MEMORY.min(budget);
         let mut direct = match &source {
-            Rows::Occurrences => None,
+            Rows::Occurrences | Rows::Rebuild(_) => None,
             Rows::Shards(shards) => DirectMap::new(shards, mapping_budget),
             Rows::Dictionary(input) => Some(input.translation(budget)?),
         };
@@ -294,6 +298,22 @@ impl Builder {
         let mut previous = Vec::new();
         let mut current = TermId(0);
         let mut unique = 0u64;
+        // Only a named or RDF 1.2 dataset can contain inline literals outside
+        // default-graph OSP. Spill its membership stream under a fixed budget.
+        let mut extra = (self.values && (self.graph_names != 0 || cfg!(feature = "rdf-12")))
+            .then(|| FixedSort::<8>::new(&scratch, mapping_budget.min(4 << 20))).transpose()?;
+        // Only the raw N-Triples parser sees the import order. In particular,
+        // a compaction's SPO scan must never masquerade as the original input.
+        let inherited = match source {
+            Rows::Rebuild(base) if base.iri_source_order(&mut [])?.is_some() => Some(base),
+            _ => None,
+        };
+        let file_order = matches!(source, Rows::Occurrences | Rows::Shards(_));
+        let mut origins = (inherited.is_some() || file_order && self.values
+            && std::env::var_os("TL_VALUE_IDS").is_some_and(|v| v == "source"))
+            .then(|| crate::base_format::directory::source::Stage::new(&scratch, matches!(source, Rows::Shards(_))))
+            .transpose()?;
+        let mut ranks = permutation::ValueRanks::new(mapping_budget);
         let mut runs = super::lazy_dictionary::StagedRuns::new();
         let mut r = Vec::new();
         while stream.next_record_into(&mut r)? {
@@ -308,9 +328,21 @@ impl Builder {
                 if unique >= (1u64 << 60) {
                     return Err(bad("too many RDF terms"));
                 }
-                current = TermId((kind << 60) | unique);
-                unique += 1;
-                runs.write(&mut dict, current, text)?;
+                if self.values && kind == crate::model::id_tag::LITERAL
+                    && let Some(id) = crate::term_block_codec::canonical_value(text)
+                {
+                    current = id;
+                    ranks.push(id);
+                    if let Some(sort) = &mut extra { sort.push(id.0.to_be_bytes())?; }
+                } else {
+                    current = TermId((kind << 60) | unique);
+                    unique += 1;
+                    if let Some(stage) = &mut origins {
+                        if let Some(base) = inherited { stage.carry(current, text, base)?; }
+                        else { stage.record(current, &r[r.len() - 9..])?; }
+                    }
+                    runs.write(&mut dict, current, text)?;
+                }
                 previous.clear();
                 previous.extend_from_slice(text);
             }
@@ -335,7 +367,7 @@ impl Builder {
         stream.discard()?;
         checkpoint(1)?;
         let mut assignments = mapping.finish_stream()?;
-        let mut layout = permutation::TripleLayout::for_terms(unique);
+        let mut layout = permutation::TripleLayout::with_ranks(unique, ranks.finish());
         let raw = scratch.join(".triples.raw");
         let quad_raw = scratch.join(".quads.raw");
         let mut triples = BufWriter::with_capacity(
@@ -470,7 +502,15 @@ impl Builder {
         }
         // RDFSNAP7: the triple-term parts table is the last identity.
         #[cfg(feature = "rdf-12")]
-        if rdf12 { identities.push(write_triple_terms(dir)?) }
+        if rdf12 { identities.push(write_triple_terms(dir, self.values)?) }
+        if self.values {
+            if !named && !rdf12 { extra = None; }
+            // A rebuild inherits source tokens even when new named graphs
+            // require supplemental literal membership. Only a raw load can
+            // lack first-use information for terms in quoted triples.
+            if (named || rdf12) && inherited.is_none() { origins = None; }
+            identities.push(crate::base_format::directory::ValueDirectory::publish(dir, extra, origins)?);
+        }
         // Finish and remove all scratch before publishing the manifest.
         drop(self.terms);
         let mut manifest = BufWriter::new(
@@ -483,7 +523,10 @@ impl Builder {
         // with only the kept orders, after the order set and the named-graph flag.
         // RDFSNAP7 (task #101): the RDFSNAP6 layout for any order set, for a base holding RDF 1.2 terms. A base without
         // one is written exactly as before.
-        if rdf12 {
+        if self.values {
+            manifest.write_all(b"RDFSNAP8")?;
+            manifest.write_all(&[orders, u8::from(named) | (u8::from(rdf12) << 1)])?;
+        } else if rdf12 {
             manifest.write_all(b"RDFSNAP7")?;
             manifest.write_all(&[orders, u8::from(named)])?;
         } else if orders == super::base_format::ALL_ORDERS {
@@ -691,10 +734,13 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
 /// term in ID order, so `Dictionary::triple_term_parts` is one block read. Every part is a dictionary term
 /// (`Builder::push_parts`). Kind-4 IDs ascend with the dictionary's ID order, so rows come out sorted.
 #[cfg(feature = "rdf-12")]
-fn write_triple_terms(dir: &Path) -> io::Result<[u8; 32]> {
+fn write_triple_terms(dir: &Path, values: bool) -> io::Result<[u8; 32]> {
     use super::lazy_dictionary::{LazyIndex, Order, UNIFIED_FILE};
     let dictionary = LazyIndex::open(&dir.join(UNIFIED_FILE), Order::Unified)?;
     let id_of = |term: Term| -> io::Result<TermId> {
+        if values && let Some(id) = triplelight_core::value_id::try_encode_canonical(&term) {
+            return Ok(id);
+        }
         dictionary.find_term(term.to_string().as_bytes())?.map(|v| v.0).ok_or_else(|| bad("triple-term part missing from the dictionary"))
     };
     let mut rows: Vec<[TermId; 4]> = Vec::new();
@@ -859,7 +905,7 @@ pub(super) fn from_dataset_keeping(dir: &Path, source: &dyn triplelight_core::st
     let names = source.graph_names()?;
     if names.is_empty() { return from_snapshot_keeping(dir, source.default_graph(), orders) }
     fs::create_dir(dir)?;
-    let mut builder = Builder::keeping(dir, orders)?;
+    let mut builder = Builder::keeping(dir, orders, source.default_graph())?;
     let text = |view: &dyn Snapshot, id: TermId| -> io::Result<String> {
         let mut out = String::new();
         view.with_term(id, &mut |v| out = v.to_string())?;
@@ -883,14 +929,14 @@ pub(super) fn from_dataset_keeping(dir: &Path, source: &dyn triplelight_core::st
         }
     }
     for &g in &names { builder.add_graph_name(text(default, g)?)?; }
-    builder.finish(dir)
+    builder.finish(dir, Rows::Rebuild(default))
 }
 pub(super) fn from_snapshot(dir: &Path, source: &dyn Snapshot) -> io::Result<()> {
     from_snapshot_keeping(dir, source, kept_orders_setting())
 }
 pub(super) fn from_snapshot_keeping(dir: &Path, source: &dyn Snapshot, orders: u8) -> io::Result<()> {
     fs::create_dir(dir)?;
-    let mut builder = Builder::keeping(dir, orders)?;
+    let mut builder = Builder::keeping(dir, orders, source)?;
     for batch in source.scan(Perm::Spo, &[]) {
         let batch = batch?;
         if batch.cols.iter().any(|c| c.len() != batch.len()) {
@@ -905,7 +951,7 @@ pub(super) fn from_snapshot_keeping(dir: &Path, source: &dyn Snapshot, orders: u
             builder.add(terms)?;
         }
     }
-    builder.finish(dir)
+    builder.finish(dir, Rows::Rebuild(source))
 }
 
 
@@ -927,7 +973,7 @@ mod tests {
             // acquired its private scratch directory.
             fs::write(dir.join(FILES[0]), marker).unwrap();
             if name != "success" { fs::write(dir.join(name), marker).unwrap() }
-            let result = builder.finish(&dir);
+            let result = builder.finish(&dir, Rows::Occurrences);
             if name == "success" {
                 result.unwrap();
                 assert!(dir.join("MANIFEST").exists());
@@ -1144,7 +1190,7 @@ mod tests {
             fs::create_dir(&dir).unwrap();
             let mut builder = Builder::new(&dir).unwrap();
             builder.add(["<urn:s>".into(), "<urn:p>".into(), text.into()]).unwrap();
-            assert_eq!(builder.finish(&dir).unwrap_err().kind(), io::ErrorKind::InvalidData, "{text}");
+            assert_eq!(builder.finish(&dir, Rows::Occurrences).unwrap_err().kind(), io::ErrorKind::InvalidData, "{text}");
             assert!(!dir.join("MANIFEST").exists());
         }
         fs::remove_dir_all(root).unwrap();

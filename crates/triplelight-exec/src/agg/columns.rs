@@ -108,10 +108,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let n = values.edge_bound() as u64;
         let numbers = values.translate(|id| {
             self.check();
-            let mut num = None;
-            self.snap
-                .with_term(id, &mut |t| num = expr::term_ref_num(t))
-                .unwrap_or_else(|e| storage_failure(e));
+            let num = expr::stored_number(self.snap, id);
             let Some(Num::Int(x)) = num else { return None };
             if x.unsigned_abs().saturating_mul(n) > i64::MAX as u64 {
                 return None;

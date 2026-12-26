@@ -131,6 +131,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let mut next = Some(UNBOUND);
         let mut previous = UNBOUND;
         let mut range = 0..0;
+        let mut order = self.optional_arm_order();
         for (i, row) in rows.into_iter().enumerate() {
             if i.is_multiple_of(4096) {
                 self.check()
@@ -202,6 +203,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         pos += 1;
                     });
                     end = pos;
+                    // Order an object tail once, before copying it into
+                    // the remaining stripes of this mapping.
+                    if inner.arm.perm == Perm::Pso {
+                        order(y, &mut out[start..end], 1);
+                    }
                 } else {
                     budget.extra(&mut out, end - start);
                     for pos in start..end {
@@ -214,6 +220,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     }
                 }
             });
+            // Every outer hit owns exactly the same inner sequence.
+            // Finish this mapping before any duplicate key replays it.
+            if outer.arm.perm == Perm::Pso {
+                order(x, &mut out[start..], end - start);
+            }
             range = start..out.len();
         }
         self.check();

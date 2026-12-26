@@ -78,7 +78,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 }
             }
         }
-        let flat = self.eval_bgp_filtered_flat(patterns, input, &early);
+        let order = self.scan_order(patterns, &input);
+        let mut flat = self.eval_bgp_filtered_flat(patterns, input, &early);
+        self.restore_fold_order(order, &mut flat, w, |chunk| chunk);
         let rows_out = flat.len() / w;
         bgp_operator.finish(rows_out);
         if let Some(operator) = filter_operator { operator.finish(rows_out); }
@@ -326,9 +328,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         let v = if let Some(&cached) = nums.get(&num_id) {
                             cached
                         } else {
-                            let mut v = None;
-                            snap.with_term(num_id, &mut |t| { v = expr::term_ref_num(t); })
-                                .unwrap_or_else(|e| storage_failure(e));
+                            let v = expr::stored_number(snap, num_id);
                             if !Self::safe_partial(v, max_group) {
                                 bail.store(true, Ordering::Relaxed);
                                 return None;

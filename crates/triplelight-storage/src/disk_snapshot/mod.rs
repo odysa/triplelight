@@ -159,7 +159,7 @@ pub(super) fn kept_orders(dir: &Path) -> io::Result<u8> {
     let mut head = [0u8; 9];
     let mut manifest = File::open(dir.join("MANIFEST"))?;
     manifest.read_exact(&mut head[..8])?;
-    if &head[..8] != b"RDFSNAP6" && &head[..8] != b"RDFSNAP7" { return Ok(ALL_ORDERS) }
+    if &head[..8] != b"RDFSNAP6" && &head[..8] != b"RDFSNAP7" && &head[..8] != b"RDFSNAP8" { return Ok(ALL_ORDERS) }
     manifest.read_exact(&mut head[8..])?;
     Ok(head[8])
 }
@@ -212,6 +212,7 @@ enum DictionaryBackend {
     Unified(super::lazy_dictionary::LazyIndex),
 }
 pub struct DiskSnapshot {
+    values: Option<crate::base_format::directory::ValueDirectory>,
     /// The base directory: derived-order regrouping spills large groups into scratch here (on the store's device,
     /// not a tmpfs `/tmp` whose pages a cgroup charges as memory).
     dir: std::path::PathBuf,
@@ -245,6 +246,9 @@ impl DiskSnapshot {
     /// Writes a new snapshot; the manifest is written last and old paths are never replaced.
     pub fn create(dir: impl AsRef<Path>, source: &MemorySnapshot) -> io::Result<()> {
         let dir = dir.as_ref();
+        if source.inline_values() || crate::base_format::values::enabled() {
+            return super::external_build::from_snapshot_keeping(dir, source, ALL_ORDERS);
+        }
         fs::create_dir(dir)?;
         write_dictionary(source, &dir.join(FILES[0]))?;
         let (term_identity, id_identity) = super::lazy_dictionary::convert_legacy(dir)?;
@@ -294,6 +298,7 @@ impl DiskSnapshot {
             b"RDFSNAP4" => 4,
             b"RDFSNAP5" => 5,
             b"RDFSNAP6" => 6,
+            b"RDFSNAP8" => 8,
             // RDFSNAP7 (task #101): RDFSNAP6's layout, for a base holding RDF 1.2 terms.
             b"RDFSNAP7" if cfg!(feature = "rdf-12") => 7,
             b"RDFSNAP7" => return Err(io::Error::new(io::ErrorKind::Unsupported, "this store holds RDF 1.2 terms; open it with a build that has the rdf-12 feature")),
@@ -301,21 +306,24 @@ impl DiskSnapshot {
         };
         // RDFSNAP6 (task #73): a byte of kept orders (bit i = `Perm::ALL[i]`, at least `REQUIRED_ORDERS`), a byte that
         // is 1 when the base holds named graphs (else 0), then the RDFSNAP4/5 identities of only the kept orders.
-        let (orders, named_graphs) = if version >= 6 {
+        let (orders, named_graphs, rdf12) = if version >= 6 {
             let mut flags = [0u8; 2];
             manifest.read_exact(&mut flags)?;
-            if flags[0] & !ALL_ORDERS != 0 || flags[0] & REQUIRED_ORDERS != REQUIRED_ORDERS || flags[1] > 1 {
+            if flags[0] & !ALL_ORDERS != 0 || flags[0] & REQUIRED_ORDERS != REQUIRED_ORDERS || flags[1] > if version == 8 { 3 } else { 1 } {
                 return Err(bad("bad RDFSNAP6 order set"));
             }
-            (flags[0], flags[1] == 1)
+            (flags[0], flags[1] & 1 != 0, version == 7 || flags[1] & 2 != 0)
         } else {
-            (ALL_ORDERS, version == 5)
+            (ALL_ORDERS, version == 5, false)
         };
+        if rdf12 && !cfg!(feature = "rdf-12") {
+            return Err(io::Error::new(io::ErrorKind::Unsupported, "RDF 1.2 terms require the rdf-12 feature"));
+        }
         let kept = |slot: usize| orders & (1 << slot) != 0;
         let order_count = orders.count_ones() as usize;
         // Every kept triple and quad order and the RDFSNAP7 parts table have a block
         // cache. Give each one share and the dictionary three. The catalog has no cache.
-        let index_count = order_count * (1 + usize::from(named_graphs)) + usize::from(version == 7);
+        let index_count = order_count * (1 + usize::from(named_graphs)) + usize::from(rdf12) + usize::from(version == 8);
         let shares = 3 + index_count;
         let dictionaries = if version == 3 { 2 } else { 1 };
         let mut expected = vec![[0u8; 32]; dictionaries + index_count + usize::from(named_graphs)];
@@ -396,8 +404,8 @@ impl DiskSnapshot {
         } else {
             None
         };
-        // RDFSNAP7: the triple-term parts table, the last identity.
-        let triple_terms = if version == 7 {
+        // RDFSNAP8 follows the optional triple-term table with its value directory.
+        let triple_terms = if rdf12 {
             let index = DiskIndex::<4>::open_with_share(dir.join(TRIPLE_TERMS_FILE), shares)?;
             if Some(&index.identity()) != identities.next() {
                 return Err(bad("triple-term table checksum mismatch"));
@@ -406,7 +414,12 @@ impl DiskSnapshot {
         } else {
             None
         };
+        let values = if version == 8 {
+            let identity = identities.next().ok_or_else(|| bad("missing value directory identity"))?;
+            Some(crate::base_format::directory::ValueDirectory::open(dir, identity, shares, named_graphs || rdf12)?)
+        } else { None };
         Ok(Self {
+            values,
             dictionary,
             text_index: Default::default(),
             manifest_sha,
@@ -416,7 +429,7 @@ impl DiskSnapshot {
             columns: columns::Columns::new(column_bytes),
             object_memo: Default::default(),
             dir: dir.to_path_buf(),
-            rdf12: version == 7,
+            rdf12,
             triple_terms,
         })
     }
@@ -451,7 +464,7 @@ impl DiskSnapshot {
             // strictly increasing term text that agrees with the kind. That makes (ID <-> term) one bijection and
             // `find_term` exact, so a single pass over all blocks is the whole dictionary check.
             unified.clear_cache()?;
-            let (count, ranges) = unified.check_text_order_with_ranges()?;
+            let (count, ranges) = unified.check_text_order_with_ranges(self.values.is_some())?;
             kind_ranges = ranges;
             if count == 0 && !self.index(Perm::Spo).is_empty() {
                 return Err(bad("dictionary is empty but the indexes are not"));
@@ -466,6 +479,11 @@ impl DiskSnapshot {
                     let Term::Triple(t) = term else { return Err(bad("kind 4 entry is not a triple term")) };
                     if row >= table.len() { return Err(bad("triple-term table is missing a row")) }
                     let [tt, s, p, o] = table.get(row)?;
+                    if let Some(values) = &self.values
+                        && crate::model::id_tag::of(o) >= crate::model::id_tag::INLINE_BOOL
+                    {
+                        values.check_reference(o)?;
+                    }
                     let parts: [Term; 3] = [t.subject.clone().into(), t.predicate.clone().into(), t.object.clone()];
                     if tt != id || [s, p, o].iter().zip(&parts).any(|(&pid, part)| self.resolve(pid).ok().as_ref() != Some(part)) {
                         return Err(bad("triple-term table disagrees with the dictionary"));
@@ -517,6 +535,9 @@ impl DiskSnapshot {
             }
             self.verify_permutations()?;
         }
+        if let Some(values) = &self.values {
+            values.verify(self.index(Perm::Pos))?;
+        }
         // Phase 4: SPO only, skipping an ID equal to the previous row's in the same column.
         // For unified dictionaries whose kinds have dense contiguous ID intervals (verified in phase 1),
         // membership is an exact range check; otherwise fall back to `with_term`.
@@ -533,7 +554,7 @@ impl DiskSnapshot {
                                 return Err(bad("unknown term ID"));
                             }
                         } else {
-                            self.with_term(id, &mut |_| ())?;
+                            self.check_reference(id, k == 2)?;
                         }
                         last[k] = Some(id);
                     }
@@ -550,6 +571,16 @@ impl DiskSnapshot {
         }
         self.verify_named()
     }
+    fn check_reference(&self, id: TermId, object: bool) -> io::Result<()> {
+        if let Some(values) = &self.values
+            && crate::model::id_tag::of(id) >= crate::model::id_tag::INLINE_BOOL
+        {
+            if !object { return Err(bad("inline literal outside object column")); }
+            return values.check_reference(id);
+        }
+        self.with_term(id, &mut |_| ())
+    }
+
     /// Phases 2-4 for the named graphs (`RDFSNAP5`): every quad block, every quad order's rows in G+SPO, every ID
     /// of G+SPO in the dictionary, every catalog ID an IRI with the triple count G+SPO holds for it.
     fn verify_named(&self) -> io::Result<()> {
@@ -578,7 +609,7 @@ impl DiskSnapshot {
         for i in 0..base.len() {
             for (k, id) in base.get(i)?.into_iter().enumerate() {
                 if last[k] != Some(id) {
-                    self.with_term(id, &mut |_| ())?;
+                    self.check_reference(id, k == 3)?;
                     last[k] = Some(id);
                 }
             }
@@ -677,6 +708,11 @@ impl Dictionary for DiskSnapshot {
         Ok(Some([s, p, o]))
     }
     fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> {
+        if let Some(values) = &self.values
+            && let Some(id) = triplelight_core::value_id::try_encode_canonical(term)
+        {
+            return Ok(values.contains(id, self.index(Perm::Osp))?.then_some(id));
+        }
         match &self.dictionary {
             DictionaryBackend::Legacy { forward, .. } => Ok(forward.get(term).copied()),
             DictionaryBackend::Lazy { by_term, .. } => {
@@ -698,6 +734,9 @@ impl Dictionary for DiskSnapshot {
         }
     }
     fn resolve(&self, id: TermId) -> Result<Term, StorageError> {
+        if self.values.is_some() && let Some(term) = triplelight_core::value_id::decode_inline(id) {
+            return Ok(term);
+        }
         let mut value = None;
         self.with_term(id, &mut |v| value = Some(v.into_owned()))?;
         value.ok_or_else(|| bad("dictionary callback not invoked"))
@@ -707,6 +746,10 @@ impl Dictionary for DiskSnapshot {
         id: TermId,
         f: &mut dyn FnMut(triplelight_rdf::TermRef<'_>),
     ) -> Result<(), StorageError> {
+        if self.values.is_some() && let Some(term) = triplelight_core::value_id::decode_inline(id) {
+            f(term.as_ref());
+            return Ok(());
+        }
         match &self.dictionary {
             DictionaryBackend::Legacy { reverse, .. } => {
                 f(reverse
@@ -738,12 +781,35 @@ impl Dictionary for DiskSnapshot {
                 Ok(())
             }
             DictionaryBackend::Lazy { by_id, .. } => by_id.with_ids(ids, f),
+            DictionaryBackend::Unified(unified) if self.values.is_some() => {
+                let mut start = 0;
+                for (i, &id) in ids.iter().enumerate() {
+                    if let Some(term) = triplelight_core::value_id::decode_inline(id) {
+                        if start < i {
+                            unified.with_ids(&ids[start..i], &mut |j, t| f(start + j, t))?;
+                        }
+                        f(i, term.as_ref());
+                        start = i + 1;
+                    }
+                }
+                unified.with_ids(&ids[start..], &mut |j, t| f(start + j, t))
+            }
             DictionaryBackend::Unified(unified) => unified.with_ids(ids, f),
         }
     }
 }
 
 impl Snapshot for DiskSnapshot {
+    fn indexed_object_count(&self, predicate: TermId, subject: TermId) -> Result<Option<u64>, StorageError> {
+        self.count(Perm::Pso, &[predicate, subject]).map(Some)
+    }
+    fn iri_source_order(&self, ids: &mut [(TermId, u64)]) -> Result<Option<u64>, StorageError> {
+        self.values.as_ref().map_or(Ok(None), |v| v.source_order(ids))
+    }
+    fn inline_values(&self) -> bool { self.values.is_some() }
+    fn object_tag_mask(&self, p: TermId) -> Option<u16> {
+        self.values.as_ref().map(|values| values.mask(p))
+    }
     fn functional_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
         -> io::Result<Option<std::sync::Arc<triplelight_core::column::FunctionalColumn>>> {
         Ok(self.columns.get(self.index(Perm::Pso), p, max_rows, check, false)?.and_then(|c| c.functional()))
@@ -1012,6 +1078,12 @@ impl Dictionary for DiskGraph {
     }
 }
 impl Snapshot for DiskGraph {
+    fn indexed_object_count(&self, predicate: TermId, subject: TermId) -> Result<Option<u64>, StorageError> {
+        self.count(Perm::Pso, &[predicate, subject]).map(Some)
+    }
+    fn inline_values(&self) -> bool { self.snap.inline_values() }
+    // The value directory summarizes the default graph only.
+    fn object_tag_mask(&self, _p: TermId) -> Option<u16> { self.inline_values().then_some(u16::MAX) }
     fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
         super::derived_order::scan(self, perm, prefix)
     }
@@ -1222,6 +1294,7 @@ mod tests {
         assert_eq!(&fs::read(older.join("spo")).unwrap()[..8], b"RDFIDX03");
         let expected = match std::env::var("TL_ADAPTIVE").as_deref() {
             Ok("gap" | "dict" | "all") => b"RDFIDX06",
+            Ok("stratified") => b"RDFIDX07",
             _ => b"RDFIDX05",
         };
         assert_eq!(&fs::read(current.join("spo")).unwrap()[..8], expected);

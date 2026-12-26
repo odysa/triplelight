@@ -348,7 +348,7 @@ mod tests {
             }
         };
         let mut post = Consumer {
-            filter: Some(&mut filter),
+            filter: Some(&mut |rows, bound, _| filter(rows, bound)),
             distinct: None,
         };
         let empty =
