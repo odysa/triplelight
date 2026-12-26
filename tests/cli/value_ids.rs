@@ -62,6 +62,60 @@ fn answers(snap: &impl Snapshot, text: &str, push: bool) -> Vec<String> {
     rows
 }
 
+#[test]
+fn mixed_fold_keeps_bound_rows_and_aliases_separate() {
+    let root = std::env::temp_dir().join(format!("tl-values-mixed-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let mut source = String::new();
+    for (p, dt, lexical) in [
+        ("i", "integer", ["+1", "-1", "9223372036854775807"]),
+        ("d", "double", ["-1.0E18", "1.0E18", "5.0E0"]),
+    ] {
+        for value in lexical {
+            source.push_str(&format!(
+                "<urn:s> <urn:{p}> \"{value}\"^^<{XSD}{dt}> .\n"
+            ));
+        }
+    }
+    for w in 0..5 {
+        source.push_str(&format!("<urn:s> <urn:w> <urn:w{w}> .\n"));
+    }
+    fs::write(root.join("source.nt"), source).unwrap();
+    let plain = build_with_mode(&root, "0");
+    let inline = build_with_mode(&root, "source");
+    let mut failures = Vec::new();
+    for (p, bound) in [("i", "\"+1\"^^xsd:integer"), ("d", "\"5.0E0\"^^xsd:double")] {
+        let star = format!("?k <urn:{p}> ?v . ?k <urn:w> ?w");
+        let mut check = |text: String| {
+            let expected = answers(&plain.snapshot(), &text, false);
+            let actual = answers(&inline.snapshot(), &text, true);
+            if expected != actual {
+                failures.push((text, expected, actual));
+            }
+        };
+        for seed in [
+            format!("{bound} UNDEF"),
+            format!("UNDEF {bound} UNDEF"),
+            format!("UNDEF {bound}"),
+            format!("UNDEF {bound} {bound} UNDEF UNDEF"),
+        ] {
+            let input = format!("VALUES ?v {{ {seed} }} {star}");
+            check(format!("SELECT ?v ?k ?w WHERE {{ {input} }}"));
+            check(format!(
+                "SELECT (SUM(?v) AS ?s) (SUM(DISTINCT ?v) AS ?d) (COUNT(?w) AS ?n)
+                 WHERE {{ {input} }}"
+            ));
+        }
+        check(format!(
+            "SELECT (SUM(?x) AS ?s) (SUM(DISTINCT ?y) AS ?d) (COUNT(?w) AS ?n)
+             WHERE {{ VALUES ?z {{ 2 1 2 }} {star} BIND(?v AS ?x) BIND(?x AS ?y) }}"
+        ));
+    }
+    drop((plain, inline));
+    fs::remove_dir_all(root).unwrap();
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
 fn compare(original: &Store, values: &Store, n: usize) {
     use triplelight::{rdf::NamedNode, storage::Dictionary};
     let a = original.snapshot();
