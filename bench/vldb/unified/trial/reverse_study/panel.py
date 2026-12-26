@@ -18,7 +18,8 @@ import matrix
 import resources
 
 SLOTS = [430, 478, 540, 612]
-ARMS = ("A", "D-fixed", "D-paid", "D-lists-wide", "D-lists")
+DEFAULT_ARMS = ("A", "D-fixed", "D-paid", "D-lists-wide", "D-lists")
+ARMS = (*DEFAULT_ARMS, "D-lists-stride")
 LIMIT = (1 << 64) - 1
 
 
@@ -186,7 +187,7 @@ def main():
     p.add_argument("--name", required=True)
     p.add_argument("--pair", nargs=2, type=int)
     p.add_argument("--seconds", type=int, default=600)
-    p.add_argument("--arms", choices=ARMS, nargs="+", default=ARMS)
+    p.add_argument("--arms", choices=ARMS, nargs="+", default=DEFAULT_ARMS)
     p.add_argument("--starts", type=int, default=2)
     args = p.parse_args()
     if len(set(args.arms)) != len(args.arms) or min(args.starts, args.seconds) < 1:

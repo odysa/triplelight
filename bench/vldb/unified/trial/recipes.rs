@@ -4,7 +4,7 @@ use super::adaptive::{self, Policy, Strategy};
 use super::anchor_scan::Anchors;
 use super::axial::{Policy as Axis, Relation as Axial};
 use super::radical::{self, Cover, Routing, Shape};
-use super::reverse_lists::Accelerated;
+use super::reverse_lists::{Accelerated, PACKED, STRIDE, WIDE};
 use super::{invalid, operations, permutations::Copies, run, succinct, trace};
 use crate::contract::{Index, Triple};
 use std::io;
@@ -37,15 +37,22 @@ pub(super) fn launch(name: &str, args: &[String]) -> io::Result<()> {
         "D-lists" => run(
             args,
             None,
-            Accelerated::<true>::trace,
-            Accelerated::<true>::build,
+            Accelerated::<PACKED>::trace,
+            Accelerated::<PACKED>::build,
             operations::aggregate,
         ),
         "D-lists-wide" => run(
             args,
             None,
-            Accelerated::<false>::trace,
-            Accelerated::<false>::build,
+            Accelerated::<WIDE>::trace,
+            Accelerated::<WIDE>::build,
+            operations::aggregate,
+        ),
+        "D-lists-stride" => run(
+            args,
+            None,
+            Accelerated::<STRIDE>::trace,
+            Accelerated::<STRIDE>::build,
             operations::aggregate,
         ),
         #[cfg(feature = "fiber")]

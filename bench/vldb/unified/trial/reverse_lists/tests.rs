@@ -1,24 +1,29 @@
-use super::posting::{Price, BLOCK};
+use super::posting::{Price, BLOCK, ENTRY};
 use super::*;
 use crate::contract::ORDERS;
 
-fn exercise<const PACK: bool>(ids: &[u64]) {
+fn encoded<const MODE: u8>(ids: &[u64]) -> Vec<u8> {
     let mut price = Price::default();
     for &s in ids {
-        price.append::<PACK>(s);
+        price.append::<MODE>(s);
     }
-    let mut list = Posting::<PACK>::new([7, 8], ids.len(), 9, price.bytes::<PACK>());
+    let mut list = Posting::<MODE>::new([7, 8], ids.len(), 9, price.bytes::<MODE>());
     for chunk in ids.chunks(BLOCK) {
         list.push_block(chunk);
     }
-    assert_eq!(list.bytes(), price.bytes::<PACK>());
+    assert_eq!(list.bytes(), price.bytes::<MODE>());
     let mut bytes = Vec::new();
     list.write(&mut bytes).unwrap();
     assert_eq!(bytes.len(), list.bytes());
+    bytes
+}
+
+fn exercise<const MODE: u8>(ids: &[u64]) {
+    let bytes = encoded::<MODE>(ids);
     let mut wire = bytes.as_slice();
-    let list = Posting::<PACK>::read(&mut wire).unwrap();
+    let list = Posting::<MODE>::read(&mut wire).unwrap();
     assert!(wire.is_empty());
-    assert!(Posting::<PACK>::read(&mut &bytes[..bytes.len() - 1]).is_err());
+    assert!(Posting::<MODE>::read(&mut &bytes[..bytes.len() - 1]).is_err());
     let middle = ids[ids.len() / 2];
     for lo in [
         0,
@@ -61,12 +66,124 @@ fn byte_width_boundaries_full_ids_and_partial_last_blocks() {
             let ids: Vec<_> = (0..n as u64)
                 .map(|s| if s == 0 { s } else { s + extra })
                 .collect();
-            exercise::<true>(&ids);
-            exercise::<false>(&ids);
+            exercise::<PACKED>(&ids);
+            exercise::<WIDE>(&ids);
+            exercise::<STRIDE>(&ids);
         }
     }
-    exercise::<true>(&[0, 1, 1 << 63, u64::MAX]);
-    exercise::<true>(&[u64::MAX]);
+    exercise::<PACKED>(&[0, 1, 1 << 63, u64::MAX]);
+    exercise::<PACKED>(&[u64::MAX]);
+}
+
+#[test]
+fn stride_prices_dense_affine_rounded_and_irregular_blocks() {
+    let dense: Vec<_> = (0..BLOCK as u64).collect();
+    assert_eq!(encoded::<STRIDE>(&dense), encoded::<PACKED>(&dense));
+    for shift in [0, 1, 29, 47] {
+        for rounded in [false, true] {
+            let ids: Vec<_> = (0..BLOCK as u64)
+                .map(|i| 7 + ((17 * i + if rounded { i / 3 } else { 0 }) << shift))
+                .collect();
+            exercise::<STRIDE>(&ids);
+            let length = ENTRY + 24 + 1 + if rounded { BLOCK - 2 } else { 0 };
+            assert_eq!(encoded::<STRIDE>(&ids).len(), length);
+        }
+    }
+    exercise::<STRIDE>(&[0, 1 << 62, 1 << 63]);
+    let extreme = [0, 1, 1 << 63, u64::MAX];
+    exercise::<STRIDE>(&extreme);
+    assert_eq!(encoded::<STRIDE>(&extreme).len(), ENTRY + 24 + 1 + 2 * 8);
+}
+
+#[test]
+fn wide_grid_and_spread_share_residual_width_and_charge_every_tag() {
+    let n = 17_203u64;
+    let k = 4 * BLOCK as u64;
+    for shift in [0, 29] {
+        let ids: Vec<_> = (0..n)
+            .filter(|&i| (i + 1) * k / n != i * k / n)
+            .map(|i| (1 << 60) + (i << shift))
+            .collect();
+        exercise::<STRIDE>(&ids);
+        let bytes = encoded::<STRIDE>(&ids);
+        assert_eq!(bytes.len(), ENTRY + 4 * (24 + 1 + BLOCK - 2));
+        if shift == 29 {
+            assert_eq!(
+                encoded::<PACKED>(&ids).len(),
+                ENTRY + 4 * (24 + 8 * (BLOCK - 2))
+            );
+        }
+        let list = Posting::<STRIDE>::read(&mut bytes.as_slice()).unwrap();
+        let mut work = Work::default();
+        list.visit(0, None, &mut work, &mut Meter::default(), &mut |_| true);
+        assert_eq!(work.read_bytes as usize, 8 + bytes.len() - ENTRY);
+        assert_eq!(work.decoded, k);
+    }
+}
+
+#[test]
+fn reject_malformed_stride_bodies_even_without_the_outer_digest() {
+    let ids = [3, 7, 12, 16, 21];
+    let bytes = encoded::<STRIDE>(&ids);
+    let payload = ENTRY + 24;
+    assert_eq!(&bytes[payload..], &[64, 0, 1, 1]);
+    assert_eq!(&encoded::<PACKED>(&ids)[payload..], &[3, 7, 10]);
+    let wide: Vec<_> = [3u64, 7, 10]
+        .into_iter()
+        .flat_map(u64::to_le_bytes)
+        .collect();
+    assert_eq!(&encoded::<WIDE>(&ids)[payload..], wide.as_slice());
+    for (pos, value) in [
+        (16, 0),          // empty entry
+        (32, 3),          // short payload
+        (56, 1),          // bad first offset
+        (payload, 128),   // reserved flag
+        (payload, 3),     // shift does not divide span
+        (payload, 63),    // impossible spacing
+        (payload + 1, 2), // decreasing residuals
+        (payload + 3, 3), // above endpoint slack
+    ] {
+        let mut bad = bytes.clone();
+        bad[pos] = value;
+        assert!(
+            Posting::<STRIDE>::read(&mut bad.as_slice()).is_err(),
+            "offset {pos}"
+        );
+    }
+}
+
+#[test]
+fn strided_seeks_cross_block_boundaries_and_reject_noncanonical_shifts() {
+    // Adjacent blocks deliberately use different scales, including a
+    // dense interval with no tag and a partial block ending at u64::MAX.
+    let mut ids: Vec<_> = (0..BLOCK as u64).collect();
+    ids.extend((0..BLOCK as u64).map(|i| 1_000 + ((i * 17) << 29)));
+    ids.extend([u64::MAX - 9, u64::MAX - 8, u64::MAX]);
+    exercise::<STRIDE>(&ids);
+    let mut wire = encoded::<STRIDE>(&ids);
+    let list = Posting::<STRIDE>::read(&mut wire.as_slice()).unwrap();
+    for i in [BLOCK - 1, BLOCK, 2 * BLOCK - 1, 2 * BLOCK] {
+        for lo in [ids[i] - 1, ids[i], ids[i] + 1] {
+            let mut found = None;
+            list.visit(
+                lo,
+                None,
+                &mut Work::default(),
+                &mut Meter::default(),
+                &mut |[s, ..]| {
+                    found = Some(s);
+                    false
+                },
+            );
+            assert_eq!(found, ids.iter().copied().find(|&s| s >= lo));
+        }
+    }
+    // A fitted even step of 34 at shift 28 is equivalent to 17 at
+    // shift 29. The wire format admits only the latter.
+    let tag = ENTRY + 3 * 24;
+    assert_eq!(wire[tag], 64 + 29);
+    wire[tag] -= 1;
+    assert!(Posting::<STRIDE>::read(&mut wire.as_slice()).is_err());
 }
 
 fn fixture() -> Vec<Triple> {
@@ -98,14 +215,14 @@ fn caps_include_every_byte_and_unsupported_prefixes_fall_back() {
     let mut plain = Vec::new();
     base.write(&mut plain).unwrap();
     let limit = plain.len() / 25;
-    let lists = admit::choose::<true>(&base, &input, limit);
+    let lists = admit::choose::<PACKED>(&base, &input, limit);
     assert_eq!(lists.len(), 2);
     let sizes: Vec<_> = lists.iter().map(Posting::bytes).collect();
     let min = *sizes.iter().min().unwrap() + FRAME;
-    assert!(admit::choose::<true>(&base, &input, min - 1).is_empty());
-    assert_eq!(admit::choose::<true>(&base, &input, min).len(), 1);
-    assert!(admit::choose::<false>(&base, &input, limit).is_empty());
-    let accel = Accelerated::<true>::build(&input);
+    assert!(admit::choose::<PACKED>(&base, &input, min - 1).is_empty());
+    assert_eq!(admit::choose::<PACKED>(&base, &input, min).len(), 1);
+    assert!(admit::choose::<WIDE>(&base, &input, limit).is_empty());
+    let accel = Accelerated::<PACKED>::build(&input);
     let mut bytes = Vec::new();
     accel.write(&mut bytes).unwrap();
     assert_eq!(
@@ -118,7 +235,7 @@ fn caps_include_every_byte_and_unsupported_prefixes_fall_back() {
         bytes.len() as u64,
         s.framing + s.replicas + s.payload + s.navigation
     );
-    let reopened = Accelerated::<true>::open(&bytes).unwrap();
+    let reopened = Accelerated::<PACKED>::open(&bytes).unwrap();
     for (order, prefix) in [
         (ORDERS[5], vec![5, 3]),
         (ORDERS[3], vec![3, 5]),
@@ -164,23 +281,53 @@ fn caps_include_every_byte_and_unsupported_prefixes_fall_back() {
     assert_eq!(reopened.trace()["reverse"]["hits"], 0);
     for pos in [0, 8, 16, bytes.len() / 2, bytes.len() - 1] {
         bytes[pos] ^= 1;
-        assert!(Accelerated::<true>::open(&bytes).is_err());
+        assert!(Accelerated::<PACKED>::open(&bytes).is_err());
         bytes[pos] ^= 1;
-        assert!(Accelerated::<true>::open(&bytes[..pos]).is_err());
+        assert!(Accelerated::<PACKED>::open(&bytes[..pos]).is_err());
     }
-    assert!(Accelerated::<false>::open(&bytes).is_err());
+    assert!(Accelerated::<WIDE>::open(&bytes).is_err());
     let mut wide = Vec::new();
-    Accelerated::<false>::build(&input)
-        .write(&mut wide)
-        .unwrap();
+    Accelerated::<WIDE>::build(&input).write(&mut wide).unwrap();
     assert_eq!(plain, wide);
-    assert!(Accelerated::<true>::open(&wide).unwrap().lists.is_empty());
+    assert!(Accelerated::<PACKED>::open(&wide).unwrap().lists.is_empty());
+}
+
+#[test]
+fn strided_directory_is_bounded_checked_and_shared_by_both_orders() {
+    let input = fixture();
+    let accel = Accelerated::<STRIDE>::build(&input);
+    assert_eq!(accel.lists.len(), 2);
+    let mut bytes = Vec::new();
+    accel.write(&mut bytes).unwrap();
+    let mut base = Vec::new();
+    accel.base.write(&mut base).unwrap();
+    assert_eq!(&bytes[..8], b"TLRVS001");
+    assert_eq!(
+        bytes.len(),
+        base.len() + FRAME + accel.size().replicas as usize
+    );
+    assert!(bytes.len() - base.len() <= base.len() / 25);
+    assert!(Accelerated::<PACKED>::open(&bytes).is_err());
+    assert!(Accelerated::<WIDE>::open(&bytes).is_err());
+    let reopened = Accelerated::<STRIDE>::open(&bytes).unwrap();
+    for (order, prefix) in [(ORDERS[3], [3, 5]), (ORDERS[5], [5, 3])] {
+        for lo in [0, 17, 18, 19, 4607, 4608, 4609, u64::MAX] {
+            let mut work = Work::default();
+            assert_eq!(
+                reopened.seek(order, &prefix, lo, &mut work),
+                accel.base.seek(order, &prefix, lo, &mut work)
+            );
+        }
+    }
+    assert_eq!(reopened.trace()["reverse"]["hits"], 16);
+    bytes[16 + ENTRY + 2 * 24] ^= 1;
+    assert!(Accelerated::<STRIDE>::open(&bytes).is_err());
 }
 
 #[test]
 fn no_heavy_runs_preserves_the_original_image_and_meter() {
     let rows: Vec<_> = (0..4096).map(|s| [s, 0, s / 4]).collect();
-    let accel = Accelerated::<true>::build(&rows);
+    let accel = Accelerated::<PACKED>::build(&rows);
     let mut bytes = Vec::new();
     accel.write(&mut bytes).unwrap();
     assert!(accel.lists.is_empty());

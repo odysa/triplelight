@@ -8,12 +8,8 @@ use sha2::{Digest, Sha256};
 use std::io::{self, Write};
 
 pub(super) const FRAME: usize = 8 + 8 + 32;
-fn magic<const PACK: bool>() -> &'static [u8; 8] {
-    if PACK {
-        b"TLRVP001"
-    } else {
-        b"TLRVW001"
-    }
+fn magic<const MODE: u8>() -> &'static [u8; 8] {
+    &[b'T', b'L', b'R', b'V', MODE, b'0', b'0', b'1']
 }
 
 struct Checked<'a> {
@@ -32,9 +28,9 @@ impl Write for Checked<'_> {
     }
 }
 
-pub(super) fn write<const PACK: bool>(
+pub(super) fn write<const MODE: u8>(
     base: &Relation,
-    lists: &[Posting<PACK>],
+    lists: &[Posting<MODE>],
     stream: &mut dyn Write,
 ) -> io::Result<()> {
     if lists.is_empty() {
@@ -45,7 +41,7 @@ pub(super) fn write<const PACK: bool>(
         stream,
         digest: Sha256::new(),
     };
-    out.write_all(magic::<PACK>())?;
+    out.write_all(magic::<MODE>())?;
     out.write_all(&(bytes as u64).to_le_bytes())?;
     for list in lists {
         list.write(&mut out)?;
@@ -54,8 +50,8 @@ pub(super) fn write<const PACK: bool>(
     out.stream.write_all(&out.digest.finalize())
 }
 
-pub(super) fn open<const PACK: bool>(image: &[u8]) -> io::Result<(Relation, Vec<Posting<PACK>>)> {
-    if !image.starts_with(magic::<PACK>()) {
+pub(super) fn open<const MODE: u8>(image: &[u8]) -> io::Result<(Relation, Vec<Posting<MODE>>)> {
+    if !image.starts_with(magic::<MODE>()) {
         return Ok((Relation::open(image)?, Vec::new()));
     }
     let (body, digest) = image.split_last_chunk::<32>().ok_or_else(invalid)?;
@@ -72,10 +68,10 @@ pub(super) fn open<const PACK: bool>(image: &[u8]) -> io::Result<(Relation, Vec<
     }
     let mut lists = Vec::new();
     while !directory.is_empty() {
-        let list = Posting::<PACK>::read(&mut directory)?;
+        let list = Posting::<MODE>::read(&mut directory)?;
         if lists
             .last()
-            .is_some_and(|prev: &Posting<PACK>| prev.key() >= list.key())
+            .is_some_and(|prev: &Posting<MODE>| prev.key() >= list.key())
         {
             return Err(invalid());
         }

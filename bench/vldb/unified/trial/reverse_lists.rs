@@ -17,6 +17,12 @@ use serde_json::{json, Value};
 use std::io;
 use std::sync::Mutex;
 
+// The format byte is part of the wire magic. Compile out the other
+// formats in each arm, including their per-block statistics.
+pub(super) const PACKED: u8 = b'P';
+pub(super) const WIDE: u8 = b'W';
+pub(super) const STRIDE: u8 = b'S';
+
 fn invalid() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, "invalid reverse-list image")
 }
@@ -31,15 +37,15 @@ struct Meter {
     opened_blocks: u64,
 }
 
-pub(super) struct Accelerated<const PACK: bool> {
+pub(super) struct Accelerated<const MODE: u8> {
     base: Relation,
-    lists: Vec<Posting<PACK>>,
+    lists: Vec<Posting<MODE>>,
     // Combine once per call, never inside a sink or per decoded subject.
     meter: Mutex<Meter>,
 }
 
-impl<const PACK: bool> Accelerated<PACK> {
-    fn new(base: Relation, lists: Vec<Posting<PACK>>) -> Self {
+impl<const MODE: u8> Accelerated<MODE> {
+    fn new(base: Relation, lists: Vec<Posting<MODE>>) -> Self {
         Self {
             base,
             lists,
@@ -47,7 +53,7 @@ impl<const PACK: bool> Accelerated<PACK> {
         }
     }
 
-    fn lookup(&self, order: Order, prefix: &[u64], w: &mut Work) -> Option<&Posting<PACK>> {
+    fn lookup(&self, order: Order, prefix: &[u64], w: &mut Work) -> Option<&Posting<MODE>> {
         if self.lists.is_empty() {
             return None;
         }
@@ -70,7 +76,7 @@ impl<const PACK: bool> Accelerated<PACK> {
 
     fn scan(
         &self,
-        list: &Posting<PACK>,
+        list: &Posting<MODE>,
         lo: u64,
         hi: Option<u64>,
         w: &mut Work,
@@ -100,15 +106,20 @@ impl<const PACK: bool> Accelerated<PACK> {
     }
 }
 
-impl<const PACK: bool> Index for Accelerated<PACK> {
-    const NAME: &'static str = if PACK { "D-lists" } else { "D-lists-wide" };
+impl<const MODE: u8> Index for Accelerated<MODE> {
+    const NAME: &'static str = match MODE {
+        PACKED => "D-lists",
+        WIDE => "D-lists-wide",
+        STRIDE => "D-lists-stride",
+        _ => panic!("unknown reverse posting format"),
+    };
     const METERED: bool = true;
 
     fn build(input: &[Triple]) -> Self {
         let base = Relation::build(input);
         let s = base.size();
         let limit = (s.payload + s.navigation + s.framing + s.replicas) / 25;
-        let lists = admit::choose::<PACK>(&base, input, limit as usize);
+        let lists = admit::choose::<MODE>(&base, input, limit as usize);
         Self::new(base, lists)
     }
 

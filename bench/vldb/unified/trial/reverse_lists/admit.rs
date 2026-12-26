@@ -80,11 +80,11 @@ fn route(input: &[Triple], keys: &[[u64; 2]], mut hit: impl FnMut(usize, u64)) {
     }
 }
 
-pub(super) fn choose<const PACK: bool>(
+pub(super) fn choose<const MODE: u8>(
     base: &Relation,
     input: &[Triple],
     cap: usize,
-) -> Vec<Posting<PACK>> {
+) -> Vec<Posting<MODE>> {
     let Some(mut available) = cap.checked_sub(FRAME) else {
         return Vec::new();
     };
@@ -97,16 +97,16 @@ pub(super) fn choose<const PACK: bool>(
         .filter_map(|key| Candidate::probe(base, key, step))
         .collect();
     let keys: Vec<_> = choices.iter().map(|c| c.key).collect();
-    route(input, &keys, |i, s| choices[i].price.append::<PACK>(s));
+    route(input, &keys, |i, s| choices[i].price.append::<MODE>(s));
     // Compare the unrounded ratios by cross-multiplication. Subtracting
     // the serialized price from both forecasts does not change this order.
     choices.sort_unstable_by(|a, b| {
-        let left = u128::from(a.forecast()) * b.price.bytes::<PACK>() as u128;
-        let right = u128::from(b.forecast()) * a.price.bytes::<PACK>() as u128;
+        let left = u128::from(a.forecast()) * b.price.bytes::<MODE>() as u128;
+        let right = u128::from(b.forecast()) * a.price.bytes::<MODE>() as u128;
         right.cmp(&left).then_with(|| a.key.cmp(&b.key))
     });
     choices.retain(|c| {
-        let cost = c.price.bytes::<PACK>();
+        let cost = c.price.bytes::<MODE>();
         if cost > available || cost as u64 >= c.forecast() {
             return false;
         }
@@ -117,7 +117,7 @@ pub(super) fn choose<const PACK: bool>(
     let keys: Vec<_> = choices.iter().map(|c| c.key).collect();
     let mut lists: Vec<_> = choices
         .iter()
-        .map(|c| Posting::<PACK>::new(c.key, c.count, c.work, c.price.bytes::<PACK>()))
+        .map(|c| Posting::<MODE>::new(c.key, c.count, c.work, c.price.bytes::<MODE>()))
         .collect();
     let mut pending = vec![Vec::with_capacity(BLOCK); lists.len()];
     route(input, &keys, |i, s| {
@@ -133,7 +133,7 @@ pub(super) fn choose<const PACK: bool>(
             list.push_block(&partial);
         }
         assert_eq!(list.rows(), candidate.count);
-        assert_eq!(list.bytes(), candidate.price.bytes::<PACK>());
+        assert_eq!(list.bytes(), candidate.price.bytes::<MODE>());
     }
     lists
 }
