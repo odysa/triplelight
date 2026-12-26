@@ -163,7 +163,7 @@ def execute(args, plan, job):
     start["end_ns"] = time.monotonic_ns()
     panel.save(path, start)
     _, checked = check_result(plan, job, start)
-    if all(item["status"] == "ok" for item in checked.values()):
+    if not args.keep_images and all(item["status"] == "ok" for item in checked.values()):
         image.unlink()
 
 
@@ -279,6 +279,7 @@ def main():
     launch.add_argument("--starts", choices=(1, 2, 4), type=int, default=2)
     launch.add_argument("--seconds", type=int, default=600)
     launch.add_argument("--scans", action="store_true")
+    launch.add_argument("--keep-images", action="store_true", help="retain successful images for separate checks")
     launch.add_argument("--tiered", action="store_true", help="register the finer admission and join controls")
     launch.add_argument("--scan-seconds", type=int, default=180)
     pack = commands.add_parser("pack")

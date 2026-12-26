@@ -187,6 +187,36 @@ class FullPacket(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "100M"):
             full.check_plan(plan)
 
+    def test_image_retention_preserves_success_and_never_discards_failures(self):
+        plan = registration(scans=False)["plan"]
+        job = (0, 0, "A")
+        for keep, wrong in [(False, False), (True, False), (False, True)]:
+            record = attempt(plan, job)
+            if wrong:
+                record["proof"]["log"][1]["rows"] += 1
+
+            def capture_phase(path, command, flags, seconds, build=False):
+                if build:
+                    command[-1].touch()
+                return record[path.name]
+
+            with (
+                self.subTest(keep=keep, wrong=wrong),
+                TemporaryDirectory() as tmp,
+                patch.object(panel, "capture", capture_phase),
+                patch.object(panel, "boot", return_value=plan["boot"]),
+                patch.object(panel.resources, "identity", return_value=record["image"]),
+            ):
+                out = Path(tmp)
+                (out / "runs").mkdir()
+                args = SimpleNamespace(out=out, scans=False, binary=Path("worker"), spo=Path("rows"),
+                                       seconds=600, keep_images=keep)
+                full.execute(args, plan, job)
+                folder = out / "runs" / "0-0-A"
+                self.assertEqual((folder / "image").is_file(), keep or wrong)
+                saved = r.decode((folder / "result.json").read_bytes())
+                self.assertEqual("time" in saved, not wrong)
+
     def test_torn_final_line_preserves_timeout(self):
         with (
             TemporaryDirectory() as tmp,
@@ -202,7 +232,7 @@ class FullPacket(unittest.TestCase):
 
     def test_failed_build_replay_and_pinned_queries(self):
         doc = registration(scans=False)
-        args = SimpleNamespace(spo=Path("rows"), binary=Path("worker"), starts=1, seconds=600, scans=False)
+        args = SimpleNamespace(spo=Path("rows"), binary=Path("worker"), starts=1, seconds=600, scans=False, keep_images=False)
 
         def fake(path, *args, **kwargs):
             path.mkdir()

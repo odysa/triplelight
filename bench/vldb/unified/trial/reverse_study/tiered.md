@@ -23,6 +23,10 @@ python3 -B full_packet.py audit FIRST.json.gz --sha256 "$FIRST_PAYLOAD" --tables
 python3 -B full_packet.py audit SECOND.json.gz --sha256 "$SECOND_PAYLOAD" --tables SECOND-tables
 ```
 
+Add `--keep-images` to retain successful builds for later read-only
+ablations. Pack verifies retained image digests. Failed runs retain their
+images regardless of this flag. Images are private and are never packed.
+
 Each pack prints the uncompressed payload SHA-256. Keep each pin independently.
 The first experiment includes separate 180 s broad-scan processes. The second
 isolates the new candidate and meet choices on the 697 targeted requests.
