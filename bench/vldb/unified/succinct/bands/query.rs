@@ -58,6 +58,26 @@ impl Bands {
         }
     }
 
+    /// Invert one final occurrence without assuming that the terminal
+    /// alphabet is in lexicographic order. In a composed row-first band
+    /// the child's row is exactly its parent's stable terminal position.
+    /// Detached and reoriented subtrees have different layouts.
+    pub(in super::super) fn row_object(
+        &self,
+        terminal: usize,
+        w: &mut Work,
+    ) -> Option<(usize, usize)> {
+        if !self.rows_first() {
+            return None;
+        }
+        let (slot, low) = match &self.child {
+            Some(child) => child.row_object(terminal, w)?,
+            None => (terminal, 0),
+        };
+        let (digit, source) = self.labels.back(slot, w);
+        Some((self.starts.owner(source, w), (digit << self.shift) | low))
+    }
+
     pub(in super::super) fn owner(&self, terminal: usize, w: &mut Work) -> usize {
         if let Some(clip) = self.clip() {
             return clip.owner(terminal, w);

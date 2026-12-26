@@ -934,3 +934,45 @@ fn leader_cursor_declines_weighted_forward_but_inverts_every_reverse_occurrence(
         }
     }
 }
+
+#[test]
+fn terminal_grid_covers_every_heavy_reverse_run_even_across_digit_cuts() {
+    use std::{collections::BTreeMap, num::NonZeroUsize};
+    let mut input = Vec::new();
+    let mut counts = BTreeMap::new();
+    for s in 0..217 {
+        for x in 0..7 {
+            let p = (s * x + x) % 11;
+            let o = if x < 2 { x } else { (s * 157 + 13 * x) % 133 };
+            input.push([s, p, o]);
+            if x % 3 == 0 {
+                input.push([s, p, o]);
+            }
+        }
+    }
+    input.sort_unstable();
+    for [_, p, o] in input.iter().copied().collect::<BTreeSet<_>>() {
+        *counts.entry([p, o]).or_insert(0) += 1;
+    }
+    for policy in ["off", "1", "3,5", "1,2,3,4,5,6,7"] {
+        let r = Relation::assemble(&input, 0, policy, None);
+        if policy != "off" {
+            assert_ne!(r.bands.cuts(), 0);
+        }
+        for stride in [1, 2, 3, 7, 13, 16, 31, 128, 217, 218, 5000] {
+            let keys = r
+                .reverse_candidates(NonZeroUsize::new(stride).unwrap(), &mut Work::default())
+                .unwrap();
+            assert!(keys.windows(2).all(|pair| pair[0] < pair[1]));
+            assert!(keys.iter().all(|k| counts.contains_key(k)));
+            for (key, &n) in &counts {
+                if n >= stride {
+                    assert!(
+                        keys.binary_search(key).is_ok(),
+                        "{policy}: {key:?} x {n} >= {stride}"
+                    );
+                }
+            }
+        }
+    }
+}

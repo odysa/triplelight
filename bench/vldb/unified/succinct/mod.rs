@@ -555,6 +555,33 @@ impl Index for Relation {
 }
 
 impl Relation {
+    /// Discover reverse groups without a second histogram or a query log.
+    /// Each stable digit permutation preserves predicate order among equal
+    /// object labels. Adjacent child expansion does too. Thus every (p,o)
+    /// run with >= stride subjects contains a sampled terminal position.
+    /// This is a candidate superset. Check exact degrees before admission.
+    pub fn reverse_candidates(
+        &self,
+        stride: std::num::NonZeroUsize,
+        w: &mut Work,
+    ) -> Option<Vec<[u64; 2]>> {
+        if self.terminals.is_some() {
+            return None;
+        }
+        let mut keys = Vec::new();
+        for terminal in (stride.get() - 1..self.bands.edges()).step_by(stride.get()) {
+            let (row, object) = self.bands.row_object(terminal, w)?;
+            let (_, predicate) = self.label(row, w);
+            keys.push([
+                self.domain[1].get(predicate, w),
+                self.domain[2].get(object, w),
+            ]);
+        }
+        keys.sort_unstable();
+        keys.dedup();
+        Some(keys)
+    }
+
     fn scalar(
         &self,
         order: Order,

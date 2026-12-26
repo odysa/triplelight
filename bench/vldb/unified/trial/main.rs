@@ -16,6 +16,7 @@ mod query;
 #[cfg(feature = "fiber")]
 mod reach;
 mod recipes;
+mod reverse_lists;
 mod sparql;
 
 #[cfg(target_os = "linux")]
