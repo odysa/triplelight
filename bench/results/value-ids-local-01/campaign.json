@@ -494,6 +494,94 @@
         "completed": 6192,
         "wrong": 72
       }
+    },
+    "final": {
+      "purpose": "timing",
+      "control": "main",
+      "cases": {
+        "bsbm": {
+          "sha256": "3126199d9e5c77522fdd5e088a3a9b634d2128c834993afa6aeeb3005bede86d",
+          "arms": [
+            "main",
+            "plain",
+            "stratified-source"
+          ]
+        },
+        "bi11": {
+          "sha256": "5890a2e907f8f983912a60dcaa1647bf04153891d9ccda7fb78db02e3053ad92",
+          "arms": [
+            "main",
+            "stratified-inline",
+            "stratified-source"
+          ]
+        },
+        "bsbm-pc28500": {
+          "sha256": "75b40c4bfe1c7c9251ec8b1508a471b50dd2f6bf44ffcb1b2b3517d79349773a",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "bsbm100m": {
+          "sha256": "4f52509ac02069459741932997ea64a73621643be9ae975b6b24c7f83dd58cf7",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "lubm100": {
+          "sha256": "d7d76e6b05f0e65a4dd7aacb88cd3f163662c4aab99a413478f3adb076054637",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "watdiv-sf100": {
+          "sha256": "3e9404ab5c4cd546e6a610512a21bf5badafc415859cedb663d416ab229ebfc3",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "watdiv": {
+          "sha256": "31cfd0e52cda942ad6890285a1c4905cd929e4c1a1f2c3b0c51e7f6c9ec60d6c",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        },
+        "lubm": {
+          "sha256": "38c532d32295857d64415c3cf6bd65f57a422804373bbbb16d29e10a11e0b50b",
+          "arms": [
+            "main",
+            "stratified-source"
+          ]
+        }
+      },
+      "settings": {
+        "version": 4,
+        "trials": 2,
+        "warm": 4,
+        "modes": [
+          "http",
+          "owned",
+          "ids"
+        ],
+        "threads": 4,
+        "cache_mib": 6144,
+        "build_mib": 4096,
+        "timeout_s": 180,
+        "batch_timeout_s": 1800
+      },
+      "candidate": {
+        "commit": "8e9283fdc2571c551fc48c4220d1bd93688b3203",
+        "embedded": "310e20164545757177e9d0118aaa9754687164ae61376805fe4b662077ab7834",
+        "server": "6e928cd1317be745b334f6dd985845d23b30bdacb4108e4c58de3ada6f7ed234"
+      },
+      "outcomes": {
+        "completed": 6192,
+        "wrong": 72
+      }
     }
   },
   "main": {
