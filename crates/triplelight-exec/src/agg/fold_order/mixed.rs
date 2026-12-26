@@ -182,6 +182,21 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 }
 
 impl Plan {
+    pub(super) fn has_bound(self) -> bool {
+        self.bound.is_some()
+    }
+
+    pub(super) fn degree(
+        self,
+        key: Option<TermId>,
+        count: impl FnOnce(TermId, TermId) -> Option<u64>,
+    ) -> Option<u64> {
+        match self.source {
+            Source::Indexed { predicate, fixed } => count(predicate, key.or(fixed)?),
+            Source::Ordered(_) => None,
+        }
+    }
+
     /// Every target supplied by VALUES keeps its exact ID if it survives
     /// this mandatory BGP. Check the emitted rows before any index lookup.
     /// Keep only the preceding subject's degree, never a per-run buffer.

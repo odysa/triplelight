@@ -72,9 +72,7 @@ fn mixed_fold_keeps_bound_rows_and_aliases_separate() {
         ("d", "double", ["-1.0E18", "1.0E18", "5.0E0"]),
     ] {
         for value in lexical {
-            source.push_str(&format!(
-                "<urn:s> <urn:{p}> \"{value}\"^^<{XSD}{dt}> .\n"
-            ));
+            source.push_str(&format!("<urn:s> <urn:{p}> \"{value}\"^^<{XSD}{dt}> .\n"));
         }
     }
     for w in 0..5 {

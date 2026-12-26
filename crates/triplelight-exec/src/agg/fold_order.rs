@@ -3,6 +3,7 @@
 //! any consumer duplicates, filters, projects or combines their rows.
 //! Index iterators and intermediate joins retain their native ID order.
 mod mixed;
+mod overlap;
 mod rectangle;
 
 use super::{
@@ -26,6 +27,7 @@ pub(crate) struct FoldDemand {
     slot: Option<usize>,
     direct: bool,
     mixed: bool,
+    direct_values: bool,
 }
 
 pub(crate) struct FoldOrder {
@@ -33,6 +35,7 @@ pub(crate) struct FoldOrder {
     direct: bool,
     seeds: Seeds,
     rectangle: Option<Subject>,
+    overlap: Option<overlap::Pattern>,
 }
 
 #[derive(Clone, Copy)]
@@ -65,6 +68,57 @@ fn stable_filter(expr: &Expression) -> bool {
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    /// Two aggregate operands can be aliases of the same physical
+    /// object. Follow only direct variable copies in a contiguous BIND
+    /// chain. Never infer identity from equal values or expressions.
+    fn shared_alias(
+        &self,
+        inner: &GraphPattern,
+        aggs: &[(Variable, AggregateExpression)],
+    ) -> Option<usize> {
+        let mut source = None;
+        for (_, agg) in aggs {
+            let AggregateExpression::FunctionCall {
+                name: AggregateFunction::Sum | AggregateFunction::Avg,
+                expr: Expression::Variable(var),
+                ..
+            } = agg
+            else {
+                if matches!(
+                    agg,
+                    AggregateExpression::FunctionCall {
+                        name: AggregateFunction::Sum | AggregateFunction::Avg,
+                        ..
+                    }
+                ) {
+                    return None;
+                }
+                continue;
+            };
+            let mut id = self.var(var);
+            let mut pattern = inner;
+            while let GraphPattern::Extend {
+                inner,
+                expression,
+                variable,
+            } = pattern
+            {
+                self.check();
+                if self.var(variable) == id {
+                    let Expression::Variable(original) = expression else {
+                        return None;
+                    };
+                    id = self.var(original);
+                }
+                pattern = inner;
+            }
+            if *source.get_or_insert(id) != id {
+                return None;
+            }
+        }
+        source
+    }
+
     pub(super) fn group_demand(
         &self,
         inner: &GraphPattern,
@@ -135,7 +189,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return (inherited.slot == Some(slot)).then_some(inherited);
         }
         if ambiguous {
-            slot = None;
+            slot = if single_operand && self.mixed_source(inner) {
+                self.shared_alias(inner, aggs)
+            } else {
+                None
+            };
         }
         direct &= slot.is_some_and(|col| !keys.iter().any(|k| self.var(k) == col));
         let mixed = needed && single_operand && slot.is_some() && self.mixed_source(inner);
@@ -143,6 +201,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             slot,
             direct,
             mixed,
+            direct_values: mixed
+                && matches!(inner, GraphPattern::Join { left, right }
+                if matches!(left.as_ref(), GraphPattern::Values { .. })
+                && matches!(right.as_ref(), GraphPattern::Bgp { .. })),
         })
     }
 
@@ -281,6 +343,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             direct: demand.direct,
             seeds: inputs,
             rectangle,
+            overlap: if demand.direct_values
+                && matches!(inputs, Seeds::Mixed(plan) if plan.has_bound())
+            {
+                overlap::Pattern::recognize(seeds, object)
+            } else {
+                None
+            },
         })
     }
 
@@ -560,18 +629,37 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             let Some(subject) = order.rectangle else {
                 return;
             };
-            if !plan.verify(
-                rows,
-                stride,
-                order.object,
-                subject,
-                &row,
-                &mut poll,
-                |p, s| {
-                    on_data!(self, |g| g.indexed_object_count(p, s))
-                        .unwrap_or_else(|e| storage_failure(e))
-                },
-            ) {
+            let count = |p, s| {
+                on_data!(self, |g| g.indexed_object_count(p, s))
+                    .unwrap_or_else(|e| storage_failure(e))
+            };
+            if let Some(pattern) = order.overlap
+                && let Some(layout) =
+                    pattern.resolve(rows, stride, order.object, subject, &row, &mut poll, |id| {
+                        plan.degree(id, count)
+                    })
+            {
+                layout.restore(
+                    rows,
+                    stride,
+                    order.object,
+                    &row,
+                    &mut poll,
+                    |run, width, poll| {
+                        self.restore_leaf_blocks(
+                            run,
+                            stride,
+                            width,
+                            live_rows,
+                            |c| &mut row(c)[order.object],
+                            &mut None,
+                            poll,
+                        )
+                    },
+                );
+                return;
+            }
+            if !plan.verify(rows, stride, order.object, subject, &row, &mut poll, count) {
                 return;
             }
         }
