@@ -141,6 +141,25 @@ the synthetic BI generator. Its 1,256,488,391-byte N-Triples file has
 SHA-256 `f3459878d3f887ceb86927ad48e75ab3cdffd3525f9196cc1c9ff91872a822f9`.
 The registered line count and Jena distinct count are both 9,207,080.
 
+The public generator previously rejected the `scale` argument passed
+by the preparation script. Both registered inputs now regenerate byte
+for byte in fresh directories. The following commands reproduce this
+check against the recorded sizes and hashes.
+
+```sh
+DATA=$(mktemp -d)
+for suite in bsbm bi11; do
+  python3 -B bench/vldb/value_study/prep.py "$suite" --stage source --data "$DATA"
+  wc -lc "$DATA/$suite.nt"
+  shasum -a 256 "$DATA/$suite.nt"
+done
+```
+
+The second input, `bi11`, has 101,277,080 lines and 13,974,446,481 bytes
+with SHA-256 `9f39847f0d8dd263991e47b8147121fe54b6a67e2aad1cc6f7a925b59fd23ca9`.
+Its only role here is checking the scale parameter. Every timed start
+in this archive used `bsbm`.
+
 | Program | Source revision | CLI SHA-256 |
 | --- | --- | --- |
 | Main80 | `ed2117194466b8811761daee16da93db38980bb7` | `26e9dc9a542657cf5437076c2600b5800f8d96e5ae5ae5fb7af81a9169658307` |
