@@ -594,6 +594,8 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     /// A bound on the next ORDER BY, consumed before evaluating its input. An intervening
     /// DISTINCT can require projection and stable duplicate elimination before the cutoff.
     order_limit: std::cell::Cell<Option<sequence::Limit>>,
+    /// Encounter order requested by a consuming SUM or AVG on an inline snapshot.
+    fold: std::cell::Cell<Option<agg::FoldDemand>>,
     /// The query's BASE IRI, used by IRI()/URI() to resolve relative strings.
     pub(crate) base: Option<String>,
     /// NOW(): one xsd:dateTime per query execution.
@@ -664,6 +666,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 _ => None,
             },
             order_limit: std::cell::Cell::new(None),
+            fold: std::cell::Cell::new(None),
             base: base.clone(),
             now,
             exists_memo: RefCell::new(id_hash::FastMap::default()),
@@ -810,7 +813,11 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// Evaluates `p` for each input row (sideways information passing: bound values flow into scans).
     pub(crate) fn eval(&self, p: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
         let operator = self.begin_op(p, input.len());
-        self.finish_op(operator, self.eval_op(p, input))
+        let rows = match self.fold.get() {
+            Some(demand) => self.eval_fold_op(p, input, demand),
+            None => self.eval_op(p, input),
+        };
+        self.finish_op(operator, rows)
     }
     fn begin_op(&self, p: &GraphPattern, rows: usize) -> plan_trace::OperatorGuard {
         self.check();
@@ -850,16 +857,37 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::Filter { expr, inner } => self.eval_filter(expr, inner, input),
             GraphPattern::Union { left, right } => {
                 let mut l = self.eval(left, input.clone());
-                l.extend(self.eval(right, input));
+                // A right-arm scan may hold sort keys alongside the materialized left bag.
+                let held = self.fold.get().and_then(|_| self.reserve((l.len() as u64).saturating_mul(self.row_bytes())));
+                let r = self.eval(right, input);
+                drop(held);
+                l.extend(r);
                 l
             }
             GraphPattern::Extend { inner, variable, expression } => self.eval_extend(inner, variable, expression, input),
-            GraphPattern::Minus { left, right } => self.eval_minus(self.eval(left, input), right),
+            GraphPattern::Minus { left, right } => self.eval_minus(left, right, input),
             GraphPattern::Values { variables, bindings } => self.eval_values(variables, bindings, input),
             GraphPattern::OrderBy { inner, expression } => self.eval_order_by(inner, expression, input),
             GraphPattern::Project { inner, variables } => {
                 // Inner variables are scoped to the subquery: evaluate from an empty row, then join back.
-                self.project_rows(self.eval(inner, vec![self.empty_row()]), variables, input)
+                let mut projected = self.eval(inner, vec![self.empty_row()]);
+                // Rows share the query's fixed slot layout. Compute the hidden
+                // slots once and skip the row pass entirely for an identity projection.
+                let mut visible = vec![false; self.vars.len()];
+                for v in variables { visible[self.var(v)] = true; }
+                let hidden: Vec<_> = (0..visible.len()).filter(|&i| !visible[i]).collect();
+                if !hidden.is_empty() {
+                    for chunk in projected.chunks_mut(4096) {
+                        self.check();
+                        for row in chunk {
+                            for &slot in &hidden { row[slot] = UNBOUND; }
+                        }
+                    }
+                }
+                if input.len() == 1 && input[0].iter().all(|&id| id == UNBOUND) {
+                    return projected;
+                }
+                phase::join(|| self.join_within_budget(input, projected))
             }
             GraphPattern::Distinct { inner } | GraphPattern::Reduced { inner } => {
                 let mut rows = self.eval(inner, input);
@@ -950,27 +978,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         (early.into_iter().map(|c| (c, expr_vars(c).iter().map(|n| self.vars[n]).collect())).collect(), late)
     }
 
-    fn project_rows(&self, mut projected: Vec<Row>, variables: &[Variable], input: Vec<Row>) -> Vec<Row> {
-        // Rows share the query's fixed slot layout. Compute the hidden
-        // slots once and skip the row pass entirely for an identity projection.
-        let mut visible = vec![false; self.vars.len()];
-        for v in variables { visible[self.var(v)] = true; }
-        let hidden: Vec<_> = (0..visible.len()).filter(|&i| !visible[i]).collect();
-        if !hidden.is_empty() {
-            for chunk in projected.chunks_mut(4096) {
-                self.check();
-                for row in chunk {
-                    for &slot in &hidden { row[slot] = UNBOUND; }
-                }
-            }
-        }
-        if input.len() == 1 && input[0].iter().all(|&id| id == UNBOUND) {
-            return projected;
-        }
-        phase::join(|| self.join_within_budget(input, projected))
-    }
-
-    fn eval_minus(&self, l: Vec<Row>, right: &GraphPattern) -> Vec<Row> {
+    fn eval_minus(&self, left: &GraphPattern, right: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
+        let l = self.eval(left, input);
         let r = self.eval(right, vec![self.empty_row()]);
         l.into_iter().filter(|a| !r.iter().any(|b| {
             let mut shared = false;
@@ -1052,7 +1061,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// BGP evaluation that applies each filter in `filters` as soon as all its variables are bound.
     /// Timed as the `bgp` phase (S6): every BGP evaluation, with or without pushed-down FILTER conjuncts, goes through here.
     fn eval_bgp_filtered(&self, patterns: &[TriplePattern], rows: Vec<Row>, filters: &[(&Expression, Vec<usize>)]) -> Vec<Row> {
-        phase::bgp(|| self.eval_bgp_filtered_untimed(patterns, rows, filters))
+        let order = self.scan_order(patterns, &rows);
+        let out = phase::bgp(|| self.eval_bgp_filtered_untimed(patterns, rows, filters));
+        self.ordered_scan_rows(order, out)
     }
 
     /// `eval_bgp_filtered` as one flat buffer of rows, for a BGP with at least one variable and no triple terms.

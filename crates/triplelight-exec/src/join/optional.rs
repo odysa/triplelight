@@ -58,7 +58,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     // Also resumes a declined anti-join after its left side has been read.
-    pub(crate) fn extend_optional(&self, l: Vec<Row>, right: &GraphPattern, expression: &Option<Expression>) -> Vec<Row> {
+    fn extend_optional(&self, l: Vec<Row>, right: &GraphPattern, expression: &Option<Expression>) -> Vec<Row> {
         if l.is_empty() { return l }
         self.check();
         if expression.is_none()
@@ -76,13 +76,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 }) { return l }
                 let op = plan_trace::operator(right, l.len());
                 let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, l.len()));
+                let order = self.scan_order(patterns, &l);
                 let (out, matched) = match predicate {
                     None => (l, 0),
                     Some(p) => phase::bgp(|| self.optional_probe(l, s, o, p)),
                 };
                 if let Some(tr) = trace { tr.finish("optional-probe", matched) }
                 op.finish(matched);
-                return out;
+                return self.ordered_scan_rows(order, out);
             }
             // With at most one variable, a bound row is unchanged on both
             // a hit and a miss. All free rows have the same right domain.
@@ -98,7 +99,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
             if unary {
                 let Some(v) = column else { return l };
-                return phase::bgp(|| self.optional_column(l, v, fixed));
+                let order = self.scan_order(patterns, &l);
+                let out = phase::bgp(|| self.optional_column(l, v, fixed));
+                return self.ordered_scan_rows(order, out);
             }
         }
         let mut projection = None;

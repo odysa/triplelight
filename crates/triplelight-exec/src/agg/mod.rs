@@ -19,6 +19,7 @@ mod general;
 mod shared;
 mod spilled;
 pub(crate) use count::WeightedFactor;
+pub(crate) use fold_order::FoldDemand;
 use super::{expr, phase, storage_failure, Ctx, Row, UNBOUND};
 use crate::id_hash::{FastMap, FastSet, IdMap};
 use crate::model::TermId;
@@ -216,11 +217,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     pub(crate) fn eval_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: Vec<Row>) -> Vec<Row> {
-        if self.count_pushdown && let Some(rows) = phase::count(|| self.try_count_group(inner, keys, aggs, &input)) { return rows; }
-        let input = match self.try_flat_count_group(inner, keys, aggs, input) { Ok(rows) => return rows, Err(input) => input };
-        if let Some(rows) = phase::group(|| self.try_anti_join_group(inner, keys, aggs, &input)) { return rows; }
-        let rows = self.eval_fold_input(inner, input, keys, aggs);
-        phase::group(|| self.group_rows(keys, aggs, rows))
+        let demand = self.group_demand(inner, keys, aggs, &input);
+        self.with_fold(demand, || {
+            if self.count_pushdown && let Some(rows) = phase::count(|| self.try_count_group(inner, keys, aggs, &input)) { return rows; }
+            let input = match self.try_flat_count_group(inner, keys, aggs, input) { Ok(rows) => return rows, Err(input) => input };
+            if let Some(rows) = phase::group(|| self.try_anti_join_group(inner, keys, aggs, &input)) { return rows; }
+            let rows = self.eval(inner, input);
+            phase::group(|| self.group_rows(keys, aggs, rows))
+        })
     }
 
     fn group_rows(&self, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], rows: Vec<Row>) -> Vec<Row> {

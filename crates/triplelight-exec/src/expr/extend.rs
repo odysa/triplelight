@@ -21,17 +21,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if has_named_blank(expression) {
             return self.eval_scoped_extend(inner, variable, expression, input);
         }
-        self.extend_evaluated(self.eval(inner, input), variable, expression)
-    }
-
-    /// Extend already materialized rows when no per-occurrence blank scope is needed.
-    pub(crate) fn extend_evaluated(
-        &self,
-        rows: Vec<Row>,
-        variable: &Variable,
-        expression: &Expression,
-    ) -> Vec<Row> {
         let column = self.var(variable);
+        let rows = self.eval(inner, input);
         phase::extend(|| {
             let Some(first) = rows.first() else {
                 return rows;

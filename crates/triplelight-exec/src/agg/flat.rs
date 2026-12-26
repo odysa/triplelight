@@ -78,7 +78,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 }
             }
         }
-        let order = self.fold_order(inner, keys, aggs, &input);
+        let order = self.scan_order(patterns, &input);
         let mut flat = self.eval_bgp_filtered_flat(patterns, input, &early);
         self.restore_fold_order(order, &mut flat, w, |chunk| chunk);
         let rows_out = flat.len() / w;
