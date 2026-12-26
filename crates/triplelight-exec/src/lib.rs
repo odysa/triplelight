@@ -959,7 +959,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 };
                 return phase::filter(|| rows.into_iter().map(|mut r| { r[bi] = r[ai]; r }).collect());
             }
-            let (early, late) = self.pushed_filters(expr, inner);
+            let (early, late) = self.pushed_filters(expr, patterns);
             if !early.is_empty() {
                 // Pushdown bypasses `eval(inner)`, so install the BGP's observed-tree node explicitly.
                 let bgp_operator = plan_trace::operator(inner, input.len());
@@ -973,10 +973,15 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         self.filter_solutions(expr, rows)
     }
 
-    /// The conjuncts of `expr` over `inner`'s BGP split into those applied inside the BGP (`eval_bgp_filtered`), with
+    /// The conjuncts of `expr` over `patterns` split into those applied inside the BGP (`eval_bgp_filtered`), with
     /// their variables, and those left for after it.
-    fn pushed_filters<'e>(&self, expr: &'e Expression, inner: &GraphPattern) -> (Vec<(&'e Expression, Vec<usize>)>, Vec<&'e Expression>) {
-        let bgp_vars: HashSet<usize> = { let mut v = Vec::new(); walk_vars(inner, &mut v); v.iter().filter_map(|n| self.vars.get(n).copied()).collect() };
+    fn pushed_filters<'e>(&self, expr: &'e Expression, patterns: &[TriplePattern]) -> (Vec<(&'e Expression, Vec<usize>)>, Vec<&'e Expression>) {
+        let mut bgp_vars = HashSet::new();
+        visit_bgp_vars(patterns, |name| {
+            if let Some(&slot) = self.vars.get(&name) {
+                bgp_vars.insert(slot);
+            }
+        });
         let (early, late): (Vec<&Expression>, Vec<&Expression>) = conjuncts(expr).into_iter().partition(|c| {
             let vs = expr_vars(c);
             !vs.is_empty() && !impure(c) && vs.iter().all(|n| self.vars.get(n).is_some_and(|i| bgp_vars.contains(i)))
@@ -1363,26 +1368,32 @@ fn triple_term_free(patterns: &[TriplePattern]) -> bool {
     true
 }
 
+// A FILTER expression may reference slots absent from its input. Only
+// triple patterns can contribute bindings to this BGP.
+fn visit_bgp_vars(patterns: &[TriplePattern], mut add: impl FnMut(String)) {
+    for t in patterns {
+        for tp in [&t.subject, &t.object] {
+            match tp {
+                TermPattern::Variable(v) => add(v.as_str().to_string()),
+                TermPattern::BlankNode(b) => add(format!("_:b{}", b.as_str())),
+                // Variables and blank nodes nested in a triple-term pattern (SPARQL 1.2 §18.3.1), then the hidden
+                // variable of its slot.
+                #[cfg(feature = "rdf-12")]
+                TermPattern::Triple(tt) => {
+                    triple_term::term_names(tp, true, &mut add);
+                    if let Some(h) = triple_term::hidden_var(tt) { add(h) }
+                }
+                _ => {}
+            }
+        }
+        if let NamedNodePattern::Variable(v) = &t.predicate { add(v.as_str().to_string()) }
+    }
+}
+
 fn walk_vars(p: &GraphPattern, out: &mut Vec<String>) {
     let mut add = |s: String| if !out.contains(&s) { out.push(s) };
     match p {
-        GraphPattern::Bgp { patterns } => for t in patterns {
-            for tp in [&t.subject, &t.object] {
-                match tp {
-                    TermPattern::Variable(v) => add(v.as_str().to_string()),
-                    TermPattern::BlankNode(b) => add(format!("_:b{}", b.as_str())),
-                    // Variables and blank nodes nested in a triple-term pattern (SPARQL 1.2 §18.3.1), then the hidden
-                    // variable of its slot.
-                    #[cfg(feature = "rdf-12")]
-                    TermPattern::Triple(tt) => {
-                        triple_term::term_names(tp, true, &mut add);
-                        if let Some(h) = triple_term::hidden_var(tt) { add(h) }
-                    }
-                    _ => {}
-                }
-            }
-            if let NamedNodePattern::Variable(v) = &t.predicate { add(v.as_str().to_string()) }
-        },
+        GraphPattern::Bgp { patterns } => visit_bgp_vars(patterns, add),
         GraphPattern::Path { subject, object, .. } => for tp in [subject, object] {
             match tp {
                 TermPattern::Variable(v) => add(v.as_str().to_string()),

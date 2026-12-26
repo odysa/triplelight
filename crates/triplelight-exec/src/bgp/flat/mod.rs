@@ -473,7 +473,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 if conjuncts(expr).iter().any(|c| self.unifiable_equality(c, patterns).is_some()) {
                     return None;
                 }
-                let (early, late) = self.pushed_filters(expr, bgp_node);
+                let (early, late) = self.pushed_filters(expr, patterns);
                 if early.is_empty() || !late.is_empty() {
                     return None;
                 }

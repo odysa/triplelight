@@ -637,7 +637,7 @@ fn parse_side<'p>(&self, mut cur: &'p GraphPattern) -> Option<SideSpec<'p>> {
     if conjuncts(bgp_filter).iter().any(|c| self.unifiable_equality(c, patterns).is_some()) {
         return None;
     }
-    let (early, late) = self.pushed_filters(bgp_filter, bgp_node);
+    let (early, late) = self.pushed_filters(bgp_filter, patterns);
     if early.is_empty() || !late.is_empty() {
         return None;
     }
