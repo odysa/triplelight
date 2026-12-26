@@ -20,7 +20,8 @@ def within_factor(work, optimum, m):
 
 
 def _ordered(batch, meeting, truth):
-    result = analyze(batch, meeting)
+    tape = [] if meeting else None
+    result = analyze(batch, meeting, streaming_trace=tape)
     _check(result.accepted == truth, "reachability or duplicate replay")
     p = result.prices
     _check((p.fixed, p.distinct) == optimum(batch, meeting), "serial dynamic program")
@@ -39,7 +40,23 @@ def _ordered(batch, meeting, truth):
     if meeting:
         _check(within_factor(w.events, p.fixed.events, n), "capped product charged bound")
     _check(within_factor(w.distinct, p.distinct.events, n), "capped product distinct bound")
+    if meeting:
+        _streaming(batch, result, tape)
     return result
+
+
+def _streaming(batch, result, tape):
+    shadow = []
+    counts = product_counts(batch, True, capped=True, streaming=True, trace=shadow)
+    w = result.streaming_product
+    _check(tape == shadow, "streaming delivery sequence")
+    _check(all(u <= r and r*r <= paid*u*u for _, paid, u, r, _ in tape),
+           "streaming prefix cap")
+    _check((w.selected, w.unique_selected, w.opposite) == counts, "streaming rank replay")
+    m = len({row[0] for row in shadow})
+    _check(w.paid_roots == m, "streaming paid root count")
+    _check(within_factor(w.events, result.prices.fixed.events, m), "streaming charged bound")
+    _check(within_factor(w.distinct, result.prices.distinct.events, m), "streaming distinct bound")
 
 
 def _orders(edges, goal, subset, plus, reachable, counts):
@@ -52,6 +69,9 @@ def _orders(edges, goal, subset, plus, reachable, counts):
         direct, meeting = (_ordered(batch, mode, truth) for mode in (False, True))
         _check(meeting.paired.events <= direct.paired.events, "paired meeting regression")
         counts["batches"] += 1
+        counts["streaming_replays"] += 1
+        counts["streaming_bound_checks"] += 2
+        counts["streaming_free_pivots"] += len(batch.roots) - meeting.streaming_product.paid_roots
         counts["meeting_reductions"] += meeting.paired.events < direct.paired.events
         for mode, result in enumerate((direct, meeting)):
             counts["serial_checks"] += 1

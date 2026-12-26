@@ -2,7 +2,8 @@
 
 For a batch of roots reaching one goal, how much of a single opposite
 breadth-first traversal should we buy? This offline oracle gives three exact
-answers and simulates five online schedules. It extends the
+answers and simulates five online schedules, plus a streaming cap when
+meetings are enabled. It extends the
 [single-publisher comparison](../publisher/README.md) to a growing union
 of fully exhausted negatives. No executor, store or third-party packages
 are required. All costs below count logical posting deliveries.
@@ -60,8 +61,8 @@ Each entry in `prices` gives the minimum `events`, the earliest minimizing
 | `distinct` | Order independent | Each cell once per direction |
 
 `prices.closure_events` is the full weight of the eligible negative union.
-Each simulated schedule reports `selected` and `opposite` deliveries,
-`unique_selected` cells, `edges`, total `events`, total `distinct` cells,
+Each simulated schedule reports `paid_roots`, `selected` and `opposite`
+deliveries, `unique_selected` cells, `edges`, total `events` and `distinct` cells,
 free `skips`, strictly growing `publications` and final `covered` vertices.
 List ends equal events minus edges. Publication counts may differ when
 the opposite traversal finishes early.
@@ -245,6 +246,29 @@ Two examples in [test_product.py](test_product.py) separate the premises.
   optimum of 10. This exceeds (1+√2)·10. A meeting would already have
   settled the first root. The report counts direct-only charged
   violations separately from meeting-enabled checks.
+
+### Streaming cap with meetings
+
+`streaming_product` replaces m in the cap with the number of distinct
+roots that have actually bought a selected delivery so far. Include the
+current root on its first paid attempt, even on an empty posting. This
+count excludes free identities, missing-predicate decisions, duplicates,
+wholly skipped walks and roots already settled by the opposite traversal.
+Partial skips never reset it. The other schedules keep their original
+rules. Without meetings the streaming result is `None` (JSON `null`).
+
+The exhaustive check uses each run's **final** `paid_roots` in the exact
+integer comparisons with both optima. Prices still cover every original
+demand. The independent ordinary-tape replay maintains a set of roots
+that supplied a delivery. It checks every step's root, current paid-root
+count, U, R and both physical delivery cells. A missing opposite step
+is distinguished from a paid end of an empty list. The checks cover
+finite instances. A guarantee on arbitrary graphs needs a separate proof.
+
+In the first example above, also demand 10→100 after the two original
+roots. The first opposite step has already reached 10. The declared
+batch cap uses three roots and permits ten opposite events. The streaming
+cap charges only two roots and stops at nine opposite events.
 
 ## Independent checks
 

@@ -2,11 +2,45 @@ import unittest
 
 from . import evaluate
 from .exhaustive import within_factor
-from .oracle import prepare
+from .oracle import analyze, prepare
 from .reference import product_counts
 
 
+SCC = ((1, 1), (1, 2), (1, 60), (2, 1), (60, 100)) + tuple((x, 100) for x in range(10, 20))
+
+
 class ProductTests(unittest.TestCase):
+    def test_streaming_excludes_a_later_root_already_reached_by_r(self):
+        rows = [(1, 100), (2, 100), (10, 100)]
+        self.assertIsNone(evaluate(SCC, rows).streaming_product)
+        for reverse in (False, True):
+            pairs = [(y, x) for x, y in rows] if reverse else rows
+            batch = prepare(SCC, pairs, reverse=reverse, inverse=reverse)
+            tape, shadow = [], []
+            result = analyze(batch, True, streaming_trace=tape)
+            w = result.streaming_product
+            self.assertEqual(result.accepted, (True, True, True))
+            self.assertEqual((len(batch.roots), w.paid_roots), (3, 2))
+            self.assertEqual((result.capped_product.opposite, w.opposite), (10, 9))
+            self.assertEqual(product_counts(batch, True, capped=True, streaming=True, trace=shadow),
+                             (14, 7, 9))
+            self.assertEqual(tape, shadow)
+            self.assertEqual(tape[0][4], ((100, 10), (1, 1)) if reverse else ((1, 1), (100, 10)))
+            self.assertEqual(tape[7][1], 2)  # Count the new root on its first paid step.
+            self.assertEqual(tape[7][4], (None, (2, 1)) if reverse else ((2, 1), None))
+            self.assertTrue(within_factor(w.events, result.prices.fixed.events, 2))
+            self.assertTrue(within_factor(w.distinct, result.prices.distinct.events, 2))
+
+    def test_streaming_excludes_initial_and_fully_skipped_roots(self):
+        edges = [(1, 2), (3, 9), (4, 9), (5, 9)]
+        rows = [(9, 9), (1, 9), (2, 9), (3, 9), (2, 9)]
+        result = evaluate(edges, rows, plus=False, meeting=True)
+        self.assertEqual(result.accepted, (True, False, False, True, False))
+        w = result.streaming_product
+        self.assertEqual((w.paid_roots, w.skips, w.selected, w.opposite), (1, 1, 3, 3))
+        zero = evaluate([], [(1, 1)], plus=False, meeting=True).streaming_product
+        self.assertEqual((zero.paid_roots, zero.events), (0, 0))
+
     def test_direct_only_can_overshoot_the_exact_charged_factor(self):
         # R reaches the first root just after both roles have touched 60.
         # Without meetings the next root can repeat all seven cells.
@@ -24,17 +58,15 @@ class ProductTests(unittest.TestCase):
     def test_reused_strong_component_requires_the_cap(self):
         # Both roots deliver the same seven cells in different orders.
         # The opposite sees ten decoys before it can reach vertex 60.
-        edges = [(1, 1), (1, 2), (1, 60), (2, 1), (60, 100)]
-        edges += [(x, 100) for x in range(10, 20)]
         for meeting in (False, True):
             for plus in (False, True):
                 rows = [(1, 100), (2, 100), (1, 100)]
                 if not plus:
                     # A free active-domain identity must not increase m.
                     rows.insert(0, (100, 100))
-                batch = prepare(edges, rows, plus=plus)
+                batch = prepare(SCC, rows, plus=plus)
                 self.assertEqual(batch.roots, (1, 2))
-                result = evaluate(edges, rows, plus=plus, meeting=meeting)
+                result = evaluate(SCC, rows, plus=plus, meeting=meeting)
                 self.assertTrue(all(result.accepted))
                 self.assertEqual(result.prices.distinct.events, 7)
                 self.assertEqual(result.prices.fixed.events, 14)

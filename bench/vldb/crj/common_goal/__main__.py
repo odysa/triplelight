@@ -22,9 +22,10 @@ def main():
         except (TypeError, ValueError) as exc:
             parser.error(str(exc))
         report = asdict(result)
-        for mode in ("paired", "funded", "balanced", "product", "capped_product"):
+        for mode in ("paired", "funded", "balanced", "product", "capped_product", "streaming_product"):
             work = getattr(result, mode)
-            report[mode].update(events=work.events, distinct=work.distinct)
+            if work is not None:
+                report[mode].update(events=work.events, distinct=work.distinct)
     else:
         report = verify(args.vertices)
     print(json.dumps(report, sort_keys=True, indent=2))

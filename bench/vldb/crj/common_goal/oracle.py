@@ -16,6 +16,7 @@ class Work:
     skips: int
     publications: int
     covered: int
+    paid_roots: int
 
     @property
     def events(self):
@@ -35,6 +36,7 @@ class Result:
     balanced: Work
     product: Work
     capped_product: Work
+    streaming_product: Work | None
 
 
 @dataclass(frozen=True)
@@ -113,11 +115,11 @@ class _Cursor:
         return v
 
 
-def _race(batch, meeting, buy):
+def _race(batch, meeting, buy, trace=None):
     """Call buy with the prospective selected counts and prior opposite count."""
     other = _Cursor(batch.opposite, batch.goal)
     winners, closed, lengths = set(), set(), {}
-    f = r = unique = edges = skips = publications = 0
+    f = r = unique = edges = skips = publications = paid_roots = 0
     for root in batch.roots:
         if root in other.arrived:
             winners.add(root)
@@ -125,6 +127,7 @@ def _race(batch, meeting, buy):
         if not other.queue:
             continue
         walk = _Cursor(batch.forward, root)
+        start = f
         while walk.queue and other.queue:
             u = walk.queue[0]
             if walk.offset == 0 and u in closed:
@@ -137,8 +140,13 @@ def _race(batch, meeting, buy):
             if walk.offset == lengths.get(u, 0):
                 lengths[u] = walk.offset + 1
                 unique += 1
+            # Only the first delivery of a paid root increases this count.
+            # That delivery must already see the updated streaming cap.
+            if f == start:
+                paid_roots += 1
             f += 1
-            fund = buy(f, unique, r)
+            fund = buy(f, unique, r, paid_roots)
+            other_u = other.queue[0] if trace is not None and fund else None
             # Both deliveries, when funded, precede the verdict. Physical
             # forward comes first even when the selected role is reverse.
             if batch.reverse and fund:
@@ -148,6 +156,10 @@ def _race(batch, meeting, buy):
                 y = other.pay() if fund else None
             r += fund
             edges += (x is not None) + (y is not None)
+            if trace is not None:
+                left, right = (u, x), (other_u, y) if fund else None
+                physical = (right, left) if batch.reverse else (left, right)
+                trace.append((root, paid_roots, unique, r, physical))
             if (x == batch.goal or y == root or
                     (meeting and (x in other.arrived or y in walk.arrived))):
                 winners.add(root)
@@ -160,34 +172,38 @@ def _race(batch, meeting, buy):
             closed.add(root)
             closed.update(walk.arrived)
             publications += len(closed) > before
-    return winners, Work(f, r, unique, edges, skips, publications, len(closed))
+    return winners, Work(f, r, unique, edges, skips, publications, len(closed), paid_roots)
 
 
-def analyze(batch, meeting):
+def analyze(batch, meeting, *, streaming_trace=None):
     prices, accepted = sweep(batch, meeting)
     # Count once, after identity and missing-predicate decisions. A root
     # settled later by a certificate still contributes to this batch size.
     m = len(batch.roots)
     stride = 1 + isqrt(max(0, m - 1))
 
-    def run(buy):
-        winners, counts = _race(batch, meeting, buy)
+    def run(buy, trace=None):
+        winners, counts = _race(batch, meeting, buy, trace)
         if winners != accepted:
             raise ArithmeticError("race disagrees with full opposite traversal")
         return counts
 
-    def product(f, u, r):
+    def product(f, u, r, paid):
         return r * (r + 1) < f * u
 
-    def capped(f, u, r):
-        return product(f, u, r) and (r + 1)**2 <= m * u**2
+    def capped(f, u, r, paid):
+        return product(f, u, r, paid) and (r + 1)**2 <= m * u**2
+
+    def streaming(f, u, r, paid):
+        return product(f, u, r, paid) and (r + 1)**2 <= paid * u**2
 
     mask = tuple(batch.free.get(x, x in accepted) for x in batch.bag)
     return Result(mask, prices,
-                  paired=run(lambda f, u, r: True),
-                  funded=run(lambda f, u, r: r < u),
-                  balanced=run(lambda f, u, r: r < u or r * stride < f),
-                  product=run(product), capped_product=run(capped))
+                  paired=run(lambda f, u, r, paid: True),
+                  funded=run(lambda f, u, r, paid: r < u),
+                  balanced=run(lambda f, u, r, paid: r < u or r * stride < f),
+                  product=run(product), capped_product=run(capped),
+                  streaming_product=run(streaming, streaming_trace) if meeting else None)
 
 
 def evaluate(edges, pairs, *, reverse=False, inverse=False, plus=True,

@@ -80,14 +80,17 @@ def optimum(batch, meeting, *, interleave=False):
     return Prefix(*fixed, solo), Prefix(*distinct, len(cells))
 
 
-def product_counts(batch, meeting, *, capped):
+def product_counts(batch, meeting, *, capped, streaming=False, trace=None):
     """Reconstruct (f, U, R) from ordinary tapes and integer target ranks.
 
     A target can advance by several positions on a first cell after many
     repeats. A physical step still buys at most one opposite delivery.
     """
+    if streaming and not (meeting and capped):
+        raise ValueError("streaming requires capped Product with meetings")
     reverse = _ordinary(batch.opposite, batch.goal)
     arrived, covered, paid = set(), set(), set()
+    sources = set()
     f = r = 0
     for root in batch.roots:
         if root in arrived:
@@ -98,6 +101,7 @@ def product_counts(batch, meeting, *, capped):
             if node in covered:
                 continue
             f += 1
+            sources.add(root)
             paid.add((node, y))
             if y is not None:
                 reached.add(y)
@@ -106,12 +110,18 @@ def product_counts(batch, meeting, *, capped):
             # per-posting high-water marks to count distinct deliveries.
             target = (1 + isqrt(4 * f * u - 1)) // 2
             if capped:
-                target = min(target, isqrt(len(batch.roots) * u * u))
+                count = len(sources) if streaming else len(batch.roots)
+                target = min(target, isqrt(count * u * u))
+            opposite = None
             if r < target:
-                _, x = reverse[r]
+                opposite = reverse[r]
+                _, x = opposite
                 r += 1
                 if x is not None:
                     arrived.add(x)
+            if trace is not None:
+                cells = ((node, y), opposite)
+                trace.append((root, len(sources), u, r, cells[::-1] if batch.reverse else cells))
             if r == len(reverse):
                 return f, u, r
             if y == batch.goal or root in arrived or (meeting and reached & arrived):
