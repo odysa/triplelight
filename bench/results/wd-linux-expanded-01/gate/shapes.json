@@ -1,0 +1,2211 @@
+{
+  "change_order": [
+    "gained_matches",
+    "lost_matches",
+    "gained_completion",
+    "lost_completion"
+  ],
+  "changes_or_conflicts": {
+    "multiple_bgps/171": {
+      "demand": "-",
+      "factorization": "-",
+      "family": "multiple_bgps",
+      "lowered": "-",
+      "prior_observer": "-",
+      "reverse_star": "-",
+      "static_cohort": "-",
+      "written": "-"
+    }
+  },
+  "labels_sha256": {
+    "anchors": "b16ec0fd5e06c62486405a496cd2111c96933d08cf734fecfe87bcb3ae89092a",
+    "anchors-forced": "74ac43d2bbb354898aaf2ae232ebea29c5ea4a4b0ef98e0df90458541a44df61",
+    "crj": "2c8085b0604c0a6ba47d00ceac0c0c2a0b8236d5c5c2bbaf8df82a2cce440811",
+    "intents": "07ae1b603b42ba78a1780f94a2804c2ea806359ac80855b37b7878db4bb34d5d",
+    "sites": "4b2e073adbce2fba16ee803549a3bf899e547b35fd3fa204ec72692e338985bb",
+    "static": "737100c1afa2a9c7948f046bf35e4066f266f70587db5ef9538e648885ffc0f1"
+  },
+  "order": [
+    "P-ids",
+    "X-ids",
+    "X-http",
+    "P-http"
+  ],
+  "tables": {
+    "all": {
+      "cases": 30,
+      "http": [
+        1,
+        0,
+        1,
+        0
+      ],
+      "ids": [
+        1,
+        0,
+        1,
+        0
+      ],
+      "statuses": {
+        "memory_limit": [
+          8,
+          7,
+          7,
+          8
+        ],
+        "oversized_bytes": [
+          0,
+          0,
+          7,
+          7
+        ],
+        "oversized_rows": [
+          9,
+          9,
+          2,
+          2
+        ],
+        "verified_match": [
+          13,
+          14,
+          14,
+          13
+        ]
+      }
+    },
+    "c2rpqs": {
+      "overlapping": {
+        "demand": {
+          "dual_bound": {
+            "cases": 4,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "sites": 5,
+            "statuses": {
+              "memory_limit": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          },
+          "single_bound": {
+            "cases": 2,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "sites": 2,
+            "statuses": {
+              "memory_limit": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          }
+        },
+        "shape": {
+          "p*": {
+            "cases": 3,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "sites": 3,
+            "statuses": {
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          },
+          "p/q*": {
+            "cases": 3,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "sites": 3,
+            "statuses": {
+              "memory_limit": [
+                2,
+                2,
+                2,
+                2
+              ],
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          },
+          "p/q*/q*": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "sites": 1,
+            "statuses": {
+              "memory_limit": [
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          }
+        }
+      },
+      "partitions": {
+        "demand": {
+          "dual_bound": {
+            "cases": 4,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "memory_limit": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          },
+          "single_bound": {
+            "cases": 2,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "memory_limit": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          }
+        },
+        "factorization": {
+          "-": {
+            "cases": 6,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "memory_limit": [
+                2,
+                2,
+                2,
+                2
+              ],
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ],
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          }
+        },
+        "lowered": {
+          "star/fixed": {
+            "cases": 4,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ],
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          },
+          "star/fixed,star/source,star/fixed": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "memory_limit": [
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "star/source": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "memory_limit": [
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          }
+        },
+        "prior_observer": {
+          "-": {
+            "cases": 4,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ],
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          },
+          "other": {
+            "cases": 2,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "memory_limit": [
+                2,
+                2,
+                2,
+                2
+              ]
+            }
+          }
+        },
+        "reverse_star": {
+          "-": {
+            "cases": 6,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "memory_limit": [
+                2,
+                2,
+                2,
+                2
+              ],
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ],
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          }
+        },
+        "static_cohort": {
+          "-": {
+            "cases": 4,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "memory_limit": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ],
+              "verified_match": [
+                2,
+                2,
+                2,
+                2
+              ]
+            }
+          },
+          "fixed": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "verified_match": [
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "source": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "memory_limit": [
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          }
+        },
+        "written": {
+          "p*": {
+            "cases": 3,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          },
+          "p/q*": {
+            "cases": 2,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "memory_limit": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          },
+          "p/q*,p/q*/q*": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "memory_limit": [
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          }
+        }
+      }
+    },
+    "families": {
+      "c2rpqs": {
+        "cases": 6,
+        "http": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "ids": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": {
+          "memory_limit": [
+            2,
+            2,
+            2,
+            2
+          ],
+          "oversized_bytes": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "oversized_rows": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "verified_match": [
+            3,
+            3,
+            3,
+            3
+          ]
+        }
+      },
+      "multiple_bgps": {
+        "cases": 6,
+        "http": [
+          1,
+          0,
+          1,
+          0
+        ],
+        "ids": [
+          1,
+          0,
+          1,
+          0
+        ],
+        "statuses": {
+          "memory_limit": [
+            3,
+            2,
+            2,
+            3
+          ],
+          "oversized_bytes": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "oversized_rows": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "verified_match": [
+            2,
+            3,
+            3,
+            2
+          ]
+        }
+      },
+      "opts": {
+        "cases": 6,
+        "http": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "ids": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": {
+          "memory_limit": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "oversized_bytes": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "oversized_rows": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "verified_match": [
+            2,
+            2,
+            2,
+            2
+          ]
+        }
+      },
+      "paths": {
+        "cases": 6,
+        "http": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "ids": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": {
+          "oversized_bytes": [
+            0,
+            0,
+            2,
+            2
+          ],
+          "oversized_rows": [
+            3,
+            3,
+            1,
+            1
+          ],
+          "verified_match": [
+            3,
+            3,
+            3,
+            3
+          ]
+        }
+      },
+      "single_bgps": {
+        "cases": 6,
+        "http": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "ids": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": {
+          "oversized_bytes": [
+            0,
+            0,
+            2,
+            2
+          ],
+          "oversized_rows": [
+            3,
+            3,
+            1,
+            1
+          ],
+          "verified_match": [
+            3,
+            3,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    "overlapping": {
+      "anchor_product": {
+        "cases": 0,
+        "http": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "ids": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": {}
+      },
+      "demand": {
+        "dual_bound": {
+          "cases": 4,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 5,
+          "statuses": {
+            "memory_limit": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "verified_match": [
+              3,
+              3,
+              3,
+              3
+            ]
+          }
+        },
+        "single_bound": {
+          "cases": 7,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 7,
+          "statuses": {
+            "memory_limit": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "oversized_bytes": [
+              0,
+              0,
+              2,
+              2
+            ],
+            "oversized_rows": [
+              3,
+              3,
+              1,
+              1
+            ],
+            "verified_match": [
+              3,
+              3,
+              3,
+              3
+            ]
+          }
+        },
+        "unbound": {
+          "cases": 1,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 1,
+          "statuses": {
+            "oversized_bytes": [
+              0,
+              0,
+              1,
+              1
+            ],
+            "oversized_rows": [
+              1,
+              1,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "factorized_union": {
+        "cases": 0,
+        "http": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "ids": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": {}
+      },
+      "forced_reverse_star": {
+        "cases": 0,
+        "http": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "ids": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": {}
+      },
+      "historical_crj": {
+        "cases": 0,
+        "http": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "ids": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": {}
+      },
+      "prefix_product": {
+        "cases": 0,
+        "http": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "ids": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": {}
+      },
+      "reverse_star": {
+        "cases": 1,
+        "http": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "ids": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statuses": {
+          "oversized_bytes": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "oversized_rows": [
+            1,
+            1,
+            0,
+            0
+          ]
+        }
+      },
+      "shape": {
+        "(p|q)*": {
+          "cases": 1,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 1,
+          "statuses": {
+            "verified_match": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "p*": {
+          "cases": 5,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 5,
+          "statuses": {
+            "verified_match": [
+              5,
+              5,
+              5,
+              5
+            ]
+          }
+        },
+        "p+": {
+          "cases": 1,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 1,
+          "statuses": {
+            "oversized_rows": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "p/q*": {
+          "cases": 4,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 4,
+          "statuses": {
+            "memory_limit": [
+              2,
+              2,
+              2,
+              2
+            ],
+            "oversized_bytes": [
+              0,
+              0,
+              2,
+              2
+            ],
+            "oversized_rows": [
+              2,
+              2,
+              0,
+              0
+            ]
+          }
+        },
+        "p/q*/q*": {
+          "cases": 1,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 1,
+          "statuses": {
+            "memory_limit": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "p|q": {
+          "cases": 1,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 1,
+          "statuses": {
+            "oversized_bytes": [
+              0,
+              0,
+              1,
+              1
+            ],
+            "oversized_rows": [
+              1,
+              1,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "shape_demand": {
+        "(p|q)* single_bound": {
+          "cases": 1,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 1,
+          "statuses": {
+            "verified_match": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "p* dual_bound": {
+          "cases": 3,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 3,
+          "statuses": {
+            "verified_match": [
+              3,
+              3,
+              3,
+              3
+            ]
+          }
+        },
+        "p* single_bound": {
+          "cases": 2,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 2,
+          "statuses": {
+            "verified_match": [
+              2,
+              2,
+              2,
+              2
+            ]
+          }
+        },
+        "p+ single_bound": {
+          "cases": 1,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 1,
+          "statuses": {
+            "oversized_rows": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "p/q* dual_bound": {
+          "cases": 1,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 1,
+          "statuses": {
+            "memory_limit": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "p/q* single_bound": {
+          "cases": 3,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 3,
+          "statuses": {
+            "memory_limit": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "oversized_bytes": [
+              0,
+              0,
+              2,
+              2
+            ],
+            "oversized_rows": [
+              2,
+              2,
+              0,
+              0
+            ]
+          }
+        },
+        "p/q*/q* dual_bound": {
+          "cases": 1,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 1,
+          "statuses": {
+            "memory_limit": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        "p|q unbound": {
+          "cases": 1,
+          "http": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "sites": 1,
+          "statuses": {
+            "oversized_bytes": [
+              0,
+              0,
+              1,
+              1
+            ],
+            "oversized_rows": [
+              1,
+              1,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "paths": {
+      "overlapping": {
+        "demand": {
+          "single_bound": {
+            "cases": 5,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "sites": 5,
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                2,
+                2,
+                1,
+                1
+              ],
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          },
+          "unbound": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "sites": 1,
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          }
+        },
+        "shape": {
+          "(p|q)*": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "sites": 1,
+            "statuses": {
+              "verified_match": [
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "p*": {
+            "cases": 2,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "sites": 2,
+            "statuses": {
+              "verified_match": [
+                2,
+                2,
+                2,
+                2
+              ]
+            }
+          },
+          "p+": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "sites": 1,
+            "statuses": {
+              "oversized_rows": [
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "p/q*": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "sites": 1,
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          },
+          "p|q": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "sites": 1,
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          }
+        }
+      },
+      "partitions": {
+        "demand": {
+          "single_bound": {
+            "cases": 5,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                2,
+                2,
+                1,
+                1
+              ],
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          },
+          "unbound": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          }
+        },
+        "factorization": {
+          "-": {
+            "cases": 6,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                2,
+                2
+              ],
+              "oversized_rows": [
+                3,
+                3,
+                1,
+                1
+              ],
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          }
+        },
+        "lowered": {
+          "alternative/neither": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          },
+          "composite/fixed": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "verified_match": [
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "plus/fixed": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_rows": [
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "star/fixed": {
+            "cases": 3,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ],
+              "verified_match": [
+                2,
+                2,
+                2,
+                2
+              ]
+            }
+          }
+        },
+        "prior_observer": {
+          "-": {
+            "cases": 5,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                2,
+                2,
+                1,
+                1
+              ],
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          },
+          "other": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          }
+        },
+        "reverse_star": {
+          "-": {
+            "cases": 5,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                2,
+                2,
+                1,
+                1
+              ],
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          },
+          "other_candidate": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          }
+        },
+        "static_cohort": {
+          "-": {
+            "cases": 6,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                2,
+                2
+              ],
+              "oversized_rows": [
+                3,
+                3,
+                1,
+                1
+              ],
+              "verified_match": [
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          }
+        },
+        "written": {
+          "(p|q)*": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "verified_match": [
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "p*": {
+            "cases": 2,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "verified_match": [
+                2,
+                2,
+                2,
+                2
+              ]
+            }
+          },
+          "p+": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_rows": [
+                1,
+                1,
+                1,
+                1
+              ]
+            }
+          },
+          "p/q*": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          },
+          "p|q": {
+            "cases": 1,
+            "http": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "ids": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "statuses": {
+              "oversized_bytes": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "oversized_rows": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

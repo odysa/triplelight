@@ -1,0 +1,143 @@
+{
+  "conflicts": [],
+  "oversized_oracle": "c2rpqs/469",
+  "posthoc_sha256": "3547590e7d94c93dd274103ca338862088d4b0080e127b1c058ea7cffef54332",
+  "results": {
+    "P-http": {
+      "pairs": {
+        "attempted": {
+          "agreed": 0,
+          "assigned": 0,
+          "cases": {},
+          "complete": 0,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {}
+        },
+        "schedule": {
+          "ids_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+          "n": 0
+        },
+        "unattempted": []
+      },
+      "witness": {
+        "attempted": {
+          "agreed": 0,
+          "assigned": 0,
+          "cases": {},
+          "complete": 0,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {}
+        },
+        "schedule": {
+          "ids_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+          "n": 0
+        },
+        "unattempted": []
+      }
+    },
+    "P-ids": {
+      "pairs": {
+        "attempted": {
+          "agreed": 0,
+          "assigned": 0,
+          "cases": {},
+          "complete": 0,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {}
+        },
+        "schedule": {
+          "ids_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+          "n": 0
+        },
+        "unattempted": []
+      },
+      "witness": {
+        "attempted": {
+          "agreed": 0,
+          "assigned": 0,
+          "cases": {},
+          "complete": 0,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {}
+        },
+        "schedule": {
+          "ids_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+          "n": 0
+        },
+        "unattempted": []
+      }
+    },
+    "X-http": {
+      "pairs": {
+        "attempted": {
+          "agreed": 0,
+          "assigned": 0,
+          "cases": {},
+          "complete": 0,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {}
+        },
+        "schedule": {
+          "ids_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+          "n": 0
+        },
+        "unattempted": []
+      },
+      "witness": {
+        "attempted": {
+          "agreed": 0,
+          "assigned": 0,
+          "cases": {},
+          "complete": 0,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {}
+        },
+        "schedule": {
+          "ids_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+          "n": 0
+        },
+        "unattempted": []
+      }
+    },
+    "X-ids": {
+      "pairs": {
+        "attempted": {
+          "agreed": 0,
+          "assigned": 0,
+          "cases": {},
+          "complete": 0,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {}
+        },
+        "schedule": {
+          "ids_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+          "n": 0
+        },
+        "unattempted": []
+      },
+      "witness": {
+        "attempted": {
+          "agreed": 0,
+          "assigned": 0,
+          "cases": {},
+          "complete": 0,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {}
+        },
+        "schedule": {
+          "ids_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+          "n": 0
+        },
+        "unattempted": []
+      }
+    }
+  }
+}

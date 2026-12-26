@@ -22,10 +22,16 @@ FIELDS = {
 }
 
 
+# Source tree 2fe693511. Only archived receipts may use its exact
+# commitment. Fresh runs and raw packing must identify the current tree.
+W4_COLLECTOR = "cc91d7340ccad7c86b2ac8728429a996798c97cde4f3b1208e57b659ae22b7e1"
+
+
 def settings(config, pin):
     mode, = config["binaries"]
     suite = config["suite"]
-    fixed = runner.registration(mode, suite, config["requested"], pin)
+    require(pin == W4_COLLECTOR or pin == runner.collector(), "unknown collector")
+    fixed = runner.parameters(mode, suite, config["requested"], pin)
     require(fixed["query_manifest_sha256"] == SUPPORT[suite + "_manifest_sha256"], "schedule registration")
     require(fixed["manifest_sha256"] == STORE, "store registration")
     require(all(same(fixed[k], v) for k, v in gap_provenance.FIXED.items()), "graph registration")
@@ -121,6 +127,7 @@ def observations(root, config):
 
 
 def collect(root, evidence, pin):
+    require(pin == runner.collector(), "collector source mismatch")
     require({p.name for p in root.iterdir()} <= {"receipt.json", "samples.jsonl", "cgroups.jsonl", "coverage.json"},
             "unexpected diagnostics or mixed run directory")
     raw = (root / "receipt.json").read_bytes()

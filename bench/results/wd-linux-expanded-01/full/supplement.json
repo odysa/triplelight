@@ -1,0 +1,487 @@
+{
+  "conflicts": [],
+  "oversized_oracle": "c2rpqs/469",
+  "posthoc_sha256": "3547590e7d94c93dd274103ca338862088d4b0080e127b1c058ea7cffef54332",
+  "results": {
+    "P-http": {
+      "pairs": {
+        "attempted": {
+          "agreed": 2,
+          "assigned": 2,
+          "cases": {
+            "c2rpqs/504": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/507": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            }
+          },
+          "complete": 2,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {
+            "ok": 2
+          }
+        },
+        "schedule": {
+          "ids_sha256": "cd701e8533bca40e8e1d94fea7a7d1c0601e0817730e5408ef4e141c8e3472af",
+          "n": 2
+        },
+        "unattempted": []
+      },
+      "witness": {
+        "attempted": {
+          "agreed": 14,
+          "assigned": 14,
+          "cases": {
+            "c2rpqs/157": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/166": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/169": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/172": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/182": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/187": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/204": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/257": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/316": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/317": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/329": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/337": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/508": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/521": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            }
+          },
+          "complete": 14,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {
+            "ok": 14
+          }
+        },
+        "schedule": {
+          "ids_sha256": "f2a97b5e17f1eb5fd6fde1a4ba6d57acbeb3eab529f724ce898c608a68fbf38d",
+          "n": 14
+        },
+        "unattempted": []
+      }
+    },
+    "P-ids": {
+      "pairs": {
+        "attempted": {
+          "agreed": 2,
+          "assigned": 2,
+          "cases": {
+            "c2rpqs/504": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/507": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            }
+          },
+          "complete": 2,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {
+            "ok": 2
+          }
+        },
+        "schedule": {
+          "ids_sha256": "cd701e8533bca40e8e1d94fea7a7d1c0601e0817730e5408ef4e141c8e3472af",
+          "n": 2
+        },
+        "unattempted": []
+      },
+      "witness": {
+        "attempted": {
+          "agreed": 14,
+          "assigned": 14,
+          "cases": {
+            "c2rpqs/157": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/166": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/169": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/172": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/182": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/187": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/204": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/257": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/316": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/317": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/329": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/337": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/508": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/521": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            }
+          },
+          "complete": 14,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {
+            "ok": 14
+          }
+        },
+        "schedule": {
+          "ids_sha256": "f2a97b5e17f1eb5fd6fde1a4ba6d57acbeb3eab529f724ce898c608a68fbf38d",
+          "n": 14
+        },
+        "unattempted": []
+      }
+    },
+    "X-http": {
+      "pairs": {
+        "attempted": {
+          "agreed": 2,
+          "assigned": 2,
+          "cases": {
+            "c2rpqs/504": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/507": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            }
+          },
+          "complete": 2,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {
+            "ok": 2
+          }
+        },
+        "schedule": {
+          "ids_sha256": "cd701e8533bca40e8e1d94fea7a7d1c0601e0817730e5408ef4e141c8e3472af",
+          "n": 2
+        },
+        "unattempted": []
+      },
+      "witness": {
+        "attempted": {
+          "agreed": 14,
+          "assigned": 14,
+          "cases": {
+            "c2rpqs/157": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/166": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/169": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/172": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/182": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/187": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/204": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/257": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/316": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/317": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/329": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/337": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/508": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/521": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            }
+          },
+          "complete": 14,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {
+            "ok": 14
+          }
+        },
+        "schedule": {
+          "ids_sha256": "f2a97b5e17f1eb5fd6fde1a4ba6d57acbeb3eab529f724ce898c608a68fbf38d",
+          "n": 14
+        },
+        "unattempted": []
+      }
+    },
+    "X-ids": {
+      "pairs": {
+        "attempted": {
+          "agreed": 2,
+          "assigned": 2,
+          "cases": {
+            "c2rpqs/504": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/507": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            }
+          },
+          "complete": 2,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {
+            "ok": 2
+          }
+        },
+        "schedule": {
+          "ids_sha256": "cd701e8533bca40e8e1d94fea7a7d1c0601e0817730e5408ef4e141c8e3472af",
+          "n": 2
+        },
+        "unattempted": []
+      },
+      "witness": {
+        "attempted": {
+          "agreed": 14,
+          "assigned": 14,
+          "cases": {
+            "c2rpqs/157": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/166": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/169": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/172": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/182": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/187": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/204": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/257": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/316": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/317": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/329": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/337": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/508": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            },
+            "c2rpqs/521": {
+              "agreement": true,
+              "differences": [],
+              "status": "ok"
+            }
+          },
+          "complete": 14,
+          "count_disputes": [],
+          "disagreements": [],
+          "statuses": {
+            "ok": 14
+          }
+        },
+        "schedule": {
+          "ids_sha256": "f2a97b5e17f1eb5fd6fde1a4ba6d57acbeb3eab529f724ce898c608a68fbf38d",
+          "n": 14
+        },
+        "unattempted": []
+      }
+    }
+  }
+}

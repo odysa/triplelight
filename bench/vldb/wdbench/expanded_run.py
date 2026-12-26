@@ -62,8 +62,13 @@ def environment(policy):
 
 
 def registration(mode, suite, policy, pin):
-    require(mode in BINARIES and suite in SCHEDULE, "unknown mode or suite")
     require(pin == collector(), "collector source mismatch")
+    return parameters(mode, suite, policy, pin)
+
+
+def parameters(mode, suite, policy, pin):
+    """Shared registration schema. Callers authenticate the source commitment."""
+    require(mode in BINARIES and suite in SCHEDULE, "unknown mode or suite")
     graph = run.graph(False)
     return dict(
         format="wdbench-expanded-run-v1", collector_sha256=pin, source_revision=P_REVISION,
