@@ -1,6 +1,6 @@
 //! A checked sum can overflow in one order and succeed in another. Likewise
 //! rounding may change the result of a floating-point addition. Preserve the
-//! unified dictionary's traversal order for a direct scan feeding SUM or AVG.
+//! unified dictionary's traversal order for a scan feeding SUM or AVG.
 use super::{
     AggregateExpression, AggregateFunction, Ctx, GraphPattern, Row, Snapshot, TermId, UNBOUND,
     Variable, storage_failure,
@@ -8,7 +8,7 @@ use super::{
 use crate::{
     model::id_tag,
     pattern::Slot,
-    sparql::{Expression, NamedNodePattern},
+    sparql::{Expression, NamedNodePattern, TermPattern, TriplePattern},
     triple_term_free,
 };
 use triplelight_core::value_id;
@@ -17,6 +17,34 @@ pub(super) struct FoldOrder {
     prefix: [Slot; 3],
     object: usize,
     direct: bool,
+}
+
+/// A ground predicate/object pair on the same subject is a membership
+/// test in an RDF graph. It adds neither bindings nor multiplicity. A
+/// second object variable, blank-node pattern or join key would defeat
+/// that proof, so only one leaf may supply the varying column.
+fn value_leaf(patterns: &[TriplePattern]) -> Option<&TriplePattern> {
+    if let [only] = patterns {
+        return Some(only);
+    }
+    let subject = &patterns.first()?.subject;
+    if !matches!(subject, TermPattern::Variable(_)) {
+        return None;
+    }
+    let mut leaf = None;
+    for pattern in patterns {
+        if &pattern.subject != subject
+            || !matches!(pattern.predicate, NamedNodePattern::NamedNode(_))
+        {
+            return None;
+        }
+        match &pattern.object {
+            TermPattern::Variable(_) if leaf.is_none() => leaf = Some(pattern),
+            TermPattern::NamedNode(_) | TermPattern::Literal(_) => {}
+            _ => return None,
+        }
+    }
+    leaf
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
@@ -40,7 +68,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         {
             return None;
         }
-        // Do not change a subquery's order or infer the traversal of a join.
+        // Stop at subqueries, arbitrary joins and explicit ordering.
         let mut base = inner;
         let mut graph = None;
         loop {
@@ -59,9 +87,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let GraphPattern::Bgp { patterns } = base else {
             return None;
         };
-        let [pattern] = patterns.as_slice() else {
-            return None;
-        };
+        let pattern = value_leaf(patterns)?;
         if !triple_term_free(patterns) {
             return None;
         }
@@ -94,8 +120,9 @@ impl FoldOrder {
         })
     }
 
-    /// Both SPO and PSO put the object last. Within one (s,p) run only
-    /// that column varies, in either the flat buffer or owned rows.
+    /// Within a graph/subject/predicate run only the leaf object may
+    /// differ. The fresh input binds no other variables and any marker
+    /// contributes no columns, so updating that slot permutes whole rows.
     pub(super) fn restore<S: Snapshot + ?Sized, T>(
         &self,
         ctx: &Ctx<'_, S>,
