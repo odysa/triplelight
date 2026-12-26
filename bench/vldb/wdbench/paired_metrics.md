@@ -147,8 +147,9 @@ markers before attributing work to a requested policy.
 ### Terminal fanout guard
 
 Compare explicit `off`, `paid-pivots` and `paid-terminal` on the same
-worker revision that supports all three. These controls postdate the W1
-workers. Use fresh workers for every setting. Select the same product,
+worker revision that supports all three. The W1 runner did not expose
+`off` and its workers predate `paid-terminal`. Use fresh workers for
+every setting. Select the same product,
 SIP, anchor and CRJ settings across the three labels. The post-selected
 `ids-tail` cases are a diagnosis of the first IDs sweep. Keep their
 latencies separate from full-suite comparisons.
