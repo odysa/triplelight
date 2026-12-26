@@ -679,6 +679,11 @@ jobs:
           cmp "$data/crossread/summary.json" "$RUNNER_TEMP/adaptive-crossread.json"
           TL_FAST_V5=1 TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_index::
           TL_ADAPTIVE=all TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
+      - name: Replay matched positive path counts and their source ledgers
+        run: |
+          python3 -B -m unittest discover -s bench/results/role-clock-01 -p test_replay.py
+          python3 -B bench/results/role-clock-01/replay.py --source . --json > "$RUNNER_TEMP/positive-clocks.json"
+          echo "a4173e1006c7e955a1361a3cc0c773f73496d1eb5823c9bff145106c3b15e188  $RUNNER_TEMP/positive-clocks.json" | sha256sum -c -
       - name: Verify reachability workloads, trial receipts and reference framing
         run: |
           python3 -B -m unittest discover -s bench/vldb/crj -p test_trials.py
