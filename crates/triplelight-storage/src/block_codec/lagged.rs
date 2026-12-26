@@ -72,17 +72,18 @@ fn choose(ids: &[u64], lag: usize, best: &mut usize) -> Option<Plan> {
         }
         if table[slot] == 0 {
             n += 1;
+            // Every distinct difference needs a palette word or at
+            // least one absolute escape. After two differences even
+            // the narrowest ordinal stream needs one bit per row.
+            if bytes(ids.len(), lag, 1, n - 1) >= *best {
+                return None;
+            }
             table[slot] = n as u8;
             symbols[n].delta = delta;
         }
         symbols[usize::from(table[slot])].count += 1;
     }
     let mut misses = ids.len() - lag;
-    // Even the perfect palette must escape one occurrence per unseen
-    // distinct symbol beyond the cap. Retain the incumbent on a tie.
-    if bytes(ids.len(), lag, 1, n.saturating_sub(COLORS)) >= *best {
-        return None;
-    }
     let ranked = &mut symbols[1..=n];
     ranked.sort_unstable_by_key(|s| (u8::MAX - s.count, s.delta));
     let mut result = None;
@@ -215,7 +216,11 @@ pub(super) fn decode<const N: usize>(
         let k = rows[i][lane].0 as usize;
         let prev = rows[i - lag][lane].0;
         let value = if k == colors {
-            word(&mut escapes)?
+            let absolute = word(&mut escapes)?;
+            if palette.contains(&absolute.wrapping_sub(prev)) {
+                return Err(invalid("redundant lagged escape"));
+            }
+            absolute
         } else {
             let delta = palette
                 .get(k)

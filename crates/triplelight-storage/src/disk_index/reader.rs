@@ -738,8 +738,8 @@ mod tests {
             Some(IndexVersion::V5(block_codec::Packing::Standard)),
             Some(IndexVersion::V5(block_codec::Packing::Fast)),
             Some(IndexVersion::V6(block_codec::Policy::All)),
-            Some(IndexVersion::V7),
-            Some(IndexVersion::V8),
+            Some(IndexVersion::V17),
+            Some(IndexVersion::V18),
         ] {
             let mut bytes = Vec::new();
             match version {
@@ -767,8 +767,8 @@ mod tests {
                     assert!(index.codec == Some(Format::Rotated(selected)));
                 }
                 Some(IndexVersion::V6(_)) => assert!(index.codec == Some(Format::Adaptive)),
-                Some(IndexVersion::V7) => assert!(index.codec == Some(Format::Stratified)),
-                Some(IndexVersion::V8) => assert!(index.codec == Some(Format::Lagged)),
+                Some(IndexVersion::V17) => assert!(index.codec == Some(Format::Stratified)),
+                Some(IndexVersion::V18) => assert!(index.codec == Some(Format::Lagged)),
                 Some(IndexVersion::V4) => {
                     assert!(index.codec == Some(Format::Rotated(Packing::Standard)))
                 }

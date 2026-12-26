@@ -136,7 +136,7 @@ fn one_delta_can_make_a_local_frame_cheaper_than_one_more_read() {
     use crate::disk_index::write_index_format;
     let dir = directory("lag-price");
     let pos: Vec<_> = (1..=256u64).map(|s| [3, 2, s << 40].map(TermId)).collect();
-    for version in [IndexVersion::V7, IndexVersion::V8] {
+    for version in [IndexVersion::V17, IndexVersion::V18] {
         for (name, order) in [("pso", [0, 2, 1]), ("osp", [1, 2, 0])] {
             write_index_format(
                 File::create(dir.join(name)).unwrap(),
@@ -146,7 +146,7 @@ fn one_delta_can_make_a_local_frame_cheaper_than_one_more_read() {
             ).unwrap();
         }
         let weighted = build(&dir, true, true, 0, Some(100));
-        if version == IndexVersion::V8 {
+        if version == IndexVersion::V18 {
             assert_eq!(version.encode(&pos).unwrap().len(), 27 + 11);
             assert_eq!(weighted, None);
             assert!(!dir.join("pos").exists());

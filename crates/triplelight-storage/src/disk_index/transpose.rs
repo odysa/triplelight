@@ -166,10 +166,10 @@ fn projection_header(
     // Local frames and borrowed OSP frames share a decoder, selected
     // solely by the projection header, including after process restart.
     let (magic, version) = match codec {
-        Some(Format::Stratified) => (shared::STRATIFIED, IndexVersion::V7),
-        Some(Format::Lagged) => (shared::LAGGED, IndexVersion::V8),
+        Some(Format::Stratified) => (shared::STRATIFIED, IndexVersion::V17),
+        Some(Format::Lagged) => (shared::LAGGED, IndexVersion::V18),
         Some(Format::Adaptive) => (shared::ADAPTIVE, match IndexVersion::current::<3>() {
-            IndexVersion::V7 | IndexVersion::V8 => IndexVersion::V6(block_codec::Policy::All),
+            IndexVersion::V17 | IndexVersion::V18 => IndexVersion::V6(block_codec::Policy::All),
             v => v,
         }),
         Some(Format::Rotated(packing)) => (shared::MAGIC, IndexVersion::V5(packing)),
@@ -406,8 +406,8 @@ mod tests {
     fn adaptive_osp_frames_can_be_referenced_across_original_frame_boundaries() {
         for (version, source, projection) in [
             (IndexVersion::V6(block_codec::Policy::All), b"RDFIDX06", b"RDFPOS02"),
-            (IndexVersion::V7, b"RDFIDX07", b"RDFPOS03"),
-            (IndexVersion::V8, b"RDFIDX08", b"RDFPOS04"),
+            (IndexVersion::V17, b"RDFIDX17", b"RDFPOS17"),
+            (IndexVersion::V18, b"RDFIDX18", b"RDFPOS18"),
         ] {
             check_adaptive_projection(version, source, projection);
         }
@@ -420,7 +420,7 @@ mod tests {
         // a row preceding the run in OSP and following it in POS.
         let mut osp: Vec<_> = (1..=1039u64)
             .map(|i| {
-                let s = if version == IndexVersion::V7 { (6_u64 << 60) + i * 1_000_000 } else { i };
+                let s = if version == IndexVersion::V17 { (6_u64 << 60) + i * 1_000_000 } else { i };
                 [1, s, if i == 1 { 2 } else { 1 }].map(TermId)
             })
             .collect();

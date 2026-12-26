@@ -1,7 +1,7 @@
 //! A writer selects the block encoding and binds it to its version magic.
 //! Readers only use the persisted magic, regardless of build settings.
 
-use super::{MAGIC_V6, MAGIC_V7, MAGIC_V8, SupportedWidth, TermId, Width};
+use super::{MAGIC_V6, MAGIC_V17, MAGIC_V18, SupportedWidth, TermId, Width};
 use crate::block_codec::{self, Packing, Policy};
 use std::io;
 
@@ -24,8 +24,8 @@ pub(super) enum IndexVersion {
     V4,
     V5(Packing),
     V6(Policy),
-    V7,
-    V8,
+    V17,
+    V18,
 }
 impl IndexVersion {
     pub(super) fn current<const N: usize>() -> Self {
@@ -36,16 +36,16 @@ impl IndexVersion {
             Ok("gap") => Self::V6(Policy::Gap),
             Ok("dict") => Self::V6(Policy::Dictionary),
             Ok("all") => Self::V6(Policy::All),
-            Ok("stratified") => Self::V7,
-            Ok("lag") => Self::V8,
+            Ok("stratified") => Self::V17,
+            Ok("lag") => Self::V18,
             _ => Self::V5(v5_packing::<N>()),
         }
     }
     pub(super) fn encode<const N: usize>(self, block: &[[TermId; N]]) -> io::Result<Vec<u8>> {
         match self {
             Self::V6(codec) => codec.encode(block),
-            Self::V7 => Policy::encode_stratified(block),
-            Self::V8 => Policy::encode_lagged(block),
+            Self::V17 => Policy::encode_stratified(block),
+            Self::V18 => Policy::encode_lagged(block),
             #[cfg(test)]
             Self::V3 => block_codec::encode(block, false, Packing::Standard),
             #[cfg(test)]
@@ -54,7 +54,7 @@ impl IndexVersion {
         }
     }
     pub(super) fn crc32c(self) -> bool {
-        matches!(self, Self::V5(_) | Self::V6(_) | Self::V7 | Self::V8)
+        matches!(self, Self::V5(_) | Self::V6(_) | Self::V17 | Self::V18)
     }
     pub(super) fn magic<const N: usize>(self) -> &'static [u8; 8]
     where
@@ -67,8 +67,8 @@ impl IndexVersion {
             Self::V4 => <Width<N> as SupportedWidth<N>>::ROTATED_SHA,
             Self::V5(_) => <Width<N> as SupportedWidth<N>>::MAGIC,
             Self::V6(_) => MAGIC_V6,
-            Self::V7 => MAGIC_V7,
-            Self::V8 => MAGIC_V8,
+            Self::V17 => MAGIC_V17,
+            Self::V18 => MAGIC_V18,
         }
     }
 }

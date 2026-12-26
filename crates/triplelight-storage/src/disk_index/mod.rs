@@ -42,9 +42,9 @@ const MAGIC_V5: &[u8; 8] = b"RDFIDX05";
 /// checksum and directory layouts are identical to RDFIDX05.
 const MAGIC_V6: &[u8; 8] = b"RDFIDX06";
 /// V6 plus per-tag affine substreams. Never inferred from data at read time.
-const MAGIC_V7: &[u8; 8] = b"RDFIDX07";
-/// V7 plus bounded lagged differences on non-leading lanes.
-const MAGIC_V8: &[u8; 8] = b"RDFIDX08";
+const MAGIC_V17: &[u8; 8] = b"RDFIDX17";
+/// V17 plus bounded lagged differences on non-leading lanes.
+const MAGIC_V18: &[u8; 8] = b"RDFIDX18";
 /// Graph-first quad indexes (task #36): four IDs per row, otherwise the `RDFIDX03` layout.
 const MAGIC_QUAD_V1: &[u8; 8] = b"RDFQIX01";
 /// `RDFQIX01` plus tag-rotated columns, as `RDFIDX04` is to `RDFIDX03`.
@@ -647,10 +647,10 @@ where
             m if N == 3 && (m == MAGIC_V6 || m == shared::ADAPTIVE) => {
                 (Some(Format::Adaptive), true, m == shared::ADAPTIVE)
             }
-            m if N == 3 && (m == MAGIC_V7 || m == shared::STRATIFIED) => {
+            m if N == 3 && (m == MAGIC_V17 || m == shared::STRATIFIED) => {
                 (Some(Format::Stratified), true, m == shared::STRATIFIED)
             }
-            m if N == 3 && (m == MAGIC_V8 || m == shared::LAGGED) => {
+            m if N == 3 && (m == MAGIC_V18 || m == shared::LAGGED) => {
                 (Some(Format::Lagged), true, m == shared::LAGGED)
             }
             m if N == 3 && m == shared::MAGIC => (Some(Format::Rotated(v5_packing::<N>())), true, true),
@@ -1574,6 +1574,21 @@ mod tests {
         assert!(index.cache[2 % index.cache.len()].read().unwrap().entries.contains_key(&2));
         std::fs::remove_file(path).unwrap();
     }
+    #[test]
+    fn ambiguous_experimental_magics_are_not_aliases() {
+        let path = std::env::temp_dir().join(format!("rdf-index-magic-{}", std::process::id()));
+        for magic in [b"RDFIDX07", b"RDFIDX08", b"RDFPOS03", b"RDFPOS04"] {
+            let mut header = index_header::<3>(0, IndexVersion::V18);
+            header[..8].copy_from_slice(magic);
+            let mut bytes = header.to_vec();
+            bytes.extend_from_slice(&Sha256::digest(header));
+            std::fs::write(&path, bytes).unwrap();
+            let err = DiskIndex::<3>::open(&path).err().unwrap();
+            assert_eq!(err.to_string(), "bad index magic or version");
+        }
+        std::fs::remove_file(path).unwrap();
+    }
+
     /// `RDFIDX03` and `RDFIDX04` (SHA-256) stay readable alongside `RDFIDX05` (CRC-32C), and each rejects a flipped
     /// block byte while leaving untouched blocks readable.
     #[test]

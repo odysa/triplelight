@@ -213,13 +213,13 @@ impl Policy {
         self.encode_block::<N, 6>(rows)
     }
 
-    /// V7 and later writers can separate a lane by term tag.
+    /// V17 and later writers can separate a lane by term tag.
     pub(crate) fn encode_stratified<const N: usize>(rows: &[[TermId; N]]) -> io::Result<Vec<u8>> {
-        Self::All.encode_block::<N, 7>(rows)
+        Self::All.encode_block::<N, 17>(rows)
     }
 
     pub(crate) fn encode_lagged<const N: usize>(rows: &[[TermId; N]]) -> io::Result<Vec<u8>> {
-        Self::All.encode_block::<N, 8>(rows)
+        Self::All.encode_block::<N, 18>(rows)
     }
 
     fn encode_block<const N: usize, const VERSION: u8>(self, rows: &[[TermId; N]]) -> io::Result<Vec<u8>> {
@@ -278,13 +278,13 @@ impl Policy {
             && width > 1
             && emit_dictionary(values, base, flag, gap.map_or(size, |(_, cost)| cost), out);
         let limit = if dict { out.len() - begin } else { gap.map_or(size, |(_, cost)| cost) };
-        let separated = if VERSION >= 7 && width > 8 {
+        let separated = if VERSION >= 17 && width > 8 {
             super::stratified::encode(values, limit, begin, out)
         } else {
             None
         };
         let cost = if separated.is_some() { out.len() - begin } else { limit };
-        if VERSION >= 8 && !first && super::lagged::encode(values, cost, begin, out) {
+        if VERSION >= 18 && !first && super::lagged::encode(values, cost, begin, out) {
             return Ok((values[0], super::lagged::FLAG));
         }
         if let Some(mask) = separated {

@@ -1,4 +1,4 @@
-//! RDFIDX07 preserves full logical IDs at the block boundary. Separate
+//! RDFIDX17 preserves full logical IDs at the block boundary. Separate
 //! substreams keep an inline integer or timestamp from inflating every IRI
 //! in the same column to sixty bits. Within a tag, an exact common stride
 //! (for example, midnight timestamps) is worth storing only if its eight
@@ -193,8 +193,15 @@ pub(super) fn decode<const N: usize>(
         } else {
             unpack(body, values, 0, min, width, false, Packing::Fast)?;
         }
-        if values.iter().any(|[v]| tag(v.0) != t) {
-            return Err(invalid("value outside tag"));
+        let mut present = false;
+        for [v] in values {
+            if tag(v.0) != t {
+                return Err(invalid("value outside tag"));
+            }
+            present |= v.0 == min;
+        }
+        if !present {
+            return Err(invalid("tag minimum absent from stream"));
         }
         next[slot] = at;
         at += len;
@@ -211,6 +218,23 @@ pub(super) fn decode<const N: usize>(
 mod tests {
     use super::*;
     use crate::block_codec::{Format, Policy};
+
+    #[test]
+    fn a_declared_minimum_must_be_observed() {
+        for stride in [false, true] {
+            let mut lane = 1u64.to_le_bytes().to_vec();
+            lane.push(if stride { STRIDE | 2 } else { 2 });
+            if stride {
+                lane.extend_from_slice(&2u64.to_le_bytes());
+            }
+            lane.push(0b00_11_10_01);
+            let mut dest = [[TermId(0)]; 3];
+            assert!(decode(&mut lane.as_slice(), &mut dest, 0, 1).is_err());
+            *lane.last_mut().unwrap() = 0b00_11_00_01;
+            decode(&mut lane.as_slice(), &mut dest, 0, 1).unwrap();
+            assert_eq!(dest[1], [TermId(1)]);
+        }
+    }
 
     fn mixed() -> Vec<[TermId; 3]> {
         (0..256_u64)

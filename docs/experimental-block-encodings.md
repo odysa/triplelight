@@ -6,10 +6,12 @@ An index writer picks a version once for each index. Readers choose only from th
 | --- | --- | --- | --- |
 | unset | RDFIDX05 | RDFPOS01 | none |
 | `TL_ADAPTIVE=all` | RDFIDX06 | RDFPOS02 | gaps with restarts and local dictionaries |
-| `TL_ADAPTIVE=stratified` | RDFIDX07 | RDFPOS03 | tag partitions, optional exact strides |
-| `TL_ADAPTIVE=lag` | RDFIDX08 | RDFPOS04 | recurring differences on non-leading lanes |
+| `TL_ADAPTIVE=stratified` | RDFIDX17 | RDFPOS17 | tag partitions, optional exact strides |
+| `TL_ADAPTIVE=lag` | RDFIDX18 | RDFPOS18 | recurring differences on non-leading lanes |
 
-RDFIDX07 permits all version 6 encodings. RDFIDX08 permits all version 7 encodings. These writers retain the CRC-32C, directory and block geometry of version 5. Older binaries do not know the new magic. Rebuild into a separate directory to evaluate an encoding. Quad writers and legacy readers keep their existing formats.
+RDFIDX17 permits all version 6 encodings. RDFIDX18 permits all version 17 encodings. These writers retain the CRC-32C, directory and block geometry of version 5. Older binaries do not know the new magic. Rebuild into a separate directory to evaluate an encoding. Quad writers and legacy readers keep their existing formats.
+
+Experimental identifiers 07 and 08 for ordinary indexes and 03 and 04 for POS have already been used with other meanings in historical benchmark branches. This reader rejects those identifiers. Replay those archives with the exact recorded build. Released snapshot and index readers remain available.
 
 ## Why test two more choices?
 
@@ -51,11 +53,13 @@ B = 3 + 8 × (L − 1 + m + e) + ceil((n − L) × b / 8)
 
 For fixed L and m, exchanging a less frequent palette entry for a more frequent omitted delta cannot increase e. The ordinal width can only stay the same or fall as e falls. The highest frequencies therefore minimize this cost. The writer tries every prefix up to 15 entries, breaking frequency ties by the unsigned delta. With a budget of 15, even an escape fits a four-bit code. Lookup during decoding needs at most 32 previous values, all already available in the destination frame. Each frame is self-contained.
 
+When the histogram has seen k distinct differences, every encoding needs at least k eight-byte words for differences and exceptions. With two or more distinct differences every non-anchor row also needs at least one bit. Both lower bounds are monotone, so the writer stops counting as soon as their cost cannot beat the incumbent.
+
 The per-lag statement does not imply an optimal search over lags. The writer skips small lanes and low-cost incumbents and ranks at most 32 lag candidates using distinct buckets in a 24-transition sample plus an anchor penalty. It prices just the best two candidates fully. A sampling error can miss an opportunity. It cannot force a larger lane. Every candidate replaces the previous body only on a strict serialized byte reduction. Headers have equal length, so that guarantee extends to a fixed sequence of ordinary blocks. It excludes writer CPU, decoder CPU, shared POS decisions, build scratch, different row orders and changes to term assignment.
 
 ## Verification boundaries
 
-The decoder checks dimensions, restart counts, palette uniqueness, ordinal range, unused entries, truncation, trailing bytes and padding. Existing directory, checksum and ordering checks still apply. A legal replacement delta can describe another legal sequence. The format checks alone cannot identify every payload modification.
+The decoder checks dimensions, restart counts, palette uniqueness, ordinal range, unused entries, redundant escapes, absent tag minima, truncation, trailing bytes and padding. Existing directory, checksum and ordering checks still apply. A legal replacement delta can describe another legal sequence. The format checks alone cannot identify every payload modification.
 
 One practical interaction is that a local frame with constant differences can cost only 38 bytes. A 22-byte reference can then save too little to justify another read. Prices use the actual local frame cost. Regression tests compare both choices with an identical logical input. Separate irregular inputs keep the multi-read and fragmented-scatter tests above their intended thresholds.
 

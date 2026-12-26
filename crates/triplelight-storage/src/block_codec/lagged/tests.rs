@@ -12,7 +12,7 @@ fn read(frame: &[u8], len: usize) -> io::Result<Vec<Row>> {
 }
 
 #[test]
-fn compared_against_v7_for_every_length_and_structural_breaks() {
+fn compared_against_v17_for_every_length_and_structural_breaks() {
     let mut seen = 0;
     for period in [1, 3, 8, 11, 19, 32] {
         let mut rows = Vec::new();
@@ -23,18 +23,18 @@ fn compared_against_v7_for_every_length_and_structural_breaks() {
                 word ^= u64::MAX;
             }
             rows.push([i + 1, offset + 2, word].map(TermId));
-            let v7 = Policy::encode_stratified(&rows).unwrap();
-            let v8 = Policy::encode_lagged(&rows).unwrap();
-            assert!(v8.len() <= v7.len());
-            assert_eq!(read(&v7, rows.len()).unwrap(), rows);
-            assert_eq!(read(&v8, rows.len()).unwrap(), rows);
-            if v8 != v7 {
-                assert!(v8.len() < v7.len());
-                assert!(v8[25..27].contains(&FLAG));
+            let v17 = Policy::encode_stratified(&rows).unwrap();
+            let v18 = Policy::encode_lagged(&rows).unwrap();
+            assert!(v18.len() <= v17.len());
+            assert_eq!(read(&v17, rows.len()).unwrap(), rows);
+            assert_eq!(read(&v18, rows.len()).unwrap(), rows);
+            if v18 != v17 {
+                assert!(v18.len() < v17.len());
+                assert!(v18[25..27].contains(&FLAG));
                 let mut out = Vec::<Row>::new();
                 assert!(
                     Format::Stratified
-                        .decode_into(&v8, rows.len(), &mut out)
+                        .decode_into(&v18, rows.len(), &mut out)
                         .is_err()
                 );
                 assert!(out.is_empty());
@@ -53,6 +53,22 @@ fn literal_frame(base: u64, tail: &[u8]) -> Vec<u8> {
     frame[26] = FLAG;
     frame.extend_from_slice(tail);
     frame
+}
+
+#[test]
+fn an_escape_cannot_repeat_a_palette_difference() {
+    let mut body = vec![1, 1, 2];
+    body.extend_from_slice(&1u64.to_le_bytes());
+    body.push(0b110);
+    body.extend_from_slice(&3u64.to_le_bytes());
+    body.extend_from_slice(&6u64.to_le_bytes());
+    assert!(read(&literal_frame(1, &body), 4).is_err());
+    body[12] = 4;
+    let rows = read(&literal_frame(1, &body), 4).unwrap();
+    assert_eq!(
+        rows.iter().map(|r| r[2].0).collect::<Vec<_>>(),
+        [1, 2, 4, 6]
+    );
 }
 
 #[test]
