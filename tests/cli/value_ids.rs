@@ -744,6 +744,12 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
 <urn:s> <urn:t> "1"^^<{XSD}integer> .
 <urn:s> <urn:t> "2"^^<{XSD}integer> .
 <urn:s> <urn:t> "10"^^<{XSD}integer> .
+<urn:a> <urn:key> "1"^^<{XSD}integer> .
+<urn:b> <urn:key> "2"^^<{XSD}integer> .
+<urn:c> <urn:key> "2"^^<{XSD}integer> .
+<urn:d> <urn:key> "10"^^<{XSD}integer> .
+<urn:e> <urn:key> "10"^^<{XSD}integer> .
+<urn:f> <urn:key> "10"^^<{XSD}integer> .
 "#
         ),
     )
@@ -779,6 +785,18 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
     assert_eq!(
         sum[0][0],
         Some(triplelight::rdf::Literal::from(i64::MAX).into())
+    );
+    // COUNT pushdown visits keys globally in POS order (1, 10, 2),
+    // unlike scanning subjects and grouping first encounters (1, 2, 10).
+    // Each key must keep its own count when their order is restored.
+    let grouped = "SELECT (SUM(IF(?v=1, 9223372036854775807, IF(?v=10, -1, 1))) AS ?s)
+        (SUM(?v * ?n) AS ?paired) WHERE {
+        { SELECT ?v (COUNT(*) AS ?n) WHERE { ?k <urn:key> ?v } GROUP BY ?v } }";
+    let weighted = check(grouped);
+    assert_eq!(weighted[0][0], sum[0][0]);
+    assert_eq!(
+        weighted[0][1],
+        Some(triplelight::rdf::Literal::from(35_i64).into())
     );
     // A second object leaf can expand every value before materialization.
     // The same five witnesses repeat in the same order for each object.
@@ -981,6 +999,18 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         triplelight::exec::QueryErrorKind::ResourceLimit
     );
     bounded(&legacy, union, peak - 1).0.unwrap();
+    for query in [
+        grouped,
+        "SELECT (SUM(?v) AS ?s) WHERE { ?k <urn:d> ?v . ?k <urn:w> ?w }",
+    ] {
+        let (result, peak) = bounded(&values, query, 1 << 20);
+        result.unwrap();
+        bounded(&values, query, peak).0.unwrap();
+        assert_eq!(
+            bounded(&values, query, peak - 1).0.unwrap_err().kind,
+            triplelight::exec::QueryErrorKind::ResourceLimit
+        );
+    }
     let correlated = check(
         "SELECT (SUM(?v) AS ?sum) (SUM(IF(BOUND(?a), IF(?a = <urn:a>, ?v, -?v), 0)) AS ?hits)
         WHERE { ?k <urn:i> ?v OPTIONAL { ?a <urn:ref> ?v } }",
