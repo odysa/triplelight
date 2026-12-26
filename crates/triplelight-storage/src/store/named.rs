@@ -311,6 +311,7 @@ impl GraphWork {
 
 /// The working state of one dataset update. Nothing is published unless every step succeeds.
 struct Work<'a> {
+    values: bool,
     base: &'a Arc<dyn Snapshot>,
     d: Delta,
     /// The catalog before the update (to tell a re-created graph from a new one).
@@ -344,6 +345,13 @@ impl Work<'_> {
             }
             Term::Literal(l) if l.direction().is_some() => self.d.rdf12 = true,
             _ => {}
+        }
+        // The base lookup above has priority, even on an old store whose
+        // canonical values were assigned ordinary dictionary IDs.
+        if self.values && let Some(id) = triplelight_core::value_id::try_encode_canonical(&term) {
+            self.d.inline_values = true;
+            self.d.terms.insert(term, id);
+            return Ok(id);
         }
         let id = TermId((DELTA_TAG << 60) | self.d.rev.len() as u64);
         self.d.terms.insert(term.clone(), id);
@@ -470,6 +478,7 @@ impl Overlay {
     /// contains it changes nothing, which recovery after compaction relies on.
     pub(super) fn apply_dataset(&self, changes: &[DatasetChange], record: bool) -> std::io::Result<(Overlay, usize, Vec<DatasetChange>)> {
         let mut w = Work {
+            values: self.inline_values() || crate::value_mode::enabled(),
             base: &self.base,
             d: (*self.delta).clone(),
             old: &self.named.graphs,

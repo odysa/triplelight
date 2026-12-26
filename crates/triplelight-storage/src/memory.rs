@@ -128,7 +128,7 @@ fn tag_of(kind: u8) -> u64 {
     }
 }
 fn is_inline(id: TermId) -> bool {
-    id.0 >> 60 == 15
+    id.0 >> 60 == 15 || triplelight_core::value_id::valid(id)
 }
 fn direct_index(id: TermId) -> usize {
     (id.0 & 0x0fff_ffff_ffff_ffff) as usize
@@ -146,6 +146,7 @@ struct ArenaEntry {
 /// The index stores only `(hash, id)`: terms are compared against the arena, never held a second time.
 #[derive(Default)]
 struct TermArena {
+    values: bool,
     text: String,
     direct: Vec<ArenaEntry>,
     inline: HashMap<TermId, ArenaEntry, FastBuildHasher>,
@@ -162,6 +163,10 @@ struct TermArena {
     rdf12: bool,
 }
 impl TermArena {
+    fn encoded(&self, term: triplelight_rdf::TermRef<'_>) -> Option<TermId> {
+        inline_ref(term).or_else(|| if self.values { triplelight_core::value_id::try_encode_canonical(term) } else { None })
+    }
+
     /// The arena slot the next non-inline term takes: non-inline IDs are dense.
     fn next_direct_index(&self) -> usize { self.direct.len() }
     fn hash(&self, (kind, value, aux): (u8, &str, &str)) -> u64 {
@@ -196,7 +201,7 @@ impl TermArena {
         if let triplelight_rdf::TermRef::Triple(t) = term {
             return self.triple_ids.get(t).copied();
         }
-        if let Some(id) = inline_ref(term) {
+        if let Some(id) = self.encoded(term) {
             return self.inline.contains_key(&id).then_some(id);
         }
         let key = parts(term);
@@ -432,7 +437,8 @@ impl MemorySnapshot {
         }
     }
     fn try_build_triples<E>(triples: impl IntoIterator<Item = Result<Triple, E>>, parallel_sort: bool) -> Result<Self, E> {
-        let mut store = Self { arena: TermArena::default(), indexes: Default::default() };
+        let arena = TermArena { values: crate::value_mode::enabled(), ..Default::default() };
+        let mut store = Self { arena, indexes: Default::default() };
         // Only the subject-predicate-object rows grow during the load; the other five orders are derived once the
         // deduplicated triple count is known, so no permutation carries growth slack or duplicates.
         let iter = triples.into_iter();
@@ -499,7 +505,7 @@ impl MemorySnapshot {
     /// Writes a portable snapshot stream, including dictionary IDs and all six indexes.
     /// The caller owns atomic file replacement and durability (flush/fsync).
     pub fn write_snapshot(&self, mut out: impl std::io::Write) -> std::io::Result<()> {
-        out.write_all(b"RDFSNP01")?;
+        out.write_all(if self.arena.values { b"RDFSNP02" } else { b"RDFSNP01" })?;
         out.write_all(&(self.arena.len as u64).to_le_bytes())?;
         for (id, term) in self.terms() {
             let text = term.to_string();
@@ -530,10 +536,13 @@ impl MemorySnapshot {
         }
         let mut magic = [0; 8];
         input.read_exact(&mut magic)?;
-        if &magic != b"RDFSNP01" {
-            return Err(bad());
-        }
-        let mut snapshot = Self { arena: TermArena::default(), indexes: Default::default() };
+        let values = match &magic {
+            b"RDFSNP01" => false,
+            b"RDFSNP02" => true,
+            _ => return Err(bad()),
+        };
+        let arena = TermArena { values, ..Default::default() };
+        let mut snapshot = Self { arena, indexes: Default::default() };
         let mut full: [Vec<[TermId; 3]>; 6] = Default::default();
         let n = num(&mut input)?;
         // An explicit safety cap limits allocation when reading corrupt/untrusted files.
@@ -558,7 +567,7 @@ impl MemorySnapshot {
                 #[cfg(feature = "rdf-12")]
                 Term::Triple(_) => tag == 4,
                 Term::Literal(_) => {
-                    if let Some(expected) = inline_ref(term.as_ref()) {
+                    if let Some(expected) = snapshot.arena.encoded(term.as_ref()) {
                         expected == id
                     } else {
                         tag == 3
@@ -636,7 +645,7 @@ impl MemorySnapshot {
             self.arena.push_triple(index, id, t);
             return id;
         }
-        if let Some(id) = inline_ref(term) {
+        if let Some(id) = self.arena.encoded(term) {
             self.arena.insert(id, term); // no-op if already stored
             return id;
         }
@@ -684,6 +693,12 @@ impl Dictionary for MemorySnapshot {
 }
 
 impl Snapshot for MemorySnapshot {
+    fn inline_values(&self) -> bool { self.arena.values }
+    fn object_tag_mask(&self, predicate: TermId) -> Option<u16> {
+        if !self.arena.values { return None; }
+        let rows = self.index(Perm::Pos).tail(&[predicate]);
+        Some(crate::value_mode::mask(rows, |row| row[0]))
+    }
     #[cfg(feature = "rdf-12")]
     fn has_rdf12_terms(&self) -> bool {
         self.arena.rdf12

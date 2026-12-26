@@ -13,6 +13,9 @@ pub use store::wide_tables;
 #[cfg(all(test, feature = "rdf-12"))]
 mod rdf12_tests;
 
+mod value_mode;
+#[cfg(unix)]
+mod value_directory;
 mod memory;
 pub use memory::MemorySnapshot;
 
@@ -53,3 +56,6 @@ mod disk_snapshot;
 pub use base_format::{ALL_ORDERS, REQUIRED_ORDERS};
 #[cfg(unix)]
 pub use disk_snapshot::{DiskBase, DiskGraph, DiskSnapshot, build_disk_snapshot, build_disk_snapshot_with_workers, write_disk_dataset, write_disk_snapshot};
+
+#[cfg(all(test, unix))]
+mod value_tests;

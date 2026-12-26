@@ -26,9 +26,9 @@ pub(super) struct TripleLayout {
     previous: [u64; 3],
 }
 impl TripleLayout {
-    pub(super) fn for_terms(count: u64) -> Self {
+    pub(super) fn for_terms(count: u64, has_values: bool) -> Self {
         Self {
-            compact: count <= PAYLOADS,
+            compact: !has_values && count <= PAYLOADS,
             ordered: crate::ALL_ORDERS,
             previous: [0; 3],
         }
@@ -252,7 +252,7 @@ mod tests {
         for s in 1..=3 {
             for p in 4..=6 {
                 for o in 7..=9 {
-                    let mut layout = TripleLayout::for_terms(9);
+                    let mut layout = TripleLayout::for_terms(9, false);
                     let next = [s, p, o];
                     for row in [prev, prev, next, next] {
                         layout.write(&mut io::sink(), row).unwrap();
@@ -274,7 +274,7 @@ mod tests {
         let raw = dir.join("raw");
         let count = 20_000;
         for terms in [PAYLOADS, PAYLOADS + 1] {
-            let mut layout = TripleLayout::for_terms(terms);
+            let mut layout = TripleLayout::for_terms(terms, false);
             let mut data = Vec::new();
             // Objects restart at every subject, so only three orders survive.
             for i in 0..count {
@@ -304,7 +304,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("triplelight-raw-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         let raw = dir.join("raw");
-        let mut layout = TripleLayout::for_terms(3);
+        let mut layout = TripleLayout::for_terms(3, false);
         let mut data = Vec::new();
         for n in 1..=2 {
             layout.write(&mut data, [n, n, n]).unwrap();
@@ -337,9 +337,9 @@ mod tests {
     fn compact_layout_covers_large_dictionaries_without_truncating_the_tag() {
         use crate::model::id_tag;
 
-        let mut layout = TripleLayout::for_terms(1 << 29);
+        let mut layout = TripleLayout::for_terms(1 << 29, false);
         assert!(layout.compact);
-        assert!(!TripleLayout::for_terms((1 << 29) + 1).compact);
+        assert!(!TripleLayout::for_terms((1 << 29) + 1, false).compact);
         let mut bytes = Vec::new();
         let ids = [
             (id_tag::IRI << 60) | (1 << 28),
@@ -359,8 +359,8 @@ mod tests {
     fn compact_and_full_sort_runs_produce_identical_indexes() {
         let dir = std::env::temp_dir().join(format!("triplelight-sort-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
-        let mut narrow = TripleLayout::for_terms(PAYLOADS);
-        let mut wide = TripleLayout::for_terms(PAYLOADS + 1);
+        let mut narrow = TripleLayout::for_terms(PAYLOADS, false);
+        let mut wide = TripleLayout::for_terms(PAYLOADS + 1, false);
         assert!(narrow.write(&mut Vec::new(), [PAYLOADS; 3]).is_err());
         let mut compact = Vec::new();
         let mut full = Vec::new();

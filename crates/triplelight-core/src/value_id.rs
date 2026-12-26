@@ -125,3 +125,15 @@ pub fn valid(id: TermId) -> bool {
         _ => false,
     }
 }
+
+/// Year of a supported calendar ID. Negative-year lexical order differs
+/// from chronological order, which matters to the executor's term ordering.
+pub fn calendar_year(id: TermId) -> Option<i32> {
+    let payload = id.0 & MASK;
+    let ordinal = match id_tag::of(id) {
+        id_tag::INLINE_DATE => payload,
+        id_tag::INLINE_DATETIME => payload / calendar::DAY,
+        _ => return None,
+    };
+    Some(calendar::parts(ordinal)?.0)
+}

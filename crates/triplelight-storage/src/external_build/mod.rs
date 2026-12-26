@@ -85,7 +85,7 @@ pub(super) fn in_memory_fits(path: &Path) -> io::Result<bool> {
     let budget = (budget_mb() as u128) * 1_048_576;
     // The in-memory path writes all six orders (RDFSNAP3), so any smaller order set takes the external builder.
     let six = kept_orders_setting() == super::base_format::ALL_ORDERS;
-    Ok(six && !FORCE_EXTERNAL.load(Ordering::Relaxed) && (bytes as u128) * 3 <= budget)
+    Ok(six && !crate::value_mode::enabled() && !FORCE_EXTERNAL.load(Ordering::Relaxed) && (bytes as u128) * 3 <= budget)
 }
 mod coded;
 pub use coded::from_dictionary;
@@ -110,6 +110,7 @@ fn bad(s: &'static str) -> io::Error {
 }
 
 pub(super) struct Builder {
+    values: bool,
     terms: ExternalSort,
     triples: u64,
     /// Named-graph rows (task #36), added after every triple: quads (s, p, o, g), then the name of every graph in
@@ -193,6 +194,7 @@ impl Builder {
             quads: 0,
             graph_names: 0,
             orders: kept_orders_setting(),
+            values: crate::value_mode::enabled(),
             scratch: Vec::new(),
         }
     }
@@ -294,6 +296,11 @@ impl Builder {
         let mut previous = Vec::new();
         let mut current = TermId(0);
         let mut unique = 0u64;
+        // Only a named or RDF 1.2 dataset can contain inline literals outside
+        // default-graph OSP. Spill its membership stream under a fixed budget.
+        let mut extra = (self.values && (self.graph_names != 0 || cfg!(feature = "rdf-12")))
+            .then(|| FixedSort::<8>::new(&scratch, mapping_budget.min(4 << 20))).transpose()?;
+        let mut any_inline = false;
         let mut runs = super::lazy_dictionary::StagedRuns::new();
         let mut r = Vec::new();
         while stream.next_record_into(&mut r)? {
@@ -308,9 +315,17 @@ impl Builder {
                 if unique >= (1u64 << 60) {
                     return Err(bad("too many RDF terms"));
                 }
-                current = TermId((kind << 60) | unique);
-                unique += 1;
-                runs.write(&mut dict, current, text)?;
+                if self.values && kind == crate::model::id_tag::LITERAL
+                    && let Some(id) = crate::value_directory::encode_text(text)
+                {
+                    current = id;
+                    any_inline = true;
+                    if let Some(sort) = &mut extra { sort.push(id.0.to_be_bytes())?; }
+                } else {
+                    current = TermId((kind << 60) | unique);
+                    unique += 1;
+                    runs.write(&mut dict, current, text)?;
+                }
                 previous.clear();
                 previous.extend_from_slice(text);
             }
@@ -335,7 +350,7 @@ impl Builder {
         stream.discard()?;
         checkpoint(1)?;
         let mut assignments = mapping.finish_stream()?;
-        let mut layout = permutation::TripleLayout::for_terms(unique);
+        let mut layout = permutation::TripleLayout::for_terms(unique, any_inline);
         let raw = scratch.join(".triples.raw");
         let quad_raw = scratch.join(".quads.raw");
         let mut triples = BufWriter::with_capacity(
@@ -470,7 +485,11 @@ impl Builder {
         }
         // RDFSNAP7: the triple-term parts table is the last identity.
         #[cfg(feature = "rdf-12")]
-        if rdf12 { identities.push(write_triple_terms(dir)?) }
+        if rdf12 { identities.push(write_triple_terms(dir, self.values)?) }
+        if self.values {
+            if !named && !rdf12 { extra = None; }
+            identities.push(crate::value_directory::ValueDirectory::publish(dir, extra)?);
+        }
         // Finish and remove all scratch before publishing the manifest.
         drop(self.terms);
         let mut manifest = BufWriter::new(
@@ -483,7 +502,10 @@ impl Builder {
         // with only the kept orders, after the order set and the named-graph flag.
         // RDFSNAP7 (task #101): the RDFSNAP6 layout for any order set, for a base holding RDF 1.2 terms. A base without
         // one is written exactly as before.
-        if rdf12 {
+        if self.values {
+            manifest.write_all(b"RDFSNAP8")?;
+            manifest.write_all(&[orders, u8::from(named) | (u8::from(rdf12) << 1)])?;
+        } else if rdf12 {
             manifest.write_all(b"RDFSNAP7")?;
             manifest.write_all(&[orders, u8::from(named)])?;
         } else if orders == super::base_format::ALL_ORDERS {
@@ -691,10 +713,13 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
 /// term in ID order, so `Dictionary::triple_term_parts` is one block read. Every part is a dictionary term
 /// (`Builder::push_parts`). Kind-4 IDs ascend with the dictionary's ID order, so rows come out sorted.
 #[cfg(feature = "rdf-12")]
-fn write_triple_terms(dir: &Path) -> io::Result<[u8; 32]> {
+fn write_triple_terms(dir: &Path, values: bool) -> io::Result<[u8; 32]> {
     use super::lazy_dictionary::{LazyIndex, Order, UNIFIED_FILE};
     let dictionary = LazyIndex::open(&dir.join(UNIFIED_FILE), Order::Unified)?;
     let id_of = |term: Term| -> io::Result<TermId> {
+        if values && let Some(id) = triplelight_core::value_id::try_encode_canonical(&term) {
+            return Ok(id);
+        }
         dictionary.find_term(term.to_string().as_bytes())?.map(|v| v.0).ok_or_else(|| bad("triple-term part missing from the dictionary"))
     };
     let mut rows: Vec<[TermId; 4]> = Vec::new();
@@ -866,6 +891,7 @@ pub(super) fn from_dataset_keeping(dir: &Path, source: &dyn triplelight_core::st
         Ok(out)
     };
     let default = source.default_graph();
+    builder.values |= default.inline_values();
     for batch in default.scan(Perm::Spo, &[]) {
         let batch = batch?;
         for i in 0..batch.len() {
@@ -891,6 +917,7 @@ pub(super) fn from_snapshot(dir: &Path, source: &dyn Snapshot) -> io::Result<()>
 pub(super) fn from_snapshot_keeping(dir: &Path, source: &dyn Snapshot, orders: u8) -> io::Result<()> {
     fs::create_dir(dir)?;
     let mut builder = Builder::keeping(dir, orders)?;
+    builder.values |= source.inline_values();
     for batch in source.scan(Perm::Spo, &[]) {
         let batch = batch?;
         if batch.cols.iter().any(|c| c.len() != batch.len()) {
@@ -1008,7 +1035,7 @@ mod tests {
             DedupShard { rows: root.join("empty"), locals: 0, triples: 0, lookback: 0 },
             DedupShard { rows: root.join("rows"), locals: 2, triples: 1, lookback: 2 },
         ];
-        let mut layout = permutation::TripleLayout::for_terms(2);
+        let mut layout = permutation::TripleLayout::for_terms(2, false);
         let mut direct = DirectMap::new(&shards, 16).unwrap();
         assert!(DirectMap::new(&shards, 15).is_none());
         let mut sorted = FixedSort::new(&root, 1 << 20).unwrap();
@@ -1046,7 +1073,7 @@ mod tests {
         let triples = 15_000;
         let locals = 2 * triples + 1;
         let sh = DedupShard { rows: root.join("rows"), locals, triples, lookback: 3 };
-        let mut layout = permutation::TripleLayout::for_terms(locals);
+        let mut layout = permutation::TripleLayout::for_terms(locals, false);
         let global = |local| (1u64 << 60) | (locals - local - 1);
         let mut sorted = FixedSort::<17>::new(&root, 192 << 10).unwrap();
         for local in (0..locals).rev() {
@@ -1097,7 +1124,7 @@ mod tests {
         };
         for n in [11, 13] {
             fs::write(&sh.rows, vec![0; n]).unwrap();
-            let result = remap_rows(&sh, &mut Vec::new(), &mut permutation::TripleLayout::for_terms(3), |local, _| Ok((1 << 60) | local));
+            let result = remap_rows(&sh, &mut Vec::new(), &mut permutation::TripleLayout::for_terms(3, false), |local, _| Ok((1 << 60) | local));
             assert!(result.is_err());
         }
         fs::remove_file(sh.rows).unwrap();
@@ -1118,7 +1145,7 @@ mod tests {
                 record[9..].copy_from_slice(&((1 << 60) | id).to_be_bytes());
                 sorted.push(record).unwrap();
             }
-            let mut layout = permutation::TripleLayout::for_terms(3);
+            let mut layout = permutation::TripleLayout::for_terms(3, false);
             remap_dedup(&mut sorted.finish_stream().unwrap(), None, &[sh], &mut Vec::new(), 1, &mut layout)
         };
         let row = [0, 0, 0];

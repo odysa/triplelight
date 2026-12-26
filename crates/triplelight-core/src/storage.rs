@@ -235,6 +235,13 @@ impl PrefixProfile {
 
 /// A consistent read view (snapshot) of the store.
 pub trait Snapshot: Dictionary + Send + Sync {
+    /// Whether newly interned canonical values use value IDs on this base.
+    /// An overlay must still check existing terms before assigning a new ID.
+    fn inline_values(&self) -> bool { false }
+    /// Conservative object-tag census for this graph. For every (s,p,o), bit
+    /// `1 << id_tag::of(o)` must be set. Extra bits are safe. None means unknown.
+    fn object_tag_mask(&self, _predicate: TermId) -> Option<u16> { None }
+
     /// Sorted scan of `perm` where the first `prefix.len()` key components (0..=3) equal `prefix`.
     /// Yields batches of at most ~4096 rows, sorted by the full key.
     fn scan<'a>(

@@ -1,0 +1,266 @@
+//! Cross-layer invariants for opt-in value IDs. All switches here are thread local.
+use crate::model::{Change, DatasetChange, GraphTarget, Perm, id_tag};
+use crate::store::Store;
+use crate::value_mode::with;
+use crate::{Dictionary, DiskSnapshot, MemorySnapshot, Snapshot};
+use std::fs;
+use std::path::PathBuf;
+use triplelight_core::storage::DatasetView;
+use triplelight_core::value_id;
+use triplelight_rdf::{Literal, NamedNode, Term, Triple, vocab::xsd};
+
+fn open_disk(dir: &std::path::Path, input: Option<&std::path::Path>) -> std::io::Result<Store> {
+    Store::open_with(dir, input, Box::new(crate::DiskBase { workers: 1 }))
+}
+
+struct Dir(PathBuf);
+impl Dir {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!(
+            "value-ids-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+}
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn node(s: &str) -> NamedNode {
+    NamedNode::new(format!("urn:{s}")).unwrap()
+}
+fn row(subject: &str, object: impl Into<Term>) -> Triple {
+    Triple::new(node(subject), node("p"), object)
+}
+fn int(v: &str) -> Literal {
+    Literal::new_typed_literal(v, xsd::INTEGER)
+}
+fn terms() -> Vec<Term> {
+    [
+        ("false", xsd::BOOLEAN),
+        ("true", xsd::BOOLEAN),
+        ("-576460752303423488", xsd::INTEGER),
+        ("576460752303423487", xsd::INTEGER),
+        ("0", xsd::INTEGER),
+        ("-0.001", xsd::DECIMAL),
+        ("12.34", xsd::DECIMAL),
+        ("-1.1E0", xsd::DOUBLE),
+        ("-0400-02-29", xsd::DATE),
+        ("2000-02-29T23:59:59.999999", xsd::DATE_TIME),
+        ("01", xsd::INTEGER),
+        ("-0", xsd::INTEGER),
+        ("1.00", xsd::DECIMAL),
+        ("1.0e0", xsd::DOUBLE),
+        ("2012-08-15Z", xsd::DATE),
+    ]
+    .into_iter()
+    .map(|(v, ty)| Literal::new_typed_literal(v, ty).into())
+    .collect()
+}
+fn verify(s: &dyn Snapshot, values: bool) {
+    let p = s.lookup(&node("p").into()).unwrap().unwrap();
+    let mut expected = 0u16;
+    let mut ids = vec![p];
+    for t in terms() {
+        let id = s.lookup(&t).unwrap().unwrap();
+        if let Some(inline) = value_id::try_encode_canonical(&t).filter(|_| values) {
+            assert_eq!(id, inline);
+        } else {
+            assert_eq!(id_tag::of(id), id_tag::LITERAL);
+        }
+        assert_eq!(s.resolve(id).unwrap(), t);
+        expected |= 1 << id_tag::of(id);
+        assert_eq!(s.count(Perm::Pos, &[p, id]).unwrap(), 1);
+        ids.push(id);
+    }
+    assert_eq!(s.lookup(&int("472").into()).unwrap(), None);
+    assert_eq!(s.inline_values(), values);
+    assert_eq!(s.object_tag_mask(p), values.then_some(expected));
+    ids.extend_from_within(..4);
+    let mut seen = vec![false; ids.len()];
+    s.with_terms(&ids, &mut |i, t| {
+        assert!(!seen[i]);
+        seen[i] = true;
+        assert_eq!(s.resolve(ids[i]).unwrap().as_ref(), t);
+    })
+    .unwrap();
+    assert!(seen.into_iter().all(|v| v));
+    for order in Perm::ALL {
+        assert_eq!(s.count(order, &[]).unwrap() as usize, terms().len());
+    }
+}
+
+#[test]
+fn old_and_new_snapshots_are_independent_of_process_mode() {
+    let tmp = Dir::new();
+    for mode in [false, true] {
+        let rows = terms().into_iter().map(|t| row("s", t)).collect::<Vec<_>>();
+        let m = with(mode, || MemorySnapshot::from_triples(rows.clone()));
+        verify(&m, mode);
+        let mut bytes = Vec::new();
+        m.write_snapshot(&mut bytes).unwrap();
+        assert_eq!(&bytes[..8], if mode { b"RDFSNP02" } else { b"RDFSNP01" });
+        with(!mode, || {
+            verify(&MemorySnapshot::read_snapshot(&bytes[..]).unwrap(), mode)
+        });
+        let dir = tmp.0.join(format!("b-{mode}"));
+        let source = tmp.0.join("source.nt");
+        let data = rows
+            .iter()
+            .cycle()
+            .take(1000)
+            .map(|t| format!("{t} .\n"))
+            .collect::<String>();
+        fs::write(&source, data).unwrap();
+        with(mode, || {
+            crate::build_disk_snapshot_with_workers(&dir, Some(&source), 2)
+        })
+        .unwrap();
+        let manifest = fs::read(dir.join("MANIFEST")).unwrap();
+        assert_eq!(&manifest[..8], if mode { b"RDFSNAP8" } else { b"RDFSNAP6" });
+        let disk = with(!mode, || DiskSnapshot::open(&dir)).unwrap();
+        disk.verify().unwrap();
+        verify(&disk, mode);
+        if mode {
+            let mut bad = manifest;
+            *bad.last_mut().unwrap() ^= 1;
+            fs::write(dir.join("MANIFEST"), bad).unwrap();
+            assert!(DiskSnapshot::open(&dir).is_err());
+        }
+    }
+}
+
+#[test]
+fn delta_prioritizes_old_ids_and_compaction_keeps_one_term_per_spelling() {
+    let tmp = Dir::new();
+    let p = tmp.0.join("input.nt");
+    fs::write(&p, format!("{} .\n", row("s", int("5")))).unwrap();
+    let dir = tmp.0.join("db");
+    let store = with(false, || open_disk(&dir, Some(&p))).unwrap();
+    let old = store.snapshot();
+    let five = Term::from(int("5"));
+    let old_id = old.lookup(&five).unwrap().unwrap();
+    assert_eq!(id_tag::of(old_id), id_tag::LITERAL);
+    let six = Term::from(int("6"));
+    let alt = Term::from(int("06"));
+    let add = [
+        row("t", five.clone()),
+        row("t", six.clone()),
+        row("s", alt.clone()),
+    ]
+    .map(|t| (Change::Insert, t));
+    assert_eq!(with(true, || store.commit(&add)).unwrap(), 3);
+    let current = store.snapshot();
+    assert_eq!(old.lookup(&six).unwrap(), None);
+    assert_eq!(current.lookup(&five).unwrap(), Some(old_id));
+    assert_eq!(
+        current.lookup(&six).unwrap(),
+        value_id::try_encode_canonical(&six)
+    );
+    assert_eq!(
+        id_tag::of(current.lookup(&alt).unwrap().unwrap()),
+        id_tag::DELTA
+    );
+    drop(store);
+    let store = with(true, || open_disk(&dir, None)).unwrap();
+    assert_eq!(store.snapshot().lookup(&five).unwrap(), Some(old_id));
+    assert_eq!(
+        store.snapshot().lookup(&six).unwrap(),
+        value_id::try_encode_canonical(&six)
+    );
+    store.compact().unwrap();
+    let next = store.snapshot();
+    let pred = next.lookup(&node("p").into()).unwrap().unwrap();
+    let check = |term: &Term, n| {
+        let id = next.lookup(term).unwrap().unwrap();
+        assert_eq!(next.resolve(id).unwrap(), *term);
+        assert_eq!(next.count(Perm::Pos, &[pred, id]).unwrap(), n);
+    };
+    check(&five, 2);
+    check(&six, 1);
+    check(&alt, 1);
+    assert_eq!(
+        next.lookup(&five).unwrap(),
+        value_id::try_encode_canonical(&five)
+    );
+    assert_eq!(
+        next.object_tag_mask(pred),
+        Some((1 << id_tag::LITERAL) | (1 << id_tag::INLINE_INT))
+    );
+    assert_eq!(current.lookup(&five).unwrap(), Some(old_id));
+    assert_eq!(
+        store
+            .commit(&[(Change::Delete, row("t", six.clone()))])
+            .unwrap(),
+        1
+    );
+    assert_eq!(
+        store
+            .commit(&[(Change::Insert, row("t", int("07")))])
+            .unwrap(),
+        1
+    );
+    assert_ne!(
+        store.snapshot().object_tag_mask(pred).unwrap() & (1 << id_tag::DELTA),
+        0
+    );
+    drop(store);
+    let reopened = with(false, || open_disk(&dir, None)).unwrap();
+    let now = reopened.snapshot();
+    assert_eq!(
+        now.count(Perm::Pos, &[pred, now.lookup(&six).unwrap().unwrap()])
+            .unwrap(),
+        0
+    );
+    assert_eq!(now.count(Perm::Spo, &[]).unwrap(), 4);
+}
+
+#[test]
+fn named_graph_only_value_is_still_an_interned_term() {
+    let tmp = Dir::new();
+    let dir = tmp.0.join("store");
+    let store = with(true, || open_disk(&dir, None)).unwrap();
+    let name = node("g");
+    let t = row("s", int("42"));
+    store
+        .commit_dataset(&[DatasetChange::Quad(
+            GraphTarget::Named(name.clone()),
+            Change::Insert,
+            t.clone(),
+        )])
+        .unwrap();
+    store.compact().unwrap();
+    drop(store);
+    let store = open_disk(&dir, None).unwrap();
+    let snap = store.snapshot();
+    let id = snap.lookup(&t.object).unwrap().unwrap();
+    assert_eq!(Some(id), value_id::try_encode_canonical(&t.object));
+    assert_eq!(snap.count(Perm::Osp, &[id]).unwrap(), 0);
+    let graph = snap
+        .graph(snap.lookup(&name.into()).unwrap().unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(graph.count(Perm::Osp, &[id]).unwrap(), 1);
+    assert!(snap.lookup(&int("43").into()).unwrap().is_none());
+}
+
+#[cfg(feature = "rdf-12")]
+#[test]
+fn parts_only_value_is_interned_and_resolves() {
+    let tmp = Dir::new();
+    let t = row("s", Term::Triple(Box::new(row("inner", int("7")))));
+    let snap = with(true, || MemorySnapshot::from_triples([t.clone()]));
+    let dir = tmp.0.join("b");
+    crate::write_disk_snapshot(&dir, &snap).unwrap();
+    let disk = DiskSnapshot::open(&dir).unwrap();
+    disk.verify().unwrap();
+    let tt = disk.lookup(&t.object).unwrap().unwrap();
+    let [_, _, o] = disk.triple_term_parts(tt).unwrap().unwrap();
+    assert_eq!(disk.lookup(&int("7").into()).unwrap(), Some(o));
+    assert_eq!(id_tag::of(o), id_tag::INLINE_INT);
+}

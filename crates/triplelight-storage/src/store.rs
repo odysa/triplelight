@@ -111,6 +111,9 @@ pub struct Delta {
     dels: [Vec<[TermId; 3]>; 6],
     terms: HashMap<Term, TermId>,
     rev: Vec<Term>,
+    /// Canonical values first seen during an opt-in upgrade of an older base.
+    /// Their payload is already their reverse mapping.
+    inline_values: bool,
     /// Some term first seen in this delta is an RDF 1.2 term (`Snapshot::has_rdf12_terms`).
     #[cfg(feature = "rdf-12")]
     rdf12: bool,
@@ -172,6 +175,11 @@ impl Overlay {
 pub(crate) struct DictRef<'a> { base: &'a dyn Snapshot, delta: &'a Delta }
 
 impl DictRef<'_> {
+    fn inline_delta(&self, id: TermId) -> Option<Term> {
+        if !self.delta.inline_values { return None; }
+        triplelight_core::value_id::decode_inline(id)
+    }
+
     fn delta_term(&self, id: TermId) -> Result<&Term, StorageError> {
         self.delta.rev.get((id.0 & !(0xf << 60)) as usize).ok_or_else(|| StorageError::other("unknown delta term ID"))
     }
@@ -198,15 +206,18 @@ impl Dictionary for DictRef<'_> {
         self.base.literal_text_bound(text, strict)
     }
     fn resolve(&self, id: TermId) -> Result<Term, StorageError> {
+        if let Some(t) = self.inline_delta(id) { return Ok(t); }
         if id.0 >> 60 == DELTA_TAG { Ok(self.delta_term(id)?.clone()) } else { self.base.resolve(id) }
     }
     fn with_term(&self, id: TermId, f: &mut dyn FnMut(TermRef<'_>)) -> Result<(), StorageError> {
+        if let Some(t) = self.inline_delta(id) { f(t.as_ref()); return Ok(()); }
         if id.0 >> 60 == DELTA_TAG { f(self.delta_term(id)?.as_ref()); Ok(()) } else { self.base.with_term(id, f) }
     }
     fn with_terms(&self, ids: &[TermId], f: &mut dyn FnMut(usize, TermRef<'_>)) -> Result<(), StorageError> {
         // Delta terms are in memory; pass base IDs to the base in one batch, keeping input positions.
         let (mut base_ids, mut base_pos) = (Vec::new(), Vec::new());
         for (i, &id) in ids.iter().enumerate() {
+            if let Some(t) = self.inline_delta(id) { f(i, t.as_ref()); continue; }
             if id.0 >> 60 == DELTA_TAG { f(i, self.delta_term(id)?.as_ref()) } else { base_ids.push(id); base_pos.push(i) }
         }
         self.base.with_terms(&base_ids, &mut |j, t| f(base_pos[j], t))
@@ -227,6 +238,16 @@ impl Dictionary for Overlay {
 }
 
 impl Snapshot for Overlay {
+    fn inline_values(&self) -> bool { self.delta.inline_values || self.base.inline_values() }
+    fn object_tag_mask(&self, p: TermId) -> Option<u16> {
+        let Some(base) = self.base.object_tag_mask(p) else {
+            return self.delta.inline_values.then_some(u16::MAX);
+        };
+        // Tombstones can only make the census conservative. Inserted rows
+        // may carry base IDs as well as new delta and inline IDs.
+        let rows = range(&self.delta.adds[slot(Perm::Pos)], &[p]);
+        Some(base | crate::value_mode::mask(rows, |row| row[1]))
+    }
     #[cfg(feature = "rdf-12")]
     fn has_rdf12_terms(&self) -> bool { self.delta.rdf12 || self.base.has_rdf12_terms() }
     fn functional_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
