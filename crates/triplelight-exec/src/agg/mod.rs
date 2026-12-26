@@ -6,7 +6,7 @@
 //! small running state, and each distinct ID is decoded or evaluated at most once per query (numbers, terms and
 //! pure single-variable expression results are memoized).
 //! Semantics are those of `Ctx::aggregate`, operation for operation: same numeric typing and overflow-as-error for
-//! SUM/AVG, same tie rules for MIN (first) and MAX (last) under `order_cmp`, same UNBOUND/error propagation and
+//! SUM/AVG, the same deterministic MIN/MAX tie rules, same UNBOUND/error propagation and
 //! DISTINCT rules. Anything else (multi-variable or impure expressions, GROUP_CONCAT, custom aggregates) uses the
 //! general path.
 mod anti_join;
@@ -29,6 +29,18 @@ use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::hash_map::Entry;
 use triplelight_rdf::{Literal, Term, Variable};
+
+/// Equal numeric values may have distinct RDF spellings. A WAL merge,
+/// compaction or value tag can change the order in which they arrive.
+/// Refine ties only for extrema, where the actual winning RDF term is
+/// observable. FILTER equality and ORDER BY retain their own semantics.
+fn extreme_cmp(a: &Term, b: &Term) -> Ordering {
+    expr::order_cmp(Some(a), Some(b)).then_with(|| match (a, b) {
+        (Term::Literal(x), Term::Literal(y)) => x.value().cmp(y.value())
+            .then_with(|| x.datatype().as_str().cmp(y.datatype().as_str())),
+        _ => Ordering::Equal,
+    })
+}
 
 /// All grouped operators consume a prefix in index order, including nested
 /// probes through a bridge. The backend chooses slice, cursor or seek.
@@ -976,11 +988,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                     if id == b { return false }
                                     let order = expr::inline_order(id, b, |id| self.memo_number(id, &mut nums))
                                         .unwrap_or_else(|| {
-                                            let ta = terms.entry(id).or_insert_with(|| self.resolve(id)).clone();
-                                            let tb = terms.entry(b).or_insert_with(|| self.resolve(b));
-                                            expr::order_cmp(Some(&ta), Some(tb))
+                                            let term = |v| triplelight_core::value_id::decode_inline(v)
+                                                .unwrap_or_else(|| self.resolve(v));
+                                            let ta = terms.entry(id).or_insert_with(|| term(id)).clone();
+                                            let tb = terms.entry(b).or_insert_with(|| term(b));
+                                            extreme_cmp(&ta, tb)
                                         });
-                                    // Keep the first minimum and the last maximum on ties.
                                     order.is_lt() == matches!(s.kind, Kind::Min)
                                 }) {
                                     *best = Some(id);
@@ -1057,12 +1070,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                     *acc = match (*acc, expr::term_num(term)) { (Some(a), Some(x)) => expr::num_add(a, x), _ => None };
                                 }
                                 (State::BestTerm(best), Kind::Min) => {
-                                    if best.as_ref().is_none_or(|b| expr::order_cmp(Some(term), Some(b)) == Ordering::Less) {
+                                    if best.as_ref().is_none_or(|b| extreme_cmp(term, b) == Ordering::Less) {
                                         *best = Some(term.clone());
                                     }
                                 }
                                 (State::BestTerm(best), Kind::Max) => {
-                                    if best.as_ref().is_none_or(|b| expr::order_cmp(Some(term), Some(b)) != Ordering::Less) {
+                                    if best.as_ref().is_none_or(|b| extreme_cmp(term, b) != Ordering::Less) {
                                         *best = Some(term.clone());
                                     }
                                 }

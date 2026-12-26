@@ -108,9 +108,9 @@ fn ordered_constant(l: &Literal, allow_numeric: bool) -> Option<&'static str> {
 /// query's answers, so a range pushdown, which changes join order and row order, may apply to them. `free` says
 /// whether the solutions of `p` itself may be reordered (true at the top: SPARQL leaves solution order unspecified).
 ///
-/// Order matters below a LIMIT/OFFSET without ORDER BY (which rows are selected) and below a GROUP with any aggregate
-/// but COUNT: SUM and AVG fold left to right (integer overflow is an error, floats round by order), MIN and MAX keep
-/// the first or last of numerically equal terms of different types, SAMPLE and GROUP_CONCAT take input order, and
+/// Protect LIMIT/OFFSET without ORDER BY and conservatively allow only COUNT below GROUP.
+/// SUM and AVG fold left to right (integer overflow is an error, floats round by order).
+/// MIN and MAX refine numeric ties, but SAMPLE and GROUP_CONCAT take input order, and
 /// a custom aggregate is unknown. A Group's own output order follows its input, so its input is free only if the
 /// group's output is. Everything else passes `free` down; EXISTS patterns and anything this walk does not reach
 /// (rewritten patterns) are never marked, so they keep the unranged plan.

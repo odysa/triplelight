@@ -2,6 +2,8 @@
 #[cfg(unix)]
 mod disk_cli;
 #[cfg(unix)]
+mod value_ids;
+#[cfg(unix)]
 mod shell;
 mod parallel_cli;
 #[cfg(feature = "shacl")]

@@ -104,7 +104,21 @@ pub(crate) fn inline_order(
     // RDF term. Compare the numbers and keep the actual winning ID.
     let numeric = id_tag::INLINE_INT..=id_tag::INLINE_DBL;
     if numeric.contains(&tag) || numeric.contains(&id_tag::of(b)) {
-        return Some(order_num_cmp(number(a)?, number(b)?));
+        let cmp = order_num_cmp(number(a)?, number(b)?);
+        if !cmp.is_eq() {
+            return Some(cmp);
+        }
+        // At the same value an integer spelling is a strict prefix of
+        // its canonical decimal spelling. Other equal values can have
+        // different mantissas, exponents or noncanonical spellings.
+        let pair = (tag, id_tag::of(b));
+        if matches!(
+            pair,
+            (id_tag::INLINE_INT, id_tag::INLINE_DEC) | (id_tag::INLINE_DEC, id_tag::INLINE_INT)
+        ) {
+            return Some(tag.cmp(&pair.1));
+        }
+        return None;
     }
     None
 }

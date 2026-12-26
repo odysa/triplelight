@@ -288,3 +288,24 @@ fn empty_interval_does_not_discard_cross_type_promotions() {
         [encoded(&lit("1.000001", xsd::DECIMAL))]
     );
 }
+
+#[test]
+fn extrema_refine_numeric_ties_by_rdf_term_independently_of_input_order() {
+    let extrema = "SELECT (MIN(?v) AS ?lo) (MAX(?v) AS ?hi) { ?i <urn:p> ?v }";
+    let decimal = lit("1.0", xsd::DECIMAL);
+    for (lo, hi) in [
+        (lit("+1", xsd::INTEGER), int(1)),
+        (decimal.clone(), lit("1.00", xsd::DECIMAL)),
+        (lit("1", xsd::INT), int(1)),
+        (int(1), decimal.clone()),
+        (int(1), lit("1.0E0", xsd::DOUBLE)),
+        (decimal.clone(), lit("1.0E0", xsd::DOUBLE)),
+        (lit("01.0", xsd::DECIMAL), int(1)),
+        (lit("+1", xsd::INTEGER), lit("1.00", xsd::DECIMAL)),
+    ] {
+        for order in [[lo.clone(), hi.clone()], [hi.clone(), lo.clone()]] {
+            let data = Values::new(order);
+            assert_eq!(data.values(extrema), [Some(lo.clone()), Some(hi.clone())]);
+        }
+    }
+}
