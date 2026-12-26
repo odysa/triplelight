@@ -1,0 +1,473 @@
+{
+  "runs": {
+    "links16": {
+      "before": {
+        "boot": "903266c5-d2a4-8d73-b604-f3781fb1a894",
+        "cp": "517a85818c5b153458af004ca724083eff2bed1d6b732cb6d143f5ff1c545e4d",
+        "jars": [
+          {
+            "name": "jena-cmds-5.4.0.jar",
+            "sha256": "561870d41fb07c1ae08c45b6324af042983e4d857cefe20207b6521b3f5b3628"
+          },
+          {
+            "name": "jena-core-5.4.0.jar",
+            "sha256": "ca83acdb236335452307718291204c027d2a5097c248f2bd0e5e36362397ff89"
+          },
+          {
+            "name": "jena-base-5.4.0.jar",
+            "sha256": "75a0fceac164401452552a50bdf6b57ec4fda0ef068259f8aa7d541c5c595236"
+          },
+          {
+            "name": "commons-csv-1.14.0.jar",
+            "sha256": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726"
+          },
+          {
+            "name": "commons-io-2.19.0.jar",
+            "sha256": "824268919b4b62f9f40f08c54381de5993b078f58667e332d17348ae019d72b9"
+          },
+          {
+            "name": "commons-codec-1.18.0.jar",
+            "sha256": "ba005f304cef92a3dede24a38ad5ac9b8afccf0d8f75839d6c1338634cf7f6e4"
+          },
+          {
+            "name": "commons-compress-1.27.1.jar",
+            "sha256": "293d80f54b536b74095dcd7ea3cf0a29bbfc3402519281332495f4420d370d16"
+          },
+          {
+            "name": "commons-collections4-4.4.jar",
+            "sha256": "1df8b9430b5c8ed143d7815e403e33ef5371b2400aadbe9bda0883762e0846d1"
+          },
+          {
+            "name": "caffeine-3.2.0.jar",
+            "sha256": "ec411dfdf0c03f25218648ce89861630b71680e5858a9a7278ebac8e55cab3d7"
+          },
+          {
+            "name": "jspecify-1.0.0.jar",
+            "sha256": "1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab"
+          },
+          {
+            "name": "collection-0.7.jar",
+            "sha256": "e50cbc8379325ee17e8127eed7eb88fb70b94ba16e5e3d97e12401a1fc248fb8"
+          },
+          {
+            "name": "jena-iri-5.4.0.jar",
+            "sha256": "4d80379e463cbdeddc5c2af558fa6d239aaeb4b4ca013c0e2350e9e3d794a54e"
+          },
+          {
+            "name": "RoaringBitmap-1.3.0.jar",
+            "sha256": "73443a71a2e2401c7d518a487983539fcaf5f9652efbd178f929e7b6d36881d0"
+          },
+          {
+            "name": "jena-arq-5.4.0.jar",
+            "sha256": "216c4e5ce62690cd826465a7edd141b23b149afebada5418b99b8eecb14b2215"
+          },
+          {
+            "name": "gson-2.13.0.jar",
+            "sha256": "8c6a742b74f869a79f39f5c78cc09999f99f3b6aff6304fcedd6f543e27efa78"
+          },
+          {
+            "name": "error_prone_annotations-2.37.0.jar",
+            "sha256": "d29a6263b48d46d4c7c28b64717a6d105b3e2a3e64256092f845e8e774fca6ba"
+          },
+          {
+            "name": "jcl-over-slf4j-2.0.17.jar",
+            "sha256": "affd06771589ebfe454bb11315a4f466ecaa135b95f3e7939534cf1d2fd7064c"
+          },
+          {
+            "name": "titanium-json-ld-1.6.0.jar",
+            "sha256": "64e3b7e7dc5209d175e1b9fdc271436a030ef6c76895e2f889e3b1eeb258cc87"
+          },
+          {
+            "name": "titanium-jcs-1.0.0.jar",
+            "sha256": "0f658492a25b3b8d56896115f930a367d26308283f3a2560fb54845b60ea3a81"
+          },
+          {
+            "name": "titanium-rdf-api-1.0.0.jar",
+            "sha256": "1c414428e51cc08f3147f154d955860422e491c4856d2613bb63797a0450b161"
+          },
+          {
+            "name": "titanium-rdf-n-quads-1.0.0.jar",
+            "sha256": "3fe1e678c648ca6671cbdda614b58799656bd8fd48a185688b372cc3444649c6"
+          },
+          {
+            "name": "jakarta.json-2.0.1.jar",
+            "sha256": "52539b39498b86ca9910b0eacc608a8c78de8db3842caa84bc87169372202cc0"
+          },
+          {
+            "name": "protobuf-java-4.30.2.jar",
+            "sha256": "0f3a4e9264db07cec429f2a68a66030e9b7487277b76863cdd0e9238cece249b"
+          },
+          {
+            "name": "libthrift-0.21.0.jar",
+            "sha256": "53166303415f6a9a852e424dca30c48b03a8aeb43429e2adce4685ffc1e44d81"
+          },
+          {
+            "name": "commons-lang3-3.17.0.jar",
+            "sha256": "6ee731df5c8e5a2976a1ca023b6bb320ea8d3539fbe64c8a1d5cb765127c33b4"
+          },
+          {
+            "name": "jena-rdfpatch-5.4.0.jar",
+            "sha256": "4158913010ebcaa6027513e68b4f2cb50a6bdb0a61720054a6b7318e9043cf03"
+          },
+          {
+            "name": "jena-shacl-5.4.0.jar",
+            "sha256": "d1a9c773a94f0189d66153b2acfc89d6dab8c71d4494642f9602954637ef3b11"
+          },
+          {
+            "name": "jena-shex-5.4.0.jar",
+            "sha256": "8ecdaef23f738d2216741529db1f5fdc1bad77f3f773b087967aeff8b3fb6405"
+          },
+          {
+            "name": "jena-tdb1-5.4.0.jar",
+            "sha256": "4a4220f73aa7694117cde4682c1cfa6b42545272cb1a3124f16b8df56e83beed"
+          },
+          {
+            "name": "jena-tdb2-5.4.0.jar",
+            "sha256": "5e2bbd065323b4c4ea1cbc34edce51bbd00f21746f0b7294728c01225522a01a"
+          },
+          {
+            "name": "jena-dboe-storage-5.4.0.jar",
+            "sha256": "1a84cff13dab533d315ab9e32a074f69d1864cf3f5f1b3d494396db882795b31"
+          },
+          {
+            "name": "jena-dboe-trans-data-5.4.0.jar",
+            "sha256": "ab1750e5613aa9dec3755430260775aa69dbc6ab7d225a7e234b56d9dba4a68a"
+          },
+          {
+            "name": "jena-dboe-transaction-5.4.0.jar",
+            "sha256": "bc12e3fa653b73f18d8e3ec3a6676c07ad70d8c0bb89820a89746995626b1ff6"
+          },
+          {
+            "name": "jena-dboe-base-5.4.0.jar",
+            "sha256": "07a96e208a85e3bc9e57c59686c0ca51ffac628e527c81803dcd7d3414d01896"
+          },
+          {
+            "name": "jena-dboe-index-5.4.0.jar",
+            "sha256": "01763dddaa1996c66f056a743d00070e9f010e2f444e4caf6acd99c955f31248"
+          },
+          {
+            "name": "jena-iri3986-5.4.0.jar",
+            "sha256": "73f975dea4d8b46464e2c18e492728e91f563ec72d3e6ddec31b213536e6609f"
+          },
+          {
+            "name": "jena-langtag-5.4.0.jar",
+            "sha256": "6a42ee15f3b072300da3743becf4fb6257d0d8ae3066d19807fc9c761f5a1b09"
+          },
+          {
+            "name": "commons-cli-1.9.0.jar",
+            "sha256": "d3d530d0f28fd0fbbffe2b0b338f70e8cb96f1605579e2e3abd4db29cac24e69"
+          },
+          {
+            "name": "slf4j-api-2.0.17.jar",
+            "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+          }
+        ],
+        "java_sha256": "04005388bac0c272ea914210ca519ce94b2f873ea3962b9874a6859f74d7f279",
+        "jdk_release": "7befd86565133fbebfa54138e55ec5b03bb59649ea5dda35d9f9b95265226756",
+        "programs": {
+          "binary": "b9124848e18129df4735caefe95c33ff142ecab4714a9d3a4d5dee324170c833",
+          "driver": "9511dfeb40243f841107e920b37ee1ad90cf487efa6c93f575d3640558af5ce8",
+          "jena": "7c181bf1f1682e237d6fbc30b96f040dd2424cb5a98eea77bf3b63462a8aac35"
+        },
+        "python_version": "3.14.5",
+        "tools": {
+          "lifecycle.py": "1f7f3b064d8a3eeebf190525a78d25f5caa1229fccf8024bf8236ee82c088878",
+          "lifecycle_receipt.py": "334e0244c9144d17a2f977abad4de594d25a86a9f1982094807a6c1c34bb087a",
+          "lifecycle_tail.py": "70010fb76bdd0d539521fe1920d4a98221bfd0432ccf808db0994086d794e4d0",
+          "run_queries.py": "0b6a9b60309d6901baa6558a352465ddc7def72236174f3d6d2e9ee4b9de1194",
+          "storage.py": "ff37eec9ae2124ed679f5ebc571faf53825904acb8dc9a1ee1d4fbaf5e0875b0"
+        },
+        "wrapper": "7a6088299574aec6c9244c65bbf07d290411c67f536092d8d4708b5bfa7e3e84"
+      },
+      "execution": {
+        "boot": "903266c5-d2a4-8d73-b604-f3781fb1a894",
+        "elapsed_ns": 169744974708,
+        "rc": 0,
+        "watchdog": false
+      },
+      "index": {
+        "files": {
+          "after.json": "f5da93b42822c17d20efd0399a10d3b9048a44b76066279ea91e2bab5cf62184",
+          "collector.json": "cfb844270b41998d132d2665d1244b9be3c1e6cd0ea9484539f736d917a25d37",
+          "coverage.json": "e33cf446ce7414bd308c0090aabaf6a1f04f9e4676c325b4132c2cab5bb81a4d",
+          "execution.json": "50868ae456926042c48158e48167bc773b9edbf11ce96f37b02684fef125bf72",
+          "plan.json": "40edc3c8f0637ebc6949e6c9c209480f9d86180059e3928c296dfd66f938e961",
+          "receipt.json.gz": "550b2aebdc1a17242385bdfa94c2f938c5b63cac597b5607522e0ac21f6ed609",
+          "reduction.json": "2aff1594cce336425f3829cf62e501a64b4a98d190a13e0c83f7cc01c36a0513",
+          "schedule.json": "ff0334e12fc54551c5a10a5f7939826ed189449e3b29cdee7156cdf73784704f",
+          "stderr": "fed7ad5625864610cd9c9d488740eced901e19ae340ab45d585eacc97ff9121b",
+          "stdout": "8a0ae81c92b2f6561518f7ced8c52f06b080c71c7ff1c47b69b7e6e1d7b5ddb3"
+        },
+        "status": 0
+      },
+      "payload_sha256": "ab0dd586447fd9b3980c32e42352f9f92bfe4fb8cd803b272710faeba002a197",
+      "schedule": {
+        "collector_watchdog_s": 1800,
+        "cost": {
+          "audit_reads": 48,
+          "builds": 8,
+          "compactions": 8,
+          "embedded_processes": 32,
+          "foreground_fixed": 14432,
+          "jena_invocations": 4,
+          "links_per_store": 1600000,
+          "minimum_overlaps_for_tails": 4800,
+          "triples_per_store": 1702000,
+          "wal_updates": 8000
+        },
+        "min_completed": 300,
+        "order": "ABBAABBA",
+        "preset": "links16",
+        "protocol": "triplelight-lifecycle-links-v1",
+        "revision": "a95d90d391b1e7301bb6f389ec0053b24130f59e",
+        "settings": {
+          "blocks": 2,
+          "cache_mib": 256,
+          "edits": 1000,
+          "links_per_item": 16,
+          "process_seconds": 1800,
+          "query_ms": 30000,
+          "rows": 100000,
+          "runs": 300,
+          "sample_space_ms": 25,
+          "smoke": false,
+          "threads": 2,
+          "value_ids": "source"
+        }
+      }
+    },
+    "pilot": {
+      "before": {
+        "boot": "903266c5-d2a4-8d73-b604-f3781fb1a894",
+        "cp": "517a85818c5b153458af004ca724083eff2bed1d6b732cb6d143f5ff1c545e4d",
+        "jars": [
+          {
+            "name": "jena-cmds-5.4.0.jar",
+            "sha256": "561870d41fb07c1ae08c45b6324af042983e4d857cefe20207b6521b3f5b3628"
+          },
+          {
+            "name": "jena-core-5.4.0.jar",
+            "sha256": "ca83acdb236335452307718291204c027d2a5097c248f2bd0e5e36362397ff89"
+          },
+          {
+            "name": "jena-base-5.4.0.jar",
+            "sha256": "75a0fceac164401452552a50bdf6b57ec4fda0ef068259f8aa7d541c5c595236"
+          },
+          {
+            "name": "commons-csv-1.14.0.jar",
+            "sha256": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726"
+          },
+          {
+            "name": "commons-io-2.19.0.jar",
+            "sha256": "824268919b4b62f9f40f08c54381de5993b078f58667e332d17348ae019d72b9"
+          },
+          {
+            "name": "commons-codec-1.18.0.jar",
+            "sha256": "ba005f304cef92a3dede24a38ad5ac9b8afccf0d8f75839d6c1338634cf7f6e4"
+          },
+          {
+            "name": "commons-compress-1.27.1.jar",
+            "sha256": "293d80f54b536b74095dcd7ea3cf0a29bbfc3402519281332495f4420d370d16"
+          },
+          {
+            "name": "commons-collections4-4.4.jar",
+            "sha256": "1df8b9430b5c8ed143d7815e403e33ef5371b2400aadbe9bda0883762e0846d1"
+          },
+          {
+            "name": "caffeine-3.2.0.jar",
+            "sha256": "ec411dfdf0c03f25218648ce89861630b71680e5858a9a7278ebac8e55cab3d7"
+          },
+          {
+            "name": "jspecify-1.0.0.jar",
+            "sha256": "1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab"
+          },
+          {
+            "name": "collection-0.7.jar",
+            "sha256": "e50cbc8379325ee17e8127eed7eb88fb70b94ba16e5e3d97e12401a1fc248fb8"
+          },
+          {
+            "name": "jena-iri-5.4.0.jar",
+            "sha256": "4d80379e463cbdeddc5c2af558fa6d239aaeb4b4ca013c0e2350e9e3d794a54e"
+          },
+          {
+            "name": "RoaringBitmap-1.3.0.jar",
+            "sha256": "73443a71a2e2401c7d518a487983539fcaf5f9652efbd178f929e7b6d36881d0"
+          },
+          {
+            "name": "jena-arq-5.4.0.jar",
+            "sha256": "216c4e5ce62690cd826465a7edd141b23b149afebada5418b99b8eecb14b2215"
+          },
+          {
+            "name": "gson-2.13.0.jar",
+            "sha256": "8c6a742b74f869a79f39f5c78cc09999f99f3b6aff6304fcedd6f543e27efa78"
+          },
+          {
+            "name": "error_prone_annotations-2.37.0.jar",
+            "sha256": "d29a6263b48d46d4c7c28b64717a6d105b3e2a3e64256092f845e8e774fca6ba"
+          },
+          {
+            "name": "jcl-over-slf4j-2.0.17.jar",
+            "sha256": "affd06771589ebfe454bb11315a4f466ecaa135b95f3e7939534cf1d2fd7064c"
+          },
+          {
+            "name": "titanium-json-ld-1.6.0.jar",
+            "sha256": "64e3b7e7dc5209d175e1b9fdc271436a030ef6c76895e2f889e3b1eeb258cc87"
+          },
+          {
+            "name": "titanium-jcs-1.0.0.jar",
+            "sha256": "0f658492a25b3b8d56896115f930a367d26308283f3a2560fb54845b60ea3a81"
+          },
+          {
+            "name": "titanium-rdf-api-1.0.0.jar",
+            "sha256": "1c414428e51cc08f3147f154d955860422e491c4856d2613bb63797a0450b161"
+          },
+          {
+            "name": "titanium-rdf-n-quads-1.0.0.jar",
+            "sha256": "3fe1e678c648ca6671cbdda614b58799656bd8fd48a185688b372cc3444649c6"
+          },
+          {
+            "name": "jakarta.json-2.0.1.jar",
+            "sha256": "52539b39498b86ca9910b0eacc608a8c78de8db3842caa84bc87169372202cc0"
+          },
+          {
+            "name": "protobuf-java-4.30.2.jar",
+            "sha256": "0f3a4e9264db07cec429f2a68a66030e9b7487277b76863cdd0e9238cece249b"
+          },
+          {
+            "name": "libthrift-0.21.0.jar",
+            "sha256": "53166303415f6a9a852e424dca30c48b03a8aeb43429e2adce4685ffc1e44d81"
+          },
+          {
+            "name": "commons-lang3-3.17.0.jar",
+            "sha256": "6ee731df5c8e5a2976a1ca023b6bb320ea8d3539fbe64c8a1d5cb765127c33b4"
+          },
+          {
+            "name": "jena-rdfpatch-5.4.0.jar",
+            "sha256": "4158913010ebcaa6027513e68b4f2cb50a6bdb0a61720054a6b7318e9043cf03"
+          },
+          {
+            "name": "jena-shacl-5.4.0.jar",
+            "sha256": "d1a9c773a94f0189d66153b2acfc89d6dab8c71d4494642f9602954637ef3b11"
+          },
+          {
+            "name": "jena-shex-5.4.0.jar",
+            "sha256": "8ecdaef23f738d2216741529db1f5fdc1bad77f3f773b087967aeff8b3fb6405"
+          },
+          {
+            "name": "jena-tdb1-5.4.0.jar",
+            "sha256": "4a4220f73aa7694117cde4682c1cfa6b42545272cb1a3124f16b8df56e83beed"
+          },
+          {
+            "name": "jena-tdb2-5.4.0.jar",
+            "sha256": "5e2bbd065323b4c4ea1cbc34edce51bbd00f21746f0b7294728c01225522a01a"
+          },
+          {
+            "name": "jena-dboe-storage-5.4.0.jar",
+            "sha256": "1a84cff13dab533d315ab9e32a074f69d1864cf3f5f1b3d494396db882795b31"
+          },
+          {
+            "name": "jena-dboe-trans-data-5.4.0.jar",
+            "sha256": "ab1750e5613aa9dec3755430260775aa69dbc6ab7d225a7e234b56d9dba4a68a"
+          },
+          {
+            "name": "jena-dboe-transaction-5.4.0.jar",
+            "sha256": "bc12e3fa653b73f18d8e3ec3a6676c07ad70d8c0bb89820a89746995626b1ff6"
+          },
+          {
+            "name": "jena-dboe-base-5.4.0.jar",
+            "sha256": "07a96e208a85e3bc9e57c59686c0ca51ffac628e527c81803dcd7d3414d01896"
+          },
+          {
+            "name": "jena-dboe-index-5.4.0.jar",
+            "sha256": "01763dddaa1996c66f056a743d00070e9f010e2f444e4caf6acd99c955f31248"
+          },
+          {
+            "name": "jena-iri3986-5.4.0.jar",
+            "sha256": "73f975dea4d8b46464e2c18e492728e91f563ec72d3e6ddec31b213536e6609f"
+          },
+          {
+            "name": "jena-langtag-5.4.0.jar",
+            "sha256": "6a42ee15f3b072300da3743becf4fb6257d0d8ae3066d19807fc9c761f5a1b09"
+          },
+          {
+            "name": "commons-cli-1.9.0.jar",
+            "sha256": "d3d530d0f28fd0fbbffe2b0b338f70e8cb96f1605579e2e3abd4db29cac24e69"
+          },
+          {
+            "name": "slf4j-api-2.0.17.jar",
+            "sha256": "7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832"
+          }
+        ],
+        "java_sha256": "04005388bac0c272ea914210ca519ce94b2f873ea3962b9874a6859f74d7f279",
+        "jdk_release": "7befd86565133fbebfa54138e55ec5b03bb59649ea5dda35d9f9b95265226756",
+        "programs": {
+          "binary": "b9124848e18129df4735caefe95c33ff142ecab4714a9d3a4d5dee324170c833",
+          "driver": "9511dfeb40243f841107e920b37ee1ad90cf487efa6c93f575d3640558af5ce8",
+          "jena": "7c181bf1f1682e237d6fbc30b96f040dd2424cb5a98eea77bf3b63462a8aac35"
+        },
+        "python_version": "3.14.5",
+        "tools": {
+          "lifecycle.py": "e333a76310bf42d6d6696a5d699ab81198b7b3e51360eadcd11f20b1cac1d861",
+          "lifecycle_receipt.py": "877b39919461fb2adf4f14f26c41acc291bb3fb4561215a90a3593167b39db0c",
+          "lifecycle_tail.py": "70010fb76bdd0d539521fe1920d4a98221bfd0432ccf808db0994086d794e4d0",
+          "run_queries.py": "0b6a9b60309d6901baa6558a352465ddc7def72236174f3d6d2e9ee4b9de1194",
+          "storage.py": "ff37eec9ae2124ed679f5ebc571faf53825904acb8dc9a1ee1d4fbaf5e0875b0"
+        },
+        "wrapper": "43666de12320e4451196bfa5891628297f5f5d8988fda0675ce56fc06e9b135e"
+      },
+      "execution": {
+        "boot": "903266c5-d2a4-8d73-b604-f3781fb1a894",
+        "elapsed_ns": 105725847417,
+        "rc": 0,
+        "watchdog": false
+      },
+      "index": {
+        "files": {
+          "after.json": "58bb0fea2ff518519271b9aec24dd7a38a0619b2a968b52c85e790a2f2c784ba",
+          "collector.json": "6ae29238a5a79f9a2a81bb8bb172a5f94a8032c0758ff3721c317411f974c185",
+          "coverage.json": "290f214c7002c69e8f64bf1cdb0bf783ee62b527d9f526e2c6a000462ba3b46c",
+          "execution.json": "5e447fbd2deef25e9f03d8f52aed6362f093a4a28e6b07a099d12441287faf0d",
+          "plan.json": "786ff0ea5cce9488aa8418f15439bc21d1e9c8e15b257aa88b1cc3ee95e1b0db",
+          "receipt.json.gz": "7fdf044929a2a5c9cf56d8b386fa13cccebf435c6f06cd8d7975810681e23ce5",
+          "reduction.json": "1269a7187133a199e02fac82bd53d7660573b192bdc50db48f3a08f75f7b03f2",
+          "schedule.json": "eefb23a3396e05476dde911333cc55909823584a594fe2655defeb8806668b44",
+          "stderr": "fed7ad5625864610cd9c9d488740eced901e19ae340ab45d585eacc97ff9121b",
+          "stdout": "8a0ae81c92b2f6561518f7ced8c52f06b080c71c7ff1c47b69b7e6e1d7b5ddb3"
+        },
+        "status": 1
+      },
+      "payload_sha256": "c3f58fad14585cec3ec1d2674a5a40a540cac387307ef952903e97a56066b43e",
+      "schedule": {
+        "collector_watchdog_s": 1800,
+        "cost": {
+          "audit_reads": 48,
+          "builds": 8,
+          "compactions": 8,
+          "embedded_processes": 32,
+          "foreground_fixed": 14432,
+          "jena_invocations": 4,
+          "minimum_overlaps_for_tails": 4800,
+          "wal_updates": 8000
+        },
+        "min_completed": 300,
+        "order": "ABBAABBA",
+        "preset": "pilot",
+        "revision": "a95d90d391b1e7301bb6f389ec0053b24130f59e",
+        "settings": {
+          "blocks": 2,
+          "cache_mib": 256,
+          "edits": 1000,
+          "process_seconds": 1800,
+          "query_ms": 30000,
+          "rows": 100000,
+          "runs": 300,
+          "sample_space_ms": 25,
+          "smoke": false,
+          "threads": 2,
+          "value_ids": "source"
+        }
+      }
+    }
+  },
+  "schema": "q67-wal-public-v1"
+}
