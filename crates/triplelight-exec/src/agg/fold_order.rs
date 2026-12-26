@@ -2,6 +2,8 @@
 //! and checked overflow. Request that order at materialized scans, before
 //! any consumer duplicates, filters, projects or combines their rows.
 //! Index iterators and intermediate joins retain their native ID order.
+mod rectangle;
+
 use super::{
     AggregateExpression, AggregateFunction, Ctx, GraphPattern, Row, Snapshot, TermId, UNBOUND,
     Variable, storage_failure,
@@ -12,6 +14,7 @@ use crate::{
     sparql::{Expression, NamedNodePattern, TermPattern, TriplePattern},
     triple_term_free,
 };
+use rectangle::Subject;
 use std::cell::Cell;
 use triplelight_core::value_id;
 
@@ -21,12 +24,14 @@ use triplelight_core::value_id;
 pub(crate) struct FoldDemand {
     slot: Option<usize>,
     direct: bool,
+    mandatory: bool,
 }
 
 pub(crate) struct FoldOrder {
     object: usize,
     direct: bool,
     repeated: bool,
+    rectangle: Option<Subject>,
 }
 
 fn sole_input(expr: &Expression) -> Option<&Variable> {
@@ -102,7 +107,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             slot = None;
         }
         direct &= slot.is_some_and(|col| !keys.iter().any(|k| self.var(k) == col));
-        needed.then_some(FoldDemand { slot, direct })
+        needed.then_some(FoldDemand {
+            slot,
+            direct,
+            mandatory: true,
+        })
     }
 
     /// A nested scope must restore its parent on cancellation and on a
@@ -161,6 +170,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 expression: Some(e),
                 ..
             } if impure(e) => None,
+            // The participating branches may have their own seed or
+            // multiplicity boundaries. Keep only ordinary leaf runs.
+            GraphPattern::Join { .. }
+            | GraphPattern::LeftJoin { .. }
+            | GraphPattern::Union { .. }
+            | GraphPattern::Minus { .. } => {
+                demand.mandatory = false;
+                Some(demand)
+            }
             GraphPattern::Project { variables, .. }
                 if demand
                     .slot
@@ -197,11 +215,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         let mut objects = patterns.iter().filter_map(|t| match &t.object {
             TermPattern::Variable(v) if demand.slot.is_none_or(|slot| self.var(v) == slot) => {
-                Some(v)
+                Some((v, t))
             }
             _ => None,
         });
-        let leaf = objects.next()?;
+        let (leaf, pattern) = objects.next()?;
         if objects.next().is_some()
             || patterns.iter().any(|t| {
                 matches!(&t.subject, TermPattern::Variable(v) if v == leaf)
@@ -219,10 +237,26 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 return None;
             }
         }
+        let rectangle = if demand.mandatory
+            && demand.slot == Some(object)
+            && patterns.len() > 1
+            && !repeated
+            && seeds[0].iter().all(|&id| id == UNBOUND)
+            && matches!(pattern.predicate, NamedNodePattern::NamedNode(_))
+        {
+            match &pattern.subject {
+                TermPattern::NamedNode(_) => Some(Subject::Fixed),
+                TermPattern::Variable(v) => Some(Subject::Column(self.var(v))),
+                _ => None,
+            }
+        } else {
+            None
+        };
         Some(FoldOrder {
             object,
             direct: demand.direct,
             repeated,
+            rectangle,
         })
     }
 
@@ -237,12 +271,17 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 }
 
 impl FoldOrder {
+    /// An eager probe is part of a larger join, not the complete input.
+    pub(super) fn probe(mut self) -> Self {
+        self.rectangle = None;
+        self
+    }
+
     fn same_run(&self, a: &[TermId], b: &[TermId]) -> bool {
         // The graph is a set. Even identical consecutive seed bindings
         // start a fresh run when the object ID returns to its first hit.
         (!self.repeated || a[self.object] < b[self.object])
-            && a[..self.object] == b[..self.object]
-            && a[self.object + 1..] == b[self.object + 1..]
+            && rectangle::same_witness(a, b, self.object)
     }
 
     /// If every prefix of the absolute sum fits, changing the encounter
@@ -295,31 +334,53 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         let mut first_literal = None;
         let mut start = 0;
+        let mut inspected = 0;
         while start < n {
             poll();
-            let mut end = start + 1;
-            while end < n {
-                poll();
-                let (left, right) = rows.split_at_mut(end * stride);
-                if !order.same_run(row(&mut left[at(end - 1)]), row(&mut right[..stride])) {
-                    break;
+            let rectangle = if start >= inspected
+                && let Some(subject) = order.rectangle
+            {
+                let (length, width) = subject.inspect(
+                    &mut rows[start * stride..],
+                    stride,
+                    order.object,
+                    &row,
+                    &mut poll,
+                );
+                inspected = start + length;
+                width
+            } else {
+                None
+            };
+            let (end, width) = if let Some(width) = rectangle {
+                (inspected, width)
+            } else {
+                let mut end = start + 1;
+                while end < n {
+                    poll();
+                    let (left, right) = rows.split_at_mut(end * stride);
+                    if !order.same_run(row(&mut left[at(end - 1)]), row(&mut right[..stride])) {
+                        break;
+                    }
+                    end += 1;
                 }
-                end += 1;
-            }
+                (end, 1)
+            };
             let run = &mut rows[start * stride..end * stride];
-            let count = end - start;
+            let count = (end - start) / width;
+            let block = width * stride;
             start = end;
             if count == 1
-                || !run.chunks_exact_mut(stride).any(|r| {
+                || !run.chunks_exact_mut(block).any(|r| {
                     poll();
-                    value_id::valid(row(r)[order.object])
+                    value_id::valid(row(&mut r[..stride])[order.object])
                 })
             {
                 continue;
             }
-            let mixed = run.chunks_exact_mut(stride).any(|r| {
+            let mixed = run.chunks_exact_mut(block).any(|r| {
                 poll();
-                id_tag::of(row(r)[order.object]) == id_tag::LITERAL
+                id_tag::of(row(&mut r[..stride])[order.object]) == id_tag::LITERAL
             });
             // Rank inline literals at their insertion points among the remaining
             // dictionary entries. Their spellings break ties ahead of the entry
@@ -330,9 +391,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 .saturating_add((count as u64).saturating_mul(size_of::<Key>() as u64));
             let mut held = self.reserve(bytes);
             let mut keys = Vec::with_capacity(count);
-            for chunk in run.chunks_exact_mut(stride) {
+            for chunk in run.chunks_exact_mut(block) {
                 poll();
-                let id = row(chunk)[order.object];
+                let id = row(&mut chunk[..stride])[order.object];
                 if let Some((position, order)) = self.snap.literal_fold_position(id) {
                     keys.push((position, order, String::new(), id));
                 } else if let Some(term) = value_id::decode_inline(id) {
@@ -359,9 +420,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 poll();
                 a.cmp(b)
             });
-            for (chunk, (_, _, _, id)) in run.chunks_exact_mut(stride).zip(keys) {
-                poll();
-                row(chunk)[order.object] = id;
+            for (witnesses, (_, _, _, id)) in run.chunks_exact_mut(block).zip(keys) {
+                for chunk in witnesses.chunks_exact_mut(stride) {
+                    poll();
+                    row(chunk)[order.object] = id;
+                }
             }
         }
     }
