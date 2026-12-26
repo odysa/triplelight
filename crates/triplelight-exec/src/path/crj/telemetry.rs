@@ -35,6 +35,15 @@ struct Tiny {
 }
 
 impl Tiny {
+    /// The trace shares the execution reservation. Once omitted, all
+    /// its buffers can be refunded without changing the recorded peak.
+    fn release(self, space: &mut Space<'_>) {
+        let bytes = self.events.capacity() * size_of::<Event>()
+            + self.decisions.capacity() * size_of::<(Pair, u64, Proof)>()
+            + self.strips.capacity() * size_of::<[u64; 3]>();
+        space.release(self, bytes as u64);
+    }
+
     fn write(&self, file: &Path, strategy: &str, plus: bool, inverse: bool, known: bool, cap: Option<&Cap>) -> io::Result<()> {
         let mut w = io::BufWriter::new(append(file)?);
         if let Some(c) = cap {
@@ -403,11 +412,15 @@ impl Meter {
         result
     }
 
-    pub(super) fn return_event(&mut self, edge: bool) {
+    fn omit_trace(&mut self, space: &mut Space<'_>) {
+        if let Some(trace) = self.trace.take() { trace.release(space) }
+    }
+
+    pub(super) fn return_event(&mut self, edge: bool, space: &mut Space<'_>) {
         self.events += 1;
         self.edges += u64::from(edge);
         // The v1 pair trace cannot express cross-root certificates.
-        self.trace = None;
+        self.omit_trace(space);
     }
 
     pub(super) fn pruned(&mut self) { self.pruned_edges += 1 }
@@ -469,9 +482,9 @@ impl Meter {
         self.citations[match answer { None => 0, Some(false) => 1, Some(true) => 2 }] += 1;
     }
 
-    pub(super) fn sink_frame(&mut self, depth: usize) {
+    pub(super) fn sink_frame(&mut self, depth: usize, space: &mut Space<'_>) {
         // Tiny v1 cannot express decisions outside the input order.
-        self.trace = None;
+        self.omit_trace(space);
         self.sink_frames += 1;
         self.sink_max_depth = self.sink_max_depth.max(depth as u64);
     }
@@ -519,12 +532,12 @@ impl Meter {
         (self.sink_cycles, self.sink_max_members, self.sink_max_roles)
     }
 
-    pub(super) fn assistance(&mut self, advance: bool) {
+    pub(super) fn assistance(&mut self, advance: bool, space: &mut Space<'_>) {
         self.exposed += 1;
         self.assisted += u64::from(advance);
         // Tiny v1 infers the event root from the demand. Never log an
         // auxiliary advancement as a principal traversal.
-        if advance { self.trace = None }
+        if advance { self.omit_trace(space) }
     }
 
     pub(super) fn round(&mut self, space: &Space<'_>) {
@@ -539,7 +552,7 @@ impl Meter {
         self.events += 1;
         self.edges += u64::from(neighbor.is_some());
         self.frames.event(pair, self.rounds, reverse, k, neighbor, exhausted);
-        if self.events > 65536 { self.trace = None }
+        if self.events > 65536 { self.omit_trace(space) }
         if let Some(t) = &mut self.trace {
             let n = t.events.len();
             if n == t.events.capacity() { space.grow(&mut t.events, (2 * n).max(4))? }
@@ -556,7 +569,7 @@ impl Meter {
         self.frames.verdict(proof);
         if let Some(t) = &mut self.trace {
             let n = t.decisions.len();
-            if n == 4096 { self.trace = None; return Some(()) }
+            if n == 4096 { self.omit_trace(space); return Some(()) }
             if n == t.decisions.capacity() { space.grow(&mut t.decisions, (2 * n).max(4))? }
             let round = if matches!(proof, Proof::Zero(_)) { 0 } else { self.rounds };
             t.decisions.push((pair, round, proof));
@@ -848,6 +861,74 @@ fn forecast(
         sum += count;
     }
     (positions, latest)
+}
+
+#[cfg(test)]
+mod trace_budget_tests {
+    use super::*;
+    use crate::MemoryBudget;
+
+    const PAIR: Pair = (TermId(1), TermId(2));
+
+    fn event(meter: &mut Meter, space: &mut Space<'_>) {
+        meter.round(space);
+        meter.event(PAIR, false, meter.events + 1, Some(PAIR.1), false, space).unwrap();
+    }
+
+    fn decision(meter: &mut Meter, space: &mut Space<'_>) {
+        meter.decide(PAIR, Proof::Forward, space).unwrap();
+    }
+
+    // Keep every trace buffer live and pin all remaining query memory.
+    // Only retiring the trace can make room for the next operator charge.
+    fn check_release(
+        prepare: impl FnOnce(&mut Meter, &mut Space<'_>),
+        omit: impl Fn(&mut Meter, &mut Space<'_>),
+    ) {
+        let budget = MemoryBudget::new(8 << 20);
+        {
+            let mut space = Space::new(Some(&budget), 0, None).unwrap();
+            let mut meter = Meter {
+                trace: Some(Tiny::default()),
+                ..Meter::default()
+            };
+            let other = 73;
+            meter.reserve_factors(&mut space, other, Some(2)).unwrap();
+            event(&mut meter, &mut space);
+            decision(&mut meter, &mut space);
+            meter.close_strip(1, Some((1, 0)), &mut space).unwrap();
+            prepare(&mut meter, &mut space);
+            assert!(meter.trace.is_some());
+            let peak = space.peak();
+            let charged = budget.used() - other;
+            assert!(charged > 0);
+            let hold = budget.try_charge(budget.available()).unwrap();
+            assert!(space.input(1).is_none());
+            omit(&mut meter, &mut space);
+            assert!(meter.trace.is_none());
+            assert_eq!(budget.available(), charged);
+            assert_eq!(space.peak(), peak);
+            omit(&mut meter, &mut space);
+            assert_eq!(budget.available(), charged);
+            space.input(charged).unwrap();
+            assert_eq!(budget.available(), 0);
+            drop(hold);
+        }
+        assert_eq!(budget.used(), 0);
+    }
+
+    #[test]
+    fn preserve_the_last_allowed_record_then_refund_all_capacity() {
+        check_release(|m, s| { for _ in 1..65536 { event(m, s) } }, event);
+        check_release(|m, s| { for _ in 1..4096 { decision(m, s) } }, decision);
+    }
+
+    #[test]
+    fn unrepresentable_schedules_retire_the_trace_exactly_once() {
+        check_release(|_, _| {}, |m, s| m.return_event(false, s));
+        check_release(|_, _| {}, |m, s| m.sink_frame(1, s));
+        check_release(|m, s| m.assistance(false, s), |m, s| m.assistance(true, s));
+    }
 }
 
 #[cfg(test)]

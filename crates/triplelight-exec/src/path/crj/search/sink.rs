@@ -137,8 +137,8 @@ impl Trail {
         })
     }
 
-    fn enter(&mut self, ordinal: u32, meter: &mut Meter) -> &mut [Mark; 2] {
-        meter.sink_frame(self.depth + 1);
+    fn enter(&mut self, ordinal: u32, meter: &mut Meter, space: &mut Space<'_>) -> &mut [Mark; 2] {
+        meter.sink_frame(self.depth + 1, space);
         &mut self.memo[ordinal as usize].marks
     }
 
@@ -253,7 +253,7 @@ impl Searches<'_> {
             loop {
                 space.check();
                 let pair = table.demand(ordinal);
-                let marks = trail.enter(ordinal, meter);
+                let marks = trail.enter(ordinal, meter, space);
                 let f = self.forward.open(pair.0, false, space)?;
                 let r = self.reverse.open(pair.1, false, space)?;
                 let roots = (f,r);
