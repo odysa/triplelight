@@ -148,6 +148,7 @@ jobs:
           python3 -B -W error -m unittest discover -s bench/vldb/crj/hidden_gates -t .
           python3 -B -W error -m unittest discover -s bench/vldb/crj/publisher -t .
           python3 -B -m unittest discover -s bench/vldb/crj/prefixes -t .
+          python3 -B -W error -m bench.vldb.crj.prefixes.visible.evidence
           python3 -B -m unittest discover -s bench/vldb/crj/price_gate -t .
           python3 -B -m bench.vldb.crj.prefixes.report bench/results/crj-prefixes > "$RUNNER_TEMP/crj-prefixes.json"
           cmp bench/results/crj-prefixes/report.json "$RUNNER_TEMP/crj-prefixes.json"
