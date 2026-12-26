@@ -42,11 +42,13 @@ pub enum Projection {
     Marks,
     /// Identical marks, obtained lazily without building terminal masks.
     Stream,
+    /// Stream with direct joint heads and ordered gaps between live roles.
+    Gaps,
 }
 
 impl Projection {
     fn live_only(self) -> bool {
-        matches!(self, Self::Cells | Self::Marks | Self::Stream)
+        matches!(self, Self::Cells | Self::Marks | Self::Stream | Self::Gaps)
     }
 }
 
@@ -83,6 +85,9 @@ pub struct Stats {
     pub events: [u64; 2],
     pub ends: u64,
     pub alias_reads: u64,
+    pub gap_probes: u64,
+    pub skipped_aliases: u64,
+    pub direct_heads: u64,
     pub suppressed: u64,
     pub seeks: u64,
     pub positions: u64,
@@ -215,7 +220,7 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
     /// Bound the retained cell payload separately from logical records.
     /// Learning has count-local lifetime and never changes the index.
     pub fn learn(mut self, policy: Learning, bytes: usize) -> Result<Self, Failure> {
-        if self.mode != Projection::Stream {
+        if !matches!(self.mode, Projection::Stream | Projection::Gaps) {
             return Err(Failure::Incompatible);
         }
         self.learning = Some((policy, bytes));
@@ -227,6 +232,17 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
             self.db.core.domain[1].lookup(p, work).is_some()
         } else {
             self.db.core.count([1, 0, 2], &[p], work) != 0
+        }
+    }
+
+    /// Only a real posting in a joint image proves that the ID is
+    /// its own representative on both axes. It may still be inactive.
+    fn continuation(&self, axis: usize, id: u64, head: u64, w: &mut Work) -> Key {
+        if JOINT && self.mode == Projection::Gaps && id == head && self.db.core.terminals.is_none()
+        {
+            self.db.core.domain[axis].lookup(id, w).map(|_| id)
+        } else {
+            self.key(axis, id, w)
         }
     }
 

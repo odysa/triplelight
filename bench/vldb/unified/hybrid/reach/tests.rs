@@ -1,13 +1,16 @@
 use super::*;
 use crate::contract::Triple;
 
-const PROJECTIONS: [Projection; 6] = [
+mod gaps;
+
+const PROJECTIONS: [Projection; 7] = [
     Projection::Raw,
     Projection::Group,
     Projection::Coalesced,
     Projection::Cells,
     Projection::Marks,
     Projection::Stream,
+    Projection::Gaps,
 ];
 const SCHEDULES: [Schedule; 5] = [
     Schedule::Forward,

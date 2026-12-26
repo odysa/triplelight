@@ -195,6 +195,41 @@ remain separate. Table probes contribute to logical read bytes, while
 `learning.writes` reports lane updates separately from initialization.
 The count clock includes allocation and deallocation.
 
+### Skipping aliases with ordered role evidence
+
+Use `"projection":"Gaps"` for an independent streaming ablation. The
+optional `learn` setting also works here. No mask, new persistent array
+or witness table is required. When a relation stores terminal IDs outside
+its alphabets, use Stream's lookup and merge throughout.
+
+* In a joint partition, an alias has the same reached and continuation
+  roles as its leader. The leader occurs first. Two different live leaders
+  have different continuation keys. Returning just the sorted posting
+  heads preserves every delivery, including a head with no continuation.
+  Check activity on the opposite axis even for a real posting head.
+* For separate roles, consider a dead alias with at least eight remaining
+  members in its owner interval. A live ID must occur in the opposite
+  head alphabet or its exception alphabet. Take the smaller of their
+  ordered successors and seek this owner's remaining interval to that
+  floor. No successor means the interval is finished. Do not touch other
+  owner tails or the pending head. The head alphabet alone would miss a
+  live alias whose continuation belongs to another leader.
+
+In either case only suppressed members disappear. Induction over resumptions
+preserves the delivered IDs, cuts, continuation keys and end events. Live
+marks on separate roles are unchanged. An owner has at most one pending
+tail, and a skipped suffix can remove that tail earlier. Joint search needs
+neither tails nor marks. At a given merge position the new set of live
+records is a subset of the original set. A record cap can therefore admit
+additional successful counts. We do not claim identical refusals.
+The eight-member threshold is a heuristic. A failed seek can increase work.
+
+`gaps.direct_heads` counts joint deliveries. On separate roles
+`gaps.probes` counts gap checks and `gaps.skipped_aliases` counts excluded
+positions in their owner intervals. Early termination may leave part of
+a skipped interval unread even in Stream. Use `search.alias_reads` to
+compare actual alias deliveries to the heap, and include the seek work.
+
 ### Compressed one-step path diagnostic on E
 
 Use `relation-trial E layer IMAGE BATCH.json` after building an E image.

@@ -130,7 +130,7 @@ impl Memo {
         }
         let policy = self.policy;
         let Some(pair) = self.at(id) else {
-            return (nav.key(axis, id, &mut stats.work), false);
+            return (nav.continuation(axis, id, head, &mut stats.work), false);
         };
         let lane = axis / 2;
         if policy != Learning::Roles && id == head {
@@ -147,7 +147,7 @@ impl Memo {
             stats.learned.hits += 1;
             found
         } else {
-            let found = nav.key(axis, id, &mut stats.work);
+            let found = nav.continuation(axis, id, head, &mut stats.work);
             pair[lane] = (code & EMPTY) | encode(id, found);
             stats.learned.writes += 1;
             found
