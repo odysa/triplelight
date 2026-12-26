@@ -289,6 +289,13 @@ pub trait Snapshot: Dictionary + Send + Sync {
     fn prefix_profile(&self, _perm: Perm, _prefix: &[TermId]) -> Option<PrefixProfile> { None }
     /// Exact number of triples matching the prefix (from block index / aggregated counts, no full scan).
     fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError>;
+    /// Exact number of objects for this predicate and subject in this view,
+    /// only when index boundaries or equivalent metadata suffice. Unlike
+    /// general count, never scan or materialize the matching rows. Derived
+    /// views must return None unless they independently meet that bound.
+    fn indexed_object_count(&self, _predicate: TermId, _subject: TermId) -> Result<Option<u64>, StorageError> {
+        Ok(None)
+    }
     /// Seek support for leapfrog joins: smallest value >= `target` in key position `prefix.len()` under `prefix`.
     fn seek(
         &self,

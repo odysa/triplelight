@@ -800,6 +800,9 @@ impl Dictionary for DiskSnapshot {
 }
 
 impl Snapshot for DiskSnapshot {
+    fn indexed_object_count(&self, predicate: TermId, subject: TermId) -> Result<Option<u64>, StorageError> {
+        self.count(Perm::Pso, &[predicate, subject]).map(Some)
+    }
     fn iri_source_order(&self, ids: &mut [(TermId, u64)]) -> Result<Option<u64>, StorageError> {
         self.values.as_ref().map_or(Ok(None), |v| v.source_order(ids))
     }
@@ -1075,6 +1078,9 @@ impl Dictionary for DiskGraph {
     }
 }
 impl Snapshot for DiskGraph {
+    fn indexed_object_count(&self, predicate: TermId, subject: TermId) -> Result<Option<u64>, StorageError> {
+        self.count(Perm::Pso, &[predicate, subject]).map(Some)
+    }
     fn inline_values(&self) -> bool { self.snap.inline_values() }
     // The value directory summarizes the default graph only.
     fn object_tag_mask(&self, _p: TermId) -> Option<u16> { self.inline_values().then_some(u16::MAX) }

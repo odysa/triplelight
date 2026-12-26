@@ -91,6 +91,13 @@ impl Dictionary for NamedGraph {
 }
 
 impl Snapshot for NamedGraph {
+    fn indexed_object_count(&self, predicate: TermId, subject: TermId) -> Result<Option<u64>, StorageError> {
+        let i = slot(Perm::Pso);
+        match &self.stored {
+            Some(base) => super::indexed_object_count(&**base, &self.rows.adds[i], &self.rows.dels[i], predicate, subject),
+            None => Ok(Some(range(&self.rows.adds[i], &[predicate, subject]).len() as u64)),
+        }
+    }
     fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
         let i = slot(perm);
         match &self.stored {

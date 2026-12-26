@@ -178,6 +178,10 @@ impl Dictionary for Overlay {
 }
 
 impl Snapshot for Overlay {
+    fn indexed_object_count(&self, predicate: TermId, subject: TermId) -> Result<Option<u64>, StorageError> {
+        let i = slot(Perm::Pso);
+        indexed_object_count(&*self.base, &self.delta.adds[i], &self.delta.dels[i], predicate, subject)
+    }
     fn iri_source_order(&self, ids: &mut [(TermId, u64)]) -> Result<Option<u64>, StorageError> {
         self.delta.dictionary.source_order(self.base.as_ref(), ids)
     }
@@ -290,8 +294,14 @@ fn merged_scan<'a>(base: &'a dyn Snapshot, adds: &'a [[TermId; 3]], dels: &'a [[
 }
 fn merged_count(base: &dyn Snapshot, adds: &[[TermId; 3]], dels: &[[TermId; 3]], perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
     let n = base.count(perm, prefix)?;
-    if adds.is_empty() && dels.is_empty() { return Ok(n) }
-    Ok(n - range(dels, prefix).len() as u64 + range(adds, prefix).len() as u64)
+    Ok(patched_count(n, adds, dels, prefix))
+}
+fn indexed_object_count(base: &dyn Snapshot, adds: &[[TermId; 3]], dels: &[[TermId; 3]], p: TermId, s: TermId) -> Result<Option<u64>, StorageError> {
+    Ok(base.indexed_object_count(p, s)?.map(|n| patched_count(n, adds, dels, &[p, s])))
+}
+fn patched_count(n: u64, adds: &[[TermId; 3]], dels: &[[TermId; 3]], prefix: &[TermId]) -> u64 {
+    if adds.is_empty() && dels.is_empty() { return n }
+    n - range(dels, prefix).len() as u64 + range(adds, prefix).len() as u64
 }
 fn merged_seek(base: &dyn Snapshot, adds: &[[TermId; 3]], dels: &[[TermId; 3]], perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
     let k = prefix.len();

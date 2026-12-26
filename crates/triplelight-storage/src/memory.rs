@@ -707,6 +707,9 @@ impl Dictionary for MemorySnapshot {
 }
 
 impl Snapshot for MemorySnapshot {
+    fn indexed_object_count(&self, predicate: TermId, subject: TermId) -> Result<Option<u64>, StorageError> {
+        self.count(Perm::Pso, &[predicate, subject]).map(Some)
+    }
     fn inline_values(&self) -> bool { self.arena.values }
     fn literal_fold_position(&self, id: TermId) -> Option<(TermId, usize)> {
         use crate::model::id_tag;

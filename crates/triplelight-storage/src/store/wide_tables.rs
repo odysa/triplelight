@@ -683,6 +683,9 @@ impl<S: Snapshot> crate::Dictionary for WithTables<S> {
 }
 
 impl<S: Snapshot> Snapshot for WithTables<S> {
+    fn indexed_object_count(&self, predicate: TermId, subject: TermId) -> Result<Option<u64>, StorageError> {
+        self.inner.indexed_object_count(predicate, subject)
+    }
     fn inline_values(&self) -> bool { self.inner.inline_values() }
     fn literal_fold_position(&self, id: TermId) -> Option<(TermId, usize)> { self.inner.literal_fold_position(id) }
     fn iri_source_order(&self, ids: &mut [(TermId, u64)]) -> Result<Option<u64>, StorageError> {
