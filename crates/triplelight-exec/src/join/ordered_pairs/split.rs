@@ -194,8 +194,12 @@ impl Inputs {
         let mut atoms = [0u64; MAX_ATOMS];
         for (atom, pat) in atoms.iter_mut().zip(patterns) {
             for slot in slots(pat) {
-                if let Slot::Var(i) = slot {
-                    *atom |= 1u64.checked_shl(i.try_into().ok()?)?
+                match slot {
+                    // Preserve the ordinary BGP's missing-constant shortcut
+                    // before either complete arm can expand hidden witnesses.
+                    Slot::Const(None) => return None,
+                    Slot::Const(Some(_)) => {}
+                    Slot::Var(i) => *atom |= 1u64.checked_shl(i.try_into().ok()?)?,
                 }
             }
         }

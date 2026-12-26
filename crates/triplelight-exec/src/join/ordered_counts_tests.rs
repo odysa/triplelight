@@ -76,6 +76,33 @@ fn expect(rows: &Rows, want: &[(&str, &[i64])]) {
     }
 }
 
+// One missing predicate proves emptiness before a separate arm builds
+// 2^8 mappings. This arm alone would exceed the 16 KiB grant.
+fn missing_constant() {
+    let store = MemSnap::new(&[
+        (iri("urn:a"), iri("urn:k"), iri("urn:K")),
+        (iri("urn:a"), iri("urn:n"), text("a")),
+        (iri("urn:a"), iri("urn:p"), iri("urn:A")),
+        (iri("urn:a"), iri("urn:p"), iri("urn:B")),
+    ]);
+    let budget = MemoryBudget::new(16 << 10).with_accounting();
+    let opts = Options {
+        memory_budget: Some(&budget),
+        ..Options::default()
+    };
+    let q = "SELECT ?x (COUNT(*) AS ?n) (COUNT(DISTINCT ?y) AS ?d)
+         (COUNT(DISTINCT ?j) AS ?k) WHERE {
+        ?a <urn:k> ?j . ?a <urn:n> ?x .
+        ?a <urn:p> ?p0, ?p1, ?p2, ?p3, ?p4, ?p5, ?p6, ?p7 .
+        ?b <urn:k> ?j . ?b <urn:missing> ?y FILTER(?x < ?y)
+    } GROUP BY ?x";
+    assert!(run(&store, q, &opts, None).is_empty());
+    let report = budget.report().unwrap();
+    assert_eq!(report.flat_rows, 0);
+    assert_eq!(report.refusals, 0);
+    assert_eq!(budget.used(), 0);
+}
+
 fn exercise(mode: &str) {
     let separate = matches!(mode, "direct" | "sparse" | "dense");
     let sharing = matches!(mode, "replay" | "mirror");
@@ -87,6 +114,7 @@ fn exercise(mode: &str) {
         ..Options::default()
     };
     embedded_scope(&store, &opts, active);
+    missing_constant();
     let wanted = [("A", &[5, 2, 2][..]), ("a", &[1, 1, 1][..])];
     expect(&run(&store, QUERY, &opts, active.then_some(mode)), &wanted);
     let reverse = QUERY
@@ -118,7 +146,22 @@ fn exercise(mode: &str) {
         &run(&store, &forced, &opts, separate.then_some(mode)),
         &[("A", &[5, 2, 3]), ("a", &[1, 1, 1])],
     );
-    let empty = QUERY.replace("urn:label", "urn:none");
+    // A direct aggregate alias may reuse a hidden witness slot.
+    // Distinct input identity and bag multiplicity remain independent.
+    let aliases = QUERY.replace("AS ?d", "AS ?y").replace("AS ?k", "AS ?g");
+    expect(&run(&store, &aliases, &opts, active.then_some(mode)), &wanted);
+    let unbound = QUERY.replace("COUNT(*)", "COUNT(?absent)");
+    expect(
+        &run(&store, &unbound, &opts, None),
+        &[("A", &[0, 2, 2]), ("a", &[0, 1, 1])],
+    );
+    let repeated = QUERY.replace("FILTER(", "VALUES ?extra { 0 0 } FILTER(");
+    expect(
+        &run(&store, &repeated, &opts, None),
+        &[("A", &[10, 2, 2]), ("a", &[2, 1, 1])],
+    );
+    // A present predicate with no joined labels still exercises empty output.
+    let empty = QUERY.replace("urn:label", "urn:stored");
     assert!(run(&store, &empty, &opts, active.then_some(mode)).is_empty());
     for general in [
         Options {
