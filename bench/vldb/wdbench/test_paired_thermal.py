@@ -199,6 +199,61 @@ class ThermalReplay(unittest.TestCase):
         self.assertEqual(mode["cases"][1]["before_pages"], 1)
         self.assertEqual(mode["cases"][0]["startup_plus_first_wall_ns"], 22)
 
+    def refuse(self, offset):
+        entry = self.doc["samples"][offset]
+        row = entry["sample"]
+        for key in ("typed", "bytes", "id_rows"):
+            row.pop(key, None)
+        row.update(status="memory_limit", reference="incomplete")
+        for later in self.doc["samples"][offset + 1:offset + 4 - entry["repeat"]]:
+            later["window"] = "repeat_after_failure"
+
+    def check_conflict(self):
+        raw = gzip.compress(encoded(seal(self.doc)), mtime=0)
+        archive = self.root / "conflict.gz"
+        archive.write_bytes(raw)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(audit.main(["audit", str(archive), "--sha256", digest(raw)]), 1)
+        self.assertEqual(archive.read_bytes(), raw)
+        report = audit.check(raw)
+        self.assertEqual(report["reference_cases"], 2)
+        self.assertEqual(report["consistency"]["consistent"], 2)
+        self.assertEqual(list(report["consistency"]["conflicts"]), [self.doc["samples"][4]["case"]])
+        return report
+
+    def test_unverified_disagreement_after_both_initial_calls_failed(self):
+        for offset in (4, 16):
+            self.refuse(offset)
+            self.doc["samples"][offset + 2]["sample"]["typed"][1] = "1" * 64
+        report = self.check_conflict()
+        self.assertEqual(report["cross_mode"]["mismatch"], 0)
+        for mode in report["modes"].values():
+            self.assertEqual(mode["vs_initial"]["mismatch"], 0)
+            self.assertEqual(mode["windows"]["repeat_after_failure"], 3)
+            self.assertEqual(mode["reference"]["unverified"], 3)
+
+    def test_unequal_successful_answers_in_nonoverlapping_mode_slots(self):
+        for offset in (5, 6, 7, 16, 18, 19):
+            self.refuse(offset)
+        self.doc["samples"][17]["sample"]["typed"][1] = "1" * 64
+        report = self.check_conflict()
+        self.assertEqual(report["cross_mode"]["incomplete"], 4)
+        locations, = report["consistency"]["conflicts"].values()
+        self.assertEqual(locations, [[dict(mode="http", repeat=0)], [dict(mode="ids", repeat=1)]])
+
+    def test_blank_count_dispute_with_identical_typed_digest(self):
+        self.doc["samples"][17]["sample"]["blank_nodes"] = 1
+        report = self.check_conflict()
+        self.assertEqual(report["cross_mode"]["mismatch"], 1)
+        self.assertEqual(report["modes"]["ids"]["vs_initial"]["mismatch"], 1)
+
+    def test_unobserved_and_single_answers_do_not_establish_consistency(self):
+        for offset in (0, 1, 2, 3, 12, 13, 14, 15, 5, 6, 7, 16, 17, 18, 19):
+            self.refuse(offset)
+        result = audit.replay(seal(self.doc))
+        self.assertEqual(result["consistency"], dict(
+            assigned=3, no_complete=1, one_complete=1, comparable=1, consistent=1, conflicts={}))
+
     def test_startup_abort_dead_worker_and_nonfatal_refusal(self):
         doc = self.doc
         stop(doc, 0, "startup_timeout", 0)

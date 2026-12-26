@@ -77,3 +77,21 @@ python3 -B -m unittest bench.vldb.wdbench.test_paired_thermal
   and checks agreement across repeats and modes. Truncated campaigns fail
   validation. A valid archive may contain refusals, timeouts or mismatches.
   Pack and audit exit with status 1 on a typed disagreement.
+
+## Agreement after a refusal
+
+Replay groups every complete answer for each case across all interfaces
+and repeat indices. It requires equality of row count, typed bag digest
+and distinct blank-node count. A failed first request and misaligned
+successes across interfaces therefore cannot conceal a disagreement.
+`vs_initial` and `cross_mode` remain the initial and aligned comparisons.
+The `consistency` summary counts cases with zero, one or multiple complete
+answers. Only cases with at least two can establish repeatability.
+For a conflict, each group lists the mode and zero-based repeat indices
+that returned the same fingerprint. This check reads existing archives
+without changing any collected receipt, failure status or warm label.
+
+`reference_cases` counts distinct panel IDs covered by the selected
+reference. Isolated V3 covers ten of ten `crj` cases, three of three
+`bindings` cases and zero of ten `anchors-forced` cases. A repeatable
+answer without an independent reference remains unverified.

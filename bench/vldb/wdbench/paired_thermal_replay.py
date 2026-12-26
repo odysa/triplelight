@@ -91,6 +91,20 @@ def summarize(cases):
     )
 
 
+def consistency(keys, entries):
+    """Group all complete answers by case, even if the initial or aligned call failed."""
+    groups = {key: {} for key in keys}
+    for entry in entries:
+        if "sample" in entry and (answer := paired_thermal_case.answer(entry["sample"])) is not None:
+            slots = groups[entry["case"]].setdefault(answer, [])
+            slots.append(dict(mode=entry["mode"], repeat=entry["repeat"]))
+    counts = Counter(sum(map(len, variants.values())) for variants in groups.values())
+    conflicts = {key: list(variants.values()) for key, variants in groups.items() if len(variants) > 1}
+    comparable = len(groups) - counts[0] - counts[1]
+    return dict(assigned=len(groups), no_complete=counts[0], one_complete=counts[1],
+                comparable=comparable, consistent=comparable - len(conflicts), conflicts=conflicts)
+
+
 def replay(report, reference=None):
     config = report["receipt"]
     bags, _, blanks = provenance(report)
@@ -124,12 +138,14 @@ def replay(report, reference=None):
     if len(modes) == 2:
         split = len(keys) * width
         for left, right in zip(report["samples"][:split], report["samples"][split:], strict=True):
-            label = run.agreement(left["sample"], right["sample"]) if "sample" in left and "sample" in right else "blocked"
+            label = (paired_thermal_case.agreement(left["sample"], right["sample"])
+                     if "sample" in left and "sample" in right else "blocked")
             cross[label] += 1
     return dict(
         panel=config["panel"], suite=config["suite"], repeats=config["repeats"],
         receipt_sha256=report["end"]["inputs_sha256"]["receipt.json"],
         source_revision=report["source_revision"], modes=modes, cross_mode=cross,
+        reference_cases=sum(key in bags for key in keys), consistency=consistency(keys, report["samples"]),
     )
 
 
@@ -188,10 +204,8 @@ def main(argv=None):
         for mode in result["modes"].values():
             del mode["cases"]
     print(json.dumps(result, sort_keys=True))
-    disagreements = result["cross_mode"]["mismatch"] + sum(
-        mode["reference"]["mismatch"] + mode["vs_initial"]["mismatch"] for mode in result["modes"].values()
-    )
-    return int(bool(disagreements))
+    mismatched = any(mode["reference"]["mismatch"] for mode in result["modes"].values())
+    return int(mismatched or bool(result["consistency"]["conflicts"]))
 
 
 if __name__ == "__main__":

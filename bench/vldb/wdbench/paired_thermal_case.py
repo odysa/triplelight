@@ -5,7 +5,6 @@ from audit_pack import require, same, uint
 from cgroup_v2 import COUNTERS
 from owned_audit import exit_code
 from paired_thermal import START_FAILURES
-import run
 
 IDENTITY = {"mode", "case", "start"}
 SLOT = IDENTITY | {"repeat", "window"}
@@ -82,6 +81,19 @@ def lifetime(config, series, leaf, rows, blocked):
         require(reason in ("complete", "worker_oom"), "unexplained worker termination")
 
 
+def answer(row):
+    if row["status"] == "ok":
+        return (*row["typed"], row.get("blank_nodes", 0))
+    return None
+
+
+def agreement(left, right):
+    a, b = answer(left), answer(right)
+    if a is None or b is None:
+        return "incomplete"
+    return "agree" if a == b else "mismatch"
+
+
 def attempts(config, key, series, entries, bag, expected_blanks):
     """Recompute all temperature labels independently of the emitting worker."""
     rows, details = [], []
@@ -108,7 +120,7 @@ def attempts(config, key, series, entries, bag, expected_blanks):
         details.append(dict(
             window=label, status=row["status"], reference=row["reference"], wall_ns=row["wall_ns"],
             mode_ns=row.get(key["mode"] + "_ns"), rows=row.get("typed", [None])[0],
-            same_as_initial=run.agreement(row, rows[0]) if rows else None,
+            same_as_initial=agreement(row, rows[0]) if rows else None,
         ))
         rows.append(row)
     require(
