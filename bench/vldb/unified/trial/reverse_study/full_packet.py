@@ -28,6 +28,7 @@ import full_tables
 
 SCHEMA = "reverse-projection-v1"
 ARMS = ["A", "D-fixed", "D-lists", "D-lists-stride"]
+TIERED = ["A", "D-fixed", "D-lists", "D-tier", "D-tier-meet"]
 
 
 @cache
@@ -80,7 +81,8 @@ def check_plan(plan):
         "host",
     )
     require(
-        plan["arms"] == ARMS and plan["options"] == {a: list(panel.recipe(a)) for a in ARMS},
+        plan["arms"] in (ARMS, TIERED)
+        and plan["options"] == {a: list(panel.recipe(a)) for a in plan["arms"]},
         "physical recipes",
     )
     require(r.integer(plan["trials"]) and plan["trials"] in (1, 2, 4), "starts")
@@ -174,17 +176,18 @@ def run(args):
         )
 
     before = pins()
+    arms = TIERED if getattr(args, "tiered", False) else ARMS
     plan = dict(
         before,
         schema=SCHEMA,
         archive=r.scale_capture.PUBLIC,
         platform=platform.system(),
         machine=platform.machine(),
-        arms=ARMS,
+        arms=arms,
         trials=args.starts,
         seconds=args.seconds,
         scan_seconds=args.scan_seconds if args.scans else None,
-        options={a: list(panel.recipe(a)) for a in ARMS},
+        options={a: list(panel.recipe(a)) for a in arms},
     )
     check_plan(plan)
     args.out.mkdir()
@@ -244,6 +247,24 @@ def audit(doc):
             require(images.setdefault(job[2], value) == value, "unstable image")
         checked.append((start, size, phases))
     r.budget(images)
+    if plan["arms"] == TIERED:
+        if {"D-tier", "D-tier-meet"} <= images.keys():
+            require(images["D-tier"] == images["D-tier-meet"], "different join-control images")
+        directories = {}
+        for start, _, _ in checked:
+            arm = start["arm"]
+            if arm not in TIERED[2:]:
+                continue
+            for scope in (start, start.get("scans", {})):
+                log = scope.get("proof", {}).get("log", [])
+                if len(log) > 1:
+                    entries = log[1]["extra"]["lists"]
+                    name = "coarse" if arm == "D-lists" else "tiered"
+                    require(directories.setdefault(name, entries) == entries, "unstable admission")
+        if len(directories) == 2:
+            selected = {tuple(v["po"]): v for v in directories["tiered"]}
+            require(all(selected.get(tuple(v["po"])) == v for v in directories["coarse"]),
+                    "lost coarse admission")
     base = images["D-fixed"][0]["total"] if "D-fixed" in images else None
     return full_tables.report(plan, checked, base, packet)
 
@@ -258,6 +279,7 @@ def main():
     launch.add_argument("--starts", choices=(1, 2, 4), type=int, default=2)
     launch.add_argument("--seconds", type=int, default=600)
     launch.add_argument("--scans", action="store_true")
+    launch.add_argument("--tiered", action="store_true", help="register the finer admission and join controls")
     launch.add_argument("--scan-seconds", type=int, default=180)
     pack = commands.add_parser("pack")
     pack.add_argument("out", type=Path)

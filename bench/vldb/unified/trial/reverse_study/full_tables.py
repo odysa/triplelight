@@ -136,6 +136,7 @@ def paired_totals(key, pairs):
     counts = Counter(p["result"] for p in pairs)
     valid = [p for p in pairs if p["extra_ns"] is not None]
     slower = [p for p in valid if p["result"] == "slower"]
+    over = [p for p in slower if 2 * p["ns"] > 3 * p["control_ns"]]
     worst = max(slower, key=lambda p: p["extra_ns"], default={})
     factor = max(slower, key=lambda p: p["slowdown"], default={})
     ns = sum(p["ns"] for p in valid)
@@ -144,6 +145,9 @@ def paired_totals(key, pairs):
         key,
         planned=len(pairs),
         resolved=len(valid),
+        resolved_over_1_5=len(over),
+        resolved_over_1_5_and_100us=sum(p["extra_ns"] > 100_000 for p in over),
+        all_within_1_5=not over if valid and len(valid) == len(pairs) else None,
         **{k: counts[k] for k in ("faster", "slower", "tied", "unresolved", "unavailable")},
         speedup=baseline / ns if len(valid) == len(pairs) else None,
         resolved_speedup=baseline / ns if valid else None,

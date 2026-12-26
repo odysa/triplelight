@@ -106,6 +106,9 @@ def explain(packet, start, events):
                 evidence.update(cache_delta(proof, i))
             elif row["arm"].startswith("D-lists"):
                 evidence.update(list_work(proof[i], pair))
+            elif row["arm"].startswith("D-tier"):
+                extra = dict(proof[i]["extra"], lists=proof[0]["extra"]["lists"])
+                evidence.update(list_work(dict(proof[i], extra=extra), pair))
         yield dict(
             **{
                 k: row[k]

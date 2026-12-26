@@ -235,9 +235,7 @@ def posting(query):
     return None
 
 
-def directory(extra, size, plan, slot):
-    query = plan["queries"][slot]
-    target = posting(query)
+def listing(extra, size, plan):
     lists = extra["lists"]
     keys = []
     for item in lists:
@@ -253,9 +251,15 @@ def directory(extra, size, plan, slot):
         )
         require(item["probe_rows"] <= item["subjects"] <= plan["source"]["bytes"] // 24, "posting size")
         keys.append(tuple(key))
-        if tuple(key) == target and ("scan" in query or "reverse" in query):
-            require(item["subjects"] == plan["gold"][slot]["rows"], "admitted posting length")
     require(keys == sorted(set(keys)) and sum(v["bytes"] for v in lists) == size["replicas"], "posting bytes")
+    return dict(zip(keys, lists, strict=True))
+
+
+def directory(extra, size, plan, slot):
+    keys = listing(extra, size, plan)
+    target = posting(plan["queries"][slot])
+    if target in keys and plan["queries"][slot].keys() & {"scan", "reverse"}:
+        require(keys[target]["subjects"] == plan["gold"][slot]["rows"], "admitted posting length")
     meter = extra["reverse"]
     fields = ("block_headers", "opened_blocks", "lookups", "hits", "fence_probes", "comparisons")
     require(
@@ -265,7 +269,35 @@ def directory(extra, size, plan, slot):
         and (not meter["hits"] or target in keys),
         "reverse work",
     )
-    return lists
+    return extra["lists"]
+
+
+def tier_work(engine, row, keys, plan, i):
+    """Replay directory lookups, including a miss on either side of a join."""
+    q = plan["queries"][i]
+    meter = row["extra"]["reverse"]
+    target = posting(q)
+    if target in keys and q.keys() & {"scan", "reverse"}:
+        require(keys[target]["subjects"] == plan["gold"][i]["rows"], "tiered length")
+    lookups = [target] if target else []
+    if engine == "D-tier-meet" and q.keys() & {"intersect", "intersect_count"}:
+        pair = next(iter(q.values()))
+        if all(order in (3, 5) for order, _, _ in pair):
+            left, right = [(a, b) if order == 3 else (b, a) for order, a, b in pair]
+            lookups = [left, right] if left in keys else [left]
+    if not keys:
+        lookups = []
+    fields = ("block_headers", "opened_blocks", "lookups", "hits", "fence_probes", "comparisons")
+    require(
+        all(integer(meter[k]) for k in fields)
+        and integer(meter.get("residual_probes", 0))
+        and meter["lookups"] == len(lookups)
+        and meter["hits"] == sum(key in keys for key in lookups)
+        and meter["opened_blocks"] <= meter["block_headers"]
+        and meter["comparisons"] >= len(lookups)
+        and row["read_bytes"] >= 16 * meter["comparisons"] + 8 * meter["fence_probes"]
+        + 24 * meter["block_headers"] + meter.get("residual_probes", 0), "tiered work"
+    )
 
 
 def answers(start, plan, engine, phase, size, folds):
@@ -305,6 +337,11 @@ def answers(start, plan, engine, phase, size, folds):
         )
         if proof:
             require("extra" in row and SHA.fullmatch(row["sha256"]), "proof digest")
+            if engine in ("D-tier", "D-tier-meet"):
+                require(("lists" in row["extra"]) == (i == 0), "directory emitted once")
+                if i == 0:
+                    tier = listing(row["extra"], size, plan)
+                tier_work(engine, row, tier, plan, i)
             if engine.startswith("D-lists"):
                 entries = directory(row["extra"], size, plan, i)
                 require(entries == log[1]["extra"]["lists"], "changed posting directory")
@@ -372,7 +409,7 @@ def budget(images):
         require(0 <= delta <= base["total"] // 25, "four percent auxiliary budget")
         if not delta:
             require(size == base and image == identity, "changed base image")
-        elif arm.startswith("D-lists"):
+        elif arm.startswith(("D-lists", "D-tier")):
             # The wrapper adds two u64s and a 32-byte digest to the D image.
             require(
                 size["replicas"] > 0

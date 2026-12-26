@@ -19,7 +19,7 @@ import resources
 
 SLOTS = [430, 478, 540, 612]
 DEFAULT_ARMS = ("A", "D-fixed", "D-paid", "D-lists-wide", "D-lists")
-ARMS = (*DEFAULT_ARMS, "D-lists-stride")
+ARMS = (*DEFAULT_ARMS, "D-lists-stride", "D-tier", "D-tier-meet")
 LIMIT = (1 << 64) - 1
 
 

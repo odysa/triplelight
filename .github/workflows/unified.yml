@@ -11,6 +11,7 @@ on:
       - "bench/results/role-sealed-order/**"
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-scale-01/**"
+      - "bench/results/unified-reverse-01/**"
       - "bench/results/unified-stream-01/**"
       - "bench/results/unified-orders/**"
       - "bench/results/unified-order-extend/**"
@@ -27,6 +28,7 @@ on:
       - "bench/results/role-sealed-order/**"
       - "bench/results/role-recovery-*/**"
       - "bench/results/unified-scale-01/**"
+      - "bench/results/unified-reverse-01/**"
       - "bench/results/unified-stream-01/**"
       - "bench/results/unified-orders/**"
       - "bench/results/unified-order-extend/**"
@@ -63,6 +65,14 @@ jobs:
           bash -n census.sh
           python3 -W error -B -m unittest test_population test_occupancy test_marked
           python3 -W error -B -m unittest test_atoms test_scalar test_telescoping
+      - name: Check bounded reverse directories and replay the 100M projection
+        working-directory: bench/vldb/unified/trial/reverse_study
+        run: |
+          python3 -B -W error -m unittest discover
+          evidence=../../../../results/unified-reverse-01
+          python3 -B full_packet.py audit "$evidence/initial.json.gz" \
+            --sha256 fecbea92107150601dd906f606d3a6a5ab878e29fd93b78f48ef92ac6d9c1f41 \
+            --tables "$RUNNER_TEMP/reverse-initial" | cmp - "$evidence/initial.json"
       - name: Check the production controls and attached SPARQL snapshot
         working-directory: bench/vldb/unified
         run: |

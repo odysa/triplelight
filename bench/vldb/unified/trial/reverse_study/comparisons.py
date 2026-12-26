@@ -43,6 +43,7 @@ def events(key, plan, start, verdicts):
                         "fence_probes",
                         "block_headers",
                         "opened_blocks",
+                        "residual_probes",
                     )
                 },
             )
