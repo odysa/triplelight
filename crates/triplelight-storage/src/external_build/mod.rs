@@ -317,7 +317,7 @@ impl Builder {
                     return Err(bad("too many RDF terms"));
                 }
                 if self.values && kind == crate::model::id_tag::LITERAL
-                    && let Some(id) = crate::base_format::directory::encode_text(text)
+                    && let Some(id) = crate::term_block_codec::canonical_value(text)
                 {
                     current = id;
                     ranks.push(id);

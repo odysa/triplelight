@@ -14,24 +14,11 @@ use std::fs::OpenOptions;
 use std::io::{self, BufWriter, Write};
 use std::path::Path;
 use triplelight_core::value_id;
-use triplelight_rdf::{LiteralRef, NamedNodeRef};
 
 const FILE: &str = "values";
 const ZERO: TermId = TermId(0);
 const PREDICATES: TermId = TermId(1);
 const MEMBERS: [TermId; 2] = [TermId(2), TermId(1)];
-
-/// Unique N-Triples spellings emitted by the builder. A supported value
-/// contains no characters requiring escaping. All other terms take the
-/// regular checked dictionary path, including alternate RDF spellings.
-pub(crate) fn encode_text(text: &[u8]) -> Option<TermId> {
-    let body = std::str::from_utf8(text.strip_prefix(b"\"")?.strip_suffix(b">")?).ok()?;
-    let (lexical, datatype) = body.split_once("\"^^<")?;
-    value_id::try_encode_canonical(LiteralRef::new_typed_literal(
-        lexical,
-        NamedNodeRef::new_unchecked(datatype),
-    ))
-}
 
 // Seek to the start of each next tag, never enumerate all values of a predicate.
 fn census(pos: &DiskIndex, predicate: TermId) -> io::Result<u16> {

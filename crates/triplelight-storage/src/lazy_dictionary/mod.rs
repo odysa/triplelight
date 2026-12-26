@@ -796,7 +796,7 @@ impl LazyIndex {
                         // A V8 reader routes canonical text to its value ID before
                         // consulting the dictionary. Such a second ID is unreachable.
                         if inline_values && kind == crate::model::id_tag::LITERAL
-                            && crate::base_format::directory::encode_text(text).is_some()
+                            && term_block_codec::canonical_value(text).is_some()
                         {
                             return Err(bad("canonical inline value in term dictionary"));
                         }
