@@ -208,6 +208,28 @@ directions' summaries, all selected words, every integer cut r<λB and
 the residual bound. It accepts a positive integer or exact Fraction for
 λ and rejects insufficient k. Finite checks alone cannot prove a limit.
 
+## Closest threshold analogy
+
+[Tiedemann, *Online Resource Management*, §3.4, equation (3.29)
+and Theorem 3.4.2](https://d-nb.info/1070686115/34#page=89) derives a
+deterministic two-objective ski rental tradeoff. With fixed buy prices
+B ≥ C, the excess for r rentals is the larger of r/C and (B−1)/(r+1).
+The continuous crossing therefore has r(r+1) = C(B−1). Taking B = mC
+and letting C grow gives the same limiting balanced factor 1+√m.
+This antecedent matters for both the product expression and the
+asymptotic tradeoff.
+
+For one prefix of the posting model, substituting C = U and B = F+1
+gives the same crossing equation as the adjacent-integer test for our
+proxy. The integer objectives differ. For example, at U = 5 and F = 7,
+the rental excess max(r/5, 7/(r+1)) is minimized at r = 5. The posting
+proxy max(i/5, 7/i) is minimized at i = 6. The threshold analogy alone cannot establish a bound for
+the traversals. The graph argument also needs a realizable delivery
+sequence, a bound on repeated selected cells, early stopping and shared
+negative evidence. The two offline comparators obey different ordering
+rules. The graph construction restricts what the scheduler can know
+before paying, even when it sees labeled degrees and extrema.
+
 ## Context
 
 The [Census Bureau's account of Huntington–Hill rounding](https://www.census.gov/about/history/historical-censuses-and-surveys/census-programs-surveys/decennial-census/methods.html)

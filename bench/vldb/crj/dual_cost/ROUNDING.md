@@ -146,3 +146,56 @@ m≥4, while m=1 is immediate. The finite counterexamples establish the
 failure at m=2,3. The graph fixtures in test_rounding.py have positive
 demands only. The proof for mixed verdicts uses the full retained
 negative union and one serial selected search per distinct root.
+
+## Why nested neighborhoods alone are insufficient
+
+Even the two-root example below fails if one keeps the ordering of
+a nested bipartite cover but forgets the graph. Let a selected row have
+edges to opposite slots 1 through τ. Price a distinct slot at one. For
+the delivery price, charge one per selected row even when two rows
+share a label. Group the rows into two serial streams.
+
+| Stream | Selected labels | τ in row order |
+| --- | --- | --- |
+| First | G, H | 2, 2 |
+| Second | H, G, I | 3, 3, 3 |
+
+A row requires a selected payment while the opposite count is below
+its threshold. The capped rule sees every row. It buys opposite slots
+on rows 1, 2 and 5. On row 4 the third purchase would exceed the cap
+since 9 > 2·2². At that proper prefix F = 4 = 2U. The final delivery
+price is 5+3 = 8. Buying the three opposite slots covers all rows. A
+matching using rows 1, 2 and 3 and slots 1, 2 and 3 proves optimality,
+so 8/3 > 1+√2.
+
+No label appears more than twice, and the thresholds never increase
+inside either stream. The proper-prefix argument above rules this
+execution out in the meeting model. The example separates that premise
+from a mere bound on the number of uses of each cell. The
+[finite test](test_relaxation.py) computes the cover by enumerating
+subsets, independently of the schedule.
+
+### Hidden continuation
+
+The obstacle also holds for an arbitrary deterministic policy in a
+restricted version of the abstract problem. The scheduler learns a row
+and its threshold only when the row is due. It irrevocably chooses
+zero or one opposite purchase with each required selected payment.
+There is no prepass, lookahead or disclosure of the remaining length.
+Both inputs start with the two streams G,H and H,G and thresholds
+2,2 and 3,3. One ends there. The other appends four fresh labels
+I,J,K,L with threshold three to stream two.
+
+The first three rows must be paid. A third opposite purchase can
+terminate the common prefix after row three. By then both labels have
+already been paid. The short instance has distinct optimum two, by
+paying just G and H. Fewer than two slots would leave both labels.
+Buying three opposite slots by the fourth row therefore costs at least
+five distinct units, above (1+√2)·2. Otherwise the same prefix choices
+on the long instance force at least one extra payment. Reaching three
+opposite purchases then costs at least eight deliveries in total.
+Never reaching three pays all eight rows. Three opposite slots are
+optimal by the same matching as above, and eight exceeds (1+√2)·3.
+
+This argument concerns hidden abstract continuations. It is not a
+lower bound for graph realizations or policies with length advice.
