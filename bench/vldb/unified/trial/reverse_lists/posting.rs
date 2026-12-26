@@ -1,5 +1,7 @@
 //! Monotone subject blocks. Endpoints and, for the stride arm, a single
 //! in-band byte determine a random-access formula for every interior ID.
+mod meet;
+
 use super::{invalid, Meter, STRIDE, WIDE};
 use crate::contract::Work;
 use std::io;
@@ -374,13 +376,14 @@ impl<const MODE: u8> Posting<MODE> {
                 .encoding::<MODE>(n, |_, _| data.first().copied())
                 .expect("validated header");
             w.read_bytes += u64::from(encoding.tag.is_some());
-            let at = |i: usize, w: &mut Work| {
+            let mut at = |i: usize, w: &mut Work| {
                 if i == 0 {
                     return f.first;
                 }
                 if i + 1 == n {
                     return f.last;
                 }
+                meter.residual_probes += u64::from(encoding.width != 0);
                 w.read_bytes += encoding.width as u64;
                 let units = i as u64 * encoding.step + encoding.residual(data, i);
                 f.first + (units << encoding.shift)

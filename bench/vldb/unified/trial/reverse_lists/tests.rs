@@ -373,3 +373,132 @@ fn reject_nonmonotone_or_out_of_fence_untagged_residuals() {
     end[data] = 255;
     assert!(Posting::<PACKED>::read(&mut end.as_slice()).is_err());
 }
+
+fn subject_list<const MODE: u8>(ids: &[u64]) -> Posting<MODE> {
+    let bytes = encoded::<MODE>(ids);
+    Posting::read(&mut bytes.as_slice()).unwrap()
+}
+
+fn compare_meets<const MODE: u8>(lhs: &[u64], rhs: &[u64]) {
+    let left = subject_list::<MODE>(lhs);
+    let right = subject_list::<MODE>(rhs);
+    let expected: Vec<_> = lhs
+        .iter()
+        .copied()
+        .filter(|id| rhs.binary_search(id).is_ok())
+        .collect();
+    for (a, b) in [(&left, &right), (&right, &left)] {
+        let mut work = Work::default();
+        let mut meter = Meter::default();
+        assert_eq!(
+            a.meet(b, &mut work, &mut meter, None),
+            expected.len() as u64
+        );
+        for limit in [1, 19, 259, usize::MAX] {
+            let mut seen = Vec::new();
+            let count = a.meet(
+                b,
+                &mut work,
+                &mut meter,
+                Some(&mut |id| {
+                    seen.push(id);
+                    seen.len() < limit
+                }),
+            );
+            assert_eq!(count as usize, seen.len());
+            assert_eq!(seen, &expected[..expected.len().min(limit)]);
+        }
+        assert_eq!((work.decoded, work.buffered, work.sorted), (0, 0, 0));
+        assert!(meter.opened_blocks <= meter.block_headers);
+        assert!(work.read_bytes >= 24 * meter.block_headers + 8 * meter.fence_probes);
+    }
+}
+
+#[test]
+fn fence_meets_cross_misaligned_blocks_zero_max_and_gaps() {
+    let edges = [0, 1, u64::MAX - 1, u64::MAX];
+    let mut families: Vec<Vec<u64>> = vec![vec![0], vec![u64::MAX], edges.to_vec()];
+    for (n, step) in [(256, 1), (257, 3), (1025, 1), (4_200, 17), (270, 1 << 41)] {
+        families.push((0..n).map(|i| i * step).collect());
+        families.push((0..n).rev().map(|i| u64::MAX - i * step - i / 7).collect());
+    }
+    for a in &families {
+        for b in &families {
+            compare_meets::<PACKED>(a, b);
+            compare_meets::<STRIDE>(a, b);
+        }
+    }
+}
+
+#[test]
+fn dense_count_and_disjoint_fences_need_no_residual_probes() {
+    let dense = subject_list::<PACKED>(&(0..300).collect::<Vec<_>>());
+    let gap = subject_list::<PACKED>(&(0..5000).map(|i| i * 3 + 900).collect::<Vec<_>>());
+    let mut w = Work::default();
+    let mut m = Meter::default();
+    assert_eq!(dense.meet(&gap, &mut w, &mut m, None), 0);
+    assert_eq!(m.opened_blocks, 0);
+    let other = subject_list::<PACKED>(&(7..500).collect::<Vec<_>>());
+    assert_eq!(dense.meet(&other, &mut w, &mut m, None), 293);
+    assert_eq!(m.residual_probes, 0);
+    let mut w = Work::default();
+    assert_eq!(gap.meet(&gap, &mut w, &mut m, None), 5000);
+    assert_eq!(w.read_bytes, 8);
+}
+
+#[test]
+fn refinement_preserves_heavy_admissions_and_identical_join_images() {
+    let mut input = fixture();
+    // Lift the coarse cutoff strictly above a fine run, keeping both
+    // of the original fixture runs eligible for coarse admission.
+    for s in 8192..26_000 {
+        if (s - 8192) % 64 == 0 && s < 8192 + 256 * 64 {
+            input.push([s, 77, 54]);
+        }
+        input.push([s, 88, s * 13 + 900]);
+    }
+    let coarse = Accelerated::<PACKED>::build(&input);
+    let fine = Tiered::<false>::build(&input);
+    let mut image = Vec::new();
+    fine.write(&mut image).unwrap();
+    let direct = Tiered::<true>::open(&image).unwrap();
+    let mut wire = Vec::new();
+    direct.write(&mut wire).unwrap();
+    assert_eq!(wire, image);
+    assert!(!coarse.lists.is_empty());
+    assert!(fine.lists.len() > coarse.lists.len());
+    for list in &coarse.lists {
+        assert!(fine
+            .lists
+            .iter()
+            .any(|fine| fine.key() == list.key() && fine.bytes() == list.bytes()));
+    }
+    let a = (ORDERS[3], [3, 5]);
+    for b in [
+        (ORDERS[5], [5, 3]),
+        (ORDERS[5], [13, 71]),
+        (ORDERS[3], [77, 54]),
+        (ORDERS[3], [77, 9]),
+        (ORDERS[0], [0, 3]),
+    ] {
+        for (lhs, rhs) in [(a, b), (b, a)] {
+            let mut seen = Vec::new();
+            let mut expected = Vec::new();
+            direct.intersect(lhs, rhs, &mut Work::default(), &mut |id| {
+                seen.push(id);
+                true
+            });
+            fine.intersect(lhs, rhs, &mut Work::default(), &mut |id| {
+                expected.push(id);
+                true
+            });
+            assert_eq!(seen, expected);
+            assert_eq!(
+                direct.intersect_count(lhs, rhs, &mut Work::default()),
+                expected.len() as u64
+            );
+        }
+    }
+    assert!(direct.trace().get("lists").is_some());
+    assert!(direct.trace().get("lists").is_none());
+}

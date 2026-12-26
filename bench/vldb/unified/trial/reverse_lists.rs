@@ -1,6 +1,7 @@
 //! A bounded secondary option for the succinct trial. Both POS and OPS
 //! spellings share the same subject residuals. Other orders and specialized
-//! joins remain on D. No persistent extra bytes when all candidates fail.
+//! joins remain on D unless both subject lists support the opt-in meet.
+//! No persistent extra bytes when all candidates fail.
 mod admit;
 mod image;
 mod posting;
@@ -15,7 +16,10 @@ use posting::Posting;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::io;
-use std::sync::Mutex;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Mutex,
+};
 
 // The format byte is part of the wire magic. Compile out the other
 // formats in each arm, including their per-block statistics.
@@ -27,6 +31,10 @@ fn invalid() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, "invalid reverse-list image")
 }
 
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
 #[derive(Default, Serialize)]
 struct Meter {
     lookups: u64,
@@ -35,21 +43,30 @@ struct Meter {
     fence_probes: u64,
     block_headers: u64,
     opened_blocks: u64,
+    #[serde(skip_serializing_if = "is_zero")]
+    residual_probes: u64,
 }
 
-pub(super) struct Accelerated<const MODE: u8> {
+pub(super) type Tiered<const JOIN: bool> = Accelerated<PACKED, true, JOIN>;
+
+pub(super) struct Accelerated<const MODE: u8, const REFINE: bool = false, const JOIN: bool = false>
+{
     base: Relation,
     lists: Vec<Posting<MODE>>,
     // Combine once per call, never inside a sink or per decoded subject.
     meter: Mutex<Meter>,
+    // Record the enlarged static directory once per proof process,
+    // outside the measured operation. Timing never invokes trace().
+    directory_sent: AtomicBool,
 }
 
-impl<const MODE: u8> Accelerated<MODE> {
+impl<const MODE: u8, const REFINE: bool, const JOIN: bool> Accelerated<MODE, REFINE, JOIN> {
     fn new(base: Relation, lists: Vec<Posting<MODE>>) -> Self {
         Self {
             base,
             lists,
             meter: Mutex::default(),
+            directory_sent: AtomicBool::new(false),
         }
     }
 
@@ -84,14 +101,41 @@ impl<const MODE: u8> Accelerated<MODE> {
     ) {
         let mut meter = Meter::default();
         list.visit(lo, hi, w, &mut meter, emit);
+        self.record(meter);
+    }
+
+    fn meet(
+        &self,
+        a: Tail,
+        b: Tail,
+        w: &mut Work,
+        sink: Option<&mut dyn FnMut(u64) -> bool>,
+    ) -> Option<u64> {
+        if !JOIN || a.0[2] != 0 || b.0[2] != 0 {
+            return None;
+        }
+        // Logical reads spent on a failed second lookup remain charged.
+        let left = self.lookup(a.0, &a.1, w)?;
+        let right = self.lookup(b.0, &b.1, w)?;
+        let mut meter = Meter::default();
+        let count = left.meet(right, w, &mut meter, sink);
+        self.record(meter);
+        Some(count)
+    }
+
+    fn record(&self, meter: Meter) {
         let mut total = self.meter.lock().unwrap();
         total.fence_probes += meter.fence_probes;
         total.block_headers += meter.block_headers;
         total.opened_blocks += meter.opened_blocks;
+        total.residual_probes += meter.residual_probes;
     }
 
     pub(super) fn trace(&self) -> Value {
         let usage = std::mem::take(&mut *self.meter.lock().unwrap());
+        if REFINE && self.directory_sent.swap(true, Ordering::Relaxed) {
+            return json!({"reverse":usage});
+        }
         let lists: Vec<_> = self
             .lists
             .iter()
@@ -106,8 +150,12 @@ impl<const MODE: u8> Accelerated<MODE> {
     }
 }
 
-impl<const MODE: u8> Index for Accelerated<MODE> {
+impl<const MODE: u8, const REFINE: bool, const JOIN: bool> Index
+    for Accelerated<MODE, REFINE, JOIN>
+{
     const NAME: &'static str = match MODE {
+        PACKED if REFINE && JOIN => "D-tier-meet",
+        PACKED if REFINE => "D-tier",
         PACKED => "D-lists",
         WIDE => "D-lists-wide",
         STRIDE => "D-lists-stride",
@@ -119,7 +167,11 @@ impl<const MODE: u8> Index for Accelerated<MODE> {
         let base = Relation::build(input);
         let s = base.size();
         let limit = (s.payload + s.navigation + s.framing + s.replicas) / 25;
-        let lists = admit::choose::<MODE>(&base, input, limit as usize);
+        let lists = if REFINE {
+            admit::refine::<MODE>(&base, input, limit as usize)
+        } else {
+            admit::choose::<MODE>(&base, input, limit as usize)
+        };
         Self::new(base, lists)
     }
 
@@ -179,10 +231,13 @@ impl<const MODE: u8> Index for Accelerated<MODE> {
     }
 
     fn intersect(&self, left: Tail, right: Tail, w: &mut Work, sink: &mut dyn FnMut(u64) -> bool) {
-        self.base.intersect(left, right, w, sink);
+        if self.meet(left, right, w, Some(sink)).is_none() {
+            self.base.intersect(left, right, w, sink);
+        }
     }
 
     fn intersect_count(&self, left: Tail, right: Tail, w: &mut Work) -> u64 {
-        self.base.intersect_count(left, right, w)
+        self.meet(left, right, w, None)
+            .unwrap_or_else(|| self.base.intersect_count(left, right, w))
     }
 }
