@@ -66,6 +66,16 @@ charges fit in floor(base bytes / 25). An empty directory emits the base
 image unchanged. The persistent cap does not cover construction scratch.
 The pending-block buffers alone use up to 65,536 × 256 × 8 bytes.
 
+Replay checks the degree threshold, sample size and cost, aggregate degree,
+wire bounds and forecast inequality for each reported directory. The pinned
+100M projection has distinct rows. For other inputs with possible duplicates,
+the sum of admitted degrees gives a conservative lower bound on distinct
+rows. These checks cannot reconstruct omitted candidates or verify individual
+residual widths from a receipt. If every D-fixed build fails, the auxiliary
+bytes and budget stay unknown. Other arms retain their results without
+certifying the 4% cap. A wrong scan length remains a failed proof and
+blocks its timing packet.
+
 1. Finer sampling includes every eligible coarse run. Reapply the coarse
    density ordering, exact byte charges and key tie breaks first. By
    induction each decision has the same inputs and remaining capacity as
@@ -110,6 +120,10 @@ possible matches lie in the closed interval from the greater first ID to
 the smaller last ID. Dense intervals contain every ID in that range. A
 count needs only the two ranks on the opposite operand. A self-count uses
 the stored degree. Sparse enumeration restores individual IDs as needed.
+The read lower bound includes eight bytes for a self-count and sixteen
+for other two-hit intersections. A failed second lookup reads neither
+degree. A direct posting lookup reads eight degree bytes on a hit unless
+the range bounds already imply an empty interval.
 No result vector, decoded triple buffer, or successor of the maximum ID
 is needed. Both cursors advance on a tied upper fence. Otherwise the
 earlier ending block retires, so the next overlap is disjoint and larger.

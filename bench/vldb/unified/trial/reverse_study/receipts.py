@@ -235,8 +235,11 @@ def posting(query):
     return None
 
 
-def listing(extra, size, plan):
+def listing(extra, size, plan, engine):
+    """Check necessary admission conditions even for unqueried postings."""
     lists = extra["lists"]
+    cells = 65_536 if engine in ("D-tier", "D-tier-meet") else 128
+    require(len(lists) <= cells, "admission count")
     keys = []
     for item in lists:
         key = item["po"]
@@ -244,22 +247,40 @@ def listing(extra, size, plan):
             len(key) == 2
             and all(integer(v) and v <= panel.LIMIT for v in key)
             and all(
-                integer(item[k]) and item[k] > 0
+                integer(item[k]) and 0 < item[k] <= panel.LIMIT
                 for k in ("bytes", "subjects", "probe_rows", "probe_read_bytes")
             ),
             "posting metadata",
         )
-        require(item["probe_rows"] <= item["subjects"] <= plan["source"]["bytes"] // 24, "posting size")
         keys.append(tuple(key))
     require(keys == sorted(set(keys)) and sum(v["bytes"] for v in lists) == size["replicas"], "posting bytes")
+    # The archived projection is distinct. Other SPO inputs may contain
+    # duplicates. Disjoint PO groups supply a lower bound on distinct rows.
+    raw = plan["source"]["bytes"] // 24
+    covered = sum(item["subjects"] for item in lists)
+    require(covered <= raw, "posting size")
+    rows = raw if plan["source"] == archived()[0] else covered
+    minimum = max(256, (rows + cells - 1) // cells)
+    for item in lists:
+        n, cost, price = item["subjects"], item["probe_read_bytes"], item["bytes"]
+        blocks = (n + 255) // 256
+        overhead = 40 + 24 * blocks
+        # Endpoints come from fences. A singleton tail has just one.
+        inside = n - 2 * blocks + int(n % 256 == 1)
+        tags = n // 256 + int(n % 256 > 2) if engine == "D-lists-stride" else 0
+        require(
+            n >= minimum
+            and item["probe_rows"] == 64
+            and cost >= 8192
+            and overhead <= price <= overhead + 8 * inside + tags
+            and (engine != "D-lists-wide" or price == overhead + 8 * inside)
+            and price < min(panel.LIMIT, cost * n) // 64,
+            "posting admission",
+        )
     return dict(zip(keys, lists, strict=True))
 
 
-def directory(extra, size, plan, slot):
-    keys = listing(extra, size, plan)
-    target = posting(plan["queries"][slot])
-    if target in keys and plan["queries"][slot].keys() & {"scan", "reverse"}:
-        require(keys[target]["subjects"] == plan["gold"][slot]["rows"], "admitted posting length")
+def coarse_work(extra, keys, target):
     meter = extra["reverse"]
     fields = ("block_headers", "opened_blocks", "lookups", "hits", "fence_probes", "comparisons")
     require(
@@ -269,7 +290,6 @@ def directory(extra, size, plan, slot):
         and (not meter["hits"] or target in keys),
         "reverse work",
     )
-    return extra["lists"]
 
 
 def tier_work(engine, row, keys, plan, i):
@@ -277,14 +297,19 @@ def tier_work(engine, row, keys, plan, i):
     q = plan["queries"][i]
     meter = row["extra"]["reverse"]
     target = posting(q)
-    if target in keys and q.keys() & {"scan", "reverse"}:
-        require(keys[target]["subjects"] == plan["gold"][i]["rows"], "tiered length")
     lookups = [target] if target else []
+    degree_bytes = 8 if target in keys else 0
+    if "range" in q:
+        _, _, lo, hi = q["range"]
+        if hi is not None and lo >= hi:
+            degree_bytes = 0  # Empty intervals return before reading the degree.
     if engine == "D-tier-meet" and q.keys() & {"intersect", "intersect_count"}:
         pair = next(iter(q.values()))
         if all(order in (3, 5) for order, _, _ in pair):
             left, right = [(a, b) if order == 3 else (b, a) for order, a, b in pair]
             lookups = [left, right] if left in keys else [left]
+            if left in keys and right in keys:
+                degree_bytes = 8 if left == right and "intersect_count" in q else 16
     if not keys:
         lookups = []
     fields = ("block_headers", "opened_blocks", "lookups", "hits", "fence_probes", "comparisons")
@@ -295,8 +320,11 @@ def tier_work(engine, row, keys, plan, i):
         and meter["hits"] == sum(key in keys for key in lookups)
         and meter["opened_blocks"] <= meter["block_headers"]
         and meter["comparisons"] >= len(lookups)
-        and row["read_bytes"] >= 16 * meter["comparisons"] + 8 * meter["fence_probes"]
-        + 24 * meter["block_headers"] + meter.get("residual_probes", 0), "tiered work"
+        and row["read_bytes"] >= (
+            degree_bytes + 16 * meter["comparisons"] + 8 * meter["fence_probes"]
+            + 24 * meter["block_headers"] + meter.get("residual_probes", 0)
+        ),
+        "tiered work",
     )
 
 
@@ -323,6 +351,7 @@ def answers(start, plan, engine, phase, size, folds):
             "query header",
         )
     verdicts = panel.verdicts(start, phase, plan["gold"])
+    tiered = engine in ("D-tier", "D-tier-meet")
     for i, row in enumerate(log[1:]):
         require(
             all(integer(row[k]) for k in ("slot", "ns", "rows", "fold", "decoded", "buffered", "sorted"))
@@ -337,14 +366,26 @@ def answers(start, plan, engine, phase, size, folds):
         )
         if proof:
             require("extra" in row and SHA.fullmatch(row["sha256"]), "proof digest")
-            if engine in ("D-tier", "D-tier-meet"):
-                require(("lists" in row["extra"]) == (i == 0), "directory emitted once")
+            if tiered or engine.startswith("D-lists"):
+                extra = row["extra"]
+                if tiered:
+                    require(("lists" in extra) == (i == 0), "directory emitted once")
                 if i == 0:
-                    tier = listing(row["extra"], size, plan)
-                tier_work(engine, row, tier, plan, i)
-            if engine.startswith("D-lists"):
-                entries = directory(row["extra"], size, plan, i)
-                require(entries == log[1]["extra"]["lists"], "changed posting directory")
+                    keys = listing(extra, size, plan, engine)
+                    if not tiered:
+                        directory = encode(extra["lists"])
+                elif not tiered:
+                    require(encode(extra["lists"]) == directory, "changed posting directory")
+                query = plan["queries"][i]
+                target = posting(query)
+                # Keep failed answers in the ledger. Only certify agreement
+                # with the directory for a complete, oracle-matched scan.
+                if verdicts[i] == "completed" and target in keys and query.keys() & {"scan", "reverse"}:
+                    require(keys[target]["subjects"] == row["rows"], "admitted posting length")
+                if tiered:
+                    tier_work(engine, row, keys, plan, i)
+                else:
+                    coarse_work(extra, keys, target)
             if verdicts[i] == "completed":
                 require(
                     folds.setdefault(row["sha256"], row["fold"]) == row["fold"], "inconsistent proof fold"

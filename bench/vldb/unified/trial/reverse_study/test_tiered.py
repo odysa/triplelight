@@ -47,6 +47,83 @@ def panel_doc():
 
 
 class Tiered(unittest.TestCase):
+    def test_consistent_but_ineligible_directories(self):
+        doc = panel_doc()
+        for start in doc["starts"][2:]:
+            for row in start["proof"]["log"][1:]:
+                for item in row["extra"].get("lists", []):
+                    item.update(probe_rows=1, probe_read_bytes=1)
+        with self.assertRaisesRegex(ValueError, "admission"):
+            full.audit(doc)
+
+    def test_posting_eligibility_boundaries(self):
+        source = receipts.archived()[0]
+
+        def check(engine, n, *, probe=8192, sample=64, price=None, raw=source):
+            if price is None:
+                price = 40 + 24 * ((n + 255) // 256)
+            item = dict(po=[0, panel.LIMIT], subjects=n, bytes=price, probe_rows=sample, probe_read_bytes=probe)
+            receipts.listing(dict(lists=[item]), dict(replicas=price), dict(source=raw), engine)
+
+        for arm, degree in (("D-lists", 781_250), ("D-tier", 1526), ("D-tier-meet", 1526)):
+            with self.subTest(arm=arm):
+                check(arm, degree)
+                check(arm, degree, probe=panel.LIMIT)
+                for size, options in (
+                    (degree - 1, {}),
+                    (degree, dict(sample=63)),
+                    (degree, dict(probe=8191)),
+                    (degree, dict(price=40 + 24 * ((degree + 255) // 256) - 1)),
+                    (degree, dict(price=10 * degree)),
+                ):
+                    with self.assertRaisesRegex(ValueError, "admission"):
+                        check(arm, size, **options)
+        # Arbitrary SPO fixtures may contain duplicates. Their raw row
+        # count alone cannot disqualify a 256-distinct-subject posting.
+        raw = dict(bytes=24 * 100_000)
+        check("D-lists", 256, raw=raw)
+        # A singleton tail adds a fence with no residual or stride tag.
+        wide = 40 + 2 * 24 + 254 * 8
+        check("D-lists-wide", 257, price=wide, raw=raw)
+        check("D-lists-stride", 257, price=wide + 1, raw=raw)
+        with self.assertRaisesRegex(ValueError, "admission"):
+            check("D-lists-wide", 257, price=wide - 1, raw=raw)
+
+    def test_no_fixed_image_leaves_budget_unknown(self):
+        doc = panel_doc()
+        fixed = doc["starts"][1]
+        fixed["build"]["resources"].update(status="oom", exit_code=-9)
+        fixed["build"]["log"] = []
+        for key in ("image", "proof", "time"):
+            del fixed[key]
+        starts = full.audit(doc)["starts"]
+        self.assertEqual(starts[1]["status"], "oom")
+        for item in starts[2:]:
+            self.assertEqual(item["status"], "ok")
+            self.assertIsNone(item["auxiliary_bytes"])
+            self.assertIsNone(item["budget_bytes"])
+
+    def test_wrong_admitted_degree_keeps_packet_and_blocks_timing(self):
+        doc = panel_doc()
+        for start in doc["starts"][2:]:
+            proof = start["proof"]["log"][1:]
+            # A real wrong directory and its scans agree with each other.
+            # The frozen oracle, not another arm, detects this failure.
+            proof[0]["extra"]["lists"][0]["subjects"] += 1
+            for i in panel.SLOTS:
+                proof[i]["rows"] += 1
+            del start["time"]
+        report = full.audit(doc)
+        coverage = report["summary"]["coverage"]
+        self.assertEqual(coverage["target/proof"]["verdicts"]["wrong"], 12)
+        self.assertEqual(coverage["target/first"]["verdicts"], {"completed": 2 * 697, "blocked": 3 * 697})
+        statuses = [row["status"] for row in report["starts"]]
+        self.assertEqual(statuses, ["ok", "ok", "wrong", "wrong", "wrong"])
+        # An apparently successful scan must still reconcile with the directory.
+        doc["starts"][-1]["proof"]["log"][1 + panel.SLOTS[0]]["rows"] -= 1
+        with self.assertRaisesRegex(ValueError, "posting length"):
+            full.audit(doc)
+
     def test_shared_image_and_counter_replay(self):
         doc = panel_doc()
         report = full.audit(doc)
@@ -96,3 +173,23 @@ class Tiered(unittest.TestCase):
         receipts.tier_work("D-tier-meet", row, keys, {"queries": [q]}, 0)
         meter.update(lookups=0, comparisons=0)
         receipts.tier_work("D-tier-meet", row, {}, {"queries": [q]}, 0)
+
+    def test_degree_bytes_on_proven_hits(self):
+        keys = {(7, 4): {}, (8, 4): {}}
+        left, same, other = [5, 4, 7], [3, 7, 4], [3, 8, 4]
+        for query, hits, headers, degree in (
+            ({"count": [3, [7, 4]]}, 1, 0, 8),
+            ({"seek": [5, [4, 7], panel.LIMIT]}, 1, 0, 8),
+            ({"range": [3, [7, 4], 5, 5]}, 1, 0, 0),
+            ({"intersect_count": [left, same]}, 2, 0, 8),
+            ({"intersect_count": [left, other]}, 2, 2, 16),
+            ({"intersect": [left, same]}, 2, 2, 16),
+        ):
+            with self.subTest(query=query):
+                meter = dict(block_headers=headers, opened_blocks=0, fence_probes=0,
+                             lookups=hits, hits=hits, comparisons=2 * hits)
+                row = dict(extra=dict(reverse=meter), read_bytes=32 * hits + 24 * headers + degree)
+                receipts.tier_work("D-tier-meet", row, keys, {"queries": [query]}, 0)
+                row["read_bytes"] -= 1
+                with self.assertRaisesRegex(ValueError, "tiered work"):
+                    receipts.tier_work("D-tier-meet", row, keys, {"queries": [query]}, 0)
