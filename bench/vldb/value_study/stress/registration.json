@@ -1,0 +1,59 @@
+{
+  "schema": "aggregate-fold-120-v1",
+  "scope": "retrospective diagnostic",
+  "input_triples": 10,
+  "requests": 120,
+  "source_origin": {
+    "test": "tests/cli/value_ids.rs",
+    "function": "fold_input_preserves_checked_sums_before_optional_and_bind",
+    "revision": "d8d50290b846d58e4ebd616724ef828c7394d772",
+    "original_driver_sha256": "ec1d60ed5853b76a2bbd976df18a727296dec1bbbb198ffb2d555a3aacf4329f"
+  },
+  "files": {
+    "source.nt": "50a8bd825f505fb3e8e3713ace49c234a3796c53514354f373f85206a2c5b451",
+    "cases.tsv": "5cfb19b6581fb76bd8823f585a7d5bda49123d7337a869c049a0868848d5eb94",
+    "bodies.json": "30813ad8d11b6ae8991745959006dc853ca12c90178615f7678c2b13451ff235",
+    "classpath.sha256": "f7e6ff31fe74551a2dffa3facb0315f3ab5759d16c05c5799c0c54178d653e8c"
+  },
+  "jena": {
+    "java": 21,
+    "arq": "5.4.0",
+    "jars": 86,
+    "ordered_jars_sha256": "e3c270a054d9db64094fb480fca9764696cffae518fea8718ce1ad03ee7f3213",
+    "java_source_sha256": "9383eb9b010e580520d244ec762df55cb3253d9f55dc02c7aa8c91e90b9f7713",
+    "original_class_sha256": "f4ffb3624baf547ce24867e49d5954fa45667861068425a738a3260d92c7eca0",
+    "pom_sha256": "6588bba53763e718a5fdb7e323af55e86ebaedc88db8cc756a5870fbc373fe79"
+  },
+  "engines": {
+    "main": {
+      "revision": "e7110ab72614d89283e0318f4a3519232be670b6",
+      "binary_sha256": "6748a0615fdad05463b64979fdbe49e257e9c8dabcf9ca3c03609e402e561a7c",
+      "TL_VALUE_IDS": "0",
+      "TL_ADAPTIVE": ""
+    },
+    "legacyU": {
+      "revision": "15effd763691c6a13900b576aad88b85699a55b4",
+      "binary_sha256": "965354b4acd403bac4ba33864059c4a4da39dcf4df935b7748fde7ddf4a862e0",
+      "TL_VALUE_IDS": "0",
+      "TL_ADAPTIVE": ""
+    },
+    "U": {
+      "revision": "15effd763691c6a13900b576aad88b85699a55b4",
+      "binary_sha256": "965354b4acd403bac4ba33864059c4a4da39dcf4df935b7748fde7ddf4a862e0",
+      "TL_VALUE_IDS": "source",
+      "TL_ADAPTIVE": "stratified"
+    }
+  },
+  "common": {
+    "RAYON_NUM_THREADS": "2",
+    "builder_flags": [
+      "--build-external",
+      "--orders=4",
+      "--parallel-load=2"
+    ],
+    "query_flags": [
+      "--disk"
+    ],
+    "deadline_s": 6
+  }
+}
