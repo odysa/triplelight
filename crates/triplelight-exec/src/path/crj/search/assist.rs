@@ -44,7 +44,7 @@ impl Side<'_> {
         debug_assert_ne!(id, helper);
         if !self.exhausted(helper) {
             let advance = self.metadata.due(helper, interval, space)?;
-            meter.assistance(advance);
+            meter.assistance(advance, space);
             if advance {
                 self.step(helper, p, pair, reverse, meter, space)?;
                 self.remember(helper);

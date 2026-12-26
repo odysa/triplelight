@@ -107,7 +107,7 @@ impl<'a> Sweep<'a> {
                 .probe(true, || self.probe.seek(&[p, source], TermId(from)))
                 .unwrap_or_else(|e| storage_failure(e))
         });
-        meter.return_event(value.is_some());
+        meter.return_event(value.is_some(), space);
         if let Some(key) = value {
             self.last = key;
             // Every vertex on a closed walk admits its own nonempty
