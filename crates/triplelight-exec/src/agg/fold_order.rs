@@ -103,6 +103,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 continue;
             }
             needed = true;
+            single_operand &= mixed::unary(expr);
             direct &= matches!(expr, Expression::Variable(_));
             if let Some(v) = sole_input(expr) {
                 let col = *self.vars.get(v.as_str())?;
@@ -256,7 +257,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         {
             match &pattern.subject {
                 TermPattern::NamedNode(_) => Some(Subject::Fixed),
-                TermPattern::Variable(_) | TermPattern::BlankNode(_) => {
+                TermPattern::Variable(v) => Some(Subject::Column(self.var(v))),
+                TermPattern::BlankNode(_) if demand.mixed && seeds.len() > 1 => {
                     let crate::Slot::Var(slot) = self.slot_of(&pattern.subject) else {
                         return None;
                     };

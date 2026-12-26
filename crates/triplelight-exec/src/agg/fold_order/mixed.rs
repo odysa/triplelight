@@ -1,10 +1,19 @@
 //! Mixed join seeds need a proof covering the whole fold. Rejecting one
 //! run after changing a preceding run can itself change floating sums.
 use super::{
-    Ctx, GraphPattern, NamedNodePattern, Row, Seeds, Snapshot, Subject, TermId, TermPattern,
-    TriplePattern, UNBOUND, impure, stable_filter, value_id,
+    Ctx, Expression, GraphPattern, NamedNodePattern, Row, Seeds, Snapshot, Subject, TermId,
+    TermPattern, TriplePattern, UNBOUND, impure, stable_filter, value_id,
 };
 use std::cmp::Ordering;
+
+/// At most one leaf may influence a value or selection. This also
+/// covers aliases and computed grouping keys lowered to Extend.
+pub(super) fn unary(expr: &Expression) -> bool {
+    fn local(expr: &Expression) -> bool {
+        !matches!(expr, Expression::Exists(_)) && expr.children().all(local)
+    }
+    super::sole_input(expr).is_some() && local(expr)
+}
 
 // A fixed-size conservative membership test. A single bound value is
 // exact. Hash collisions between values in the interval only decline work.
@@ -52,18 +61,17 @@ pub(super) struct Plan {
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Only one VALUES input and one mandatory star can contribute. A
     /// second algebra arm or a join through another object can carry
-    /// independent changes in encounter order.
+    /// independent changes in encounter order. DISTINCT and REDUCED
+    /// may also remove a different witness from each expansion.
     pub(super) fn mixed_source(&self, mut p: &GraphPattern) -> bool {
         let mut values = false;
         let patterns = loop {
             p = match p {
-                GraphPattern::Filter { inner, expr } if stable_filter(expr) => inner,
+                GraphPattern::Filter { inner, expr } if unary(expr) && stable_filter(expr) => inner,
                 GraphPattern::Extend {
                     inner, expression, ..
-                } if !impure(expression) => inner,
+                } if unary(expression) && !impure(expression) => inner,
                 GraphPattern::Project { inner, .. }
-                | GraphPattern::Distinct { inner }
-                | GraphPattern::Reduced { inner }
                 | GraphPattern::Graph {
                     name: NamedNodePattern::NamedNode(_),
                     inner,
@@ -213,12 +221,18 @@ impl Plan {
                     return false;
                 }
             }
-            if n == width
-                || !run.chunks_exact_mut(width * stride).any(|r| {
-                    poll();
-                    value_id::valid(read(&mut r[..stride])[object])
-                })
-            {
+            if n == width {
+                // With no unique seed boundary this could be a
+                // fragment of a larger prefix, not a single hit.
+                if matches!(self.source, Source::Indexed { .. }) {
+                    return false;
+                }
+                continue;
+            }
+            if !run.chunks_exact_mut(width * stride).any(|r| {
+                poll();
+                value_id::valid(read(&mut r[..stride])[object])
+            }) {
                 continue;
             }
             if let Source::Indexed { predicate, fixed } = self.source {
@@ -238,5 +252,143 @@ impl Plan {
             needed = true;
         }
         needed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::id_tag;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    type TestRow = [TermId; 3];
+
+    fn row(key: u64, value: u64) -> TestRow {
+        [
+            TermId(key),
+            TermId((id_tag::INLINE_INT << 60) | value),
+            TermId(8),
+        ]
+    }
+
+    fn indexed() -> Plan {
+        Plan {
+            source: Source::Indexed {
+                predicate: TermId(9),
+                fixed: None,
+            },
+            bound: None,
+        }
+    }
+
+    fn verify(
+        plan: Plan,
+        rows: &mut [TestRow],
+        degree: impl FnMut(TermId, TermId) -> Option<u64>,
+    ) -> bool {
+        plan.verify(
+            rows,
+            1,
+            1,
+            Subject::Column(0),
+            &|r| &mut r[0],
+            &mut || {},
+            degree,
+        )
+    }
+
+    #[test]
+    fn count_only_structurally_valid_inline_runs_and_cache_adjacent_subjects() {
+        let mut rows = [
+            row(1, 1),
+            row(1, 2),
+            row(1, 1),
+            row(1, 2),
+            row(2, 3),
+            row(2, 4),
+        ];
+        let original = rows;
+        let mut calls = Vec::new();
+        assert!(verify(indexed(), &mut rows, |p, s| {
+            calls.push((p, s));
+            Some(2)
+        }));
+        assert_eq!(calls, [(TermId(9), TermId(1)), (TermId(9), TermId(2))]);
+        assert!(!verify(indexed(), &mut rows, |_, _| None));
+        assert!(!verify(indexed(), &mut rows, |_, s| Some(s.0 + 1)));
+        assert_eq!(rows, original);
+        let decline = |_: TermId, _: TermId| -> Option<u64> { panic!("unnecessary index access") };
+        assert!(!verify(indexed(), &mut [], decline));
+        assert!(!verify(indexed(), &mut rows[..1], decline));
+        let mut invalid = rows;
+        invalid[1][2] = TermId(111);
+        assert!(!verify(indexed(), &mut invalid, decline));
+        for r in &mut rows {
+            r[1] = TermId(r[1].0 & 15);
+        }
+        assert!(!verify(indexed(), &mut rows, decline));
+    }
+
+    #[test]
+    fn bound_summary_has_no_false_negatives_and_never_reorders_a_possible_hit() {
+        let mut rows = [row(1, 1), row(1, 2), row(2, 3), row(2, 4)];
+        let hit = rows.last().unwrap()[1];
+        let mut bound = BoundObjects {
+            low: hit,
+            high: hit,
+            bits: 0,
+        };
+        bound.add(hit);
+        assert!(!bound.may_contain(rows[0][1]));
+        let plan = Plan {
+            bound: Some(bound),
+            ..indexed()
+        };
+        assert!(!verify(plan, &mut rows, |_, _| panic!(
+            "late hit must decline before any count"
+        )));
+        for i in 0..256 {
+            bound.add(TermId(i));
+        }
+        for i in 0..256 {
+            assert!(bound.may_contain(TermId(i)));
+        }
+        assert!(bound.may_contain(hit));
+    }
+
+    #[test]
+    fn ordered_subject_proof_rejects_a_return_to_an_earlier_key() {
+        let plan = Plan {
+            source: Source::Ordered(Ordering::Greater),
+            bound: None,
+        };
+        let mut rows = [row(1, 1), row(1, 2), row(3, 1), row(3, 3), row(1, 4)];
+        let no_index = |_, _| -> Option<u64> { panic!("unique subjects need no index count") };
+        assert!(verify(plan, &mut rows[..4], no_index));
+        assert!(!verify(plan, &mut rows, no_index));
+    }
+
+    #[test]
+    fn cancellation_in_a_later_run_precedes_any_writes() {
+        let mut rows = [row(1, 1), row(1, 2), row(2, 1), row(2, 2)];
+        let original = rows;
+        let interrupt = crate::Interrupt::new();
+        let stopped = catch_unwind(AssertUnwindSafe(|| {
+            indexed().verify(
+                &mut rows,
+                1,
+                1,
+                Subject::Column(0),
+                &|r| &mut r[0],
+                &mut || interrupt.check(),
+                |_, _| {
+                    interrupt.cancel();
+                    Some(2)
+                },
+            )
+        }))
+        .unwrap_err();
+        assert!(stopped.is::<crate::limits::Interrupted>());
+        assert_eq!(rows, original);
     }
 }

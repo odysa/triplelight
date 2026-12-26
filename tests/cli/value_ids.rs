@@ -1302,3 +1302,76 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
     drop((values, legacy));
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn mixed_folds_must_not_repair_only_one_of_two_ordered_operands() {
+    let root = std::env::temp_dir().join(format!("tl-fold-linked-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let mut data = String::new();
+    for (s, p, values) in [
+        ("seedA", "step", &[3][..]),
+        ("seedB", "step", &[1, 2, 10]),
+        ("a", "key", &[3]),
+        ("b0", "key", &[1]),
+        ("b5", "key", &[2]),
+        ("b17", "key", &[10]),
+        ("a", "i", &[1, 2, 10]),
+        ("b", "i", &[4]),
+        ("a", "w", &[3]),
+        ("b", "w", &[1, 2, 10]),
+        ("a", "r", &[100, 200, 1000]),
+        ("b", "r", &[1, 2, 3]),
+    ] {
+        for n in values {
+            data.push_str(&format!("<urn:{s}> <urn:{p}> \"{n}\"^^<{XSD}integer> .\n"));
+        }
+    }
+    for (s, value) in [
+        ("a", "-1.0E18"),
+        ("a", "1.0E18"),
+        ("a", "5.0E0"),
+        ("b0", "0.0E0"),
+        ("b5", "5.0E0"),
+        ("b17", "1.0E17"),
+    ] {
+        data.push_str(&format!("<urn:{s}> <urn:d> \"{value}\"^^<{XSD}double> .\n"));
+    }
+    fs::write(root.join("source.nt"), data).unwrap();
+    let legacy = build(&root, false);
+    let values = build_with_mode(&root, "source");
+    let compare = |query: &str| {
+        let expected = answers(&*legacy.snapshot(), query, false);
+        assert_eq!(expected.len(), 1);
+        assert_eq!(
+            answers(&*values.snapshot(), query, false),
+            expected,
+            "{query}"
+        );
+    };
+    // A second remapped object determines the order of visited subjects.
+    compare(
+        "SELECT (SUM(?v) AS ?s) WHERE { VALUES ?seed { <urn:seedA> <urn:seedB> }
+        ?seed <urn:step> ?w . ?k <urn:key> ?w . ?k <urn:d> ?v }",
+    );
+    // The sibling expression depends on both arms.
+    compare(
+        "SELECT (SUM(?v) AS ?c)
+        (SUM(IF(?v=4,IF(?w=1,0.0E0,IF(?w=2,5.0E0,1.0E17)),
+            IF(?v=1,-1.0E18,IF(?v=2,5.0E0,1.0E18)))) AS ?s)
+        WHERE { VALUES ?k { <urn:a> <urn:b> } ?k <urn:i> ?v . ?k <urn:w> ?w }",
+    );
+    // The same coupling can be hidden in a filter or a BIND.
+    let condition = "?k=<urn:a> || (?w=1 && ?v=3) || (?w=2 && ?v=2) || (?w=10 && ?v=1)";
+    for body in [
+        format!("{{ ?k <urn:w> ?w . ?k <urn:r> ?v FILTER({condition}) }}"),
+        format!("?k <urn:w> ?w . ?k <urn:r> ?v BIND(({condition}) AS ?ok) FILTER(?ok)"),
+    ] {
+        compare(&format!(
+            "SELECT (SUM(IF(?v=100,-1.0E18,IF(?v=1000,1.0E18,
+              IF(?v=1,1.0E17,IF(?v=3,0.0E0,5.0E0))))) AS ?s)
+            WHERE {{ VALUES ?k {{ <urn:a> <urn:b> }} {body} }}"
+        ));
+    }
+    drop((legacy, values));
+    fs::remove_dir_all(root).unwrap();
+}
