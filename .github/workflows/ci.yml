@@ -312,6 +312,14 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Replay WDBench Linux import and deep verification
+        run: |
+          w=bench/vldb/wdbench
+          export PYTHONPATH="$PWD:$PWD/$w"
+          python3 -B -W error -m unittest "$w/test_check_coded_spo.py" "$w"/test_linux_stage*.py
+          python3 -B "$w/linux_stage_pack.py" --check \
+            bench/results/wd-linux-import-01/baseline.json.gz \
+            --sha256 ee223f88e1d9c1b535daf06c45cc22025bf3ee67af19439cad1c14112218ff1c
       - name: Recompute manuscript tables, delivery figures and joint latency bounds
         run: |
           python3 -B -m unittest docs.vldb.test_dispatch docs.vldb.test_delivery docs.vldb.test_quantile_joint docs.vldb.test_pareto docs.vldb.test_scale_table docs.vldb.test_supplements
