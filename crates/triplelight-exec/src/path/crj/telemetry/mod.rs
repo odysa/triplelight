@@ -916,7 +916,7 @@ mod trace_budget_tests {
 
     fn event(meter: &mut Meter, space: &mut Space<'_>) {
         meter.round(space);
-        meter.event(PAIR, false, meter.events + 1, Some(PAIR.1), false, space).unwrap();
+        meter.event(PAIR, false, meter.work().0 + 1, Some(PAIR.1), false, space).unwrap();
     }
 
     fn decision(meter: &mut Meter, space: &mut Space<'_>) {
@@ -932,24 +932,25 @@ mod trace_budget_tests {
         let budget = MemoryBudget::new(8 << 20);
         {
             let mut space = Space::new(Some(&budget), 0, None).unwrap();
-            let mut meter = Meter {
-                trace: Some(Tiny::default()),
-                ..Meter::default()
-            };
+            let files = tape_tests::Files::new();
+            let mut meter = Meter::new(&files.config(Mode::Forward));
             let other = 73;
             meter.reserve_factors(&mut space, other, Some(2)).unwrap();
             event(&mut meter, &mut space);
+            let event_bytes = budget.used();
+            assert!(event_bytes > other);
             decision(&mut meter, &mut space);
+            let both = budget.used();
+            assert!(both > event_bytes);
             meter.close_strip(1, Some((1, 0)), &mut space).unwrap();
+            assert!(budget.used() > both);
             prepare(&mut meter, &mut space);
-            assert!(meter.trace.is_some());
             let peak = space.peak();
             let charged = budget.used() - other;
             assert!(charged > 0);
             let hold = budget.try_charge(budget.available()).unwrap();
             assert!(space.input(1).is_none());
             omit(&mut meter, &mut space);
-            assert!(meter.trace.is_none());
             assert_eq!(budget.available(), charged);
             assert_eq!(space.peak(), peak);
             omit(&mut meter, &mut space);
