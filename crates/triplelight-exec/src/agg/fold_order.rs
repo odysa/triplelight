@@ -6,6 +6,7 @@ use super::{
     Variable, storage_failure,
 };
 use crate::{
+    impure, memo_safe,
     model::id_tag,
     sparql::{Expression, NamedNodePattern, TermPattern, TriplePattern},
     triple_term_free,
@@ -15,6 +16,36 @@ use triplelight_core::value_id;
 pub(super) struct FoldOrder {
     object: usize,
     direct: bool,
+    // Number of operators to descend before restoring the BGP's order.
+    depth: usize,
+}
+
+enum Operand<'a> {
+    Variable(&'a Variable),
+    Expression,
+}
+
+fn operand(aggs: &[(Variable, AggregateExpression)]) -> Option<Operand<'_>> {
+    let mut target = None;
+    for (_, agg) in aggs {
+        let AggregateExpression::FunctionCall {
+            name: AggregateFunction::Sum | AggregateFunction::Avg,
+            expr,
+            ..
+        } = agg
+        else {
+            continue;
+        };
+        if let Expression::Variable(v) = expr {
+            if matches!(target, Some(Operand::Variable(prior)) if prior != v) {
+                return None;
+            }
+            target = Some(Operand::Variable(v));
+        } else {
+            target.get_or_insert(Operand::Expression);
+        }
+    }
+    target
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
@@ -27,26 +58,68 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     ) -> Option<FoldOrder> {
         if !self.snap.inline_values()
             || !matches!(input, [row] if row.iter().all(|&id| id == UNBOUND))
-            || !aggs.iter().any(|(_, agg)| {
-                matches!(
-                    agg,
-                    AggregateExpression::FunctionCall {
-                        name: AggregateFunction::Sum | AggregateFunction::Avg,
-                        ..
-                    }
-                )
-            })
         {
             return None;
         }
-        // Stop at subqueries, explicit ordering and arbitrary algebra.
+        let mut target = operand(aggs)?;
         let mut base = inner;
         let mut graph = None;
+        let mut depth = 0;
+        let mut restore_at = 0;
+        let mut transparent = true;
+        // Follow only a single input. An OPTIONAL can multiply its left
+        // rows, and BIND can make every other column depend on the leaf.
+        // Restore before either operation, leaving filters closest to the
+        // BGP on the normal pushdown path. Stop at any subquery or slice.
         loop {
+            depth += 1;
             match base {
-                GraphPattern::Filter { inner, .. } => base = inner,
+                GraphPattern::Filter { inner, expr } => {
+                    // Keep a filter over a conditional join together:
+                    // the optional extrema plan consumes the pair.
+                    transparent &= !impure(expr)
+                        && !matches!(
+                            inner.as_ref(),
+                            GraphPattern::LeftJoin {
+                                expression: Some(_),
+                                ..
+                            }
+                        );
+                    base = inner;
+                }
                 GraphPattern::Graph { name, inner } if graph.is_none() => {
                     graph = Some(name);
+                    base = inner;
+                }
+                GraphPattern::LeftJoin {
+                    left,
+                    right,
+                    expression,
+                } if graph.is_none()
+                    && transparent
+                    && !expression.as_ref().is_some_and(impure)
+                    && memo_safe(right) =>
+                {
+                    if expression.is_none() && self.probe_supplies_leaf(left, right, &target) {
+                        // Restore each probe's output, not its input.
+                        base = right;
+                        break;
+                    }
+                    restore_at = depth;
+                    base = left;
+                }
+                GraphPattern::Extend {
+                    inner,
+                    variable,
+                    expression,
+                } if graph.is_none() && transparent && !impure(expression) => {
+                    if matches!(target, Operand::Variable(v) if v == variable) {
+                        target = match expression {
+                            Expression::Variable(v) => Operand::Variable(v),
+                            _ => Operand::Expression,
+                        };
+                    }
+                    restore_at = depth;
                     base = inner;
                 }
                 _ => break,
@@ -55,13 +128,86 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let GraphPattern::Bgp { patterns } = base else {
             return None;
         };
-        self.bgp_fold_order(patterns, graph, keys, aggs)
+        let mut order = self.leaf_order(patterns, graph, keys, aggs, target)?;
+        order.depth = restore_at;
+        // The pre-expansion absolute sum does not bound the final sum.
+        order.direct &= restore_at == 0;
+        Some(order)
     }
 
-    /// A variable used only once as an object is a leaf. Reordering it
-    /// among solutions identical in every other column also works after
-    /// joins. A variable used as a key, graph, predicate or subject is
-    /// not such a leaf. Never reorder the outer input or another leaf.
+    /// A bound subject and fixed predicate make each right expansion a
+    /// single object run. Every left column survives, so unique left rows
+    /// ensure two expansions can never be sorted as one.
+    fn probe_supplies_leaf(
+        &self,
+        left: &GraphPattern,
+        right: &GraphPattern,
+        target: &Operand<'_>,
+    ) -> bool {
+        let (
+            GraphPattern::Bgp { patterns: lhs },
+            GraphPattern::Bgp { patterns: rhs },
+            Operand::Variable(leaf),
+        ) = (left, right, target)
+        else {
+            return false;
+        };
+        let [probe] = rhs.as_slice() else {
+            return false;
+        };
+        if !matches!(&probe.object, TermPattern::Variable(v) if v == *leaf)
+            || !matches!(probe.predicate, NamedNodePattern::NamedNode(_))
+        {
+            return false;
+        }
+        let bound = |var: &Variable| {
+            lhs.iter().any(|t| {
+                matches!(&t.subject, TermPattern::Variable(v) if v == var)
+                    || matches!(&t.predicate, NamedNodePattern::Variable(v) if v == var)
+                    || matches!(&t.object, TermPattern::Variable(v) if v == var)
+            })
+        };
+        let fixed = matches!(probe.subject, TermPattern::NamedNode(_))
+            || matches!(&probe.subject, TermPattern::Variable(v) if bound(v));
+        fixed && !bound(leaf) && self.unique_bgp_rows(lhs, None)
+    }
+
+    /// Evaluate exactly the operators above the chosen boundary. The
+    /// ordinary operators still own all evaluation, filtering and expansion.
+    pub(super) fn eval_fold_input(
+        &self,
+        inner: &GraphPattern,
+        input: Vec<Row>,
+        order: Option<FoldOrder>,
+    ) -> Vec<Row> {
+        let Some(mut order) = order else {
+            return self.eval(inner, input);
+        };
+        if order.depth == 0 {
+            let mut rows = self.eval(inner, input);
+            self.restore_fold_order(Some(order), &mut rows, 1, |chunk| chunk[0].as_mut_slice());
+            return rows;
+        }
+        order.depth -= 1;
+        let operator = self.begin_op(inner, input.len());
+        let child = |p| self.eval_fold_input(p, input, Some(order));
+        let rows = match inner {
+            GraphPattern::LeftJoin {
+                left,
+                right,
+                expression,
+            } => self.extend_optional(child(left), right, expression),
+            GraphPattern::Extend {
+                inner,
+                variable,
+                expression,
+            } => self.extend_evaluated(child(inner), variable, expression),
+            GraphPattern::Filter { inner, expr } => self.filter_solutions(expr, child(inner)),
+            _ => unreachable!("fold order stops before this operator"),
+        };
+        self.finish_op(operator, rows)
+    }
+
     pub(super) fn bgp_fold_order(
         &self,
         patterns: &[TriplePattern],
@@ -69,24 +215,30 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         keys: &[Variable],
         aggs: &[(Variable, AggregateExpression)],
     ) -> Option<FoldOrder> {
-        if !self.snap.inline_values() || !triple_term_free(patterns) {
+        if !self.snap.inline_values() {
             return None;
         }
-        let mut target = None;
-        for (_, agg) in aggs {
-            if let AggregateExpression::FunctionCall {
-                name: AggregateFunction::Sum | AggregateFunction::Avg,
-                expr: Expression::Variable(v),
-                ..
-            } = agg
-                && target.replace(v).is_some_and(|prior| prior != v)
-            {
-                return None;
-            }
+        self.leaf_order(patterns, graph, keys, aggs, operand(aggs)?)
+    }
+
+    /// A variable used only once as an object is a leaf. Reordering it
+    /// among solutions identical in every other column also works after
+    /// joins. A variable used as a key, graph, predicate or subject is
+    /// not such a leaf. Never reorder the outer input or another leaf.
+    fn leaf_order(
+        &self,
+        patterns: &[TriplePattern],
+        graph: Option<&NamedNodePattern>,
+        keys: &[Variable],
+        aggs: &[(Variable, AggregateExpression)],
+        target: Operand<'_>,
+    ) -> Option<FoldOrder> {
+        if !triple_term_free(patterns) {
+            return None;
         }
         let leaf = match target {
-            Some(v) => v,
-            None => {
+            Operand::Variable(v) => v,
+            Operand::Expression => {
                 let mut objects = patterns.iter().filter_map(|t| match &t.object {
                     TermPattern::Variable(v) => Some(v),
                     _ => None,
@@ -131,7 +283,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     } if self.var(v) == object
                 )
             });
-        Some(FoldOrder { object, direct })
+        Some(FoldOrder {
+            object,
+            direct,
+            depth: 0,
+        })
     }
 }
 

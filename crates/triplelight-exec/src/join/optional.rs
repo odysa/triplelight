@@ -58,7 +58,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     // Also resumes a declined anti-join after its left side has been read.
-    fn extend_optional(&self, l: Vec<Row>, right: &GraphPattern, expression: &Option<Expression>) -> Vec<Row> {
+    pub(crate) fn extend_optional(&self, l: Vec<Row>, right: &GraphPattern, expression: &Option<Expression>) -> Vec<Row> {
         if l.is_empty() { return l }
         self.check();
         if expression.is_none()

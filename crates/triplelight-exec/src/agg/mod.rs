@@ -220,8 +220,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let input = match self.try_flat_count_group(inner, keys, aggs, input) { Ok(rows) => return rows, Err(input) => input };
         if let Some(rows) = phase::group(|| self.try_anti_join_group(inner, keys, aggs, &input)) { return rows; }
         let order = self.fold_order(inner, keys, aggs, &input);
-        let mut rows = self.eval(inner, input);
-        self.restore_fold_order(order, &mut rows, 1, |chunk| chunk[0].as_mut_slice());
+        let rows = self.eval_fold_input(inner, input, order);
         phase::group(|| self.group_rows(keys, aggs, rows))
     }
 

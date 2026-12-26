@@ -781,6 +781,13 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
     }
     assert_eq!(
         check(
+            "SELECT (SUM(?v) AS ?sum) (AVG(?v) AS ?avg) WHERE {
+        ?k <urn:i> ?v OPTIONAL { ?k <urn:copy> ?c FILTER(?c = <urn:a>) } }"
+        ),
+        sum
+    );
+    assert_eq!(
+        check(
             "SELECT (SUM(DISTINCT ?v) AS ?sum) (AVG(DISTINCT ?v) AS ?avg) WHERE {
         ?k <urn:i> ?v OPTIONAL { ?k <urn:copy> ?c } FILTER(BOUND(?c)) }"
         ),
