@@ -713,3 +713,113 @@ fn ordered_group_membership_crosses_word_boundaries_in_both_directions() {
     drop(store);
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn fold_input_preserves_checked_sums_before_optional_and_bind() {
+    use triplelight::exec::MemoryBudget;
+
+    let root = std::env::temp_dir().join(format!("tl-fold-input-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    fs::write(
+        root.join("source.nt"),
+        format!(
+            r#"<urn:s> <urn:i> "+1"^^<{XSD}integer> .
+<urn:s> <urn:i> "-1"^^<{XSD}integer> .
+<urn:s> <urn:i> "9223372036854775807"^^<{XSD}integer> .
+<urn:s> <urn:d> "-1.0E18"^^<{XSD}double> .
+<urn:s> <urn:d> "1.0E18"^^<{XSD}double> .
+<urn:s> <urn:d> "5.0E0"^^<{XSD}double> .
+<urn:s> <urn:copy> <urn:a> .
+<urn:s> <urn:copy> <urn:b> .
+<urn:a> <urn:ref> "+1"^^<{XSD}integer> .
+<urn:b> <urn:ref> "-1"^^<{XSD}integer> .
+"#
+        ),
+    )
+    .unwrap();
+    let legacy = build(&root, false);
+    let values = build_with_mode(&root, "source");
+    let budget = MemoryBudget::new(1 << 20);
+    let check = |text: &str| {
+        let run = |store: &Store, general_group| {
+            let opts = Options {
+                general_group,
+                memory_budget: Some(&budget),
+                ..Default::default()
+            };
+            let QueryResult::Solutions { rows, .. } =
+                query_with(&*store.snapshot(), text, &opts).unwrap()
+            else {
+                panic!("expected SELECT")
+            };
+            assert_eq!(budget.used(), 0);
+            rows
+        };
+        let expected = run(&legacy, true);
+        for general in [true, false] {
+            assert_eq!(run(&values, general), expected, "{text}, general={general}");
+        }
+        expected
+    };
+    let sum = check(
+        "SELECT (SUM(?v) AS ?sum) (AVG(?v) AS ?avg) WHERE {
+        ?k <urn:i> ?v OPTIONAL { ?k <urn:missing> ?marker } }",
+    );
+    assert_eq!(
+        sum[0][0],
+        Some(triplelight::rdf::Literal::from(i64::MAX).into())
+    );
+    assert_eq!(
+        check(
+            "SELECT (SUM(DISTINCT ?v) AS ?sum) (AVG(DISTINCT ?v) AS ?avg) WHERE {
+        ?k <urn:i> ?v OPTIONAL { ?k <urn:copy> ?c } FILTER(BOUND(?c)) }"
+        ),
+        sum
+    );
+    assert_eq!(
+        check(
+            "SELECT (SUM(?x) AS ?sum) (AVG(?x) AS ?avg) WHERE {
+        ?k <urn:i> ?v BIND(?v AS ?x) }"
+        ),
+        sum
+    );
+    let joined = check(
+        "SELECT (SUM(?v) AS ?sum) (COUNT(?c) AS ?count) WHERE {
+        ?k <urn:d> ?v OPTIONAL { ?k <urn:copy> ?c } }",
+    );
+    assert_eq!(
+        joined[0][0].as_ref().unwrap().to_string(),
+        format!(r#""10"^^<{XSD}double>"#)
+    );
+    assert_eq!(
+        joined[0][1],
+        Some(triplelight::rdf::Literal::from(6_i64).into())
+    );
+    let correlated = check(
+        "SELECT (SUM(?v) AS ?sum) (SUM(IF(BOUND(?a), IF(?a = <urn:a>, ?v, -?v), 0)) AS ?hits)
+        WHERE { ?k <urn:i> ?v OPTIONAL { ?a <urn:ref> ?v } }",
+    );
+    assert_eq!(
+        correlated[0][1],
+        Some(triplelight::rdf::Literal::from(2_i64).into())
+    );
+    // A projected, ordered slice controls its own input order. Here MAX + 1
+    // overflows before -1 arrives. Sorting the outer input would hide it.
+    let ordered = check(
+        "SELECT (SUM(?v) AS ?sum) WHERE {
+        { SELECT ?k ?v WHERE { ?k <urn:i> ?v } ORDER BY DESC(?v) LIMIT 3 }
+        OPTIONAL { ?k <urn:missing> ?c } }",
+    );
+    assert_eq!(ordered[0][0], None);
+    #[cfg(feature = "rdf-12")]
+    assert_eq!(
+        check(
+            "SELECT (SUM(?v) AS ?sum) (AVG(?v) AS ?avg) WHERE {
+        ?k <urn:i> ?v BIND(TRIPLE(?k, <urn:i>, ?v) AS ?t)
+        FILTER(sameTerm(OBJECT(?t), ?v)) }"
+        ),
+        sum
+    );
+    drop((values, legacy));
+    fs::remove_dir_all(root).unwrap();
+}
