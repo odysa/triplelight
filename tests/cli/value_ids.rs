@@ -741,6 +741,7 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
 <urn:s> <urn:w> <urn:c> .
 <urn:s> <urn:w> <urn:d> .
 <urn:s> <urn:w> <urn:e> .
+<urn:r> <urn:edge> <urn:s> .
 <urn:s> <urn:t> "1"^^<{XSD}integer> .
 <urn:s> <urn:t> "2"^^<{XSD}integer> .
 <urn:s> <urn:t> "10"^^<{XSD}integer> .
@@ -934,6 +935,41 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         arms[0][0].as_ref().unwrap().to_string(),
         format!(r#""5"^^<{XSD}double>"#)
     );
+    // Two independent OPTIONAL leaves choose the smaller posting first.
+    // A pair of complete inner runs gives 5, while five copies of each
+    // outer value give 25. Replay the latter for a duplicate input.
+    let inner_star = "SELECT (SUM(?v) AS ?s) (COUNT(?c) AS ?n) WHERE {
+        VALUES ?k { <urn:s> } OPTIONAL { ?k <urn:d> ?v . ?k <urn:copy> ?c } }";
+    assert_eq!(check(inner_star), arms);
+    let outer_star = check(
+        "SELECT (SUM(?v) AS ?s) (SUM(DISTINCT ?v) AS ?one) (COUNT(?c) AS ?n) WHERE {
+        VALUES ?k { <urn:s> <urn:s> } OPTIONAL { ?k <urn:w> ?c . ?k <urn:d> ?v } }",
+    );
+    assert_eq!(outer_star[0][..2], rectangle[0][..2]);
+    assert_eq!(
+        outer_star[0][2],
+        Some(triplelight::rdf::Literal::from(30_i64).into())
+    );
+    for arm in ["?k <urn:copy> ?c", "?k <urn:w> ?c", "?c <urn:edge> ?k"] {
+        assert_eq!(
+            check(&format!(
+                "SELECT (SUM(DISTINCT ?v) AS ?s) (AVG(DISTINCT ?v) AS ?a) WHERE {{
+                VALUES ?k {{ <urn:s> }} OPTIONAL {{ ?k <urn:i> ?v . {arm} }} }}"
+            )),
+            sum
+        );
+    }
+    // Each center has just one of the two arms. No partial hit may
+    // leak through, even when both missing expansions are replayed.
+    let misses = check(
+        "SELECT (SUM(IF(BOUND(?v), ?v, 0)) AS ?s) (COUNT(?c) AS ?n) (COUNT(*) AS ?all)
+         WHERE { VALUES ?k { <urn:a> <urn:a> <urn:s> <urn:s> }
+         OPTIONAL { ?k <urn:key> ?v . ?k <urn:copy> ?c } }",
+    );
+    assert_eq!(
+        misses[0],
+        [0_i64, 0, 4].map(|n| Some(triplelight::rdf::Literal::from(n).into()))
+    );
     // Two identical seeds start two independent scans. Coalescing them
     // would give the same incorrect 10 as merging both UNION arms.
     for body in [
@@ -1001,6 +1037,9 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
     bounded(&legacy, union, peak - 1).0.unwrap();
     for query in [
         grouped,
+        inner_star,
+        "SELECT (SUM(?v) AS ?s) WHERE {
+         VALUES ?k { <urn:s> } OPTIONAL { ?k <urn:d> ?v . ?k <urn:w> ?c } }",
         "SELECT (SUM(?v) AS ?s) WHERE { ?k <urn:d> ?v . ?k <urn:w> ?w }",
     ] {
         let (result, peak) = bounded(&values, query, 1 << 20);
