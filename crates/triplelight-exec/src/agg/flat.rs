@@ -40,7 +40,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             Some(expr) => {
                 // `eval_filter` rewrites `?a = ?b` over non-literals into a join; leave those to it.
                 if conjuncts(expr).iter().any(|c| self.unifiable_equality(c, patterns).is_some()) { return Err(input) }
-                let (early, late) = self.pushed_filters(expr, inner);
+                let (early, late) = self.pushed_filters(expr, patterns);
                 if early.is_empty() || !late.is_empty() { return Err(input) }
                 early
             }
@@ -690,6 +690,30 @@ mod tests {
         let QueryResult::Solutions { mut rows, .. } = res else { panic!("expected solutions") };
         rows.sort_by_key(|r| format!("{r:?}"));
         rows
+    }
+
+    #[test]
+    fn grouped_filters_need_bindings_from_the_patterns() {
+        let text = |s: &str| Term::from(Literal::new_simple_literal(s));
+        let number = |i: i64| Some(Term::from(Literal::from(i)));
+        let snap = MemSnap::new(["a", "b"].into_iter().map(|s| (iri("urn:g"), iri("urn:v"), text(s))).collect());
+        let both = ["a", "b"].map(|s| vec![Some(text(s)), number(2), number(2), number(1)]);
+        let first = vec![Some(text("a")), number(1), number(1), number(1)];
+        for (expr, want) in [
+            ("?x < ?missing", vec![]),
+            ("BOUND(?missing)", vec![]),
+            ("?x < ?y && BOUND(?missing)", vec![]),
+            ("!BOUND(?missing)", both.to_vec()),
+            ("?x < ?y || ?x < ?missing", vec![first.clone()]),
+            ("?x < ?y && !BOUND(?missing)", vec![first.clone()]),
+            ("?x < ?y", vec![first]),
+        ] {
+            let q = format!("SELECT ?x (COUNT(*) AS ?n) (COUNT(DISTINCT ?y) AS ?d) (COUNT(DISTINCT ?j) AS ?k)
+                WHERE {{ ?j <urn:v> ?x . ?j <urn:v> ?y FILTER ({expr}) }} GROUP BY ?x");
+            for opts in [Options::default(), Options { general_group: true, count_pushdown: false, ..Options::default() }] {
+                assert_eq!(sorted_rows(query_with(&snap, &q, &opts).unwrap()), want, "{expr}");
+            }
+        }
     }
 
     #[test]
