@@ -78,6 +78,19 @@ fn mixed_fold_keeps_bound_rows_and_aliases_separate() {
     for w in 0..5 {
         source.push_str(&format!("<urn:s> <urn:w> <urn:w{w}> .\n"));
     }
+    // A tied MIN or MAX can select a different language tag when the
+    // aggregate reads two independently reordered operands.
+    for (predicate, numbers) in [
+        ("tie", &[2, 10][..]),
+        ("low", &[1, 2, 10]),
+        ("high", &[2, 10, 11]),
+    ] {
+        for number in numbers {
+            source.push_str(&format!(
+                "<urn:s> <urn:{predicate}> \"{number}\"^^<{XSD}integer> .\n"
+            ));
+        }
+    }
     fs::write(root.join("source.nt"), source).unwrap();
     let plain = build_with_mode(&root, "0");
     let inline = build_with_mode(&root, "source");
@@ -121,6 +134,17 @@ fn mixed_fold_keeps_bound_rows_and_aliases_separate() {
             "SELECT (SUM(?x) AS ?s) (SUM(DISTINCT ?y) AS ?d) (COUNT(?w) AS ?n)
              WHERE {{ VALUES ?z {{ 2 1 2 }} {star} BIND(?v AS ?x) BIND(?x AS ?y) }}"
         ));
+    }
+    for (op, seed, predicate) in [("MIN", "UNDEF 2", "high"), ("MAX", "2 UNDEF", "low")] {
+        let query = format!(
+            "SELECT (SUM(?v) AS ?s) ({op}(IF(?v=?w,\"x\"@en,\"x\"@fr)) AS ?language)
+            WHERE {{ VALUES ?v {{ {seed} }} ?k <urn:tie> ?v . ?k <urn:{predicate}> ?w }}"
+        );
+        let expected = answers(&*plain.snapshot(), &query, false);
+        let actual = answers(&*inline.snapshot(), &query, true);
+        if expected != actual {
+            failures.push((query, expected, actual));
+        }
     }
     drop((plain, inline));
     fs::remove_dir_all(root).unwrap();
