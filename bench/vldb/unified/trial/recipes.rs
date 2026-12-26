@@ -4,6 +4,7 @@ use super::adaptive::{self, Policy, Strategy};
 use super::anchor_scan::Anchors;
 use super::axial::{Policy as Axis, Relation as Axial};
 use super::radical::{self, Cover, Routing, Shape};
+use super::reverse_lists::{Accelerated, Tiered, PACKED, STRIDE, WIDE};
 use super::{invalid, operations, permutations::Copies, run, succinct, trace};
 use crate::contract::{Index, Triple};
 use std::io;
@@ -33,6 +34,41 @@ pub(super) fn launch(name: &str, args: &[String]) -> io::Result<()> {
     }
     match name {
         "D" => generic!(succinct::Relation::build),
+        "D-tier" => run(
+            args,
+            None,
+            Tiered::<false>::trace,
+            Tiered::<false>::build,
+            operations::aggregate,
+        ),
+        "D-tier-meet" => run(
+            args,
+            None,
+            Tiered::<true>::trace,
+            Tiered::<true>::build,
+            operations::aggregate,
+        ),
+        "D-lists" => run(
+            args,
+            None,
+            Accelerated::<PACKED>::trace,
+            Accelerated::<PACKED>::build,
+            operations::aggregate,
+        ),
+        "D-lists-wide" => run(
+            args,
+            None,
+            Accelerated::<WIDE>::trace,
+            Accelerated::<WIDE>::build,
+            operations::aggregate,
+        ),
+        "D-lists-stride" => run(
+            args,
+            None,
+            Accelerated::<STRIDE>::trace,
+            Accelerated::<STRIDE>::build,
+            operations::aggregate,
+        ),
         #[cfg(feature = "fiber")]
         "G-role" => generic!(Fibers::<false>::build),
         #[cfg(feature = "fiber")]

@@ -33,6 +33,10 @@ flowchart TB
   end
 ```
 
+See the [reverse admission controls](reverse_study/tiered.md) for the
+bounded postings, compressed intersections and [100M operation
+replay](../../../results/unified-reverse-01/README.md).
+
 ## Reproduce the experiment
 
 Run these commands from this directory. Use fresh output names. The example
