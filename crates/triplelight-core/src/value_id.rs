@@ -14,6 +14,8 @@ use triplelight_rdf::vocab::xsd;
 mod calendar;
 mod number;
 
+pub use number::promotion;
+
 #[cfg(test)]
 mod tests;
 

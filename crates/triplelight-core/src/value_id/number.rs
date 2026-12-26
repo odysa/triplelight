@@ -1,5 +1,7 @@
 use super::InlineNum;
 
+pub mod promotion;
+
 const BIAS: i64 = 1 << 59;
 
 fn biased(value: i64) -> Option<u64> {
@@ -83,6 +85,11 @@ pub(super) fn double(text: &str) -> Option<u64> {
         return None;
     }
     let value: f64 = text.parse().ok()?;
+    let payload = binary64(value)?;
+    (scientific(value) == text).then_some(payload)
+}
+
+fn binary64(value: f64) -> Option<u64> {
     let key = if value == 0.0 {
         if value.is_sign_negative() {
             return None;
@@ -100,9 +107,6 @@ pub(super) fn double(text: &str) -> Option<u64> {
             distance
         }
     };
-    if scientific(value) != text {
-        return None;
-    }
     biased(key)
 }
 
