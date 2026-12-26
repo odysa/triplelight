@@ -33,7 +33,7 @@ impl DiskIndex<3> {
         };
         let encoding = match self.codec {
             None => Encoding::Raw,
-            Some(Format::Adaptive) => Encoding::Adaptive,
+            Some(Format::Adaptive | Format::Stratified | Format::Lagged) => Encoding::Adaptive,
             Some(Format::Rotated(_)) if self.legacy_sha256.is_none() => Encoding::Packed,
             Some(_) => Encoding::Legacy,
         };

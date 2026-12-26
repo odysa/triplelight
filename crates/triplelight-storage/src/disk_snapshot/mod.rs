@@ -1222,6 +1222,8 @@ mod tests {
         assert_eq!(&fs::read(older.join("spo")).unwrap()[..8], b"RDFIDX03");
         let expected = match std::env::var("TL_ADAPTIVE").as_deref() {
             Ok("gap" | "dict" | "all") => b"RDFIDX06",
+            Ok("stratified") => b"RDFIDX07",
+            Ok("lag") => b"RDFIDX08",
             _ => b"RDFIDX05",
         };
         assert_eq!(&fs::read(current.join("spo")).unwrap()[..8], expected);

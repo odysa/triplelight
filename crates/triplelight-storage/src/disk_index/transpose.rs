@@ -166,7 +166,12 @@ fn projection_header(
     // Local frames and borrowed OSP frames share a decoder, selected
     // solely by the projection header, including after process restart.
     let (magic, version) = match codec {
-        Some(Format::Adaptive) => (shared::ADAPTIVE, IndexVersion::current::<3>()),
+        Some(Format::Stratified) => (shared::STRATIFIED, IndexVersion::V7),
+        Some(Format::Lagged) => (shared::LAGGED, IndexVersion::V8),
+        Some(Format::Adaptive) => (shared::ADAPTIVE, match IndexVersion::current::<3>() {
+            IndexVersion::V7 | IndexVersion::V8 => IndexVersion::V6(block_codec::Policy::All),
+            v => v,
+        }),
         Some(Format::Rotated(packing)) => (shared::MAGIC, IndexVersion::V5(packing)),
         _ => return Err(invalid("unsupported OSP projection source")),
     };
@@ -399,12 +404,25 @@ mod tests {
 
     #[test]
     fn adaptive_osp_frames_can_be_referenced_across_original_frame_boundaries() {
+        for (version, source, projection) in [
+            (IndexVersion::V6(block_codec::Policy::All), b"RDFIDX06", b"RDFPOS02"),
+            (IndexVersion::V7, b"RDFIDX07", b"RDFPOS03"),
+            (IndexVersion::V8, b"RDFIDX08", b"RDFPOS04"),
+        ] {
+            check_adaptive_projection(version, source, projection);
+        }
+    }
+
+    fn check_adaptive_projection(version: IndexVersion, source: &[u8; 8], projection: &[u8; 8]) {
         let dir = std::env::temp_dir().join(format!("tl-adaptive-pos-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         // Within the second predicate the same ordering is shared, with
         // a row preceding the run in OSP and following it in POS.
         let mut osp: Vec<_> = (1..=1039u64)
-            .map(|i| [1, i, if i == 1 { 2 } else { 1 }].map(TermId))
+            .map(|i| {
+                let s = if version == IndexVersion::V7 { (6_u64 << 60) + i * 1_000_000 } else { i };
+                [1, s, if i == 1 { 2 } else { 1 }].map(TermId)
+            })
             .collect();
         let mut pso: Vec<_> = osp.iter().map(|&[o,s,p]| [p,s,o]).collect();
         pso.sort_unstable();
@@ -413,15 +431,15 @@ mod tests {
                 File::create(dir.join(name)).unwrap(),
                 rows.len() as u64,
                 rows.iter().copied().map(Ok),
-                IndexVersion::V6(block_codec::Policy::All),
+                version,
             ).unwrap();
         }
         let bytes = fs::read(dir.join("osp")).unwrap();
-        assert_eq!(&bytes[..8], b"RDFIDX06");
+        assert_eq!(&bytes[..8], source);
         assert!(bytes[HEADER as usize + 25] > 64);
         transpose_pos(&dir, true, 1 << 20).unwrap().unwrap();
         let bytes = fs::read(dir.join("pos")).unwrap();
-        assert_eq!(&bytes[..8], b"RDFPOS02");
+        assert_eq!(&bytes[..8], projection);
         let index = DiskIndex::<3>::open(dir.join("pos")).unwrap();
         assert_eq!(index.blocks[0].length as usize, shared::REFERENCE);
         assert_ne!(index.blocks.last().unwrap().length as usize, shared::REFERENCE);

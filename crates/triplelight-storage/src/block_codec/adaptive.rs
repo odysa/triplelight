@@ -210,6 +210,19 @@ fn candidates(values: &[u64], width: u8, sorted: bool) -> (bool, bool) {
 
 impl Policy {
     pub(crate) fn encode<const N: usize>(self, rows: &[[TermId; N]]) -> io::Result<Vec<u8>> {
+        self.encode_block::<N, 6>(rows)
+    }
+
+    /// V7 and later writers can separate a lane by term tag.
+    pub(crate) fn encode_stratified<const N: usize>(rows: &[[TermId; N]]) -> io::Result<Vec<u8>> {
+        Self::All.encode_block::<N, 7>(rows)
+    }
+
+    pub(crate) fn encode_lagged<const N: usize>(rows: &[[TermId; N]]) -> io::Result<Vec<u8>> {
+        Self::All.encode_block::<N, 8>(rows)
+    }
+
+    fn encode_block<const N: usize, const VERSION: u8>(self, rows: &[[TermId; N]]) -> io::Result<Vec<u8>> {
         if rows.is_empty() || rows.len() > ROWS || N != 3 {
             return Err(invalid("invalid adaptive block dimensions"));
         }
@@ -231,14 +244,14 @@ impl Policy {
                 *v = row[col].0;
             }
             let sorted = rows[0][..col] == rows[rows.len() - 1][..col];
-            let (base, flag) = self.encode_lane(values, col == 0, sorted, &mut out)?;
+            let (base, flag) = self.encode_lane::<VERSION>(values, col == 0, sorted, &mut out)?;
             out[col * 8..col * 8 + 8].copy_from_slice(&base.to_le_bytes());
             out[N * 8 + col] = flag;
         }
         Ok(out)
     }
 
-    fn encode_lane(
+    fn encode_lane<const VERSION: u8>(
         self,
         values: &mut [u64],
         first: bool,
@@ -259,11 +272,25 @@ impl Policy {
         };
         // With a constant preceding key, sorted IDs favor gaps. Probe
         // dictionaries only on non-leading columns spanning several keys.
-        if try_dict
+        let begin = out.len();
+        let dict = try_dict
             && self != Self::Gap
             && width > 1
-            && emit_dictionary(values, base, flag, gap.map_or(size, |(_, cost)| cost), out)
-        {
+            && emit_dictionary(values, base, flag, gap.map_or(size, |(_, cost)| cost), out);
+        let limit = if dict { out.len() - begin } else { gap.map_or(size, |(_, cost)| cost) };
+        let separated = if VERSION >= 7 && width > 8 {
+            super::stratified::encode(values, limit, begin, out)
+        } else {
+            None
+        };
+        let cost = if separated.is_some() { out.len() - begin } else { limit };
+        if VERSION >= 8 && !first && super::lagged::encode(values, cost, begin, out) {
+            return Ok((values[0], super::lagged::FLAG));
+        }
+        if let Some(mask) = separated {
+            return Ok((mask, super::stratified::FLAG));
+        }
+        if dict {
             return Ok((base, DICTIONARY));
         }
         if let Some((bits, cost)) = gap {

@@ -108,7 +108,9 @@ fn fragmented_scatter_loses_while_ordered_keeps_the_same_borrow() {
     let dir = directory("weighted");
     let keys: Vec<_> = (1..=64 * 256)
         .flat_map(|s| [[1, 1, s], [2, 1, s]])
-        .chain((1..=256).map(|s| [3, 2, s << 40]))
+        // Distinct steps keep the final donor worth borrowing, even
+        // with a lag palette in the local frame.
+        .chain((1..=256).map(|s| [3, 2, (s * s) << 32]))
         .collect();
     let rows = prepare(&dir, &keys);
     assert_eq!(build(&dir, true, false, 0, Some(100)), None);
@@ -126,6 +128,37 @@ fn fragmented_scatter_loses_while_ordered_keeps_the_same_borrow() {
     assert_eq!(check(&dir, &rows, id, false).1, frames);
     assert_eq!(build(&dir, false, true, usize::MAX, Some(0)), None);
     assert!(!dir.join("pos").exists());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn one_delta_can_make_a_local_frame_cheaper_than_one_more_read() {
+    use crate::disk_index::write_index_format;
+    let dir = directory("lag-price");
+    let pos: Vec<_> = (1..=256u64).map(|s| [3, 2, s << 40].map(TermId)).collect();
+    for version in [IndexVersion::V7, IndexVersion::V8] {
+        for (name, order) in [("pso", [0, 2, 1]), ("osp", [1, 2, 0])] {
+            write_index_format(
+                File::create(dir.join(name)).unwrap(),
+                pos.len() as u64,
+                pos.iter().map(|row| Ok(order.map(|i: usize| row[i]))),
+                version,
+            ).unwrap();
+        }
+        let weighted = build(&dir, true, true, 0, Some(100));
+        if version == IndexVersion::V8 {
+            assert_eq!(version.encode(&pos).unwrap().len(), 27 + 11);
+            assert_eq!(weighted, None);
+            assert!(!dir.join("pos").exists());
+        } else {
+            let (_, frames) = check(&dir, &pos, weighted.unwrap(), true);
+            assert_eq!(frames[0].len(), shared::REFERENCE);
+        }
+        // The unpriced reader must still be able to use the donor.
+        let id = build(&dir, true, true, 0, None).unwrap();
+        let (_, frames) = check(&dir, &pos, id, true);
+        assert_eq!(frames[0].len(), shared::REFERENCE);
+    }
     fs::remove_dir_all(dir).unwrap();
 }
 

@@ -1,5 +1,7 @@
 //! Fallible immutable on-disk ordered index with block checksums.
 //! Checksums detect accidental corruption; the manifest is not authenticated.
+mod version;
+use version::{IndexVersion, v5_packing};
 mod frame;
 pub(crate) use frame::frame_probe;
 mod tail;
@@ -11,7 +13,9 @@ pub use transpose::audit_pos;
 mod packed;
 pub(crate) use packed::intersect_tails;
 
-use crate::block_codec::{Format, Packing, Policy};
+use crate::block_codec::{Format, Packing};
+#[cfg(test)]
+use crate::block_codec::Policy;
 use crate::model::TermId;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, VecDeque};
@@ -37,6 +41,10 @@ const MAGIC_V5: &[u8; 8] = b"RDFIDX05";
 /// Experimental triple format with optional gap and dictionary lanes. The
 /// checksum and directory layouts are identical to RDFIDX05.
 const MAGIC_V6: &[u8; 8] = b"RDFIDX06";
+/// V6 plus per-tag affine substreams. Never inferred from data at read time.
+const MAGIC_V7: &[u8; 8] = b"RDFIDX07";
+/// V7 plus bounded lagged differences on non-leading lanes.
+const MAGIC_V8: &[u8; 8] = b"RDFIDX08";
 /// Graph-first quad indexes (task #36): four IDs per row, otherwise the `RDFIDX03` layout.
 const MAGIC_QUAD_V1: &[u8; 8] = b"RDFQIX01";
 /// `RDFQIX01` plus tag-rotated columns, as `RDFIDX04` is to `RDFIDX03`.
@@ -241,66 +249,6 @@ where
 {
     let count = rows.len() as u64;
     write_index_stream(out, count, rows.map(Ok))
-}
-
-// Resolve once per index, outside every hot frame loop. Only the V5
-// triple codec is eligible. Earlier versions and quads stay unchanged.
-fn v5_packing<const N: usize>() -> Packing {
-    if N == 3 && std::env::var("TL_FAST_V5").as_deref() == Ok("1") {
-        Packing::Fast
-    } else {
-        Packing::Standard
-    }
-}
-
-/// Compressed index version to write (`V3` = `OLDER`, `V4` = `ROTATED_SHA`, `V5` = `MAGIC` with CRC-32C).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum IndexVersion {
-    #[cfg(test)]
-    V3,
-    #[cfg(test)]
-    V4,
-    V5(Packing),
-    V6(Policy),
-}
-impl IndexVersion {
-    fn current<const N: usize>() -> Self {
-        if N != 3 {
-            return Self::V5(Packing::Standard);
-        }
-        match std::env::var("TL_ADAPTIVE").as_deref() {
-            Ok("gap") => Self::V6(Policy::Gap),
-            Ok("dict") => Self::V6(Policy::Dictionary),
-            Ok("all") => Self::V6(Policy::All),
-            _ => Self::V5(v5_packing::<N>()),
-        }
-    }
-    fn encode<const N: usize>(self, block: &[[TermId; N]]) -> io::Result<Vec<u8>> {
-        match self {
-            Self::V6(codec) => codec.encode(block),
-            #[cfg(test)]
-            Self::V3 => super::block_codec::encode(block, false, Packing::Standard),
-            #[cfg(test)]
-            Self::V4 => super::block_codec::encode(block, true, Packing::Standard),
-            Self::V5(packing) => super::block_codec::encode(block, true, packing),
-        }
-    }
-    fn crc32c(self) -> bool {
-        matches!(self, Self::V5(_) | Self::V6(_))
-    }
-    fn magic<const N: usize>(self) -> &'static [u8; 8]
-    where
-        Width<N>: SupportedWidth<N>,
-    {
-        match self {
-            #[cfg(test)]
-            Self::V3 => <Width<N> as SupportedWidth<N>>::OLDER,
-            #[cfg(test)]
-            Self::V4 => <Width<N> as SupportedWidth<N>>::ROTATED_SHA,
-            Self::V5(_) => <Width<N> as SupportedWidth<N>>::MAGIC,
-            Self::V6(_) => MAGIC_V6,
-        }
-    }
 }
 
 /// Write a sorted stream whose exact row count is known; propagate source read errors.
@@ -693,14 +641,27 @@ where
         let file = File::open(&path)?;
         let mut header = [0; 24];
         read_exact_at(&file, &mut header, 0)?;
-        let projection = N == 3 && (&header[..8] == shared::MAGIC || &header[..8] == shared::ADAPTIVE);
-        let (codec, use_crc32c) = match &header[..8] {
-            m if N == 3 && (m == MAGIC_V6 || m == shared::ADAPTIVE) => (Some(Format::Adaptive), true),
-            _ if projection => (Some(Format::Rotated(v5_packing::<N>())), true),
-            m if N == 3 && m == MAGIC_V2 => (None, false),
-            m if m == <Width<N> as SupportedWidth<N>>::OLDER => (Some(Format::Plain), false),
-            m if m == <Width<N> as SupportedWidth<N>>::ROTATED_SHA => (Some(Format::Rotated(Packing::Standard)), false),
-            m if m == <Width<N> as SupportedWidth<N>>::MAGIC => (Some(Format::Rotated(v5_packing::<N>())), true),
+        // Match each ordinary index and its POS projection together. Only
+        // the latter can contain descriptors pointing into the OSP file.
+        let (codec, use_crc32c, projection) = match &header[..8] {
+            m if N == 3 && (m == MAGIC_V6 || m == shared::ADAPTIVE) => {
+                (Some(Format::Adaptive), true, m == shared::ADAPTIVE)
+            }
+            m if N == 3 && (m == MAGIC_V7 || m == shared::STRATIFIED) => {
+                (Some(Format::Stratified), true, m == shared::STRATIFIED)
+            }
+            m if N == 3 && (m == MAGIC_V8 || m == shared::LAGGED) => {
+                (Some(Format::Lagged), true, m == shared::LAGGED)
+            }
+            m if N == 3 && m == shared::MAGIC => (Some(Format::Rotated(v5_packing::<N>())), true, true),
+            m if N == 3 && m == MAGIC_V2 => (None, false, false),
+            m if m == <Width<N> as SupportedWidth<N>>::OLDER => (Some(Format::Plain), false, false),
+            m if m == <Width<N> as SupportedWidth<N>>::ROTATED_SHA => {
+                (Some(Format::Rotated(Packing::Standard)), false, false)
+            }
+            m if m == <Width<N> as SupportedWidth<N>>::MAGIC => {
+                (Some(Format::Rotated(v5_packing::<N>())), true, false)
+            }
             _ => return Err(invalid("bad index magic or version")),
         };
         let compressed = codec.is_some();
@@ -1413,7 +1374,7 @@ mod tests {
     #[test]
     fn v5_fast_path_is_explicit_and_only_for_triples() {
         assert!(IndexVersion::current::<4>() == IndexVersion::V5(Packing::Standard));
-        if !matches!(std::env::var("TL_ADAPTIVE").as_deref(), Ok("gap" | "dict" | "all")) {
+        if !matches!(std::env::var("TL_ADAPTIVE").as_deref(), Ok("gap" | "dict" | "all" | "stratified" | "lag")) {
             let fast = std::env::var_os("TL_FAST_V5").as_deref() == Some("1".as_ref());
             let expected = if fast { Packing::Fast } else { Packing::Standard };
             assert!(IndexVersion::current::<3>() == IndexVersion::V5(expected));
@@ -1992,4 +1953,3 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 }
-

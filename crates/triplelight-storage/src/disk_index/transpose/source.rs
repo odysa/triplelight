@@ -1,4 +1,4 @@
-//! Sequential canonical V5/V6 sources. Hash the directory in bounded slabs
+//! Sequential canonical V5 through V8 sources. Hash the directory in bounded slabs
 //! and decode each selected frame with its immediately preceding fence.
 //! A sorter may decline the plan. Damage during a pass is a hard error.
 use super::{
@@ -6,7 +6,7 @@ use super::{
     invalid, shared,
 };
 use crate::disk_index::{
-    BlockMeta, MAGIC_V5, MAGIC_V6, decode_row, reader::READ_BYTES, v5_packing,
+    BlockMeta, MAGIC_V5, MAGIC_V6, MAGIC_V7, MAGIC_V8, decode_row, reader::READ_BYTES, v5_packing,
 };
 use sha2::{Digest, Sha256};
 use std::{
@@ -81,6 +81,8 @@ impl Source {
         let codec = match &header[..8] {
             magic if magic == MAGIC_V5 => Format::Rotated(v5_packing::<3>()),
             magic if magic == MAGIC_V6 => Format::Adaptive,
+            magic if magic == MAGIC_V7 => Format::Stratified,
+            magic if magic == MAGIC_V8 => Format::Lagged,
             _ => return Ok(None),
         };
         let rows = u64::from_le_bytes(header[8..16].try_into().unwrap());
