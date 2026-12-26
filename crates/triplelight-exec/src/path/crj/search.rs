@@ -613,7 +613,7 @@ impl<'g> Searches<'g> {
         };
         Self {
             scheduler: if mode.composite().is_some() {
-                Scheduler::Composite(watermark::Directory::new(), composite::Clock::default())
+                Scheduler::Composite(watermark::Directory::new(), composite::Clock::new(mode.rebates(), mode.opposite_ties()))
             } else if mode.censused() || mode.online_ceiling() {
                 let capped = mode.ceiling() || mode.online_ceiling();
                 Scheduler::Balance(watermark::Directory::new(), balance::Clock::new(capped))
@@ -726,14 +726,14 @@ impl<'g> Searches<'g> {
                 )?;
                 if side.exhausted(id) { break }
             }
-            let (at_end, verdict) = if let Race::Composite { meeting, price } = schedule {
+            let (at_end, verdict) = if let Race::Composite { meeting, price } | Race::Rebate { meeting, price } | Race::OppositeTie { meeting, price } = schedule {
                 self.composite_round(pair, p, roots, (reverse,meeting,price), &mut visit, meter, space)?
             } else {
                 // Decide from the selected cursor before either side moves.
                 // A repeat still pays its selected delivery. A funded pair
                 // always pays forward then reverse, even on immediate success.
                 let opposite = match schedule {
-                    Race::Composite { .. } => return None,
+                    Race::Composite { .. } | Race::Rebate { .. } | Race::OppositeTie { .. } => return None,
                     Race::Solo => false,
                     Race::Paired | Race::Meeting => true,
                     Race::Watermark { .. } => {

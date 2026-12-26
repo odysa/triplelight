@@ -89,3 +89,20 @@ All 432 expected cases must appear once in the fixed order in **each** of the th
 A missing stream, partial line, swapped record, duplicate replacing another case, omitted trace, unexpected counter, changed stable field, wrong row, unapproved build, missing receipt or modified archive rejects the entire release check. No pooled result is emitted for partial evidence. A historical success cannot substitute for a missing new case. Test-only synthetic identities exercise parser rejection and a temporary in-process round trip. They carry no native provenance.
 
 Only the encoded row-filter and the stated fixed-order, exact-retention cost model are covered. This adds no elapsed-time, HTTP, memory-competitiveness, storage or workload-representativeness claim.
+
+## Paired deferred policies
+
+The new instrumented driver also accepts `TL_COMPOSITE_SCHEDULE` in
+the test process. Without it the driver uses the original composite
+schedule. The verifier accepts only reviewed driver digests and requires
+this new driver for paired captures. The standalone historical harness
+and its pins are unchanged.
+
+To reproduce the [three-arm experiment](../../../results/crj-deferred-01/README.md),
+use the exact runtime revision in its build descriptor and the checker
+from this checkout. Use the preceding build procedure. Add `--deferred`
+to both release gate commands. Capture launches the exact test three
+times and supplies the control, repeat and both-tie selectors in fresh
+processes. It retains every stream and a separate version 2 receipt.
+Verification is offline. The version 1 and version 2 formats are disjoint.
+The build record supplied to capture must be trusted independently.

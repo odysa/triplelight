@@ -1,43 +1,163 @@
-//! One plan at a fixed delivery-to-distinct price. A strict crossing
-//! buys the opposite first and can retire the pending selected proposal.
-//! No cursor, directory entry or event is advanced for an unpaid cell.
+//! One plan at a fixed delivery-to-distinct price. The optional rebate
+//! preserves the control clock while omitting a repeated selected event
+//! when the already-due opposite event can settle the pivot alone.
 use super::super::protocol::Ratio;
 use super::{Meter, Pair, Proof, Scheduler, Searches, Space, TermId, UNBOUND, watermark};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Lead {
+    Selected,
+    Opposite,
+    // At gap q the next increment is p or p+q. In either case the
+    // control buys exactly one opposite step in this proposal.
+    Guaranteed,
+    // Zero gap plus a first classification. Both legs are due on a tie.
+    Fresh,
+}
+
+/// The physical keys covered on any immutable posting are a prefix of
+/// the shadow keys, possibly missing just its final predecessor. An
+/// insertion ordinal, never a term ID, indexes this bitmap. Empty until
+/// the first canceled fresh tie. Grow under the same old+new space charge
+/// as the rest of the traversal. No high bit of a term ID is reserved.
+#[derive(Default)]
+struct Pending {
+    words: Vec<u64>,
+    live: u64,
+    issued: u64,
+}
+
+impl Pending {
+    fn defer(&mut self, visit: &watermark::Visit, space: &mut Space<'_>) -> Option<()> {
+        let slot = visit.ordinal()? as usize;
+        let word = slot / 64;
+        if word >= self.words.capacity() {
+            let target = (word+1).checked_next_power_of_two()?;
+            space.grow(&mut self.words, target)?;
+        }
+        while self.words.len() <= word {
+            space.check();
+            self.words.resize((word+1).min(self.words.len()+4096), 0);
+        }
+        let flag = 1u64 << (slot % 64);
+        let bits = &mut self.words[word];
+        if *bits & flag != 0 { return None }
+        *bits |= flag;
+        self.live = self.live.checked_add(1)?;
+        self.issued = self.issued.checked_add(1)?;
+        Some(())
+    }
+
+    fn delivered(&mut self, visit: &watermark::Visit) -> Option<()> {
+        if self.live == 0 { return Some(()) }
+        let Some(slot) = visit.at_watermark() else { return Some(()) };
+        let Some(bits) = self.words.get_mut(slot as usize / 64) else { return Some(()) };
+        let flag = 1u64 << (slot % 64);
+        if *bits & flag != 0 {
+            *bits &= !flag;
+            self.live = self.live.checked_sub(1)?;
+        }
+        Some(())
+    }
+}
+
+
 #[derive(Default)]
 pub(super) struct Clock {
-    // p F + q U - (p+q) R. This stays strictly between -(p+q) and p+q.
+    // p (F + rebates) + q U - (p+q) R. Only F is physically delivered.
     gap: i64,
-    // Paid pivots, F, U, R, strict crossings, waived F, head previews.
+    // Paid pivots, F, U, R, opposite-first, waived F, head lookups.
     totals: [u64; 7],
+    rebate: bool,
+    omitted: u64,
+    opposite_ties: bool,
+    pending: Pending,
 }
 
 impl Clock {
-    fn before(
-        &mut self, price: Ratio, visit: &watermark::Visit, table: &watermark::Directory,
-        key: Pair,
+    pub(super) fn new(rebate: bool, opposite_ties: bool) -> Self {
+        Self { rebate, opposite_ties, ..Self::default() }
+    }
+
+    fn quote(
+        &mut self, visit: &watermark::Visit, table: &watermark::Directory, key: Pair,
     ) -> Option<bool> {
-        let (_, q) = price.parts();
-        // A new key contributes p+q and a repeat p. Only the middle
-        // interval needs a quote before committing to a selected event.
-        if self.gap <= 0 { return Some(false) }
-        if self.gap > q { return Some(true) }
         if key.1 == UNBOUND {
             self.totals[6] = self.totals[6].checked_add(1)?;
         }
         visit.quote(table, key)
     }
 
+    fn propose(
+        &mut self, price: Ratio, visit: &mut watermark::Visit, table: &mut watermark::Directory,
+        key: Pair, meter: &mut Meter, space: &mut Space<'_>,
+    ) -> Option<(Lead, Option<bool>)> {
+        // At zero, the control classifies this cell unconditionally.
+        // Reuse that one decision to detect a fresh tie. This does not
+        // require an extra hash lookup, even at posting START.
+        let classified = if self.opposite_ties && self.gap == 0 {
+            Some(visit.classify(table, key.0, key.1, meter, space)?)
+        } else { None };
+        let lead = if classified == Some(true) {
+            Lead::Fresh
+        } else {
+            self.before(price, visit, table, key)?
+        };
+        Some((lead, classified))
+    }
+
+    fn before(
+        &mut self, price: Ratio, visit: &watermark::Visit, table: &watermark::Directory,
+        key: Pair,
+    ) -> Option<Lead> {
+        let (_,q) = price.parts();
+        if self.gap <= 0 { return Some(Lead::Selected) }
+        if self.gap > q { return Some(Lead::Opposite) }
+        if self.rebate && self.gap == q { return Some(Lead::Guaranteed) }
+        Some(if self.quote(visit, table, key)? { Lead::Opposite } else { Lead::Selected })
+    }
+
+    fn cancel(
+        &mut self, price: Ratio, lead: Lead, visit: &watermark::Visit,
+        table: &watermark::Directory, key: Pair, space: &mut Space<'_>,
+    ) -> Option<()> {
+        // Delay the quote until the opposite proof actually cancels F.
+        // Fresh means the control also canceled F. A repeat means it
+        // paid p on a tie, so keep this amount only in its virtual bill.
+        if lead == Lead::Guaranteed && !self.quote(visit, table, key)? {
+            self.gap += price.parts().0;
+            self.omitted = self.omitted.checked_add(1)?;
+        }
+        if lead == Lead::Fresh {
+            let (p, q) = price.parts();
+            self.gap += p + q;
+            self.pending.defer(visit, space)?;
+            // Count classifications here. Exclude the outstanding
+            // unpaid cells at close to recover physical distinct keys.
+            self.totals[2] = self.totals[2].checked_add(1)?;
+        }
+        self.commit(price, lead, None)?;
+        Some(())
+    }
+
     /// Return whether the selected delivery needs a following tie event.
-    fn commit(&mut self, price: Ratio, early: bool, cell: Option<(bool, bool)>) -> Option<bool> {
+    fn commit(&mut self, price: Ratio, lead: Lead, cell: Option<(&watermark::Visit, bool, bool)>) -> Option<bool> {
         let (p,q) = price.parts();
         let unit = p+q;
+        let early = lead != Lead::Selected;
         let [paid,f,u,r,cross,waived,_] = &mut self.totals;
         let mut tie = false;
-        if let Some((fresh,first)) = cell {
+        if let Some((visit,fresh,first)) = cell {
+            self.pending.delivered(visit)?;
             self.gap += if fresh { unit } else { p };
-            if early != (self.gap > unit) { return None }
-            tie = self.gap == unit;
+            match lead {
+                Lead::Fresh if !fresh || self.gap != unit => return None,
+                Lead::Guaranteed if self.gap < unit => return None,
+                Lead::Opposite if self.gap <= unit => return None,
+                Lead::Selected if self.gap > unit => return None,
+                _ => {}
+            }
+            tie = !early && self.gap == unit;
             *paid = paid.checked_add(u64::from(first))?;
             *f = f.checked_add(1)?;
             *u = u.checked_add(u64::from(fresh))?;
@@ -50,16 +170,19 @@ impl Clock {
             self.gap -= unit;
         }
         *cross = cross.checked_add(u64::from(early))?;
-        (*u <= *r && *r <= *f && self.gap.abs() < unit).then_some(tie)
+        (*u <= *r && *r <= f.checked_add(self.pending.issued)? && self.gap.abs() < unit).then_some(tie)
     }
 
     pub(super) fn close(&self, price: Ratio, meter: &mut Meter) -> Option<()> {
         let (p,q) = price.parts();
         let [_,f,u,r,..] = self.totals;
-        let residual = i128::from(p)*i128::from(f) + i128::from(q)*i128::from(u)
+        let virtual_f = f.checked_add(self.omitted)?.checked_add(self.pending.issued)?;
+        let residual = i128::from(p)*i128::from(virtual_f) + i128::from(q)*i128::from(u)
             - i128::from(p+q)*i128::from(r);
         if residual != i128::from(self.gap) { return None }
-        meter.composite_close(self.totals)
+        let mut physical = self.totals;
+        physical[2] = u.checked_sub(self.pending.live)?;
+        meter.composite_close(physical, [self.omitted, self.pending.issued, self.pending.live])
     }
 }
 
@@ -87,18 +210,18 @@ impl Searches<'_> {
         let key = self.side(reverse).next_cell(id);
         let first = self.side(reverse).unpaid(id);
         let Scheduler::Composite(table, clock) = &mut self.scheduler else { return None };
-        let early = clock.before(price, visit, table, key)?;
+        let (lead, classified) = clock.propose(price, visit, table, key, meter, space)?;
         meter.round(space);
         let mut changed = [None;2];
-        if early {
+        if lead != Lead::Selected {
             changed[opposite] = self.side_mut(!reverse)
                 .step(other, predicate, pair, !reverse, meter, space)?;
             if let Some(proof) = self.composite_answer(pair, roots, meeting, changed, meter, space) {
                 let Scheduler::Composite(table, clock) = &mut self.scheduler else { return None };
-                clock.commit(price, true, None)?;
-                // START has not opened a visit. A continuation closes at
-                // the previous paid predecessor, never at this proposal.
-                if key.1 != UNBOUND { visit.finish(table, meter)? }
+                clock.cancel(price, lead, visit, table, key, space)?;
+                // A canceled fresh tie has already classified its cell.
+                // Others close only a previously opened continuation.
+                if lead == Lead::Fresh || key.1 != UNBOUND { visit.finish(table, meter)? }
                 return Some((false, Some(proof)))
             }
             // The earlier opposite event was checked against all existing
@@ -106,8 +229,11 @@ impl Searches<'_> {
             changed[opposite] = None;
         }
         let Scheduler::Composite(table, clock) = &mut self.scheduler else { return None };
-        let fresh = visit.classify(table, key.0, key.1, meter, space)?;
-        let tie = clock.commit(price, early, Some((fresh,first)))?;
+        let fresh = match classified {
+            Some(initial) => initial,
+            None => visit.classify(table, key.0, key.1, meter, space)?,
+        };
+        let tie = clock.commit(price, lead, Some((visit,fresh,first)))?;
         changed[selected] = self.side_mut(reverse)
             .step(id, predicate, pair, reverse, meter, space)?;
         if tie {
