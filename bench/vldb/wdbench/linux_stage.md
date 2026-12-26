@@ -57,7 +57,7 @@ git worktree add --detach "$job/engine" "$base"
 (
   cd "$job/engine"
   export CARGO_TARGET_DIR="$job/target"
-  cargo +1.100.0 build --release --locked --bin triplelight
+  cargo +1.100.0 build --release --locked --features server --bin triplelight
   cargo +1.100.0 build --release --locked --manifest-path bench/vldb/hdt/Cargo.toml
   cargo +1.100.0 build --release --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bin wdbench-ids
   cp "$CARGO_TARGET_DIR/release/"{triplelight,triplelight-import-hdt,wdbench-ids} "$job/bin/"
