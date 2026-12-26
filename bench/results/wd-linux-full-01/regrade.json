@@ -1,0 +1,579 @@
+{
+  "format": "wdbench-w1-supplementary-agreement-v1",
+  "roster_sha256": "acf975ecd66ded172658fc488fd89b431630030f9f056112fe9ba6454e256930",
+  "primary_report_sha256": "a057a90c58ed05eed9bd1e16bed1ae0ab1618e217bbc0284da66542f93458405",
+  "primary_clean": true,
+  "clean": true,
+  "isolated_v3_sha256": "c234608778c83fe0476dc99a43a6a4b986178caef9758aec30cabe50b5ad1504",
+  "supplement_sha256": "3547590e7d94c93dd274103ca338862088d4b0080e127b1c058ea7cffef54332",
+  "order": [
+    "A-ids",
+    "P-ids",
+    "P-http",
+    "A-http"
+  ],
+  "assigned_per_run": 2658,
+  "primary_references": 1249,
+  "supplementary_targets": 17,
+  "supplementary_references": 16,
+  "union_references": 1265,
+  "reference_refusals": {
+    "c2rpqs/469": "oversized_rows"
+  },
+  "slots": {
+    "A-ids": {
+      "assigned": 2658,
+      "primary_complete": 1252,
+      "primary_verified": 1236,
+      "primary_outcomes": {
+        "match": 1236,
+        "oversized_rows": 644,
+        "memory_limit": 752,
+        "unverified": 16,
+        "oversized_bytes": 1,
+        "unsupported_bnode": 3,
+        "timeout": 6
+      },
+      "primary_answer_sha256": "04616c3383ae1549de8995c5ea026e40962273a1fec0640f47dfb22ae50bae08",
+      "supplementary": {
+        "pairs": {
+          "assigned": 2,
+          "complete": 2,
+          "agreed": 2,
+          "disagreements": [],
+          "count_disputes": [],
+          "statuses": {
+            "ok": 2
+          },
+          "cases": {
+            "c2rpqs/504": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/507": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            }
+          }
+        },
+        "witness": {
+          "assigned": 14,
+          "complete": 14,
+          "agreed": 14,
+          "disagreements": [],
+          "count_disputes": [],
+          "statuses": {
+            "ok": 14
+          },
+          "cases": {
+            "c2rpqs/166": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/508": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/169": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/172": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/521": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/157": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/204": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/257": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/182": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/337": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/317": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/316": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/187": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/329": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            }
+          }
+        }
+      },
+      "supplementary_agreed": 16,
+      "union_agreed": 1252,
+      "refused_pair_primary_outcome": "memory_limit"
+    },
+    "P-ids": {
+      "assigned": 2658,
+      "primary_complete": 1255,
+      "primary_verified": 1239,
+      "primary_outcomes": {
+        "match": 1239,
+        "oversized_rows": 647,
+        "memory_limit": 747,
+        "unverified": 16,
+        "oversized_bytes": 1,
+        "unsupported_bnode": 3,
+        "timeout": 5
+      },
+      "primary_answer_sha256": "0864ad02e1639945486bfd60d16516ff9a9fc716107788c3d8e02fc2299e7921",
+      "supplementary": {
+        "pairs": {
+          "assigned": 2,
+          "complete": 2,
+          "agreed": 2,
+          "disagreements": [],
+          "count_disputes": [],
+          "statuses": {
+            "ok": 2
+          },
+          "cases": {
+            "c2rpqs/504": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/507": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            }
+          }
+        },
+        "witness": {
+          "assigned": 14,
+          "complete": 14,
+          "agreed": 14,
+          "disagreements": [],
+          "count_disputes": [],
+          "statuses": {
+            "ok": 14
+          },
+          "cases": {
+            "c2rpqs/166": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/508": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/169": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/172": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/521": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/157": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/204": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/257": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/182": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/337": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/317": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/316": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/187": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/329": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            }
+          }
+        }
+      },
+      "supplementary_agreed": 16,
+      "union_agreed": 1255,
+      "refused_pair_primary_outcome": "memory_limit"
+    },
+    "P-http": {
+      "assigned": 2658,
+      "primary_complete": 1255,
+      "primary_verified": 1239,
+      "primary_outcomes": {
+        "match": 1239,
+        "oversized_bytes": 533,
+        "memory_limit": 749,
+        "oversized_rows": 116,
+        "unverified": 16,
+        "unsupported_bnode": 3,
+        "timeout": 2
+      },
+      "primary_answer_sha256": "0864ad02e1639945486bfd60d16516ff9a9fc716107788c3d8e02fc2299e7921",
+      "supplementary": {
+        "pairs": {
+          "assigned": 2,
+          "complete": 2,
+          "agreed": 2,
+          "disagreements": [],
+          "count_disputes": [],
+          "statuses": {
+            "ok": 2
+          },
+          "cases": {
+            "c2rpqs/504": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/507": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            }
+          }
+        },
+        "witness": {
+          "assigned": 14,
+          "complete": 14,
+          "agreed": 14,
+          "disagreements": [],
+          "count_disputes": [],
+          "statuses": {
+            "ok": 14
+          },
+          "cases": {
+            "c2rpqs/166": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/508": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/169": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/172": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/521": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/157": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/204": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/257": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/182": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/337": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/317": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/316": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/187": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/329": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            }
+          }
+        }
+      },
+      "supplementary_agreed": 16,
+      "union_agreed": 1255,
+      "refused_pair_primary_outcome": "memory_limit"
+    },
+    "A-http": {
+      "assigned": 2658,
+      "primary_complete": 1252,
+      "primary_verified": 1236,
+      "primary_outcomes": {
+        "match": 1236,
+        "oversized_bytes": 530,
+        "memory_limit": 753,
+        "oversized_rows": 116,
+        "unverified": 16,
+        "unsupported_bnode": 3,
+        "timeout": 4
+      },
+      "primary_answer_sha256": "04616c3383ae1549de8995c5ea026e40962273a1fec0640f47dfb22ae50bae08",
+      "supplementary": {
+        "pairs": {
+          "assigned": 2,
+          "complete": 2,
+          "agreed": 2,
+          "disagreements": [],
+          "count_disputes": [],
+          "statuses": {
+            "ok": 2
+          },
+          "cases": {
+            "c2rpqs/504": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/507": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            }
+          }
+        },
+        "witness": {
+          "assigned": 14,
+          "complete": 14,
+          "agreed": 14,
+          "disagreements": [],
+          "count_disputes": [],
+          "statuses": {
+            "ok": 14
+          },
+          "cases": {
+            "c2rpqs/166": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/508": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/169": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/172": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/521": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/157": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/204": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/257": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/182": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/337": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/317": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/316": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/187": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            },
+            "c2rpqs/329": {
+              "status": "ok",
+              "agreement": true,
+              "differences": []
+            }
+          }
+        }
+      },
+      "supplementary_agreed": 16,
+      "union_agreed": 1252,
+      "refused_pair_primary_outcome": "memory_limit"
+    }
+  },
+  "overlap": {
+    "primary": {
+      "assigned": 2658,
+      "masks": {
+        "0000": 1419,
+        "1111": 1236,
+        "0110": 3
+      },
+      "any_run": 1239,
+      "all_four": 1236,
+      "both_ids": 1236,
+      "both_http": 1236
+    },
+    "supplementary": {
+      "assigned": 16,
+      "masks": {
+        "1111": 16
+      },
+      "any_run": 16,
+      "all_four": 16,
+      "both_ids": 16,
+      "both_http": 16
+    },
+    "union": {
+      "assigned": 2658,
+      "masks": {
+        "0000": 1403,
+        "1111": 1252,
+        "0110": 3
+      },
+      "any_run": 1255,
+      "all_four": 1252,
+      "both_ids": 1252,
+      "both_http": 1252
+    },
+    "by_source": {
+      "pairs": {
+        "assigned": 2,
+        "masks": {
+          "1111": 2
+        },
+        "any_run": 2,
+        "all_four": 2,
+        "both_ids": 2,
+        "both_http": 2
+      },
+      "witness": {
+        "assigned": 14,
+        "masks": {
+          "1111": 14
+        },
+        "any_run": 14,
+        "all_four": 14,
+        "both_ids": 14,
+        "both_http": 14
+      }
+    }
+  }
+}
