@@ -79,10 +79,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 expr: Expression::Variable(v),
                 ..
             } = agg
+                && target.replace(v).is_some_and(|prior| prior != v)
             {
-                if target.replace(v).is_some_and(|prior| prior != v) {
-                    return None;
-                }
+                return None;
             }
         }
         let leaf = match target {
