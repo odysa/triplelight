@@ -736,6 +736,14 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
 <urn:s> <urn:copy> <urn:b> .
 <urn:a> <urn:ref> "+1"^^<{XSD}integer> .
 <urn:b> <urn:ref> "-1"^^<{XSD}integer> .
+<urn:s> <urn:w> <urn:a> .
+<urn:s> <urn:w> <urn:b> .
+<urn:s> <urn:w> <urn:c> .
+<urn:s> <urn:w> <urn:d> .
+<urn:s> <urn:w> <urn:e> .
+<urn:s> <urn:t> "1"^^<{XSD}integer> .
+<urn:s> <urn:t> "2"^^<{XSD}integer> .
+<urn:s> <urn:t> "10"^^<{XSD}integer> .
 "#
         ),
     )
@@ -771,6 +779,40 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
     assert_eq!(
         sum[0][0],
         Some(triplelight::rdf::Literal::from(i64::MAX).into())
+    );
+    // A second object leaf can expand every value before materialization.
+    // The same five witnesses repeat in the same order for each object.
+    let rectangle = check(
+        "SELECT (SUM(?v) AS ?sum) (SUM(DISTINCT ?v) AS ?distinct) (COUNT(?w) AS ?n)
+         WHERE { ?k <urn:d> ?v . ?k <urn:w> ?w }",
+    );
+    assert_eq!(
+        rectangle[0][0].as_ref().unwrap().to_string(),
+        format!(r#""25"^^<{XSD}double>"#)
+    );
+    assert_eq!(
+        rectangle[0][1].as_ref().unwrap().to_string(),
+        format!(r#""5"^^<{XSD}double>"#)
+    );
+    assert_eq!(
+        rectangle[0][2],
+        Some(triplelight::rdf::Literal::from(15_i64).into())
+    );
+    assert_eq!(
+        check("SELECT (SUM(DISTINCT ?v) AS ?s) WHERE { ?k <urn:w> ?w . ?k <urn:i> ?v }")[0][0],
+        sum[0][0]
+    );
+    // Equal widths alone are insufficient. The two candidate blocks
+    // differ in a middle witness, so changing their labels would break
+    // the pairing measured by the second aggregate.
+    let irregular = check(
+        "SELECT (SUM(?v) AS ?sum) (SUM(IF(?v = 10 && ?w = <urn:c>, 1, 0)) AS ?paired)
+         WHERE { ?k <urn:t> ?v . ?k <urn:w> ?w
+         FILTER(IF(?v = 10, ?w != <urn:b>, ?w != <urn:c>)) }",
+    );
+    assert_eq!(
+        irregular[0][1],
+        Some(triplelight::rdf::Literal::from(1_i64).into())
     );
     for body in [
         "?k <urn:i> ?v MINUS { ?k <urn:missing> ?c }",
