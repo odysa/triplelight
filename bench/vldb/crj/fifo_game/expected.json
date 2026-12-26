@@ -1,0 +1,209 @@
+{
+  "pinned": {
+    "challenge cuts": 2760,
+    "challenge requests": 192,
+    "cuts": 9984,
+    "policy replays": 1224,
+    "repeat exact ties": 216,
+    "requests": 408
+  },
+  "quick": {
+    "counts": {
+      "dense_families": 8,
+      "dense_graphs_including_reference": 56,
+      "dense_grid_states": 789,
+      "fence256_grid_states": 88692,
+      "posterior_states": 6540,
+      "posterior_trees": 24,
+      "rank_games": 1284,
+      "rank_grid_states": 25067,
+      "shifted_dual": 759,
+      "tied_batches": 768,
+      "tied_private": 768,
+      "unit_tests": 19
+    },
+    "samples": [
+      {
+        "T": 7,
+        "deterministic": "15/8",
+        "guards": 0,
+        "infer_vs_FIFO_negative": "111/76",
+        "mixed": "125/76",
+        "n": 4
+      },
+      {
+        "T": 19,
+        "deterministic": "43/24",
+        "guards": 1,
+        "infer_vs_FIFO_negative": "823/648",
+        "mixed": "1009/648",
+        "n": 4
+      }
+    ],
+    "scope": "quick",
+    "terminal": {
+      "3": {
+        "both": 396,
+        "closure_better": 696,
+        "closure_bits_in_runs": 0,
+        "closure_certain": 1106,
+        "closure_worse": 0,
+        "coin_certain": 410,
+        "degree_better": 1128,
+        "degree_bits_in_runs": 8956,
+        "degree_certain": 1310,
+        "degree_worse": 198,
+        "equalities": 1948,
+        "f_only": 378,
+        "hybrid_better": 1128,
+        "hybrid_bits_in_runs": 1612,
+        "hybrid_certain": 1310,
+        "hybrid_worse": 198,
+        "late_hits_in_runs": 816,
+        "live_two_or_more": 696,
+        "missing_two_or_more": 1020,
+        "negative_closure_finishes": 0,
+        "queue_better": 168,
+        "queue_certain": 410,
+        "queue_worse": 84,
+        "r_only": 1174,
+        "repeat": 14,
+        "requests": 3072,
+        "terminal_pairs": 2464,
+        "visible_runs": 30720,
+        "with_pending_successor": 0
+      }
+    }
+  },
+  "full": {
+    "counts": {
+      "dense_families": 53,
+      "dense_graphs_including_reference": 1018,
+      "dense_grid_states": 1272915,
+      "fence256_grid_states": 88692,
+      "posterior_states": 20508,
+      "posterior_trees": 36,
+      "rank_games": 1284,
+      "rank_grid_states": 25067,
+      "shifted_dual": 759,
+      "tied_batches": 768,
+      "tied_private": 768,
+      "unit_tests": 19
+    },
+    "samples": [
+      {
+        "T": 7,
+        "deterministic": "15/8",
+        "guards": 0,
+        "infer_vs_FIFO_negative": "111/76",
+        "mixed": "125/76",
+        "n": 4
+      },
+      {
+        "T": 19,
+        "deterministic": "43/24",
+        "guards": 1,
+        "infer_vs_FIFO_negative": "823/648",
+        "mixed": "1009/648",
+        "n": 4
+      },
+      {
+        "T": 187,
+        "deterministic": "379/192",
+        "guards": 1,
+        "infer_vs_FIFO_negative": "71047/37944",
+        "mixed": "4289/2232",
+        "n": 32
+      },
+      {
+        "T": 127,
+        "deterministic": "255/128",
+        "guards": 0,
+        "infer_vs_FIFO_negative": "32511/16636",
+        "mixed": "32765/16636",
+        "n": 64
+      },
+      {
+        "T": 379,
+        "deterministic": "763/384",
+        "guards": 1,
+        "infer_vs_FIFO_negative": "289543/149688",
+        "mixed": "293329/149688",
+        "n": 64
+      },
+      {
+        "T": 883,
+        "deterministic": "1779/896",
+        "guards": 3,
+        "infer_vs_FIFO_negative": "92451/47936",
+        "mixed": "1594601/814912",
+        "n": 64
+      }
+    ],
+    "scope": "full",
+    "terminal": {
+      "3": {
+        "both": 7245,
+        "closure_better": 7932,
+        "closure_bits_in_runs": 0,
+        "closure_certain": 14769,
+        "closure_worse": 0,
+        "coin_certain": 7305,
+        "degree_better": 16248,
+        "degree_bits_in_runs": 127250,
+        "degree_certain": 19959,
+        "degree_worse": 2094,
+        "equalities": 30951,
+        "f_only": 6332,
+        "hybrid_better": 16716,
+        "hybrid_bits_in_runs": 42146,
+        "hybrid_certain": 19959,
+        "hybrid_worse": 1626,
+        "late_hits_in_runs": 14760,
+        "live_two_or_more": 7464,
+        "missing_two_or_more": 9312,
+        "negative_closure_finishes": 0,
+        "queue_better": 4932,
+        "queue_certain": 9093,
+        "queue_worse": 1188,
+        "r_only": 17374,
+        "repeat": 60,
+        "requests": 46080,
+        "terminal_pairs": 39271,
+        "visible_runs": 460800,
+        "with_pending_successor": 288
+      },
+      "4": {
+        "both": 12256,
+        "closure_better": 9344,
+        "closure_bits_in_runs": 5056,
+        "closure_certain": 20640,
+        "closure_worse": 0,
+        "coin_certain": 12256,
+        "degree_better": 21472,
+        "degree_bits_in_runs": 167456,
+        "degree_certain": 24480,
+        "degree_worse": 3008,
+        "equalities": 41824,
+        "f_only": 13744,
+        "hybrid_better": 22432,
+        "hybrid_bits_in_runs": 28192,
+        "hybrid_certain": 24480,
+        "hybrid_worse": 2048,
+        "late_hits_in_runs": 20992,
+        "live_two_or_more": 8704,
+        "missing_two_or_more": 10240,
+        "negative_closure_finishes": 672,
+        "queue_better": 10352,
+        "queue_certain": 14224,
+        "queue_worse": 1024,
+        "r_only": 15824,
+        "repeat": 0,
+        "requests": 65536,
+        "terminal_pairs": 56320,
+        "visible_runs": 655360,
+        "with_pending_successor": 384
+      }
+    }
+  }
+}
