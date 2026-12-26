@@ -14,9 +14,9 @@ if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(package.parent))
     __package__ = package.name
 
-from .deferred import ARMS, PACKED, compare, name, verify_bundle
+from .deferred import check_driver, compare, layout, name, verify_bundle
 from .projection import Invalid, check
-from .release import (_DEFERRED_DRIVER, _STREAM_LIMIT, _TEST, _read, _verify_streams, build_identity,
+from .release import (_STREAM_LIMIT, _TEST, _read, _verify_streams, build_identity,
                       canonical, verify)
 from .verify import FILES, decode
 
@@ -62,12 +62,12 @@ def capture(args):
     attempt = args.directory.resolve(strict=True)
     packed = getattr(args, "packed", False)
     if packed or getattr(args, "deferred", False):
-        check(build["driver_sha256"] == _DEFERRED_DRIVER, "wrong deferred driver")
+        check_driver(build, packed)
         arms = {}
-        for arm in (PACKED if packed else ARMS):
+        for arm, streams in layout(packed).items():
             folder = attempt / arm
             folder.mkdir()
-            arms[arm] = _execute(binary, build, folder, arm)
+            arms[arm] = _execute(binary, build, folder, arm, streams)
         return _record_matrix(build, arms, attempt / "bundle", packed=packed)
     raw = _execute(binary, build, attempt)
     return _record(build, raw, attempt / "bundle")
@@ -90,10 +90,13 @@ def _record_matrix(build, arms, bundle, *, packed=False):
             "build_sha256": _sha(canonical(build)), **summary}
 
 
-def _execute(binary, build, attempt, arm=None):
+def _execute(binary, build, attempt, arm=None, streams=FILES):
     _check_binary(binary, build)
     raw_dir = attempt / "raw"
     env = {"TL_COMPOSITE_OUT": str(raw_dir), "TMPDIR": str(attempt), "LC_ALL": "C"}
+    if arm and arm.startswith("plain."):
+        env["TL_COMPOSITE_NO_TRACE"] = "1"
+        arm = arm.removeprefix("plain.")
     if arm == "packed":
         env["TL_CRJ_PENDING"] = "packed"
         arm = "opposite"
@@ -108,9 +111,9 @@ def _execute(binary, build, attempt, arm=None):
     (attempt / "exit").write_text(str(result.returncode) + "\n")
     _check_binary(binary, build)
     _check_test_output(result.stdout, result.returncode)
-    names = {k + ".jsonl" for k in FILES}
+    names = {k + ".jsonl" for k in streams}
     check({p.name for p in raw_dir.iterdir()} == names, "capture inventory")
-    raw = {k: _read(raw_dir / (k + ".jsonl"), _STREAM_LIMIT) for k in FILES}
+    raw = {k: _read(raw_dir / (k + ".jsonl"), _STREAM_LIMIT) for k in streams}
     return raw
 
 

@@ -12,6 +12,7 @@ from .workloads import requests
 
 _TEST = "path::crj::tests::composite_oracle::capture_composite_oracle"
 _DEFERRED_DRIVER = "62d78282ac15971090b0b07c9aa4c3e52bcdcf1d4bbcfd21741b92c885390a6b"
+_PACKED_DRIVER = "38e3cf2e17f4df7b3a79fe50e1e0d841c8919f4e5b5ee9808e91e3ff6c6f9ec1"
 _STREAM_LIMIT = 1 << 20
 _GAUGES = ("peak_bytes", "watermark_bytes", "union_bytes")
 
@@ -39,7 +40,7 @@ def build_identity(build, revision, expected_build):
     for k in ("binary_sha256", "lock_sha256", "driver_sha256"):
         check(_hex(build[k], 64), "build digest")
     proof = _pins()["provenance"]
-    drivers = {_DEFERRED_DRIVER, proof["capture_input_sha256"]["composite_oracle.rs"],
+    drivers = {_DEFERRED_DRIVER, _PACKED_DRIVER, proof["capture_input_sha256"]["composite_oracle.rs"],
                proof["later_snapshot_sha256"]["crj/tests/composite_oracle.rs"]}
     check(build["driver_sha256"] in drivers, "unreviewed test harness")
     check(build["profile"] == "release" and build["test"] == _TEST, "profile or test")
