@@ -1134,6 +1134,8 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         two_runs,
         repeated,
         "SELECT (SUM(?v) AS ?s) WHERE {
+         VALUES ?z { 1 2 1 } <urn:s> <urn:d> ?v . <urn:s> <urn:w> ?w }",
+        "SELECT (SUM(?v) AS ?s) WHERE {
          VALUES ?k { <urn:s> } OPTIONAL { ?k <urn:d> ?v . ?k <urn:w> ?c } }",
         "SELECT (SUM(?v) AS ?s) WHERE { ?k <urn:d> ?v . ?k <urn:w> ?w }",
     ] {

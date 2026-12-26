@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     impure, memo_safe,
-    model::id_tag,
+    model::{Perm, id_tag},
     sparql::{Expression, NamedNodePattern, TermPattern, TriplePattern},
     triple_term_free,
 };
@@ -38,6 +38,7 @@ enum Seeds {
     Single,
     ProbeBatch,
     Identical(usize),
+    Mixed(TermId),
 }
 
 fn sole_input(expr: &Expression) -> Option<&Variable> {
@@ -176,7 +177,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 // A plain filtered scan is still recoverable after its
                 // predicate has run. Never replay a volatile expression.
                 let order = match inner.as_ref() {
-                    GraphPattern::Bgp { patterns } => self.scan_order(patterns, &input),
+                    GraphPattern::Bgp { patterns } => self
+                        .scan_order(patterns, &input)
+                        .filter(|order| !matches!(order.seeds, Seeds::Mixed(_))),
                     _ => None,
                 };
                 let rows = self.with_fold(None, || self.eval_op(p, input));
@@ -205,7 +208,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// A single unbound object, unused as subject or predicate, is a
     /// leaf. Batched probes need the additional guarantee that every
     /// seed emits a strictly increasing ID run for each fixed subject.
-    /// A repeated join also needs proof of identical inputs and outputs.
+    /// A repeated join needs proof of identical copies or of complete
+    /// free-object expansions in the active graph.
     pub(crate) fn scan_order(
         &self,
         patterns: &[TriplePattern],
@@ -215,12 +219,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if seeds.is_empty() || !triple_term_free(patterns) {
             return None;
         }
-        let inputs = match (seeds, patterns) {
-            ([_], _) => Seeds::Single,
-            (_, [t]) if matches!(t.predicate, NamedNodePattern::NamedNode(_)) => Seeds::ProbeBatch,
-            (_, [_, _, ..]) => Seeds::Identical(seeds.len()),
-            _ => return None,
-        };
         let mut objects = patterns.iter().filter_map(|t| match &t.object {
             TermPattern::Variable(v) if demand.slot.is_none_or(|slot| self.var(v) == slot) => {
                 Some((v, t))
@@ -237,62 +235,90 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return None;
         }
         let object = self.var(leaf);
-        let mut scratch = false;
-        for (n, row) in seeds.iter().enumerate() {
-            if n.is_multiple_of(4096) {
-                self.check();
-            }
-            if matches!(inputs, Seeds::Identical(_)) && row != &seeds[0] {
-                return None;
-            }
-            if row[object] != UNBOUND {
-                if !matches!(inputs, Seeds::ProbeBatch)
-                    || id_tag::of(row[object]) != id_tag::SCRATCH
-                {
-                    return None;
-                }
-                scratch = true;
-            }
-        }
-        if scratch {
-            // An absent VALUES term cannot contribute to a required
-            // scan. Do not infer absence merely from the tag: a virtual
-            // graph can contain scratch IDs, and masks may be unknown.
-            let NamedNodePattern::NamedNode(p) = &pattern.predicate else {
-                return None;
-            };
-            if self.data.get().is_some() {
-                return None;
-            }
-            let mask = self.snap.object_tag_mask(self.lookup(&p.clone().into())?)?;
-            if mask & (1_u16 << id_tag::SCRATCH) != 0 {
-                return None;
-            }
-        }
         // Each complete BGP is restored before its caller combines
-        // branches. A seed can bind the center or other columns:
-        // the object is free and every other slot is checked across all
-        // witness blocks. Never infer blocks across distinct seeds.
+        // branches. Only the object can vary across witness blocks.
+        // Mixed seeds additionally require a complete graph prefix.
         let rectangle = if demand.slot == Some(object)
             && patterns.len() > 1
             && matches!(pattern.predicate, NamedNodePattern::NamedNode(_))
         {
             match &pattern.subject {
-                TermPattern::NamedNode(_) => Some(Subject::Fixed),
+                TermPattern::NamedNode(s) => Some(Subject::Fixed(self.lookup(&s.clone().into())?)),
                 TermPattern::Variable(v) => Some(Subject::Column(self.var(v))),
                 _ => None,
             }
         } else {
             None
         };
-        if matches!(inputs, Seeds::Identical(_)) && rectangle.is_none() {
-            return None;
-        }
+        let inputs = if seeds.len() == 1 {
+            (seeds[0][object] == UNBOUND).then_some(Seeds::Single)?
+        } else {
+            let NamedNodePattern::NamedNode(p) = &pattern.predicate else {
+                return None;
+            };
+            let predicate = self.lookup(&p.clone().into())?;
+            if patterns.len() == 1 {
+                self.probe_seeds(seeds, object, predicate)?
+            } else {
+                rectangle?;
+                self.join_seeds(seeds, object, predicate)?
+            }
+        };
         Some(FoldOrder {
             object,
             direct: demand.direct,
             seeds: inputs,
             rectangle,
+        })
+    }
+
+    fn probe_seeds(&self, seeds: &[Row], object: usize, predicate: TermId) -> Option<Seeds> {
+        let mut scratch = false;
+        let mut poll = self.fold_poll();
+        for seed in seeds {
+            poll();
+            if seed[object] != UNBOUND {
+                if id_tag::of(seed[object]) != id_tag::SCRATCH {
+                    return None;
+                }
+                scratch = true;
+            }
+        }
+        // Virtual graphs can contain scratch IDs, and masks may be unknown.
+        if scratch
+            && (self.data.get().is_some()
+                || self.snap.object_tag_mask(predicate)? & (1_u16 << id_tag::SCRATCH) != 0)
+        {
+            return None;
+        }
+        Some(Seeds::ProbeBatch)
+    }
+
+    /// A required join drops every prebound object proved absent in
+    /// this graph. A real hit might overlap a free expansion, so decline
+    /// the whole batch. Prefix counts are exact indexed lookups.
+    fn join_seeds(&self, seeds: &[Row], object: usize, predicate: TermId) -> Option<Seeds> {
+        let mut poll = self.fold_poll();
+        let mut identical = true;
+        let mut free = false;
+        let mut absent = None;
+        for seed in seeds {
+            poll();
+            identical &= seed == &seeds[0];
+            let id = seed[object];
+            if id == UNBOUND {
+                free = true;
+            } else if absent != Some(id) {
+                if self.count(Perm::Pos, &[predicate, id]) != 0 {
+                    return None;
+                }
+                absent = Some(id);
+            }
+        }
+        free.then_some(if identical {
+            Seeds::Identical(seeds.len())
+        } else {
+            Seeds::Mixed(predicate)
         })
     }
 
@@ -533,11 +559,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         // Verify every copy before mutating any row. Keep all copies
         // charged while ranking the first, including its rendered keys.
         let live_rows = rows.len() / stride;
+        if matches!(order.seeds, Seeds::Identical(_) | Seeds::Mixed(_)) && order.rectangle.is_none()
+        {
+            return;
+        }
         let (rows, copies) = match order.seeds {
             Seeds::Identical(count) => {
-                if order.rectangle.is_none() {
-                    return;
-                }
                 let Some(parts) = rectangle::verified_copies(rows, stride, count, &row, &mut poll)
                 else {
                     return;
@@ -551,19 +578,36 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let mut first_literal = None;
         let mut start = 0;
         let mut inspected = 0;
+        let mut cached_degree = None;
         while start < n {
             poll();
             let rectangle = if start >= inspected
                 && let Some(subject) = order.rectangle
             {
+                // Reuse one indexed count across consecutive runs
+                // for the same subject, including object resets.
+                let degree = if let Seeds::Mixed(predicate) = order.seeds {
+                    let key = subject.id(row(&mut rows[at(start)]));
+                    if cached_degree.is_none_or(|(previous, _)| previous != key) {
+                        cached_degree = Some((key, self.count(Perm::Pso, &[predicate, key])));
+                    }
+                    cached_degree.map(|(_, n)| n)
+                } else {
+                    None
+                };
                 let (length, width) = subject.inspect(
                     &mut rows[start * stride..],
                     stride,
                     order.object,
+                    degree,
                     &row,
                     &mut poll,
                 );
                 inspected = start + length;
+                if degree.is_some() && width.is_none() {
+                    start = inspected;
+                    continue;
+                }
                 width
             } else {
                 None
