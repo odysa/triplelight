@@ -22,6 +22,7 @@ import time
 
 import full_packet as full
 import full_tables
+import next_production as prod
 import next_tables
 import panel
 from panel import require
@@ -31,6 +32,7 @@ SCHEMA = "next-projection-v1"
 DEFAULT = ("A", "D-next", "H-bricks", "F-shift")
 WORKERS = {
     "A": "trial",
+    **dict.fromkeys(prod.OPTIONS, "trial"),
     "D-fixed": "trial",
     "D-next": "succinct",
     "H-bricks": "hybrid",
@@ -43,6 +45,8 @@ WORKERS = {
 
 
 def recipe(arm):
+    if arm in prod.OPTIONS:
+        return prod.recipe(arm)
     if WORKERS[arm] == "trial":
         return list(panel.recipe(arm))
     if WORKERS[arm] == "hybrid":
@@ -56,6 +60,7 @@ def workers(arms):
         and len(set(arms)) == len(arms) and set(arms) <= WORKERS.keys(),
         "A then distinct registered candidates",
     )
+    require(prod.RESERVE not in arms or prod.ZERO in arms, "reserve requires C-shared-zero")
     return sorted({WORKERS[arm] for arm in arms})
 
 
@@ -153,6 +158,8 @@ def execute(args, plan, job):
     )
     panel.save(path, start)
     status = start["build"]["resources"]["status"]
+    if prod.enabled(plan, arm):
+        start["physical"] = prod.capture(folder, arm, status == "ok")
     print(*job, "build", status, flush=True)
     if status == "ok":
         start["image"] = panel.resources.identity(image)
@@ -164,7 +171,8 @@ def execute(args, plan, job):
                 digest = panel.resources.identity(query)["sha256"]
                 require(digest == plan["requests"][query.name], "request changed before launch")
                 flags = {
-                    k: v for k, v in options.items() if phase == "proof" or not k.startswith("TRIPLELIGHT_TRACE_")
+                    k: v for k, v in options.items()
+                    if not k.startswith("TL_POS_") and (phase == "proof" or not k.startswith("TRIPLELIGHT_TRACE_"))
                 }
                 raw[phase] = panel.capture(place / phase, [binary, reader, phase, image, query], flags, limit)
                 raw[phase]["request_sha256"] = digest
@@ -177,7 +185,9 @@ def execute(args, plan, job):
         require(panel.resources.identity(image) == start["image"], "changed query image")
     start["end_ns"] = time.monotonic_ns()
     panel.save(path, start)
-    _, checked = phases(plan, job, start)
+    size, checked = phases(plan, job, start)
+    if prod.enabled(plan, arm):
+        prod.validate(start, size)
     if not args.keep_images and all(item["status"] == "ok" for item in checked.values()):
         image.unlink()
 
@@ -241,6 +251,8 @@ def collect(out):
         image = folder / "image"
         if "image" in start and image.exists():
             require(panel.resources.identity(image) == start["image"], "retained image")
+        if prod.enabled(plan, start["arm"]):
+            prod.verify_files(folder, start)
         starts.append(start)
     return dict(plan=plan, starts=starts, end=r.decode((out / "end.json").read_bytes()))
 
@@ -265,7 +277,13 @@ def audit(doc, expected_plan=None):
             identity = (size, start["image"])
             require(images.setdefault(group, identity) == identity, "unstable image")
         checked.append((start, size, results))
-    return next_tables.report(plan, checked, digest)
+    production = prod.audit(plan, checked)
+    result = next_tables.report(plan, checked, digest)
+    if production:
+        result["production"] = production
+        result["summary"]["activation"] = Counter(row["activation"] for row in production)
+        result["summary"]["sharing"] = Counter(row["sharing"] for row in production)
+    return result
 
 
 def main():

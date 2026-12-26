@@ -7,6 +7,7 @@ import comparisons
 import full_packet as full
 import full_tables
 import hot_slots
+import next_production as prod
 from panel import require
 from receipts import encode
 
@@ -67,7 +68,7 @@ def events(key, packet, raw, verdicts):
         query = packet["queries"][i]
         evidence = row["window"] == "proof" and i < len(proof)
         width = WIDTH[row["op"]]
-        cache = hot_slots.cache_delta(proof, i) if evidence and row["arm"] == "A" else {}
+        cache = hot_slots.cache_delta(proof, i) if evidence and row["arm"] in prod.ADAPTERS else {}
         yield dict(
             row,
             status=statuses["proof" if row["window"] == "proof" else "time"],
@@ -187,10 +188,13 @@ def report(plan, checked, digest):
                     fields = dict(key, window=window, group=name, status=sample[0]["status"])
                     tables["totals"].append(totals(fields, sample))
     for (scope, trial, window), arms in timed.items():
-        control = arms["A"]
-        for arm in plan["arms"][1:]:
+        contrasts = [("A", arm) for arm in plan["arms"][1:]]
+        if prod.RESERVE in arms:
+            contrasts.append((prod.ZERO, prod.RESERVE))
+        for baseline, arm in contrasts:
+            control = arms[baseline]
             key = dict(
-                trial=trial, packet=scope, window=window, arm=arm, control="A",
+                trial=trial, packet=scope, window=window, arm=arm, control=baseline,
                 status=arms[arm]["all"][0]["status"], control_status=control["all"][0]["status"],
             )
             for group, rows in arms[arm].items():

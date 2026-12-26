@@ -299,7 +299,7 @@ def answers(start, plan, engine, phase, size, folds):
             "query counters",
         )
         require(
-            row["metered"] is (engine != "A-production")
+            row["metered"] is (engine not in ("A-production", "B-independent", "C-shared"))
             and (integer(row["read_bytes"]) if row["metered"] else row["read_bytes"] is None),
             "nominal reads",
         )
@@ -331,7 +331,7 @@ def check_start(start, plan, expected, folds, interrupted):
         "boot or crossed order",
     )
     reader = plan["options"][arm][0]
-    engine = {"A": "A-production", "D": "succinct"}.get(reader, reader)
+    engine = {"A": "A-production", "B": "B-independent", "C": "C-shared", "D": "succinct"}.get(reader, reader)
     outcome = process(start["build"], "build")
     size = None
     if outcome == "ok" and ("image" in start or not interrupted):

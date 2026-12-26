@@ -63,3 +63,50 @@ The runner deletes successful images after verification unless passed
   batches, retaining exact zero ticks. Marginal comparisons require nonzero
   tails. The p99 of paired ratios can differ from the ratio of marginal p99s.
   Never add overlapping groups or pool reversed starts.
+
+## Optional production layouts
+
+Use the same relation-trial binary with the [streaming POS writer](../../production/README.md#bounded-reverse-postings-in-c)
+for every arm in this panel. The original default arm list is unchanged.
+
+```sh
+python3 -B next_packet.py run OUT --spo ROWS.spo --trial /path/to/relation-trial \
+  --arms A B-independent C-shared-zero C-shared-reserve --starts 2
+python3 -B next_packet.py pack OUT RUN.json.gz --plan-sha256 PLAN_SHA
+python3 -B next_packet.py audit RUN.json.gz --sha256 PAYLOAD_SHA --tables NEWDIR
+python3 -B -m unittest test_next_production test_next_packet
+```
+
+A stores four independent orders and B stores six. Both C variants use
+the same 192 MiB stream planner. The reserve requires the zero control
+in the same registration. Only construction enables the stream settings
+and price trace. The 400 basis points apply to the all-reference POS file
+including its directory and framing. They do not apply to the whole image.
+The timed reader runs without price or cache tracing.
+
+```text
+Existing    worker → ordered answer check → paired slots against A
+Additional  build trace + TLABC01 order lengths + POS directory → physical check
+            proof projection and counts → sharing and packed fallback
+            matching C starts → retained references and byte reconciliation
+                              → paired slots against C-shared-zero
+```
+
+* `production.tsv` contains one row per planned production build. `sharing`
+  describes the physical projection. `activation` distinguishes replacing
+  references, leaving a reserve unused, and missing the zero control
+  because of a failed or declined build. An active reserve can leave
+  **zero** shared references. Such a file has no remaining donor sharing.
+* The driver reads the bundle header and POS directory before image removal.
+  The pack rechecks physical records against any retained image and the
+  parsed prices against stderr. Offline replay checks the recorded lengths,
+  byte categories and projection evidence. For each valid C pair the fall
+  in descriptor count must equal retained frames. Each removed 22-byte
+  descriptor leaves navigation. Local copies add those bytes and the
+  reported extra. Total image growth must equal POS growth and the price.
+  Donor bytes removed describe the writer's nominal full-posting model.
+* Target and scan proof counts report observed packed intersection counts
+  and ordinary fallbacks, with separate proof-prefix lengths. All three
+  production adapters leave nominal read bytes unknown. Cache deltas apply
+  only to adjacent proof snapshots. The same untraced clocks, failed-slot
+  denominators and unknown page state apply as in the primary run.
