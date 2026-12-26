@@ -182,7 +182,7 @@ impl Snapshot for Overlay {
         self.delta.dictionary.source_order(self.base.as_ref(), ids)
     }
     fn inline_values(&self) -> bool { self.delta.dictionary.has_values() || self.base.inline_values() }
-    fn inline_delta_position(&self, id: TermId) -> Option<(TermId, usize)> { self.delta.dictionary.inline_position(id) }
+    fn literal_fold_position(&self, id: TermId) -> Option<(TermId, usize)> { self.delta.dictionary.inline_position(id) }
     fn object_tag_mask(&self, p: TermId) -> Option<u16> {
         let Some(base) = self.base.object_tag_mask(p) else {
             return self.delta.dictionary.has_values().then_some(u16::MAX);

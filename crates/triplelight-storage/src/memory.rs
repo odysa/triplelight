@@ -694,6 +694,16 @@ impl Dictionary for MemorySnapshot {
 
 impl Snapshot for MemorySnapshot {
     fn inline_values(&self) -> bool { self.arena.values }
+    fn literal_fold_position(&self, id: TermId) -> Option<(TermId, usize)> {
+        use crate::model::id_tag;
+        // The arena appends the spelling once, at first intern. All literals
+        // formerly assigned direct IDs occupy at least one byte. Short strings
+        // already had a separate inline tag and stay after the direct terms.
+        if id_tag::of(id) != id_tag::LITERAL && !triplelight_core::value_id::valid(id) {
+            return None;
+        }
+        Some((TermId(id_tag::LITERAL << 60), self.arena.entry(id)?.start as usize))
+    }
     fn object_tag_mask(&self, predicate: TermId) -> Option<u16> {
         if !self.arena.values { return None; }
         let rows = self.index(Perm::Pos).tail(&[predicate]);

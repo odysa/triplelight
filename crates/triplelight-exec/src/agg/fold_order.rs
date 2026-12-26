@@ -1,50 +1,20 @@
 //! A checked sum can overflow in one order and succeed in another. Likewise
 //! rounding may change the result of a floating-point addition. Preserve the
-//! unified dictionary's traversal order for a scan feeding SUM or AVG.
+//! underlying dictionary's traversal order for a scan feeding SUM or AVG.
 use super::{
     AggregateExpression, AggregateFunction, Ctx, GraphPattern, Row, Snapshot, TermId, UNBOUND,
     Variable, storage_failure,
 };
 use crate::{
     model::id_tag,
-    pattern::Slot,
     sparql::{Expression, NamedNodePattern, TermPattern, TriplePattern},
     triple_term_free,
 };
 use triplelight_core::value_id;
 
 pub(super) struct FoldOrder {
-    prefix: [Slot; 3],
     object: usize,
     direct: bool,
-}
-
-/// A ground predicate/object pair on the same subject is a membership
-/// test in an RDF graph. It adds neither bindings nor multiplicity. A
-/// second object variable, blank-node pattern or join key would defeat
-/// that proof, so only one leaf may supply the varying column.
-fn value_leaf(patterns: &[TriplePattern]) -> Option<&TriplePattern> {
-    if let [only] = patterns {
-        return Some(only);
-    }
-    let subject = &patterns.first()?.subject;
-    if !matches!(subject, TermPattern::Variable(_)) {
-        return None;
-    }
-    let mut leaf = None;
-    for pattern in patterns {
-        if &pattern.subject != subject
-            || !matches!(pattern.predicate, NamedNodePattern::NamedNode(_))
-        {
-            return None;
-        }
-        match &pattern.object {
-            TermPattern::Variable(_) if leaf.is_none() => leaf = Some(pattern),
-            TermPattern::NamedNode(_) | TermPattern::Literal(_) => {}
-            _ => return None,
-        }
-    }
-    leaf
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
@@ -69,17 +39,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         {
             return None;
         }
-        // Stop at subqueries, arbitrary joins and explicit ordering.
+        // Stop at subqueries, explicit ordering and arbitrary algebra.
         let mut base = inner;
         let mut graph = None;
         loop {
             match base {
                 GraphPattern::Filter { inner, .. } => base = inner,
                 GraphPattern::Graph { name, inner } if graph.is_none() => {
-                    graph = Some(match name {
-                        NamedNodePattern::Variable(v) => Slot::Var(self.var(v)),
-                        NamedNodePattern::NamedNode(_) => Slot::Const(None),
-                    });
+                    graph = Some(name);
                     base = inner;
                 }
                 _ => break,
@@ -88,14 +55,71 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let GraphPattern::Bgp { patterns } = base else {
             return None;
         };
-        let pattern = value_leaf(patterns)?;
-        if !triple_term_free(patterns) {
+        self.bgp_fold_order(patterns, graph, keys, aggs)
+    }
+
+    /// A variable used only once as an object is a leaf. Reordering it
+    /// among solutions identical in every other column also works after
+    /// joins. A variable used as a key, graph, predicate or subject is
+    /// not such a leaf. Never reorder the outer input or another leaf.
+    pub(super) fn bgp_fold_order(
+        &self,
+        patterns: &[TriplePattern],
+        graph: Option<&NamedNodePattern>,
+        keys: &[Variable],
+        aggs: &[(Variable, AggregateExpression)],
+    ) -> Option<FoldOrder> {
+        if !self.snap.inline_values() || !triple_term_free(patterns) {
             return None;
         }
-        let [s, p, Slot::Var(object)] = self.slots(pattern) else {
-            return None;
+        let mut target = None;
+        for (_, agg) in aggs {
+            if let AggregateExpression::FunctionCall {
+                name: AggregateFunction::Sum | AggregateFunction::Avg,
+                expr: Expression::Variable(v),
+                ..
+            } = agg
+            {
+                if target.replace(v).is_some_and(|prior| prior != v) {
+                    return None;
+                }
+            }
+        }
+        let leaf = match target {
+            Some(v) => v,
+            None => {
+                let mut objects = patterns.iter().filter_map(|t| match &t.object {
+                    TermPattern::Variable(v) => Some(v),
+                    _ => None,
+                });
+                let v = objects.next()?;
+                if objects.next().is_some() {
+                    return None;
+                }
+                v
+            }
         };
-        let prefix = [graph.unwrap_or(Slot::Const(None)), s, p];
+        if matches!(graph, Some(NamedNodePattern::Variable(v)) if v == leaf) {
+            return None;
+        }
+        let mut found = false;
+        for t in patterns {
+            if matches!(&t.subject, TermPattern::Variable(v) if v == leaf)
+                || matches!(&t.predicate, NamedNodePattern::Variable(v) if v == leaf)
+            {
+                return None;
+            }
+            if matches!(&t.object, TermPattern::Variable(v) if v == leaf) {
+                if found {
+                    return None;
+                }
+                found = true;
+            }
+        }
+        if !found {
+            return None;
+        }
+        let object = self.var(leaf);
         // Grouping by the leaf exposes its encounter order to a surrounding
         // slice or aggregate, even when this SUM is exact in every order.
         let direct = !keys.iter().any(|v| self.var(v) == object)
@@ -108,20 +132,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     } if self.var(v) == object
                 )
             });
-        (!prefix.contains(&Slot::Var(object))).then_some(FoldOrder {
-            prefix,
-            object,
-            direct,
-        })
+        Some(FoldOrder { object, direct })
     }
 }
 
 impl FoldOrder {
-    fn prefix(&self, row: &[TermId]) -> [TermId; 3] {
-        self.prefix.map(|slot| match slot {
-            Slot::Const(_) => UNBOUND,
-            Slot::Var(col) => row[col],
-        })
+    fn same_bindings(&self, a: &[TermId], b: &[TermId]) -> bool {
+        a[..self.object] == b[..self.object] && a[self.object + 1..] == b[self.object + 1..]
     }
 
     /// If every prefix of the absolute sum fits, changing the encounter
@@ -142,9 +159,8 @@ impl FoldOrder {
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
-    /// Within a graph/subject/predicate run only the leaf object may
-    /// differ. The fresh input binds no other variables and any marker
-    /// contributes no columns, so updating that slot permutes whole rows.
+    /// Only the leaf object may differ within the run, so updating
+    /// its slot permutes whole rows and preserves every witness.
     pub(super) fn restore_fold_order<T>(
         &self,
         plan: Option<FoldOrder>,
@@ -177,10 +193,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let mut start = 0;
         while start < n {
             poll();
-            let prefix = order.prefix(row(&mut rows[at(start)]));
             let mut end = start + 1;
-            while end < n && order.prefix(row(&mut rows[at(end)])) == prefix {
+            while end < n {
                 poll();
+                let (left, right) = rows.split_at_mut(end * stride);
+                if !order.same_bindings(row(&mut left[at(start)]), row(&mut right[..stride])) {
+                    break;
+                }
                 end += 1;
             }
             let run = &mut rows[start * stride..end * stride];
@@ -194,11 +213,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             {
                 continue;
             }
-            // Probe the dictionary's order guarantee once. Without dictionary
-            // literals in this run there is no need for per-value disk lookups.
-            let Some(first) = *first_literal.get_or_insert_with(|| bound("")) else {
-                return;
-            };
             let mixed = run.chunks_exact_mut(stride).any(|r| {
                 poll();
                 id_tag::of(row(r)[order.object]) == id_tag::LITERAL
@@ -215,7 +229,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             for chunk in run.chunks_exact_mut(stride) {
                 poll();
                 let id = row(chunk)[order.object];
-                if let Some((position, order)) = self.snap.inline_delta_position(id) {
+                if let Some((position, order)) = self.snap.literal_fold_position(id) {
                     keys.push((position, order, String::new(), id));
                 } else if let Some(term) = value_id::decode_inline(id) {
                     let text = term.to_string();
@@ -223,6 +237,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                         let Some(rank) = bound(&text) else { return };
                         rank
                     } else {
+                        // Only disk values need text bounds. With no
+                        // exceptions a single probe covers all runs.
+                        let Some(first) = *first_literal.get_or_insert_with(|| bound("")) else {
+                            return;
+                        };
                         first
                     };
                     bytes = bytes.saturating_add(text.capacity() as u64);

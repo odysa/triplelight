@@ -232,7 +232,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
         // Step 2: evaluate `right` ONCE with an all-unbound input row.
         let w = self.vars.len();
-        let right_flat = self.eval_bgp_filtered_flat(plan.right_pats, vec![self.empty_row()], &[]);
+        let mut right_flat = self.eval_bgp_filtered_flat(plan.right_pats, vec![self.empty_row()], &[]);
         let row_count = right_flat.len() / w;
         if row_count == 0 {
             return Some(Vec::new());
@@ -245,6 +245,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 self.eval_anti_join_count(&plan, pred_id, &group_ids, &right_flat, w)
             }
             AggKind::Sum | AggKind::Avg => {
+                // This eager fold consumes the right relation before the
+                // general grouping operator has a chance to restore its order.
+                let order = self.bgp_fold_order(plan.right_pats, None, keys, aggs);
+                self.restore_fold_order(order, &mut right_flat, w, |chunk| chunk);
                 self.eval_anti_join_sum_avg(&plan, pred_id, &group_ids, &right_flat, w)
             }
         }
