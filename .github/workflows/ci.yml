@@ -143,6 +143,7 @@ jobs:
           python3 -B -m unittest test_experiment
       - name: Check reachability proofs and the independent prefix oracle
         run: |
+          (cd bench/vldb/wal_replay && python3 -B -W error -m unittest test_replay)
           python3 -B -m unittest discover -s bench/vldb/crj/oracle -t .
           python3 -B -W error -m unittest discover -s bench/vldb/crj/hard_budget -t .
           python3 -B -W error -m unittest discover -s bench/vldb/crj/hidden_gates -t .
