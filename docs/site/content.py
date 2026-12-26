@@ -141,7 +141,7 @@ DOCS = {
         "title": "Query with SPARQL",
         "description": "Write graph patterns, count matches, and work with named graphs.",
         "sections": [
-            ("patterns", "Match a graph pattern", "<p>Variables begin with <code>?</code>. Each matching statement binds the variables in the pattern.</p>" + code("SPARQL", """
+            ("patterns", "Match a graph pattern", """<p>Variables begin with <code>?</code>. This pattern searches the default graph. With the <a href="quickstart.html#query">quickstart data</a>, it binds <code>?person</code> to <code>&lt;urn:alice&gt;</code>.</p>""" + code("SPARQL", """
                 SELECT ?person WHERE {
                   ?person <urn:knows> <urn:bob> .
                 }
@@ -153,23 +153,26 @@ DOCS = {
                 GROUP BY ?person
                 ORDER BY DESC(?friends) ?person
             """)),
-            ("graphs", "Update and query a named graph", "<p>Run the update before the query on the same embedded handle, shell session, or writable server. A regular triple pattern searches the active default graph. Use <code>GRAPH</code> to select a named graph explicitly.</p>" + code("SPARQL Update", """
+            ("graphs", "Update and query a named graph", """<p>Run these requests in order on the same <a href="clients.html">embedded database</a> or in one <a href="quickstart.html#shell">shell session</a>. In the shell, end each request with a semicolon.</p>
+                <p>Use <code>GRAPH</code> to insert a statement into <code>&lt;urn:people&gt;</code>.</p>""" + code("SPARQL Update", """
                 INSERT DATA {
-                  GRAPH <urn:people> { <urn:alice> <urn:knows> <urn:bob> . }
+                  GRAPH <urn:people> { <urn:carol> <urn:knows> <urn:bob> . }
                 }
-            """) + code("SPARQL", """
+            """) + "<p>Query that graph explicitly. If you use read snapshots, take a new one after the update.</p>" + code("SPARQL", """
                 SELECT ?person WHERE {
                   GRAPH <urn:people> { ?person <urn:knows> <urn:bob> . }
                 }
-            """)),
-            ("support", "Supported features and limits", f"""<p>The documented SPARQL 1.1 surface includes SELECT, ASK, CONSTRUCT, property paths, joins, OPTIONAL, UNION, FILTER, GROUP BY and common update operations. Federated <code>SERVICE</code> is outside that surface.</p>
-                <p>Rust applications can supply a loader for <code>LOAD</code> through <code>Database::update_with_loader</code>. The experimental <code>rdf-12</code> build feature tracks specific RDF and SPARQL 1.2 drafts.</p><p>{source("README.md#features", "Feature coverage and conformance notes")}</p>"""),
+            """) + """<p>With the quickstart data, this query returns <code>&lt;urn:carol&gt;</code>. The original default graph query still returns <code>&lt;urn:alice&gt;</code>.</p>
+                <p>The <a href="server.html#scope">HTTP query endpoint</a> reads only the default graph, even when updates are enabled.</p>"""),
+            ("support", "Supported features and limits", f"""<p>TripleLight supports SELECT, ASK, CONSTRUCT, DESCRIBE, property paths, joins, OPTIONAL, UNION, FILTER, GROUP BY and common updates. Federated <code>SERVICE</code> is unsupported.</p>
+                <p>SPARQL <code>LOAD</code> requires a source resolver supplied through Rust’s <code>Database::update_with_loader</code>. The optional <code>rdf-12</code> build feature tracks specific RDF and SPARQL 1.2 drafts.</p>
+                <p>{source("docs/embedded/README.md", "Loading data in Rust")} · {source("ci/w3c_floor.json", "Required SPARQL 1.1 query tests")}</p>"""),
         ],
     },
     "server": {
         "nav": "HTTP server",
         "title": "Serve a SPARQL endpoint",
-        "description": "Expose a graph or durable store through TripleLight's optional HTTP server.",
+        "description": "Query the default graph over HTTP and configure updates for a durable store.",
         "sections": [
             ("serve", "Serve an RDF file", '<p>Run from the repository root with <code>example.nt</code> from the <a href="quickstart.html#query">quickstart</a>. This endpoint is read-only and listens on loopback by default.</p>' + code("Shell", """
                 cargo build --release --features server
@@ -177,9 +180,15 @@ DOCS = {
             """) + "<p>In a second terminal, post a form-encoded SPARQL query.</p>" + code("Shell", f"""
                 curl -sS http://127.0.0.1:7878/sparql --data-urlencode 'query={QUERY}'
             """)),
-            ("update", "Enable updates on a durable store", "<p>Set <code>TRIPLELIGHT_UPDATE_TOKEN</code> to a secret in the server environment before starting a writable store. Clients send the token as a bearer credential to <code>/update</code>. Use a TLS-terminating proxy when traffic crosses an untrusted network.</p>" + code("Shell", """
+            ("scope", "Query the default graph", """<p>Both <code>serve</code> and <code>serve-store</code> use the default graph for <code>/sparql</code> and <code>/explain</code>. Queries using <code>GRAPH</code>, <code>FROM</code> or <code>FROM NAMED</code> return HTTP 501. Enabling <code>/update</code> leaves this query scope unchanged.</p>
+                <p>Use the <a href="sparql.html#graphs">named graph example</a> with the shell or an embedded API.</p>"""),
+            ("update", "Enable updates on a durable store", """<p>Stop the file server before reusing port 7878. Set <code>TRIPLELIGHT_UPDATE_TOKEN</code> to a nonempty secret in the server environment. Updates are disabled by default.</p>
+                <p>The following command imports <code>example.nt</code> on first creation. Keep <code>--disk</code> when reopening a disk store created by the shell or embedded API.</p>""" + code("Shell", """
                 ./target/release/triplelight serve-store ./store 7878 --disk --init example.nt
-            """) + "<p>Without update configuration, the endpoint disables updates. Stop the read-only example first if you reuse port 7878.</p>"),
+            """) + "<p>Clients send the token as a bearer credential to <code>/update</code>. Use a TLS-terminating proxy when traffic crosses an untrusted network.</p>"),
+            ("shared", "Share a store between read-only servers", """<p>By default, <code>serve-store</code> takes an exclusive directory lock even when updates are disabled. Stop the writer, then open the existing disk store with <code>--read-only</code>. Omit <code>--init</code> in this mode.</p>""" + code("Shell", """
+                ./target/release/triplelight serve-store ./store 7878 --disk --read-only
+            """) + "<p>In this mode, <code>/update</code> returns HTTP 403 even with a valid token. Additional read-only servers can open the same store on different ports. Close all of them before reopening the store for writing.</p>"),
             ("formats", "Result formats and diagnostics", f"""<p>SELECT defaults to SPARQL Results JSON. Request <code>text/csv</code> or <code>text/tab-separated-values</code> explicitly to negotiate tabular output. ASK and graph queries use their own response formats.</p>
                 <p><code>POST /explain</code> executes a query and returns observed join steps. Use it for diagnostics because the trace adds timing overhead.</p>
                 <p>{source("docs/explain.md#http", "HTTP EXPLAIN reference")} · {source("README.md#optional-sparql-http-server", "Server configuration")}</p>"""),
@@ -192,7 +201,7 @@ DOCS = {
         "sections": [
             ("modes", "Choose a storage mode", """<dl class="definition-list">
                 <dt>In-memory graph</dt><dd>Use for ephemeral work. The data disappears when the last handle is released.</dd>
-                <dt>Durable store</dt><dd>Updates commit to a write-ahead log. Readers keep a consistent snapshot while later updates or compaction proceed. One process opens a store directory at a time.</dd>
+                <dt>Durable store</dt><dd>Updates commit to a write-ahead log. Readers keep a consistent snapshot across updates and compaction. A writable store takes an exclusive lock. Several <a href="server.html#shared">read-only servers</a> can share an existing directory while the writer is closed.</dd>
                 <dt>Disk snapshot</dt><dd>Build an immutable base for read-only queries and verification. A snapshot is distinct from a writable store directory with a WAL.</dd>
             </dl>"""),
             ("snapshot", "Build and verify a disk snapshot", "<p>From the repository root after building the CLI, choose a destination that does not exist. Use <code>--build-external</code> for a scratch-backed N-Triples build.</p>" + code("Shell", """
@@ -200,7 +209,7 @@ DOCS = {
                 ./target/release/triplelight verify ./snapshot
                 ./target/release/triplelight query ./snapshot 'SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }' --disk
             """) + "<p>The <code>--build-memory-mb</code> flag tunes build buffers. Process memory and scratch disk use include additional costs.</p>"),
-            ("formats", "Import formats and persistence", f"""<p>The embedded load API accepts N-Triples, Turtle, N-Quads and TriG. N-Quads and TriG can load named graphs with IRI graph names. The embedded load API parses the input before committing it atomically.</p>
+            ("formats", "Import formats and persistence", f"""<p>The embedded load API accepts N-Triples, Turtle, N-Quads and TriG. N-Quads and TriG can load <a href="sparql.html#graphs">named graphs</a> with IRI graph names. The embedded load API parses the input before committing it atomically.</p>
                 <p>{source("docs/persistence.md", "Disk formats, snapshots and recovery")} · {source("docs/embedded/README.md#bulk-disk-build", "Bulk loading options")}</p>"""),
         ],
     },
