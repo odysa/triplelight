@@ -1,0 +1,17 @@
+{
+  "batches": 46080,
+  "capped_direct_charged_violations": 0,
+  "capped_distinct_checks": 92160,
+  "capped_meeting_charged_checks": 46080,
+  "funded_charged_losses": 580,
+  "graphs": 512,
+  "interleaved_checks": 43008,
+  "meeting_reductions": 12963,
+  "permutation_checks": 43008,
+  "product_replays": 184320,
+  "serial_checks": 92160,
+  "streaming_bound_checks": 92160,
+  "streaming_free_pivots": 21596,
+  "streaming_replays": 46080,
+  "uncapped_distinct_violations": 0
+}
