@@ -24,7 +24,6 @@ use triplelight_core::value_id;
 pub(crate) struct FoldDemand {
     slot: Option<usize>,
     direct: bool,
-    mandatory: bool,
 }
 
 pub(crate) struct FoldOrder {
@@ -121,11 +120,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             slot = None;
         }
         direct &= slot.is_some_and(|col| !keys.iter().any(|k| self.var(k) == col));
-        needed.then_some(FoldDemand {
-            slot,
-            direct,
-            mandatory: true,
-        })
+        needed.then_some(FoldDemand { slot, direct })
     }
 
     /// A nested scope must restore its parent on cancellation and on a
@@ -184,15 +179,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 expression: Some(e),
                 ..
             } if impure(e) => None,
-            // The participating branches may have their own seed or
-            // multiplicity boundaries. Keep only ordinary leaf runs.
-            GraphPattern::Join { .. }
-            | GraphPattern::LeftJoin { .. }
-            | GraphPattern::Union { .. }
-            | GraphPattern::Minus { .. } => {
-                demand.mandatory = false;
-                Some(demand)
-            }
             GraphPattern::Project { variables, .. }
                 if demand
                     .slot
@@ -270,11 +256,13 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 return None;
             }
         }
-        let rectangle = if demand.mandatory
-            && demand.slot == Some(object)
+        // Each complete BGP is restored before its caller combines
+        // branches. A single seed can bind the center or other columns:
+        // the object is free and every other slot is checked across all
+        // witness blocks. Never infer blocks across distinct seeds.
+        let rectangle = if demand.slot == Some(object)
             && patterns.len() > 1
             && !repeated
-            && seeds[0].iter().all(|&id| id == UNBOUND)
             && matches!(pattern.predicate, NamedNodePattern::NamedNode(_))
         {
             match &pattern.subject {
