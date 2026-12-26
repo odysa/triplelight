@@ -8,7 +8,7 @@ from math import prod
 from ..oracle.graph import offline
 from ..postings.cut import minimum
 from ..postings.model import Prices
-from .game import completion, ratios
+from .game import Arena, completion, ratios
 
 
 @dataclass(frozen=True)
@@ -65,6 +65,7 @@ def solve(family, arena, limits):
         raise ValueError("tiny game state bound exceeded")
     n = family.n
     mass = ratios(family).reverse_probability
+
     def prior(k):
         # Below one graph's optimum put all weight on an impossible request.
         for i in (0, 1):
@@ -73,9 +74,48 @@ def solve(family, arena, limits):
         return n - completion(family, arena, k).ranks, 1
 
     priors = [prior(k) for k in limits]
+    weights = (mass,) + ((1 - mass) / n,) * n
+    return _play(worlds, weights, arena, limits, priors, 0, ())
+
+
+def advised(family, allowance, weights):
+    """Permit every labelled incident-list probe at every reachable state."""
+    from .probes import instance
+
+    if family.n != 2 or family.h > 4 or family.short > 31:
+        raise ValueError("outside the tiny advice game domain")
+    if type(allowance) is not int or not 0 <= allowance <= family.n:
+        raise ValueError("invalid inspection allowance")
+    if len(weights) != family.n + 1 or min(weights) < 0 or sum(weights) != 1:
+        raise ValueError("a probability for every graph is required")
+    data = [instance(family, i) for i in (None, *range(family.n))]
+    partitions = set()
+    for v in data[0].graph.nodes:
+        observed = {}
+        partition = []
+        for item in data:
+            graph = item.graph
+            answer = tuple(graph.forward.get(v, ())), tuple(graph.reverse.get(v, ()))
+            partition.append(observed.setdefault(answer, len(observed)))
+        # Only the surviving graph set matters. Equivalent answer partitions
+        # give the same continuation and an uninformative probe can be skipped.
+        if len(observed) > 1:
+            partitions.add(tuple(partition))
+    worlds = [reveal(item.graph, item.rows) for item in data]
+    worst, expected, _, states = _play(worlds, weights, Arena(), (), (), allowance, partitions)
+    return worst, expected, states
+
+
+def _play(worlds, weights, arena, limits, priors, allowance, partitions):
+    n = len(worlds) - 1
+
+    def combine(groups, positions, left):
+        outcomes = [visit(tuple(group), positions, left) for group in groups.values()]
+        return (max(a for a, _, _ in outcomes), sum(b for _, b, _ in outcomes),
+                tuple(map(sum, zip(*(c for _, _, c in outcomes), strict=True))))
 
     @cache
-    def visit(alive, positions):
+    def visit(alive, positions, left):
         sample = worlds[alive[0]]
         done = tuple(k == len(tape) for k, tape in zip(positions, sample.words, strict=True))
         if done[-1] or all(done[:-1]):
@@ -87,8 +127,8 @@ def solve(family, arena, limits):
             worst = max(max(F(events, worlds[i].events), F(cells, worlds[i].cells)) for i in alive)
             ordinary = 0 in alive
             others = len(alive) - ordinary
-            expected = (mass * ordinary * F(cells, worlds[0].cells)
-                        + (1 - mass) * others * F(events, n * worlds[1].events))
+            expected = sum(weights[i] * (F(events, worlds[i].events) if i
+                                         else F(cells, worlds[i].cells)) for i in alive)
             paid = arena.cost(events, cells)
             # Charges are monotone. A branch exceeding a cap has zero
             # possible successes and can refuse before the paid step.
@@ -105,13 +145,18 @@ def solve(family, arena, limits):
                 tape = worlds[i].words[role]
                 groups[tape[rank], rank + 1 == len(tape)].append(i)
             after = (*positions[:role], rank + 1, *positions[role + 1:])
-            outcomes = [visit(tuple(group), after) for group in groups.values()]
-            actions.append((max(a for a, _, _ in outcomes), sum(b for _, b, _ in outcomes),
-                            tuple(map(sum, zip(*(c for _, _, c in outcomes), strict=True)))))
+            actions.append(combine(groups, after, left))
+        if left and len(alive) > 1:
+            for partition in partitions:
+                groups = defaultdict(list)
+                for i in alive:
+                    groups[partition[i]].append(i)
+                if len(groups) > 1:
+                    actions.append(combine(groups, positions, left - 1))
         return (min(a for a, _, _ in actions), min(b for _, b, _ in actions),
                 tuple(map(max, zip(*(c for _, _, c in actions), strict=True))))
 
-    worst, expected, wins = visit(tuple(range(n + 1)), (0,) * (n + 1))
+    worst, expected, wins = visit(tuple(range(n + 1)), (0,) * (n + 1), allowance)
     success = tuple(F(count, a + n * b) for count, (a, b) in zip(wins, priors, strict=True))
     states = visit.cache_info().currsize
     visit.cache_clear()

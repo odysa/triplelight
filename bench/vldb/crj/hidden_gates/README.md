@@ -246,3 +246,6 @@ and [replay under live-event eviction](../../../../docs/crj-eviction.md).
 The distinction tested here is causal loss with coincident offline
 minima, plus exact completion probabilities under a common fixed
 pinned cap. Priority for these special cases remains open.
+
+See the [free incident-list probe extension](PROBES.md) for a second
+family that permits arbitrary planning inspections.

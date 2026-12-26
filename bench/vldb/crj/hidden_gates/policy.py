@@ -9,14 +9,14 @@ def _control(family, start, deliver):
     """Index n denotes reverse. A non-None start rotates the source order."""
     n = family.n
     if start is None:
-        if deliver(n, family.reveal) == 0:
+        if deliver(n, family.reveal)[1] == 0:
             deliver(n, 2)
             return
         for i in range(n):
             deliver(i, family.forward)
     else:
         for offset in range(n):
-            if deliver((start + offset) % n, family.gate) > 0:
+            if deliver((start + offset) % n, family.gate)[1] > 0:
                 deliver(n, family.short)
                 return
         for i in range(n):
@@ -35,9 +35,14 @@ class _Refusal(Exception):
 
 
 def run(family, graph, demands, start, arena=Arena(), limit=None):
-    """Expose just the queried vertex degree at the end of each paid block."""
+    """Run the original two controllers using the degree of the final neighbor."""
     if start is not None and (type(start) is not int or not 0 <= start < family.n):
         raise ValueError("invalid rotation")
+    return execute(graph, demands, lambda advance: _control(family, start, advance), arena, limit)
+
+
+def execute(graph, demands, controller, arena=Arena(), limit=None):
+    """Expose only the last paid value and its oriented degree to the controller."""
     if limit is not None and (type(limit) is not int or limit < 0):
         raise ValueError("invalid arena limit")
     cursors = [Cursor(s, graph.forward) for s, _ in demands]
@@ -49,17 +54,17 @@ def run(family, graph, demands, start, arena=Arena(), limit=None):
         nonlocal events
         tape = cursors[i]
         for _ in range(amount):
-            key = ("r" if i == family.n else "f", tape.pending[0], previous[i])
+            key = ("r" if i == len(demands) else "f", tape.pending[0], previous[i])
             if limit is not None and arena.cost(events + 1, len(cells) + (key not in cells)) > limit:
                 raise _Refusal
             events += 1
             value = previous[i] = tape.step()
             if cells.setdefault(key, value) != value:
                 raise ArithmeticError("cache hit changed a posting")
-        return len(tape.adjacency.get(value, ())) if value is not None else None
+        return value, len(tape.adjacency.get(value, ())) if value is not None else None
 
     try:
-        _control(family, start, deliver)
+        controller(deliver)
     except _Refusal:
         return Trial(events, len(cells), False)
     if not cursors[-1].done and not all(t.done for t in cursors[:-1]):
