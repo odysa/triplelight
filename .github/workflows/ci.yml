@@ -539,6 +539,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: physical
+      - name: Replay paired Jena RDF term identity controls
+        working-directory: bench/vldb/identity
+        run: |
+          sha256sum -c SHA256SUMS
+          cmp source/ArqAnswers.java ../value_study/ArqAnswers.java
+          python3 -IB -W error identity.py verify
+          python3 -IB -W error test_identity.py -v
       - name: Replay typed value workload outcomes and lifecycle tables
         run: |
           b=bench/vldb/value_study
