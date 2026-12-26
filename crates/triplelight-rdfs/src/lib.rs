@@ -393,6 +393,8 @@ impl Dictionary for Entailed<'_> {
 }
 
 impl Snapshot for Entailed<'_> {
+    fn inline_values(&self) -> bool { self.base.inline_values() }
+    fn literal_fold_position(&self, id: TermId) -> Option<(TermId, usize)> { self.base.literal_fold_position(id) }
     fn has_rdf12_terms(&self) -> bool { self.base.has_rdf12_terms() }
     fn scan<'b>(&'b self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> {
         if self.delegates(perm, prefix) { return self.base.scan(perm, prefix) }

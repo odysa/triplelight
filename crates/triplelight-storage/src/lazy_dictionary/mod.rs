@@ -724,11 +724,11 @@ impl LazyIndex {
     /// start with that kind's byte. Together with the per-load checks this makes `find_term` exact.
     #[cfg(test)]
     pub(super) fn check_text_order(&self) -> io::Result<u64> {
-        Ok(self.check_text_order_with_ranges()?.0)
+        Ok(self.check_text_order_with_ranges(false)?.0)
     }
     /// Parallel bounded-batch version of `check_text_order` that also reports, for each term kind `1..=4`,
     /// `Some((min_id, max_id))` when every ID of that kind forms one dense contiguous interval with no gaps.
-    pub(super) fn check_text_order_with_ranges(&self) -> io::Result<(u64, [Option<(u64, u64)>; 5])> {
+    pub(super) fn check_text_order_with_ranges(&self, inline_values: bool) -> io::Result<(u64, [Option<(u64, u64)>; 5])> {
         use rayon::prelude::*;
         if !matches!(self.order, Order::Unified) {
             return Err(bad("wrong dictionary index"));
@@ -793,6 +793,13 @@ impl LazyIndex {
                     let mut contiguous = true;
                     for (i, &id) in ids.iter().enumerate() {
                         let text = block.nt_bytes(i);
+                        // A V8 reader routes canonical text to its value ID before
+                        // consulting the dictionary. Such a second ID is unreachable.
+                        if inline_values && kind == crate::model::id_tag::LITERAL
+                            && term_block_codec::canonical_value(text).is_some()
+                        {
+                            return Err(bad("canonical inline value in term dictionary"));
+                        }
                         if text_kind(text) != Some(kind) || block.kind(i) != kind {
                             return Err(bad("dictionary term disagrees with its kind"));
                         }

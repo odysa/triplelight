@@ -6,7 +6,7 @@
 //! small running state, and each distinct ID is decoded or evaluated at most once per query (numbers, terms and
 //! pure single-variable expression results are memoized).
 //! Semantics are those of `Ctx::aggregate`, operation for operation: same numeric typing and overflow-as-error for
-//! SUM/AVG, same tie rules for MIN (first) and MAX (last) under `order_cmp`, same UNBOUND/error propagation and
+//! SUM/AVG, the same deterministic MIN/MAX tie rules, same UNBOUND/error propagation and
 //! DISTINCT rules. Anything else (multi-variable or impure expressions, GROUP_CONCAT, custom aggregates) uses the
 //! general path.
 mod anti_join;
@@ -14,10 +14,12 @@ mod columns;
 mod count;
 mod factorized;
 mod flat;
+mod fold_order;
 mod general;
 mod shared;
 mod spilled;
 pub(crate) use count::WeightedFactor;
+pub(crate) use fold_order::FoldDemand;
 use super::{expr, phase, storage_failure, Ctx, Row, UNBOUND};
 use crate::id_hash::{FastMap, FastSet, IdMap};
 use crate::model::TermId;
@@ -29,6 +31,18 @@ use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::hash_map::Entry;
 use triplelight_rdf::{Literal, Term, Variable};
+
+/// Equal numeric values may have distinct RDF spellings. A WAL merge,
+/// compaction or value tag can change the order in which they arrive.
+/// Refine ties only for extrema, where the actual winning RDF term is
+/// observable. FILTER equality and ORDER BY retain their own semantics.
+fn extreme_cmp(a: &Term, b: &Term) -> Ordering {
+    expr::order_cmp(Some(a), Some(b)).then_with(|| match (a, b) {
+        (Term::Literal(x), Term::Literal(y)) => x.value().cmp(y.value())
+            .then_with(|| x.datatype().as_str().cmp(y.datatype().as_str())),
+        _ => Ordering::Equal,
+    })
+}
 
 /// All grouped operators consume a prefix in index order, including nested
 /// probes through a bridge. The backend chooses slice, cursor or seek.
@@ -203,11 +217,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     }
 
     pub(crate) fn eval_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: Vec<Row>) -> Vec<Row> {
-        if self.count_pushdown && let Some(rows) = phase::count(|| self.try_count_group(inner, keys, aggs, &input)) { return rows; }
-        let input = match self.try_flat_count_group(inner, keys, aggs, input) { Ok(rows) => return rows, Err(input) => input };
-        if let Some(rows) = phase::group(|| self.try_anti_join_group(inner, keys, aggs, &input)) { return rows; }
-        let rows = self.eval(inner, input);
-        phase::group(|| self.group_rows(keys, aggs, rows))
+        let demand = self.group_demand(inner, keys, aggs, &input);
+        self.with_fold(demand, || {
+            if self.count_pushdown && let Some(rows) = phase::count(|| self.try_count_group(inner, keys, aggs, &input)) { return rows; }
+            let input = match self.try_flat_count_group(inner, keys, aggs, input) { Ok(rows) => return rows, Err(input) => input };
+            if let Some(rows) = phase::group(|| self.try_anti_join_group(inner, keys, aggs, &input)) { return rows; }
+            let rows = self.eval(inner, input);
+            phase::group(|| self.group_rows(keys, aggs, rows))
+        })
     }
 
     fn group_rows(&self, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], rows: Vec<Row>) -> Vec<Row> {
@@ -645,6 +662,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Fast GROUP BY over already evaluated rows; `None` if some aggregate isn't supported here.
     fn try_fast_group(&self, rows: &[Row], kidx: &[usize], aggs: &[(Variable, AggregateExpression)]) -> Option<Vec<Row>> {
         let specs = self.parse_fast_specs(aggs)?;
+        // A demanded count key without index pushdown needs first-seen
+        // groups, including when a spill partition is grouped here.
+        if self.fold.get().is_some() && Self::all_non_distinct_var_count(&specs) {
+            return Some(self.fast_group_iter(rows.iter().map(Vec::as_slice), kidx, &specs));
+        }
         if let Some((key_col, value_col, out_cols)) = Self::single_key_count_spec(kidx, &specs, aggs) {
             return Some(self.count_one_key_rows(rows, key_col, value_col, &out_cols));
         }
@@ -674,6 +696,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             for s in specs { row[s.out] = n }
             return vec![row];
         }
+        if self.fold.get().is_some() && Self::all_non_distinct_var_count(specs) {
+            return self.fast_group_iter(flat.chunks_exact(w), kidx, specs);
+        }
         if let Some((key_col, value_col, out_cols)) = Self::single_key_count_spec(kidx, specs, aggs) {
             return self.count_one_key_flat(flat, w, key_col, value_col, &out_cols);
         }
@@ -699,19 +724,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     && matches!(s.arg, Arg::Var)
                     && matches!(s.kind, Kind::CountAll { distinct: false } | Kind::Count | Kind::Sum | Kind::Avg)
             })
-    }
-
-    /// Zero-alloc lookup of a numeric term ID (handles scratch tag `0xe` directly without cloning a `Term`).
-    pub(super) fn decode_num_id(&self, id: TermId) -> Option<Num> {
-        let mut v = None;
-        if id.0 >> 60 == 0xe {
-            let borrow = self.scratch.borrow();
-            v = expr::term_num(&borrow.1[(id.0 & !(0xf << 60)) as usize]);
-        } else {
-            on_data!(self, |g| g.with_term(id, &mut |t| { v = expr::term_ref_num(t); }))
-                .unwrap_or_else(|e| storage_failure(e));
-        }
-        v
     }
 
     /// Merge thread-local `(count, sum)` state vectors and materialize exact single-key `COUNT`/`SUM`/`AVG` rows.
@@ -858,9 +870,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                                 bail.store(true, Ordering::Relaxed);
                                                 return None;
                                             }
-                                            let mut v = None;
-                                            snap.with_term(id, &mut |t| { v = expr::term_ref_num(t); })
-                                                .unwrap_or_else(|e| storage_failure(e));
+                                            let v = expr::stored_number(snap, id);
                                             if !Self::safe_partial(v, n_rows as u64) {
                                                 bail.store(true, Ordering::Relaxed);
                                                 return None;
@@ -982,39 +992,23 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                             (State::Sum(acc, n), _) => {
                                 *n += 1;
                                 if let Some(a) = *acc {
-                                    let x = if let Some(&v) = nums.get(&id) {
-                                        v
-                                    } else {
-                                        let v = self.decode_num_id(id);
-                                        nums.insert(id, v);
-                                        v
-                                    };
+                                    let x = self.memo_number(id, &mut nums);
                                     *acc = x.and_then(|x| expr::num_add(a, x));
                                 }
                             }
-                            (State::Best(best), Kind::Min) => {
-                                if let Some(b) = *best {
-                                    if id != b {
-                                        let ta = terms.entry(id).or_insert_with(|| self.resolve(id)).clone();
-                                        let tb = terms.entry(b).or_insert_with(|| self.resolve(b));
-                                        if expr::order_cmp(Some(&ta), Some(tb)) == Ordering::Less {
-                                            *best = Some(id);
-                                        }
-                                    }
-                                } else {
-                                    *best = Some(id);
-                                }
-                            }
-                            (State::Best(best), Kind::Max) => {
-                                if let Some(b) = *best {
-                                    if id != b {
-                                        let ta = terms.entry(id).or_insert_with(|| self.resolve(id)).clone();
-                                        let tb = terms.entry(b).or_insert_with(|| self.resolve(b));
-                                        if expr::order_cmp(Some(&ta), Some(tb)) != Ordering::Less {
-                                            *best = Some(id);
-                                        }
-                                    }
-                                } else {
+                            (State::Best(best), Kind::Min | Kind::Max) => {
+                                if best.is_none_or(|b| {
+                                    if id == b { return false }
+                                    let order = expr::inline_order(id, b, |id| self.memo_number(id, &mut nums))
+                                        .unwrap_or_else(|| {
+                                            let term = |v| triplelight_core::value_id::decode_inline(v)
+                                                .unwrap_or_else(|| self.resolve(v));
+                                            let ta = terms.entry(id).or_insert_with(|| term(id)).clone();
+                                            let tb = terms.entry(b).or_insert_with(|| term(b));
+                                            extreme_cmp(&ta, tb)
+                                        });
+                                    order.is_lt() == matches!(s.kind, Kind::Min)
+                                }) {
                                     *best = Some(id);
                                 }
                             }
@@ -1089,12 +1083,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                                     *acc = match (*acc, expr::term_num(term)) { (Some(a), Some(x)) => expr::num_add(a, x), _ => None };
                                 }
                                 (State::BestTerm(best), Kind::Min) => {
-                                    if best.as_ref().is_none_or(|b| expr::order_cmp(Some(term), Some(b)) == Ordering::Less) {
+                                    if best.as_ref().is_none_or(|b| extreme_cmp(term, b) == Ordering::Less) {
                                         *best = Some(term.clone());
                                     }
                                 }
                                 (State::BestTerm(best), Kind::Max) => {
-                                    if best.as_ref().is_none_or(|b| expr::order_cmp(Some(term), Some(b)) != Ordering::Less) {
+                                    if best.as_ref().is_none_or(|b| extreme_cmp(term, b) != Ordering::Less) {
                                         *best = Some(term.clone());
                                     }
                                 }

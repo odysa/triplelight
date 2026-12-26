@@ -235,6 +235,24 @@ impl PrefixProfile {
 
 /// A consistent read view (snapshot) of the store.
 pub trait Snapshot: Dictionary + Send + Sync {
+    /// Whether newly interned canonical values use value IDs on this base.
+    /// An overlay must still check existing terms before assigning a new ID.
+    fn inline_values(&self) -> bool { false }
+    /// Original scan position for a literal from an insertion-ordered
+    /// dictionary, before moving canonical values to their own ID ranges.
+    /// Positions sort before the ordinary ID at that slot, in ordinal order.
+    /// None retains native ID order or the unified text dictionary's bound.
+    fn literal_fold_position(&self, _id: TermId) -> Option<(TermId, usize)> { None }
+    /// Conservative object-tag census for this graph. For every (s,p,o), bit
+    /// `1 << id_tag::of(o)` must be set. Extra bits are safe. None means unknown.
+    fn object_tag_mask(&self, _predicate: TermId) -> Option<u16> { None }
+
+    /// Fill ranks for existing IRI IDs in ascending ID order, if this snapshot
+    /// preserved their relative first use at import. An empty slice tests support.
+    /// Only ordering is portable. Returns a strict upper bound for appending
+    /// newly allocated IRIs, or None if the entire batch must be ignored.
+    fn iri_source_order(&self, _ids: &mut [(TermId, u64)]) -> Result<Option<u64>, StorageError> { Ok(None) }
+
     /// Sorted scan of `perm` where the first `prefix.len()` key components (0..=3) equal `prefix`.
     /// Yields batches of at most ~4096 rows, sorted by the full key.
     fn scan<'a>(
@@ -271,6 +289,13 @@ pub trait Snapshot: Dictionary + Send + Sync {
     fn prefix_profile(&self, _perm: Perm, _prefix: &[TermId]) -> Option<PrefixProfile> { None }
     /// Exact number of triples matching the prefix (from block index / aggregated counts, no full scan).
     fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError>;
+    /// Exact number of objects for this predicate and subject in this view,
+    /// only when index boundaries or equivalent metadata suffice. Unlike
+    /// general count, never scan or materialize the matching rows. Derived
+    /// views must return None unless they independently meet that bound.
+    fn indexed_object_count(&self, _predicate: TermId, _subject: TermId) -> Result<Option<u64>, StorageError> {
+        Ok(None)
+    }
     /// Seek support for leapfrog joins: smallest value >= `target` in key position `prefix.len()` under `prefix`.
     fn seek(
         &self,

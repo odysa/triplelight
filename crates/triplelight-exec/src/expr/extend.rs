@@ -50,11 +50,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let fast = NumExpr::compile_value(expression, &self.vars);
             let mut nums = id_hash::IdMap::default();
             let mut results = id_hash::FastMap::default();
-            let mut val = |id| {
-                *nums
-                    .entry(id)
-                    .or_insert_with(|| super::term_num(&self.resolve(id)))
-            };
+            let mut val = |id| self.memo_number(id, &mut nums);
             self.extend_rows(rows, column, |r| {
                 match fast.as_ref().map(|f| f.eval(r, &mut val)) {
                     Some(Ok(Some(n))) => Some(

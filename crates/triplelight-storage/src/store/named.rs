@@ -4,7 +4,7 @@
 //! orders, over the overlay's dictionary (base terms plus delta terms), so a term has one ID in every graph. The
 //! default graph is the overlay itself. Updates to any graph are batched the same way: a map of changed rows, merged
 //! into the sorted changes once per order.
-use super::{DictRef, Delta, Overlay, DELTA_TAG, key, merged_count, merged_scan, merged_seek, range, slot};
+use super::{DictRef, Delta, Overlay, key, merged_count, merged_scan, merged_seek, range, slot};
 use crate::model::{Change, DatasetChange, GraphScope, GraphTarget, Perm, TermId, TripleBatch};
 use crate::storage::{Dictionary, Snapshot, StorageError};
 use triplelight_rdf::{NamedNode, Term, TermRef, Triple};
@@ -67,10 +67,16 @@ pub struct NamedGraph {
 }
 
 impl NamedGraph {
-    fn dict(&self) -> DictRef<'_> { DictRef { base: &*self.base, delta: &self.delta } }
+    fn dict(&self) -> DictRef<'_> { self.delta.dictionary.over(&*self.base) }
     /// Exactly the base's rows for this graph (nothing changed since the base was written).
     fn pristine(&self) -> bool { self.stored.is_some() && self.rows.is_empty() }
-    fn spo_rows(&self) -> std::io::Result<Vec<[TermId; 3]>> { all_rows(self, Perm::Spo) }
+    fn rows_for_replay(&self) -> std::io::Result<Vec<[TermId; 3]>> {
+        let mut rows = all_rows(self, Perm::Spo)?;
+        if self.delta.dictionary.has_values() {
+            rows.sort_unstable_by_key(|&r| self.delta.dictionary.replay_key(r));
+        }
+        Ok(rows)
+    }
 }
 
 impl Dictionary for NamedGraph {
@@ -85,6 +91,13 @@ impl Dictionary for NamedGraph {
 }
 
 impl Snapshot for NamedGraph {
+    fn indexed_object_count(&self, predicate: TermId, subject: TermId) -> Result<Option<u64>, StorageError> {
+        let i = slot(Perm::Pso);
+        match &self.stored {
+            Some(base) => super::indexed_object_count(&**base, &self.rows.adds[i], &self.rows.dels[i], predicate, subject),
+            None => Ok(Some(range(&self.rows.adds[i], &[predicate, subject]).len() as u64)),
+        }
+    }
     fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
         let i = slot(perm);
         match &self.stored {
@@ -311,6 +324,7 @@ impl GraphWork {
 
 /// The working state of one dataset update. Nothing is published unless every step succeeds.
 struct Work<'a> {
+    values: bool,
     base: &'a Arc<dyn Snapshot>,
     d: Delta,
     /// The catalog before the update (to tell a re-created graph from a new one).
@@ -328,7 +342,7 @@ struct Work<'a> {
 
 impl Work<'_> {
     fn lookup(&self, term: &Term) -> Result<Option<TermId>, StorageError> {
-        Ok(self.base.lookup(term)?.or_else(|| self.d.terms.get(term).copied()))
+        self.d.dictionary.over(&**self.base).lookup(term)
     }
     fn intern(&mut self, term: Term) -> Result<TermId, StorageError> {
         if let Some(id) = self.lookup(&term)? { return Ok(id) }
@@ -345,10 +359,7 @@ impl Work<'_> {
             Term::Literal(l) if l.direction().is_some() => self.d.rdf12 = true,
             _ => {}
         }
-        let id = TermId((DELTA_TAG << 60) | self.d.rev.len() as u64);
-        self.d.terms.insert(term.clone(), id);
-        self.d.rev.push(term);
-        Ok(id)
+        Ok(self.d.dictionary.insert_new(term, self.values))
     }
     fn ids(&mut self, t: &Triple, insert: bool) -> Result<Option<[TermId; 3]>, StorageError> {
         let terms: [Term; 3] = [t.subject.clone().into(), t.predicate.clone().into(), t.object.clone()];
@@ -470,6 +481,7 @@ impl Overlay {
     /// contains it changes nothing, which recovery after compaction relies on.
     pub(super) fn apply_dataset(&self, changes: &[DatasetChange], record: bool) -> std::io::Result<(Overlay, usize, Vec<DatasetChange>)> {
         let mut w = Work {
+            values: self.inline_values() || crate::base_format::values::enabled(),
             base: &self.base,
             d: (*self.delta).clone(),
             old: &self.named.graphs,
@@ -501,6 +513,19 @@ impl Overlay {
         }).collect();
         let next = Overlay { base: self.base.clone(), delta, named: Arc::new(Catalog { graphs, stored_graphs: self.named.stored_graphs }), object_memo: Default::default() };
         let rec = if record { self.net_record(&next, touched, cleared, changes_of)? } else { Vec::new() };
+        // Only the net record survives a restart. Its order can differ
+        // from the UPDATE order even for INSERT DATA (e.g. when a new
+        // witness IRI first occurs as an object). On value-ID bases,
+        // insertion positions affect checked sums and source-ordered
+        // folds. Assign new positions in durable order before publishing.
+        // Preserve the caller's step count, including cancelled actions.
+        if !rec.is_empty() && next.inline_values() && rec != changes
+            && next.delta.dictionary.extends(&self.delta.dictionary)
+        {
+            drop(next);
+            let (replayed, _) = self.with_dataset_changes(&rec)?;
+            return Ok((replayed, changed, rec));
+        }
         Ok((next, changed, rec))
     }
 
@@ -509,12 +534,19 @@ impl Overlay {
     fn net_record(&self, next: &Overlay, touched: HashMap<[TermId; 3], bool>, cleared: bool, named_changes: HashMap<TermId, (HashMap<[TermId; 3], bool>, bool)>) -> std::io::Result<Vec<DatasetChange>> {
         let triple = |r: [TermId; 3]| triple_of(next, r);
         let graph_name = |g: TermId| graph_iri(next, g);
+        // Replay re-interns each term on first occurrence. Sorting a new
+        // inline object by its value bits would lose the commit's delta order.
+        let dictionary = &next.delta.dictionary;
         let flips_of = |touched: HashMap<[TermId; 3], bool>, now: &dyn Snapshot| -> std::io::Result<Vec<([TermId; 3], Change)>> {
             let mut flips = Vec::new();
             for (spo, was) in touched {
                 if (now.count(Perm::Spo, &spo)? > 0) != was { flips.push((spo, if was { Change::Delete } else { Change::Insert })) }
             }
-            flips.sort_unstable_by_key(|&(r, _)| r);
+            if dictionary.has_values() {
+                flips.sort_unstable_by_key(|&(r, _)| dictionary.replay_key(r));
+            } else {
+                flips.sort_unstable_by_key(|&(r, _)| r);
+            }
             Ok(flips)
         };
         let (mut creates, mut quads, mut drops) = (Vec::new(), Vec::new(), Vec::new());
@@ -523,6 +555,9 @@ impl Overlay {
             let (before, after) = (all_rows(self, Perm::Spo)?, all_rows(next, Perm::Spo)?);
             let mut flips = Vec::new();
             diff(&before, &after, &mut |r, c| flips.push((r, c)));
+            if dictionary.has_values() {
+                flips.sort_unstable_by_key(|&(r, _)| dictionary.replay_key(r));
+            }
             flips
         } else {
             flips_of(touched, next)?
@@ -537,7 +572,7 @@ impl Overlay {
                 (None, Some(new)) => {
                     let name = graph_name(g)?;
                     creates.push(DatasetChange::Create { graph: name.clone(), silent: true });
-                    for r in new.spo_rows()? { quads.push(DatasetChange::Quad(GraphTarget::Named(name.clone()), Change::Insert, triple(r)?)) }
+                    for r in new.rows_for_replay()? { quads.push(DatasetChange::Quad(GraphTarget::Named(name.clone()), Change::Insert, triple(r)?)) }
                 }
                 (Some(_), Some(new)) => {
                     let Some((touched, reset)) = named_changes.remove(&g) else { continue };
@@ -545,7 +580,7 @@ impl Overlay {
                     if reset {
                         quads.push(DatasetChange::Drop { target: GraphScope::Graph(name.clone()), silent: true });
                         quads.push(DatasetChange::Create { graph: name.clone(), silent: true });
-                        for r in new.spo_rows()? { quads.push(DatasetChange::Quad(GraphTarget::Named(name.clone()), Change::Insert, triple(r)?)) }
+                        for r in new.rows_for_replay()? { quads.push(DatasetChange::Quad(GraphTarget::Named(name.clone()), Change::Insert, triple(r)?)) }
                     } else {
                         for (r, c) in flips_of(touched, new)? { quads.push(DatasetChange::Quad(GraphTarget::Named(name.clone()), c, triple(r)?)) }
                     }
@@ -565,7 +600,7 @@ impl Overlay {
         for (&gid, view) in &self.named.graphs {
             let graph = graph_iri(self, gid)?;
             out.push(DatasetChange::Create { graph: graph.clone(), silent: false });
-            for r in view.spo_rows()? {
+            for r in view.rows_for_replay()? {
                 out.push(DatasetChange::Quad(GraphTarget::Named(graph.clone()), Change::Insert, triple_of(self, r)?));
             }
         }

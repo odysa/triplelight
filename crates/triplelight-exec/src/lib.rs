@@ -577,10 +577,8 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     general_group: bool,
     /// `Options::count_pushdown`.
     count_pushdown: bool,
-    /// `Options::range_pushdown`.
-    range_pushdown: bool,
-    /// `Options::numeric_range_pushdown`.
-    numeric_range_pushdown: bool,
+    /// Query-local proof of which accesses can use stored value order.
+    ranges: range::Planner<'a, S>,
     /// `Options::char_pairs`.
     char_pairs: bool,
     /// `Options::sorted_probe`.
@@ -592,16 +590,12 @@ pub(crate) struct Ctx<'a, S: Snapshot + ?Sized> {
     /// CSR adjacencies of single-predicate closures for this query and their policy, including `Options::csr_paths`
     /// (`path/mod.rs`).
     csr: RefCell<path::CsrCache>,
-    /// Range pushdown's per-predicate check (`range.rs`), per query, in front of the snapshot's `object_memo`: the
-    /// stored-literal objects of a predicate if its literals of that datatype are all canonical, else `None`.
-    range_checks: RefCell<HashMap<(TermId, &'static str), Option<std::sync::Arc<[TermId]>>>>,
-    /// BGPs (by the address of their pattern list in the query) whose solution order cannot change the answers:
-    /// the only ones range pushdown may reorder (`range::reorderable_bgps`).
-    range_reorderable: HashSet<usize>,
     projected_bgp: Option<bgp::ProjectedBgp>,
     /// A bound on the next ORDER BY, consumed before evaluating its input. An intervening
     /// DISTINCT can require projection and stable duplicate elimination before the cutoff.
     order_limit: std::cell::Cell<Option<sequence::Limit>>,
+    /// Encounter order requested by a consuming SUM or AVG on an inline snapshot.
+    fold: std::cell::Cell<Option<agg::FoldDemand>>,
     /// The query's BASE IRI, used by IRI()/URI() to resolve relative strings.
     pub(crate) base: Option<String>,
     /// NOW(): one xsd:dateTime per query execution.
@@ -646,12 +640,6 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             | Query::Construct { pattern, dataset, base_iri, .. }
             | Query::Describe { pattern, dataset, base_iri, .. } => (pattern, dataset, base_iri),
         };
-        let mut range_reorderable = HashSet::new();
-        // With FROM / FROM NAMED the default graph is not `snap`, so no BGP is marked.
-        if opts.range_pushdown && spec.is_none() {
-            let nodes = |p: &triplelight_rdf::NamedNode| range::iri_objects(snap, p);
-            range::reorderable_bgps(pattern, true, &nodes, &mut range_reorderable);
-        }
         Self {
             snap,
             data: std::cell::Cell::new(views.default_graph()),
@@ -667,20 +655,18 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             wcoj: opts.wcoj,
             general_group: opts.general_group,
             count_pushdown: opts.count_pushdown,
-            range_pushdown: opts.range_pushdown,
-            numeric_range_pushdown: opts.numeric_range_pushdown,
+            ranges: range::Planner::new(snap, pattern, opts, spec.is_none()),
             char_pairs: opts.char_pairs,
             sorted_probe: opts.sorted_probe,
             force_wide_tables: opts.force_wide_tables,
             auto_wide_tables: opts.auto_wide_tables,
             csr: RefCell::new(path::CsrCache::new(opts.csr_paths, csr_limits)),
-            range_checks: RefCell::new(HashMap::new()),
-            range_reorderable,
             projected_bgp: match query {
                 Query::Select { .. } if spec.is_none() => bgp::ProjectedBgp::from_select(pattern),
                 _ => None,
             },
             order_limit: std::cell::Cell::new(None),
+            fold: std::cell::Cell::new(None),
             base: base.clone(),
             now,
             exists_memo: RefCell::new(id_hash::FastMap::default()),
@@ -827,7 +813,17 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// Evaluates `p` for each input row (sideways information passing: bound values flow into scans).
     pub(crate) fn eval(&self, p: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
         let operator = self.begin_op(p, input.len());
-        self.finish_op(operator, self.eval_op(p, input))
+        let rows = match self.fold.get() {
+            Some(demand) => self.eval_fold_op(p, input, demand),
+            None => self.eval_op(p, input),
+        };
+        self.finish_op(operator, rows)
+    }
+    /// While the next arm may allocate encounter-order keys, earlier
+    /// materialized rows must still fit. Ownership returns to the caller.
+    fn eval_retaining(&self, held: &[Row], p: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
+        let _prior = self.fold.get().and_then(|_| self.reserve((held.len() as u64).saturating_mul(self.row_bytes())));
+        self.eval(p, input)
     }
     fn begin_op(&self, p: &GraphPattern, rows: usize) -> plan_trace::OperatorGuard {
         self.check();
@@ -859,7 +855,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 // Push bindings only through operators that preserve the
                 // bottom-up join, including the domains of optional matches.
                 if self.can_bind(right, &l) { self.eval(right, l) } else {
-                    let r = self.eval(right, vec![self.empty_row()]);
+                    let r = self.eval_retaining(&l, right, vec![self.empty_row()]);
                     phase::join(|| self.join_within_budget(l, r))
                 }
             }
@@ -867,7 +863,8 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::Filter { expr, inner } => self.eval_filter(expr, inner, input),
             GraphPattern::Union { left, right } => {
                 let mut l = self.eval(left, input.clone());
-                l.extend(self.eval(right, input));
+                let r = self.eval_retaining(&l, right, input);
+                l.extend(r);
                 l
             }
             GraphPattern::Extend { inner, variable, expression } => self.eval_extend(inner, variable, expression, input),
@@ -876,7 +873,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::OrderBy { inner, expression } => self.eval_order_by(inner, expression, input),
             GraphPattern::Project { inner, variables } => {
                 // Inner variables are scoped to the subquery: evaluate from an empty row, then join back.
-                let mut projected = self.eval(inner, vec![self.empty_row()]);
+                let mut projected = self.eval_retaining(&input, inner, vec![self.empty_row()]);
                 // Rows share the query's fixed slot layout. Compute the hidden
                 // slots once and skip the row pass entirely for an identity projection.
                 let mut visible = vec![false; self.vars.len()];
@@ -966,11 +963,12 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 let rows = self.eval_bgp_filtered(patterns, input, &early);
                 bgp_operator.finish(rows.len());
                 if late.is_empty() { return rows }
-                return phase::filter(|| rows.into_iter().filter(|r| late.iter().all(|c| self.ebv(c, r))).collect());
+                return self.with_fold(None, || phase::filter(|| rows.into_iter().filter(|r| late.iter().all(|c| self.ebv(c, r))).collect()));
             }
         }
         let rows = self.eval(inner, input);
-        self.filter_solutions(expr, rows)
+        // Only the filter input feeds the fold. EXISTS probes do not.
+        self.with_fold(None, || self.filter_solutions(expr, rows))
     }
 
     /// The conjuncts of `expr` over `inner`'s BGP split into those applied inside the BGP (`eval_bgp_filtered`), with
@@ -986,7 +984,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 
     fn eval_minus(&self, left: &GraphPattern, right: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
         let l = self.eval(left, input);
-        let r = self.eval(right, vec![self.empty_row()]);
+        let r = self.with_fold(None, || self.eval(right, vec![self.empty_row()]));
         l.into_iter().filter(|a| !r.iter().any(|b| {
             let mut shared = false;
             for (x, y) in a.iter().zip(b) {
@@ -1035,7 +1033,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     let rows: Vec<Row> = input.iter().filter(|r| r[i] == UNBOUND || r[i] == gid).cloned().collect();
                     if rows.is_empty() { continue }
                     let Some(g) = view(gid) else { continue };
-                    for mut r in self.with_graph(g, || self.eval(inner, rows)) {
+                    for mut r in self.with_graph(g, || self.eval_retaining(&out, inner, rows)) {
                         if r[i] == UNBOUND { r[i] = gid } else if r[i] != gid { continue }
                         out.push(r);
                     }
@@ -1067,7 +1065,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// BGP evaluation that applies each filter in `filters` as soon as all its variables are bound.
     /// Timed as the `bgp` phase (S6): every BGP evaluation, with or without pushed-down FILTER conjuncts, goes through here.
     fn eval_bgp_filtered(&self, patterns: &[TriplePattern], rows: Vec<Row>, filters: &[(&Expression, Vec<usize>)]) -> Vec<Row> {
-        phase::bgp(|| self.eval_bgp_filtered_untimed(patterns, rows, filters))
+        self.ordered_scan_rows(patterns, rows, |rows| {
+            phase::bgp(|| self.eval_bgp_filtered_untimed(patterns, rows, filters))
+        })
     }
 
     /// `eval_bgp_filtered` as one flat buffer of rows, for a BGP with at least one variable and no triple terms.
@@ -1200,8 +1200,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         st.cache_pattern_counts(&tps, dynsnap).unwrap_or_else(|e| storage_failure(std::io::Error::other(e)));
         // A ranged pattern scans only its range's rows (`bgp::Bgp::extend_range`): plan with that count.
         for (p, tp) in pats.iter().zip(&tps) {
-            if let [Slot::Var(_), Slot::Const(Some(pid)), Slot::Var(o)] = *p && let Some(r) = ranges.get(&(pid, o)) {
-                st.set_exact_count(*tp, r.rows);
+            if let [Slot::Var(_), Slot::Const(Some(pid)), Slot::Var(o)] = *p
+                && let Some(rows) = ranges.get(&(pid, o)).and_then(range::ObjRange::exact_rows) {
+                st.set_exact_count(*tp, rows);
             }
         }
         let prefix_ns = elapsed(phase);
@@ -1250,6 +1251,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         self.value_scoped(e, r, &expr::BlankScope::default())
     }
     fn value_scoped(&self, e: &Expression, r: &Row, blanks: &expr::BlankScope) -> Option<Term> {
+        if let Some(result) = self.inline_comparison(e, r) {
+            return Some(triplelight_rdf::Literal::from(result).into());
+        }
         expr::eval(
             e,
             &|variable| self.var_value(variable, r),

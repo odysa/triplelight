@@ -228,7 +228,7 @@ impl DiskIndex<3> {
     pub(super) fn supports_projected_tail(&self) -> bool {
         self.legacy_sha256.is_none()
             && match self.codec {
-                Some(block_codec::Format::Adaptive) => true,
+                Some(block_codec::Format::Adaptive | block_codec::Format::Stratified) => true,
                 Some(block_codec::Format::Rotated(_)) => self.osp.is_some(),
                 _ => false,
             }
@@ -567,7 +567,7 @@ impl DiskIndex<3> {
         };
         static GAP_MASK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         let gap_mask = projection != Projection::Off
-            && self.codec == Some(block_codec::Format::Adaptive)
+            && matches!(self.codec, Some(block_codec::Format::Adaptive | block_codec::Format::Stratified))
             && *GAP_MASK.get_or_init(|| std::env::var("TL_PACKED_GAPS").as_deref() == Ok("words"));
         let mut series = match (&self.osp, self.codec, projection) {
             (Some(file), Some(codec), Projection::Shared | Projection::All) => {

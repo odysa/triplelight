@@ -380,3 +380,57 @@ fn every_tag_and_malformed_payload_is_safe() {
         }
     }
 }
+
+#[test]
+fn mixed_exact_cuts_handle_negative_fractions_saturation_and_strictness() {
+    let bias = 1i128 << 59;
+    let cases = [
+        -bias,
+        -bias + 1,
+        -10_000_001,
+        -1_000_000,
+        -999_999,
+        -1,
+        0,
+        1,
+        999_999,
+        1_000_000,
+        1_000_001,
+        bias - 2,
+        bias - 1,
+    ];
+    let tags = [(id_tag::INLINE_INT, 1_000_000i128), (id_tag::INLINE_DEC, 1)];
+    for (from, unit) in tags {
+        for (to, step) in tags {
+            for k in cases {
+                let endpoint = TermId((from << 60) | (k + bias) as u64);
+                for after in [false, true] {
+                    let cut = fixed_cut(endpoint, to, after).unwrap();
+                    let offset = i128::from(cut.0) - i128::from(to << 60) - bias;
+                    assert!((-bias..=bias).contains(&offset));
+                    let satisfies = |x: i128| {
+                        if after {
+                            x * step > k * unit
+                        } else {
+                            x * step >= k * unit
+                        }
+                    };
+                    assert!(offset == bias || satisfies(offset));
+                    assert!(offset == -bias || !satisfies(offset - 1));
+                    for x in cases {
+                        let candidate = TermId((to << 60) | (x + bias) as u64);
+                        assert_eq!(candidate >= cut, satisfies(x));
+                    }
+                }
+            }
+        }
+    }
+    assert!(fixed_cut(check(xsd::DOUBLE, "1.0E0"), id_tag::INLINE_INT, false).is_none());
+    assert!(fixed_cut(check(xsd::INTEGER, "1"), id_tag::INLINE_DBL, true).is_none());
+    assert_eq!(calendar_year(check(xsd::DATE, "-0400-02-29")), Some(-400));
+    assert_eq!(
+        calendar_year(check(xsd::DATE_TIME, "0999-01-01T00:00:00")),
+        Some(999)
+    );
+    assert_eq!(calendar_year(check(xsd::INTEGER, "0")), None);
+}

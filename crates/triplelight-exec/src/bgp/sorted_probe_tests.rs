@@ -529,11 +529,11 @@ fn parallel_extend_paths_match_serial_output() {
     let mut ranges = Ranges::new();
     ranges.insert(
         (TermId(1002), 2),
-        ObjRange { objects: vec![TermId(502), TermId(505), TermId(509)], rows: 3 },
+        ObjRange::objects(vec![TermId(502), TermId(505), TermId(509)], 3),
     );
     let bgp_r = Bgp { snap: &snap, w: w3, ranges: Some(&ranges), sorted_probe: false, interrupt: None, budget: None };
     let range_pat = [Slot::Var(1), Slot::Const(Some(TermId(1002))), Slot::Var(2)];
-    let got = bgp_r.extend_range(&range_pat, &range_rows).expect("parallel range");
+    let got = bgp_r.extend_range(&range_pat, &range_rows).expect("parallel range").0;
     // Filter `extend_seq` to the pushed object set for exact comparison.
     let allowed: HashSet<TermId> = [TermId(502), TermId(505), TermId(509)].into_iter().collect();
     let expected: Vec<TermId> = bgp_r.extend_seq(&range_pat, &range_rows)

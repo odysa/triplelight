@@ -60,7 +60,7 @@ pub(super) fn encode(text: &str, timed: bool) -> Option<u64> {
     Some(ordinal * DAY + ((hour * 60 + minute) * 60 + second) * 1_000_000 + micros)
 }
 
-fn parts(ordinal: u64) -> Option<(i32, u64, u64)> {
+pub(super) fn parts(ordinal: u64) -> Option<(i32, u64, u64)> {
     if ordinal >= 19_999 * 12 * 31 {
         return None;
     }

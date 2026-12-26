@@ -7,6 +7,18 @@ use super::base_format::MAX_TERM;
 const MAX_BLOCK: usize = MAX_TERM + 8192;
 const XSD_STRING: &[u8] = b"http://www.w3.org/2001/XMLSchema#string";
 
+/// Unique N-Triples spellings emitted by the builder. A supported value
+/// contains no characters requiring escaping. All other terms take the
+/// regular checked dictionary path, including alternate RDF spellings.
+pub(super) fn canonical_value(text: &[u8]) -> Option<TermId> {
+    let body = std::str::from_utf8(text.strip_prefix(b"\"")?.strip_suffix(b">")?).ok()?;
+    let (lexical, datatype) = body.split_once("\"^^<")?;
+    triplelight_core::value_id::try_encode_canonical(LiteralRef::new_typed_literal(
+        lexical,
+        NamedNodeRef::new_unchecked(datatype),
+    ))
+}
+
 #[derive(Clone, Copy)]
 enum EntryKind {
     /// `<iri>` directly in `nt_arena[nt_start + 1 .. nt_end - 1]`.
