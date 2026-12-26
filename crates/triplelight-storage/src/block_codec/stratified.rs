@@ -18,6 +18,10 @@ const TAGS: usize = 16;
 const ROWS: usize = 256;
 const STRIDE: u8 = 128;
 
+// The decoded lane and its tag cursor both die before the packed
+// sink can repack a frame. Check their combined working set.
+const _: () = assert!(size_of::<[[TermId; 1]; ROWS]>() + size_of::<[usize; TAGS]>() <= 4 << 10);
+
 #[derive(Clone, Copy, Default)]
 struct Group {
     first: u64,
@@ -155,19 +159,19 @@ pub(super) fn decode<const N: usize>(
     let count = mask.count_ones() as usize;
     let bits = bit_width((count - 1) as u64);
     unpack(body, rows, lane, 0, bits, false, Packing::Fast)?;
-    let mut lengths = [0; TAGS];
+    let mut next = [0; TAGS];
     for row in rows.iter() {
         let slot = row[lane].0 as usize;
         if slot >= count {
             return Err(invalid("invalid tag ordinal"));
         }
-        lengths[slot] += 1;
+        next[slot] += 1;
     }
     let mut scratch = [[TermId(0)]; ROWS];
-    let mut next = [0; TAGS];
     let mut at = 0;
-    for slot in 0..count {
-        let len = lengths[slot];
+    // Replace lengths with stream offsets as each group is decoded.
+    for cursor in &mut next[..count] {
+        let len = *cursor;
         let min = word(body)?;
         let flag = take(body, 1)?[0];
         let width = flag & !STRIDE;
@@ -203,7 +207,7 @@ pub(super) fn decode<const N: usize>(
         if !present {
             return Err(invalid("tag minimum absent from stream"));
         }
-        next[slot] = at;
+        *cursor = at;
         at += len;
     }
     for row in rows {

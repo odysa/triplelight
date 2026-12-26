@@ -12,9 +12,11 @@ use std::{
 };
 
 const KEY: [TermId; 2] = [TermId(1), TermId(2)];
-const VERSIONS: [IndexVersion; 2] = [
+const VERSIONS: [IndexVersion; 4] = [
     IndexVersion::V5(Packing::Standard),
     IndexVersion::V6(Policy::All),
+    IndexVersion::V17,
+    IndexVersion::V18,
 ];
 
 type Row = [TermId; 3];
@@ -56,9 +58,21 @@ fn lane(source: &DiskIndex<3>) -> Series<'_> {
 
 #[test]
 fn one_donor_covers_two_adjacent_intervals_in_every_alignment() {
-    let data = osp_rows();
     for version in VERSIONS {
-        let (source, _) = index(&data, version);
+        let mut data = osp_rows();
+        if version == IndexVersion::V18 {
+            for row in &mut data {
+                row[1].0 <<= 32;
+            }
+        }
+        let (source, file) = index(&data, version);
+        if version == IndexVersion::V18 {
+            for frame in source.blocks.iter() {
+                let mut flag = [0];
+                file.read_exact_at(&mut flag, frame.offset + 25).unwrap();
+                assert_eq!(flag[0], 195);
+            }
+        }
         let mut subject = lane(&source);
         assert!(!subject.matches(&source.file, source.codec.unwrap(), [KEY[0]; 2]));
         assert!(!subject.matches(

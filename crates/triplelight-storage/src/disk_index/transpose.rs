@@ -420,7 +420,11 @@ mod tests {
         // a row preceding the run in OSP and following it in POS.
         let mut osp: Vec<_> = (1..=1039u64)
             .map(|i| {
-                let s = if version == IndexVersion::V17 { (6_u64 << 60) + i * 1_000_000 } else { i };
+                let s = match version {
+                    IndexVersion::V17 => (6_u64 << 60) + i * 1_000_000,
+                    IndexVersion::V18 => i << 32,
+                    _ => i,
+                };
                 [1, s, if i == 1 { 2 } else { 1 }].map(TermId)
             })
             .collect();
@@ -437,6 +441,9 @@ mod tests {
         let bytes = fs::read(dir.join("osp")).unwrap();
         assert_eq!(&bytes[..8], source);
         assert!(bytes[HEADER as usize + 25] > 64);
+        if version == IndexVersion::V18 {
+            assert_eq!(bytes[HEADER as usize + 25], 195);
+        }
         transpose_pos(&dir, true, 1 << 20).unwrap().unwrap();
         let bytes = fs::read(dir.join("pos")).unwrap();
         assert_eq!(&bytes[..8], projection);

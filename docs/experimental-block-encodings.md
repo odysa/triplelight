@@ -66,3 +66,7 @@ One practical interaction is that a local frame with constant differences can co
 ## Related techniques
 
 Differencing at a lag has precedents. [Lemire, Boytsov and Kurz](https://arxiv.org/pdf/1401.6399#page=10) evaluate fixed strides including four for vectorized integer lists. [Sprintz](https://arxiv.org/abs/1808.02515) studies prediction and packing for multivariate integer time series. This experiment tests a bounded choice of lag with a local difference dictionary and absolute escapes, priced directly against the existing RDF lane formats. It makes no priority claim for differencing, dictionaries, exception coding or their general combination.
+
+## Packed reader memory
+
+The original packed reader charges 12 KiB of frame payload buffers, plus 22 KiB when POS also reads OSP. Decoded triples and the projected lane account for 6 KiB and 2 KiB. The remaining 4 KiB cover decoding and repacking. With 64-bit indices the tag decoder holds 256 eight-byte values and one array of 16 eight-byte cursors, or 2,176 bytes. It reuses lengths as offsets. This scratch is gone before the consumer repacks any lane. The direct gap path may overlap a 2 KiB repack with its own small tables and never holds that tag scratch. The same lifetimes apply while projecting a donor. This accounting bounds the named buffers, excluding general call frames, allocator overhead, caches and output.
