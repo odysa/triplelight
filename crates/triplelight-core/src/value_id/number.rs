@@ -1,4 +1,52 @@
-use super::InlineNum;
+use super::{InlineNum, MASK};
+use crate::model::{TermId, id_tag};
+use crate::rdf::{Literal, Term};
+use triplelight_rdf::{LiteralRef, vocab::xsd};
+
+pub mod promotion;
+
+/// Numeric tag ownership stays here so encoding, lexical reconstruction
+/// and comparison use the same domains and payload interpretation.
+pub(super) fn encode(lit: LiteralRef<'_>) -> Option<(u64, u64)> {
+    let text = lit.value();
+    Some(match lit.datatype() {
+        xsd::INTEGER => (id_tag::INLINE_INT, integer(text)?),
+        xsd::DECIMAL => (id_tag::INLINE_DEC, decimal(text)?),
+        xsd::DOUBLE => (id_tag::INLINE_DBL, double(text)?),
+        _ => return None,
+    })
+}
+
+pub(super) fn decode(id: TermId) -> Option<Term> {
+    let payload = id.0 & MASK;
+    let (text, datatype) = match id_tag::of(id) {
+        id_tag::INLINE_INT => return Some(Literal::from(signed(payload)).into()),
+        id_tag::INLINE_DEC => (decimal_text(payload), xsd::DECIMAL),
+        id_tag::INLINE_DBL => (scientific(float(payload)?), xsd::DOUBLE),
+        _ => return None,
+    };
+    Some(Literal::new_typed_literal(text, datatype).into())
+}
+
+pub(super) fn valid(id: TermId) -> bool {
+    match id_tag::of(id) {
+        id_tag::INLINE_INT | id_tag::INLINE_DEC => true,
+        id_tag::INLINE_DBL => float(id.0 & MASK).is_some(),
+        _ => false,
+    }
+}
+
+/// Recover a numeric operand without looking up a lexical string. Reject
+/// nonnumeric tags and unused double codes, including negative zero.
+pub fn inline_num(id: TermId) -> Option<InlineNum> {
+    let payload = id.0 & MASK;
+    Some(match id_tag::of(id) {
+        id_tag::INLINE_INT => InlineNum::Integer(signed(payload)),
+        id_tag::INLINE_DEC => parts(payload),
+        id_tag::INLINE_DBL => InlineNum::Double(float(payload)?),
+        _ => return None,
+    })
+}
 
 const BIAS: i64 = 1 << 59;
 
@@ -8,7 +56,7 @@ fn biased(value: i64) -> Option<u64> {
         .then(|| (value + BIAS) as u64)
 }
 
-pub(super) fn signed(payload: u64) -> i64 {
+fn signed(payload: u64) -> i64 {
     payload as i64 - BIAS
 }
 
@@ -30,7 +78,7 @@ fn sign(text: &str, abs: i64) -> Option<u64> {
     }
 }
 
-pub(super) fn integer(text: &str) -> Option<u64> {
+fn integer(text: &str) -> Option<u64> {
     sign(text, magnitude(text.strip_prefix('-').unwrap_or(text))?)
 }
 
@@ -38,7 +86,7 @@ pub(super) fn integer(text: &str) -> Option<u64> {
 // spelling, including ".0" for a whole number. Never truncate a seventh digit.
 const UNIT: i64 = 1_000_000;
 
-pub(super) fn decimal(text: &str) -> Option<u64> {
+fn decimal(text: &str) -> Option<u64> {
     let (whole, fraction) = text.strip_prefix('-').unwrap_or(text).split_once('.')?;
     if fraction.len() > 6
         || fraction.len() > 1 && fraction.ends_with('0')
@@ -51,7 +99,7 @@ pub(super) fn decimal(text: &str) -> Option<u64> {
     sign(text, units.checked_add(rem)?)
 }
 
-pub(super) fn parts(payload: u64) -> InlineNum {
+fn parts(payload: u64) -> InlineNum {
     let mut coefficient = signed(payload);
     let mut scale = 6;
     while scale > 0 && coefficient % 10 == 0 {
@@ -61,7 +109,7 @@ pub(super) fn parts(payload: u64) -> InlineNum {
     InlineNum::Decimal { coefficient, scale }
 }
 
-pub(super) fn decimal_text(payload: u64) -> String {
+fn decimal_text(payload: u64) -> String {
     let value = signed(payload);
     let prefix = if value < 0 { "-" } else { "" };
     let n = value.abs();
@@ -78,11 +126,16 @@ pub(super) fn decimal_text(payload: u64) -> String {
 const FIRST: u64 = (1023 - 63) << 52;
 const COUNT: u64 = 127 << 52;
 
-pub(super) fn double(text: &str) -> Option<u64> {
+fn double(text: &str) -> Option<u64> {
     if text.len() > 25 || !text.contains('E') {
         return None;
     }
     let value: f64 = text.parse().ok()?;
+    let payload = binary64(value)?;
+    (scientific(value) == text).then_some(payload)
+}
+
+fn binary64(value: f64) -> Option<u64> {
     let key = if value == 0.0 {
         if value.is_sign_negative() {
             return None;
@@ -100,13 +153,10 @@ pub(super) fn double(text: &str) -> Option<u64> {
             distance
         }
     };
-    if scientific(value) != text {
-        return None;
-    }
     biased(key)
 }
 
-pub(super) fn float(payload: u64) -> Option<f64> {
+fn float(payload: u64) -> Option<f64> {
     let key = signed(payload);
     match key.unsigned_abs() {
         0 => Some(0.0),
