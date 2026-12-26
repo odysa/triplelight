@@ -1,5 +1,6 @@
 //! Internal codec for one block of sorted triple IDs.
 mod adaptive;
+mod stratified;
 mod gap_mask;
 pub(super) use gap_mask::GapMask;
 pub(super) use adaptive::Policy;
@@ -437,6 +438,7 @@ pub(super) enum Format {
     Plain,
     Rotated(Packing),
     Adaptive,
+    Stratified,
 }
 
 impl Format {
@@ -483,7 +485,10 @@ impl Format {
         leading: bool,
     ) -> io::Result<()> {
         let width = flag & !ROTATED;
-        if width > 64 && self == Self::Adaptive {
+        if self == Self::Stratified && flag == stratified::FLAG {
+            return stratified::decode(body, out, dest, base);
+        }
+        if width > 64 && matches!(self, Self::Adaptive | Self::Stratified) {
             return adaptive::decode_lane(body, out, dest, base, flag, leading);
         }
         let rotated = flag & ROTATED != 0;
@@ -493,7 +498,7 @@ impl Format {
         let packing = match self {
             Self::Plain => Packing::Standard,
             Self::Rotated(packing) => packing,
-            Self::Adaptive => Packing::Fast,
+            Self::Adaptive | Self::Stratified => Packing::Fast,
         };
         unpack(body, out, dest, base, width, leading, packing)?;
         if rotated {
