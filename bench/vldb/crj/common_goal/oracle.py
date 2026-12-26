@@ -33,6 +33,8 @@ class Result:
     paired: Work
     funded: Work
     balanced: Work
+    product: Work
+    capped_product: Work
 
 
 @dataclass(frozen=True)
@@ -111,8 +113,8 @@ class _Cursor:
         return v
 
 
-def _race(batch, meeting, stride):
-    """None funds first cells only. A positive stride adds a global pace floor."""
+def _race(batch, meeting, buy):
+    """Call buy with the prospective selected counts and prior opposite count."""
     other = _Cursor(batch.opposite, batch.goal)
     winners, closed, lengths = set(), set(), {}
     f = r = unique = edges = skips = publications = 0
@@ -136,7 +138,7 @@ def _race(batch, meeting, stride):
                 lengths[u] = walk.offset + 1
                 unique += 1
             f += 1
-            fund = r < unique or (stride is not None and r * stride < f)
+            fund = buy(f, unique, r)
             # Both deliveries, when funded, precede the verdict. Physical
             # forward comes first even when the selected role is reverse.
             if batch.reverse and fund:
@@ -163,15 +165,29 @@ def _race(batch, meeting, stride):
 
 def analyze(batch, meeting):
     prices, accepted = sweep(batch, meeting)
-    work = []
-    stride = 1 + isqrt(max(0, len(batch.roots) - 1))
-    for schedule in (1, None, stride):
-        winners, counts = _race(batch, meeting, schedule)
+    # Count once, after identity and missing-predicate decisions. A root
+    # settled later by a certificate still contributes to this batch size.
+    m = len(batch.roots)
+    stride = 1 + isqrt(max(0, m - 1))
+
+    def run(buy):
+        winners, counts = _race(batch, meeting, buy)
         if winners != accepted:
             raise ArithmeticError("race disagrees with full opposite traversal")
-        work.append(counts)
+        return counts
+
+    def product(f, u, r):
+        return r * (r + 1) < f * u
+
+    def capped(f, u, r):
+        return product(f, u, r) and (r + 1)**2 <= m * u**2
+
     mask = tuple(batch.free.get(x, x in accepted) for x in batch.bag)
-    return Result(mask, prices, *work)
+    return Result(mask, prices,
+                  paired=run(lambda f, u, r: True),
+                  funded=run(lambda f, u, r: r < u),
+                  balanced=run(lambda f, u, r: r < u or r * stride < f),
+                  product=run(product), capped_product=run(capped))
 
 
 def evaluate(edges, pairs, *, reverse=False, inverse=False, plus=True,

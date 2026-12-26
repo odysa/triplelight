@@ -5,13 +5,18 @@ from itertools import combinations, permutations, product
 from math import isqrt
 
 from .oracle import analyze, prepare
-from .reference import optimum
+from .reference import optimum, product_counts
 from .sweep import Prefix
 
 
 def _check(ok, what):
     if not ok:
         raise ArithmeticError(what)
+
+
+def within_factor(work, optimum, m):
+    """Exact comparison with (1 + sqrt(m))*optimum, including zero optima."""
+    return work >= optimum and (work - optimum)**2 <= m * optimum**2
 
 
 def _ordered(batch, meeting, truth):
@@ -27,6 +32,13 @@ def _ordered(batch, meeting, truth):
     _check(result.funded.events <= (n + 1) * p.distinct.events, "funded charges")
     _check(result.balanced.events <= factor * p.fixed.events and
            result.balanced.distinct <= factor * p.distinct.events, "balanced price")
+    for capped, w in ((False, result.product), (True, result.capped_product)):
+        _check((w.selected, w.unique_selected, w.opposite) ==
+               product_counts(batch, meeting, capped=capped), "product rank replay")
+    w = result.capped_product
+    if meeting:
+        _check(within_factor(w.events, p.fixed.events, n), "capped product charged bound")
+    _check(within_factor(w.distinct, p.distinct.events, n), "capped product distinct bound")
     return result
 
 
@@ -43,6 +55,14 @@ def _orders(edges, goal, subset, plus, reachable, counts):
         counts["meeting_reductions"] += meeting.paired.events < direct.paired.events
         for mode, result in enumerate((direct, meeting)):
             counts["serial_checks"] += 1
+            counts["product_replays"] += 2
+            counts["capped_distinct_checks"] += 1
+            counts["capped_meeting_charged_checks"] += mode
+            if not mode:
+                counts["capped_direct_charged_violations"] += not within_factor(
+                    result.capped_product.events, result.prices.fixed.events, len(batch.roots))
+            counts["uncapped_distinct_violations"] += not within_factor(
+                result.product.distinct, result.prices.distinct.events, len(batch.roots))
             counts["funded_charged_losses"] += result.funded.events > result.paired.events
             fixed[mode].append(result.prices)
             if order == subset:

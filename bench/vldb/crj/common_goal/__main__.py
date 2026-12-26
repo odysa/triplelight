@@ -22,7 +22,7 @@ def main():
         except (TypeError, ValueError) as exc:
             parser.error(str(exc))
         report = asdict(result)
-        for mode in ("paired", "funded", "balanced"):
+        for mode in ("paired", "funded", "balanced", "product", "capped_product"):
             work = getattr(result, mode)
             report[mode].update(events=work.events, distinct=work.distinct)
     else:

@@ -1,6 +1,7 @@
 """Exponential cross-check for tiny graphs. Buy one event at a time."""
 
 from functools import cache
+from math import isqrt
 
 from .sweep import Prefix
 
@@ -77,3 +78,45 @@ def optimum(batch, meeting, *, interleave=False):
     fixed, distinct, solo = solve(0, (0,) * len(forward))
     solve.cache_clear()
     return Prefix(*fixed, solo), Prefix(*distinct, len(cells))
+
+
+def product_counts(batch, meeting, *, capped):
+    """Reconstruct (f, U, R) from ordinary tapes and integer target ranks.
+
+    A target can advance by several positions on a first cell after many
+    repeats. A physical step still buys at most one opposite delivery.
+    """
+    reverse = _ordinary(batch.opposite, batch.goal)
+    arrived, covered, paid = set(), set(), set()
+    f = r = 0
+    for root in batch.roots:
+        if root in arrived:
+            continue
+        tape = _ordinary(batch.forward, root, batch.goal)
+        reached = set()
+        for node, y in tape:
+            if node in covered:
+                continue
+            f += 1
+            paid.add((node, y))
+            if y is not None:
+                reached.add(y)
+            u = len(paid)
+            # Least k with k(k+1) >= f*u. Use output cells instead of
+            # per-posting high-water marks to count distinct deliveries.
+            target = (1 + isqrt(4 * f * u - 1)) // 2
+            if capped:
+                target = min(target, isqrt(len(batch.roots) * u * u))
+            if r < target:
+                _, x = reverse[r]
+                r += 1
+                if x is not None:
+                    arrived.add(x)
+            if r == len(reverse):
+                return f, u, r
+            if y == batch.goal or root in arrived or (meeting and reached & arrived):
+                break
+        else:
+            if root != batch.goal:
+                covered.update(u for u, _ in tape)
+    return f, len(paid), r

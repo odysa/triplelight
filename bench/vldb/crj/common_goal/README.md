@@ -2,7 +2,7 @@
 
 For a batch of roots reaching one goal, how much of a single opposite
 breadth-first traversal should we buy? This offline oracle gives three exact
-answers and simulates three online schedules. It extends the
+answers and simulates five online schedules. It extends the
 [single-publisher comparison](../publisher/README.md) to a growing union
 of fully exhausted negatives. No executor, store or third-party packages
 are required. All costs below count logical posting deliveries.
@@ -201,6 +201,50 @@ In [the repeated-winner test](test_oracle.py), four roots point to a hub
 whose goal edge follows eleven distractors. Twenty opposite decoys precede
 the hub. Distinct funding stops one step short of discovering it and pays
 76 deliveries. Pairing pays 46. The best charged meeting price is 25.
+
+## Product controls
+
+Use m for the number of distinct roots after the same free checks as
+`balanced`. Fix m for the whole batch. A later opposite hit or free
+certificate skip does not reduce it. If m is zero no walk runs.
+For every actual selected delivery use the prospective f and U including
+that delivery, and R from before the step.
+
+* `product` buys one opposite delivery if `R(R+1) < fU`.
+* `capped_product` additionally requires `(R+1)² ≤ mU²`.
+
+At most one opposite delivery is bought. A jump in the target does not
+permit a burst. Every selected event can prove a direct hit or meeting,
+even without funding. The independent replay uses explicit output cells
+and ordinary unpruned tapes. It advances R by at most one towards the
+least integer k satisfying k(k+1)≥fU, computed as
+`(1 + isqrt(4*f*U - 1)) // 2`. The capped target is additionally
+limited by `isqrt(m*U*U)`.
+
+With **meetings enabled**, the exhaustive check tests the exact factor
+1+√m for capped Product against the fixed charged price and the distinct
+price separately. For work w and optimum p it checks `w ≥ p` and
+`(w−p)² ≤ mp²` using integers, including when p is zero. Finite tests
+alone cannot establish a general charged guarantee. The distinct bound
+also holds for direct hits alone. The rules maintain U≤R≤√m U for the
+capped policy. When U would exceed R, U=R+1 and f≥U force funding.
+After any r opposite deliveries at most |S(r)| new cells can be needed,
+so U≤r+|S(r)| and the distinct bound follows.
+
+Two examples in [test_product.py](test_product.py) separate the premises.
+
+* Request roots 1 and 2 toward 100. Give 1 the neighbors 1, 2, 60,
+  give 2 the neighbor 1, and let 60 and 10 through 19 point to 100.
+  The roots repeat the same seven cells. With meetings the uncapped
+  rule ends at (f,U,R)=(14,7,10). Its distinct cost 17 exceeds
+  (1+√2)·7. The cap keeps R at 9 and costs 16 distinct cells.
+* Retain the first two postings but use 60→70→100 and only one decoy
+  10→100. With direct hits alone R reaches 1 at step 7 and 2 at step
+  10. The second root can repeat seven cells before paying a new end.
+  Capped Product pays (15,8,10), or 25 charged events against a fixed
+  optimum of 10. This exceeds (1+√2)·10. A meeting would already have
+  settled the first root. The report counts direct-only charged
+  violations separately from meeting-enabled checks.
 
 ## Independent checks
 
