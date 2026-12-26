@@ -464,7 +464,7 @@ impl DiskSnapshot {
             // strictly increasing term text that agrees with the kind. That makes (ID <-> term) one bijection and
             // `find_term` exact, so a single pass over all blocks is the whole dictionary check.
             unified.clear_cache()?;
-            let (count, ranges) = unified.check_text_order_with_ranges()?;
+            let (count, ranges) = unified.check_text_order_with_ranges(self.values.is_some())?;
             kind_ranges = ranges;
             if count == 0 && !self.index(Perm::Spo).is_empty() {
                 return Err(bad("dictionary is empty but the indexes are not"));
@@ -479,6 +479,11 @@ impl DiskSnapshot {
                     let Term::Triple(t) = term else { return Err(bad("kind 4 entry is not a triple term")) };
                     if row >= table.len() { return Err(bad("triple-term table is missing a row")) }
                     let [tt, s, p, o] = table.get(row)?;
+                    if let Some(values) = &self.values
+                        && crate::model::id_tag::of(o) >= crate::model::id_tag::INLINE_BOOL
+                    {
+                        values.check_reference(o)?;
+                    }
                     let parts: [Term; 3] = [t.subject.clone().into(), t.predicate.clone().into(), t.object.clone()];
                     if tt != id || [s, p, o].iter().zip(&parts).any(|(&pid, part)| self.resolve(pid).ok().as_ref() != Some(part)) {
                         return Err(bad("triple-term table disagrees with the dictionary"));
@@ -549,7 +554,7 @@ impl DiskSnapshot {
                                 return Err(bad("unknown term ID"));
                             }
                         } else {
-                            self.with_term(id, &mut |_| ())?;
+                            self.check_reference(id, k == 2)?;
                         }
                         last[k] = Some(id);
                     }
@@ -566,6 +571,16 @@ impl DiskSnapshot {
         }
         self.verify_named()
     }
+    fn check_reference(&self, id: TermId, object: bool) -> io::Result<()> {
+        if let Some(values) = &self.values
+            && crate::model::id_tag::of(id) >= crate::model::id_tag::INLINE_BOOL
+        {
+            if !object { return Err(bad("inline literal outside object column")); }
+            return values.check_reference(id);
+        }
+        self.with_term(id, &mut |_| ())
+    }
+
     /// Phases 2-4 for the named graphs (`RDFSNAP5`): every quad block, every quad order's rows in G+SPO, every ID
     /// of G+SPO in the dictionary, every catalog ID an IRI with the triple count G+SPO holds for it.
     fn verify_named(&self) -> io::Result<()> {
@@ -594,7 +609,7 @@ impl DiskSnapshot {
         for i in 0..base.len() {
             for (k, id) in base.get(i)?.into_iter().enumerate() {
                 if last[k] != Some(id) {
-                    self.with_term(id, &mut |_| ())?;
+                    self.check_reference(id, k == 3)?;
                     last[k] = Some(id);
                 }
             }

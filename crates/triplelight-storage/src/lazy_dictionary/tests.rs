@@ -622,7 +622,7 @@
         let path = dir.join(UNIFIED_FILE);
         write_index(&path, Order::Unified, rows.into_iter()).unwrap();
         let index = LazyIndex::open(&path, Order::Unified).unwrap();
-        let (count, ranges) = index.check_text_order_with_ranges().unwrap();
+        let (count, ranges) = index.check_text_order_with_ranges(false).unwrap();
         assert_eq!(count, 302);
         assert_eq!(ranges[id_tag::IRI as usize], Some((iri(1).0, iri(300).0)));
         assert_eq!(ranges[id_tag::LITERAL as usize], None);

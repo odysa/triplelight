@@ -1,7 +1,7 @@
 //! Cross-layer invariants for opt-in value IDs. All switches here are thread local.
+use crate::base_format::values::with;
 use crate::model::{Change, DatasetChange, GraphTarget, Perm, id_tag};
 use crate::store::Store;
-use crate::base_format::values::with;
 use crate::{Dictionary, DiskSnapshot, MemorySnapshot, Snapshot};
 use std::fs;
 use std::path::PathBuf;
@@ -248,6 +248,26 @@ fn named_graph_only_value_is_still_an_interned_term() {
         .unwrap();
     assert_eq!(graph.count(Perm::Osp, &[id]).unwrap(), 1);
     assert!(snap.lookup(&int("43").into()).unwrap().is_none());
+    drop((snap, store));
+
+    // A missing supplemental row is a semantic error even when the
+    // replacement directory is well-formed and every checksum agrees.
+    let current = fs::read_to_string(dir.join("CURRENT")).unwrap();
+    let base = dir.join(current.split_whitespace().last().unwrap());
+    DiskSnapshot::open(&base).unwrap().verify().unwrap();
+    let file = base.join("values");
+    crate::disk_index::write_index::<3>(fs::File::create(&file).unwrap(), std::iter::empty())
+        .unwrap();
+    let identity = crate::disk_index::DiskIndex::<3>::open(&file)
+        .unwrap()
+        .identity();
+    let path = base.join("MANIFEST");
+    let mut manifest = fs::read(&path).unwrap();
+    let last = manifest.len() - identity.len();
+    manifest[last..].copy_from_slice(&identity);
+    fs::write(path, manifest).unwrap();
+    let err = DiskSnapshot::open(&base).unwrap().verify().unwrap_err();
+    assert!(err.to_string().contains("unknown inline value"), "{err}");
 }
 
 #[cfg(feature = "rdf-12")]

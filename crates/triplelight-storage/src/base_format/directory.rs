@@ -119,6 +119,20 @@ impl ValueDirectory {
         }
     }
 
+    /// In a plain graph the permutation proof establishes OSP membership.
+    /// A dataset or quoted term also has an independently routed lookup.
+    pub(crate) fn check_reference(&self, id: TermId) -> io::Result<()> {
+        if !value_id::valid(id)
+            || (self.supplemental && self.index.seek_value(&MEMBERS, id)? != Some(id))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "unknown inline value",
+            ));
+        }
+        Ok(())
+    }
+
     fn read_mask(&self, p: TermId) -> io::Result<u16> {
         let value = self
             .index
@@ -152,8 +166,25 @@ impl ValueDirectory {
             count += 1;
             start = p.0.checked_add(1).map(TermId);
         }
-        if self.index.cursor().count(&[PREDICATES])? != count
-            || (!self.supplemental && self.index.len() != count)
+        let members = if self.supplemental {
+            self.index
+                .visit_uncached(0..self.index.block_count(), |rows| {
+                    if rows
+                        .iter()
+                        .any(|row| row[..2] == MEMBERS && !value_id::valid(row[2]))
+                    {
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "invalid inline member",
+                        ));
+                    }
+                    Ok(())
+                })?;
+            self.index.cursor().count(&MEMBERS)?
+        } else {
+            0
+        };
+        if self.index.cursor().count(&[PREDICATES])? != count || self.index.len() != count + members
         {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
