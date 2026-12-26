@@ -1,0 +1,4 @@
+<urn:branch:s> <urn:branch:p> "3"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<urn:branch:s> <urn:branch:q> "03"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<urn:branch:s> <urn:branch:m> "3"^^<http://www.w3.org/2001/XMLSchema#integer> .
+<urn:branch:s> <urn:branch:m> "03"^^<http://www.w3.org/2001/XMLSchema#integer> .

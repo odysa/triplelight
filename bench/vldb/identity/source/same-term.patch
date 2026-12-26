@@ -1,0 +1,11 @@
+--- a/ArqAnswers.java
++++ b/ArqAnswers.java
+@@ -11,7 +11,7 @@
+         var destination = Files.createDirectory(Path.of(args[1]));
+         var tdb = Files.isDirectory(input) ? TDB2Factory.connectDataset(input.toString()) : null;
+         if (tdb != null) tdb.begin(ReadWrite.READ);
+-        var model = (tdb == null) ? ModelFactory.createDefaultModel() : tdb.getDefaultModel();
++        var model = (tdb == null) ? ModelFactory.createModelSameTerm() : tdb.getDefaultModel();
+         try {
+             if (tdb == null) {
+                 try (var stream = Files.newInputStream(input)) {

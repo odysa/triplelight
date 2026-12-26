@@ -1,0 +1,15 @@
+{
+  "inputs/cases.json": "f0caaebdd4e29b952e68c71d77cb083c1892189a94b71d8c30fe605a5210043d",
+  "inputs/deciders.json": "2bc79200191fe8a424f6adba8884f1442eced891b8631ea7fcdbf71ae32a7c6d",
+  "inputs/escaped.nt": "2f3997b87c285ed90dcf301c9112d6382e6e1d4a08976e61078bb28f6e906369",
+  "inputs/index.tsv": "ad977dd61ca0a04cf0012a3bc32fb60c6d35bc1050c545a18541cc8fab5976c8",
+  "inputs/raw.nt": "003e58cfab8c13c47dc6f5986495fd0ababe6715302d4ec7bb7552de0b068e06",
+  "protocol.json": "fa3cd897d0a530d8abb3dc9cfcd16cfbccf7fd46edf2e4f33ffa40f4944c1a2b",
+  "record/grades.tsv": "89b7988da061a1c6c6a0c13f87f5991aceeccd081812ceaa28044d2eb6e33090",
+  "record/origin.json": "5a49f1869f14941845a1f1d9db1f57a1a30090ac2dec0e1a72660cb8e3cc6d90",
+  "record/term.jsonl": "6cb96d992303177db375220ec898aa7e74872630f5dce4a8b8bfb04db2862927",
+  "record/value.jsonl": "fc5d12ee82539842045d0b156aa53f4868b5b9f26ecde875a04b7a2458b517fc",
+  "source/ArqAnswers.java": "9383eb9b010e580520d244ec762df55cb3253d9f55dc02c7aa8c91e90b9f7713",
+  "source/jena-pom.xml": "2e99e8b705c454f8b38cbe2b468397fb10ab3fac6d9e6d089386a982f6c2a2d6",
+  "source/same-term.patch": "fe92cb6893ef6e9d211ee14aab17766f66bd388e75031573333f24a61361ffb0"
+}
