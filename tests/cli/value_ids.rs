@@ -87,8 +87,8 @@ fn mixed_fold_keeps_bound_rows_and_aliases_separate() {
     for (p, bound) in [("i", "\"+1\"^^xsd:integer"), ("d", "\"5.0E0\"^^xsd:double")] {
         let star = format!("?k <urn:{p}> ?v . ?k <urn:w> ?w");
         let mut check = |text: String| {
-            let expected = answers(&plain.snapshot(), &text, false);
-            let actual = answers(&inline.snapshot(), &text, true);
+            let expected = answers(&*plain.snapshot(), &text, false);
+            let actual = answers(&*inline.snapshot(), &text, true);
             if expected != actual {
                 failures.push((text, expected, actual));
             }
