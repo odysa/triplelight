@@ -108,6 +108,10 @@ PHYSICAL_AXES = {
 
 
 def physical_options(parser):
+    # The full, subset and thermal collectors register every switch
+    # explicitly. The shared layout and SP2 experiments already set a
+    # closed process environment with their own registered controls.
+    parser.set_defaults(isolate_policies=True)
     for axis, modes in PHYSICAL_AXES.items():
         parser.add_argument("--" + axis, choices=modes, help=f"explicit {axis} physical policy")
 
@@ -125,10 +129,11 @@ def physical_controls(args):
 
 
 def worker_env(args):
-    """No experiment options or trace destinations leak from the parent."""
-    # An allowlist of older switches misses new reader and pricing knobs.
-    # Replay only the experimental controls registered for this launch.
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("TRIPLELIGHT_", "TL_"))}
+    """Use explicit overrides and respect the caller's control protocol."""
+    reserved = ("TRIPLELIGHT_", "TL_CRJ", "TL_REPR_", "TL_MEMORY_", "TL_FACTOR_")
+    if getattr(args, "isolate_policies", False):
+        reserved = ("TRIPLELIGHT_", "TL_")
+    env = {k: v for k, v in os.environ.items() if k != "TL_PHYSICAL" and not k.startswith(reserved)}
     physical = physical_controls(args)
     if physical:
         env["TL_PHYSICAL"] = ",".join(f"{key}={value}" for key, value in physical.items())
