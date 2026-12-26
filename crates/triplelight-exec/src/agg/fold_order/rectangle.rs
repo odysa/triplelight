@@ -31,7 +31,7 @@ impl Subject {
             Self::Fixed => None,
         };
         let mut previous = first[object];
-        let mut count = 0;
+        let mut count = 0usize;
         let mut width = 0;
         for chunk in rows.chunks_exact_mut(stride) {
             poll();
