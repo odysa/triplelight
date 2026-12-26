@@ -206,6 +206,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             &mut binding,
             &mut out,
         );
+        self.restore_count_keys(&group_vars, &mut out);
         if let Some(tr) = tr { tr.finish("count-single", out.len()) }
         Some(out)
     }

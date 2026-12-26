@@ -219,9 +219,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     pub(crate) fn eval_group(&self, inner: &GraphPattern, keys: &[Variable], aggs: &[(Variable, AggregateExpression)], input: Vec<Row>) -> Vec<Row> {
         let demand = self.group_demand(inner, keys, aggs, &input);
         self.with_fold(demand, || {
-            // An enclosing fold can observe the order of these grouping
-            // keys. Index counts alone bypass the ordered scan boundary.
-            if demand.is_none() && self.count_pushdown && let Some(rows) = phase::count(|| self.try_count_group(inner, keys, aggs, &input)) { return rows; }
+            if self.count_pushdown && let Some(rows) = phase::count(|| self.try_count_group(inner, keys, aggs, &input)) { return rows; }
             let input = match self.try_flat_count_group(inner, keys, aggs, input) { Ok(rows) => return rows, Err(input) => input };
             if let Some(rows) = phase::group(|| self.try_anti_join_group(inner, keys, aggs, &input)) { return rows; }
             let rows = self.eval(inner, input);
@@ -664,6 +662,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Fast GROUP BY over already evaluated rows; `None` if some aggregate isn't supported here.
     fn try_fast_group(&self, rows: &[Row], kidx: &[usize], aggs: &[(Variable, AggregateExpression)]) -> Option<Vec<Row>> {
         let specs = self.parse_fast_specs(aggs)?;
+        // A demanded count key without index pushdown needs first-seen
+        // groups, including when a spill partition is grouped here.
+        if self.fold.get().is_some() && Self::all_non_distinct_var_count(&specs) {
+            return Some(self.fast_group_iter(rows.iter().map(Vec::as_slice), kidx, &specs));
+        }
         if let Some((key_col, value_col, out_cols)) = Self::single_key_count_spec(kidx, &specs, aggs) {
             return Some(self.count_one_key_rows(rows, key_col, value_col, &out_cols));
         }
@@ -692,6 +695,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let n = self.intern(&Literal::from((flat.len() / w) as i64).into());
             for s in specs { row[s.out] = n }
             return vec![row];
+        }
+        if self.fold.get().is_some() && Self::all_non_distinct_var_count(specs) {
+            return self.fast_group_iter(flat.chunks_exact(w), kidx, specs);
         }
         if let Some((key_col, value_col, out_cols)) = Self::single_key_count_spec(kidx, specs, aggs) {
             return self.count_one_key_flat(flat, w, key_col, value_col, &out_cols);

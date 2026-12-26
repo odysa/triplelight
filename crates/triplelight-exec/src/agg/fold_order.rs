@@ -96,12 +96,26 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             }
         }
         if only_counts {
-            // Like DISTINCT, grouping by the demanded key preserves first
-            // encounters. Pure counts cannot depend on within-key order.
-            return self.fold.get().filter(|d| {
-                d.slot
-                    .is_some_and(|slot| keys.iter().any(|v| self.var(v) == slot))
-            });
+            // A lone fixed predicate can stream counts by its object key.
+            // Factorized joins and multi-key hash groups have no such
+            // guarantee and keep their ordinary physical order.
+            let inherited = self.fold.get()?;
+            let ([key], GraphPattern::Bgp { patterns }) = (keys, inner) else {
+                return None;
+            };
+            let [triple] = patterns.as_slice() else {
+                return None;
+            };
+            let subject_ok = matches!(triple.subject, TermPattern::NamedNode(_))
+                || matches!(&triple.subject, TermPattern::Variable(v) if v != key);
+            if !subject_ok
+                || !matches!(&triple.object, TermPattern::Variable(v) if v == key)
+                || !matches!(triple.predicate, NamedNodePattern::NamedNode(_))
+            {
+                return None;
+            }
+            let slot = *self.vars.get(key.as_str())?;
+            return (inherited.slot == Some(slot)).then_some(inherited);
         }
         if ambiguous {
             slot = None;
@@ -328,7 +342,115 @@ impl FoldOrder {
     }
 }
 
-impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+type Rank<T> = (TermId, usize, String, T);
+
+impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+    fn fold_poll(&self) -> impl FnMut() + '_ {
+        let mut ticks = 0usize;
+        move || {
+            if ticks.is_multiple_of(4096) {
+                self.check();
+            }
+            ticks = ticks.wrapping_add(1);
+        }
+    }
+
+    /// Rank inline literals at their dictionary insertion points. Carry
+    /// either the leaf ID or its original row index through the sort.
+    /// The charge covers the entire live input and the rendered keys.
+    fn sorted_fold_keys<T: Ord>(
+        &self,
+        rows: usize,
+        ids: impl ExactSizeIterator<Item = (TermId, T)>,
+        mixed: bool,
+        first_literal: &mut Option<TermId>,
+        poll: &mut impl FnMut(),
+    ) -> Option<(Vec<Rank<T>>, Option<crate::Reservation<'a>>)> {
+        let bound = |text: &str| {
+            self.snap
+                .literal_text_bound(text, false)
+                .unwrap_or_else(|e| storage_failure(e))
+        };
+        let mut bytes = (rows as u64)
+            .saturating_mul(self.row_bytes())
+            .saturating_add((ids.len() as u64).saturating_mul(size_of::<Rank<T>>() as u64));
+        let mut held = self.reserve(bytes);
+        let mut keys = Vec::with_capacity(ids.len());
+        for (id, payload) in ids {
+            poll();
+            if let Some((position, order)) = self.snap.literal_fold_position(id) {
+                keys.push((position, order, String::new(), payload));
+            } else if let Some(term) = value_id::decode_inline(id) {
+                let text = term.to_string();
+                let rank = if mixed {
+                    bound(&text)?
+                } else if let Some(rank) = *first_literal {
+                    rank
+                } else {
+                    // Without exceptions a single probe covers all runs.
+                    let rank = bound("")?;
+                    *first_literal = Some(rank);
+                    rank
+                };
+                bytes = bytes.saturating_add(text.capacity() as u64);
+                Ctx::<S>::resize(&mut held, bytes);
+                keys.push((rank, 0, text, payload));
+            } else {
+                keys.push((id, usize::MAX, String::new(), payload));
+            }
+        }
+        keys.sort_unstable_by(|a, b| {
+            poll();
+            a.cmp(b)
+        });
+        Some((keys, held))
+    }
+
+    /// A pushed single-key COUNT walks one ordered index prefix. Each
+    /// object owns a complete group row, including its own counts. Follow
+    /// the permutation cycles in place so those counts stay attached.
+    pub(super) fn restore_count_keys(&self, group_vars: &[usize], rows: &mut [Row]) {
+        let (Some(demand), [key]) = (self.fold.get(), group_vars) else {
+            return;
+        };
+        if demand.slot != Some(*key) || rows.len() < 2 {
+            return;
+        }
+        let mut poll = self.fold_poll();
+        let mut inline = false;
+        let mut mixed = false;
+        for (i, r) in rows.iter().enumerate() {
+            poll();
+            let id = r[*key];
+            if i > 0 && rows[i - 1][*key] >= id {
+                return;
+            }
+            inline |= value_id::valid(id);
+            mixed |= id_tag::of(id) == id_tag::LITERAL;
+        }
+        if !inline {
+            return;
+        }
+        let ids = rows.iter().enumerate().map(|(i, r)| (r[*key], i));
+        let Some((mut ranks, _held)) =
+            self.sorted_fold_keys(rows.len(), ids, mixed, &mut None, &mut poll)
+        else {
+            return;
+        };
+        for start in 0..rows.len() {
+            let mut next = start;
+            loop {
+                poll();
+                let from = std::mem::replace(&mut ranks[next].3, next);
+                if from == start {
+                    break;
+                }
+                rows.swap(next, from);
+                next = from;
+            }
+        }
+    }
+
     /// Only the leaf object may differ within the run, so updating
     /// its slot permutes whole rows and preserves every witness.
     pub(super) fn restore_fold_order<T>(
@@ -339,13 +461,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         row: impl Fn(&mut [T]) -> &mut [TermId],
     ) {
         let Some(order) = plan else { return };
-        let mut ticks = 0usize;
-        let mut poll = || {
-            if ticks.is_multiple_of(4096) {
-                self.check();
-            }
-            ticks = ticks.wrapping_add(1);
-        };
+        let mut poll = self.fold_poll();
         if order.order_independent(rows.chunks_exact_mut(stride).map(|chunk| {
             poll();
             row(chunk)[order.object]
@@ -354,11 +470,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         let n = rows.len() / stride;
         let at = |i: usize| i * stride..(i + 1) * stride;
-        let bound = |text: &str| {
-            self.snap
-                .literal_text_bound(text, false)
-                .unwrap_or_else(|e| storage_failure(e))
-        };
         let mut first_literal = None;
         let mut start = 0;
         let mut inspected = 0;
@@ -409,44 +520,15 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 poll();
                 id_tag::of(row(&mut r[..stride])[order.object]) == id_tag::LITERAL
             });
-            // Rank inline literals at their insertion points among the remaining
-            // dictionary entries. Their spellings break ties ahead of the entry
-            // at that position. Other tags retain their relative ID order.
-            type Key = (TermId, usize, String, TermId);
-            let mut bytes = (n as u64)
-                .saturating_mul(self.row_bytes())
-                .saturating_add((count as u64).saturating_mul(size_of::<Key>() as u64));
-            let mut held = self.reserve(bytes);
-            let mut keys = Vec::with_capacity(count);
-            for chunk in run.chunks_exact_mut(block) {
-                poll();
+            let ids = run.chunks_exact_mut(block).map(|chunk| {
                 let id = row(&mut chunk[..stride])[order.object];
-                if let Some((position, order)) = self.snap.literal_fold_position(id) {
-                    keys.push((position, order, String::new(), id));
-                } else if let Some(term) = value_id::decode_inline(id) {
-                    let text = term.to_string();
-                    let rank = if mixed {
-                        let Some(rank) = bound(&text) else { return };
-                        rank
-                    } else {
-                        // Only disk values need text bounds. With no
-                        // exceptions a single probe covers all runs.
-                        let Some(first) = *first_literal.get_or_insert_with(|| bound("")) else {
-                            return;
-                        };
-                        first
-                    };
-                    bytes = bytes.saturating_add(text.capacity() as u64);
-                    Ctx::<S>::resize(&mut held, bytes);
-                    keys.push((rank, 0, text, id));
-                } else {
-                    keys.push((id, usize::MAX, String::new(), id));
-                }
-            }
-            keys.sort_unstable_by(|a, b| {
-                poll();
-                a.cmp(b)
+                (id, id)
             });
+            let Some((keys, _held)) =
+                self.sorted_fold_keys(n, ids, mixed, &mut first_literal, &mut poll)
+            else {
+                return;
+            };
             for (witnesses, (_, _, _, id)) in run.chunks_exact_mut(block).zip(keys) {
                 for chunk in witnesses.chunks_exact_mut(stride) {
                     poll();
