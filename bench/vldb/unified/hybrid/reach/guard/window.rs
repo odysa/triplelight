@@ -183,10 +183,7 @@ mod tests {
 
     fn factor(keys: &[Option<u64>]) -> (Factor, Lookup) {
         let mut f = Factor::default();
-        let mut budget = Budget {
-            used: 0,
-            limit: usize::MAX,
-        };
+        let mut budget = Budget::bare(usize::MAX);
         let mut stats = Stats::default();
         for (i, &key) in keys.iter().enumerate() {
             assert_eq!(

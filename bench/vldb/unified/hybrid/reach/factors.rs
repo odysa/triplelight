@@ -111,6 +111,7 @@ impl<const J: bool> Navigator<'_, J> {
     ) -> Result<u128, Failure> {
         *stats = Stats::default();
         let mut budget = Budget {
+            memo: super::memo::Memo::new(self),
             used: 0,
             limit: max_records,
         };
@@ -162,6 +163,7 @@ impl<const J: bool> Navigator<'_, J> {
                     support: Support::All,
                     reuse: Reuse::Separate,
                     guard: None,
+                    learning: None,
                 };
                 let prior = std::mem::take(stats);
                 let result = raw.count(bags, p, star, schedule, max_records, stats);

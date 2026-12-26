@@ -27,7 +27,72 @@ pub(super) struct Row<P> {
     heads: Heads,
     position: P,
     tails: Tails,
-    marked: HashSet<u64>,
+    marked: Marks,
+}
+
+// Avoid widening every suspended cursor. Only a row with both kinds
+// of marks needs a separate set header. Its allocation is charged below.
+enum Marks {
+    All(HashSet<u64>),
+    Counted(Counted),
+}
+
+enum Counted {
+    Singles(usize),
+    Mixed(Box<Mixed>),
+}
+
+struct Mixed {
+    singles: usize,
+    repeated: HashSet<u64>,
+}
+
+impl Marks {
+    fn len(&self) -> usize {
+        match self {
+            Self::All(set) => set.len(),
+            Self::Counted(Counted::Singles(n)) => *n,
+            Self::Counted(Counted::Mixed(m)) => m.singles + m.repeated.len(),
+        }
+    }
+
+    fn contains(&self, key: u64) -> bool {
+        match self {
+            Self::All(set) => set.contains(&key),
+            Self::Counted(Counted::Singles(_)) => false,
+            Self::Counted(Counted::Mixed(m)) => m.repeated.contains(&key),
+        }
+    }
+
+    fn mixed(singles: usize, repeated: HashSet<u64>, stats: &mut Stats) -> Self {
+        stats.learned.headers += 1;
+        stats.learned.header_bytes += std::mem::size_of::<Mixed>() as u64;
+        Self::Counted(Counted::Mixed(Box::new(Mixed { singles, repeated })))
+    }
+
+    fn insert(&mut self, key: u64, stats: &mut Stats) {
+        match self {
+            Self::All(set) => {
+                set.insert(key);
+            }
+            Self::Counted(Counted::Singles(n)) => {
+                *self = Self::mixed(*n, HashSet::from([key]), stats)
+            }
+            Self::Counted(Counted::Mixed(m)) => {
+                m.repeated.insert(key);
+            }
+        }
+    }
+
+    fn single(&mut self, stats: &mut Stats) {
+        stats.learned.unique += 1;
+        match self {
+            Self::All(set) if set.is_empty() => *self = Self::Counted(Counted::Singles(1)),
+            Self::All(set) => *self = Self::mixed(1, std::mem::take(set), stats),
+            Self::Counted(Counted::Singles(n)) => *n += 1,
+            Self::Counted(Counted::Mixed(m)) => m.singles += 1,
+        }
+    }
 }
 
 impl<P: Pause> Row<P> {
@@ -57,7 +122,7 @@ impl<P: Pause> Row<P> {
             heads: Heads::open(nav, order, prefix, stats),
             position: P::default(),
             tails: Tails::new(),
-            marked: HashSet::new(),
+            marked: Marks::All(HashSet::new()),
         }
     }
 
@@ -79,7 +144,13 @@ impl<P: Pause> Row<P> {
         let (pending, next) = self.position.resume();
         if let Some(pending) = pending {
             let (span, head) = match pending {
-                Pending::Head(head) => (d.span(head, 0, None, &mut stats.work), head),
+                Pending::Head(head) => {
+                    let slots = match &mut budget.memo {
+                        Some(memo) => memo.span(nav, order[2], head, stats),
+                        None => d.span(head, 0, None, &mut stats.work),
+                    };
+                    (slots, head)
+                }
                 Pending::Alias(i, end, head) => (i..end, head),
             };
             let end = span.end;
@@ -121,7 +192,10 @@ impl<P: Pause> Row<P> {
                 budget.used -= self.marked.len();
                 return Ok(None);
             };
-            let continuation = nav.key(order[0], id, &mut stats.work);
+            let (continuation, unique) = match &mut budget.memo {
+                Some(memo) => memo.resolve(nav, order[0], id, head, stats),
+                None => (nav.key(order[0], id, &mut stats.work), false),
+            };
             if matches!(nav.mode, Projection::Marks | Projection::Stream) {
                 // A terminal that introduces no incoming class needs no
                 // expansion. A new incoming leader always survives.
@@ -130,14 +204,19 @@ impl<P: Pause> Row<P> {
                     continue;
                 }
                 if let Some(key) = continuation {
-                    if self.marked.contains(&key) {
+                    if unique {
+                        // An active singleton cannot recur in this sorted row.
+                        // Preserve its logical charge through release or end.
+                        budget.add(1, stats)?;
+                        self.marked.single(stats);
+                    } else if self.marked.contains(key) {
                         if head != id {
                             stats.suppressed += 1;
                             continue;
                         }
                     } else {
                         budget.add(1, stats)?;
-                        self.marked.insert(key);
+                        self.marked.insert(key, stats);
                     }
                 }
             }

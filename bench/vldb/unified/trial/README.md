@@ -151,6 +151,50 @@ control and keep a default run. No recipe changes production defaults.
 
 [Run the compressed reachability join and replay all 1,318 launches](roles.md).
 
+### Learning repeated endpoint roles within a count
+
+In a `G-role` or `G-joint` reach request using `"projection":"Stream"`, the optional
+field `"learn":["reciprocal",131072]` enables a query-local table with a 128 KiB
+cell budget. Omitting the field keeps ordinary Stream. This is a diagnostic
+over bound endpoint bags. It adds no state to the on-disk relation.
+
+* `roles` remembers the expandable representative or absence of a role.
+  One byte can encode an inactive role or a live owner at distance 0 through
+  125 from the literal. Larger distances leave that role unknown.
+* `reciprocal` also uses a real posting head as evidence for the reached
+  role and remembers empty alias ranges on resume.
+* `singletons` additionally counts certain marks implicitly. The ordinary
+  set stays in place until a singleton qualifies. A row with both kinds
+  of marks stores its set header and count together in a separate allocation.
+
+Let U be the sum of the two compressed endpoint alphabet sizes. On head
+delivery U+1 we attempt to allocate two lanes per ID between the smallest and
+largest endpoint heads. The first U deliveries perform no table
+initialization. A width overflow, refusal or unrepresentable interval disables the
+table for this call. Even after activation, a missed cell uses the original
+lookup. An alias outside the covered range always misses. The table is
+released on all exits including a logical budget refusal.
+
+A lane stores a role across all labels. An actual head
+on a posting proves it represents itself in its **reached** role. Only a
+lookup or a posting in the opposite direction can establish its
+**continuation** role. An alias may have different outgoing edges from
+its incoming leader. An empty continuation alias range plus a live
+self-representative means that no other ID has that continuation.
+The sorted row cannot revisit the ID itself. Omitting that key from
+the set therefore changes no future membership test. Each omitted key
+still consumes one logical record until the same end or release event.
+Induction over row resumes preserves delivered events, heap transitions,
+guard thresholds and logical budget failures. The optimization changes
+lookup work and preserves the competitive bound on events.
+
+`learning.bytes` counts retained cell capacity. `learning.header_bytes`
+is cumulative payload allocated for mixed rows, outside the table cap.
+Neither includes allocator metadata. The record limit and process RSS
+remain separate. Table probes contribute to logical read bytes, while
+`learning.writes` reports lane updates separately from initialization.
+The count clock includes allocation and deallocation.
+
 ### Compressed one-step path diagnostic on E
 
 Use `relation-trial E layer IMAGE BATCH.json` after building an E image.
