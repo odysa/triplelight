@@ -125,9 +125,6 @@ impl Encoding {
     // Recompute the tag as well: a smaller shift can describe the same
     // sequence at a noncanonical price.
     fn valid(&self, payload: &[u8], n: usize) -> bool {
-        let Some(tag) = self.tag else {
-            return true;
-        };
         if self.width == 0 {
             // Equal gaps: all factors of two must be in the shift.
             return self.step & 1 != 0;
@@ -143,12 +140,14 @@ impl Encoding {
             if delta < previous || delta > self.slack {
                 return false;
             }
-            gaps.add((self.step + (delta - previous)) << self.shift);
+            if self.tag.is_some() {
+                gaps.add((self.step + (delta - previous)) << self.shift);
+            }
             previous = delta;
         }
         let edges = n as u64 - 1;
         let span = (self.step * edges + self.slack) << self.shift;
-        gaps.tag(span, edges) == tag
+        self.tag.is_none_or(|tag| gaps.tag(span, edges) == tag)
     }
 }
 
@@ -324,8 +323,7 @@ impl<const MODE: u8> Posting<MODE> {
             offset = offset
                 .checked_add(encoding.bytes(len))
                 .ok_or_else(invalid)?;
-            if offset > payload || (MODE == STRIDE && !encoding.valid(&data[f.offset..offset], len))
-            {
+            if offset > payload || !encoding.valid(&data[f.offset..offset], len) {
                 return Err(invalid());
             }
             blocks.push(f);

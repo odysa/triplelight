@@ -356,3 +356,20 @@ fn no_heavy_runs_preserves_the_original_image_and_meter() {
     );
     assert_eq!(a, b);
 }
+
+#[test]
+fn reject_nonmonotone_or_out_of_fence_untagged_residuals() {
+    let data = ENTRY + 24;
+    let mut packed = encoded::<PACKED>(&[0, 1, 2, 4]);
+    packed[data..].copy_from_slice(&[1, 0]);
+    assert!(Posting::<PACKED>::read(&mut packed.as_slice()).is_err());
+
+    let max = u64::MAX;
+    let mut wide = encoded::<WIDE>(&[max - 4, max - 3, max]);
+    wide[data..].copy_from_slice(&max.to_le_bytes());
+    assert!(Posting::<WIDE>::read(&mut wide.as_slice()).is_err());
+
+    let mut end = encoded::<PACKED>(&[max - 4, max - 3, max]);
+    end[data] = 255;
+    assert!(Posting::<PACKED>::read(&mut end.as_slice()).is_err());
+}
