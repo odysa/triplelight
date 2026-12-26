@@ -331,11 +331,12 @@ jobs:
           bash -n "$w/delegated.sh"
           bash -n "$w/paired_full.sh"
           bash "$w/w1_replay.sh"
+          bash -n "$w/expanded_full.sh"
           python3 -B "$w/residency.py" --help > /dev/null
           python3 -B -W error -m ci.check_wdbench
           python3 -B -W error -m unittest \
             "$w"/test_blank_*.py "$w"/test_gap_*.py "$w/test_hdt_pairs.py" "$w/test_hdt_witness.py" \
-            "$w/test_crj_tape.py" \
+            "$w/test_crj_tape.py" "$w/test_expanded.py" \
             "$w/test_paired_anchor.py" "$w/test_paired_limits.py" "$w/test_paired_metrics.py" \
             "$w/test_paired_ids_tail.py" "$w/memory_ladder_test.py" \
             "$w/test_paired_physical.py" "$w/test_paired_subset.py" "$w/test_paired_thermal.py"
