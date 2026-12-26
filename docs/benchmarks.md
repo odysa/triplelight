@@ -1,6 +1,9 @@
 # Benchmarks
 
-A newer [same-host development comparison](benchmarks-development.md) reports warm full-response results on GCP. It is a separate experiment from the historical sessions below and is not a final paper result.
+See [experiments and replay guides](experimental-evidence.md) for strict answer checks,
+WDBench coverage, reachability joins and storage experiments. The
+[same-host development comparison](benchmarks-development.md) reports warm, full-response
+results on GCP. The historical sessions below use separate protocols.
 
 The [HDT construction protocol](benchmarks-hdt-layout.md) defines controlled imports, resource accounting and an independent snapshot audit for the derived WDBench graph.
 
@@ -162,9 +165,8 @@ aggregate suite's restricted SPARQL-to-SQL translator for LUBM and WatDiv, with 
 pyoxigraph 0.5.13 gets no BI total because its BI qualification timed out before completing (the 11 answers it
 produced passed); in a separate nine-term
 identity test it also stores `"01"^^xsd:int` and `"1"^^xsd:integer` as one term. These results are separate from the
-HTTP tables below and do not establish general state of the art or full SPARQL conformance. Report, per-query
-timings, memory scope and the original answers:
-[embedded Python cohort]((internal link removed)).
+HTTP tables below and do not establish general state of the art or full SPARQL conformance.
+The original link to the Python cohort report, per-query timings, memory scope and raw answers was removed.
 
 ## Embedded, in-process: Node.js API (BSBM BI 10M, LUBM-100 and WatDiv aggregates)
 
@@ -212,8 +214,8 @@ Cap history: the first registered scored attempt stopped when quadstore WatDiv h
 (64 of 84 answers, all passing). A second attempt was registered before running with only that cap raised to 1,800
 seconds; the first attempt is kept in the report and none of its times are used here. Missing totals mean an engine
 did not complete qualification, not a zero or a measured loss. These results are separate from the Python and HTTP
-tables and do not establish general state of the art or full SPARQL conformance. Report, per-query timings, the
-stopped attempt and the original answers: [embedded Node.js cohort]((internal link removed)).
+tables and do not establish general state of the art or full SPARQL conformance.
+The original link to the Node.js report, per-query timings, stopped attempt and raw answers was removed.
 
 ## Embedded, in-memory: Python API (TripleLight in-memory vs pyoxigraph vs DuckDB)
 
@@ -247,8 +249,8 @@ LUBM 4.05 / 4.07, WatDiv 4.74 / 4.94, BI 3.98 / 4.01. TripleLight's phases also 
 the whole phase; without counters at the query boundaries, this does not establish an effect on query time.
 
 This group is separate from the Node.js in-memory, on-disk Python, JVM and HTTP results (different runtimes, storage,
-source commits or sessions). Report, per-query timings, memory and reclaim counters, and the original answers:
-[embedded Python in-memory cohort]((internal link removed)).
+source commits or sessions).
+The original link to the in-memory Python report, per-query timings, memory and reclaim counters and raw answers was removed.
 
 ## Embedded, in-memory: Node.js API (TripleLight in-memory vs oxigraph JS)
 
@@ -279,8 +281,8 @@ TripleLight load took 29–44 seconds per phase, plus 2.4–3.3 seconds until st
 roughly twice oxigraph's peak memory here; the cause has not been profiled yet.
 
 This group is separate from the on-disk Node, Python, JVM and HTTP results (different storage, source commit and
-session); in particular it does not measure TripleLight in-memory against TripleLight on disk. Report, per-query
-timings and the original answers: [embedded Node.js in-memory cohort]((internal link removed)).
+session); in particular it does not measure TripleLight in-memory against TripleLight on disk.
+The original link to the in-memory Node.js report, per-query timings and raw answers was removed.
 
 ## Analytical: BSBM Business Intelligence, 10M triples (three engines, one session)
 
@@ -457,8 +459,8 @@ Whole-phase cgroup `memory.peak` (startup, open or import, warm-up, scored reque
 pass 2 in GiB: Jena BI 3.17 / 3.44, LUBM 4.48 / 4.17, WatDiv 2.08 / 2.01; NativeStore LUBM 4.59 / 4.66, WatDiv 1.08 / 1.49;
 MemoryStore LUBM 8.87 / 8.68, WatDiv 5.16 / 5.45; LMDBStore LUBM 9.85 / 9.88, WatDiv 10.25 / 10.27.
 
-This cohort is separate from every Python, Node.js and HTTP table, and from the stopped first JVM attempt. Report,
-per-query timings, request gaps and the original answers: [embedded JVM cohort]((internal link removed)).
+This cohort is separate from every Python, Node.js and HTTP table, and from the stopped first JVM attempt.
+The original link to the JVM report, per-query timings, request gaps and raw answers was removed.
 
 ## Embedded, in-process: HDT baseline (HDT 3.0.10 through Jena 4.3.2, standalone)
 
@@ -481,8 +483,8 @@ time in **seconds**, pass 1 / pass 2 (lower is better):
 
 All 408 scheduled requests (234 scored, 174 warm-up) passed the frozen Jena gates, with no cap hits, out-of-memory kills,
 request errors or cleanup failures. Whole-phase cgroup `memory.peak` (opening, count, warm-up, scored requests and close;
-not heap or RSS), pass 1 / pass 2 in GiB: BI 1.84 / 2.13, LUBM 3.34 / 3.34, WatDiv 0.58 / 0.59. Report, per-query timings,
-request gaps and the original answers: [embedded HDT cohort]((internal link removed)).
+not heap or RSS), pass 1 / pass 2 in GiB: BI 1.84 / 2.13, LUBM 3.34 / 3.34, WatDiv 0.58 / 0.59.
+The original link to the HDT report, per-query timings, request gaps and raw answers was removed.
 
 ## Embedded, in-process: TripleLight vs LadybugDB
 

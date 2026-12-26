@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1068 557" width="1068" height="557" role="img" aria-labelledby="title description">
+<title id="title">HTTP server latency</title>
+<desc id="description">The same eight SELECT cases on six configurations. Lower times and higher service QPS are better. Dots mark p50 and bars end at p99. Cases show how many graph and query pairs passed for each server. No COUNT qualified on all six. One client reads each response in full. QPS excludes QLever cache clearing. Here p99 equals the maximum.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect width="1068" height="557" rx="15" fill="#FAFCFD"/>
+<text x="28" y="44" font-size="30" fill="#102D40" font-weight="700" text-anchor="start">HTTP server latency</text>
+<text x="28" y="77" font-size="20" fill="#405667" font-weight="400" text-anchor="start">The same eight SELECT cases on six configurations. Lower times and higher service QPS are better.</text>
+<path d="M805 34H865m0 -8v16" stroke="#405667" stroke-width="3"/>
+<circle cx="805" cy="34" r="6" fill="#405667"/>
+<text x="791" y="41" font-size="18" fill="#405667" font-weight="600" text-anchor="end">p50</text>
+<text x="876" y="41" font-size="18" fill="#405667" font-weight="600" text-anchor="start">p99</text>
+<text x="1040" y="41" font-size="18" fill="#405667" font-weight="400" text-anchor="end">ms · log scale</text>
+<path d="M28 100H1040" stroke="#CFDBE1" stroke-width="2"/>
+<text x="28" y="139" font-size="21" fill="#102D40" font-weight="700" text-anchor="start">8 of 63 cases   /   6 of 7 graphs · 48 timed requests per configuration</text>
+<text x="28" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="start">Configuration</text>
+<text x="313" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Cases</text>
+<text x="732" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">p50</text>
+<text x="838" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">p95</text>
+<text x="942" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">p99</text>
+<text x="1040" y="175" font-size="17" fill="#405667" font-weight="600" text-anchor="end">QPS</text>
+<text x="352.0" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">0.5</text>
+<path d="M352.0 186V466" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="384.97" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">1</text>
+<path d="M384.97 186V466" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="461.53" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">5</text>
+<path d="M461.53 186V466" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="494.5" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">10</text>
+<path d="M494.5 186V466" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="571.06" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">50</text>
+<path d="M571.06 186V466" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="637.0" y="175" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">200</text>
+<path d="M637.0 186V466" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<path d="M28 188H1040" stroke="#CFDBE1"/>
+<text x="28" y="218" font-size="19" fill="#00665E" font-weight="600" text-anchor="start">TripleLight base</text>
+<text x="313" y="218" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">54/63</text>
+<path d="M373.27 211H518.49m0 -8v16" stroke="#00665E" stroke-width="3"/>
+<circle cx="373.27" cy="211" r="6" fill="#00665E"/>
+<text x="732" y="218" font-size="19" fill="#102D40" font-weight="700" text-anchor="end">0.782</text>
+<text x="838" y="218" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">13.030</text>
+<text x="942" y="218" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">16.559</text>
+<text x="1040" y="218" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">415.192</text>
+<path d="M28 234H1040" stroke="#CFDBE1"/>
+<text x="28" y="264" font-size="19" fill="#00665E" font-weight="600" text-anchor="start">TripleLight candidate</text>
+<text x="313" y="264" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">54/63</text>
+<path d="M370.63 257H482.47m0 -8v16" stroke="#00665E" stroke-width="3"/>
+<circle cx="370.63" cy="257" r="6" fill="#00665E"/>
+<text x="732" y="264" font-size="19" fill="#102D40" font-weight="700" text-anchor="end">0.740</text>
+<text x="838" y="264" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">6.543</text>
+<text x="942" y="264" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">7.766</text>
+<text x="1040" y="264" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">664.359</text>
+<path d="M28 280H1040" stroke="#CFDBE1"/>
+<text x="28" y="310" font-size="19" fill="#275D94" font-weight="600" text-anchor="start">Oxigraph</text>
+<text x="313" y="310" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">54/63</text>
+<path d="M443.67 303H463.13m0 -8v16" stroke="#275D94" stroke-width="3"/>
+<circle cx="443.67" cy="303" r="6" fill="#275D94"/>
+<text x="732" y="310" font-size="19" fill="#102D40" font-weight="700" text-anchor="end">3.435</text>
+<text x="838" y="310" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">4.997</text>
+<text x="942" y="310" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">5.171</text>
+<text x="1040" y="310" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">288.195</text>
+<path d="M28 326H1040" stroke="#CFDBE1"/>
+<text x="28" y="356" font-size="19" fill="#275D94" font-weight="600" text-anchor="start">Jena Fuseki</text>
+<text x="313" y="356" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">54/63</text>
+<path d="M489.51 349H616.9m0 -8v16" stroke="#275D94" stroke-width="3"/>
+<circle cx="489.51" cy="349" r="6" fill="#275D94"/>
+<text x="732" y="356" font-size="19" fill="#102D40" font-weight="700" text-anchor="end">9.004</text>
+<text x="838" y="356" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">124.291</text>
+<text x="942" y="356" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">131.071</text>
+<text x="1040" y="356" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">40.647</text>
+<path d="M28 372H1040" stroke="#CFDBE1"/>
+<text x="28" y="402" font-size="19" fill="#275D94" font-weight="600" text-anchor="start">QLever</text>
+<text x="313" y="402" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">28/63</text>
+<path d="M450.84 395H494.74m0 -8v16" stroke="#275D94" stroke-width="3"/>
+<circle cx="450.84" cy="395" r="6" fill="#275D94"/>
+<text x="732" y="402" font-size="19" fill="#102D40" font-weight="700" text-anchor="end">3.993</text>
+<text x="838" y="402" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">8.678</text>
+<text x="942" y="402" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">10.051</text>
+<text x="1040" y="402" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">201.335</text>
+<path d="M28 418H1040" stroke="#CFDBE1"/>
+<text x="28" y="448" font-size="19" fill="#275D94" font-weight="600" text-anchor="start">Virtuoso</text>
+<text x="313" y="448" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">31/63</text>
+<path d="M454.2 441H479.1m0 -8v16" stroke="#275D94" stroke-width="3"/>
+<circle cx="454.2" cy="441" r="6" fill="#275D94"/>
+<text x="732" y="448" font-size="19" fill="#102D40" font-weight="700" text-anchor="end">4.286</text>
+<text x="838" y="448" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">6.535</text>
+<text x="942" y="448" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">7.235</text>
+<text x="1040" y="448" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">239.060</text>
+<path d="M28 466H1040" stroke="#CFDBE1"/>
+<text x="28" y="503" font-size="18" fill="#405667" font-weight="400" text-anchor="start">Cases show how many graph and query pairs passed for each server. No COUNT qualified on all six.</text>
+<text x="28" y="531" font-size="18" fill="#405667" font-weight="400" text-anchor="start">One client reads each response in full. QPS excludes QLever cache clearing. Here p99 equals the maximum.</text>
+</g>
+</svg>

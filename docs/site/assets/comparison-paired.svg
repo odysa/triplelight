@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1068 917" width="1068" height="917" role="img" aria-labelledby="title description">
+<title id="title">Paired runs on larger graphs</title>
+<desc id="description">Each row compares a peer with its own TripleLight run. Ratios above one favor TripleLight. Points mark median ratios and lines span six blocks. The dot marks the median of six per-block geometric means of paired request ratios. Lines span the six blocks. Time columns show median suite totals. Their quotient differs from the geometric mean. OS pages may be warm.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect width="1068" height="917" rx="15" fill="#FAFCFD"/>
+<text x="28" y="44" font-size="30" fill="#102D40" font-weight="700" text-anchor="start">Paired runs on larger graphs</text>
+<text x="28" y="77" font-size="20" fill="#405667" font-weight="400" text-anchor="start">Each row compares a peer with its own TripleLight run. Ratios above one favor TripleLight.</text>
+<text x="1040" y="41" font-size="18" fill="#405667" font-weight="600" text-anchor="end">Peer / TripleLight · log scale</text>
+<path d="M28 100H1040" stroke="#CFDBE1" stroke-width="2"/>
+<text x="28" y="137" font-size="21" fill="#102D40" font-weight="700" text-anchor="start">Embedded Rust   /   owned RDF terms</text>
+<text x="28" y="171" font-size="17" fill="#405667" font-weight="600" text-anchor="start">Workload</text>
+<text x="163" y="171" font-size="17" fill="#405667" font-weight="600" text-anchor="start">Peer</text>
+<text x="758" y="171" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Ratio</text>
+<text x="899" y="171" font-size="17" fill="#405667" font-weight="600" text-anchor="end">TripleLight ms</text>
+<text x="1040" y="171" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Peer ms</text>
+<text x="325.0" y="171" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">1</text>
+<path d="M325.0 182v132" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="391.71" y="171" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">2</text>
+<path d="M391.71 182v132" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="479.88" y="171" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">5</text>
+<path d="M479.88 182v132" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="546.59" y="171" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">10</text>
+<path d="M546.59 182v132" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="613.29" y="171" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">20</text>
+<path d="M613.29 182v132" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="680.0" y="171" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">40</text>
+<path d="M680.0 182v132" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<path d="M28 183H1040" stroke="#CFDBE1"/>
+<text x="28" y="211" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">BSBM</text>
+<text x="163" y="211" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Oxigraph</text>
+<path d="M476.65 204H490.53m0 -7v14M476.65 197v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="481.57" cy="204" r="4.5" fill="#00665E"/>
+<text x="758" y="211" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">5.09×</text>
+<text x="899" y="211" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">11.292</text>
+<text x="1040" y="211" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">233.571</text>
+<path d="M28 227H1040" stroke="#CFDBE1"/>
+<path d="M28 227H1040" stroke="#CFDBE1"/>
+<text x="28" y="255" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">LUBM</text>
+<text x="163" y="255" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Oxigraph</text>
+<path d="M628.99 248H645.1m0 -7v14M628.99 241v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="636.8" cy="248" r="4.5" fill="#00665E"/>
+<text x="758" y="255" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">25.53×</text>
+<text x="899" y="255" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">116.831</text>
+<text x="1040" y="255" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">18,485.230</text>
+<path d="M28 271H1040" stroke="#CFDBE1"/>
+<path d="M28 271H1040" stroke="#CFDBE1"/>
+<text x="28" y="299" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">WatDiv</text>
+<text x="163" y="299" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Oxigraph</text>
+<path d="M658.6 292H672.2m0 -7v14M658.6 285v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="666.2" cy="292" r="4.5" fill="#00665E"/>
+<text x="758" y="299" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">34.66×</text>
+<text x="899" y="299" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">24.030</text>
+<text x="1040" y="299" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">40,231.119</text>
+<path d="M28 315H1040" stroke="#CFDBE1"/>
+<text x="28" y="371" font-size="21" fill="#102D40" font-weight="700" text-anchor="start">HTTP server   /   complete JSON responses</text>
+<text x="28" y="405" font-size="17" fill="#405667" font-weight="600" text-anchor="start">Workload</text>
+<text x="163" y="405" font-size="17" fill="#405667" font-weight="600" text-anchor="start">Peer</text>
+<text x="758" y="405" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Ratio</text>
+<text x="899" y="405" font-size="17" fill="#405667" font-weight="600" text-anchor="end">TripleLight ms</text>
+<text x="1040" y="405" font-size="17" fill="#405667" font-weight="600" text-anchor="end">Peer ms</text>
+<text x="325.0" y="405" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">1</text>
+<path d="M325.0 416v396" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="391.71" y="405" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">2</text>
+<path d="M391.71 416v396" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="479.88" y="405" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">5</text>
+<path d="M479.88 416v396" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="546.59" y="405" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">10</text>
+<path d="M546.59 416v396" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="613.29" y="405" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">20</text>
+<path d="M613.29 416v396" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<text x="680.0" y="405" font-size="16" fill="#405667" font-weight="400" text-anchor="middle">40</text>
+<path d="M680.0 416v396" stroke="#CFDBE1" stroke-dasharray="3 4"/>
+<path d="M28 417H1040" stroke="#CFDBE1"/>
+<text x="28" y="445" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">BSBM</text>
+<text x="163" y="445" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Oxigraph</text>
+<path d="M423.95 438H440.38m0 -7v14M423.95 431v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="430.18" cy="438" r="4.5" fill="#00665E"/>
+<text x="758" y="445" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">2.98×</text>
+<text x="899" y="445" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">25.746</text>
+<text x="1040" y="445" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">264.259</text>
+<path d="M28 461H1040" stroke="#CFDBE1"/>
+<text x="28" y="489" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">BSBM</text>
+<text x="163" y="489" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Jena Fuseki</text>
+<path d="M566.34 482H594.09m0 -7v14M566.34 475v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="580.24" cy="482" r="4.5" fill="#00665E"/>
+<text x="758" y="489" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">14.19×</text>
+<text x="899" y="489" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">26.621</text>
+<text x="1040" y="489" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">4,086.746</text>
+<path d="M28 505H1040" stroke="#CFDBE1"/>
+<text x="28" y="533" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">BSBM</text>
+<text x="163" y="533" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">QLever</text>
+<text x="325" y="533" font-size="18" fill="#93490D" font-weight="600" text-anchor="start">No timing. 13 of 20 queries had different answers.</text>
+<path d="M28 549H1040" stroke="#CFDBE1"/>
+<path d="M28 549H1040" stroke="#CFDBE1"/>
+<text x="28" y="577" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">LUBM</text>
+<text x="163" y="577" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Oxigraph</text>
+<path d="M550.21 570H564.87m0 -7v14M550.21 563v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="557.7" cy="570" r="4.5" fill="#00665E"/>
+<text x="758" y="577" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">11.22×</text>
+<text x="899" y="577" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">220.716</text>
+<text x="1040" y="577" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">19,748.230</text>
+<path d="M28 593H1040" stroke="#CFDBE1"/>
+<text x="28" y="621" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">LUBM</text>
+<text x="163" y="621" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Jena Fuseki</text>
+<path d="M597.01 614H611.02m0 -7v14M597.01 607v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="607.25" cy="614" r="4.5" fill="#00665E"/>
+<text x="758" y="621" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">18.78×</text>
+<text x="899" y="621" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">218.227</text>
+<text x="1040" y="621" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">14,491.355</text>
+<path d="M28 637H1040" stroke="#CFDBE1"/>
+<text x="28" y="665" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">LUBM</text>
+<text x="163" y="665" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">QLever</text>
+<path d="M558.69 658H570.34m0 -7v14M558.69 651v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="564.38" cy="658" r="4.5" fill="#00665E"/>
+<text x="758" y="665" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">12.03×</text>
+<text x="899" y="665" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">199.301</text>
+<text x="1040" y="665" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">3,210.400</text>
+<path d="M28 681H1040" stroke="#CFDBE1"/>
+<path d="M28 681H1040" stroke="#CFDBE1"/>
+<text x="28" y="709" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">WatDiv</text>
+<text x="163" y="709" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Oxigraph</text>
+<path d="M562.1 702H575.68m0 -7v14M562.1 695v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="570.76" cy="702" r="4.5" fill="#00665E"/>
+<text x="758" y="709" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">12.85×</text>
+<text x="899" y="709" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">47.097</text>
+<text x="1040" y="709" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">41,734.680</text>
+<path d="M28 725H1040" stroke="#CFDBE1"/>
+<text x="28" y="753" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">WatDiv</text>
+<text x="163" y="753" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">Jena Fuseki</text>
+<path d="M568.72 746H586.61m0 -7v14M568.72 739v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="578.57" cy="746" r="4.5" fill="#00665E"/>
+<text x="758" y="753" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">13.94×</text>
+<text x="899" y="753" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">45.857</text>
+<text x="1040" y="753" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">10,261.382</text>
+<path d="M28 769H1040" stroke="#CFDBE1"/>
+<text x="28" y="797" font-size="19" fill="#102D40" font-weight="600" text-anchor="start">WatDiv</text>
+<text x="163" y="797" font-size="19" fill="#102D40" font-weight="400" text-anchor="start">QLever</text>
+<path d="M612.46 790H628.85m0 -7v14M612.46 783v14" stroke="#275D94" stroke-width="3"/>
+<circle cx="618.1" cy="790" r="4.5" fill="#00665E"/>
+<text x="758" y="797" font-size="19" fill="#00665E" font-weight="700" text-anchor="end">21.02×</text>
+<text x="899" y="797" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">48.817</text>
+<text x="1040" y="797" font-size="19" fill="#102D40" font-weight="400" text-anchor="end">1,970.541</text>
+<path d="M28 813H1040" stroke="#CFDBE1"/>
+<text x="28" y="863" font-size="18" fill="#405667" font-weight="400" text-anchor="start">The dot marks the median of six per-block geometric means of paired request ratios. Lines span the six blocks.</text>
+<text x="28" y="891" font-size="18" fill="#405667" font-weight="400" text-anchor="start">Time columns show median suite totals. Their quotient differs from the geometric mean. OS pages may be warm.</text>
+</g>
+</svg>

@@ -12,14 +12,26 @@ TripleLight runs in your application over an in-memory graph or a durable local 
 
 ## Quickstart
 
-This example loads one N-Triples statement and returns `true` in the SPARQL JSON result.
+This example builds the CLI, loads one N-Triples statement and returns `true` in SPARQL Results JSON.
 
 ```sh
 git clone https://github.com/odysa/triplelight.git
 cd triplelight
+cargo build --release --locked
 printf '%s\n' '<urn:alice> <urn:knows> <urn:bob> .' > example.nt
-cargo run --release -- query example.nt 'ASK { <urn:alice> <urn:knows> <urn:bob> }'
+./target/release/triplelight query example.nt 'ASK { <urn:alice> <urn:knows> <urn:bob> }'
 ```
+
+For repeated reads, build an immutable snapshot in a new directory and check it once.
+
+```sh
+./target/release/triplelight build-disk example.nt ./snapshot
+./target/release/triplelight verify ./snapshot
+./target/release/triplelight query ./snapshot 'SELECT ?who WHERE { ?who <urn:knows> <urn:bob> }' --disk
+```
+
+For updates, open a separate store with the [shell](#interactive-sparql-shell) or an embedded API.
+A store manages its own snapshots and write-ahead log. See [storage and recovery](docs/persistence.md).
 
 ### Embedded APIs
 
@@ -32,12 +44,12 @@ cargo run --release -- query example.nt 'ASK { <urn:alice> <urn:knows> <urn:bob>
 
 ### Python
 
-From the repository root, build the binding in a virtual environment.
+From the repository root, build the binding in a virtual environment with Python 3.9 or later.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install maturin
+python -m pip install 'maturin>=1.8,<2'
 (cd bindings/python && maturin develop --release)
 ```
 
@@ -56,146 +68,177 @@ durable local storage. Updates are atomic, persistent updates sync the write-ahe
 
 ### Interactive SPARQL shell
 
-On macOS and Linux, launch `triplelight` for an in-memory session or `triplelight my-store` to open or create a durable store directory. To create a store, use a new path or an empty directory. Use the explicit `triplelight shell STORE` form if the store name matches a subcommand. The shell retains data across query and update requests.
+Run `./target/release/triplelight` for an in-memory session or pass a directory to create or reopen
+a durable store. Choose a new path or an empty directory for creation. If the name matches a
+subcommand, use `triplelight shell STORE`.
 
 ```text
-$ triplelight my-store
-sparql> .import data.ttl
+$ ./target/release/triplelight my-store
+sparql> .import example.nt
 sparql> SELECT ?s ?p ?o
    ...> WHERE { ?s ?p ?o } LIMIT 5;
-sparql> .timer on
 sparql> .quit
 ```
 
-Use `.help` to list commands, `.open` to switch stores, and `.read FILE` to run a script. Use `.output FILE` or `.once FILE` to write query results to a file. The terminal displays a table with up to 40 rows. Use `.mode tsv`, `.mode csv`, or `.mode json` for complete SELECT output. ASK prints a Boolean in box mode and SPARQL Results JSON in the other modes. Graph queries write N-Triples. Default builds support editing and recalling input within the session.
-
-Piped input has no prompts and defaults to TSV for SELECT. A top-level semicolon ends a shell statement. Use `-c` to execute a single SPARQL request or dot command. A multi-operation SPARQL Update passed with `-c` runs atomically. Repeat `-c` and change output flags in order to run several commands in one session. Use `-init FILE` to run an explicit startup script, `-cmd COMMAND` to run a command before reading stdin, or `-f FILE` to execute a script and exit.
+A top-level semicolon ends a statement. Use `.help` for commands, `.open` to change stores,
+`.read FILE` to run a script and `.once FILE` to save the next result. The terminal shows up to 40 rows.
+For full SELECT results, switch to `.mode tsv`, `.mode csv` or `.mode json`. Piped input defaults to TSV.
+Use `-c` for one request, repeat it to run several requests in sequence or pass `-f` for a script.
+A multi-operation update passed as a single `-c` request commits atomically.
 
 ```sh
-triplelight my-store -json -c 'SELECT * WHERE { ?s ?p ?o } LIMIT 5'
-triplelight my-store -f commands.rq
-triplelight my-store < commands.rq
+./target/release/triplelight my-store -json -c 'SELECT * WHERE { ?s ?p ?o } LIMIT 5'
 ```
 
 ### Optional SPARQL HTTP server
 
-Enable the `server` Cargo feature to serve the quickstart dataset over HTTP.
+Build with the `server` feature and start a read-only endpoint on the quickstart file.
 
 ```sh
-cargo build --release --features server
-
-# Serve a file over the SPARQL 1.1 protocol at http://127.0.0.1:7878/sparql (read-only)
+cargo build --release --locked --features server
 ./target/release/triplelight serve example.nt 7878
-
-# Persistent store, created from example.nt on first start; SPARQL Update at /update with a token
-TRIPLELIGHT_UPDATE_TOKEN=change-me ./target/release/triplelight serve-store ./store 7878 --disk --init example.nt
 ```
 
-The server listens on 127.0.0.1 unless `TRIPLELIGHT_HOST` is set. `serve-store` accepts updates only when
-`TRIPLELIGHT_UPDATE_TOKEN` is set (clients then send `Authorization: Bearer <token>`); otherwise `/update` is
-disabled. For local scripts you can pass `--allow-unauthenticated-updates` instead; it works only on 127.0.0.1 and
-still refuses requests from browser pages. The token travels in plain HTTP, so on an untrusted network put the server behind a
-TLS-terminating proxy.
-
-A query body declared over 16 MiB is refused with 413 before any of it is read.
-
-For mixed traffic with slow readers, `serve` and `serve-store` accept `--isolate-streams`.
-This lets up to four extra writers finish eligible large JSON responses when the query
-workers are busy. It can increase memory use and large-response latency. Setting
-`--query-memory-mb` keeps writes on query workers. See the [HTTP measurements](docs/perf-vldb-wave31.md).
-
-Query the server with any SPARQL client, for example:
+In another terminal, query the default graph.
 
 ```sh
-curl -s http://127.0.0.1:7878/sparql --data-urlencode 'query=SELECT * WHERE { ?s ?p ?o } LIMIT 5'
+curl -fsS http://127.0.0.1:7878/sparql --data-urlencode 'query=SELECT * WHERE { ?s ?p ?o } LIMIT 5'
 ```
+
+To use a durable store, stop the file server and run the following command. It imports `example.nt`
+on first creation. Keep `--disk` when reopening a store created by the embedded API or shell.
+
+```sh
+./target/release/triplelight serve-store ./store 7878 --disk --init example.nt
+```
+
+- **Updates** are disabled by default. Set a nonempty `TRIPLELIGHT_UPDATE_TOKEN` before starting
+  `serve-store` to enable `/update`. Clients send `Authorization: Bearer <token>`. The server uses plain HTTP
+  and listens on 127.0.0.1 unless `TRIPLELIGHT_HOST` is set. Use a TLS proxy on untrusted networks.
+  `--allow-unauthenticated-updates` works only on loopback and rejects requests with an `Origin` header.
+- **Shared reads** work on an existing store. Start `serve-store` with `--read-only` and omit
+  `--init`. Several servers can read the same directory while writers are excluded.
+- **Query limits** are optional. Set `--query-timeout=SECONDS` and `--query-memory-mb=N` to limit
+  execution time and estimated working memory per query. Hitting either limit returns HTTP 503.
+  A declared `/sparql` body above 16 MiB returns 413 before the server reads it.
+- **Large responses** can use [stream isolation](docs/perf-vldb-wave31.md) with `--isolate-streams`.
+  Up to four extra writers can finish eligible JSON responses for slow clients. This can increase
+  memory use and latency. A query memory budget keeps writes on query workers.
 
 ## Performance
 
-A [same-host development comparison](docs/benchmarks-development.md) reports warm, full-response measurements against QLever on GCP at 12 and 28 GiB. These are development measurements, not final paper results.
+[Experiments and replay guides](docs/experimental-evidence.md) separate default builds, opt-in
+operators and storage prototypes. Each report identifies its queries, comparison rules and failures.
 
-- [Benchmark overview](docs/benchmark-overview.md) gives the embedded Python, Node.js, and JVM results and the HTTP charts.
-- [Benchmark methodology and full results](docs/benchmarks.md) links the query sets, answer checks, timings, and raw evidence.
-- [Embedded-store inventory](docs/embedded-store-inventory.md) tracks which engines and storage modes have been evaluated.
+- [WDBench](bench/results/wd-linux-expanded-01/README.md) covers 2,658 queries on a mapped
+  1.25-billion-triple graph. On both Rust IDs and HTTP, two opt-in policies matched 1,239 and 1,246
+  of 1,249 primary references. The second had higher median and p99 latency on the shared matches.
+- [Embedded comparisons](bench/results/embedded-controls-01/README.md) cover eight workloads.
+  The [HTTP comparison](bench/results/system-peers-01/README.md) uses seven small training graphs.
+- [Earlier benchmark tables](docs/benchmark-overview.md), [methodology](docs/benchmarks.md) and
+  [warm QLever comparison](docs/benchmarks-development.md) describe separate sessions.
 
-The embedded tests time full result consumption through each language API. The HTTP tests time the request through
-receipt of the complete response. The reports give the workload, store mode, resource limits, and Apache Jena answer
-checks for each comparison.
+Compare timings within the same interface and on the same verified answers. Rust ID results can
+exclude term decoding. Owned results include conversion, and HTTP measures receipt of the full body.
+
+### Embedded queries
+
+Each latency plot includes only calls that matched across all configurations in its group.
+The generated workloads compare two TripleLight APIs, PyOxigraph and two DuckDB SQL layouts.
+The second group compares fully materialized Python JSON. These are [historical builds and timings](docs/competitors.md#embedded-queries).
+
+![Warm latency and strict matches for the five embedded configurations and the separate Python JSON pair](docs/site/assets/comparison-embedded.svg)
+
+### HTTP servers
+
+On the eight shared SELECT cases the TripleLight candidate had the lowest median and highest
+service throughput. Oxigraph and Virtuoso had lower p95 and p99. The other 55 cases did not
+qualify across all six configurations. See [coverage and exclusions](docs/competitors.md#http-servers).
+
+![Latency, service requests per second and eligible cases for two TripleLight builds, Oxigraph, Jena Fuseki, QLever and Virtuoso](docs/site/assets/comparison-http.svg)
+
+[Larger graphs](docs/competitors.md#paired-runs-on-larger-graphs) have a separate paired
+comparison for embedded Rust and HTTP. The [coverage diagram](docs/competitors.md#coverage-by-interface)
+shows which engines have timings, correctness checks or incomplete runs for each interface.
 
 ## Features
 
-- **SPARQL 1.1 query and update**: SELECT, ASK, CONSTRUCT, OPTIONAL, UNION, MINUS, FILTER, EXISTS, subqueries,
-  VALUES, BIND, GROUP BY with all standard aggregates, ORDER BY, LIMIT/OFFSET, `INSERT DATA`, `DELETE DATA`,
-  `DELETE/INSERT WHERE`.
-- **Named graphs** (Rust, Python, Node.js, WebAssembly and the C, Go and Java bindings): `GRAPH`, `FROM` and `FROM NAMED` in
-  queries; updates into named graphs (`GRAPH` in `INSERT`/`DELETE`, `WITH`, `USING`); and graph management with
-  `CREATE`, `DROP`, `CLEAR`, `ADD`, `MOVE` and `COPY`. A request's operations apply in order and commit together.
-  `load` also reads N-Quads (`.nq`) and TriG (`.trig`) files into their named graphs. Persistent stores record
-  named-graph changes in the write-ahead log and compact named graphs into the base.
-- **Exact numbers, within a range**: `xsd:decimal` arithmetic is exact within 96 bits and 28 fractional digits, and
-  `xsd:integer` within 64 bits; results outside that range are query errors (Jena uses arbitrary precision).
-  Non-terminating decimal quotients such as 1/3 are rounded to 28 digits. Decimal underflow is an error, which is
-  stricter than XPath (XPath returns 0.0), so numeric behavior is not fully SPARQL-conformant.
-- **Storage**: dictionary-encoded 64-bit term IDs, four sorted triple orders that also answer the other two (all six
-  with `--orders=6`), compressed and checksummed blocks
-  with a shared cache, write-ahead log with group commit, snapshot reads, and compaction.
-- **Query engine**: cost-based join ordering from statistics, worst-case-optimal (leapfrog) and bind joins,
-  filter pushdown, hash aggregation and top-k on term IDs.
-- **W3C SPARQL 1.1 test suite**: CI requires at least 323 passing tests
-  ([floor](ci/w3c_floor.json), [older detailed runs](bench/results/w3c-sparql11)).
+- **Supported SPARQL 1.1 queries** include SELECT, ASK, CONSTRUCT, DESCRIBE, property paths, OPTIONAL, UNION, MINUS,
+  FILTER, EXISTS, subqueries, VALUES, BIND, GROUP BY with all standard aggregates, ORDER BY and LIMIT/OFFSET.
+  Updates include `INSERT DATA`, `DELETE DATA` and `DELETE/INSERT WHERE`.
+- **Named graphs** work through the shell and embedded APIs. Use `GRAPH`, `FROM` and `FROM NAMED`
+  in queries, `GRAPH`, `WITH` and `USING` in updates, and `CREATE`, `DROP`, `CLEAR`, `ADD`, `MOVE` and
+  `COPY` for graph management. A request's operations apply in order and commit together.
+  Load named graphs from N-Quads (`.nq`) or TriG (`.trig`).
+- **Storage** uses 64-bit term IDs, checksummed blocks, snapshot reads, group commit and compaction.
+  N-Triples disk builds store four orders and derive the other two by default. Use `--orders=6` to
+  store all six. Turtle disk builds always store six.
+  [Alternative encodings and shared index blocks](docs/persistence.md#experimental-index-builds)
+  are opt-in.
+- **Query execution** uses index counts, [statistics](docs/optimizer.md), bind and leapfrog joins,
+  filter pushdown, hash aggregation and top-k selection. The experimental paths for
+  [grouped counts over ordered strings](docs/optimizer.md#grouped-counts-over-ordered-strings) and
+  [competitive reachability joins](docs/optimizer.md#competitive-reachability-joins) are off by default.
+- **Conformance checks** require the [352 named SPARQL 1.1 query tests](ci/w3c_floor.json)
+  to pass in the full CI suite. See [current limits](#current-limits).
 
 ### Other supported features
 
-Property paths; `DESCRIBE`; the hash functions, `NOW`, `RAND`, `UUID`, `STRUUID` and `BNODE()`; Arrow C stream
-output from the C, Go and Java bindings; persisted optimizer statistics (in the
-[startup36 session](docs/startup36-persisted-stats/README.md), statistics were ready 0.74–0.91 s from the start of open
-with a saved statistics file, versus 20.5–25.8 s with a rebuild scan); and an optional HTTP server whose updates are
-off by default and can be enabled with a token or, on loopback only, without one.
+Functions include hashes, `NOW`, `RAND`, `UUID`, `STRUUID`, `BNODE()` and
+[`BNODE(string)`](tests/query/exec/term_extensions.rs). Equal string labels refer to the same
+blank node within one solution occurrence.
+The C, Go and Java bindings support Arrow C streams. Embedded disk stores can
+[reuse saved optimizer statistics](docs/startup36-persisted-stats/README.md).
 
 ### Optional RDFS entailment and SHACL validation
 
-The Rust library, CLI, and binding builds include RDFS and SHACL. For a custom build, use `--no-default-features` and select the capabilities you need. For example, this command builds the CLI with RDFS only.
-
-```sh
-cargo build --release --no-default-features --features rdfs
-```
-
-Select `--entailment=rdfs` for CLI queries or `Entailment::Rdfs` in Rust. SHACL validates two supplied graphs through `triplelight validate <data> <shapes>` or the Rust validation API. [SHACL usage](docs/shacl.md) · [RDFS scope and reference checks](docs/rdfs-jena-lubm1-v1/README.md)
-
-Rust applications can call `Database::load_extension` and `Database::list_extensions`. Official extensions load on first use. See [extensions](docs/extensions.md) for registration and custom builds.
+Default builds include both features. Use `--entailment=rdfs` or Rust's `Entailment::Rdfs` for
+[RDFS queries](docs/rdfs-jena-lubm1-v1/README.md). Run `triplelight validate <data> <shapes>` for
+[SHACL validation](docs/shacl.md). For an RDFS-only CLI, run
+`cargo build --release --no-default-features --features rdfs`.
+See [extensions](docs/extensions.md) for Rust registration and custom builds.
 
 ### RDF 1.2 and SPARQL 1.2 (drafts, behind a build feature)
 
-TripleLight implements the W3C RDF 1.2 and SPARQL 1.2 drafts when built with the `rdf-12` Cargo feature, which is off by default. The
-drafts are still moving and this build is pinned to these versions: RDF 1.2 Concepts (Candidate Recommendation Draft, 2026-11-16),
+The optional `rdf-12` feature tracks RDF 1.2 Concepts (Candidate Recommendation Draft, 2026-11-16),
 SPARQL 1.2 Query (Working Draft, 2026-11-19), Query Results JSON (2026-11-19), Query Results CSV and TSV (2026-11-16), N-Triples 1.2
-(2026-11-22) and Turtle 1.2 (2026-11-11). It adds triple terms (`<<( s p o )>>`), literals with a base direction (`"x"@en--ltr`), and in results:
+(2026-11-22) and Turtle 1.2 (2026-11-11). It adds triple terms (`<<( s p o )>>`) and literals with a base
+direction (`"x"@en--ltr`).
 
-- **JSON:** a triple term is `{"type":"triple","value":{"subject":…,"predicate":…,"object":…}}` and a base direction is `"its:dir"`.
-  A result that contains a 1.2 term announces `"version":"1.2"` in its head; any other result is byte-identical to the 1.1 output.
-- **Bindings:** Python `Triple` and `Literal.direction`; Node an RDF/JS `Quad` term in the default graph and `direction`; Java `Term.Triple` and
-  `Literal.direction`; Go `Triple` terms and `Direction`; C `TL_TERM_TRIPLE` and a direction byte; Arrow a `triple` kind with the Turtle-form
-  value, and the direction appended to the language tag (`en--ltr`), which is lossy by choice.
+- **JSON** represents a triple term as `{"type":"triple","value":{"subject":…,"predicate":…,"object":…}}`
+  and a base direction with `"its:dir"`. Owned SELECT results announce `"version":"1.2"` when they contain
+  a 1.2 term. ID-based JSON can announce 1.2 for any SELECT on a snapshot containing 1.2 terms.
+- **Bindings** expose Python `Triple` and `Literal.direction`, Node RDF/JS `Quad` in the default graph
+  and `direction`, Java `Term.Triple` and `Literal.direction`, Go `Triple` and `Direction`, and C
+  `TL_TERM_TRIPLE` and a direction byte. Arrow uses a `triple` kind with the Turtle-form value and
+  appends direction to the language tag (`en--ltr`), which is lossy.
 
-A store that contains 1.2 terms is marked, and a build without the feature refuses to open it. Conformance with the 1.2 test suites is tracked separately
-and is not claimed here.
+A build without `rdf-12` refuses to open a store marked as containing 1.2 terms.
+Full 1.2 conformance remains unverified.
 
 ### CSV and TSV results
 
-The HTTP server answers `SELECT` queries as SPARQL CSV or TSV when the `Accept` header explicitly names `text/csv` or `text/tab-separated-values` with a
-higher `q` than SPARQL JSON, or the same `q` and an earlier position (`q=0` excludes a type). Wildcard ranges such as `*/*` are not interpreted: they and
-a missing header give SPARQL JSON. `ASK` and graph results keep their own formats.
+Request `text/csv` or `text/tab-separated-values` in the HTTP `Accept` header for SELECT.
+Among supported types, the highest positive `q` wins, with ties going to the earlier entry.
+The server ignores wildcards and falls back to SPARQL JSON. ASK and graph results keep their own formats.
 
 ### Current limits
 
-- The query and update surface excludes `LOAD`, `SERVICE` and `BNODE(string)`.
-- N-Quads and TriG imports require IRI graph names. Empty TriG blocks create no graph.
-- Results are materialized before output; Arrow output then streams that result in batches.
-- One process per store directory (enforced by a file lock).
+- The HTTP query endpoint serves the default graph. Use an embedded API or the shell for named-graph
+  queries. Federated `SERVICE` is unsupported. SPARQL `LOAD` requires a caller-supplied resolver through
+  [Rust's `Database::update_with_loader`](docs/embedded/README.md#loading-and-updating-data).
+- Named graphs in N-Quads and TriG require IRI names. Empty TriG blocks create no graph.
+- Integer arithmetic uses signed 64-bit values. Decimals allow a 96-bit coefficient and up to 28 fractional
+  digits. Overflow and decimal underflow are expression errors. Non-terminating decimal division rounds
+  to fit. Numerical behavior can differ from other SPARQL implementations.
+- Embedded queries materialize results before writing JSON or Arrow batches. HTTP can stream a large
+  single-pattern JSON scan under [specific conditions](DESIGN.md#query-processing).
+- Opening a store for writing takes an exclusive lock, even with HTTP updates disabled.
 
 ## Learn more
 
-- [Short technical report](docs/report/technical-report.md) covers the architecture, measured results, and current limits.
+- [Embedded store comparisons](docs/embedded-store-inventory.md)
+- [Historical technical report](docs/report/technical-report.md)
 - [Architecture](DESIGN.md) and [design rationale](docs/design/first-principles.md)
 - [Persistence and disk formats](docs/persistence.md)
 - [Query optimizer](docs/optimizer.md)

@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1068 1112" width="1068" height="1112" role="img" aria-labelledby="title description">
+<title id="title">Coverage by interface</title>
+<desc id="description">Each cell summarizes the available studies. A dash means no result for this interface. See the accompanying table for all systems, evidence and limitations. Chart means a timing appears in the plots. Timed means a separate study reports times. Checks can pass or fail. Stopped marks a blocked run. Excluded marks a license decision. Workloads and answer checks vary by study.</desc>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect width="1068" height="1112" rx="15" fill="#FAFCFD"/>
+<text x="28" y="44" font-size="30" fill="#102D40" font-weight="700" text-anchor="start">Coverage by interface</text>
+<text x="28" y="77" font-size="20" fill="#405667" font-weight="400" text-anchor="start">Each cell summarizes the available studies. A dash means no result for this interface.</text>
+<path d="M28 100H1040" stroke="#CFDBE1" stroke-width="2"/>
+<text x="28" y="134" font-size="18" fill="#405667" font-weight="600" text-anchor="start">System or binding</text>
+<text x="400" y="134" font-size="18" fill="#405667" font-weight="600" text-anchor="middle">Embedded</text>
+<text x="551" y="134" font-size="18" fill="#405667" font-weight="600" text-anchor="middle">HTTP</text>
+<text x="637" y="134" font-size="18" fill="#405667" font-weight="600" text-anchor="start">Scope</text>
+<path d="M28 148H1040" stroke="#CFDBE1"/>
+<text x="28" y="174" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">TripleLight</text>
+<text x="637" y="174" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Historical builds and separate controls</text>
+<rect x="336" y="153" width="128" height="30" rx="6" fill="#D6F1EC"/>
+<text x="400" y="174" font-size="18" fill="#00665E" font-weight="600" text-anchor="middle">Chart</text>
+<rect x="487" y="153" width="128" height="30" rx="6" fill="#D6F1EC"/>
+<text x="551" y="174" font-size="18" fill="#00665E" font-weight="600" text-anchor="middle">Chart</text>
+<path d="M28 188H1040" stroke="#CFDBE1"/>
+<text x="28" y="214" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Oxigraph</text>
+<text x="637" y="214" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Rust results and HTTP responses</text>
+<rect x="336" y="193" width="128" height="30" rx="6" fill="#D6F1EC"/>
+<text x="400" y="214" font-size="18" fill="#00665E" font-weight="600" text-anchor="middle">Chart</text>
+<rect x="487" y="193" width="128" height="30" rx="6" fill="#D6F1EC"/>
+<text x="551" y="214" font-size="18" fill="#00665E" font-weight="600" text-anchor="middle">Chart</text>
+<path d="M28 228H1040" stroke="#CFDBE1"/>
+<text x="28" y="254" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">PyOxigraph</text>
+<text x="637" y="254" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Python iteration and JSON</text>
+<rect x="336" y="233" width="128" height="30" rx="6" fill="#D6F1EC"/>
+<text x="400" y="254" font-size="18" fill="#00665E" font-weight="600" text-anchor="middle">Chart</text>
+<text x="551" y="254" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 268H1040" stroke="#CFDBE1"/>
+<text x="28" y="294" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">DuckDB SQL</text>
+<text x="637" y="294" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Translated SQL and an HTTP wrapper</text>
+<rect x="336" y="273" width="128" height="30" rx="6" fill="#D6F1EC"/>
+<text x="400" y="294" font-size="18" fill="#00665E" font-weight="600" text-anchor="middle">Chart</text>
+<rect x="487" y="273" width="128" height="30" rx="6" fill="#E1EDFA"/>
+<text x="551" y="294" font-size="18" fill="#275D94" font-weight="600" text-anchor="middle">Timed</text>
+<path d="M28 308H1040" stroke="#CFDBE1"/>
+<text x="28" y="334" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Apache Jena</text>
+<text x="637" y="334" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">TDB2 in Java and Fuseki over HTTP</text>
+<rect x="336" y="313" width="128" height="30" rx="6" fill="#E1EDFA"/>
+<text x="400" y="334" font-size="18" fill="#275D94" font-weight="600" text-anchor="middle">Timed</text>
+<rect x="487" y="313" width="128" height="30" rx="6" fill="#D6F1EC"/>
+<text x="551" y="334" font-size="18" fill="#00665E" font-weight="600" text-anchor="middle">Chart</text>
+<path d="M28 348H1040" stroke="#CFDBE1"/>
+<text x="28" y="374" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">QLever</text>
+<text x="637" y="374" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">No paired BSBM Explore ratio</text>
+<text x="400" y="374" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<rect x="487" y="353" width="128" height="30" rx="6" fill="#D6F1EC"/>
+<text x="551" y="374" font-size="18" fill="#00665E" font-weight="600" text-anchor="middle">Chart</text>
+<path d="M28 388H1040" stroke="#CFDBE1"/>
+<text x="28" y="414" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Virtuoso</text>
+<text x="637" y="414" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Path and count differences retained</text>
+<text x="400" y="414" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<rect x="487" y="393" width="128" height="30" rx="6" fill="#D6F1EC"/>
+<text x="551" y="414" font-size="18" fill="#00665E" font-weight="600" text-anchor="middle">Chart</text>
+<path d="M28 428H1040" stroke="#CFDBE1"/>
+<text x="28" y="454" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Eclipse RDF4J</text>
+<text x="637" y="454" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Java stores and an HTTP wrapper</text>
+<rect x="336" y="433" width="128" height="30" rx="6" fill="#E1EDFA"/>
+<text x="400" y="454" font-size="18" fill="#275D94" font-weight="600" text-anchor="middle">Timed</text>
+<rect x="487" y="433" width="128" height="30" rx="6" fill="#E1EDFA"/>
+<text x="551" y="454" font-size="18" fill="#275D94" font-weight="600" text-anchor="middle">Timed</text>
+<path d="M28 468H1040" stroke="#CFDBE1"/>
+<text x="28" y="494" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Oxigraph JS</text>
+<text x="637" y="494" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">In-memory WebAssembly</text>
+<rect x="336" y="473" width="128" height="30" rx="6" fill="#E1EDFA"/>
+<text x="400" y="494" font-size="18" fill="#275D94" font-weight="600" text-anchor="middle">Timed</text>
+<text x="551" y="494" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 508H1040" stroke="#CFDBE1"/>
+<text x="28" y="534" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">quadstore + Comunica</text>
+<text x="637" y="534" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">LevelDB with a WatDiv retry</text>
+<rect x="336" y="513" width="128" height="30" rx="6" fill="#E1EDFA"/>
+<text x="400" y="534" font-size="18" fill="#275D94" font-weight="600" text-anchor="middle">Timed</text>
+<text x="551" y="534" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 548H1040" stroke="#CFDBE1"/>
+<text x="28" y="574" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">HDT + Jena</text>
+<text x="637" y="574" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Separate read-only Java session</text>
+<rect x="336" y="553" width="128" height="30" rx="6" fill="#E1EDFA"/>
+<text x="400" y="574" font-size="18" fill="#275D94" font-weight="600" text-anchor="middle">Timed</text>
+<text x="551" y="574" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 588H1040" stroke="#CFDBE1"/>
+<text x="28" y="614" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">LadybugDB</text>
+<text x="637" y="614" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Property graph mappings</text>
+<rect x="336" y="593" width="128" height="30" rx="6" fill="#E1EDFA"/>
+<text x="400" y="614" font-size="18" fill="#275D94" font-weight="600" text-anchor="middle">Timed</text>
+<text x="551" y="614" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 628H1040" stroke="#CFDBE1"/>
+<text x="28" y="654" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Blazegraph</text>
+<text x="637" y="654" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">LUBM answers after reopening</text>
+<rect x="336" y="633" width="128" height="30" rx="6" fill="#EDF1F5"/>
+<text x="400" y="654" font-size="18" fill="#405667" font-weight="600" text-anchor="middle">Checked</text>
+<text x="551" y="654" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 668H1040" stroke="#CFDBE1"/>
+<text x="28" y="694" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Ontop on DuckDB</text>
+<text x="637" y="694" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Partial aggregate and BI coverage</text>
+<rect x="336" y="673" width="128" height="30" rx="6" fill="#EDF1F5"/>
+<text x="400" y="694" font-size="18" fill="#405667" font-weight="600" text-anchor="middle">Checked</text>
+<text x="551" y="694" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 708H1040" stroke="#CFDBE1"/>
+<text x="28" y="734" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">RDF Fusion, sparq-rdf</text>
+<text x="637" y="734" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Small fixtures</text>
+<rect x="336" y="713" width="128" height="30" rx="6" fill="#EDF1F5"/>
+<text x="400" y="734" font-size="18" fill="#405667" font-weight="600" text-anchor="middle">Checked</text>
+<text x="551" y="734" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 748H1040" stroke="#CFDBE1"/>
+<text x="28" y="774" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Grafeo, goRDFlib, dotNetRDF</text>
+<text x="637" y="774" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Small fixtures</text>
+<rect x="336" y="753" width="128" height="30" rx="6" fill="#EDF1F5"/>
+<text x="400" y="774" font-size="18" fill="#405667" font-weight="600" text-anchor="middle">Checked</text>
+<text x="551" y="774" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 788H1040" stroke="#CFDBE1"/>
+<text x="28" y="814" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Oxiland, Redland, Oxrdflib</text>
+<text x="637" y="814" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Too few groups on fixtures</text>
+<rect x="336" y="793" width="128" height="30" rx="6" fill="#EDF1F5"/>
+<text x="400" y="814" font-size="18" fill="#405667" font-weight="600" text-anchor="middle">Checked</text>
+<text x="551" y="814" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 828H1040" stroke="#CFDBE1"/>
+<text x="28" y="854" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">RDFLib and storage adapters</text>
+<text x="637" y="854" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Term preservation and filter checks</text>
+<rect x="336" y="833" width="128" height="30" rx="6" fill="#EDF1F5"/>
+<text x="400" y="854" font-size="18" fill="#405667" font-weight="600" text-anchor="middle">Checked</text>
+<text x="551" y="854" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 868H1040" stroke="#CFDBE1"/>
+<text x="28" y="894" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">DuckDB RDF, SQLite adapter</text>
+<text x="637" y="894" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Incomplete fixture checks</text>
+<rect x="336" y="873" width="128" height="30" rx="6" fill="#EDF1F5"/>
+<text x="400" y="894" font-size="18" fill="#405667" font-weight="600" text-anchor="middle">Checked</text>
+<text x="551" y="894" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 908H1040" stroke="#CFDBE1"/>
+<text x="28" y="934" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Oxilite</text>
+<text x="637" y="934" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Import reached the memory limit</text>
+<rect x="336" y="913" width="128" height="30" rx="6" fill="#FFEDD9"/>
+<text x="400" y="934" font-size="18" fill="#87410B" font-weight="600" text-anchor="middle">Stopped</text>
+<text x="551" y="934" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 948H1040" stroke="#CFDBE1"/>
+<text x="28" y="974" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">Mulgara</text>
+<text x="637" y="974" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">Startup failed before queries</text>
+<rect x="336" y="953" width="128" height="30" rx="6" fill="#FFEDD9"/>
+<text x="400" y="974" font-size="18" fill="#87410B" font-weight="600" text-anchor="middle">Stopped</text>
+<text x="551" y="974" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 988H1040" stroke="#CFDBE1"/>
+<text x="28" y="1014" font-size="18" fill="#102D40" font-weight="600" text-anchor="start">GraphDB, RDFox</text>
+<text x="637" y="1014" font-size="18" fill="#102D40" font-weight="400" text-anchor="start">License review only</text>
+<rect x="336" y="993" width="128" height="30" rx="6" fill="#F3E8F5"/>
+<text x="400" y="1014" font-size="18" fill="#654B68" font-weight="600" text-anchor="middle">Excluded</text>
+<text x="551" y="1014" font-size="18" fill="#405667" font-weight="400" text-anchor="middle">—</text>
+<path d="M28 1028H1040" stroke="#CFDBE1"/>
+<text x="28" y="1058" font-size="18" fill="#405667" font-weight="400" text-anchor="start">Chart means a timing appears in the plots. Timed means a separate study reports times. Checks can pass or fail.</text>
+<text x="28" y="1086" font-size="18" fill="#405667" font-weight="400" text-anchor="start">Stopped marks a blocked run. Excluded marks a license decision. Workloads and answer checks vary by study.</text>
+</g>
+</svg>
