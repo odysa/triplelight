@@ -8,6 +8,7 @@ python3 -B -m bench.vldb.crj.hard_budget
 These offline checks reuse the [posting cut](../postings/cut.py) over
 fixed BFS tapes. Run from the repository root. No store, query text,
 timings, worker changes or private receipts enter either command.
+Use the [finite transcript adapter](TAPE.md) for a separate private replay.
 
 ## What is capped
 
@@ -183,6 +184,9 @@ giving the full 14-event additive gap. The best lottery at unknown
 prices mixes the two plans equally for a ratio of 3/2. Each deterministic
 endpoint costs 2 on the normalized scale. The additive excess is 1/2
 and the multiplier is 4/3, exactly the uniform bound for R=4.
+For a fixed price chosen independently of the draw, compare the
+expected cost to the optimum at that price. Taking the worst price
+after observing each draw would instead give 2 for both outcomes.
 
 The factor is asymptotically tight for each fixed integer R ≥ 2.
 Replace the four-cycle by an R-cycle with a long path leading out.
@@ -202,7 +206,8 @@ The two endpoint degrees, total sizes and first L−1 deliveries in each
 role agree, where L=2ℓ+1. The short exhaustion costs L and the long
 one costs 2L+1. All cells are private, so offline achieves E=U=L.
 
-Assume a causal policy can learn only through these two event streams.
+Require a prefix certificate even if the policy knows this family of
+negative instances. Assume it can observe only the two event streams.
 Whichever orientation first reaches its L-th event can be the long
 one. It has then paid L on that side and must pay L on the other side
 or finish the longer path. The paired policy attains 2L. For any cap

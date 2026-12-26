@@ -3,8 +3,10 @@ from collections import Counter
 from fractions import Fraction as F
 from itertools import combinations, product
 from math import comb
+from random import Random
 import unittest
 
+from ..oracle.cut import Certificate
 from ..oracle.graph import Graph
 from ..oracle.replay import simulate
 from .choose import Retention, choose
@@ -68,6 +70,27 @@ class Budget(unittest.TestCase):
             for cert in (batch.one_sided, batch.meeting):
                 self.compare(tapes, cert, set(enumerate_all(tapes, cert)))
 
+    def test_abstract_tapes_with_shared_cells_and_staircases(self):
+        rng = Random(6502)
+        for _ in range(100):
+            tapes = {(side, i): [(side, v, None) for v in rng.sample(range(4), 3)]
+                     for side in "fr" for i in range(2)}
+            cert = {(i, j): Certificate.witnesses(rng.randint(1, 3), rng.randint(1, 3),
+                                                   [(1, 1)] if rng.random() < 0.35 else [])
+                    for i, j in product(range(2), repeat=2)}
+            points = set(enumerate_all(tapes, cert))
+            self.compare(tapes, cert, points)
+            for cap in (Retention(15, 1, 2), Retention(30, 2, 3)):
+                bound = choose(tapes, cert, cap=cap)
+                exact = min((x for x, y in points if cap.delivery * x + cap.cell * y <= cap.limit),
+                            default=None)
+                if exact is None:
+                    self.assertIsNone(bound)
+                else:
+                    self.assertLessEqual(bound.lower, exact)
+                    self.assertLessEqual(exact, bound.score)
+                    self.assertLessEqual(bound.score, bound.lower + bound.additive)
+
     def test_offline_feasibility_does_not_imply_online_admission(self):
         for size in (1, 2, 16):
             length = 2 * size + 1
@@ -87,7 +110,8 @@ class Budget(unittest.TestCase):
             self.assertNotEqual(traces[0][-1], traces[1][-1])
 
     def test_empty_free_and_bad_budgets(self):
-        self.compare({}, {}, {(0, 0)})
+        empty, no_demand = profiles(Graph((), []), [])
+        self.compare(empty, no_demand.one_sided, {(0, 0)})
         tapes, batch = profiles(Graph((1,), []), [(1, 1)], plus=False)
         self.compare(tapes, batch.one_sided, {(0, 0)})
         for cap in (-1, 1.5, True):

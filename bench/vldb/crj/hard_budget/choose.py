@@ -1,6 +1,7 @@
 """Deterministic prefixes and a checkable gap at a hard cap or unknown price."""
 from dataclasses import dataclass
 from fractions import Fraction
+from functools import lru_cache, partial
 
 from ..postings.cut import minimum
 from ..postings.model import Prices
@@ -52,9 +53,11 @@ def choose(streams, certificates, *, cap=None, blocked=frozenset()):
     The support tuple is (cell price, event price, exact minimum).
     Optional blocked cells must be avoidable by at least one allocation.
     """
-    if cap is not None and not isinstance(cap, Retention):
-        cap = Retention(cap, 0, 1)
-    d, c = (0, 1) if cap is None else (cap.delivery, cap.cell)
+    return planner(streams, certificates, blocked)(cap)
+
+
+def planner(streams, certificates, blocked):
+    """Reuse recent scalar cuts for different caps on one immutable profile."""
 
     def recover(lengths):
         if any(not 0 <= n <= len(streams[r]) for r, n in lengths.items()):
@@ -64,6 +67,7 @@ def choose(streams, certificates, *, cap=None, blocked=frozenset()):
                 raise ArithmeticError("plan does not certify all pairs")
         return Plan(lengths, sum(lengths.values()), len(inventory(streams, lengths)))
 
+    @lru_cache(maxsize=8)
     def cut(a, b):
         prices = Prices(alpha=a, beta=b)
         if blocked:
@@ -77,6 +81,13 @@ def choose(streams, certificates, *, cap=None, blocked=frozenset()):
             raise ArithmeticError("scalar price disagrees with recovered plan")
         return plan
 
+    return partial(_solve, streams, certificates, recover, cut)
+
+
+def _solve(streams, certificates, recover, cut, cap):
+    if cap is not None and not isinstance(cap, Retention):
+        cap = Retention(cap, 0, 1)
+    d, c = (0, 1) if cap is None else (cap.delivery, cap.cell)
     left, right = cut(0, 1), cut(c, d)
     e, u = left.events, right.cells
     if cap is not None and cap.limit < right.price(c, d):

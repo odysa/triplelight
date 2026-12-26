@@ -36,6 +36,8 @@ def incidence(n, links, degree, excess):
 def profiles(graph, demands, *, plus=True, inverse=False):
     """One ordered BFS per role-root, including actual empty-list events."""
     tapes = {}
+    if not demands:
+        return tapes, offline(graph, demands, plus, inverse)
     for role, roots, adj in zip("fr", zip(*demands), graph.orient(inverse), strict=True):
         for root in dict.fromkeys(roots):
             cursor, previous = Cursor(root, adj), None
