@@ -419,7 +419,8 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
         }
     }
     let vars = projected(pattern).cloned().unwrap_or_else(|| ctx.collect_visible(pattern));
-    let sol = match ctx.try_flat_select(pattern, &vars)
+    let sol = match ctx.try_ordered_counts(pattern, &vars, opts)
+        .or_else(|| ctx.try_flat_select(pattern, &vars))
         .or_else(|| ctx.try_path_ids(pattern))
         .or_else(|| ctx.try_product_count(pattern))
         .or_else(|| ctx.try_chain_ids(pattern, opts))
@@ -697,8 +698,13 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// No graph substitutions or user extensions during a speculative
     /// whole SELECT on the original snapshot.
     fn simple_select(&self, opts: &Options<'_>) -> bool {
-        self.dataset.is_none() && self.data.get().is_none() && self.functions.is_none()
-            && opts.entailment == Entailment::Simple && !self.force_wide_tables
+        self.dataset.is_none() && self.functions.is_none() && self.plain_default(opts)
+    }
+    // A catalog and an extension registry may exist without being referenced.
+    // Callers using only this guard must separately prove that their grammar
+    // cannot access named graphs or invoke registered functions.
+    fn plain_default(&self, opts: &Options<'_>) -> bool {
+        self.data.get().is_none() && opts.entailment == Entailment::Simple && !self.force_wide_tables
     }
     fn component_budget(&self, opts: &Options<'_>) -> Option<&'a MemoryBudget> {
         let budget = self.budget?;
