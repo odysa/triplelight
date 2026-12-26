@@ -446,6 +446,9 @@ fn inline_delta_folds_follow_intern_order_through_replay() {
             "<urn:s> <urn:mixed> ?v",
             "GRAPH <urn:g> { <urn:s> <urn:n> ?v }",
             "GRAPH ?g { <urn:s> <urn:n> ?v }",
+            "GRAPH <urn:g> { ?k <urn:n> ?v OPTIONAL { ?k <urn:none> ?x } }",
+            "GRAPH ?g { ?k <urn:n> ?v OPTIONAL { ?k <urn:none> ?x } }",
+            "?k <urn:batch> ?v OPTIONAL { GRAPH <urn:g> { ?k <urn:none> ?x } }",
         ] {
             let text = format!("SELECT (SUM(?v) AS ?s) (AVG(?v) AS ?a) WHERE {{ {body} }}");
             let run = |store: &Store, general_group| {
@@ -774,6 +777,15 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         "{ SELECT * WHERE { ?k <urn:i> ?v } }",
         "?k <urn:i> ?v VALUES ?z { 1 }",
         "{ ?k <urn:i> ?v } UNION { ?k <urn:missing> ?v }",
+        "VALUES ?k { <urn:s> } ?k <urn:i> ?v",
+        "VALUES ?z { 1 } ?k <urn:i> ?v",
+        "{ SELECT DISTINCT ?v WHERE { ?k <urn:i> ?v } }",
+        "{ SELECT ?v WHERE { ?k <urn:i> ?v } GROUP BY ?v }",
+        "?k <urn:i> ?v { SELECT ?k WHERE { ?k <urn:copy> <urn:a> } }",
+        "?k <urn:i> ?v OPTIONAL { ?k <urn:copy> ?c FILTER(?c=<urn:a>) } FILTER(BOUND(?c))",
+        "?k <urn:i> ?v OPTIONAL { ?k <urn:missing> ?o } FILTER EXISTS { ?k <urn:copy> ?c }",
+        "?k <urn:copy> <urn:a> OPTIONAL { ?k <urn:i> ?v FILTER(?v != 0) }",
+        "?k <urn:copy> <urn:a> OPTIONAL { ?k <urn:i> ?v BIND(?v AS ?x) }",
     ] {
         assert_eq!(
             check(&format!(
@@ -782,6 +794,13 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
             sum
         );
     }
+    assert_eq!(
+        check(
+            "SELECT (SUM(?v) AS ?s) (SUM(?x) AS ?also)
+               WHERE { ?k <urn:i> ?v BIND(?v AS ?x) }"
+        )[0],
+        [sum[0][0].clone(), sum[0][0].clone()]
+    );
     // The checked sum can also be fed exclusively by the right-hand
     // probe. Each of its two left bindings must keep its own matches.
     let probes = check(
@@ -850,6 +869,21 @@ fn fold_input_preserves_checked_sums_before_optional_and_bind() {
         arms[0][0].as_ref().unwrap().to_string(),
         format!(r#""5"^^<{XSD}double>"#)
     );
+    // Two identical seeds start two independent scans. Coalescing them
+    // would give the same incorrect 10 as merging both UNION arms.
+    for body in [
+        "VALUES ?z { 1 1 } ?k <urn:d> ?v",
+        "VALUES ?k { <urn:s> <urn:s> } ?k <urn:d> ?v",
+        "VALUES ?k { <urn:s> <urn:s> } OPTIONAL { ?k <urn:d> ?v }",
+        "VALUES ?z { 1 1 } OPTIONAL { <urn:s> <urn:d> ?v }",
+    ] {
+        assert_eq!(
+            check(&format!(
+                "SELECT (SUM(?v) AS ?s) (COUNT(?v) AS ?n) WHERE {{ {body} }}"
+            )),
+            arms
+        );
+    }
     // The first arm must remain charged while the second arm holds
     // rendered keys. Measure that workspace rather than assuming a
     // particular string capacity or machine word size.
