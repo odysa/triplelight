@@ -5,11 +5,12 @@ from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
-from generators import freeze_watdiv, lubm
-from inputs import CAPTURED, FIXTURES, digest, texts
+from generators import freeze_watdiv, generate, lubm
+from inputs import CAPTURED, FIXTURES, SUITES, digest, texts
 from prep import MANIFEST, check_answers, check_source, expected_answers, verify_receipt
 
 
@@ -30,6 +31,31 @@ class Preparation(unittest.TestCase):
         queries[next(iter(queries))] += " "
         with self.assertRaisesRegex(ValueError, "text"):
             expected_answers("bsbm", queries)
+
+    def test_synthetic_bi_scales(self):
+        # Exercise the real dispatcher and loop bounds without producing any triples.
+        generate_bi, _ = SUITES["bsbm"]
+        for suite, scale in [(None, 1), ("bsbm", 1), ("bi11", 11)]:
+            with (self.subTest(suite=suite),
+                  patch("workload.range", create=True, return_value=()) as loops,
+                  patch("workload.open", create=True) as output,
+                  patch("workload.os.path.getsize", return_value=0)):
+                if suite is None:
+                    generate_bi(str(self.root / "default.nt"))
+                else:
+                    generate(SimpleNamespace(suite=suite), MANIFEST, self.root, None)
+                products = 80_000 * scale
+                self.assertEqual(loops.call_args_list, [
+                    call(80), call(1_000 * scale), call(10_000 * scale),
+                    call(products), call(20 * products), call(10 * products),
+                ])
+                output.return_value.__enter__.return_value.write.assert_not_called()
+
+    def test_synthetic_bi_invalid_scale(self):
+        generate_bi, _ = SUITES["bsbm"]
+        for scale in (0, -1, True, 1.5, "11"):
+            with self.subTest(scale=scale), self.assertRaisesRegex(ValueError, "positive integer"):
+                generate_bi(str(self.root), scale=scale)
 
     def test_source_same_length_mutation(self):
         path = self.root / "data.nt"

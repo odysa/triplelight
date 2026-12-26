@@ -3,18 +3,21 @@ import os
 import time
 from pathlib import Path
 
-def gen_bsbm(path: str):
+def gen_bsbm(path: str, *, scale: int = 1):
+    """Scale entity counts together while preserving offers and reviews per product."""
+    if type(scale) is not int or scale < 1:
+        raise ValueError("scale must be a positive integer")
     if os.path.exists(path):
         return
-    print(f"Generating BSBM-BI (~10M triples) -> {path} ...", flush=True)
+    print(f"Generating synthetic BSBM-BI (scale {scale}) -> {path} ...", flush=True)
     t0 = time.perf_counter()
     n_types = 80
-    n_producers = 1_000
-    n_reviewers = 10_000
+    n_producers = 1_000 * scale
+    n_reviewers = 10_000 * scale
     n_features = 40
-    n_products = 80_000
-    n_reviews = 1_600_000   # 20 reviews/product -> 6.4M review triples
-    n_offers = 800_000      # 10 offers/product -> 2.4M offer triples
+    n_products = 80_000 * scale
+    n_reviews = 20 * n_products
+    n_offers = 10 * n_products
     countries = ["US", "GB", "DE", "FR", "JP", "CA", "AU", "NL", "SE", "CH"]
 
     with open(path, "w", buffering=1 << 20) as f:
